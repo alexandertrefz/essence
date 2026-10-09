@@ -18,7 +18,6 @@ export const runtimeNamespaceNames = [
 	"NonZeroRational",
 	"NonNegativeRational",
 	"PositiveRational",
-	"Scalar",
 	"Algebraic",
 	"Transcendental",
 	"Number",

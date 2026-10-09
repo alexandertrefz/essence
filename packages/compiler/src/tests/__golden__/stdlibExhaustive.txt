@@ -651,8 +651,6 @@
 "PositiveRational.multiply(with: PositiveRational) => 1/3"
 "PositiveRational.squareRoot() => 1/2"
 "PositiveRational.squareRoot() [irrational] => 1/2·√2"
-"Scalar.add(_ Scalar) => 7/2"
-"Scalar.multiply(with: Scalar) => 3/2"
 "Algebraic.is(_ Algebraic) => true"
 "Algebraic.is(_ Algebraic) [differing radicals] => false"
 "Algebraic.isNot(_ Algebraic) => true"

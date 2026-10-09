@@ -26,6 +26,15 @@ declarations {
 	§§ Every number the tower holds: an Integer, a Rational, an Algebraic or a Transcendental.
 	§§
 	§§ The name is for reading. Assignability ignores it, so a value of any member Type is a Number whether or not it was written as one.
+	§§
+	§§ Arithmetic on a Number runs the Method of the member it holds, and a Number Argument is tried with each of its members. A pair of members the tower has no exact answer for is refused.
+	§§
+	§§ @example
+	§§   constant root: Number = 2::squareRoot()
+	§§   constant half: Scalar = 1/2
+	§§
+	§§   expect root::add(half)::toString()::is("1/2 + √2")
+	§§   expect half::multiply(with root)::toString()::is("1/2·√2")
 	type Number = Integer | Rational | Irrational
 
 	§§ The numbers of the tower that are not ratios of Integers: an Algebraic or a Transcendental.
@@ -41,107 +50,16 @@ declarations {
 
 	§§ An Integer or a Rational: the two numeric kinds a Program computes with exactly.
 	§§
-	§§ Every Number is a Scalar or an Irrational. The two Methods below answer a Scalar for any two Scalars, which is what the mixed aggregates fold on.
+	§§ Every Number is a Scalar or an Irrational. Two Scalars add, subtract and multiply to a Scalar: an Integer for two Integers, and a Rational for every other pair.
+	§§
+	§§ @example
+	§§   constant price: Scalar = 3
+	§§   constant tip: Scalar = 1/2
+	§§
+	§§   expect price::add(tip)::is(7/2)
+	§§   expect price::multiply(with tip)::is(3/2)
+	§§   expect price::multiply(with price)::is(9)
 	type Scalar = Integer | Rational
-
-	§ The one 2×2 dispatch in the file, and the only shape that adds or
-	§ multiplies two Scalars. A Union-typed receiver does reach a member
-	§ Namespace's `add`. A Scalar receiver with an Integer Argument emits a
-	§ two-arm test on the receiver's tag. It is the Argument that no member
-	§ takes: each of `Integer::add`'s four overloads wants one kind, so a
-	§ Scalar Argument matches none of them. Both operands of the mixed
-	§ aggregates below are Scalars, which is why they fold here. A Program
-	§ adding two Scalars of its own reaches the same two bodies.
-	§
-	§ The alternative was `add` on `Number` itself, a 4×4 match whose answer
-	§ every caller would have to unwrap. An Algebraic sum over two radicals
-	§ answers empty, so a Number-level sum could not answer bare. Folding on
-	§ the covering `Number` also keeps the irrational arms in the bundle. A
-	§ 300 000-item fold over `List.of(integersFrom 1, through 300000)`
-	§ bundles to 16,812 bytes with the accumulator annotated as `Number`,
-	§ against 14,703 with it annotated as `Scalar`.
-	§
-	§ Specificity is what routes a call here rather than to a member's own
-	§ rung, since this target is the Union exactly. The mixed `sum` below
-	§ emits `$es_Scalar_add`, and so does the fold measured above.
-	§
-	§ `@` is rebound inside `match`, and `reduce` binds `Answer` from
-	§ `startingWith`; see DEVELOPMENT.md, Why bodies look the way they do.
-	namespace Scalar for Scalar {
-		§§ Adds two Scalars.
-		§§
-		§§ The answer is an Integer for two Integers, and a Rational for every other pair.
-		§§
-		§§ @example
-		§§   constant price: Scalar = 3
-		§§   constant tip: Scalar = 1/2
-		§§
-		§§   expect price::add(tip)::is(7/2)
-		§§   expect price::add(price)::is(6)
-		§§
-		§§ @param _ — the Scalar to add
-		§§ @returns — the exact sum.
-		add(_ other: Scalar) -> Scalar {
-			<- match @ -> Scalar {
-				case Integer {
-					constant integer = @
-
-					<- match other -> Scalar {
-						case Integer  { <- integer::add(@) }
-
-						case Rational { <- integer::add(@) }
-					}
-				}
-
-				case Rational {
-					constant rational = @
-
-					<- match other -> Scalar {
-						case Integer  { <- rational::add(@) }
-
-						case Rational { <- rational::add(@) }
-					}
-				}
-			}
-		}
-
-		§§ Multiplies two Scalars.
-		§§
-		§§ The answer is an Integer for two Integers, and a Rational for every other pair.
-		§§
-		§§ @example
-		§§   constant price: Scalar = 4
-		§§   constant share: Scalar = 3/4
-		§§
-		§§   expect price::multiply(with share)::is(3)
-		§§   expect price::multiply(with price)::is(16)
-		§§
-		§§ @param with — the Scalar to multiply with
-		§§ @returns — the exact product.
-		multiply(with other: Scalar) -> Scalar {
-			<- match @ -> Scalar {
-				case Integer {
-					constant integer = @
-
-					<- match other -> Scalar {
-						case Integer  { <- integer::multiply(with @) }
-
-						case Rational { <- integer::multiply(with @) }
-					}
-				}
-
-				case Rational {
-					constant rational = @
-
-					<- match other -> Scalar {
-						case Integer  { <- rational::multiply(with @) }
-
-						case Rational { <- rational::multiply(with @) }
-					}
-				}
-			}
-		}
-	}
 
 	§ The cross-member semantics of the tower. `is` is numeric equality here,
 	§ so `1 is 1/1` is true, while each member Namespace stays
@@ -183,7 +101,17 @@ declarations {
 		static GoldenRatio: Algebraic
 
 		§ Each aggregate is a fold over the members' own arithmetic. A mixed
-		§ entry folds on `Scalar` above.
+		§ entry adds or multiplies two Scalars, which tests both operands' tags
+		§ and runs that pair's own Method. A `Scalar` Namespace holding a 2×2
+		§ match for `add` and `multiply` was measured against it. A 300 000-item
+		§ fold over `List.of(integersFrom 1, through 300000)` with a `Scalar`
+		§ accumulator bundles to 14,217 bytes, against 15,532 through the
+		§ Namespace. Twenty `sum` and twenty `product` folds over 300 000 mixed
+		§ items took 1.6 s both ways.
+		§
+		§ The mixed entries take Scalars rather than Numbers. An Algebraic sum
+		§ over two radicals answers empty, so a fold over Numbers could not
+		§ answer bare.
 
 		§§ Adds up every Number in the List.
 		§§

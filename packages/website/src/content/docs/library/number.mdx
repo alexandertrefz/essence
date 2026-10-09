@@ -8,7 +8,6 @@ tocDepth: 2
 searchDepth: 3
 namespaces:
   - "Number"
-  - "Scalar"
 aliases:
   - "Number"
   - "Irrational"
@@ -24,6 +23,8 @@ conformsTo:
 Every number the tower holds: an Integer, a Rational, an Algebraic or a Transcendental.
 
 The name is for reading. Assignability ignores it, so a value of any member Type is a Number whether or not it was written as one.
+
+Arithmetic on a Number runs the Method of the member it holds, and a Number Argument is tried with each of its members. A pair of members the tower has no exact answer for is refused.
 
 Taught on: [Numbers](/docs/language/numbers) and [Unions and type aliases](/docs/language/unions-and-type-aliases).
 
@@ -136,13 +137,3 @@ Taught on: [Numbers](/docs/language/numbers) and [Unions and type aliases](/docs
 ### clamp
 
 <MemberEntries page={"number"} name={"clamp"} />
-
-## Mixed arithmetic
-
-### add
-
-<MemberEntries page={"number"} name={"add"} />
-
-### multiply
-
-<MemberEntries page={"number"} name={"multiply"} />

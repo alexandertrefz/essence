@@ -1417,7 +1417,6 @@ declarations {
 			"NonZeroRational",
 			"NonNegativeRational",
 			"PositiveRational",
-			"Scalar",
 			"Algebraic",
 			"Transcendental",
 			"Number",
@@ -1494,8 +1493,8 @@ declarations {
 			entries += flags.length
 		}
 
-		expect(stdlib.namespaces).toHaveLength(62)
-		expect(entries).toBe(750)
+		expect(stdlib.namespaces).toHaveLength(61)
+		expect(entries).toBe(748)
 	})
 
 	// `builtinMemberOrder` is the only source of order. A listed name that no

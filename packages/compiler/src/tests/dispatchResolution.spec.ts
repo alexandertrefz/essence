@@ -2234,7 +2234,7 @@ describe("What a refused call is told", () => {
 			"'Integer::add' takes 1 Argument: Parameter 1 is Algebraic.",
 			"'Integer::add' takes 1 Argument: Parameter 1 is Transcendental.",
 			"'NonNegativeInteger::add' takes 1 Argument: Parameter 1 is PositiveInteger.",
-			"And 3 more Overloads of this name, not listed.",
+			"And 2 more Overloads of this name, not listed.",
 		])
 	})
 

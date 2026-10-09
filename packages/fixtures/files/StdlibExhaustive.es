@@ -1965,21 +1965,6 @@ c"::quote())
 	show("PositiveRational.squareRoot()", 1/4::squareRoot())
 	show("PositiveRational.squareRoot() [irrational]", 1/2::squareRoot())
 
-	§ ——— Scalar ———————————————————————————————————————————————————————————
-	§ The two Methods of the Union `Integer | Rational`, which take an
-	§ Argument of that Union — the one shape no member Namespace's own
-	§ arithmetic accepts. A receiver annotated as the Union reaches them; a
-	§ written Integer or Rational is its own kind and reaches that kind's
-	§ rung, so both operands here carry the annotation.
-	constant scalarReceiver: Scalar = 3
-	constant scalarArgument: Scalar = 1/2
-
-	show("Scalar.add(_ Scalar)", scalarReceiver::add(scalarArgument))
-	show(
-		"Scalar.multiply(with: Scalar)",
-		scalarReceiver::multiply(with scalarArgument),
-	)
-
 	§ ——— Algebraic ————————————————————————————————————————————————————————
 	withTwoRoots((_ rootTwo: Algebraic, _ rootThree: Algebraic) -> {} {
 		show("Algebraic.is(_ Algebraic)", rootTwo::is(rootTwo))

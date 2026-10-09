@@ -797,10 +797,6 @@ describe("Stdlib Call Graph", () => {
 			"ResultList.partition",
 			"ResultList.reasons",
 			"ResultList.values",
-			// The Namespace of the Union `Integer | Rational`. A Node is a body,
-			// whatever its Namespace targets.
-			"Scalar.add",
-			"Scalar.multiply",
 			"String.capitalize",
 			"String.character__overload$2",
 			"String.compare__overload$2",

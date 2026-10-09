@@ -274,10 +274,6 @@ export const PAGES: PageDefinition[] = [
 					"clamp",
 				],
 			},
-			{
-				label: "Mixed arithmetic",
-				members: ["Scalar::add", "Scalar::multiply"],
-			},
 		],
 	},
 	{

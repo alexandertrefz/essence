@@ -82,7 +82,7 @@ of a request, `HttpMethod` and `Redirects` are the modes it takes, and
 a second attempt are `Future`'s `within` and `attempt`, and neither is repeated
 here (`Http.es`).
 
-Three of every five of the 750 declared Method entries are also IMPLEMENTED
+Three of every five of the 748 declared Method entries are also IMPLEMENTED
 here, in Essence, counting one entry per Overload and `loop`'s free Functions
 with them; the rest bind to `@essence-lang/runtime`.
 Eight more are written on a PROTOCOL rather than on a Namespace, once for every

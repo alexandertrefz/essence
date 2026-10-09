@@ -6014,7 +6014,7 @@ ${declared}
 						[
 							"unknown-method",
 							[
-								"Searched Namespaces 'Integer', 'Scalar', 'Number', 'Runner'.",
+								"Searched Namespaces 'Integer', 'Number', 'Runner'.",
 							],
 						],
 					])

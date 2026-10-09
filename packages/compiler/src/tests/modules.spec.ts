@@ -4739,7 +4739,7 @@ export {
 				// written first. A written `2` proves itself non-zero and positive, so the
 				// refined Namespaces are searched too.
 				expect(unknownMethod?.notes[0]).toContain(
-					"'Integer', 'NonZeroInteger', 'NonNegativeInteger', 'PositiveInteger', 'Scalar', 'Number', 'Alpha', 'Zulu'",
+					"'Integer', 'NonZeroInteger', 'NonNegativeInteger', 'PositiveInteger', 'Number', 'Alpha', 'Zulu'",
 				)
 			},
 		)

@@ -319,13 +319,13 @@ Error: No Method named 'plus' for this value
    │                            │   
    │                            ╰─── no Method of this name
    │ 
-   │ Note: Searched Namespaces 'Integer', 'NonZeroInteger', 'NonNegativeInteger', 'PositiveInteger', 'Scalar', 'Number'.
+   │ Note: Searched Namespaces 'Integer', 'NonZeroInteger', 'NonNegativeInteger', 'PositiveInteger', 'Number'.
 ───╯
 ```
 
 </div>
 
-The note lists where the compiler looked. Every method lives in a namespace, and a call searches every namespace declared for the receiver's type. [`Scalar`](/docs/library/number#Scalar) and `Number` are declared for several number types at once. The label calls `1999` a [`PositiveInteger`](/docs/library/integer#PositiveInteger), not an `Integer`. A written literal proves facts about itself, such as being positive, and the compiler searches the namespaces for those facts too, as [Checked refinements](/docs/language/checked-refinements) explains.
+The note lists where the compiler looked. Every method lives in a namespace, and a call searches every namespace declared for the receiver's type. `Number` is declared for every number type at once. The label calls `1999` a [`PositiveInteger`](/docs/library/integer#PositiveInteger), not an `Integer`. A written literal proves facts about itself, such as being positive, and the compiler searches the namespaces for those facts too, as [Checked refinements](/docs/language/checked-refinements) explains.
 
 A method that exists, called with arguments it does not take, is [`no-matching-overload`](/docs/reference/diagnostics#no-matching-overload). A missing label is a common cause:
 
