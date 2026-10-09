@@ -17,20 +17,22 @@ import type { TranscendentalType } from "./Transcendental"
 
 export const typeKeySymbol = Symbol("$type")
 
-// The runtime half of Union Method dispatch. Each case holds a member Type,
-// the Method chosen for it, its conformance Arguments, the Arguments only this
-// case is given, and its defaulted Parameters. See "Union Method dispatch" in
-// DEVELOPMENT.md.
+// The runtime half of Union Method dispatch. Each case holds the receiver's
+// member Type, the Method chosen for it and its conformance Arguments. Then
+// come the Arguments only this case is given, its defaulted Parameters, and
+// the member Type of each Union-typed Argument it tests. A null member Type
+// tests no receiver. See "Union Method dispatch" in DEVELOPMENT.md.
 export function dispatchMethod(
 	receiver: AnyType,
 	args: Array<unknown>,
 	cases: Array<
 		[
-			common.Type,
+			common.Type | null,
 			(...args: Array<unknown>) => unknown,
 			Array<unknown>,
 			Array<[number, unknown]>?,
 			Array<number>?,
+			Array<[number, common.Type]>?,
 		]
 	>,
 ): unknown {
@@ -40,11 +42,20 @@ export function dispatchMethod(
 		conformanceArguments,
 		contextualArguments,
 		omittedParameterIndices,
+		argumentMembers,
 	] of cases) {
-		if (isValueOfType(receiver, type)) {
+		if (
+			(type === null || isValueOfType(receiver, type)) &&
+			argumentsAreOfTypes(args, argumentMembers)
+		) {
 			let caseArguments = args
 
-			if (contextualArguments !== undefined) {
+			// A case for an Argument's member passes empty lists for the two
+			// elements before its own.
+			if (
+				contextualArguments !== undefined &&
+				contextualArguments.length > 0
+			) {
 				caseArguments = [...args]
 
 				for (let [index, argument] of contextualArguments) {
@@ -55,7 +66,10 @@ export function dispatchMethod(
 			// Opens an `undefined` hole for each Parameter this case's Method
 			// defaults. The indices count the receiver as 0, so index `i` lands at
 			// `i - 1`, and they arrive in Parameter order.
-			if (omittedParameterIndices !== undefined) {
+			if (
+				omittedParameterIndices !== undefined &&
+				omittedParameterIndices.length > 0
+			) {
 				let total =
 					caseArguments.length + omittedParameterIndices.length
 				// oxlint-disable-next-line unicorn/no-new-array -- the length
@@ -80,6 +94,25 @@ export function dispatchMethod(
 	}
 
 	return noDispatchCaseMatched()
+}
+
+// Whether each tested Argument, read from the shared list before any case's
+// own Arguments go in, is of the member Type the case is for.
+function argumentsAreOfTypes(
+	args: Array<unknown>,
+	argumentMembers: Array<[number, common.Type]> | undefined,
+): boolean {
+	if (argumentMembers === undefined) {
+		return true
+	}
+
+	for (let [index, type] of argumentMembers) {
+		if (!isValueOfType(args[index] as AnyType, type)) {
+			return false
+		}
+	}
+
+	return true
 }
 
 // The end of a dispatch, whether `dispatchMethod` searched it or the Optimiser

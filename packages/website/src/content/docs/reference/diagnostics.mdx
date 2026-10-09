@@ -2658,6 +2658,32 @@ Error: No overload of 'add' accepts these Arguments
 
 Pass arguments that one of the listed signatures takes: `5::add(1)`.
 
+An argument whose type is a union, and that no overload takes whole, is tried once for each member of the union, as a [union receiver](/docs/language/unions-and-type-aliases#using-a-union-before-a-match) is. Where some members have an overload and others do not, the report names the first member without one. On a union receiver, it names the receiver's member too:
+
+<div class="error-output">
+
+```
+[no-matching-overload]
+Error: No overload of 'add' accepts a Transcendental for Algebraic
+    ╭─┤ Dispatch.es:42:26 │
+    │
+ 42 │     constant sum          = root::add(pi)
+    │                             ──┬─      ─┐  
+    │                               ╰────────│── when this Number is an Algebraic
+    │                                        │  
+    │                                        ╰── this is a Number; no 'add' takes its Transcendental member here
+    │ 
+    │ Help: Match on 'pi' with a Case for each member Type, and call 'add' only in the Cases an overload takes.
+    │ 
+    │ Note 1: 'add' on an Algebraic takes an Integer, a Rational or an Algebraic.
+    │ Note 2: 1 other combination of members has no overload either: a Transcendental with an Algebraic.
+────╯
+```
+
+</div>
+
+Match on the argument, and call the method in the cases an overload takes. Where no member has an overload, the report is about the whole union, as above.
+
 One refused argument has an answer of its own: a [future](/docs/language/asynchrony) written where the value it answers with is wanted. The Help is the one every other position gets — `This describes work that has not run — add 'complete'.` — and it carries the Quick Fix below.
 
 Quick Fix: **Wait for it with 'complete'**, for that argument alone. Nothing is offered for any other refusal: what to pass instead is a judgement.
@@ -2928,6 +2954,41 @@ Error: 'toString' can not be dispatched on this value
 </div>
 
 Take one type parameter instead of a union of two: `describe<infer Item is Printable>(_ value: Item)`. A match cannot help here — types erase before one runs, so a case naming a type parameter accepts every value that reaches it — and the help offers one only where the union's members can be told apart at runtime.
+
+### `too-many-dispatch-cases`
+
+**Error.** No overload takes a call's union-typed arguments whole, and trying each combination of their members would make more than 64 combinations. The receiver's members count too, where the receiver is a union.
+
+<div class="error-output">
+
+```
+[too-many-dispatch-cases]
+Error: 'spread' would be dispatched over 256 combinations of member Types
+    ╭─┤ Dispatch.es:58:23 │
+    │
+ 58 │     constant spread    = true::spread(n, n, n, n)
+    │                                ───┬── ▲  ▲  ▲  ▲  
+    │                                   ╰───│──│──│──│── a call is dispatched over at most 64 combinations
+    │                                       │  │  │  │  
+    │                                       ╰──│──│──│── this is a Number, with 4 members
+    │                                          │  │  │  
+    │                                          ╰──│──│── this is a Number, with 4 members
+    │                                             │  │  
+    │                                             ╰──│── this is a Number, with 4 members
+    │                                                │  
+    │                                                ╰── this is a Number, with 4 members
+    │ 
+    │ Help: Match on one of the Union-typed values first, so that each Case makes a call over fewer combinations.
+    │ 
+    │ Note: No overload takes these Arguments as they are, so the call would be resolved once for each combination of the Union-typed values' members.
+────╯
+```
+
+</div>
+
+Each combination is a branch in the compiled code at the call. Match on one of the values first, so that each case passes one member and the call inside it tries fewer combinations.
+
+Taught on: [Unions and type aliases › Using a union before a match](/docs/language/unions-and-type-aliases#using-a-union-before-a-match)
 
 ### `untyped-namespace-method`
 

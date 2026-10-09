@@ -703,10 +703,10 @@ the operation.
 
 ### compile-union-dispatch
 
-A Method called on a Union-typed receiver is answered by one of several Methods, chosen by the receiver. Without
-this pass the rewriter emits `$type.dispatchMethod(value, [args…], [cases…])`, which builds an array per call, a
-tuple and a descriptor per case, and then searches with `isValueOfType`. The pass writes the decision out as a
-chain instead:
+A Method called on a Union-typed receiver is answered by one of several Methods, chosen by the receiver. So is one
+called with a Union-typed Argument that no Overload takes whole, chosen by that Argument too. Without this pass the
+rewriter emits `$type.dispatchMethod(value, [args…], [cases…])`, which builds an array per call, a tuple and a
+descriptor per case, and then searches with `isValueOfType`. The pass writes the decision out as a chain instead:
 
 ```
 value[$type.typeKeySymbol] === "Shape#Circle"
@@ -721,20 +721,24 @@ What changes is when a branch's own Arguments are built: only in the taken branc
 before the search. That is observable only through an effect, and those Arguments are conformance witnesses and
 Function literals, which have none. `caseArgumentsArePure` proves it per case, and the call stays where it can not.
 
-`planBranches` asks each case's check of `matcherResidualOverMembers` against the cases, one per member of the
-receiver's Union. So `List<Alpha>` beside `List<Beta>` keeps the full check, as a Match Handler would. A branch
-whose residual is `always` ends the chain, and the cases after it are dropped, as the search would have stopped
-there.
+`planBranches` asks each case's check of `matcherResidualOverMembers` against the members of the Union it tests. So
+`List<Alpha>` beside `List<Beta>` keeps the full check, as a Match Handler would. A case for a split Argument checks
+the receiver's member and each Argument's, each against its own Union's members; see "Union Arguments" in
+`packages/compiler/src/enricher/DEVELOPMENT.md`. A receiver that is no Union has no check, and a check whose
+residual is `always` is dropped. What is left is joined with a `raw-boolean-op` `and`, in the order the values were
+evaluated. Every check reads a name or a literal, so the short circuit skips nothing that observes. A branch with no
+check left ends the chain, and the cases after it are dropped, as the search would have stopped there.
 
 The last case becomes the `else`, on the argument `elide-final-match-test` makes. The enricher gives every member of
-the Union a case, so a value reaching the last case has nowhere else to go. The elision is taken only where that check
-is a tag comparison. That bounds what is lost to a receiver whose tag disagrees with its Type. Otherwise the test
-stays and the chain ends in `$type.noDispatchCaseMatched`, the throw `dispatchMethod` ends with. A Record case follows
-the same rule, and `compile-record-members` may later write over a kept test.
+the Union a case, and every combination of members for split Arguments, so a value reaching the last case has nowhere
+else to go. The elision is taken only where each of that case's checks is a tag comparison. That bounds what is lost
+to a value whose tag disagrees with its Type. Otherwise the test stays and the chain ends in
+`$type.noDispatchCaseMatched`, the throw `dispatchMethod` ends with. A Record case follows the same rule, and
+`compile-record-members` may later write over a kept test.
 
 `collapsedIfUniform` writes a chain whose branches all make the same call as that call alone. The tests only pick
-which Method sees the receiver, which is passed unchanged, so when every branch names one Method they decide
-nothing. Branches are the same call only with the same Namespace, Method, provider and omitted Parameters. None may
+which Method sees the receiver and the Arguments, which are passed unchanged, so when every branch names one Method
+they decide nothing. Branches are the same call only with the same Namespace, Method, provider and omitted Parameters. None may
 carry Arguments, a derived descriptor or routed members of its own.
 
 ### Held operands
@@ -743,6 +747,8 @@ carry Arguments, a derived descriptor or routed members of its own.
 test. The others are written where the branches use them:
 
 - With one untested branch, every read operand is written in place, since each has one place and one order already.
+- A split Argument is read by the checks as well as by the calls, as the receiver is. So it too is held unless it is
+  a literal or a name.
 - A literal or a name is written in place. A literal is the same value however often it is built, and `pool-constants`
   declares it once. A name reads the same binding later, unless a held operand after it could assign it. In
   `either::tagged(with flip())`, where `flip` assigns `either`, the receiver has to be read before the Argument runs.

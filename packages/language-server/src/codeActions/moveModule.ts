@@ -765,11 +765,14 @@ function callsIn(
 				receiver: typedReceiver(invocation.base.type),
 			})
 
+			// A branch for a split Argument alone takes the receiver whole.
 			for (let branch of invocation.dispatch ?? []) {
 				calls.push({
 					member,
 					namespace: branch.namespaceName,
-					receiver: typedReceiver(branch.memberType),
+					receiver: typedReceiver(
+						branch.memberType ?? invocation.base.type,
+					),
 				})
 			}
 		}
@@ -934,13 +937,23 @@ function usesRecordedOn(record: Record<string, unknown>): Array<RecordedUse> {
 		}
 
 		uses.push(...derivedUses(namespace.name, record["base"]))
+
+		// A branch for a split Argument alone takes the receiver whole, which
+		// its own record does not hold.
+		let dispatch = record["dispatch"] as Array<common.DispatchCase> | null
+
+		for (let branch of dispatch ?? []) {
+			if (branch.memberType === null) {
+				uses.push(...derivedUses(branch.namespaceName, record["base"]))
+			}
+		}
 	}
 
 	if (typeof record["namespaceName"] === "string") {
 		uses.push({ local: record["namespaceName"], identity: null })
 		uses.push(
 			...derivedUses(record["namespaceName"], {
-				type: record["memberType"],
+				type: record["memberType"] ?? undefined,
 			}),
 		)
 	}

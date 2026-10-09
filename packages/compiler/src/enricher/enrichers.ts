@@ -29,7 +29,6 @@ import {
 	specifierTo,
 	spellChoiceName,
 	spellType,
-	undispatchableHelps,
 	unnameableTarget,
 	recordMismatchEvidence,
 	undecidedSlotAnnotation,
@@ -110,6 +109,11 @@ import {
 import { printSignature, printType, signaturesOf } from "../printType"
 import { aliasTypeParameters, offeredCases, payloadCase } from "./aliasCases"
 import { reportAmbiguousNamespace } from "./ambiguousNamespaces"
+import {
+	type ArgumentCombination,
+	resolveArgumentDispatch,
+	splitArgumentsOf,
+} from "./argumentDispatch"
 import { argumentTypeRefusal } from "./argumentRefusals"
 import { askAssertionQuestions } from "./assertionQuestions"
 import { wrapSingleMemberShorthand } from "./caseShorthand"
@@ -123,11 +127,6 @@ import {
 	returnTypeHelpIn,
 	typerReadingLiteralBodies,
 } from "./contextualParameters"
-import {
-	branchNamespaces,
-	takesWitnesses,
-	unboundToReport,
-} from "./dispatchReceivers"
 import { namespaceCallHelps, valueOf } from "./namespaceValues"
 import { noteOuterRead, refuseShadowingAfterRead } from "./outerReads"
 import { selectOverload } from "./overloadSelection"
@@ -277,7 +276,10 @@ import {
 	reportUndecidedBareCase,
 	reportUndecidedTypeArguments,
 } from "./undecidedCases"
-import { dividedUnionNotes, reportNarrowedUnionMember } from "./unionDispatch"
+import {
+	dispatchedInvocation,
+	resolveUnionMethodDispatch,
+} from "./unionDispatch"
 
 // Hoisting resolves each order-independent declaration's Type up front, keyed
 // by its Node, and the in-order enrichment reuses it. A Node absent from the
@@ -10555,7 +10557,7 @@ function unannotatedLiteralArgument(
 
 // Silent when an Argument already typed as Error, whose own Diagnostic
 // explains the call.
-function reportUnboundGenerics(
+export function reportUnboundGenerics(
 	unboundGenerics: Array<string>,
 	// What the call answers, each unbound Type Parameter in it an Error.
 	answer: common.Type,
@@ -10726,7 +10728,7 @@ function writtenArgumentTypes(
 	return underRefusedCall(true, () => args.map(typeOf))
 }
 
-function resolveInvokedMethodInNamespace(
+export function resolveInvokedMethodInNamespace(
 	node: parser.MethodInvocationNode,
 	resolvedNamespace: common.NamespaceType,
 	baseType: common.Type,
@@ -10816,7 +10818,10 @@ function resolveInvokedMethodInNamespace(
 // A failed Method Invocation resolves to a placeholder Namespace and an Error
 // Type, after its Diagnostic. A dispatched one reuses the placeholder and keeps
 // its targets in `dispatch`.
-function placeholderNamespace(): { name: string; type: common.NamespaceType } {
+export function placeholderNamespace(): {
+	name: string
+	type: common.NamespaceType
+} {
 	return {
 		name: "",
 		type: {
@@ -10830,7 +10835,7 @@ function placeholderNamespace(): { name: string; type: common.NamespaceType } {
 	}
 }
 
-type ResolvedMethodInvocation = {
+export type ResolvedMethodInvocation = {
 	namespace: { name: string; type: common.NamespaceType }
 	type: common.Type
 	overloadedMethodIndex: number | null
@@ -10847,7 +10852,7 @@ type ResolvedMethodInvocation = {
 	failed?: true
 }
 
-function resolveFailedMethodInvocation(): ResolvedMethodInvocation {
+export function resolveFailedMethodInvocation(): ResolvedMethodInvocation {
 	return {
 		failed: true,
 		namespace: placeholderNamespace(),
@@ -11070,7 +11075,7 @@ function mapsOverHeldValue(
 
 // What `unknown-method` says when the receiver holds something that answers the
 // Method, in place of a near miss. Null where nothing held answers it.
-function heldValueEvidence(
+export function heldValueEvidence(
 	node: parser.MethodInvocationNode,
 	receiverType: common.Type,
 	namespaces: Map<string, common.NamespaceType>,
@@ -11314,7 +11319,7 @@ function reportUnknownMethod(
 // The near miss for a Method name, first from the names whose shape fits the
 // call. Where none is close, any declared name one edit away counts, but only
 // for a call that wrote a label: `primes::lenght(of 1)` suggests `length`.
-function closestMethodName(
+export function closestMethodName(
 	node: parser.MethodInvocationNode,
 	namespaces: Map<string, common.NamespaceType>,
 ): string | null {
@@ -12052,7 +12057,7 @@ function overloadRefusalReport(
 
 // What a candidate is called in a report. A provided Method's pseudo Namespace
 // is keyed by its conformance source; the reader sees the Namespace's own name.
-function candidateNamespaceName(
+export function candidateNamespaceName(
 	key: string,
 	namespaceType: common.NamespaceType,
 ): string {
@@ -12097,7 +12102,7 @@ function replacedFallbackNotes(
 
 // `memberType` is set only for one member of a Union receiver's dispatch, the
 // receiver every candidate is measured against.
-function reportNoMatchingOverload(
+export function reportNoMatchingOverload(
 	node: parser.MethodInvocationNode,
 	namespaces: Map<string, common.NamespaceType>,
 	baseType: common.Type,
@@ -12188,7 +12193,7 @@ function reportNoMatchingOverload(
 // A receiver with an undecided slot, such as `[]`'s `List<Unknown>`, matches
 // every List Namespace both ways, so specificity would pick by a Type nothing
 // decided. More than one match is refused; exactly one is left alone.
-function reportUndecidedReceiverType(
+export function reportUndecidedReceiverType(
 	node: parser.MethodInvocationNode,
 	baseType: common.Type,
 	memberType: common.Type | null,
@@ -12408,6 +12413,39 @@ export function resolveMethodInvocation(
 		)
 	}
 
+	// No candidate takes a Union-typed Argument whole, so the call may
+	// dispatch on its members. Each combination reads the literals again.
+	if (resolvedMethods.length === 0 && baseType.type !== "UnionType") {
+		let split = splitArgumentsOf(node, typer)
+		let dispatched = resolveArgumentDispatch(
+			node,
+			{ baseType, union: null, member: null, first: true, later: [] },
+			matchingNamespaces,
+			scope,
+			typer,
+			split,
+		)
+
+		if (dispatched.kind === "resolved") {
+			literalReports.release(false)
+
+			return dispatchedInvocation(
+				node,
+				dispatched.cases,
+				null,
+				split,
+				scope,
+			)
+		}
+
+		if (dispatched.kind === "refused") {
+			literalReports.release(true)
+			commitContextualFunctionTypes(lastRecording)
+
+			return resolveFailedMethodInvocation()
+		}
+	}
+
 	// A committed winner reads its literals again.
 	literalReports.release(resolvedMethods.length !== 1)
 
@@ -12514,325 +12552,44 @@ export function resolveMethodInvocation(
 	}
 }
 
-// Per-member dispatch for a Union receiver: the Method resolves for each
-// member, and the Type is the Union of the branches' return Types. More
-// specific members come first, so an open Record member does not swallow the
-// others at runtime.
-function resolveUnionMethodDispatch(
+// The typer with each split Argument read as one member of its Union. Every
+// other answer is the call's own.
+export function typerSplittingArguments(
 	node: parser.MethodInvocationNode,
-	unionType: common.UnionType,
-	scope: enricher.Scope,
 	typer: ArgumentTyper,
-	// The Namespaces covering the whole Union that declare the Method, when
-	// dispatch is a second chance after their Overloads refused. With them, a
-	// failure reports the receiver as written rather than one member.
-	coveringNamespaces: Map<string, common.NamespaceType> = new Map(),
-): ResolvedMethodInvocation {
-	let members = flattenUnionMembers(unionType)
-	let dispatchCases: Array<common.DispatchCase> = []
-	let caseReturnTypes: Array<common.Type> = []
-
-	for (let memberType of members) {
-		let { instanceNamespaces: matchingNamespaces, staticNamespaces } =
-			partitionInstanceMethodNamespaces(
-				node.member.content,
-				branchNamespaces(node, memberType, scope),
-			)
-
-		if (matchingNamespaces.size === 0) {
-			// As for a plain receiver: the member's Method exists but is
-			// static.
-			if (staticNamespaces.size > 0) {
-				reportStaticMethodOnValue(
-					node,
-					unionType,
-					memberType,
-					staticNamespaces,
-					scope,
-				)
-
-				return resolveFailedMethodInvocation()
-			}
-
-			// A specifier narrowed this member's lookup, not its Methods.
-			if (node.namespaceSpecifier !== null) {
-				reportNarrowedUnionMember(
-					node,
-					unionType,
-					memberType,
-					scope,
-					typer,
-				)
-
-				return resolveFailedMethodInvocation()
-			}
-
-			// A covering Namespace declares the Method, so the Arguments are
-			// what went wrong, reported against the Union as written.
-			if (coveringNamespaces.size > 0) {
-				reportNoMatchingOverload(
-					node,
-					coveringNamespaces,
-					unionType,
-					scope,
-					typer,
-				)
-
-				return resolveFailedMethodInvocation()
-			}
-
-			// The near miss and the evidence come from the Namespaces over the
-			// whole Union, the likeliest meaning: `firstItem()::hasValu()`.
-			// Silent for a Method the Parser dropped, as in
-			// `reportUnknownMethod`.
-			if (memberDeclarationWasAbandoned(scope, node.member.content)) {
-				return resolveFailedMethodInvocation()
-			}
-
-			let coveringLookup = resolveMethodLookupNamespacesForReceiverType(
-				unionType,
-				node.namespaceSpecifier,
-				scope,
-			)
-			// What the reader holds is the whole Union, such as an Optional, so
-			// the evidence is read off it.
-			let held = heldValueEvidence(node, unionType, coveringLookup, scope)
-			let suggestion =
-				held === null ? closestMethodName(node, coveringLookup) : null
-
-			reportError(
-				`No Method named '${node.member.content}' for ${describeType(memberType)}`,
-				node.member.position,
-				{
-					code: "unknown-method",
-					labels: [
-						primary(
-							node.member.position,
-							`${describeType(memberType)} has no Method of this name`,
-						),
-						secondary(
-							node.base.position,
-							`this is ${withArticle(describeType(unionType))}`,
-						),
-					],
-					notes: [
-						...(held?.notes ?? []),
-						`Every member of the Union must provide '${node.member.content}' — the receiver's Type is only known at runtime.`,
-						...dividedUnionNotes(node, unionType, scope),
-					],
-					helps: [
-						...(held?.helps ?? []),
-						...(suggestion === null
-							? []
-							: [`Did you mean '${suggestion}'?`]),
-					],
-					...suggestionData(suggestion),
-				},
-			)
-
-			return resolveFailedMethodInvocation()
-		}
-
-		let resolvedMethods = []
-		// As in `resolveMethodInvocation`, each probe's recordings are held
-		// until this member's branch picks its Namespace.
-		let lastRecording: ContextualFunctionTypeRecording | undefined
-
-		for (let [namespaceName, namespaceType] of matchingNamespaces) {
-			let { result: resolvedMethod, recording } =
-				probeContextualFunctionTypes(() =>
-					resolveInvokedMethodInNamespace(
-						node,
-						namespaceType,
-						unionType,
-						scope,
-						typer,
-						memberType,
-					),
-				)
-
-			lastRecording = recording
-
-			if (resolvedMethod) {
-				resolvedMethods.push({
-					namespaceName,
-					namespaceType,
-					recording,
-					...resolvedMethod,
-				})
-			}
-		}
-
-		if (resolvedMethods.length > 1) {
-			// As in `resolveMethodInvocation`, an undecided member Type does
-			// not let the order pick its Namespace.
-			if (typeContainsUnknown(memberType)) {
-				commitContextualFunctionTypes(lastRecording)
-
-				reportUndecidedReceiverType(
-					node,
-					unionType,
-					memberType,
-					resolvedMethods.map((method) =>
-						candidateNamespaceName(
-							method.namespaceName,
-							method.namespaceType,
-						),
-					),
-				)
-
-				return resolveFailedMethodInvocation()
-			}
-
-			resolvedMethods = filterMostSpecificByTarget(
-				resolvedMethods,
-				(candidate) => candidate.namespaceType,
-			)
-		}
-
-		if (resolvedMethods.length === 0) {
-			commitContextualFunctionTypes(lastRecording)
-
-			// A covering Namespace's refusal is the one reported, against the
-			// receiver as written.
-			reportNoMatchingOverload(
-				node,
-				coveringNamespaces.size > 0
-					? coveringNamespaces
-					: matchingNamespaces,
-				unionType,
-				scope,
-				typer,
-				coveringNamespaces.size > 0 ? null : memberType,
-			)
-
-			return resolveFailedMethodInvocation()
-		}
-
-		if (resolvedMethods.length > 1) {
-			commitContextualFunctionTypes(lastRecording)
-
-			reportAmbiguousNamespace(
-				node,
-				resolvedMethods.map((method) => ({
-					key: method.namespaceName,
-					namespaceType: method.namespaceType,
-				})),
-				scope,
-				{ type: unionType, member: memberType, typer },
-			)
-
-			return resolveFailedMethodInvocation()
-		}
-
-		let resolvedMethod = resolvedMethods[0]
-
-		// Each branch commits its recording as it settles, so the shared
-		// Argument Nodes are typed by the last branch. Each branch keeps its
-		// own copy of the Arguments that read their position.
-		commitContextualFunctionTypes(resolvedMethod.recording)
-
-		// The shared Arguments decide unbound Type Parameters, so the first
-		// member reports them. A later one reports those its witnesses need.
-		reportUnboundGenerics(
-			unboundToReport(resolvedMethod, node, memberType === members[0]),
-			resolvedMethod.returnType,
-			node.position,
-			typer,
-			node.base,
-			node.arguments,
-		)
-
-		// The branch's selection Diagnostics, replayed now that its Namespace
-		// is settled. A failure every branch shares deduplicates.
-		for (let diagnostic of resolvedMethod.selectionDiagnostics) {
-			report(diagnostic)
-		}
-
-		dispatchCases.push({
+	combination: ArgumentCombination,
+): ArgumentTyper {
+	let members = new Map<parser.ExpressionNode, common.Type>(
+		combination.map(({ index, memberType }) => [
+			node.arguments[index]!.value,
 			memberType,
-			namespaceName: resolvedMethod.namespaceName,
-			// Read off the resolved Namespace, as the single-receiver path
-			// does. The name alone can not tell a Protocol's pseudo Namespace
-			// from a real one of the same name.
-			providedBy: resolvedMethod.namespaceType.providedBy,
-			overloadedMethodIndex: resolvedMethod.overloadedMethodIndex,
-			conformances: resolvedMethod.conformances,
-			takesWitnesses: takesWitnesses(resolvedMethod, node),
-			omittedParameterIndices: resolvedMethod.omittedParameterIndices,
-			contextualArguments: contextualArgumentsForBranch(
-				node,
-				scope,
-				resolvedMethod.recording,
-			),
-			// A branch resolving to a generic Choice's derived `is` or `isNot`
-			// widens as a direct call does.
-			derivedDescriptor:
-				resolvedMethod.namespaceName === derivedEquatableNamespaceName
-					? (derivedEquatableDescriptorFor(
-							memberType,
-							scope,
-							node.position,
-						) ?? undefined)
-					: undefined,
-		})
-		caseReturnTypes.push(resolvedMethod.returnType)
-	}
-
-	let catchAllCases = dispatchCases.filter((dispatchCase) =>
-		isRuntimeCatchAllType(dispatchCase.memberType),
+		]),
 	)
 
-	if (catchAllCases.length > 1) {
-		reportError(
-			`'${node.member.content}' can not be dispatched on this value`,
-			node.position,
-			{
-				code: "undispatchable-method",
-				labels: [
-					primary(
-						node.base.position,
-						`this is ${withArticle(describeType(unionType))}`,
-					),
-				],
-				notes: [
-					`${countOf(catchAllCases.length, "member Type")} of the Union are indistinguishable at runtime: ${catchAllCases
-						.map((dispatchCase) =>
-							describeType(dispatchCase.memberType),
-						)
-						.join(", ")}.`,
-				],
-				helps: undispatchableHelps(
-					catchAllCases.map(
-						(dispatchCase) => dispatchCase.memberType,
-					),
-					node.base.nodeType === "Identifier"
-						? node.base.content
-						: null,
-					(parameter) =>
-						describeProtocol(parameter.constraint, scope),
-				),
-			},
-		)
-
-		return resolveFailedMethodInvocation()
-	}
-
 	return {
-		namespace: placeholderNamespace(),
-		type: buildUnion(mergeUnionMembers(caseReturnTypes)),
-		overloadedMethodIndex: null,
-		conformances: [],
-		// Held per branch, since each resolves to a different Method.
-		omittedParameterIndices: [],
-		dispatch: orderDispatchCasesBySpecificity(dispatchCases),
+		...typer,
+		getType(value, expectedType, bindings, declaredType) {
+			let member = members.get(value)
+
+			if (member === undefined) {
+				return typer.getType(
+					value,
+					expectedType,
+					bindings,
+					declaredType,
+				)
+			}
+
+			// As the typer reads a value while the caller's proof is erased.
+			return erasingRefinementProof ? withoutRefinement(member) : member
+		},
 	}
 }
 
 // The Arguments a dispatch branch needs its own copy of: those that read their
 // position, enriched again under the branch's recording. See "Union receivers"
 // in DEVELOPMENT.md.
-function contextualArgumentsForBranch(
+export function contextualArgumentsForBranch(
 	node: parser.MethodInvocationNode,
 	scope: enricher.Scope,
 	recording: ContextualFunctionTypeRecording,
@@ -12867,69 +12624,6 @@ function contextualArgumentsForBranch(
 	}
 
 	return contextualArguments
-}
-
-// Whether `dispatchCase` must be tried before `other`. A runtime catch-all
-// accepts every value, so anything else outranks it.
-function dispatchCaseIsMoreSpecific(
-	dispatchCase: common.DispatchCase,
-	other: common.DispatchCase,
-): boolean {
-	let caseIsCatchAll = isRuntimeCatchAllType(dispatchCase.memberType)
-	let otherIsCatchAll = isRuntimeCatchAllType(other.memberType)
-
-	if (caseIsCatchAll !== otherIsCatchAll) {
-		return otherIsCatchAll
-	}
-
-	return (
-		matchesType(other.memberType, dispatchCase.memberType) &&
-		!matchesType(dispatchCase.memberType, other.memberType)
-	)
-}
-
-// Orders the branches so each stands after every branch strictly more specific
-// than it, since `dispatchMethod` takes the first open match. See "Union
-// receivers" in DEVELOPMENT.md.
-function orderDispatchCasesBySpecificity(
-	dispatchCases: Array<common.DispatchCase>,
-): Array<common.DispatchCase> {
-	let ordered: Array<common.DispatchCase> = []
-	let placed = new Set<common.DispatchCase>()
-
-	function place(dispatchCase: common.DispatchCase): void {
-		if (placed.has(dispatchCase)) {
-			return
-		}
-
-		// Marked before the recursion, so a cycle would terminate. None can
-		// arise, since it takes two Types each strictly more specific than the
-		// other.
-		placed.add(dispatchCase)
-
-		for (let other of dispatchCases) {
-			if (
-				other !== dispatchCase &&
-				dispatchCaseIsMoreSpecific(other, dispatchCase)
-			) {
-				place(other)
-			}
-		}
-
-		ordered.push(dispatchCase)
-	}
-
-	for (let dispatchCase of dispatchCases) {
-		place(dispatchCase)
-	}
-
-	return ordered
-}
-
-// `isValueOfType` is true for every value on these, so such a member is the
-// last branch, and two can not share one dispatched Union.
-function isRuntimeCatchAllType(type: common.Type): boolean {
-	return type.type === "GenericUse" || type.type === "Unknown"
 }
 
 // An Identifier callee names itself and a `Namespace.method` Lookup spells both
@@ -15191,7 +14885,7 @@ const contextualMemberPathTypes = new WeakMap<
 // What one probe of a candidate resolved for the Nodes that read their
 // position. Each is right only for the winner, so all are held and committed
 // together.
-type ContextualFunctionTypeRecording = {
+export type ContextualFunctionTypeRecording = {
 	functions: Map<
 		parser.FunctionDefinitionNode,
 		RecordedContextualFunctionType

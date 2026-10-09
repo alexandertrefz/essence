@@ -655,6 +655,8 @@ export function ambiguousCaseWording(
 export function erasedDispatchEvidence(
 	earlier: common.Type,
 	later: common.Type,
+	// What the branches are told apart by: the receiver, or an Argument.
+	what: string,
 	spell: Spelling = declaredSpelling,
 ): { note: string; help: string } {
 	if (
@@ -664,7 +666,7 @@ export function erasedDispatchEvidence(
 	) {
 		return {
 			note: `${spellType(earlier, spell)} and ${spellType(later, spell)} differ only in their Type Arguments, which do not survive to runtime.`,
-			help: `Write the receiver's Type as one application of '${spellChoiceName(earlier, spell)}'.`,
+			help: `Write the ${what}'s Type as one application of '${spellChoiceName(earlier, spell)}'.`,
 		}
 	}
 
@@ -672,6 +674,20 @@ export function erasedDispatchEvidence(
 		note: "A Function's Signature does not survive to be checked — a member Type naming a callback is only ever asked whether the value is callable, which makes two of them ask the same question.",
 		help: "Tell the two member Types apart by something that survives to runtime — a member whose Type is not a Function.",
 	}
+}
+
+// What a dispatch branch is for, as "the branch for …" names it: the
+// receiver's member, then each split Argument's, as in "Algebraic with
+// Integer".
+export function describeDispatchCase(
+	dispatchCase: common.DispatchCase,
+): string {
+	return [
+		...(dispatchCase.memberType === null ? [] : [dispatchCase.memberType]),
+		...dispatchCase.argumentMembers.map((member) => member.memberType),
+	]
+		.map((member) => describeType(member))
+		.join(" with ")
 }
 
 // A function Type as a Type Annotation spells it, `(_: Integer) -> Integer`,

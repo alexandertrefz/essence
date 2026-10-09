@@ -399,9 +399,10 @@ after it is not passed at all.
 
 Without the optimiser, a Method call on a Union-typed receiver goes through `$type.dispatchMethod`. It takes
 the receiver, the shared Arguments, and per member Type a descriptor, a Method and its Arguments. Then it asks
-`isValueOfType` of each descriptor until one accepts. The compiler knows every part of that, so
-`compile-union-dispatch` writes it out as a `dispatch-chain`. Each branch keeps only the test it turns on,
-which `residual.ts` works out.
+`isValueOfType` of each descriptor until one accepts. A call that splits a Union-typed Argument goes the same way,
+and a case lists a descriptor for each split Argument too. The compiler knows every part of that, so
+`compile-union-dispatch` writes it out as a `dispatch-chain`. Each branch keeps only the tests it turns on,
+which `residual.ts` works out, joined into one.
 
 The receiver and the shared Arguments are evaluated once, before any branch is tried, as they are for
 `dispatchMethod`. `temporaries` binds those that need a name, in evaluation order. `receiver` and `arguments`

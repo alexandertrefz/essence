@@ -1,0 +1,747 @@
+import { describe, expect, it } from "bun:test"
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+
+import { fixturePath } from "@essence-lang/fixtures"
+import type { common } from "@essence-lang/interfaces"
+
+import { containsErrors } from "../diagnostics/index"
+import { enrich } from "../enricher/index"
+import {
+	defaultOptimiserOptions,
+	optimise,
+	type OptimiserOptions,
+	unoptimisedOptions,
+} from "../optimiser/index"
+import { parse } from "../parser/index"
+import { printType } from "../printType"
+import { rewrite } from "../rewriter/index"
+import { simplify } from "../simplifier/index"
+import { validate } from "../validator/index"
+
+// A Union-typed Argument that no Overload takes whole dispatches by member, as
+// a Union-typed receiver does. See "Union Arguments" in
+// packages/compiler/src/enricher/DEVELOPMENT.md.
+
+// What the enricher and the validator report, in that order.
+function diagnosticsFor(source: string): Array<common.Diagnostic> {
+	let { program, diagnostics } = enrich(parse(source))
+
+	return [...diagnostics, ...validate(program)]
+}
+
+// The call the Program's last Constant is declared from. The Program must
+// compile clean.
+function lastInvocation(source: string): common.typed.MethodInvocationNode {
+	let { program, diagnostics } = enrich(parse(source))
+
+	expect(diagnostics).toEqual([])
+	expect(validate(program)).toEqual([])
+
+	let value = program.implementation.nodes
+		.filter((node) => node.nodeType === "ConstantDeclarationStatement")
+		.at(-1)?.value
+
+	if (value?.nodeType !== "MethodInvocation") {
+		throw new Error("The last Constant is not a Method Invocation.")
+	}
+
+	return value
+}
+
+// Each branch as the members it tests and the Overload it calls, such as
+// `Rational with 0: Integer -> Rational#1`. A receiver that is no Union is `-`.
+function branchesOf(invocation: common.typed.MethodInvocationNode) {
+	return (invocation.dispatch ?? []).map(
+		(branch) =>
+			`${branch.memberType === null ? "-" : printType(branch.memberType)}${branch.argumentMembers
+				.map(
+					(member) =>
+						` with ${member.index}: ${printType(member.memberType)}`,
+				)
+				.join(
+					"",
+				)} -> ${branch.namespaceName}#${branch.overloadedMethodIndex}`,
+	)
+}
+
+// The text a single-line Label covers.
+function underlinedText(source: string, label: common.DiagnosticLabel): string {
+	let position = label.position
+
+	return source
+		.split("\n")
+		[position.start.line - 1]!.slice(
+			position.start.column - 1,
+			position.end.column - 1,
+		)
+}
+
+// What the emitted Program writes. `Terminal.inspect` goes through
+// `console.log`, and `Terminal.print` through the stream, so both are caught
+// into one buffer, as `fixtureSweep.spec.ts` catches them.
+async function outputOf(
+	source: string,
+	options: OptimiserOptions,
+): Promise<Array<string>> {
+	let { program, diagnostics } = enrich(parse(source))
+
+	expect(containsErrors(diagnostics)).toBe(false)
+	expect(containsErrors(validate(program))).toBe(false)
+
+	let directory = mkdtempSync(join(tmpdir(), "essence-union-arguments-"))
+	let file = join(directory, "program.ts")
+
+	writeFileSync(file, rewrite(optimise(simplify(program), options), options))
+
+	let written = ""
+	let originalLog = console.log
+	let originalOut = process.stdout.write
+
+	console.log = (...args: Array<unknown>) => {
+		written += `${args.map((argument) => String(argument)).join(" ")}\n`
+	}
+
+	process.stdout.write = ((chunk: unknown) => {
+		written += String(chunk)
+
+		return true
+	}) as typeof process.stdout.write
+
+	try {
+		await import(file)
+	} finally {
+		console.log = originalLog
+		process.stdout.write = originalOut
+		rmSync(directory, { recursive: true, force: true })
+	}
+
+	return written.replace(/\n$/, "").split("\n")
+}
+
+// Each member of `Amount` has a `plus` for each member of an Argument, and
+// none for the Argument whole.
+const amounts = `type Amount = Integer | Rational
+
+	namespace IntegerPlus for Integer {
+		overload plus {
+			(_ other: Integer) -> String {
+				<- "integer plus integer"
+			}
+
+			(_ other: Rational) -> String {
+				<- "integer plus rational"
+			}
+		}
+	}
+
+	namespace RationalPlus for Rational {
+		overload plus {
+			(_ other: Integer) -> Boolean {
+				<- true
+			}
+
+			(_ other: Rational) -> Boolean {
+				<- false
+			}
+		}
+	}`
+
+describe("Union Arguments", () => {
+	describe("which calls dispatch", () => {
+		it("keeps the standard library's Scalar Namespace for a Scalar receiver and Argument", () => {
+			let invocation = lastInvocation(`implementation {
+				constant price: Scalar = 3
+				constant tip: Scalar = 1/2
+				constant total = price::add(tip)
+			}`)
+
+			expect(invocation.namespace.name).toBe("Scalar")
+			expect(invocation.dispatch).toBeNull()
+		})
+
+		it("keeps a Namespace covering the whole Union ahead of either dispatch", () => {
+			let invocation = lastInvocation(`implementation {
+				${amounts}
+
+				namespace AmountPlus for Amount {
+					plus(_ other: Amount) -> String {
+						<- "covering"
+					}
+				}
+
+				constant left: Amount = 1
+				constant right: Amount = 1/2
+				constant sum = left::plus(right)
+			}`)
+
+			expect(invocation.namespace.name).toBe("AmountPlus")
+			expect(invocation.dispatch).toBeNull()
+		})
+
+		it("splits an Argument for a receiver that is no Union", () => {
+			let invocation = lastInvocation(`implementation {
+				constant whole = 5
+				constant half: Scalar = 1/2
+				constant difference = whole::subtract(half)
+			}`)
+
+			expect(branchesOf(invocation)).toEqual([
+				"- with 0: Integer -> Integer#0",
+				"- with 0: Rational -> Integer#1",
+			])
+			expect(printType(invocation.type)).toBe("Integer | Rational")
+		})
+
+		it("splits it once for each member of a Union receiver", () => {
+			let invocation = lastInvocation(`implementation {
+				constant root: Number = 2::squareRoot()
+				constant half: Scalar = 1/2
+				constant difference = root::subtract(half)
+			}`)
+
+			expect(branchesOf(invocation)).toEqual([
+				"Integer with 0: Integer -> Integer#0",
+				"Integer with 0: Rational -> Integer#1",
+				"Rational with 0: Integer -> Rational#1",
+				"Rational with 0: Rational -> Rational#0",
+				"Algebraic with 0: Integer -> Algebraic#0",
+				"Algebraic with 0: Rational -> Algebraic#1",
+				"Transcendental with 0: Integer -> Transcendental#0",
+				"Transcendental with 0: Rational -> Transcendental#1",
+			])
+			expect(printType(invocation.type)).toBe(
+				"Integer | Rational | Algebraic | Transcendental",
+			)
+		})
+
+		// The Integer branch takes the Argument whole, so only the Rational
+		// branch splits it.
+		it("splits only for the receiver members that need it", () => {
+			let invocation = lastInvocation(`implementation {
+				type Amount = Integer | Rational
+
+				namespace IntegerPlus for Integer {
+					plus(_ other: Amount) -> String {
+						<- "whole"
+					}
+				}
+
+				namespace RationalPlus for Rational {
+					overload plus {
+						(_ other: Integer) -> Boolean {
+							<- true
+						}
+
+						(_ other: Rational) -> Boolean {
+							<- false
+						}
+					}
+				}
+
+				constant left: Amount = 1
+				constant right: Amount = 1/2
+				constant sum = left::plus(right)
+			}`)
+
+			expect(branchesOf(invocation)).toEqual([
+				"Integer -> IntegerPlus#null",
+				"Rational with 0: Integer -> RationalPlus#0",
+				"Rational with 0: Rational -> RationalPlus#1",
+			])
+			expect(printType(invocation.type)).toBe("String | Boolean")
+		})
+
+		it("splits a Choice Argument into its Cases", () => {
+			let invocation = lastInvocation(`implementation {
+				choice Shape {
+					Circle { radius: Integer },
+					Square { side: Integer },
+				}
+
+				choice Colour {
+					Red,
+					Green,
+				}
+
+				namespace Describe for String {
+					overload describe {
+						(_ shape: Shape) -> String {
+							<- "shape"
+						}
+
+						(_ colour: Colour) -> Integer {
+							<- 0
+						}
+					}
+				}
+
+				constant thing: Shape | Colour = Colour#Green
+				constant described = "a "::describe(thing)
+			}`)
+
+			expect(branchesOf(invocation)).toEqual([
+				"- with 0: Shape#Circle -> Describe#0",
+				"- with 0: Shape#Square -> Describe#0",
+				"- with 0: Colour#Red -> Describe#1",
+				"- with 0: Colour#Green -> Describe#1",
+			])
+			expect(printType(invocation.type)).toBe("String | Integer")
+		})
+
+		it("splits two Arguments into every pair of their members", () => {
+			let invocation = lastInvocation(`implementation {
+				namespace Combine for String {
+					overload combine {
+						(_ count: Integer, _ flag: String) -> String {
+							<- "integer and string"
+						}
+
+						(_ count: Integer, _ flag: Boolean) -> String {
+							<- "integer and boolean"
+						}
+
+						(_ count: Rational, _ flag: String) -> String {
+							<- "rational and string"
+						}
+
+						(_ count: Rational, _ flag: Boolean) -> String {
+							<- "rational and boolean"
+						}
+					}
+				}
+
+				constant count: Scalar = 1
+				constant flag: String | Boolean = true
+				constant combined = "x"::combine(count, flag)
+			}`)
+
+			expect(branchesOf(invocation)).toEqual([
+				"- with 0: Integer with 1: String -> Combine#0",
+				"- with 0: Integer with 1: Boolean -> Combine#1",
+				"- with 0: Rational with 1: String -> Combine#2",
+				"- with 0: Rational with 1: Boolean -> Combine#3",
+			])
+		})
+
+		// Records match openly at runtime, so the Record with more members is
+		// tested first, whichever order the Union names them in.
+		it("tests an Argument's more specific member first", () => {
+			let invocation = lastInvocation(`implementation {
+				type Mixed<Extra> = { width: Integer } | Boolean | Extra
+
+				namespace Shapes for String {
+					overload measure {
+						(_ shape: { width: Integer, height: Integer }) -> String {
+							<- "rectangle"
+						}
+
+						(_ shape: { width: Integer }) -> String {
+							<- "square"
+						}
+
+						(_ shape: Boolean) -> String {
+							<- "flag"
+						}
+					}
+				}
+
+				constant shape: Mixed<{ width: Integer, height: Integer }> = { width = 1, height = 2 }
+				constant measured = "x"::measure(shape)
+			}`)
+
+			expect(branchesOf(invocation)).toEqual([
+				"- with 0: { width: Integer, height: Integer } -> Shapes#0",
+				"- with 0: { width: Integer } -> Shapes#1",
+				"- with 0: Boolean -> Shapes#2",
+			])
+		})
+	})
+
+	describe("a refused combination", () => {
+		let source = `implementation {
+			constant root: Number = 2::squareRoot()
+			constant pi: Number = Number.Pi
+
+			Terminal.print(root::add(pi))
+		}`
+
+		// `Algebraic::add` has no entry for a Transcendental, and
+		// `Transcendental::add` none for an Algebraic.
+		it("names the pair no overload takes", () => {
+			let diagnostics = diagnosticsFor(source)
+
+			expect(diagnostics.map(({ code }) => code)).toEqual([
+				"no-matching-overload",
+			])
+			expect(diagnostics[0]!.message).toBe(
+				"No overload of 'add' accepts a Transcendental for Algebraic",
+			)
+		})
+
+		it("points at the Argument's member and at the receiver's", () => {
+			let [diagnostic] = diagnosticsFor(source)
+
+			expect(
+				diagnostic!.labels.map((label) => [
+					label.kind,
+					underlinedText(source, label),
+					label.message,
+				]),
+			).toEqual([
+				[
+					"primary",
+					"pi",
+					"this is a Number; no 'add' takes its Transcendental member here",
+				],
+				["secondary", "root", "when this Number is an Algebraic"],
+			])
+		})
+
+		it("says what the receiver's member takes and counts the other refusals", () => {
+			let [diagnostic] = diagnosticsFor(source)
+
+			expect(diagnostic!.notes).toEqual([
+				"'add' on an Algebraic takes an Integer, a Rational or an Algebraic.",
+				"1 other combination of members has no overload either: a Transcendental with an Algebraic.",
+			])
+			expect(diagnostic!.helps).toEqual([
+				"Match on 'pi' with a Case for each member Type, and call 'add' only in the Cases an overload takes.",
+			])
+		})
+
+		it("names the member alone for a receiver that is no Union", () => {
+			let refused = `implementation {
+				${amounts}
+
+				constant amount: Integer | Rational | String = "none"
+
+				Terminal.inspect(1::plus(amount))
+			}`
+			let [diagnostic] = diagnosticsFor(refused)
+
+			expect(diagnostic!.message).toBe(
+				"No overload of 'plus' accepts a String",
+			)
+			expect(diagnostic!.labels.map((label) => label.message)).toEqual([
+				"this is an Integer | Rational | String; no 'plus' takes its String member here",
+			])
+			expect(diagnostic!.notes).toEqual([
+				"'plus' takes an Integer or a Rational.",
+			])
+		})
+
+		// Splitting answers nothing, so what the call said about the whole
+		// Union stands.
+		it("keeps the call's own refusal where no member is taken", () => {
+			let [diagnostic, ...rest] = diagnosticsFor(`implementation {
+				constant flag: String | Boolean = true
+
+				Terminal.inspect(1::subtract(flag))
+			}`)
+
+			expect(rest).toEqual([])
+			expect(diagnostic!.message).toBe(
+				"No overload of 'subtract' accepts these Arguments",
+			)
+			expect(diagnostic!.labels[0]!.message).toBe(
+				"this is a String | Boolean",
+			)
+		})
+	})
+
+	describe("calls that can not be dispatched", () => {
+		// Four Numbers would be 4 × 4 × 4 × 4 combinations.
+		it("refuses more combinations than one call is dispatched over", () => {
+			let source = `implementation {
+				namespace Spread for Integer {
+					spread(_ a: Integer, _ b: Integer, _ c: Integer, _ d: Integer) -> Integer {
+						<- a
+					}
+				}
+
+				constant n: Number = 1
+
+				Terminal.inspect(1::spread(n, n, n, n))
+			}`
+			let diagnostics = diagnosticsFor(source)
+
+			expect(diagnostics.map(({ code }) => code)).toEqual([
+				"too-many-dispatch-cases",
+			])
+			expect(diagnostics[0]!.message).toBe(
+				"'spread' would be dispatched over 256 combinations of member Types",
+			)
+			expect(
+				diagnostics[0]!.labels.map((label) => label.message),
+			).toEqual([
+				"a call is dispatched over at most 64 combinations",
+				"this is a Number, with 4 members",
+				"this is a Number, with 4 members",
+				"this is a Number, with 4 members",
+				"this is a Number, with 4 members",
+			])
+		})
+
+		// Four Arguments of three members are 81 combinations, but no member
+		// of them is an Integer, so splitting could resolve none.
+		it("keeps the call's own refusal over the limit where no member fits", () => {
+			let source = `implementation {
+				namespace Spread for Integer {
+					spread(_ a: Integer, _ b: Integer, _ c: Integer, _ d: Integer) -> Integer {
+						<- a
+					}
+				}
+
+				constant v: String | Boolean | Rational = true
+
+				Terminal.inspect(1::spread(v, v, v, v))
+			}`
+			let diagnostics = diagnosticsFor(source)
+
+			expect(diagnostics.map(({ code }) => code)).toEqual([
+				"no-matching-overload",
+			])
+			expect(diagnostics[0]!.message).toBe(
+				"No overload of 'spread' accepts these Arguments",
+			)
+		})
+
+		// Two Arguments of eight members each are 8 × 8 combinations, the
+		// most one call is dispatched over.
+		it("dispatches as many combinations as the limit allows", () => {
+			let invocation = lastInvocation(`implementation {
+				choice Suit {
+					Hearts,
+					Spades,
+					Clubs,
+					Diamonds,
+				}
+
+				choice Rank {
+					Ace,
+					King,
+					Queen,
+					Jack,
+				}
+
+				namespace Deal for String {
+					overload deal {
+						(_ first: Suit, _ second: Suit) -> String {
+							<- "two suits"
+						}
+
+						(_ first: Suit, _ second: Rank) -> String {
+							<- "a suit and a rank"
+						}
+
+						(_ first: Rank, _ second: Suit) -> String {
+							<- "a rank and a suit"
+						}
+
+						(_ first: Rank, _ second: Rank) -> String {
+							<- "two ranks"
+						}
+					}
+				}
+
+				constant first: Suit | Rank = Suit#Hearts
+				constant second: Suit | Rank = Rank#Ace
+				constant dealt = "x"::deal(first, second)
+			}`)
+
+			expect(invocation.dispatch?.length).toBe(64)
+		})
+
+		it("refuses two members of an Argument that nothing tells apart at runtime", () => {
+			let source = `implementation {
+				type Pair<Left, Right> = { left: Left, right: Right }
+
+				namespace Pairs<infer Left, infer Right> for Pair<Left, Right> {
+					overload put {
+						(_ left: Left) -> String {
+							<- "left"
+						}
+
+						(_ right: Right) -> Integer {
+							<- 1
+						}
+					}
+				}
+
+				function either<infer First, infer Second>(_ pair: Pair<First, Second>, _ value: First | Second) -> String | Integer {
+					<- pair::put(value)
+				}
+			}`
+			let diagnostics = diagnosticsFor(source)
+
+			expect(diagnostics.map(({ code }) => code)).toEqual([
+				"undispatchable-method",
+			])
+			expect(diagnostics[0]!.message).toBe(
+				"'put' can not be dispatched on this Argument",
+			)
+			expect(underlinedText(source, diagnostics[0]!.labels[0]!)).toBe(
+				"value",
+			)
+			expect(diagnostics[0]!.notes).toEqual([
+				"2 member Types of the Union are indistinguishable at runtime: First, Second.",
+			])
+		})
+
+		it("warns where an empty List fits two members of an Argument", () => {
+			let source = `implementation {
+				namespace Opener for String {
+					overload open {
+						(_ items: List<Integer>) -> String {
+							<- "integers"
+						}
+
+						(_ items: List<String>) -> String {
+							<- "strings"
+						}
+					}
+				}
+
+				constant items: List<Integer> | List<String> = ["a"]
+
+				Terminal.inspect("x"::open(items))
+			}`
+			let diagnostics = diagnosticsFor(source)
+
+			expect(diagnostics.map(({ code }) => code)).toEqual([
+				"empty-list-overlap",
+			])
+			expect(
+				diagnostics[0]!.labels.map((label) => [
+					underlinedText(source, label),
+					label.message,
+				]),
+			).toEqual([
+				[
+					"open",
+					"an empty List fits List<Integer> too, and that branch is tried first",
+				],
+				["items", "this is a List<Integer> | List<String>"],
+			])
+		})
+	})
+
+	describe("the emitted Program", () => {
+		let fixture = readFileSync(fixturePath("UnionArguments.es"), "utf8")
+
+		it("answers each member's own Overload", async () => {
+			expect(await outputOf(fixture, defaultOptimiserOptions)).toEqual([
+				"9/2",
+				"2",
+				"3/2·√2",
+				"-1/2 + √2",
+				'[ "this is a shape", "this is a colour" ]',
+				"receiver",
+				"first",
+				"second",
+				"1/1",
+			])
+		})
+
+		// `compile-union-dispatch` writes the tests out, and without it the
+		// runtime's `dispatchMethod` searches the same cases.
+		it("answers the same with the Optimiser off", async () => {
+			expect(await outputOf(fixture, unoptimisedOptions)).toEqual(
+				await outputOf(fixture, defaultOptimiserOptions),
+			)
+		})
+
+		// The literal reads its Parameter's Type off each branch's Overload, so
+		// each branch is given a copy typed for its own member.
+		it("types a Function literal beside a split Argument once per branch", async () => {
+			let source = `implementation {
+				namespace Apply for String {
+					overload apply {
+						(_ count: Integer, _ shown: (_ n: Integer) -> String) -> String {
+							<- shown(count::add(1))
+						}
+
+						(_ count: Rational, _ shown: (_ n: Rational) -> String) -> String {
+							<- shown(count::multiply(with 2))
+						}
+					}
+				}
+
+				function applied(_ count: Scalar) -> String {
+					<- "x"::apply(count, (n) { <- n::toString() })
+				}
+
+				Terminal.inspect(applied(3))
+				Terminal.inspect(applied(2/5))
+			}`
+			let expected = ['"4"', '"4/5"']
+
+			expect(await outputOf(source, defaultOptimiserOptions)).toEqual(
+				expected,
+			)
+			expect(await outputOf(source, unoptimisedOptions)).toEqual(expected)
+		})
+
+		// The Argument's effect happens once, before the test that picks the
+		// branch reads it, and after the receiver's.
+		it("evaluates every Argument once and in order", async () => {
+			let source = `implementation {
+				function said(_ text: String) -> Scalar {
+					Terminal.print(text)
+
+					<- 1/2
+				}
+
+				function chosen(_ text: String) -> String | Boolean {
+					Terminal.print(text)
+
+					<- false
+				}
+
+				function root(_ text: String) -> Number {
+					Terminal.print(text)
+
+					<- 2::squareRoot()
+				}
+
+				namespace Combine for Integer {
+					overload combine {
+						(_ count: Integer, _ flag: String) -> String {
+							<- "integer and string"
+						}
+
+						(_ count: Integer, _ flag: Boolean) -> String {
+							<- "integer and boolean"
+						}
+
+						(_ count: Rational, _ flag: String) -> String {
+							<- "rational and string"
+						}
+
+						(_ count: Rational, _ flag: Boolean) -> String {
+							<- "rational and boolean"
+						}
+					}
+				}
+
+				Terminal.inspect(root("receiver")::subtract(said("argument")))
+				Terminal.inspect(1::combine(said("first"), chosen("second")))
+			}`
+			let expected = [
+				"receiver",
+				"argument",
+				"-1/2 + √2",
+				"first",
+				"second",
+				'"rational and boolean"',
+			]
+
+			expect(await outputOf(source, defaultOptimiserOptions)).toEqual(
+				expected,
+			)
+			expect(await outputOf(source, unoptimisedOptions)).toEqual(expected)
+		})
+	})
+})

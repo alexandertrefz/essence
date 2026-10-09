@@ -1,0 +1,619 @@
+import type { common, enricher, parser } from "@essence-lang/interfaces"
+
+import {
+	collectDiagnostics,
+	primary,
+	report,
+	reportError,
+	secondary,
+} from "../diagnostics/index"
+import { countOf, describeType, withArticle } from "../helpers/describe"
+import {
+	flattenUnionMembers,
+	typeContainsError,
+	typeContainsUnknown,
+} from "../helpers/types"
+import { reportAmbiguousNamespace } from "./ambiguousNamespaces"
+import { discardingLiteralReports, needsContext } from "./contextualParameters"
+import { branchNamespaces } from "./dispatchReceivers"
+import {
+	type ArgumentTyper,
+	candidateNamespaceName,
+	joinedWithAnd,
+	probeContextualFunctionTypes,
+	reportUndecidedReceiverType,
+	typerSplittingArguments,
+} from "./enrichers"
+import { partitionInstanceMethodNamespaces } from "./resolvers"
+import {
+	type ResolvedBranch,
+	resolvedBranches,
+	type SettledCase,
+	settledCase,
+} from "./unionDispatch"
+
+// A call dispatching over more combinations of member Types than this is
+// refused. The emitted code carries one branch per combination at the call.
+// See "Union Arguments" in DEVELOPMENT.md.
+const maxDispatchCases = 64
+
+// One Union-typed Argument a call splits by member.
+export type SplitArgument = {
+	index: number
+	unionType: common.UnionType
+	members: Array<common.Type>
+}
+
+// One member of each split Argument, in the order they are written.
+export type ArgumentCombination = common.DispatchCase["argumentMembers"]
+
+// One combination no overload takes, with the receiver's member it was tried
+// for, or null for a receiver that is no Union.
+type RefusedCombination = {
+	member: common.Type | null
+	combination: ArgumentCombination
+}
+
+// The Arguments a call splits by member: each whose Type, as the typer gives
+// it, is a Union without an Error in it. Where one splits, every Argument the
+// typer types once is read here, outside the combinations' probes, so its
+// reports are never held with theirs.
+export function splitArgumentsOf(
+	node: parser.MethodInvocationNode,
+	typer: ArgumentTyper,
+): Array<SplitArgument> {
+	let split: Array<SplitArgument> = []
+
+	for (let [index, argument] of node.arguments.entries()) {
+		let value = argument.value
+
+		// A Case construction and a member path read their Type off the
+		// Parameter, so they have no member of their own. A Function literal
+		// is no Union.
+		if (
+			value.nodeType === "CaseValue" ||
+			value.nodeType === "MemberPath" ||
+			value.nodeType === "FunctionValue"
+		) {
+			continue
+		}
+
+		let type = typer.enrichedArgumentValue(value).type
+
+		if (type.type === "UnionType" && !typeContainsError(type)) {
+			split.push({
+				index,
+				unionType: type,
+				members: flattenUnionMembers(type),
+			})
+		}
+	}
+
+	// An annotated literal is typed once too. A call that does not split
+	// reads it later, as a refused call's Argument.
+	if (split.length > 0) {
+		for (let { value } of node.arguments) {
+			if (
+				value.nodeType === "FunctionValue" &&
+				!needsContext(value.value)
+			) {
+				typer.enrichedArgumentValue(value)
+			}
+		}
+	}
+
+	return split
+}
+
+// Every combination of the split Arguments' members, the first Argument's
+// member changing slowest.
+function argumentCombinations(
+	split: Array<SplitArgument>,
+): Array<ArgumentCombination> {
+	let combinations: Array<ArgumentCombination> = [[]]
+
+	for (let argument of split) {
+		combinations = combinations.flatMap((combination) =>
+			argument.members.map((memberType) => [
+				...combination,
+				{ index: argument.index, memberType },
+			]),
+		)
+	}
+
+	return combinations
+}
+
+// The receiver's members times each split Argument's.
+function dispatchCaseCount(
+	receiverMembers: number,
+	split: Array<SplitArgument>,
+): number {
+	return split.reduce(
+		(count, argument) => count * argument.members.length,
+		receiverMembers,
+	)
+}
+
+// The receiver a call's Union-typed Arguments are split for. It is a receiver
+// that is no Union, or one member of a Union receiver.
+type SplitReceiver = {
+	// The receiver as written, which every candidate is matched against.
+	baseType: common.Type
+	// The Union receiver and the member this branch is for. Both are null for
+	// a receiver that is no Union.
+	union: common.UnionType | null
+	member: common.Type | null
+	// The first branch reports every unbound Type Parameter.
+	first: boolean
+	// The Union receiver's members after this one, which a refusal counts.
+	later: Array<common.Type>
+}
+
+// What splitting a call's Union-typed Arguments made of it. With `none`, the
+// caller's own refusal stands: no Argument splits, or no combination resolves.
+// `refused` has been reported.
+type ArgumentDispatch =
+	| { kind: "none" }
+	| { kind: "refused" }
+	| { kind: "resolved"; cases: Array<SettledCase> }
+
+// One combination's probe, held until the call commits to every combination
+// or to none.
+type CombinationProbe = {
+	combination: ArgumentCombination
+	typer: ArgumentTyper
+	resolvedMethods: Array<ResolvedBranch>
+	diagnostics: Array<common.Diagnostic>
+}
+
+// Resolves the call once per combination of its Union-typed Arguments'
+// members. The receiver has one member Type, and no candidate takes the
+// Arguments for it whole. See "Union Arguments" in DEVELOPMENT.md.
+export function resolveArgumentDispatch(
+	node: parser.MethodInvocationNode,
+	receiver: SplitReceiver,
+	namespaces: Map<string, common.NamespaceType>,
+	scope: enricher.Scope,
+	typer: ArgumentTyper,
+	split: Array<SplitArgument>,
+): ArgumentDispatch {
+	if (split.length === 0) {
+		return { kind: "none" }
+	}
+
+	let count = dispatchCaseCount(
+		receiver.union === null
+			? 1
+			: flattenUnionMembers(receiver.union).length,
+		split,
+	)
+
+	if (count > maxDispatchCases) {
+		// A call no combination could resolve is refused for its Arguments,
+		// not for their count.
+		if (
+			!eachArgumentFits(node, receiver, namespaces, scope, typer, split)
+		) {
+			return { kind: "none" }
+		}
+
+		reportTooManyDispatchCases(node, receiver.union, split, count)
+
+		return { kind: "refused" }
+	}
+
+	// Every combination is probed before any commits, since one that no
+	// candidate takes refuses the call.
+	let probes = argumentCombinations(split).map((combination) =>
+		probeCombination(node, receiver, namespaces, scope, typer, combination),
+	)
+
+	// Splitting answers nothing, so the call's refusal of the whole Union is
+	// the one to read.
+	if (probes.every((probe) => probe.resolvedMethods.length === 0)) {
+		return { kind: "none" }
+	}
+
+	let unsettled = probes.find((probe) => probe.resolvedMethods.length !== 1)
+
+	if (unsettled === undefined) {
+		return {
+			kind: "resolved",
+			cases: probes.map((probe, index) => {
+				// What the probe reported, now that its combination stands.
+				for (let diagnostic of probe.diagnostics) {
+					report(diagnostic)
+				}
+
+				return settledCase(
+					node,
+					scope,
+					probe.typer,
+					probe.resolvedMethods[0]!,
+					{
+						memberType: receiver.member,
+						argumentMembers: probe.combination,
+						receiverType: receiver.member ?? receiver.baseType,
+						first: receiver.first && index === 0,
+					},
+				)
+			}),
+		}
+	}
+
+	if (unsettled.resolvedMethods.length > 1) {
+		reportUnsettledCombination(node, receiver, unsettled, scope)
+
+		return { kind: "refused" }
+	}
+
+	reportRefusedCombination(
+		node,
+		receiver,
+		split,
+		unsettled.combination,
+		probes
+			.filter((probe) => probe.resolvedMethods.length > 0)
+			.map((probe) => probe.combination),
+		[
+			...probes
+				.filter(
+					(probe) =>
+						probe !== unsettled &&
+						probe.resolvedMethods.length === 0,
+				)
+				.map((probe) => ({
+					member: receiver.member,
+					combination: probe.combination,
+				})),
+			...receiver.later.flatMap((member) =>
+				refusedCombinationsFor(
+					node,
+					receiver,
+					member,
+					scope,
+					typer,
+					split,
+				),
+			),
+		],
+	)
+
+	return { kind: "refused" }
+}
+
+// One combination resolved under a typer reading each split Argument as its
+// member there. What the probe reports is held with it.
+function probeCombination(
+	node: parser.MethodInvocationNode,
+	receiver: SplitReceiver,
+	namespaces: Map<string, common.NamespaceType>,
+	scope: enricher.Scope,
+	typer: ArgumentTyper,
+	combination: ArgumentCombination,
+): CombinationProbe {
+	let combinationTyper = typerSplittingArguments(node, typer, combination)
+	let { result: resolvedMethods, diagnostics } = collectDiagnostics(() =>
+		resolvedBranches(node, receiver, namespaces, scope, combinationTyper),
+	)
+
+	return {
+		combination,
+		typer: combinationTyper,
+		resolvedMethods,
+		diagnostics,
+	}
+}
+
+// The combinations a later member of the Union receiver refuses, asked
+// silently, so that a refusal can count them. A member that takes the
+// Arguments whole refuses none.
+function refusedCombinationsFor(
+	node: parser.MethodInvocationNode,
+	receiver: SplitReceiver,
+	member: common.Type,
+	scope: enricher.Scope,
+	typer: ArgumentTyper,
+	split: Array<SplitArgument>,
+): Array<RefusedCombination> {
+	let { instanceNamespaces } = partitionInstanceMethodNamespaces(
+		node.member.content,
+		branchNamespaces(node, member, scope),
+	)
+
+	// A member without the Method is refused for that, not for an overload.
+	if (instanceNamespaces.size === 0) {
+		return []
+	}
+
+	let refuses = (combinationTyper: ArgumentTyper) =>
+		resolvedBranches(
+			node,
+			{ baseType: receiver.baseType, member },
+			instanceNamespaces,
+			scope,
+			combinationTyper,
+		).length === 0
+
+	let refused = silently(() =>
+		refuses(typer)
+			? argumentCombinations(split).filter((combination) =>
+					refuses(typerSplittingArguments(node, typer, combination)),
+				)
+			: [],
+	)
+
+	return refused.map((combination) => ({ member, combination }))
+}
+
+// Whether each split Argument has a member some candidate takes, with every
+// other split Argument read as an Error, which every Parameter takes. Without
+// one, no combination resolves. It asks one probe per member rather than one
+// per combination.
+function eachArgumentFits(
+	node: parser.MethodInvocationNode,
+	receiver: SplitReceiver,
+	namespaces: Map<string, common.NamespaceType>,
+	scope: enricher.Scope,
+	typer: ArgumentTyper,
+	split: Array<SplitArgument>,
+): boolean {
+	let anything: common.Type = { type: "Error" }
+
+	// The Errors stand in for other Arguments only here, so the call keeps no
+	// Error Argument from them.
+	return typer.probeErrorArguments(() =>
+		silently(() =>
+			split.every((argument) =>
+				argument.members.some((memberType) => {
+					let combination = split.map((other) => ({
+						index: other.index,
+						memberType: other === argument ? memberType : anything,
+					}))
+
+					return (
+						resolvedBranches(
+							node,
+							receiver,
+							namespaces,
+							scope,
+							typerSplittingArguments(node, typer, combination),
+						).length > 0
+					)
+				}),
+			),
+		),
+	).result
+}
+
+// Runs probes whose recordings, Diagnostics and literal reports are all
+// dropped.
+function silently<Result>(probe: () => Result): Result {
+	return probeContextualFunctionTypes(() =>
+		collectDiagnostics(() => discardingLiteralReports(probe)),
+	).result.result
+}
+
+// A combination more Namespaces than one answer, refused as a call with those
+// member Types would be.
+function reportUnsettledCombination(
+	node: parser.MethodInvocationNode,
+	receiver: SplitReceiver,
+	probe: CombinationProbe,
+	scope: enricher.Scope,
+): void {
+	if (typeContainsUnknown(receiver.member ?? receiver.baseType)) {
+		reportUndecidedReceiverType(
+			node,
+			receiver.baseType,
+			receiver.member,
+			probe.resolvedMethods.map((method) =>
+				candidateNamespaceName(
+					method.namespaceName,
+					method.namespaceType,
+				),
+			),
+		)
+
+		return
+	}
+
+	reportAmbiguousNamespace(
+		node,
+		probe.resolvedMethods.map((method) => ({
+			key: method.namespaceName,
+			namespaceType: method.namespaceType,
+		})),
+		scope,
+		receiver.union === null || receiver.member === null
+			? null
+			: {
+					type: receiver.union,
+					member: receiver.member,
+					typer: probe.typer,
+				},
+	)
+}
+
+function reportTooManyDispatchCases(
+	node: parser.MethodInvocationNode,
+	receiverUnion: common.UnionType | null,
+	split: Array<SplitArgument>,
+	count: number,
+): void {
+	let methodName = node.member.content
+
+	reportError(
+		`'${methodName}' would be dispatched over ${count} combinations of member Types`,
+		node.position,
+		{
+			code: "too-many-dispatch-cases",
+			labels: [
+				primary(
+					node.member.position,
+					`a call is dispatched over at most ${maxDispatchCases} combinations`,
+				),
+				...(receiverUnion === null
+					? []
+					: [
+							secondary(
+								node.base.position,
+								`this is ${withArticle(describeType(receiverUnion))}, with ${countOf(flattenUnionMembers(receiverUnion).length, "member")}`,
+							),
+						]),
+				...split.map((argument) =>
+					secondary(
+						argumentPosition(node, argument.index),
+						`this is ${withArticle(describeType(argument.unionType))}, with ${countOf(argument.members.length, "member")}`,
+					),
+				),
+			],
+			notes: [
+				"No overload takes these Arguments as they are, so the call would be resolved once for each combination of the Union-typed values' members.",
+			],
+			helps: [
+				"Match on one of the Union-typed values first, so that each Case makes a call over fewer combinations.",
+			],
+		},
+	)
+}
+
+// The first combination no overload takes, where others resolve. See "Union
+// Arguments" in DEVELOPMENT.md.
+function reportRefusedCombination(
+	node: parser.MethodInvocationNode,
+	receiver: { union: common.UnionType | null; member: common.Type | null },
+	split: Array<SplitArgument>,
+	refused: ArgumentCombination,
+	// The combinations that do resolve for this receiver member.
+	resolving: Array<ArgumentCombination>,
+	// Every other combination of the call that no overload takes.
+	others: Array<RefusedCombination>,
+): void {
+	let methodName = node.member.content
+	let [lead, ...rest] = refused
+	let unionAt = (index: number) =>
+		describeType(
+			split.find((argument) => argument.index === index)!.unionType,
+		)
+	let receiverClause =
+		receiver.member === null
+			? ""
+			: ` on ${withArticle(describeType(receiver.member))}`
+
+	reportError(
+		`No overload of '${methodName}' accepts ${describeArguments(refused)}${receiver.member === null ? "" : ` for ${describeType(receiver.member)}`}`,
+		node.position,
+		{
+			code: "no-matching-overload",
+			labels: [
+				primary(
+					argumentPosition(node, lead.index),
+					`this is ${withArticle(unionAt(lead.index))}; no '${methodName}' takes its ${describeType(lead.memberType)} member here`,
+				),
+				...rest.map((argument) =>
+					secondary(
+						argumentPosition(node, argument.index),
+						`when this ${unionAt(argument.index)} is ${withArticle(describeType(argument.memberType))}`,
+					),
+				),
+				...(receiver.union === null || receiver.member === null
+					? []
+					: [
+							secondary(
+								node.base.position,
+								`when this ${describeType(receiver.union)} is ${withArticle(describeType(receiver.member))}`,
+							),
+						]),
+			],
+			notes: [
+				`'${methodName}'${receiverClause} takes ${listedWithOr(resolving.map(describeArguments), "combination")}.`,
+				...(others.length === 0
+					? []
+					: [
+							`${countOf(others.length, "other combination")} of members ${others.length === 1 ? "has" : "have"} no overload either: ${listedWithAnd(
+								others.map((other) =>
+									describeRefusedCombination(
+										other,
+										receiver.union,
+									),
+								),
+								"more",
+							)}.`,
+						]),
+			],
+			helps: [
+				`Match on ${argumentName(node, lead.index)} with a Case for each member Type, and call '${methodName}' only in the Cases an overload takes.`,
+			],
+		},
+	)
+}
+
+// "an Integer" for one split Argument, or "(Integer, String)" for several, in
+// the order they are written.
+function describeArguments(combination: ArgumentCombination): string {
+	let [only, ...rest] = combination
+
+	return rest.length === 0
+		? withArticle(describeType(only.memberType))
+		: `(${combination.map((argument) => describeType(argument.memberType)).join(", ")})`
+}
+
+// A refused combination of another receiver member names that member first.
+function describeRefusedCombination(
+	refused: RefusedCombination,
+	receiverUnion: common.UnionType | null,
+): string {
+	let described = describeArguments(refused.combination)
+
+	return receiverUnion === null || refused.member === null
+		? described
+		: `${withArticle(describeType(refused.member))} with ${described}`
+}
+
+// At most this many are listed in a Note, then the rest are counted.
+const listedCombinations = 6
+
+function listedWithOr(described: Array<string>, noun: string): string {
+	let listed = described.slice(0, listedCombinations)
+	let unlisted = described.length - listed.length
+
+	if (unlisted > 0) {
+		listed.push(`${countOf(unlisted, `other ${noun}`)}`)
+	}
+
+	if (listed.length < 2) {
+		return listed.join("")
+	}
+
+	return `${listed.slice(0, -1).join(", ")} or ${listed[listed.length - 1]}`
+}
+
+function listedWithAnd(described: Array<string>, rest: string): string {
+	let listed = described.slice(0, listedCombinations)
+	let unlisted = described.length - listed.length
+
+	return unlisted > 0
+		? `${listed.join(", ")} and ${unlisted} ${rest}`
+		: joinedWithAnd(listed)
+}
+
+function argumentPosition(
+	node: parser.MethodInvocationNode,
+	index: number,
+): common.Position {
+	return node.arguments[index]!.value.position
+}
+
+// A name the reader wrote is named. Anything else is "the Argument".
+function argumentName(
+	node: parser.MethodInvocationNode,
+	index: number,
+): string {
+	let value = node.arguments[index]!.value
+
+	return value.nodeType === "Identifier"
+		? `'${value.content}'`
+		: "the Argument"
+}

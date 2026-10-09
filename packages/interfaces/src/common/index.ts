@@ -373,6 +373,7 @@ export type DiagnosticCode =
 	| "not-a-namespace"
 	| "picked-requirement"
 	| "undispatchable-method"
+	| "too-many-dispatch-cases"
 	| "untyped-namespace-method"
 	| "static-method-on-value"
 	| "native-property-without-type"
@@ -979,10 +980,17 @@ export type ExposedMethod = {
 	conformance: Conformance
 }
 
-// One branch of a Method call on a Union-typed receiver. The receiver's Type
-// picks the branch at run time, and each branch is resolved at compile time.
+// One branch of a Method call on a Union-typed receiver or with Union-typed
+// Arguments. The Types the values have pick the branch at run time, and each
+// branch is resolved at compile time.
 export type DispatchCase = {
-	memberType: Type
+	// The receiver's member this branch is for. Null where the receiver is no
+	// Union, so only the Arguments pick the branch and the receiver is not
+	// tested.
+	memberType: Type | null
+	// The member of each Union-typed Argument this branch is for, by Argument
+	// index. Empty where the receiver alone picks the branch.
+	argumentMembers: Array<{ index: number; memberType: Type }>
 	namespaceName: string
 	overloadedMethodIndex: number | null
 	conformances: Array<Conformance>

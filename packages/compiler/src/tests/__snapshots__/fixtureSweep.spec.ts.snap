@@ -549,3 +549,15 @@ refused finished
 accepted finished
 Value("accepted")"
 `;
+
+exports[`Fixture Sweep UnionArguments.es should print what it printed before 1`] = `
+"9/2
+2
+3/2·√2
+-1/2 + √2
+[ "this is a shape", "this is a colour" ]
+receiver
+first
+second
+1/1"
+`;

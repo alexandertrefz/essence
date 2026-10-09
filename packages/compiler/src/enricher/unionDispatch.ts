@@ -1,12 +1,63 @@
 import type { common, enricher, parser } from "@essence-lang/interfaces"
 
-import { describeType } from "../helpers/describe"
-import { flattenUnionMembers } from "../helpers/types"
-import { answersFor } from "./dispatchReceivers"
-import { type ArgumentTyper, joinedWithAnd } from "./enrichers"
+import { primary, report, reportError, secondary } from "../diagnostics/index"
+import {
+	countOf,
+	describeType,
+	undispatchableHelps,
+	withArticle,
+} from "../helpers/describe"
+import {
+	buildUnion,
+	filterMostSpecificByTarget,
+	flattenUnionMembers,
+	matchesType,
+	mergeUnionMembers,
+	typeContainsUnknown,
+} from "../helpers/types"
+import { reportAmbiguousNamespace } from "./ambiguousNamespaces"
+import {
+	resolveArgumentDispatch,
+	type SplitArgument,
+	splitArgumentsOf,
+} from "./argumentDispatch"
+import {
+	answersFor,
+	branchNamespaces,
+	takesWitnesses,
+	unboundToReport,
+} from "./dispatchReceivers"
+import {
+	type ArgumentTyper,
+	candidateNamespaceName,
+	closestMethodName,
+	commitContextualFunctionTypes,
+	contextualArgumentsForBranch,
+	type ContextualFunctionTypeRecording,
+	heldValueEvidence,
+	joinedWithAnd,
+	placeholderNamespace,
+	probeContextualFunctionTypes,
+	reportNoMatchingOverload,
+	reportUnboundGenerics,
+	reportUndecidedReceiverType,
+	resolveFailedMethodInvocation,
+	type ResolvedMethodInvocation,
+	resolveInvokedMethodInNamespace,
+} from "./enrichers"
 import { otherApplicationNotes } from "./otherApplications"
 import { compilesWithoutPick } from "./protocolPicks"
+import {
+	derivedEquatableDescriptorFor,
+	derivedEquatableNamespaceName,
+	describeProtocol,
+	partitionInstanceMethodNamespaces,
+	resolveMethodLookupNamespacesForReceiverType,
+} from "./resolvers"
+import { memberDeclarationWasAbandoned } from "./scope"
 import { reportEmptyLookup } from "./specifiers"
+import { suggestionData } from "./spelling"
+import { reportStaticMethodOnValue } from "./staticMethods"
 
 // Which members of the Union answer the name and which do not, so the reader
 // sees how far off the call is. Said where both lists have a member. Then the
@@ -61,4 +112,658 @@ export function reportNarrowedUnionMember(
 		],
 		memberType,
 	)
+}
+
+// Per-member dispatch for a Union receiver: the Method resolves for each
+// member, and the Type is the Union of the branches' return Types. A member no
+// candidate takes the Arguments for may dispatch on its Union-typed Arguments'
+// members too. More specific members come first, so an open Record member does
+// not swallow the others at runtime.
+export function resolveUnionMethodDispatch(
+	node: parser.MethodInvocationNode,
+	unionType: common.UnionType,
+	scope: enricher.Scope,
+	typer: ArgumentTyper,
+	// The Namespaces covering the whole Union that declare the Method, when
+	// dispatch is a second chance after their Overloads refused. With them, a
+	// failure reports the receiver as written rather than one member.
+	coveringNamespaces: Map<string, common.NamespaceType> = new Map(),
+): ResolvedMethodInvocation {
+	let members = flattenUnionMembers(unionType)
+	let settledCases: Array<SettledCase> = []
+	// Read once, by the first member no candidate takes the Arguments for, so
+	// every branch tests the same members.
+	let split: Array<SplitArgument> | undefined
+
+	for (let memberType of members) {
+		let { instanceNamespaces: matchingNamespaces, staticNamespaces } =
+			partitionInstanceMethodNamespaces(
+				node.member.content,
+				branchNamespaces(node, memberType, scope),
+			)
+
+		if (matchingNamespaces.size === 0) {
+			// As for a plain receiver: the member's Method exists but is
+			// static.
+			if (staticNamespaces.size > 0) {
+				reportStaticMethodOnValue(
+					node,
+					unionType,
+					memberType,
+					staticNamespaces,
+					scope,
+				)
+
+				return resolveFailedMethodInvocation()
+			}
+
+			// A specifier narrowed this member's lookup, not its Methods.
+			if (node.namespaceSpecifier !== null) {
+				reportNarrowedUnionMember(
+					node,
+					unionType,
+					memberType,
+					scope,
+					typer,
+				)
+
+				return resolveFailedMethodInvocation()
+			}
+
+			// A covering Namespace declares the Method, so the Arguments are
+			// what went wrong, reported against the Union as written.
+			if (coveringNamespaces.size > 0) {
+				reportNoMatchingOverload(
+					node,
+					coveringNamespaces,
+					unionType,
+					scope,
+					typer,
+				)
+
+				return resolveFailedMethodInvocation()
+			}
+
+			// The near miss and the evidence come from the Namespaces over the
+			// whole Union, the likeliest meaning: `firstItem()::hasValu()`.
+			// Silent for a Method the Parser dropped, as in
+			// `reportUnknownMethod`.
+			if (memberDeclarationWasAbandoned(scope, node.member.content)) {
+				return resolveFailedMethodInvocation()
+			}
+
+			let coveringLookup = resolveMethodLookupNamespacesForReceiverType(
+				unionType,
+				node.namespaceSpecifier,
+				scope,
+			)
+			// What the reader holds is the whole Union, such as an Optional, so
+			// the evidence is read off it.
+			let held = heldValueEvidence(node, unionType, coveringLookup, scope)
+			let suggestion =
+				held === null ? closestMethodName(node, coveringLookup) : null
+
+			reportError(
+				`No Method named '${node.member.content}' for ${describeType(memberType)}`,
+				node.member.position,
+				{
+					code: "unknown-method",
+					labels: [
+						primary(
+							node.member.position,
+							`${describeType(memberType)} has no Method of this name`,
+						),
+						secondary(
+							node.base.position,
+							`this is ${withArticle(describeType(unionType))}`,
+						),
+					],
+					notes: [
+						...(held?.notes ?? []),
+						`Every member of the Union must provide '${node.member.content}' — the receiver's Type is only known at runtime.`,
+						...dividedUnionNotes(node, unionType, scope),
+					],
+					helps: [
+						...(held?.helps ?? []),
+						...(suggestion === null
+							? []
+							: [`Did you mean '${suggestion}'?`]),
+					],
+					...suggestionData(suggestion),
+				},
+			)
+
+			return resolveFailedMethodInvocation()
+		}
+
+		let resolvedMethods = []
+		// As in `resolveMethodInvocation`, each probe's recordings are held
+		// until this member's branch picks its Namespace.
+		let lastRecording: ContextualFunctionTypeRecording | undefined
+
+		for (let [namespaceName, namespaceType] of matchingNamespaces) {
+			let { result: resolvedMethod, recording } =
+				probeContextualFunctionTypes(() =>
+					resolveInvokedMethodInNamespace(
+						node,
+						namespaceType,
+						unionType,
+						scope,
+						typer,
+						memberType,
+					),
+				)
+
+			lastRecording = recording
+
+			if (resolvedMethod) {
+				resolvedMethods.push({
+					namespaceName,
+					namespaceType,
+					recording,
+					...resolvedMethod,
+				})
+			}
+		}
+
+		if (resolvedMethods.length > 1) {
+			// As in `resolveMethodInvocation`, an undecided member Type does
+			// not let the order pick its Namespace.
+			if (typeContainsUnknown(memberType)) {
+				commitContextualFunctionTypes(lastRecording)
+
+				reportUndecidedReceiverType(
+					node,
+					unionType,
+					memberType,
+					resolvedMethods.map((method) =>
+						candidateNamespaceName(
+							method.namespaceName,
+							method.namespaceType,
+						),
+					),
+				)
+
+				return resolveFailedMethodInvocation()
+			}
+
+			resolvedMethods = filterMostSpecificByTarget(
+				resolvedMethods,
+				(candidate) => candidate.namespaceType,
+			)
+		}
+
+		if (resolvedMethods.length === 0) {
+			// No candidate takes a Union-typed Argument whole, so this member
+			// may dispatch on the Arguments' members too.
+			split ??= splitArgumentsOf(node, typer)
+
+			let dispatched = resolveArgumentDispatch(
+				node,
+				{
+					baseType: unionType,
+					union: unionType,
+					member: memberType,
+					first: memberType === members[0],
+					later: members.slice(members.indexOf(memberType) + 1),
+				},
+				matchingNamespaces,
+				scope,
+				typer,
+				split,
+			)
+
+			if (dispatched.kind === "resolved") {
+				settledCases.push(...dispatched.cases)
+
+				continue
+			}
+
+			commitContextualFunctionTypes(lastRecording)
+
+			if (dispatched.kind === "refused") {
+				return resolveFailedMethodInvocation()
+			}
+
+			// A covering Namespace's refusal is the one reported, against the
+			// receiver as written.
+			reportNoMatchingOverload(
+				node,
+				coveringNamespaces.size > 0
+					? coveringNamespaces
+					: matchingNamespaces,
+				unionType,
+				scope,
+				typer,
+				coveringNamespaces.size > 0 ? null : memberType,
+			)
+
+			return resolveFailedMethodInvocation()
+		}
+
+		if (resolvedMethods.length > 1) {
+			commitContextualFunctionTypes(lastRecording)
+
+			reportAmbiguousNamespace(
+				node,
+				resolvedMethods.map((method) => ({
+					key: method.namespaceName,
+					namespaceType: method.namespaceType,
+				})),
+				scope,
+				{ type: unionType, member: memberType, typer },
+			)
+
+			return resolveFailedMethodInvocation()
+		}
+
+		settledCases.push(
+			settledCase(node, scope, typer, resolvedMethods[0], {
+				memberType,
+				argumentMembers: [],
+				receiverType: memberType,
+				first: memberType === members[0],
+			}),
+		)
+	}
+
+	return dispatchedInvocation(
+		node,
+		settledCases,
+		unionType,
+		split ?? [],
+		scope,
+	)
+}
+
+// One resolved branch of a dispatch, with what it answers.
+export type SettledCase = {
+	dispatchCase: common.DispatchCase
+	returnType: common.Type
+}
+
+// A Namespace a branch's probe resolved the Method in, with the recording the
+// probe made.
+export type ResolvedBranch = NonNullable<
+	ReturnType<typeof resolveInvokedMethodInNamespace>
+> & {
+	namespaceName: string
+	namespaceType: common.NamespaceType
+	recording: ContextualFunctionTypeRecording
+}
+
+// The Namespaces among `namespaces` that resolve the Method for one receiver
+// member, the most specific kept. `member` is null for a receiver that is no
+// Union. Each probe's recording is kept with its Namespace, for the caller to
+// commit.
+export function resolvedBranches(
+	node: parser.MethodInvocationNode,
+	receiver: { baseType: common.Type; member: common.Type | null },
+	namespaces: Map<string, common.NamespaceType>,
+	scope: enricher.Scope,
+	typer: ArgumentTyper,
+): Array<ResolvedBranch> {
+	let resolvedMethods: Array<ResolvedBranch> = []
+
+	for (let [namespaceName, namespaceType] of namespaces) {
+		let { result: resolvedMethod, recording } =
+			probeContextualFunctionTypes(() =>
+				resolveInvokedMethodInNamespace(
+					node,
+					namespaceType,
+					receiver.baseType,
+					scope,
+					typer,
+					receiver.member,
+				),
+			)
+
+		if (resolvedMethod) {
+			resolvedMethods.push({
+				namespaceName,
+				namespaceType,
+				recording,
+				...resolvedMethod,
+			})
+		}
+	}
+
+	// As in `resolveMethodInvocation`, an undecided receiver does not let the
+	// order pick its Namespace.
+	if (
+		resolvedMethods.length > 1 &&
+		!typeContainsUnknown(receiver.member ?? receiver.baseType)
+	) {
+		return filterMostSpecificByTarget(
+			resolvedMethods,
+			(candidate) => candidate.namespaceType,
+		)
+	}
+
+	return resolvedMethods
+}
+
+// Commits one resolved branch and builds its case. Each branch commits its
+// recording as it settles, so the shared Argument Nodes are typed by the last
+// branch. Each keeps its own copy of the Arguments that read their position.
+// See "Union receivers" in DEVELOPMENT.md.
+export function settledCase(
+	node: parser.MethodInvocationNode,
+	scope: enricher.Scope,
+	typer: ArgumentTyper,
+	resolvedMethod: ResolvedBranch,
+	branch: {
+		memberType: common.Type | null
+		argumentMembers: common.DispatchCase["argumentMembers"]
+		// What the branch's Method takes as its receiver, which a derived
+		// `is` reads its descriptor off.
+		receiverType: common.Type
+		first: boolean
+	},
+): SettledCase {
+	commitContextualFunctionTypes(resolvedMethod.recording)
+
+	// The shared Arguments decide unbound Type Parameters, so the first branch
+	// reports them. A later one reports those its witnesses need.
+	reportUnboundGenerics(
+		unboundToReport(resolvedMethod, node, branch.first),
+		resolvedMethod.returnType,
+		node.position,
+		typer,
+		node.base,
+		node.arguments,
+	)
+
+	// The branch's selection Diagnostics, replayed now that its Namespace is
+	// settled. A failure every branch shares deduplicates.
+	for (let diagnostic of resolvedMethod.selectionDiagnostics) {
+		report(diagnostic)
+	}
+
+	return {
+		dispatchCase: {
+			memberType: branch.memberType,
+			argumentMembers: branch.argumentMembers,
+			namespaceName: resolvedMethod.namespaceName,
+			// Read off the resolved Namespace, as the single-receiver path
+			// does. The name alone can not tell a Protocol's pseudo Namespace
+			// from a real one of the same name.
+			providedBy: resolvedMethod.namespaceType.providedBy,
+			overloadedMethodIndex: resolvedMethod.overloadedMethodIndex,
+			conformances: resolvedMethod.conformances,
+			takesWitnesses: takesWitnesses(resolvedMethod, node),
+			omittedParameterIndices: resolvedMethod.omittedParameterIndices,
+			contextualArguments: contextualArgumentsForBranch(
+				node,
+				scope,
+				resolvedMethod.recording,
+			),
+			// A branch resolving to a generic Choice's derived `is` or `isNot`
+			// widens as a direct call does.
+			derivedDescriptor:
+				resolvedMethod.namespaceName === derivedEquatableNamespaceName
+					? (derivedEquatableDescriptorFor(
+							branch.receiverType,
+							scope,
+							node.position,
+						) ?? undefined)
+					: undefined,
+		},
+		returnType: resolvedMethod.returnType,
+	}
+}
+
+// What a dispatched call answers: the Union of its branches' return Types. It
+// is refused where one Union holds two members nothing tells apart at run
+// time.
+export function dispatchedInvocation(
+	node: parser.MethodInvocationNode,
+	settledCases: Array<SettledCase>,
+	receiverUnion: common.UnionType | null,
+	split: Array<SplitArgument>,
+	scope: enricher.Scope,
+): ResolvedMethodInvocation {
+	let dispatchCases = settledCases.map((settled) => settled.dispatchCase)
+
+	if (
+		refusesIndistinguishableMembers(
+			node,
+			dispatchCases,
+			receiverUnion,
+			split,
+			scope,
+		)
+	) {
+		return resolveFailedMethodInvocation()
+	}
+
+	return {
+		namespace: placeholderNamespace(),
+		type: buildUnion(
+			mergeUnionMembers(
+				settledCases.map((settled) => settled.returnType),
+			),
+		),
+		overloadedMethodIndex: null,
+		conformances: [],
+		// Held per branch, since each resolves to a different Method.
+		omittedParameterIndices: [],
+		dispatch: orderDispatchCasesBySpecificity(dispatchCases),
+	}
+}
+
+// `isValueOfType` accepts every value for a runtime catch-all, so each Union a
+// dispatch tests, the receiver's or a split Argument's, may hold one at most.
+function refusesIndistinguishableMembers(
+	node: parser.MethodInvocationNode,
+	dispatchCases: Array<common.DispatchCase>,
+	receiverUnion: common.UnionType | null,
+	split: Array<SplitArgument>,
+	scope: enricher.Scope,
+): boolean {
+	let receiverCatchAlls = distinctCatchAlls(
+		dispatchCases.map((dispatchCase) => dispatchCase.memberType),
+	)
+
+	if (receiverUnion !== null && receiverCatchAlls.length > 1) {
+		reportUndispatchable(
+			node,
+			node.base,
+			receiverUnion,
+			receiverCatchAlls,
+			scope,
+		)
+
+		return true
+	}
+
+	for (let argument of split) {
+		let catchAlls = distinctCatchAlls(
+			dispatchCases.flatMap((dispatchCase) =>
+				dispatchCase.argumentMembers
+					.filter((member) => member.index === argument.index)
+					.map((member) => member.memberType),
+			),
+		)
+
+		if (catchAlls.length > 1) {
+			reportUndispatchable(
+				node,
+				node.arguments[argument.index]!.value,
+				argument.unionType,
+				catchAlls,
+				scope,
+			)
+
+			return true
+		}
+	}
+
+	return false
+}
+
+// The catch-all members among a Union's, each once, though the branches of
+// several combinations test one.
+function distinctCatchAlls(
+	members: Array<common.Type | null>,
+): Array<common.Type> {
+	let distinct: Array<common.Type> = []
+
+	for (let member of members) {
+		if (
+			member !== null &&
+			isRuntimeCatchAllType(member) &&
+			!distinct.includes(member)
+		) {
+			distinct.push(member)
+		}
+	}
+
+	return distinct
+}
+
+// Labelled on the value whose Union holds the catch-alls: the receiver, or a
+// split Argument.
+function reportUndispatchable(
+	node: parser.MethodInvocationNode,
+	value: parser.ExpressionNode,
+	unionType: common.UnionType,
+	catchAlls: Array<common.Type>,
+	scope: enricher.Scope,
+): void {
+	reportError(
+		value === node.base
+			? `'${node.member.content}' can not be dispatched on this value`
+			: `'${node.member.content}' can not be dispatched on this Argument`,
+		node.position,
+		{
+			code: "undispatchable-method",
+			labels: [
+				primary(
+					value.position,
+					`this is ${withArticle(describeType(unionType))}`,
+				),
+			],
+			notes: [
+				`${countOf(catchAlls.length, "member Type")} of the Union are indistinguishable at runtime: ${catchAlls
+					.map((member) => describeType(member))
+					.join(", ")}.`,
+			],
+			// An Argument's Union is often written elsewhere, so the Help asks
+			// for the value rather than for a Parameter to retype.
+			helps:
+				value === node.base
+					? undispatchableHelps(
+							catchAlls,
+							value.nodeType === "Identifier"
+								? value.content
+								: null,
+							(parameter) =>
+								describeProtocol(parameter.constraint, scope),
+						)
+					: [
+							`Pass '${node.member.content}' a value of one member Type, since Types erase before a Match runs, and a Match is the only thing that narrows.`,
+						],
+		},
+	)
+}
+
+// Whether `dispatchCase` must be tried before `other`. The receiver's member
+// decides first, since the branches of one member cover every member of each
+// split Argument. Within one receiver member, each Argument's member must be
+// at least as specific and one strictly. See "Union Arguments" in
+// DEVELOPMENT.md.
+function dispatchCaseIsMoreSpecific(
+	dispatchCase: common.DispatchCase,
+	other: common.DispatchCase,
+): boolean {
+	// The branches of one member share its Type object.
+	if (dispatchCase.memberType !== other.memberType) {
+		return memberIsMoreSpecific(dispatchCase.memberType, other.memberType)
+	}
+
+	let strictly = false
+
+	for (let { index, memberType } of dispatchCase.argumentMembers) {
+		let otherMember =
+			other.argumentMembers.find((member) => member.index === index)
+				?.memberType ?? null
+
+		if (memberType === otherMember) {
+			continue
+		}
+
+		if (!memberIsMoreSpecific(memberType, otherMember)) {
+			return false
+		}
+
+		strictly = true
+	}
+
+	return strictly
+}
+
+// Whether a member is tested before another. A runtime catch-all accepts every
+// value, so anything else outranks it. Null, a place a branch does not test,
+// accepts every value too.
+function memberIsMoreSpecific(
+	member: common.Type | null,
+	other: common.Type | null,
+): boolean {
+	if (member === null || other === null) {
+		return member !== null
+	}
+
+	let memberIsCatchAll = isRuntimeCatchAllType(member)
+	let otherIsCatchAll = isRuntimeCatchAllType(other)
+
+	if (memberIsCatchAll !== otherIsCatchAll) {
+		return otherIsCatchAll
+	}
+
+	return matchesType(other, member) && !matchesType(member, other)
+}
+
+// Orders the branches so each stands after every branch strictly more specific
+// than it, since `dispatchMethod` takes the first open match. See "Union
+// receivers" in DEVELOPMENT.md.
+function orderDispatchCasesBySpecificity(
+	dispatchCases: Array<common.DispatchCase>,
+): Array<common.DispatchCase> {
+	let ordered: Array<common.DispatchCase> = []
+	let placed = new Set<common.DispatchCase>()
+
+	function place(dispatchCase: common.DispatchCase): void {
+		if (placed.has(dispatchCase)) {
+			return
+		}
+
+		// Marked before the recursion, so a cycle would terminate. None can
+		// arise, since it takes two Types each strictly more specific than the
+		// other.
+		placed.add(dispatchCase)
+
+		for (let other of dispatchCases) {
+			if (
+				other !== dispatchCase &&
+				dispatchCaseIsMoreSpecific(other, dispatchCase)
+			) {
+				place(other)
+			}
+		}
+
+		ordered.push(dispatchCase)
+	}
+
+	for (let dispatchCase of dispatchCases) {
+		place(dispatchCase)
+	}
+
+	return ordered
+}
+
+// `isValueOfType` is true for every value on these, so such a member is the
+// last branch, and two can not share one dispatched Union.
+function isRuntimeCatchAllType(type: common.Type): boolean {
+	return type.type === "GenericUse" || type.type === "Unknown"
 }

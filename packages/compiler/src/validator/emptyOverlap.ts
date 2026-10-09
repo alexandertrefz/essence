@@ -2,7 +2,7 @@ import type { common } from "@essence-lang/interfaces"
 
 import { primary, reportWarning, secondary } from "../diagnostics/index"
 import { describeType, withArticle } from "../helpers/describe"
-import type { emptyCrossover } from "./runtimeOverlap"
+import type { DispatchSite, emptyCrossover } from "./runtimeOverlap"
 
 type MatchHandler = common.typed.MatchNode["handlers"][number]
 
@@ -56,6 +56,7 @@ export function reportEmptyContainerOverlap(
 // off it.
 export function reportDispatchEmptyContainerOverlap(
 	node: common.typed.MethodInvocationNode,
+	site: DispatchSite,
 	earlierType: common.Type,
 	laterType: common.Type,
 	{ kind, path }: Crossover,
@@ -76,8 +77,8 @@ export function reportDispatchEmptyContainerOverlap(
 						: `${withArticle(describeType(laterType))} with an empty ${kind} in '${path.join(".")}' fits ${describeType(earlierType)} too, and that branch is tried first`,
 				),
 				secondary(
-					node.base.position,
-					`this is ${withArticle(describeType(node.base.type))}`,
+					site.position,
+					`this is ${withArticle(describeType(site.type))}`,
 				),
 			],
 			notes: [

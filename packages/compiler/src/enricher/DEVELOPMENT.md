@@ -872,7 +872,8 @@ it. Any other Argument is typed once for every candidate. It reads no position, 
 ### The no-matching-overload report
 
 `overloadRefusalReport` builds every `no-matching-overload` report, whether the call is a `::` call, one member of
-a Union receiver's dispatch, or a `Namespace.method(…)` call. What each candidate refused is not recorded while
+a Union receiver's dispatch, or a `Namespace.method(…)` call. The one exception names a combination of Union
+Arguments' members; see "Union Arguments". What each candidate refused is not recorded while
 candidates are probed, since a call that resolves also probes candidates that fail. `refusedCandidates` matches
 every candidate once more for the report. Each match stops at its first refusal, where that candidate's probe
 stopped, so every Argument it asks about answers from the typer's cache. An unannotated Function literal is read
@@ -912,10 +913,10 @@ it.
 
 A `::` call on a Union receiver first looks for a Namespace covering the whole Union, such as `Ordering`, which
 takes precedence. Where none resolves the Method, or the covering Namespaces' Overloads refuse the Arguments,
-`resolveUnionMethodDispatch` resolves the Method once per member. The call is valid only when every member resolves
-unambiguously, and its Type is the Union of the branches' return Types. With a covering Namespace in hand, a
-failure reports the Arguments against the receiver as written. Naming one member, such as `Optional#Value`, would
-name a Case the author never wrote.
+`resolveUnionMethodDispatch` in `unionDispatch.ts` resolves the Method once per member. The call is valid only when
+every member resolves unambiguously, and its Type is the Union of the branches' return Types. With a covering
+Namespace in hand, a failure reports the Arguments against the receiver as written. Naming one member, such as
+`Optional#Value`, would name a Case the author never wrote.
 
 Each branch commits its own recordings as it settles. The Invocation's shared Argument Nodes end up typed by the
 last branch. An Argument that reads its position, an unannotated Function literal or a member path, also gets a copy
@@ -948,6 +949,77 @@ only the pairs its algorithm reaches. `orderDispatchCasesBySpecificity` places e
 strictly more specific than it, walking in declaration order to keep the rest stable. A Type Parameter or Unknown
 member matches every value at runtime (`isRuntimeCatchAllType`), so it goes last, and two of them make the call
 `undispatchable-method`.
+
+### Union Arguments
+
+A Union-typed Argument that no Overload takes whole dispatches by member, as a Union-typed receiver does. Splitting
+is tried where a receiver of one member Type finds no candidate: a receiver that is no Union, in
+`resolveMethodInvocation`, or one branch of `resolveUnionMethodDispatch`. So a Namespace covering the whole receiver
+comes first, then the receiver's members, then the Arguments' members. Every call that resolved without splitting
+resolves the same way. In `number::subtract(half)` with `half: Scalar`, no `Integer::subtract` takes a `Scalar`, so the
+Integer branch splits the Argument into an Integer and a Rational. Each other branch of the Number does the same.
+
+`splitArgumentsOf` in `argumentDispatch.ts` splits every Argument whose Type, as the typer gives it, is a Union
+without an Error. It reads the members with `flattenUnionMembers`, as a Union receiver does, so a Choice splits into
+its Cases. A Type Parameter, Unknown or Error Argument is no Union. A Case construction and a member path take their
+Type from the Parameter, and a Function literal is no Union, so none of them splits. Where an Argument splits, every
+Argument the typer types once is read there, before any combination is probed. A combination's probe may be dropped,
+and an Argument's first reading is where it reports, so a reading held with the probe could be lost.
+
+`resolveArgumentDispatch` resolves the call once per combination of the split Arguments' members, the first
+Argument's member changing slowest. `typerSplittingArguments` answers each split Argument's member, and every other
+Argument as the call's typer does. A combination is resolved as a receiver member's branch is (`resolvedBranches`),
+so Namespace selection, Overload selection, specificity, witnesses and omitted Parameters all come from the existing
+paths. Every combination is probed, its Diagnostics collected, before any is committed:
+
+- Where every combination resolves, each settles as a branch does (`settledCase`), and its probe's Diagnostics are
+  reported. The call's Type is the Union of the combinations' return Types, merged as the receiver's branches' are.
+- Where none resolves, splitting answered nothing. The call's own refusal of the whole Union stands, so
+  `1::subtract(flag)` with a `String | Boolean` is refused for the `String | Boolean`.
+- Where some resolve, the call is refused once, as `no-matching-overload` (`reportRefusedCombination`). The first
+  combination no Overload takes is named, in the order the combinations are probed in, the receiver's members first.
+  The primary label is on the first split Argument and names its member. A secondary label names the receiver's
+  member where the receiver is a Union, and each other split Argument's. One Note says which combinations the
+  receiver's member does take. Another counts the call's other refused combinations, the later receiver members'
+  among them, asked silently (`refusedCombinationsFor`). The Help asks for a `match` on the Argument.
+- A combination that several Namespaces answer is refused as a call with those member Types would be:
+  `ambiguous-namespace`, or `undecided-receiver-type` for a receiver with an undecided slot.
+
+A call that would dispatch over more than `maxDispatchCases` combinations, 64, is `too-many-dispatch-cases`. The count
+is the receiver's members, one for a receiver that is no Union, times each split Argument's. It is asked before any
+combination is probed, since each is a full probe of the Overloads, and the emitted code carries one branch per
+combination at the call. A call over the limit may hold a wrong Argument rather than too many members. So
+`eachArgumentFits` first asks whether each split Argument has a member some candidate takes, with the other split
+Arguments read as an Error, which every Parameter takes. That is one probe per member. Where an Argument has none, no
+combination could resolve, and the call's own refusal of the whole Union stands.
+
+A branch lists the member of each split Argument it is for in `argumentMembers`. A receiver that is no Union is not
+tested, so its branches carry a null `memberType`. A test of the receiver's own Type would pass every value, but
+`isValueOfType` would still walk a List's items to say so. The emitted forms read the null as no receiver test; see
+"Union Method dispatch" in `packages/runtime/DEVELOPMENT.md` and "compile-union-dispatch" in
+`packages/compiler/src/optimiser/DEVELOPMENT.md`.
+
+The order generalises `orderDispatchCasesBySpecificity` (`dispatchCaseIsMoreSpecific`). The receiver's member decides
+first, as it does at runtime: the branches of one receiver member take every member of each Argument between them.
+Among the branches of one receiver member, a branch comes first where each Argument's member is at least as specific
+and one is strictly more. That is the componentwise order, and it places the most specific match first, since every
+combination has a branch. A receiver member that takes the Arguments whole has one branch, which tests no Argument.
+Each Union a dispatch tests may hold one runtime catch-all at most, the receiver's or a split Argument's. Two in one
+Argument make the call `undispatchable-method`, labelled on that Argument.
+
+The validator compares two branches at the one place they are told apart by: the receiver, or one Argument
+(`tellingPlace` in `packages/compiler/src/validator/dispatchOverlap.ts`). It reports there what it reports for a
+receiver's branches. Two branches apart in several places are met through the pairs apart in one, since each place's
+members are tried for every member of the others.
+
+A payload-free Case matches a Parameter of any application of its Choice, since matching reads payloads alone. So the
+member `Box<String>#Empty` reaches an Overload taking a `Box<Integer>` that is written first, as a value narrowed to
+`Box<String>#Empty` by a `match` does. Both `#Empty` members then reach one Overload, and their branches make one
+call.
+
+Static Methods and free Functions do not split their Arguments. A `Namespace.method(…)` call or a call of a Function
+with a Union-typed Argument no Overload takes is refused as before. Splitting there is a follow-up: those calls take
+no receiver, and `resolveFunctionInvocation` builds no `dispatch`.
 
 ### Two nesting levels
 

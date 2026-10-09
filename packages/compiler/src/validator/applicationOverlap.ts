@@ -14,6 +14,7 @@ import {
 	acceptsAllAtRuntime,
 	type ApplicationCrossing,
 	crossingApplication,
+	type DispatchSite,
 	ITEM_STEPS,
 	type NestedCrossing,
 	nestedCrossing,
@@ -95,6 +96,7 @@ export function reportApplicationOverlap(
 // Match to write, so its Help asks for one application.
 export function reportDispatchApplicationOverlap(
 	node: common.typed.MethodInvocationNode,
+	site: DispatchSite,
 	branches: { earlier: common.Type; later: common.Type },
 	{ path, crossings }: NestedCrossing,
 	memberTypes: Array<common.Type>,
@@ -118,18 +120,18 @@ export function reportDispatchApplicationOverlap(
 					`some ${member} values fit ${spellType(branches.earlier, spell)} too, and that branch is tried first`,
 				),
 				secondary(
-					node.base.position,
-					`this is ${withArticle(describeType(node.base.type))}`,
+					site.position,
+					`this is ${withArticle(describeType(site.type))}`,
 				),
 			],
 			notes: [
-				"A branch is picked by the receiver's Type at runtime, and the first one that fits wins.",
+				`A branch is picked by the ${site.noun}'s Type at runtime, and the first one that fits wins.`,
 				crossingNote(crossing, false, spell),
 			],
 			helps: [
 				matchers === null
-					? oneApplicationHelp(crossing, "receiver", spell)
-					: `Match the receiver: write ${quoted(matchers)} first, then a Case for each application that calls the Method.`,
+					? oneApplicationHelp(crossing, site.noun, spell)
+					: `Match the ${site.noun}: write ${quoted(matchers)} first, then a Case for each application that calls the Method.`,
 			],
 		},
 	)

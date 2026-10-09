@@ -239,6 +239,33 @@ Error: No Method named 'hasCharacters' for Integer
 
 </div>
 
+A union can be an argument too. When no overload takes the union whole, the call is resolved once for each of its members. At run time, the member the value holds picks the overload:
+
+```essence
+implementation {
+	namespace Keys for String {
+		overload described {
+			(_ count: Integer) -> String {
+				<- @::append(" counted")
+			}
+
+			(_ name: String) -> String {
+				<- @::append(" named")
+			}
+		}
+	}
+
+	function label(_ key: Integer | String) -> String {
+		<- "key"::described(key)
+	}
+
+	Terminal.print(label(3)) § key counted
+	Terminal.print(label("id")) § key named
+}
+```
+
+The receiver is resolved first. A namespace that covers a union receiver whole answers for it. Otherwise each member of the receiver is tried, and only where none of its overloads takes the argument whole is each member of the argument tried with it. Where some of those pairs have no overload, the call is [`no-matching-overload`](/docs/reference/diagnostics#no-matching-overload), and the error names the first such pair. One call is resolved for at most 64 combinations of members. More is [`too-many-dispatch-cases`](/docs/reference/diagnostics#too-many-dispatch-cases), and a `match` on one of the values first keeps each call smaller.
+
 Reading a member with `.` is never allowed on a union, even a member that every shape has. A union of two record types is not a record, so this is [`type-without-members`](/docs/reference/diagnostics#type-without-members):
 
 <div class="error-output">

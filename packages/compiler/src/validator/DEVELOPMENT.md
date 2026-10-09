@@ -327,23 +327,31 @@ crosses with them. No Case can be written for such a List, and a `hasItems()` Gu
 asks for one application of the Choice, and the Match goes with it. A Guard on the earlier Case still claims
 nothing, so a guarded `case List<Box<Integer>>` is not blamed.
 
-Method dispatch over a Union receiver picks branches the same way, so `validateDispatchCases` reports the same
-conflicts between dispatch branches. A branch every value of which another takes is `erased-case-conflict`, since it
-never runs. A crossing inside a member is reported there too. No Case can be written for it, and a Match that bound
-the member would have to rebuild the receiver in every arm, so the Help asks for the receiver's Type as one
-application. A partial overlap is erasure, `erased-case-conflict` as for a whole branch, where a refinement in the
-earlier branch's check would turn the later Type away at the slot where the two overlap, since the check sees only
-the base (`refinedOverlap`). A refinement both sides share, or one only the later side has, turns nothing away. Two
-refinements of an Integer are compared as ranges less the values `isNot` excludes, where every conjunct is one of
-the Integer Namespace's comparisons with one whole, unlabelled bound. So `isLessThan(5)` inside `isLessThan(10)`
-turns nothing away, while `isNot(5)` turns away all of `is(5)`. A comparison another Namespace answers may mean
-anything, so it decides nothing. Where no range decides, the overlap stays `dispatch-overlap`, worded with only what
-is known. A Matcher can not test a member Type that holds a refinement, so there the Help asks for a value of one
-member Type. Any other partial overlap between two branches is `dispatch-overlap`. A value of both member Types runs
-the branch ordered first, in an order nobody wrote, so the Help asks for a Match whose Cases state the order. Two
-branches that emit the same call are not compared at all (`sameBranchCode`): one Method that takes no witness, with
-no Function literal typed for its branch and no derived comparison. Whichever of them a value takes, the same code
-runs, as for `items::hasItems()` on a `List<Integer> | List<String>`.
+Method dispatch over a Union receiver picks branches the same way, so `validateDispatchCases`, in
+`dispatchOverlap.ts`, reports the same conflicts between dispatch branches. A branch every value of which another
+takes is `erased-case-conflict`, since it never runs. A crossing inside a member is reported there too. No Case can
+be written for it, and a Match that bound the member would have to rebuild the receiver in every arm, so the Help
+asks for the receiver's Type as one application. A partial overlap is erasure, `erased-case-conflict` as for a whole
+branch, where a refinement in the earlier branch's check would turn the later Type away at the slot where the two
+overlap, since the check sees only the base (`refinedOverlap`). A refinement both sides share, or one only the later
+side has, turns nothing away. Two refinements of an Integer are compared as ranges less the values `isNot` excludes,
+where every conjunct is one of the Integer Namespace's comparisons with one whole, unlabelled bound. So
+`isLessThan(5)` inside `isLessThan(10)` turns nothing away, while `isNot(5)` turns away all of `is(5)`. A comparison
+another Namespace answers may mean anything, so it decides nothing. Where no range decides, the overlap stays
+`dispatch-overlap`, worded with only what is known. A Matcher can not test a member Type that holds a refinement, so
+there the Help asks for a value of one member Type. Any other partial overlap between two branches is
+`dispatch-overlap`. A value of both member Types runs the branch ordered first, in an order nobody wrote, so the
+Help asks for a Match whose Cases state the order. Two branches that emit the same call are not compared at all
+(`sameBranchCode`): one Method that takes no witness, with no Function literal typed for its branch and no derived
+comparison. Whichever of them a value takes, the same code runs, as for `items::hasItems()` on a `List<Integer> |
+List<String>`.
+
+A call that splits a Union-typed Argument picks its branches by that Argument's members too; see "Union Arguments" in
+`packages/compiler/src/enricher/DEVELOPMENT.md`. Two branches are compared at the one place they are told apart by,
+the receiver or one Argument, with every other place the same member or untested (`tellingPlace`). The reports are
+the receiver's, with the secondary label, the Note and the Help naming that Argument instead (`DispatchSite`). Two
+branches apart in several places are not compared. Each place's members are tried for every member of the others, so
+each pair of one place's members meets in two branches apart there alone.
 
 ## Literal Matches
 

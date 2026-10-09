@@ -148,6 +148,21 @@ implementation {
 
 [`Number.parse(_:defaultingTo:)`](/docs/library/number#parse) reads a number from text and returns a `Scalar`, or the fallback when the text is not a number. `"42"` is written as an integer, so the value is the `Integer` `42` and the first case matches. In a case, `@` is the matched value.
 
+Arithmetic needs no `match`. A call on a union runs the method of the member the value holds. A union argument is resolved the same way when no overload takes it whole: the call is tried with each of its members, and with each member of the receiver.
+
+```essence
+implementation {
+	constant root: Number = 2::squareRoot()
+	constant half: Scalar = 1/2
+
+	Terminal.print(root::multiply(with half)) § 1/2·√2
+	Terminal.print(half::add(root)) § 1/2 + √2
+	Terminal.print(5::subtract(half)) § 9/2
+}
+```
+
+A pair of kinds the tower has no exact answer for is refused. An `Algebraic` plus a `Transcendental` has no overload, so with `root` and `pi` both declared as `Number`, `root::add(pi)` is [`no-matching-overload`](/docs/reference/diagnostics#no-matching-overload), and the report names that pair.
+
 ## Division that can fail
 
 ```essence

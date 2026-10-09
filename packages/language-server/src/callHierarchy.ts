@@ -503,9 +503,9 @@ function visitSites(node: TypedNode, walk: SiteWalk): void {
 			// The receiver first, so a chain reports its calls in written order.
 			visitSites(node.base, walk)
 
-			// A call on a Union receiver dispatches per member Type, and its `namespace`
-			// is a placeholder, so it is skipped. So is a receiver not yet resolved,
-			// whose `namespace.name` is empty.
+			// A dispatched call, on a Union receiver or with a Union-typed
+			// Argument, has a placeholder `namespace`, so it is skipped. So is a
+			// receiver not yet resolved, whose `namespace.name` is empty.
 			if (node.dispatch === null) {
 				recordCall(node.member.position, walk)
 			}

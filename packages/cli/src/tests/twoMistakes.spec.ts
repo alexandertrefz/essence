@@ -466,6 +466,22 @@ const PROGRAMS: Array<TwoMistakes> = [
 `,
 		expected: ["syntax-error@4", "unknown-member@8"],
 	},
+	// A Union-typed Argument dispatches by member, and one pair of members has no
+	// Overload. The refused call answers an Error, so the Constant built from it
+	// reports nothing more, and an unrelated name is still found.
+	{
+		name: "a pair of Union members no Overload takes and an undeclared name",
+		source: `implementation {
+	constant root: Number = 2::squareRoot()
+	constant pi: Number = Number.Pi
+	constant sum = root::add(pi)
+
+	Terminal.print(sum)
+	Terminal.print(undeclared)
+}
+`,
+		expected: ["no-matching-overload@4", "unknown-name@7"],
+	},
 	// Files with one mistake each, so the pairs above are not a Compiler reporting
 	// everything twice.
 	{

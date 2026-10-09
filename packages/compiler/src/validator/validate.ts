@@ -15,11 +15,11 @@ import {
 	asynchronyHelps,
 	countOf,
 	declaredSpelling,
+	describeDispatchCase,
 	describeParameter,
 	describeSignature,
 	describeType,
 	displayProtocolName,
-	erasedDispatchEvidence,
 	programSpelling,
 	recordMismatchEvidence,
 	returnAsynchronyHelps,
@@ -55,13 +55,11 @@ import {
 	refusedFunctionsAsHoles,
 	withoutUndeclaredMembers,
 	typeContainsError,
-	typeContainsRefinement,
 	typeContainsUnknown,
 } from "../helpers/types"
 import { isWrittenLiteral } from "../helpers/undeclaredMembers"
 import {
 	reportApplicationOverlap,
-	reportDispatchApplicationOverlap,
 	reportNestedApplicationOverlap,
 } from "./applicationOverlap"
 import { type Claim, claimedCaseReport } from "./claimedCases"
@@ -72,10 +70,8 @@ import {
 	reportNamespaceUse,
 	reportReachedNamespaces,
 } from "./declarationOrder"
-import {
-	reportDispatchEmptyContainerOverlap,
-	reportEmptyContainerOverlap,
-} from "./emptyOverlap"
+import { validateDispatchCases } from "./dispatchOverlap"
+import { reportEmptyContainerOverlap } from "./emptyOverlap"
 import { declaredReturnType, fitsExpectedType } from "./expectedTypes"
 import { holesShiftTheCall } from "./holes"
 import { reportMissingCases } from "./missingCases"
@@ -91,12 +87,8 @@ import {
 } from "./refusedValues"
 import {
 	acceptsAllAtRuntime,
-	crossingApplication,
 	emptyCrossover,
-	nestedCrossing,
 	overlapsAtRuntime,
-	type RefinedOverlap,
-	refinedOverlap,
 } from "./runtimeOverlap"
 import { reportUntypedReads } from "./untypedReads"
 
@@ -790,7 +782,7 @@ function validateMethodInvocation(
 			}
 		}
 
-		validateDispatchCases(node, node.dispatch)
+		validateDispatchCases(node, node.dispatch, readerSpelling)
 	}
 
 	let describeCallee = () => `'${node.namespace.name}::${node.member.name}'`
@@ -817,259 +809,28 @@ function validateMethodInvocation(
 		)
 	} else {
 		for (let dispatchCase of node.dispatch) {
+			let branch = `the branch for ${describeDispatchCase(dispatchCase)}`
+
 			checkWitnessScope(
 				dispatchCase.conformances,
 				() =>
-					`'${dispatchCase.namespaceName}::${node.member.name}', the branch for ${describeType(dispatchCase.memberType)},`,
+					`'${dispatchCase.namespaceName}::${node.member.name}', ${branch},`,
 			)
 			checkNamespaceIsDeclared(
 				dispatchCase.namespaceName,
 				node.member.position,
-				`the branch for ${describeType(dispatchCase.memberType)} takes this Method from it`,
+				`${branch} takes this Method from it`,
 			)
 			checkWitnessNamespacesAreDeclared(
 				dispatchCase.conformances,
 				node.member.position,
 				(protocolName) =>
-					`the branch for ${describeType(dispatchCase.memberType)} takes its ${protocolName} conformance from it`,
+					`${branch} takes its ${protocolName} conformance from it`,
 			)
 		}
 	}
 
 	return node
-}
-
-// Dispatch branches are picked like Match Cases, so a branch can swallow a
-// later one through what the runtime can not see. See "Runtime overlap" in
-// DEVELOPMENT.md.
-function validateDispatchCases(
-	node: common.typed.MethodInvocationNode,
-	dispatchCases: Array<common.DispatchCase>,
-): void {
-	for (let index = 0; index < dispatchCases.length; index++) {
-		for (let later = index + 1; later < dispatchCases.length; later++) {
-			let earlierType = dispatchCases[index].memberType
-			let laterType = dispatchCases[later].memberType
-
-			if (sameBranchCode(dispatchCases[index], dispatchCases[later])) {
-				continue
-			}
-
-			let refined = refinedOverlap(earlierType, laterType)
-
-			if (acceptsAllAtRuntime(earlierType, laterType)) {
-				let erased =
-					refined === null
-						? erasedDispatchEvidence(
-								earlierType,
-								laterType,
-								readerSpelling,
-							)
-						: refinedDispatchEvidence(refined, laterType)
-
-				reportError(
-					`The branch for ${describeType(laterType)} can never run`,
-					node.member.position,
-					{
-						code: "erased-case-conflict",
-						labels: [
-							primary(
-								node.member.position,
-								`${describeType(earlierType)} answers for every value it would take`,
-							),
-							secondary(
-								node.base.position,
-								`this is ${withArticle(describeType(node.base.type))}`,
-							),
-						],
-						notes: [
-							"A branch is picked by the receiver's Type at runtime, and the first one that fits wins.",
-							erased.note,
-						],
-						// A Match would meet the same conflict, so the Help asks
-						// for member Types the runtime can tell apart.
-						helps: [erased.help],
-					},
-				)
-
-				return
-			}
-
-			let crossing = crossingApplication(earlierType, laterType)
-			let nested =
-				crossing === null
-					? nestedCrossing(earlierType, laterType, laterType)
-					: { path: [], crossings: [crossing] }
-
-			if (nested !== null) {
-				reportDispatchApplicationOverlap(
-					node,
-					{ earlier: earlierType, later: laterType },
-					nested,
-					dispatchCases.map(
-						(dispatchCase) => dispatchCase.memberType,
-					),
-					readerSpelling,
-				)
-
-				return
-			}
-
-			let crossover = emptyCrossover(earlierType, laterType, laterType)
-
-			if (crossover !== null) {
-				reportDispatchEmptyContainerOverlap(
-					node,
-					earlierType,
-					laterType,
-					crossover,
-				)
-
-				return
-			}
-
-			if (refined?.decided === true) {
-				reportRefinedDispatchOverlap(
-					node,
-					earlierType,
-					laterType,
-					refined,
-				)
-
-				return
-			}
-
-			if (overlapsAtRuntime(earlierType, laterType)) {
-				reportDispatchOverlap(node, earlierType, laterType, refined)
-
-				return
-			}
-		}
-	}
-}
-
-// Two branches a refinement's predicate alone would tell apart. The check sees
-// only the bases, so a value the later branch is for runs the earlier one.
-function reportRefinedDispatchOverlap(
-	node: common.typed.MethodInvocationNode,
-	earlierType: common.Type,
-	laterType: common.Type,
-	refined: RefinedOverlap,
-): void {
-	let erased = refinedDispatchEvidence(refined, laterType)
-
-	reportError(
-		`The branch for ${describeType(laterType)} never sees some of its values`,
-		node.member.position,
-		{
-			code: "erased-case-conflict",
-			labels: [
-				primary(
-					node.member.position,
-					`a value only a refinement's predicate tells apart takes the branch for ${describeType(earlierType)}, which is tried first`,
-				),
-				secondary(
-					node.base.position,
-					`this is ${withArticle(describeType(node.base.type))}`,
-				),
-			],
-			notes: [
-				"A branch is picked by the receiver's Type at runtime, and the first one that fits wins.",
-				erased.note,
-			],
-			helps: [erased.help],
-		},
-	)
-}
-
-// Why a refinement makes two branches one question, and the call that asks
-// none: a value of one member Type runs its own Namespace's Method.
-function refinedDispatchEvidence(
-	refined: RefinedOverlap,
-	laterType: common.Type,
-): { note: string; help: string } {
-	let base = describeType(eraseRefinements(refined.matcher))
-	let taken = describeType(refined.member)
-
-	return {
-		note: `A refinement's predicate does not survive to runtime, so the check for ${describeType(refined.matcher)} asks only for ${withArticle(base)}, ${taken === base ? `and every ${base} passes it` : `which ${withArticle(taken)} is too`}.`,
-		help: oneMemberHelp(laterType),
-	}
-}
-
-function oneMemberHelp(laterType: common.Type): string {
-	return `Call the Method on a value of one member Type, such as '${spellType(laterType, readerSpelling)}', so its own Namespace answers without a runtime check.`
-}
-
-// Two branches whose member Types share values, with no erasure to blame.
-// The first branch takes them, in an order the reader never wrote, so a Match
-// lets the reader write it. Where a refinement may or may not turn the values
-// away, the report says only what is known. Where a member Type holds a
-// refinement, no Matcher can test it, so the Help asks for one member Type.
-function reportDispatchOverlap(
-	node: common.typed.MethodInvocationNode,
-	earlierType: common.Type,
-	laterType: common.Type,
-	refined: RefinedOverlap | null,
-): void {
-	let earlier = describeType(earlierType)
-	let later = describeType(laterType)
-
-	reportWarning(
-		refined === null
-			? `The branch for ${later} never sees the values ${earlier} shares with it`
-			: `The branch for ${later} never sees the values the branch for ${earlier} takes too`,
-		node.member.position,
-		{
-			code: "dispatch-overlap",
-			labels: [
-				primary(
-					node.member.position,
-					refined === null
-						? `a value of both takes the branch for ${earlier}, which is tried first`
-						: `a value that passes the check for ${earlier} takes that branch, which is tried first`,
-				),
-				secondary(
-					node.base.position,
-					`this is ${withArticle(describeType(node.base.type))}`,
-				),
-			],
-			notes: [
-				"A branch is picked by the receiver's Type at runtime, and the first one that fits wins.",
-				refined === null
-					? `A value can be ${withArticle(earlier)} and ${withArticle(later)} at once, and fits both branches.`
-					: `${describeType(refined.matcher)} and ${describeType(refined.member)} are both checked as ${withArticle(describeType(eraseRefinements(refined.matcher)))}, and the compiler does not decide whether every ${describeType(refined.member)} is ${withArticle(describeType(refined.matcher))}.`,
-			],
-			helps: [
-				typeContainsRefinement(earlierType) ||
-				typeContainsRefinement(laterType)
-					? oneMemberHelp(laterType)
-					: "Match the receiver with a Case for each member Type, in the order their shared values should go, and call the Method inside each.",
-			],
-		},
-	)
-}
-
-// Whether two branches emit the same call: one Method, taking no witness, with
-// no literal typed for the branch and no derived comparison. Which of them a
-// value takes then changes nothing.
-function sameBranchCode(
-	first: common.DispatchCase,
-	second: common.DispatchCase,
-): boolean {
-	return [first, second].every(
-		(branch) =>
-			branch.namespaceName === first.namespaceName &&
-			branch.overloadedMethodIndex === first.overloadedMethodIndex &&
-			branch.providedBy === first.providedBy &&
-			branch.omittedParameterIndices.join() ===
-				first.omittedParameterIndices.join() &&
-			!branch.takesWitnesses &&
-			branch.conformances.length === 0 &&
-			branch.contextualArguments.length === 0 &&
-			branch.derivedDescriptor === undefined &&
-			branch.derivedMembers === undefined,
-	)
 }
 
 function validateFunctionInvocation(

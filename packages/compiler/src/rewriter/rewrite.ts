@@ -3532,10 +3532,10 @@ function rewriteMethodInvocation(
 	}
 }
 
-// A Method Invocation on a Union-typed receiver, as `$type.dispatchMethod(
-// receiver, [args…], [[descriptor, Namespace.method, [conformances…],
-// [[index, argument], …]], …])`. It runs the first case whose descriptor
-// accepts the receiver; the Enricher orders them most specific first.
+// A dispatched Method Invocation, as `$type.dispatchMethod(receiver, [args…],
+// [[descriptor, Namespace.method, [conformances…], [[index, argument], …]],
+// …])`. It runs the first case whose descriptors accept the receiver and the
+// Arguments it tests; the Enricher orders them most specific first.
 function rewriteUnionMethodInvocation(
 	node: common.typedSimple.UnionMethodInvocationNode,
 ): estree.CallExpression {
@@ -3551,68 +3551,74 @@ function rewriteUnionMethodInvocation(
 		},
 		arguments: [
 			rewriteExpression(node.base),
-			{
-				type: "ArrayExpression",
-				elements: node.arguments.map((arg) => rewriteArgument(arg)),
-			},
-			{
-				type: "ArrayExpression",
-				elements: node.cases.map(
-					(dispatchCase): estree.ArrayExpression => ({
-						type: "ArrayExpression",
-						elements: [
-							typeDescriptorExpression(
-								dispatchCase.memberType,
-								"a Union dispatch case",
-							),
-							namespaceMember(
-								dispatchCase.namespaceName,
-								dispatchCase.methodName,
-								dispatchCase.derivedDescriptor,
-								dispatchCase.omittedParameterIndices.length > 0,
-								dispatchCase.providedBy,
-								undefined,
-								dispatchCase.derivedMembers,
-							),
-							{
-								type: "ArrayExpression",
-								elements: dispatchCase.conformanceArguments.map(
-									(arg) => rewriteArgument(arg),
-								),
-							},
-							...(dispatchCase.contextualArguments.length === 0 &&
-							dispatchCase.omittedParameterIndices.length === 0
-								? []
-								: [
-										contextualArgumentOverrides(
-											dispatchCase.contextualArguments,
-										),
-									]),
-							// The Parameters this branch leaves out, as a
-							// fifth element, which needs the fourth in front.
-							...(dispatchCase.omittedParameterIndices.length ===
-							0
-								? []
-								: [
-										{
-											type: "ArrayExpression" as const,
-											elements:
-												dispatchCase.omittedParameterIndices.map(
-													(
-														index,
-													): estree.Expression => ({
-														type: "Literal",
-														value: index,
-													}),
-												),
-										},
-									]),
-						],
-					}),
-				),
-			},
+			arrayOf(node.arguments.map((arg) => rewriteArgument(arg))),
+			arrayOf(node.cases.map((each) => dispatchCaseElements(each))),
 		],
 	}
+}
+
+// One case of `dispatchMethod`: the receiver's descriptor, null where the
+// receiver is no Union, the Method and its witnesses. Three more follow: the
+// case's own Arguments, the Parameters it leaves out, and the member each
+// split Argument is tested against. Each needs those before it, so only empty
+// ones at the end are left off.
+function dispatchCaseElements(
+	dispatchCase: common.typedSimple.UnionMethodDispatchCase,
+): estree.ArrayExpression {
+	let trailing = [
+		contextualArgumentOverrides(dispatchCase.contextualArguments),
+		arrayOf(
+			dispatchCase.omittedParameterIndices.map(
+				(index): estree.Expression => ({
+					type: "Literal",
+					value: index,
+				}),
+			),
+		),
+		arrayOf(
+			dispatchCase.argumentMembers.map(({ index, memberType }) =>
+				arrayOf([
+					{ type: "Literal", value: index },
+					typeDescriptorExpression(
+						memberType,
+						"a Union dispatch case",
+					),
+				]),
+			),
+		),
+	]
+
+	while (trailing.at(-1)?.elements.length === 0) {
+		trailing.pop()
+	}
+
+	return arrayOf([
+		dispatchCase.memberType === null
+			? { type: "Literal", value: null }
+			: typeDescriptorExpression(
+					dispatchCase.memberType,
+					"a Union dispatch case",
+				),
+		namespaceMember(
+			dispatchCase.namespaceName,
+			dispatchCase.methodName,
+			dispatchCase.derivedDescriptor,
+			dispatchCase.omittedParameterIndices.length > 0,
+			dispatchCase.providedBy,
+			undefined,
+			dispatchCase.derivedMembers,
+		),
+		arrayOf(
+			dispatchCase.conformanceArguments.map((arg) =>
+				rewriteArgument(arg),
+			),
+		),
+		...trailing,
+	])
+}
+
+function arrayOf(elements: Array<estree.Expression>): estree.ArrayExpression {
+	return { type: "ArrayExpression", elements }
 }
 
 // A dispatch branch's own Arguments, as `[index, argument]` pairs. The index
@@ -3620,18 +3626,14 @@ function rewriteUnionMethodInvocation(
 function contextualArgumentOverrides(
 	contextualArguments: common.typedSimple.UnionMethodDispatchCase["contextualArguments"],
 ): estree.ArrayExpression {
-	return {
-		type: "ArrayExpression",
-		elements: contextualArguments.map(
-			(contextualArgument): estree.ArrayExpression => ({
-				type: "ArrayExpression",
-				elements: [
-					{ type: "Literal", value: contextualArgument.index },
-					rewriteArgument(contextualArgument.argument),
-				],
-			}),
+	return arrayOf(
+		contextualArguments.map((contextualArgument) =>
+			arrayOf([
+				{ type: "Literal", value: contextualArgument.index },
+				rewriteArgument(contextualArgument.argument),
+			]),
 		),
-	}
+	)
 }
 
 // `{ base with … }` as written, for when `collapse-combinations` is off. See

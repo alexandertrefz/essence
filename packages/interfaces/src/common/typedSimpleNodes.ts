@@ -414,8 +414,9 @@ export interface MethodInvocationNode {
 	position?: Position
 }
 
-// A Method call on a Union-typed receiver, with one target per member Type
-// that the receiver's Type picks at run time.
+// A Method call on a Union-typed receiver or with Union-typed Arguments. It
+// has one target per combination of member Types, which the values' Types
+// pick at run time.
 export interface UnionMethodInvocationNode {
 	nodeType: "UnionMethodInvocation"
 	base: ExpressionNode
@@ -426,7 +427,11 @@ export interface UnionMethodInvocationNode {
 }
 
 export type UnionMethodDispatchCase = {
-	memberType: Type
+	// As on the typed `DispatchCase`: null where the receiver is not tested.
+	memberType: Type | null
+	// The member each Union-typed Argument is tested against, by its index
+	// in the shared Argument list.
+	argumentMembers: Array<{ index: number; memberType: Type }>
 	namespaceName: string
 	methodName: string
 	conformanceArguments: Array<ArgumentNode>
@@ -832,9 +837,8 @@ export interface DirectListNode {
 	position?: Position
 }
 
-// A Method call on a Union-typed receiver as a written-out chain of tests,
-// in place of `$type.dispatchMethod`. See "Dispatch chains" in
-// DEVELOPMENT.md.
+// A Union dispatch as a written-out chain of tests, in place of
+// `$type.dispatchMethod`. See "Dispatch chains" in DEVELOPMENT.md.
 export interface DispatchChainNode {
 	nodeType: "Intrinsic"
 	kind: "dispatch-chain"
@@ -855,8 +859,9 @@ export type DispatchTemporaryNode = {
 
 // One branch: the test that selects it and the call it makes.
 export type DispatchChainCase = {
-	// A raw boolean reading the receiver. Null where the branch is taken
-	// whenever it is reached.
+	// A raw boolean reading the receiver and the Arguments the branch is
+	// for, joined by `and`. Null where the branch is taken whenever it is
+	// reached.
 	test: ExpressionNode | null
 	namespaceName: string
 	methodName: string

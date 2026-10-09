@@ -101,6 +101,13 @@ every member resolves. It orders the cases most specific first, since an open Re
 values meant for a narrower member. At run time `dispatchMethod` in `type.ts` calls the first case whose Type the
 receiver matches. The Optimiser can instead write the cases out as a chain of tests.
 
+An Argument whose Union no Overload takes whole dispatches by member too. A case for one then lists, as its sixth
+element, `[index, Type]` pairs: the member each such Argument must be, read from the shared Arguments before the case's
+own go in. A case runs where the receiver and every listed Argument match. Such a case writes its fourth and fifth
+elements even when they are empty, and both are skipped when empty. Where the receiver is no Union, only the
+Arguments choose, and the case's member Type is `null`, which tests nothing. A test of the receiver's own Type would
+pass every value, but it would still walk a List's items to say so.
+
 Both forms end in `noDispatchCaseMatched`, so a Program says the same thing whichever form it was built with. A
 Program that compiled clean never reaches it: reaching it means a case's runtime check disagrees with the Type the
 Enricher gave it.

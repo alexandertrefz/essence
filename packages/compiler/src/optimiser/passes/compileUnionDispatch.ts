@@ -7,7 +7,7 @@ import { rewriteExpressions } from "../walk"
 
 // Writes a Union dispatch as a chain of tag tests and calls, in place of the
 // runtime's `dispatchMethod` search. The cases keep their order, and the last
-// becomes the `else` where its check is a tag comparison. See
+// becomes the `else` where each of its checks is a tag comparison. See
 // "compile-union-dispatch" in DEVELOPMENT.md.
 
 export const compileUnionDispatch: OptimiserPass = {
@@ -84,12 +84,16 @@ function compile(
 		arguments: readArguments.map((read) => read()),
 		cases: branches.map((branch) => ({
 			test:
-				branch.residual === null
+				branch.tests === null
 					? null
-					: testOf(
-							branch.residual,
-							readReceiver(),
-							branch.dispatchCase.memberType,
+					: conjoined(
+							branch.tests.map((test) =>
+								testOf(
+									test.residual,
+									reads[test.operand]!(),
+									test.memberType,
+								),
+							),
 						),
 			namespaceName: branch.dispatchCase.namespaceName,
 			methodName: branch.dispatchCase.methodName,
@@ -117,30 +121,73 @@ function compile(
 
 type PlannedBranch = {
 	dispatchCase: common.typedSimple.UnionMethodDispatchCase
-	// What this branch's check reduces to, or null where the chain ends.
-	residual: MatcherResidual | null
+	// The checks this branch still has to make, receiver first, or null where
+	// the chain ends.
+	tests: Array<PlannedTest> | null
 }
 
-// The branches in case order, each check measured against the cases, one per
-// member of the Union. Two cases sharing a tag keep their full checks.
+// One check of a branch: a member of the receiver's Union or of a split
+// Argument's, and what its test reduces to.
+type PlannedTest = {
+	// The operand it reads: 0 for the receiver, then each Argument in order.
+	operand: number
+	memberType: common.Type
+	residual: MatcherResidual
+}
+
+// The branches in case order. Each check is measured against the members of
+// the Union it tests, since those are what can arrive there. Two members
+// sharing a tag keep their full checks.
 function planBranches(
 	cases: ReadonlyArray<common.typedSimple.UnionMethodDispatchCase>,
 ): Array<PlannedBranch> {
-	let memberTypes = cases.map((dispatchCase) => dispatchCase.memberType)
+	let receiverMembers = distinctMembers(
+		cases.flatMap((dispatchCase) =>
+			dispatchCase.memberType === null ? [] : [dispatchCase.memberType],
+		),
+	)
+	let argumentMembers = (index: number) =>
+		distinctMembers(
+			cases.flatMap((dispatchCase) =>
+				dispatchCase.argumentMembers
+					.filter((member) => member.index === index)
+					.map((member) => member.memberType),
+			),
+		)
 	let branches: Array<PlannedBranch> = []
 
 	for (let [index, dispatchCase] of cases.entries()) {
-		let residual = matcherResidualOverMembers(
-			dispatchCase.memberType,
-			memberTypes,
-		)
-		// An `always` branch makes the cases after it unreachable, so they go.
-		// The last branch is untested only where its check is a tag comparison.
+		let tests: Array<PlannedTest> = [
+			...(dispatchCase.memberType === null
+				? []
+				: [
+						{
+							operand: 0,
+							memberType: dispatchCase.memberType,
+							residual: matcherResidualOverMembers(
+								dispatchCase.memberType,
+								receiverMembers,
+							),
+						},
+					]),
+			...dispatchCase.argumentMembers.map((member) => ({
+				operand: member.index + 1,
+				memberType: member.memberType,
+				residual: matcherResidualOverMembers(
+					member.memberType,
+					argumentMembers(member.index),
+				),
+			})),
+		].filter((test) => test.residual.kind !== "always")
+		// A branch with nothing left to check makes the cases after it
+		// unreachable, so they go. The last branch is untested only where
+		// each of its checks is a tag comparison.
 		let isDecided =
-			residual.kind === "always" ||
-			(index === cases.length - 1 && residual.kind === "tag")
+			tests.length === 0 ||
+			(index === cases.length - 1 &&
+				tests.every((test) => test.residual.kind === "tag"))
 
-		branches.push({ dispatchCase, residual: isDecided ? null : residual })
+		branches.push({ dispatchCase, tests: isDecided ? null : tests })
 
 		if (isDecided) {
 			break
@@ -150,9 +197,15 @@ function planBranches(
 	return branches
 }
 
+// Each member once, though the branches of several combinations test one. The
+// branches of one member share its Type object.
+function distinctMembers(members: Array<common.Type>): Array<common.Type> {
+	return members.filter((member, index) => members.indexOf(member) === index)
+}
+
 // A chain whose branches all make the same call, written as that call. The
-// tests only pick which Method sees the receiver, so here they decide nothing.
-// See "compile-union-dispatch" in DEVELOPMENT.md.
+// tests only pick which Method sees the receiver and the Arguments, so here
+// they decide nothing. See "compile-union-dispatch" in DEVELOPMENT.md.
 function collapsedIfUniform(
 	branches: Array<PlannedBranch>,
 ): Array<PlannedBranch> {
@@ -183,7 +236,7 @@ function collapsedIfUniform(
 	}
 
 	// One untested branch, which `holdPlan` emits as the plain call.
-	return [{ dispatchCase: first.dispatchCase, residual: null }]
+	return [{ dispatchCase: first.dispatchCase, tests: null }]
 }
 
 // Which operands the chain holds, evaluated once and in order before any test,
@@ -202,8 +255,7 @@ function holdPlan(
 	)
 	// With one untested branch every read operand is written out, but an unread
 	// one has no place to be written.
-	let writesOperandsOut =
-		branches.length === 1 && branches[0]!.residual === null
+	let writesOperandsOut = branches.length === 1 && branches[0]!.tests === null
 	let isHeld = operands.map((operand, index) => {
 		if (!isRead[index]) {
 			return !isPureExpression(operand, shadowed)
@@ -257,8 +309,24 @@ function isOverriddenEverywhere(
 	)
 }
 
-// The branch's check, as `compile-type-tests` writes a Handler's. The
-// descriptor stands where `pool-constants` can hoist it.
+// A branch's checks joined by `and`, in the order the values were evaluated.
+// Every check is a read of a name or a literal, so the short circuit skips
+// nothing that observes.
+function conjoined(
+	tests: Array<common.typedSimple.ExpressionNode>,
+): common.typedSimple.ExpressionNode {
+	return tests.reduce((joined, test) => ({
+		nodeType: "Intrinsic",
+		kind: "raw-boolean-op",
+		operator: "and",
+		operand: joined,
+		other: test,
+		type: { type: "Boolean" },
+	}))
+}
+
+// One check, as `compile-type-tests` writes a Handler's. The descriptor stands
+// where `pool-constants` can hoist it.
 function testOf(
 	residual: MatcherResidual,
 	value: common.typedSimple.ExpressionNode,

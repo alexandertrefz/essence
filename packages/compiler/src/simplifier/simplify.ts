@@ -546,9 +546,10 @@ function simplifyMethodInvocation(
 	}
 }
 
-// A dispatched Invocation becomes one resolved target per member Type. The
-// receiver and shared Arguments are emitted once; each case carries its mangled
-// name, its witnesses and any Argument compiled for that branch alone.
+// A dispatched Invocation becomes one resolved target per combination of member
+// Types. The receiver and shared Arguments are emitted once. Each case carries
+// the members it tests, its mangled name, its witnesses and any Argument
+// compiled for that branch alone.
 function simplifyUnionMethodInvocation(
 	node: common.typed.MethodInvocationNode,
 	dispatch: Array<common.DispatchCase>,
@@ -558,6 +559,7 @@ function simplifyUnionMethodInvocation(
 		base: simplifyExpression(node.base),
 		cases: dispatch.map((dispatchCase) => ({
 			memberType: dispatchCase.memberType,
+			argumentMembers: dispatchCase.argumentMembers,
 			namespaceName: dispatchCase.namespaceName,
 			methodName:
 				dispatchCase.overloadedMethodIndex !== null

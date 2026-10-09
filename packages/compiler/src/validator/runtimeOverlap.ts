@@ -7,6 +7,15 @@ import {
 	refinableBaseTag,
 } from "../helpers/types"
 
+// The value two dispatch branches are told apart by, which a report about
+// them points at. It is the receiver, or a Union-typed Argument the call
+// splits.
+export type DispatchSite = {
+	position: common.Position
+	type: common.Type
+	noun: "receiver" | "Argument"
+}
+
 // Whether the check emitted for `matcher` accepts every value of
 // `memberType`. See "Runtime overlap" in DEVELOPMENT.md. Exported for the spec
 // that holds it to the runtime's `isValueOfType`.
