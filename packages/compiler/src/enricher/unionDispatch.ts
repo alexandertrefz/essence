@@ -307,6 +307,7 @@ export function resolveUnionMethodDispatch(
 					baseType: unionType,
 					union: unionType,
 					member: memberType,
+					covered: coveringNamespaces.size > 0,
 					later: members.slice(members.indexOf(memberType) + 1),
 				},
 				matchingNamespaces,

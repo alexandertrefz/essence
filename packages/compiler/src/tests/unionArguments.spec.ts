@@ -557,6 +557,54 @@ describe("Union Arguments", () => {
 			])
 		})
 
+		// `Optional` covers the whole receiver and declares both Methods, so
+		// its refusal is reported against the receiver as written. Splitting
+		// the Argument for `#Value` would name a Case the author never wrote.
+		it("keeps the covering Namespace's refusal of a Choice receiver", () => {
+			let source = `implementation {
+				constant half: Scalar = 1/2
+				constant held: Optional<Integer> = #Value(3)
+
+				Terminal.inspect(held::value(defaultingTo half))
+				Terminal.inspect(held::is(half))
+			}`
+			let diagnostics = diagnosticsFor(source)
+
+			expect(
+				diagnostics.map((diagnostic) => [
+					diagnostic.message,
+					diagnostic.labels.map((label) => [
+						underlinedText(source, label),
+						label.message,
+					]),
+				]),
+			).toEqual([
+				[
+					"No overload of 'value' accepts these Arguments",
+					[
+						["half", "this is a Scalar"],
+						[
+							"value",
+							"'Optional::value' takes an Integer as Parameter 'defaultingTo'",
+						],
+					],
+				],
+				[
+					"No overload of 'is' accepts these Arguments",
+					[
+						["half", "this is a Scalar"],
+						[
+							"is",
+							"'Optional::is' takes an Optional<Integer> as Parameter 1",
+						],
+					],
+				],
+			])
+			expect(diagnostics[1]!.notes.at(-1)).toBe(
+				"Optional<Integer> derives 'is', and a Namespace declaring the name replaces it.",
+			)
+		})
+
 		// Splitting answers nothing, so what the call said about the whole
 		// Union stands.
 		it("keeps the call's own refusal where no member is taken", () => {

@@ -1000,6 +1000,11 @@ paths. Every combination is probed, its Diagnostics collected, before any is com
 - A combination that several Namespaces answer is refused as a call with those member Types would be:
   `ambiguous-namespace`, or `undecided-receiver-type` for a receiver with an undecided slot.
 
+Where a Namespace covering the whole Union receiver declares the Method, as `Optional` does for
+`held::value(defaultingTo half)`, no refusal of the split is reported (`covered`). The covering Namespace's refusal
+of the Arguments is, against the receiver as written, as it was before Arguments split. A refusal of the split
+would name the Case `Optional<Integer>#Value`, which the author never wrote.
+
 A call that would dispatch over more than `maxDispatchCases` combinations, 64, is `too-many-dispatch-cases`. The count
 is the receiver's members, one for a receiver that is no Union, times each split Argument's. It is asked before any
 combination is probed, since each is a full probe of the Overloads, and the emitted code carries one branch per

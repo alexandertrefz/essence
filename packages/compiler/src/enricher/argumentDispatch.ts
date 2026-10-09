@@ -144,6 +144,10 @@ type SplitReceiver = {
 	// a receiver that is no Union.
 	union: common.UnionType | null
 	member: common.Type | null
+	// Whether a Namespace covering the whole Union receiver declares the
+	// Method. Its refusal of the Arguments then stands for any refused
+	// combination, so no Case the author never wrote is named.
+	covered?: boolean
 	// The Union receiver's members after this one, which a refusal counts.
 	later: Array<common.Type>
 }
@@ -196,9 +200,9 @@ export function resolveArgumentDispatch(
 			return { kind: "none" }
 		}
 
-		reportTooManyDispatchCases(node, receiver.union, split, count)
-
-		return { kind: "refused" }
+		return refusal(receiver, () =>
+			reportTooManyDispatchCases(node, receiver.union, split, count),
+		)
 	}
 
 	// Every combination is probed before any commits, since one that no
@@ -240,42 +244,58 @@ export function resolveArgumentDispatch(
 	}
 
 	if (unsettled.resolvedMethods.length > 1) {
-		reportUnsettledCombination(node, receiver, unsettled, scope)
-
-		return { kind: "refused" }
+		return refusal(receiver, () =>
+			reportUnsettledCombination(node, receiver, unsettled, scope),
+		)
 	}
 
-	reportRefusedCombination(
-		node,
-		receiver,
-		split,
-		unsettled.combination,
-		probes
-			.filter((probe) => probe.resolvedMethods.length > 0)
-			.map((probe) => probe.combination),
-		[
-			...probes
-				.filter(
-					(probe) =>
-						probe !== unsettled &&
-						probe.resolvedMethods.length === 0,
-				)
-				.map((probe) => ({
-					member: receiver.member,
-					combination: probe.combination,
-				})),
-			...receiver.later.flatMap((member) =>
-				refusedCombinationsFor(
-					node,
-					receiver,
-					member,
-					scope,
-					typer,
-					split,
+	return refusal(receiver, () =>
+		reportRefusedCombination(
+			node,
+			receiver,
+			split,
+			unsettled.combination,
+			probes
+				.filter((probe) => probe.resolvedMethods.length > 0)
+				.map((probe) => probe.combination),
+			[
+				...probes
+					.filter(
+						(probe) =>
+							probe !== unsettled &&
+							probe.resolvedMethods.length === 0,
+					)
+					.map((probe) => ({
+						member: receiver.member,
+						combination: probe.combination,
+					})),
+				...receiver.later.flatMap((member) =>
+					refusedCombinationsFor(
+						node,
+						receiver,
+						member,
+						scope,
+						typer,
+						split,
+					),
 				),
-			),
-		],
+			],
+		),
 	)
+}
+
+// A refusal reported here names the receiver's member. Where a Namespace
+// covering the whole receiver declares the Method, the caller reports its
+// refusal instead, against the receiver as written.
+function refusal(
+	receiver: SplitReceiver,
+	report: () => void,
+): ArgumentDispatch {
+	if (receiver.covered === true) {
+		return { kind: "none" }
+	}
+
+	report()
 
 	return { kind: "refused" }
 }
