@@ -1045,6 +1045,18 @@ Static Methods and free Functions do not split their Arguments. A `Namespace.met
 with a Union-typed Argument no Overload takes is refused as before. Splitting there is a follow-up: those calls take
 no receiver, and `resolveFunctionInvocation` builds no `dispatch`.
 
+Splitting makes more bodies compile, and that can change which candidate a Function literal selects in the call
+around it. A literal is read against each candidate in turn, and the first whose body compiles is selected (see
+"Literals a candidate does not fit"). In `true::apply((x) { <- x::f(u) })` with `u: Integer | Boolean`, `apply` takes
+a Function of an Integer before one of a String. No `Integer::f` takes the Union whole, so the first reading used to
+be refused, and the String entry was selected. Now `x::f(u)` splits, the first reading compiles, and the Integer
+entry is selected. That is the probe order doing what it says, and it is accepted rather than worked around.
+
+A split call reads a Function literal Argument once per combination, so nested literals cost time exponential in
+their depth. A Function literal holding a call that splits `Integer | String` again, nested eight deep, enriches in
+0.33 s, ten deep in 2.35 s and twelve deep in 19.9 s: about three times as long per level. Union receivers already
+grew the same way, to 0.15 s, 0.71 s and 5.5 s at the same depths. Bringing either down is a follow-up.
+
 ### Two nesting levels
 
 An Overload may have an entry for a carrier and one for the value it holds. `Optional::is` takes an

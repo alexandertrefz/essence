@@ -2957,6 +2957,29 @@ Error: 'toString' can not be dispatched on this value
 
 Take one type parameter instead of a union of two: `describe<infer Item is Printable>(_ value: Item)`. A match cannot help here — types erase before one runs, so a case naming a type parameter accepts every value that reaches it — and the help offers one only where the union's members can be told apart at runtime.
 
+An argument whose type is a union, and that no overload takes whole, is tried with each of its members, as a union receiver is. So its members must be told apart at runtime too, and the report then names the argument:
+
+<div class="error-output">
+
+```
+[undispatchable-method]
+Error: 'put' can not be dispatched on this Argument
+    ╭─┤ Pairs.es:20:6 │
+    │
+ 20 │        <- pair::put(value)
+    │                     ──┬──  
+    │                       ╰──── this is a First | Second
+    │ 
+    │ Help: Pass 'put' a value of one member Type, since Types erase before a Match runs, and a Match is the only thing that narrows.
+    │ 
+    │ Note: 2 member Types of the Union are indistinguishable at runtime: First, Second.
+────╯
+```
+
+</div>
+
+Pass the method a value of one member type. The union is often written where the value comes from rather than at this call, so the help asks for the value instead of a parameter to retype.
+
 ### `too-many-dispatch-cases`
 
 **Error.** No overload takes a call's union-typed arguments whole, and trying each combination of their members would make more than 64 combinations. The receiver's members count too, where the receiver is a union.
