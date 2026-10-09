@@ -55,6 +55,7 @@ import * as resultFuture from "@essence-lang/runtime/ResultFuture"
 import * as resultFutureList from "@essence-lang/runtime/ResultFutureList"
 import * as resultList from "@essence-lang/runtime/ResultList"
 import * as rounding from "@essence-lang/runtime/Rounding"
+import * as scalar from "@essence-lang/runtime/Scalar"
 import * as side from "@essence-lang/runtime/Side"
 import * as signStyle from "@essence-lang/runtime/SignStyle"
 import * as sortOrder from "@essence-lang/runtime/SortOrder"
@@ -85,6 +86,9 @@ const runtimeModules: Record<string, Record<string, unknown>> = {
 	NonZeroRational: nonZeroRational,
 	NonNegativeRational: nonNegativeRational,
 	PositiveRational: positiveRational,
+	// No natives: the module holds only the type a native taking a Scalar
+	// spells. The row is here because the Rewriter imports it.
+	Scalar: scalar,
 	Algebraic: algebraic,
 	Transcendental: transcendental,
 	Number: number,

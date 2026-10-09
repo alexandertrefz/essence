@@ -358,6 +358,10 @@ export type PositiveRationalNatives = {
 	squareRoot: (self: RationalType) => RationalType | AlgebraicType
 }
 
+export type ScalarNatives = {
+
+}
+
 export type AlgebraicNatives = {
 	// `compare(to: Algebraic) -> Ordering`
 	compare: (self: AlgebraicType, to: AlgebraicType) => OrderingType
@@ -1072,6 +1076,10 @@ export const $PositiveRationalArity: AssertArities<typeof import("./PositiveRati
 	multiply: 2
 	squareRoot: 1
 }> = true
+
+declare const ScalarModule: typeof import("./Scalar")
+export const $Scalar: ScalarNatives = ScalarModule
+export const $ScalarAbsent: AssertNoEssenceExports<typeof import("./Scalar"), "add" | "multiply"> = true
 
 declare const AlgebraicModule: typeof import("./Algebraic")
 export const $Algebraic: AlgebraicNatives = AlgebraicModule

@@ -150,59 +150,48 @@ const amounts = `type Amount = Integer | Rational
 
 describe("Union Arguments", () => {
 	describe("which calls dispatch", () => {
-		// No Namespace covers a Scalar whole, so the receiver dispatches, and
-		// each of its members splits the Argument.
-		it("dispatches a Scalar receiver and a Scalar Argument on both", () => {
+		it("keeps the standard library's Scalar Namespace for a Scalar receiver and Argument", () => {
 			let invocation = lastInvocation(`implementation {
 				constant price: Scalar = 3
 				constant tip: Scalar = 1/2
 				constant total = price::add(tip)
 			}`)
 
-			expect(branchesOf(invocation)).toEqual([
-				"Integer with 0: Integer -> Integer#0",
-				"Integer with 0: Rational -> Integer#1",
-				"Rational with 0: Integer -> Rational#1",
-				"Rational with 0: Rational -> Rational#0",
-			])
-			expect(printType(invocation.type)).toBe("Integer | Rational")
+			expect(invocation.namespace.name).toBe("Scalar")
+			expect(invocation.dispatch).toBeNull()
 		})
 
-		it("splits a Scalar Argument for an Integer receiver", () => {
+		// The Scalar Namespace takes a Rational receiver too, so the call
+		// answers a Scalar rather than the Rational each split branch would.
+		it("keeps the Scalar Namespace and its answer for a Rational receiver", () => {
 			let invocation = lastInvocation(`implementation {
-				constant whole = 5
-				constant tip: Scalar = 1/2
-				constant total = whole::add(tip)
+				constant rate: Rational = 1/3
+				constant step: Scalar = 2
+				constant total = rate::add(step)
 			}`)
 
-			expect(branchesOf(invocation)).toEqual([
-				"- with 0: Integer -> Integer#0",
-				"- with 0: Rational -> Integer#1",
-			])
+			expect(invocation.namespace.name).toBe("Scalar")
+			expect(invocation.dispatch).toBeNull()
+			expect(printType(invocation.type)).toBe("Scalar")
 		})
 
-		// Four receiver members, each with both of the Argument's.
-		it("splits a Scalar Argument in every branch of a Number receiver", () => {
+		// The Integer and Rational branches reach the Scalar Namespace whole,
+		// and only the irrational members split the Argument.
+		it("splits a Scalar Argument only for the members no Namespace takes it for", () => {
 			let invocation = lastInvocation(`implementation {
 				constant root: Number = 2::squareRoot()
 				constant tip: Scalar = 1/2
-				constant scaled = tip::multiply(with root)
 				constant grown = root::add(tip)
 			}`)
 
 			expect(branchesOf(invocation)).toEqual([
-				"Integer with 0: Integer -> Integer#0",
-				"Integer with 0: Rational -> Integer#1",
-				"Rational with 0: Integer -> Rational#1",
-				"Rational with 0: Rational -> Rational#0",
+				"Integer -> Scalar#null",
+				"Rational -> Scalar#null",
 				"Algebraic with 0: Integer -> Algebraic#0",
 				"Algebraic with 0: Rational -> Algebraic#1",
 				"Transcendental with 0: Integer -> Transcendental#0",
 				"Transcendental with 0: Rational -> Transcendental#1",
 			])
-			expect(printType(invocation.type)).toBe(
-				"Integer | Rational | Algebraic | Transcendental",
-			)
 		})
 
 		it("keeps a Namespace covering the whole Union ahead of either dispatch", () => {

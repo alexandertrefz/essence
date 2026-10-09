@@ -4,7 +4,7 @@
 	"kind": "type",
 	"declaration": "namespace Number for Number",
 	"choice": null,
-	"namespaces": ["Number"],
+	"namespaces": ["Number", "Scalar"],
 	"conformsTo": [
 		{
 			"protocol": "Equatable",
@@ -1466,6 +1466,76 @@
 					]
 				}
 			]
+		},
+		{
+			"label": "Mixed arithmetic",
+			"id": "mixed-arithmetic",
+			"members": [
+				{
+					"key": "Scalar::add",
+					"namespace": "Scalar",
+					"name": "add",
+					"receiver": "Scalar",
+					"kind": "method",
+					"origin": "declared",
+					"protocol": null,
+					"condition": null,
+					"summary": null,
+					"returns": null,
+					"examples": [],
+					"entries": [
+						{
+							"signature": "add(_ other: Scalar) -> Scalar",
+							"summary": "Adds two Scalars.\n\nThe answer is an Integer for two Integers, and a Rational for every other pair.",
+							"parameters": [
+								{
+									"name": "_",
+									"type": "Scalar",
+									"default": null,
+									"description": "the Scalar to add",
+									"href": null
+								}
+							],
+							"returns": "the exact sum.",
+							"examples": [
+								"constant price: Scalar = 3\nconstant tip: Scalar = 1/2\n\nexpect price::add(tip)::is(7/2)\nexpect price::add(price)::is(6)"
+							]
+						}
+					]
+				},
+				{
+					"key": "Scalar::multiply",
+					"namespace": "Scalar",
+					"name": "multiply",
+					"receiver": "Scalar",
+					"kind": "method",
+					"origin": "declared",
+					"protocol": null,
+					"condition": null,
+					"summary": null,
+					"returns": null,
+					"examples": [],
+					"entries": [
+						{
+							"signature": "multiply(with other: Scalar) -> Scalar",
+							"summary": "Multiplies two Scalars.\n\nThe answer is an Integer for two Integers, and a Rational for every other pair.",
+							"parameters": [
+								{
+									"name": "with",
+									"type": "Scalar",
+									"default": null,
+									"description": "the Scalar to multiply with",
+									"href": null
+								}
+							],
+							"returns": "the exact product.",
+							"examples": [
+								"constant price: Scalar = 4\nconstant share: Scalar = 3/4\n\nexpect price::multiply(with share)::is(3)\nexpect price::multiply(with price)::is(16)"
+							]
+						}
+					]
+				}
+			]
 		}
 	],
 	"refinements": [],
@@ -1488,7 +1558,12 @@
 		}
 	],
 	"towerLabel": "The tower",
-	"views": [],
+	"views": [
+		{
+			"namespace": "Scalar",
+			"target": "Scalar"
+		}
+	],
 	"protocols": [],
 	"seeAlso": [],
 	"links": {
@@ -1566,6 +1641,9 @@
 		"isGreaterThanOrEqualTo",
 		"isbetween",
 		"isBetween",
-		"clamp"
+		"clamp",
+		"mixed-arithmetic",
+		"add",
+		"multiply"
 	]
 }

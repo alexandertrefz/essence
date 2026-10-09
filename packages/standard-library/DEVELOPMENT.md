@@ -72,7 +72,9 @@ is not on it reaches none of them. It is still a Namespace of the library like
 any other, its bodies are emitted and reached the same way, and it is a
 call-graph Node, so it is listed in
 `packages/compiler/src/tests/stdlibCallGraph.spec.ts` with the rest. No
-Namespace is private to its file today.
+Namespace is private to its file today: `Scalar` in `Number.es` — the Union
+`Number.sum` and `Number.product` fold over — was the last one, and preluding
+it under its own name cost it all six of the registration sites below.
 
 ### The shape of the graph is frozen
 

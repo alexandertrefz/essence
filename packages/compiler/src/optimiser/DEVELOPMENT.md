@@ -741,6 +741,13 @@ which Method sees the receiver and the Arguments, which are passed unchanged, so
 they decide nothing. Branches are the same call only with the same Namespace, Method, provider and omitted Parameters. None may
 carry Arguments, a derived descriptor or routed members of its own.
 
+Two follow-ups are open. The pass writes out every chain whatever its size, so each dispatched call costs its whole
+chain where it stands. And it merges only a chain whose every branch makes one call: two branches calling the same
+Method beside others keep a test each. A Function making 1000 calls of `add` and `multiply` on two Scalars, each
+dispatched over four combinations, bundles to 385,455 bytes, against 60,196 through the standard library's shared
+`Scalar` bodies. That is why `namespace Scalar` in `Number.es` stays. A size past which the call stays
+`dispatchMethod`, and merged tests for branches that make the same call, would each narrow the gap.
+
 ### Held operands
 
 `holdPlan` decides which operands the chain binds to `$dispatch_` names, evaluated once and in order before any

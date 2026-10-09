@@ -25,6 +25,9 @@ export const builtinMemberOrder: Array<string> = [
 	// The refinements of `Rational`, ordered as the Integer ones are.
 	"NonNegativeRational",
 	"PositiveRational",
+	// After both kinds it covers, so Completion offers a one-kind receiver's
+	// `add` and `multiply` from that kind's own Namespace.
+	"Scalar",
 	"Algebraic",
 	"Transcendental",
 	"Number",

@@ -61,6 +61,107 @@ declarations {
 	§§   expect price::multiply(with price)::is(9)
 	type Scalar = Integer | Rational
 
+	§ Two Scalars would add and multiply without this Namespace too, since a
+	§ call dispatches on both operands' tags and runs that pair's own Method.
+	§ The Namespace is kept because its two bodies are shared, where dispatch
+	§ writes a chain of four tag tests out at every call site. A Function
+	§ chaining 1000 Scalar `add` and `multiply` calls bundles to 60,196 bytes
+	§ through it, against 385,455 with every call dispatched. At 50 calls it
+	§ is 19,917 bytes against 34,351. Dispatch is smaller at one call site
+	§ only. A 300 000-item fold over `List.of(integersFrom 1, through 300000)`
+	§ with a `Scalar` accumulator bundles to 15,532 bytes here, and to 14,217
+	§ dispatched. Both operands of the mixed aggregates below are Scalars, so
+	§ they fold here, and so does a Program adding two Scalars of its own.
+	§
+	§ The alternative was `add` on `Number` itself, a 4×4 match whose answer
+	§ every caller would have to unwrap. An Algebraic sum over two radicals
+	§ answers empty, so a Number-level sum could not answer bare. Folding on
+	§ the covering `Number` also keeps the irrational arms in the bundle. The
+	§ same fold bundles to 18,909 bytes with the accumulator annotated as
+	§ `Number`.
+	§
+	§ Specificity is what routes a call here rather than to a member's own
+	§ rung, since this target is the Union exactly. The mixed `sum` below
+	§ emits `$es_Scalar_add`, and so does the fold measured above.
+	§
+	§ `@` is rebound inside `match`, and `reduce` binds `Answer` from
+	§ `startingWith`; see DEVELOPMENT.md, Why bodies look the way they do.
+	namespace Scalar for Scalar {
+		§§ Adds two Scalars.
+		§§
+		§§ The answer is an Integer for two Integers, and a Rational for every other pair.
+		§§
+		§§ @example
+		§§   constant price: Scalar = 3
+		§§   constant tip: Scalar = 1/2
+		§§
+		§§   expect price::add(tip)::is(7/2)
+		§§   expect price::add(price)::is(6)
+		§§
+		§§ @param _ — the Scalar to add
+		§§ @returns — the exact sum.
+		add(_ other: Scalar) -> Scalar {
+			<- match @ -> Scalar {
+				case Integer {
+					constant integer = @
+
+					<- match other -> Scalar {
+						case Integer  { <- integer::add(@) }
+
+						case Rational { <- integer::add(@) }
+					}
+				}
+
+				case Rational {
+					constant rational = @
+
+					<- match other -> Scalar {
+						case Integer  { <- rational::add(@) }
+
+						case Rational { <- rational::add(@) }
+					}
+				}
+			}
+		}
+
+		§§ Multiplies two Scalars.
+		§§
+		§§ The answer is an Integer for two Integers, and a Rational for every other pair.
+		§§
+		§§ @example
+		§§   constant price: Scalar = 4
+		§§   constant share: Scalar = 3/4
+		§§
+		§§   expect price::multiply(with share)::is(3)
+		§§   expect price::multiply(with price)::is(16)
+		§§
+		§§ @param with — the Scalar to multiply with
+		§§ @returns — the exact product.
+		multiply(with other: Scalar) -> Scalar {
+			<- match @ -> Scalar {
+				case Integer {
+					constant integer = @
+
+					<- match other -> Scalar {
+						case Integer  { <- integer::multiply(with @) }
+
+						case Rational { <- integer::multiply(with @) }
+					}
+				}
+
+				case Rational {
+					constant rational = @
+
+					<- match other -> Scalar {
+						case Integer  { <- rational::multiply(with @) }
+
+						case Rational { <- rational::multiply(with @) }
+					}
+				}
+			}
+		}
+	}
+
 	§ The cross-member semantics of the tower. `is` is numeric equality here,
 	§ so `1 is 1/1` is true, while each member Namespace stays
 	§ representational. Specificity routes a single-member receiver to its own
@@ -101,17 +202,7 @@ declarations {
 		static GoldenRatio: Algebraic
 
 		§ Each aggregate is a fold over the members' own arithmetic. A mixed
-		§ entry adds or multiplies two Scalars, which tests both operands' tags
-		§ and runs that pair's own Method. A `Scalar` Namespace holding a 2×2
-		§ match for `add` and `multiply` was measured against it. A 300 000-item
-		§ fold over `List.of(integersFrom 1, through 300000)` with a `Scalar`
-		§ accumulator bundles to 14,217 bytes, against 15,532 through the
-		§ Namespace. Twenty `sum` and twenty `product` folds over 300 000 mixed
-		§ items took 1.6 s both ways.
-		§
-		§ The mixed entries take Scalars rather than Numbers. An Algebraic sum
-		§ over two radicals answers empty, so a fold over Numbers could not
-		§ answer bare.
+		§ entry folds on `Scalar` above.
 
 		§§ Adds up every Number in the List.
 		§§

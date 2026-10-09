@@ -796,8 +796,8 @@ declarations {
 			<- Number.product(@)
 		}
 
-		§ Each total is left as `add` built it. The mixed `sum` collapses a
-		§ whole Rational to an Integer once the fold is over.
+		§ Each total is left as `Scalar::add` built it. The mixed `sum`
+		§ collapses a whole Rational to an Integer once the fold is over.
 		§ Collapsing every total takes a second walk. It carries
 		§ `Number.sum`'s match arm a second time. Five passes over 200,000
 		§ mixed items measured 176 ms without that walk and 195 ms with it. A
