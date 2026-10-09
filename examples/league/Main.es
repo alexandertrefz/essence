@@ -26,11 +26,10 @@ implementation {
 	§ "1 point", "3 points" — the plural is the noun with an s, which is all
 	§ this Program needs.
 	function counted(_ count: Integer, _ noun: String) -> String {
-		if count::is(1) {
-			<- "{count} {noun}"
+		<- define {
+			as "{count} {noun}"  if count::is(1)
+			as "{count} {noun}s" otherwise
 		}
-
-		<- "{count} {noun}s"
 	}
 
 	constant standings = Standings.compute(from fixtures, among teams)

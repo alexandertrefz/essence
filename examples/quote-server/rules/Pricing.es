@@ -72,26 +72,24 @@ implementation {
 			case #Value({ name, unitPrice, weightGrams, stock }) {
 				if quantity::isLessThanOrEqualTo(0) {
 					<- #Failure(#NotPositive({ sku, quantity }))
-				}
-
-				if quantity::isGreaterThan(stock) {
+				} else if quantity::isGreaterThan(stock) {
 					<- #Failure(#OutOfStock({
 						sku,
 						requested = quantity,
 						available = stock,
 					}))
+				} else {
+					<- #Value({
+						line = {
+							sku,
+							name,
+							quantity,
+							unitPrice,
+							total = unitPrice::multiply(with quantity),
+						},
+						weightGrams = weightGrams::multiply(with quantity),
+					})
 				}
-
-				<- #Value({
-					line = {
-						sku,
-						name,
-						quantity,
-						unitPrice,
-						total = unitPrice::multiply(with quantity),
-					},
-					weightGrams = weightGrams::multiply(with quantity),
-				})
 			}
 			case #Empty { <- #Failure(#UnknownSku({ sku })) }
 		}
@@ -139,11 +137,10 @@ implementation {
 
 		<- match zone -> Integer {
 			case #Domestic {
-				if goods::isGreaterThanOrEqualTo(5_000) {
-					<- 0
+				<- define {
+					as 0 if goods::isGreaterThanOrEqualTo(5_000)
+					as 490::add(extraSteps::multiply(with 150)) otherwise
 				}
-
-				<- 490::add(extraSteps::multiply(with 150))
 			}
 			case #Europe   { <- 990::add(extraSteps::multiply(with 350)) }
 			case #Overseas { <- 2_490::add(extraSteps::multiply(with 900)) }
@@ -167,26 +164,26 @@ implementation {
 
 		if order.lines::isEmpty() {
 			<- #Rejected({ problems = couponProblems::append(#EmptyOrder) })
-		}
-
-		§ Every line asked at once. `allValues()` answers each line's value,
-		§ or every reason where anything failed — it ACCUMULATES rather than
-		§ stopping at the first, which is what an order being checked needs:
-		§ a client is told everything that is wrong with it in one answer,
-		§ and never a price with a warning attached.
-		<- match order.lines::map(checked)::allValues() -> Quote {
-			case #Failure(problems) {
-				<- #Rejected({
-					problems = problems::append(contentsOf couponProblems),
-				})
-			}
-
-			case #Value(fine) {
-				if couponProblems::hasItems() {
-					<- #Rejected({ problems = couponProblems })
+		} else {
+			§ Every line asked at once. `allValues()` answers each line's
+			§ value, or every reason where anything failed — it ACCUMULATES
+			§ rather than stopping at the first, which is what an order being
+			§ checked needs: a client is told everything that is wrong with it
+			§ in one answer, and never a price with a warning attached.
+			<- match order.lines::map(checked)::allValues() -> Quote {
+				case #Failure(problems) {
+					<- #Rejected({
+						problems = problems::append(contentsOf couponProblems),
+					})
 				}
 
-				<- priced(order, from fine)
+				case #Value(fine) {
+					if couponProblems::hasItems() {
+						<- #Rejected({ problems = couponProblems })
+					} else {
+						<- priced(order, from fine)
+					}
+				}
 			}
 		}
 	}

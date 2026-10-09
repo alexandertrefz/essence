@@ -79,9 +79,9 @@ implementation {
 			}
 
 			<- place(game, at cell, value tile)
+		} else {
+			<- game
 		}
-
-		<- game
 	}
 
 	§§ A new game: an empty board with the two tiles it opens with.
@@ -97,19 +97,19 @@ implementation {
 
 		if slid.board::is(game.board) {
 			<- #Empty
+		} else {
+			<- #Value({
+				board = slid.board,
+				score = game.score::add(slid.gained),
+				history = game.history::append({
+					board = game.board,
+					score = game.score,
+				}),
+				won = game.won::or(
+					slid.board::highest()::isGreaterThanOrEqualTo(winningTile),
+				),
+			})
 		}
-
-		<- #Value({
-			board = slid.board,
-			score = game.score::add(slid.gained),
-			history = game.history::append({
-				board = game.board,
-				score = game.score,
-			}),
-			won = game.won::or(
-				slid.board::highest()::isGreaterThanOrEqualTo(winningTile),
-			),
-		})
 	}
 
 	§§ Where every tile would travel under a push — the page animates these,

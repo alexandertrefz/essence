@@ -37,11 +37,10 @@ implementation {
 		§§ One when this is the Outcome asked about, else zero — so a column
 		§§ that counts wins is the same fold as the one that adds up points.
 		counted(as expected: Outcome) -> Integer {
-			if @::is(expected) {
-				<- 1
+			<- define {
+				as 1 if @::is(expected)
+				as 0 otherwise
 			}
-
-			<- 0
 		}
 	}
 
@@ -103,9 +102,9 @@ implementation {
 
 			if played::isNot(0) {
 				<- @.points::divide(by played)
+			} else {
+				<- 0/1
 			}
-
-			<- 0/1
 		}
 
 		§§ The share of games won, exact for the same reason.
@@ -114,9 +113,9 @@ implementation {
 
 			if played::isNot(0) {
 				<- @.won::divide(by played)
+			} else {
+				<- 0/1
 			}
-
-			<- 0/1
 		}
 
 		§§ The Standing after one more result — this team scored `scored` and

@@ -22,11 +22,10 @@ implementation {
 			§ shop's amounts never reach it.
 			constant amount = @::absolute()::toString(scaledBy 2)
 
-			if @::isNegative() {
-				<- "-€{amount}"
+			<- define {
+				as "-€{amount}" if @::isNegative()
+				as "€{amount}"  otherwise
 			}
-
-			<- "€{amount}"
 		}
 
 		§§ This amount taken at a rate — `19/100` of `1000` cents is `190` —
