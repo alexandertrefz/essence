@@ -14,6 +14,7 @@ import type { common } from "@essence-lang/interfaces"
 import {
 	findOccurrence as findAnyOccurrence,
 	findDefinition,
+	findDefinitions,
 	findOccurrences,
 	findRenameableOccurrence,
 	identifierPattern,
@@ -1169,6 +1170,114 @@ describe("Rename of Methods and Record members", () => {
 		expect(rename(source, { line: 9, column: 20 }, "attempts")).toBe(
 			renamed,
 		)
+	})
+})
+
+// A dispatched call names one Method of each branch by the one name it
+// writes. Renaming any of them renames the call and every other.
+describe("Rename of dispatched calls", () => {
+	let pets = [
+		"implementation {",
+		"\ttype Cat = { meow: Integer }",
+		"\ttype Dog = { woof: String }",
+		"",
+		"\tnamespace Cats for Cat {",
+		"\t\tlabel() -> String {",
+		'\t\t\t<- "cat"',
+		"\t\t}",
+		"\t}",
+		"",
+		"\tnamespace Dogs for Dog {",
+		"\t\tlabel() -> Integer {",
+		"\t\t\t<- 7",
+		"\t\t}",
+		"\t}",
+		"",
+		"\tnamespace Greeter for String {",
+		"\t\toverload greet {",
+		"\t\t\t(_ cat: Cat) -> String {",
+		'\t\t\t\t<- "c"',
+		"\t\t\t}",
+		"",
+		"\t\t\t(_ dog: Dog) -> Integer {",
+		"\t\t\t\t<- 7",
+		"\t\t\t}",
+		"\t\t}",
+		"\t}",
+		"",
+		"\tconstant both: Cat | Dog = { meow = 1 }",
+		"\tconstant labelled = both::label()",
+		'\tconstant greeted = "s"::greet(both)',
+		'\tconstant direct = "s"::greet({ meow = 1 })',
+		"}",
+	].join("\n")
+
+	// What a renamed Program still refuses.
+	function errorsOf(source: string | null): Array<string> {
+		let parsed = parseWithDiagnostics(source ?? "")
+
+		return [...parsed.diagnostics, ...enrich(parsed.program).diagnostics]
+			.filter((diagnostic) => diagnostic.severity === "error")
+			.map((diagnostic) => diagnostic.message)
+	}
+
+	// `"s"::greet(both)` splits its Argument over both entries of one Method.
+	it("should rename a Method called with a split Argument", () => {
+		let renamed = pets
+			.replace("overload greet", "overload welcome")
+			.replace('"s"::greet(both)', '"s"::welcome(both)')
+			.replace('"s"::greet({', '"s"::welcome({')
+
+		expect(rename(pets, { line: 18, column: 13 }, "welcome")).toBe(renamed)
+		expect(rename(pets, { line: 31, column: 27 }, "welcome")).toBe(renamed)
+		expect(errorsOf(renamed)).toEqual([])
+	})
+
+	// `both::label()` reaches `Cats.label` and `Dogs.label`, so both rename.
+	it("should rename every Method a Union receiver's call reaches", () => {
+		let renamed = pets
+			.replace("\t\tlabel() -> String", "\t\tname() -> String")
+			.replace("\t\tlabel() -> Integer", "\t\tname() -> Integer")
+			.replace("both::label()", "both::name()")
+
+		expect(rename(pets, { line: 6, column: 4 }, "name")).toBe(renamed)
+		expect(rename(pets, { line: 12, column: 4 }, "name")).toBe(renamed)
+		expect(rename(pets, { line: 30, column: 29 }, "name")).toBe(renamed)
+		expect(errorsOf(renamed)).toEqual([])
+	})
+
+	it("should lead from the call to each branch's Method", () => {
+		let { program } = parseWithDiagnostics(pets)
+		let { program: enrichedProgram } = enrich(program)
+
+		expect(
+			findDefinitions(program, { line: 30, column: 29 }, enrichedProgram),
+		).toEqual([
+			{ start: { line: 6, column: 3 }, end: { line: 6, column: 8 } },
+			{ start: { line: 12, column: 3 }, end: { line: 12, column: 8 } },
+		])
+	})
+
+	// The Integer branch runs the standard library's `isEven`, which no
+	// rename reaches, so renaming the Record's alone would break the call.
+	it("should refuse a Method a call shares with a builtin one", () => {
+		let source = [
+			"implementation {",
+			"\ttype Cat = { meow: Integer }",
+			"",
+			"\tnamespace Cats for Cat {",
+			"\t\tisEven() -> Boolean {",
+			"\t\t\t<- true",
+			"\t\t}",
+			"\t}",
+			"",
+			"\tconstant either: Cat | Integer = 2",
+			"\tconstant even = either::isEven()",
+			"}",
+		].join("\n")
+
+		expect(findOccurrence(source, { line: 5, column: 4 })).toBeNull()
+		expect(findOccurrence(source, { line: 11, column: 28 })).toBeNull()
 	})
 })
 

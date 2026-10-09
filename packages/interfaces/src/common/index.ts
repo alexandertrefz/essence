@@ -992,6 +992,9 @@ export type DispatchCase = {
 	// index. Empty where the receiver alone picks the branch.
 	argumentMembers: Array<{ index: number; memberType: Type }>
 	namespaceName: string
+	// The Namespace the branch's Method resolved in, as a direct call's
+	// `namespace.type`. The language server binds the call through it.
+	namespaceType: NamespaceType
 	overloadedMethodIndex: number | null
 	conformances: Array<Conformance>
 	// Whether the branch's Method takes a witness Parameter, whatever the call

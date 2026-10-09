@@ -349,7 +349,9 @@ describe("Call Hierarchy", () => {
 		])
 	})
 
-	it("should skip a Method dispatched on a Union receiver", () => {
+	// A call on a Union receiver dispatches per member Type, so it calls
+	// each member's Method from the one site.
+	it("should credit a call dispatched on a Union receiver to each member's Method", () => {
 		let source = [
 			"implementation {",
 			"\tnamespace Describer for Integer {",
@@ -368,10 +370,53 @@ describe("Call Hierarchy", () => {
 			"\tconstant described = amount::describe()",
 			"}",
 		].join("\n")
+		let caller = [
+			{
+				name: "implementation",
+				kind: "implementation" as const,
+				container: null,
+				calls: 1,
+			},
+		]
 
-		// A call on a Union receiver dispatches per member Type, and its
-		// `namespace` is a placeholder, so `callHierarchy.ts` skips it.
-		expect(incoming(source, { line: 3, column: 3 })).toEqual([])
+		expect(summarise(incoming(source, { line: 3, column: 3 }))).toEqual(
+			caller,
+		)
+		expect(summarise(incoming(source, { line: 9, column: 3 }))).toEqual(
+			caller,
+		)
+	})
+
+	// A Union-typed Argument no Overload takes whole splits the call by member,
+	// and each Overload's set is one Method.
+	it("should credit a call dispatched on its Argument to the Method", () => {
+		let source = [
+			"implementation {",
+			"\tnamespace Greeter for String {",
+			"\t\toverload greet {",
+			"\t\t\t(_ count: Integer) -> String {",
+			'\t\t\t\t<- "a count"',
+			"\t\t\t}",
+			"",
+			"\t\t\t(_ flag: Boolean) -> String {",
+			'\t\t\t\t<- "a flag"',
+			"\t\t\t}",
+			"\t\t}",
+			"\t}",
+			"",
+			"\tconstant either: Integer | Boolean = 1",
+			'\tconstant greeted = "hi"::greet(either)',
+			"}",
+		].join("\n")
+
+		expect(summarise(incoming(source, { line: 3, column: 12 }))).toEqual([
+			{
+				name: "implementation",
+				kind: "implementation",
+				container: null,
+				calls: 1,
+			},
+		])
 	})
 })
 

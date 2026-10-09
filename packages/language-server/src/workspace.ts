@@ -38,6 +38,7 @@ import {
 	findDocumentSymbols,
 } from "./documentSymbols"
 import { type ModuleView, moduleViewsOf } from "./moduleLink"
+import { contains } from "./positions"
 import { relatedMembers, type ShapeGroup } from "./recordShapes"
 import {
 	type Declaration,
@@ -91,9 +92,16 @@ export type WorkspaceSymbol = {
 	// it renames with others, as a requirement does with its conformers' Methods.
 	declaredIn: Array<string>
 	// Set where a Method of the group answers a member of a standard
-	// library Protocol, which is declared outside every workspace.
+	// library Protocol, which is declared outside every workspace. So is one a
+	// dispatched call reaches beside a standard library Method.
 	answersBuiltin?: boolean
 	occurrences: Array<WorkspaceOccurrence>
+}
+
+// Where a declaration is written, in which file.
+export type WorkspaceDefinition = {
+	filePath: string
+	position: common.Position
 }
 
 type WorkspaceExport = {
@@ -1313,6 +1321,29 @@ export function createWorkspace(options: WorkspaceOptions = {}) {
 	}
 }
 
+// Every branch's Method where the cursor is on a dispatched call, wherever
+// each is declared. Null on any other name, which `symbolAt` answers.
+export function dispatchedDefinitionsAt(
+	workspace: Workspace,
+	filePath: string,
+	cursor: common.Cursor,
+): Array<WorkspaceDefinition> | null {
+	let call = workspace
+		.indexOf(filePath)
+		?.dispatchedCalls.find((each) => contains(each.position, cursor))
+
+	if (call === undefined) {
+		return null
+	}
+
+	return joinComponent(
+		workspace.componentOf(filePath),
+		workspace.indexOf,
+		workspace.programOf,
+		workspace.dependenciesOf,
+	).definitionsAtPosition(filePath, call.position)
+}
+
 /*******************/
 /* The symbol join */
 /*******************/
@@ -1345,6 +1376,12 @@ type JoinedWorkspace = {
 		filePath: string,
 		cursor: common.Cursor,
 	): WorkspaceSymbol | null
+	// The declaration of each symbol with an occurrence at exactly this
+	// Position.
+	definitionsAtPosition(
+		filePath: string,
+		position: common.Position,
+	): Array<WorkspaceDefinition>
 }
 
 function joinComponent(
@@ -1398,11 +1435,18 @@ function joinComponent(
 		parents.set(rightRoot, leftRoot)
 	}
 
+	let places: Places = new Map()
+
 	let addOccurrence = (
 		key: string,
 		occurrence: WorkspaceOccurrence,
 	): void => {
-		sites.get(key)?.occurrences.push(occurrence)
+		let site = sites.get(key)
+
+		if (site !== undefined) {
+			site.occurrences.push(occurrence)
+			notePlace(places, key, occurrence)
+		}
 	}
 
 	let exportKey = (filePath: string, name: string) =>
@@ -1830,6 +1874,8 @@ function joinComponent(
 		}
 	}
 
+	linkDispatchedCalls(component, indices, places, sites, union)
+
 	let symbolOf = (key: string): WorkspaceSymbol | null => {
 		let root = find(key)
 		let members = [...sites].filter(([siteKey]) => find(siteKey) === root)
@@ -1867,7 +1913,11 @@ function joinComponent(
 			answersBuiltin: members.some(
 				([, site]) => site.answersBuiltin === true,
 			),
-			occurrences: members.flatMap(([, site]) => site.occurrences),
+			// A dispatched call is an occurrence of each Method it reaches,
+			// and is written once.
+			occurrences: uniqueOccurrences(
+				members.flatMap(([, site]) => site.occurrences),
+			),
 		}
 	}
 
@@ -1876,6 +1926,16 @@ function joinComponent(
 			let key = declarationKeys.get(filePath)?.get(declaration)
 
 			return key === undefined ? null : symbolOf(key)
+		},
+
+		definitionsAtPosition(filePath, position) {
+			return keysAtPlace(places, filePath, position).flatMap((key) => {
+				let site = sites.get(key)!
+
+				return isDeclaration(site)
+					? [{ filePath: site.filePath!, position: site.definition! }]
+					: []
+			})
 		},
 
 		// Hit-tested as `occurrenceAt` does.
@@ -1895,6 +1955,63 @@ function joinComponent(
 
 			return null
 		},
+	}
+}
+
+// The sites with an occurrence at each Position of each file, by a key of the
+// file and the Position.
+type Places = Map<string, Set<string>>
+
+function notePlace(
+	places: Places,
+	key: string,
+	occurrence: WorkspaceOccurrence,
+): void {
+	let place = `${occurrence.filePath}:${positionKey(occurrence.position)}`
+	let keys = places.get(place) ?? new Set()
+
+	keys.add(key)
+	places.set(place, keys)
+}
+
+function keysAtPlace(
+	places: Places,
+	filePath: string,
+	position: common.Position,
+): Array<string> {
+	return [...(places.get(`${filePath}:${positionKey(position)}`) ?? [])]
+}
+
+// A dispatched call names each branch's Method by one name, wherever each is
+// declared, so they rename together. One beside a Method no index binds, a
+// standard library one, can not be renamed without breaking the call.
+function linkDispatchedCalls(
+	component: Array<string>,
+	indices: Map<string, ProgramIndex>,
+	places: Places,
+	sites: Map<string, SiteData>,
+	union: (left: string, right: string) => void,
+): void {
+	for (let filePath of component) {
+		for (let call of indices.get(filePath)?.dispatchedCalls ?? []) {
+			let [first, ...others] = keysAtPlace(
+				places,
+				filePath,
+				call.position,
+			)
+
+			if (first === undefined) {
+				continue
+			}
+
+			for (let other of others) {
+				union(first, other)
+			}
+
+			if (others.length + 1 < call.targets) {
+				sites.get(first)!.answersBuiltin = true
+			}
+		}
 	}
 }
 
@@ -2015,6 +2132,25 @@ function unreadableProgram(sourceText: string): parser.Program {
 
 function positionKey(position: common.Position): string {
 	return `${position.start.line}:${position.start.column}`
+}
+
+// The first occurrence at each Position of each file.
+function uniqueOccurrences(
+	occurrences: Array<WorkspaceOccurrence>,
+): Array<WorkspaceOccurrence> {
+	let seen = new Set<string>()
+
+	return occurrences.filter((occurrence) => {
+		let key = `${occurrence.filePath}:${positionKey(occurrence.position)}`
+
+		if (seen.has(key)) {
+			return false
+		}
+
+		seen.add(key)
+
+		return true
+	})
 }
 
 function cursorOf(identifier: parser.IdentifierNode): common.Cursor {

@@ -21,7 +21,11 @@ import { findCompletions } from "../completion"
 import { findHover } from "../hover"
 import { renameEdits } from "../rename"
 import { uriOf } from "../server"
-import { createWorkspace, type Workspace } from "../workspace"
+import {
+	createWorkspace,
+	dispatchedDefinitionsAt,
+	type Workspace,
+} from "../workspace"
 import { applyEdits } from "./textEdits"
 
 // A workspace is a directory of files, so these run against a real one. An
@@ -2119,6 +2123,216 @@ describe("Workspace", () => {
 					"Types.es": [],
 					"Main.es": [],
 				})
+			})
+		})
+
+		// A dispatched call names one Method of each branch by the one name it
+		// writes, wherever each Method is declared.
+		describe("a dispatched call", () => {
+			const pets = [
+				"implementation {",
+				"\ttype Cat = { meow: Integer }",
+				"\ttype Dog = { woof: String }",
+				"",
+				"\tnamespace Cats for Cat {",
+				"\t\tlabel() -> String {",
+				'\t\t\t<- "cat"',
+				"\t\t}",
+				"\t}",
+				"",
+				"\tnamespace Dogs for Dog {",
+				"\t\tlabel() -> Integer {",
+				"\t\t\t<- 7",
+				"\t\t}",
+				"\t}",
+				"",
+				"\tnamespace Greeter for String {",
+				"\t\toverload greet {",
+				"\t\t\t(_ cat: Cat) -> String {",
+				'\t\t\t\t<- "c"',
+				"\t\t\t}",
+				"",
+				"\t\t\t(_ dog: Dog) -> Integer {",
+				"\t\t\t\t<- 7",
+				"\t\t\t}",
+				"\t\t}",
+				"\t}",
+				"}",
+				"",
+				"export {",
+				"\tCat",
+				"\tDog",
+				"\tCats",
+				"\tDogs",
+				"\tGreeter",
+				"}",
+				"",
+			].join("\n")
+			// The receiver is a Union, and `greet`'s Argument splits.
+			const main = [
+				"import {",
+				'\tfrom "./Pets.es" {',
+				"\t\tCat",
+				"\t\tDog",
+				"\t\tCats",
+				"\t\tDogs",
+				"\t\tGreeter",
+				"\t}",
+				"}",
+				"",
+				"implementation {",
+				"\tconstant both: Cat | Dog = { meow = 1 }",
+				"\tconstant labelled = both::label()",
+				'\tconstant greeted = "s"::greet(both)',
+				"}",
+				"",
+			].join("\n")
+
+			// The Diagnostics of both files once the rename is written back.
+			function codesAfter(
+				workspace: Workspace,
+				pathOf: (name: string) => string,
+				renamed: Record<string, string> | null,
+			): Record<string, Array<common.DiagnosticCode>> {
+				for (let [name, text] of Object.entries(renamed ?? {})) {
+					writeFileSync(pathOf(name), text)
+					workspace.changed(pathOf(name))
+				}
+
+				let codes: Record<string, Array<common.DiagnosticCode>> = {}
+
+				for (let name of ["Pets.es", "Main.es"]) {
+					codes[name] = analyseDocument(
+						workspace.sourceOf(pathOf(name)) ?? "",
+						pathOf(name),
+						{ host: workspace.host },
+					).diagnostics.map((diagnostic) => diagnostic.code)
+				}
+
+				return codes
+			}
+
+			it("should rename a Method called with a split Argument", () => {
+				let { workspace, pathOf } = makeWorkspace({
+					"Pets.es": pets,
+					"Main.es": main,
+				})
+
+				let renamed = renameAcross(
+					workspace,
+					pathOf("Main.es"),
+					cursorAt(main, 14, "greet("),
+					"welcome",
+				)
+
+				expect(renamed).toEqual({
+					"Pets.es": pets.replace(
+						"overload greet",
+						"overload welcome",
+					),
+					"Main.es": main.replace("::greet(", "::welcome("),
+				})
+				expect(
+					renameAcross(
+						workspace,
+						pathOf("Pets.es"),
+						cursorAt(pets, 18, "greet"),
+						"welcome",
+					),
+				).toEqual(renamed)
+				expect(codesAfter(workspace, pathOf, renamed)).toEqual({
+					"Pets.es": [],
+					"Main.es": [],
+				})
+			})
+
+			// `both::label()` reaches `Cats.label` and `Dogs.label`, so renaming
+			// either renames the other and the call, each once.
+			it("should rename every Method a Union receiver's call reaches", () => {
+				let { workspace, pathOf } = makeWorkspace({
+					"Pets.es": pets,
+					"Main.es": main,
+				})
+
+				let renamed = renameAcross(
+					workspace,
+					pathOf("Pets.es"),
+					cursorAt(pets, 6, "label"),
+					"name",
+				)
+
+				expect(renamed).toEqual({
+					"Pets.es": pets.replaceAll("\t\tlabel()", "\t\tname()"),
+					"Main.es": main.replace("::label()", "::name()"),
+				})
+				expect(codesAfter(workspace, pathOf, renamed)).toEqual({
+					"Pets.es": [],
+					"Main.es": [],
+				})
+			})
+
+			it("should lead from the call to each branch's Method", () => {
+				let { workspace, pathOf } = makeWorkspace({
+					"Pets.es": pets,
+					"Main.es": main,
+				})
+
+				expect(
+					dispatchedDefinitionsAt(
+						workspace,
+						pathOf("Main.es"),
+						cursorAt(main, 13, "label("),
+					),
+				).toEqual([
+					{
+						filePath: pathOf("Pets.es"),
+						position: spanOf(pets, 6, "label"),
+					},
+					{
+						filePath: pathOf("Pets.es"),
+						position: spanOf(pets, 12, "label"),
+					},
+				])
+				expect(
+					dispatchedDefinitionsAt(
+						workspace,
+						pathOf("Main.es"),
+						cursorAt(main, 12, "both"),
+					),
+				).toBeNull()
+			})
+
+			// The Integer branch runs the standard library's `isEven`, which no
+			// rename reaches.
+			it("should refuse a Method a call shares with a builtin one", () => {
+				let even = [
+					"import {",
+					'\tfrom "./Pets.es" {',
+					"\t\tCat",
+					"\t\tCats",
+					"\t}",
+					"}",
+					"",
+					"implementation {",
+					"\tconstant either: Cat | Integer = 2",
+					"\tconstant parity = either::isEven()",
+					"}",
+					"",
+				].join("\n")
+				let { workspace, pathOf } = makeWorkspace({
+					"Pets.es": pets.replace(
+						'\t\t\t<- "cat"\n\t\t}',
+						'\t\t\t<- "cat"\n\t\t}\n\n\t\tisEven() -> Boolean {\n\t\t\t<- true\n\t\t}',
+					),
+					"Main.es": even,
+				})
+
+				expect(
+					workspace.symbolAt(
+						pathOf("Main.es"),
+						cursorAt(even, 10, "isEven"),
+					)?.answersBuiltin,
+				).toBe(true)
 			})
 		})
 	})

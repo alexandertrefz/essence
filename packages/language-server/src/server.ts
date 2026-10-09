@@ -30,6 +30,7 @@ import {
 	type InlayHint,
 	InlayHintKind,
 	InsertTextFormat,
+	type Location,
 	LSPErrorCodes,
 	type MarkupContent,
 	type Position,
@@ -89,7 +90,7 @@ import {
 } from "./inlayHints"
 import { isSamePosition } from "./positions"
 import {
-	findDefinition,
+	findDefinitions,
 	findOccurrence,
 	findOccurrences,
 	findRenameableOccurrence,
@@ -120,6 +121,8 @@ import { createTestSession } from "./testSession"
 import { tagDiagnostics } from "./testTags"
 import {
 	createWorkspace,
+	dispatchedDefinitionsAt,
+	type Workspace,
 	type WorkspaceOccurrence,
 	type WorkspaceSymbolEntry,
 } from "./workspace"
@@ -1216,41 +1219,12 @@ export function startServer(options: { connection?: Connection } = {}) {
 			return abandoned(token)
 		}
 
-		// The workspace answers first: the local index stops at the import
-		// entry, and the reader means the declaration in the Module writing it.
-		let symbol = workspaceSymbolAt(params.textDocument.uri, params.position)
-
-		if (
-			symbol !== null &&
-			symbol.filePath !== null &&
-			symbol.definition !== null
-		) {
-			return {
-				uri: uriOf(symbol.filePath),
-				range: toLspRange(symbol.definition),
-			}
-		}
-
-		let parsed = parseAndEnrich(params.textDocument.uri)
-
-		if (parsed === null) {
-			return null
-		}
-
-		let definition = findDefinition(
-			parsed.program,
+		return definitionLocationsAt(
+			workspace,
+			params.textDocument.uri,
 			toCursor(params.position),
-			parsed.enrichedProgram,
+			() => parseAndEnrich(params.textDocument.uri),
 		)
-
-		if (definition === null) {
-			return null
-		}
-
-		return {
-			uri: params.textDocument.uri,
-			range: toLspRange(definition),
-		}
 	})
 
 	connection.onHover(async (params, token) => {
@@ -2497,6 +2471,54 @@ function inlayHintEditsOf(edit: InlayHintEdit): Array<TextEdit> {
 				]),
 		{ range: { start: insertion, end: insertion }, newText: edit.newText },
 	]
+}
+
+// Where Go to Definition leads: one Location, or several where a dispatched
+// call reaches a Method in each branch. The workspace answers before the local
+// index, which stops at an import entry where the reader means the
+// declaration in the Module writing it.
+function definitionLocationsAt(
+	workspace: Workspace,
+	uri: string,
+	cursor: common.Cursor,
+	parsed: () => {
+		program: parser.Program
+		enrichedProgram: common.typed.Program | null
+	} | null,
+): Location | Array<Location> | null {
+	let filePath = documentFilePath(uri)
+	let definitions = dispatchedDefinitionsAt(workspace, filePath, cursor)
+
+	if (definitions === null && !isStdlibDocument(uri)) {
+		let symbol = workspace.symbolAt(filePath, cursor)
+
+		if (symbol?.filePath != null && symbol.definition !== null) {
+			definitions = [
+				{ filePath: symbol.filePath, position: symbol.definition },
+			]
+		}
+	}
+
+	if (definitions === null) {
+		let local = parsed()
+
+		definitions =
+			local === null
+				? []
+				: findDefinitions(
+						local.program,
+						cursor,
+						local.enrichedProgram,
+					).map((position) => ({ filePath, position }))
+	}
+
+	let locations = definitions.map((definition) => ({
+		uri:
+			definition.filePath === filePath ? uri : uriOf(definition.filePath),
+		range: toLspRange(definition.position),
+	}))
+
+	return locations.length > 1 ? locations : (locations[0] ?? null)
 }
 
 // The inverse of `documentFilePath`. Each segment is encoded on its own, so

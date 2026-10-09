@@ -207,6 +207,7 @@ type WalkContext = {
 		position: common.Position
 	}>
 	conformances: Array<ConformanceLink>
+	dispatchedCalls: Array<DispatchedCall>
 	// Method and property references whose Namespace or Protocol this file
 	// does not declare, by the name they resolved through. The workspace join
 	// binds those another Module declares; a builtin's stay unbound.
@@ -237,6 +238,15 @@ type ExternalMemberReference = {
 	// `namespaceName` is then the Protocol's identity, which names the Module
 	// that declares it, and the workspace index looks the member up there.
 	protocol?: true
+}
+
+// A call dispatched over the members of Union-typed values, which names one
+// Method of each branch by the one name it writes. Those Methods rename
+// together. `targets` counts the Methods it reaches, by the Namespace or
+// Protocol each binds through, so a builtin's that no index binds is noticed.
+export type DispatchedCall = {
+	position: common.Position
+	targets: number
 }
 
 // A Method of a Namespace conforming to a Protocol, or of a Protocol extending
@@ -401,12 +411,32 @@ export function findDefinition(
 	cursor: common.Cursor,
 	enrichedProgram: common.typed.Program | null = null,
 ): common.Position | null {
-	let occurrence = occurrenceAt(
-		buildRenameIndex(program, enrichedProgram),
-		cursor,
-	)
+	return findDefinitions(program, cursor, enrichedProgram)[0] ?? null
+}
 
-	return occurrence?.declaration.definition ?? null
+// A dispatched call leads to the Method of each branch. Any other name leads
+// to its one Declaration.
+export function findDefinitions(
+	program: parser.Program,
+	cursor: common.Cursor,
+	enrichedProgram: common.typed.Program | null = null,
+): Array<common.Position> {
+	let { index, dispatchedCalls } = indexProgram(program, enrichedProgram)
+	let occurrence = occurrenceAt(index, cursor)
+
+	if (occurrence === null) {
+		return []
+	}
+
+	let declarations = dispatchedCalls.some((call) =>
+		isSamePosition(call.position, occurrence.position),
+	)
+		? declarationsAt(index, occurrence.position)
+		: [occurrence.declaration]
+
+	return declarations.flatMap((declaration) =>
+		declaration.definition === null ? [] : [declaration.definition],
+	)
 }
 
 export function buildRenameIndex(
@@ -431,6 +461,9 @@ export type ProgramIndex = {
 	// Every link, including those this file resolves. The workspace join
 	// resolves them all again, so another Module's Protocol joins the same way.
 	conformances: Array<ConformanceLink>
+	// The workspace join links the Methods each reaches, wherever they are
+	// declared.
+	dispatchedCalls: Array<DispatchedCall>
 	// The Record member Declarations, by the shapes that relate them, so the
 	// workspace join relates them to another Module's.
 	recordMembers: Array<ShapeGroup<Declaration>>
@@ -455,6 +488,7 @@ export function indexProgram(
 		ownProtocols: new Map(),
 		protocolMemberReferences: [],
 		conformances: [],
+		dispatchedCalls: [],
 		externalMembers: [],
 		recordSites: [],
 		recordLookups: [],
@@ -550,6 +584,7 @@ export function indexProgram(
 		protocolExtensions: context.protocolExtensions,
 		externalMembers: context.externalMembers,
 		conformances: context.conformances,
+		dispatchedCalls: context.dispatchedCalls,
 		recordMembers,
 	}
 }
@@ -656,6 +691,23 @@ function referenceExports(
 			reference(scope, "types", entry.name, context)
 		}
 	}
+}
+
+// Each Declaration an occurrence at this Position is tied to, once. Only a
+// dispatched call, or a shorthand naming a member and a local, has several.
+export function declarationsAt(
+	index: RenameIndex,
+	position: common.Position,
+): Array<Declaration> {
+	return [
+		...new Set(
+			index
+				.filter((occurrence) =>
+					isSamePosition(occurrence.position, position),
+				)
+				.map((occurrence) => occurrence.declaration),
+		),
+	]
 }
 
 export function occurrenceAt(
@@ -2600,24 +2652,56 @@ function shareConformanceSites(context: WalkContext) {
 		return root
 	}
 
-	for (let link of context.conformances) {
-		let member = protocolMember(context, link.protocolName, link.memberName)
+	let link = (left: Declaration, right: Declaration): void => {
+		let leftRoot = findRoot(left)
+		let rightRoot = findRoot(right)
+
+		if (leftRoot !== rightRoot) {
+			parents.set(leftRoot, rightRoot)
+		}
+	}
+
+	for (let conformance of context.conformances) {
+		let member = protocolMember(
+			context,
+			conformance.protocolName,
+			conformance.memberName,
+		)
 
 		if (member === undefined) {
 			if (
-				holdsBuiltinMember(context, link.protocolName, link.memberName)
+				holdsBuiltinMember(
+					context,
+					conformance.protocolName,
+					conformance.memberName,
+				)
 			) {
-				link.declaration.answersBuiltin = true
+				conformance.declaration.answersBuiltin = true
 			}
 
 			continue
 		}
 
-		let left = findRoot(link.declaration)
-		let right = findRoot(member)
+		link(conformance.declaration, member)
+	}
 
-		if (left !== right) {
-			parents.set(left, right)
+	// A dispatched call names each branch's Method by one name, so renaming
+	// one of them alone would leave the call naming a Method another lacks.
+	for (let call of context.dispatchedCalls) {
+		let [first, ...others] = declarationsAt(context.index, call.position)
+
+		if (first === undefined) {
+			continue
+		}
+
+		for (let other of others) {
+			link(first, other)
+		}
+
+		// A branch no Declaration here answers is a builtin's, or another
+		// Module's, which only the workspace join can tell apart.
+		if (others.length + 1 < call.targets) {
+			first.answersBuiltin = true
 		}
 	}
 
@@ -2632,7 +2716,9 @@ function shareConformanceSites(context: WalkContext) {
 	}
 
 	for (let group of groups.values()) {
-		let sites = [...new Set(group.flatMap((member) => member.occurrences))]
+		// A dispatched call is a site of each Method it reaches, and is
+		// written once.
+		let sites = uniqueSites(group.flatMap((member) => member.occurrences))
 
 		sites.sort(
 			(a, b) =>
@@ -2652,6 +2738,23 @@ function shareConformanceSites(context: WalkContext) {
 			}
 		}
 	}
+}
+
+// The first site at each Position.
+function uniqueSites(sites: Array<RenameSite>): Array<RenameSite> {
+	let seen = new Set<string>()
+
+	return sites.filter((site) => {
+		let key = positionKey(site.position)
+
+		if (seen.has(key)) {
+			return false
+		}
+
+		seen.add(key)
+
+		return true
+	})
 }
 
 /**************/
@@ -2804,19 +2907,7 @@ function walkTypedNode(node: TypedNode, context: WalkContext) {
 			break
 		case "MethodInvocation":
 			widenArguments(node, context)
-			bindNamespaceMember(
-				node.namespace.name,
-				node.namespace.type,
-				node.member.name,
-				node.member.position,
-				context,
-				// As in the Hover, a bounded receiver resolves per member
-				// through the witness. A requirement belongs to the bound or a
-				// Protocol it extends.
-				node.namespace.type.providedBy ??
-					node.namespace.type.providedMembers?.[node.member.name] ??
-					boundProtocol(node.namespace.type.targetType),
-			)
+			bindInvocation(node, context)
 			break
 		case "Lookup":
 			forEachTypedChild(node, walkTypedNode, context)
@@ -2843,6 +2934,58 @@ function walkTypedNode(node: TypedNode, context: WalkContext) {
 	}
 
 	forEachTypedChild(node, walkTypedNode, context)
+}
+
+// A call binds to the Method its Namespace answers with. A dispatched call
+// binds to each branch's, by the one name it writes.
+function bindInvocation(
+	node: common.typed.MethodInvocationNode,
+	context: WalkContext,
+) {
+	let targets =
+		node.dispatch === null
+			? [node.namespace]
+			: node.dispatch.map((branch) => ({
+					name: branch.namespaceName,
+					type: branch.namespaceType,
+				}))
+	// What each target binds through, so the branches of one Method bind once.
+	let reached = new Set<string>()
+
+	for (let { name, type } of targets) {
+		// As in the Hover, a bounded receiver resolves per member through the
+		// witness. A requirement belongs to the bound or a Protocol it extends.
+		let protocolIdentity =
+			type.providedBy ??
+			type.providedMembers?.[node.member.name] ??
+			boundProtocol(type.targetType)
+		let through =
+			protocolIdentity === undefined
+				? `namespace ${name}`
+				: `protocol ${protocolIdentity}`
+
+		if (reached.has(through)) {
+			continue
+		}
+
+		reached.add(through)
+
+		bindNamespaceMember(
+			name,
+			type,
+			node.member.name,
+			node.member.position,
+			context,
+			protocolIdentity,
+		)
+	}
+
+	if (node.dispatch !== null) {
+		context.dispatchedCalls.push({
+			position: node.member.position,
+			targets: reached.size,
+		})
+	}
 }
 
 function bindLookupMember(node: common.typed.LookupNode, context: WalkContext) {

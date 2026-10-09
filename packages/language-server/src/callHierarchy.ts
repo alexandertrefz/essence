@@ -61,8 +61,9 @@ const callableKinds = new Set<Declaration["kind"]>([
 type Context = {
 	enrichedProgram: common.typed.Program | null
 	index: RenameIndex
-	// Occurrence Position to Declaration, to resolve a call site's callee.
-	declarationAt: Map<string, Declaration>
+	// Occurrence Position to Declarations, to resolve a call site's callees.
+	// A dispatched call has one for each branch's Method.
+	declarationsAt: Map<string, Array<Declaration>>
 	// Definition Position to Item, built from the Parser AST so every Item exists
 	// even when enrichment failed.
 	items: Map<string, CallHierarchyItem>
@@ -132,14 +133,17 @@ function buildContext(
 	enrichedProgram: common.typed.Program | null,
 ): Context {
 	let index = buildRenameIndex(program, enrichedProgram)
-	let declarationAt = new Map<string, Declaration>()
+	let declarationsAt = new Map<string, Array<Declaration>>()
 
 	for (let occurrence of index) {
 		let key = positionKey(occurrence.position)
+		let declarations = declarationsAt.get(key) ?? []
 
-		if (!declarationAt.has(key)) {
-			declarationAt.set(key, occurrence.declaration)
+		if (!declarations.includes(occurrence.declaration)) {
+			declarations.push(occurrence.declaration)
 		}
+
+		declarationsAt.set(key, declarations)
 	}
 
 	let items = new Map<string, CallHierarchyItem>()
@@ -153,7 +157,7 @@ function buildContext(
 	return {
 		enrichedProgram,
 		index,
-		declarationAt,
+		declarationsAt,
 		items,
 		topLevel: topLevelItem(program),
 		testsLevel: testsItem(program),
@@ -501,14 +505,10 @@ function visitSites(node: TypedNode, walk: SiteWalk): void {
 			break
 		case "MethodInvocation":
 			// The receiver first, so a chain reports its calls in written order.
-			visitSites(node.base, walk)
-
 			// A dispatched call, on a Union receiver or with a Union-typed
-			// Argument, has a placeholder `namespace`, so it is skipped. So is a
-			// receiver not yet resolved, whose `namespace.name` is empty.
-			if (node.dispatch === null) {
-				recordCall(node.member.position, walk)
-			}
+			// Argument, calls each branch's Method from the one site.
+			visitSites(node.base, walk)
+			recordCall(node.member.position, walk)
 
 			forEachTypedChild(node, (child) => {
 				if (child !== node.base) {
@@ -581,21 +581,20 @@ function memberItem(
 // bind is one this document does not declare.
 function recordCall(position: common.Position, walk: SiteWalk) {
 	let { caller, context, sites } = walk
-	let declaration = context.declarationAt.get(positionKey(position))
 
-	if (
-		declaration === undefined ||
-		declaration.definition === null ||
-		!callableKinds.has(declaration.kind)
-	) {
-		return
+	for (let declaration of context.declarationsAt.get(positionKey(position)) ??
+		[]) {
+		if (
+			declaration.definition === null ||
+			!callableKinds.has(declaration.kind)
+		) {
+			continue
+		}
+
+		let callee = context.items.get(positionKey(declaration.definition))
+
+		if (callee !== undefined) {
+			sites.push({ caller, callee, range: position })
+		}
 	}
-
-	let callee = context.items.get(positionKey(declaration.definition))
-
-	if (callee === undefined) {
-		return
-	}
-
-	sites.push({ caller, callee, range: position })
 }

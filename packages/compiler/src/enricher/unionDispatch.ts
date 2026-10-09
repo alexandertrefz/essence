@@ -490,6 +490,7 @@ export function settledCase(
 			memberType: branch.memberType,
 			argumentMembers: branch.argumentMembers,
 			namespaceName: resolvedMethod.namespaceName,
+			namespaceType: resolvedMethod.namespaceType,
 			// Read off the resolved Namespace, as the single-receiver path
 			// does. The name alone can not tell a Protocol's pseudo Namespace
 			// from a real one of the same name.

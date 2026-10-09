@@ -209,6 +209,15 @@ reaches every child the typed table holds, and only the kinds that bind a member
 - A Method that answers a Protocol requirement is one name with the requirement. `shareConformanceSites` gives them
   one occurrence list. A Method answering a standard library Protocol is marked `answersBuiltin`, since nothing
   reaches the requirement.
+- A call dispatched over a Union receiver's members or a split Argument's has a placeholder `namespace`. Its
+  branches name their Methods in `dispatch`, and `bindInvocation` binds the call to each branch's, once per
+  Namespace or Protocol. So the call's one Identifier is an occurrence of several Declarations. Renaming one of
+  them alone would leave the call naming a Method another branch lacks, so `shareConformanceSites` links the
+  Declarations a call reaches, as it links a requirement and its Methods. Their shared list keeps one site per
+  Position. A branch whose Method no Declaration here holds is a standard library Method's or another Module's.
+  The file alone can not tell which, so it marks the rest `answersBuiltin`, and the workspace join decides again.
+  Go to Definition leads from such a call to every branch's Method (`findDefinitions`), and the Call Hierarchy
+  counts the call as one to each.
 - Record Types are structural, so a member is grouped by the shapes it is written and read through. "Record members"
   explains how.
 
@@ -389,9 +398,14 @@ The join runs in an order each step depends on:
    that Position once. An aliased entry records the alias instead, so `followAliases` can reach the declaring Module.
    An export without `from` joins every Declaration of its name, so a Type and a Namespace of one name stay one
    symbol.
-3. Last, the references the file indexes could not bind: Methods called through an imported Namespace, and members of
+3. Then the references the file indexes could not bind: Methods called through an imported Namespace, and members of
    another Module's Protocol. Each needs the entries joined first, to know which file declares it. A conformer's
    Method joins the Protocol member it answers here too, wherever each is written.
+4. Last, each dispatched call joins the sites that have an occurrence at its Position, wherever each Method is
+   declared (`linkDispatchedCalls`). Where fewer sites answer than the call reaches Methods, one branch runs a
+   standard library Method no rename reaches, and the group is marked `answersBuiltin`. A joined symbol lists one
+   occurrence per Position, since the call is an occurrence of each Method. `dispatchedDefinitionsAt` answers Go to
+   Definition on such a call with each Method's declaration.
 
 A joined symbol reports where it is written as its declaration, not an import binding. A Record member reports a named
 Type's member, as "Record members" explains. A rename refuses a symbol

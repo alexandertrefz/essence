@@ -36,6 +36,7 @@ import {
 import {
 	CodeActionRequest,
 	CompletionRequest,
+	DefinitionRequest,
 	HoverRequest,
 	LogMessageNotification,
 	MessageType,
@@ -1159,6 +1160,76 @@ describe("Code Actions asked for one kind", () => {
 
 			expect(fixes.length).toBeGreaterThan(0)
 			expect(fixes).toEqual(fixes.map(() => CodeActionKind.QuickFix))
+		} finally {
+			await session.dispose()
+			files.dispose()
+		}
+	})
+})
+
+// A call dispatched over a Union receiver's members reaches one Method per
+// member, and the Server answers with each.
+describe("Go to Definition on a dispatched call", () => {
+	const source = [
+		"implementation {",
+		"\ttype Cat = { meow: Integer }",
+		"\ttype Dog = { woof: String }",
+		"",
+		"\tnamespace Cats for Cat {",
+		"\t\tlabel() -> String {",
+		'\t\t\t<- "cat"',
+		"\t\t}",
+		"\t}",
+		"",
+		"\tnamespace Dogs for Dog {",
+		"\t\tlabel() -> Integer {",
+		"\t\t\t<- 7",
+		"\t\t}",
+		"\t}",
+		"",
+		"\tconstant both: Cat | Dog = { meow = 1 }",
+		"\tconstant labelled = both::label()",
+		"}",
+		"",
+	].join("\n")
+
+	it("should answer every branch's Method, and one Location elsewhere", async () => {
+		let files = makeSessionWorkspace({ "Test.es": source })
+		let session = startSession()
+
+		try {
+			await session.initialize([files.root])
+			await session.open(files.pathOf("Test.es"), source)
+			await session.settle()
+
+			let uri = uriOf(files.pathOf("Test.es"))
+			let definitionAt = async (line: number, character: number) =>
+				(
+					await session.request<unknown>(DefinitionRequest.type, {
+						textDocument: { uri },
+						position: { line, character },
+					})
+				).result
+			let labelAt = (line: number) => ({
+				uri,
+				range: {
+					start: { line, character: 2 },
+					end: { line, character: 7 },
+				},
+			})
+
+			// `label` in `both::label()`, and `both` beside it.
+			expect(await definitionAt(17, 28)).toEqual([
+				labelAt(5),
+				labelAt(11),
+			])
+			expect(await definitionAt(17, 22)).toEqual({
+				uri,
+				range: {
+					start: { line: 16, character: 10 },
+					end: { line: 16, character: 14 },
+				},
+			})
 		} finally {
 			await session.dispose()
 			files.dispose()
