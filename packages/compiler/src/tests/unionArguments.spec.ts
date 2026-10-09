@@ -19,6 +19,7 @@ import { printType } from "../printType"
 import { rewrite } from "../rewriter/index"
 import { simplify } from "../simplifier/index"
 import { validate } from "../validator/index"
+import { compiles } from "./followedHelps"
 
 // A Union-typed Argument that no Overload takes whole dispatches by member, as
 // a Union-typed receiver does. See "Union Arguments" in
@@ -621,6 +622,161 @@ describe("Union Arguments", () => {
 			expect(diagnostic!.labels[0]!.message).toBe(
 				"this is a String | Boolean",
 			)
+		})
+	})
+
+	describe("a combination several Namespaces answer", () => {
+		// `A` takes the Integer member, and both `B` and `C` the String one.
+		let namespaces = `namespace A for Integer {
+				f(_ x: Integer) -> String {
+					<- "a"
+				}
+			}
+
+			namespace B for Integer {
+				f(_ x: String) -> String {
+					<- "b"
+				}
+			}
+
+			namespace C for Integer {
+				f(_ x: String) -> String {
+					<- "c"
+				}
+			}
+
+			constant either: Integer | String = 1`
+		let source = `implementation {
+			${namespaces}
+
+			Terminal.inspect(1::f(either))
+		}`
+
+		it("names the member that is ambiguous", () => {
+			let [diagnostic, ...rest] = diagnosticsFor(source)
+
+			expect(rest).toEqual([])
+			expect(diagnostic!.message).toBe(
+				"'f' is provided by more than one Namespace accepting a String",
+			)
+			expect(
+				diagnostic!.labels.map((label) => [
+					underlinedText(source, label),
+					label.message,
+				]),
+			).toEqual([
+				["f", "these Arguments match all of them"],
+				["either", "when this Integer | String is a String"],
+			])
+		})
+
+		// `value::<B>f(either)` would leave the Integer member without an
+		// `f`, so the Help matches first and offers no Quick Fix.
+		it("offers a match rather than a specifier another member refuses", () => {
+			let [diagnostic] = diagnosticsFor(source)
+
+			expect(diagnostic!.helps).toEqual([
+				"Match on 'either', and name the Namespace at the call where it is a String, e.g. 'value::<B>f(…)'.",
+			])
+			expect(diagnostic!.data).toEqual({
+				kind: "namespace-candidates",
+				names: [],
+			})
+			expect(
+				compiles(`implementation {
+					${namespaces}
+
+					Terminal.inspect(match either -> String {
+						case Integer { <- 1::f(@) }
+						case String { <- 1::<B>f(@) }
+					})
+				}`),
+			).toBe(true)
+		})
+
+		// The Integer branch of the receiver splits the Argument, and its
+		// String combination is the ambiguous one.
+		it("names the receiver's member too on a Union receiver", () => {
+			let receiver = `implementation {
+				${namespaces}
+
+				namespace Halves for Rational {
+					overload f {
+						(_ x: Integer) -> String {
+							<- "r"
+						}
+
+						(_ x: String) -> String {
+							<- "r"
+						}
+					}
+				}
+
+				constant amount: Integer | Rational = 1
+
+				Terminal.inspect(amount::f(either))
+			}`
+			let [diagnostic] = diagnosticsFor(receiver)
+
+			expect(diagnostic!.message).toBe(
+				"'f' is provided by more than one Namespace accepting a String for Integer",
+			)
+			expect(
+				diagnostic!.labels.map((label) => [
+					underlinedText(receiver, label),
+					label.message,
+				]),
+			).toEqual([
+				["f", "these Arguments match all of them"],
+				["amount", "when this Integer | Rational is an Integer"],
+				["either", "when this Integer | String is a String"],
+			])
+			expect(diagnostic!.helps).toEqual([
+				"Match on 'amount' and 'either', and name the Namespace at the call where they are an Integer and a String, e.g. 'value::<B>f(…)'.",
+			])
+		})
+
+		// `B` takes both members, so naming it holds for the whole call.
+		it("offers a specifier that every member takes", () => {
+			let both = `namespace A for Integer {
+					f(_ x: Integer) -> String {
+						<- "a"
+					}
+				}
+
+				namespace B for Integer {
+					overload f {
+						(_ x: Integer) -> String {
+							<- "b"
+						}
+
+						(_ x: String) -> String {
+							<- "b"
+						}
+					}
+				}
+
+				constant either: Integer | String = 1`
+			let [diagnostic] = diagnosticsFor(`implementation {
+				${both}
+
+				Terminal.inspect(1::f(either))
+			}`)
+
+			expect(diagnostic!.helps).toEqual([
+				"Name it at the call, e.g. 'value::<B>f(…)'.",
+			])
+			expect(diagnostic!.data).toEqual({
+				kind: "namespace-candidates",
+				names: ["B"],
+			})
+			expect(
+				compiles(`implementation {
+					${both}
+
+					Terminal.inspect(1::<B>f(either))
+				}`),
+			).toBe(true)
 		})
 	})
 

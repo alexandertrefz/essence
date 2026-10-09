@@ -354,7 +354,7 @@ export function resolveUnionMethodDispatch(
 					namespaceType: method.namespaceType,
 				})),
 				scope,
-				{ type: unionType, member: memberType, typer },
+				{ type: unionType, member: memberType, arguments: [], typer },
 			)
 
 			return resolveFailedMethodInvocation()

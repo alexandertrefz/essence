@@ -245,7 +245,14 @@ export function resolveArgumentDispatch(
 
 	if (unsettled.resolvedMethods.length > 1) {
 		return refusal(receiver, () =>
-			reportUnsettledCombination(node, receiver, unsettled, scope),
+			reportUnsettledCombination(
+				node,
+				receiver,
+				unsettled,
+				split,
+				scope,
+				typer,
+			),
 		)
 	}
 
@@ -413,12 +420,15 @@ function silently<Result>(probe: () => Result): Result {
 }
 
 // A combination more Namespaces than one answer, refused as a call with those
-// member Types would be.
+// member Types would be. `typer` is the call's own, which a specifier the
+// Help offers is tried with.
 function reportUnsettledCombination(
 	node: parser.MethodInvocationNode,
 	receiver: SplitReceiver,
 	probe: CombinationProbe,
+	split: Array<SplitArgument>,
 	scope: enricher.Scope,
+	typer: ArgumentTyper,
 ): void {
 	if (typeContainsUnknown(receiver.member ?? receiver.baseType)) {
 		reportUndecidedReceiverType(
@@ -443,13 +453,16 @@ function reportUnsettledCombination(
 			namespaceType: method.namespaceType,
 		})),
 		scope,
-		receiver.union === null || receiver.member === null
-			? null
-			: {
-					type: receiver.union,
-					member: receiver.member,
-					typer: probe.typer,
-				},
+		{
+			type: receiver.baseType,
+			member: receiver.member,
+			arguments: probe.combination.map((argument) => ({
+				...argument,
+				unionType: split.find((each) => each.index === argument.index)!
+					.unionType,
+			})),
+			typer,
+		},
 	)
 }
 
@@ -599,7 +612,7 @@ function blamedArgument(
 
 // "an Integer" for one split Argument, or "(Integer, String)" for several, in
 // the order they are written.
-function describeArguments(combination: ArgumentCombination): string {
+export function describeArguments(combination: ArgumentCombination): string {
 	let [only, ...rest] = combination
 
 	return rest.length === 0
@@ -655,7 +668,7 @@ function argumentPosition(
 
 // A name the reader wrote is named. Anything else is "the Argument", or its
 // position where the call passes several, counted as Parameters are.
-function argumentName(
+export function argumentName(
 	node: parser.MethodInvocationNode,
 	index: number,
 ): string {

@@ -1,9 +1,10 @@
 import type { common, enricher, parser } from "@essence-lang/interfaces"
 
-import { primary, reportError } from "../diagnostics/index"
+import { primary, reportError, secondary } from "../diagnostics/index"
 import { providedMethodProtocol } from "../helpers/conformance"
-import { describeType } from "../helpers/describe"
-import type { ArgumentTyper } from "./enrichers"
+import { describeType, withArticle } from "../helpers/describe"
+import { argumentName, describeArguments } from "./argumentDispatch"
+import { type ArgumentTyper, joinedWithAnd } from "./enrichers"
 import { compilesWithSpecifier } from "./protocolPicks"
 import {
 	describeProtocol,
@@ -17,14 +18,21 @@ export type AnsweringCandidate = {
 	namespaceType: common.NamespaceType
 }
 
-// A Union whose dispatch met the ambiguity in one member.
-export type DispatchedUnion = {
-	type: common.UnionType
-	member: common.Type
+// A dispatch that met the ambiguity in one branch. It holds the receiver as
+// written, the Union receiver's member for the branch, and each split
+// Argument's member there. `typer` is the call's own, for the whole call.
+export type DispatchedBranch = {
+	type: common.Type
+	member: common.Type | null
+	arguments: Array<{
+		index: number
+		unionType: common.UnionType
+		memberType: common.Type
+	}>
 	typer: ArgumentTyper
 }
 
-// Set while a specifier is tried on a whole Union, whose dispatch may meet an
+// Set while a specifier is tried on a whole call, whose dispatch may meet an
 // ambiguity again. That report is dropped, so it tries nothing.
 let tryingSpecifiers = false
 
@@ -34,7 +42,7 @@ export function reportAmbiguousNamespace(
 	node: parser.MethodInvocationNode,
 	candidates: Array<AnsweringCandidate>,
 	scope: enricher.Scope,
-	union: DispatchedUnion | null = null,
+	branch: DispatchedBranch | null = null,
 ): void {
 	let methodName = node.member.content
 	let named = candidates.flatMap(
@@ -42,20 +50,20 @@ export function reportAmbiguousNamespace(
 			specifierFor(candidate, candidates, methodName, scope) ?? [],
 	)
 	let specifiers =
-		union === null
+		branch === null
 			? named
 			: named.filter((name) =>
-					answersEveryMember(node, name, union, scope),
+					compilesEverywhere(node, name, branch, scope),
 				)
 	let help =
 		specifiers.length > 0
 			? `Name it at the call, e.g. 'value::<${specifiers[0]}>${methodName}(…)'.`
 			: named.length > 0
-				? `Match on the value, and call '@::<${named[0]}>${methodName}(…)' in the arm for ${describeType(union!.member)}.`
+				? matchHelp(node, branch!, `<${named[0]}>`)
 				: "Drop the conformance from all but one of these Namespaces."
 
 	reportError(
-		`'${methodName}' is provided by more than one Namespace${union === null ? "" : ` for ${describeType(union.member)}`}`,
+		`'${methodName}' is provided by more than one Namespace${branch === null ? "" : branchClause(branch)}`,
 		node.position,
 		{
 			code: "ambiguous-namespace",
@@ -64,6 +72,7 @@ export function reportAmbiguousNamespace(
 					node.member.position,
 					"these Arguments match all of them",
 				),
+				...(branch === null ? [] : branchLabels(node, branch)),
 			],
 			notes: candidates.map((candidate) =>
 				candidateDeclaration(candidate, methodName, scope),
@@ -76,12 +85,13 @@ export function reportAmbiguousNamespace(
 	)
 }
 
-// A specifier written on a Union's call holds for every member, so it is kept
-// only where the whole call then compiles.
-function answersEveryMember(
+// A specifier written on a dispatched call holds for every member of the
+// receiver and of each split Argument. So it is kept only where the whole
+// call then compiles.
+function compilesEverywhere(
 	node: parser.MethodInvocationNode,
 	name: string,
-	union: DispatchedUnion,
+	branch: DispatchedBranch,
 	scope: enricher.Scope,
 ): boolean {
 	if (tryingSpecifiers) {
@@ -98,13 +108,84 @@ function answersEveryMember(
 				content: name,
 				position: node.member.position,
 			},
-			union.type,
+			branch.type,
 			scope,
-			union.typer,
+			branch.typer,
 		)
 	} finally {
 		tryingSpecifiers = false
 	}
+}
+
+// What the branch is for: the receiver's member, and what each split Argument
+// holds, as a refused combination names them.
+function branchClause(branch: DispatchedBranch): string {
+	let receiverClause =
+		branch.member === null ? "" : ` for ${describeType(branch.member)}`
+
+	return branch.arguments.length === 0
+		? receiverClause
+		: ` accepting ${describeArguments(branch.arguments)}${receiverClause}`
+}
+
+// Each split Argument's member, and the receiver's where the branch splits
+// both. A Union receiver alone is named by the message.
+function branchLabels(
+	node: parser.MethodInvocationNode,
+	branch: DispatchedBranch,
+): Array<common.DiagnosticLabel> {
+	if (branch.arguments.length === 0) {
+		return []
+	}
+
+	return [
+		...(branch.member === null
+			? []
+			: [
+					secondary(
+						node.base.position,
+						`when this ${describeType(branch.type)} is ${withArticle(describeType(branch.member))}`,
+					),
+				]),
+		...branch.arguments.map((argument) =>
+			secondary(
+				node.arguments[argument.index]!.value.position,
+				`when this ${describeType(argument.unionType)} is ${withArticle(describeType(argument.memberType))}`,
+			),
+		),
+	]
+}
+
+// Where no specifier holds for every member, the values the branch tests are
+// matched first. The specifier is then written inside the arm for this
+// branch, which no other member reaches.
+function matchHelp(
+	node: parser.MethodInvocationNode,
+	branch: DispatchedBranch,
+	specifier: string,
+): string {
+	let methodName = node.member.content
+
+	if (branch.arguments.length === 0) {
+		return `Match on the value, and call '@::${specifier}${methodName}(…)' in the arm for ${describeType(branch.member!)}.`
+	}
+
+	let values = [
+		...(branch.member === null
+			? []
+			: [
+					node.base.nodeType === "Identifier"
+						? `'${node.base.content}'`
+						: "the value",
+				]),
+		...branch.arguments.map(({ index }) => argumentName(node, index)),
+	]
+	let members = [
+		...(branch.member === null ? [] : [branch.member]),
+		...branch.arguments.map(({ memberType }) => memberType),
+	].map((member) => withArticle(describeType(member)))
+
+	return `Match on ${joinedWithAnd(values)}, and name the Namespace at the call where ${values.length === 1 ? "it is" : "they are"} ${joinedWithAnd(members)}, e.g. 'value::${specifier}${methodName}(…)'.`
 }
 
 // What a reader writes to pick this candidate alone: its Namespace, or for a

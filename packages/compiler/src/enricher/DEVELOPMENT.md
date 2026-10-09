@@ -998,7 +998,11 @@ paths. Every combination is probed, its Diagnostics collected, before any is com
   (`refusedCombinationsFor`). The Help asks for a `match` on the Argument to blame, or on each split Argument in
   turn.
 - A combination that several Namespaces answer is refused as a call with those member Types would be:
-  `ambiguous-namespace`, or `undecided-receiver-type` for a receiver with an undecided slot.
+  `ambiguous-namespace`, or `undecided-receiver-type` for a receiver with an undecided slot. The message and the
+  labels name the combination's members. A specifier holds for every member of the receiver and of each split
+  Argument, so the Help offers one only where the whole call compiles with it, tried with the call's own typer
+  (`compilesEverywhere` in `ambiguousNamespaces.ts`). Otherwise it asks for a `match` on the values the branch
+  tests, and names the Namespace inside that arm.
 
 Where a Namespace covering the whole Union receiver declares the Method, as `Optional` does for
 `held::value(defaultingTo half)`, no refusal of the split is reported (`covered`). The covering Namespace's refusal
