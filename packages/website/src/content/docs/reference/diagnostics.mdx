@@ -2684,6 +2684,8 @@ Error: No overload of 'add' accepts a Transcendental for Algebraic
 
 Match on the argument, and call the method in the cases an overload takes. Where no member has an overload, the report is about the whole union, as above.
 
+With several union arguments, the label goes on the argument whose member no overload takes, whatever the other arguments hold. Where each member is taken beside some others, and only their combination is refused, the label goes on the method's name, and the help matches on each argument in turn.
+
 One refused argument has an answer of its own: a [future](/docs/language/asynchrony) written where the value it answers with is wanted. The Help is the one every other position gets — `This describes work that has not run — add 'complete'.` — and it carries the Quick Fix below.
 
 Quick Fix: **Wait for it with 'complete'**, for that argument alone. Nothing is offered for any other refusal: what to pass instead is a judgement.

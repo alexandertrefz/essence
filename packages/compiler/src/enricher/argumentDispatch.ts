@@ -489,7 +489,7 @@ function reportRefusedCombination(
 	others: Array<RefusedCombination>,
 ): void {
 	let methodName = node.member.content
-	let [lead, ...rest] = refused
+	let blamed = blamedArgument(refused, resolving)
 	let unionAt = (index: number) =>
 		describeType(
 			split.find((argument) => argument.index === index)!.unionType,
@@ -505,16 +505,23 @@ function reportRefusedCombination(
 		{
 			code: "no-matching-overload",
 			labels: [
-				primary(
-					argumentPosition(node, lead.index),
-					`this is ${withArticle(unionAt(lead.index))}; no '${methodName}' takes its ${describeType(lead.memberType)} member here`,
-				),
-				...rest.map((argument) =>
-					secondary(
-						argumentPosition(node, argument.index),
-						`when this ${unionAt(argument.index)} is ${withArticle(describeType(argument.memberType))}`,
+				blamed === null
+					? primary(
+							node.member.position,
+							`no '${methodName}' takes this combination of members`,
+						)
+					: primary(
+							argumentPosition(node, blamed.index),
+							`this is ${withArticle(unionAt(blamed.index))}; no '${methodName}' takes its ${describeType(blamed.memberType)} member here`,
+						),
+				...refused
+					.filter((argument) => argument !== blamed)
+					.map((argument) =>
+						secondary(
+							argumentPosition(node, argument.index),
+							`when this ${unionAt(argument.index)} is ${withArticle(describeType(argument.memberType))}`,
+						),
 					),
-				),
 				...(receiver.union === null || receiver.member === null
 					? []
 					: [
@@ -541,9 +548,32 @@ function reportRefusedCombination(
 						]),
 			],
 			helps: [
-				`Match on ${argumentName(node, lead.index)} with a Case for each member Type, and call '${methodName}' only in the Cases an overload takes.`,
+				blamed === null
+					? `Match on ${joinedWithAnd(refused.map(({ index }) => argumentName(node, index)))} in turn, with a Case for each member Type, and call '${methodName}' only in the Cases an overload takes.`
+					: `Match on ${argumentName(node, blamed.index)} with a Case for each member Type, and call '${methodName}' only in the Cases an overload takes.`,
 			],
 		},
+	)
+}
+
+// The first split Argument whose member no resolving combination holds, so
+// no overload takes that member whatever the other Arguments are. Null where
+// each member is taken beside some others, and only this combination fails.
+function blamedArgument(
+	refused: ArgumentCombination,
+	resolving: Array<ArgumentCombination>,
+): ArgumentCombination[number] | null {
+	return (
+		refused.find(
+			(argument) =>
+				!resolving.some((combination) =>
+					combination.some(
+						(member) =>
+							member.index === argument.index &&
+							member.memberType === argument.memberType,
+					),
+				),
+		) ?? null
 	)
 }
 
@@ -603,14 +633,19 @@ function argumentPosition(
 	return node.arguments[index]!.value.position
 }
 
-// A name the reader wrote is named. Anything else is "the Argument".
+// A name the reader wrote is named. Anything else is "the Argument", or its
+// position where the call passes several, counted as Parameters are.
 function argumentName(
 	node: parser.MethodInvocationNode,
 	index: number,
 ): string {
 	let value = node.arguments[index]!.value
 
-	return value.nodeType === "Identifier"
-		? `'${value.content}'`
-		: "the Argument"
+	if (value.nodeType === "Identifier") {
+		return `'${value.content}'`
+	}
+
+	return node.arguments.length === 1
+		? "the Argument"
+		: `Argument ${index + 1}`
 }

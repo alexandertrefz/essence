@@ -989,10 +989,14 @@ paths. Every combination is probed, its Diagnostics collected, before any is com
   `1::subtract(flag)` with a `String | Boolean` is refused for the `String | Boolean`.
 - Where some resolve, the call is refused once, as `no-matching-overload` (`reportRefusedCombination`). The first
   combination no Overload takes is named, in the order the combinations are probed in, the receiver's members first.
-  The primary label is on the first split Argument and names its member. A secondary label names the receiver's
-  member where the receiver is a Union, and each other split Argument's. One Note says which combinations the
-  receiver's member does take. Another counts the call's other refused combinations, the later receiver members'
-  among them, asked silently (`refusedCombinationsFor`). The Help asks for a `match` on the Argument.
+  The primary label is on the split Argument to blame and names its member (`blamedArgument`). That is the first
+  whose member no resolving combination holds, so no Overload takes it whatever the other Arguments are. Where each
+  member is taken beside some others, no one Argument is to blame. The primary label then sits on the Method's name
+  and says the combination is refused. A secondary label names the receiver's member where the receiver is a Union,
+  and each other split Argument's. One Note says which combinations the receiver's member does take. Another counts
+  the call's other refused combinations, the later receiver members' among them, asked silently
+  (`refusedCombinationsFor`). The Help asks for a `match` on the Argument to blame, or on each split Argument in
+  turn.
 - A combination that several Namespaces answer is refused as a call with those member Types would be:
   `ambiguous-namespace`, or `undecided-receiver-type` for a receiver with an undecided slot.
 

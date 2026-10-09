@@ -465,6 +465,98 @@ describe("Union Arguments", () => {
 			])
 		})
 
+		// Two split Arguments, `first` written before `second`.
+		let pairs = (overloads: string) => `implementation {
+			namespace Pairs for Boolean {
+				overload pair {
+					${overloads}
+				}
+			}
+
+			constant first: Integer | String = 1
+			constant second: Integer | Boolean = 1
+
+			Terminal.inspect(true::pair(first, second))
+		}`
+
+		// `(Integer, Boolean)` is refused first. `first`'s Integer is taken
+		// beside an Integer, but no entry takes `second`'s Boolean at all.
+		it("blames the Argument whose member no overload takes", () => {
+			let source = pairs(`(_ a: Integer, _ b: Integer) -> String {
+				<- "ii"
+			}
+
+			(_ a: String, _ b: Integer) -> String {
+				<- "si"
+			}`)
+			let [diagnostic, ...rest] = diagnosticsFor(source)
+
+			expect(rest).toEqual([])
+			expect(
+				diagnostic!.labels.map((label) => [
+					label.kind,
+					underlinedText(source, label),
+					label.message,
+				]),
+			).toEqual([
+				[
+					"primary",
+					"second",
+					"this is an Integer | Boolean; no 'pair' takes its Boolean member here",
+				],
+				[
+					"secondary",
+					"first",
+					"when this Integer | String is an Integer",
+				],
+			])
+			expect(diagnostic!.helps).toEqual([
+				"Match on 'second' with a Case for each member Type, and call 'pair' only in the Cases an overload takes.",
+			])
+		})
+
+		// Each member is taken beside another, so only the pair is refused.
+		it("blames the combination where each member is taken alone", () => {
+			let source = pairs(`(_ a: Integer, _ b: Integer) -> String {
+				<- "ii"
+			}
+
+			(_ a: String, _ b: Boolean) -> String {
+				<- "sb"
+			}`)
+			let [diagnostic] = diagnosticsFor(source)
+
+			expect(diagnostic!.message).toBe(
+				"No overload of 'pair' accepts (Integer, Boolean)",
+			)
+			expect(
+				diagnostic!.labels.map((label) => [
+					label.kind,
+					underlinedText(source, label),
+					label.message,
+				]),
+			).toEqual([
+				[
+					"primary",
+					"pair",
+					"no 'pair' takes this combination of members",
+				],
+				[
+					"secondary",
+					"first",
+					"when this Integer | String is an Integer",
+				],
+				[
+					"secondary",
+					"second",
+					"when this Integer | Boolean is a Boolean",
+				],
+			])
+			expect(diagnostic!.helps).toEqual([
+				"Match on 'first' and 'second' in turn, with a Case for each member Type, and call 'pair' only in the Cases an overload takes.",
+			])
+		})
+
 		// Splitting answers nothing, so what the call said about the whole
 		// Union stands.
 		it("keeps the call's own refusal where no member is taken", () => {
