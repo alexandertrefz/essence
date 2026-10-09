@@ -7,7 +7,12 @@ import type { common } from "@essence-lang/interfaces"
 
 import { containsErrors } from "../diagnostics/index"
 import { enrich } from "../enricher/index"
-import { optimise } from "../optimiser/index"
+import {
+	defaultOptimiserOptions,
+	optimise,
+	type OptimiserOptions,
+	unoptimisedOptions,
+} from "../optimiser/index"
 import { parseWithDiagnostics } from "../parser/index"
 import { rewrite } from "../rewriter/index"
 import { simplify } from "../simplifier/index"
@@ -75,7 +80,10 @@ const ambiguous = `type Tag = { text: String }
 	constant news: Tag = { text = "News" }
 	constant lower: Tag = { text = "news" }`
 
-function generate(source: string): string {
+function generate(
+	source: string,
+	options: OptimiserOptions = defaultOptimiserOptions,
+): string {
 	let parsed = parseWithDiagnostics(source)
 
 	expect(containsErrors(parsed.diagnostics)).toBe(false)
@@ -85,11 +93,14 @@ function generate(source: string): string {
 	expect(containsErrors(enriched.diagnostics)).toBe(false)
 	expect(containsErrors(validate(enriched.program))).toBe(false)
 
-	return rewrite(optimise(simplify(enriched.program)))
+	return rewrite(optimise(simplify(enriched.program), options), options)
 }
 
-async function run(source: string): Promise<Array<string>> {
-	let js = generate(source)
+async function run(
+	source: string,
+	options: OptimiserOptions = defaultOptimiserOptions,
+): Promise<Array<string>> {
+	let js = generate(source, options)
 	let directory = mkdtempSync(join(tmpdir(), "essence-record-"))
 	let file = join(directory, "program.ts")
 
@@ -637,6 +648,54 @@ describe("A Record asks its declared members how to print", () => {
 		expect(helpsOf(source)).toEqual([
 			"Annotate the value at 'Colour': a bare Case binds the Case, not the Choice.",
 		])
+	})
+})
+
+// A dispatched call resolves each branch on its own, and a branch reaching the
+// Record Namespace routes the Record's members as a direct call does. Each
+// answer differs from the structural one.
+describe("A dispatch branch on a Record", () => {
+	let source = `implementation {
+		${tag}
+		${money}
+
+		type Holder = { tag: Tag }
+
+		namespace Holders for Holder {
+			is(_ count: Integer) -> Boolean {
+				<- false
+			}
+		}
+
+		constant held: Holder = { tag = news }
+		constant either: Holder | Integer = { tag = lower }
+		constant receiver: Holder | Tag = { tag = news }
+		constant bill: { cost: Money } | Integer = { cost = price }
+
+		§ Directly, then on a split Argument.
+		Terminal.inspect(held::is({ tag = lower }))
+		Terminal.inspect(held::is(either))
+
+		§ Directly, then on a Union receiver.
+		Terminal.inspect({ cost = price }::toString())
+		Terminal.inspect(receiver::is({ tag = lower }))
+		Terminal.inspect(bill::toString())
+	}`
+	let expected = [
+		"true",
+		"true",
+		'"\\{ cost = EUR 1999 \\}"',
+		"true",
+		'"\\{ cost = EUR 1999 \\}"',
+	]
+
+	it("routes its members as a direct call does", async () => {
+		expect(await run(source)).toEqual(expected)
+	})
+
+	// Without the Optimiser, `dispatchMethod` curries the helper per case.
+	it("routes them with the Optimiser off too", async () => {
+		expect(await run(source, unoptimisedOptions)).toEqual(expected)
 	})
 })
 

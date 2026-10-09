@@ -926,6 +926,10 @@ Method is an error about the call. A fault every branch shares is reported once,
 Unbound Type Parameters depend on the shared Arguments, so the first member reports them all. A later member reports
 only those its Method takes a witness for, since its branch would run without one.
 
+A branch is the call its member would make, so `settledCase` gives it what `resolveMethodInvocation` gives a direct
+call: the Overload's selection Diagnostics, a generic Choice's equality descriptor, a provided Method's Protocol, and
+a Record's routed members (see "Records that route their members").
+
 A member that is a Case of a generic Choice, such as `Box<String>#Empty`, is resolved as a receiver of that Type is.
 Its Type Arguments bind the Type Parameters its payload leaves out, so `namespace Boxes<infer Item> for Box<Item>`
 passes the witness for `String`; see "Receiver Type Arguments". They are read through the Namespace's own target,
@@ -1510,7 +1514,9 @@ Note naming the member, because nothing else would report it. A refusal travels 
 A bounded call, such as `Terminal.print(r)`, reaches the routing through `solveConformance`. A direct call, such as
 `r::is(other)`, resolves its Method off the standard library's `Record` Namespace, which has no `where` clause to
 solve. `routedRecordCall` asks for it there, and the answer becomes the call's conformance Arguments. `isNot` is
-provided by `Equatable` over the Record's own witness, so the direct rail leaves it alone.
+provided by `Equatable` over the Record's own witness, so the direct rail leaves it alone. A dispatch branch that
+resolves to the Record Namespace is a direct call too, and `settledCase` asks for the routing of the Type it takes
+as its receiver: the Union receiver's member, or the receiver whole where only Arguments split.
 
 ## Provided Methods at a call
 

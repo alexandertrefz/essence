@@ -53,6 +53,7 @@ import {
 	describeProtocol,
 	partitionInstanceMethodNamespaces,
 	resolveMethodLookupNamespacesForReceiverType,
+	routedRecordCall,
 } from "./resolvers"
 import { memberDeclarationWasAbandoned } from "./scope"
 import { reportEmptyLookup } from "./specifiers"
@@ -456,7 +457,7 @@ export function settledCase(
 		memberType: common.Type | null
 		argumentMembers: common.DispatchCase["argumentMembers"]
 		// What the branch's Method takes as its receiver, which a derived
-		// `is` reads its descriptor off.
+		// `is` reads its descriptor off and a Record its routed members.
 		receiverType: common.Type
 		first: boolean
 	},
@@ -480,6 +481,18 @@ export function settledCase(
 		report(diagnostic)
 	}
 
+	// A branch resolving to the Record Namespace's `is` or `toString` routes
+	// the members of what it takes as its receiver, as a direct call does.
+	// See "Records that route their members" in DEVELOPMENT.md.
+	let routedRecord = routedRecordCall(
+		resolvedMethod.namespaceName,
+		resolvedMethod.namespaceType,
+		node.member.content,
+		branch.receiverType,
+		scope,
+		node.position,
+	)
+
 	return {
 		dispatchCase: {
 			memberType: branch.memberType,
@@ -490,7 +503,13 @@ export function settledCase(
 			// from a real one of the same name.
 			providedBy: resolvedMethod.namespaceType.providedBy,
 			overloadedMethodIndex: resolvedMethod.overloadedMethodIndex,
-			conformances: resolvedMethod.conformances,
+			conformances:
+				routedRecord === null
+					? resolvedMethod.conformances
+					: routedRecord.conformances,
+			...(routedRecord === null
+				? {}
+				: { derivedMembers: routedRecord.members }),
 			takesWitnesses: takesWitnesses(resolvedMethod, node),
 			omittedParameterIndices: resolvedMethod.omittedParameterIndices,
 			contextualArguments: contextualArgumentsForBranch(
