@@ -25,6 +25,8 @@ import {
 	answersFor,
 	branchNamespaces,
 	takesWitnesses,
+	type UnboundGeneric,
+	unboundGenericsOf,
 	unboundToReport,
 } from "./dispatchReceivers"
 import {
@@ -305,7 +307,6 @@ export function resolveUnionMethodDispatch(
 					baseType: unionType,
 					union: unionType,
 					member: memberType,
-					first: memberType === members[0],
 					later: members.slice(members.indexOf(memberType) + 1),
 				},
 				matchingNamespaces,
@@ -363,7 +364,6 @@ export function resolveUnionMethodDispatch(
 				memberType,
 				argumentMembers: [],
 				receiverType: memberType,
-				first: memberType === members[0],
 			}),
 		)
 	}
@@ -377,10 +377,13 @@ export function resolveUnionMethodDispatch(
 	)
 }
 
-// One resolved branch of a dispatch, with what it answers.
+// One resolved branch of a dispatch, with what it answers. The Type
+// Parameters it leaves unbound are reported once every branch has settled.
 export type SettledCase = {
 	dispatchCase: common.DispatchCase
 	returnType: common.Type
+	unbound: Array<UnboundGeneric>
+	typer: ArgumentTyper
 }
 
 // A Namespace a branch's probe resolved the Method in, with the recording the
@@ -459,21 +462,9 @@ export function settledCase(
 		// What the branch's Method takes as its receiver, which a derived
 		// `is` reads its descriptor off and a Record its routed members.
 		receiverType: common.Type
-		first: boolean
 	},
 ): SettledCase {
 	commitContextualFunctionTypes(resolvedMethod.recording)
-
-	// The shared Arguments decide unbound Type Parameters, so the first branch
-	// reports them. A later one reports those its witnesses need.
-	reportUnboundGenerics(
-		unboundToReport(resolvedMethod, node, branch.first),
-		resolvedMethod.returnType,
-		node.position,
-		typer,
-		node.base,
-		node.arguments,
-	)
 
 	// The branch's selection Diagnostics, replayed now that its Namespace is
 	// settled. A failure every branch shares deduplicates.
@@ -529,6 +520,8 @@ export function settledCase(
 					: undefined,
 		},
 		returnType: resolvedMethod.returnType,
+		unbound: unboundGenericsOf(resolvedMethod, node),
+		typer,
 	}
 }
 
@@ -543,6 +536,20 @@ export function dispatchedInvocation(
 	scope: enricher.Scope,
 ): ResolvedMethodInvocation {
 	let dispatchCases = settledCases.map((settled) => settled.dispatchCase)
+
+	// Whether a branch reports one depends on what the other branches bind.
+	for (let [index, names] of unboundToReport(settledCases).entries()) {
+		let settled = settledCases[index]!
+
+		reportUnboundGenerics(
+			names,
+			settled.returnType,
+			node.position,
+			settled.typer,
+			node.base,
+			node.arguments,
+		)
+	}
 
 	if (
 		refusesIndistinguishableMembers(

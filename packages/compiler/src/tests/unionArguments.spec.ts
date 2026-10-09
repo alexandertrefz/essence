@@ -659,6 +659,36 @@ describe("Union Arguments", () => {
 				["items", "this is a List<Integer> | List<String>"],
 			])
 		})
+
+		// Only the `List` member's Overload is generic, and an empty List
+		// binds its `T` to nothing, wherever the member stands in the Union.
+		it("reports a Type Parameter one member's Overload leaves unbound", () => {
+			for (let arms of [
+				"as 1 if flag as [] otherwise",
+				"as [] if flag as 1 otherwise",
+			]) {
+				let diagnostics = diagnosticsFor(`implementation {
+					namespace Count for String {
+						overload count {
+							<infer T>(_ items: List<T>) -> List<T> {
+								<- items
+							}
+
+							(_ number: Integer) -> Integer {
+								<- 99
+							}
+						}
+					}
+
+					constant flag = true
+					constant counted = "s"::count(define { ${arms} })
+				}`)
+
+				expect(diagnostics.map(({ message }) => message)).toEqual([
+					"Type Parameter 'T' could not be inferred",
+				])
+			}
+		})
 	})
 
 	describe("the emitted Program", () => {

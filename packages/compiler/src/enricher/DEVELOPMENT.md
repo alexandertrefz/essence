@@ -923,8 +923,15 @@ last branch. An Argument that reads its position, an unannotated Function litera
 per branch (`contextualArgumentsForBranch`). The emitted dispatch hands each branch its own copy, so
 `(item) { <- item::label() }` calls each member's own `label`. A body that does not compile against one member's
 Method is an error about the call. A fault every branch shares is reported once, because Diagnostics deduplicate.
-Unbound Type Parameters depend on the shared Arguments, so the first member reports them all. A later member reports
-only those its Method takes a witness for, since its branch would run without one.
+
+Each branch may leave a Type Parameter of its own Method unbound, so `dispatchedInvocation` reports them once every
+branch has settled, each name once per call, whatever order the members stand in (`unboundToReport`). One a
+branch's Method takes a witness for is always reported, since the branch would run without one. Any other is
+decided where a branch calling the same Method binds it. That is how the Cases of a generic Choice share a binding.
+On a `Res<Integer, String>` receiver, the branches of `#Ok` and `#Bad` bind the `T` of
+`namespace Joined<infer T> for Res<T, T>`, and the payload-free `#Pending` holds no `T` to run with. Any other
+unbound Type Parameter is reported, as in `count(either)` where only the `List` member's Overload is generic and an
+empty List binds nothing.
 
 A branch is the call its member would make, so `settledCase` gives it what `resolveMethodInvocation` gives a direct
 call: the Overload's selection Diagnostics, a generic Choice's equality descriptor, a provided Method's Protocol, and

@@ -1,5 +1,6 @@
 import type { common, enricher, parser } from "@essence-lang/interfaces"
 
+import { displayGenericName } from "../helpers/describe"
 import {
 	namespacesDeclaringMethod,
 	partitionInstanceMethodNamespaces,
@@ -48,19 +49,77 @@ export function answersFor(
 	)
 }
 
-// The Type Parameters a branch reports unbound. The first member reports
-// every one, since the shared Arguments decide them. A later member reports
-// only those its Method takes a witness for, which it would run without.
-export function unboundToReport(
+// A Type Parameter a branch's Method leaves unbound, and whether that Method
+// takes a witness for it.
+export type UnboundGeneric = { name: string; witnessed: boolean }
+
+export function unboundGenericsOf(
 	resolved: Resolution & { unboundGenerics: Array<string> },
 	node: parser.MethodInvocationNode,
-	first: boolean,
-): Array<string> {
+): Array<UnboundGeneric> {
 	let witnessed = witnessedGenerics(resolved, node)
 
-	return first
-		? resolved.unboundGenerics
-		: resolved.unboundGenerics.filter((name) => witnessed.includes(name))
+	return resolved.unboundGenerics.map((name) => ({
+		name,
+		witnessed: witnessed.includes(name),
+	}))
+}
+
+// The Type Parameters each branch of a call reports unbound, each name once
+// per call, whatever order the branches stand in. One a branch's Method takes
+// a witness for is reported, since the branch would run without one. Any
+// other is decided where a branch calling the same Method binds it. See
+// "Union receivers" in DEVELOPMENT.md.
+export function unboundToReport(
+	branches: Array<{
+		dispatchCase: common.DispatchCase
+		unbound: Array<UnboundGeneric>
+	}>,
+): Array<Array<string>> {
+	let reported = new Set<string>()
+	// By the name as shown, which a branch's Method may share with another's.
+	let leaves = (
+		branch: { unbound: Array<UnboundGeneric> },
+		name: string,
+	): boolean =>
+		branch.unbound.some(
+			(unbound) =>
+				displayGenericName(unbound.name) === displayGenericName(name),
+		)
+
+	return branches.map((branch) => {
+		let fresh = branch.unbound
+			.filter(
+				({ name, witnessed }) =>
+					!reported.has(displayGenericName(name)) &&
+					(witnessed ||
+						!branches.some(
+							(other) =>
+								callsSameMethod(
+									other.dispatchCase,
+									branch.dispatchCase,
+								) && !leaves(other, name),
+						)),
+			)
+			.map(({ name }) => name)
+
+		for (let name of fresh) {
+			reported.add(displayGenericName(name))
+		}
+
+		return fresh
+	})
+}
+
+function callsSameMethod(
+	dispatchCase: common.DispatchCase,
+	other: common.DispatchCase,
+): boolean {
+	return (
+		dispatchCase.namespaceName === other.namespaceName &&
+		dispatchCase.overloadedMethodIndex === other.overloadedMethodIndex &&
+		dispatchCase.providedBy === other.providedBy
+	)
 }
 
 type Resolution = {

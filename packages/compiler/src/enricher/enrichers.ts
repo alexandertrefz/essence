@@ -12419,7 +12419,7 @@ export function resolveMethodInvocation(
 		let split = splitArgumentsOf(node, typer)
 		let dispatched = resolveArgumentDispatch(
 			node,
-			{ baseType, union: null, member: null, first: true, later: [] },
+			{ baseType, union: null, member: null, later: [] },
 			matchingNamespaces,
 			scope,
 			typer,

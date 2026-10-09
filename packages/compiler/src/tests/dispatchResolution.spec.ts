@@ -1708,7 +1708,9 @@ describe("Dispatch and Resolution", () => {
 			})
 
 			// `Pending` carries no payload, but `V` and `F` are named by the
-			// other Cases. Each Case binds `T` on its own, as before.
+			// other Cases. Each Case binds `T` on its own, as before. The
+			// branches of `#Ok` and `#Bad` call the same Method and bind it, so
+			// the one for `#Pending` reports nothing.
 			describe("beside a Case without a payload", () => {
 				let joined = (body: string) => `implementation {
 					choice Res<V, F> {
@@ -2089,6 +2091,67 @@ describe("Dispatch and Resolution", () => {
 					Terminal.inspect(show(Slot<String>#Full({ item = "a" })))
 				}`),
 			).toEqual(['"none"', '"a"'])
+		})
+	})
+
+	// Each branch of a Union receiver resolves its own Method, so each may
+	// leave a Type Parameter of its own unbound. See "Union receivers" in
+	// packages/compiler/src/enricher/DEVELOPMENT.md.
+	describe("A Type Parameter a branch leaves unbound", () => {
+		let makers = (body: string) => `implementation {
+			namespace Counts for Integer {
+				make() -> Integer {
+					<- 1
+				}
+			}
+
+			namespace Names for String {
+				make<infer T>() -> List<T> {
+					<- []
+				}
+			}
+
+			${body}
+		}`
+
+		// The String branch alone leaves `T` unbound, whichever member the
+		// Union names first.
+		it("is reported whichever member comes first", () => {
+			for (let union of ["Integer | String", "String | Integer"]) {
+				let diagnostics = diagnosticsFor(
+					makers(`constant value: ${union} = 1
+					constant made = value::make()`),
+				)
+
+				expect(
+					diagnostics.map((diagnostic) => diagnostic.message),
+				).toEqual(["Type Parameter 'T' could not be inferred"])
+			}
+		})
+
+		// Both branches leave a `T` of their own unbound, and the call reports
+		// the name once.
+		it("is reported once where every branch leaves it", () => {
+			let diagnostics = diagnosticsFor(`implementation {
+				namespace Counts for Integer {
+					make<infer T>() -> List<T> {
+						<- []
+					}
+				}
+
+				namespace Names for String {
+					make<infer T>() -> List<T> {
+						<- []
+					}
+				}
+
+				constant value: Integer | String = 1
+				constant made = value::make()
+			}`)
+
+			expect(diagnostics.map((diagnostic) => diagnostic.code)).toEqual([
+				"uninferable-type-parameter",
+			])
 		})
 	})
 

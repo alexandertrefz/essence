@@ -144,8 +144,6 @@ type SplitReceiver = {
 	// a receiver that is no Union.
 	union: common.UnionType | null
 	member: common.Type | null
-	// The first branch reports every unbound Type Parameter.
-	first: boolean
 	// The Union receiver's members after this one, which a refusal counts.
 	later: Array<common.Type>
 }
@@ -220,7 +218,7 @@ export function resolveArgumentDispatch(
 	if (unsettled === undefined) {
 		return {
 			kind: "resolved",
-			cases: probes.map((probe, index) => {
+			cases: probes.map((probe) => {
 				// What the probe reported, now that its combination stands.
 				for (let diagnostic of probe.diagnostics) {
 					report(diagnostic)
@@ -235,7 +233,6 @@ export function resolveArgumentDispatch(
 						memberType: receiver.member,
 						argumentMembers: probe.combination,
 						receiverType: receiver.member ?? receiver.baseType,
-						first: receiver.first && index === 0,
 					},
 				)
 			}),
