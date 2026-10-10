@@ -64,12 +64,15 @@ export const conditionallyStructuralPrintableNamespaces = new Set([
 
 // Whether a solved conformance is the structural one, which the Enricher
 // asks before routing a member. A `parameter` source is never structural, since
-// a caller decides it. See "Structural conformances" in DEVELOPMENT.md.
+// a caller decides it. Neither is a Namespace a body declared under a listed
+// name, which `shadows` answers. See "Structural conformances" in
+// DEVELOPMENT.md.
 export function conformanceIsStructural(
 	source: common.ConformanceSource,
 	protocolName: string,
+	shadows: (namespaceName: string) => boolean,
 ): boolean {
-	if (source.kind === "parameter") {
+	if (source.kind === "parameter" || shadows(source.name)) {
 		return false
 	}
 
@@ -90,7 +93,7 @@ export function conformanceIsStructural(
 	return (
 		named &&
 		source.conditions.every((condition) =>
-			conformanceIsStructural(condition.source, protocolName),
+			conformanceIsStructural(condition.source, protocolName, shadows),
 		)
 	)
 }

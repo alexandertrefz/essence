@@ -16,7 +16,6 @@ import {
 	type ConformanceCheckResult,
 	type ConformanceMethodMap,
 	computeConformanceMethodMap,
-	conformanceIsStructural,
 	conformanceKey,
 	derivedEnumerableNamespaceName,
 	derivedEquatableNamespaceName,
@@ -135,6 +134,7 @@ import {
 	withImportOf,
 } from "./spelling"
 import { namespaceMemberType } from "./staticProperties"
+import { structuralIn } from "./structuralSources"
 import {
 	assumeRefusedBounds,
 	conditionsOf,
@@ -3623,7 +3623,7 @@ function choiceMemberRouting(
 
 			if (
 				solved.ok &&
-				conformanceIsStructural(solved.source, equatableProtocolName)
+				structuralIn(scope, solved.source, equatableProtocolName)
 			) {
 				return null
 			}
@@ -4416,7 +4416,7 @@ function recordMemberRouting(
 			}
 		}
 
-		if (conformanceIsStructural(solved.source, protocolName)) {
+		if (structuralIn(scope, solved.source, protocolName)) {
 			continue
 		}
 

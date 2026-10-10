@@ -1507,3 +1507,124 @@ describe("A Record member whose Choice holds a refinement", () => {
 		expect(js).toContain("Record.is")
 	})
 })
+
+// The structural lists name library Namespaces. A body may declare its own
+// Namespace under one of those names, and that one writes its own answers.
+describe("A Namespace a body declares under a library name", () => {
+	const shadow = `namespace String for String is Equatable {
+					is(_ other: String) -> Boolean {
+						<- true
+					}
+				}`
+
+	it("answers for a Record member and a Case payload, as for a List", async () => {
+		expect(
+			await run(`implementation {
+				choice Held {
+					Name { name: String },
+				}
+
+				function asked() -> List<Boolean> {
+					${shadow}
+
+					constant held: Held = #Name("Ada")
+					constant other: Held = #Name("ada")
+
+					<- [
+						"Ada"::is("ada"),
+						["Ada"]::is(["ada"]),
+						{ name = "Ada" }::is({ name = "ada" }),
+						{ name = "Ada" }::isNot({ name = "ada" }),
+						{ names = ["Ada"] }::is({ names = ["ada"] }),
+						held::is(other),
+					]
+				}
+
+				Terminal.inspect(asked())
+			}`),
+		).toEqual(["[ true, true, true, false, true, true ]"])
+	})
+
+	it("is the comparison a Dictionary finds such a key by", async () => {
+		expect(
+			await run(`implementation {
+				choice Held {
+					Name { name: String },
+				}
+
+				function found() -> List<Boolean> {
+					${shadow}
+
+					constant held: Held = #Name("Ada")
+					constant other: Held = #Name("ada")
+
+					<- [
+						["Ada" = 1]::hasKey("ada"),
+						[{ name = "Ada" } = 1]::hasKey({ name = "ada" }),
+						[held = 1]::hasKey(other),
+					]
+				}
+
+				Terminal.inspect(found())
+			}`),
+		).toEqual(["[ true, true, true ]"])
+	})
+
+	it("leaves the library's own answer structural outside that body", async () => {
+		expect(
+			await run(`implementation {
+				function asked() -> Boolean {
+					${shadow}
+
+					<- { name = "Ada" }::is({ name = "ada" })
+				}
+
+				Terminal.inspect(asked())
+				Terminal.inspect({ name = "Ada" }::is({ name = "ada" }))
+			}`),
+		).toEqual(["true", "false"])
+	})
+
+	it("answers for a refined member where it targets the refinement", async () => {
+		expect(
+			await run(`implementation {
+				function asked() -> Boolean {
+					namespace String for NonEmptyString is Equatable {
+						is(_ other: NonEmptyString) -> Boolean {
+							<- true
+						}
+					}
+
+					constant one: { name: NonEmptyString } = { name = "Ada" }
+					constant two: { name: NonEmptyString } = { name = "ada" }
+
+					<- one::is(two)
+				}
+
+				Terminal.inspect(asked())
+			}`),
+		).toEqual(["true"])
+	})
+
+	it("prints a Record member as it prints a List's item", async () => {
+		expect(
+			await run(`implementation {
+				function printed() -> List<String> {
+					namespace Integer for Integer is Printable {
+						toString() -> String {
+							<- "n"
+						}
+					}
+
+					<- [
+						[1]::toString(),
+						{ x = 1 }::toString(),
+						{ xs = [1] }::toString(),
+					]
+				}
+
+				Terminal.inspect(printed())
+			}`),
+		).toEqual(['[ "[n]", "\\{ x = n \\}", "\\{ xs = [n] \\}" ]'])
+	})
+})

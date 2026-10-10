@@ -26,6 +26,23 @@ export function modulePathOf(scope: enricher.Scope): string | null {
 	return null
 }
 
+// Whether the nearest binding of a name stands below the Program's top level:
+// in a body or a `tests` block. The top level refuses a second declaration of a
+// library Namespace's name, so only there can a Program's Namespace take one.
+export function boundBelowTop(name: string, scope: enricher.Scope): boolean {
+	for (
+		let current: enricher.Scope | null = scope;
+		current !== null && current.programTop !== true;
+		current = current.parent
+	) {
+		if (Object.hasOwn(current.members, name)) {
+			return true
+		}
+	}
+
+	return false
+}
+
 // The nearest Scope's answer about asynchrony; a barrier is `null`. An `if`
 // body or a Match Handler suspends wherever its enclosing body does.
 export function completionContextIn(

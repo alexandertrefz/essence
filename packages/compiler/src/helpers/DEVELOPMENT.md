@@ -123,6 +123,12 @@ A refinement such as `NonEmptyString` declares no `is` of its own, so its confor
 Namespace's. A Namespace a Program writes arrives under its own name and is not branded. So under
 `namespace Loose for NonEmptyString is Equatable`, a Dictionary scans its keys through `Loose`.
 
+A list names a library Namespace, and a name alone does not say whose Namespace answered. The top level refuses a
+second declaration of a library Namespace's name, but a body or a `tests` block may declare `namespace String for
+String is Equatable` and write its own `is`. Both readers leave such a Namespace off the lists. The Enricher asks
+where the name is bound (`boundBelowTop`, through `structuralIn`), and the Rewriter keeps the Namespaces each body
+declared (`isShadowingUserNamespace`). A member that reaches one is routed, and its witness is not branded.
+
 `conditionallyStructuralNamespaces` lists the Namespaces whose `is` is structural exactly when what they hold is.
 `List::is` compares items through the item's witness. `Optional` and `Result` write the derived equality in the
 standard library: the tag, then the payload through its Type Argument's witness. The derived equality of a
