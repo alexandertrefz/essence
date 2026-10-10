@@ -20,3 +20,8 @@ packages/website/.astro
 
 examples/**/*.d.es.ts
 examples/**/dist
+
+# The semver example's `broken/` tests fail on purpose, and a failing property
+# test stores what it found. Its benchmark baseline is one machine's time.
+examples/semver/broken/__counterexamples__
+examples/semver/__benchmarks__

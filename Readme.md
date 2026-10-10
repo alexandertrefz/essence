@@ -56,7 +56,7 @@ The standard library is written in Essence and lives in [packages/standard-libra
 The language itself is documented at [essencelang.org](https://essencelang.org), built from [packages/website](packages/website).
 
 # Examples
-Four larger programs, each with a README saying what it shows and a test keeping it honest:
+Five larger programs, each with a README saying what it shows and a test keeping it honest:
 
 * [examples/league](examples/league) — a league table, in pure Essence: a season as data, standings through a
   `Comparable` conformance, exact points-per-game, and a "what if" computed beside the real table.
@@ -70,6 +70,9 @@ Four larger programs, each with a README saying what it shows and a test keeping
 * [examples/site-check](examples/site-check) — several addresses asked for their pages at once: `Http.get`
   answers work, `all(atMost:)` bounds how much of it runs together, and the command awaits the one
   Promise the Module hands back. `cd examples/site-check && bun check.ts <address>…`
+* [examples/semver](examples/semver) — a semantic-versioning library whose subject is its tests: properties
+  generated from Types, a stored counterexample, snapshots, coverage of `match` arms, mutation testing and
+  benchmarks, each set beside its Jest or fast-check habit. `cd examples/semver && bun ../../packages/cli/bin/essence test`
 
 # Modules
 A file is a module. Everything it declares is private until its `export { … }` block lists it, and an

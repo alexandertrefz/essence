@@ -1,0 +1,11 @@
+{
+	"$schema": "https://essencelang.org/schemas/essence.schema.json",
+
+	// The example is a project of its own: what `essence test` run in this
+	// directory walks is this directory, not the repository it is checked out
+	// inside.
+
+	// `broken/` holds tests that are wrong on purpose. A walk leaves them out,
+	// and a file named on the command line still runs.
+	"exclude": ["broken"]
+}

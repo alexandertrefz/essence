@@ -1,0 +1,31 @@
+{
+	"schema": 1,
+	"entries": {
+		"precedence/numeric identifiers order as their numbers": [
+			{
+				"values": [
+					{
+						"name": "a",
+						"data": {
+							"kind": "refined",
+							"value": {
+								"kind": "integer",
+								"value": "10"
+							}
+						}
+					},
+					{
+						"name": "b",
+						"data": {
+							"kind": "refined",
+							"value": {
+								"kind": "integer",
+								"value": "2"
+							}
+						}
+					}
+				]
+			}
+		]
+	}
+}
