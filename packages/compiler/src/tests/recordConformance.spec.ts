@@ -80,6 +80,30 @@ const ambiguous = `type Tag = { text: String }
 	constant news: Tag = { text = "News" }
 	constant lower: Tag = { text = "news" }`
 
+// A Choice whose payloads are refinements. One payload holds a Tag beside
+// one, so a routed member and a refined one share a Case.
+const refined = `choice Identifier {
+		Numeric { value: NonNegativeInteger },
+		Word { text: NonEmptyString },
+		Counted { tag: Tag, count: PositiveInteger },
+	}
+
+	namespace Identifiers for Identifier is Printable {
+		toString() -> String {
+			<- match @ -> String {
+				case #Numeric(value) { <- "n{value}" }
+				case #Word(text) { <- "w{text}" }
+				case #Counted({ tag, count }) { <- "{tag.text}x{count}" }
+			}
+		}
+	}
+
+	constant one: Identifier = #Numeric(1)
+	constant two: Identifier = #Numeric(2)
+	constant rc: Identifier = #Word("rc")
+	constant loud: Identifier = #Counted({ tag = news, count = 2 })
+	constant quiet: Identifier = #Counted({ tag = lower, count = 2 })`
+
 function generate(
 	source: string,
 	options: OptimiserOptions = defaultOptimiserOptions,
@@ -785,17 +809,20 @@ describe("A Record whose member can not compare", () => {
 
 	// A Namespace shadowing `String` inside a Function hides the library's
 	// `String`. The member is not Equatable there, so the Record is refused.
+	// The shadow targets a Type the member is not, so it does not answer.
 	it("is refused in a scope that shadows the member's Namespace", () => {
 		let source = `implementation {
+			type Marker = { marked: Boolean }
+
 			function borrowers() -> Boolean {
-				namespace String for NonEmptyString is Equatable {
-					is(_ other: NonEmptyString) -> Boolean {
+				namespace String for Marker is Equatable {
+					is(_ other: Marker) -> Boolean {
 						<- true
 					}
 				}
 
-				constant one: { name: NonEmptyString } = { name = "Ada" }
-				constant two: { name: NonEmptyString } = { name = "ada" }
+				constant one: { name: String } = { name = "Ada" }
+				constant two: { name: String } = { name = "ada" }
 
 				<- one::is(two)
 			}
@@ -1316,5 +1343,167 @@ describe("Two Record Types routing the same member Type", () => {
 
 		expect(emitted).toContain(`boundRecordIs(["fig"])`)
 		expect(emitted).toContain(`boundRecordIs(["zebra"])`)
+	})
+})
+
+// A member is asked at the Type it was declared with. A Choice with its
+// payloads' refinements taken off is no Type any Namespace targets, so no
+// derive and no written conformance would answer for it.
+describe("A Record member whose Choice holds a refinement", () => {
+	it("compares through the Choice's derived is", async () => {
+		expect(
+			await run(`implementation {
+				${tag}
+
+				${refined}
+
+				Terminal.inspect({ id = one }::is({ id = one }))
+				Terminal.inspect({ id = one }::is({ id = two }))
+				Terminal.inspect({ id = one }::isNot({ id = rc }))
+				Terminal.inspect({ id = rc }::is({ id = rc }))
+			}`),
+		).toEqual(["true", "false", "true", "true"])
+	})
+
+	// The Tag in the payload still compares through its own `is`.
+	it("keeps routing a payload member beside a refined one", async () => {
+		expect(
+			await run(`implementation {
+				${tag}
+
+				${refined}
+
+				Terminal.inspect(loud::is(quiet))
+				Terminal.inspect({ id = loud }::is({ id = quiet }))
+				Terminal.inspect({ id = loud }::isNot({ id = quiet }))
+			}`),
+		).toEqual(["true", "true", "false"])
+	})
+
+	it("reaches it through a List, an Optional and a nested Record", async () => {
+		expect(
+			await run(`implementation {
+				${tag}
+
+				${refined}
+
+				type Version = {
+					major: NonNegativeInteger,
+					prerelease: List<Identifier>,
+					first: Optional<Identifier>,
+				}
+
+				type Release = { version: Version, notes: NonEmptyList<String> }
+
+				constant alpha: Version = {
+					major = 1,
+					prerelease = [loud, one],
+					first = #Value(loud),
+				}
+				constant beta: Version = {
+					major = 1,
+					prerelease = [quiet, one],
+					first = #Value(quiet),
+				}
+				constant gamma: Version = { beta with prerelease = [quiet, two] }
+				constant shipped: Release = { version = alpha, notes = ["a"] }
+				constant planned: Release = { version = gamma, notes = ["a"] }
+
+				Terminal.inspect(alpha::is(beta))
+				Terminal.inspect(alpha::is(gamma))
+				Terminal.inspect(shipped::is({ shipped with version = beta }))
+				Terminal.inspect(shipped::isNot(planned))
+			}`),
+		).toEqual(["true", "false", "true", "true"])
+	})
+
+	it("answers the same through a bounded call", async () => {
+		expect(
+			await run(`implementation {
+				${tag}
+
+				${refined}
+
+				function same<infer Item is Equatable>(
+					_ left: Item,
+					as right: Item,
+				) -> Boolean {
+					<- left::is(right)
+				}
+
+				Terminal.inspect(same({ id = loud }, as { id = quiet }))
+				Terminal.inspect(same([{ id = one }], as [{ id = two }]))
+			}`),
+		).toEqual(["true", "false"])
+	})
+
+	it("prints through the Choice's written toString", async () => {
+		expect(
+			await run(`implementation {
+				${tag}
+
+				${refined}
+
+				Terminal.inspect({ id = one, also = [rc, loud] }::toString())
+			}`),
+		).toEqual(['"\\{ id = n1, also = [wrc, Newsx2] \\}"'])
+	})
+
+	it("finds a key by the is its payload member writes", async () => {
+		expect(
+			await run(`implementation {
+				${tag}
+
+				${refined}
+
+				constant held = [{ id = loud } = 1, { id = one } = 2]
+
+				Terminal.inspect(held::hasKey({ id = quiet }))
+				Terminal.inspect(held::hasKey({ id = one }))
+				Terminal.inspect(held::hasKey({ id = two }))
+			}`),
+		).toEqual(["true", "true", "false"])
+	})
+
+	// A List of them, an Optional and a Choice payload ask the refinement its
+	// own Namespace, and so does a Record.
+	it("asks a refined member the conformance written for the refinement", async () => {
+		expect(
+			await run(`implementation {
+				namespace Loose for NonEmptyString is Equatable {
+					is(_ other: NonEmptyString) -> Boolean {
+						<- true
+					}
+				}
+
+				constant ada: NonEmptyString = "Ada"
+				constant grace: NonEmptyString = "Grace"
+				constant one: { name: NonEmptyString } = { name = ada }
+				constant two: { name: NonEmptyString } = { name = grace }
+				constant many: { names: List<NonEmptyString> } = { names = [ada] }
+				constant more: { names: List<NonEmptyString> } = {
+					names = [grace],
+				}
+
+				Terminal.inspect([ada]::is([grace]))
+				Terminal.inspect(one::is(two))
+				Terminal.inspect(many::is(more))
+				Terminal.inspect({ name = "Ada" }::is({ name = "Grace" }))
+			}`),
+		).toEqual(["true", "true", "true", "false"])
+	})
+
+	// With no Namespace written for the refinement, its base answers.
+	it("leaves a member that is itself a refinement structural", () => {
+		let js = generate(`implementation {
+			type Counts = { most: PositiveInteger, names: NonEmptyList<String> }
+
+			constant counts: Counts = { most = 2, names = ["a"] }
+
+			Terminal.inspect(counts::is(counts))
+		}`)
+
+		expect(js).not.toContain("boundRecordIs")
+		expect(js).toContain("Record.is")
 	})
 })

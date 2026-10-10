@@ -4318,17 +4318,16 @@ type RecordMemberRouting =
 	  }
 
 // The members a Record Type declares, in declaration order, or null where it
-// declares none. A refined Record is asked as its base is.
+// declares none. A member keeps the Type it was declared with, refinements
+// included. See "Records that route their members" in DEVELOPMENT.md.
 function declaredRecordMembers(
 	type: common.Type,
 ): Array<[string, common.Type]> | null {
-	let erased = eraseRefinements(type)
-
-	if (erased.type !== "Record") {
+	if (type.type !== "Record") {
 		return null
 	}
 
-	let members = Object.entries(erased.members)
+	let members = Object.entries(type.members)
 
 	return members.length === 0 ? null : members
 }

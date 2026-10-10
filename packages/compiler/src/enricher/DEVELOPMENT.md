@@ -1538,6 +1538,12 @@ conformance routes its witness through the Record's. A member with no conformanc
 declared members are asked. A value may carry more members than its Type shows, and those are compared and
 printed structurally. So the answer at a narrower static Type may differ from the answer at a wider one.
 
+A member is asked at the Type it was declared with, refinements included, as a List asks its items. So a Namespace
+written `for NonEmptyString is Equatable` answers for a `NonEmptyString` member, and a refinement with no Namespace
+of its own falls to its base's. Erasing the member first would also erase the payloads of a Choice it holds. A Choice
+is the Type its declaration names, so no derive and no written Namespace targets that erased copy, and the Record
+would be refused.
+
 The members are asked silently. A refusal the solve reported comes back with an empty chain, and the member stays
 structural. The mistake keeps its Diagnostic where it was made. An `ambiguous-conformance` is forwarded with a
 Note naming the member, because nothing else would report it. A refusal travels up as a dotted member path, such as
