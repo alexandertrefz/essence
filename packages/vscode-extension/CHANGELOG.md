@@ -100,439 +100,437 @@
 
 ## [0.7.0]
 
-A standard library that answers the everyday questions, and `Result` beside
-`Optional`. The bundled toolchain moves to 0.5.0 in lockstep.
+`Result`, choices that list their own cases, and a much larger standard library.
+Ships toolchain 0.5.0.
 
-The language moved: `Result<Value, Failure>` is declared beside `Optional` —
-`#Value` and `#Failure`, sequenced over a List with `allValues` and
-`firstValue`, crossed into JavaScript in both directions — and `Optional`
-gained `or`, `pair`, `toList` and a quantified `hasValue` to match. A
-`choice` answers its own `cases` through an `Enumerable` Protocol, so a
-payload-free Choice can be walked without a hand-written List, and the
-editor offers those Cases where no Namespace answers. A Dictionary crosses
-the boundary as a JavaScript `Map`, and can be built from a host's entries.
+### Language
 
-The library was audited against what a Program hand-rolls, and the answers
-shipped as Methods: the statistics beyond the mean for a List of Numbers;
-the number-theory questions an Integer is asked, and reading and writing one
-in another base; the character vocabulary a String kept forcing a Program to
-spell out, with both parses reading the notation the language itself writes;
-number formatting in named styles — a separator between digit groups, a
-sign style, a percentage, scientific notation, minor units as a scaled
-decimal, and a rounding direction for `toString`'s last digit, `NearestEven`
-included; the irrationals written in those same formats, approximated on a
-decimal grid, and asked for sign, zero and wholeness; `Ordering::then` and
-an order for `Boolean`; a source of randomness for a Program, and
-`Terminal.readLine` and `Terminal.describe`; and a fuller Dictionary and
-List vocabulary — cut, fill, window, transpose, the set-shaped questions,
-ordering a Dictionary by its keys, building one from keys and a Function.
-The everyday numeric Type is named `Scalar` and preluded, the four
-inequalities moved from `Orderable` to `Comparable`, `ResultList::failures`
-became `reasons`, the grouping bridges became `group(on:)` and `tally()`,
-and `index(on:)` is the one-to-one bridge from a List to a Dictionary.
+- `Result<Value, Failure>`, with the cases `#Value` and `#Failure`, sits beside
+  `Optional`. `allValues` and `firstValue` work over a list of results, and a
+  result crosses to and from JavaScript.
+- `Optional` gained `or`, `pair`, `toList` and a `hasValue` that takes a
+  predicate.
+- A choice lists its own `cases` through the new `Enumerable` protocol, so a
+  payload-free choice no longer needs a hand-written list. Completion offers
+  those cases.
+- A dictionary crosses to JavaScript as a `Map`, and can be built from a host's
+  entries.
 
-It is faster where it was slow: a String searches, splits, trims and reads
-its ends without building the pieces in between, and an ASCII String is read
-by its units; `removeDuplicates` is written on `tally()::keys()` rather than
-the quadratic native it had; `partition` walks once and answers
-`{ accepted, refused }`; sorting on a key reads the key once per item;
-`lastIndex(where:)` walks backwards natively; and Choice and Record
-Dictionary keys are encoded canonically and measured on the encoded path.
+### Standard library
 
-- The Problems panel no longer reports on directories a project says are not
-  its sources. `"essence": { "exclude": [ … ] }` in the nearest `package.json`
-  names them — a corpus kept deliberately broken, a vendored copy, whatever
-  the last build wrote into the tree — and the editor and `essence test` now
-  read the same list. It narrows what is looked for and nothing else: a file
-  you open, import or name on the command line is analysed and reported
-  exactly as before, and the panel answers a change to the manifest without
-  waiting for a restart. The setting was `essence.test.exclude`; written
-  there now, it says where it went.
-- A generic Namespace that cannot answer `Generatable` is refused out loud
-  rather than quietly, a counterexample shrinks through its `Generatable`
-  conformance, and an Argument that fits a carrier is offered the Case that
-  holds it — by name, for every Case it could be.
-- A Diagnostic never prints the poison Type, and a refused call no longer
-  leaks its Type Parameter name into the cascade behind it.
+- Renamed or moved (breaking):
+  - `Integer | Rational` is named `Scalar` and is in the prelude.
+  - The four inequalities moved from `Orderable` to `Comparable`.
+  - `ResultList::failures` is now `reasons`.
+  - The grouping methods are now `group(on:)` and `tally()`. `index(on:)` builds
+    a dictionary with one entry per item.
+- Added:
+  - Statistics beyond the mean for a list of numbers.
+  - Number theory methods on `Integer`, and reading and writing an integer in
+    another base.
+  - Character classification on `String`. Both parsers read the notation the
+    language itself writes.
+  - Number formatting: digit grouping, sign style, percentages, scientific
+    notation, minor units as a scaled decimal, and a rounding direction for the
+    last digit of `toString`, including `NearestEven`.
+  - The same formats for irrational numbers, plus decimal approximation and
+    tests for sign, zero and wholeness.
+  - `Ordering::then`, and an order for `Boolean`.
+  - A source of randomness, `Terminal.readLine` and `Terminal.describe`.
+  - More `Dictionary` and `List` methods: cut, fill, window, transpose, set
+    operations, ordering a dictionary by its keys, and building one from keys
+    and a function.
+
+### Performance
+
+- String search, split, trim and reading the ends no longer build intermediate
+  pieces. An ASCII string is read by code unit.
+- `removeDuplicates` is built on `tally()::keys()` instead of a quadratic
+  native.
+- `partition` walks the list once and returns `{ accepted, refused }`.
+- Sorting on a key reads the key once per item.
+- `lastIndex(where:)` walks backwards natively.
+- Choice and record dictionary keys are encoded canonically.
+
+### Editor
+
+- The Problems panel skips the directories listed under `"essence": { "exclude":
+  [ … ] }` in the nearest `package.json`, and `essence test` reads the same
+  list. A file you open, import or name on the command line is still analysed. A
+  change to the list applies without a restart. The setting used to be
+  `essence.test.exclude`; written there, it now reports where it moved.
+
+### Fixes
+
+- A generic namespace that cannot be `Generatable` is reported instead of
+  silently skipped.
+- A counterexample shrinks through its `Generatable` conformance.
+- An argument that fits the payload of a case gets a suggestion that names the
+  case, for every case it fits.
+- A diagnostic no longer prints the internal error type, and a rejected call no
+  longer leaks its type parameter name into the errors after it.
 
 ## [0.6.0]
 
-Dictionaries, definitions by cases, and a formatter that reads better.
-The bundled toolchain moves to 0.4.0 in lockstep.
+Dictionaries, the `define` expression, decimal literals, and a formatter
+readability pass. Ships toolchain 0.4.0.
 
-The language moved: a `Dictionary<Key, Value>` Type with its own written
-forms — `["kim" = 7]`, the empty `[=]`, and `[ages with "kim" = 8]` to
-update one — a Record-shaped API, `NonEmptyDictionary`, and the
-`groupedBy` and `tallied` bridges that turn a List into one; a `define`
-Expression that answers by cases — `as #Win if scored::isGreaterThan(conceded)`,
-arm after arm, `as #Loss otherwise` — that narrows each arm by the ones
-above it, takes its Type from context, counts under coverage and is
-mutated like any branch; a decimal Literal, `0.75`, read as the Rational
-it is; and `import` and `export` blocks grouped by the file the names come
-from. `define` and `otherwise` are Keywords now. The compiler warns with
-`redundant-key-check` where an `if` asking `hasKey` opens with the lookup
-it just guarded, holds a table test's rows to the row Parameter's Type,
-refuses a Rational part too large to read rather than spinning on it, and
-lets a coded refusal out of a speculative reading instead of swallowing it.
+### Language
 
-The formatter was audited for what it made hard to read, and every finding
-shipped: a chain of one link breaks before the link rather than orphaning
-its Argument (`expect shipping(…)` over `::is(0)`), a `require` Pattern too
-wide for its line breaks one member per line, a Case payload hugs through
-the Cases wrapping it, a Record or List hugs after other Arguments, Lists
-of bare Cases fill as Lists of Numbers do, a hole holding only a name is
-never torn open, a value that opens a block stays in its `=` column, a
-broken Union alias lines its pipes up under the `=`, a generic list and a
-refinement's `where` break when the line overflows, `matches snapshot`
-steps down a line when that keeps the value whole, a blank line follows
-every bodied member, and a head whose clauses break — a Guard, a `match`'s
-return Type, a Namespace's `for` and `is` clauses, a Parameter list with
-nothing in it — puts its `{` on a line of its own.
+- `Dictionary<Key, Value>`, with literals for a dictionary (`["kim" = 7]`), the
+  empty one (`[=]`) and an update (`[ages with "kim" = 8]`). Its API mirrors
+  `Record`'s. `NonEmptyDictionary` is its proven form, and `groupedBy` and
+  `tallied` build a dictionary from a list.
+- `define` picks a value by condition: `as #Win if
+  scored::isGreaterThan(conceded)`, further arms, then `as #Loss otherwise`.
+  Each arm is narrowed by the arms above it. The expression takes its type from
+  context, and its arms count for coverage and mutation testing like any branch.
+  `define` and `otherwise` are now keywords.
+- Decimal literals: `0.75` is a `Rational`.
+- `import` and `export` blocks are grouped by file: `from "./Season.es" { … }`.
+- New warning `redundant-key-check`, for an `if` on `hasKey` that is followed
+  directly by the lookup it guards.
+- A table test's rows are checked against the row parameter's type.
+- A rational literal with a part too large to read is an error. It used to hang
+  the compiler.
+- A specific error raised while the parser tries an alternative reading is
+  reported, where it used to be swallowed.
 
-- An `import { … }` block is written by file: `from "./Season.es" { … }`
-  holds every name taken from that file, one to a line, and a group of one
-  name stays on its line. Auto-import joins the group its Module already
-  has, or opens one; the unused-import fix takes a group down with its last
-  name; a group written out folds.
-- Completion knows the import block. Inside a `from` it offers every Module
-  of the workspace as a path from the file you are in; inside a group it
-  offers what that Module exports; on a line of its own it offers a group
-  for every Module the block does not name yet, and an export block offers
-  the Module's own unexported names there too.
-- The gutter now says what a coverage run reached, line by line: green where
-  the tests ran a line, grey where nothing did, and amber where they ran it
-  but not whole — a one-line `if` whose `else` nothing took, an `if` with no
-  `else` whose condition was never false, a `match` arm no value reached.
-  Turning `essence.tests.coverage` off takes the marks down with it.
-- Every mark down the gutter — a test's lines and a coverage run's alike — is
-  a rounded square rather than a bar, so it reads apart from the bar a
-  source-control gutter draws beside a changed line.
-- The Problems panel now lists the whole workspace rather than the documents
-  you happen to have open. The project is analysed from the files nothing
-  imports — one pass over such a file judges every Module beneath it — so a
-  mistake in a file nobody has opened is there from the moment the folder is,
-  and a Module a cycle leaves with nothing above it is analysed from the
-  closest thing to a root it has. The panel fills in a file at a time rather
-  than all at once, so a Hover or a Completion in the document you just opened
-  is answered while the rest of the project is still being looked at. Closing
-  a file no longer takes its squiggles down with it, since what they say is
-  what the file on disk says; deleting the file does.
+### Formatter
+
+- A method chain with one link breaks before the link, as in `expect
+  shipping(…)` over `::is(0)`, and no longer leaves the argument on a line of
+  its own.
+- A `require` pattern too wide for its line breaks one member per line.
+- A case payload hugs through the cases that wrap it. A record or list hugs
+  after other arguments.
+- A list of bare cases fills its lines the way a list of numbers does.
+- An interpolation hole that holds only a name is never split.
+- A value that opens a block stays on the line of its `=`.
+- A union alias that breaks aligns its `|` under the `=`.
+- A generic list and a refinement's `where` break when the line overflows.
+- `matches snapshot` moves down a line when that keeps the value on one line.
+- A blank line follows every member that has a body.
+- When the clauses of a head break (a guard, a `match` return type, a
+  namespace's `for` and `is` clauses, an empty parameter list), the `{` goes on
+  its own line.
+
+### Editor
+
+- Import blocks are written by file, one name per line. Auto-import adds to the
+  module's existing group or opens a new one. Removing the last unused name
+  removes the group. Groups fold.
+- Completion works inside an import block. Inside a `from` it offers the
+  workspace's modules as relative paths. Inside a group it offers what that
+  module exports. On an empty line it offers a group for each module the block
+  does not name yet. An export block also offers the module's own unexported
+  names.
+- The gutter shows coverage line by line: green where the tests ran a line, grey
+  where they did not, and amber where they ran only part of it. Amber cases are
+  a one-line `if` whose `else` was never taken, an `if` without `else` whose
+  condition was never false, and a `match` arm no value reached. Turning
+  `essence.tests.coverage` off removes the marks.
+- Gutter marks for tests and coverage are rounded squares, so they are not
+  mistaken for the source-control bar.
+- The Problems panel lists the whole workspace, not only open documents.
+  Analysis starts from the files nothing imports and covers every module below
+  them. Results arrive one file at a time, so hover and completion in the active
+  document are not blocked. Closing a file keeps its problems; deleting it
+  removes them.
 - With coverage on, an edit re-runs only the tests that reached the changed
-  lines; unaffected test files are left standing.
-- A decimal Literal is lit as the one number it is: `0.75`, `19.99` and
-  `1_000.5` colour whole rather than as an Integer that stops at the dot.
-  A member path off a whole number, `1.foo`, reads exactly as it did — the
-  rule wants digits on both sides.
-- `define` is lit with its arms, offered wherever an Expression may start,
-  and comes with a snippet; a half-written arm is probed like any other
-  half-written thing, so completion inside one answers. A Dictionary
-  Literal hovers, completes a bare Case in key or value position, renames,
-  folds and selects by entry, and takes signature help through either half
-  of one; an update written in the wrong pair of brackets has a Quick Fix
-  that swaps them. The debugger's Variables view prints a Dictionary in its
-  written form and expands it into its entries.
-- Completion answers inside the head of an `if` or a `match`, and a hover
-  past the end of a line's text shows nothing rather than the last thing on
-  it.
+  lines.
+- A decimal literal is highlighted as one number. A member path on a whole
+  number, `1.foo`, is still a member path.
+- `define` is highlighted, completed wherever an expression can start, and has a
+  snippet. Completion works inside a half-written arm.
+- Dictionary literals have hover, case completion in keys and values, rename,
+  folding, selection by entry and signature help. An update written in the wrong
+  brackets has a quick fix. The debugger prints a dictionary in its literal form
+  and expands it into its entries.
+- Completion works inside the head of an `if` or a `match`. Hovering past the
+  end of a line shows nothing.
 
 ## [0.5.0]
 
-Tests, live. Essence has a `tests { … }` section and an `essence test`
-runner; this release is the editor half of it — the workspace's tests
-running as you type, and everything they found where you are looking.
+Live tests in the editor. Essence has a `tests { … }` section and an `essence
+test` runner, and this release adds the editor side: the workspace's tests run
+as you type, with results shown in place. Ships toolchain 0.3.0.
 
-The language moved as well: default values on Parameters and on the
-members of a Record or a Case payload, shorthand members and member paths,
-Protocols that provide Methods and extend one another, refinements a
-written value proves on its own, and a standard library two audits
-renamed, extended and documented end to end. The bundled toolchain moves to
-0.3.0 in lockstep, and everything the editor does speaks the new surface.
+### Tests in the editor
 
-- The Testing view lists every test the workspace holds, off the compiled
-  Module's own manifest rather than off a run: a test that has never run is
-  listed, on the line it was written on, and a file that stops compiling
-  mid-keystroke goes on saying what it last said instead of emptying.
-  Identities are structural, so moving a test up a file keeps its result and
-  its place in the tree.
-- Run from the ▶, the Run lens, Refresh, one profile per tag any test
-  carries, or **Essence: Re-run Failed Tests** — all of them ask the Language
-  Server, which owns the session, rather than starting a runner beside it. A
-  failure arrives as the assertion, every sub-expression the compiler
-  recorded, and — for an `is` — the two sides as a diff VS Code draws.
-  Whatever a test printed is under the test that printed it.
-- The gutter marks the lines of every test by what it last did, and the line
-  of a failed `expect` carries a dot of its own with the whole explanation on
-  hover. The values a run recorded stay the Language Server's inlay hints:
-  one answer to one question, so this extension draws no ghost text beside
-  them.
-- A failed `expect` is a Diagnostic with code `test-failed`, so it is in
-  Problems with the labels `essence test` prints. Two tag Diagnostics no
-  single compile could state come with it: `similar-tags` on the rarer of two
-  tags one typo apart, with a rename, and `lonely-tag` where exactly one test
-  carries one. A `focused` test left in a file is `focused-tests-remain`,
-  with a Quick Fix that takes the focus off.
-- **Run with Coverage** counts what a run reaches. Lines and branches go to
-  VS Code's coverage view, the lines nothing ran are marked down the gutter,
-  and every `match` arm no value took and every Case of a `choice` no test
-  ever built are reported as declarations — complete statements rather than
-  estimates, because the language is exhaustive. It rides
-  `essence.tests.coverage`, which the gesture turns on for the workspace.
-- `essence.tests.enabled` turns the automatic runs off while leaving every
-  gesture working, `essence.tests.skipTags` names tags no run selects, and
-  `essence.tests.debounce` is how long a burst of edits may be before it costs
-  a run. **Essence: Show Test Session Output** shows what each cycle covered
-  and found.
-- Everything the editor says about a file now reaches into the
-  `tests { … }` block: hover, go to definition, document highlight, rename,
-  completion, signature help, inlay hints, semantic colouring, folding,
-  expand selection, the call hierarchy and quick fixes all answer inside a
-  test body and a suite as they do above them. Renaming something the
-  implementation declares rewrites every test that reads it — in the file and
-  in a `.tests.es` beside it — and the three names only a test binds rename
-  with it: a table's row, a `for any` Parameter, and what a
-  `require MATCHER = EXPR` takes apart.
-- A test written `across` a List of rows is listed once per ROW, under the
-  template the rows share, and each row reports the name it renders — so a
-  table that fails says which row did.
-- A test written `for any (…)` runs for values the runner generates from its
-  Parameters' Types. What a failure shows is the SHRUNK counterexample — the
-  smallest values that still fail, one per line, above the assertion — and the
-  seed they were drawn from, as the `essence test --seed` that draws them
-  again in a terminal.
-- A `benchmark` in the tests section is lit and has a snippet, and the
-  Testing view lists it beside the tests it stands among. A cycle leaves it
-  deselected — a measurement is not something an edit should cost — and
-  running it from its ▶ measures it. The measurement itself is not drawn
-  beside it yet.
-- **Accept snapshot** appears above a test whose last run left a snapshot to
-  accept: one nothing had recorded, or one that differs. It re-runs that test
-  and records what it finds — a `__snapshots__` companion is written beside
-  the source, and the source itself arrives as an ordinary edit, so an unsaved
-  buffer is edited rather than written round and the change is undoable.
-- **Debug** steps through the test. The Debug profile and the Debug lens both
-  start a session of the `essence` debug type over a bundle compiled with the
-  file's tests section, narrowed to the ids the gesture named — so a breakpoint
-  in a test body binds, stops and steps like one anywhere else.
-- The Language Server no longer depends on PATH. The bundled server — and a
-  configured `.js` bundle — is forked on the Node VS Code itself ships; it
-  was previously spawned as `node`, which failed whenever VS Code had
-  launched without the shell's PATH. The same goes for a `.js` CLI bundle
-  the debugger runs.
-- Bun, Node and an installed `essence` are found even when PATH has none
-  of them: on PATH first, then where each installer puts it (`~/.bun/bin`,
-  Homebrew, volta, fnm, nvm), then by asking the login shell. New
-  `essence.bun.path` and `essence.node.path` settings name either outright.
-- `essence.server.path` and `essence.cli.path` accept `${workspaceFolder}`,
-  `~` and paths relative to the workspace, so a checkout can commit a
-  working `.vscode/settings.json`.
-- When the configured Language Server cannot run, the bundled one runs
-  instead, with a warning that says so.
-- A startup failure now writes the PATH the extension host saw and every
-  directory searched to the Essence output channel, and recognises the bare
-  launchd PATH on macOS — VS Code having given up on reading the shell
-  environment — which only a full relaunch fixes.
-- A Parameter may carry a default value — `(_ description: String = "")`
-  — and a call may leave it out. A Record Parameter's default is a Record,
-  partial allowed, that fills in what the caller did not write, and a Case
-  payload's members default the same way. The editor says which Arguments
-  and which members a call may leave out, and every walk it does reaches
-  into a default's own Expression.
-- A Record literal takes a shorthand member, `{ width }` for
-  `{ width = width }`; a member path stands wherever a Function from the
-  Record is expected — `rows::sort(on .tag)`, `boxes::map(.value)` — and
-  `with` takes a dotted key to update a nested member:
-  `{ config with server.port = 8080 }`. Completion offers the members a
-  leading dot can name, renaming either end of a shorthand member writes it
-  out, and renaming any step of a path renames it there.
-- A Protocol Method may carry a body, and a Protocol may extend another:
-  `protocol Orderable is Comparable` provides `isLessThan`,
-  `isGreaterThan`, `isBetween`, `clamp` and the rest off one `compare(to:)`,
-  and Equatable provides `isNot` off `is`. A conforming Namespace inherits
-  the bodies and may override one. Completion offers the provided Methods,
-  go to definition on a call leads to the Protocol that wrote the body, and
-  a provided Method that clashes with a declared one is refused where both
-  can be pointed at.
-- Printable is derived for a Choice of payload-free Cases, so no
-  `toString` has to be written for one; a whole Rational prints bare, `3`
-  rather than `3/1`; and a List prints the way a Program writes one down,
-  Strings quoted.
-- Refinements, more of them, proven more widely. `NonEmptyString`,
-  `NonNegativeInteger`, `PositiveInteger`, `NonZeroRational` and
-  `NonEmptyKeyedNumberList` join `NonZeroInteger` and `NonEmptyList`, and
-  the Methods that spend a proof answer bare: a proven List's `firstItem`
-  and `highestItem`, a proven divisor's `divide(by:)`, a proven exponent's
-  `raise`. A written value proves its own predicates — `[1, 2, 3]` is a
-  `NonEmptyList` where it stands — a proof survives being a Type Argument,
-  a Program's own predicate aliases take Arguments, and what a predicate's
-  body says decides what its complement admits. A fallback a proof makes
-  unreachable is a Warning, `fallback-never-used`, with a Quick Fix that
-  removes it; completion on a written receiver offers the Methods its proof
-  unlocks; and hover on a predicate says what it is read for.
-- The standard library, after two audits. Renamed: `greatest…` is
-  `highest…`, `value(withDefault:)` is `value(defaultingTo:)`,
-  `hasAnyContent` is `hasCharacters`, `toString(formatAs:)` is
-  `toString(as:)`, and `hasItems` quantifies while `everyItem(where:)`
-  filters. New: `enumerate`, `indices`, `firstItems`, `lastItems`,
-  `lastIndex(where:)`, `group(on:)`, `sort(on:)`, `sort(in #Descending)`,
-  `OptionalList::values`, `String::count(of:)`, `Optional::andThen`,
-  `Integer::isMultiple(of:)` and a `Rational::round` to a number of places.
-  Every answer that can be empty has a `defaultingTo:` entry, `clamp` and
-  `isBetween` take their bounds either way round, `sort` is stable and
-  says so, and every Overload entry is documented — which is what hover
-  reads.
-- Faster, all through. An Integer stays a JavaScript number until it
-  leaves safe range, a List shares storage across versions and copies only
-  what an edit touches, a repeated build answers out of a bundle cache, and
-  the enriched standard library is kept on disk between runs. The Language
-  Server answers every request from one analysis cache: a document the
-  editor only moved through is no longer re-compiled, and a closed Module's
-  Diagnostics reach the editor through its importers.
-- Formatting, after an audit: a list keeps its comments where they were
-  and hugs a block only when it fits, a Function Type too wide for its line
-  breaks, a run of static properties lines up its `=`, an `else` holding a
-  single `if` stays a block, a header breaks around a trailing default that
-  reads on one line, and CRLF sources are accepted.
-- `esc build --embed` builds a Module a JavaScript host loads through
-  `@essence-lang/client`: one constructor per Case of every exported
-  Choice, a JavaScript Function where the Module declares one, a
-  payload-free Choice spelled as a union of string literals in the `.d.ts`,
-  and a Bun plugin beside the Vite one, so a `.es` import works under both
-  and a dev server forgets only what an edit reached. `Terminal` writes
-  through the console on a host without streams, so a bundle runs on Deno
-  unchanged.
+- The Testing view lists every test in the workspace, read from the compiled
+  module and not from a previous run. A test that has never run is listed on its
+  line, and a file that stops compiling keeps its last results. A test keeps its
+  result and its place in the tree when it moves within a file.
+- Tests run from the ▶ button, the Run lens, Refresh, a profile for each tag, or
+  **Essence: Re-run Failed Tests**. All of them go through the language server's
+  session. A failure shows the assertion, the value of each sub-expression and,
+  for an `is`, a diff of the two sides. Output a test printed is shown under
+  that test.
+- The gutter marks each test's lines by its last result. A failed `expect` has
+  its own mark with the explanation on hover. Recorded values are shown as inlay
+  hints.
+- A failed `expect` is a diagnostic with the code `test-failed`, so it appears
+  in Problems. Three related diagnostics:
+  - `similar-tags`: two tags one typo apart, reported on the rarer one, with a
+    rename.
+  - `lonely-tag`: a tag only one test carries.
+  - `focused-tests-remain`: a `focused` test left in a file, with a quick fix
+    that removes the focus.
+- **Run with Coverage** reports lines and branches to VS Code's coverage view
+  and marks unexecuted lines in the gutter. It also reports every `match` arm no
+  value took and every case of a `choice` no test built. It uses
+  `essence.tests.coverage`, which the command turns on for the workspace.
+- Settings: `essence.tests.enabled` turns automatic runs off and leaves manual
+  runs working. `essence.tests.skipTags` names tags no run selects.
+  `essence.tests.debounce` sets how long to wait after an edit. **Essence: Show
+  Test Session Output** shows what each cycle ran and found.
+- Every editor feature works inside the `tests { … }` block: hover, go to
+  definition, document highlight, rename, completion, signature help, inlay
+  hints, semantic colouring, folding, expand selection, call hierarchy and quick
+  fixes. Renaming something the implementation declares updates every test that
+  uses it, in the file and in a `.tests.es` file beside it. A table's row, a
+  `for any` parameter and the names a `require MATCHER = EXPR` binds can be
+  renamed too.
+- A test written `across` a list of rows is listed once per row, and each row
+  reports under the name it renders, so a failing table shows which row failed.
+- A test written `for any (…)` runs on generated values. A failure shows the
+  shrunk counterexample, one value per line, and the seed, as an `essence test
+  --seed` command that reproduces it.
+- A `benchmark` is highlighted, has a snippet and is listed in the Testing view.
+  Automatic runs skip it; run it from its ▶. The measurement is not shown in the
+  editor yet.
+- **Accept snapshot** appears above a test whose last run produced a new or
+  different snapshot. It re-runs the test and records the result. The
+  `__snapshots__` file is written beside the source, and a change to the source
+  arrives as a normal, undoable edit.
+- **Debug** steps through a test. The Debug profile and the Debug lens start an
+  `essence` debug session over a build that includes the tests section, limited
+  to the selected tests.
+
+### Starting the server and the CLI
+
+- The language server no longer depends on `PATH`. The bundled server, or a
+  configured `.js` bundle, runs on the Node that VS Code ships. It was spawned
+  as `node` before, which failed when VS Code started without the shell's
+  `PATH`. The same applies to a `.js` CLI bundle the debugger runs.
+- Bun, Node and an installed `essence` are found when `PATH` has none of them.
+  The extension looks on `PATH`, then where each installer puts them
+  (`~/.bun/bin`, Homebrew, volta, fnm, nvm), then asks the login shell. The new
+  settings `essence.bun.path` and `essence.node.path` name either one directly.
+- `essence.server.path` and `essence.cli.path` accept `${workspaceFolder}`, `~`
+  and paths relative to the workspace, so a repository can commit a working
+  `.vscode/settings.json`.
+- If the configured language server cannot run, the bundled one runs instead,
+  with a warning.
+- A startup failure writes the `PATH` the extension host saw, and every
+  directory it searched, to the Essence output channel. It also recognises the
+  bare launchd `PATH` on macOS, which only a full relaunch of VS Code fixes.
+
+### Language
+
+- Default parameter values: `(_ description: String = "")`, and a call may leave
+  the argument out. A record parameter's default is a record, possibly partial,
+  that fills in what the caller did not write. The members of a case payload
+  default the same way. The editor shows which arguments and members can be left
+  out.
+- Record shorthand and member paths:
+  - `{ width }` is short for `{ width = width }`.
+  - A member path can stand where a function from the record is expected:
+    `rows::sort(on .tag)`, `boxes::map(.value)`.
+  - `with` takes a dotted key to update a nested member: `{ config with
+    server.port = 8080 }`.
+  - Completion offers the members a leading dot can name. Renaming either side
+    of a shorthand member writes it out in full, and each step of a path can be
+    renamed.
+- A protocol method may have a body, and a protocol may extend another.
+  `protocol Orderable is Comparable` provides `isLessThan`, `isGreaterThan`,
+  `isBetween`, `clamp` and the rest from one `compare(to:)`, and `Equatable`
+  provides `isNot` from `is`. A conforming namespace inherits the bodies and may
+  override them. Completion offers the provided methods, and go to definition on
+  a call goes to the protocol that wrote the body. A provided method that
+  clashes with a declared one is an error.
+- `Printable` is derived for a choice with only payload-free cases. A whole
+  `Rational` prints as `3`, not `3/1`. A list prints the way it is written, with
+  strings quoted.
+- More refinements, proven in more places:
+  - `NonEmptyString`, `NonNegativeInteger`, `PositiveInteger`, `NonZeroRational`
+    and `NonEmptyKeyedNumberList` join `NonZeroInteger` and `NonEmptyList`.
+  - Methods that use a proof return a plain value: `firstItem` and `highestItem`
+    on a proven list, `divide(by:)` with a proven divisor, `raise` with a proven
+    exponent.
+  - A written value proves its own predicates: `[1, 2, 3]` is a `NonEmptyList`.
+  - A proof survives as a type argument, a program's own predicate aliases take
+    arguments, and a predicate's body decides what its complement admits.
+  - A fallback that a proof makes unreachable is the warning
+    `fallback-never-used`, with a quick fix that removes it.
+  - Completion on a written receiver offers the methods its proof unlocks, and
+    hover on a predicate shows what it proves.
+
+### Standard library
+
+- Renamed (breaking): `greatest…` to `highest…`, `value(withDefault:)` to
+  `value(defaultingTo:)`, `hasAnyContent` to `hasCharacters`, and
+  `toString(formatAs:)` to `toString(as:)`. `hasItems` now takes a quantifier,
+  and `everyItem(where:)` filters.
+- Added: `enumerate`, `indices`, `firstItems`, `lastItems`, `lastIndex(where:)`,
+  `group(on:)`, `sort(on:)`, `sort(in #Descending)`, `OptionalList::values`,
+  `String::count(of:)`, `Optional::andThen`, `Integer::isMultiple(of:)` and a
+  `Rational::round` to a number of places.
+- Every method that can return empty has a `defaultingTo:` overload. `clamp` and
+  `isBetween` take their bounds in either order. `sort` is stable and documented
+  as such. Every overload is documented, and hover shows that documentation.
+
+### Performance
+
+- An `Integer` stays a JavaScript number until it leaves the safe range.
+- A list shares storage between versions and copies only what an edit touches.
+- A repeated build is served from a bundle cache, and the analysed standard
+  library is kept on disk between runs.
+- The language server answers every request from one analysis cache. A document
+  you only scroll through is not recompiled, and a closed module's diagnostics
+  reach the editor through the modules that import it.
+
+### Formatter
+
+- A list keeps its comments in place and hugs a block only when the block fits.
+- A function type too wide for its line breaks.
+- A run of static properties aligns its `=`.
+- An `else` that holds a single `if` stays a block.
+- A header breaks around a trailing default that fits on one line.
+- CRLF sources are accepted.
+
+### Embedding
+
+- `esc build --embed` builds a module that a JavaScript host loads through
+  `@essence-lang/client`: one constructor per case of each exported choice, a
+  JavaScript function for each declared function, and a union of string literals
+  in the `.d.ts` for a payload-free choice.
+- A Bun plugin joins the Vite plugin, so a `.es` import works under both. A dev
+  server reloads only what an edit reached.
+- `Terminal` writes through the console on a host without streams, so a bundle
+  runs unchanged on Deno.
 
 ## [0.4.0]
 
-The language moved: destructuring, checked refinements, Optional as a
-Choice, a `Terminal` namespace and an optimising compiler. The bundled
-toolchain moves to 0.2.0 in lockstep, and everything the editor does —
-diagnostics, completion, hover, rename, the debugger — speaks the new
-surface.
+Destructuring, checked refinements, `Optional` as a choice, a `Terminal`
+namespace and an optimising compiler. Ships toolchain 0.2.0. Every editor
+feature supports the new syntax.
 
-- Destructuring, in every position that takes a value apart: the Record
-  Matcher a `match` already writes, generalised to Function Parameters,
-  `constant` and `variable` Declarations and a Case payload's parens —
-  `constant { matching, rest } = list::partition(where …)`. The editor
-  follows a Pattern's names everywhere, and renaming either end of a bare
-  `{ width }` — the Record's member or the local — writes the `as` that
-  keeps the other meaning what it did.
+- Destructuring works wherever a value is taken apart. The record matcher of a
+  `match` also works in function parameters, in `constant` and `variable`
+  declarations and in a case payload's parentheses: `constant { matching, rest }
+  = list::partition(where …)`. The editor follows a pattern's names. Renaming
+  either side of a bare `{ width }` writes the `as` that keeps the other side's
+  meaning.
 - Checked refinements: `type NonZeroInteger = Integer where @::isNot(0)`
-  declares a Type by evidence, and the compiler carries the proof.
-  `divide(by:)` a `NonZeroInteger` answers the Rational itself rather
-  than an Optional, `NonEmptyList<ItemType>` answers `firstItem` and
-  `lastItem` totally, and a plain Integer arriving where a proven one is
-  asked for is refused where it stands.
-- Optional is a nominal Choice: `#Value` and `#Empty` are ordinary Cases,
-  matched and completed like any other. `Nothing` is gone — the unit
-  Type is the empty Record `{}`.
-- A Case Matcher binds its payload to a name — or a Pattern — in its
-  parens, and a Guard sees what it bound.
-- `Terminal.print`, `Terminal.inspect` and `Terminal.write` replace
-  `__print`; the `__` sigil is gone from the language.
-- The compiler now optimises what it emits — fourteen named passes;
-  compiled programs run 2.8–20× faster on the measured benchmarks.
-- `Number.Pi`, `Number.Tau`, `Number.E` and `Number.GoldenRatio`, kept
-  exact through symbolic arithmetic for as long as the arithmetic allows.
-- Renames, carried by the editor's own rename machinery: `compareTo` is
-  `compare(to:)`, and `anyItem`/`everyItem` label their predicate
-  `where`, like every other predicate in the standard library.
-- New diagnostics: an Argument mismatch is reported against the receiver
-  as written, and a String interpolation hole that calls the `toString`
-  interpolation would call itself is warned about.
-- `essence.inlayHints.enabled` can turn inlay hints off. The Server
-  re-reads it on every configuration change and refreshes open editors,
-  no edit required.
-- The column-80 ruler is no longer set as an editor default for Essence
-  files.
-- One audit fixed 51 bugs across the whole toolchain.
+  declares a type by a predicate, and the compiler tracks the proof.
+  `divide(by:)` with a `NonZeroInteger` returns a `Rational`, not an `Optional`.
+  `NonEmptyList<ItemType>` returns `firstItem` and `lastItem` directly. A plain
+  `Integer` where a proven one is required is an error.
+- `Optional` is a nominal choice. `#Value` and `#Empty` are ordinary cases,
+  matched and completed like any other. `Nothing` was removed, and the unit type
+  is the empty record `{}`.
+- A case matcher binds its payload to a name, or a pattern, in its parentheses,
+  and a guard can use what it bound.
+- `Terminal.print`, `Terminal.inspect` and `Terminal.write` replace `__print`.
+  The `__` sigil was removed from the language.
+- The compiler optimises its output with fourteen named passes. Compiled
+  programs run 2.8 to 20 times faster on the measured benchmarks.
+- `Number.Pi`, `Number.Tau`, `Number.E` and `Number.GoldenRatio` are exact, and
+  stay exact through arithmetic for as long as the arithmetic allows.
+- Renamed: `compareTo` is now `compare(to:)`, and `anyItem` and `everyItem`
+  label their predicate `where`, like every other predicate in the standard
+  library. The editor's rename handles both.
+- An argument mismatch is reported against the receiver as written. A string
+  interpolation that would call the `toString` it is written in gets a warning.
+- `essence.inlayHints.enabled` turns inlay hints off. The server re-reads the
+  setting on every configuration change and refreshes open editors.
+- The ruler at column 80 is no longer an editor default for Essence files.
+- An audit fixed 51 bugs across the toolchain.
 
 ## [0.3.0]
 
-A debugger — the Essence Debug Adapter, `essence dap`.
+A debugger: the Essence debug adapter, `essence dap`.
 
-The Language Server the extension bundles is now the published
-`@essence-lang/language-server` package, pinned by version — built from the
-monorepo the workspace satisfies the pin, built anywhere else the registry
-does, and the standard library ships from `@essence-lang/standard-library` the same way.
+The language server the extension bundles is now the published
+`@essence-lang/language-server` package, pinned by version, and the standard
+library comes from `@essence-lang/standard-library` the same way.
 
-- `F5` on an `.es` file compiles it and starts it under the debugger, no
-  launch.json needed — breakpoints, stepping, call stacks and watch all speak
-  in source lines, riding the compiler's new source maps.
-- The session is the CLI's own `dap` command speaking the Debug Adapter
-  Protocol: the same binary that compiles the program drives it under Node's
-  inspector, so the compiler and the debugger can never disagree about a
-  bundle or its map.
-- Stacks speak Essence: the author's names demangled, a `match` shown as one
-  construct, standard library frames as `List.sorted`, and compiler glue
-  hidden (`glueFrames: "subtle"` shows it greyed out).
-- The Variables view renders Essence values the way `Terminal.inspect` spells
-  them — `3/4`, `"text"`, `Ordering#Less`, `{ width = 3, height = 4 }` —
-  expanded children included, rendered live inside the debuggee.
-- Stepping is carried over the prelude and the runtime; `stopOnEntry` pauses
-  on the first statement the author wrote, not the bundle's bootstrap.
-- "Uncaught Exceptions" pauses a failing Program on the mapped line with the
-  failure's own message. The Debug Console evaluates JavaScript in the
-  compiled frame — results still render as Essence values, and a lone
-  identifier like `ok?` is retried under its compiled name.
-- `keepArtifacts` keeps the compiled bundle for reading; `artifact` debugs a
-  precompiled one without compiling at all.
-- Modules. A file is analysed with the Modules it imports, and Diagnostics
-  in an imported file are reported there even when it is not open. Go to
-  definition follows an import to the Module that declares the name, Find
-  All References and renaming reach every file in the workspace, and Go to
-  Symbol in Workspace searches them all. Completion offers what other Modules
-  export and adds the import on accept; an unknown name, Type, Protocol or
-  Method offers the import as a Quick Fix, and an unused import offers its
-  removal.
-- The CLI is found through `essence.cli.path`, a checkout open in the
-  workspace, or PATH — in that order. The setting joins
-  `essence.server.path` in being ignored in untrusted workspaces, for the
-  same reason.
+- `F5` on an `.es` file compiles it and starts it under the debugger, with no
+  `launch.json`. Breakpoints, stepping, call stacks and watch expressions use
+  source lines, through the compiler's new source maps.
+- The debug session is the CLI's own `dap` command, which speaks the Debug
+  Adapter Protocol. The binary that compiles the program also drives it under
+  Node's inspector, so the bundle and its source map always match.
+- Call stacks use Essence names: the author's names demangled, a `match` shown
+  as one construct, standard library frames as `List.sorted`, and
+  compiler-generated frames hidden (`glueFrames: "subtle"` shows them greyed
+  out).
+- The Variables view shows values the way `Terminal.inspect` prints them, such
+  as `3/4`, `"text"`, `Ordering#Less` and `{ width = 3, height = 4 }`, including
+  expanded children.
+- Stepping skips the prelude and the runtime. `stopOnEntry` pauses on the first
+  statement the author wrote.
+- "Uncaught Exceptions" pauses a failing program on the mapped line, with the
+  failure's message. The Debug Console evaluates JavaScript in the compiled
+  frame. Results are shown as Essence values, and a single identifier such as
+  `ok?` is retried under its compiled name.
+- `keepArtifacts` keeps the compiled bundle for reading. `artifact` debugs a
+  precompiled bundle without compiling.
+- Modules: a file is analysed together with the modules it imports, and
+  diagnostics in an imported file are reported there even when it is not open.
+  - Go to definition follows an import to the declaring module.
+  - Find All References and rename cover every file in the workspace, and Go to
+    Symbol in Workspace searches all of them.
+  - Completion offers what other modules export and adds the import on accept.
+  - An unknown name, type, protocol or method has a quick fix that adds the
+    import, and an unused import has one that removes it.
+- The CLI is found through `essence.cli.path`, then a checkout open in the
+  workspace, then `PATH`. Like `essence.server.path`, the setting is ignored in
+  untrusted workspaces.
 
 ## [0.2.0]
 
-Quick Fixes, call hierarchy, and an editor that knows what Essence looks like.
+Quick fixes, call hierarchy, and a more complete grammar.
 
-- Quick Fixes, keyed off the stable Diagnostic codes: scaffold the arms a Match
-  is missing, remove a Case that can never match, take the spelling a "Did you
-  mean" suggests, turn a reassigned Constant into a Variable, drop a redundant
-  Parameter label, and add the `else` a Function needs to return on every path.
-  Writing out an inferred Type is offered as a refactoring wherever an inlay
-  hint sits.
-- Call hierarchy (`Shift+Alt+H`) over the current file, incoming and outgoing.
-- Completion inserts the whole call, argument labels and all — accepting
-  `replaceFirst` writes `replaceFirst(of , with )` with a stop at each value.
-  Overloads are offered one item apiece, so the labels inserted are the ones
-  that Overload actually takes. Keywords are offered, `#` opens Case completion
-  on its own, and the names in Scope now carry their Types and documentation
-  the way Methods already did.
-- Doc comments are highlighted as documentation: `@param` and `@returns` read
-  as tags, the Parameter they name reads as a Parameter, and backtick spans
-  read as code — so a `§§` block no longer looks like a `§` note. Pressing
-  Enter inside one continues it.
-- The grammar also learned `declarations`, `is` and `where`, the `~>` of a
-  typed Record literal, wildcards, generic brackets and Namespace properties;
-  a capitalised name followed by `(` is a Type again rather than a Function.
-- Semantic tokens mark Choice Cases as enum members and everything from the
-  standard library as a default-library name.
-- Hover, completion, signature help, inlay hints, renaming and the outline now
-  see inside a Match Case's guard and its literals. They previously stopped at
-  the Case body, so a name written in `case X where …` was invisible to all of
-  them.
-- Inlay hints can be double-clicked to write the Type they show into the
-  source. The outline reaches declarations nested inside Functions and `if`
-  blocks, and labels each with its Type.
-- Formatting no longer refuses on a file containing a typed Record literal.
-  `Type ~> { … }` printed without its `~>`, which changed what the file meant,
-  which the formatter's safety gate correctly caught — leaving Format Document
-  doing nothing at all, silently.
-- Snippets cover the whole language, tabstops included: `namespace`,
-  `protocol`, `choice`, `overload`, `match`, `doc` and the rest.
-- The status bar shows whether the Language Server is running and restarts it
-  on click; a failure to start now says what failed and why. Untitled buffers
-  set to Essence get the full feature set.
-- Tabs, a ruler at column 80 and `esfmt` as the formatter are set as defaults
-  for Essence files, matching what the formatter itself does.
+- Quick fixes, keyed by diagnostic code: add the arms a `match` is missing,
+  remove a case that can never match, apply a "Did you mean" suggestion, turn a
+  reassigned constant into a variable, drop a redundant parameter label, and add
+  the `else` a function needs to return on every path. Writing out an inferred
+  type is offered as a refactoring wherever an inlay hint is shown.
+- Call hierarchy (`Shift+Alt+H`) for the current file, incoming and outgoing.
+- Completion inserts the whole call with its argument labels: accepting
+  `replaceFirst` writes `replaceFirst(of , with )` with a tab stop at each
+  value. Each overload is its own item, so the inserted labels match that
+  overload. Keywords are offered, `#` opens case completion, and names in scope
+  show their types and documentation as methods already did.
+- Doc comments are highlighted as documentation: `@param` and `@returns` as
+  tags, the parameter they name as a parameter, and backtick spans as code. A
+  `§§` block no longer looks like a `§` note. Pressing Enter inside one
+  continues it.
+- The grammar now covers `declarations`, `is` and `where`, the `~>` of a typed
+  record literal, wildcards, generic brackets and namespace properties. A
+  capitalised name followed by `(` is a type again, not a function.
+- Semantic tokens mark choice cases as enum members and standard library names
+  as default-library names.
+- Hover, completion, signature help, inlay hints, rename and the outline work
+  inside a match case's guard and literals. They used to stop at the case body,
+  so a name in `case X where …` was invisible to them.
+- Double-clicking an inlay hint writes the type it shows into the source. The
+  outline includes declarations nested inside functions and `if` blocks, and
+  labels each with its type.
+- Formatting no longer fails silently on a file with a typed record literal.
+  `Type ~> { … }` was printed without its `~>`, which changed the file's
+  meaning, so the formatter's safety check rejected the result and Format
+  Document did nothing.
+- Snippets cover the whole language, with tab stops: `namespace`, `protocol`,
+  `choice`, `overload`, `match`, `doc` and the rest.
+- The status bar shows whether the language server is running and restarts it on
+  click. A failure to start says what failed and why. Untitled buffers set to
+  Essence get every feature.
+- Tabs, a ruler at column 80 and `esfmt` as the formatter are the defaults for
+  Essence files, matching the formatter.
 
 ## [0.1.0]
 
