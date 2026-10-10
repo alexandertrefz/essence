@@ -2,7 +2,7 @@
 	"name": "essence-language",
 	"displayName": "Essence",
 	"description": "Language support for Essence: syntax highlighting, diagnostics, navigation, completion and debugging.",
-	"version": "0.7.0",
+	"version": "0.8.0",
 	"type": "module",
 	"publisher": "essence",
 	"license": "MIT",
@@ -299,10 +299,10 @@
 		]
 	},
 	"devDependencies": {
-		"@essence-lang/compiler": "0.5.0",
-		"@essence-lang/language-server": "0.5.0",
-		"@essence-lang/runtime": "0.5.0",
-		"@essence-lang/standard-library": "0.5.0",
+		"@essence-lang/compiler": "0.6.0",
+		"@essence-lang/language-server": "0.6.0",
+		"@essence-lang/runtime": "0.6.0",
+		"@essence-lang/standard-library": "0.6.0",
 		"@types/vscode": "1.100.0",
 		"@vscode/vsce": "3.9.2",
 		"esbuild-wasm": "0.28.1",

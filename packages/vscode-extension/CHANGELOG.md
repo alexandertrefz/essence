@@ -1,102 +1,276 @@
 # Change Log
 
-## [Unreleased]
+## [0.8.0]
 
-- Work that has not run is a value. A `Future<Value>` describes work, and
-  building one runs none of it; `start` puts one in flight and answers the
-  `Started<Value>` of that one run; `complete` waits for what either answers
-  with. A Function whose body writes `complete` hands its caller a Future and
-  declares `-> Future<…>`, so there is no `async` and no `await` and no word in
-  front of a Function. `Async.deferred` and `Async.sleep` are where a future
-  with nothing behind it comes from; `map`, `andThen`, `within` and `attempt`
-  build one out of another; and a List of them becomes one description with
-  `inSequence`, `all`, `all(atMost:)`, `race` or `firstValue`. `Http` is the
-  one Namespace that reaches a host at all: `Http.send` and the six verbs
-  answer a Response or the reason there is none — a status is not a failure, so
-  a 404 is a Response — and a deadline is `::within(milliseconds:)` on the work
-  rather than a member of the request. A test BODY may `complete` whatever it
-  likes: the runner drives one test at a time and waits for each. A test's
-  name, a `benchmark` body and a property body still refuse it, which is what
-  `complete-outside-future` says.
-- The two words asynchrony is written with are lit, offered and fixed:
-  `complete`, which waits for what a Future or a Started answers with, and
-  `start`, which puts a Future in flight and answers the one run of it. Both
-  are ordinary Identifiers everywhere else, so each is lit where an Expression
-  follows it on the same line and a value still called `start` reads as the
-  name it is; Semantic Tokens correct whatever a line-based rule can not see.
-  Hovering either says what it answers with — the Value waited for, the Started
-  put in flight — and the Completion list offers both where a value goes,
-  beside `complete`, `start` and `function-completing` snippets. The
-  lightbulb answers four of the five Diagnostics the Compiler reports about
-  them: a future whose value goes nowhere is offered both words, a `complete`
-  in a body that declared something else offers to wrap that declaration in
-  `Future<…>`, a word in front of a value that is neither a Future nor a
-  Started offers to take itself away, and a mismatch that is one missing
-  `complete` offers to write it. A Started nothing observes is the fifth, and
-  it is a judgement no edit can make. Every walk the Server does reads the two
-  words as well: folding, selection ranges, document symbols, call hierarchy,
-  inlay hints, signature help and rename.
-- Every block of the language is a snippet now — eighty of them, where
-  there were twenty-five — and the Language Server offers each one where it
-  parses and nowhere else: `static` and `overload` inside a Namespace body,
-  `expect` and `require` inside a test, `with` and a closure where a value
-  goes, a `case` handler between a `match`'s braces. The Keyword and the block
-  that share a name stand side by side in the list, told apart by their icons,
-  and each entry says what accepting it writes. The extension no longer
-  contributes a `.code-snippets` file of its own: VS Code loads one whenever
-  the language is active rather than only when the Server is off, which would
-  offer every prefix a second time and unscoped. The generated file still
-  ships, as the export other Editors read and as user snippets for anyone who
-  turns the Server off.
-- The test vocabulary is lit: the `tagged`, `skipped` and `focused` Modifiers,
-  the `across` of a table test, the `matches snapshot` of an assertion and the
-  `from` of a named one, and `@example` beside `@param` and `@returns` in a
-  documentation block. A Match Guard whose Condition begins with a lowercase
-  name — `case { x, y } where x::is(y)` — is lit like every other `where` as
-  well, where it used to read as ordinary text.
-- Four refactorings under the lightbulb, on code that already compiles: an
-  Expression lifted out of its Statement as a Constant, a Constant written back
-  into every read and its declaration taken away, whole Statements written as a
-  Function beside the one they were in with the names they read as its
-  Parameters, and a test's repeated `expect f(…)::is(…)` lines collected into
-  `across [ … ]` rows. An extraction has to call what it lifted out something:
-  it derives a name from what the code is about and opens rename on it once the
-  edits have landed, so the placeholder is an invitation rather than a decision
-  made for you.
-- A project's settings live in one file at its root, `essence.json`, and the
-  editor reads the same one `essence test` does. `exclude` names the
-  directories that are not its sources — the Problems panel stays out of them
-  — and the NEAREST file wins, so a nested project draws its own boundary and
-  one folder of a multi-root workspace no longer silences a directory in
-  another. `test.skipTags` names the tags no run selects and `test.contracts`
-  asks for the goals a file's declarations promise, each read per project: with
-  `test.contracts`, a file that declares a Namespace is run for its `contracts`
-  suite whether or not it wrote a `tests { … }` block.
-- A mistake in `essence.json` is shown on `essence.json` — an unknown key, a
-  setting of the wrong shape, a file that will not parse — as a warning with a
-  span, on the line that holds it, ending on what is in force meanwhile. While
-  the file is open its unsaved text is what is reported on. A `package.json`
-  that still spells the old `"essence"` key is told so, on the key.
-- `essence.json` reads as JSON with comments, so a reason written beside a
-  setting is not an error, and it is checked against the schema this extension
-  ships: completion over a key, hover for what it does, and a warning where a
-  value is not one the reader accepts.
-- The `essence.tests.skipTags` setting is gone. Which tags a run skips is a
-  fact about the project rather than about the reader, and it is
-  `test.skipTags` in `essence.json` now — one list, obeyed by the editor and
-  the terminal alike. `essence.tests.enabled`, `essence.tests.coverage` and
-  `essence.tests.debounce` stay: those are yours.
-- The live test session runs in an installed extension. It bundles each test
-  file with esbuild, which it looked for in a `node_modules` an installed
-  extension does not have, so every file reported `bundle-failed` and no test
-  ran. The extension ships esbuild's WebAssembly build beside the server, one
-  package for every platform, and starts it on the Node the server runs on, so
-  a `PATH` without `node` does not stop it either.
-- A Language Server that hangs rather than stopping is killed on every
-  machine. The language client kills it with a script it looks for beside its
-  own file, and the bundled extension looked for that script where it had been
-  built, so anywhere else a hung server outlived a restart. The script ships
-  beside the extension now, and the extension finds it there.
+Asynchronous code, much better compiler errors, and full documentation at
+essencelang.org/docs. Ships toolchain 0.6.0. Some code written for 0.5.0 needs
+changes; see "Breaking changes".
+
+### Breaking changes
+
+- Method-level bounds have a new spelling. A method that bounds its namespace's
+  type parameter is written `biggest<Item is Comparable>()`. The old `<infer
+  Item is Comparable>` is now `restated-inferred-parameter`, and a bare `<Item>`
+  is `shadowed-type-parameter`. A function's own type parameter needs `infer` or
+  a default, otherwise it is `uninferred-type-parameter`. All three have quick
+  fixes.
+- A record literal written where a type is declared can only name that type's
+  members. `show({ x = 1, y = 2, z = 3 })` for a `Point` with `x` and `y` is an
+  error. Passing an existing, wider value still works.
+- Records are now compared and printed through their declared members (see
+  "Language"). Three things that compiled before are errors:
+  - `is` on a record that holds a function.
+  - Printing a record that holds a choice which is not `Printable`. Declare
+    `namespace Doors for Door is Printable {}`, or use `Terminal.inspect`, which
+    needs no conformance.
+  - Comparing or printing a record whose member is a choice from another module,
+    without importing that choice.
+- Printed output changed in four ways, so affected snapshots need re-accepting:
+  - A case inside a record prints through its own `Printable`: `{ rooms = 3,
+    door = Open }`.
+  - Structural output writes `Door#Open`, without a module path.
+  - A payload prints in the order its case declares.
+  - `quote()` and `Terminal.inspect` escape `{`, `}` and control characters.
+- Thirteen names were added to the prelude: `Async`, `Future`, `FutureList`,
+  `NonEmptyFutureList`, `ResultFuture`, `ResultFutureList`, `Started`, `Http`,
+  `HttpFailure`, `HttpMethod`, `Redirects`, `Request` and `Response`. A program
+  that declares one of them itself now gets a duplicate error and has to rename
+  its own.
+- `start` and `complete` can no longer be parameter labels
+  (`reserved-parameter-label`). They are still ordinary names everywhere else.
+- Several mistakes that used to compile are now errors:
+  - `10 - 4` on one line is `operator-not-supported`. It used to evaluate to
+    `10`. Use `::subtract`.
+  - `primes[0]` is `foreign-syntax`. It used to evaluate to the whole list. Use
+    `primes::item(at 0)`.
+  - A label directly followed by `[` is read as an index as well. Write
+    `append(contentsOf [3, 4])` with the space.
+  - An empty `[]` takes its item type from the first write. After `variable
+    items = []` and `items = items::append("a")`, `items` is a `List<String>`,
+    and `Number.sum(items)` is a compile error where it used to crash at run
+    time.
+  - Using a namespace as a value is `namespace-as-value`.
+  - Declaring a local after its block already read an outer name with the same
+    spelling is `shadowing-after-read`.
+  - A top-level call that reaches, through a hoisted function, a constant or
+    namespace declared further down is `use-before-declaration`. Across an
+    import cycle it is `cyclic-load-time-use`. Both used to crash at run time.
+- Project settings moved to `essence.json`. The `"essence"` key in
+  `package.json` is no longer read, and the `essence.tests.skipTags` editor
+  setting was removed.
+- Two diagnostic codes changed. `default-on-protocol-requirement` is now
+  `default-on-protocol-method`. `clashing-provided-method` was removed, because
+  two modules can now each declare a protocol with the same name.
+
+### Language
+
+- Asynchrony. A `Future<Value>` describes work without running it. `start` runs
+  a future and returns a `Started<Value>` for that run. `complete` waits for a
+  `Future` or a `Started` and gives its value. A function that uses `complete`
+  declares `-> Future<…>`. There is no `async` or `await` keyword.
+  - `Async.deferred` and `Async.sleep` create futures. `map`, `andThen`,
+    `within` and `attempt` build one future from another. A list of futures
+    combines with `inSequence`, `all`, `all(atMost:)`, `race` or `firstValue`.
+  - `Http.send` and six verb methods make requests. They return a `Response` or
+    a failure. A status such as 404 is a `Response`, not a failure. A timeout is
+    `::within(milliseconds:)` on the future.
+  - From JavaScript, a call that returns a `Future` returns a `Promise`.
+  - A test body may use `complete`. A test name, a `benchmark` body and a
+    property-test body may not (`complete-outside-future`).
+- Records and case payloads are compared and printed through their members. Each
+  declared member uses its own `Equatable` and `Printable`. A `Money` type that
+  prints as `EUR 1999` now prints that way inside a record, as it already did
+  inside a list. A record is `Equatable` or `Printable` only if every declared
+  member is.
+- A union-typed argument is dispatched by member, as a union receiver already
+  was. With `half: Scalar`, `5::subtract(half)` compiles and picks the `Integer`
+  or `Rational` overload at run time. If some combination of members has no
+  overload, the error names that combination.
+- String literals accept code point escapes: `"\u{1F600}"`. `quote()` and
+  `Terminal.inspect` print control characters and braces in the same notation,
+  so their output can be pasted back as a literal.
+- A function whose result is a call to itself compiles to a loop. Recursing over
+  100,000 items now works on Node. It used to overflow the stack at around
+  10,000.
+- A parameter written `_`, or `on _` with a label, binds no name.
+- Literals nested in a record literal are checked against refinements, so `{
+  count = 3 }` fits `{ count: PositiveInteger }`.
+- Overload selection looks at what a callback returns as well as what it takes.
+  `items::sum(on (item) { <- item.price })` picks the `Rational` overload
+  whichever overload is declared first.
+- Protocols are identified by the module that declares them. Calling a function
+  bounded by another module's protocol no longer requires importing the
+  protocol. A specifier such as `5::<Orderable>isLessThan(3)` reaches the
+  methods a protocol inherits.
+- Two modules that import each other can read each other's constants, except
+  while a module is still loading.
+
+### Standard library
+
+- Added the asynchrony and HTTP namespaces described above. No method was
+  renamed or removed.
+- Nearly every documented entry now has an `@example`, 739 in total, and each
+  one runs as a test. The exceptions are entries that exist only for their
+  effect, such as `Terminal.print` and the `Http` verbs.
+
+### Compiler diagnostics
+
+- One run reports syntax, type and validation errors together, in source order.
+  A syntax error no longer hides the type errors after it. `essence check`, the
+  editor and embedding hosts share one analysis and report the same list.
+- `no-matching-overload` points at the argument that did not fit. For `"Total:
+  "::append(total)` it says "this is an Integer" under `total` and
+  "'String::append' takes a String as Parameter 1" under `append`.
+- Syntax from other languages gets a specific error that shows the Essence
+  spelling:
+  - `names.length()` is `method-called-with-dot`, with a quick fix to `::`.
+  - `const`, `return`, `null`, `=>`, `;`, `//` and the rest of about sixty
+    foreign words and symbols are `foreign-syntax`. A foreign declaration
+    keyword is reported once, so `const price = 12` gives one error, not one for
+    every later use of `price`.
+  - An operator is `operator-not-supported`, and the help names the method to
+    call.
+- An unclosed bracket, string or block is reported where it was opened.
+- A record type mismatch is shown member by member, under the type alias's name:
+  "this is an Integer, and Team declares a String".
+- A method called one level too far out is explained. `first::add(1)` on a list
+  of integers says that `add` belongs to the items and suggests `::map`.
+- Help texts were audited by applying each suggested edit literally. Suggestions
+  that did not compile were rewritten or removed.
+- Two new warnings, `dispatch-overlap` and `type-argument-overlap`, flag a
+  dispatch or a `match` whose branches overlap.
+- 35 diagnostic codes are new. All are documented in the diagnostics reference.
+
+### Performance
+
+- `List::replace` writes in place instead of copying the list. Filling 40,000
+  cells went from 2,739 ms to 26 ms.
+- Walking a list with `firstItem()` and `removeFirst()` is linear: 50,000 items
+  went from 634 ms to 36 ms. Removing from both ends went from 1,203 ms to 32
+  ms.
+- A dictionary keyed by lists hashes its keys: building 8,000 entries went from
+  816 ms to 29 ms. `Optional`, `Result` and generic choice keys are hashed too:
+  64,000 `Optional<Integer>` keys went from about a minute to 40 ms.
+- A string that contains a non-ASCII character is no longer copied on every
+  `slice`. Draining 40,000 characters from the front went from 2,245 ms to 35
+  ms.
+- `separate` is linear. A case-insensitive search costs the distance to the
+  match, not the length of the string.
+- The cost is bundle size: a program that uses a lot of the library builds about
+  10% larger.
+
+### CLI and test runner
+
+- `essence.json` at the project root holds the project's settings, and the CLI
+  and the editor both read it. The nearest file wins, so a nested project or a
+  folder of a multi-root workspace has its own. The file is JSON with comments.
+  `essence init` writes a starter file. It holds:
+  - `exclude`: directories that are not sources.
+  - `test.skipTags`, `test.cases` and where the coverage report goes.
+  - `build.out`, `build.sourcemap`, `build.minify`, `build.embed` and the
+    optimiser passes to skip.
+- A flag still overrides the file for one run. `--no-sourcemap`, `--no-minify`
+  and `--no-embed` are new.
+- `essence test` with no arguments runs the project that contains the current
+  directory.
+- `essence format` on a directory or glob skips `node_modules`, `dist`, `build`
+  and everything in `exclude`. It also keeps a blank line inside an `import` or
+  `export` block where sorting leaves the neighbours together.
+- Tests read an empty standard input instead of whatever was piped to the
+  runner.
+- A test that uses the network, reads input while its file loads or draws system
+  randomness is never served from the result cache.
+- `--filter` matches suite names and the test name joined with `/`: `-f
+  "totals/sums a column"` selects one test.
+- `@example` runs on every kind of declaration, including protocols, choices,
+  type aliases and constants.
+- Coverage counts parameter defaults and the methods a protocol provides.
+  Mutation testing mutates defaults too.
+- A build for a JavaScript host (`--embed`, `loadModule` or a bundler plugin)
+  exposes the methods an exported namespace gets from its protocols, and the
+  generated `.d.ts` lists them.
+
+### Editor
+
+- `essence.json` has completion, hover and validation from a schema the
+  extension ships. Mistakes in it (an unknown key, a wrong shape, a parse error)
+  are warnings on the file itself, and unsaved edits count. An old `"essence"`
+  key in `package.json` is flagged on the key. Quick fixes rename a misspelled
+  key and move `test.exclude` to the top-level `exclude`.
+- The `essence.tests.skipTags` setting was removed. Use `test.skipTags` in
+  `essence.json`, which the terminal reads too. `essence.tests.enabled`,
+  `essence.tests.coverage` and `essence.tests.debounce` are unchanged.
+- Quick fixes cover 96 diagnostic codes, up from 18. Besides applying a
+  suggested spelling, they can add the members a payload is missing, stub the
+  methods a conformance lacks, scaffold the `Generatable` namespace a property
+  test needs, move a misplaced section or statement, export a name from its
+  module, remove an extra member from a record literal, and rewrite code
+  reported as `foreign-syntax` or `method-called-with-dot`.
+- New refactorings:
+  - Extract constant, inline constant and extract function. An extraction picks
+    a name from the code and then starts a rename on it.
+  - Collect a test's repeated `expect f(…)::is(…)` lines into an `across [ … ]`
+    table.
+  - Move a top-level declaration to another module, with the imports it needs,
+    and update every reference.
+  - Stub the methods a protocol requires.
+  - Scaffold a `match` over a choice, a union or an `Optional`.
+  - Add a documentation block to a function.
+  - Convert between `if`/`else` and `define`, and between a one-parameter
+    function literal and a member path.
+  - Turn a variable that is never reassigned into a constant.
+  - Organize Imports removes every unused import.
+- Renaming or moving a `.es` file or folder updates the imports that point at it
+  and the imports inside it.
+- There are 80 snippets, up from 25. The language server offers each one only
+  where it is valid, for example `static` and `overload` inside a namespace body
+  and `expect` and `require` inside a test. The extension no longer contributes
+  a `.code-snippets` file, because VS Code would then offer every snippet twice.
+  The generated file still ships for other editors.
+- `start` and `complete` are highlighted where they act as keywords and left
+  alone where they are ordinary names. They have hover, completion, three
+  snippets, and quick fixes for four of the five related diagnostics. Folding,
+  selection ranges, document symbols, call hierarchy, inlay hints, signature
+  help and rename all handle them.
+- Highlighting covers the test vocabulary: `tagged`, `skipped`, `focused`,
+  `across`, `matches snapshot`, `from`, and `@example` in documentation
+  comments. A match guard that starts with a lowercase name, as in `case { x, y
+  } where x::is(y)`, is highlighted correctly.
+- Rename and navigation reach more code:
+  - Record members rename across modules. Go to definition on a member goes to
+    the named type that declares it.
+  - Renaming a protocol requirement renames every conformer's method.
+  - A call dispatched over a union's members is linked to every method it can
+    call, so rename and go to definition include it.
+  - Hover and completion work in more places: the body of a protocol-provided
+    method, a refinement's predicate, a parameter default, and an expression the
+    compiler rejected.
+- Completion uses a module's imports. `Colour.` and `red::` work for an imported
+  `Colour`; before, the imported name was unknown and `red::` listed the methods
+  of every namespace. `Item.` under `Item is Equatable` offers `is` and `isNot`,
+  and declarations below the cursor are found.
+- The Run lens works while a test cycle is running, before the first run, and
+  with `essence.tests.enabled` off.
+- The Debug Console resolves a name the way the program spells it, so a binding
+  called `Object` shows its value and not JavaScript's `Object`.
+
+### Fixes
+
+- The live test session works in an installed extension. It looked for esbuild
+  in a `node_modules` folder that an installed extension does not have, so every
+  file reported `bundle-failed` and no test ran. The extension now ships
+  esbuild's WebAssembly build and runs it on the same Node as the server.
+- A language server that hangs is killed on restart on every machine. The kill
+  script was looked up at the path where the extension had been built, so it was
+  only found on the build machine.
+
+### Documentation
+
+- essencelang.org/docs grew from 3 pages to 62: five getting-started pages, 24
+  language pages, a generated reference page for each part of the standard
+  library, eight guides, and reference pages for the command line,
+  `essence.json`, the diagnostics, the optimiser's passes and the syntax. Every
+  code sample on the site is compiled, formatted and run by the test suite.
 
 ## [0.7.0]
 
