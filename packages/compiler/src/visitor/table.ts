@@ -217,7 +217,30 @@ export type Custom<Value, Owner> = {
 		key: Key,
 		place: Place,
 	) => unknown
+	// The same reach as a map, for a walk that rebuilds the tree. See "Child
+	// maps" in DEVELOPMENT.md.
+	map?: CustomMap<Value>
 }
+
+// Builds a custom reach's map once per choice of maps. Null where `choose`
+// maps nothing the reach holds.
+export type CustomMap<Value> = (
+	choose: ChooseMap,
+	kind: string,
+	place: Place,
+) => ((value: Value, state: unknown) => Value) | null
+
+// What a map does with the nodes at one Place of a kind. `child` maps each,
+// `list` maps a whole Array of them, and null leaves them alone.
+// Written as methods, so a walker's own node and state types fit.
+export type MapChoice =
+	| { child(node: NodeLike, state: unknown): NodeLike }
+	| { list(nodes: Array<NodeLike>, state: unknown): Array<NodeLike> }
+	| null
+
+// Asked once for every Place of every kind when a map is compiled. `kind` is
+// the `nodeType`, also for a kind told apart by `kind`.
+export type ChooseMap = (kind: string, place: Place) => MapChoice
 
 // How a field reaches its children. `"skip"` declares a field that holds
 // nodes but is no child, and the table says why beside it.
@@ -449,7 +472,7 @@ function visitProperties(
 	return undefined
 }
 
-type AnyReach =
+export type AnyReach =
 	| "skip"
 	| "node"
 	| "nodes"
@@ -459,13 +482,13 @@ type AnyReach =
 	| { values: AnyEntry }
 	| { fields: AnyEntry }
 
-type AnyEntry = Record<string, AnyReach>
+export type AnyEntry = Record<string, AnyReach>
 
 // The values a compiled function's source reads, such as a custom reach and
 // its Place. Each is passed in as a parameter of the function that builds it.
-type Bindings = { names: Array<string>; values: Array<unknown> }
+export type Bindings = { names: Array<string>; values: Array<unknown> }
 
-function bind(bindings: Bindings, value: unknown): string {
+export function bind(bindings: Bindings, value: unknown): string {
 	let name = `bound${bindings.names.length}`
 
 	bindings.names.push(name)
@@ -476,7 +499,7 @@ function bind(bindings: Bindings, value: unknown): string {
 
 // `label` names the built function in a stack trace, as the script
 // `essence-visitor/<label>.js`, and its last part names the function itself.
-function build<Built>(
+export function build<Built>(
 	bindings: Bindings,
 	label: string,
 	parameters: string,

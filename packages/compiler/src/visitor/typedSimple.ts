@@ -1,12 +1,15 @@
 import type { common } from "@essence-lang/interfaces"
 
+import { childMap, compileCustomMap, mapArray } from "./childMaps"
 import {
 	type ChildVisit,
+	type ChooseMap,
 	childWalks,
 	type CompiledEntry,
 	compileEntry,
 	type Entry,
 	type Key,
+	type Place,
 	type Table,
 	type Visit,
 } from "./table"
@@ -51,6 +54,7 @@ const generator = {
 	): unknown {
 		return compiledGenerators[value.kind](value, visit, state, stops, key)
 	},
+	map: generatorMap,
 }
 
 const generators = {
@@ -79,6 +83,48 @@ const generators = {
 
 		return undefined
 	},
+	map(choose: ChooseMap, kind: string, place: Place) {
+		let map = generatorMap(choose, kind, place)
+
+		return (values: Array<TestGenerator>, state: unknown) =>
+			mapArray(values, map, state)
+	},
+}
+
+type MapGenerator = (value: TestGenerator, state: unknown) => TestGenerator
+
+// One map per choice of maps. A generator nests itself, so the map is cached
+// before its kinds are compiled, and a nested generator's reach finds it.
+const generatorMaps = new WeakMap<ChooseMap, MapGenerator>()
+
+function generatorMap(
+	choose: ChooseMap,
+	kind: string,
+	_place: Place,
+): MapGenerator {
+	let known = generatorMaps.get(choose)
+
+	if (known !== undefined) {
+		return known
+	}
+
+	let byKind: Record<string, MapGenerator | null> = {}
+	let map: MapGenerator = (value, state) =>
+		byKind[value.kind]?.(value, state) ?? value
+
+	generatorMaps.set(choose, map)
+
+	for (let [generatorKind, entry] of Object.entries(generatorEntries)) {
+		byKind[generatorKind] = compileCustomMap(
+			entry,
+			"parameters",
+			`simple/TestGenerator.${generatorKind}`,
+			choose,
+			kind,
+		) as MapGenerator | null
+	}
+
+	return map
 }
 
 const generatorEntries: {
@@ -355,4 +401,13 @@ export function findSimpleChild<Parent extends SimpleNode, State, Result>(
 	state?: State,
 ): Result | undefined {
 	return walks.findChild(node, visit, state as State)
+}
+
+// A map that rebuilds a node with each child mapped, sharing every part no map
+// changed. `choose` says, once per Place of each kind, how the children there
+// are mapped. See "Child maps" in DEVELOPMENT.md.
+export function simpleChildMap<State>(
+	choose: ChooseMap,
+): <Mapped extends SimpleNode>(node: Mapped, state: State) => Mapped {
+	return childMap(simpleTable, "simple", choose)
 }

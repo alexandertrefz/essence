@@ -87,9 +87,20 @@ With the phase off, `optimise` answers the Program it was handed.
 
 `rewriteNodes` in `walk.ts` is the one walk every pass uses. A pass is written as the question it asks of one Node,
 not as another copy of the tree's shape. A position the walk missed would be an optimisation that silently does not
-happen, so every kind is handled by name. The Expression and intrinsic switches are exhaustive. The Statement switch
-names each Statement kind before it falls through to the Expressions, so a new Statement kind in `typedSimple` fails
-to compile there.
+happen. So the walk reads its children off the simplified child table, through a child map, and `positionRoles` gives
+every field of every kind a role:
+
+- `expression`: walked, then offered to the `expression` hook;
+- `statement`: walked, then offered to the `statement` hook;
+- `body`: a run of Statements, walked by `walkBody`;
+- `tests`: a run of tests, whose entries are walked as their parts;
+- `default`: a Parameter's default, walked only where a pass asked for defaults;
+- `through`: walked but not offered, as an Argument, a Function's definition or a Method's literal is;
+- `skip`: never walked, as a name is.
+
+The type checker refuses a kind or a field `positionRoles` leaves out, and the table's own checks refuse a field it
+does not reach. See "Child maps" in [the visitor's notes](../visitor/DEVELOPMENT.md). The table's order is the walk's,
+which is the order the Program runs in.
 
 The walk is bottom-up. A Node's children, the Statements of its bodies included, are rewritten before the Node is
 offered. A pass therefore reads the finished form of everything under a Node. A Match nested in a Handler is lowered
@@ -128,7 +139,7 @@ bodied Method.
 
 Some positions are not values and are never offered. They are a `type`, a Match's `matcher`, a `MethodInvocation`'s
 `base` and a `Lookup`'s `member`. A Parameter is a binding, not a value. `rewriteExpressionsIn` walks a single
-Expression with the same switch. A pass asks there whether an Identifier refers to a binding. A sweep over
+Expression with the same roles. A pass asks there whether an Identifier refers to a binding. A sweep over
 `Object.values` can not tell a member name from a binding.
 
 A residual Type test is walked like any Expression, but no pass may answer it with a Node of another kind. It

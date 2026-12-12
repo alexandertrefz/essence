@@ -132,7 +132,8 @@ Kinds change at each boundary:
   `loop-self-tail-calls` and `Intrinsic` from several passes. `instrumentCoverage` introduces `CoverageCounter`.
 
 `optimiser/walk.ts` holds the walk the optimiser passes share. `rewriteNodes` visits children before their
-parent and hands back an unchanged node as the same object.
+parent and hands back an unchanged node as the same object. It reads the children off the simplified child table,
+with a role per field.
 
 `visitor/` holds one child table each for the Parser and typed trees, which walkers that only read descend through.
 `forEachParserChild` and `forEachTypedChild` visit a node's children in written order. See [the visitor's
@@ -275,8 +276,9 @@ kind is missing. A switch with a `default` stays silent, so walk the whole list.
    an edit only for a kind that names an import outside a node, in a field it does not read yet.
 7. Validator: `validator/validate.ts`.
 8. Simplifier: `simplifier/simplify.ts`.
-9. Optimiser: `optimiser/walk.ts` and `optimiser/purity.ts`, whose switch decides each kind and reads a
-   value's parts through the visitor. Some passes switch on kinds themselves, such as
+9. Optimiser: `positionRoles` in `optimiser/walk.ts` gives each new field a role, and `bun run typecheck` names
+   the ones missing. `optimiser/purity.ts` has a switch that decides each kind and reads a value's parts through
+   the visitor. Some passes switch on kinds themselves, such as
    `passes/loopSelfTailCalls.ts` and `passes/unboxConditions.ts`, and so do `testing/instrumentCoverage.ts`
    and `mutation/index.ts`. `optimiser/namespaces.ts` and the name searches of `passes/eliminateDeadCode.ts`,
    `passes/lowerMatchesToStatements.ts`, `passes/buildListsInPlace.ts` and `passes/loopSelfTailCalls.ts`

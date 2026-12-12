@@ -64,7 +64,7 @@ Each custom reach names a field the entry lists, and its inside is checked by th
   into written order, as `namespaceMembers` does with `visitInterleaved`.
 - `generator` and `generators` in `typed.ts` and `typedSimple.ts` reach a nested test generator. Each kind of
   generator has a typed entry of its own in `generatorEntries`, so a new kind or a new Expression in one fails the
-  type check as a node's does.
+  type check as a node's does. The simplified pair also carries a `map`, which "Child maps" needs.
 
 ### Compiled entries
 
@@ -168,10 +168,32 @@ A walker that enters at a Program's root also meets each property test's generat
 server feature enters through `typedProgramSections` and never meets them. A walker that enters at the root skips
 `TestProperty` unless it means to see them.
 
-The tables serve walkers that read. The enricher, the simplifier and the rewriter build another tree, and keep their
-own switches, which the type checker holds exhaustive. So does the optimiser's `rewriteNodes`, which every pass
-rewrites through. The optimiser's readers, such as `declaredNamespaces` and the name searches of its passes,
-descend through the simplified table.
+The parser and typed tables serve walkers that read. The enricher, the simplifier and the rewriter build another
+tree, and keep their own switches, which the type checker holds exhaustive. The simplified table also serves the
+optimiser's `rewriteNodes`, which rebuilds the tree it walks, through a child map. The optimiser's readers, such as
+`declaredNamespaces` and the name searches of its passes, descend through it too.
+
+## Child maps
+
+`simpleChildMap` in `typedSimple.ts` compiles the simplified table a third way, into a function that rebuilds a node
+with each child mapped. `childMap` in `childMaps.ts` writes it as `compileEntry` writes a visit, one function per
+entry, and the walk shares every part no map changed: a node, a container, an Array or a Record is copied only once
+one of its children came back as another object. A Record keeps its members in written order.
+
+The walker says once, when the map is compiled, what happens at each Place of each kind. `choose(kind, place)`
+answers with one of these:
+
+- `{ child }`, called on each child there, with the walker's state;
+- `{ list }`, called on the whole Array, for a `"nodes"` field whose run matters, such as a body;
+- null, for children the walk leaves alone.
+
+A container whose every field answers null is not entered at all. A custom reach maps through its own `map`, which
+the compiler asks for when the map is compiled. The simplified test generators cache theirs per `choose`, since a
+generator nests itself.
+
+`optimiser/walk.ts` answers `choose` from `positionRoles`, a role per field of each kind, typed with
+`FieldsHolding` as rename's `identifierRoles` is. So a new field holding a node fails `bun run typecheck` until the
+optimiser says what it is. See "The shared walk" in [the optimiser's notes](../optimiser/DEVELOPMENT.md).
 
 ## Adding a node kind
 
