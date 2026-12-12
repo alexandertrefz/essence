@@ -1140,7 +1140,7 @@ function holdsWork(type: common.Type, seen = new Set<object>()): boolean {
 			return Object.values(type.members).some((member) =>
 				holdsWork(member, seen),
 			)
-		case "UnionType":
+		case "Union":
 			return type.types.some(
 				(member) =>
 					member.type !== "GenericUse" && holdsWork(member, seen),

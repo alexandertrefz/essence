@@ -1940,7 +1940,7 @@ describe("Type matching", () => {
 
 		it("should let a Union holding the base accept the refinement", () => {
 			let numberish: common.Type = {
-				type: "UnionType",
+				type: "Union",
 				types: [integer, string],
 			}
 
@@ -1952,7 +1952,7 @@ describe("Type matching", () => {
 		// Integer.
 		it("should let a Union holding the refinement accept it", () => {
 			let refined: common.Type = {
-				type: "UnionType",
+				type: "Union",
 				types: [nonZero, string],
 			}
 
@@ -2025,7 +2025,7 @@ describe("Type matching", () => {
 
 		it("should keep a refinement in a Union nothing there covers", () => {
 			expect(buildUnion([string, nonZero])).toEqual({
-				type: "UnionType",
+				type: "Union",
 				types: [string, nonZero],
 			})
 		})
@@ -2205,7 +2205,7 @@ describe("Type matching", () => {
 			it("should keep two instantiations a Union does not cover", () => {
 				expect(buildUnion([nonEmptyStrings, nonEmptyIntegers])).toEqual(
 					{
-						type: "UnionType",
+						type: "Union",
 						types: [nonEmptyStrings, nonEmptyIntegers],
 					},
 				)

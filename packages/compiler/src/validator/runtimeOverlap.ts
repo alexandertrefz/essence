@@ -42,13 +42,13 @@ export function acceptsAllAtRuntime(
 
 	// Every arm of a matched Union has to pass. A Union Matcher passes a value
 	// as soon as one of its arms does.
-	if (memberType.type === "UnionType") {
+	if (memberType.type === "Union") {
 		return flattenUnionMembers(memberType).every((armType) =>
 			acceptsAllAtRuntime(matcher, armType),
 		)
 	}
 
-	if (matcher.type === "UnionType") {
+	if (matcher.type === "Union") {
 		return flattenUnionMembers(matcher).some((armType) =>
 			acceptsAllAtRuntime(armType, memberType),
 		)
@@ -128,13 +128,13 @@ export function overlapsAtRuntime(
 
 	// A Type Parameter member is not counted as an overlap; sorting its values
 	// out is what the Handlers are for.
-	if (memberType.type === "UnionType") {
+	if (memberType.type === "Union") {
 		return flattenUnionMembers(memberType).some((armType) =>
 			overlapsAtRuntime(matcher, armType),
 		)
 	}
 
-	if (matcher.type === "UnionType") {
+	if (matcher.type === "Union") {
 		return flattenUnionMembers(matcher).some((armType) =>
 			overlapsAtRuntime(armType, memberType),
 		)
@@ -195,13 +195,13 @@ function emptyContainerPath(
 		return acceptsAllAtRuntime(matcher, memberType) ? null : []
 	}
 
-	if (memberType.type === "UnionType") {
+	if (memberType.type === "Union") {
 		return firstPath(flattenUnionMembers(memberType), (armType) =>
 			emptyContainerPath(matcher, armType, kind, later),
 		)
 	}
 
-	if (matcher.type === "UnionType") {
+	if (matcher.type === "Union") {
 		return firstPath(flattenUnionMembers(matcher), (armType) =>
 			emptyContainerPath(armType, memberType, kind, later),
 		)
@@ -295,9 +295,9 @@ export function refinedOverlap(
 	}
 
 	let arms =
-		memberType.type === "UnionType"
+		memberType.type === "Union"
 			? flattenUnionMembers(memberType).map((arm) => [matcher, arm])
-			: matcher.type === "UnionType"
+			: matcher.type === "Union"
 				? flattenUnionMembers(matcher).map((arm) => [arm, memberType])
 				: []
 
@@ -534,7 +534,7 @@ export function crossingApplication(
 	matcher: common.Type,
 	memberType: common.Type,
 ): ApplicationCrossing | null {
-	if (memberType.type === "UnionType") {
+	if (memberType.type === "Union") {
 		for (let armType of flattenUnionMembers(memberType)) {
 			let crossing = crossingApplication(matcher, armType)
 
@@ -551,7 +551,7 @@ export function crossingApplication(
 	}
 
 	let arms =
-		matcher.type === "UnionType" ? flattenUnionMembers(matcher) : [matcher]
+		matcher.type === "Union" ? flattenUnionMembers(matcher) : [matcher]
 	let crossing: ApplicationCrossing | null = null
 
 	for (let arm of arms) {
@@ -588,7 +588,7 @@ export function nestedCrossing(
 	later: common.Type,
 	memberType: common.Type,
 ): NestedCrossing | null {
-	if (memberType.type === "UnionType") {
+	if (memberType.type === "Union") {
 		return firstNested(flattenUnionMembers(memberType), (armType) =>
 			nestedCrossing(earlier, later, armType),
 		)
@@ -679,7 +679,7 @@ function crossingAt(
 	memberType: common.Type,
 ): NestedCrossing | null {
 	let arms =
-		memberType.type === "UnionType"
+		memberType.type === "Union"
 			? flattenUnionMembers(memberType)
 			: [memberType]
 	let crossings = arms.flatMap((armType) =>
@@ -706,7 +706,7 @@ function armsShaped(
 	memberType: common.Type,
 ): Array<common.Type> {
 	let arms =
-		matcher.type === "UnionType" ? flattenUnionMembers(matcher) : [matcher]
+		matcher.type === "Union" ? flattenUnionMembers(matcher) : [matcher]
 
 	return arms.filter(
 		(arm) =>

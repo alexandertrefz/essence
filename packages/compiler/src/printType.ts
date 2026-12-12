@@ -35,7 +35,7 @@ export function spellProtocol(identity: string): string {
 // with a default has no `?` mark here, which would lex as part of its label.
 export function printType(type: common.Type): string {
 	switch (type.type) {
-		case "UnionType":
+		case "Union":
 			// A Choice prints as its name, and an applied Generic Alias as
 			// applied, such as `Optional<Integer>`.
 			if (type.name !== undefined) {

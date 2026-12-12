@@ -73,10 +73,10 @@ function receiverPins(
 	receiver: common.Type,
 ): GenericBindings {
 	let target = namespace.targetType
-	let members = target?.type === "UnionType" ? target.types : []
+	let members = target?.type === "Union" ? target.types : []
 	let carriesCases =
 		receiver.type === "Case" ||
-		(receiver.type === "UnionType" &&
+		(receiver.type === "Union" &&
 			receiver.types.some((member) => member.type === "Case"))
 
 	if (namespace.generics.length === 0 || !carriesCases) {

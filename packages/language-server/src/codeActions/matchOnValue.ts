@@ -163,7 +163,7 @@ function visitNode(node: TypedNode, answers: Answers, walk: Walk) {
 		case "MethodInvocation":
 		case "FunctionInvocation":
 			if (
-				node.type.type === "UnionType" &&
+				node.type.type === "Union" &&
 				containsRange(node.position, walk.range)
 			) {
 				walk.found = { value: node, answers }

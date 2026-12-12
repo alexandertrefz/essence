@@ -702,7 +702,7 @@ function typedReceiver(type: common.Type | undefined): Receiver {
 			return `choice:${type.choice}`
 		case "Record":
 			return "record"
-		case "UnionType": {
+		case "Union": {
 			let members = new Set(
 				type.types.map((member) =>
 					"type" in member ? typedReceiver(member) : "unknown",
@@ -1005,7 +1005,7 @@ function derivedUses(
 	}
 
 	let type = (receiver as { type?: common.Type } | undefined)?.type
-	let members = type?.type === "UnionType" ? type.types : [type]
+	let members = type?.type === "Union" ? type.types : [type]
 	let choices = new Set(
 		members.map((member) =>
 			member !== undefined && "type" in member && member.type === "Case"

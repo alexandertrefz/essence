@@ -244,13 +244,13 @@ function checkIsRefuted(matcher: common.Type, valueType: common.Type): boolean {
 
 	// Every member of the value's Union has to be refuted, and every arm of the
 	// Matcher's, since the runtime asks `some` of a Union descriptor.
-	if (valueType.type === "UnionType") {
+	if (valueType.type === "Union") {
 		return valueType.types.every((member) =>
 			checkIsRefuted(matcher, member),
 		)
 	}
 
-	if (matcher.type === "UnionType") {
+	if (matcher.type === "Union") {
 		return matcher.types.every((member) =>
 			checkIsRefuted(member, valueType),
 		)
@@ -378,7 +378,7 @@ export function declaredMemberOf(
 
 // A Union's members, flattened. Any other Type is its own one member.
 export function unionMembersOf(type: common.Type): Array<common.Type> {
-	if (type.type !== "UnionType") {
+	if (type.type !== "Union") {
 		return [type]
 	}
 
@@ -394,13 +394,13 @@ function checkIsImplied(matcher: common.Type, valueType: common.Type): boolean {
 	}
 
 	// Every member of the value's Union, but one arm of the Matcher's.
-	if (valueType.type === "UnionType") {
+	if (valueType.type === "Union") {
 		return valueType.types.every((member) =>
 			checkIsImplied(matcher, member),
 		)
 	}
 
-	if (matcher.type === "UnionType") {
+	if (matcher.type === "Union") {
 		return matcher.types.some((member) => checkIsImplied(member, valueType))
 	}
 

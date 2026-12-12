@@ -84,7 +84,7 @@ export function declaresMembers(
 				declaresMembers(container.keyType) ||
 				declaresMembers(container.valueType)
 			)
-		case "UnionType":
+		case "Union":
 			return container.types.some(declaresMembers)
 		default:
 			return false
@@ -126,7 +126,7 @@ function recordUndeclared(
 			...undeclaredMembers(
 				memberTypes.length === 1
 					? memberTypes[0]!
-					: { type: "UnionType", types: memberTypes },
+					: { type: "Union", types: memberTypes },
 				member,
 				shorthand ? prefix : `${prefix}${name}.`,
 			),
@@ -171,7 +171,7 @@ function declaredCase(
 		return container.name === name ? container : null
 	}
 
-	if (container.type !== "UnionType") {
+	if (container.type !== "Union") {
 		return null
 	}
 
@@ -223,7 +223,7 @@ function declaringShapes(
 			: shapes
 	}
 
-	if (type.type !== "UnionType") {
+	if (type.type !== "Union") {
 		return null
 	}
 

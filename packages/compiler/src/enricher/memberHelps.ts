@@ -155,7 +155,7 @@ function armsDeclaring(
 	memberName: string,
 	scope: enricher.Scope | null,
 ): Array<string> {
-	if (baseType.type !== "UnionType") {
+	if (baseType.type !== "Union") {
 		return []
 	}
 

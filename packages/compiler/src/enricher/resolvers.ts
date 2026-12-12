@@ -237,7 +237,7 @@ function describeTypesForCombination(type: common.Type): string {
 			return "Strings"
 		case "Unknown":
 			return "Unknowns"
-		case "UnionType":
+		case "Union":
 			return "Unions"
 		case "Record":
 			return "Records"
@@ -646,11 +646,11 @@ export function resolveChoiceDeclarationStatementType(
 			type: "GenericAlias",
 			name: node.name.content,
 			generics,
-			aliasedType: { type: "UnionType", types: caseTypes },
+			aliasedType: { type: "Union", types: caseTypes },
 		}
 	}
 
-	return { type: "UnionType", name: node.name.content, types: caseTypes }
+	return { type: "Union", name: node.name.content, types: caseTypes }
 }
 
 // The Type of a Record Literal, from its members' enriched Types. A valid
@@ -1317,10 +1317,10 @@ export function findCaseTypesInScope(
 			// A generic Choice's Cases are in the Union inside its Generic
 			// Alias.
 			let members =
-				type.type === "UnionType"
+				type.type === "Union"
 					? flattenUnionMembers(type)
 					: type.type === "GenericAlias" &&
-						  type.aliasedType.type === "UnionType"
+						  type.aliasedType.type === "Union"
 						? flattenUnionMembers(type.aliasedType)
 						: [type]
 
@@ -2865,7 +2865,7 @@ function choiceIdentityOf(baseType: common.Type): string | null {
 		return baseType.choice
 	}
 
-	if (baseType.type === "UnionType") {
+	if (baseType.type === "Union") {
 		let members = flattenUnionMembers(baseType)
 		let first = members[0]
 
@@ -2896,7 +2896,7 @@ function choiceTypeArgumentsOf(baseType: common.Type): Array<common.Type> {
 		return baseType.typeArguments ?? []
 	}
 
-	if (baseType.type === "UnionType") {
+	if (baseType.type === "Union") {
 		let first = flattenUnionMembers(baseType)[0]
 
 		if (first !== undefined && first.type === "Case") {
@@ -2930,7 +2930,7 @@ function instantiateChoiceAlias(
 	let applied = applyGenericBindings(alias.aliasedType, bindings)
 
 	if (
-		applied.type === "UnionType" &&
+		applied.type === "Union" &&
 		applied.name === undefined &&
 		applied.alias === undefined
 	) {
@@ -2990,7 +2990,7 @@ function declaredChoiceAliasOf(
 
 	let body = declared.aliasedType
 
-	if (body.type !== "UnionType") {
+	if (body.type !== "Union") {
 		return null
 	}
 
@@ -3044,7 +3044,7 @@ function choiceTypeOf(
 		return instantiateChoiceAlias(alias, choiceTypeArgumentsOf(baseType))
 	}
 
-	if (declared.type !== "UnionType") {
+	if (declared.type !== "Union") {
 		return null
 	}
 
@@ -3088,7 +3088,7 @@ function typeMentionsGenerics(
 			return Object.values(type.members).some((member) =>
 				typeMentionsGenerics(member, generics),
 			)
-		case "UnionType":
+		case "Union":
 			return type.types.some((member) =>
 				typeMentionsGenerics(member, generics),
 			)
@@ -3102,7 +3102,7 @@ function typeMentionsGenerics(
 
 // The Cases of a Choice's Generic Alias, the members of its body Union.
 function choiceAliasCases(alias: common.GenericAliasType): Array<common.Type> {
-	return alias.aliasedType.type === "UnionType"
+	return alias.aliasedType.type === "Union"
 		? flattenUnionMembers(alias.aliasedType)
 		: []
 }
@@ -3264,7 +3264,7 @@ function describeMember(
 					route,
 				),
 			}
-		case "UnionType":
+		case "Union":
 			return describeUnion(
 				type,
 				constrainedOrder,
@@ -3361,7 +3361,7 @@ function describeUnion(
 	let witnessTypes = arms.flatMap((arm) =>
 		arm.applied === null
 			? []
-			: arm.applied.type === "UnionType"
+			: arm.applied.type === "Union"
 				? flattenUnionMembers(arm.applied)
 				: [arm.applied],
 	)
@@ -3545,8 +3545,8 @@ function runtimeShapeOf(type: common.Type): common.Type {
 					]),
 				),
 			}
-		case "UnionType":
-			return { type: "UnionType", types: type.types.map(runtimeShapeOf) }
+		case "Union":
+			return { type: "Union", types: type.types.map(runtimeShapeOf) }
 		// The predicate never reaches run time.
 		case "Refinement":
 			return runtimeShapeOf(type.base)
@@ -3736,7 +3736,7 @@ function choiceCasesOf(
 		return []
 	}
 
-	return choiceType.type === "UnionType"
+	return choiceType.type === "Union"
 		? flattenUnionMembers(choiceType)
 		: [choiceType]
 }
@@ -3909,7 +3909,7 @@ export function derivedEquatableNamespaceForChoice(
 // everything there is to print.
 function choiceCasesArePayloadFree(choiceType: common.Type): boolean {
 	let cases =
-		choiceType.type === "UnionType"
+		choiceType.type === "Union"
 			? flattenUnionMembers(choiceType)
 			: [choiceType]
 
@@ -3965,7 +3965,7 @@ export function derivedCaseTags(choiceType: common.Type): Array<string> | null {
 	}
 
 	let cases =
-		choiceType.type === "UnionType"
+		choiceType.type === "Union"
 			? flattenUnionMembers(choiceType)
 			: [choiceType]
 
@@ -6487,7 +6487,7 @@ function derivesOnceImported(
 // payload, read off the flag every such Case carries.
 function carriesNoPayload(culprit: common.Type): boolean {
 	let first =
-		culprit.type === "UnionType" ? flattenUnionMembers(culprit)[0] : culprit
+		culprit.type === "Union" ? flattenUnionMembers(culprit)[0] : culprit
 
 	return first?.type === "Case" && first.unitChoice === true
 }
@@ -7818,8 +7818,7 @@ export function resolveAliasedType(
 		// a copy. A named one keeps its name, so `type Sure = Number` prints
 		// `Number`.
 		if (
-			(resolvedType.type === "UnionType" ||
-				resolvedType.type === "Record") &&
+			(resolvedType.type === "Union" || resolvedType.type === "Record") &&
 			resolvedType.name === undefined &&
 			resolvedType.alias === undefined
 		) {
@@ -7900,7 +7899,7 @@ function applyGenericAlias(
 	// `Optional<Integer>`. Its Type Arguments stay Types, so a later
 	// substitution keeps the spelling current.
 	if (
-		(appliedType.type === "UnionType" || appliedType.type === "Record") &&
+		(appliedType.type === "Union" || appliedType.type === "Record") &&
 		appliedType.name === undefined &&
 		appliedType.alias === undefined
 	) {
@@ -8755,7 +8754,7 @@ function buildNamespaceIndex(
 		}
 
 		if (
-			targetType.type === "UnionType" ||
+			targetType.type === "Union" ||
 			targetType.type === "Unknown" ||
 			targetType.type === "GenericUse"
 		) {
@@ -9013,7 +9012,7 @@ function computeNamespacesTargeting(
 		baseType,
 	)) {
 		if (namespace.targetType) {
-			if (namespace.targetType.type === "UnionType") {
+			if (namespace.targetType.type === "Union") {
 				// A Union receiver matches a Union target as a whole.
 				if (bindNamespaceTarget(namespace, baseType) !== null) {
 					matchingNamespaces.set(name, namespace)

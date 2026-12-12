@@ -1536,7 +1536,7 @@ declarations {
 					? type.aliasedType
 					: (type ?? null)
 
-			if (body?.type === "UnionType") {
+			if (body?.type === "Union") {
 				return [
 					...new Set(
 						body.types

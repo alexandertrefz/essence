@@ -382,11 +382,11 @@ function mayOverlap(left: common.Type, right: common.Type): boolean {
 		return true
 	}
 
-	if (left.type === "UnionType") {
+	if (left.type === "Union") {
 		return left.types.some((arm) => mayOverlap(arm, right))
 	}
 
-	if (right.type === "UnionType") {
+	if (right.type === "Union") {
 		return right.types.some((arm) => mayOverlap(left, arm))
 	}
 

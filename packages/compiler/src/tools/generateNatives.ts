@@ -275,7 +275,7 @@ function mapType(
 
 			return `RecordType & { ${members} }`
 		}
-		case "UnionType": {
+		case "Union": {
 			if (
 				type.name !== undefined &&
 				UNION_NAME_ALIASES[type.name] !== undefined
@@ -449,7 +449,7 @@ function describeEssenceType(type: common.Type | common.GenericUse): string {
 				)
 				.join(", ")} }`
 		}
-		case "UnionType":
+		case "Union":
 			if (type.name !== undefined) {
 				return type.name
 			}

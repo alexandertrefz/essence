@@ -21,7 +21,7 @@ export function isOneShapeMatch(
 			(handler) => handler.matcher.nodeType === "LiteralMatcher",
 		)
 
-	return valueType.type !== "UnionType" && !namesValues
+	return valueType.type !== "Union" && !namesValues
 }
 
 // Whether a Matcher's bare member names nothing an arm of the value carries,
@@ -109,7 +109,7 @@ function reportUnknownPatternMember(
 }
 
 function armsOf(type: common.Type): Array<common.Type> {
-	return type.type === "UnionType" ? flattenUnionMembers(type) : [type]
+	return type.type === "Union" ? flattenUnionMembers(type) : [type]
 }
 
 // Whether a one-member Case's payload Pattern misspells a payload member, as

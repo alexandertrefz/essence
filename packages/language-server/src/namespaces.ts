@@ -123,7 +123,7 @@ function targetTypeMatches(
 
 	// A Union receiver such as `Ordering` matches a Union target as a whole, as
 	// in `resolveMethodLookupNamespacesForReceiverType`, or by a member.
-	let members = target?.type === "UnionType" ? target.types : []
+	let members = target?.type === "Union" ? target.types : []
 	let covering = [target, ...members].find(
 		(targetType): targetType is common.Type =>
 			targetType !== null &&
@@ -157,7 +157,7 @@ function phantomPositionsIn(
 		let declared = declarations.find(
 			(type) =>
 				type.type === "GenericAlias" &&
-				type.aliasedType.type === "UnionType" &&
+				type.aliasedType.type === "Union" &&
 				type.aliasedType.types.some(
 					(member) =>
 						member.type === "Case" &&
@@ -271,7 +271,7 @@ export function matchingNamespaces(
 
 	let phantom = phantomPositionsIn(analysed)
 	let namespaces =
-		baseType.type === "UnionType"
+		baseType.type === "Union"
 			? unionReceiverNamespaces(baseType, allNamespaces, phantom)
 			: allNamespaces.filter((namespace) =>
 					targetTypeMatches(namespace, baseType, phantom),
@@ -438,13 +438,13 @@ function choiceTypeFor(
 	// By the Cases' identity, as the Enricher matches them: two Modules' Choices
 	// of one name are two Choices.
 	let isChoiceOf = (type: common.Type, identity: string): boolean =>
-		type.type === "UnionType" &&
+		type.type === "Union" &&
 		type.types.length > 0 &&
 		type.types.every(
 			(member) => member.type === "Case" && member.choice === identity,
 		)
 
-	if (baseType.type === "UnionType") {
+	if (baseType.type === "Union") {
 		let first = baseType.types[0]
 
 		if (first === undefined || first.type !== "Case") {

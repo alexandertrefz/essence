@@ -457,7 +457,7 @@ export function isValueOfType(value: AnyType, type: common.Type): boolean {
 		// The kind alone: what a Future answers does not exist until it runs.
 		// Widened to a String, since neither kind is in `AnyType`.
 		return String(value[typeKeySymbol]) === type.type
-	} else if (type.type === "UnionType") {
+	} else if (type.type === "Union") {
 		return type.types.some((memberType) => isValueOfType(value, memberType))
 	} else if (type.type === "Function") {
 		// A Function carries no Type key and its Signature is erased, so

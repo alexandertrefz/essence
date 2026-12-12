@@ -239,7 +239,7 @@ function describeBody(
 			}
 		case "Case":
 			return describeCase(type, context, printing, shown)
-		case "UnionType":
+		case "Union":
 			return describeUnion(type, context, printing, shown)
 		// Unwrapped: a refined value is built against its base, and an unapplied Alias
 		// ends at a `GenericUse`.

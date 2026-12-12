@@ -187,14 +187,14 @@ function unionMembers(
 	type: common.Type,
 	spell: Spelling,
 ): Array<common.Type> | null {
-	if (type.type !== "UnionType" || questionFor(type, spell) !== null) {
+	if (type.type !== "Union" || questionFor(type, spell) !== null) {
 		return null
 	}
 
 	let members: Array<common.Type> = []
 	let collect = (member: common.Type) => {
 		if (
-			member.type === "UnionType" &&
+			member.type === "Union" &&
 			member.name === undefined &&
 			member.alias === undefined
 		) {
@@ -243,7 +243,7 @@ function writableMatcher(
 	members: Array<common.Type>,
 	spell: Spelling,
 ): string | null {
-	if (member.type === "UnionType") {
+	if (member.type === "Union") {
 		let name = member.name ?? member.alias?.name
 		let choice = choiceIn(member)
 
@@ -293,7 +293,7 @@ function questionFor(type: common.Type, spell: Spelling): string | null {
 			return "hasItems()"
 		case "Dictionary":
 			return "hasEntries()"
-		case "UnionType":
+		case "Union":
 			if (type.name === "Optional" || type.alias?.name === "Optional") {
 				return "hasValue()"
 			}
@@ -336,7 +336,7 @@ function isEquatable(type: common.Type, spell: Spelling): boolean {
 					isEquatable(member, spell),
 				)
 			)
-		case "UnionType":
+		case "Union":
 			return type.types.every((member) => isEquatable(member, spell))
 		case "GenericUse":
 			return (

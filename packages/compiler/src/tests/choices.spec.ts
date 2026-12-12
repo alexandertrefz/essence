@@ -626,7 +626,7 @@ describe("Choices", () => {
 				"State",
 				"Result",
 			])
-			expect(alias.aliasedType.type).toBe("UnionType")
+			expect(alias.aliasedType.type).toBe("Union")
 
 			let body = alias.aliasedType as common.UnionType
 
@@ -660,7 +660,7 @@ describe("Choices", () => {
 				"Applied",
 			)
 
-			expect(type.type).toBe("UnionType")
+			expect(type.type).toBe("Union")
 
 			let union = type as common.UnionType
 
@@ -2329,7 +2329,7 @@ describe("Choices", () => {
 					name: "Full",
 					typeArguments: [
 						{
-							type: "UnionType",
+							type: "Union",
 							alias: {
 								name: "Box",
 								typeArguments: [{ type: "Integer" }],

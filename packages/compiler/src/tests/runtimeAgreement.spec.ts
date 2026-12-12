@@ -230,7 +230,7 @@ let samples: Array<Sample> = [
 	},
 	{
 		name: "Integer | String",
-		type: { type: "UnionType", types: [integerType, stringType] },
+		type: { type: "Union", types: [integerType, stringType] },
 		values: [createInteger(1n), createString("here")],
 	},
 	// `Optional` is a Choice, so the edges agree about a Union of two Cases

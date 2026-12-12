@@ -6,7 +6,7 @@ export function writtenRecords(
 	written: Array<common.Type | common.GenericUse>,
 ): Array<common.RecordType> {
 	return written.flatMap((arm) =>
-		arm.type === "UnionType"
+		arm.type === "Union"
 			? writtenRecords(arm.types)
 			: arm.type === "Record"
 				? [arm]

@@ -32,7 +32,7 @@ export function noteRefusedCapture(type: common.Type): void {
 			return noteRefusedCapture(type.valueType)
 		case "Record":
 			return Object.values(type.members).forEach(noteRefusedCapture)
-		case "UnionType":
+		case "Union":
 			return type.types.forEach(noteRefusedCapture)
 		case "Refinement":
 			return noteRefusedCapture(type.base)

@@ -217,7 +217,7 @@ function staticMethodsFitting(
 // so that the call answers it wrapped.
 function wraps(answer: common.Type, target: common.Type): boolean {
 	return (
-		answer.type === "UnionType" &&
+		answer.type === "Union" &&
 		flattenUnionMembers(answer).some(
 			(member) =>
 				member.type === "Case" &&

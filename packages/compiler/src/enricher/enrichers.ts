@@ -776,7 +776,7 @@ function expectedPayloadType(caseType: common.Type): common.Type | null {
 	}
 
 	return {
-		type: "UnionType",
+		type: "Union",
 		types: [recordShape, caseType.members[memberNames[0]]],
 	}
 }
@@ -3323,7 +3323,7 @@ function resolveWildcardMatcherType(
 			matchesType(handledMatcher, memberType),
 		)
 
-	if (valueType.type !== "UnionType") {
+	if (valueType.type !== "Union") {
 		return isHandled(valueType) ? { type: "Unknown" } : valueType
 	}
 
@@ -3333,7 +3333,7 @@ function resolveWildcardMatcherType(
 	let remainingTypes: Array<common.Type> = []
 
 	for (let memberType of unionMembersKeepingNames(valueType)) {
-		if (memberType.type === "UnionType") {
+		if (memberType.type === "Union") {
 			let flattened = flattenUnionMembers(memberType)
 			let remaining = flattened.filter((member) => !isHandled(member))
 
@@ -3497,7 +3497,7 @@ function unwrapWork(
 	type: common.Type,
 	unwrap: (member: common.Type) => common.Type | null,
 ): common.Type | null {
-	if (type.type !== "UnionType") {
+	if (type.type !== "Union") {
 		return unwrap(type)
 	}
 
@@ -3968,7 +3968,7 @@ function settledAnswerType(
 	answers: Array<common.typed.ExpressionNode>,
 ): common.Type {
 	let offered =
-		expectedType.type === "UnionType" &&
+		expectedType.type === "Union" &&
 		expectedType.name === undefined &&
 		expectedType.alias === undefined
 			? expectedType.types
@@ -4444,7 +4444,7 @@ function conformableTypeName(
 		return null
 	}
 
-	let cases = type.type === "UnionType" ? flattenUnionMembers(type) : [type]
+	let cases = type.type === "Union" ? flattenUnionMembers(type) : [type]
 	let isChoice = cases.length > 0 && cases.every((one) => one.type === "Case")
 
 	return type.type === "Record" || isChoice ? written.type.content : null
@@ -4593,7 +4593,7 @@ export function deriveGenerator(
 				? null
 				: { kind: "case", tag: `${type.choice}#${type.name}`, members }
 		}
-		case "UnionType": {
+		case "Union": {
 			let members: Array<common.typed.TestGenerator> = []
 
 			for (let member of flattenUnionMembers(type)) {
@@ -7139,7 +7139,7 @@ function enrichChoiceDeclarationStatement(
 	// A generic Choice is a Generic Alias over the Union of its Cases.
 	let bodyUnion = type.type === "GenericAlias" ? type.aliasedType : type
 	let caseTypes =
-		bodyUnion.type === "UnionType"
+		bodyUnion.type === "Union"
 			? bodyUnion.types.filter(
 					(member): member is common.CaseType =>
 						member.type === "Case",
@@ -10177,7 +10177,7 @@ function decidedSeedBindings(
 		// is not one Type. A branch the declared Type can not be read against
 		// is skipped.
 		let anonymous =
-			answer.type === "UnionType" &&
+			answer.type === "Union" &&
 			answer.name === undefined &&
 			answer.alias === undefined
 		let candidates = new Map<common.GenericName, Array<common.Type>>()
@@ -10941,7 +10941,7 @@ function heldValuesOf(receiverType: common.Type): Array<HeldValue> {
 			return [{ type: type.valueType, kind: "dictionary" }]
 		case "Case":
 			return payloadsOf(type)
-		case "UnionType":
+		case "Union":
 			return flattenUnionMembers(type).flatMap((member) =>
 				member.type === "Case" ? payloadsOf(member) : [],
 			)
@@ -12294,7 +12294,7 @@ export function resolveMethodInvocation(
 			return resolveFailedMethodInvocation()
 		}
 
-		if (baseType.type === "UnionType") {
+		if (baseType.type === "Union") {
 			return resolveUnionMethodDispatch(node, baseType, scope, typer)
 		}
 
@@ -12414,7 +12414,7 @@ export function resolveMethodInvocation(
 
 	// No candidate takes a Union-typed Argument whole, so the call may
 	// dispatch on its members. Each combination reads the literals again.
-	if (resolvedMethods.length === 0 && baseType.type !== "UnionType") {
+	if (resolvedMethods.length === 0 && baseType.type !== "Union") {
 		let split = splitArgumentsOf(node, typer)
 		let dispatched = resolveArgumentDispatch(
 			node,
@@ -12451,7 +12451,7 @@ export function resolveMethodInvocation(
 	if (resolvedMethods.length === 0) {
 		// The covering Namespace rejects the Arguments, but per-member dispatch
 		// may accept them with each member's own receiver Type.
-		if (baseType.type === "UnionType") {
+		if (baseType.type === "Union") {
 			return resolveUnionMethodDispatch(
 				node,
 				baseType,
@@ -12931,7 +12931,7 @@ function answersOptional(type: common.Type): boolean {
 		return type.choice === "Optional"
 	}
 
-	if (type.type === "UnionType") {
+	if (type.type === "Union") {
 		return flattenUnionMembers(type).some(
 			(member) => member.type === "Case" && member.choice === "Optional",
 		)
@@ -13337,7 +13337,7 @@ function soleArgumentType(
 // What each single-member Case of a Choice holds. A payload-free Case holds
 // nothing, and a multi-member one holds a Record rather than a level.
 function payloadsByCase(type: common.Type): Array<[string, common.Type]> {
-	let members = type.type === "UnionType" ? flattenUnionMembers(type) : [type]
+	let members = type.type === "Union" ? flattenUnionMembers(type) : [type]
 
 	return members.flatMap((member) => {
 		if (member.type !== "Case") {
@@ -13446,10 +13446,10 @@ function resolveCaseReference(
 	// A generic Choice is a Generic Alias over the Union of its Cases, and the
 	// declared Case comes from that Union.
 	let members =
-		choiceType.type === "UnionType"
+		choiceType.type === "Union"
 			? flattenUnionMembers(choiceType)
 			: choiceType.type === "GenericAlias" &&
-				  choiceType.aliasedType.type === "UnionType"
+				  choiceType.aliasedType.type === "Union"
 				? flattenUnionMembers(choiceType.aliasedType)
 				: [choiceType]
 
@@ -13720,7 +13720,7 @@ function resolveCaseInExpectedType(
 	scope: enricher.Scope,
 ): common.CaseType | common.ErrorType | null {
 	let members =
-		expectedType.type === "UnionType"
+		expectedType.type === "Union"
 			? flattenUnionMembers(expectedType)
 			: [expectedType]
 
@@ -13991,7 +13991,7 @@ function payloadFitsCase(
 // What a Type offers as its arms, nested Unions spelled out. A Type that is no
 // Union is its own only arm.
 function unionArmsOf(type: common.Type): Array<common.Type> {
-	return type.type === "UnionType" ? flattenUnionMembers(type) : [type]
+	return type.type === "Union" ? flattenUnionMembers(type) : [type]
 }
 
 // The subject's own member for a declared Case, with the applied Type Arguments
@@ -15455,7 +15455,7 @@ function isRefinableBase(type: common.Type): boolean {
 // An anonymous Union takes the Alias' own name, so the borrowed name is dropped
 // and the members are spelled out.
 function describeRefinementBase(type: common.Type): string {
-	return type.type === "UnionType" && type.name !== undefined
+	return type.type === "Union" && type.name !== undefined
 		? describeType({ ...type, name: undefined })
 		: describeType(type)
 }

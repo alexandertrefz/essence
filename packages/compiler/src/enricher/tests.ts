@@ -644,7 +644,7 @@ export function expectNotBooleanHelps(
 // A name is spelled back, anything else as `…`.
 function takingItApart(value: common.typed.ExpressionNode): string | null {
 	let members =
-		value.type.type === "UnionType"
+		value.type.type === "Union"
 			? flattenUnionMembers(value.type)
 			: [value.type]
 	let first = members.find((member) => member.type === "Case")

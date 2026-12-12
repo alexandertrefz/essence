@@ -13,7 +13,7 @@ import type {
 	OverloadedMethodType,
 	OverloadedStaticMethodType,
 	PredicateConjunct,
-	PrimitiveType,
+	ConcreteType,
 	ProtocolType,
 	RecordType,
 	RefinementType,
@@ -296,16 +296,16 @@ describe("Helpers", () => {
 
 		const unknown: UnknownType = { type: "Unknown" }
 
-		const booleanPrimitive: PrimitiveType = {
+		const booleanPrimitive: ConcreteType = {
 			type: "Boolean",
 		}
-		const integerPrimitive: PrimitiveType = {
+		const integerPrimitive: ConcreteType = {
 			type: "Integer",
 		}
-		const rationalPrimitive: PrimitiveType = {
+		const rationalPrimitive: ConcreteType = {
 			type: "Rational",
 		}
-		const stringPrimitive: PrimitiveType = {
+		const stringPrimitive: ConcreteType = {
 			type: "String",
 		}
 
@@ -400,17 +400,17 @@ describe("Helpers", () => {
 		// #region Unions
 
 		const unionTypeStringInteger: UnionType = {
-			type: "UnionType",
+			type: "Union",
 			types: [stringPrimitive, integerPrimitive],
 		}
 
 		const unionTypeIntegerString: UnionType = {
-			type: "UnionType",
+			type: "Union",
 			types: [integerPrimitive, stringPrimitive],
 		}
 
 		const unionTypeIntegerRational: UnionType = {
-			type: "UnionType",
+			type: "Union",
 			types: [integerPrimitive, rationalPrimitive],
 		}
 
@@ -794,14 +794,14 @@ describe("Helpers", () => {
 			expect(matchesType(errorType, errorType)).toBe(true)
 		})
 
-		it("should match matching PrimitiveTypes", () => {
+		it("should match matching ConcreteTypes", () => {
 			expect(matchesType(booleanPrimitive, booleanPrimitive)).toBe(true)
 			expect(matchesType(integerPrimitive, integerPrimitive)).toBe(true)
 			expect(matchesType(rationalPrimitive, rationalPrimitive)).toBe(true)
 			expect(matchesType(stringPrimitive, stringPrimitive)).toBe(true)
 		})
 
-		it("should not match mismatched PrimitiveTypes", () => {
+		it("should not match mismatched ConcreteTypes", () => {
 			expect(matchesType(booleanPrimitive, stringPrimitive)).toBe(false)
 			expect(matchesType(booleanPrimitive, integerPrimitive)).toBe(false)
 			expect(matchesType(booleanPrimitive, rationalPrimitive)).toBe(false)
@@ -872,7 +872,7 @@ describe("Helpers", () => {
 
 		it("should match UnionTypes that are a subset of the expected UnionType", () => {
 			const unionTypeStringIntegerRational: UnionType = {
-				type: "UnionType",
+				type: "Union",
 				types: [stringPrimitive, integerPrimitive, rationalPrimitive],
 			}
 
@@ -892,7 +892,7 @@ describe("Helpers", () => {
 
 		it("should not match UnionTypes that are a superset of the expected UnionType", () => {
 			const unionTypeStringIntegerRational: UnionType = {
-				type: "UnionType",
+				type: "Union",
 				types: [stringPrimitive, integerPrimitive, rationalPrimitive],
 			}
 
@@ -1589,7 +1589,7 @@ describe("Helpers", () => {
 			// member accepts it, since the member is the same symbol.
 			it("should accept a Generic member of an expected Union", () => {
 				const genericOrString: UnionType = {
-					type: "UnionType",
+					type: "Union",
 					types: [genericT, stringPrimitive],
 				}
 
@@ -1690,7 +1690,7 @@ describe("Helpers", () => {
 			const held: RecordType = {
 				type: "Record",
 				members: {
-					value: { type: "UnionType", types: [integer, string] },
+					value: { type: "Union", types: [integer, string] },
 				},
 			}
 
@@ -1905,7 +1905,7 @@ describe("Helpers", () => {
 			it("should check later occurrences against the binding", () => {
 				let context = inferContextFor(["T"])
 				let integerOrRational: UnionType = {
-					type: "UnionType",
+					type: "Union",
 					types: [integer, rational],
 				}
 
@@ -2090,7 +2090,7 @@ describe("Helpers", () => {
 					name: "Value",
 				}
 				let valueOrString: UnionType = {
-					type: "UnionType",
+					type: "Union",
 					types: [genericValue, string],
 				}
 
@@ -2112,11 +2112,11 @@ describe("Helpers", () => {
 					name: "Value",
 				}
 				let valueOrString: UnionType = {
-					type: "UnionType",
+					type: "Union",
 					types: [genericValue, string],
 				}
 				let integerOrString: UnionType = {
-					type: "UnionType",
+					type: "Union",
 					types: [integer, string],
 				}
 
@@ -2136,7 +2136,7 @@ describe("Helpers", () => {
 			it("should roll a failed Union member's bindings back", () => {
 				let context = inferContextFor(["T"])
 				let leftOrRight: UnionType = {
-					type: "UnionType",
+					type: "Union",
 					types: [
 						{
 							type: "Record",
@@ -2162,7 +2162,7 @@ describe("Helpers", () => {
 			it("should leave no bindings behind when no Union member matches", () => {
 				let context = inferContextFor(["T"])
 				let leftOrRight: UnionType = {
-					type: "UnionType",
+					type: "Union",
 					types: [
 						{
 							type: "Record",
@@ -2761,7 +2761,7 @@ describe("Helpers", () => {
 				let inner = type
 
 				type = {
-					type: "UnionType",
+					type: "Union",
 					types: [
 						{ type: "List", itemType: inner },
 						{
@@ -2806,7 +2806,7 @@ describe("Helpers", () => {
 	describe("conformanceKey", () => {
 		function tree(): UnionType {
 			let union: UnionType = {
-				type: "UnionType",
+				type: "Union",
 				name: "Tree",
 				types: [],
 			}
@@ -2899,21 +2899,21 @@ describe("Helpers", () => {
 		const boolean: Type = { type: "Boolean" }
 
 		const number: UnionType = {
-			type: "UnionType",
+			type: "Union",
 			name: "Number",
 			types: [integer, rational],
 		}
 
 		it("should keep distinct members side by side in the order given", () => {
 			expect(buildUnion([integer, rational, string])).toEqual({
-				type: "UnionType",
+				type: "Union",
 				types: [integer, rational, string],
 			})
 		})
 
 		it("should drop a member the Union already holds", () => {
 			expect(buildUnion([integer, string, integer])).toEqual({
-				type: "UnionType",
+				type: "Union",
 				types: [integer, string],
 			})
 		})
@@ -2925,7 +2925,7 @@ describe("Helpers", () => {
 
 		it("should collapse a subsumed member into its named superset", () => {
 			expect(buildUnion([integer, number, string])).toEqual({
-				type: "UnionType",
+				type: "Union",
 				types: [number, string],
 			})
 		})
@@ -2934,16 +2934,16 @@ describe("Helpers", () => {
 			expect(
 				buildUnion([
 					{
-						type: "UnionType",
+						type: "Union",
 						types: [
-							{ type: "UnionType", types: [integer, rational] },
+							{ type: "Union", types: [integer, rational] },
 							boolean,
 						],
 					},
 					string,
 				]),
 			).toEqual({
-				type: "UnionType",
+				type: "Union",
 				types: [integer, rational, boolean, string],
 			})
 		})
@@ -2952,7 +2952,7 @@ describe("Helpers", () => {
 		// `Number`, and assignability is the same either way.
 		it("should keep a named nested Union whole", () => {
 			expect(buildUnion([number, string])).toEqual({
-				type: "UnionType",
+				type: "Union",
 				types: [number, string],
 			})
 		})
@@ -2960,7 +2960,7 @@ describe("Helpers", () => {
 		// An applied generic Union Alias, as the Enricher builds
 		// `Labelled<Rational>`, carrying its applied spelling for display.
 		const labelledOf = (itemType: Type): UnionType => ({
-			type: "UnionType",
+			type: "Union",
 			types: [itemType, string],
 			alias: { name: "Labelled", typeArguments: [itemType] },
 		})
@@ -2979,7 +2979,7 @@ describe("Helpers", () => {
 			const labelledRational = labelledOf(rational)
 
 			expect(buildUnion([labelledRational, integer])).toEqual({
-				type: "UnionType",
+				type: "Union",
 				types: [labelledRational, integer],
 			})
 		})
@@ -3035,7 +3035,7 @@ describe("Helpers", () => {
 		}
 
 		const itemTypeOrString: UnionType = {
-			type: "UnionType",
+			type: "Union",
 			types: [{ type: "GenericUse", name: "ItemType" }, string],
 		}
 
@@ -3046,9 +3046,9 @@ describe("Helpers", () => {
 				matchesTypeWithBindings(
 					itemTypeOrString,
 					{
-						type: "UnionType",
+						type: "Union",
 						types: [
-							{ type: "UnionType", types: [integer, rational] },
+							{ type: "Union", types: [integer, rational] },
 							string,
 						],
 					},
@@ -3057,7 +3057,7 @@ describe("Helpers", () => {
 			).toBe(true)
 
 			expect(context.bindings.get("ItemType")).toEqual({
-				type: "UnionType",
+				type: "Union",
 				types: [integer, rational],
 			})
 		})
@@ -3071,7 +3071,7 @@ describe("Helpers", () => {
 			expect(
 				matchesTypeWithBindings(
 					itemTypeOrString,
-					{ type: "UnionType", types: [integer, rational] },
+					{ type: "Union", types: [integer, rational] },
 					itemTypeContext(),
 				),
 			).toBe(false)
@@ -3084,7 +3084,7 @@ describe("Helpers", () => {
 			expect(
 				matchesTypeWithBindings(
 					itemTypeOrString,
-					{ type: "UnionType", types: [rational, string] },
+					{ type: "Union", types: [rational, string] },
 					context,
 				),
 			).toBe(false)
@@ -3094,7 +3094,7 @@ describe("Helpers", () => {
 			expect(
 				matchesTypeWithBindings(
 					itemTypeOrString,
-					{ type: "UnionType", types: [integer, string] },
+					{ type: "Union", types: [integer, string] },
 					context,
 				),
 			).toBe(true)
@@ -3553,7 +3553,7 @@ describe("Helpers", () => {
 				).toBe(true)
 				expect(
 					typeContainsRefinement({
-						type: "UnionType",
+						type: "Union",
 						types: [string, nonZero],
 					}),
 				).toBe(true)
@@ -3676,7 +3676,7 @@ describe("Helpers", () => {
 			// field. A Record's spelling is taken off by `withoutRecordNames`.
 			it("should keep a rebuilt Union's spelling, which is emitted", () => {
 				let erased = eraseRefinements({
-					type: "UnionType",
+					type: "Union",
 					name: "Reading",
 					types: [nonZero, string],
 				}) as common.UnionType
@@ -3782,7 +3782,7 @@ describe("Helpers", () => {
 			// back-edge wired to the replacement.
 			it("should erase a refinement standing on a cycle", () => {
 				let union: common.UnionType = {
-					type: "UnionType",
+					type: "Union",
 					name: "Tree",
 					types: [],
 				}
@@ -3809,7 +3809,7 @@ describe("Helpers", () => {
 
 			it("should hand back a cyclic Type carrying none as itself", () => {
 				let union: common.UnionType = {
-					type: "UnionType",
+					type: "Union",
 					name: "Tree",
 					types: [],
 				}

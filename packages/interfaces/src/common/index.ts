@@ -694,7 +694,9 @@ export type MethodType =
 	| OverloadedStaticMethodType
 	| OverloadedMethodType
 
-export type PrimitiveType =
+// Every Type a value can have exactly, as opposed to an unknown, refused,
+// generic or method Type, a Union or a refinement.
+export type ConcreteType =
 	| BooleanType
 	| StringType
 	| IntegerType
@@ -769,7 +771,7 @@ export type ProtocolType = {
 // `name` and `alias` are display names. See "Display names" in
 // DEVELOPMENT.md.
 export type UnionType = {
-	type: "UnionType"
+	type: "Union"
 	types: Array<Type | GenericUse>
 	name?: string
 	alias?: {
@@ -1017,7 +1019,7 @@ export type DispatchCase = {
 export type Type =
 	| UnknownType
 	| ErrorType
-	| PrimitiveType
+	| ConcreteType
 	| UnionType
 	| MethodType
 	| GenericListType

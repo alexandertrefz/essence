@@ -208,7 +208,7 @@ export function reportPickedRequirement(
 	)
 	// A Union with no covering Namespace dispatches the call to its members.
 	let dispatched =
-		baseType.type === "UnionType" &&
+		baseType.type === "Union" &&
 		flattenUnionMembers(baseType).every(
 			(member) =>
 				answeringNamespaces(methodName, member, scope, node.position)

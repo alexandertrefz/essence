@@ -137,7 +137,7 @@ function openMembers(matcher: common.Type): string {
 function namesTypeParameter(matcher: common.Type): boolean {
 	return (
 		matcher.type === "GenericUse" ||
-		(matcher.type === "UnionType" &&
+		(matcher.type === "Union" &&
 			flattenUnionMembers(matcher).some(
 				(member) => member.type === "GenericUse",
 			))

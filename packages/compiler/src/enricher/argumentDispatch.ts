@@ -80,7 +80,7 @@ export function splitArgumentsOf(
 
 		let type = typer.enrichedArgumentValue(value).type
 
-		if (type.type === "UnionType" && !typeContainsError(type)) {
+		if (type.type === "Union" && !typeContainsError(type)) {
 			split.push({
 				index,
 				unionType: type,

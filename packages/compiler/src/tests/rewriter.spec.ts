@@ -1737,7 +1737,7 @@ describe("Rewriter", () => {
 					]
 				let unionCase: Parameters<typeof dispatchMethod>[2][number] = [
 					{
-						type: "UnionType",
+						type: "Union",
 						types: [{ type: "Integer" }, { type: "String" }],
 					},
 					(() => string.createString("Union")) as (

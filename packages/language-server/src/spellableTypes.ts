@@ -62,7 +62,7 @@ export function isSpellableType(
 			)
 		// A Choice and an applied Alias are written under their names; a structural
 		// Union as its pipe list.
-		case "UnionType":
+		case "Union":
 			if (type.name !== undefined) {
 				return namesTypeAt(type.name, type, at)
 			}
@@ -203,7 +203,7 @@ function withoutUnreadableSpellings(
 
 					return { type: "Record", members }
 				}
-				case "UnionType": {
+				case "Union": {
 					if (readable(type)) {
 						return type
 					}
@@ -218,7 +218,7 @@ function withoutUnreadableSpellings(
 						return type
 					}
 
-					return { type: "UnionType", types: type.types.map(strip) }
+					return { type: "Union", types: type.types.map(strip) }
 				}
 				case "List": {
 					let itemType = strip(type.itemType)

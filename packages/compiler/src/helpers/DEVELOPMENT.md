@@ -607,7 +607,7 @@ name. Then no Matcher can be written, `spellMatcher` answers null, and the Help 
 
 ## Matching Types
 
-`matchTypes(lhs, rhs, context, depth)` asks whether a value of `rhs` may stand where `lhs` is expected, binding
+`matchTypes(expected, actual, context, depth)` asks whether a value of `actual` may stand where `expected` is, binding
 the Type Parameters `context` lets it bind. `matchesType` asks without a context. The rules run in a fixed order,
 and the order carries meaning.
 

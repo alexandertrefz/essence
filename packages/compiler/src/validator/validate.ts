@@ -478,7 +478,7 @@ function validateExpression(
 function holdsWork(type: common.Type, kind: "Future" | "Started"): boolean {
 	return (
 		type.type === kind ||
-		(type.type === "UnionType" &&
+		(type.type === "Union" &&
 			type.types.some((member) => member.type === kind))
 	)
 }
@@ -1146,7 +1146,7 @@ function matchIsJudgeable(node: common.typed.MatchNode): boolean {
 	return (
 		!typeContainsError(node.value.type) &&
 		(holes.length === 0 ||
-			(node.value.type.type !== "UnionType" &&
+			(node.value.type.type !== "Union" &&
 				!isLiteralMatch(node) &&
 				holes.some((hole) => hole.type !== "Error"))) &&
 		!partiallyRead(node.position)
@@ -1163,7 +1163,7 @@ function validateMatch(node: common.typed.MatchNode): common.typed.MatchNode {
 		return node
 	}
 
-	if (node.value.type.type === "UnionType") {
+	if (node.value.type.type === "Union") {
 		// Flattened, so a nested Union is discharged by Handlers for its
 		// members. See "Match" in DEVELOPMENT.md.
 		let memberTypes = flattenUnionMembers(node.value.type)

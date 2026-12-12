@@ -5293,7 +5293,7 @@ describe("Optimiser", () => {
 				recordMatcherTests(
 					{ type: "Record", members: { held } },
 					{
-						type: "UnionType",
+						type: "Union",
 						types: [
 							{ type: "Record", members: { held } },
 							{
@@ -5310,7 +5310,7 @@ describe("Optimiser", () => {
 				recordMatcherTests(
 					{ type: "Record", members: { held: { type: "Integer" } } },
 					{
-						type: "UnionType",
+						type: "Union",
 						types: [
 							{ type: "Record", members: { held } },
 							{
@@ -6495,7 +6495,7 @@ describe("Optimiser", () => {
 		it("keys a descriptor whose graph leads back into itself", () => {
 			function descriptorProgram(): common.typedSimple.Program {
 				let union: common.UnionType = {
-					type: "UnionType",
+					type: "Union",
 					name: "Tree",
 					types: [],
 				}

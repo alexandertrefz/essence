@@ -87,7 +87,7 @@ function typeWalkFinds(
 		// Only a Type with an `alias` takes the slower walk over its entries.
 		if (
 			record[displaySpelling] === undefined ||
-			(record.type !== "Record" && record.type !== "UnionType")
+			(record.type !== "Record" && record.type !== "Union")
 		) {
 			return Object.values(record).some(walk)
 		}
@@ -425,7 +425,7 @@ export function coversApartFromTypeArguments(
 	subject: common.Type,
 ): boolean {
 	let target = pattern.targetType
-	let members = target?.type === "UnionType" ? target.types : []
+	let members = target?.type === "Union" ? target.types : []
 
 	return [target, ...members].some((targetType) => {
 		if (targetType === null) {
@@ -616,7 +616,7 @@ export function phantomParametersOf(
 ): Array<[number, common.GenericName]> | null {
 	if (
 		declared.type !== "GenericAlias" ||
-		declared.aliasedType.type !== "UnionType"
+		declared.aliasedType.type !== "Union"
 	) {
 		return null
 	}
@@ -825,7 +825,7 @@ function choiceCasesOf(type: common.Type): Array<common.CaseType> {
 		return [type]
 	}
 
-	return type.type === "UnionType"
+	return type.type === "Union"
 		? type.types.filter(
 				(member): member is common.CaseType => member.type === "Case",
 			)
@@ -1127,7 +1127,7 @@ export function applyGenericBindings(
 				...(typeArguments !== undefined ? { typeArguments } : {}),
 			})
 		}
-		case "UnionType": {
+		case "Union": {
 			let types = type.types.map((memberType) =>
 				applyGenericBindings(memberType, bindings),
 			)
@@ -1151,7 +1151,7 @@ export function applyGenericBindings(
 			// A `name` may spell the Type Parameters being replaced, so it is dropped. An
 			// unchanged named Union returns as itself. An `alias` substitutes along, so
 			// `Optional<ItemType>` becomes `Optional<Integer>`.
-			let substituted: common.UnionType = { type: "UnionType", types }
+			let substituted: common.UnionType = { type: "Union", types }
 
 			if (type.alias !== undefined && aliasArguments !== undefined) {
 				substituted.alias = {
@@ -1533,9 +1533,7 @@ export function choiceArgumentBounds(
 ): Map<common.GenericName, string> {
 	let bounds = new Map<common.GenericName, string>()
 
-	for (let candidate of target.type === "UnionType"
-		? target.types
-		: [target]) {
+	for (let candidate of target.type === "Union" ? target.types : [target]) {
 		if (candidate.type !== "Case") {
 			continue
 		}
@@ -1632,7 +1630,7 @@ export function holdsFunctionRefusedAsValue(
 		case "Record":
 		case "Case":
 			return Object.values(type.members).some(holds)
-		case "UnionType":
+		case "Union":
 			return type.types.some(holds)
 		default:
 			return isFunctionRefusedAsValue(type)
@@ -1673,7 +1671,7 @@ export function refusedFunctionsAsHoles(
 					]),
 				),
 			}
-		case "UnionType":
+		case "Union":
 			return { ...type, types: type.types.map(hole) }
 		default:
 			return { type: "Error" }
@@ -1996,7 +1994,7 @@ export function typeContainsUnknown(type: common.Type): boolean {
 			)
 		case "Record":
 			return Object.values(type.members).some(typeContainsUnknown)
-		case "UnionType":
+		case "Union":
 			return type.types.some(typeContainsUnknown)
 		// A refinement decides nothing its base has not.
 		case "Refinement":
@@ -2060,11 +2058,11 @@ function withoutRefinements(type: common.Type): common.Type {
 			return stripped ? { type: "Record", members } : type
 		}
 		// The name and the alias go with the arm they described.
-		case "UnionType": {
+		case "Union": {
 			let types = type.types.map(withoutRefinements)
 
 			return types.some((arm, index) => arm !== type.types[index])
-				? { type: "UnionType", types }
+				? { type: "Union", types }
 				: type
 		}
 		default:
@@ -2154,7 +2152,7 @@ export function withoutRecordNames(type: common.Type): common.Type {
 				}
 				// An applied spelling's Type Arguments are stripped too, since they are
 				// printed.
-				case "UnionType": {
+				case "Union": {
 					let types = type.types.map((arm) =>
 						arm.type === "GenericUse" ? arm : strip(arm),
 					)
@@ -2311,7 +2309,7 @@ export function resolveUnknownSlots(
 
 		// A written Union is resolved member by member and merged by
 		// `agreedDecisions`, before the visiting guard, since each member is smaller.
-		if (value.type === "UnionType" && stored.type !== "UnionType") {
+		if (value.type === "Union" && stored.type !== "Union") {
 			return agreedDecisions(
 				stored,
 				value.types.map((member) => resolve(stored, member)),
@@ -2375,7 +2373,7 @@ export function resolveUnknownSlots(
 				return pinned ? { type: "Record", members } : stored
 			}
 
-			if (stored.type === "UnionType" && value.type === "UnionType") {
+			if (stored.type === "Union" && value.type === "Union") {
 				// Arms pair by shape, only where exactly one written arm has it.
 				let types = stored.types.map((arm) => {
 					let candidates = value.types.filter(
@@ -2389,7 +2387,7 @@ export function resolveUnknownSlots(
 
 				// The name and the alias go with the arm they described.
 				return types.some((arm, index) => arm !== stored.types[index])
-					? { type: "UnionType", types }
+					? { type: "Union", types }
 					: stored
 			}
 
@@ -2508,13 +2506,13 @@ function agreedDecisions(
 
 	// Arm by arm and by position, since every candidate came from the same
 	// `stored`.
-	if (stored.type === "UnionType") {
+	if (stored.type === "Union") {
 		let arms = stored.types
 		let types = arms.map((arm, index) =>
 			agreedDecisions(
 				arm,
 				candidates.map((candidate) =>
-					candidate.type === "UnionType" &&
+					candidate.type === "Union" &&
 					candidate.types.length === arms.length
 						? candidate.types[index]
 						: arm,
@@ -2523,7 +2521,7 @@ function agreedDecisions(
 		)
 
 		return types.some((arm, index) => arm !== arms[index])
-			? { type: "UnionType", types }
+			? { type: "Union", types }
 			: stored
 	}
 
@@ -2579,7 +2577,7 @@ export function flattenUnionMembers(
 	let members: Array<common.Type> = []
 
 	for (let member of type.types) {
-		if (member.type === "UnionType") {
+		if (member.type === "Union") {
 			members.push(...flattenUnionMembers(member))
 		} else {
 			members.push(member)
@@ -2598,7 +2596,7 @@ export function unionMembersKeepingNames(
 
 	for (let member of type.types) {
 		if (
-			member.type === "UnionType" &&
+			member.type === "Union" &&
 			member.name === undefined &&
 			member.alias === undefined
 		) {
@@ -2611,8 +2609,11 @@ export function unionMembersKeepingNames(
 	return members
 }
 
-export function matchesType(lhs: common.Type, rhs: common.Type): boolean {
-	return matchTypes(lhs, rhs, null, OUTERMOST)
+export function matchesType(
+	expected: common.Type,
+	actual: common.Type,
+): boolean {
+	return matchTypes(expected, actual, null, OUTERMOST)
 }
 
 // Whether every member of `part` is one `whole` declares, at a Type that member
@@ -2773,7 +2774,7 @@ export function withoutUndeclaredMembers(
 
 	let shaped = candidates
 		.flatMap((candidate) =>
-			candidate.type === "UnionType"
+			candidate.type === "Union"
 				? flattenUnionMembers(candidate)
 				: [candidate],
 		)
@@ -2815,7 +2816,7 @@ export function buildUnion(members: Array<common.Type>): common.Type {
 
 	let collect = (member: common.Type) => {
 		if (
-			member.type === "UnionType" &&
+			member.type === "Union" &&
 			member.name === undefined &&
 			member.alias === undefined
 		) {
@@ -2858,7 +2859,7 @@ export function buildUnion(members: Array<common.Type>): common.Type {
 		return distinct[0]
 	}
 
-	return { type: "UnionType", types: distinct }
+	return { type: "Union", types: distinct }
 }
 
 // A generic Case with each Type Parameter its prefix leaves open a blank, where
@@ -2886,13 +2887,16 @@ function isError(type: common.Type): boolean {
 // A Type without the holes `buildWrittenUnion` left in a Union, which is what
 // the Union is measured and called by.
 export function withoutHoles(type: common.Type): common.Type {
-	return type.type === "UnionType" && type.types.some(isError)
+	return type.type === "Union" && type.types.some(isError)
 		? buildUnion(type.types.filter((member) => !isError(member)))
 		: type
 }
 
-function measuredWithoutHoles(lhs: common.Type, rhs: common.Type): common.Type {
-	return lhs.type === "GenericUse" ? rhs : withoutHoles(rhs)
+function measuredWithoutHoles(
+	expected: common.Type,
+	actual: common.Type,
+): common.Type {
+	return expected.type === "GenericUse" ? actual : withoutHoles(actual)
 }
 
 // A written Union. A member that did not resolve stays beside the known ones
@@ -2909,9 +2913,9 @@ export function buildWrittenUnion(members: Array<common.Type>): common.Type {
 	let union = withWrittenArms(buildUnion(known), known)
 
 	return {
-		type: "UnionType",
+		type: "Union",
 		types: [
-			...(union.type === "UnionType" ? union.types : [union]),
+			...(union.type === "Union" ? union.types : [union]),
 			{
 				type: "Error",
 			},
@@ -2937,7 +2941,7 @@ function withWrittenArms(
 			.reduce(withArmsOf, survivor)
 	}
 
-	return union.type === "UnionType"
+	return union.type === "Union"
 		? { ...union, types: union.types.map(stamp) }
 		: (stamp(union) as common.Type)
 }
@@ -2951,7 +2955,7 @@ export function mergeUnionMembers(
 
 	for (let type of types) {
 		let members =
-			type.type === "UnionType" &&
+			type.type === "Union" &&
 			type.name === undefined &&
 			type.alias === undefined
 				? unionMembersKeepingNames(type)
@@ -2977,14 +2981,14 @@ export function mergeUnionMembers(
 // `matchesType` with a context: a bindable Generic binds on its first occurrence,
 // and later ones are checked. Bindings accumulate in `context.bindings`.
 export function matchesTypeWithBindings(
-	lhs: common.Type,
-	rhs: common.Type,
+	expected: common.Type,
+	actual: common.Type,
 	context: GenericInferenceContext,
 ): boolean {
-	return matchTypes(lhs, rhs, context, OUTERMOST)
+	return matchTypes(expected, actual, context, OUTERMOST)
 }
 
-// The Case pairs being compared, by `lhs` identity, the coinductive guard in
+// The Case pairs being compared, by the expected Case's identity, the coinductive guard in
 // `matchTypes`. Empty between top-level matches.
 const activeCasePairs = new Map<common.CaseType, Set<common.CaseType>>()
 
@@ -3080,15 +3084,17 @@ const NESTED: MatchDepth = "nested"
 // Notes each unbound Type Parameter on the side an Error met, anywhere in it.
 // See "Type Parameters" in DEVELOPMENT.md.
 function noteGenericsMetByError(
-	lhs: common.Type,
-	rhs: common.Type,
+	expected: common.Type,
+	actual: common.Type,
 	context: GenericInferenceContext | null,
 ): void {
 	if (context === null) {
 		return
 	}
 
-	for (let name of mentionedGenericNames(lhs.type === "Error" ? rhs : lhs)) {
+	for (let name of mentionedGenericNames(
+		expected.type === "Error" ? actual : expected,
+	)) {
 		if (context.bindableNames.has(name) && !context.bindings.has(name)) {
 			context.metError ??= new Set()
 			context.metError.add(name)
@@ -3123,59 +3129,59 @@ function bindingsWithErrorFallback(
 }
 
 function matchTypes(
-	lhs: common.Type,
-	rhs: common.Type,
+	expected: common.Type,
+	actual: common.Type,
 	context: GenericInferenceContext | null,
 	depth: MatchDepth,
 ): boolean {
 	// An Error matches anything both ways, so one mistake does not cascade.
-	if (lhs.type === "Error" || rhs.type === "Error") {
-		noteGenericsMetByError(lhs, rhs, context)
+	if (expected.type === "Error" || actual.type === "Error") {
+		noteGenericsMetByError(expected, actual, context)
 
 		return true
 	}
 
 	// A written Union holding a hole fits where its known members fit. A Type
 	// Parameter binds it whole. See "Unions" in DEVELOPMENT.md.
-	rhs = measuredWithoutHoles(lhs, rhs)
+	actual = measuredWithoutHoles(expected, actual)
 
 	// An actual refinement flows into whatever its base does, before Generic
 	// binding, so an outermost Type Parameter binds the base. Skipped nested, against
 	// a Union, and for a Parameter bound to a refinement. See "Refinements" in
 	// DEVELOPMENT.md.
 	if (
-		rhs.type === "Refinement" &&
-		lhs.type !== "Refinement" &&
-		lhs.type !== "UnionType" &&
+		actual.type === "Refinement" &&
+		expected.type !== "Refinement" &&
+		expected.type !== "Union" &&
 		!(
 			depth === NESTED &&
-			lhs.type === "GenericUse" &&
-			isOpenBindable(lhs.name, context)
+			expected.type === "GenericUse" &&
+			isOpenBindable(expected.name, context)
 		) &&
-		!refinementBoundTo(lhs, context)
+		!refinementBoundTo(expected, context)
 	) {
-		return matchTypes(lhs, rhs.base, context, depth)
+		return matchTypes(expected, actual.base, context, depth)
 	}
 
 	// An expected refinement needs a refinement whose proven keys contain its own.
 	// A bound Generic on the actual side is compared through its binding.
 	if (
-		lhs.type === "Refinement" &&
+		expected.type === "Refinement" &&
 		!(
-			rhs.type === "GenericUse" &&
-			context?.bindings.has(rhs.name) === true &&
-			isOpenBindable(rhs.name, context)
+			actual.type === "GenericUse" &&
+			context?.bindings.has(actual.name) === true &&
+			isOpenBindable(actual.name, context)
 		)
 	) {
-		if (rhs.type !== "Refinement") {
+		if (actual.type !== "Refinement") {
 			return false
 		}
 
-		let proven = impliedConjunctKeys(provenConjuncts(rhs), rhs.base)
+		let proven = impliedConjunctKeys(provenConjuncts(actual), actual.base)
 
 		return (
-			matchTypes(lhs.base, rhs.base, context, depth) &&
-			provenConjuncts(lhs).every((conjunct) =>
+			matchTypes(expected.base, actual.base, context, depth) &&
+			provenConjuncts(expected).every((conjunct) =>
 				proven.has(predicateConjunctKey(conjunct)),
 			)
 		)
@@ -3184,81 +3190,84 @@ function matchTypes(
 	// Two same-named Generics match where neither is open. An open one must reach
 	// `matchGenericUse` to record its binding.
 	if (
-		lhs.type === "GenericUse" &&
-		rhs.type === "GenericUse" &&
-		lhs.name === rhs.name &&
-		!isOpenBindable(lhs.name, context) &&
-		!isOpenBindable(rhs.name, context)
+		expected.type === "GenericUse" &&
+		actual.type === "GenericUse" &&
+		expected.name === actual.name &&
+		!isOpenBindable(expected.name, context) &&
+		!isOpenBindable(actual.name, context)
 	) {
 		return true
 	}
 
 	// An open Generic binds on either side, since compared signatures flip sides.
-	if (lhs.type === "GenericUse" && isOpenBindable(lhs.name, context)) {
-		return matchGenericUse(lhs, rhs, context, (binding) =>
-			matchTypes(binding, rhs, context, depth),
+	if (
+		expected.type === "GenericUse" &&
+		isOpenBindable(expected.name, context)
+	) {
+		return matchGenericUse(expected, actual, context, (binding) =>
+			matchTypes(binding, actual, context, depth),
 		)
 	}
 
-	if (rhs.type === "GenericUse" && isOpenBindable(rhs.name, context)) {
-		return matchGenericUse(rhs, lhs, context, (binding) =>
-			matchTypes(lhs, binding, context, depth),
+	if (actual.type === "GenericUse" && isOpenBindable(actual.name, context)) {
+		return matchGenericUse(actual, expected, context, (binding) =>
+			matchTypes(expected, binding, context, depth),
 		)
 	}
 
 	// An expected opaque Generic accepts only itself. As the actual Type it falls
 	// through, so an expected Union can accept it as a member.
-	if (lhs.type === "GenericUse") {
+	if (expected.type === "GenericUse") {
 		return false
 	}
 
 	// An `Unknown` expected Type is the Compiler's recovery, which no author can
 	// write, so it accepts everything. A container's `Unknown` slot has its own rules.
-	if (lhs.type === "Unknown") {
+	if (expected.type === "Unknown") {
 		return true
 	}
 
 	// A bare `List` accepts every List, but does not satisfy a decided one.
 	if (
-		lhs.type === "GenericList" &&
-		(rhs.type === "GenericList" || rhs.type === "List")
+		expected.type === "GenericList" &&
+		(actual.type === "GenericList" || actual.type === "List")
 	) {
 		return true
 	}
 
-	if (lhs.type === "List" && rhs.type === "List") {
+	if (expected.type === "List" && actual.type === "List") {
 		// An undecided item Type may be read as bottom, but a write must decide it
 		// first. See "Containers and slots" in DEVELOPMENT.md.
 		if (
-			lhs.itemType.type === "Unknown" &&
-			decidesAnUndecidedSlot(rhs.itemType)
+			expected.itemType.type === "Unknown" &&
+			decidesAnUndecidedSlot(actual.itemType)
 		) {
 			return false
 		}
 
 		// An empty List Literal fits any List.
-		if (rhs.itemType.type === "Unknown") {
+		if (actual.itemType.type === "Unknown") {
 			return true
 		}
 
-		return matchTypes(lhs.itemType, rhs.itemType, context, NESTED)
+		return matchTypes(expected.itemType, actual.itemType, context, NESTED)
 	}
 
 	// A bare `Dictionary` accepts every Dictionary.
 	if (
-		lhs.type === "GenericDictionary" &&
-		(rhs.type === "GenericDictionary" || rhs.type === "Dictionary")
+		expected.type === "GenericDictionary" &&
+		(actual.type === "GenericDictionary" || actual.type === "Dictionary")
 	) {
 		return true
 	}
 
-	if (lhs.type === "Dictionary" && rhs.type === "Dictionary") {
+	if (expected.type === "Dictionary" && actual.type === "Dictionary") {
 		// The write rule per slot: an undecided slot refuses a value that decides it.
 		if (
-			(lhs.keyType.type === "Unknown" &&
-				decidesAnUndecidedSlot(rhs.keyType)) ||
-			(lhs.valueType.type === "Unknown" &&
-				decidesAnUndecidedSlot(rhs.valueType))
+			(expected.keyType.type === "Unknown" &&
+				decidesAnUndecidedSlot(actual.keyType)) ||
+			(expected.valueType.type === "Unknown" &&
+				decidesAnUndecidedSlot(actual.valueType))
 		) {
 			return false
 		}
@@ -3266,62 +3275,70 @@ function matchTypes(
 		// The empty-List rule per slot, so `Dictionary<Unknown, Integer>` fits
 		// `Dictionary<String, Integer>` and not `Dictionary<String, String>`.
 		let keysMatch =
-			rhs.keyType.type === "Unknown" ||
-			matchTypes(lhs.keyType, rhs.keyType, context, NESTED)
+			actual.keyType.type === "Unknown" ||
+			matchTypes(expected.keyType, actual.keyType, context, NESTED)
 
 		return (
 			keysMatch &&
-			(rhs.valueType.type === "Unknown" ||
-				matchTypes(lhs.valueType, rhs.valueType, context, NESTED))
+			(actual.valueType.type === "Unknown" ||
+				matchTypes(
+					expected.valueType,
+					actual.valueType,
+					context,
+					NESTED,
+				))
 		)
 	}
 
 	// Covariant, since nothing writes into a Future.
-	if (lhs.type === "Future" && rhs.type === "Future") {
-		return matchTypes(lhs.valueType, rhs.valueType, context, NESTED)
+	if (expected.type === "Future" && actual.type === "Future") {
+		return matchTypes(expected.valueType, actual.valueType, context, NESTED)
 	}
 
-	if (lhs.type === "Started" && rhs.type === "Started") {
-		return matchTypes(lhs.valueType, rhs.valueType, context, NESTED)
+	if (expected.type === "Started" && actual.type === "Started") {
+		return matchTypes(expected.valueType, actual.valueType, context, NESTED)
 	}
 
-	if (lhs.type === "String" && rhs.type === "String") {
+	if (expected.type === "String" && actual.type === "String") {
 		return true
 	}
 
-	if (lhs.type === "Boolean" && rhs.type === "Boolean") {
+	if (expected.type === "Boolean" && actual.type === "Boolean") {
 		return true
 	}
 
-	if (lhs.type === "Integer" && rhs.type === "Integer") {
+	if (expected.type === "Integer" && actual.type === "Integer") {
 		return true
 	}
 
-	if (lhs.type === "Rational" && rhs.type === "Rational") {
+	if (expected.type === "Rational" && actual.type === "Rational") {
 		return true
 	}
 
-	if (lhs.type === "Algebraic" && rhs.type === "Algebraic") {
+	if (expected.type === "Algebraic" && actual.type === "Algebraic") {
 		return true
 	}
 
-	if (lhs.type === "Transcendental" && rhs.type === "Transcendental") {
+	if (
+		expected.type === "Transcendental" &&
+		actual.type === "Transcendental"
+	) {
 		return true
 	}
 
-	if (lhs.type === "Randomness" && rhs.type === "Randomness") {
+	if (expected.type === "Randomness" && actual.type === "Randomness") {
 		return true
 	}
 
-	if (lhs.type === "UnionType") {
-		let lhsMembers = orderUnionMembersForMatching(lhs.types, context)
+	if (expected.type === "Union") {
+		let lhsMembers = orderUnionMembersForMatching(expected.types, context)
 
-		if (rhs.type === "UnionType") {
+		if (actual.type === "Union") {
 			// Every actual member must be accepted by some expected member, trying whole
 			// members before decomposing a nested one. See "Unions" in DEVELOPMENT.md.
 			let matchedWholeMembers = true
 
-			for (let rhsType of rhs.types) {
+			for (let rhsType of actual.types) {
 				let foundMatch = false
 				// Each candidate starts from the bindings before it, not a failed one's.
 				let attempt = markBindings(context)
@@ -3335,8 +3352,8 @@ function matchTypes(
 					restoreBindings(context, attempt)
 				}
 
-				if (!foundMatch && rhsType.type === "UnionType") {
-					foundMatch = matchTypes(lhs, rhsType, context, depth)
+				if (!foundMatch && rhsType.type === "Union") {
+					foundMatch = matchTypes(expected, rhsType, context, depth)
 				}
 
 				if (!foundMatch) {
@@ -3352,7 +3369,7 @@ function matchTypes(
 			let attempt = markBindings(context)
 
 			for (let type of lhsMembers) {
-				if (matchTypes(type, rhs, context, depth)) {
+				if (matchTypes(type, actual, context, depth)) {
 					return true
 				}
 
@@ -3366,49 +3383,52 @@ function matchTypes(
 	// A Case matches only a Case of the same Choice identity and name, then by its
 	// payload members. `typeArguments` are display only. See "Cases, Records and
 	// Functions" in DEVELOPMENT.md.
-	if (lhs.type === "Case" && rhs.type === "Case") {
-		if (lhs.choice !== rhs.choice || lhs.name !== rhs.name) {
+	if (expected.type === "Case" && actual.type === "Case") {
+		if (
+			expected.choice !== actual.choice ||
+			expected.name !== actual.name
+		) {
 			return false
 		}
 
 		// One Case object matches itself at once, without bookkeeping.
-		if (lhs === rhs) {
+		if (expected === actual) {
 			return true
 		}
 
 		// A pair already being compared is assumed to hold. A counterexample differs at
 		// a finite member path, so the assumption is sound.
-		let inProgress = activeCasePairs.get(lhs)
+		let inProgress = activeCasePairs.get(expected)
 
-		if (inProgress?.has(rhs)) {
+		if (inProgress?.has(actual)) {
 			return true
 		}
 
 		if (inProgress === undefined) {
 			inProgress = new Set()
-			activeCasePairs.set(lhs, inProgress)
+			activeCasePairs.set(expected, inProgress)
 		}
 
-		inProgress.add(rhs)
+		inProgress.add(actual)
 
 		try {
 			// Cases sharing a tag share a declaration, so their member names agree, which
 			// this checks rather than trusts.
-			let lhsMemberNames = Object.keys(lhs.members)
+			let lhsMemberNames = Object.keys(expected.members)
 
-			if (lhsMemberNames.length !== Object.keys(rhs.members).length) {
+			if (lhsMemberNames.length !== Object.keys(actual.members).length) {
 				return false
 			}
 
 			for (let memberName of lhsMemberNames) {
-				if (rhs.members[memberName] === undefined) {
+				if (actual.members[memberName] === undefined) {
 					return false
 				}
 
 				if (
 					!matchTypes(
-						lhs.members[memberName],
-						rhs.members[memberName],
+						expected.members[memberName],
+						actual.members[memberName],
 						context,
 						NESTED,
 					)
@@ -3419,25 +3439,25 @@ function matchTypes(
 
 			return true
 		} finally {
-			inProgress.delete(rhs)
+			inProgress.delete(actual)
 
 			if (inProgress.size === 0) {
-				activeCasePairs.delete(lhs)
+				activeCasePairs.delete(expected)
 			}
 		}
 	}
 
-	if (lhs.type === "Record" && rhs.type === "Record") {
-		for (let memberName in lhs.members) {
+	if (expected.type === "Record" && actual.type === "Record") {
+		for (let memberName in expected.members) {
 			// `Object.hasOwn`, since a member may share a name with `Object.prototype`.
-			if (!Object.hasOwn(rhs.members, memberName)) {
+			if (!Object.hasOwn(actual.members, memberName)) {
 				return false
 			}
 
 			if (
 				!matchTypes(
-					lhs.members[memberName],
-					rhs.members[memberName],
+					expected.members[memberName],
+					actual.members[memberName],
 					context,
 					NESTED,
 				)
@@ -3453,28 +3473,33 @@ function matchTypes(
 	// matched by signature in both directions. A named Method holds its receiver as
 	// the first Parameter.
 	if (
-		(lhs.type === "Function" ||
-			lhs.type === "SimpleMethod" ||
-			lhs.type === "StaticMethod") &&
-		(rhs.type === "Function" ||
-			rhs.type === "SimpleMethod" ||
-			rhs.type === "StaticMethod")
+		(expected.type === "Function" ||
+			expected.type === "SimpleMethod" ||
+			expected.type === "StaticMethod") &&
+		(actual.type === "Function" ||
+			actual.type === "SimpleMethod" ||
+			actual.type === "StaticMethod")
 	) {
-		return signatureMatches(lhs, rhs, context)
+		return signatureMatches(expected, actual, context)
 	}
 
 	if (
-		(lhs.type === "OverloadedMethod" && rhs.type === "OverloadedMethod") ||
-		(lhs.type === "OverloadedStaticMethod" &&
-			rhs.type === "OverloadedStaticMethod")
+		(expected.type === "OverloadedMethod" &&
+			actual.type === "OverloadedMethod") ||
+		(expected.type === "OverloadedStaticMethod" &&
+			actual.type === "OverloadedStaticMethod")
 	) {
-		if (lhs.overloads.length !== rhs.overloads.length) {
+		if (expected.overloads.length !== actual.overloads.length) {
 			return false
 		}
 
-		for (let i = 0; i < lhs.overloads.length; i++) {
+		for (let i = 0; i < expected.overloads.length; i++) {
 			if (
-				!signatureMatches(lhs.overloads[i], rhs.overloads[i], context)
+				!signatureMatches(
+					expected.overloads[i],
+					actual.overloads[i],
+					context,
+				)
 			) {
 				return false
 			}

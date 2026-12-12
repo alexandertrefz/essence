@@ -130,7 +130,7 @@ export function declaredCases(
 		return declaredCases(type.aliasedType, name)
 	}
 
-	if (type.type !== "UnionType" || type.types.length === 0) {
+	if (type.type !== "Union" || type.types.length === 0) {
 		return null
 	}
 
@@ -219,7 +219,7 @@ export function isDeclaration(type: common.Type): boolean {
 	switch (type.type) {
 		case "GenericAlias":
 			return declaredNameOf(type) === type.name
-		case "UnionType":
+		case "Union":
 		case "Record":
 			return type.alias === undefined
 		default:
@@ -240,7 +240,7 @@ export function declaredNameOf(type: common.Type): string | null {
 		case "Refinement":
 			return type.name
 		case "Record":
-		case "UnionType":
+		case "Union":
 			return type.name ?? type.alias?.name ?? null
 		default:
 			return null
@@ -258,7 +258,7 @@ export function choiceCarried(type: common.Type): string | null {
 		return type.choice
 	}
 
-	if (type.type !== "UnionType") {
+	if (type.type !== "Union") {
 		return null
 	}
 
@@ -340,7 +340,7 @@ export function spellType(type: common.Type, spell: Spelling): string {
 	let described = (inner: common.Type) => spellType(inner, spell)
 
 	switch (type.type) {
-		case "UnionType":
+		case "Union":
 			if (type.name !== undefined) {
 				return written(spell, type.name, type)
 			}
@@ -918,7 +918,7 @@ function refusedSlotIn(
 	}
 
 	// Arm by arm and one-sidedly, since the whole Union refused the value.
-	if (expected.type === "UnionType") {
+	if (expected.type === "Union") {
 		for (let arm of expected.types) {
 			let found = refusedSlotIn(arm, null)
 
@@ -1019,7 +1019,7 @@ function spelledWithDecidedSlots(
 			}
 		}
 		// Each arm alone, as `refusedSlotIn` walks them.
-		case "UnionType":
+		case "Union":
 			return {
 				...type,
 				types: type.types.map((arm) =>
@@ -1141,7 +1141,7 @@ export function writtenValueHelps(answer: common.Type): Array<string> {
 			? "[]"
 			: answer.type === "Dictionary"
 				? "[=]"
-				: answer.type === "UnionType" &&
+				: answer.type === "Union" &&
 					  (answer.name === "Optional" ||
 							answer.alias?.name === "Optional")
 					? "#Empty"
@@ -1397,7 +1397,7 @@ function closestRecordShape(
 		type = type.base
 	}
 
-	if (type.type !== "UnionType") {
+	if (type.type !== "Union") {
 		return null
 	}
 
@@ -1649,7 +1649,7 @@ export function booleanQuestionFor(type: common.Type): string {
 	// An Optional arrives as its Union, named `Optional` directly or as the Alias of
 	// an applied `Optional<Integer>`.
 	if (
-		type.type === "UnionType" &&
+		type.type === "Union" &&
 		(type.name === "Optional" || type.alias?.name === "Optional")
 	) {
 		return "hasValue()"

@@ -1934,7 +1934,7 @@ function conformanceReachableNames(scope: enricher.Scope): Array<string> {
 // Generic Alias, or a lone Case.
 function casesOf(type: common.Type): Array<common.CaseType> {
 	let body = type.type === "GenericAlias" ? type.aliasedType : type
-	let members = body.type === "UnionType" ? flattenUnionMembers(body) : [body]
+	let members = body.type === "Union" ? flattenUnionMembers(body) : [body]
 
 	return members.filter((member) => member.type === "Case")
 }

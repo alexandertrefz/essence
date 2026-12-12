@@ -246,7 +246,7 @@ export function declaredCaseOf(
 		foreign === null ? null : foreignChoiceDeclaration(foreign, scope)
 	let body = declared?.type === "GenericAlias" ? declared.aliasedType : null
 	let declaredCase = (
-		body?.type === "UnionType" ? flattenUnionMembers(body) : []
+		body?.type === "Union" ? flattenUnionMembers(body) : []
 	).find(
 		(member): member is common.CaseType =>
 			member.type === "Case" &&
@@ -515,7 +515,7 @@ export function aliasWriting(
 
 			let bindings: GenericBindings = new Map()
 			let aliased = (
-				alias.aliasedType.type === "UnionType"
+				alias.aliasedType.type === "Union"
 					? flattenUnionMembers(alias.aliasedType)
 					: [alias.aliasedType]
 			).find(

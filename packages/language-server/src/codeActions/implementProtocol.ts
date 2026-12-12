@@ -387,7 +387,7 @@ function derives(protocol: common.ProtocolType, conformer: Conformer): boolean {
 // Equality derives for every Choice and has no builder to ask. A Union of
 // only Cases is what `choiceTypeOf` answers for.
 function isChoice(type: common.Type): boolean {
-	let cases = type.type === "UnionType" ? flattenUnionMembers(type) : [type]
+	let cases = type.type === "Union" ? flattenUnionMembers(type) : [type]
 
 	return cases.length > 0 && cases.every((member) => member.type === "Case")
 }

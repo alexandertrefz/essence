@@ -158,8 +158,7 @@ function targetsChoiceOf(
 	target: common.Type,
 	caseType: common.CaseType,
 ): boolean {
-	let arms =
-		target.type === "UnionType" ? flattenUnionMembers(target) : [target]
+	let arms = target.type === "Union" ? flattenUnionMembers(target) : [target]
 
 	return arms.every(
 		(arm) => arm.type === "Case" && arm.choice === caseType.choice,

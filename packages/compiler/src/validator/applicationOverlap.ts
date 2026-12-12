@@ -287,7 +287,7 @@ function typesAlong(
 		return null
 	}
 
-	let arms = held.type === "UnionType" ? flattenUnionMembers(held) : [held]
+	let arms = held.type === "Union" ? flattenUnionMembers(held) : [held]
 
 	if (rest.length === 0) {
 		return arms

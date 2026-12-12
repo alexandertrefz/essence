@@ -81,7 +81,7 @@ function phantomMismatch(
 	phantomTargetChecks.count += 1
 
 	let target = namespace.targetType
-	let members = target?.type === "UnionType" ? target.types : []
+	let members = target?.type === "Union" ? target.types : []
 	let positions = (carrier: common.CaseType) =>
 		phantomParameters(carrier, scope).map(([index]) => index)
 
@@ -115,7 +115,7 @@ function phantomMismatch(
 }
 
 function casesOf(type: common.Type): Array<common.CaseType> {
-	let members = type.type === "UnionType" ? flattenUnionMembers(type) : [type]
+	let members = type.type === "Union" ? flattenUnionMembers(type) : [type]
 
 	return members.filter(
 		(member): member is common.CaseType =>

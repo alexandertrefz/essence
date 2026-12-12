@@ -43,7 +43,7 @@ export function offeredCases(
 	aliasGenerics: Array<common.GenericDeclaration> | null,
 ): Array<common.CaseType> {
 	let arms =
-		expectedType.type === "UnionType"
+		expectedType.type === "Union"
 			? flattenUnionMembers(expectedType)
 			: [expectedType]
 

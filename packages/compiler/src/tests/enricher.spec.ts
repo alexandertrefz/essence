@@ -107,7 +107,7 @@ function lastConstantFunctionInvocation(
 // applied spelling.
 function optionalOf(itemType: common.Type): common.Type {
 	return {
-		type: "UnionType",
+		type: "Union",
 		alias: { name: "Optional", typeArguments: [itemType] },
 		types: [
 			{
@@ -2997,7 +2997,7 @@ describe("Enricher", () => {
 						})
 					}`),
 				).toEqual({
-					type: "UnionType",
+					type: "Union",
 					types: [{ type: "Integer" }, { type: "String" }],
 				})
 			})
@@ -3721,7 +3721,7 @@ describe("Enricher", () => {
 				// The applied spelling stays as the Union's display alias, which
 				// assignability ignores.
 				expect(constant.declaredType).toEqual({
-					type: "UnionType",
+					type: "Union",
 					alias: {
 						name: "Tagged",
 						typeArguments: [{ type: "Rational" }],
@@ -7169,7 +7169,7 @@ ${declared}
 				),
 			).toEqual(["Integer", "Rational", "Algebraic", "Transcendental"])
 			expect(invocation.type).toEqual({
-				type: "UnionType",
+				type: "Union",
 				types: [
 					{ type: "Integer" },
 					{ type: "Rational" },
@@ -7243,7 +7243,7 @@ ${declared}
 				),
 			).toEqual(["IntegerTag", "BooleanTag"])
 			expect(invocation.type).toEqual({
-				type: "UnionType",
+				type: "Union",
 				types: [{ type: "String" }, { type: "Integer" }],
 			})
 		})

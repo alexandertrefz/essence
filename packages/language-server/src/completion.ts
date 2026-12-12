@@ -1168,7 +1168,7 @@ function caseCompletions(
 	let { expected, choices } = analyseCaseProbe(enrichedProgram)
 
 	let expectedCases =
-		expected !== null && expected.type === "UnionType"
+		expected !== null && expected.type === "Union"
 			? flattenUnionMembers(expected).filter(
 					(member): member is common.CaseType =>
 						member.type === "Case",
