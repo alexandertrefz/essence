@@ -1,7 +1,7 @@
 import type { common } from "@essence-lang/interfaces"
 
+import { forEachHeldRecord } from "../helpers/nodes"
 import { forEachTypedChild, type TypedNode } from "../visitor/index"
-import { forEachHeldRecord } from "./nodes"
 
 // A Namespace a provided body's emission names without the body writing
 // the name: a Method of it called, or a witness built from its conformance.

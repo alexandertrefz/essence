@@ -29,7 +29,6 @@ import {
 	withArticle,
 } from "../helpers/describe"
 import { conformanceParameterName } from "../helpers/names"
-import { methodsRead } from "../helpers/providedReads"
 import {
 	applyGenericBindings,
 	type GenericBindings,
@@ -60,6 +59,7 @@ import { getAllNamespacesInScope } from "./namespacesInScope"
 import { narrowedBodyReport, narrowedMethodReport } from "./narrowedMethods"
 import { conformingBindings } from "./otherApplications"
 import { conformanceProvidersIn } from "./providedBodies"
+import { methodsRead } from "./providedReads"
 import {
 	allProtocolsInScope,
 	choiceTypeArgumentsOf,

@@ -21,7 +21,6 @@ import {
 	admittedTypeOf,
 	refinementInside,
 } from "../helpers/predicateEval"
-import { pairedByPlace } from "../helpers/readerPairing"
 import { isWrittenLiteral } from "../helpers/undeclaredMembers"
 import {
 	applyGenericBindings,
@@ -125,6 +124,7 @@ import {
 	compilesWithoutPick,
 	reportPickedRequirement,
 } from "./protocolPicks"
+import { pairedByPlace } from "./readerPairing"
 import { pinnedForReceiver } from "./receiverPins"
 import {
 	holdsOnlyHoles,

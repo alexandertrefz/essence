@@ -1,7 +1,7 @@
 import type { common, enricher, parser } from "@essence-lang/interfaces"
 
 import { primary, reportError, secondary } from "../diagnostics/index"
-import { oneBoundOnly } from "../helpers/bounds"
+import { oneBoundOnly } from "./bounds"
 
 // A Function's own Type Parameter that neither `infer` nor a default decides.
 // A call writes no Type Arguments, so nothing at one can bind it. A name the

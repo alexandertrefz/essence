@@ -1,7 +1,6 @@
 import type { common, enricher, parser } from "@essence-lang/interfaces"
 
 import { collectDiagnostics, primary, reportError } from "../diagnostics/index"
-import { oneBoundOnly } from "../helpers/bounds"
 import {
 	computeConformanceMethodMap,
 	enumerableProtocolName,
@@ -30,6 +29,7 @@ import {
 	isReportedValue,
 	typeMentionsGeneric,
 } from "../types/walks"
+import { oneBoundOnly } from "./bounds"
 import {
 	bodyProtocolCheck,
 	ConformanceCandidate,

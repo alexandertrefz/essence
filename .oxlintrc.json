@@ -125,7 +125,7 @@
 			}
 		},
 		{
-			"files": ["packages/compiler/src/helpers/providedReads.ts"],
+			"files": ["packages/compiler/src/enricher/providedReads.ts"],
 			"rules": {
 				"max-lines-per-function": [
 					"error",

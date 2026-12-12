@@ -41,8 +41,6 @@ import {
 	fitsWritten,
 	reducedRationalSpelling,
 } from "../helpers/predicateEval"
-import { typedBodyNamespaceReaches } from "../helpers/providedReach"
-import { readsEveryEntry, typedBodyReads } from "../helpers/providedReads"
 import { undeclaredMembers } from "../helpers/undeclaredMembers"
 import { signaturesOf } from "../printType"
 import {
@@ -135,6 +133,8 @@ import {
 import { isOneShapeMatch } from "./patternMembers"
 import { contextualFunctionTypes, discardingRecordings } from "./probes"
 import { type InvokingCall, providedNamespaceMember } from "./providedBodies"
+import { typedBodyNamespaceReaches } from "./providedReach"
+import { readsEveryEntry, typedBodyReads } from "./providedReads"
 import { recordWrittenConstant, refuseReassignment } from "./reassignment"
 import {
 	insideRefusedCall,

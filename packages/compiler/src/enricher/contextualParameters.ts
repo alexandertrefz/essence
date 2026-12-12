@@ -11,7 +11,6 @@ import {
 import { countOf, describeType, withArticle } from "../helpers/describe"
 import { eraseRefinements } from "../helpers/eraseRefinements"
 import { parameterInternalName } from "../helpers/names"
-import { pairedByPlace } from "../helpers/readerPairing"
 import {
 	applyGenericBindings,
 	type GenericBindings,
@@ -32,6 +31,7 @@ import {
 	parameterDocumentation,
 	reportDocumentationParameters,
 } from "./parameterDocumentation"
+import { pairedByPlace } from "./readerPairing"
 import { insideRefusedCall, underRefusedCall } from "./refusedCalls"
 import { resolveDeclaredType, scopeWithGenerics } from "./resolvers"
 import { inferReturnTypeFromBody } from "./returnInference"

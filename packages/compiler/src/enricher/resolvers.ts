@@ -30,10 +30,7 @@ import {
 import { compoundAssignmentHelps, foreignOperatorIn } from "../helpers/foreign"
 import { conformanceParameterName } from "../helpers/names"
 import { admittedPartialType } from "../helpers/predicateEval"
-import type { NamespaceReach } from "../helpers/providedReach"
-import { providedBodyReads } from "../helpers/providedReads"
 import { closestMatch } from "../helpers/suggest"
-import { updateRefusal } from "../helpers/writtenPartials"
 import {
 	applyGenericBindings,
 	buildUnion,
@@ -74,6 +71,8 @@ import {
 	parameterDocumentation,
 } from "./parameterDocumentation"
 import { providedMethodNamespacesNamed } from "./protocolPicks"
+import type { NamespaceReach } from "./providedReach"
+import { providedBodyReads } from "./providedReads"
 import {
 	childScope,
 	declarationWasAbandoned,
@@ -100,6 +99,7 @@ import {
 	reportForeignName,
 	reportOperatorNotSupported,
 } from "./unknownNames"
+import { updateRefusal } from "./writtenPartials"
 
 // Type resolution: written Types, declarations, the Types of Combinations,
 // Lookups and Literals from their enriched children, conformance solving, and

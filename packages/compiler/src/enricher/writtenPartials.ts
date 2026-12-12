@@ -1,12 +1,16 @@
 import type { common } from "@essence-lang/interfaces"
 
+import {
+	type RecordMismatchEvidence,
+	recordMismatchEvidence,
+} from "../helpers/describe"
+import { undeclaredMembers } from "../helpers/undeclaredMembers"
 import { isPartialOf } from "../types/algebra"
-import { type RecordMismatchEvidence, recordMismatchEvidence } from "./describe"
-import { undeclaredMembers } from "./undeclaredMembers"
 
 // What refuses an update's right-hand side, or null where it is a partial of
 // what it updates. No Literal written inside it may name a member its Type
-// does not declare. See "Undeclared members" in DEVELOPMENT.md.
+// does not declare.
+// See "Undeclared members" in packages/compiler/src/helpers/DEVELOPMENT.md.
 export function updateRefusal(
 	whole: common.RecordType,
 	part: common.RecordType,
