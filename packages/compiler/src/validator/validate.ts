@@ -73,7 +73,6 @@ import {
 } from "./payloadRecords"
 import { argumentEvidence, refinementEvidence } from "./refinementEvidence"
 import {
-	resetRefusedValues,
 	rememberRefusedValue,
 	validateNoBoundFunctionValue,
 } from "./refusedValues"
@@ -132,7 +131,6 @@ export const validate = (
 	options: ValidateOptions = {},
 ): Array<common.Diagnostic> => {
 	run = freshRun(program, options)
-	resetRefusedValues(program.imports)
 
 	let { diagnostics } = collectDiagnostics(() => {
 		for (let [index, node] of program.implementation.nodes.entries()) {
@@ -469,7 +467,7 @@ function reportDiscardedWork(node: common.typed.ExpressionNode): void {
 // value can not be.
 function validateValue(node: common.typed.ExpressionNode): void {
 	validateExpression(node)
-	validateNoBoundFunctionValue(node)
+	validateNoBoundFunctionValue(node, run.refusedValues)
 }
 
 // Whether the invariant rails stand down. See "Compiler invariant rails" in
@@ -908,7 +906,11 @@ function validateFunctionDefinition(
 		let name = parameter.internalName
 
 		if (name !== null) {
-			rememberRefusedValue(name.content, parameter.type)
+			rememberRefusedValue(
+				run.refusedValues,
+				name.content,
+				parameter.type,
+			)
 		}
 	}
 
@@ -2140,7 +2142,7 @@ function validateConstantDeclarationStatement(
 	}
 
 	validateValue(node.value)
-	rememberRefusedValue(node.name.content, node.value.type)
+	rememberRefusedValue(run.refusedValues, node.name.content, node.value.type)
 
 	return node
 }
@@ -2160,7 +2162,7 @@ function validateVariableDeclarationStatement(
 	}
 
 	validateValue(node.value)
-	rememberRefusedValue(node.name.content, node.value.type)
+	rememberRefusedValue(run.refusedValues, node.name.content, node.value.type)
 
 	return node
 }
@@ -2459,7 +2461,11 @@ function validateNamespaceDefinitionStatement(
 
 		try {
 			validateValue(property.value)
-			rememberRefusedValue(qualifiedName, property.value.type)
+			rememberRefusedValue(
+				run.refusedValues,
+				qualifiedName,
+				property.value.type,
+			)
 		} finally {
 			run.initialisingProperty = null
 		}

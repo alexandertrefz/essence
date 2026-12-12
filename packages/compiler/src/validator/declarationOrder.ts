@@ -9,7 +9,6 @@ import {
 	type Units,
 } from "./reachUnits"
 import { statementRunsNothing } from "./runsNothing"
-import { forgetRefusedUses, refuseUse } from "./untypedReads"
 
 // Each top-level Namespace's index in the Statement list and its name's
 // Position. See "Use before declaration" in DEVELOPMENT.md.
@@ -40,6 +39,9 @@ export type DeclarationOrder = {
 	last: number
 	reported: Set<string>
 	run: Simulation | null
+	// The uses the order check refused, by the Position of the Namespace's
+	// name. Such a read is that Diagnostic's to report, not `untypedReads.ts`'s.
+	refusedUses: Set<common.Position>
 }
 
 // How much the walk over what runs did, for a spec that holds it linear.
@@ -139,7 +141,6 @@ export function collectDeclarationOrder(
 	)
 
 	reachWork.visits = 0
-	forgetRefusedUses()
 
 	return {
 		program,
@@ -152,6 +153,7 @@ export function collectDeclarationOrder(
 		last: cycleMates.size > 0 ? Number.POSITIVE_INFINITY : last,
 		reported: new Set(),
 		run: null,
+		refusedUses: new Set(),
 	}
 }
 
@@ -620,7 +622,7 @@ function reportFrom(
 					dependency.kind === "cycle") &&
 				availableFrom(dependency, order) >= moment
 			) {
-				refuseUse(dependency.position)
+				order.refusedUses.add(dependency.position)
 			}
 
 			// A Constant or a Property the Statement reads itself is the

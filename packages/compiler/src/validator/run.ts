@@ -9,6 +9,7 @@ import {
 	collectDeclarationOrder,
 	type DeclarationOrder,
 } from "./declarationOrder"
+import { importedRefusedValues, type RefusedValues } from "./refusedValues"
 import type { ValidateOptions } from "./validate"
 
 // What one validation keeps while it walks a Program. `validate` starts a
@@ -41,6 +42,9 @@ export type ValidationRun = {
 		namespaceName: string
 		unbound: Map<string, common.Position>
 	} | null
+	// The values holding a Function refused as a value, by name. See "Holes"
+	// in DEVELOPMENT.md.
+	refusedValues: RefusedValues
 	// The lines the parser abandoned text on. See "After a parse recovery" in
 	// DEVELOPMENT.md.
 	abandonedLines: ReadonlySet<number>
@@ -71,6 +75,7 @@ export function freshRun(
 		declarationOrder: collectDeclarationOrder(program),
 		executingTopLevelIndex: null,
 		initialisingProperty: null,
+		refusedValues: importedRefusedValues(program?.imports ?? null),
 		abandonedLines: new Set(options.recovery?.lines ?? []),
 		abandonedHeadLines: new Set(options.recovery?.headLines ?? []),
 		topLevelStatementFloor: 0,

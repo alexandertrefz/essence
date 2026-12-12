@@ -10,18 +10,6 @@ import {
 import { forEachTypedChild, type TypedNode } from "../visitor/index"
 import type { DeclarationOrder } from "./declarationOrder"
 
-// The uses the order check refused, by the Position of the Namespace's name.
-// Such a read is that Diagnostic's to report.
-let refused = new Set<common.Position>()
-
-export function forgetRefusedUses(): void {
-	refused = new Set()
-}
-
-export function refuseUse(position: common.Position): void {
-	refused.add(position)
-}
-
 type FailedRead = { position: common.Position; cause: UntypedReadCause }
 
 // The reads of static Properties the enricher could not type, once the order
@@ -37,7 +25,7 @@ export function reportUntypedReads(order: DeclarationOrder): void {
 
 	let reads = new Map<UntypedProperty, Array<FailedRead>>()
 	let visit = (node: TypedNode): void => {
-		let read = failedRead(node)
+		let read = failedRead(node, order.refusedUses)
 
 		if (read !== null) {
 			reads.set(read.property, [
@@ -60,6 +48,7 @@ export function reportUntypedReads(order: DeclarationOrder): void {
 // left out, and so is a read of a value with a mistake where it is written.
 function failedRead(
 	node: TypedNode,
+	refused: ReadonlySet<common.Position>,
 ): { property: UntypedProperty; read: FailedRead } | null {
 	if (
 		node.nodeType !== "Lookup" ||

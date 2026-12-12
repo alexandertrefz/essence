@@ -5,13 +5,14 @@ not rule out, and reports Diagnostics only. Where it runs in the pipeline is in 
 
 ## Module state
 
-The validator keeps its walk state in module variables, such as `witnessScopes`, `waitingBodies` and
-`abandonedLines`, as the Diagnostic collection does. The alternative is threading each through every `validate…`
-function, and only one Program is validated at a time. `validate` resets them on entry, except `waitingBodies`, so
-no Program is checked against state another Program left. That includes the map in `refusedValues.ts`, through
-`resetRefusedValues`, and the set in `untypedReads.ts`, which `collectDeclarationOrder` clears. The stacks
-`waitingBodies`, `witnessScopes` and `writtenBounds` are pushed and popped in a `finally`, so a throw mid-walk can
-not leave them wrong.
+One validation's state is a `ValidationRun` (`run.ts`): the stacks of enclosing bodies, the declaration order, the
+values holding a Function refused as a value, the parser's abandoned lines and how a report spells a name. The
+alternative is threading each through every `validate…` function, and only one Program is validated at a time.
+`validate` replaces the run with a fresh one on entry, so no Program is checked against state another Program left,
+and a field added to the run can not be left out of a reset. The stacks `waitingBodies`, `witnessScopes` and
+`writtenBounds` are pushed and popped in a `finally`, so a throw mid-walk can not leave them wrong.
+
+The order check's refused uses travel on the `DeclarationOrder` it fills, which `untypedReads.ts` reads.
 
 `validate` walks the implementation's top-level Statements, then the tests section's when the compile asked for
 tests. A throw while validating one Statement is reported as `internal-error` at that Statement, and the walk goes
