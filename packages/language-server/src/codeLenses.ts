@@ -1,10 +1,10 @@
 import {
 	nameTemplate,
 	testIdentityKey,
-} from "@essence-lang/compiler/enricher/tests"
+} from "@essence-lang/compiler/testing/identity"
 import type { common, parser } from "@essence-lang/interfaces"
 
-// Identities are spelled by the Enricher's own functions, so the lenses and
+// Identities are spelled by the Compiler's own functions, so the lenses and
 // the run never disagree about one.
 function identityKey(
 	modulePath: string,

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test"
 
 import { parseDocument } from "@essence-lang/compiler/documents"
-import { testIdentityKey } from "@essence-lang/compiler/enricher/tests"
+import { testIdentityKey } from "@essence-lang/compiler/testing/identity"
 
 import { findTestLenses } from "../codeLenses"
 import { findValueHints } from "../testHints"

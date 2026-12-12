@@ -6,15 +6,12 @@ import type { common } from "@essence-lang/interfaces"
 
 import { containsErrors } from "../diagnostics/index"
 import { enrich } from "../enricher/index"
-import {
-	expectNotBooleanHelps,
-	relativeIdentityKey,
-	testIdentityKey,
-} from "../enricher/tests"
+import { expectNotBooleanHelps } from "../enricher/tests"
 import { optimise } from "../optimiser/index"
 import { parseWithDiagnostics } from "../parser/index"
 import { rewrite } from "../rewriter/index"
 import { simplify } from "../simplifier/index"
+import { relativeIdentityKey, testIdentityKey } from "../testing/identity"
 import { validate } from "../validator/index"
 import { compiles } from "./followedHelps"
 

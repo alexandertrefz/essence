@@ -1,6 +1,5 @@
 import type { common } from "@essence-lang/interfaces"
 
-import { relativeIdentityKey, testIdentityKey } from "../enricher/tests"
 import {
 	openArgumentHoles,
 	recordDefaultMembers,
@@ -11,6 +10,7 @@ import { samePosition } from "../helpers/positions"
 import { bodyDefinitelyReturns } from "../helpers/returns"
 import { runsNothing } from "../helpers/runsNothing"
 import { isMergedLevel } from "../helpers/types"
+import { relativeIdentityKey, testIdentityKey } from "../testing/identity"
 import { valueCommentLines } from "../valueComments"
 
 // `source` is the Module's text, read only by a test compile. Its span table

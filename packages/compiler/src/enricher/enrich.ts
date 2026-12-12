@@ -18,6 +18,7 @@ import {
 	openPendingRefinementCopies,
 	pendingRefinementCopiesOf,
 } from "../helpers/types"
+import { nameTemplate } from "../testing/identity"
 import { VALUE_COMMENT, valueCommentLines } from "../valueComments"
 import { forEachTypedChild, type TypedNode } from "../visitor/index"
 import { collectAnnotations } from "./annotations"
@@ -60,7 +61,6 @@ import {
 import { hoistStalls } from "./staticProperties"
 import {
 	mergedModifiers,
-	nameTemplate,
 	noModifiers,
 	refuseDuplicateNames,
 	refuseReservedSuite,

@@ -24,6 +24,7 @@
 		"./visitor": "./src/visitor/index.ts",
 		"./simplifier": "./src/simplifier/index.ts",
 		"./testing": "./src/testing/index.ts",
+		"./testing/identity": "./src/testing/identity.ts",
 		"./optimiser": "./src/optimiser/index.ts",
 		"./optimiser/coverage": "./src/optimiser/passes/instrumentCoverage.ts",
 		"./rewriter": "./src/rewriter/index.ts",

@@ -16,7 +16,6 @@ import type {
 	TestEvent,
 } from "@essence-lang/runtime/Testing"
 
-import { relativeIdentityKey, testIdentityKey } from "../enricher/tests"
 import {
 	collectCorpusChanges,
 	CORPUS_LIMIT,
@@ -26,6 +25,7 @@ import {
 	readCorpus,
 	writeCorpus,
 } from "../testing/corpus"
+import { relativeIdentityKey, testIdentityKey } from "../testing/identity"
 
 // The companion file a property test's failing values live in: its format,
 // what a run's changes do to it, and how a hand-edited file reads. What a run
