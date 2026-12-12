@@ -1,10 +1,12 @@
-import { patternBindings } from "@essence-lang/compiler/helpers"
+import {
+	patternBindings,
+	printSignatureSummary,
+	withProtocolSpellings,
+} from "@essence-lang/compiler/helpers"
 import {
 	printCaseWithPayload,
-	printSignatureSummary,
 	printType,
 	signaturesOf,
-	withProtocolSpellings,
 } from "@essence-lang/compiler/printType"
 import {
 	forEachParserChild,

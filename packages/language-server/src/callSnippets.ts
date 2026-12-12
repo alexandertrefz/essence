@@ -1,5 +1,8 @@
-import { lastRequiredParameterIndex } from "@essence-lang/compiler/helpers"
-import { printSignature, signaturesOf } from "@essence-lang/compiler/printType"
+import {
+	lastRequiredParameterIndex,
+	printSignature,
+} from "@essence-lang/compiler/helpers"
+import { signaturesOf } from "@essence-lang/compiler/printType"
 import type { common } from "@essence-lang/interfaces"
 
 // Accepting a callable writes the call as Essence spells it. A labelled

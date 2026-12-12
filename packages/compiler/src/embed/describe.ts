@@ -1,13 +1,13 @@
 import type { common } from "@essence-lang/interfaces"
 
-import { displayChoiceName } from "../helpers/describe"
+import { displayChoiceName, printSignature } from "../helpers/describe"
 import { overloadName } from "../helpers/names"
 import {
 	withoutRecordNames,
 	withoutRecordNamesInSignature,
 } from "../helpers/types"
 import type { ExportSurface } from "../modules/link"
-import { printSignature, printType } from "../printType"
+import { printType } from "../printType"
 import {
 	type EmitTarget,
 	emittedIdentity,

@@ -2,12 +2,11 @@ import { describe, expect, it } from "bun:test"
 
 import type { common } from "@essence-lang/interfaces"
 
+import { describeSignature, printSignatureSummary } from "../helpers/describe"
 import {
 	caseHeader,
-	describeSignature,
 	printCaseWithPayload,
 	printRecordWithMembers,
-	printSignatureSummary,
 	printType,
 	signaturesOf,
 } from "../printType"

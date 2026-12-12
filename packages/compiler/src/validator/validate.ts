@@ -15,7 +15,7 @@ import {
 	countOf,
 	describeDispatchCase,
 	describeParameter,
-	describeSignature,
+	describeArity,
 	describeType,
 	displayProtocolName,
 	recordMismatchEvidence,
@@ -599,7 +599,7 @@ function checkCommittedOverload(
 
 	if (matched.type !== "Match") {
 		throw new Error(
-			`${describeCallee()} was committed to the overload that ${describeSignature(overload.parameterTypes)}, which does not accept the Arguments it passes. This is a bug in the Compiler.`,
+			`${describeCallee()} was committed to the overload that ${describeArity(overload.parameterTypes)}, which does not accept the Arguments it passes. This is a bug in the Compiler.`,
 		)
 	}
 
@@ -610,7 +610,7 @@ function checkCommittedOverload(
 		node.omittedParameterIndices.join()
 	) {
 		throw new Error(
-			`${describeCallee()} was committed to the overload that ${describeSignature(overload.parameterTypes)}, leaving out different Parameters than a re-match of its Arguments does. This is a bug in the Compiler.`,
+			`${describeCallee()} was committed to the overload that ${describeArity(overload.parameterTypes)}, leaving out different Parameters than a re-match of its Arguments does. This is a bug in the Compiler.`,
 		)
 	}
 }
@@ -2863,7 +2863,7 @@ function reportArityMismatch(
 		labels: [
 			primary(position, `passes ${countOf(argumentCount, "Argument")}`),
 		],
-		notes: [`The signature ${describeSignature(parameterTypes)}.`],
+		notes: [`The signature ${describeArity(parameterTypes)}.`],
 	})
 }
 
@@ -2888,7 +2888,7 @@ function reportArgumentLabelMismatch(
 		{
 			code: "argument-label-mismatch",
 			labels: [primary(argumentNode.value.position, carried)],
-			notes: [`The signature ${describeSignature(parameterTypes)}.`],
+			notes: [`The signature ${describeArity(parameterTypes)}.`],
 			helps: [
 				parameter.name === null
 					? "Pass the value with no label."

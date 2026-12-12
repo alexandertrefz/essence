@@ -13,6 +13,7 @@ import {
 	enumerableMethodName,
 	enumerableProtocolName,
 	printableProtocolName,
+	spellProtocol,
 } from "@essence-lang/compiler/helpers"
 import {
 	applyGenericBindings,
@@ -24,7 +25,6 @@ import {
 	type PhantomPositions,
 	providedMethodProtocol,
 } from "@essence-lang/compiler/helpers"
-import { spellProtocol } from "@essence-lang/compiler/printType"
 import type { common } from "@essence-lang/interfaces"
 
 import type { DocumentAnalysis } from "./analyse"

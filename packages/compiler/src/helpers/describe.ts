@@ -150,24 +150,6 @@ export function declaredCases(
 	return cases
 }
 
-// The Type Arguments a hover spells an applied refinement with, or null where
-// the bare name says everything. Arguments that are all Type Parameters only
-// echo the header, as in `caseHeader`. `describeType` always spells them.
-export function displayedRefinementArguments(
-	type: common.RefinementType,
-): Array<common.Type> | null {
-	if (
-		type.typeArguments === undefined ||
-		type.typeArguments.every(
-			(typeArgument) => typeArgument.type === "GenericUse",
-		)
-	) {
-		return null
-	}
-
-	return type.typeArguments
-}
-
 // The name the reading file writes a declaration under, given its declared
 // name and a Type carrying it. Null where the file binds it under no name. See
 // "Spelling a name for the reader" in DEVELOPMENT.md.
@@ -323,7 +305,7 @@ export function programSpelling(
 }
 
 // A Type on one line, as a Diagnostic names it: the spelling a reader knows
-// from their source. `printType` is the hover's form.
+// from their source.
 export function describeType(type: common.Type): string {
 	return spellType(type, declaredSpelling)
 }
@@ -335,11 +317,23 @@ function isReceiverConjunction(type: common.RefinementType): boolean {
 	return type.receiverConjunction === true
 }
 
-// `describeType`, with every declared name as `spell` writes it.
-export function spellType(type: common.Type, spell: Spelling): string {
-	let described = (inner: common.Type) => spellType(inner, spell)
+// Who a printed Type is for. A Diagnostic names it as the reader wrote it. An
+// editor feature (`printType`) prints what an edit can write back, and keeps
+// the signatures and Namespace names a hover shows.
+export type TypeForm = "diagnostic" | "editor"
+
+// The one Type printer, with every declared name as `spell` writes it.
+export function spellType(
+	type: common.Type,
+	spell: Spelling,
+	form: TypeForm = "diagnostic",
+): string {
+	let described = (inner: common.Type) => spellType(inner, spell, form)
+	let editor = form === "editor"
 
 	switch (type.type) {
+		// A Choice prints as its name, and an applied Generic Alias as
+		// applied, such as `Optional<Integer>`.
 		case "Union":
 			if (type.name !== undefined) {
 				return written(spell, type.name, type)
@@ -353,25 +347,30 @@ export function spellType(type: common.Type, spell: Spelling): string {
 
 			return type.types.map(described).join(" | ")
 		case "Case":
-			return `${spellCaseChoice(type, spell)}#${type.name}`
-		// A refinement is named, not spelled out, and an applied one with all
-		// its Arguments, even Type Parameters. A bare `NonEmptyList` is not a
-		// Type a reader can write. No reader declared a written receiver's
-		// conjunction, so it is named by the base the reader wrote.
-		case "Refinement":
-			if (isReceiverConjunction(type)) {
+			return `${spellCaseChoice(type, spell, form)}#${type.name}`
+		// A refinement is named, not spelled out. A Diagnostic applies it with
+		// all its Arguments, even Type Parameters, since a bare `NonEmptyList`
+		// is not a Type a reader can write. No reader declared a written
+		// receiver's conjunction, so a Diagnostic names it by the base the
+		// reader wrote.
+		case "Refinement": {
+			if (!editor && isReceiverConjunction(type)) {
 				return described(type.base)
 			}
 
-			return type.typeArguments === undefined
+			let typeArguments = shownTypeArguments(type.typeArguments, form)
+
+			return typeArguments === null
 				? written(spell, type.name, type)
-				: `${written(spell, type.name, type)}<${type.typeArguments
+				: `${written(spell, type.name, type)}<${typeArguments
 						.map(described)
 						.join(", ")}>`
+		}
 		case "List":
 			return `List<${described(type.itemType)}>`
 		case "GenericList":
 			return "List"
+		// An unapplied `Future` prints as `Future<Unknown>`.
 		case "Future":
 			return `Future<${described(type.valueType)}>`
 		case "Started":
@@ -397,29 +396,184 @@ export function spellType(type: common.Type, spell: Spelling): string {
 					.join(", ")}>`
 			}
 
-			return spellRecordShape(type, spell)
+			return spellRecordShape(type, spell, form)
+		// An editor prints a declaration's signature, which a Type annotation
+		// does not accept. `isSpellableType` refuses every Function, so no edit
+		// writes one back.
 		case "Function":
 		case "SimpleMethod":
 		case "StaticMethod":
-			return spellFunctionSignature(type, spell)
+			return editor
+				? printSignature(type, "", { marksOmittable: false })
+				: spellFunctionSignature(type, spell)
 		// An Overload set has no one signature. A Diagnostic that holds one
 		// names the Overloads in notes of their own.
 		case "OverloadedMethod":
 		case "OverloadedStaticMethod":
-			return "Function"
+			return editor
+				? printSignatureSummary(type.overloads, "", {
+						marksOmittable: false,
+					})
+				: "Function"
 		case "Namespace":
-			return `Namespace '${type.name}'`
+			return editor ? type.name : `Namespace '${type.name}'`
+		// The written name, never a freshened one. See `displayGenericName`.
 		case "GenericUse":
 		case "GenericAlias":
 			return displayGenericName(type.name)
 		// The poison Type marks a slot already reported or never bound, and a
-		// Program declares no `Error`, so it prints as an ellipsis. `printType`
-		// keeps the tag, which specs read as evidence of poisoning.
+		// Program declares no `Error`, so a Diagnostic prints an ellipsis. The
+		// editor form keeps the tag, which specs read as evidence of poisoning.
 		case "Error":
-			return "…"
+			return editor ? "Error" : "…"
 		default:
 			return type.type
 	}
+}
+
+// The Type Arguments an applied Choice or refinement is printed with, or null
+// where the bare name says everything. In the editor form, Arguments that are
+// all Type Parameters only echo the header.
+function shownTypeArguments(
+	typeArguments: Array<common.Type> | undefined,
+	form: TypeForm,
+): Array<common.Type> | null {
+	if (typeArguments === undefined) {
+		return null
+	}
+
+	return form === "editor" &&
+		typeArguments.every(
+			(typeArgument) => typeArgument.type === "GenericUse",
+		)
+		? null
+		: typeArguments
+}
+
+// How a printed bound names a Protocol, by identity. A language server request
+// sets it for its document; everything else prints the declared name.
+let protocolSpeller: (identity: string) => string = displayProtocolName
+
+export function withProtocolSpellings<Value>(
+	spell: (identity: string) => string,
+	run: () => Value,
+): Value {
+	let outer = protocolSpeller
+
+	protocolSpeller = spell
+
+	try {
+		return run()
+	} finally {
+		protocolSpeller = outer
+	}
+}
+
+export function spellProtocol(identity: string): string {
+	return protocolSpeller(identity)
+}
+
+// The first signature, counting the other Overloads, for where one line is
+// all there is.
+export function printSignatureSummary(
+	signatures: Array<common.BaseFunction>,
+	name: string = "",
+	printing: SignaturePrinting = {},
+): string {
+	let [first, ...rest] = signatures
+
+	if (first === undefined) {
+		return `${name}()`
+	}
+
+	if (rest.length === 0) {
+		return printSignature(first, name, printing)
+	}
+
+	return `${printSignature(first, name, printing)} (+${rest.length} overload${
+		rest.length === 1 ? "" : "s"
+	})`
+}
+
+// Whether a Parameter with a default is marked `?`. Off where the text may be
+// written back as source.
+type SignaturePrinting = { marksOmittable?: boolean }
+
+export function printSignature(
+	functionType: common.BaseFunction,
+	name: string = "",
+	printing: SignaturePrinting = {},
+): string {
+	return describeSignature(functionType, name, printing).label
+}
+
+// Offsets into a signature's label, in UTF-16 code units. Signature Help
+// highlights by range, since two Parameters can print alike.
+export type ParameterRange = [number, number]
+
+type SignatureDescription = {
+	label: string
+	parameters: Array<ParameterRange>
+}
+
+export function describeSignature(
+	functionType: common.BaseFunction,
+	name: string = "",
+	printing: SignaturePrinting = {},
+): SignatureDescription {
+	// A provided Method is generic over `Self`, which nobody writes and the
+	// receiver binds, so it is never shown.
+	let declaredGenerics = functionType.generics.filter(
+		(generic) => generic.name !== "Self",
+	)
+	let generics =
+		declaredGenerics.length === 0
+			? ""
+			: `<${declaredGenerics
+					.map((generic) =>
+						// A bound prints as written, `ItemType is Comparable`.
+						generic.constraint == null
+							? generic.name
+							: `${generic.name} is ${spellProtocol(generic.constraint)}`,
+					)
+					.join(", ")}>`
+
+	let label = `${name}${generics}(`
+	let parameters: Array<ParameterRange> = []
+
+	for (let [index, parameter] of functionType.parameterTypes.entries()) {
+		if (index > 0) {
+			label += ", "
+		}
+
+		let text = printParameter(parameter, printing)
+
+		parameters.push([label.length, label.length + text.length])
+		label += text
+	}
+
+	label += `) -> ${editorType(functionType.returnType)}`
+
+	return { label, parameters }
+}
+
+function editorType(type: common.Type): string {
+	return spellType(type, declaredSpelling, "editor")
+}
+
+// A Parameter with a default reads `at?: Side`, since a Type carries no
+// Expression to print. The `?` sits inside the Parameter's range, so Signature
+// Help highlights it too.
+function printParameter(
+	parameter: common.BaseFunction["parameterTypes"][number],
+	printing: SignaturePrinting,
+): string {
+	let optional =
+		parameter.hasDefault && printing.marksOmittable !== false ? "?" : ""
+
+	return parameter.name === null
+		? `_${optional} ${editorType(parameter.type)}`
+		: `${parameter.name}${optional}: ${editorType(parameter.type)}`
 }
 
 // What a report calls a Type that no Type Annotation can spell and nothing
@@ -569,13 +723,15 @@ export function describeCaseChoice(type: common.CaseType): string {
 export function spellCaseChoice(
 	type: common.CaseType,
 	spell: Spelling,
+	form: TypeForm = "diagnostic",
 ): string {
 	let choiceName = spellChoiceName(type, spell)
+	let typeArguments = shownTypeArguments(type.typeArguments, form)
 
-	return type.typeArguments === undefined
+	return typeArguments === null
 		? choiceName
-		: `${choiceName}<${type.typeArguments
-				.map((typeArgument) => spellType(typeArgument, spell))
+		: `${choiceName}<${typeArguments
+				.map((typeArgument) => spellType(typeArgument, spell, form))
 				.join(", ")}>`
 }
 
@@ -713,10 +869,14 @@ export function describeRecordShape(type: common.RecordType): string {
 	return spellRecordShape(type, declaredSpelling)
 }
 
-function spellRecordShape(type: common.RecordType, spell: Spelling): string {
+export function spellRecordShape(
+	type: common.RecordType,
+	spell: Spelling,
+	form: TypeForm = "diagnostic",
+): string {
 	let members = Object.entries(type.members).map(
 		([memberName, memberType]) =>
-			`${memberName}: ${spellType(memberType, spell)}`,
+			`${memberName}: ${spellType(memberType, spell, form)}`,
 	)
 
 	return members.length === 0 ? "{}" : `{ ${members.join(", ")} }`
@@ -766,9 +926,7 @@ export function lastRequiredParameterIndex(
 
 // A signature as every call Diagnostic notes it, such as "takes 1 or 2
 // Arguments". Each Parameter that may be left out says so.
-export function describeSignature(
-	parameterTypes: Array<common.Parameter>,
-): string {
+export function describeArity(parameterTypes: Array<common.Parameter>): string {
 	if (parameterTypes.length === 0) {
 		return "takes no Arguments"
 	}

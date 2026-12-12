@@ -10,7 +10,7 @@ import {
 	barredCompletion,
 	countOf,
 	describeParameter,
-	describeSignature,
+	describeArity,
 	describeType,
 	displayProtocolName,
 	receiverAnnotationHelp,
@@ -1008,7 +1008,7 @@ function candidateNote(
 		candidate.receiverParameters,
 	)
 
-	return `${candidate.name}${candidate.qualifier} ${describeSignature(written)}${
+	return `${candidate.name}${candidate.qualifier} ${describeArity(written)}${
 		detail === null || refusedAlike(detail, lead)
 			? ""
 			: ` — ${refusalClause(candidate, detail, matchableArguments)}`

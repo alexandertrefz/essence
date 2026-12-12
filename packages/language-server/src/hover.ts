@@ -2,18 +2,18 @@ import { builtinProtocols } from "@essence-lang/compiler/enricher/builtins"
 import {
 	isSynthesizedName,
 	parameterInternalName,
+	printSignature,
 	recordDefaultMembers,
 	recordDefaultNesting,
+	spellProtocol,
+	withProtocolSpellings,
 } from "@essence-lang/compiler/helpers"
 import {
 	printCaseWithPayload,
 	printConformanceClauses,
-	printSignature,
 	printType,
 	signaturesOf,
-	spellProtocol,
 	withoutSelf,
-	withProtocolSpellings,
 } from "@essence-lang/compiler/printType"
 import {
 	forEachParserChild,

@@ -19,10 +19,11 @@ import {
 	enumerableMethodName,
 	enumerableProtocolName,
 } from "../helpers/conformance"
+import { printSignature } from "../helpers/describe"
 import { applyGenericBindings } from "../helpers/types"
 import { optimise } from "../optimiser/index"
 import { parseWithDiagnostics } from "../parser/index"
-import { printSignature, signaturesOf } from "../printType"
+import { signaturesOf } from "../printType"
 import { rewrite } from "../rewriter/index"
 import { simplify } from "../simplifier/index"
 import { validate } from "../validator/index"

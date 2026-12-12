@@ -1,10 +1,10 @@
-import { requiredParameterCount } from "@essence-lang/compiler/helpers"
 import {
 	describeSignature,
 	type ParameterRange,
-	signaturesOf,
+	requiredParameterCount,
 	withProtocolSpellings,
-} from "@essence-lang/compiler/printType"
+} from "@essence-lang/compiler/helpers"
+import { signaturesOf } from "@essence-lang/compiler/printType"
 import {
 	forEachTypedChild,
 	type TypedNode,

@@ -19,6 +19,7 @@ import {
 	choiceIdentity,
 	countOf,
 	describeType,
+	printSignature,
 	recordMismatchEvidence,
 	spellChoiceName,
 	spellType,
@@ -64,7 +65,7 @@ import {
 	unionMembersKeepingNames,
 } from "../helpers/types"
 import { undeclaredMembers } from "../helpers/undeclaredMembers"
-import { printSignature, signaturesOf } from "../printType"
+import { signaturesOf } from "../printType"
 import { enrichAssertionStatement } from "./assertions"
 import { wrapSingleMemberShorthand } from "./caseShorthand"
 import {

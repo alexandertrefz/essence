@@ -574,6 +574,16 @@ embedding boundary prints both. `withoutRecordNamesInSignature` serves `printSig
 It keeps identity where nothing changed, and answers a back-edge unstripped. The Enricher refuses a Type that
 names itself, so the guard only keeps the language server from hanging.
 
+## One Type printer
+
+`spellType` is the only function that prints a Type. Its `diagnostic` form names a Type as a reader wrote it, and
+`describeType` is that form with every name as declared. Its `editor` form, which `printType` asks for, prints what
+an edit can write back and what a hover shows. It prints a Function as its signature, an Overload set as its first
+signature and a count, and a Namespace by its bare name. Arguments that are all Type Parameters are left off an
+applied Choice or refinement, since they only echo the header. A Parameter with a default carries no `?`. Every
+signature, the editor's and Signature Help's, is printed by `describeSignature`. `describeArity` is the call
+Diagnostics' "takes 1 or 2 Arguments" note.
+
 ## Spelling a name for the reader
 
 `describeType` names a Type as its declaring file does, which is right for a label that says what a value is. A

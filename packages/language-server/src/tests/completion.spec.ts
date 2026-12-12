@@ -2212,7 +2212,7 @@ describe("Completion of a Choice's derived Case listing", () => {
 			"}",
 		].join("\n")
 
-		// `NonEmptyList` bare, since `displayedRefinementArguments` prints a
+		// `NonEmptyList` bare, since the editor form of `spellType` prints a
 		// refinement unapplied when its Type Arguments are all Type Parameters.
 		expect(entryFor(source, { line: 3, column: 11 }, "cases")?.detail).toBe(
 			"() -> NonEmptyList",

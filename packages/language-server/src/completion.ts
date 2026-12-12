@@ -2,13 +2,13 @@ import {
 	filterMostSpecificByTarget,
 	flattenUnionMembers,
 	isMergedLevel,
+	printSignatureSummary,
+	withProtocolSpellings,
 } from "@essence-lang/compiler/helpers"
 import {
 	printCaseWithPayload,
-	printSignatureSummary,
 	printType,
 	signaturesOf,
-	withProtocolSpellings,
 } from "@essence-lang/compiler/printType"
 import {
 	findTypedChild,
