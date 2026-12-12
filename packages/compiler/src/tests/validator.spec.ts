@@ -7240,7 +7240,7 @@ describe("A path key merged into a default", () => {
 			${connect(`{ retries = 3, server = { host = "d", port = 80 } }`)}
 
 			constant taken: (using: Options) -> String = connect
-			constant a = taken(using { server.port = 1 })
+			constant a = taken({ server.port = 1 })
 		}`)
 
 		expect(diagnostics.map((diagnostic) => diagnostic.code)).toEqual([

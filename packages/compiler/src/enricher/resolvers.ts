@@ -147,8 +147,10 @@ function resolveFunctionTypeDeclarationType(
 	return {
 		type: "Function",
 		generics: [],
+		// A label in a Function Type documents the Parameter only, since a call
+		// through a value passes its Arguments by position.
 		parameterTypes: node.parameterTypes.map((parameter) => ({
-			name: parameter.externalName?.content ?? null,
+			name: null,
 			type: resolveDeclaredType(parameter.type, scope),
 		})),
 		returnType: resolveType(node.returnType, scope),

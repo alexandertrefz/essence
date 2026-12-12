@@ -2562,7 +2562,7 @@ describe("What a refused call is told", () => {
 			"no-matching-overload",
 		])
 		expect(diagnostics[0]!.labels[0]!.message).toBe(
-			"this is a (item: Integer, index: Integer) -> Integer",
+			"this is a (_: Integer, _: Integer) -> Integer",
 		)
 	})
 

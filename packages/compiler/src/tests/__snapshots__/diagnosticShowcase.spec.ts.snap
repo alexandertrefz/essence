@@ -3432,12 +3432,12 @@ Error: A generated Parameter has to write its Type
 ─────╯
 
 [ungeneratable-type]
-Error: Nothing can generate a (_ String) -> Integer
+Error: Nothing can generate a (_: String) -> Integer
      ╭─┤ Tests.es:109:34 │
      │
  109 │     test "over a Function" for any (read: (_: String) -> Integer) {
      │                                     ──────────────┬─────────────  
-     │                                                   ╰─────────────── nothing knows how to build a (_ String) -> Integer
+     │                                                   ╰─────────────── nothing knows how to build a (_: String) -> Integer
      │ 
      │ Help 1: Write a Type a value can be built of, or declare a 'Generatable' conformance for this one.
      │ Help 2: Write 'shrink' in the conformance as well: 'Generatable' provides one that answers no candidates, and a counterexample is otherwise reported as it was drawn.
@@ -3843,89 +3843,6 @@ Warning: 'area' is imported and never used
 "
 `;
 
-exports[`Module Diagnostic Showcase Mirror.es should render the same report every time: Mirror.es 1`] = `
-"[self-import]
-Error: A Module can not import itself
-   ╭─┤ Mirror.es:4:7 │
-   │
- 4 │     from "./Mirror.es" { mirrored }
-   │          ──────┬──────  
-   │                ╰──────── this path names the file it is written in
-   │ 
-   │ Help: Remove the whole 'from "./Mirror.es" { … }' group — every name it asks for is in scope here already.
-   │ 
-   │ Note: Everything a Module declares is in scope inside it already, whether or not it is exported.
-───╯
-
-[unknown-export]
-Error: ./Shapes.es declares nothing named 'aera'
-    ╭─┤ Mirror.es:11:3 │
-    │
- 11 │        aera
-    │        ──┬─  
-    │          ╰─── no such name in that Module
-    │ 
-    │ Help 1: Did you mean 'area'?
-    │ Help 2: Check the spelling, and that the specifier names the file you meant.
-    │ 
-    │ Note: The name is matched against what that Module exports, under the names it exports them as — an 'as' on its export entry renames it for everyone.
-────╯
-
-[duplicate-import]
-Error: 'area' is already declared here
-    ╭─┤ Mirror.es:16:3 │
-    │
- 15 │        area
-    │        ──┬─  
-    │          ╰─── first declared here
- 16 │        area
-    │        ──┬─  
-    │          ╰─── this binds 'area' a second time
-    │ 
-    │ Help: Write 'as' on the entry to bind it under another name — 'area as …'.
-    │ 
-    │ Note: An import binds a name in this Module exactly as a declaration does, so two of them can not share one.
-────╯
-
-─── 3 errors
-"
-`;
-
-exports[`Module Diagnostic Showcase Mirror.es should render the same report every time: Shapes.es 1`] = `
-"[export-of-variable]
-Error: Variable 'counter' can not be exported
-    ╭─┤ Shapes.es:18:2 │
-    │
-  8 │     variable counter = 0
-    │              ───┬───  
-    │                 ╰───── declared here
-    │ 
- 18 │     counter
-    │     ───┬───  
-    │        ╰───── this is a Variable
-    │ 
-    │ Help: Declare it as a Constant, or export a Function that answers with its value.
-    │ 
-    │ Note: A Variable another Module can read is state two files share and neither owns — which of them last wrote it is not something either one states.
-────╯
-
-[export-of-unknown-name]
-Error: 'nowhere' is not declared in this Module
-    ╭─┤ Shapes.es:19:2 │
-    │
- 19 │     nowhere
-    │     ───┬───  
-    │        ╰───── nothing here declares this name
-    │ 
-    │ Help: Declare 'nowhere' in this Module, or remove the entry.
-    │ 
-    │ Note: An entry with no 'from' clause exports something this Module's implementation declares.
-────╯
-
-─── 2 errors
-"
-`;
-
 exports[`Module Diagnostic Showcase Ping.es should render the same report every time: Ping.es 1`] = `
 "[cyclic-constant-import]
 Error: Constant 'STEP' is read before ./Pong.es declares it
@@ -3980,5 +3897,88 @@ Warning: This Statement runs in an order the cycle does not state
 ────╯
 
 ─── 1 warning
+"
+`;
+
+exports[`Module Diagnostic Showcase Mirror.es should render the same report every time: Shapes.es 1`] = `
+"[export-of-variable]
+Error: Variable 'counter' can not be exported
+    ╭─┤ Shapes.es:18:2 │
+    │
+  8 │     variable counter = 0
+    │              ───┬───  
+    │                 ╰───── declared here
+    │ 
+ 18 │     counter
+    │     ───┬───  
+    │        ╰───── this is a Variable
+    │ 
+    │ Help: Declare it as a Constant, or export a Function that answers with its value.
+    │ 
+    │ Note: A Variable another Module can read is state two files share and neither owns — which of them last wrote it is not something either one states.
+────╯
+
+[export-of-unknown-name]
+Error: 'nowhere' is not declared in this Module
+    ╭─┤ Shapes.es:19:2 │
+    │
+ 19 │     nowhere
+    │     ───┬───  
+    │        ╰───── nothing here declares this name
+    │ 
+    │ Help: Declare 'nowhere' in this Module, or remove the entry.
+    │ 
+    │ Note: An entry with no 'from' clause exports something this Module's implementation declares.
+────╯
+
+─── 2 errors
+"
+`;
+
+exports[`Module Diagnostic Showcase Mirror.es should render the same report every time: Mirror.es 1`] = `
+"[self-import]
+Error: A Module can not import itself
+   ╭─┤ Mirror.es:4:7 │
+   │
+ 4 │     from "./Mirror.es" { mirrored }
+   │          ──────┬──────  
+   │                ╰──────── this path names the file it is written in
+   │ 
+   │ Help: Remove the whole 'from "./Mirror.es" { … }' group — every name it asks for is in scope here already.
+   │ 
+   │ Note: Everything a Module declares is in scope inside it already, whether or not it is exported.
+───╯
+
+[unknown-export]
+Error: ./Shapes.es declares nothing named 'aera'
+    ╭─┤ Mirror.es:11:3 │
+    │
+ 11 │        aera
+    │        ──┬─  
+    │          ╰─── no such name in that Module
+    │ 
+    │ Help 1: Did you mean 'area'?
+    │ Help 2: Check the spelling, and that the specifier names the file you meant.
+    │ 
+    │ Note: The name is matched against what that Module exports, under the names it exports them as — an 'as' on its export entry renames it for everyone.
+────╯
+
+[duplicate-import]
+Error: 'area' is already declared here
+    ╭─┤ Mirror.es:16:3 │
+    │
+ 15 │        area
+    │        ──┬─  
+    │          ╰─── first declared here
+ 16 │        area
+    │        ──┬─  
+    │          ╰─── this binds 'area' a second time
+    │ 
+    │ Help: Write 'as' on the entry to bind it under another name — 'area as …'.
+    │ 
+    │ Note: An import binds a name in this Module exactly as a declaration does, so two of them can not share one.
+────╯
+
+─── 3 errors
 "
 `;

@@ -580,6 +580,63 @@ describe("Type matching", () => {
 		})
 	})
 
+	describe("Function values carry no labels", () => {
+		it("fits a labelled declaration where an unlabelled Function Type is asked for", () => {
+			expect(
+				errorsFor(`implementation {
+					function scale(by factor: Integer) -> Integer {
+						<- factor::multiply(with 3)
+					}
+
+					function apply(_ f: (step: Integer) -> Integer, to value: Integer) -> Integer {
+						<- f(value)
+					}
+
+					constant inc = (n: Integer) -> Integer { <- n::add(1) }
+					constant taken = scale
+
+					Terminal.inspect(apply(scale, to 2))
+					Terminal.inspect(apply(inc, to 2))
+					Terminal.inspect(taken(4))
+					Terminal.inspect(scale(by 4))
+				}`),
+			).toEqual([])
+		})
+
+		it("refuses a label at a call through a Function value", () => {
+			expect(
+				errorsFor(`implementation {
+					function scale(by factor: Integer) -> Integer {
+						<- factor
+					}
+
+					constant taken = scale
+					Terminal.inspect(taken(by 4))
+				}`).map((error) => [error.code, error.helps]),
+			).toEqual([
+				["argument-label-mismatch", ["Pass the value with no label."]],
+			])
+		})
+
+		// A Protocol's requirement is reached by name, so its labels must
+		// still agree.
+		it("still compares labels for a Protocol's requirement", () => {
+			expect(
+				errorsFor(`implementation {
+					protocol Scalable {
+						scaled(by factor: Integer) -> Integer
+					}
+
+					namespace Scaling for Integer is Scalable {
+						scaled(times factor: Integer) -> Integer {
+							<- @::multiply(with factor)
+						}
+					}
+				}`).map((error) => error.code),
+			).not.toEqual([])
+		})
+	})
+
 	describe("Methods read as values", () => {
 		// A Method read as a value is typed `StaticMethod` or `SimpleMethod`, a
 		// tag for where the signature was written, not a different kind of value.
@@ -643,7 +700,7 @@ describe("Type matching", () => {
 					}
 
 					constant scaled = Doubler.scaled
-					Terminal.inspect(scaled(21, by 3)::toString())
+					Terminal.inspect(scaled(21, 3)::toString())
 				}`),
 			).toEqual([])
 		})

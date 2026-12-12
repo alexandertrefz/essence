@@ -396,14 +396,12 @@ export function spellType(
 			}
 
 			return spellRecordShape(type, spell, form)
-		// An editor prints a declaration's signature, which a Type annotation
-		// does not accept. `isSpellableType` refuses every Function, so no edit
-		// writes one back.
+		// A Function value's Type, which an annotation accepts as written.
 		case "Function":
 		case "SimpleMethod":
 		case "StaticMethod":
 			return editor
-				? printSignature(type, "", { marksOmittable: false })
+				? printFunctionType(type)
 				: spellFunctionSignature(type, spell)
 		// An Overload set has no one signature. A Diagnostic that holds one
 		// names the Overloads in notes of their own.
@@ -554,6 +552,19 @@ export function describeSignature(
 	label += `) -> ${editorType(functionType.returnType)}`
 
 	return { label, parameters }
+}
+
+// A Function Type as an annotation writes it, `(_: Integer) -> Integer`. A
+// value's Parameters carry no labels; a name left on one is printed.
+function printFunctionType(functionType: common.BaseFunction): string {
+	let parameters = functionType.parameterTypes
+		.map(
+			(parameter) =>
+				`${parameter.name ?? "_"}: ${editorType(parameter.type)}`,
+		)
+		.join(", ")
+
+	return `(${parameters}) -> ${editorType(functionType.returnType)}`
 }
 
 function editorType(type: common.Type): string {

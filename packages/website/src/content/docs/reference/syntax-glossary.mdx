@@ -1462,7 +1462,7 @@ Taught on [Programs and values](/docs/language/programs-and-values), [Numbers](/
 
 | What it is | Where it is legal | What it is not |
 | --- | --- | --- |
-| A word in front of an argument's value that names the parameter it fills: [`clamp(between 1, and 5)`](/docs/library/integer#clamp). A parameter declares one as `label name: Type`, as `name: Type` (the name is the label), or `_ name: Type` for none. | In an argument list, in the order the parameters declare them. An argument with a default value may be left out. | `label: value` or `label = value`, which are syntax errors. A missing or misplaced label is refused ([`argument-label-mismatch`](/docs/reference/diagnostics#argument-label-mismatch)). |
+| A word in front of an argument's value that names the parameter it fills: [`clamp(between 1, and 5)`](/docs/library/integer#clamp). A parameter declares one as `label name: Type`, as `name: Type` (the name is the label), or `_ name: Type` for none. | In an argument list, in the order the parameters declare them. An argument with a default value may be left out. A call through a function value writes no labels, since a function type has none: a name in `(amount: Integer) -> Integer` only documents the parameter. | `label: value` or `label = value`, which are syntax errors. A missing or misplaced label is refused ([`argument-label-mismatch`](/docs/reference/diagnostics#argument-label-mismatch)). |
 
 </div>
 

@@ -1035,12 +1035,13 @@ describe("Helpers", () => {
 			expect(
 				matchesType(singleArgumentFunctionType, noArgumentFunctionType),
 			).toBe(false)
+			// A label is no part of a value's Type.
 			expect(
 				matchesType(
 					singleArgumentFunctionType,
 					singleArgumentWithNameFunctionType,
 				),
-			).toBe(false)
+			).toBe(true)
 			expect(
 				matchesType(
 					noArgumentFunctionType,
@@ -1098,12 +1099,13 @@ describe("Helpers", () => {
 					noArgumentSimpleMethodType,
 				),
 			).toBe(false)
+			// A label is no part of a value's Type.
 			expect(
 				matchesType(
 					singleArgumentSimpleMethodType,
 					singleArgumentWithNameSimpleMethodType,
 				),
-			).toBe(false)
+			).toBe(true)
 			expect(
 				matchesType(
 					noArgumentSimpleMethodType,
@@ -1164,12 +1166,13 @@ describe("Helpers", () => {
 					noArgumentStaticMethodType,
 				),
 			).toBe(false)
+			// A label is no part of a value's Type.
 			expect(
 				matchesType(
 					singleArgumentStaticMethodType,
 					singleArgumentWithNameStaticMethodType,
 				),
-			).toBe(false)
+			).toBe(true)
 			expect(
 				matchesType(
 					noArgumentStaticMethodType,

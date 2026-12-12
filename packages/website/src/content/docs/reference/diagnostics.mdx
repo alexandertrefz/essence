@@ -625,7 +625,7 @@ Name the inner values as constants, or the inner types as type aliases, so that 
 
 ### `redundant-parameter-label`
 
-**Error.** A parameter of a function literal has two names and no type, such as `(each number)`. A parameter without a type takes its label from the function type it is passed to.
+**Error.** A parameter of a function literal has two names and no type, such as `(each number)`. A parameter without a type takes its type from the function type it is passed to, and a function type has no labels, so the label means nothing.
 
 <div class="error-output">
 
@@ -640,7 +640,7 @@ Error: A Parameter without a Type can not carry a label
    │ 
    │ Help: Write only 'number'.
    │ 
-   │ Note: Such a Parameter takes its label from the expected Function Type.
+   │ Note: Such a Parameter takes its Type from the expected Function Type, and a Function Type has no labels.
 ───╯
 ```
 
@@ -6920,12 +6920,12 @@ Taught on: [Tests › Property tests](/docs/language/tests#property-tests)
 
 ```
 [ungeneratable-type]
-Error: Nothing can generate a (_ String) -> Integer
+Error: Nothing can generate a (_: String) -> Integer
    ╭─┤ Read.es:8:37 │
    │
  8 │     test "every reader reads" for any (read: (_ text: String) -> Integer) {
    │                                        ────────────────┬────────────────  
-   │                                                        ╰────────────────── nothing knows how to build a (_ String) -> Integer
+   │                                                        ╰────────────────── nothing knows how to build a (_: String) -> Integer
    │ 
    │ Help 1: Write a Type a value can be built of, or declare a 'Generatable' conformance for this one.
    │ Help 2: Write 'shrink' in the conformance as well: 'Generatable' provides one that answers no candidates, and a counterexample is otherwise reported as it was drawn.

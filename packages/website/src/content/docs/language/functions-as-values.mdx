@@ -7,7 +7,7 @@ group: Working with values
 template: article
 ---
 
-A function is a value, the same as in JavaScript. You can pass one to another function, store one in a [constant](/docs/reference/syntax-glossary#constant) or a [record](/docs/language/records), and return one from a call. Three things differ. A [label](/docs/reference/syntax-glossary#labels), the name a call writes before an argument, is part of a function's type. A [function literal](/docs/reference/syntax-glossary#function-literal) takes its types from the context only when it is written as an argument. A [member path](/docs/reference/syntax-glossary#member-path) such as `.price` stands in for `(product) => product.price`. Declaring a named function is on [Functions](/docs/language/functions).
+A function is a value, the same as in JavaScript. You can pass one to another function, store one in a [constant](/docs/reference/syntax-glossary#constant) or a [record](/docs/language/records), and return one from a call. Three things differ. A function value has no [labels](/docs/reference/syntax-glossary#labels): a call through one passes its arguments by position, whatever labels its declaration has. A [function literal](/docs/reference/syntax-glossary#function-literal) takes its types from the context only when it is written as an argument. A [member path](/docs/reference/syntax-glossary#member-path) such as `.price` stands in for `(product) => product.price`. Declaring a named function is on [Functions](/docs/language/functions).
 
 ```essence
 implementation {
@@ -43,9 +43,9 @@ implementation {
 		<- rule(price)
 	}
 
-	§ One parameter labelled `on`: a call through the type writes the label.
-	function discount(using rule: (on: Integer) -> Integer) -> Integer {
-		<- rule(on 100)
+	§ A name documents the parameter: a call still passes it by position.
+	function discount(using rule: (amount: Integer) -> Integer) -> Integer {
+		<- rule(100)
 	}
 
 	§ Two positional parameters.
@@ -67,35 +67,18 @@ implementation {
 }
 ```
 
-A function type is a parameter list in [parentheses](/docs/reference/syntax-glossary#parentheses), then [`->`](/docs/reference/syntax-glossary#arrow) and the type the function returns. It is a signature with no keyword, no name and no body. Its parameters are spelled as in a declaration: with a label, or with an [underscore](/docs/reference/syntax-glossary#underscore) where there is none.
+A function type is a parameter list in [parentheses](/docs/reference/syntax-glossary#parentheses), then [`->`](/docs/reference/syntax-glossary#arrow) and the type the function returns. It is a signature with no keyword, no name and no body. Each parameter is a type, written after a name or an [underscore](/docs/reference/syntax-glossary#underscore) and a colon.
 
 | Function type | What the function takes | A call through it |
 | --- | --- | --- |
 | `(_: Integer) -> Integer` | one `Integer`, with no label | `rule(price)` |
-| `(on: Integer) -> Integer` | one `Integer`, labelled `on` | `rule(on 100)` |
+| `(amount: Integer) -> Integer` | one `Integer`, named `amount` for the reader | `rule(100)` |
 | `(_: Integer, _: Integer) -> Integer` | two `Integer`s, with no labels | `combine(30, 12)` |
 | `(_: String) -> {}` | one [`String`](/docs/library/string), and it returns nothing | `report("sale starts")` |
 
-A label is part of the type. `(on: Integer) -> Integer` and `(_: Integer) -> Integer` are different types, and a function of one does not fit where the other is expected. Give `discount` a constant `tenOff` whose type is `(_: Integer) -> Integer`, and the call is [`argument-type-mismatch`](/docs/reference/diagnostics#argument-type-mismatch):
+A name in a function type documents the parameter and changes nothing else. `(amount: Integer) -> Integer`, `(_ amount: Integer) -> Integer` and `(_: Integer) -> Integer` are one type. Any function that takes an `Integer` and returns an `Integer` fits it, whatever its own labels are, and a call through it passes the argument by position. A label written at such a call, as in `rule(amount 100)`, is [`argument-label-mismatch`](/docs/reference/diagnostics#argument-label-mismatch). The standard library writes its function types in the bare form, with `_` alone.
 
-<div class="error-output">
-
-```
-[argument-type-mismatch]
-Error: This Argument does not fit Parameter 'using'
-   ╭─┤ discount.es:8:32 │
-   │
- 8 │     Terminal.print(discount(using tenOff))
-   │                                   ───┬──
-   │                                      ╰──── this is a (_: Integer) -> Integer
-   │
-   │ Note: Parameter 'using' is (on: Integer) -> Integer.
-───╯
-```
-
-</div>
-
-A positional parameter, one with no label, may also carry a name, as in `(_ price: Integer) -> Integer`. The name documents the parameter for the reader and changes nothing else. `(_ price: Integer) -> Integer` is the same type as `(_: Integer) -> Integer`, and a call through it writes no label. The standard library writes its function types in the bare form, with `_` alone.
+Because labels are not part of the type, two arguments of the same type can be swapped at a call through a function value, and nothing catches it. When that matters, take a record instead, so each value is named where it is written.
 
 **Compared with JavaScript.**
 
@@ -105,7 +88,7 @@ type PriceRule = (price: number) => number
 const addShipping: PriceRule = (amount) => amount + 5
 ```
 
-In TypeScript, the name in `(price: number) => number` is documentation only. Essence spells that type `(_ price: Integer) -> Integer`. Without the underscore, `(price: Integer) -> Integer` declares a label, and every call through it writes `rule(price 40)`. More on [Coming from JavaScript › Functions](/docs/getting-started/coming-from-javascript#functions).
+In TypeScript, the name in `(price: number) => number` is documentation only, and the same holds in Essence: `(price: Integer) -> Integer` is a function of one `Integer`, called as `rule(40)`. More on [Coming from JavaScript › Functions](/docs/getting-started/coming-from-javascript#functions).
 
 ## Function literals
 
@@ -122,8 +105,8 @@ implementation {
 	}
 
 	Terminal.print(increment(41)) § 42
-	Terminal.print(describe(0, in "CHF")) § free
-	Terminal.print(describe(12, in "CHF")) § 12 CHF
+	Terminal.print(describe(0, "CHF")) § free
+	Terminal.print(describe(12, "CHF")) § 12 CHF
 
 	constant log = (_ text: String) -> {} {
 		Terminal.print("log: {text}") § log: done
@@ -133,7 +116,7 @@ implementation {
 }
 ```
 
-A function literal is a function with no name. It has a parameter list, `->` and a return type, then a body in [braces](/docs/reference/syntax-glossary#braces): a function type with a body added. `increment`, `describe` and `log` are constants that hold one each. A call through `describe` writes the literal's label, `in`.
+A function literal is a function with no name. It has a parameter list, `->` and a return type, then a body in [braces](/docs/reference/syntax-glossary#braces): a function type with a body added. `increment`, `describe` and `log` are constants that hold one each. A call through `describe` passes both arguments by position. The label `in` that the literal writes documents the parameter, as a name in a function type does.
 
 A standalone literal, one that is not written as an argument, writes every parameter type and its return type. Its body is an ordinary function body: `describe` holds an [`if`](/docs/reference/syntax-glossary#if) and two [`<-`](/docs/reference/syntax-glossary#return). `log` is declared `-> {}`, so its body needs no `<-`, the same as a declared function.
 
@@ -149,11 +132,11 @@ implementation {
 	constant flat = (on _: Integer) -> Integer { <- 1 }
 
 	Terminal.print(zero(41)) § 0
-	Terminal.print(flat(on 41)) § 1
+	Terminal.print(flat(41)) § 1
 }
 ```
 
-`zero` takes one `Integer` with no label, and its body has no name to read it by. `flat` keeps the label `on`, so a call still writes `flat(on 41)`, and the `_` after the label binds nothing either. A body that reads `_` is a [`syntax-error`](/docs/reference/diagnostics#syntax-error): the help asks for a name in its place, as in `(_ value: Integer)`.
+`zero` takes one `Integer` with no label, and its body has no name to read it by. `flat` writes the label `on` for the reader, and the `_` after it binds nothing either. A call through either passes the argument by position. A body that reads `_` is a [`syntax-error`](/docs/reference/diagnostics#syntax-error): the help asks for a name in its place, as in `(_ value: Integer)`.
 
 **Compared with JavaScript.**
 
@@ -169,7 +152,7 @@ const describe = (price: number, currency: string) => {
 }
 ```
 
-There is no `=>`. TypeScript infers the return type of each arrow function, while a standalone Essence literal writes it after `->`. Its body is always a block in braces, and a value leaves it only through `<-`. `(value: number)` becomes `(_ value: Integer)`. Without the underscore, `value` is a label, and `increment(41)` is [`argument-label-mismatch`](/docs/reference/diagnostics#argument-label-mismatch), "This Argument is not labelled 'value'". More on [Coming from JavaScript › Functions](/docs/getting-started/coming-from-javascript#functions).
+There is no `=>`. TypeScript infers the return type of each arrow function, while a standalone Essence literal writes it after `->`. Its body is always a block in braces, and a value leaves it only through `<-`. `(value: number)` becomes `(value: Integer)` or `(_ value: Integer)`, which mean the same in a literal. More on [Coming from JavaScript › Functions](/docs/getting-started/coming-from-javascript#functions).
 
 ## Literals written as arguments
 
@@ -277,44 +260,7 @@ A literal written as an argument may still write some of its types, and what it 
 - A written parameter type may be wider than the expected one. `Integer | Rational` accepts every `Integer` and every [`Rational`](/docs/library/rational), so that literal fits where a function of an `Integer` is expected. [Unions](/docs/language/unions-and-type-aliases) covers `|`.
 - A literal takes exactly as many parameters as its type. TypeScript lets a callback take fewer, as in `.map(() => 0)`. Here, `() { <- 0 }` passed to `applyTwice` is `argument-type-mismatch`. Write `(_) { <- 0 }`: a parameter with no name, which the literal ignores. A second parameter, as in JavaScript's `(item, index)`, is `uninferable-parameter-type`, with "nothing for Parameter 2 to infer from".
 
-Without the underscore, `n: Integer` is the one-name spelling from Functions, where one name is both label and parameter name. So it declares a label `n`. The expected type has no label, so the literal does not fit:
-
-<div class="error-output">
-
-```
-[argument-type-mismatch]
-Error: This Argument does not fit Parameter 1
-   ╭─┤ labelled.es:9:28 │
-   │
- 9 │     Terminal.print(applyTwice((n: Integer) { <- n::add(1) }, to 1))
-   │                               ──────────────┬──────────────
-   │                                             ╰──────────────── this is a (n: Integer) -> Integer
-   │
-   │ Note: Parameter 1 is (_: Integer) -> Integer.
-───╯
-```
-
-</div>
-
-Passed to `map`, the same literal is [`no-matching-overload`](/docs/reference/diagnostics#no-matching-overload), the error a method reports when none of its signatures fits.
-
-When the expected type has a label, the literal takes the label from the type:
-
-```essence
-implementation {
-	function twice(_ rule: (on: Integer) -> Integer) -> Integer {
-		<- rule(on rule(on 1))
-	}
-
-	§ An untyped parameter takes its label from the type.
-	Terminal.print(twice((value) { <- value::add(3) })) § 7
-
-	§ A typed parameter writes the label itself.
-	Terminal.print(twice((on value: Integer) { <- value::add(3) })) § 7
-}
-```
-
-`twice` calls `rule(on 1)`. An untyped parameter, `(value)`, writes no label and receives that argument. A typed parameter writes the label itself, as `(on value: Integer)`, and one the body ignores writes the label before its `_`, as `(on _: Integer)`. A label with no type, `(on value)`, is [`redundant-parameter-label`](/docs/reference/diagnostics#redundant-parameter-label), "A Parameter without a Type can not carry a label".
+Without the underscore, `(n: Integer)` fits as well, because a label in a literal only documents its parameter. A label with no type, `(on value)`, is [`redundant-parameter-label`](/docs/reference/diagnostics#redundant-parameter-label), "A Parameter without a Type can not carry a label".
 
 A literal's parameter may also be a pattern that takes a record apart. [Patterns](/docs/language/patterns) covers that form.
 
@@ -392,11 +338,11 @@ implementation {
 	constant welcome = greet
 
 	Terminal.print(greet("Ada")) § Hello, Ada!
-	Terminal.print(welcome("Ada", with "Hi")) § Hi, Ada!
+	Terminal.print(welcome("Ada", "Hi")) § Hi, Ada!
 }
 ```
 
-A declared function is a value under its own name, as `square` was at the top of this page. `welcome` holds `greet`, and a call through it writes the same labels. It does not keep the default. The type of `welcome` is `(_: String, with: String) -> String`, and a function type carries no defaults. So `welcome("Ada")` is [`argument-count-mismatch`](/docs/reference/diagnostics#argument-count-mismatch), "This call passes the wrong number of Arguments".
+A declared function is a value under its own name, as `square` was at the top of this page. `welcome` holds `greet`, but a call through it passes its arguments by position, and it does not keep the default. The type of `welcome` is `(_: String, _: String) -> String`, since a function type carries neither labels nor defaults. So `welcome("Ada")` is [`argument-count-mismatch`](/docs/reference/diagnostics#argument-count-mismatch), "This call passes the wrong number of Arguments".
 
 **Compared with JavaScript.**
 

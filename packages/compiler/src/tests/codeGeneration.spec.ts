@@ -1288,7 +1288,8 @@ describe("Code Generation", () => {
 		})
 
 		// A Function literal binds no name for `_` or `on _`, standalone or as
-		// an Argument, and a call still writes the label.
+		// an Argument. A call through it passes its Arguments by position, and
+		// a declared Function's call still writes the label.
 		it("runs Function literals whose Parameters bind no name", async () => {
 			expect(
 				await run(`implementation {
@@ -1296,15 +1297,15 @@ describe("Code Generation", () => {
 	constant flat = (on _: Integer) -> Integer { <- 7 }
 
 	function twice(_ rule: (on: Integer) -> Integer) -> Integer {
-		<- rule(on rule(on 1))
+		<- rule(rule(1))
 	}
 
 	function ignoring(on _: Integer, _: String) -> Integer {
 		<- 9
 	}
 
-	Terminal.inspect(third(1, 2, at 3))
-	Terminal.inspect(flat(on 4))
+	Terminal.inspect(third(1, 2, 3))
+	Terminal.inspect(flat(4))
 	Terminal.inspect([1, 2]::map((_: Integer) { <- 0 }))
 	Terminal.inspect(twice((on _: Integer) -> Integer { <- 2 }))
 	Terminal.inspect(ignoring(on 1, "x"))
@@ -1449,7 +1450,7 @@ describe("Code Generation", () => {
 
 	constant taken: (using: Options) -> String = connect
 
-	Terminal.inspect(taken(using { host = "v", retries = 4 }))
+	Terminal.inspect(taken({ host = "v", retries = 4 }))
 }`),
 			).toEqual(['"v|4"'])
 		})

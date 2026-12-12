@@ -2901,15 +2901,15 @@ c"::quote())
 	§ The quantified entry, beside the bare one: an empty Optional answers
 	§ `false` without the check running.
 	show(
-		"Optional.hasValue<ItemType>(where: (_ ItemType) -> Boolean)",
+		"Optional.hasValue<ItemType>(where: (_: ItemType) -> Boolean)",
 		numbers::firstItem()::hasValue(where (item) { <- item::isOdd() }),
 	)
 	show(
-		"Optional.hasValue<ItemType>(where: (_ ItemType) -> Boolean) [rejected]",
+		"Optional.hasValue<ItemType>(where: (_: ItemType) -> Boolean) [rejected]",
 		numbers::firstItem()::hasValue(where (item) { <- item::isEven() }),
 	)
 	show(
-		"Optional.hasValue<ItemType>(where: (_ ItemType) -> Boolean) [empty]",
+		"Optional.hasValue<ItemType>(where: (_: ItemType) -> Boolean) [empty]",
 		noNumbers::firstItem()::hasValue(where (item) { <- item::isOdd() }),
 	)
 	show("Optional.isEmpty<ItemType>()", noNumbers::firstItem()::isEmpty())
@@ -2918,27 +2918,27 @@ c"::quote())
 		numbers::firstItem()::isEmpty(),
 	)
 	show(
-		"Optional.map<ItemType, Other>(_ (_ ItemType) -> Other)",
+		"Optional.map<ItemType, Other>(_ (_: ItemType) -> Other)",
 		numbers::firstItem()::map((item) { <- item::multiply(with 10) }),
 	)
 	show(
-		"Optional.map<ItemType, Other>(_ (_ ItemType) -> Other) [empty]",
+		"Optional.map<ItemType, Other>(_ (_: ItemType) -> Other) [empty]",
 		noNumbers::firstItem()::map((item) { <- item::multiply(with 10) }),
 	)
 	show(
-		"Optional.andThen<ItemType, Other>(_ (_ ItemType) -> Optional<Other>)",
+		"Optional.andThen<ItemType, Other>(_ (_: ItemType) -> Optional<Other>)",
 		numbers::firstItem()::andThen((item) { <- numbers::item(at item) }),
 	)
 	show(
-		"Optional.andThen<ItemType, Other>(_ (_ ItemType) -> Optional<Other>) [empty]",
+		"Optional.andThen<ItemType, Other>(_ (_: ItemType) -> Optional<Other>) [empty]",
 		noNumbers::firstItem()::andThen((item) { <- numbers::item(at item) }),
 	)
 	show(
-		"Optional.keep<ItemType>(where: (_ ItemType) -> Boolean)",
+		"Optional.keep<ItemType>(where: (_: ItemType) -> Boolean)",
 		numbers::firstItem()::keep(where (item) { <- item::isPositive() }),
 	)
 	show(
-		"Optional.keep<ItemType>(where: (_ ItemType) -> Boolean) [rejected]",
+		"Optional.keep<ItemType>(where: (_: ItemType) -> Boolean) [rejected]",
 		numbers::firstItem()::keep(where (item) { <- item::isNegative() }),
 	)
 	show(
@@ -3074,15 +3074,15 @@ c"::quote())
 	§ The quantified entry, beside the bare one: a failed Result answers
 	§ `false` without the check running.
 	show(
-		"Result.hasValue<ValueType, FailureType>(where: (_ ValueType) -> Boolean)",
+		"Result.hasValue<ValueType, FailureType>(where: (_: ValueType) -> Boolean)",
 		fine::hasValue(where (item) { <- item::isOdd() }),
 	)
 	show(
-		"Result.hasValue<ValueType, FailureType>(where: (_ ValueType) -> Boolean) [rejected]",
+		"Result.hasValue<ValueType, FailureType>(where: (_: ValueType) -> Boolean) [rejected]",
 		fine::hasValue(where (item) { <- item::isEven() }),
 	)
 	show(
-		"Result.hasValue<ValueType, FailureType>(where: (_ ValueType) -> Boolean) [failed]",
+		"Result.hasValue<ValueType, FailureType>(where: (_: ValueType) -> Boolean) [failed]",
 		wrong::hasValue(where (item) { <- item::isOdd() }),
 	)
 	show("Result.hasFailed<ValueType, FailureType>()", wrong::hasFailed())
@@ -3103,51 +3103,51 @@ c"::quote())
 	show("Result.reason<ValueType, FailureType>()", wrong::reason())
 	show("Result.reason<ValueType, FailureType>() [present]", fine::reason())
 	show(
-		"Result.map<ValueType, FailureType, Other>(_ (_ ValueType) -> Other)",
+		"Result.map<ValueType, FailureType, Other>(_ (_: ValueType) -> Other)",
 		fine::map((item) { <- item::multiply(with 10) }),
 	)
 	show(
-		"Result.map<ValueType, FailureType, Other>(_ (_ ValueType) -> Other) [failed]",
+		"Result.map<ValueType, FailureType, Other>(_ (_: ValueType) -> Other) [failed]",
 		wrong::map((item) { <- item::multiply(with 10) }),
 	)
 	show(
-		"Result.andThen<ValueType, FailureType, Other>(_ (_ ValueType) -> Result<Other, FailureType>)",
+		"Result.andThen<ValueType, FailureType, Other>(_ (_: ValueType) -> Result<Other, FailureType>)",
 		fine::andThen((item) -> Result<Integer, String> {
 			<- #Value(item::add(1))
 		}),
 	)
 	show(
-		"Result.andThen<ValueType, FailureType, Other>(_ (_ ValueType) -> Result<Other, FailureType>) [failed]",
+		"Result.andThen<ValueType, FailureType, Other>(_ (_: ValueType) -> Result<Other, FailureType>) [failed]",
 		wrong::andThen((item) -> Result<Integer, String> {
 			<- #Value(item::add(1))
 		}),
 	)
 	show(
-		"Result.mapFailure<ValueType, FailureType, Other>(_ (_ FailureType) -> Other)",
+		"Result.mapFailure<ValueType, FailureType, Other>(_ (_: FailureType) -> Other)",
 		wrong::mapFailure((reason) { <- reason::length() }),
 	)
 	show(
-		"Result.mapFailure<ValueType, FailureType, Other>(_ (_ FailureType) -> Other) [present]",
+		"Result.mapFailure<ValueType, FailureType, Other>(_ (_: FailureType) -> Other) [present]",
 		fine::mapFailure((reason) { <- reason::length() }),
 	)
 	show(
-		"Result.recover<ValueType, FailureType>(with: (_ FailureType) -> ValueType)",
+		"Result.recover<ValueType, FailureType>(with: (_: FailureType) -> ValueType)",
 		wrong::recover(with (reason) { <- reason::length() }),
 	)
 	show(
-		"Result.recover<ValueType, FailureType>(with: (_ FailureType) -> ValueType) [present]",
+		"Result.recover<ValueType, FailureType>(with: (_: FailureType) -> ValueType) [present]",
 		fine::recover(with (reason) { <- reason::length() }),
 	)
 	show(
-		"Result.keep<ValueType, FailureType>(where: (_ ValueType) -> Boolean, failingWith: FailureType)",
+		"Result.keep<ValueType, FailureType>(where: (_: ValueType) -> Boolean, failingWith: FailureType)",
 		fine::keep(where (item) { <- item::isOdd() }, failingWith "even"),
 	)
 	show(
-		"Result.keep<ValueType, FailureType>(where: (_ ValueType) -> Boolean, failingWith: FailureType) [rejected]",
+		"Result.keep<ValueType, FailureType>(where: (_: ValueType) -> Boolean, failingWith: FailureType) [rejected]",
 		fine::keep(where (item) { <- item::isEven() }, failingWith "odd"),
 	)
 	show(
-		"Result.keep<ValueType, FailureType>(where: (_ ValueType) -> Boolean, failingWith: FailureType) [failed]",
+		"Result.keep<ValueType, FailureType>(where: (_: ValueType) -> Boolean, failingWith: FailureType) [failed]",
 		wrong::keep(where (item) { <- item::isOdd() }, failingWith "even"),
 	)
 	show(
@@ -3768,11 +3768,11 @@ c"::quote())
 	show("List.firstItem<ItemType>()", numbers::firstItem())
 	show("List.firstItem<ItemType>() [empty]", noNumbers::firstItem())
 	show(
-		"List.firstItem<ItemType>(where: (_ ItemType) -> Boolean)",
+		"List.firstItem<ItemType>(where: (_: ItemType) -> Boolean)",
 		numbers::firstItem(where (item) { <- item::isGreaterThan(2) }),
 	)
 	show(
-		"List.firstItem<ItemType>(where: (_ ItemType) -> Boolean) [no match]",
+		"List.firstItem<ItemType>(where: (_: ItemType) -> Boolean) [no match]",
 		numbers::firstItem(where (item) { <- item::isGreaterThan(9) }),
 	)
 	show(
@@ -3784,14 +3784,14 @@ c"::quote())
 		noNumbers::firstItem(defaultingTo 0),
 	)
 	show(
-		"List.firstItem<ItemType>(where: (_ ItemType) -> Boolean, defaultingTo: ItemType)",
+		"List.firstItem<ItemType>(where: (_: ItemType) -> Boolean, defaultingTo: ItemType)",
 		numbers::firstItem(
 			where (item) { <- item::isGreaterThan(2) },
 			defaultingTo 0,
 		),
 	)
 	show(
-		"List.firstItem<ItemType>(where: (_ ItemType) -> Boolean, defaultingTo: ItemType) [no match]",
+		"List.firstItem<ItemType>(where: (_: ItemType) -> Boolean, defaultingTo: ItemType) [no match]",
 		numbers::firstItem(
 			where (item) { <- item::isGreaterThan(9) },
 			defaultingTo 0,
@@ -3801,11 +3801,11 @@ c"::quote())
 	show("List.lastItem<ItemType>() [empty]", noNumbers::lastItem())
 	show("List.lastItem<ItemType>() [single]", singleNumber::lastItem())
 	show(
-		"List.lastItem<ItemType>(where: (_ ItemType) -> Boolean)",
+		"List.lastItem<ItemType>(where: (_: ItemType) -> Boolean)",
 		numbers::lastItem(where (item) { <- item::isGreaterThan(2) }),
 	)
 	show(
-		"List.lastItem<ItemType>(where: (_ ItemType) -> Boolean) [no match]",
+		"List.lastItem<ItemType>(where: (_: ItemType) -> Boolean) [no match]",
 		numbers::lastItem(where (item) { <- item::isGreaterThan(9) }),
 	)
 	show(
@@ -3817,14 +3817,14 @@ c"::quote())
 		noNumbers::lastItem(defaultingTo 0),
 	)
 	show(
-		"List.lastItem<ItemType>(where: (_ ItemType) -> Boolean, defaultingTo: ItemType)",
+		"List.lastItem<ItemType>(where: (_: ItemType) -> Boolean, defaultingTo: ItemType)",
 		numbers::lastItem(
 			where (item) { <- item::isGreaterThan(2) },
 			defaultingTo 0,
 		),
 	)
 	show(
-		"List.lastItem<ItemType>(where: (_ ItemType) -> Boolean, defaultingTo: ItemType) [no match]",
+		"List.lastItem<ItemType>(where: (_: ItemType) -> Boolean, defaultingTo: ItemType) [no match]",
 		numbers::lastItem(
 			where (item) { <- item::isGreaterThan(9) },
 			defaultingTo 0,
@@ -3852,19 +3852,19 @@ c"::quote())
 		numbers::removeFirst(-1),
 	)
 	show(
-		"List.removeFirst<ItemType>(while: (_ ItemType) -> Boolean)",
+		"List.removeFirst<ItemType>(while: (_: ItemType) -> Boolean)",
 		numbers::removeFirst(while (item) { <- item::isGreaterThan(2) }),
 	)
 	show(
-		"List.removeFirst<ItemType>(while: (_ ItemType) -> Boolean) [every item]",
+		"List.removeFirst<ItemType>(while: (_: ItemType) -> Boolean) [every item]",
 		numbers::removeFirst(while (item) { <- item::isLessThan(9) }),
 	)
 	show(
-		"List.removeFirst<ItemType>(while: (_ ItemType) -> Boolean) [no item]",
+		"List.removeFirst<ItemType>(while: (_: ItemType) -> Boolean) [no item]",
 		numbers::removeFirst(while (item) { <- item::isGreaterThan(9) }),
 	)
 	show(
-		"List.removeFirst<ItemType>(while: (_ ItemType) -> Boolean) [empty]",
+		"List.removeFirst<ItemType>(while: (_: ItemType) -> Boolean) [empty]",
 		noNumbers::removeFirst(while (item) { <- item::isEven() }),
 	)
 	show("List.remove<ItemType>(at: Integer)", numbers::remove(at 2))
@@ -3894,11 +3894,11 @@ c"::quote())
 		numbers::removeEvery(9),
 	)
 	show(
-		"List.removeEvery<ItemType>(where: (_ ItemType) -> Boolean)",
+		"List.removeEvery<ItemType>(where: (_: ItemType) -> Boolean)",
 		numbers::removeEvery(where (item) { <- item::isGreaterThan(2) }),
 	)
 	show(
-		"List.removeEvery<ItemType>(where: (_ ItemType) -> Boolean) [no match]",
+		"List.removeEvery<ItemType>(where: (_: ItemType) -> Boolean) [no match]",
 		numbers::removeEvery(where (item) { <- item::isGreaterThan(9) }),
 	)
 	§ The difference. Every occurrence of an item the other List holds goes,
@@ -3926,19 +3926,19 @@ c"::quote())
 		numbers::removeLast(99),
 	)
 	show(
-		"List.removeLast<ItemType>(while: (_ ItemType) -> Boolean)",
+		"List.removeLast<ItemType>(while: (_: ItemType) -> Boolean)",
 		numbers::removeLast(while (item) { <- item::isGreaterThan(1) }),
 	)
 	show(
-		"List.removeLast<ItemType>(while: (_ ItemType) -> Boolean) [every item]",
+		"List.removeLast<ItemType>(while: (_: ItemType) -> Boolean) [every item]",
 		numbers::removeLast(while (item) { <- item::isLessThan(9) }),
 	)
 	show(
-		"List.removeLast<ItemType>(while: (_ ItemType) -> Boolean) [no item]",
+		"List.removeLast<ItemType>(while: (_: ItemType) -> Boolean) [no item]",
 		numbers::removeLast(while (item) { <- item::isGreaterThan(9) }),
 	)
 	show(
-		"List.removeLast<ItemType>(while: (_ ItemType) -> Boolean) [empty]",
+		"List.removeLast<ItemType>(while: (_: ItemType) -> Boolean) [empty]",
 		noNumbers::removeLast(while (item) { <- item::isEven() }),
 	)
 	show("List.prepend<ItemType>(_ ItemType)", numbers::prepend(9))
@@ -3960,31 +3960,31 @@ c"::quote())
 		numbers::append(contentsOf noNumbers),
 	)
 	show(
-		"List.map<ItemType, Other>(_ (_ ItemType) -> Other)",
+		"List.map<ItemType, Other>(_ (_: ItemType) -> Other)",
 		numbers::map((item) { <- item::toString() }),
 	)
 	show(
-		"List.map<ItemType, Other>(_ (_ ItemType) -> Other) [empty]",
+		"List.map<ItemType, Other>(_ (_: ItemType) -> Other) [empty]",
 		noNumbers::map((item) { <- item::toString() }),
 	)
 	show(
-		"List.reduce<ItemType, Answer>(startingWith: Answer, _ (_ Answer, _ ItemType) -> Answer)",
+		"List.reduce<ItemType, Answer>(startingWith: Answer, _ (_: Answer, _: ItemType) -> Answer)",
 		numbers::reduce(startingWith 0, (total, item) { <- total::add(item) }),
 	)
 	show(
-		"List.reduce<ItemType, Answer>(startingWith: Answer, _ (_ Answer, _ ItemType) -> Answer) [empty]",
+		"List.reduce<ItemType, Answer>(startingWith: Answer, _ (_: Answer, _: ItemType) -> Answer) [empty]",
 		noNumbers::reduce(startingWith 0, (total, item) {
 			<- total::add(item)
 		}),
 	)
 	show(
-		"List.reduce<ItemType, Answer>(startingWith: Answer, step: (_ Answer, _ ItemType) -> Step<Answer, Answer>)",
+		"List.reduce<ItemType, Answer>(startingWith: Answer, step: (_: Answer, _: ItemType) -> Step<Answer, Answer>)",
 		numbers::reduce(startingWith 0, step (total, item) {
 			<- #Continue(total::add(item))
 		}),
 	)
 	show(
-		"List.reduce<ItemType, Answer>(startingWith: Answer, step: (_ Answer, _ ItemType) -> Step<Answer, Answer>) [early stop]",
+		"List.reduce<ItemType, Answer>(startingWith: Answer, step: (_: Answer, _: ItemType) -> Step<Answer, Answer>) [early stop]",
 		numbers::reduce(startingWith 0, step (total, item) {
 			if total::isGreaterThan(3) {
 				<- #Done(total)
@@ -3994,35 +3994,35 @@ c"::quote())
 		}),
 	)
 	show(
-		"List.reduce<ItemType, Answer>(startingWith: Answer, step: (_ Answer, _ ItemType) -> Step<Answer, Answer>) [empty]",
+		"List.reduce<ItemType, Answer>(startingWith: Answer, step: (_: Answer, _: ItemType) -> Step<Answer, Answer>) [empty]",
 		noNumbers::reduce(startingWith 0, step (total, item) {
 			<- #Continue(total::add(item))
 		}),
 	)
 	show(
-		"List.accumulate<ItemType, Answer>(startingWith: Answer, _ (_ Answer, _ ItemType) -> Answer)",
+		"List.accumulate<ItemType, Answer>(startingWith: Answer, _ (_: Answer, _: ItemType) -> Answer)",
 		numbers::accumulate(startingWith 0, (total, item) {
 			<- total::add(item)
 		}),
 	)
 	show(
-		"List.accumulate<ItemType, Answer>(startingWith: Answer, _ (_ Answer, _ ItemType) -> Answer) [empty]",
+		"List.accumulate<ItemType, Answer>(startingWith: Answer, _ (_: Answer, _: ItemType) -> Answer) [empty]",
 		noNumbers::accumulate(startingWith 0, (total, item) {
 			<- total::add(item)
 		}),
 	)
 	show(
-		"List.accumulate<ItemType, Answer>(startingWith: Answer, _ (_ Answer, _ ItemType) -> Answer) [proof carried]",
+		"List.accumulate<ItemType, Answer>(startingWith: Answer, _ (_: Answer, _: ItemType) -> Answer) [proof carried]",
 		noNumbers
 			::accumulate(startingWith 0, (total, item) { <- total::add(item) })
 			::firstItem(),
 	)
 	show(
-		"List.everyItem<ItemType>(where: (_ ItemType) -> Boolean)",
+		"List.everyItem<ItemType>(where: (_: ItemType) -> Boolean)",
 		numbers::everyItem(where (item) { <- item::isGreaterThan(1) }),
 	)
 	show(
-		"List.everyItem<ItemType>(where: (_ ItemType) -> Boolean) [no match]",
+		"List.everyItem<ItemType>(where: (_: ItemType) -> Boolean) [no match]",
 		numbers::everyItem(where (item) { <- item::isGreaterThan(9) }),
 	)
 	§ The intersection, which is a filter rather than a set operation: an item
@@ -4041,15 +4041,15 @@ c"::quote())
 	§ the call. A Method Generic that stands only in a callback's answer is
 	§ solved from a named Function value and not from an annotated literal.
 	show(
-		"List.everyValue<ItemType, Other>(from: (_ ItemType) -> Optional<Other>)",
+		"List.everyValue<ItemType, Other>(from: (_: ItemType) -> Optional<Other>)",
 		numbers::everyValue(from evenAsText),
 	)
 	show(
-		"List.everyValue<ItemType, Other>(from: (_ ItemType) -> Optional<Other>) [no value]",
+		"List.everyValue<ItemType, Other>(from: (_: ItemType) -> Optional<Other>) [no value]",
 		numbers::everyValue(from noText),
 	)
 	show(
-		"List.everyValue<ItemType, Other>(from: (_ ItemType) -> Optional<Other>) [empty]",
+		"List.everyValue<ItemType, Other>(from: (_: ItemType) -> Optional<Other>) [empty]",
 		noNumbers::everyValue(from evenAsText),
 	)
 	show("List.item<ItemType>(at: Integer)", numbers::item(at 2))
@@ -4085,11 +4085,11 @@ c"::quote())
 		numbers::firstIndex(of 9),
 	)
 	show(
-		"List.firstIndex<ItemType>(where: (_ ItemType) -> Boolean)",
+		"List.firstIndex<ItemType>(where: (_: ItemType) -> Boolean)",
 		numbers::firstIndex(where (item) { <- item::isGreaterThan(2) }),
 	)
 	show(
-		"List.firstIndex<ItemType>(where: (_ ItemType) -> Boolean) [no match]",
+		"List.firstIndex<ItemType>(where: (_: ItemType) -> Boolean) [no match]",
 		numbers::firstIndex(where (item) { <- item::isGreaterThan(9) }),
 	)
 	show(
@@ -4101,14 +4101,14 @@ c"::quote())
 		numbers::firstIndex(of 9, defaultingTo -1),
 	)
 	show(
-		"List.firstIndex<ItemType>(where: (_ ItemType) -> Boolean, defaultingTo: Integer)",
+		"List.firstIndex<ItemType>(where: (_: ItemType) -> Boolean, defaultingTo: Integer)",
 		numbers::firstIndex(
 			where (item) { <- item::isGreaterThan(2) },
 			defaultingTo -1,
 		),
 	)
 	show(
-		"List.firstIndex<ItemType>(where: (_ ItemType) -> Boolean, defaultingTo: Integer) [no match]",
+		"List.firstIndex<ItemType>(where: (_: ItemType) -> Boolean, defaultingTo: Integer) [no match]",
 		numbers::firstIndex(
 			where (item) { <- item::isGreaterThan(9) },
 			defaultingTo -1,
@@ -4185,11 +4185,11 @@ c"::quote())
 		noNumbers::sort(in #Descending),
 	)
 	show(
-		"List.sort<ItemType>(by: (_ ItemType, _ ItemType) -> Ordering)",
+		"List.sort<ItemType>(by: (_: ItemType, _: ItemType) -> Ordering)",
 		numbers::sort(by (first, second) { <- first::compare(to second) }),
 	)
 	show(
-		"List.sort<ItemType>(by: (_ ItemType, _ ItemType) -> Ordering) [empty]",
+		"List.sort<ItemType>(by: (_: ItemType, _: ItemType) -> Ordering) [empty]",
 		noNumbers::sort(by (first, second) { <- first::compare(to second) }),
 	)
 
@@ -4234,66 +4234,66 @@ c"::quote())
 	]
 
 	show(
-		"List.sort<ItemType, Key is Comparable>(on: (_ ItemType) -> Key, in?: SortOrder)",
+		"List.sort<ItemType, Key is Comparable>(on: (_: ItemType) -> Key, in?: SortOrder)",
 		rows::sort(on .tag)::map(.n),
 	)
 	show(
-		"List.sort<ItemType, Key is Comparable>(on: (_ ItemType) -> Key, in?: SortOrder) [empty]",
+		"List.sort<ItemType, Key is Comparable>(on: (_: ItemType) -> Key, in?: SortOrder) [empty]",
 		noRows::sort(on .tag)::map(.n),
 	)
 	show(
-		"List.sort<ItemType, Key is Comparable>(on: (_ ItemType) -> Key, in?: SortOrder) [descending]",
+		"List.sort<ItemType, Key is Comparable>(on: (_: ItemType) -> Key, in?: SortOrder) [descending]",
 		rows::sort(on .tag, in #Descending)::map(.n),
 	)
 	§ The two lines the stability promise rests on: `a` and `c` share the
 	§ lowest key and `b` and `d` the highest, so an unstable sort would put
 	§ either pair the other way round in one of the two directions.
 	show(
-		"List.sort<ItemType, Key is Comparable>(on: (_ ItemType) -> Key, in?: SortOrder) [tie]",
+		"List.sort<ItemType, Key is Comparable>(on: (_: ItemType) -> Key, in?: SortOrder) [tie]",
 		tiedRows::sort(on .n)::map(.tag),
 	)
 	show(
-		"List.sort<ItemType, Key is Comparable>(on: (_ ItemType) -> Key, in?: SortOrder) [descending, tie]",
+		"List.sort<ItemType, Key is Comparable>(on: (_: ItemType) -> Key, in?: SortOrder) [descending, tie]",
 		tiedRows::sort(on .n, in #Descending)::map(.tag),
 	)
 	show(
-		"List.lowestItem<ItemType, Key is Comparable>(on: (_ ItemType) -> Key)",
+		"List.lowestItem<ItemType, Key is Comparable>(on: (_: ItemType) -> Key)",
 		rows::lowestItem(on .n),
 	)
 	show(
-		"List.lowestItem<ItemType, Key is Comparable>(on: (_ ItemType) -> Key) [empty]",
+		"List.lowestItem<ItemType, Key is Comparable>(on: (_: ItemType) -> Key) [empty]",
 		noRows::lowestItem(on .n),
 	)
 	show(
-		"List.lowestItem<ItemType, Key is Comparable>(on: (_ ItemType) -> Key, defaultingTo: ItemType)",
+		"List.lowestItem<ItemType, Key is Comparable>(on: (_: ItemType) -> Key, defaultingTo: ItemType)",
 		rows::lowestItem(on .n, defaultingTo fallbackRow),
 	)
 	show(
-		"List.lowestItem<ItemType, Key is Comparable>(on: (_ ItemType) -> Key, defaultingTo: ItemType) [empty]",
+		"List.lowestItem<ItemType, Key is Comparable>(on: (_: ItemType) -> Key, defaultingTo: ItemType) [empty]",
 		noRows::lowestItem(on .n, defaultingTo fallbackRow),
 	)
 	show(
-		"List.lowestItem<ItemType, Key is Comparable>(on: (_ ItemType) -> Key) [tie]",
+		"List.lowestItem<ItemType, Key is Comparable>(on: (_: ItemType) -> Key) [tie]",
 		tiedRows::lowestItem(on .n),
 	)
 	show(
-		"List.highestItem<ItemType, Key is Comparable>(on: (_ ItemType) -> Key)",
+		"List.highestItem<ItemType, Key is Comparable>(on: (_: ItemType) -> Key)",
 		rows::highestItem(on .n),
 	)
 	show(
-		"List.highestItem<ItemType, Key is Comparable>(on: (_ ItemType) -> Key) [empty]",
+		"List.highestItem<ItemType, Key is Comparable>(on: (_: ItemType) -> Key) [empty]",
 		noRows::highestItem(on .n),
 	)
 	show(
-		"List.highestItem<ItemType, Key is Comparable>(on: (_ ItemType) -> Key, defaultingTo: ItemType)",
+		"List.highestItem<ItemType, Key is Comparable>(on: (_: ItemType) -> Key, defaultingTo: ItemType)",
 		rows::highestItem(on .n, defaultingTo fallbackRow),
 	)
 	show(
-		"List.highestItem<ItemType, Key is Comparable>(on: (_ ItemType) -> Key, defaultingTo: ItemType) [empty]",
+		"List.highestItem<ItemType, Key is Comparable>(on: (_: ItemType) -> Key, defaultingTo: ItemType) [empty]",
 		noRows::highestItem(on .n, defaultingTo fallbackRow),
 	)
 	show(
-		"List.highestItem<ItemType, Key is Comparable>(on: (_ ItemType) -> Key) [tie]",
+		"List.highestItem<ItemType, Key is Comparable>(on: (_: ItemType) -> Key) [tie]",
 		tiedRows::highestItem(on .n),
 	)
 	§ The keyless pair, on receivers nothing proved anything about: a written
@@ -4354,35 +4354,35 @@ c"::quote())
 		[1, 2]::isGreaterThanOrEqualTo([1, 2]),
 	)
 	show(
-		"List.hasItems<ItemType>(where: (_ ItemType) -> Boolean)",
+		"List.hasItems<ItemType>(where: (_: ItemType) -> Boolean)",
 		numbers::hasItems(where (item) { <- item::isGreaterThan(3) }),
 	)
 	show(
-		"List.hasItems<ItemType>(where: (_ ItemType) -> Boolean) [no match]",
+		"List.hasItems<ItemType>(where: (_: ItemType) -> Boolean) [no match]",
 		numbers::hasItems(where (item) { <- item::isGreaterThan(9) }),
 	)
 	show(
-		"List.hasItems<ItemType>(where: (_ ItemType) -> Boolean) [empty]",
+		"List.hasItems<ItemType>(where: (_: ItemType) -> Boolean) [empty]",
 		noNumbers::hasItems(where (item) { <- item::isGreaterThan(0) }),
 	)
 	show(
-		"List.hasOnlyItems<ItemType>(where: (_ ItemType) -> Boolean)",
+		"List.hasOnlyItems<ItemType>(where: (_: ItemType) -> Boolean)",
 		numbers::hasOnlyItems(where (item) { <- item::isGreaterThan(0) }),
 	)
 	show(
-		"List.hasOnlyItems<ItemType>(where: (_ ItemType) -> Boolean) [no match]",
+		"List.hasOnlyItems<ItemType>(where: (_: ItemType) -> Boolean) [no match]",
 		numbers::hasOnlyItems(where (item) { <- item::isGreaterThan(3) }),
 	)
 	show(
-		"List.hasOnlyItems<ItemType>(where: (_ ItemType) -> Boolean) [empty]",
+		"List.hasOnlyItems<ItemType>(where: (_: ItemType) -> Boolean) [empty]",
 		noNumbers::hasOnlyItems(where (item) { <- item::isGreaterThan(0) }),
 	)
 	show(
-		"List.hasNoItems<ItemType>(where: (_ ItemType) -> Boolean)",
+		"List.hasNoItems<ItemType>(where: (_: ItemType) -> Boolean)",
 		numbers::hasNoItems(where (item) { <- item::isGreaterThan(9) }),
 	)
 	show(
-		"List.hasNoItems<ItemType>(where: (_ ItemType) -> Boolean) [match]",
+		"List.hasNoItems<ItemType>(where: (_: ItemType) -> Boolean) [match]",
 		numbers::hasNoItems(where (item) { <- item::isGreaterThan(3) }),
 	)
 	show(
@@ -4398,15 +4398,15 @@ c"::quote())
 		noNumbers::hasDuplicates(),
 	)
 	show(
-		"List.hasDuplicates<ItemType, Key is Equatable>(on: (_ ItemType) -> Key)",
+		"List.hasDuplicates<ItemType, Key is Equatable>(on: (_: ItemType) -> Key)",
 		tiedRows::hasDuplicates(on .n),
 	)
 	show(
-		"List.hasDuplicates<ItemType, Key is Equatable>(on: (_ ItemType) -> Key) [distinct keys]",
+		"List.hasDuplicates<ItemType, Key is Equatable>(on: (_: ItemType) -> Key) [distinct keys]",
 		tiedRows::hasDuplicates(on .tag),
 	)
 	show(
-		"List.hasNoItems<ItemType>(where: (_ ItemType) -> Boolean) [empty]",
+		"List.hasNoItems<ItemType>(where: (_: ItemType) -> Boolean) [empty]",
 		noNumbers::hasNoItems(where (item) { <- item::isGreaterThan(0) }),
 	)
 	show(
@@ -4418,11 +4418,11 @@ c"::quote())
 		numbers::count(of 9),
 	)
 	show(
-		"List.count<ItemType>(where: (_ ItemType) -> Boolean)",
+		"List.count<ItemType>(where: (_: ItemType) -> Boolean)",
 		numbers::count(where (item) { <- item::isGreaterThan(1) }),
 	)
 	show(
-		"List.count<ItemType>(where: (_ ItemType) -> Boolean) [no match]",
+		"List.count<ItemType>(where: (_: ItemType) -> Boolean) [no match]",
 		numbers::count(where (item) { <- item::isGreaterThan(9) }),
 	)
 	show(
@@ -4469,25 +4469,25 @@ c"::quote())
 	§ entry above, so the two answer the same position the same way — and the
 	§ transform is never run where no item stands.
 	show(
-		"List.replace<ItemType>(at: Integer, _ (_ ItemType) -> ItemType)",
+		"List.replace<ItemType>(at: Integer, _ (_: ItemType) -> ItemType)",
 		numbers::replace(at 0, (item) { <- item::multiply(with 10) }),
 	)
 	show(
-		"List.replace<ItemType>(at: Integer, _ (_ ItemType) -> ItemType) [at length]",
+		"List.replace<ItemType>(at: Integer, _ (_: ItemType) -> ItemType) [at length]",
 		numbers::replace(at numbers::length(), (item) {
 			<- item::multiply(with 10)
 		}),
 	)
 	show(
-		"List.replace<ItemType>(at: Integer, _ (_ ItemType) -> ItemType) [negative]",
+		"List.replace<ItemType>(at: Integer, _ (_: ItemType) -> ItemType) [negative]",
 		numbers::replace(at -1, (item) { <- item::multiply(with 10) }),
 	)
 	show(
-		"List.replace<ItemType>(at: Integer, _ (_ ItemType) -> ItemType) [before the start]",
+		"List.replace<ItemType>(at: Integer, _ (_: ItemType) -> ItemType) [before the start]",
 		numbers::replace(at -99, (item) { <- item::multiply(with 10) }),
 	)
 	show(
-		"List.replace<ItemType>(at: Integer, _ (_ ItemType) -> ItemType) [empty]",
+		"List.replace<ItemType>(at: Integer, _ (_: ItemType) -> ItemType) [empty]",
 		noNumbers::replace(at 0, (item) { <- item::multiply(with 10) }),
 	)
 	show(
@@ -4507,22 +4507,22 @@ c"::quote())
 		numbers::lastIndex(of 9, defaultingTo -1),
 	)
 	show(
-		"List.lastIndex<ItemType>(where: (_ ItemType) -> Boolean)",
+		"List.lastIndex<ItemType>(where: (_: ItemType) -> Boolean)",
 		numbers::lastIndex(where (item) { <- item::isGreaterThan(2) }),
 	)
 	show(
-		"List.lastIndex<ItemType>(where: (_ ItemType) -> Boolean) [no match]",
+		"List.lastIndex<ItemType>(where: (_: ItemType) -> Boolean) [no match]",
 		numbers::lastIndex(where (item) { <- item::isGreaterThan(9) }),
 	)
 	show(
-		"List.lastIndex<ItemType>(where: (_ ItemType) -> Boolean, defaultingTo: Integer)",
+		"List.lastIndex<ItemType>(where: (_: ItemType) -> Boolean, defaultingTo: Integer)",
 		numbers::lastIndex(
 			where (item) { <- item::isGreaterThan(2) },
 			defaultingTo -1,
 		),
 	)
 	show(
-		"List.lastIndex<ItemType>(where: (_ ItemType) -> Boolean, defaultingTo: Integer) [no match]",
+		"List.lastIndex<ItemType>(where: (_: ItemType) -> Boolean, defaultingTo: Integer) [no match]",
 		numbers::lastIndex(
 			where (item) { <- item::isGreaterThan(9) },
 			defaultingTo -1,
@@ -4533,15 +4533,15 @@ c"::quote())
 	show("List.indices<ItemType>()", numbers::indices())
 	show("List.indices<ItemType>() [empty]", noNumbers::indices())
 	show(
-		"List.indices<ItemType>(where: (_ ItemType) -> Boolean)",
+		"List.indices<ItemType>(where: (_: ItemType) -> Boolean)",
 		numbers::indices(where (item) { <- item::isEven() }),
 	)
 	show(
-		"List.indices<ItemType>(where: (_ ItemType) -> Boolean) [no match]",
+		"List.indices<ItemType>(where: (_: ItemType) -> Boolean) [no match]",
 		numbers::indices(where (item) { <- item::isGreaterThan(9) }),
 	)
 	show(
-		"List.indices<ItemType>(where: (_ ItemType) -> Boolean) [empty]",
+		"List.indices<ItemType>(where: (_: ItemType) -> Boolean) [empty]",
 		noNumbers::indices(where (item) { <- item::isEven() }),
 	)
 	show(
@@ -4576,23 +4576,23 @@ c"::quote())
 		singleNumber::join(with ", "),
 	)
 	show(
-		"List.partition<ItemType>(where: (_ ItemType) -> Boolean)",
+		"List.partition<ItemType>(where: (_: ItemType) -> Boolean)",
 		numbers::partition(where (item) { <- item::isEven() }),
 	)
 	show(
-		"List.partition<ItemType>(where: (_ ItemType) -> Boolean) [empty]",
+		"List.partition<ItemType>(where: (_: ItemType) -> Boolean) [empty]",
 		noNumbers::partition(where (item) { <- item::isEven() }),
 	)
 	show(
-		"List.partition<ItemType>(while: (_ ItemType) -> Boolean)",
+		"List.partition<ItemType>(while: (_: ItemType) -> Boolean)",
 		numbers::partition(while (item) { <- item::isGreaterThan(2) }),
 	)
 	show(
-		"List.partition<ItemType>(while: (_ ItemType) -> Boolean) [every item]",
+		"List.partition<ItemType>(while: (_: ItemType) -> Boolean) [every item]",
 		numbers::partition(while (item) { <- item::isLessThan(9) }),
 	)
 	show(
-		"List.partition<ItemType>(while: (_ ItemType) -> Boolean) [empty]",
+		"List.partition<ItemType>(while: (_: ItemType) -> Boolean) [empty]",
 		noNumbers::partition(while (item) { <- item::isEven() }),
 	)
 	show("List.partition<ItemType>(at: Integer)", numbers::partition(at 2))
@@ -4659,11 +4659,11 @@ c"::quote())
 		noNumbers::split(on 0),
 	)
 	show(
-		"List.split<ItemType>(where: (_ ItemType) -> Boolean)",
+		"List.split<ItemType>(where: (_: ItemType) -> Boolean)",
 		fiveNumbers::split(where (item) { <- item::isEven() }),
 	)
 	show(
-		"List.split<ItemType>(where: (_ ItemType) -> Boolean) [proof carried]",
+		"List.split<ItemType>(where: (_: ItemType) -> Boolean) [proof carried]",
 		noNumbers::split(where (item) { <- item::isEven() })::firstItem(),
 	)
 	§ `repeat` tells its two entries apart by what is known about the COUNT, so
@@ -4778,19 +4778,19 @@ c"::quote())
 		noNumbers::firstItems(2),
 	)
 	show(
-		"List.firstItems<ItemType>(while: (_ ItemType) -> Boolean)",
+		"List.firstItems<ItemType>(while: (_: ItemType) -> Boolean)",
 		numbers::firstItems(while (item) { <- item::isGreaterThan(2) }),
 	)
 	show(
-		"List.firstItems<ItemType>(while: (_ ItemType) -> Boolean) [every item]",
+		"List.firstItems<ItemType>(while: (_: ItemType) -> Boolean) [every item]",
 		numbers::firstItems(while (item) { <- item::isLessThan(9) }),
 	)
 	show(
-		"List.firstItems<ItemType>(while: (_ ItemType) -> Boolean) [no item]",
+		"List.firstItems<ItemType>(while: (_: ItemType) -> Boolean) [no item]",
 		numbers::firstItems(while (item) { <- item::isGreaterThan(9) }),
 	)
 	show(
-		"List.firstItems<ItemType>(while: (_ ItemType) -> Boolean) [empty]",
+		"List.firstItems<ItemType>(while: (_: ItemType) -> Boolean) [empty]",
 		noNumbers::firstItems(while (item) { <- item::isEven() }),
 	)
 	show("List.lastItems<ItemType>(_ Integer)", numbers::lastItems(2))
@@ -4805,19 +4805,19 @@ c"::quote())
 	)
 	show("List.lastItems<ItemType>(_ Integer) [empty]", noNumbers::lastItems(2))
 	show(
-		"List.lastItems<ItemType>(while: (_ ItemType) -> Boolean)",
+		"List.lastItems<ItemType>(while: (_: ItemType) -> Boolean)",
 		numbers::lastItems(while (item) { <- item::isGreaterThan(1) }),
 	)
 	show(
-		"List.lastItems<ItemType>(while: (_ ItemType) -> Boolean) [every item]",
+		"List.lastItems<ItemType>(while: (_: ItemType) -> Boolean) [every item]",
 		numbers::lastItems(while (item) { <- item::isLessThan(9) }),
 	)
 	show(
-		"List.lastItems<ItemType>(while: (_ ItemType) -> Boolean) [no item]",
+		"List.lastItems<ItemType>(while: (_: ItemType) -> Boolean) [no item]",
 		numbers::lastItems(while (item) { <- item::isGreaterThan(9) }),
 	)
 	show(
-		"List.lastItems<ItemType>(while: (_ ItemType) -> Boolean) [empty]",
+		"List.lastItems<ItemType>(while: (_: ItemType) -> Boolean) [empty]",
 		noNumbers::lastItems(while (item) { <- item::isEven() }),
 	)
 
@@ -4843,11 +4843,11 @@ c"::quote())
 		twoSpellings::removeDuplicates(),
 	)
 	show(
-		"List.removeDuplicates<ItemType, Key is Equatable>(on: (_ ItemType) -> Key)",
+		"List.removeDuplicates<ItemType, Key is Equatable>(on: (_: ItemType) -> Key)",
 		tiedRows::removeDuplicates(on .n),
 	)
 	show(
-		"List.removeDuplicates<ItemType, Key is Equatable>(on: (_ ItemType) -> Key) [empty]",
+		"List.removeDuplicates<ItemType, Key is Equatable>(on: (_: ItemType) -> Key) [empty]",
 		noNumbers::removeDuplicates(on (item) { <- item }),
 	)
 	§ Filling up to a length, which is `String::pad` over items — with the
@@ -4893,19 +4893,19 @@ c"::quote())
 		noNumbers::windows(of 2),
 	)
 	show(
-		"List.runs<ItemType>(where: (_ ItemType) -> Boolean)",
+		"List.runs<ItemType>(where: (_: ItemType) -> Boolean)",
 		numbers::runs(where (item) { <- item::isLessThan(3) }),
 	)
 	show(
-		"List.runs<ItemType>(where: (_ ItemType) -> Boolean) [no match]",
+		"List.runs<ItemType>(where: (_: ItemType) -> Boolean) [no match]",
 		numbers::runs(where (item) { <- item::isGreaterThan(9) }),
 	)
 	show(
-		"List.runs<ItemType>(where: (_ ItemType) -> Boolean) [every item]",
+		"List.runs<ItemType>(where: (_: ItemType) -> Boolean) [every item]",
 		numbers::runs(where (item) { <- item::isLessThan(9) }),
 	)
 	show(
-		"List.runs<ItemType>(where: (_ ItemType) -> Boolean) [empty]",
+		"List.runs<ItemType>(where: (_: ItemType) -> Boolean) [empty]",
 		noNumbers::runs(where (item) { <- item::isLessThan(9) }),
 	)
 
@@ -5044,11 +5044,11 @@ c"::quote())
 	)
 	show("NonEmptyList.indices<ItemType>()", provenNumbers::indices())
 	show(
-		"NonEmptyList.reduce<ItemType>(_ (_ ItemType, _ ItemType) -> ItemType)",
+		"NonEmptyList.reduce<ItemType>(_ (_: ItemType, _: ItemType) -> ItemType)",
 		provenNumbers::reduce((running, item) { <- running::add(item) }),
 	)
 	show(
-		"NonEmptyList.reduce<ItemType>(_ (_ ItemType, _ ItemType) -> ItemType) [single]",
+		"NonEmptyList.reduce<ItemType>(_ (_: ItemType, _: ItemType) -> ItemType) [single]",
 		provenOne::reduce((running, item) { <- running::add(item) }),
 	)
 	show(
@@ -5101,11 +5101,11 @@ c"::quote())
 	§ is about the length: Strings go in, their lengths come out, and there are
 	§ as many of one as of the other.
 	show(
-		"NonEmptyList.map<ItemType, Other>(_ (_ ItemType) -> Other)",
+		"NonEmptyList.map<ItemType, Other>(_ (_: ItemType) -> Other)",
 		provenWords::map((word) { <- word::length() }),
 	)
 	show(
-		"NonEmptyList.map<ItemType, Other>(_ (_ ItemType) -> Other) [proof carried]",
+		"NonEmptyList.map<ItemType, Other>(_ (_: ItemType) -> Other) [proof carried]",
 		provenWords::map((word) { <- word::length() })::firstItem(),
 	)
 	show("NonEmptyList.reverse<ItemType>()", provenWords::reverse())
@@ -5130,13 +5130,13 @@ c"::quote())
 		provenNumbers::sort(in #Descending)::firstItem(),
 	)
 	show(
-		"NonEmptyList.sort<ItemType>(by: (_ ItemType, _ ItemType) -> Ordering)",
+		"NonEmptyList.sort<ItemType>(by: (_: ItemType, _: ItemType) -> Ordering)",
 		provenNumbers::sort(by (first, second) {
 			<- second::compare(to first)
 		}),
 	)
 	show(
-		"NonEmptyList.sort<ItemType>(by: (_ ItemType, _ ItemType) -> Ordering) [proof carried]",
+		"NonEmptyList.sort<ItemType>(by: (_: ItemType, _: ItemType) -> Ordering) [proof carried]",
 		provenNumbers
 			::sort(by (first, second) { <- second::compare(to first) })
 			::firstItem(),
@@ -5158,35 +5158,35 @@ c"::quote())
 	]
 
 	show(
-		"NonEmptyList.sort<ItemType, Key is Comparable>(on: (_ ItemType) -> Key, in?: SortOrder)",
+		"NonEmptyList.sort<ItemType, Key is Comparable>(on: (_: ItemType) -> Key, in?: SortOrder)",
 		provenRows::sort(on .tag)::map(.n),
 	)
 	show(
-		"NonEmptyList.sort<ItemType, Key is Comparable>(on: (_ ItemType) -> Key, in?: SortOrder) [proof carried]",
+		"NonEmptyList.sort<ItemType, Key is Comparable>(on: (_: ItemType) -> Key, in?: SortOrder) [proof carried]",
 		provenRows::sort(on .tag)::firstItem(),
 	)
 	show(
-		"NonEmptyList.sort<ItemType, Key is Comparable>(on: (_ ItemType) -> Key, in?: SortOrder) [descending]",
+		"NonEmptyList.sort<ItemType, Key is Comparable>(on: (_: ItemType) -> Key, in?: SortOrder) [descending]",
 		provenRows::sort(on .tag, in #Descending)::map(.n),
 	)
 	show(
-		"NonEmptyList.sort<ItemType, Key is Comparable>(on: (_ ItemType) -> Key, in?: SortOrder) [descending, tie]",
+		"NonEmptyList.sort<ItemType, Key is Comparable>(on: (_: ItemType) -> Key, in?: SortOrder) [descending, tie]",
 		tiedProvenRows::sort(on .n, in #Descending)::map(.tag),
 	)
 	show(
-		"NonEmptyList.lowestItem<ItemType, Key is Comparable>(on: (_ ItemType) -> Key)",
+		"NonEmptyList.lowestItem<ItemType, Key is Comparable>(on: (_: ItemType) -> Key)",
 		provenRows::lowestItem(on .n),
 	)
 	show(
-		"NonEmptyList.highestItem<ItemType, Key is Comparable>(on: (_ ItemType) -> Key)",
+		"NonEmptyList.highestItem<ItemType, Key is Comparable>(on: (_: ItemType) -> Key)",
 		provenRows::highestItem(on .n),
 	)
 	show(
-		"NonEmptyList.lowestItem<ItemType, Key is Comparable>(on: (_ ItemType) -> Key) [tie]",
+		"NonEmptyList.lowestItem<ItemType, Key is Comparable>(on: (_: ItemType) -> Key) [tie]",
 		tiedProvenRows::lowestItem(on .n),
 	)
 	show(
-		"NonEmptyList.highestItem<ItemType, Key is Comparable>(on: (_ ItemType) -> Key) [tie]",
+		"NonEmptyList.highestItem<ItemType, Key is Comparable>(on: (_: ItemType) -> Key) [tie]",
 		tiedProvenRows::highestItem(on .n),
 	)
 	show(
@@ -5218,19 +5218,19 @@ c"::quote())
 	§ The transform entry, which carries the proof by handing
 	§ `replace(_:at:)` an item and answering what that answers.
 	show(
-		"NonEmptyList.replace<ItemType>(at: Integer, _ (_ ItemType) -> ItemType)",
+		"NonEmptyList.replace<ItemType>(at: Integer, _ (_: ItemType) -> ItemType)",
 		provenNumbers::replace(at 0, (item) { <- item::multiply(with 10) }),
 	)
 	show(
-		"NonEmptyList.replace<ItemType>(at: Integer, _ (_ ItemType) -> ItemType) [negative]",
+		"NonEmptyList.replace<ItemType>(at: Integer, _ (_: ItemType) -> ItemType) [negative]",
 		provenNumbers::replace(at -1, (item) { <- item::multiply(with 10) }),
 	)
 	show(
-		"NonEmptyList.replace<ItemType>(at: Integer, _ (_ ItemType) -> ItemType) [before the start]",
+		"NonEmptyList.replace<ItemType>(at: Integer, _ (_: ItemType) -> ItemType) [before the start]",
 		provenNumbers::replace(at -99, (item) { <- item::multiply(with 10) }),
 	)
 	show(
-		"NonEmptyList.replace<ItemType>(at: Integer, _ (_ ItemType) -> ItemType) [proof carried]",
+		"NonEmptyList.replace<ItemType>(at: Integer, _ (_: ItemType) -> ItemType) [proof carried]",
 		provenNumbers
 			::replace(at -99, (item) { <- item::multiply(with 10) })
 			::lastItem(),
@@ -5275,11 +5275,11 @@ c"::quote())
 		provenNumbers::removeDuplicates()::lastItem(),
 	)
 	show(
-		"NonEmptyList.removeDuplicates<ItemType, Key is Equatable>(on: (_ ItemType) -> Key)",
+		"NonEmptyList.removeDuplicates<ItemType, Key is Equatable>(on: (_: ItemType) -> Key)",
 		tiedProvenRows::removeDuplicates(on .n),
 	)
 	show(
-		"NonEmptyList.removeDuplicates<ItemType, Key is Equatable>(on: (_ ItemType) -> Key) [proof carried]",
+		"NonEmptyList.removeDuplicates<ItemType, Key is Equatable>(on: (_: ItemType) -> Key) [proof carried]",
 		tiedProvenRows::removeDuplicates(on .n)::lastItem(),
 	)
 
@@ -5689,51 +5689,51 @@ c"::quote())
 	§ has to be a number is what the key answers, so the receiver here is a
 	§ List of Records and the label says which entry the key picked.
 	show(
-		"KeyedNumberList.sum<ItemType>(on: (_ ItemType) -> Integer)",
+		"KeyedNumberList.sum<ItemType>(on: (_: ItemType) -> Integer)",
 		rows::sum(on .n),
 	)
 	show(
-		"KeyedNumberList.sum<ItemType>(on: (_ ItemType) -> Integer) [empty]",
+		"KeyedNumberList.sum<ItemType>(on: (_: ItemType) -> Integer) [empty]",
 		noRows::sum(on .n),
 	)
 	show(
-		"KeyedNumberList.sum<ItemType>(on: (_ ItemType) -> Rational)",
+		"KeyedNumberList.sum<ItemType>(on: (_: ItemType) -> Rational)",
 		rows::sum(on .r),
 	)
 	show(
-		"KeyedNumberList.sum<ItemType>(on: (_ ItemType) -> Scalar)",
+		"KeyedNumberList.sum<ItemType>(on: (_: ItemType) -> Scalar)",
 		rows::sum(on .m),
 	)
 	show(
-		"KeyedNumberList.product<ItemType>(on: (_ ItemType) -> Integer)",
+		"KeyedNumberList.product<ItemType>(on: (_: ItemType) -> Integer)",
 		rows::product(on .n),
 	)
 	show(
-		"KeyedNumberList.product<ItemType>(on: (_ ItemType) -> Integer) [empty]",
+		"KeyedNumberList.product<ItemType>(on: (_: ItemType) -> Integer) [empty]",
 		noRows::product(on .n),
 	)
 	show(
-		"KeyedNumberList.product<ItemType>(on: (_ ItemType) -> Rational)",
+		"KeyedNumberList.product<ItemType>(on: (_: ItemType) -> Rational)",
 		rows::product(on .r),
 	)
 	show(
-		"KeyedNumberList.product<ItemType>(on: (_ ItemType) -> Scalar)",
+		"KeyedNumberList.product<ItemType>(on: (_: ItemType) -> Scalar)",
 		rows::product(on .m),
 	)
 	show(
-		"KeyedNumberList.average<ItemType>(on: (_ ItemType) -> Scalar)",
+		"KeyedNumberList.average<ItemType>(on: (_: ItemType) -> Scalar)",
 		rows::average(on .n),
 	)
 	show(
-		"KeyedNumberList.average<ItemType>(on: (_ ItemType) -> Scalar) [empty]",
+		"KeyedNumberList.average<ItemType>(on: (_: ItemType) -> Scalar) [empty]",
 		noRows::average(on .n),
 	)
 	show(
-		"KeyedNumberList.average<ItemType>(on: (_ ItemType) -> Scalar, defaultingTo: Rational)",
+		"KeyedNumberList.average<ItemType>(on: (_: ItemType) -> Scalar, defaultingTo: Rational)",
 		rows::average(on .r, defaultingTo 0/1),
 	)
 	show(
-		"KeyedNumberList.average<ItemType>(on: (_ ItemType) -> Scalar, defaultingTo: Rational) [empty]",
+		"KeyedNumberList.average<ItemType>(on: (_: ItemType) -> Scalar, defaultingTo: Rational) [empty]",
 		noRows::average(on .r, defaultingTo 0/1),
 	)
 
@@ -5742,11 +5742,11 @@ c"::quote())
 	§ of numbers, whose mean is bare. `sum(on:)` is total already, so a proven
 	§ receiver keeps reaching `KeyedNumberList` for it.
 	show(
-		"NonEmptyKeyedNumberList.average<ItemType>(on: (_ ItemType) -> Scalar)",
+		"NonEmptyKeyedNumberList.average<ItemType>(on: (_: ItemType) -> Scalar)",
 		provenRows::average(on .n),
 	)
 	show(
-		"KeyedNumberList.sum<ItemType>(on: (_ ItemType) -> Integer) [proven receiver]",
+		"KeyedNumberList.sum<ItemType>(on: (_: ItemType) -> Integer) [proven receiver]",
 		provenRows::sum(on .n),
 	)
 
@@ -5804,17 +5804,17 @@ c"::quote())
 	§ value. A key written down twice keeps its first place and the second
 	§ answer, exactly as a duplicate entry does above.
 	show(
-		"Dictionary.of<KeyType is Equatable, ValueType>(_ List<KeyType>, valuedBy: (_ KeyType) -> ValueType)",
+		"Dictionary.of<KeyType is Equatable, ValueType>(_ List<KeyType>, valuedBy: (_: KeyType) -> ValueType)",
 		Dictionary.of(["alex", "sam"], valuedBy (name) { <- name::length() }),
 	)
 	show(
-		"Dictionary.of<KeyType is Equatable, ValueType>(_ List<KeyType>, valuedBy: (_ KeyType) -> ValueType) [duplicate key]",
+		"Dictionary.of<KeyType is Equatable, ValueType>(_ List<KeyType>, valuedBy: (_: KeyType) -> ValueType) [duplicate key]",
 		Dictionary.of(["alex", "sam", "alex"], valuedBy (name) {
 			<- name::length()
 		}),
 	)
 	show(
-		"Dictionary.of<KeyType is Equatable, ValueType>(_ List<KeyType>, valuedBy: (_ KeyType) -> ValueType) [empty]",
+		"Dictionary.of<KeyType is Equatable, ValueType>(_ List<KeyType>, valuedBy: (_: KeyType) -> ValueType) [empty]",
 		Dictionary.of(noKeys, valuedBy (name) { <- name::length() }),
 	)
 	show(
@@ -5865,19 +5865,19 @@ c"::quote())
 	§ The quantified entry stops at the entry that decides the answer, and the
 	§ empty Dictionary has none to offer the check.
 	show(
-		"Dictionary.hasEntries<KeyType, ValueType>(where: (_ \{ key: KeyType, value: ValueType \}) -> Boolean)",
+		"Dictionary.hasEntries<KeyType, ValueType>(where: (_: \{ key: KeyType, value: ValueType \}) -> Boolean)",
 		ages::hasEntries(where ({ key, value }) {
 			<- value::isGreaterThan(30)
 		}),
 	)
 	show(
-		"Dictionary.hasEntries<KeyType, ValueType>(where: (_ \{ key: KeyType, value: ValueType \}) -> Boolean) [nothing accepted]",
+		"Dictionary.hasEntries<KeyType, ValueType>(where: (_: \{ key: KeyType, value: ValueType \}) -> Boolean) [nothing accepted]",
 		ages::hasEntries(where ({ key, value }) {
 			<- value::isGreaterThan(99)
 		}),
 	)
 	show(
-		"Dictionary.hasEntries<KeyType, ValueType>(where: (_ \{ key: KeyType, value: ValueType \}) -> Boolean) [empty]",
+		"Dictionary.hasEntries<KeyType, ValueType>(where: (_: \{ key: KeyType, value: ValueType \}) -> Boolean) [empty]",
 		noAges::hasEntries(where ({ key, value }) {
 			<- value::isGreaterThan(0)
 		}),
@@ -5903,37 +5903,37 @@ c"::quote())
 	§ The universal quantifier answers `true` for the empty Dictionary, which
 	§ has no entry to fail the check, and so does the empty one.
 	show(
-		"Dictionary.hasOnlyEntries<KeyType, ValueType>(where: (_ \{ key: KeyType, value: ValueType \}) -> Boolean)",
+		"Dictionary.hasOnlyEntries<KeyType, ValueType>(where: (_: \{ key: KeyType, value: ValueType \}) -> Boolean)",
 		ages::hasOnlyEntries(where ({ key, value }) {
 			<- value::isGreaterThan(20)
 		}),
 	)
 	show(
-		"Dictionary.hasOnlyEntries<KeyType, ValueType>(where: (_ \{ key: KeyType, value: ValueType \}) -> Boolean) [one refused]",
+		"Dictionary.hasOnlyEntries<KeyType, ValueType>(where: (_: \{ key: KeyType, value: ValueType \}) -> Boolean) [one refused]",
 		ages::hasOnlyEntries(where ({ key, value }) {
 			<- value::isGreaterThan(30)
 		}),
 	)
 	show(
-		"Dictionary.hasOnlyEntries<KeyType, ValueType>(where: (_ \{ key: KeyType, value: ValueType \}) -> Boolean) [empty]",
+		"Dictionary.hasOnlyEntries<KeyType, ValueType>(where: (_: \{ key: KeyType, value: ValueType \}) -> Boolean) [empty]",
 		noAges::hasOnlyEntries(where ({ key, value }) {
 			<- value::isGreaterThan(30)
 		}),
 	)
 	show(
-		"Dictionary.hasNoEntries<KeyType, ValueType>(where: (_ \{ key: KeyType, value: ValueType \}) -> Boolean)",
+		"Dictionary.hasNoEntries<KeyType, ValueType>(where: (_: \{ key: KeyType, value: ValueType \}) -> Boolean)",
 		ages::hasNoEntries(where ({ key, value }) {
 			<- value::isGreaterThan(50)
 		}),
 	)
 	show(
-		"Dictionary.hasNoEntries<KeyType, ValueType>(where: (_ \{ key: KeyType, value: ValueType \}) -> Boolean) [one accepted]",
+		"Dictionary.hasNoEntries<KeyType, ValueType>(where: (_: \{ key: KeyType, value: ValueType \}) -> Boolean) [one accepted]",
 		ages::hasNoEntries(where ({ key, value }) {
 			<- value::isGreaterThan(30)
 		}),
 	)
 	show(
-		"Dictionary.hasNoEntries<KeyType, ValueType>(where: (_ \{ key: KeyType, value: ValueType \}) -> Boolean) [empty]",
+		"Dictionary.hasNoEntries<KeyType, ValueType>(where: (_: \{ key: KeyType, value: ValueType \}) -> Boolean) [empty]",
 		noAges::hasNoEntries(where ({ key, value }) {
 			<- value::isGreaterThan(30)
 		}),
@@ -5998,19 +5998,19 @@ c"::quote())
 		ages::remove(at "alex")::set("alex", to 40),
 	)
 	show(
-		"Dictionary.update<KeyType is Equatable, ValueType>(at: KeyType, with: (_ ValueType) -> ValueType)",
+		"Dictionary.update<KeyType is Equatable, ValueType>(at: KeyType, with: (_: ValueType) -> ValueType)",
 		ages::update(at "alex", with (age) { <- age::add(1) }),
 	)
 	show(
-		"Dictionary.update<KeyType is Equatable, ValueType>(at: KeyType, with: (_ ValueType) -> ValueType) [absent]",
+		"Dictionary.update<KeyType is Equatable, ValueType>(at: KeyType, with: (_: ValueType) -> ValueType) [absent]",
 		ages::update(at "kim", with (age) { <- age::add(1) }),
 	)
 	show(
-		"Dictionary.update<KeyType is Equatable, ValueType>(at: KeyType, defaultingTo: ValueType, with: (_ ValueType) -> ValueType)",
+		"Dictionary.update<KeyType is Equatable, ValueType>(at: KeyType, defaultingTo: ValueType, with: (_: ValueType) -> ValueType)",
 		ages::update(at "alex", defaultingTo 0, with (age) { <- age::add(1) }),
 	)
 	show(
-		"Dictionary.update<KeyType is Equatable, ValueType>(at: KeyType, defaultingTo: ValueType, with: (_ ValueType) -> ValueType) [absent]",
+		"Dictionary.update<KeyType is Equatable, ValueType>(at: KeyType, defaultingTo: ValueType, with: (_: ValueType) -> ValueType) [absent]",
 		ages::update(at "kim", defaultingTo 0, with (age) { <- age::add(1) }),
 	)
 	show(
@@ -6042,31 +6042,31 @@ c"::quote())
 	§ Every callback here is handed the entry Record, so a Pattern takes it
 	§ apart where it stands.
 	show(
-		"Dictionary.removeEvery<KeyType, ValueType>(where: (_ \{ key: KeyType, value: ValueType \}) -> Boolean)",
+		"Dictionary.removeEvery<KeyType, ValueType>(where: (_: \{ key: KeyType, value: ValueType \}) -> Boolean)",
 		ages::removeEvery(where ({ key, value }) {
 			<- value::isGreaterThan(30)
 		}),
 	)
 	show(
-		"Dictionary.removeEvery<KeyType, ValueType>(where: (_ \{ key: KeyType, value: ValueType \}) -> Boolean) [nothing accepted]",
+		"Dictionary.removeEvery<KeyType, ValueType>(where: (_: \{ key: KeyType, value: ValueType \}) -> Boolean) [nothing accepted]",
 		ages::removeEvery(where ({ key, value }) { <- key::is("nobody") }),
 	)
 	show(
-		"Dictionary.everyEntry<KeyType, ValueType>(where: (_ \{ key: KeyType, value: ValueType \}) -> Boolean)",
+		"Dictionary.everyEntry<KeyType, ValueType>(where: (_: \{ key: KeyType, value: ValueType \}) -> Boolean)",
 		ages::everyEntry(where ({ key, value }) {
 			<- value::isGreaterThan(30)
 		}),
 	)
 	show(
-		"Dictionary.everyEntry<KeyType, ValueType>(where: (_ \{ key: KeyType, value: ValueType \}) -> Boolean) [nothing accepted]",
+		"Dictionary.everyEntry<KeyType, ValueType>(where: (_: \{ key: KeyType, value: ValueType \}) -> Boolean) [nothing accepted]",
 		ages::everyEntry(where ({ key, value }) { <- key::is("nobody") }),
 	)
 	show(
-		"Dictionary.map<KeyType, ValueType, Other>(_ (_ \{ key: KeyType, value: ValueType \}) -> Other)",
+		"Dictionary.map<KeyType, ValueType, Other>(_ (_: \{ key: KeyType, value: ValueType \}) -> Other)",
 		ages::map(({ key, value }) { <- "{key}:{value}" }),
 	)
 	show(
-		"Dictionary.map<KeyType, ValueType, Other>(_ (_ \{ key: KeyType, value: ValueType \}) -> Other) [empty]",
+		"Dictionary.map<KeyType, ValueType, Other>(_ (_: \{ key: KeyType, value: ValueType \}) -> Other) [empty]",
 		noAges::map(({ key, value }) { <- "{key}:{value}" }),
 	)
 	§ The Argument wins on a key both hold, and a key only the Argument holds
@@ -6082,7 +6082,7 @@ c"::quote())
 	§ Unless the caller says otherwise. The Function is handed the receiver's
 	§ value first and the Argument's second.
 	show(
-		"Dictionary.merge<KeyType is Equatable, ValueType>(with: Dictionary<KeyType, ValueType>, choosing: (_ ValueType, _ ValueType) -> ValueType)",
+		"Dictionary.merge<KeyType is Equatable, ValueType>(with: Dictionary<KeyType, ValueType>, choosing: (_: ValueType, _: ValueType) -> ValueType)",
 		ages::merge(with raises, choosing (mine, theirs) {
 			<- mine::add(theirs)
 		}),
@@ -6118,26 +6118,26 @@ c"::quote())
 	§ way the sort runs — `sam` stands before `kim` in the receiver and in both
 	§ answers.
 	show(
-		"Dictionary.sort<KeyType, ValueType, Key is Comparable>(on: (_ \{ key: KeyType, value: ValueType \}) -> Key, in?: SortOrder)",
+		"Dictionary.sort<KeyType, ValueType, Key is Comparable>(on: (_: \{ key: KeyType, value: ValueType \}) -> Key, in?: SortOrder)",
 		scrambled::sort(on .value),
 	)
 	show(
-		"Dictionary.sort<KeyType, ValueType, Key is Comparable>(on: (_ \{ key: KeyType, value: ValueType \}) -> Key, in?: SortOrder) [descending]",
+		"Dictionary.sort<KeyType, ValueType, Key is Comparable>(on: (_: \{ key: KeyType, value: ValueType \}) -> Key, in?: SortOrder) [descending]",
 		scrambled::sort(on .value, in #Descending),
 	)
 
 	§ Counting sees every entry whatever it answers, so the empty Dictionary
 	§ and a check nothing passes both answer none.
 	show(
-		"Dictionary.count<KeyType, ValueType>(where: (_ \{ key: KeyType, value: ValueType \}) -> Boolean)",
+		"Dictionary.count<KeyType, ValueType>(where: (_: \{ key: KeyType, value: ValueType \}) -> Boolean)",
 		ages::count(where ({ key, value }) { <- value::isGreaterThan(30) }),
 	)
 	show(
-		"Dictionary.count<KeyType, ValueType>(where: (_ \{ key: KeyType, value: ValueType \}) -> Boolean) [nothing accepted]",
+		"Dictionary.count<KeyType, ValueType>(where: (_: \{ key: KeyType, value: ValueType \}) -> Boolean) [nothing accepted]",
 		ages::count(where ({ key, value }) { <- key::is("nobody") }),
 	)
 	show(
-		"Dictionary.count<KeyType, ValueType>(where: (_ \{ key: KeyType, value: ValueType \}) -> Boolean) [empty]",
+		"Dictionary.count<KeyType, ValueType>(where: (_: \{ key: KeyType, value: ValueType \}) -> Boolean) [empty]",
 		noAges::count(where ({ key, value }) { <- value::isGreaterThan(0) }),
 	)
 
@@ -6145,7 +6145,7 @@ c"::quote())
 	§ entry answers the empty Dictionary, and the empty Dictionary has parts to
 	§ answer with as much as any other.
 	show(
-		"Dictionary.removeEvery<KeyType, ValueType>(where: (_ \{ key: KeyType, value: ValueType \}) -> Boolean) [everything accepted]",
+		"Dictionary.removeEvery<KeyType, ValueType>(where: (_: \{ key: KeyType, value: ValueType \}) -> Boolean) [everything accepted]",
 		ages::removeEvery(where ({ key, value }) {
 			<- value::isGreaterThan(0)
 		}),
@@ -6233,11 +6233,11 @@ c"::quote())
 		provenAges::entries()::firstItem().key,
 	)
 	show(
-		"NonEmptyDictionary.map<KeyType, ValueType, Other>(_ (_ \{ key: KeyType, value: ValueType \}) -> Other)",
+		"NonEmptyDictionary.map<KeyType, ValueType, Other>(_ (_: \{ key: KeyType, value: ValueType \}) -> Other)",
 		provenAges::map(({ key, value }) { <- value::add(1) }),
 	)
 	show(
-		"NonEmptyDictionary.map<KeyType, ValueType, Other>(_ (_ \{ key: KeyType, value: ValueType \}) -> Other) [proof carried]",
+		"NonEmptyDictionary.map<KeyType, ValueType, Other>(_ (_: \{ key: KeyType, value: ValueType \}) -> Other) [proof carried]",
 		provenAges::map(({ key, value }) { <- value::add(1) })::length(),
 	)
 	§ A reordering answers the entries it was handed, so a proven receiver
@@ -6251,11 +6251,11 @@ c"::quote())
 		provenAges::sort()::length(),
 	)
 	show(
-		"NonEmptyDictionary.sort<KeyType, ValueType, Key is Comparable>(on: (_ \{ key: KeyType, value: ValueType \}) -> Key, in?: SortOrder)",
+		"NonEmptyDictionary.sort<KeyType, ValueType, Key is Comparable>(on: (_: \{ key: KeyType, value: ValueType \}) -> Key, in?: SortOrder)",
 		provenAges::sort(on .value),
 	)
 	show(
-		"NonEmptyDictionary.sort<KeyType, ValueType, Key is Comparable>(on: (_ \{ key: KeyType, value: ValueType \}) -> Key, in?: SortOrder) [proof carried]",
+		"NonEmptyDictionary.sort<KeyType, ValueType, Key is Comparable>(on: (_: \{ key: KeyType, value: ValueType \}) -> Key, in?: SortOrder) [proof carried]",
 		provenAges::sort(on .value)::keys()::firstItem(),
 	)
 	§ Setting a key answers this Type on `Dictionary` itself, whatever it was
@@ -6280,7 +6280,7 @@ c"::quote())
 	constant noVotes: List<String> = []
 
 	show(
-		"GroupedList.group<ItemType, Key is Equatable>(on: (_ ItemType) -> Key)",
+		"GroupedList.group<ItemType, Key is Equatable>(on: (_: ItemType) -> Key)",
 		seatedGuests
 			::group(on (guest) { <- guest.home })
 			::map(({ key, value }) {
@@ -6288,17 +6288,17 @@ c"::quote())
 			}),
 	)
 	show(
-		"GroupedList.group<ItemType, Key is Equatable>(on: (_ ItemType) -> Key) [Boolean key]",
+		"GroupedList.group<ItemType, Key is Equatable>(on: (_: ItemType) -> Key) [Boolean key]",
 		numbers::group(on (item) { <- item::isEven() }),
 	)
 	show(
-		"GroupedList.group<ItemType, Key is Equatable>(on: (_ ItemType) -> Key) [empty]",
+		"GroupedList.group<ItemType, Key is Equatable>(on: (_: ItemType) -> Key) [empty]",
 		noVotes::group(on (vote) { <- vote }),
 	)
 	§ Every group holds at least one item, which is what a total `firstItem`
 	§ read off a group says.
 	show(
-		"GroupedList.group<ItemType, Key is Equatable>(on: (_ ItemType) -> Key) [proven groups]",
+		"GroupedList.group<ItemType, Key is Equatable>(on: (_: ItemType) -> Key) [proven groups]",
 		votes
 			::group(on (vote) { <- vote })
 			::map(({ key, value }) { <- value::firstItem() }),
@@ -6307,7 +6307,7 @@ c"::quote())
 	§ key is read with a member path, as `sort(on:)` reads its key, and the
 	§ items are read down to their tags, as the `[tie]` lines are.
 	show(
-		"GroupedList.group<ItemType, Key is Equatable>(on: (_ ItemType) -> Key) [entries]",
+		"GroupedList.group<ItemType, Key is Equatable>(on: (_: ItemType) -> Key) [entries]",
 		tiedRows
 			::group(on .n)
 			::entries()
@@ -6319,15 +6319,15 @@ c"::quote())
 	§ one as the value, and the key keeps the place it was first met at, which
 	§ is what the order of the keys pins.
 	show(
-		"GroupedList.index<ItemType, Key is Equatable>(on: (_ ItemType) -> Key)",
+		"GroupedList.index<ItemType, Key is Equatable>(on: (_: ItemType) -> Key)",
 		seatedGuests::index(on .home)::map(({ key, value }) { <- value.name }),
 	)
 	show(
-		"GroupedList.index<ItemType, Key is Equatable>(on: (_ ItemType) -> Key) [distinct keys]",
+		"GroupedList.index<ItemType, Key is Equatable>(on: (_: ItemType) -> Key) [distinct keys]",
 		seatedGuests::index(on .name)::keys(),
 	)
 	show(
-		"GroupedList.index<ItemType, Key is Equatable>(on: (_ ItemType) -> Key) [empty]",
+		"GroupedList.index<ItemType, Key is Equatable>(on: (_: ItemType) -> Key) [empty]",
 		noVotes::index(on (vote) { <- vote }),
 	)
 
@@ -6339,7 +6339,7 @@ c"::quote())
 	constant provenVotes: NonEmptyList<String> = ["a", "b", "a"]
 
 	show(
-		"GroupedNonEmptyList.group<ItemType, Key is Equatable>(on: (_ ItemType) -> Key)",
+		"GroupedNonEmptyList.group<ItemType, Key is Equatable>(on: (_: ItemType) -> Key)",
 		provenVotes::group(on (vote) { <- vote })::length(),
 	)
 	show(
@@ -6347,7 +6347,7 @@ c"::quote())
 		provenVotes::tally()::length(),
 	)
 	show(
-		"GroupedNonEmptyList.index<ItemType, Key is Equatable>(on: (_ ItemType) -> Key)",
+		"GroupedNonEmptyList.index<ItemType, Key is Equatable>(on: (_: ItemType) -> Key)",
 		provenVotes::index(on (vote) { <- vote })::length(),
 	)
 
@@ -6358,55 +6358,55 @@ c"::quote())
 	§ where it runs the walk to its end, and labelled `step` where it answers
 	§ with a `Step` and can leave early.
 	show(
-		"loop<State>(from: Integer, through: Integer, startingWith: State, _ (_ Integer, _ State) -> State)",
+		"loop<State>(from: Integer, through: Integer, startingWith: State, _ (_: Integer, _: State) -> State)",
 		loop(from 1, through 5, startingWith 0, (index, total) {
 			<- total::add(index)
 		}),
 	)
 	show(
-		"loop<State>(from: Integer, through: Integer, startingWith: State, _ (_ Integer, _ State) -> State) [end below the start]",
+		"loop<State>(from: Integer, through: Integer, startingWith: State, _ (_: Integer, _: State) -> State) [end below the start]",
 		loop(from 3, through 1, startingWith 99, (index, total) {
 			<- total::add(index)
 		}),
 	)
 	show(
-		"loop<State>(from: Integer, upTo: Integer, startingWith: State, _ (_ Integer, _ State) -> State)",
+		"loop<State>(from: Integer, upTo: Integer, startingWith: State, _ (_: Integer, _: State) -> State)",
 		loop(from 0, upTo 5, startingWith 0, (index, total) {
 			<- total::add(index)
 		}),
 	)
 	show(
-		"loop<State>(from: Integer, upTo: Integer, startingWith: State, _ (_ Integer, _ State) -> State) [zero turns]",
+		"loop<State>(from: Integer, upTo: Integer, startingWith: State, _ (_: Integer, _: State) -> State) [zero turns]",
 		loop(from 0, upTo 0, startingWith 99, (index, total) {
 			<- total::add(index)
 		}),
 	)
 	show(
-		"loop<State>(from: Integer, downTo: Integer, startingWith: State, _ (_ Integer, _ State) -> State)",
+		"loop<State>(from: Integer, downTo: Integer, startingWith: State, _ (_: Integer, _: State) -> State)",
 		loop(from 3, downTo 1, startingWith "", (index, acc) {
 			<- acc::append(index::toString())
 		}),
 	)
 	show(
-		"loop<State>(from: Integer, downTo: Integer, startingWith: State, _ (_ Integer, _ State) -> State) [end above the start]",
+		"loop<State>(from: Integer, downTo: Integer, startingWith: State, _ (_: Integer, _: State) -> State) [end above the start]",
 		loop(from 3, downTo 9, startingWith "", (index, acc) {
 			<- acc::append(index::toString())
 		}),
 	)
 	show(
-		"loop<State>(startingWith: State, while: (_ State) -> Boolean, _ (_ State) -> State)",
+		"loop<State>(startingWith: State, while: (_: State) -> Boolean, _ (_: State) -> State)",
 		loop(startingWith 1, while (n) { <- n::isLessThan(100) }, (n) {
 			<- n::multiply(with 2)
 		}),
 	)
 	show(
-		"loop<State>(startingWith: State, while: (_ State) -> Boolean, _ (_ State) -> State) [zero turns]",
+		"loop<State>(startingWith: State, while: (_: State) -> Boolean, _ (_: State) -> State) [zero turns]",
 		loop(startingWith 500, while (n) { <- n::isLessThan(100) }, (n) {
 			<- n::multiply(with 2)
 		}),
 	)
 	show(
-		"loop<State>(startingWith: State, until: (_ State) -> Boolean, _ (_ State) -> State)",
+		"loop<State>(startingWith: State, until: (_: State) -> Boolean, _ (_: State) -> State)",
 		loop(
 			startingWith 1,
 			until (n) { <- n::isGreaterThanOrEqualTo(100) },
@@ -6414,7 +6414,7 @@ c"::quote())
 		),
 	)
 	show(
-		"loop<State>(startingWith: State, until: (_ State) -> Boolean, _ (_ State) -> State) [zero turns]",
+		"loop<State>(startingWith: State, until: (_: State) -> Boolean, _ (_: State) -> State) [zero turns]",
 		loop(
 			startingWith 500,
 			until (n) { <- n::isGreaterThanOrEqualTo(100) },
@@ -6422,7 +6422,7 @@ c"::quote())
 		),
 	)
 	show(
-		"loop<State, Answer>(startingWith: State, step: (_ State) -> Step<State, Answer>)",
+		"loop<State, Answer>(startingWith: State, step: (_: State) -> Step<State, Answer>)",
 		loop(
 			startingWith { index = 1, total = 0 },
 			step ({ index, total } as state) {
@@ -6443,7 +6443,7 @@ c"::quote())
 	§ once where the body leaves early, and once where the count runs out and
 	§ the State it carried is the answer.
 	show(
-		"loop<State>(from: Integer, through: Integer, startingWith: State, step: (_ Integer, _ State) -> Step<State, State>)",
+		"loop<State>(from: Integer, through: Integer, startingWith: State, step: (_: Integer, _: State) -> Step<State, State>)",
 		loop(from 1, through 100, startingWith 0, step (index, total) {
 			constant next = total::add(index)
 
@@ -6455,31 +6455,31 @@ c"::quote())
 		}),
 	)
 	show(
-		"loop<State>(from: Integer, through: Integer, startingWith: State, step: (_ Integer, _ State) -> Step<State, State>) [count runs out]",
+		"loop<State>(from: Integer, through: Integer, startingWith: State, step: (_: Integer, _: State) -> Step<State, State>) [count runs out]",
 		loop(from 1, through 4, startingWith 0, step (index, total) {
 			<- #Continue(total::add(index))
 		}),
 	)
 	show(
-		"loop<State>(from: Integer, through: Integer, startingWith: State, step: (_ Integer, _ State) -> Step<State, State>) [end below the start]",
+		"loop<State>(from: Integer, through: Integer, startingWith: State, step: (_: Integer, _: State) -> Step<State, State>) [end below the start]",
 		loop(from 5, through 1, startingWith 42, step (index, total) {
 			<- #Continue(total::add(index))
 		}),
 	)
 	show(
-		"loop<State>(from: Integer, upTo: Integer, startingWith: State, step: (_ Integer, _ State) -> Step<State, State>)",
+		"loop<State>(from: Integer, upTo: Integer, startingWith: State, step: (_: Integer, _: State) -> Step<State, State>)",
 		loop(from 0, upTo 5, startingWith 0, step (index, total) {
 			<- #Continue(total::add(index))
 		}),
 	)
 	show(
-		"loop<State>(from: Integer, upTo: Integer, startingWith: State, step: (_ Integer, _ State) -> Step<State, State>) [zero turns]",
+		"loop<State>(from: Integer, upTo: Integer, startingWith: State, step: (_: Integer, _: State) -> Step<State, State>) [zero turns]",
 		loop(from 0, upTo 0, startingWith 7, step (index, total) {
 			<- #Continue(total::add(index))
 		}),
 	)
 	show(
-		"loop<State>(from: Integer, downTo: Integer, startingWith: State, step: (_ Integer, _ State) -> Step<State, State>)",
+		"loop<State>(from: Integer, downTo: Integer, startingWith: State, step: (_: Integer, _: State) -> Step<State, State>)",
 		loop(from 5, downTo 1, startingWith "", step (index, acc) {
 			constant next = acc::append(index::toString())
 
@@ -6491,13 +6491,13 @@ c"::quote())
 		}),
 	)
 	show(
-		"loop<State>(from: Integer, downTo: Integer, startingWith: State, step: (_ Integer, _ State) -> Step<State, State>) [count runs out]",
+		"loop<State>(from: Integer, downTo: Integer, startingWith: State, step: (_: Integer, _: State) -> Step<State, State>) [count runs out]",
 		loop(from 3, downTo 1, startingWith "", step (index, acc) {
 			<- #Continue(acc::append(index::toString()))
 		}),
 	)
 	show(
-		"loop<State>(from: Integer, downTo: Integer, startingWith: State, step: (_ Integer, _ State) -> Step<State, State>) [end above the start]",
+		"loop<State>(from: Integer, downTo: Integer, startingWith: State, step: (_: Integer, _: State) -> Step<State, State>) [end above the start]",
 		loop(from 3, downTo 9, startingWith "", step (index, acc) {
 			<- #Continue(acc::append(index::toString()))
 		}),
@@ -6527,11 +6527,11 @@ c"::quote())
 		complete Async.sleep(milliseconds 0),
 	)
 	show(
-		"Future.map<Value, Other>(_ (_ Value) -> Other)",
+		"Future.map<Value, Other>(_ (_: Value) -> Other)",
 		complete one::map((value) { <- value::multiply(with 2) }),
 	)
 	show(
-		"Future.andThen<Value, Other>(_ (_ Value) -> Future<Other>)",
+		"Future.andThen<Value, Other>(_ (_: Value) -> Future<Other>)",
 		complete one::andThen((value) {
 			<- Async.deferred(() { <- value::add(10) })
 		}),
@@ -6588,7 +6588,7 @@ c"::quote())
 		complete noAnswers::firstValue(),
 	)
 	show(
-		"Started.map<Value, Other>(_ (_ Value) -> Other)",
+		"Started.map<Value, Other>(_ (_: Value) -> Other)",
 		complete running::map((value) { <- value::add(1) }),
 	)
 	show(

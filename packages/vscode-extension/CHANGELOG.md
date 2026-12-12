@@ -8,6 +8,14 @@
   module keeps private. A bare `#Case` that resolved from a parameter or a
   matched value used to forge such a value; it is now `cases-not-exported`.
   Export the choice, or a type alias of it, to share its cases.
+- Labels are no longer part of a function value's type. A function type is its
+  parameter types and its return type, and a name written in one only
+  documents the parameter. A call through a function value passes its
+  arguments by position: `taken(using x)` is now `argument-label-mismatch`, so
+  write `taken(x)`. Any function with the right types fits a function type, so
+  `apply(scale, to 2)` compiles where `scale` is declared `scale(by factor:
+  Integer)`. Declared functions and methods keep their labels, and so does
+  overload selection.
 
 ### Language
 
@@ -16,6 +24,11 @@
   `move(for player: Player)`. They still can't be bound as names, so
   `{ type }` is a syntax error. `match`, `define`, `true` and `false` can't be
   argument labels, because they start a value.
+
+### Editor
+
+- An editor prints a function value's type as an annotation writes it,
+  `(_: Integer) -> Integer`, where it used to print `(_ Integer) -> Integer`.
 
 ## [0.8.0]
 

@@ -444,18 +444,24 @@ function defaultMembersCover(
 }
 
 // Whether `actual` can stand where `expected` is wanted: Parameter Types are
-// contravariant, the return Type covariant, and labels must match exactly.
+// contravariant and the return Type covariant. Labels are no part of a value's
+// Type, so only a Method fulfilling a Protocol's requirement, which a call
+// reaches by name, compares them.
 export function signatureMatches(
 	expected: common.BaseFunction,
 	actual: common.BaseFunction,
 	context: GenericInferenceContext | null,
+	compareLabels: boolean = false,
 ): boolean {
 	if (expected.parameterTypes.length !== actual.parameterTypes.length) {
 		return false
 	}
 
 	for (let i = 0; i < expected.parameterTypes.length; i++) {
-		if (expected.parameterTypes[i].name !== actual.parameterTypes[i].name) {
+		if (
+			compareLabels &&
+			expected.parameterTypes[i].name !== actual.parameterTypes[i].name
+		) {
 			return false
 		}
 
@@ -1290,11 +1296,14 @@ export function matchTypes(
 		}
 
 		for (let i = 0; i < expected.overloads.length; i++) {
+			// An Overload set is reached by name, never as a value, and its
+			// labels tell its Overloads apart.
 			if (
 				!signatureMatches(
 					expected.overloads[i],
 					actual.overloads[i],
 					context,
+					true,
 				)
 			) {
 				return false

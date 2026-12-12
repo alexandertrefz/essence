@@ -583,6 +583,19 @@ bodied Method of the same shape would have. The typed `NativeShimNode` gives the
 A Function or Method taken as a value loses its defaults (`asValue`). Only a direct call reaches the callee's frame
 that fills them in, so the Type of the value says every Parameter is written.
 
+## Function values
+
+A Function value's Type is its Parameter Types and its return Type. Labels are no part of it, so a call through a
+value passes its Arguments by position, and any Function with the right Types fits where a Function Type is asked
+for. A declaration keeps its labels, so a call by its name still writes them, and an Overload is still picked by
+them.
+
+A label is dropped wherever a value comes from. `asValue` drops it from a Function or Method read by name, together
+with the defaults. `enrichFunctionValue` drops a literal's, and `resolveFunctionTypeDeclarationType` a written
+Function Type's, whose names then only document the Parameter. `signatureMatches` compares labels only where
+`compareLabels` asks: for a Method fulfilling a Protocol's requirement, and between Overload sets, which a call
+reaches by name and which are never values. A report or hover therefore prints a value's Parameters as `_`.
+
 ## Written receivers
 
 Every position that admits a written value asks for a Type: a Parameter, a declared Constant, a return Type. A

@@ -111,6 +111,7 @@ import {
 	trueBranchNarrowings,
 	writtenReceiver,
 } from "./flowNarrowing"
+import { asFunctionValueType, asValue } from "./functionValues"
 import {
 	contextualFunctionTypeOf,
 	makeArgumentTyper,
@@ -421,85 +422,6 @@ function enrichRefusedValue(
 		position: node.position,
 		type: { type: "Error" },
 	}
-}
-
-// The Type a signature has once it is a value: the same Parameters, none of
-// them omittable. Only a name can stand for a Function or a Method, so only an
-// Identifier or a Lookup changes. Returns the given Node when nothing is
-// dropped.
-function asValue(
-	node: common.typed.ExpressionNode,
-): common.typed.ExpressionNode {
-	if (node.nodeType === "Identifier") {
-		let type = withoutParameterDefaults(node.type)
-
-		return type === node.type ? node : { ...node, type }
-	}
-
-	if (node.nodeType === "Lookup") {
-		let type = withoutParameterDefaults(node.type)
-
-		// The Lookup and its member Identifier share one Type.
-		return type === node.type
-			? node
-			: { ...node, type, member: { ...node.member, type } }
-	}
-
-	return node
-}
-
-function withoutParameterDefaults(type: common.Type): common.Type {
-	switch (type.type) {
-		case "Function":
-		case "SimpleMethod":
-		case "StaticMethod": {
-			let parameterTypes = requiredParameters(type.parameterTypes)
-
-			return parameterTypes === type.parameterTypes
-				? type
-				: { ...type, parameterTypes }
-		}
-		case "OverloadedMethod":
-		case "OverloadedStaticMethod": {
-			let overloads = type.overloads.map((overload) => {
-				let parameterTypes = requiredParameters(overload.parameterTypes)
-
-				return parameterTypes === overload.parameterTypes
-					? overload
-					: { ...overload, parameterTypes }
-			})
-
-			return overloads.every(
-				(overload, index) => overload === type.overloads[index],
-			)
-				? type
-				: { ...type, overloads }
-		}
-		default:
-			return type
-	}
-}
-
-// A Function taken as a value fills in no default, whole or per member. A
-// partial default sets `defaultMembers` without `hasDefault`, so every default
-// key is checked and dropped.
-function requiredParameters(
-	parameters: Array<common.Parameter>,
-): Array<common.Parameter> {
-	if (
-		!parameters.some(
-			(parameter) =>
-				parameter.hasDefault || parameter.defaultMembers !== undefined,
-		)
-	) {
-		return parameters
-	}
-
-	return parameters.map(
-		// oxlint-disable-next-line eslint/no-unused-vars -- the keys being dropped
-		({ hasDefault, defaultMembers, defaultNesting, ...parameter }) =>
-			parameter,
-	)
 }
 
 // Whether the position this construction stands in was itself refused. A Case
@@ -2348,7 +2270,9 @@ function enrichFunctionValue(
 			nodeType: "FunctionValue",
 			value: enrichFunctionDefinition(node.value, scope),
 			position: node.position,
-			type: resolveFunctionValueType(node, scope),
+			type: asFunctionValueType(
+				resolveFunctionValueType(node, scope),
+			) as common.FunctionType,
 		}
 	} finally {
 		captureBoundaries.pop()

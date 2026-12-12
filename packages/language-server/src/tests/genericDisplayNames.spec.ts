@@ -57,7 +57,7 @@ describe("Display names of freshened Generics", () => {
 				returnType: { type: "GenericUse", name: "T\u200B4" },
 				generics: [],
 			}),
-		).toBe("(_ T) -> T")
+		).toBe("(_: T) -> T")
 	})
 
 	// `describeType` prints Types for Diagnostics. The Validator reports the

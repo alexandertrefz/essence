@@ -5,7 +5,7 @@ import { describeToken, ParseError, type TokenStream } from "./tokenStream"
 
 const TokenType = lexer.TokenType
 
-// `(on value)` in a Function literal. An unannotated Parameter takes its label
+// `(on value)` in a Function literal. An unannotated Parameter takes its Type
 // from the expected signature, so the written one is dropped. `binder` is the
 // name the Help keeps, `_` where none is bound.
 export function reportRedundantLabel(
@@ -16,7 +16,7 @@ export function reportRedundantLabel(
 		code: "redundant-parameter-label",
 		labels: [primary(position, "two names, no Type")],
 		notes: [
-			"Such a Parameter takes its label from the expected Function Type.",
+			"Such a Parameter takes its Type from the expected Function Type, and a Function Type has no labels.",
 		],
 		helps: [`Write only '${binder}'.`],
 	})

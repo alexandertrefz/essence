@@ -1119,7 +1119,7 @@ export function findFulfillingMethod(
 			return null
 		}
 
-		return signatureMatches(requirement, implementation, null)
+		return signatureMatches(requirement, implementation, null, true)
 			? { name: methodName, method: implementation }
 			: null
 	}
@@ -1129,7 +1129,7 @@ export function findFulfillingMethod(
 	}
 
 	for (let [index, overload] of implementation.overloads.entries()) {
-		if (signatureMatches(requirement, overload, null)) {
+		if (signatureMatches(requirement, overload, null, true)) {
 			return {
 				name: overloadName(methodName, index),
 				method: overload,

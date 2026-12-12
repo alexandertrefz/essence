@@ -3559,7 +3559,7 @@ exports[`A Module described describes Calls.es 1`] = `
           "kind": "integer",
           "shown": "Integer",
         },
-        "shown": "(_ Integer, with: (_ Integer) -> Integer) -> Integer",
+        "shown": "(_ Integer, with: (_: Integer) -> Integer) -> Integer",
       },
     },
     "applyTwice": {
@@ -3600,7 +3600,7 @@ exports[`A Module described describes Calls.es 1`] = `
           "kind": "integer",
           "shown": "Integer",
         },
-        "shown": "(_ (_ Integer) -> Integer, _ Integer) -> Integer",
+        "shown": "(_ (_: Integer) -> Integer, _ Integer) -> Integer",
       },
     },
     "boxed": {
@@ -3761,7 +3761,7 @@ exports[`A Module described describes Calls.es 1`] = `
             },
           },
         },
-        "shown": "{ callback: (_ Integer) -> Integer }",
+        "shown": "{ callback: (_: Integer) -> Integer }",
       },
     },
     "invoke": {
@@ -3795,7 +3795,7 @@ exports[`A Module described describes Calls.es 1`] = `
                   },
                 },
               },
-              "shown": "{ callback: (_ Integer) -> Integer }",
+              "shown": "{ callback: (_: Integer) -> Integer }",
             },
           },
         ],
@@ -3803,7 +3803,7 @@ exports[`A Module described describes Calls.es 1`] = `
           "kind": "integer",
           "shown": "Integer",
         },
-        "shown": "(_ { callback: (_ Integer) -> Integer }) -> Integer",
+        "shown": "(_ { callback: (_: Integer) -> Integer }) -> Integer",
       },
     },
     "labelled": {
@@ -3865,7 +3865,7 @@ exports[`A Module described describes Calls.es 1`] = `
           },
           "shown": "(_ Integer) -> Integer",
         },
-        "shown": "(_ Integer) -> (_ Integer) -> Integer",
+        "shown": "(_ Integer) -> (_: Integer) -> Integer",
       },
     },
     "measure": {
@@ -3967,7 +3967,7 @@ exports[`A Module described describes Calls.es 1`] = `
           "kind": "integer",
           "shown": "Integer",
         },
-        "shown": "(box: { box: Integer }, by: (_ { box: Integer }) -> Integer) -> Integer",
+        "shown": "(box: { box: Integer }, by: (_: { box: Integer }) -> Integer) -> Integer",
       },
     },
     "mixed": {
@@ -4224,563 +4224,6 @@ exports[`A Module described describes Declarations.es 1`] = `
 }
 `;
 
-exports[`A Module described describes Escaped.es 1`] = `
-{
-  "exports": {
-    "$$integer": {
-      "emitted": "$$integer",
-      "kind": "constant",
-      "of": {
-        "kind": "integer",
-        "shown": "Integer",
-      },
-    },
-    "ok?": {
-      "emitted": "$user_ok_3f_",
-      "kind": "function",
-      "of": {
-        "kind": "function",
-        "parameters": [
-          {
-            "label": null,
-            "of": {
-              "kind": "boolean",
-              "shown": "Boolean",
-            },
-          },
-        ],
-        "returns": {
-          "kind": "boolean",
-          "shown": "Boolean",
-        },
-        "shown": "(_ Boolean) -> Boolean",
-      },
-    },
-  },
-}
-`;
-
-exports[`A Module described describes Refused.es 1`] = `
-{
-  "exports": {
-    "Direction": {
-      "cases": [
-        {
-          "choice": "Direction",
-          "kind": "case",
-          "name": "Up",
-          "optional": false,
-          "payload": {},
-          "shown": "Direction#Up",
-          "tag": "./Refused.es#Direction#Up",
-          "unitChoice": true,
-        },
-        {
-          "choice": "Direction",
-          "kind": "case",
-          "name": "Down",
-          "optional": false,
-          "payload": {},
-          "shown": "Direction#Down",
-          "tag": "./Refused.es#Direction#Down",
-          "unitChoice": true,
-        },
-      ],
-      "kind": "choice",
-      "name": "Direction",
-    },
-    "Tagged": {
-      "cases": [
-        {
-          "choice": "Tagged",
-          "kind": "case",
-          "name": "One",
-          "optional": false,
-          "payload": {
-            "$case": {
-              "of": {
-                "kind": "string",
-                "shown": "String",
-              },
-            },
-          },
-          "shown": "Tagged#One",
-          "tag": "./Refused.es#Tagged#One",
-          "unitChoice": false,
-        },
-        {
-          "choice": "Tagged",
-          "kind": "case",
-          "name": "Plain",
-          "optional": false,
-          "payload": {},
-          "shown": "Tagged#Plain",
-          "tag": "./Refused.es#Tagged#Plain",
-          "unitChoice": false,
-        },
-      ],
-      "kind": "choice",
-      "name": "Tagged",
-    },
-    "answer": {
-      "emitted": "answer",
-      "kind": "constant",
-      "of": {
-        "kind": "integer",
-        "shown": "Integer",
-      },
-    },
-    "deep": {
-      "emitted": "deep",
-      "kind": "constant",
-      "of": {
-        "kind": "optional",
-        "of": {
-          "kind": "optional",
-          "of": {
-            "kind": "integer",
-            "shown": "Integer",
-          },
-          "shown": "Optional<Integer>",
-        },
-        "shown": "Optional<Optional<Integer>>",
-      },
-    },
-    "doubled": {
-      "emitted": "doubled",
-      "kind": "function",
-      "of": {
-        "kind": "function",
-        "parameters": [
-          {
-            "label": null,
-            "of": {
-              "kind": "integer",
-              "shown": "Integer",
-            },
-          },
-        ],
-        "returns": {
-          "kind": "integer",
-          "shown": "Integer",
-        },
-        "shown": "(_ Integer) -> Integer",
-      },
-    },
-    "nameOf": {
-      "emitted": "nameOf",
-      "kind": "function",
-      "of": {
-        "kind": "function",
-        "parameters": [
-          {
-            "label": null,
-            "of": {
-              "arms": [
-                {
-                  "choice": "Tagged",
-                  "kind": "case",
-                  "name": "One",
-                  "optional": false,
-                  "payload": {
-                    "$case": {
-                      "of": {
-                        "kind": "string",
-                        "shown": "String",
-                      },
-                    },
-                  },
-                  "shown": "Tagged#One",
-                  "tag": "./Refused.es#Tagged#One",
-                  "unitChoice": false,
-                },
-                {
-                  "choice": "Tagged",
-                  "kind": "case",
-                  "name": "Plain",
-                  "optional": false,
-                  "payload": {},
-                  "shown": "Tagged#Plain",
-                  "tag": "./Refused.es#Tagged#Plain",
-                  "unitChoice": false,
-                },
-              ],
-              "kind": "union",
-              "shown": "Tagged",
-            },
-          },
-        ],
-        "returns": {
-          "kind": "string",
-          "shown": "String",
-        },
-        "shown": "(_ Tagged) -> String",
-      },
-    },
-    "nested": {
-      "emitted": "nested",
-      "kind": "function",
-      "of": {
-        "kind": "function",
-        "parameters": [
-          {
-            "label": null,
-            "of": {
-              "kind": "optional",
-              "of": {
-                "kind": "optional",
-                "of": {
-                  "kind": "integer",
-                  "shown": "Integer",
-                },
-                "shown": "Optional<Integer>",
-              },
-              "shown": "Optional<Optional<Integer>>",
-            },
-          },
-        ],
-        "returns": {
-          "kind": "optional",
-          "of": {
-            "kind": "optional",
-            "of": {
-              "kind": "integer",
-              "shown": "Integer",
-            },
-            "shown": "Optional<Integer>",
-          },
-          "shown": "Optional<Optional<Integer>>",
-        },
-        "shown": "(_ Optional<Optional<Integer>>) -> Optional<Optional<Integer>>",
-      },
-    },
-    "nesting": {
-      "emitted": "nesting",
-      "kind": "function",
-      "of": {
-        "kind": "function",
-        "parameters": [
-          {
-            "label": null,
-            "of": {
-              "kind": "record",
-              "members": {
-                "level": {
-                  "of": {
-                    "kind": "optional",
-                    "of": {
-                      "kind": "optional",
-                      "of": {
-                        "kind": "integer",
-                        "shown": "Integer",
-                      },
-                      "shown": "Optional<Integer>",
-                    },
-                    "shown": "Optional<Optional<Integer>>",
-                  },
-                },
-              },
-              "shown": "{ level: Optional<Optional<Integer>> }",
-            },
-          },
-        ],
-        "returns": {
-          "kind": "record",
-          "members": {
-            "level": {
-              "of": {
-                "kind": "optional",
-                "of": {
-                  "kind": "optional",
-                  "of": {
-                    "kind": "integer",
-                    "shown": "Integer",
-                  },
-                  "shown": "Optional<Integer>",
-                },
-                "shown": "Optional<Optional<Integer>>",
-              },
-            },
-          },
-          "shown": "{ level: Optional<Optional<Integer>> }",
-        },
-        "shown": "(_ { level: Optional<Optional<Integer>> }) -> { level: Optional<Optional<Integer>> }",
-      },
-    },
-    "noted": {
-      "emitted": "noted",
-      "kind": "function",
-      "of": {
-        "kind": "function",
-        "parameters": [
-          {
-            "label": null,
-            "of": {
-              "arms": [
-                {
-                  "kind": "optional",
-                  "of": {
-                    "kind": "string",
-                    "shown": "String",
-                  },
-                  "shown": "Optional<String>",
-                },
-                {
-                  "arms": [
-                    {
-                      "choice": "Direction",
-                      "kind": "case",
-                      "name": "Up",
-                      "optional": false,
-                      "payload": {},
-                      "shown": "Direction#Up",
-                      "tag": "./Refused.es#Direction#Up",
-                      "unitChoice": true,
-                    },
-                    {
-                      "choice": "Direction",
-                      "kind": "case",
-                      "name": "Down",
-                      "optional": false,
-                      "payload": {},
-                      "shown": "Direction#Down",
-                      "tag": "./Refused.es#Direction#Down",
-                      "unitChoice": true,
-                    },
-                  ],
-                  "kind": "union",
-                  "shown": "Direction",
-                },
-              ],
-              "kind": "union",
-              "shown": "Optional<String> | Direction",
-            },
-          },
-        ],
-        "returns": {
-          "arms": [
-            {
-              "kind": "optional",
-              "of": {
-                "kind": "string",
-                "shown": "String",
-              },
-              "shown": "Optional<String>",
-            },
-            {
-              "arms": [
-                {
-                  "choice": "Direction",
-                  "kind": "case",
-                  "name": "Up",
-                  "optional": false,
-                  "payload": {},
-                  "shown": "Direction#Up",
-                  "tag": "./Refused.es#Direction#Up",
-                  "unitChoice": true,
-                },
-                {
-                  "choice": "Direction",
-                  "kind": "case",
-                  "name": "Down",
-                  "optional": false,
-                  "payload": {},
-                  "shown": "Direction#Down",
-                  "tag": "./Refused.es#Direction#Down",
-                  "unitChoice": true,
-                },
-              ],
-              "kind": "union",
-              "shown": "Direction",
-            },
-          ],
-          "kind": "union",
-          "shown": "Optional<String> | Direction",
-        },
-        "shown": "(_ Optional<String> | Direction) -> Optional<String> | Direction",
-      },
-    },
-    "root": {
-      "emitted": "root",
-      "kind": "constant",
-      "of": {
-        "arms": [
-          {
-            "kind": "integer",
-            "shown": "Integer",
-          },
-          {
-            "kind": "refused",
-            "shown": "Algebraic",
-            "why": "Algebraic can not be marshalled yet.",
-          },
-        ],
-        "kind": "union",
-        "shown": "PositiveInteger | Algebraic",
-      },
-    },
-    "shallow": {
-      "emitted": "shallow",
-      "kind": "constant",
-      "of": {
-        "kind": "optional",
-        "of": {
-          "kind": "optional",
-          "of": {
-            "kind": "integer",
-            "shown": "Integer",
-          },
-          "shown": "Optional<Integer>",
-        },
-        "shown": "Optional<Optional<Integer>>",
-      },
-    },
-    "tagged": {
-      "emitted": "tagged",
-      "kind": "function",
-      "of": {
-        "kind": "function",
-        "parameters": [
-          {
-            "label": null,
-            "of": {
-              "kind": "string",
-              "shown": "String",
-            },
-          },
-        ],
-        "returns": {
-          "arms": [
-            {
-              "choice": "Tagged",
-              "kind": "case",
-              "name": "One",
-              "optional": false,
-              "payload": {
-                "$case": {
-                  "of": {
-                    "kind": "string",
-                    "shown": "String",
-                  },
-                },
-              },
-              "shown": "Tagged#One",
-              "tag": "./Refused.es#Tagged#One",
-              "unitChoice": false,
-            },
-            {
-              "choice": "Tagged",
-              "kind": "case",
-              "name": "Plain",
-              "optional": false,
-              "payload": {},
-              "shown": "Tagged#Plain",
-              "tag": "./Refused.es#Tagged#Plain",
-              "unitChoice": false,
-            },
-          ],
-          "kind": "union",
-          "shown": "Tagged",
-        },
-        "shown": "(_ String) -> Tagged",
-      },
-    },
-    "wrapped": {
-      "emitted": "wrapped",
-      "kind": "function",
-      "of": {
-        "kind": "function",
-        "parameters": [
-          {
-            "label": null,
-            "of": {
-              "kind": "optional",
-              "of": {
-                "arms": [
-                  {
-                    "arms": [
-                      {
-                        "choice": "Direction",
-                        "kind": "case",
-                        "name": "Up",
-                        "optional": false,
-                        "payload": {},
-                        "shown": "Direction#Up",
-                        "tag": "./Refused.es#Direction#Up",
-                        "unitChoice": true,
-                      },
-                      {
-                        "choice": "Direction",
-                        "kind": "case",
-                        "name": "Down",
-                        "optional": false,
-                        "payload": {},
-                        "shown": "Direction#Down",
-                        "tag": "./Refused.es#Direction#Down",
-                        "unitChoice": true,
-                      },
-                    ],
-                    "kind": "union",
-                    "shown": "Direction",
-                  },
-                  {
-                    "kind": "string",
-                    "shown": "String",
-                  },
-                ],
-                "kind": "union",
-                "shown": "Direction | String",
-              },
-              "shown": "Optional<Direction | String>",
-            },
-          },
-        ],
-        "returns": {
-          "kind": "optional",
-          "of": {
-            "arms": [
-              {
-                "arms": [
-                  {
-                    "choice": "Direction",
-                    "kind": "case",
-                    "name": "Up",
-                    "optional": false,
-                    "payload": {},
-                    "shown": "Direction#Up",
-                    "tag": "./Refused.es#Direction#Up",
-                    "unitChoice": true,
-                  },
-                  {
-                    "choice": "Direction",
-                    "kind": "case",
-                    "name": "Down",
-                    "optional": false,
-                    "payload": {},
-                    "shown": "Direction#Down",
-                    "tag": "./Refused.es#Direction#Down",
-                    "unitChoice": true,
-                  },
-                ],
-                "kind": "union",
-                "shown": "Direction",
-              },
-              {
-                "kind": "string",
-                "shown": "String",
-              },
-            ],
-            "kind": "union",
-            "shown": "Direction | String",
-          },
-          "shown": "Optional<Direction | String>",
-        },
-        "shown": "(_ Optional<Direction | String>) -> Optional<Direction | String>",
-      },
-    },
-  },
-}
-`;
 exports[`A Module described describes Defaults.es 1`] = `
 {
   "exports": {
@@ -5388,6 +4831,563 @@ exports[`A Module described describes Defaults.es 1`] = `
 }
 `;
 
+exports[`A Module described describes Escaped.es 1`] = `
+{
+  "exports": {
+    "$$integer": {
+      "emitted": "$$integer",
+      "kind": "constant",
+      "of": {
+        "kind": "integer",
+        "shown": "Integer",
+      },
+    },
+    "ok?": {
+      "emitted": "$user_ok_3f_",
+      "kind": "function",
+      "of": {
+        "kind": "function",
+        "parameters": [
+          {
+            "label": null,
+            "of": {
+              "kind": "boolean",
+              "shown": "Boolean",
+            },
+          },
+        ],
+        "returns": {
+          "kind": "boolean",
+          "shown": "Boolean",
+        },
+        "shown": "(_ Boolean) -> Boolean",
+      },
+    },
+  },
+}
+`;
+
+exports[`A Module described describes Refused.es 1`] = `
+{
+  "exports": {
+    "Direction": {
+      "cases": [
+        {
+          "choice": "Direction",
+          "kind": "case",
+          "name": "Up",
+          "optional": false,
+          "payload": {},
+          "shown": "Direction#Up",
+          "tag": "./Refused.es#Direction#Up",
+          "unitChoice": true,
+        },
+        {
+          "choice": "Direction",
+          "kind": "case",
+          "name": "Down",
+          "optional": false,
+          "payload": {},
+          "shown": "Direction#Down",
+          "tag": "./Refused.es#Direction#Down",
+          "unitChoice": true,
+        },
+      ],
+      "kind": "choice",
+      "name": "Direction",
+    },
+    "Tagged": {
+      "cases": [
+        {
+          "choice": "Tagged",
+          "kind": "case",
+          "name": "One",
+          "optional": false,
+          "payload": {
+            "$case": {
+              "of": {
+                "kind": "string",
+                "shown": "String",
+              },
+            },
+          },
+          "shown": "Tagged#One",
+          "tag": "./Refused.es#Tagged#One",
+          "unitChoice": false,
+        },
+        {
+          "choice": "Tagged",
+          "kind": "case",
+          "name": "Plain",
+          "optional": false,
+          "payload": {},
+          "shown": "Tagged#Plain",
+          "tag": "./Refused.es#Tagged#Plain",
+          "unitChoice": false,
+        },
+      ],
+      "kind": "choice",
+      "name": "Tagged",
+    },
+    "answer": {
+      "emitted": "answer",
+      "kind": "constant",
+      "of": {
+        "kind": "integer",
+        "shown": "Integer",
+      },
+    },
+    "deep": {
+      "emitted": "deep",
+      "kind": "constant",
+      "of": {
+        "kind": "optional",
+        "of": {
+          "kind": "optional",
+          "of": {
+            "kind": "integer",
+            "shown": "Integer",
+          },
+          "shown": "Optional<Integer>",
+        },
+        "shown": "Optional<Optional<Integer>>",
+      },
+    },
+    "doubled": {
+      "emitted": "doubled",
+      "kind": "function",
+      "of": {
+        "kind": "function",
+        "parameters": [
+          {
+            "label": null,
+            "of": {
+              "kind": "integer",
+              "shown": "Integer",
+            },
+          },
+        ],
+        "returns": {
+          "kind": "integer",
+          "shown": "Integer",
+        },
+        "shown": "(_ Integer) -> Integer",
+      },
+    },
+    "nameOf": {
+      "emitted": "nameOf",
+      "kind": "function",
+      "of": {
+        "kind": "function",
+        "parameters": [
+          {
+            "label": null,
+            "of": {
+              "arms": [
+                {
+                  "choice": "Tagged",
+                  "kind": "case",
+                  "name": "One",
+                  "optional": false,
+                  "payload": {
+                    "$case": {
+                      "of": {
+                        "kind": "string",
+                        "shown": "String",
+                      },
+                    },
+                  },
+                  "shown": "Tagged#One",
+                  "tag": "./Refused.es#Tagged#One",
+                  "unitChoice": false,
+                },
+                {
+                  "choice": "Tagged",
+                  "kind": "case",
+                  "name": "Plain",
+                  "optional": false,
+                  "payload": {},
+                  "shown": "Tagged#Plain",
+                  "tag": "./Refused.es#Tagged#Plain",
+                  "unitChoice": false,
+                },
+              ],
+              "kind": "union",
+              "shown": "Tagged",
+            },
+          },
+        ],
+        "returns": {
+          "kind": "string",
+          "shown": "String",
+        },
+        "shown": "(_ Tagged) -> String",
+      },
+    },
+    "nested": {
+      "emitted": "nested",
+      "kind": "function",
+      "of": {
+        "kind": "function",
+        "parameters": [
+          {
+            "label": null,
+            "of": {
+              "kind": "optional",
+              "of": {
+                "kind": "optional",
+                "of": {
+                  "kind": "integer",
+                  "shown": "Integer",
+                },
+                "shown": "Optional<Integer>",
+              },
+              "shown": "Optional<Optional<Integer>>",
+            },
+          },
+        ],
+        "returns": {
+          "kind": "optional",
+          "of": {
+            "kind": "optional",
+            "of": {
+              "kind": "integer",
+              "shown": "Integer",
+            },
+            "shown": "Optional<Integer>",
+          },
+          "shown": "Optional<Optional<Integer>>",
+        },
+        "shown": "(_ Optional<Optional<Integer>>) -> Optional<Optional<Integer>>",
+      },
+    },
+    "nesting": {
+      "emitted": "nesting",
+      "kind": "function",
+      "of": {
+        "kind": "function",
+        "parameters": [
+          {
+            "label": null,
+            "of": {
+              "kind": "record",
+              "members": {
+                "level": {
+                  "of": {
+                    "kind": "optional",
+                    "of": {
+                      "kind": "optional",
+                      "of": {
+                        "kind": "integer",
+                        "shown": "Integer",
+                      },
+                      "shown": "Optional<Integer>",
+                    },
+                    "shown": "Optional<Optional<Integer>>",
+                  },
+                },
+              },
+              "shown": "{ level: Optional<Optional<Integer>> }",
+            },
+          },
+        ],
+        "returns": {
+          "kind": "record",
+          "members": {
+            "level": {
+              "of": {
+                "kind": "optional",
+                "of": {
+                  "kind": "optional",
+                  "of": {
+                    "kind": "integer",
+                    "shown": "Integer",
+                  },
+                  "shown": "Optional<Integer>",
+                },
+                "shown": "Optional<Optional<Integer>>",
+              },
+            },
+          },
+          "shown": "{ level: Optional<Optional<Integer>> }",
+        },
+        "shown": "(_ { level: Optional<Optional<Integer>> }) -> { level: Optional<Optional<Integer>> }",
+      },
+    },
+    "noted": {
+      "emitted": "noted",
+      "kind": "function",
+      "of": {
+        "kind": "function",
+        "parameters": [
+          {
+            "label": null,
+            "of": {
+              "arms": [
+                {
+                  "kind": "optional",
+                  "of": {
+                    "kind": "string",
+                    "shown": "String",
+                  },
+                  "shown": "Optional<String>",
+                },
+                {
+                  "arms": [
+                    {
+                      "choice": "Direction",
+                      "kind": "case",
+                      "name": "Up",
+                      "optional": false,
+                      "payload": {},
+                      "shown": "Direction#Up",
+                      "tag": "./Refused.es#Direction#Up",
+                      "unitChoice": true,
+                    },
+                    {
+                      "choice": "Direction",
+                      "kind": "case",
+                      "name": "Down",
+                      "optional": false,
+                      "payload": {},
+                      "shown": "Direction#Down",
+                      "tag": "./Refused.es#Direction#Down",
+                      "unitChoice": true,
+                    },
+                  ],
+                  "kind": "union",
+                  "shown": "Direction",
+                },
+              ],
+              "kind": "union",
+              "shown": "Optional<String> | Direction",
+            },
+          },
+        ],
+        "returns": {
+          "arms": [
+            {
+              "kind": "optional",
+              "of": {
+                "kind": "string",
+                "shown": "String",
+              },
+              "shown": "Optional<String>",
+            },
+            {
+              "arms": [
+                {
+                  "choice": "Direction",
+                  "kind": "case",
+                  "name": "Up",
+                  "optional": false,
+                  "payload": {},
+                  "shown": "Direction#Up",
+                  "tag": "./Refused.es#Direction#Up",
+                  "unitChoice": true,
+                },
+                {
+                  "choice": "Direction",
+                  "kind": "case",
+                  "name": "Down",
+                  "optional": false,
+                  "payload": {},
+                  "shown": "Direction#Down",
+                  "tag": "./Refused.es#Direction#Down",
+                  "unitChoice": true,
+                },
+              ],
+              "kind": "union",
+              "shown": "Direction",
+            },
+          ],
+          "kind": "union",
+          "shown": "Optional<String> | Direction",
+        },
+        "shown": "(_ Optional<String> | Direction) -> Optional<String> | Direction",
+      },
+    },
+    "root": {
+      "emitted": "root",
+      "kind": "constant",
+      "of": {
+        "arms": [
+          {
+            "kind": "integer",
+            "shown": "Integer",
+          },
+          {
+            "kind": "refused",
+            "shown": "Algebraic",
+            "why": "Algebraic can not be marshalled yet.",
+          },
+        ],
+        "kind": "union",
+        "shown": "PositiveInteger | Algebraic",
+      },
+    },
+    "shallow": {
+      "emitted": "shallow",
+      "kind": "constant",
+      "of": {
+        "kind": "optional",
+        "of": {
+          "kind": "optional",
+          "of": {
+            "kind": "integer",
+            "shown": "Integer",
+          },
+          "shown": "Optional<Integer>",
+        },
+        "shown": "Optional<Optional<Integer>>",
+      },
+    },
+    "tagged": {
+      "emitted": "tagged",
+      "kind": "function",
+      "of": {
+        "kind": "function",
+        "parameters": [
+          {
+            "label": null,
+            "of": {
+              "kind": "string",
+              "shown": "String",
+            },
+          },
+        ],
+        "returns": {
+          "arms": [
+            {
+              "choice": "Tagged",
+              "kind": "case",
+              "name": "One",
+              "optional": false,
+              "payload": {
+                "$case": {
+                  "of": {
+                    "kind": "string",
+                    "shown": "String",
+                  },
+                },
+              },
+              "shown": "Tagged#One",
+              "tag": "./Refused.es#Tagged#One",
+              "unitChoice": false,
+            },
+            {
+              "choice": "Tagged",
+              "kind": "case",
+              "name": "Plain",
+              "optional": false,
+              "payload": {},
+              "shown": "Tagged#Plain",
+              "tag": "./Refused.es#Tagged#Plain",
+              "unitChoice": false,
+            },
+          ],
+          "kind": "union",
+          "shown": "Tagged",
+        },
+        "shown": "(_ String) -> Tagged",
+      },
+    },
+    "wrapped": {
+      "emitted": "wrapped",
+      "kind": "function",
+      "of": {
+        "kind": "function",
+        "parameters": [
+          {
+            "label": null,
+            "of": {
+              "kind": "optional",
+              "of": {
+                "arms": [
+                  {
+                    "arms": [
+                      {
+                        "choice": "Direction",
+                        "kind": "case",
+                        "name": "Up",
+                        "optional": false,
+                        "payload": {},
+                        "shown": "Direction#Up",
+                        "tag": "./Refused.es#Direction#Up",
+                        "unitChoice": true,
+                      },
+                      {
+                        "choice": "Direction",
+                        "kind": "case",
+                        "name": "Down",
+                        "optional": false,
+                        "payload": {},
+                        "shown": "Direction#Down",
+                        "tag": "./Refused.es#Direction#Down",
+                        "unitChoice": true,
+                      },
+                    ],
+                    "kind": "union",
+                    "shown": "Direction",
+                  },
+                  {
+                    "kind": "string",
+                    "shown": "String",
+                  },
+                ],
+                "kind": "union",
+                "shown": "Direction | String",
+              },
+              "shown": "Optional<Direction | String>",
+            },
+          },
+        ],
+        "returns": {
+          "kind": "optional",
+          "of": {
+            "arms": [
+              {
+                "arms": [
+                  {
+                    "choice": "Direction",
+                    "kind": "case",
+                    "name": "Up",
+                    "optional": false,
+                    "payload": {},
+                    "shown": "Direction#Up",
+                    "tag": "./Refused.es#Direction#Up",
+                    "unitChoice": true,
+                  },
+                  {
+                    "choice": "Direction",
+                    "kind": "case",
+                    "name": "Down",
+                    "optional": false,
+                    "payload": {},
+                    "shown": "Direction#Down",
+                    "tag": "./Refused.es#Direction#Down",
+                    "unitChoice": true,
+                  },
+                ],
+                "kind": "union",
+                "shown": "Direction",
+              },
+              {
+                "kind": "string",
+                "shown": "String",
+              },
+            ],
+            "kind": "union",
+            "shown": "Direction | String",
+          },
+          "shown": "Optional<Direction | String>",
+        },
+        "shown": "(_ Optional<Direction | String>) -> Optional<Direction | String>",
+      },
+    },
+  },
+}
+`;
 
 exports[`A Module described describes Async.es 1`] = `
 {
@@ -5510,7 +5510,7 @@ exports[`A Module described describes Async.es 1`] = `
           },
           "shown": "Future<Result<String, String>>",
         },
-        "shown": "(_ String, using: (_ String) -> Future<Result<String, String>>) -> Future<Result<String, String>>",
+        "shown": "(_ String, using: (_: String) -> Future<Result<String, String>>) -> Future<Result<String, String>>",
       },
     },
     "counted": {
@@ -5657,7 +5657,7 @@ exports[`A Module described describes Async.es 1`] = `
           },
           "shown": "Future<String>",
         },
-        "shown": "(_ String, using: (_ String) -> Future<String>) -> Future<String>",
+        "shown": "(_ String, using: (_: String) -> Future<String>) -> Future<String>",
       },
     },
     "nested": {
@@ -5830,7 +5830,7 @@ exports[`A Module described describes Async.es 1`] = `
           "kind": "integer",
           "shown": "Integer",
         },
-        "shown": "(_ String, using: (_ String) -> Future<String>) -> Integer",
+        "shown": "(_ String, using: (_: String) -> Future<String>) -> Integer",
       },
     },
     "together": {

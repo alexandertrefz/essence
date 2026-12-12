@@ -645,12 +645,12 @@ describe("Inlay Hints", () => {
 			expect(analyseDocument(applyHints(source)).diagnostics).toEqual([])
 		})
 
-		// The signatures each literal in `acceptedLiteral` takes its Types and
-		// labels from.
+		// The signatures each literal in `acceptedLiteral` takes its Types
+		// from. Their names only document the Parameters.
 		const signatures = [
 			"implementation {",
 			"\tfunction discount(using rule: (on: Integer) -> Integer) -> Integer {",
-			"\t\t<- rule(on 100)",
+			"\t\t<- rule(100)",
 			"\t}",
 			"",
 			"\tfunction shaped(using rule: (_: { a: Integer }) -> Integer) -> Integer {",
@@ -658,7 +658,7 @@ describe("Inlay Hints", () => {
 			"\t}",
 			"",
 			"\tfunction shapedOn(using rule: (on: { a: Integer }) -> Integer) -> Integer {",
-			"\t\t<- rule(on { a = 1 })",
+			"\t\t<- rule({ a = 1 })",
 			"\t}",
 			"",
 		]
@@ -683,31 +683,30 @@ describe("Inlay Hints", () => {
 			}
 		}
 
-		it("should write the label the expected signature gives", () => {
+		// A Function Type has no labels, so an accepted Hint writes `_` before
+		// each name it types.
+		it("should write `_` before the name it types", () => {
 			expect(
 				acceptedLiteral("discount(using (price) { <- price })"),
 			).toEqual({
 				literal:
-					"discount(using (on price: Integer) -> Integer { <- price })",
+					"discount(using (_ price: Integer) -> Integer { <- price })",
 				diagnostics: [],
 			})
 			expect(
 				acceptedLiteral("discount(using (_ price) { <- price })"),
 			).toEqual({
 				literal:
-					"discount(using (on price: Integer) -> Integer { <- price })",
+					"discount(using (_ price: Integer) -> Integer { <- price })",
 				diagnostics: [],
 			})
-		})
-
-		it("should write no second label where the name is the label", () => {
 			expect(acceptedLiteral("discount(using (on) { <- on })")).toEqual({
-				literal: "discount(using (on: Integer) -> Integer { <- on })",
+				literal: "discount(using (_ on: Integer) -> Integer { <- on })",
 				diagnostics: [],
 			})
 		})
 
-		it("should label a Pattern Parameter as the signature does", () => {
+		it("should write `_` before a Pattern Parameter", () => {
 			expect(acceptedLiteral("shaped(using ({ a }) { <- a })")).toEqual({
 				literal:
 					"shaped(using (_ { a }: { a: Integer }) -> Integer { <- a })",
@@ -716,24 +715,15 @@ describe("Inlay Hints", () => {
 			expect(acceptedLiteral("shapedOn(using ({ a }) { <- a })")).toEqual(
 				{
 					literal:
-						"shapedOn(using (on { a }: { a: Integer }) -> Integer { <- a })",
+						"shapedOn(using (_ { a }: { a: Integer }) -> Integer { <- a })",
 					diagnostics: [],
 				},
 			)
-			expect(
-				acceptedLiteral("shapedOn(using (on { a }) { <- a })"),
-			).toEqual({
-				literal:
-					"shapedOn(using (on { a }: { a: Integer }) -> Integer { <- a })",
-				diagnostics: [],
-			})
 		})
 
-		// A bare `_` keeps its `_` and binds no name, so only the label is
-		// written before it.
-		it("should label a bare `_` as the signature does", () => {
+		it("should type a bare `_` without a label", () => {
 			expect(acceptedLiteral("discount(using (_) { <- 1 })")).toEqual({
-				literal: "discount(using (on _: Integer) -> Integer { <- 1 })",
+				literal: "discount(using (_: Integer) -> Integer { <- 1 })",
 				diagnostics: [],
 			})
 		})
@@ -960,7 +950,7 @@ describe("An Inlay Hint for a defaulted signature read as a value", () => {
 		expect(hints).toEqual([
 			{
 				position: { line: 8, column: 17 },
-				label: ": (of: Integer, by: Integer) -> Integer",
+				label: ": (_: Integer, _: Integer) -> Integer",
 				kind: "type",
 			},
 		])

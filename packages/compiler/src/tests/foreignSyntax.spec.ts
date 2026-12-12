@@ -2275,7 +2275,7 @@ describe("Foreign syntax", () => {
 						"constant labelled = (on value: Integer) -> Integer { <- value }",
 						"constant doubled = [1, 2]::map((n) { <- n::multiply(with 2) })",
 						"constant odd = [1, 2]::removeEvery(where (n) { <- n::isEven() })",
-						"Terminal.inspect([one(1), labelled(on 2)])",
+						"Terminal.inspect([one(1), labelled(2)])",
 						"Terminal.inspect([doubled, odd])",
 					),
 				),

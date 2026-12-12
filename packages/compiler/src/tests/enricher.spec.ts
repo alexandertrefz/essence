@@ -1491,7 +1491,7 @@ describe("Enricher", () => {
 			expect(diagnostics).toHaveLength(1)
 			expect(diagnostics[0].code).toBe("interpolation-not-printable")
 			expect(diagnostics[0].message).toBe(
-				"(subject: String) -> String can not be interpolated into a String",
+				"(_: String) -> String can not be interpolated into a String",
 			)
 		})
 
@@ -1520,7 +1520,7 @@ describe("Enricher", () => {
 			expect(diagnostics).toHaveLength(1)
 			expect(diagnostics[0].code).toBe("interpolation-not-printable")
 			expect(diagnostics[0].message).toBe(
-				"Optional<(subject: String) -> String> can not be interpolated into a String",
+				"Optional<(_: String) -> String> can not be interpolated into a String",
 			)
 		})
 
@@ -2874,11 +2874,11 @@ describe("Enricher", () => {
 				).toEqual({ type: "List", itemType: { type: "Integer" } })
 			})
 
-			it("pairs a label written before `_` with the expected label", () => {
+			it("reads a label written before `_` as documentation", () => {
 				expect(
 					typeOfFirstConstant(`implementation {
 						function twice(_ rule: (on: Integer) -> Integer) -> Integer {
-							<- rule(on rule(on 1))
+							<- rule(rule(1))
 						}
 
 						constant twiced = twice((on _: Integer) { <- 2 })
@@ -2886,12 +2886,14 @@ describe("Enricher", () => {
 				).toEqual({ type: "Integer" })
 			})
 
-			it("refuses a label before `_` the expected signature lacks", () => {
+			// A label is no part of a Function's Type, so it documents the
+			// Parameter and fits wherever the Types do.
+			it("accepts a label before `_` the expected signature lacks", () => {
 				expect(
 					diagnosticsFor(`implementation {
 						constant zeros = [1, 2]::map((on _: Integer) { <- 0 })
 					}`).map((diagnostic) => diagnostic.code),
-				).toEqual(["no-matching-overload"])
+				).toEqual([])
 			})
 
 			it("still accepts a written return Type", () => {
@@ -14367,7 +14369,7 @@ ${declared}
 						constant checker = check
 					}`).type,
 				),
-			).toBe("(_ Dictionary<String, Integer>) -> Optional<String>")
+			).toBe("(_: Dictionary<String, Integer>) -> Optional<String>")
 		})
 
 		// The two slots of a payload Dictionary are described apart: `String`
