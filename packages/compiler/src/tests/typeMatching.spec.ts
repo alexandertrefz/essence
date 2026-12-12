@@ -4,14 +4,14 @@ import type { common } from "@essence-lang/interfaces"
 
 import { enrich } from "../enricher/index"
 import { describeType } from "../helpers/describe"
+import { parse } from "../parser/index"
+import { printCaseWithPayload, printType } from "../printType"
 import {
 	buildUnion,
 	createInferenceContext,
 	matchesType,
 	matchesTypeWithBindings,
-} from "../helpers/types"
-import { parse } from "../parser/index"
-import { printCaseWithPayload, printType } from "../printType"
+} from "../types/algebra"
 import { validate } from "../validator/index"
 
 // End to end, since the Type logic in `src/helpers` must hold once the

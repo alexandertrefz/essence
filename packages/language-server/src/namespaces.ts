@@ -15,6 +15,7 @@ import {
 	printableProtocolName,
 	spellProtocol,
 } from "@essence-lang/compiler/helpers"
+import { providedMethodProtocol } from "@essence-lang/compiler/helpers"
 import {
 	applyGenericBindings,
 	bindNamespaceTarget,
@@ -23,8 +24,7 @@ import {
 	phantomMismatchOf,
 	phantomParametersOf,
 	type PhantomPositions,
-	providedMethodProtocol,
-} from "@essence-lang/compiler/helpers"
+} from "@essence-lang/compiler/types"
 import type { common } from "@essence-lang/interfaces"
 
 import type { DocumentAnalysis } from "./analyse"

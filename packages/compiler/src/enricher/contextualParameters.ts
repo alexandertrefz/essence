@@ -14,18 +14,19 @@ import { parameterInternalName } from "../helpers/names"
 import { pairedByPlace } from "../helpers/readerPairing"
 import {
 	applyGenericBindings,
-	createFreshenedInference,
 	type GenericBindings,
+	matchesType,
+} from "../types/algebra"
+import {
+	createFreshenedInference,
 	type MatchableArgument,
 	matchArguments,
-	matchesType,
 	mentionsUnsolvedTypeParameter,
 	pairArguments,
-	insideHoist,
-	typeContainsError,
-	typeContainsRefinement,
-} from "../helpers/types"
+} from "../types/inference"
+import { typeContainsError, typeContainsRefinement } from "../types/walks"
 import { findParserChild, type ParserNode } from "../visitor/index"
+import { insideHoist } from "./hoisting"
 import type { ArgumentTyper } from "./invocations"
 import {
 	parameterDocumentation,

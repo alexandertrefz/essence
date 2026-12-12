@@ -3,11 +3,8 @@ import type { common } from "@essence-lang/interfaces"
 import { primary, secondary } from "../diagnostics/index"
 import { describeType } from "../helpers/describe"
 import { eraseRefinements } from "../helpers/eraseRefinements"
-import {
-	flattenUnionMembers,
-	genericNamesMentioned,
-	matchesType,
-} from "../helpers/types"
+import { matchesType } from "../types/algebra"
+import { flattenUnionMembers, genericNamesMentioned } from "../types/walks"
 
 type MatchHandler = common.typed.MatchNode["handlers"][number]
 

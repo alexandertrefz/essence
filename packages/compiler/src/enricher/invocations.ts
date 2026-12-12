@@ -22,28 +22,32 @@ import {
 	refinementInside,
 } from "../helpers/predicateEval"
 import { pairedByPlace } from "../helpers/readerPairing"
+import { isWrittenLiteral } from "../helpers/undeclaredMembers"
 import {
 	applyGenericBindings,
 	buildUnion,
-	createFreshenedInference,
-	filterMostSpecificByTarget,
-	flattenUnionMembers,
 	type GenericBindings,
 	type GenericInferenceContext,
-	genericNamesMentioned,
-	isReportedValue,
-	type MatchableArgument,
-	matchArguments,
 	matchesType,
 	matchesTypeWithBindings,
+} from "../types/algebra"
+import {
+	createFreshenedInference,
+	filterMostSpecificByTarget,
+	type MatchableArgument,
+	matchArguments,
 	mentionsUnsolvedTypeParameter,
 	pairArguments,
 	resolveUnknownSlots,
+	unfreshenBindings,
+} from "../types/inference"
+import {
+	flattenUnionMembers,
+	genericNamesMentioned,
+	isReportedValue,
 	typeContainsError,
 	typeContainsUnknown,
-	unfreshenBindings,
-} from "../helpers/types"
-import { isWrittenLiteral } from "../helpers/undeclaredMembers"
+} from "../types/walks"
 import { reportAmbiguousNamespace } from "./ambiguousNamespaces"
 import {
 	splitArgumentsOf,
@@ -1899,7 +1903,7 @@ export function resolveFunctionInvocation(
 		// validator reports. Every Argument is still matched, so a Function
 		// literal reads the Parameter at its place rather than reporting as
 		// uninferable. A count that does not pair refuses the call.
-		// See "Matching Arguments" in packages/compiler/src/helpers/DEVELOPMENT.md.
+		// See "Matching Arguments" in packages/compiler/src/types/DEVELOPMENT.md.
 		let { parameterTypes, context, freshToOriginal } =
 			createFreshenedInference(type)
 		let paired = pairArguments(parameterTypes, matchableArguments) !== null

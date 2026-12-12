@@ -7,17 +7,19 @@ import {
 } from "../helpers/predicateEval"
 import {
 	applyGenericBindings,
-	canonicalPredicateConjuncts,
 	type GenericBindings,
-	impliedConjunctKeys,
 	matchesType,
 	matchesTypeWithBindings,
+} from "../types/algebra"
+import { refinementWithTypeArguments } from "../types/pendingRefinements"
+import {
+	canonicalPredicateConjuncts,
+	impliedConjunctKeys,
 	negatedPredicateConjunct,
 	predicateConjunctKey,
 	provenConjuncts,
-	refinementWithTypeArguments,
-	typeContainsError,
-} from "../helpers/types"
+} from "../types/predicates"
+import { typeContainsError } from "../types/walks"
 import { declareVariableInScope, findDeclaringScope } from "./enrichers"
 import { resolvedConjunct } from "./predicateAliases"
 import { proofsErased } from "./proofErasure"

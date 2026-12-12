@@ -23,15 +23,13 @@ import {
 } from "../helpers/describe"
 import { eraseRefinements } from "../helpers/eraseRefinements"
 import { conformanceParameterName } from "../helpers/names"
+import { type GenericBindings, matchesType } from "../types/algebra"
+import { bindNamespaceTarget } from "../types/inference"
 import {
-	bindNamespaceTarget,
 	flattenUnionMembers,
-	type GenericBindings,
 	isReportedValue,
-	matchesType,
-	NotHoistedYet,
 	typeMentionsGeneric,
-} from "../helpers/types"
+} from "../types/walks"
 import {
 	bodyProtocolCheck,
 	ConformanceCandidate,
@@ -44,6 +42,7 @@ import {
 } from "./conformanceSolving"
 import { choiceCasesArePayloadFree } from "./derivedConformances"
 import { derivesWithImports } from "./derivedImports"
+import { NotHoistedYet } from "./hoisting"
 import { getAllNamespacesInScope } from "./namespacesInScope"
 import { otherConformerNotes } from "./otherApplications"
 import { conformanceProvidersIn } from "./providedBodies"

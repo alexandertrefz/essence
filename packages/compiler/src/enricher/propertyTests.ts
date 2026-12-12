@@ -9,8 +9,9 @@ import {
 import { displayChoiceName, spellType, withArticle } from "../helpers/describe"
 import { synthesizedName } from "../helpers/names"
 import { patternBindings } from "../helpers/patterns"
-import { flattenUnionMembers, matchesType } from "../helpers/types"
 import { printType } from "../printType"
+import { matchesType } from "../types/algebra"
+import { flattenUnionMembers } from "../types/walks"
 import { typeAtPath } from "./caseValues"
 import {
 	declareVariableInScope,

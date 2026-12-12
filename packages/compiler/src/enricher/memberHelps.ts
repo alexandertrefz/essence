@@ -9,7 +9,7 @@ import {
 	withArticle,
 } from "../helpers/describe"
 import { closestMatch } from "../helpers/suggest"
-import { flattenUnionMembers } from "../helpers/types"
+import { flattenUnionMembers } from "../types/walks"
 import type {
 	MemberAccessContext,
 	resolveMethodLookupNamespacesForReceiverType,

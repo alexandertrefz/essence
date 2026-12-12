@@ -12,7 +12,7 @@ import {
 	flattenUnionMembers,
 	typeContainsError,
 	typeContainsUnknown,
-} from "../helpers/types"
+} from "../types/walks"
 import { reportAmbiguousNamespace } from "./ambiguousNamespaces"
 import { discardingLiteralReports, needsContext } from "./contextualParameters"
 import { branchNamespaces } from "./dispatchReceivers"

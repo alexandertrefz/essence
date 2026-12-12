@@ -5,8 +5,8 @@ import { describeType } from "../helpers/describe"
 import { eraseRefinements } from "../helpers/eraseRefinements"
 import { synthesizedName } from "../helpers/names"
 import { fitsWritten } from "../helpers/predicateEval"
-import { typeContainsError } from "../helpers/types"
 import { undeclaredMembers } from "../helpers/undeclaredMembers"
+import { typeContainsError } from "../types/walks"
 import {
 	declarePatternBindings,
 	declareVariableInScope,

@@ -2,11 +2,10 @@ import type { common, enricher } from "@essence-lang/interfaces"
 
 import {
 	applyGenericBindings,
-	flattenUnionMembers,
-	genericNamesMentioned,
 	matchesType,
 	matchesTypeWithBindings,
-} from "../helpers/types"
+} from "../types/algebra"
+import { flattenUnionMembers, genericNamesMentioned } from "../types/walks"
 import { findTypeInScope } from "./resolvers"
 
 // The Type Parameters a prefixed Case leaves to decide where its prefix is a

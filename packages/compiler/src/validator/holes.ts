@@ -1,10 +1,8 @@
 import type { common } from "@essence-lang/interfaces"
 
-import {
-	pairArguments,
-	typeContainsError,
-	withoutHoles,
-} from "../helpers/types"
+import { withoutHoles } from "../types/algebra"
+import { pairArguments } from "../types/inference"
+import { typeContainsError } from "../types/walks"
 
 // Whether a positional Argument is a hole, which shifts the Arguments after
 // it. A labelled hole shifts nothing. A hole is still one Argument with its

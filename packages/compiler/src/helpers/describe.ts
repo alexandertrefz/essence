@@ -3,17 +3,16 @@ import * as path from "node:path"
 import type { common, enricher } from "@essence-lang/interfaces"
 
 import { primary, secondary } from "../diagnostics/index"
-import { eraseRefinements } from "./eraseRefinements"
-import { closestMatch } from "./suggest"
+import { matchesType } from "../types/algebra"
+import { asynchronyMismatch, type AsynchronyMismatch } from "../types/inference"
 import {
-	type AsynchronyMismatch,
-	asynchronyMismatch,
 	choiceArgumentBounds,
 	decidesAnUndecidedSlot,
 	flattenUnionMembers,
 	genericNamesMentioned,
-	matchesType,
-} from "./types"
+} from "../types/walks"
+import { eraseRefinements } from "./eraseRefinements"
+import { closestMatch } from "./suggest"
 import {
 	isShorthandPayload,
 	removalEvidence,

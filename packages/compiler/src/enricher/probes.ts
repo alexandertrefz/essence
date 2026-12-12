@@ -1,7 +1,7 @@
 import type { common, parser } from "@essence-lang/interfaces"
 
 import { collectDiagnostics } from "../diagnostics/index"
-import type { GenericBindings } from "../helpers/types"
+import { type GenericBindings } from "../types/algebra"
 import type { HeldLiteralReports } from "./contextualParameters"
 
 // What an Invocation's candidate decided about the Nodes that read their

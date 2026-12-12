@@ -1,7 +1,7 @@
 import type { common, enricher, parser } from "@essence-lang/interfaces"
 
 import { collectDiagnostics, containsErrors } from "../diagnostics/index"
-import { buildUnion, mergeUnionMembers } from "../helpers/types"
+import { buildUnion, mergeUnionMembers } from "../types/algebra"
 import { enrichNode, enrichParameterList } from "./enrichers"
 import { childScope } from "./scope"
 

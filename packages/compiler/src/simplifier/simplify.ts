@@ -10,8 +10,8 @@ import { conformanceParameterName, overloadName } from "../helpers/names"
 import { samePosition } from "../helpers/positions"
 import { bodyDefinitelyReturns } from "../helpers/returns"
 import { runsNothing } from "../helpers/runsNothing"
-import { isMergedLevel } from "../helpers/types"
 import { relativeIdentityKey, testIdentityKey } from "../testing/identity"
+import { isMergedLevel } from "../types/walks"
 
 // `source` is the Module's text, read only by a test compile. Its span table
 // carries the source of every instrumented point, sliced once here so every

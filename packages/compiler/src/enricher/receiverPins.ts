@@ -1,11 +1,8 @@
 import type { common, parser } from "@essence-lang/interfaces"
 
-import {
-	applyGenericBindings,
-	borrowedGenericName,
-	type GenericBindings,
-	typeArgumentBindings,
-} from "../helpers/types"
+import { applyGenericBindings, type GenericBindings } from "../types/algebra"
+import { typeArgumentBindings } from "../types/inference"
+import { borrowedGenericName } from "../types/walks"
 
 // A Method as a receiver calls it. Each Type Parameter of its Namespace that
 // only the receiver's Type Arguments decide is pinned to its Type Argument. See

@@ -1,5 +1,5 @@
-import { typeContainsError } from "@essence-lang/compiler/helpers"
 import { printType } from "@essence-lang/compiler/printType"
+import { typeContainsError } from "@essence-lang/compiler/types"
 import {
 	forEachTypedChild,
 	type TypedNode,

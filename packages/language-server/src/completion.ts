@@ -1,7 +1,4 @@
 import {
-	filterMostSpecificByTarget,
-	flattenUnionMembers,
-	isMergedLevel,
 	printSignatureSummary,
 	withProtocolSpellings,
 } from "@essence-lang/compiler/helpers"
@@ -10,6 +7,11 @@ import {
 	printType,
 	signaturesOf,
 } from "@essence-lang/compiler/printType"
+import {
+	filterMostSpecificByTarget,
+	flattenUnionMembers,
+	isMergedLevel,
+} from "@essence-lang/compiler/types"
 import {
 	findTypedChild,
 	forEachTypedChild,

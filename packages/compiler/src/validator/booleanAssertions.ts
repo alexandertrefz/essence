@@ -1,7 +1,7 @@
 import type { common } from "@essence-lang/interfaces"
 
 import { ASSERTION_QUESTIONS } from "../helpers/assertionVocabulary"
-import { flattenUnionMembers } from "../helpers/types"
+import { flattenUnionMembers } from "../types/walks"
 
 // The Helps of `expect-not-boolean`, from the questions the enricher found the
 // value answers.

@@ -3,10 +3,8 @@ import type { common, enricher, parser } from "@essence-lang/interfaces"
 import { primary, reportError } from "../diagnostics/index"
 import { booleanQuestionFor, describeType } from "../helpers/describe"
 import { reducedRationalSpelling } from "../helpers/predicateEval"
-import {
-	canonicalPredicateConjuncts,
-	typeContainsError,
-} from "../helpers/types"
+import { canonicalPredicateConjuncts } from "../types/predicates"
+import { typeContainsError } from "../types/walks"
 import { silentCheckedConformances } from "./conformanceChecks"
 import {
 	declareVariableInScope,

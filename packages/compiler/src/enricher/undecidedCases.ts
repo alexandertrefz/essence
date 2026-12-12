@@ -7,10 +7,8 @@ import {
 	displayChoiceName,
 	spellChoiceName,
 } from "../helpers/describe"
-import {
-	borrowedGenericName,
-	mentionsUnsolvedTypeParameter,
-} from "../helpers/types"
+import { mentionsUnsolvedTypeParameter } from "../types/inference"
+import { borrowedGenericName } from "../types/walks"
 import { aliasWriting, spellingIn } from "./spelling"
 
 // The values a Constant or a Variable is declared with, and the arms of a

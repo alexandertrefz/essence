@@ -8,7 +8,7 @@
 import type { common } from "@essence-lang/interfaces"
 
 import { analyseSource } from "../analysis"
-import { matchesTypeWithBindings } from "../helpers/types"
+import { matchesTypeWithBindings } from "../types/algebra"
 
 type Job =
 	| { kind: "source"; source: string }

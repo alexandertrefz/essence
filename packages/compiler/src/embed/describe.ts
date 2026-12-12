@@ -2,10 +2,6 @@ import type { common } from "@essence-lang/interfaces"
 
 import { displayChoiceName, printSignature } from "../helpers/describe"
 import { overloadName } from "../helpers/names"
-import {
-	withoutRecordNames,
-	withoutRecordNamesInSignature,
-} from "../helpers/types"
 import type { ExportSurface } from "../modules/link"
 import { printType } from "../printType"
 import {
@@ -14,6 +10,10 @@ import {
 	escapeName,
 	namespaceMemberName,
 } from "../rewriter/index"
+import {
+	withoutRecordNames,
+	withoutRecordNamesInSignature,
+} from "../types/walks"
 
 // The compile-time half of the boundary between Essence and JavaScript: Types
 // described as plain JSON for the client's marshaller. See "Descriptors" in

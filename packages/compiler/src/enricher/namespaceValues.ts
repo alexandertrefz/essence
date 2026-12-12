@@ -2,13 +2,13 @@ import type { common, enricher, parser } from "@essence-lang/interfaces"
 
 import { primary, reportError } from "../diagnostics/index"
 import { describeType, withArticle } from "../helpers/describe"
+import { matchesType } from "../types/algebra"
+import { matchArguments } from "../types/inference"
 import {
 	flattenUnionMembers,
 	genericNamesMentioned,
 	isBoundFunctionType,
-	matchArguments,
-	matchesType,
-} from "../helpers/types"
+} from "../types/walks"
 import type { NameContext } from "./unknownNames"
 
 // A name read as a value. A declaration's own name and an assignment's target

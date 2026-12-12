@@ -2,7 +2,7 @@ import type { common, enricher, parser } from "@essence-lang/interfaces"
 
 import { primary, reportError } from "../diagnostics/index"
 import { describeType } from "../helpers/describe"
-import { mentionsUnsolvedTypeParameter } from "../helpers/types"
+import { mentionsUnsolvedTypeParameter } from "../types/inference"
 import { insideRefusedCall } from "./refusedCalls"
 
 // A Type Parameter no Scope here declares. It comes from a callee's signature:

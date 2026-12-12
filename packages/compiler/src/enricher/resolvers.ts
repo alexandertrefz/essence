@@ -33,22 +33,22 @@ import { admittedPartialType } from "../helpers/predicateEval"
 import type { NamespaceReach } from "../helpers/providedReach"
 import { providedBodyReads } from "../helpers/providedReads"
 import { closestMatch } from "../helpers/suggest"
+import { updateRefusal } from "../helpers/writtenPartials"
 import {
 	applyGenericBindings,
-	bindNamespaceTarget,
 	buildUnion,
 	buildWrittenUnion,
+	type GenericBindings,
+	withoutHoles,
+} from "../types/algebra"
+import { bindNamespaceTarget, resolveUnknownSlots } from "../types/inference"
+import { refinementWithTypeArguments } from "../types/pendingRefinements"
+import {
 	choiceArgumentBounds,
 	flattenUnionMembers,
-	type GenericBindings,
-	NotHoistedYet,
-	refinementWithTypeArguments,
-	resolveUnknownSlots,
 	typeContainsError,
 	typeMentionsGeneric,
-	withoutHoles,
-} from "../helpers/types"
-import { updateRefusal } from "../helpers/writtenPartials"
+} from "../types/walks"
 import { recordAnnotation } from "./annotations"
 import { reportUnknownProtocol, resolveConformances } from "./conformanceChecks"
 import { providedMethodNamespaces } from "./conformanceSolving"
@@ -57,6 +57,7 @@ import {
 	derivedEquatableNamespace,
 	derivedPrintableNamespace,
 } from "./derivedConformances"
+import { NotHoistedYet } from "./hoisting"
 import { reportTypeWithoutMembers } from "./memberHelps"
 import {
 	getAllNamespacesInScope,

@@ -19,16 +19,18 @@ import {
 } from "../helpers/describe"
 import { eraseRefinements } from "../helpers/eraseRefinements"
 import { closestMatch, editDistance } from "../helpers/suggest"
+import { matchesType } from "../types/algebra"
 import {
 	type ArgumentMismatchDetail,
 	createFreshenedInference,
-	flattenUnionMembers,
-	holdsFunctionRefusedAsValue,
 	type MatchableArgument,
 	matchArguments,
-	matchesType,
+} from "../types/inference"
+import {
+	flattenUnionMembers,
+	holdsFunctionRefusedAsValue,
 	typeContainsError,
-} from "../helpers/types"
+} from "../types/walks"
 import { argumentTypeRefusal } from "./argumentRefusals"
 import { protocolImport } from "./conformanceChecks"
 import { readLiteralsByPlace } from "./contextualParameters"

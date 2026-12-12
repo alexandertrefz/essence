@@ -1,11 +1,9 @@
 import type { common } from "@essence-lang/interfaces"
 
 import { eraseRefinements } from "../helpers/eraseRefinements"
-import {
-	flattenUnionMembers,
-	matchesType,
-	refinableBaseTag,
-} from "../helpers/types"
+import { matchesType } from "../types/algebra"
+import { refinableBaseTag } from "../types/predicates"
+import { flattenUnionMembers } from "../types/walks"
 
 // The value two dispatch branches are told apart by, which a report about
 // them points at. It is the receiver, or a Union-typed Argument the call

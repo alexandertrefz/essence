@@ -19,13 +19,13 @@ import {
 	enumerableProtocolName,
 } from "../helpers/conformance"
 import { printSignature } from "../helpers/describe"
-import { applyGenericBindings } from "../helpers/types"
 import { optimise } from "../optimiser/index"
 import { parseWithDiagnostics } from "../parser/index"
 import { signaturesOf } from "../printType"
 import { simplify } from "../simplifier/index"
 import { loadStdlib } from "../stdlib/load"
 import { rewrite } from "../stdlib/rewrite"
+import { applyGenericBindings } from "../types/algebra"
 import { validate } from "../validator/index"
 
 // The failure message prints the short names, and the paths are read.

@@ -29,8 +29,8 @@ import { forEachHeldRecord } from "../helpers/nodes"
 import { patternBindings } from "../helpers/patterns"
 import { sameStart } from "../helpers/positions"
 import { closestMatch } from "../helpers/suggest"
-import { flattenUnionMembers } from "../helpers/types"
 import { exampleTestsOf } from "../parser/examples"
+import { flattenUnionMembers } from "../types/walks"
 import {
 	findParserChild,
 	forEachParserChild,

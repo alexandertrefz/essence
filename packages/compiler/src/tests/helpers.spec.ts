@@ -24,6 +24,12 @@ import type {
 } from "@essence-lang/interfaces/common"
 
 import {
+	closePendingRefinementCopies,
+	NotHoistedYet,
+	openPendingRefinementCopies,
+	pendingRefinementCopiesOf,
+} from "../enricher/hoisting"
+import {
 	computeConformanceMethodMap,
 	conformanceKey,
 } from "../helpers/conformance"
@@ -45,30 +51,32 @@ import { stripPosition, stripPositionFromArray } from "../helpers/nodes"
 import { closestMatch } from "../helpers/suggest"
 import {
 	applyGenericBindings,
-	bindNamespaceTarget,
 	buildUnion,
-	canonicalPredicateConjuncts,
-	closePendingRefinementCopies,
 	createInferenceContext,
 	isPartialOf,
-	matchArguments,
 	matchesType,
 	matchesTypeWithBindings,
+} from "../types/algebra"
+import {
+	bindNamespaceTarget,
+	matchArguments,
 	mentionsUnsolvedTypeParameter,
-	NotHoistedYet,
-	openPendingRefinementCopies,
-	pendingRefinementCopiesOf,
-	predicateConjunctKey,
-	provenConjuncts,
-	refinementWithTypeArguments,
 	renamedNamespaceTarget,
 	resolveUnknownSlots,
+} from "../types/inference"
+import { refinementWithTypeArguments } from "../types/pendingRefinements"
+import {
+	canonicalPredicateConjuncts,
+	predicateConjunctKey,
+	provenConjuncts,
+} from "../types/predicates"
+import {
 	typeContainsError,
 	typeContainsRefinement,
 	typeContainsUnknown,
 	typeMentionsGeneric,
 	withoutRecordNames,
-} from "../helpers/types"
+} from "../types/walks"
 
 const TokenType = lexer.TokenType
 type Token = lexer.Token

@@ -8,14 +8,9 @@ import {
 	undispatchableHelps,
 	withArticle,
 } from "../helpers/describe"
-import {
-	buildUnion,
-	filterMostSpecificByTarget,
-	flattenUnionMembers,
-	matchesType,
-	mergeUnionMembers,
-	typeContainsUnknown,
-} from "../helpers/types"
+import { buildUnion, matchesType, mergeUnionMembers } from "../types/algebra"
+import { filterMostSpecificByTarget } from "../types/inference"
+import { flattenUnionMembers, typeContainsUnknown } from "../types/walks"
 import { reportAmbiguousNamespace } from "./ambiguousNamespaces"
 import {
 	resolveArgumentDispatch,

@@ -12,12 +12,6 @@ import {
 	secondary,
 } from "../diagnostics/index"
 import { patternBindings } from "../helpers/patterns"
-import {
-	closePendingRefinementCopies,
-	NotHoistedYet,
-	openPendingRefinementCopies,
-	pendingRefinementCopiesOf,
-} from "../helpers/types"
 import { exampleSuite, exampleTestsOf } from "../parser/examples"
 import { VALUE_COMMENT } from "../parser/valueComments"
 import { nameTemplate } from "../testing/identity"
@@ -32,6 +26,12 @@ import {
 	type HoistedTypes,
 	typedProvidedReads,
 } from "./enrichers"
+import {
+	closePendingRefinementCopies,
+	NotHoistedYet,
+	openPendingRefinementCopies,
+	pendingRefinementCopiesOf,
+} from "./hoisting"
 import { forgetNamespaceTargets } from "./namespacesInScope"
 import {
 	derivePredicateAliases,

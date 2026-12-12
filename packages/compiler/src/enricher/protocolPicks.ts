@@ -8,7 +8,7 @@ import {
 	secondary,
 } from "../diagnostics/index"
 import { providedMethodProtocol } from "../helpers/conformance"
-import { flattenUnionMembers } from "../helpers/types"
+import { flattenUnionMembers } from "../types/walks"
 import {
 	type ConformanceSourceNamespace,
 	conformanceSourcesFor,

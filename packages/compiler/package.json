@@ -46,6 +46,7 @@
 		"./configuration": "./src/configuration.ts",
 		"./documents": "./src/documents.ts",
 		"./helpers": "./src/helpers/index.ts",
+		"./types": "./src/types/index.ts",
 		"./printType": "./src/printType.ts",
 		"./tests/diagnosticFactory": "./src/tests/diagnosticFactory.ts"
 	},

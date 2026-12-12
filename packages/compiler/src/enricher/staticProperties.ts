@@ -6,19 +6,16 @@ import {
 	report,
 } from "../diagnostics/index"
 import {
-	NotHoistedYet,
-	typeContainsError,
-	typeContainsUnknown,
-} from "../helpers/types"
-import {
 	recordFailedRead,
 	recordUntypedProperty,
 	type UntypedProperty,
 	type UntypedReadCause,
 	untypedPropertyOf,
 } from "../helpers/untypedProperties"
+import { typeContainsError, typeContainsUnknown } from "../types/walks"
 import { findTypedChild, type TypedNode } from "../visitor/index"
 import { enrichExpression } from "./enrichers"
+import { NotHoistedYet } from "./hoisting"
 import { resolveType } from "./resolvers"
 import { modulePathOf } from "./scope"
 

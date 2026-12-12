@@ -2,23 +2,25 @@ import type { common } from "@essence-lang/interfaces"
 import { reduced } from "@essence-lang/runtime/bigRational"
 
 import {
+	applyGenericBindings,
+	buildUnion,
+	type GenericBindings,
+	matchesType,
+	matchesTypeWithBindings,
+} from "../types/algebra"
+import { provenConjuncts } from "../types/predicates"
+import {
+	genericNamesMentioned,
+	isMergedLevel,
+	measuredValue,
+	refusedFunctionsAsHoles,
+} from "../types/walks"
+import {
 	evaluatePrimitive,
 	integerLiteral,
 	type Literal,
 	rationalLiteral,
 } from "./literalPrimitives"
-import {
-	applyGenericBindings,
-	buildUnion,
-	type GenericBindings,
-	genericNamesMentioned,
-	isMergedLevel,
-	matchesType,
-	matchesTypeWithBindings,
-	measuredValue,
-	provenConjuncts,
-	refusedFunctionsAsHoles,
-} from "./types"
 
 // Whether a written value is admitted into a refinement by deciding its
 // predicate while compiling, through the standard library's primitives as

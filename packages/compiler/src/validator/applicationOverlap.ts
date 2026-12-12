@@ -9,7 +9,7 @@ import {
 	spellType,
 	withArticle,
 } from "../helpers/describe"
-import { flattenUnionMembers } from "../helpers/types"
+import { flattenUnionMembers } from "../types/walks"
 import {
 	acceptsAllAtRuntime,
 	type ApplicationCrossing,

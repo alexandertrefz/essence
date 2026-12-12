@@ -1,8 +1,5 @@
-import {
-	flattenUnionMembers,
-	programSpelling,
-	spellMatcher,
-} from "@essence-lang/compiler/helpers"
+import { programSpelling, spellMatcher } from "@essence-lang/compiler/helpers"
+import { flattenUnionMembers } from "@essence-lang/compiler/types"
 import {
 	forEachTypedChild,
 	type TypedNode,

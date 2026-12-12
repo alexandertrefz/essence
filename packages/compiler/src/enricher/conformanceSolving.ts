@@ -32,17 +32,21 @@ import { conformanceParameterName } from "../helpers/names"
 import { methodsRead } from "../helpers/providedReads"
 import {
 	applyGenericBindings,
+	type GenericBindings,
+	matchesType,
+} from "../types/algebra"
+import {
 	bindNamespaceTarget,
-	borrowedGenericName,
 	disagreeingTypeArguments,
 	filterMostSpecificByTarget,
-	type GenericBindings,
-	isReportedValue,
-	matchesType,
 	type NamespaceTarget,
+} from "../types/inference"
+import {
+	borrowedGenericName,
+	isReportedValue,
 	typeContainsError,
 	typeMentionsGeneric,
-} from "../helpers/types"
+} from "../types/walks"
 import { missingConformance } from "./conformanceChecks"
 import {
 	choiceRouting,

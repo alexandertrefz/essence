@@ -9,8 +9,8 @@ import {
 	undecidedSlotEvidence,
 	withArticle,
 } from "../helpers/describe"
-import { typeContainsError } from "../helpers/types"
 import { removalEvidence } from "../helpers/undeclaredMembers"
+import { typeContainsError } from "../types/walks"
 
 // The `no-matching-overload` report for a candidate refused over one
 // Argument's Type. `written` is that Argument as enriched, so a Record Literal

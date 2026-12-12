@@ -43,29 +43,33 @@ import {
 } from "../helpers/predicateEval"
 import { typedBodyNamespaceReaches } from "../helpers/providedReach"
 import { readsEveryEntry, typedBodyReads } from "../helpers/providedReads"
+import { undeclaredMembers } from "../helpers/undeclaredMembers"
+import { signaturesOf } from "../printType"
 import {
 	applyGenericBindings,
 	buildUnion,
-	createFreshenedChoiceInference,
-	flattenUnionMembers,
 	type GenericBindings,
 	isPartialOf,
-	isReportedValue,
 	matchesType,
 	matchesTypeWithBindings,
-	measuredValue,
+} from "../types/algebra"
+import {
+	createFreshenedChoiceInference,
 	mentionsUnsolvedTypeParameter,
-	refinableBaseTag,
 	resolveUnknownSlots,
+} from "../types/inference"
+import { refinableBaseTag } from "../types/predicates"
+import {
+	flattenUnionMembers,
+	isReportedValue,
+	measuredValue,
 	returnedTypeOf,
 	typeContainsError,
 	typeContainsRefinement,
 	typeContainsUnknown,
 	typeMentionsGeneric,
 	unionMembersKeepingNames,
-} from "../helpers/types"
-import { undeclaredMembers } from "../helpers/undeclaredMembers"
-import { signaturesOf } from "../printType"
+} from "../types/walks"
 import { enrichAssertionStatement } from "./assertions"
 import { wrapSingleMemberShorthand } from "./caseShorthand"
 import {

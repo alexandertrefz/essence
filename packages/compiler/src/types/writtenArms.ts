@@ -1,7 +1,7 @@
 import type { common } from "@essence-lang/interfaces"
 
-// The Records a written Union names, inside the Unions it names too. See
-// "Undeclared members" in DEVELOPMENT.md.
+// The Records a written Union names, inside the Unions it names too.
+// See "Undeclared members" in packages/compiler/src/helpers/DEVELOPMENT.md.
 export function writtenRecords(
 	written: Array<common.Type | common.GenericUse>,
 ): Array<common.RecordType> {

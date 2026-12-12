@@ -1,12 +1,9 @@
 import type { common } from "@essence-lang/interfaces"
 
+import { applyGenericBindings, type GenericBindings } from "../types/algebra"
+import { findFulfillingMethod } from "../types/inference"
+import { refusePendingPredicate } from "../types/pendingRefinements"
 import { overloadName } from "./names"
-import {
-	type GenericBindings,
-	applyGenericBindings,
-	findFulfillingMethod,
-	refusePendingPredicate,
-} from "./types"
 
 // The Namespace the derived equality of a Choice answers to. The Lexer reads
 // `_` as a Symbol, so no source can spell it, and the Rewriter emits the runtime

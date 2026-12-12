@@ -2,7 +2,7 @@ import {
 	argumentPairingInverse,
 	bindNamespaceTarget,
 	pairArguments,
-} from "@essence-lang/compiler/helpers"
+} from "@essence-lang/compiler/types"
 import {
 	forEachTypedChild,
 	type TypedNode,

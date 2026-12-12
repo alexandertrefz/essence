@@ -5,7 +5,7 @@ import {
 	derivedEnumerableNamespaceName,
 	derivedEquatableNamespaceName,
 } from "../../helpers/conformance"
-import { withoutRecordNames } from "../../helpers/types"
+import { withoutRecordNames } from "../../types/walks"
 import type { OptimiserPass } from "../index"
 import type { DeclaredNamespaces } from "../namespaces"
 import { rewriteExpressions } from "../walk"

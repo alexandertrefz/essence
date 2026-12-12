@@ -5,7 +5,7 @@ import { describeType } from "../helpers/describe"
 import { eraseRefinements } from "../helpers/eraseRefinements"
 import { patternBindings } from "../helpers/patterns"
 import { closestMatch } from "../helpers/suggest"
-import { flattenUnionMembers, typeContainsError } from "../helpers/types"
+import { flattenUnionMembers, typeContainsError } from "../types/walks"
 import { suggestionData } from "./spelling"
 
 // Whether the validator refuses a Match whole, as `match-on-non-union`. Its

@@ -1,4 +1,5 @@
-import { displayChoiceName, matchesType } from "@essence-lang/compiler/helpers"
+import { displayChoiceName } from "@essence-lang/compiler/helpers"
+import { matchesType } from "@essence-lang/compiler/types"
 import type { common, parser } from "@essence-lang/interfaces"
 
 import { isValidIdentifierName } from "../rename"

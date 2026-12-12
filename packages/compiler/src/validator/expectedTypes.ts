@@ -1,12 +1,12 @@
 import type { common } from "@essence-lang/interfaces"
 
 import { fitsWritten } from "../helpers/predicateEval"
+import { undeclaredMembers } from "../helpers/undeclaredMembers"
 import {
 	measuredValue,
 	returnedTypeOf,
 	typeContainsError,
-} from "../helpers/types"
-import { undeclaredMembers } from "../helpers/undeclaredMembers"
+} from "../types/walks"
 
 // Whether a value fits where it was written. A written literal carries its
 // own evidence for a refinement, so `constant d: NonZeroInteger = 3` fits. A

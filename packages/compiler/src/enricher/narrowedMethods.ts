@@ -5,13 +5,13 @@ import {
 	describeType,
 	withArticle,
 } from "../helpers/describe"
+import { printType } from "../printType"
 import {
 	applyGenericBindings,
-	flattenUnionMembers,
 	type GenericBindings,
 	matchesType,
-} from "../helpers/types"
-import { printType } from "../printType"
+} from "../types/algebra"
+import { flattenUnionMembers } from "../types/walks"
 import { describeProtocol, protocolOf } from "./resolvers"
 import { annotateAtChoiceHelp } from "./spelling"
 

@@ -10,7 +10,7 @@ import {
 	spellType,
 	withArticle,
 } from "../helpers/describe"
-import { matchesType } from "../helpers/types"
+import { matchesType } from "../types/algebra"
 import { crossingApplication } from "./runtimeOverlap"
 
 // One Diagnostic for every unhandled member, which share a cause and a fix.

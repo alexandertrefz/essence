@@ -9,11 +9,11 @@ import {
 } from "../helpers/predicateEval"
 import {
 	applyGenericBindings,
-	type ArgumentMismatch,
-	genericNamesMentioned,
 	matchesType,
 	matchesTypeWithBindings,
-} from "../helpers/types"
+} from "../types/algebra"
+import { type ArgumentMismatch } from "../types/inference"
+import { genericNamesMentioned } from "../types/walks"
 
 type Evidence = {
 	labels: Array<common.DiagnosticLabel>

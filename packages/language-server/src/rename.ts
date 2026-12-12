@@ -6,10 +6,10 @@ import {
 } from "@essence-lang/compiler/enricher/builtins"
 import {
 	caseDefaults,
-	isMergedLevel,
 	parameterInternalName,
 	patternBindings,
 } from "@essence-lang/compiler/helpers"
+import { isMergedLevel } from "@essence-lang/compiler/types"
 import {
 	type FieldsHolding,
 	forEachParserChild,

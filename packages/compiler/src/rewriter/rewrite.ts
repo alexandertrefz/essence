@@ -15,7 +15,7 @@ import {
 } from "../helpers/conformance"
 import { openArgumentHoles } from "../helpers/defaults"
 import { displayProtocolName } from "../helpers/describe"
-import { typeContainsRefinement, withoutRecordNames } from "../helpers/types"
+import { typeContainsRefinement, withoutRecordNames } from "../types/walks"
 import {
 	collectingConstantPool,
 	constantPoolBand,

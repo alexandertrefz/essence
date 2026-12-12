@@ -1,6 +1,6 @@
 import type { common, enricher, parser } from "@essence-lang/interfaces"
 
-import { bindNamespaceTarget } from "../helpers/types"
+import { bindNamespaceTarget } from "../types/inference"
 import {
 	noteNamespaceName,
 	type ScopeVersions,

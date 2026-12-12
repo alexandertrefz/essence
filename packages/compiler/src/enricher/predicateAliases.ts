@@ -4,19 +4,18 @@ import { collectDiagnostics, containsErrors } from "../diagnostics/index"
 import { providedMethodProtocol } from "../helpers/conformance"
 import { parameterInternalName } from "../helpers/names"
 import { reducedRationalSpelling } from "../helpers/predicateEval"
+import { applyGenericBindings, type GenericBindings } from "../types/algebra"
 import {
 	answersForBase,
-	applyGenericBindings,
-	type GenericBindings,
 	namespaceAnswersForBase,
-	NotHoistedYet,
 	refinableBaseTag,
-} from "../helpers/types"
+} from "../types/predicates"
 import {
 	declareVariableInScope,
 	enrichExpression,
 	findDeclaringScope,
 } from "./enrichers"
+import { NotHoistedYet } from "./hoisting"
 import { protocolMethodBody } from "./resolvers"
 import { childScope } from "./scope"
 import { literalPredicateArgument } from "./typeDeclarations"

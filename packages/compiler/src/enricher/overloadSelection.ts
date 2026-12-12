@@ -1,10 +1,8 @@
 import type { common, enricher } from "@essence-lang/interfaces"
 
 import { collectDiagnostics, containsErrors } from "../diagnostics/index"
-import {
-	type MatchableArgument,
-	typeContainsRefinement,
-} from "../helpers/types"
+import { type MatchableArgument } from "../types/inference"
+import { typeContainsRefinement } from "../types/walks"
 import {
 	answeredBy,
 	chooseByAnswers,

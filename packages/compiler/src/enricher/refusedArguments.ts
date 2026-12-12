@@ -6,7 +6,7 @@ import {
 	measuredValue,
 	refusedFunctionsAsHoles,
 	typeContainsError,
-} from "../helpers/types"
+} from "../types/walks"
 import { needsContext } from "./contextualParameters"
 import type { ArgumentTyper } from "./invocations"
 import { recordDecidedArgument } from "./probes"

@@ -6,7 +6,7 @@ import {
 	referencedTypeNames,
 	resolveType,
 } from "../enricher/resolvers"
-import { typeContainsError } from "../helpers/types"
+import { typeContainsError } from "../types/walks"
 
 // The top-level Constant whose name is written at `position`, or null where a
 // Pattern or another kind of declaration holds that name.

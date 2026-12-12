@@ -14,11 +14,8 @@ import {
 	spellType,
 } from "../helpers/describe"
 import { closestMatch } from "../helpers/suggest"
-import {
-	flattenUnionMembers,
-	type GenericBindings,
-	matchesTypeWithBindings,
-} from "../helpers/types"
+import { type GenericBindings, matchesTypeWithBindings } from "../types/algebra"
+import { flattenUnionMembers } from "../types/walks"
 import { modulePathOf } from "./scope"
 
 // The name this Scope binds a declaration under. That is its declared name

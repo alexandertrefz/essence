@@ -8,9 +8,7 @@ import {
 	printableProtocolName,
 } from "@essence-lang/compiler/helpers"
 import {
-	applyGenericBindings,
 	displayProtocolName,
-	flattenUnionMembers,
 	missingRequirements,
 	providedBodyFulfils,
 	providedMethodProtocol,
@@ -18,6 +16,10 @@ import {
 } from "@essence-lang/compiler/helpers"
 import type { ImportedNames } from "@essence-lang/compiler/modules"
 import { withoutSelf } from "@essence-lang/compiler/printType"
+import {
+	applyGenericBindings,
+	flattenUnionMembers,
+} from "@essence-lang/compiler/types"
 import type { common, parser } from "@essence-lang/interfaces"
 
 import { samePosition } from "../positions"

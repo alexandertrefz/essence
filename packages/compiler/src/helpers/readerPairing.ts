@@ -1,6 +1,6 @@
 import type { common } from "@essence-lang/interfaces"
 
-import { type MatchableArgument, pairArguments } from "./types"
+import { type MatchableArgument, pairArguments } from "../types/inference"
 
 // The Parameters and Arguments of a refused call, as a reader pairs them. Each
 // Argument meets the Parameter of its label, or the unlabelled one at its place

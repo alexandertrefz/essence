@@ -29,31 +29,35 @@ import { eraseRefinements } from "../helpers/eraseRefinements"
 import { conformanceParameterName } from "../helpers/names"
 import { admittedMergeValue, admittedTypeOf } from "../helpers/predicateEval"
 import { bodyDefinitelyReturns } from "../helpers/returns"
+import { isWrittenLiteral } from "../helpers/undeclaredMembers"
 import {
 	applyGenericBindings,
+	type GenericBindings,
+	isPartialOf,
+	matchesType,
+	matchesTypeWithBindings,
+	mergedRecordType,
+} from "../types/algebra"
+import {
+	type ArgumentMatchResult,
+	type ArgumentMismatch,
 	createFreshenedInference,
+	type MatchableArgument,
+	matchFreshened,
+} from "../types/inference"
+import {
 	flattenUnionMembers,
 	holdsFunctionRefusedAsValue,
 	isMergedLevel,
-	isPartialOf,
 	isUnitType,
-	matchFreshened,
-	matchesType,
-	matchesTypeWithBindings,
-	returnedTypeOf,
-	type ArgumentMatchResult,
-	type ArgumentMismatch,
-	type GenericBindings,
-	mergedRecordType,
-	missingRecordMembers,
-	type MatchableArgument,
 	measuredValue,
+	missingRecordMembers,
 	refusedFunctionsAsHoles,
-	withoutUndeclaredMembers,
+	returnedTypeOf,
 	typeContainsError,
 	typeContainsUnknown,
-} from "../helpers/types"
-import { isWrittenLiteral } from "../helpers/undeclaredMembers"
+	withoutUndeclaredMembers,
+} from "../types/walks"
 import {
 	reportApplicationOverlap,
 	reportNestedApplicationOverlap,

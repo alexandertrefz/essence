@@ -1,15 +1,14 @@
 import type { common, enricher } from "@essence-lang/interfaces"
 
 import { choiceCarried, describeType, withArticle } from "../helpers/describe"
+import { type GenericBindings } from "../types/algebra"
 import {
 	bindNamespaceTarget,
 	coversApartFromTypeArguments,
-	flattenUnionMembers,
-	type GenericBindings,
 	phantomMismatchOf,
 	phantomParametersOf,
-	typeMentionsGeneric,
-} from "../helpers/types"
+} from "../types/inference"
+import { flattenUnionMembers, typeMentionsGeneric } from "../types/walks"
 import {
 	getAllNamespacesInScope,
 	namespacesTargeting,
@@ -161,7 +160,7 @@ function phantomParameters(
 // A Note for each Namespace in scope that declares the Method for another
 // application of a receiver's Choice, the first receiver it turns away read.
 // Its target covers the payloads, and only the Type Arguments turn it away.
-// See "Namespace targets" in packages/compiler/src/helpers/DEVELOPMENT.md.
+// See "Namespace targets" in packages/compiler/src/types/DEVELOPMENT.md.
 export function otherApplicationNotes(
 	methodName: string,
 	receivers: Array<common.Type>,

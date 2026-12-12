@@ -4,7 +4,7 @@ import { primary, reportError } from "../diagnostics/index"
 import {
 	holdsFunctionRefusedAsValue,
 	isBoundFunctionType,
-} from "../helpers/types"
+} from "../types/walks"
 
 // The Constants, Variables, static Properties and Parameters whose value is or
 // holds a Function refused as a value, each by name with that value's Type. A

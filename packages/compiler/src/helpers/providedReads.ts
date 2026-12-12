@@ -1,5 +1,6 @@
 import type { common, parser } from "@essence-lang/interfaces"
 
+import { typeMentionsGeneric } from "../types/walks"
 import {
 	findParserChild,
 	forEachParserChild,
@@ -10,7 +11,6 @@ import {
 import { conformanceParameterName, overloadName } from "./names"
 import { forEachHeldRecord } from "./nodes"
 import { patternBindings } from "./patterns"
-import { typeMentionsGeneric } from "./types"
 
 // How much of `Self` a value may hold: none of it, exactly `Self`, or
 // `Self` somewhere inside it.

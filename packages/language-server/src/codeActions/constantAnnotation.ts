@@ -6,7 +6,7 @@ import {
 	typeContainsError,
 	typeContainsRefinement,
 	typeContainsUnknown,
-} from "@essence-lang/compiler/helpers"
+} from "@essence-lang/compiler/types"
 import {
 	findParserChild,
 	findTypedChild,

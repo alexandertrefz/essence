@@ -14,7 +14,7 @@ import {
 	withArticle,
 } from "../helpers/describe"
 import { eraseRefinements } from "../helpers/eraseRefinements"
-import { typeContainsRefinement } from "../helpers/types"
+import { typeContainsRefinement } from "../types/walks"
 import { reportDispatchApplicationOverlap } from "./applicationOverlap"
 import { reportDispatchEmptyContainerOverlap } from "./emptyOverlap"
 import {

@@ -1,5 +1,5 @@
-import { matchesType } from "@essence-lang/compiler/helpers"
 import { printType } from "@essence-lang/compiler/printType"
+import { matchesType } from "@essence-lang/compiler/types"
 import type { common } from "@essence-lang/interfaces"
 
 import { typeNamedAt } from "./namedTypes"

@@ -104,7 +104,7 @@
 				"max-lines": [
 					"error",
 					{
-						"max": 5481,
+						"max": 5485,
 						"skipComments": true,
 						"skipBlankLines": true
 					}
@@ -117,7 +117,7 @@
 				"max-lines": [
 					"error",
 					{
-						"max": 3235,
+						"max": 3236,
 						"skipComments": true,
 						"skipBlankLines": true
 					}
@@ -134,7 +134,7 @@
 			}
 		},
 		{
-			"files": ["packages/compiler/src/helpers/types.ts"],
+			"files": ["packages/compiler/src/types/algebra.ts"],
 			"rules": { "complexity": ["error", { "max": 107 }] }
 		},
 		{

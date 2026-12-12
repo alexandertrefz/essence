@@ -1,7 +1,7 @@
 import type { common } from "@essence-lang/interfaces"
 
+import { isPartialOf } from "../types/algebra"
 import { type RecordMismatchEvidence, recordMismatchEvidence } from "./describe"
-import { isPartialOf } from "./types"
 import { undeclaredMembers } from "./undeclaredMembers"
 
 // What refuses an update's right-hand side, or null where it is a partial of

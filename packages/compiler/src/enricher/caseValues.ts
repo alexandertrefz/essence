@@ -20,12 +20,11 @@ import { closestMatch } from "../helpers/suggest"
 import {
 	buildUnion,
 	caseWithBlanks,
-	flattenUnionMembers,
 	isPartialOf,
 	matchesType,
 	mergedRecordType,
-	typeContainsError,
-} from "../helpers/types"
+} from "../types/algebra"
+import { flattenUnionMembers, typeContainsError } from "../types/walks"
 import { aliasTypeParameters, offeredCases, payloadCase } from "./aliasCases"
 import {
 	declareVariableInScope,

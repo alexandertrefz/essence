@@ -2,7 +2,8 @@ import type { common, parser } from "@essence-lang/interfaces"
 
 import { primary, reportError, secondary } from "../diagnostics/index"
 import { countOf, describeType } from "../helpers/describe"
-import { genericNamesMentioned, matchesType } from "../helpers/types"
+import { matchesType } from "../types/algebra"
+import { genericNamesMentioned } from "../types/walks"
 
 // Refuses a default that makes two entries of one `overload` block accept the
 // same call. See "Defaults in an Overload" in DEVELOPMENT.md.

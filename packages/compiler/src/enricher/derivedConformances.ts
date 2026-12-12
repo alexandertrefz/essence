@@ -13,12 +13,11 @@ import {
 import { countOf, describeType } from "../helpers/describe"
 import {
 	applyGenericBindings,
-	bindNamespaceTarget,
-	borrowedGenericName,
-	flattenUnionMembers,
 	type GenericBindings,
 	matchesType,
-} from "../helpers/types"
+} from "../types/algebra"
+import { bindNamespaceTarget } from "../types/inference"
+import { borrowedGenericName, flattenUnionMembers } from "../types/walks"
 import {
 	memberConformance,
 	providerConformanceHolds,

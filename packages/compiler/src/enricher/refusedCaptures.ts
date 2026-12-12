@@ -1,6 +1,6 @@
 import type { common } from "@essence-lang/interfaces"
 
-import { typeContainsUnknown } from "../helpers/types"
+import { typeContainsUnknown } from "../types/walks"
 
 // The undecided Types a refused capture handed out, and every undecided part
 // of them. A value read out of one, such as `complete work` of a refused

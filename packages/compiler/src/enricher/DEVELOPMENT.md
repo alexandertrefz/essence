@@ -1692,3 +1692,40 @@ the default fills in now fits. `refuseAmbiguousPartialDefaults` refuses two entr
 list fits only through such a default (`partialDefaultClash`). It compares the resolved signatures. A clash is
 mapped back to the written Parameter from the end, since a Method's resolved signature starts with the receiver.
 The Argument tried is the union of the members each side requires (`parameterOverlap`).
+
+## Pending refinement copies
+
+The Enricher hoists declarations in rounds. A declaration that reads something not hoisted yet throws
+`NotHoistedYet`, the one throw the rounds retry. `refusePendingPredicate` throws it for a refinement whose predicate
+is still unread, so the reader runs again once the predicate is filled. Outside a hoist nothing is left to fill it,
+so the same read is an internal error.
+
+`hoisting.ts` holds the registry and `NotHoistedYet`. The Type operations that copy a refinement live in `types/`,
+which must not import the Enricher. So the outermost `openPendingRefinementCopies` installs a `RefinementHoist` in
+`types/pendingRefinements.ts`, and the last close takes it away. A copy or a refused read reaches the registry
+through it. With none installed, both are internal errors.
+
+A generic refinement is copied whenever `applyGenericBindings` substitutes its base, and
+`refinementWithTypeArguments` copies it again to stamp the applied spelling, such as `NonEmptyList<String>`. The
+conjuncts travel by reference, unsubstituted. A predicate that typechecks against an opaque item Type can not
+mention it, so the Type Arguments live only in the base.
+
+A copy may be taken while the predicate is still unread. `namespace List` answers `hasItems`, the predicate of
+`NonEmptyList`, and also promises `append(_ item) -> NonEmptyList<ItemType>`. Refusing that copy would send the
+Namespace back into the rounds, and the fill would then look for `hasItems` on a Namespace that never hoisted. Each
+would wait for the other. So `trackedRefinementCopy` takes the copy and registers it in `pendingRefinementCopies`
+against the object it was copied from. The fill hands the Alias and every copy one conjuncts array, so nothing
+downstream can tell them apart. A copy of a resolved refinement needs no registration.
+
+The registry is keyed by the source object, not the Alias, since a pending copy may be copied again. A
+signature's `NonEmptyList<Item>` is copied once more when a call instantiates it. Every registered copy is a fresh object, so the entries
+form a tree from the Alias' object, and `pendingRefinementCopiesOf` walks it without a visited set.
+
+The registry lives only while a hoist is open. Hoists nest. A name resolved in a Program's rounds may be the first
+to touch the standard library. Its lazy load then hoists every library file inside that round. So
+`openPendingRefinementCopies` counts, and only the outermost close clears the map. Entries are never removed one
+by one. A copy from a round that failed to hoist costs a field write when the fill reaches it. That is cheaper
+than tracking what a discarded round left behind.
+
+`applyGenericBindings` hands back a refinement whose base holds no Type Parameter as itself, before any copy. So a
+non-generic refinement such as `NonZeroInteger` in a generic Namespace's signature is never copied or registered.
