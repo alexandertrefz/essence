@@ -792,8 +792,8 @@ rolled back. The seeds are set before the second match takes any mark, and a Typ
 occurrence, so nothing overwrites them.
 
 `decideWrittenArguments` writes the decision onto the Argument Nodes that were written as container literals. The
-validator re-matches the committed signature against the Argument Types, and a seed still typed `List<Unknown>`
-beside a decided combiner would not re-match. A name at the same position keeps its Type, since what an empty
+validator's Overload rail re-matches a committed signature against the Argument Types, and a seed still typed
+`List<Unknown>` beside a decided combiner would not re-match. A name at the same position keeps its Type, since what an empty
 literal bound to a name holds is decided at its Declaration.
 
 ### Choosing an Overload
@@ -835,8 +835,8 @@ since only such a literal is read again for each candidate. Once a candidate is 
 against it stands, so `1::run(step (a, b) { … })` selects the Overload taking two Parameters and reports nothing. A
 literal that was never read against the selected candidate keeps its reports. Where no candidate is selected, a
 Parameter every resolution left without a Type is reported, with the closest candidate's count in its Note. The
-call's own refusal stands beside it. A lone signature's re-match reports from outside the hold, so the report there
-is the same one.
+call's own refusal stands beside it. A lone signature's refusal is matched outside the hold, so the report there is
+the same one.
 
 A literal's body can tell candidates apart too. Where more candidates than one take the call's labels, a literal whose
 Parameter Types a candidate decides is read under them, silently (`typerReadingLiteralBodies`). It is read once per

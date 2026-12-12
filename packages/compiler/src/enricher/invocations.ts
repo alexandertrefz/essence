@@ -35,6 +35,7 @@ import {
 	filterMostSpecificByTarget,
 	type MatchableArgument,
 	matchArguments,
+	matchFreshened,
 	mentionsUnsolvedTypeParameter,
 	pairArguments,
 	resolveUnknownSlots,
@@ -989,7 +990,7 @@ function invocationWithDecidedSeeds(
 }
 
 // The decision written onto Argument Nodes written as container literals, so
-// the validator's re-match agrees. A name keeps its Declaration's Type. See
+// the validator's Overload rail agrees. A name keeps its Declaration's Type. See
 // "Seeds an Invocation decides" in DEVELOPMENT.md.
 function decideWrittenArguments(
 	parameterTypes: common.BaseFunction["parameterTypes"],
@@ -1851,6 +1852,8 @@ export function resolveFunctionInvocation(
 	// only where their count does not pair. Its mismatch is the validator's to
 	// report, even where a bound makes the call answer an Error.
 	refused?: boolean
+	// Why that lone signature refused the Arguments, for the validator.
+	refusal: common.typed.ArgumentRefusal | null
 } {
 	const type = nameType
 
@@ -1896,11 +1899,12 @@ export function resolveFunctionInvocation(
 				omittedParameterIndices:
 					selected.inferred.omittedParameterIndices,
 				selected: true,
+				refusal: null,
 			}
 		}
 
-		// With one candidate a mismatch is a plain Argument mismatch, which the
-		// validator reports. Every Argument is still matched, so a Function
+		// With one candidate a mismatch is a plain Argument mismatch, recorded
+		// for the validator to report. Every Argument is still matched, so a Function
 		// literal reads the Parameter at its place rather than reporting as
 		// uninferable. A count that does not pair refuses the call.
 		// See "Matching Arguments" in packages/compiler/src/types/DEVELOPMENT.md.
@@ -1938,6 +1942,9 @@ export function resolveFunctionInvocation(
 			omittedParameterIndices: [],
 			selected: false,
 			refused: !paired,
+			refusal: paired
+				? signatureRefusal(type, node.arguments, typer)
+				: { type: "ArityMismatch" },
 		}
 	} else if (
 		type.type === "OverloadedMethod" ||
@@ -1978,6 +1985,7 @@ export function resolveFunctionInvocation(
 				omittedParameterIndices:
 					selected.inferred.omittedParameterIndices,
 				selected: true,
+				refusal: null,
 			}
 		}
 
@@ -1987,6 +1995,7 @@ export function resolveFunctionInvocation(
 			overloadedMethodIndex: null,
 			omittedParameterIndices: [],
 			selected: false,
+			refusal: null,
 		}
 
 		// Candidates are listed as this call writes them. A Method reached
@@ -2086,8 +2095,60 @@ export function resolveFunctionInvocation(
 			overloadedMethodIndex: null,
 			omittedParameterIndices: [],
 			selected: false,
+			refusal: null,
 		}
 	}
+}
+
+// Why a lone signature that selection refused does not accept these
+// Arguments, for the validator to report. See "Argument refusals" in
+// packages/compiler/src/validator/DEVELOPMENT.md.
+function signatureRefusal(
+	signature: common.BaseFunction,
+	args: Array<parser.ArgumentNode>,
+	typer: ArgumentTyper,
+): common.typed.ArgumentRefusal | null {
+	let measured = typerAroundRefusedFunctions(args, typer) ?? typer
+	let matchables = argumentMatchables(args, measured).map(
+		(matchable, index) => ({
+			...matchable,
+			bindsNothing:
+				matchable.bindsNothing ||
+				holdsUndecidedSlot(args[index], typer),
+		}),
+	)
+	let verdict = matchFreshened(
+		createFreshenedInference(signature),
+		matchables,
+		true,
+	)
+
+	if (verdict.type === "Match") {
+		return null
+	}
+
+	if (verdict.type === "ArityMismatch") {
+		return verdict
+	}
+
+	return {
+		type: "ArgumentMismatch",
+		mismatchedArgumentIndices: verdict.mismatchedArgumentIndices,
+		parameterForArgument: verdict.parameterForArgument,
+		decided: [...(verdict.decided ?? [])],
+	}
+}
+
+// A name holding an undecided slot, such as an empty List's, binds no Type
+// Parameter. A Function literal is left untyped, as it reads its Parameter.
+function holdsUndecidedSlot(
+	argument: parser.ArgumentNode,
+	typer: ArgumentTyper,
+): boolean {
+	return (
+		argument.value.nodeType !== "FunctionValue" &&
+		typeContainsUnknown(typer.enrichedArgumentValue(argument.value).type)
+	)
 }
 
 // The label the standard library gives a fallback Argument, as in

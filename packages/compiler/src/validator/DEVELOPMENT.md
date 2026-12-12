@@ -365,25 +365,28 @@ Only Integer and String qualify, because their literal Matcher asks what their `
 compares Integers as bigints and Strings normalised, as `Integer.is` and `String.is` do. Every other scrutinee, and
 an Integer or String Match naming no value, is `match-on-non-union`.
 
-## Re-matching a committed call
+## Argument refusals
 
-`checkCommittedOverload` and the plain call checks match a call's Arguments again against the Signature the enricher
-committed to, through `matchCommittedArguments`. The Arguments are asked what the enricher asked them, literal
-admission and `refinementDecidedBy` included. A committed Overload that fails the re-match is an internal error, so
-a weaker question would fail a well-typed Program.
+The enricher owns whether a plain call's Arguments fit. A call to a lone signature that selection refused records
+why on its typed Node, as `refusal`: an arity mismatch, or the mismatching Arguments with the Parameter each was
+paired with and what the other Arguments bound. The validator reports from that record and never matches again.
+A call that selected its signature, or holds an Overload set, records null.
 
-An Argument carrying an undecided slot, such as the `List<Unknown>` an empty `[]` leaves, binds no Type Parameter.
-It is matched after every Argument that can decide one, as the enricher does. Binding `T` to the blank would turn
-every later Argument into a write into a blank: `pair(empty, ["a"], "two")` would refuse the `["a"]` that decides
-`T`.
+The verdict is matched as selection matched, through the same Argument typer, so it cannot disagree with the
+selection it explains. It measures around a Function refused as a value, which is reported where it stands. A
+name holding an undecided slot, such as the `List<Unknown>` an empty `[]` leaves, binds no Type Parameter and is
+matched after every Argument that can decide one. Binding `T` to the blank would refuse the `["a"]` in
+`pair(empty, ["a"], "two")` that decides `T`.
 
-Some decisions can not be re-derived from the Arguments one at a time. The enricher can fill a Type Parameter bound
-to an undecided slot from the call's expected Type or from a Function literal's body. A name at an Argument position
-keeps the undecided Type its Declaration wrote. Matching from the Nodes alone binds the Parameter to the blank
-again, and every Argument that followed the decision fits nothing. The enricher substituted its decision into the
-call's recorded Type, so `matchCommittedArguments` reads the bindings back off that Type and matches a second time.
-That second match only runs for a generic call carrying an undecided slot whose first match failed.
+## Re-matching a committed Overload
 
-The second match only checks a commitment. Seeding from the recorded Type is unification and can fail halfway. But a
-seed is never a verdict. A wrong or missing seed makes the second match fail, and then the first match's answer is
-reported.
+`checkCommittedOverload` is an invariant rail, not a report. It matches a committed Overload's Arguments again from
+the typed Nodes, through `matchCommittedArguments`. The Arguments are asked what the enricher asked them, literal
+admission and `refinementDecidedBy` included, and an Argument carrying an undecided slot is matched last, as above.
+A committed Overload that fails the re-match is an internal error, so a weaker question would fail a well-typed
+Program.
+
+Some decisions can not be re-derived from the Nodes. The enricher can fill a Type Parameter bound to an undecided
+slot from the call's expected Type or from a Function literal's body, and a name at an Argument position keeps the
+undecided Type its Declaration wrote. A generic call holding such a blank whose re-match fails therefore stands
+down rather than report a bug.

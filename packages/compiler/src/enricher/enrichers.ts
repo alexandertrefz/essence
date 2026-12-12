@@ -986,6 +986,7 @@ function enrichFunctionInvocation(
 		omittedParameterIndices,
 		selected,
 		refused,
+		refusal,
 	} = resolveFunctionInvocation(node, name.type, scope, typer)
 
 	reportDeadFallbackOnFunctionInvocation(node, name.type, scope, typer, {
@@ -1011,6 +1012,7 @@ function enrichFunctionInvocation(
 		overloadedMethodIndex,
 		conformances,
 		omittedParameterIndices,
+		refusal,
 	}
 }
 

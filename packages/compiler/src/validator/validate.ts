@@ -30,14 +30,7 @@ import { conformanceParameterName } from "../helpers/names"
 import { admittedMergeValue, admittedTypeOf } from "../helpers/predicateEval"
 import { bodyDefinitelyReturns } from "../helpers/returns"
 import { isWrittenLiteral } from "../helpers/undeclaredMembers"
-import {
-	applyGenericBindings,
-	type GenericBindings,
-	isPartialOf,
-	matchesType,
-	matchesTypeWithBindings,
-	mergedRecordType,
-} from "../types/algebra"
+import { isPartialOf, matchesType, mergedRecordType } from "../types/algebra"
 import {
 	type ArgumentMatchResult,
 	type ArgumentMismatch,
@@ -597,12 +590,19 @@ function checkCommittedOverload(
 		)
 	}
 
-	let matched = matchCommittedArguments(
-		overload,
-		node.arguments,
-		node.type,
-		false,
-	)
+	let matched = matchCommittedArguments(overload, node.arguments)
+
+	// A decision filled from the position or a literal body is not re-derived
+	// from the Nodes, so a generic call holding a blank stands down.
+	if (
+		matched.type !== "Match" &&
+		overload.generics.length > 0 &&
+		node.arguments.some((argumentNode) =>
+			typeContainsUnknown(argumentNode.type),
+		)
+	) {
+		return
+	}
 
 	if (matched.type !== "Match") {
 		throw new Error(
@@ -855,12 +855,7 @@ function validateFunctionInvocation(
 		functionType.type === "Function" ||
 		functionType.type === "StaticMethod"
 	) {
-		validateSimpleFunctionInvocation(
-			functionType,
-			node.arguments,
-			node.type,
-			node.position,
-		)
+		validateSimpleFunctionInvocation(functionType, node)
 	} else {
 		// A Method called through `.`, as `Namespace.method(…)`, or an
 		// Overload set.
@@ -870,33 +865,7 @@ function validateFunctionInvocation(
 		) {
 			checkCommittedOverload(node, functionType, describeCallee)
 		} else {
-			let matchResult = matchCommittedArguments(
-				functionType,
-				node.arguments,
-				node.type,
-				true,
-			)
-
-			if (matchResult.type === "ArityMismatch") {
-				reportArityMismatch(
-					functionType.parameterTypes,
-					node.arguments.length,
-					node.position,
-				)
-
-				return node
-			}
-
-			if (matchResult.type === "ArgumentMismatch") {
-				for (let i of matchResult.mismatchedArgumentIndices) {
-					reportArgumentMismatch(
-						functionType,
-						matchResult,
-						i,
-						node.arguments,
-					)
-				}
-			}
+			reportArgumentRefusal(functionType, node)
 		}
 	}
 
@@ -2808,8 +2777,8 @@ function matchableArgumentsFromTypedNodes(
 		spellsItsMembers: argumentNode.value.nodeType === "RecordValue",
 		writtenLiteral: isWrittenLiteral(argumentNode.value),
 		// An Argument with an undecided slot binds nothing and is matched after
-		// the Arguments that decide a Type Parameter. See "Re-matching a
-		// committed call" in DEVELOPMENT.md.
+		// the Arguments that decide a Type Parameter.
+		// See "Re-matching a committed Overload" in DEVELOPMENT.md.
 		bindsNothing: typeContainsUnknown(argumentNode.type),
 		getType: (expectedType) => {
 			let measured = measuredValue(argumentNode.value)
@@ -2819,45 +2788,17 @@ function matchableArgumentsFromTypedNodes(
 	}))
 }
 
-// Matches the Arguments against the committed Signature. Where an undecided
-// slot failed that, it matches again with bindings read off the recorded Type.
-// See "Re-matching a committed call" in DEVELOPMENT.md.
+// Matches the Arguments against the committed Signature, for the Overload rail.
+// See "Re-matching a committed Overload" in DEVELOPMENT.md.
 function matchCommittedArguments(
 	signature: common.BaseFunction,
 	argumentNodes: Array<common.typed.ArgumentNode>,
-	recordedType: common.Type,
-	collectAllMismatches: boolean,
 ): ArgumentMatchResult {
-	let matchable = matchableArgumentsFromTypedNodes(argumentNodes)
-	let first = createFreshenedInference(signature)
-	let matched = matchFreshened(first, matchable, collectAllMismatches)
-
-	if (
-		matched.type === "Match" ||
-		signature.generics.length === 0 ||
-		!argumentNodes.some((argumentNode) =>
-			typeContainsUnknown(argumentNode.type),
-		)
-	) {
-		return matched
-	}
-
-	let second = createFreshenedInference(signature)
-	let rename: GenericBindings = new Map()
-
-	for (let [fresh, original] of second.freshToOriginal) {
-		rename.set(original, { type: "GenericUse", name: fresh })
-	}
-
-	matchesTypeWithBindings(
-		applyGenericBindings(signature.returnType, rename),
-		recordedType,
-		second.context,
+	return matchFreshened(
+		createFreshenedInference(signature),
+		matchableArgumentsFromTypedNodes(argumentNodes),
+		false,
 	)
-
-	let seeded = matchFreshened(second, matchable, collectAllMismatches)
-
-	return seeded.type === "Match" ? seeded : matched
 }
 
 function reportArityMismatch(
@@ -3270,34 +3211,37 @@ function partialSpellingEvidence(
 
 function validateSimpleFunctionInvocation(
 	functionType: common.FunctionType | common.StaticMethodType,
-	argumentNodes: Array<common.typed.ArgumentNode>,
-	recordedType: common.Type,
-	position: common.Position,
+	node: common.typed.FunctionInvocationNode,
 ) {
-	for (let argumentNode of argumentNodes) {
+	for (let argumentNode of node.arguments) {
 		validateExpression(argumentNode.value)
 	}
 
-	let matchResult = matchCommittedArguments(
-		functionType,
-		argumentNodes,
-		recordedType,
-		true,
-	)
+	reportArgumentRefusal(functionType, node)
+}
 
-	if (matchResult.type === "ArityMismatch") {
+// Reports why a lone signature refused this call's Arguments, as the enricher
+// recorded it. See "Argument refusals" in DEVELOPMENT.md.
+function reportArgumentRefusal(
+	callee: common.BaseFunction,
+	node: common.typed.FunctionInvocationNode,
+): void {
+	let refusal = node.refusal
+
+	if (refusal?.type === "ArityMismatch") {
 		reportArityMismatch(
-			functionType.parameterTypes,
-			argumentNodes.length,
-			position,
+			callee.parameterTypes,
+			node.arguments.length,
+			node.position,
 		)
+	} else if (refusal?.type === "ArgumentMismatch") {
+		let mismatch: ArgumentMismatch = {
+			...refusal,
+			decided: new Map(refusal.decided),
+		}
 
-		return
-	}
-
-	if (matchResult.type === "ArgumentMismatch") {
-		for (let i of matchResult.mismatchedArgumentIndices) {
-			reportArgumentMismatch(functionType, matchResult, i, argumentNodes)
+		for (let i of refusal.mismatchedArgumentIndices) {
+			reportArgumentMismatch(callee, mismatch, i, node.arguments)
 		}
 	}
 }

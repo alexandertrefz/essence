@@ -10,6 +10,7 @@ import type {
 	RationalType,
 	FunctionType,
 	GenericAliasType,
+	GenericName,
 	IntegerType,
 	DictionaryType,
 	ListType,
@@ -372,7 +373,22 @@ export interface FunctionInvocationNode {
 	conformances: Array<Conformance>
 	// The Parameters this call left out, indexed over the full signature.
 	omittedParameterIndices: Array<number>
+	// Why a lone signature refused the Arguments, which the validator reports.
+	// Null where the call selected a candidate or holds an Overload set.
+	refusal: ArgumentRefusal | null
 }
+
+// What matching a lone signature's Arguments found, recorded by the enricher.
+export type ArgumentRefusal =
+	| { type: "ArityMismatch" }
+	| {
+			type: "ArgumentMismatch"
+			mismatchedArgumentIndices: Array<number>
+			// For Argument `i`, the Parameter it was paired with.
+			parameterForArgument: Array<number>
+			// What the other Arguments bound the callee's Type Parameters to.
+			decided: Array<[GenericName, Type]>
+	  }
 
 export type ValueNode =
 	| RecordValueNode
