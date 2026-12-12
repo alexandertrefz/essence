@@ -20,6 +20,7 @@ import {
 	provenConjuncts,
 } from "../types/predicates"
 import { typeContainsError } from "../types/walks"
+import { withoutWidening } from "../types/widening"
 import { declareVariableInScope, findDeclaringScope } from "./enrichers"
 import { resolvedConjunct } from "./predicateAliases"
 import { proofsErased } from "./proofErasure"
@@ -701,7 +702,11 @@ export function writtenReceiver(
 	base: common.typed.ExpressionNode,
 	scope: enricher.Scope,
 ): common.typed.ExpressionNode {
-	let refinement = refinedLiteralReceiverType(base, scope)
+	// A receiver is no admission, so a written Integer proves no refinement of
+	// Rational about itself.
+	let refinement = withoutWidening(() =>
+		refinedLiteralReceiverType(base, scope),
+	)
 
 	if (refinement === null) {
 		return base

@@ -1,0 +1,88 @@
+import type { common } from "@essence-lang/interfaces"
+
+import { matchesType } from "./algebra"
+
+// An Integer fits wherever a Rational is declared, and the compiler converts
+// it where it is admitted. See "Integers where a Rational is declared" in
+// packages/compiler/src/enricher/DEVELOPMENT.md.
+
+// Off while an Overload set is probed for a candidate that takes the Arguments
+// as they stand, so a widening never beats an exact entry.
+let wideningAllowed = true
+
+export function wideningOn(): boolean {
+	return wideningAllowed
+}
+
+export function withoutWidening<Result>(work: () => Result): Result {
+	let outer = wideningAllowed
+
+	wideningAllowed = false
+
+	try {
+		return work()
+	} finally {
+		wideningAllowed = outer
+	}
+}
+
+// Whether a value of this Type is an Integer, a refinement of one included.
+export function isIntegerKind(type: common.Type): boolean {
+	let base = type
+
+	while (base.type === "Refinement") {
+		base = base.base
+	}
+
+	return base.type === "Integer"
+}
+
+// The Rational a value of `actual` is admitted at where `expected` is
+// declared, or null where it fits as it stands or not at all. A Union widens
+// only where no member takes the Integer as it is, so `Integer | Rational`
+// keeps it an Integer.
+export function widenedIntegerType(
+	expected: common.Type,
+	actual: common.Type,
+): common.RationalType | null {
+	if (!wideningAllowed || !isIntegerKind(actual)) {
+		return null
+	}
+
+	if (expected.type === "Rational") {
+		return expected
+	}
+
+	if (
+		expected.type !== "Union" ||
+		expected.types.some((member) => matchesType(member, actual))
+	) {
+		return null
+	}
+
+	let rational = expected.types.find((member) => member.type === "Rational")
+
+	return rational?.type === "Rational" ? rational : null
+}
+
+// Whether a position could widen a part of what is written into it. That is
+// a Rational, a Union holding one, or a List, Dictionary or Record with one
+// inside.
+export function wideningInside(type: common.Type): boolean {
+	switch (type.type) {
+		case "Rational":
+			return true
+		case "Union":
+			return type.types.some((member) => member.type === "Rational")
+		case "List":
+			return wideningInside(type.itemType)
+		case "Dictionary":
+			return (
+				wideningInside(type.keyType) || wideningInside(type.valueType)
+			)
+		case "Record":
+			return Object.values(type.members).some(wideningInside)
+		default:
+			return false
+	}
+}

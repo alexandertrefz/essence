@@ -1437,7 +1437,24 @@ describe("Tests Section Semantics", () => {
 
 		// The name interpolates the row, so an Integer row under a declared
 		// Rational would reach `Rational::toString` before the body runs.
-		it("should refuse an Integer row where a Rational was declared", () => {
+		it("should refuse a String row where a Rational was declared", () => {
+			expect(
+				codesOf(
+					`implementation {}
+
+					tests {
+						test "row {value}" across [
+							{ value = "3" },
+						] ({ value }: { value: Rational }) {
+							expect value::isNot(0/1)
+						}
+					}`,
+				),
+			).toEqual(["table-row-type-mismatch"])
+		})
+
+		// An Integer fits where a Rational is declared, a row's member too.
+		it("should take an Integer row where a Rational was declared", () => {
 			expect(
 				codesOf(
 					`implementation {}
@@ -1446,11 +1463,11 @@ describe("Tests Section Semantics", () => {
 						test "row {value}" across [
 							{ value = 3 },
 						] ({ value }: { value: Rational }) {
-							expect value::isNot(0/1)
+							expect value::is(3/1)
 						}
 					}`,
 				),
-			).toEqual(["table-row-type-mismatch"])
+			).toEqual([])
 		})
 
 		it("should say nothing about rows that fit", () => {

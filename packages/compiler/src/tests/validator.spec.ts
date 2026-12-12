@@ -5816,7 +5816,7 @@ describe("Validator", () => {
 					<- x::divide(by 2)
 				}
 
-				Terminal.inspect(halved(0))
+				Terminal.inspect(halved("0"))
 			`)
 
 			expect(diagnostics).toHaveLength(1)

@@ -1,0 +1,439 @@
+import type { common, enricher } from "@essence-lang/interfaces"
+
+import { fitsWritten } from "../helpers/predicateEval"
+import {
+	applyGenericBindings,
+	buildUnion,
+	type GenericBindings,
+	matchesTypeWithBindings,
+} from "../types/algebra"
+import { genericNamesMentioned, returnedTypeOf } from "../types/walks"
+import { isIntegerKind, widenedIntegerType } from "../types/widening"
+import { forEachTypedChild, type TypedNode } from "../visitor/typed"
+import { findDeclaringScope } from "./enrichers"
+
+// An Integer admitted where a Rational is declared is converted where it is
+// admitted, so the runtime only ever holds a Rational there. A written Integer
+// becomes a written Rational, and any other value is wrapped in a call to
+// `Integer::toRational`. See "Integers where a Rational is declared" in
+// DEVELOPMENT.md.
+export function widenAdmittedIntegers(
+	program: common.typed.Program,
+	scope: enricher.Scope,
+): void {
+	let member = findDeclaringScope("Integer", scope)?.members.Integer
+	let integers = member?.type === "Namespace" ? member : null
+
+	let widen = (
+		value: common.typed.ExpressionNode,
+		expected: common.Type | common.GenericUse | null | undefined,
+	): common.typed.ExpressionNode =>
+		expected === null ||
+		expected === undefined ||
+		expected.type === "GenericUse" ||
+		genericNamesMentioned(expected).size > 0
+			? value
+			: widenedValue(value, expected, integers)
+
+	let visit = (node: TypedNode, returns: common.Type | null): void => {
+		switch (node.nodeType) {
+			case "ConstantDeclarationStatement":
+			case "VariableDeclarationStatement":
+			case "PatternDeclarationStatement":
+				node.value = widen(node.value, node.declaredType)
+				break
+			case "VariableAssignmentStatement":
+				node.value = widen(node.value, node.name.type)
+				break
+			case "ReturnStatement":
+				node.expression = widen(node.expression, returns)
+				break
+			case "Parameter":
+				if (node.defaultValue !== null) {
+					node.defaultValue = widen(node.defaultValue, node.type)
+				}
+				break
+			case "FunctionInvocation":
+			case "MethodInvocation":
+				widenArguments(node, widen)
+				break
+			case "CaseValue":
+				if (node.value !== null && node.type.type === "Case") {
+					node.value = widenPayload(node.value, node.type, widen)
+				}
+				break
+			case "FunctionDefinition": {
+				let declared = declaredReturnType(node)
+
+				forEachTypedChild(node, (child) => visit(child, declared))
+
+				return
+			}
+			// A `<-` in an arm answers the `match`, not the Function around it.
+			case "Match":
+				forEachTypedChild(node, (child, _state, field) =>
+					visit(child, field === "value" ? returns : node.type),
+				)
+
+				return
+			case "Combination":
+				node.rhs = widen(node.rhs, updatedShape(node.lhs.type))
+				break
+			case "ChoiceDeclarationStatement":
+				for (let declared of node.cases) {
+					let members = declared.type.members
+
+					if (declared.defaultValue !== null) {
+						declared.defaultValue = widen(declared.defaultValue, {
+							type: "Record",
+							members,
+						})
+					}
+
+					// The values a construction copies in where it leaves a member
+					// out, baked onto the Case.
+					let baked = declared.type.payloadDefault?.values ?? null
+
+					for (let [name, value] of Object.entries(baked ?? {})) {
+						if (baked !== null && Object.hasOwn(members, name)) {
+							baked[name] = widen(value, members[name])
+						}
+					}
+				}
+				break
+			case "TestTable":
+				node.rows = node.rows.map((row) => widen(row, node.type))
+				break
+			case "NamespaceDefinitionStatement":
+				for (let property of Object.values(node.properties)) {
+					property.value = widen(property.value, property.type)
+				}
+				break
+			default:
+				break
+		}
+
+		forEachTypedChild(node, (child) => visit(child, returns))
+	}
+
+	visit(program, null)
+}
+
+// What an update writes into: a Record's members or a Dictionary's slots.
+function updatedShape(base: common.Type): common.Type | null {
+	let shape = base
+
+	while (shape.type === "Refinement") {
+		shape = shape.base
+	}
+
+	return shape.type === "Record" || shape.type === "Dictionary" ? shape : null
+}
+
+// The Type a `<-` is admitted at: the written return Type, or the one an
+// expected signature gave. A completing body answers what its Future holds.
+function declaredReturnType(
+	definition: common.typed.FunctionDefinitionNode,
+): common.Type | null {
+	let declared =
+		definition.inferredReturnType === null
+			? definition.returnType
+			: (definition.returnShape ?? null)
+
+	return declared === null
+		? null
+		: returnedTypeOf(declared, definition.completing === true)
+}
+
+type Widen = (
+	value: common.typed.ExpressionNode,
+	expected: common.Type | common.GenericUse | null | undefined,
+) => common.typed.ExpressionNode
+
+// A written payload is a Record of the Case's members, or a lone value where
+// the Case has one member.
+function widenPayload(
+	payload: common.typed.ExpressionNode,
+	caseType: common.CaseType,
+	widen: Widen,
+): common.typed.ExpressionNode {
+	let members = Object.values(caseType.members)
+
+	if (payload.nodeType !== "RecordValue" && members.length === 1) {
+		return widen(payload, members[0])
+	}
+
+	return widen(payload, { type: "Record", members: caseType.members })
+}
+
+// Each written Argument against the Parameter it fills, in the committed
+// signature. A call that dispatches per member of a Union has no one
+// signature, and is left as it is.
+function widenArguments(
+	node:
+		| common.typed.FunctionInvocationNode
+		| common.typed.MethodInvocationNode,
+	widen: Widen,
+): void {
+	let signature =
+		node.nodeType === "FunctionInvocation"
+			? signatureOf(node.name.type, node.overloadedMethodIndex)
+			: node.dispatch === null
+				? signatureOf(
+						node.namespace.type.methods[node.member.name],
+						node.overloadedMethodIndex,
+					)
+				: null
+
+	if (signature === null) {
+		return
+	}
+
+	let omitted = new Set(node.omittedParameterIndices)
+	let written = signature.parameterTypes
+		.map((parameter, index) => ({ parameter, index }))
+		.filter(
+			({ index }) =>
+				!omitted.has(index) &&
+				!(node.nodeType === "MethodInvocation" && index === 0),
+		)
+
+	let bindings =
+		node.nodeType === "MethodInvocation"
+			? receiverBindings(node.namespace.type, node.base.type)
+			: new Map()
+
+	for (let [index, argument] of node.arguments.entries()) {
+		let parameter = written[index]?.parameter
+
+		if (parameter !== undefined) {
+			argument.value = widen(
+				argument.value,
+				parameter.type.type === "GenericUse" &&
+					!bindings.has(parameter.type.name)
+					? parameter.type
+					: applyGenericBindings(parameter.type, bindings),
+			)
+			argument.type = argument.value.type
+		}
+	}
+}
+
+// What the receiver binds of its Namespace's Type Parameters, as
+// `Optional<Rational>` binds `ItemType`. A Method's own Type Parameters are
+// bound by its Arguments, and an Integer Argument binds them to Integer.
+function receiverBindings(
+	namespace: common.NamespaceType,
+	receiver: common.Type,
+): GenericBindings {
+	let bindings: GenericBindings = new Map()
+
+	if (namespace.generics.length > 0 && namespace.targetType !== null) {
+		matchesTypeWithBindings(namespace.targetType, receiver, {
+			bindableNames: new Set(namespace.generics.map(({ name }) => name)),
+			bindings,
+		})
+	}
+
+	return bindings
+}
+
+function signatureOf(
+	type: common.Type | common.MethodType | undefined,
+	overloadIndex: number | null,
+): common.BaseFunction | null {
+	if (type === undefined) {
+		return null
+	}
+
+	if ("overloads" in type) {
+		return type.overloads[overloadIndex ?? 0] ?? null
+	}
+
+	return "parameterTypes" in type ? type : null
+}
+
+// The value converted where an Integer meets a Rational, and a written List,
+// Dictionary, Record or `define` looked into part by part.
+function widenedValue(
+	value: common.typed.ExpressionNode,
+	expected: common.Type,
+	integers: common.NamespaceType | null,
+): common.typed.ExpressionNode {
+	let rational =
+		widenedIntegerType(expected, value.type) ??
+		refinedRational(expected, value)
+
+	if (rational !== null) {
+		return convertedInteger(value, rational, integers)
+	}
+
+	let shape = expected.type === "Refinement" ? expected.base : expected
+	let inner = (
+		part: common.typed.ExpressionNode,
+		type: common.Type | common.GenericUse | undefined,
+	) =>
+		type === undefined || type.type === "GenericUse"
+			? part
+			: widenedValue(part, type, integers)
+
+	switch (value.nodeType) {
+		case "ListValue": {
+			if (shape.type !== "List") {
+				return value
+			}
+
+			let values = value.values.map((item) => inner(item, shape.itemType))
+
+			return values.every((item, index) => item === value.values[index])
+				? value
+				: {
+						...value,
+						values,
+						type: {
+							type: "List",
+							itemType: buildUnion(
+								values.map((item) => item.type),
+							),
+						},
+					}
+		}
+		case "DictionaryValue": {
+			if (shape.type !== "Dictionary") {
+				return value
+			}
+
+			let entries = value.entries.map((entry) => ({
+				...entry,
+				key: inner(entry.key, shape.keyType),
+				value: inner(entry.value, shape.valueType),
+			}))
+
+			return entries.every(
+				(entry, index) =>
+					entry.key === value.entries[index]?.key &&
+					entry.value === value.entries[index]?.value,
+			)
+				? value
+				: {
+						...value,
+						entries,
+						type: {
+							type: "Dictionary",
+							keyType: buildUnion(
+								entries.map((entry) => entry.key.type),
+							),
+							valueType: buildUnion(
+								entries.map((entry) => entry.value.type),
+							),
+						},
+					}
+		}
+		case "RecordValue": {
+			if (shape.type !== "Record") {
+				return value
+			}
+
+			let members = Object.fromEntries(
+				Object.entries(value.members).map(([name, member]) => [
+					name,
+					inner(
+						member,
+						Object.hasOwn(shape.members, name)
+							? shape.members[name]
+							: undefined,
+					),
+				]),
+			)
+
+			return Object.entries(members).every(
+				([name, member]) => member === value.members[name],
+			)
+				? value
+				: {
+						...value,
+						members,
+						type: {
+							...value.type,
+							members: {
+								...value.type.members,
+								...Object.fromEntries(
+									Object.entries(members).map(
+										([name, member]) => [name, member.type],
+									),
+								),
+							},
+						},
+					}
+		}
+		case "Define":
+			for (let arm of value.arms) {
+				arm.value = inner(arm.value, expected)
+			}
+
+			value.otherwise.value = inner(value.otherwise.value, expected)
+
+			return value
+		default:
+			return value
+	}
+}
+
+// A refinement of Rational, such as `NonNegativeRational`, where an Integer
+// was admitted. Only a written Integer gets there, by deciding the predicate.
+// The pass runs before the validator, so it asks the predicate again. A value
+// that does not answer it stays an Integer, for the validator to refuse.
+function refinedRational(
+	expected: common.Type,
+	value: common.typed.ExpressionNode,
+): common.RefinementType | null {
+	if (expected.type !== "Refinement" || !isIntegerKind(value.type)) {
+		return null
+	}
+
+	let base = expected.base
+
+	while (base.type === "Refinement") {
+		base = base.base
+	}
+
+	return base.type === "Rational" && fitsWritten(expected, value)
+		? expected
+		: null
+}
+
+// A written Integer is rewritten as the Rational it spells. Any other value
+// is handed to `Integer::toRational`.
+function convertedInteger(
+	value: common.typed.ExpressionNode,
+	rational: common.RationalType | common.RefinementType,
+	integers: common.NamespaceType | null,
+): common.typed.ExpressionNode {
+	if (value.nodeType === "IntegerValue") {
+		return {
+			nodeType: "RationalValue",
+			numerator: value.value.replaceAll("_", ""),
+			denominator: "1",
+			position: value.position,
+			type: rational,
+		}
+	}
+
+	if (integers === null) {
+		return value
+	}
+
+	return {
+		nodeType: "MethodInvocation",
+		base: value,
+		member: { name: "toRational", position: value.position },
+		arguments: [],
+		position: value.position,
+		namespace: { name: "Integer", type: integers },
+		type: rational,
+		overloadedMethodIndex: null,
+		conformances: [],
+		omittedParameterIndices: [],
+		dispatch: null,
+	}
+}

@@ -212,7 +212,7 @@ const interpolatedRow = [
 	"",
 	"tests {",
 	'\ttest "row {value}" across [',
-	"\t\t{ value = 3 },",
+	'\t\t{ value = "3" },',
 	"\t] ({ value }: { value: Rational }) {",
 	"\t\texpect value::isNot(0/1)",
 	"\t}",

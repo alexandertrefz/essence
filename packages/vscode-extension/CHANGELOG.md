@@ -31,6 +31,15 @@
   `move(for player: Player)`. They still can't be bound as names, so
   `{ type }` is a syntax error. `match`, `define`, `true` and `false` can't be
   argument labels, because they start a value.
+- An integer fits wherever a rational is declared, and is converted there: a
+  declaration, an assignment, a returned value, an argument, a default, a
+  payload, a list item, a record member, a dictionary entry, an update and a
+  test table row. `constant price: Rational = 3` holds `3/1`. A written
+  integer fits a refinement of `Rational` when its predicate holds. An overload
+  or namespace that takes the integer as written wins over one that needs the
+  conversion, and a union that has `Integer` keeps it. A receiver, a type
+  parameter and a whole `List<Integer>` are never converted, and a call that
+  dispatches on a union's members refuses an integer only a rational fits.
 
 ### Editor
 

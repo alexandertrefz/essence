@@ -44,43 +44,34 @@ An `Integer` has arbitrary precision: it holds as many digits as the value needs
 
 A [fraction literal](/docs/reference/syntax-glossary#fraction) such as `3/4` and a decimal literal such as `0.75` are two spellings of one `Rational`, not two types. No count of decimal places is kept, so `1.50` and `1.5` are the same value. Three thirds add up to exactly `1`, which prints bare because a whole `Rational` is printed without its denominator. [Programs and values](/docs/language/programs-and-values) covers both spellings, and how [`Terminal.inspect`](/docs/library/terminal#inspect) shows the same value as `1/1`.
 
-`1::is(1/1)` is `true`, because the two are the same number. They are still two types, and neither is a subtype of the other: an `Integer` is refused where a `Rational` is declared. That is [`assignment-type-mismatch`](/docs/reference/diagnostics#assignment-type-mismatch):
-
-<div class="error-output">
-
-```
-[assignment-type-mismatch]
-Error: This value does not fit the declared Type of Constant 'price'
-   ╭─┤ price.es:2:29 │
-   │
- 2 │     constant price: Rational = 20
-   │                                ─┐  
-   │                                 ╰── this is an Integer
-   │ 
-   │ Note: 'price' is declared as Rational.
-───╯
-```
-
-</div>
-
-Write the value as a `Rational` instead, or convert an `Integer` you already have with [`toRational()`](/docs/library/integer#toRational):
+`1::is(1/1)` is `true`, because the two are the same number. They are still two types. An `Integer` fits wherever a `Rational` is declared, and is converted to one there:
 
 ```essence
 implementation {
+	type Price = { amount: Rational, label: String }
+
+	function half(of value: Rational) -> Rational {
+		<- value::divide(by 2)
+	}
+
 	constant seats = 20
 
-	constant price: Rational    = 20/1
-	constant discount: Rational = 0.0
-	constant capacity: Rational = seats::toRational()
+	constant price: Rational       = 20
+	constant capacity: Rational    = seats
+	constant tag: Price            = { amount = 3, label = "pen" }
+	constant rates: List<Rational> = [seats, 1/2]
 
 	Terminal.print(price) § 20
-	Terminal.print(discount) § 0
 	Terminal.print(capacity::is(seats)) § true
-	Terminal.print(price::add(1)) § 21
+	Terminal.print(half(of seats)) § 10
+	Terminal.inspect(tag) § { amount = 3/1, label = "pen" }
+	Terminal.inspect(rates) § [ 20/1, 1/2 ]
 }
 ```
 
-Arithmetic mixes the two freely: `price::add(1)` adds an `Integer` to a `Rational`. Only a place declared `Rational` refuses an `Integer`, such as an annotation or a parameter. A parameter reports [`argument-type-mismatch`](/docs/reference/diagnostics#argument-type-mismatch).
+The conversion happens where the value is admitted: an annotation, an assignment, an argument, a returned value, a list item, a record member, a dictionary entry, a table row or a payload. [`Terminal.inspect`](/docs/library/terminal#inspect) shows the converted value as `3/1`. A whole list or record is not converted: a `List<Integer>` you already have does not fit `List<Rational>`, so convert its items with [`toRational()`](/docs/library/integer#toRational), as in `counts::map((count) { <- count::toRational() })`. A declared `Rational` refinement, such as [`NonNegativeRational`](/docs/library/rational#NonNegativeRational), takes a written `Integer` that answers its predicate, as `constant fee: NonNegativeRational = 5` does.
+
+A place that already takes an `Integer` keeps it. `Integer | Rational` holds `5` as an `Integer`, and where an overload takes an `Integer` it is chosen over one that takes a `Rational`, so `price::add(1)` adds an `Integer` to a `Rational`. A call on a union, which picks a method per member, converts nothing, and refuses an `Integer` where only a `Rational` fits.
 
 **Compared with JavaScript.**
 

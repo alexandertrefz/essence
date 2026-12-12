@@ -19,7 +19,8 @@ import {
 import {
 	admittedMergeValue,
 	admittedTypeOf,
-	refinementInside,
+	asksAdmission,
+	fitsWritten,
 } from "../helpers/predicateEval"
 import { isWrittenLiteral } from "../helpers/undeclaredMembers"
 import {
@@ -48,6 +49,11 @@ import {
 	typeContainsError,
 	typeContainsUnknown,
 } from "../types/walks"
+import {
+	wideningOn,
+	widenedIntegerType,
+	withoutWidening,
+} from "../types/widening"
 import { reportAmbiguousNamespace } from "./ambiguousNamespaces"
 import {
 	splitArgumentsOf,
@@ -276,7 +282,7 @@ export function makeArgumentTyper(
 		value: parser.ExpressionNode,
 		expectedType: common.Type,
 	): common.Type | null {
-		if (!refinementInside(expectedType)) {
+		if (!asksAdmission(expectedType)) {
 			return null
 		}
 
@@ -287,7 +293,9 @@ export function makeArgumentTyper(
 			admissions.set(value, bySpelling)
 		}
 
-		let spelling = describeType(expectedType)
+		// A widening is asked only once no candidate takes the Arguments as they
+		// stand, so the answer is kept apart.
+		let spelling = `${describeType(expectedType)}${wideningOn() ? "" : " exactly"}`
 
 		if (!bySpelling.has(spelling)) {
 			bySpelling.set(
@@ -482,7 +490,10 @@ export function makeArgumentTyper(
 			// the predicate, so `3` answers as a NonZeroInteger. The Node keeps
 			// its own Type, so a losing candidate leaves nothing behind.
 			if (proofsErased()) {
-				return withoutRefinement(type)
+				return (
+					widenedIntegerType(expectedType, type) ??
+					withoutRefinement(type)
+				)
 			}
 
 			return admitted(value, expectedType) ?? type
@@ -989,6 +1000,53 @@ function invocationWithDecidedSeeds(
 	return result
 }
 
+// Whether the entry a Method call selected takes one of its Arguments only by
+// widening an Integer to a Rational.
+function widensAnArgument(
+	node: parser.MethodInvocationNode,
+	method: common.MethodType | undefined,
+	overloadIndex: number | null,
+	omittedParameterIndices: Array<number>,
+	typer: ArgumentTyper,
+): boolean {
+	let signature =
+		method === undefined
+			? undefined
+			: "overloads" in method
+				? method.overloads[overloadIndex ?? 0]
+				: method
+
+	if (signature === undefined) {
+		return false
+	}
+
+	let omitted = new Set(omittedParameterIndices)
+	let written = signature.parameterTypes.filter(
+		(_, index) => index > 0 && !omitted.has(index),
+	)
+
+	return node.arguments.some((argument, index) => {
+		let parameter = written[index]?.type
+
+		// An Argument that reads its position is typed per candidate, and no
+		// Integer it holds is widened as a whole.
+		if (
+			parameter === undefined ||
+			parameter.type === "GenericUse" ||
+			readsItsPosition(argument.value)
+		) {
+			return false
+		}
+
+		let value = typer.enrichedArgumentValue(argument.value)
+
+		return (
+			!withoutWidening(() => fitsWritten(parameter, value)) &&
+			fitsWritten(parameter, value)
+		)
+	})
+}
+
 // The decision written onto Argument Nodes written as container literals, so
 // the validator's Overload rail agrees. A name keeps its Declaration's Type. See
 // "Seeds an Invocation decides" in DEVELOPMENT.md.
@@ -1263,7 +1321,21 @@ export function argumentMatchables(
 			),
 		spellsItsMembers: argument.value.nodeType === "RecordValue",
 		writtenLiteral: isWrittenLiteral(argument.value),
+		enrichAhead: readsItsPosition(argument.value)
+			? undefined
+			: () => {
+					typer.enrichedArgumentValue(argument.value)
+				},
 	}))
+}
+
+// An Argument typed per candidate, from the Parameter it is tried against.
+function readsItsPosition(value: parser.ExpressionNode): boolean {
+	return (
+		(value.nodeType === "FunctionValue" && needsContext(value.value)) ||
+		value.nodeType === "MemberPath" ||
+		value.nodeType === "CaseValue"
+	)
 }
 
 // The Arguments of a `::` call with the receiver in front, as it occupies every
@@ -1489,7 +1561,11 @@ export function resolveMethodInvocation(
 		}
 
 		if (baseType.type === "Union") {
-			return resolveUnionMethodDispatch(node, baseType, scope, typer)
+			// The branches share their Arguments, so none of them widens one.
+			// See "Integers where a Rational is declared" in DEVELOPMENT.md.
+			return withoutWidening(() =>
+				resolveUnionMethodDispatch(node, baseType, scope, typer),
+			)
 		}
 
 		// The name resolves, but only to a static Method, which neither "no
@@ -1569,6 +1645,26 @@ export function resolveMethodInvocation(
 		}
 	}
 
+	// A Namespace that takes the Arguments as written beats one that only
+	// takes them by widening an Integer, however specific its target. See
+	// "Integers where a Rational is declared" in DEVELOPMENT.md.
+	if (resolvedMethods.length > 1) {
+		let exact = resolvedMethods.filter(
+			(method) =>
+				!widensAnArgument(
+					node,
+					method.namespace.type.methods[node.member.content],
+					method.overloadedMethodIndex,
+					method.omittedParameterIndices,
+					typer,
+				),
+		)
+
+		if (exact.length > 0 && exact.length < resolvedMethods.length) {
+			resolvedMethods = exact
+		}
+	}
+
 	if (resolvedMethods.length > 1) {
 		// An undecided receiver is refused before the specificity order is
 		// asked; see `reportUndecidedReceiverType`. Completion still lists
@@ -1603,13 +1699,15 @@ export function resolveMethodInvocation(
 	// dispatch on its members. Each combination reads the literals again.
 	if (resolvedMethods.length === 0 && baseType.type !== "Union") {
 		let split = splitArgumentsOf(node, typer)
-		let dispatched = resolveArgumentDispatch(
-			node,
-			{ baseType, union: null, member: null, later: [] },
-			matchingNamespaces,
-			scope,
-			typer,
-			split,
+		let dispatched = withoutWidening(() =>
+			resolveArgumentDispatch(
+				node,
+				{ baseType, union: null, member: null, later: [] },
+				matchingNamespaces,
+				scope,
+				typer,
+				split,
+			),
 		)
 
 		if (dispatched.kind === "resolved") {

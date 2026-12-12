@@ -1168,6 +1168,9 @@ export type MatchableArgument = {
 	// Set on an Argument written as a Record, List or Dictionary Literal.
 	// See "Undeclared members" in packages/compiler/src/helpers/DEVELOPMENT.md.
 	writtenLiteral?: boolean
+	// Enriches the Argument once, outside any probe, so what it reports stands
+	// whichever candidate wins. Absent where the Argument reads its position.
+	enrichAhead?: () => void
 }
 
 // Which Argument each Parameter was given, or null for a default, and the

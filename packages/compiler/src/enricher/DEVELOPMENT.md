@@ -596,6 +596,40 @@ Function Type's, whose names then only document the Parameter. `signatureMatches
 `compareLabels` asks: for a Method fulfilling a Protocol's requirement, and between Overload sets, which a call
 reaches by name and which are never values. A report or hover therefore prints a value's Parameters as `_`.
 
+## Integers where a Rational is declared
+
+An Integer fits wherever a Rational is declared, and it is converted where it is admitted, so the runtime only ever
+holds a Rational in a Rational's place. The two halves live apart.
+
+**Admission.** `widenedIntegerType` in `types/widening.ts` answers the Rational an Integer-kind value is admitted at.
+That is a declared `Rational`, or a Union that holds one and no member that already takes the Integer.
+`admittedTypeOf` asks it first, so every place that measures a value through `fitsWritten` admits the Integer: a
+declaration, an assignment, a `<-`, an Argument, a List item, a Dictionary entry, a Record member, a table row and a
+payload. A written Integer reaches a refinement of Rational, such as `NonNegativeRational`, the same way, because
+`admissionOfWrittenValue` asks the refinement's base through `fitsWritten` and then decides the predicate on the
+literal. `asksAdmission` opens the written-container walks to a widening as `refinementInside` opens them to evidence.
+A Type Parameter never widens, so `<infer T>(_: T)` binds `Integer`. A Namespace Type Parameter the receiver has
+already bound does widen, as `Optional<Rational>::value(defaultingTo 0)` shows.
+
+**Exact first.** A widening must never beat an entry that takes the Arguments as written. Within an Overload set,
+`selectPreferringExact` probes the set once under `withoutWidening` and keeps that answer if a candidate fits
+cleanly. Otherwise it selects again with widening on. The Arguments are enriched ahead of the exact probe
+(`enrichAhead`), so what they report stands when that probe is dropped. Across Namespaces, `widensAnArgument` drops a
+Namespace whose chosen entry needed a widening wherever another took the call as written. Without that drop,
+`1/2::add(1)` would reach `PositiveRational::add` and skip `Rational::add(_: Integer)`. A written receiver proves its
+refinements under `withoutWidening`, since a receiver is no admission. A call that dispatches on a Union's members
+resolves without widening too. Its branches share one Argument, which can't be a Rational for one branch and an
+Integer for another.
+
+**Conversion.** `widenAdmittedIntegers` in `widenings.ts` walks the finished typed Program once, after both
+`enrich` and `enrichPrograms`. It looks again at each admission place with the Type declared there. A written
+Integer becomes the `RationalValue` it spells, and any other value is wrapped in a `MethodInvocation` of
+`Integer::toRational`. A written List, Dictionary, Record or `define` is converted part by part, and its Type rebuilt
+from the parts. An Argument is measured against the committed signature, and a Method's receiver binds its
+Namespace's Type Parameters first. A `<-` in a `match` arm is measured against the `match`'s Type, not the Function's.
+A payload default is converted on the Case Type too (`payloadDefault.values`), which is what a construction copies.
+A whole `List<Integer>` that is not written out is never converted, so it does not fit `List<Rational>`.
+
 ## Written receivers
 
 Every position that admits a written value asks for a Type: a Parameter, a declared Constant, a return Type. A

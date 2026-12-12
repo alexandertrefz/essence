@@ -2649,13 +2649,13 @@ describe("What a refused call is told", () => {
 		let diagnostics = diagnosticsFor(`implementation {
 			constant maybe: Optional<Rational> = #Empty
 
-			Terminal.inspect(maybe::value(defaultingTo 0))
+			Terminal.inspect(maybe::value(defaultingTo "none"))
 		}`)
 
 		expect(diagnostics.map(({ code }) => code)).toEqual([
 			"no-matching-overload",
 		])
-		expect(diagnostics[0]!.labels[0]!.message).toBe("this is an Integer")
+		expect(diagnostics[0]!.labels[0]!.message).toBe("this is a String")
 		expect(diagnostics[0]!.labels[1]!.message).toBe(
 			"'Optional::value' takes a Rational as Parameter 'defaultingTo'",
 		)

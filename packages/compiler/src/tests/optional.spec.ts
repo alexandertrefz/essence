@@ -565,7 +565,7 @@ describe("Optional", () => {
 			let diagnostics = diagnosticsOf(`implementation {
 				constant maybe: Optional<Rational> = #Empty
 
-				Terminal.inspect(maybe::value(defaultingTo 0))
+				Terminal.inspect(maybe::value(defaultingTo "none"))
 			}`)
 
 			expect(diagnostics.map(({ code }) => code)).toEqual([

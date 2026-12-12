@@ -1,8 +1,13 @@
 import type { common, enricher } from "@essence-lang/interfaces"
 
-import { collectDiagnostics, containsErrors } from "../diagnostics/index"
+import {
+	collectDiagnostics,
+	containsErrors,
+	report,
+} from "../diagnostics/index"
 import { type MatchableArgument } from "../types/inference"
 import { typeContainsRefinement } from "../types/walks"
+import { wideningInside, wideningOn, withoutWidening } from "../types/widening"
 import {
 	answeredBy,
 	chooseByAnswers,
@@ -58,10 +63,70 @@ export function selectOverload(
 	...args: Parameters<typeof selectFittingOverload>
 ): SelectedOverload | undefined {
 	return probingCandidates(
-		() => selectFittingOverload(...args),
+		() => selectPreferringExact(...args),
 		args[0],
 		args[1],
 	)
+}
+
+// An Integer widens to a Rational only where no candidate takes the Arguments
+// as they stand. So `f(3)` keeps `f(_: Integer)` over `f(_: Rational)`, in
+// whatever order the two are declared. See "Integers where a Rational is
+// declared" in DEVELOPMENT.md.
+function selectPreferringExact(
+	...args: Parameters<typeof selectFittingOverload>
+): SelectedOverload | undefined {
+	let [overloads, , , , typer, receiverParameters = 0] = args
+
+	if (
+		!wideningOn() ||
+		overloads.length < 2 ||
+		!overloads.some((overload) =>
+			overload.parameterTypes
+				.slice(receiverParameters)
+				.some((parameter) =>
+					parameter.type.type === "GenericUse"
+						? false
+						: wideningInside(parameter.type),
+				),
+		)
+	) {
+		return selectFittingOverload(...args)
+	}
+
+	let [, matchableArguments] = args
+
+	// What the Arguments report on their own stands even where the exact probe
+	// is dropped, so they are enriched ahead of it.
+	for (let argument of matchableArguments) {
+		argument.enrichAhead?.()
+	}
+
+	let { result: exact, recording } = speculatively(() =>
+		collectDiagnostics(() =>
+			typer.probeErrorArguments(() =>
+				withoutWidening(() => selectFittingOverload(...args)),
+			),
+		),
+	)
+	let selected = exact.result.result
+
+	if (
+		selected === undefined ||
+		exact.result.sawErrorArgument ||
+		containsErrors(selected.diagnostics) ||
+		containsErrors(exact.diagnostics)
+	) {
+		return selectFittingOverload(...args)
+	}
+
+	commitRecording(recording)
+
+	for (let diagnostic of exact.diagnostics) {
+		report(diagnostic)
+	}
+
+	return selected
 }
 
 function selectFittingOverload(

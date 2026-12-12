@@ -80,6 +80,7 @@ import {
 	resolveTypeAliasStatementType,
 	settleConformanceClauses,
 } from "./typeDeclarations"
+import { widenAdmittedIntegers } from "./widenings"
 
 // Names to leave out of the top level Scope, per table. A standard library
 // source edited as a document declares names the builtin tables already hold,
@@ -219,29 +220,31 @@ export const enrich = (
 				),
 			})
 
-			if (options.annotations !== true) {
-				return {
-					nodeType: "Program",
-					imports: null,
-					...enrichSections(),
-					exports: null,
-					position: program.position,
-				}
+			let sections: ReturnType<typeof enrichSections>
+
+			if (options.annotations === true) {
+				// The collector opens after the builtin tables are built, since
+				// the first build loads the library and would record its
+				// annotations.
+				let collected = collectAnnotations(enrichSections)
+
+				annotations = collected.annotations
+				sections = collected.result
+			} else {
+				sections = enrichSections()
 			}
 
-			// The collector opens after the builtin tables are built, since
-			// the first build loads the library and would record its annotations.
-			let collected = collectAnnotations(enrichSections)
-
-			annotations = collected.annotations
-
-			return {
+			let enriched: common.typed.Program = {
 				nodeType: "Program",
 				imports: null,
-				...collected.result,
+				...sections,
 				exports: null,
 				position: program.position,
 			}
+
+			widenAdmittedIntegers(enriched, scope)
+
+			return enriched
 		},
 	)
 
@@ -500,8 +503,8 @@ const enrichProgramsInner = (
 		options.lateNames,
 	)
 
-	return enriched.map((entry) => ({
-		program: {
+	return enriched.map((entry) => {
+		let program: common.typed.Program = {
 			nodeType: "Program",
 			imports: null,
 			implementation: {
@@ -512,9 +515,12 @@ const enrichProgramsInner = (
 			tests: entry.tests,
 			exports: null,
 			position: entry.program.position,
-		},
-		diagnostics: entry.diagnostics,
-	}))
+		}
+
+		widenAdmittedIntegers(program, entry.scope)
+
+		return { program, diagnostics: entry.diagnostics }
+	})
 }
 
 // A Program's Nodes and the Scope they hoist into. Each Module has its own,

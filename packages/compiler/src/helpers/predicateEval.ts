@@ -15,6 +15,7 @@ import {
 	measuredValue,
 	refusedFunctionsAsHoles,
 } from "../types/walks"
+import { wideningInside, widenedIntegerType } from "../types/widening"
 import {
 	evaluatePrimitive,
 	integerLiteral,
@@ -43,6 +44,13 @@ export function admittedTypeOf(
 	// Argument's does. See "Generic refinements" in DEVELOPMENT.md.
 	binds: boolean = true,
 ): common.Type | null {
+	// Any Integer, written or not, is admitted where a Rational is declared.
+	let widened = widenedIntegerType(expected, value.type)
+
+	if (widened !== null) {
+		return widened
+	}
+
 	if (expected.type === "Refinement") {
 		let asked = binds ? refinementDecidedBy(expected, value.type) : expected
 
@@ -65,7 +73,7 @@ export function admittedTypeOf(
 	if (
 		expected.type !== "List" ||
 		value.nodeType !== "ListValue" ||
-		!refinementInside(expected.itemType)
+		!asksAdmission(expected.itemType)
 	) {
 		return null
 	}
@@ -99,10 +107,7 @@ function admittedDictionaryTypeOf(
 ): common.Type | null {
 	if (
 		value.entries.length === 0 ||
-		!(
-			refinementInside(expected.keyType) ||
-			refinementInside(expected.valueType)
-		)
+		!(asksAdmission(expected.keyType) || asksAdmission(expected.valueType))
 	) {
 		return null
 	}
@@ -144,7 +149,7 @@ function admittedRecordTypeOf(
 	value: common.typed.RecordValueNode,
 	binds: boolean,
 ): common.Type | null {
-	if (value.merged === true || !refinementInside(expected)) {
+	if (value.merged === true || !asksAdmission(expected)) {
 		return null
 	}
 
@@ -264,6 +269,12 @@ export function fitsWritten(
 		matchesType(expected, value.type) ||
 		admittedTypeOf(expected, value, binds) !== null
 	)
+}
+
+// Whether a position asks a written value anything: for evidence, or whether an
+// Integer in it widens to a Rational.
+export function asksAdmission(type: common.Type): boolean {
+	return refinementInside(type) || wideningInside(type)
 }
 
 // Whether a position asks a written value for evidence at all, checked before

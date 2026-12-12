@@ -322,12 +322,11 @@ describe("Mutation sites", () => {
 		expect(only(sites, "comparison")).toEqual([])
 		expect(only(sites, "branch")).toEqual([])
 		// The conditions' literals are still sites: the refusal is about the
-		// question, not the line.
+		// question, not the line. Line 6's `0` is returned as a Rational, so it
+		// is written as one.
 		expect(only(sites, "integer")).toEqual([
 			"3 swap 0 for 1",
 			"3 swap 0 for -1",
-			"6 swap 0 for 1",
-			"6 swap 0 for -1",
 			"11 swap 0 for 1",
 			"11 swap 0 for -1",
 			"14 swap 0 for 1",
