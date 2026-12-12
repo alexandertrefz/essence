@@ -2,9 +2,9 @@ import type { common, parser } from "@essence-lang/interfaces"
 
 import { primary, report, reportWarning, secondary } from "../diagnostics/index"
 import { patternBindings } from "../helpers/patterns"
-import { parseTestBody } from "../parser/descent/parse"
-import { documentationPrefix } from "../parser/documentation"
 import { forEachParserChild, type ParserNode } from "../visitor/index"
+import { parseTestBody } from "./descent/parse"
+import { documentationPrefix } from "./documentation"
 
 // `@example` blocks become tests in a synthetic `examples` suite, compiled in
 // the file's own scope. An example that drifts from its code fails a run.

@@ -14,7 +14,7 @@
 		"./enricher": "./src/enricher/index.ts",
 		"./enricher/builtins": "./src/enricher/builtins.ts",
 		"./enricher/derivedConformances": "./src/enricher/derivedConformances.ts",
-		"./enricher/examples": "./src/enricher/examples.ts",
+		"./parser/examples": "./src/parser/examples.ts",
 		"./enricher/resolvers": "./src/enricher/resolvers.ts",
 		"./enricher/stdlib": "./src/enricher/stdlib.ts",
 		"./enricher/tests": "./src/enricher/tests.ts",

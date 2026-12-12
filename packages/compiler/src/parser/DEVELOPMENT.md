@@ -38,6 +38,10 @@ is code the test run compiles, not prose. It is compiled at the Positions it was
 it points into the file. An example whose lines are all blank is dropped, since a test that runs no Statement always
 passes.
 
+`exampleTestsOf` in `examples.ts` parses each example into a test with `parseTestBody`, at its own lines. It is a
+parse of parsed text, so it lives here, though only a test compile asks for it: the enricher adds the tests to the
+`examples` suite, and the linker reads them in an ordinary compile to count the imports an example needs.
+
 Every string the parse works with is a suffix of the written line. `spanIn` computes a column from two lengths, so a
 Diagnostic can underline one tag's name or text without threading offsets through the loop.
 

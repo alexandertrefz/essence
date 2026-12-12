@@ -8,7 +8,6 @@ import {
 	reportWarning,
 	secondary,
 } from "../diagnostics/index"
-import { exampleTestsOf } from "../enricher/examples"
 import { exposedMethods } from "../enricher/exposedMethods"
 import {
 	enrichPrograms,
@@ -27,6 +26,7 @@ import { patternBindings } from "../helpers/patterns"
 import { sameStart } from "../helpers/positions"
 import { closestMatch } from "../helpers/suggest"
 import { flattenUnionMembers } from "../helpers/types"
+import { exampleTestsOf } from "../parser/examples"
 import {
 	findParserChild,
 	forEachParserChild,

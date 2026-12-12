@@ -9,7 +9,7 @@ import {
 	isStdlibWalk,
 	parseDocument,
 } from "@essence-lang/compiler/documents"
-import { hasDocumentationExamples } from "@essence-lang/compiler/enricher/examples"
+import { hasDocumentationExamples } from "@essence-lang/compiler/parser/examples"
 
 import { UsageError } from "./args"
 import { type CommandSpec, DEFAULT_PROGRAM_NAME } from "./commands"

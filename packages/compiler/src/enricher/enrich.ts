@@ -18,6 +18,7 @@ import {
 	openPendingRefinementCopies,
 	pendingRefinementCopiesOf,
 } from "../helpers/types"
+import { exampleSuite, exampleTestsOf } from "../parser/examples"
 import { nameTemplate } from "../testing/identity"
 import { VALUE_COMMENT, valueCommentLines } from "../valueComments"
 import { forEachTypedChild, type TypedNode } from "../visitor/index"
@@ -31,7 +32,6 @@ import {
 	type HoistedTypes,
 	typedProvidedReads,
 } from "./enrichers"
-import { exampleSuite, exampleTestsOf } from "./examples"
 import {
 	derivePredicateAliases,
 	deriveProvidedPredicateAliases,
