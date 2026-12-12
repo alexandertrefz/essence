@@ -87,6 +87,7 @@ import {
 	selfPathLookup,
 	unionArmsOf,
 } from "./caseValues"
+import { checkedDictionaryType, checkedListType } from "./checkedLiterals"
 import {
 	type CheckedConformance,
 	checkProtocolConformance,
@@ -120,6 +121,7 @@ import {
 	reportDeadFallbackOnFunctionInvocation,
 	reportDeadFallbackOnMethodInvocation,
 	resolveFunctionInvocation,
+	resolveAgainstExpectedFunction,
 	resolveFunctionValueType,
 	resolveMethodInvocation,
 } from "./invocations"
@@ -373,7 +375,7 @@ function enrichCalleeExpression(
 		case "BooleanValue":
 			return enrichBooleanValue(node, scope)
 		case "FunctionValue":
-			return enrichFunctionValue(node, scope)
+			return enrichFunctionValue(node, scope, expectedType)
 		case "ListValue":
 			return enrichListValue(node, scope, expectedType)
 		case "DictionaryValue":
@@ -2262,7 +2264,9 @@ function enrichBooleanValue(
 function enrichFunctionValue(
 	node: parser.FunctionValueNode,
 	scope: enricher.Scope,
+	expectedType: common.Type | null = null,
 ): common.typed.FunctionValueNode {
+	resolveAgainstExpectedFunction(node, scope, expectedType)
 	captureBoundaries.push(scope)
 
 	try {
@@ -2395,10 +2399,7 @@ function enrichListValue(
 		nodeType: "ListValue",
 		values,
 		position: node.position,
-		type: {
-			type: "List",
-			itemType: listItemTypeOf(values.map((value) => value.type)),
-		},
+		type: checkedListType(expectedType, values),
 	}
 }
 
@@ -2418,11 +2419,7 @@ function enrichDictionaryValue(
 		expected?.keyType ?? null,
 		expected?.valueType ?? null,
 	)
-	let type: common.DictionaryType = {
-		type: "Dictionary",
-		keyType: listItemTypeOf(entries.map((entry) => entry.key.type)),
-		valueType: listItemTypeOf(entries.map((entry) => entry.value.type)),
-	}
+	let type = checkedDictionaryType(expectedType, entries)
 
 	return {
 		nodeType: "DictionaryValue",

@@ -465,7 +465,7 @@ describe("A Function literal outside Argument position", () => {
 	}`
 
 		expect(helpsOfCode(source, "uninferable-parameter-type")).toEqual([
-			"Write the Parameter's Type and the Function's return Type — a literal outside Argument position takes neither from around it.",
+			"Write the Parameter's Type and the Function's return Type, or declare the Function Type where the literal stands.",
 		])
 	})
 

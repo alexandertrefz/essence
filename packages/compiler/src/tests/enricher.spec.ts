@@ -3537,29 +3537,37 @@ describe("Enricher", () => {
 			expect(underlinedText(source, unreadable!)).toBe("()")
 		})
 
-		// A literal outside Argument position reports on every reading, and its
+		// A literal no Function Type reaches reports on every reading, and its
 		// Help reads its body, which holds the next literal. So the Help is read
-		// once. Body reads are counted, since a timing ceiling would flake.
+		// once. A literal a member's Type reaches is read against it instead.
+		// Body reads are counted, since a timing ceiling would flake.
 		it("should not read a nested literal's body again for each reading around it", () => {
+			let reported = Array.from(
+				{ length: 12 },
+				() => "missing-return-type",
+			)
 			let shapes = [
 				[
 					"function one(_ c: { f: (_ a: Integer) -> Integer }) -> Integer { <- c.f(1) }",
 					(inner: string) =>
 						`one({ f = (p: Integer) { <- ${inner} } })`,
+					[],
 				],
 				[
 					"function two(_ c: Integer) -> Integer { <- c }",
 					(inner: string) => `two((p: Integer) { <- ${inner} })`,
+					reported,
 				],
 				[
 					`choice Box { Full { f: (_ a: Integer) -> Integer }, Blank }
 					function five(_ b: Box) -> Integer { <- 1 }`,
 					(inner: string) =>
 						`five(#Full({ f = (p: Integer) { <- ${inner} } }))`,
+					[],
 				],
 			] as const
 
-			for (let [callee, wrap] of shapes) {
+			for (let [callee, wrap, codes] of shapes) {
 				let program = parse(`implementation {
 					${callee}
 
@@ -3592,11 +3600,9 @@ describe("Enricher", () => {
 
 				expect(
 					enrich(program).diagnostics.map(
-						(diagnostic) => diagnostic.code,
+						(diagnostic): string => diagnostic.code,
 					),
-				).toEqual(
-					Array.from({ length: 12 }, () => "missing-return-type"),
-				)
+				).toEqual([...codes])
 				expect(reads).toHaveLength(12)
 				expect(Math.max(...reads)).toBeLessThanOrEqual(2 * 12)
 			}
@@ -6153,11 +6159,7 @@ ${declared}
 								? [printType(node.value.type)]
 								: [],
 						),
-					).toEqual([
-						"List<{ price: Rational, count: Integer }>",
-						"Rational",
-						"Integer",
-					])
+					).toEqual(["List<Item>", "Rational", "Integer"])
 				})
 
 				// The entry whose answer every other one takes is selected, so

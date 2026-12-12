@@ -7,7 +7,7 @@ group: Working with values
 template: article
 ---
 
-A function is a value, the same as in JavaScript. You can pass one to another function, store one in a [constant](/docs/reference/syntax-glossary#constant) or a [record](/docs/language/records), and return one from a call. Three things differ. A function value has no [labels](/docs/reference/syntax-glossary#labels): a call through one passes its arguments by position, whatever labels its declaration has. A [function literal](/docs/reference/syntax-glossary#function-literal) takes its types from the context only when it is written as an argument. A [member path](/docs/reference/syntax-glossary#member-path) such as `.price` stands in for `(product) => product.price`. Declaring a named function is on [Functions](/docs/language/functions).
+A function is a value, the same as in JavaScript. You can pass one to another function, store one in a [constant](/docs/reference/syntax-glossary#constant) or a [record](/docs/language/records), and return one from a call. Two things differ. A function value has no [labels](/docs/reference/syntax-glossary#labels): a call through one passes its arguments by position, whatever labels its declaration has. A [member path](/docs/reference/syntax-glossary#member-path) such as `.price` stands in for `(product) => product.price`. A [function literal](/docs/reference/syntax-glossary#function-literal) takes its types from a function type expected where it stands, as a TypeScript arrow function does. Declaring a named function is on [Functions](/docs/language/functions).
 
 ```essence
 implementation {
@@ -118,7 +118,7 @@ implementation {
 
 A function literal is a function with no name. It has a parameter list, `->` and a return type, then a body in [braces](/docs/reference/syntax-glossary#braces): a function type with a body added. `increment`, `describe` and `log` are constants that hold one each. A call through `describe` passes both arguments by position. The label `in` that the literal writes documents the parameter, as a name in a function type does.
 
-A standalone literal, one that is not written as an argument, writes every parameter type and its return type. Its body is an ordinary function body: `describe` holds an [`if`](/docs/reference/syntax-glossary#if) and two [`<-`](/docs/reference/syntax-glossary#return). `log` is declared `-> {}`, so its body needs no `<-`, the same as a declared function.
+A literal where no function type is expected writes every parameter type and its return type. Its body is an ordinary function body: `describe` holds an [`if`](/docs/reference/syntax-glossary#if) and two [`<-`](/docs/reference/syntax-glossary#return). `log` is declared `-> {}`, so its body needs no `<-`, the same as a declared function.
 
 Leave the return type off a standalone literal and it is [`missing-return-type`](/docs/reference/diagnostics#missing-return-type), "This Function must write its return Type". Leave a parameter type off and it is [`uninferable-parameter-type`](/docs/reference/diagnostics#uninferable-parameter-type), shown in the next section.
 
@@ -154,7 +154,7 @@ const describe = (price: number, currency: string) => {
 
 There is no `=>`. TypeScript infers the return type of each arrow function, while a standalone Essence literal writes it after `->`. Its body is always a block in braces, and a value leaves it only through `<-`. `(value: number)` becomes `(value: Integer)` or `(_ value: Integer)`, which mean the same in a literal. More on [Coming from JavaScript › Functions](/docs/getting-started/coming-from-javascript#functions).
 
-## Literals written as arguments
+## Literals that take their types from context
 
 ```essence
 implementation {
@@ -175,27 +175,36 @@ A literal written directly as an argument takes its types from the parameter it 
 
 A literal passed after a label works the same way, as `where (n) { … }` shows. [`map`](/docs/library/list#map) and [`everyItem`](/docs/library/list#everyItem) are library methods on lists, and [Lists](/docs/language/lists) covers them.
 
-<Note>
-A literal takes its types from the context only when it is written directly as an argument. Everywhere else it writes them out.
-</Note>
-
-None of these four literals is an argument, so the compiler has no type to read their parameter from:
+An argument is one of several places that expect a function type. A literal takes its types from any of them: an annotation, a declared return type, a record member's type, and a list item or dictionary value whose type is written:
 
 ```essence
-§ fragment
-§ Each literal below is uninferable-parameter-type.
-constant increment = (value) { <- value::add(1) }
+implementation {
+	constant increment: (_: Integer) -> Integer = (value) { <- value::add(1) }
 
-constant typed: (_: Integer) -> Integer = (value) { <- value::add(1) }
+	constant operations: { double: (_: Integer) -> Integer } = {
+		double = (value) { <- value::multiply(with 2) },
+	}
 
-constant operations = { increment = (value) { <- value::add(1) } }
+	constant steps: List<(_: Integer) -> Integer> = [
+		(value) { <- value::add(10) },
+	]
 
-function adder(of amount: Integer) -> (_: Integer) -> Integer {
-	<- (value) { <- value::add(amount) }
+	function adder(of amount: Integer) -> (_: Integer) -> Integer {
+		<- (value) { <- value::add(amount) }
+	}
+
+	Terminal.print(increment(1)) § 2
+	Terminal.print(operations.double(4)) § 8
+	Terminal.print(steps::length()) § 1
+	Terminal.print(adder(of 5)(1)) § 6
 }
 ```
 
-The four places are a constant, a constant with a function type annotation, a record member, and the return of a function declared to return a function. The annotation on `typed` does not reach its literal, and neither does the return type of `adder`. A record type annotation does not reach a member's literal either. Each is `uninferable-parameter-type`:
+<Note>
+Where nothing expects a function type, a literal writes its types out.
+</Note>
+
+`constant increment = (value) { <- value::add(1) }` has no annotation, so nothing says what `value` is. It is `uninferable-parameter-type`:
 
 <div class="error-output">
 
@@ -208,15 +217,15 @@ Error: The Type of Parameter 'value' could not be inferred
    │                           ──┬──
    │                             ╰──── this Parameter has no Type
    │
-   │ Help: Write the Parameter's Type explicitly.
+   │ Help: Write the Parameter's Type and the Function's return Type, or declare the Function Type where the literal stands.
    │
-   │ Note: Only a Function passed as an Argument takes its Types from the surrounding context.
+   │ Note: A Function literal takes its Types only from a Function Type expected where it stands.
 ───╯
 ```
 
 </div>
 
-The fix in each place is the full literal, `(_ value: Integer) -> Integer { <- value::add(1) }`.
+Annotate the constant, `constant increment: (_: Integer) -> Integer = (value) { … }`, or write the full literal, `(_ value: Integer) -> Integer { <- value::add(1) }`.
 
 **Compared with JavaScript.**
 
@@ -226,7 +235,7 @@ const increment: (value: number) => number = (value) => value + 1
 console.log([1, 2, 3].map((n) => n + 1)) // [2, 3, 4]
 ```
 
-TypeScript types a literal from the annotation on its constant, or from its function's return type, as well as from the parameter it is passed to. Essence does only the last. `(n) => n + 1` becomes `(n) { <- n::add(1) }` as an argument, and the full literal anywhere else. More on [Coming from JavaScript › Functions](/docs/getting-started/coming-from-javascript#functions).
+TypeScript types a literal from the annotation on its constant, from its function's return type, and from the parameter it is passed to, and so does Essence. `(n) => n + 1` becomes `(n) { <- n::add(1) }` wherever a function type is expected, and the full literal anywhere else. More on [Coming from JavaScript › Functions](/docs/getting-started/coming-from-javascript#functions).
 
 ## Writing some of a literal's types
 

@@ -3839,8 +3839,10 @@ describe("Protocol-provided Methods", () => {
 			let source = [
 				"implementation {",
 				"\tprotocol Ranked is Comparable {",
-				"\t\tsorter() -> (_: Self) -> Integer {",
-				"\t\t\t<- (item) { <- [item, item]::sort()::length() }",
+				"\t\tsorter() -> Integer {",
+				"\t\t\tconstant measure = (item) { <- [item, item]::sort()::length() }",
+				"",
+				"\t\t\t<- 1",
 				"\t\t}",
 				"\t}",
 				"}",

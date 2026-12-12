@@ -113,6 +113,7 @@ import {
 	CandidateProbes,
 	commitRecording,
 	contextualCaseValueTypes,
+	contextualContainerTypes,
 	contextualFunctionTypes,
 	contextualMemberPathTypes,
 	discardingRecordings,
@@ -259,17 +260,81 @@ export function makeArgumentTyper(
 	): common.typed.ExpressionNode {
 		let cached = cache.get(value)
 
-		if (cached === undefined) {
-			cached =
-				value.nodeType === "RecordValue"
-					? enrichRecordValue(value, scope, null, true)
-					: value.nodeType === "CaseValue"
-						? enrichCaseValue(value, scope, null, payloadOf(value))
-						: enrichExpression(value, scope)
-			cache.set(value, cached)
+		if (cached !== undefined) {
+			return cached
 		}
 
+		// A container holding a literal that reads its position is read
+		// under the position the committed candidate recorded. A reading
+		// during a probe is not kept, since the recording is not final yet.
+		if (holdsPositionReader(value)) {
+			let recorded = contextualContainerTypes.lookup(value)
+			let probed =
+				recorded === undefined
+					? undefined
+					: probedContainers.get(recorded)
+
+			if (probed !== undefined) {
+				for (let diagnostic of probed.diagnostics) {
+					report(diagnostic)
+				}
+			}
+
+			let enriched =
+				probed?.node ??
+				enrichedContainer(
+					value,
+					scope,
+					recorded === undefined ? null : decidedContext(recorded),
+				)
+
+			if (probeDepth() === 0) {
+				cache.set(value, enriched)
+			}
+
+			return enriched
+		}
+
+		cached =
+			value.nodeType === "RecordValue"
+				? enrichRecordValue(value, scope, null, true)
+				: value.nodeType === "CaseValue"
+					? enrichCaseValue(value, scope, null, payloadOf(value))
+					: enrichExpression(value, scope)
+		cache.set(value, cached)
+
 		return cached
+	}
+
+	// What one candidate's Parameter Type makes of a written container
+	// holding a literal that reads its position. Read silently, since the
+	// committed reading reports. See "Arguments that read their position" in
+	// DEVELOPMENT.md.
+	function probedContainerType(
+		value: parser.ExpressionNode,
+		expectedType: common.Type,
+		bindings: GenericBindings | null,
+	): common.Type {
+		let decided =
+			bindings === null
+				? expectedType
+				: applyGenericBindings(expectedType, bindings)
+		let context = mentionsUnsolvedTypeParameter(decided) ? null : decided
+		let { result: node, diagnostics } = collectDiagnostics(() =>
+			enrichedContainer(value, scope, context),
+		)
+
+		// The reading is kept with the recording, so the committed candidate's
+		// is not read again. A nested literal's body would otherwise be read
+		// twice per level.
+		if (context !== null) {
+			let recorded = { expectedType, bindings }
+
+			contextualContainerTypes.record(value, recorded)
+			probedContainers.set(recorded, { node, diagnostics })
+		}
+
+		return node.type
 	}
 
 	// The Type this written value is admitted at, kept per position spelling,
@@ -473,6 +538,13 @@ export function makeArgumentTyper(
 			if (value.nodeType === "CaseValue") {
 				return noteErrors(
 					probedCaseValueType(value, expectedType, bindings),
+				)
+			}
+
+			// So does a container holding a literal that does.
+			if (holdsPositionReader(value)) {
+				return noteErrors(
+					probedContainerType(value, expectedType, bindings),
 				)
 			}
 
@@ -1334,8 +1406,59 @@ function readsItsPosition(value: parser.ExpressionNode): boolean {
 	return (
 		(value.nodeType === "FunctionValue" && needsContext(value.value)) ||
 		value.nodeType === "MemberPath" ||
-		value.nodeType === "CaseValue"
+		value.nodeType === "CaseValue" ||
+		holdsPositionReader(value)
 	)
+}
+
+// A container's reading by one probe, kept with its recording. See
+// "Arguments that read their position" in DEVELOPMENT.md.
+let probedContainers = new WeakMap<
+	RecordedCaseValueContext,
+	{
+		node: common.typed.ExpressionNode
+		diagnostics: Array<common.Diagnostic>
+	}
+>()
+
+function enrichedContainer(
+	value: parser.ExpressionNode,
+	scope: enricher.Scope,
+	expectedType: common.Type | null,
+): common.typed.ExpressionNode {
+	return value.nodeType === "RecordValue"
+		? enrichRecordValue(value, scope, expectedType, true)
+		: enrichExpression(value, scope, expectedType)
+}
+
+// Whether a written Record, List or Dictionary holds a member path or a
+// Function literal that leaves an annotation out. Both read the Type their
+// position expects, and either may sit in a nested written container.
+export function holdsPositionReader(value: parser.ExpressionNode): boolean {
+	let readsPosition = (inner: parser.ExpressionNode | null): boolean =>
+		inner !== null &&
+		((inner.nodeType === "FunctionValue" && needsContext(inner.value)) ||
+			inner.nodeType === "MemberPath" ||
+			holdsPositionReader(inner))
+
+	switch (value.nodeType) {
+		case "RecordValue":
+			return Object.values(value.members).some(
+				(member) =>
+					readsPosition(member.value) ||
+					(member.group !== undefined &&
+						holdsPositionReader(member.group)),
+			)
+		case "ListValue":
+			return value.values.some(readsPosition)
+		case "DictionaryValue":
+			return value.entries.some(
+				(entry) =>
+					readsPosition(entry.key) || readsPosition(entry.value),
+			)
+		default:
+			return false
+	}
 }
 
 // The Arguments of a `::` call with the receiver in front, as it occupies every
@@ -1880,15 +2003,22 @@ export function contextualArgumentsForBranch(
 		let readsItsPosition =
 			argument.value.nodeType === "MemberPath" ||
 			(argument.value.nodeType === "FunctionValue" &&
-				needsContext(argument.value.value))
+				needsContext(argument.value.value)) ||
+			holdsPositionReader(argument.value)
 
 		if (!readsItsPosition) {
 			continue
 		}
 
-		let value = underRecording(recording, () =>
-			enrichExpression(argument.value, scope),
-		)
+		let value = underRecording(recording, () => {
+			let recorded = contextualContainerTypes.lookup(argument.value)
+
+			return enrichExpression(
+				argument.value,
+				scope,
+				recorded === undefined ? null : decidedContext(recorded),
+			)
+		})
 
 		contextualArguments.push({
 			index,
@@ -2746,13 +2876,28 @@ export function resolveFunctionValueType(
 	scope: enricher.Scope,
 	expectedType: common.Type | null = null,
 	bindings: GenericBindings | null = null,
+	declaredType: common.Type | null = null,
 ): common.FunctionType {
 	return resolveFunctionDefinitionType(
 		node.value,
 		scope,
 		expectedType,
 		bindings,
+		declaredType,
 	)
+}
+
+// A literal that leaves an annotation out takes it from an expected Function
+// Type: an annotation, a return Type or a Record member. An Argument's literal
+// is read with none, and reads back what its call resolved it against.
+export function resolveAgainstExpectedFunction(
+	node: parser.FunctionValueNode,
+	scope: enricher.Scope,
+	expectedType: common.Type | null,
+): void {
+	if (expectedType?.type === "Function" && needsContext(node.value)) {
+		resolveFunctionValueType(node, scope, expectedType, null, expectedType)
+	}
 }
 
 // A Function literal's typed Nodes are built after the match, so the Types its
@@ -2936,7 +3081,7 @@ function resolveContextualReturnType(
 						),
 					],
 					notes: [
-						"Only a Function passed as an Argument takes its Types from the surrounding context.",
+						"A Function literal takes its Types only from a Function Type expected where it stands.",
 					],
 					// Read once in the Scope the literal stands in.
 					helps: [

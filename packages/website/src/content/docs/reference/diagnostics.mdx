@@ -4474,7 +4474,7 @@ Taught on: [Generics › Only the arguments bind](/docs/language/generics#only-t
 
 ### `uninferable-parameter-type`
 
-**Error.** A function literal's parameter has no type, and the literal is not passed as an argument. Only a literal written directly as an argument takes its types from the call.
+**Error.** A function literal's parameter has no type, and no function type is expected where the literal stands. A literal takes its types from a parameter it is passed to, an annotation, a declared return type or a record member's type.
 
 <div class="error-output">
 
@@ -4487,17 +4487,17 @@ Error: The Type of Parameter 'number' could not be inferred
    │                        ───┬──  
    │                           ╰──── this Parameter has no Type
    │ 
-   │ Help: Write the Parameter's Type and the Function's return Type — a literal outside Argument position takes neither from around it.
+   │ Help: Write the Parameter's Type and the Function's return Type, or declare the Function Type where the literal stands.
    │ 
-   │ Note: Only a Function passed as an Argument takes its Types from the surrounding context.
+   │ Note: A Function literal takes its Types only from a Function Type expected where it stands.
 ───╯
 ```
 
 </div>
 
-Write the type: `(_ number: Integer) -> Integer { … }`. Both halves are named in one report, because a literal written outside argument position is missing both — writing only the parameter's type reaches [`missing-return-type`](/docs/reference/diagnostics#missing-return-type) on the next run.
+Write the type, `(_ number: Integer) -> Integer { … }`, or declare it where the literal stands: `constant double: (_: Integer) -> Integer = (number) { … }`. Both halves are named in one report, because a literal with no function type around it is missing both — writing only the parameter's type reaches [`missing-return-type`](/docs/reference/diagnostics#missing-return-type) on the next run.
 
-Taught on: [Functions as values › Literals written as arguments](/docs/language/functions-as-values#literals-written-as-arguments)
+Taught on: [Functions as values › Literals that take their types from context](/docs/language/functions-as-values#literals-that-take-their-types-from-context)
 
 ### `path-without-context`
 
@@ -4524,7 +4524,7 @@ Error: A member path stands where no Function is expected
 
 </div>
 
-Pass the path where a function is expected, as in `products::map(.price)`, or write a function literal. Outside argument position a literal takes no types from around it, so it has to write both of its own: `(_ item: Product) -> Integer { <- item.price }`. The help writes each of them as `<Type>` rather than naming one — a type is exactly what this position does not name, which is why the path was refused. Where the position names a type that is not a function at all the help changes — nothing a function literal can say fits an `Integer`, so it offers the member read instead, and the `::map` clause goes with it.
+Pass the path where a function is expected, as in `products::map(.price)`, or write a function literal. Where no function type is expected a literal takes no types from around it, so it has to write both of its own: `(_ item: Product) -> Integer { <- item.price }`. The help writes each of them as `<Type>` rather than naming one — a type is exactly what this position does not name, which is why the path was refused. Where the position names a type that is not a function at all the help changes — nothing a function literal can say fits an `Integer`, so it offers the member read instead, and the `::map` clause goes with it.
 
 The same code refuses a path passed where a function of one parameter is expected, but whose parameter the call leaves undecided. In `free(5, .price)` against `free<infer T>(_ items: List<T>, _ by: (_ item: T) -> Integer)`, the `5` binds no `T`, so no type says what `price` is. The help writes the function literal, whose parameter type then decides `T`.
 
@@ -4621,7 +4621,7 @@ Taught on: [Namespaces and methods › Where a namespace can be used](/docs/lang
 
 ### `missing-return-type`
 
-**Error.** A function literal that is not passed as an argument has no `-> Type`.
+**Error.** A function literal has no `-> Type`, and no function type is expected where it stands.
 
 <div class="error-output">
 
@@ -4634,7 +4634,7 @@ Error: This Function must write its return Type
    │                       ─────────┬─────────  
    │                                ╰─────────── no '-> Type' here
    │ 
-   │ Note: Only a Function passed as an Argument takes its Types from the surrounding context.
+   │ Note: A Function literal takes its Types only from a Function Type expected where it stands.
 ───╯
 ```
 

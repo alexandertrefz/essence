@@ -40,6 +40,14 @@
   conversion, and a union that has `Integer` keeps it. A receiver, a type
   parameter and a whole `List<Integer>` are never converted, and a call that
   dispatches on a union's members refuses an integer only a rational fits.
+- A function literal takes its types wherever a function type is expected,
+  not only as an argument: `constant inc: (_: Integer) -> Integer = (n) { … }`,
+  a declared return type, a record member, a list item, a dictionary value,
+  the arms of a `define`, and a record or list passed as an argument.
+- A union fits a type when every member fits it. `Small | Even` fits
+  `Integer`, and a list of records that differ only in a bare case, such as
+  `[{ status = #Open }, { status = #Done }]`, fits the `List<Task>` written
+  for it. A list or dictionary literal checked against a type is that type.
 
 ### Editor
 

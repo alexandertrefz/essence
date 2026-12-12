@@ -236,6 +236,13 @@ export const contextualCaseValueTypes = new ProbeTable<
 	RecordedCaseValueContext
 >()
 
+// The position a written container was matched against, where a literal
+// inside it reads its position, kept as a Case construction's is.
+export const contextualContainerTypes = new ProbeTable<
+	parser.ExpressionNode,
+	RecordedCaseValueContext
+>()
+
 // The position a member path was matched against, kept as a Case
 // construction's is.
 export const contextualMemberPathTypes = new ProbeTable<

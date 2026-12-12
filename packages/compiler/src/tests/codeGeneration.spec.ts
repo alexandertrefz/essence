@@ -2639,8 +2639,6 @@ describe("Code Generation", () => {
 
 		it("reports it whichever entry is selected", () => {
 			for (let source of [
-				gen(record, "1::pick(step { f = (p) { <- p } }, by 2)"),
-				gen(listed, "1::pick(step [(p) { <- p }], by 2)"),
 				gen(
 					optional,
 					'1::pick(step #Value((p) { <- p::add("y") }), by 2)',
@@ -2656,6 +2654,22 @@ describe("Code Generation", () => {
 						.map((diagnostic) => diagnostic.code),
 				).toContain("uninferable-parameter-type")
 			}
+		})
+
+		// A literal in a written Record or List reads the selected entry's
+		// Parameter, as one written as the Argument does.
+		it("types a literal in a written container from the selected entry", async () => {
+			expect(
+				await run(
+					gen(
+						record,
+						"1::pick(step { f = (p) { <- p::add(1) } }, by 2)",
+					),
+				),
+			).toEqual(["3"])
+			expect(
+				await run(gen(listed, "1::pick(step [(p) { <- p }], by 2)")),
+			).toEqual(["2"])
 		})
 
 		it("runs once the literal writes its Types", async () => {

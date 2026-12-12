@@ -1485,7 +1485,7 @@ Taught on [Method calls](/docs/language/method-calls) and [Functions](/docs/lang
 
 | What it is | Where it is legal | What it is not |
 | --- | --- | --- |
-| A function written as a value: parameters in parentheses, then a block. Passed as an argument, it takes its types from the parameter: `(n) { <- n::add(1) }`. Anywhere else it writes every type and its `-> Type`. | Wherever a value stands. | Written with `=>` or `function`. Without types outside an argument it is [`uninferable-parameter-type`](/docs/reference/diagnostics#uninferable-parameter-type), and it can not carry a default value ([`default-on-function-literal`](/docs/reference/diagnostics#default-on-function-literal)). |
+| A function written as a value: parameters in parentheses, then a block. Where a function type is expected, as by a parameter or an annotation, it takes its types from it: `(n) { <- n::add(1) }`. Anywhere else it writes every type and its `-> Type`. | Wherever a value stands. | Written with `=>` or `function`. Without types where no function type is expected it is [`uninferable-parameter-type`](/docs/reference/diagnostics#uninferable-parameter-type), and it can not carry a default value ([`default-on-function-literal`](/docs/reference/diagnostics#default-on-function-literal)). |
 
 </div>
 

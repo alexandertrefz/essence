@@ -257,6 +257,11 @@ would bind an unbound Generic are tried last, and each failed member's bindings 
 `markBindings` and `restoreBindings`. Without the rollback, a member that bound `T := String` before failing
 would decide the members after it. A call would then compile or not by the order its Union was written in.
 
+Against an expected Type that is no Union, an actual Union fits where every member fits it. So `Small | Even` fits
+`Integer`, and a List of Records that differ only in a Case, `{ status: Status#Open } | { status: Status#Done }`,
+fits a `List<Task>`. The rule is applied before any container rule, so a Union of Lists fits a List whose item
+Type takes each member's items.
+
 An Error matches every Type both ways, so `buildUnion` would let it subsume a member, or a member subsume it, by the
 written order. A written Union with a member that did not resolve is built by `buildWrittenUnion` instead: the known
 members as `buildUnion` makes them, and the Error beside them. A Match over `Integer | Colr` is then no

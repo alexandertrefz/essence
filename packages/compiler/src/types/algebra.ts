@@ -930,6 +930,17 @@ export function bindingsWithErrorFallback(
 	return fallback
 }
 
+// The Types without parts, which match exactly their own kind.
+const SCALAR_KINDS: ReadonlySet<common.Type["type"]> = new Set([
+	"String",
+	"Boolean",
+	"Integer",
+	"Rational",
+	"Algebraic",
+	"Transcendental",
+	"Randomness",
+])
+
 export function matchTypes(
 	expected: common.Type,
 	actual: common.Type,
@@ -1029,6 +1040,14 @@ export function matchTypes(
 		return true
 	}
 
+	// A Union fits a Type that is no Union where every member fits it, so
+	// `Small | Even` fits Integer. See "Unions" in DEVELOPMENT.md.
+	if (actual.type === "Union" && expected.type !== "Union") {
+		return actual.types.every((member) =>
+			matchTypes(expected, member, context, depth),
+		)
+	}
+
 	// A bare `List` accepts every List, but does not satisfy a decided one.
 	if (
 		expected.type === "GenericList" &&
@@ -1101,34 +1120,7 @@ export function matchTypes(
 		return matchTypes(expected.valueType, actual.valueType, context, NESTED)
 	}
 
-	if (expected.type === "String" && actual.type === "String") {
-		return true
-	}
-
-	if (expected.type === "Boolean" && actual.type === "Boolean") {
-		return true
-	}
-
-	if (expected.type === "Integer" && actual.type === "Integer") {
-		return true
-	}
-
-	if (expected.type === "Rational" && actual.type === "Rational") {
-		return true
-	}
-
-	if (expected.type === "Algebraic" && actual.type === "Algebraic") {
-		return true
-	}
-
-	if (
-		expected.type === "Transcendental" &&
-		actual.type === "Transcendental"
-	) {
-		return true
-	}
-
-	if (expected.type === "Randomness" && actual.type === "Randomness") {
+	if (expected.type === actual.type && SCALAR_KINDS.has(expected.type)) {
 		return true
 	}
 

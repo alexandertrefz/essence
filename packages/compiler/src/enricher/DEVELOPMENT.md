@@ -596,6 +596,24 @@ Function Type's, whose names then only document the Parameter. `signatureMatches
 `compareLabels` asks: for a Method fulfilling a Protocol's requirement, and between Overload sets, which a call
 reaches by name and which are never values. A report or hover therefore prints a value's Parameters as `_`.
 
+## Expected Types reach every literal
+
+`enrichExpression` takes the Type the position expects: an annotation, an Assignment's target, the declared return
+Type at a `<-`, a Parameter, and a Record member, List item or Dictionary slot of any of those. Each literal kind
+reads it.
+
+- A Function literal that leaves an annotation out is resolved against an expected Function Type in
+  `enrichFunctionValue`, as an Argument's is against its Parameter. `constant inc: (_: Integer) -> Integer = (n) {
+  … }` needs nothing more. Without an expected Function Type it is `uninferable-parameter-type`, as before.
+- A List or Dictionary literal checked against a single List or Dictionary takes the expected slot Type where every
+  value fits it (`checkedSlotType`). A literal checked against `List<Task>` is a `List<Task>`, not a List of the
+  narrower Records its items spell. A slot that needs admission, such as a refinement, keeps what its values say,
+  and admission decides it.
+- A Case construction and a Record literal already read the position.
+
+An Argument is enriched once with no expected Type and reads its call's recording back instead. See "Arguments
+that read their position".
+
 ## Integers where a Rational is declared
 
 An Integer fits wherever a Rational is declared, and it is converted where it is admitted, so the runtime only ever
@@ -768,6 +786,10 @@ once.
 - A Case construction reads its Choice's Type Arguments off the position (`probedCaseValueType`).
 - A member path reads its first member off the Parameter of the Function the position expects
   (`probedMemberPathType`).
+- A written Record, List or Dictionary holding either of the two kinds above, at any depth, is read whole against
+  each candidate's Parameter Type (`probedContainerType`). The probe keeps its reading beside its recording
+  (`contextualContainerTypes`), so the committed candidate's reading is reused rather than read again. Read again,
+  a literal nested a dozen levels deep would have its body read once per path through the levels.
 
 A prefixed construction, or a bare one without a payload, takes the position's answer. A recording is kept even
 where the payload does not fit, because a Case's members are what an Argument is matched by. That way
@@ -794,8 +816,8 @@ Type Parameter the call has not decided is recorded without the call's bindings;
 
 The Arguments that read their position are read while the call is matched, the only moment the expected Type is
 known. The typed Nodes are built in a later pass without that context, so the reading is recorded per Node and read
-back. The records live in the `ProbeTable`s of `probes.ts`: `contextualFunctionTypes`, `contextualCaseValueTypes`
-and `contextualMemberPathTypes`.
+back. The records live in the `ProbeTable`s of `probes.ts`: `contextualFunctionTypes`, `contextualCaseValueTypes`,
+`contextualContainerTypes` and `contextualMemberPathTypes`.
 They are keyed by the parser Node, so a re-parse starts empty and nothing needs invalidating.
 
 A record keeps the expected Type together with the call's bindings rather than substituting them at once. An

@@ -92,6 +92,26 @@ Error: This value does not fit Variable 'total'
 
 </div>
 
+A union fits a type where every one of its members does. Here each member of `Visitor` is a record with a `name`, so the whole union fits `Named`:
+
+```essence
+implementation {
+	type Named = { name: String }
+	type Visitor = { name: String, age: Integer }
+	             | { name: String, city: String }
+
+	function label(_ thing: Named) -> String {
+		<- thing.name
+	}
+
+	constant visitor: Visitor = { name = "Ada", age = 36 }
+
+	Terminal.print(label(visitor)) § Ada
+}
+```
+
+The same rule lets a list of records that differ only in a case fit the list type written for them. In `constant tasks: List<Task> = [{ title = "a", status = #Open }, { title = "b", status = #Done }]`, each record fits `Task`.
+
 There is no intersection type. `type Both = Point & Named` is refused as [`operator-not-supported`](/docs/reference/diagnostics#operator-not-supported), `Essence has no '&' operator`, whose note says Essence has no bitwise operations either. Records are structural, so write the combined shape out: `type Both = { x: Integer, y: Integer, name: String }`.
 
 ## Naming a type with `type`

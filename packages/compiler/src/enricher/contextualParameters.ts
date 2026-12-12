@@ -355,7 +355,7 @@ function reportUninferableParameter(
 			labels: [primary(parameter.position, "this Parameter has no Type")],
 			notes: [
 				expectedFunction === null
-					? "Only a Function passed as an Argument takes its Types from the surrounding context."
+					? "A Function literal takes its Types only from a Function Type expected where it stands."
 					: `The expected Function Type takes ${countOf(expectedFunction.parameterTypes.length, "Parameter")}, so there is nothing for Parameter ${index + 1} to infer from.`,
 			],
 			// A literal typed by nothing around it also lacks its return Type,
@@ -363,7 +363,7 @@ function reportUninferableParameter(
 			// here to save a round trip.
 			helps: [
 				node.returnType === null && expectedFunction === null
-					? "Write the Parameter's Type and the Function's return Type — a literal outside Argument position takes neither from around it."
+					? "Write the Parameter's Type and the Function's return Type, or declare the Function Type where the literal stands."
 					: "Write the Parameter's Type explicitly.",
 			],
 		},
