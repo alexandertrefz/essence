@@ -3921,7 +3921,7 @@ describe("Code Actions", () => {
 				"implementation {",
 				"}",
 				"tests {",
-				'\ttest "ranks the table" slowly {}',
+				'\ttest "ranks the table" slowly { expect true }',
 				"}",
 			]
 
@@ -3930,7 +3930,7 @@ describe("Code Actions", () => {
 
 			expect(fix.title).toBe("Remove 'slowly'")
 			expect(fix.isPreferred).toBe(true)
-			expect(result[3]).toBe('\ttest "ranks the table" {}')
+			expect(result[3]).toBe('\ttest "ranks the table" { expect true }')
 
 			expect(testCodesOf(result)).toEqual([])
 		})
@@ -3942,7 +3942,7 @@ describe("Code Actions", () => {
 				"implementation {",
 				"}",
 				"tests {",
-				'\ttest "ranks the table" retries 3 {}',
+				'\ttest "ranks the table" retries 3 { expect true }',
 				"}",
 			]
 
@@ -3950,7 +3950,7 @@ describe("Code Actions", () => {
 			let result = applied(lines, fix)
 
 			expect(fix.title).toBe("Remove 'retries'")
-			expect(result[3]).toBe('\ttest "ranks the table" {}')
+			expect(result[3]).toBe('\ttest "ranks the table" { expect true }')
 
 			expect(testCodesOf(result)).toEqual([])
 		})
@@ -3965,6 +3965,7 @@ describe("Code Actions", () => {
 				'\ttest "ranks the table"',
 				"\t\tslowly",
 				"\t{",
+				"\t\texpect true",
 				"\t}",
 				"}",
 			]
@@ -3979,6 +3980,7 @@ describe("Code Actions", () => {
 				"tests {",
 				'\ttest "ranks the table"',
 				"\t{",
+				"\t\texpect true",
 				"\t}",
 				"}",
 			])
@@ -3994,7 +3996,7 @@ describe("Code Actions", () => {
 				"implementation {",
 				"}",
 				"tests {",
-				'\ttest "ranks the table" tagged slow focussed {}',
+				'\ttest "ranks the table" tagged slow focussed { expect true }',
 				"}",
 			]
 
@@ -4007,7 +4009,7 @@ describe("Code Actions", () => {
 
 			expect(fixes[1].isPreferred).toBe(false)
 			expect(applied(lines, fixes[1])[3]).toBe(
-				'\ttest "ranks the table" tagged slow {}',
+				'\ttest "ranks the table" tagged slow { expect true }',
 			)
 		})
 	})
@@ -4019,7 +4021,7 @@ describe("Code Actions", () => {
 				"implementation {",
 				"}",
 				"tests {",
-				'\ttest "ranks the table" focused skipped "flaky" {}',
+				'\ttest "ranks the table" focused skipped "flaky" { expect true }',
 				"}",
 			]
 
@@ -4038,18 +4040,18 @@ describe("Code Actions", () => {
 				"implementation {",
 				"}",
 				"tests {",
-				'\ttest "ranks the table" focused skipped "flaky" {}',
+				'\ttest "ranks the table" focused skipped "flaky" { expect true }',
 				"}",
 			]
 
 			let [skip, focus] = quickFixes(lines)
 
 			expect(applied(lines, skip)[3]).toBe(
-				'\ttest "ranks the table" focused {}',
+				'\ttest "ranks the table" focused { expect true }',
 			)
 
 			expect(applied(lines, focus)[3]).toBe(
-				'\ttest "ranks the table" skipped "flaky" {}',
+				'\ttest "ranks the table" skipped "flaky" { expect true }',
 			)
 
 			expect(testCodesOf(applied(lines, focus))).toEqual([])
@@ -4062,7 +4064,7 @@ describe("Code Actions", () => {
 				"implementation {",
 				"}",
 				"tests {",
-				'\ttest "ranks the table" tagged slow tagged network, flaky {}',
+				'\ttest "ranks the table" tagged slow tagged network, flaky { expect true }',
 				"}",
 			]
 
@@ -4072,7 +4074,7 @@ describe("Code Actions", () => {
 			expect(fix.title).toBe("Merge into one 'tagged'")
 			expect(fix.isPreferred).toBe(true)
 			expect(result[3]).toBe(
-				'\ttest "ranks the table" tagged slow, network, flaky {}',
+				'\ttest "ranks the table" tagged slow, network, flaky { expect true }',
 			)
 
 			expect(testCodesOf(result)).toEqual([])
@@ -4085,7 +4087,7 @@ describe("Code Actions", () => {
 				"implementation {",
 				"}",
 				"tests {",
-				'\ttest "ranks the table" focused focused {}',
+				'\ttest "ranks the table" focused focused { expect true }',
 				"}",
 			]
 
@@ -4094,7 +4096,9 @@ describe("Code Actions", () => {
 
 			expect(fix.title).toBe("Remove the second 'focused'")
 			expect(fix.isPreferred).toBe(false)
-			expect(result[3]).toBe('\ttest "ranks the table" focused {}')
+			expect(result[3]).toBe(
+				'\ttest "ranks the table" focused { expect true }',
+			)
 
 			expect(testCodesOf(result)).toEqual([])
 		})
@@ -4113,7 +4117,7 @@ describe("Code Actions", () => {
 				"implementation {",
 				"}",
 				"tests {",
-				'\ttest "ranks the table" focused focused {}',
+				'\ttest "ranks the table" focused focused { expect true }',
 				"}",
 			]
 			let at = spanOf(was, 4, "focused focused").start.column

@@ -98,6 +98,8 @@ export type TestNode = {
 	// How many cases this property runs when the command line does not say.
 	// Only a synthesized contract goal sets it.
 	cases: number | null
+	// Set on a goal the compiler wrote for a declaration's contract.
+	contract?: true
 	body: Array<ImplementationNode>
 	keywordPosition: Position
 	position: Position

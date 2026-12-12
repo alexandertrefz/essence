@@ -316,7 +316,7 @@ The last row matters for the two forms below. Modifiers come before [`across`](/
 
 ## Assertions
 
-Essence has two assertions, `expect` and `require`, and both take any `Boolean` expression.
+Essence has two assertions, `expect` and `require`, and both take any `Boolean` expression. Every test needs at least one. A test without either would pass whatever the code does, so it is refused as [`test-without-assertion`](/docs/reference/diagnostics#test-without-assertion). A `benchmark` and a `skipped` test are exempt.
 
 ### `expect` and `require`
 

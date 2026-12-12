@@ -194,6 +194,7 @@ describe("Tests Section Semantics", () => {
 
 					tests {
 						test "answers" {
+							expect true
 							<- 1
 						}
 					}`,

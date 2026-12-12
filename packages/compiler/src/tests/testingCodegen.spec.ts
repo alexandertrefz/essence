@@ -975,10 +975,12 @@ describe("Test codegen — a test that completes", () => {
 				constant waited = complete Async.deferred(() { <- 1 })
 
 				Terminal.print("after")
+				expect waited::is(1)
 			}
 
 			test "second" {
 				Terminal.print("beside")
+				expect true
 			}
 		}`)
 
@@ -1520,7 +1522,7 @@ tests {
 		let followed = [
 			asked(
 				"constant rate = 3",
-				"constant doubled = rate::multiply(with 2) §?",
+				"constant doubled = rate::multiply(with 2) §?\n\t\texpect doubled::is(6)",
 			),
 			asked("constant rate = 3::multiply(with 2) §", "expect true"),
 		]

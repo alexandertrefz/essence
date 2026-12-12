@@ -43,6 +43,8 @@
   `Boolean`, it is the warning `unused-result`. Write `constant _ = value` to
   drop a value on purpose. A list of `{}`, `Terminal.inspect` and a line with a
   `§?` value comment are not reported.
+- A test with no `expect` and no `require` is now `test-without-assertion`. A
+  `benchmark` and a `skipped` test are exempt.
 
 ### Language
 

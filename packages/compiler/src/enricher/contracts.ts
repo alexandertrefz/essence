@@ -293,6 +293,7 @@ function goalOf(
 		nodeType: "Test",
 		form: "test",
 		identity: { modulePath, suitePath: [CONTRACT_SUITE], name },
+		contract: true,
 		name: {
 			nodeType: "StringValue",
 			value: name,

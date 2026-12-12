@@ -87,6 +87,7 @@ import {
 	emptyCrossover,
 	overlapsAtRuntime,
 } from "./runtimeOverlap"
+import { reportUnassertedTests } from "./unassertedTests"
 import { reportUntypedReads } from "./untypedReads"
 
 type CurrentFunctionContext = common.typed.FunctionDefinitionNode | null
@@ -169,6 +170,7 @@ export const validate = (
 		reportUntypedReads(run.declarationOrder)
 		reportCapturedVariables(program)
 		reportDiscardedValues(program)
+		reportUnassertedTests(program, partiallyRead)
 	})
 
 	return diagnostics

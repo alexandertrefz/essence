@@ -6746,6 +6746,33 @@ Name each test by what it proves.
 
 Taught on: [Tests › Names and identity](/docs/language/tests#names-and-identity)
 
+### `test-without-assertion`
+
+**Error.** A test has no `expect` and no `require` in it. A test passes unless an assertion fails, so this one would pass whatever the code it calls does.
+
+<div class="error-output">
+
+```
+[test-without-assertion]
+Error: This test asserts nothing
+   ╭─┤ Points.es:6:7 │
+   │
+ 6 │     test "totals the points" {
+   │          ─────────┬─────────  
+   │                   ╰─────────── no 'expect' or 'require' in it
+   │ 
+   │ Help: Add an 'expect' that says what the code should do, or mark the test 'skipped' with a reason until it does.
+   │ 
+   │ Note: A test passes unless an assertion in it fails, so one without any passes whatever the code it calls does.
+───╯
+```
+
+</div>
+
+Say what the code should do: `expect points::sum()::is(4)`. An assertion counts wherever it stands in the body, inside an `if` or a `match` arm too. A `benchmark` measures and asserts nothing, so it is never reported, and neither is a test marked `skipped`.
+
+Taught on: [Tests › Assertions](/docs/language/tests#assertions)
+
 ### `test-failed`
 
 **Error.** An `expect` or a `require` did not hold while the test ran. `essence test` reports this, and so does the editor's test session; a compile does not. The labels show the values the assertion saw.

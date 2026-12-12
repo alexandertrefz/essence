@@ -289,6 +289,7 @@ export type DiagnosticCode =
 	| "skipped-without-reason"
 	| "contradictory-modifiers"
 	| "duplicate-test-name"
+	| "test-without-assertion"
 	| "test-failed"
 	| "focused-tests-remain"
 	| "similar-tags"
