@@ -15,6 +15,8 @@ code belongs to the enricher, in a module per concern beside `enrichers.ts`:
 - `flowNarrowing.ts` narrows a binding by what a condition proves, and `predicateAliases.ts` reads an Alias
   predicate into the conjuncts it asks.
 - `returnInference.ts` infers a Function literal's return Type from its body.
+- `assertions.ts` enriches `expect` and `require`. `testTables.ts` checks a table test's rows, and
+  `propertyTests.ts` derives the generators a property test draws from.
 
 These modules and `enrichers.ts` call each other, since an Expression holds calls and a call holds Expressions. The
 enricher imports the resolver, never the other way round.

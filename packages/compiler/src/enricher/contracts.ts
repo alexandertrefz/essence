@@ -7,12 +7,12 @@ import {
 	reportInformation,
 } from "../diagnostics/index"
 import { countOf } from "../helpers/describe"
+import { enrichExpression } from "./enrichers"
 import {
 	deriveGenerator,
-	enrichExpression,
 	invocationArguments,
 	predicateCheck,
-} from "./enrichers"
+} from "./propertyTests"
 import { childScope } from "./scope"
 
 // Each Namespace Method becomes a property test, a goal: generate its

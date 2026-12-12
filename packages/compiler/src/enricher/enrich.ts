@@ -28,8 +28,6 @@ import {
 	enrichExpression,
 	enrichNode,
 	enrichOverloadedFunctionStatement,
-	enrichTestProperties,
-	enrichTestTable,
 	type HoistedTypes,
 	typedProvidedReads,
 } from "./enrichers"
@@ -38,6 +36,7 @@ import {
 	derivePredicateAliases,
 	deriveProvidedPredicateAliases,
 } from "./predicateAliases"
+import { enrichTestProperties } from "./propertyTests"
 import { hoistRefusedDeclarations, typeNamesMentionedBy } from "./refusedHoists"
 import {
 	collectReachedNames,
@@ -68,6 +67,7 @@ import {
 	resolveTestModifiers,
 	type TestModifiers,
 } from "./tests"
+import { enrichTestTable } from "./testTables"
 import { enrichInTurns, type LateNames } from "./turns"
 import {
 	pendingRefinementIn,
