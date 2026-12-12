@@ -32,6 +32,7 @@ import {
 	toCoverageJson,
 	toLcov,
 } from "../testing/index"
+import { instrumentCoverage } from "../testing/instrumentCoverage"
 import { validate } from "../validator/index"
 
 // What `instrument-coverage` writes into a Program, what the emitted
@@ -56,7 +57,13 @@ function instrumented(
 	expect(containsErrors(enriched.diagnostics)).toBe(false)
 	expect(containsErrors(validate(enriched.program))).toBe(false)
 
-	return optimise(simplify(enriched.program, { source }), options)
+	let simplified = simplify(enriched.program, { source })
+
+	// As the emit pipeline orders them: the counters, then the passes.
+	return optimise(
+		options.coverage === true ? instrumentCoverage(simplified) : simplified,
+		options,
+	)
 }
 
 function pointsOf(
@@ -186,8 +193,9 @@ describe("The coverage instrumentation pass", () => {
 		).toBe(false)
 	})
 
-	it("is a named pass, first in the order", () => {
-		expect(optimiserPassNames[0]).toBe("instrument-coverage")
+	// Instrumentation is no optimisation, so no pass name turns it off.
+	it("is not among the optimiser's passes", () => {
+		expect(optimiserPassNames).not.toContain("instrument-coverage")
 	})
 
 	it("counts a Statement where it was written", () => {
@@ -437,15 +445,6 @@ tests {
 		expect(pointsOf(program).length).toBeGreaterThan(0)
 	})
 
-	it("is turned off by name like every other pass", () => {
-		let program = instrumented(fixtures, {
-			...coverageOptions,
-			disabledPasses: new Set(["instrument-coverage"]),
-		})
-
-		expect(program.coverage).toBeNull()
-	})
-
 	it("keeps an instrumented compile out of a plain compile's cache entry", () => {
 		expect(optimiserOptionsKey(coverageOptions)).not.toBe(
 			optimiserOptionsKey(defaultOptimiserOptions),
@@ -453,18 +452,6 @@ tests {
 		expect(
 			optimiserOptionsKey({ ...unoptimisedOptions, coverage: true }),
 		).not.toBe(optimiserOptionsKey(unoptimisedOptions))
-	})
-
-	it("keys on what will happen, not on what was asked for", () => {
-		// A compile that asked for coverage and disabled the pass emits the
-		// bytes of a compile that asked for neither.
-		expect(
-			optimiserOptionsKey({
-				...unoptimisedOptions,
-				coverage: true,
-				disabledPasses: new Set(["instrument-coverage"]),
-			}),
-		).toBe(optimiserOptionsKey(unoptimisedOptions))
 	})
 
 	it("names a literal arm by its value rather than by its Type", () => {

@@ -132,4 +132,4 @@ A `define` is Expressions throughout, so its Conditions and answers are traced, 
 taken records nothing. A `match` is left whole, subject included. A reader wants to know which arm ran and
 what it answered, and both are Statements this walker can not reach. Tracing only the subject would show
 what went into a `match` and never what came out. Tracing it properly needs a walker that understands
-Statements, as `instrument-coverage` has.
+Statements, as `instrumentCoverage` has.

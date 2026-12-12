@@ -549,9 +549,9 @@ describe("essence test --mutate", () => {
 		})
 	})
 
-	// Without the coverage counters every site would look unreached, so this is
-	// refused.
-	it("refuses to be asked for a run with the counters off", async () => {
+	// The counters are no optimisation, so no pass name turns them off, and a
+	// run can not be asked to go without them.
+	it("refuses instrument-coverage as no optimisation pass", async () => {
 		await withFiles({ "Grading.es": WEAK }, async (directory) => {
 			let { code, err } = await mutate(directory, [
 				"--without-optimisation",
@@ -560,29 +560,9 @@ describe("essence test --mutate", () => {
 
 			expect(code).toBe(EXIT_USAGE)
 			expect(err).toContain(
-				"--mutate and --without-optimisation instrument-coverage contradict",
+				'There is no optimisation pass named "instrument-coverage".',
 			)
 		})
-	})
-
-	// The same refusal when the project left the pass out, naming the setting
-	// rather than a flag nobody typed.
-	it("refuses the pass the project leaves out, and says where", async () => {
-		await withFiles(
-			{
-				"Grading.es": WEAK,
-				"essence.json": `{ "build": { "withoutOptimisations": ["instrument-coverage"] } }`,
-			},
-			async (directory) =>
-				within(directory, async () => {
-					let { code, err } = await mutate(directory)
-
-					expect(code).toBe(EXIT_USAGE)
-					expect(err).toContain(
-						'--mutate and "build.withoutOptimisations" naming instrument-coverage contradict',
-					)
-				}),
-		)
 	})
 
 	it("refuses --contracts beside --no-contracts", async () => {

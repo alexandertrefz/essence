@@ -90,7 +90,6 @@
 					"items": {
 						"type": "string",
 						"enum": [
-							"instrument-coverage",
 							"compile-type-tests",
 							"lower-unit-case-equality",
 							"lower-scalar-operations",

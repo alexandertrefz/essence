@@ -2,7 +2,7 @@ import type { common } from "@essence-lang/interfaces"
 import type { TestEvent } from "@essence-lang/runtime/Testing"
 
 // The instrumentation pass's own span predicates, so both sides agree on them.
-import { holds, overlaps } from "../optimiser/passes/instrumentCoverage"
+import { holds, overlaps } from "./instrumentCoverage"
 
 // One Module's coverage points and the tests that touched each, indexed as a
 // `test-coverage` event names them. The join is shared by the CLI's mutation

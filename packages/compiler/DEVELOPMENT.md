@@ -76,9 +76,10 @@ Module of a cycle is enriched in one `enrichPrograms` call and its declarations 
 enrichment the linker attaches the typed import and export sections, reports unused imports and export
 problems, and builds the Module's `ExportSurface`.
 
-The simplifier ends by running `eraseRefinements`, so no later stage sees a checked refinement. The optimiser
-runs each entry of `optimiserPasses` in order, skipping the names in `disabledPasses`. `enabled: false` skips every
-pass except `instrument-coverage`, which still runs when the options ask for coverage.
+The simplifier ends by running `eraseRefinements`, so no later stage sees a checked refinement. A coverage run
+then counts what ran with `instrumentCoverage` from `testing/`, which is not an optimisation. The optimiser runs
+each entry of `optimiserPasses` in order, skipping the names in `disabledPasses`. `enabled: false` skips every
+pass.
 
 The rewriter builds estree nodes and prints them with `generate` from `@essence-lang/escodegen`.
 `rewriteModules` rewrites the whole graph in one call so that the Modules share one prelude, emitted under
@@ -125,7 +126,7 @@ Kinds change at each boundary:
   `ExpectStatement` and `RequireStatement` become `TestAssertionStatement`. The simplifier also introduces
   `UnionMethodInvocation` and `ConformanceValue`.
 - Within typed-simple. Optimiser passes introduce kinds of their own: `TailCallStatement` from
-  `loop-self-tail-calls`, `CoverageCounter` from `instrument-coverage`, and `Intrinsic` from several passes.
+  `loop-self-tail-calls` and `Intrinsic` from several passes. `instrumentCoverage` introduces `CoverageCounter`.
 
 `optimiser/walk.ts` holds the walk the optimiser passes share. `rewriteNodes` visits children before their
 parent and hands back an unchanged node as the same object.
@@ -270,8 +271,8 @@ kind is missing. A switch with a `default` stays silent, so walk the whole list.
 8. Simplifier: `simplifier/simplify.ts`.
 9. Optimiser: `optimiser/walk.ts` and `optimiser/purity.ts`, whose switch decides each kind and reads a
    value's parts through the visitor. Some passes switch on kinds themselves, such as
-   `passes/instrumentCoverage.ts`, `passes/loopSelfTailCalls.ts` and `passes/unboxConditions.ts`, and so does
-   `mutation/index.ts`. `optimiser/namespaces.ts` and the name searches of `passes/eliminateDeadCode.ts`,
+   `passes/loopSelfTailCalls.ts` and `passes/unboxConditions.ts`, and so do `testing/instrumentCoverage.ts`
+   and `mutation/index.ts`. `optimiser/namespaces.ts` and the name searches of `passes/eliminateDeadCode.ts`,
    `passes/lowerMatchesToStatements.ts`, `passes/buildListsInPlace.ts` and `passes/loopSelfTailCalls.ts`
    descend through the visitor.
 10. Rewriter: `rewriter/rewrite.ts`.

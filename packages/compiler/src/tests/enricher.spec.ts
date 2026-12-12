@@ -12156,7 +12156,7 @@ ${declared}
 		})
 
 		// A Conditional carries two claims about what its condition proved,
-		// since refinements are erased before later stages. `instrument-coverage`
+		// since refinements are erased before later stages. `instrumentCoverage`
 		// and `--mutate` read them.
 		describe("The claims a Conditional carries", () => {
 			// `isEmpty` proves `NonEmptyString` only for the `else`, and

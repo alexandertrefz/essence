@@ -35,6 +35,51 @@ the key. `writeCorpus` lays them over what was read:
 
 A file left empty is removed, and its directory is kept, since it may hold another Module's companion.
 
+## Instrumentation
+
+`instrumentCoverage.ts` makes a Program count what ran. It is not an optimisation: it makes a Program do more
+work, so no pass name turns it off. The emit pipeline runs it when the options ask for coverage, after the
+simplifier and before `optimise`. The prelude is built without coverage, so a report covers the project's own
+files.
+
+Running before the optimiser puts each counter where the author wrote the code it counts, not in a Statement a
+pass invented. An optimiser pass may still remove code a counter stands in, as `prune-dead-match-arms` drops an
+unreachable arm. That point stays in the table, counted zero, and is reported as never taken, which is true.
+Nothing is ever counted that did not run. A counter is impure, so no pass pools, hoists or drops one.
+
+The points:
+
+- A `statement` point stands before every Statement with a Position that is not a declaration. A declaration is
+  there whether or not anything ran, and a synthesized Statement has no source to point at.
+- An `if` gets a `branch` point on each side, so an `if` without an `else` still reports a condition that was
+  never false. Each side is marked `refinement` by the claim about its own path: `narrows` for the `if`,
+  `narrowsFalse` for the `else`. `played::isNot(0)` narrows the `if` side and `separator::isEmpty()` the `else`.
+- Every Match Handler gets a `case` point, labelled as its Matcher was written. A literal Matcher is labelled by
+  its value, so `case 0` and `case Integer` are told apart.
+- Every `define` arm gets a `branch` point labelled `if`, and the `otherwise` one labelled `otherwise`, so
+  arms roll into branch coverage. The `otherwise` point is a refinement where any arm's complement narrows
+  what reaches it.
+- Every Case construction the source wrote gets a `construction` point, in the tests section too. "No test
+  builds a `#Forfeited`" is a claim about what the tests did.
+- Every Parameter default with a Position that stays a JavaScript default gets a `statement` point that counts
+  before its value, so it counts once per call that leaves the Argument out. A Record default is merged by a
+  prologue at the head of the body instead, whose Statements span the Parameter and its default and count on
+  every call. The points inside a default are counted like any other. A mutation site in a default then has a
+  point that holds it.
+
+A Match names every Case it can meet, and a Choice names every Case there is. So "which arms never ran" and
+"which Cases were never built" are complete answers.
+
+An arm has no body to put a Statement in, so its counter wraps the value and answers with it. A construction's
+counter wraps its value too. `CoverageCounterNode.leads` says which side of the value the count happens on. An
+arm counts before its value, since taking the path is all it claims. A construction counts after, so a payload
+that throws counts nothing.
+
+Each point records its innermost enclosing Function or Method, found by Position, so a report reads
+`Standings::compute › case #Postponed`. On a tie the first collected, the nested one, wins. `essence test
+--mutate` joins its mutation sites onto these points by span, using this module's own definitions of holding and
+overlapping.
+
 ## Coverage
 
 `coverage.ts` reads what a coverage run means out of the `coverage` events alone, which carry the compiler's point
@@ -107,5 +152,5 @@ A `test-coverage` event names points by index into its Module's `coverage` table
 `coveringPoints` finds the points over a site: every point whose span holds it, since a test reaching any of them
 reached the site. Where none holds it, every overlapping point counts instead. A site in a Node whose Position the
 Simplifier trimmed may only overlap. Answering with nothing would call a tested site uncovered. All overlapping points count, not the narrowest, since a mutant must be judged by every test that could
-notice it. The span predicates `holds` and `overlaps` come from the instrumentation pass, so both sides agree on
+notice it. The span predicates `holds` and `overlaps` come from `instrumentCoverage.ts`, so both sides agree on
 what they mean.

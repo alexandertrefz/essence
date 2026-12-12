@@ -12,7 +12,6 @@ import { elideFinalMatchTest } from "./passes/elideFinalMatchTest"
 import { eliminateDeadCode } from "./passes/eliminateDeadCode"
 import { foldConstants } from "./passes/foldConstants"
 import { inlineLoops } from "./passes/inlineLoops"
-import { instrumentCoverage } from "./passes/instrumentCoverage"
 import { loopSelfTailCalls } from "./passes/loopSelfTailCalls"
 import { lowerMatchesToStatements } from "./passes/lowerMatchesToStatements"
 import { lowerScalarOperations } from "./passes/lowerScalarOperations"
@@ -42,8 +41,9 @@ export type OptimiserOptions = {
 	enabled: boolean
 	// The passes to skip, by name. The command line refuses an unknown one.
 	disabledPasses: ReadonlySet<string>
-	// Whether to instrument for `essence test --coverage`. See "Options" in
-	// DEVELOPMENT.md.
+	// Whether the emit pipeline instruments for `essence test --coverage`
+	// before optimising. No pass reads it. It is carried here so that every
+	// cache keyed by the options tells an instrumented build from a plain one.
 	coverage?: boolean
 }
 
@@ -61,8 +61,6 @@ export const unoptimisedOptions: OptimiserOptions = {
 
 // The canonical order. See "The pass registry" in DEVELOPMENT.md.
 export const optimiserPasses: ReadonlyArray<OptimiserPass> = [
-	// First, so a counter stands where the author wrote what it counts.
-	instrumentCoverage,
 	compileTypeTests,
 	lowerUnitCaseEquality,
 	lowerScalarOperations,
@@ -86,15 +84,6 @@ export const optimiserPasses: ReadonlyArray<OptimiserPass> = [
 	poolConstants,
 ]
 
-// Handed to `instrument-coverage` with the phase off, which does not read it.
-const emptyNamespaces: DeclaredNamespaces = {
-	all: new Set(),
-	nested: new Set(),
-}
-
-// For `essence test --mutate`, which refuses to run with this pass off.
-export const coveragePassName: string = instrumentCoverage.name
-
 export const optimiserPassNames: ReadonlyArray<string> = optimiserPasses.map(
 	(pass) => pass.name,
 )
@@ -107,9 +96,7 @@ export function isOptimiserPassName(name: string): boolean {
 // names are sorted, so their order on the command line does not matter.
 export function optimiserOptionsKey(options: OptimiserOptions): string {
 	// Whether instrumentation will run, on both sides of `enabled`.
-	let instrumenting =
-		options.coverage === true &&
-		!options.disabledPasses.has(instrumentCoverage.name)
+	let instrumenting = options.coverage === true
 
 	if (!options.enabled) {
 		return instrumenting ? "off+coverage" : "off"
@@ -132,12 +119,8 @@ export function optimise(
 	program: common.typedSimple.Program,
 	options: OptimiserOptions = defaultOptimiserOptions,
 ): common.typedSimple.Program {
-	// Instrumentation still runs with the phase off, and needs no Namespaces.
 	if (!options.enabled) {
-		return options.coverage === true &&
-			!options.disabledPasses.has(instrumentCoverage.name)
-			? instrumentCoverage.run(program, emptyNamespaces, options)
-			: program
+		return program
 	}
 
 	let result = program

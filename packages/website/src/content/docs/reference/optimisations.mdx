@@ -83,7 +83,7 @@ Four rules hold for every pass. Because of them, turning a pass off isolates a b
 
 **Any subset of the passes produces a correct program.** No pass depends on another having run. The passes cooperate: one leaves a shape the next can do more with. But each is written against the program as it reaches the optimiser, and each is correct whether or not its neighbours ran.
 
-**A pass never changes what a program does.** It does not change what the program prints, what it computes, or which errors and warnings the compiler reports. The optimiser runs after the compiler has checked the program, so a program that compiles compiles the same way with every pass off. A pass changes only how much work a run does. The one exception is `instrument-coverage`, which adds work: it counts what runs, and only when a coverage run asks for it.
+**A pass never changes what a program does.** It does not change what the program prints, what it computes, or which errors and warnings the compiler reports. The optimiser runs after the compiler has checked the program, so a program that compiles compiles the same way with every pass off. A pass changes only how much work a run does.
 
 **The standard library is optimised with your program.** The methods it writes in Essence are emitted beside the code that reaches them. The same passes run over them, under the same options. `--no-optimise` turns the optimiser off for the whole build.
 
@@ -95,23 +95,19 @@ Four rules hold for every pass. Because of them, turning a pass off isolates a b
 
 To find the pass behind a wrong result, build with `--no-optimise` first. If the program then behaves, one of the passes is responsible. Turn them off one at a time with `--without-optimisation` until the wrong result goes away. Two passes give up a check that names a compiler bug: `elide-final-match-test` and `compile-union-dispatch`. When a `match` or a method call on a [union](/docs/language/unions-and-type-aliases) returns the wrong thing, turning those two off puts the check back.
 
+## Coverage
+
+A coverage run of [`essence test`](/docs/guides/running-tests) counts what ran. Counting is not an optimisation, since it adds work, so no pass name turns it off. The compiler writes the counters before the optimiser runs, so that they describe your source. It writes a counter in front of every statement you wrote other than a declaration, and one into each branch of an `if` and its `else`. It writes one into each arm of a [`define`](/docs/language/conditions), one into each `match` arm, and one around each case a program constructs. Beside the counters it writes a table of where each one stands and what it counts. The test runtime holds the counts, and the test runner reports them.
+
+A pass may remove code a counter stands in. `fold-constants` can fold a conditional whose condition is known, and `prune-dead-match-arms` drops an arm no value can reach. The counter's entry stays in the table with a count of zero, and the report lists it as never taken.
+
+`--no-optimise --coverage` still counts. Turning the optimiser off asks the compiler not to improve the program, and a coverage run with no counters would report nothing. The standard library is never instrumented.
+
 ## Passes
 
 The passes run in the order below, and each heading is the name `--without-optimisation` takes. Most sections show the JavaScript with the pass off and on. Each says why the change is safe and what the pass leaves alone.
 
 Where a section gives a timing, it was measured on an Apple M3 Pro with Bun 1.4.2 and Node 24.21.0. Each program was built with every pass on, and again without the pass named. Each build ran twenty-two times in fresh processes on each engine. A figure is the fastest run, less the fastest run of a program that prints one line. Each measured program does little besides the work its pass changes, so its ratio is the ratio for that work alone. A program that spends its time elsewhere gains less.
-
-### `instrument-coverage`
-
-Counts what ran, for `essence test --coverage`.
-
-A coverage run of [`essence test`](/docs/guides/running-tests) compiles the project with this pass on, and every other compile finds it does nothing. It writes a counter in front of every statement you wrote other than a declaration, and one into each branch of an `if` and its `else`. It writes one into each arm of a [`define`](/docs/language/conditions), one into each `match` arm, and one around each case a program constructs. Beside the counters it writes a table of where each one stands and what it counts. The test runtime holds the counts, and the test runner reports them.
-
-It runs first so that its counts describe your source. A counter written before `lower-matches-to-statements` stands in the arm you wrote. One written after it would stand in a statement the compiler made up.
-
-A later pass may remove code a counter stands in. `fold-constants` can fold a conditional whose condition is known, and `prune-dead-match-arms` drops an arm no value can reach. The counter's entry stays in the table with a count of zero, and the report lists it as never taken.
-
-`--no-optimise --coverage` still counts. Turning the optimiser off asks the compiler not to improve the program, and a coverage run with no counters would report nothing. `--without-optimisation instrument-coverage` does turn counting off. The standard library is never instrumented.
 
 ### `compile-type-tests`
 

@@ -25,7 +25,7 @@ export type Program = {
 	// Null in a compile that does not ask for tests.
 	tests: TestsSectionNode | null
 	// Null in a compile that does not ask for coverage. Only
-	// `instrument-coverage` fills it.
+	// `instrumentCoverage` fills it.
 	coverage: CoverageSectionNode | null
 	exports: ExportSectionNode | null
 }

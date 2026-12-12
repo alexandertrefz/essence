@@ -3752,8 +3752,8 @@ describe("the test command's own documentation", () => {
 		expect(testCommand.description.join(" ")).toContain("essence.json")
 	})
 
-	// The documentation shows `--no-optimise --coverage` and turning
-	// `instrument-coverage` off by name, so both must parse.
+	// The documentation shows `--no-optimise --coverage` and turning a pass off
+	// by name, so both must parse.
 	it("takes the two flags that turn the Optimiser down", () => {
 		expect(testCommand.options.map((option) => option.name)).toEqual(
 			expect.arrayContaining(["no-optimise", "without-optimisation"]),

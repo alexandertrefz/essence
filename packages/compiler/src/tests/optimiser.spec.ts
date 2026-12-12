@@ -37,6 +37,7 @@ import {
 } from "../stdlib/load"
 import { stdlibPrelude } from "../stdlib/prelude"
 import { rewrite } from "../stdlib/rewrite"
+import { instrumentCoverage } from "../testing/instrumentCoverage"
 import { validate } from "../validator/index"
 
 // The Optimiser's gates: the registry, the shared walk and what each pass
@@ -115,7 +116,18 @@ function generate(
 	source: string,
 	options: OptimiserOptions = defaultOptimiserOptions,
 ): string {
-	return rewrite(optimise(simplifiedSource(source), options), options)
+	let simplified = simplifiedSource(source)
+
+	// As the emit pipeline orders them: the counters, then the passes.
+	return rewrite(
+		optimise(
+			options.coverage === true
+				? instrumentCoverage(simplified)
+				: simplified,
+			options,
+		),
+		options,
+	)
 }
 
 // What a build does: the emitted module is written to a throwaway file and
@@ -6153,7 +6165,7 @@ describe("Optimiser", () => {
 		})
 
 		it("counts every turn it takes under coverage", async () => {
-			// `instrument-coverage` runs first, so every turn runs the counters again.
+			// The counters go in before any pass, so every turn runs them again.
 			let instrumented = generate(walk, {
 				enabled: true,
 				disabledPasses: new Set(),

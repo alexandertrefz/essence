@@ -320,7 +320,7 @@ Whether the Optimiser runs. The Optimiser is the stage of a build between type c
 
 `"optimise": false` builds the same bundle `--no-optimise` does. No flag turns the Optimiser back on for one run, because there is no `--optimise`. To optimise again, set the key to `true` or remove it.
 
-A coverage run still counts what ran with the Optimiser off. Only leaving out `instrument-coverage`, in `withoutOptimisations` or with `--without-optimisation`, turns the counting off.
+A coverage run still counts what ran with the Optimiser off, since counting is not an optimisation.
 
 The key is spelled the British way, as are `withoutOptimisations` and the flags. `"optimize": false` is not a setting: its Warning suggests `optimise`, and the Optimiser still runs.
 
@@ -343,7 +343,6 @@ Optimiser passes to leave out, by name. A pass is one rewrite the Optimiser make
 
 The names, in the order the passes run:
 
-- `instrument-coverage`
 - `compile-type-tests`
 - `lower-unit-case-equality`
 - `lower-scalar-operations`
@@ -362,7 +361,7 @@ The names, in the order the passes run:
 - `collapse-combinations`
 - `pool-constants`
 
-A name that is not a pass is reported with a Warning, and the rest of the list is still read. The Warning names the closest pass when there is one, and lists every pass. With `instrument-coverage` in the list, `essence test --coverage` prints no table.
+A name that is not a pass is reported with a Warning, and the rest of the list is still read. The Warning names the closest pass when there is one, and lists every pass.
 
 ## When a flag says otherwise
 

@@ -10,6 +10,7 @@ import { type EmitTarget, rewriteModules } from "../rewriter/index"
 import { type ModuleSources } from "../rewriter/moduleSources"
 import { simplify, type SimplifyOptions } from "../simplifier/index"
 import { stdlibPrelude } from "../stdlib/prelude"
+import { instrumentCoverage } from "../testing/instrumentCoverage"
 
 // The back half of the pipeline, enriched Programs in and a bundle out, shared
 // by the CLI and the in-memory entries so they emit alike. The hooks exist
@@ -81,8 +82,17 @@ export async function generateModules(
 		),
 	)
 
+	// Coverage counters go in before any pass, with the phase on or off, so each
+	// stands where the author wrote what it counts.
 	let optimised = await runStage("optimise", () =>
-		simplified.map((program) => runOptimise(program, optimisation)),
+		simplified.map((program) =>
+			runOptimise(
+				optimisation.coverage === true
+					? instrumentCoverage(program)
+					: program,
+				optimisation,
+			),
+		),
 	)
 
 	// The whole graph is rewritten in one call, so its Modules share one prelude.

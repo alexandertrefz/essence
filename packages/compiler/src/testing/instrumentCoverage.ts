@@ -1,18 +1,32 @@
 import type { common } from "@essence-lang/interfaces"
 
-import { declaredCases, describeType } from "../../helpers/describe"
-import { withoutOverloadSuffix } from "../../helpers/names"
-import type { OptimiserPass } from "../index"
-import { rewriteNodes } from "../walk"
+import { declaredCases, describeType } from "../helpers/describe"
+import { withoutOverloadSuffix } from "../helpers/names"
+import { rewriteNodes } from "../optimiser/walk"
 
-// Counts what ran, for `essence test --coverage`, and does nothing otherwise.
-// It runs first, so each counter stands where the author wrote what it counts.
-// See "instrument-coverage" in DEVELOPMENT.md.
+// Counts what ran, for `essence test --coverage`. It is instrumentation, not an
+// optimisation, so the emit pipeline runs it before `optimise`, and each
+// counter stands where the author wrote what it counts.
+// See "Instrumentation" in packages/compiler/src/testing/DEVELOPMENT.md.
 
-export const instrumentCoverage: OptimiserPass = {
-	name: "instrument-coverage",
-	run: (program, _namespaces, options) =>
-		options.coverage === true ? instrument(program) : program,
+// Kept per simplified Program, so a cache keyed by the Program the optimiser
+// is handed still hits on a second coverage run.
+let instrumented = new WeakMap<
+	common.typedSimple.Program,
+	common.typedSimple.Program
+>()
+
+export function instrumentCoverage(
+	program: common.typedSimple.Program,
+): common.typedSimple.Program {
+	let result = instrumented.get(program)
+
+	if (result === undefined) {
+		result = instrument(program)
+		instrumented.set(program, result)
+	}
+
+	return result
 }
 
 // Where a Method or a free Function stands, found by Position, so a point can

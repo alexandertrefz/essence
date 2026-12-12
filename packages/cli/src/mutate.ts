@@ -2,10 +2,8 @@ import { mkdir, rm } from "node:fs/promises"
 import * as path from "node:path"
 import { Worker } from "node:worker_threads"
 
-import type { ProjectConfiguration } from "@essence-lang/compiler/configuration"
 import { canonicalPath } from "@essence-lang/compiler/documents"
 import type { MutationSite } from "@essence-lang/compiler/mutation"
-import { coveragePassName } from "@essence-lang/compiler/optimiser"
 import {
 	attributionOf,
 	type CorpusStore,
@@ -86,10 +84,7 @@ const CONTRADICTIONS: Array<[keyof OptionValues, string, string]> = [
 	],
 ]
 
-function contradiction(
-	options: OptionValues,
-	configuration: ProjectConfiguration,
-): string | null {
+function contradiction(options: OptionValues): string | null {
 	for (let [flag, name, reason] of CONTRADICTIONS) {
 		if (options[flag] === true) {
 			return `--mutate and ${name} contradict each other — ${reason}.`
@@ -99,23 +94,6 @@ function contradiction(
 	// The same refusal `essence test` makes.
 	if (options.contracts && options.noContracts) {
 		return "--contracts and --no-contracts contradict each other — say one."
-	}
-
-	// Without the coverage counters no test reaches any site, and the report
-	// would look plausible. So it is refused, not warned about.
-	if (options.withoutOptimisation.includes(coveragePassName)) {
-		// Names the setting or the flag, whichever left the pass out.
-		let where = configuration.build.withoutOptimisations.includes(
-			coveragePassName,
-		)
-			? `"build.withoutOptimisations" naming ${coveragePassName}`
-			: `--without-optimisation ${coveragePassName}`
-
-		return (
-			`--mutate and ${where} contradict each other — the counters are ` +
-			"what say which tests reach which site, and without them every " +
-			"site is one no test reaches."
-		)
 	}
 
 	return null
@@ -406,7 +384,7 @@ export async function runMutation(
 ): Promise<number> {
 	let timeoutFor = internals.timeoutFor ?? mutantTimeout
 	let { configuration } = context
-	let refusal = contradiction(context.options, configuration)
+	let refusal = contradiction(context.options)
 
 	if (refusal !== null) {
 		context.terminal.err(refusal)

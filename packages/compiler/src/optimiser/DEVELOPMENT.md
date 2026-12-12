@@ -23,7 +23,6 @@ a process. A pass that wrote into one would change what a later compilation read
 
 A few places in the order matter:
 
-- `instrument-coverage` runs first, so that each counter stands where the author wrote the code it counts.
 - `unbox-conditions` runs after every pass that builds an `essence-boolean`, so the passes after it read each
   condition as the test it was built from.
 - `loop-self-tail-calls` runs after every pass that shapes a Match, since a Match holds a Return of the
@@ -38,7 +37,7 @@ declares a Namespace the simplifier did not. A pass that drops code can drop onl
 name left in the set only makes a pass hold back. A pass that declares a Namespace computes its own answer. A memo
 keyed on the Program would miss after every pass that changed something, which is why the answer is handed in.
 
-Only `instrument-coverage` reads the options. Every other pass is right whenever it applies.
+No pass reads the options. Every pass is right whenever it applies.
 
 ### Namespaces named after builtins
 
@@ -59,11 +58,11 @@ wrote. `pool-constants` reads `all`, since a declared Namespace is emitted as a 
 The command line refuses an unknown name, since a misspelt pass that stayed on would look like a pass that does not
 work.
 
-`coverage` asks for instrumentation, and only `essence test --coverage` sets it. It is opt-in because it is the
-one pass that makes a Program do more work. It still runs with the phase off, since turning optimisation off does
-not ask to stop measuring, and `--without-optimisation instrument-coverage` still turns it off. `essence test
---mutate` refuses to have it turned off, because it reads the counters to learn which tests reach which site.
-The prelude is built `withoutCoverage`, so the standard library is never instrumented into a bundle.
+`coverage` asks for instrumentation, and only `essence test --coverage` sets it. No pass reads it: the emit
+pipeline runs `instrumentCoverage` before `optimise`. It sits in the options so that the caches keyed on them
+tell an instrumented compile from a plain one. Turning optimisation off does not ask to stop measuring, so
+`--no-optimise --coverage` still counts. The prelude is built `withoutCoverage`, so the standard library is
+never instrumented into a bundle.
 
 `optimiserOptionsKey` spells a set of options for the caches that must not answer for other options, such as the
 prelude cache. It names the passes sorted, and it spells coverage as whether instrumentation will run. That
@@ -75,8 +74,7 @@ The optimiser is never handed a checked refinement. A Program has no run-time no
 what makes it emittable at all, and that is a lowering, not an optimisation. The simplifier runs
 `eraseRefinements` as its last step, and the rewriter refuses a refinement outright.
 
-With the phase off, `optimise` skips `declaredNamespaces` and hands `instrument-coverage` an empty answer, since
-that pass does not read it.
+With the phase off, `optimise` answers the Program it was handed.
 
 ## The shared walk
 
@@ -107,8 +105,8 @@ disagree about what they reached.
   there are, which `eliminate-dead-code` needs. Every body goes through `walkBody`.
 - `parameterDefaults` makes the walk descend into a Parameter's `= expression` default. It is off unless asked for.
   Several passes answer an Expression by lifting work into Statements ahead of it, and a Parameter list has nowhere to
-  put them. `fold-constants`, `pool-constants`, `eliminate-dead-code` and `instrument-coverage` ask for it, and so
-  does the mutation walk.
+  put them. `fold-constants`, `pool-constants` and `eliminate-dead-code` ask for it, and so do
+  `instrumentCoverage` and the mutation walk.
 - `parameterDefault` receives each whole default after it was walked, where the walk descends into defaults. A
   default's root is offered to the `expression` hook too, which can not tell it from any other Expression.
 
@@ -564,50 +562,6 @@ a tag test its negation. `!` over `!` is the operand again.
 A nested Namespace named `Integer` may answer `isLessThan` however it likes, so a nested name refuses its calls
 across the whole Program. The same set answers the purity question, since a call that may not be lowered may not
 be skipped either.
-
-### instrument-coverage
-
-Coverage is instrumentation, the one pass that makes a Program do more work. It runs only when the options ask
-for coverage, and is a no-op otherwise. The prelude is built without coverage, so a report covers the project's
-own files.
-
-The pass runs first, so that each counter stands where the author wrote the code it counts, not in a Statement a later
-pass invented. A later pass may still remove code a counter stands in, as `prune-dead-match-arms` drops an unreachable
-arm. That point stays in the table, counted zero, and is reported as never taken, which is true. Nothing is ever
-counted that did not run. A counter is impure, so no pass pools, hoists or drops one.
-
-The points:
-
-- A `statement` point stands before every Statement with a Position that is not a declaration. A declaration is
-  there whether or not anything ran, and a synthesized Statement has no source to point at.
-- An `if` gets a `branch` point on each side, so an `if` without an `else` still reports a condition that was
-  never false. Each side is marked `refinement` by the claim about its own path: `narrows` for the `if`,
-  `narrowsFalse` for the `else`. `played::isNot(0)` narrows the `if` side and `separator::isEmpty()` the `else`.
-- Every Match Handler gets a `case` point, labelled as its Matcher was written. A literal Matcher is labelled by
-  its value, so `case 0` and `case Integer` are told apart.
-- Every `define` arm gets a `branch` point labelled `if`, and the `otherwise` one labelled `otherwise`, so
-  arms roll into branch coverage. The `otherwise` point is a refinement where any arm's complement narrows
-  what reaches it.
-- Every Case construction the source wrote gets a `construction` point, in the tests section too. "No test
-  builds a `#Forfeited`" is a claim about what the tests did.
-- Every Parameter default with a Position that stays a JavaScript default gets a `statement` point that counts
-  before its value, so it counts once per call that leaves the Argument out. A Record default is merged by a
-  prologue at the head of the body instead, whose Statements span the Parameter and its default and count on
-  every call. The points inside a default are counted like any other. A mutation site in a default then has a
-  point that holds it.
-
-A Match names every Case it can meet, and a Choice names every Case there is. So "which arms never ran" and
-"which Cases were never built" are complete answers.
-
-An arm has no body to put a Statement in, so its counter wraps the value and answers with it. A construction's
-counter wraps its value too. `CoverageCounterNode.leads` says which side of the value the count happens on. An
-arm counts before its value, since taking the path is all it claims. A construction counts after, so a payload
-that throws counts nothing.
-
-Each point records its innermost enclosing Function or Method, found by Position, so a report reads
-`Standings::compute › case #Postponed`. On a tie the first collected, the nested one, wins. `essence test
---mutate` joins its mutation sites onto these points by span, using this pass's own definitions of holding and
-overlapping.
 
 ### inline-loops
 

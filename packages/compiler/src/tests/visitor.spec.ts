@@ -21,6 +21,7 @@ import { rewriteNodes } from "../optimiser/walk"
 import { parseWithDiagnostics } from "../parser"
 import { simplify } from "../simplifier/index"
 import { loadStdlib } from "../stdlib/load"
+import { instrumentCoverage } from "../testing/instrumentCoverage"
 import { validate } from "../validator/index"
 import {
 	findParserChild,
@@ -709,7 +710,16 @@ function simplifiedPrograms(): {
 		).toBe(false)
 
 		for (let options of optionSets) {
-			programs.push(optimise(simplify(module.program), options))
+			let simplified = simplify(module.program)
+
+			programs.push(
+				optimise(
+					options.coverage === true
+						? instrumentCoverage(simplified)
+						: simplified,
+					options,
+				),
+			)
 		}
 	}
 
@@ -747,10 +757,10 @@ function simplifiedCorpus(): Array<common.typedSimple.Program> {
 		}
 
 		programs.push(
-			optimise(simplify(enriched.program, { source }), {
-				...defaultOptimiserOptions,
-				coverage: true,
-			}),
+			optimise(
+				instrumentCoverage(simplify(enriched.program, { source })),
+				{ ...defaultOptimiserOptions, coverage: true },
+			),
 		)
 	}
 

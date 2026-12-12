@@ -38,8 +38,8 @@ export const simplify = (
 			program.tests === null
 				? null
 				: simplifyTestsSection(program.tests, options),
-		// Coverage is instrumentation, not a lowering: only the
-		// `instrument-coverage` pass fills this.
+		// Coverage is instrumentation, not a lowering: only
+		// `instrumentCoverage` fills this.
 		coverage: null,
 		exports: simplifyExportSection(program.exports),
 	})
