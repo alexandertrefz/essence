@@ -238,8 +238,10 @@ refused value, so the name is not reported a second time as `unknown-name`.
 ## Member paths
 
 A member path such as `.price` or `.address.city` is a Function the compiler writes for the position it stands in.
-`enrichMemberPath` desugars it into typed Nodes. The validator, the optimiser's inliner, the source maps and the
-debugger all see the Function literal the author could have written instead.
+`enrichMemberPath` types it as a `MemberPath` Node: the root Type its first step reads off, and each step typed as
+the member it reads. The language server reads the path as written. The simplifier writes it out with
+`memberPathFunction`, so the optimiser's inliner, the source maps and the debugger see the Function literal the
+author could have written instead.
 
 The path reads its first member off the one Parameter of the Function the position expects (`memberPathRootType`).
 A position expecting a Function of another arity, or no Function at all, names no Root Type, and the path reports
@@ -262,14 +264,14 @@ would bind `T`, which then reads as decided, so the probe records such a reading
 leaves its mismatch to the validator, which stands down over the path's Error, so the path's report is the one the
 reader sees.
 
-The synthesized Parameter is named `_0`. The grammar reads `_` as a Symbol, so no source can spell that name and no
+The written-out Parameter is named `_0`. The grammar reads `_` as a Symbol, so no source can spell that name and no
 binding of the author's can capture it. It is also the name `simplifyParameter` gives an unnamed Parameter.
 
-INVARIANT: every synthesized Node takes a span the author wrote. Each Lookup's member Identifier takes the span of
-the step that spelled it. The Parameter and the Identifier the body reads it under take the first step's span,
-which leaves the leading dot inside the Function's span only. The Return and the Function take the whole path's
-span. Rename, Hover, semantic tokens and completion on a path rely on these spans and have no code of their own for
-paths. The language server checks `synthesized` before it reads a name off the literal, so `_0` never shows.
+INVARIANT: every Node the simplifier writes for a path takes a span the author wrote. Each Lookup's member
+Identifier is the step that spelled it. The Parameter and the Identifier the body reads it under take the first
+step's span, which leaves the leading dot inside the Function's span only. The Return and the Function take the
+whole path's span. Source maps and the debugger rely on these spans. Rename, Hover, semantic tokens and completion
+each read a `MemberPath`'s steps, the member each reads off the Type before it.
 
 A refused path keeps its shape and carries Error Types down every step. The language server then still works inside
 it while it is being typed.

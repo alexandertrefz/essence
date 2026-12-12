@@ -75,6 +75,7 @@ const namingFields = new Set([
 	"caseName",
 	"externalName",
 	"internalName",
+	"steps",
 ])
 
 function isExpression(node: TypedNode): node is common.typed.ExpressionNode {
@@ -104,4 +105,5 @@ const expressionKinds: Record<common.typed.ExpressionNode["nodeType"], true> = {
 	Start: true,
 	Complete: true,
 	RefusedValue: true,
+	MemberPath: true,
 }

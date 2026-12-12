@@ -546,8 +546,9 @@ parts. Each parsed Program's declarations are indexed once, the first time the c
   span. An entry the linking refused stays silent; its Diagnostic is already on it.
 
 Names the Compiler made up answer nothing. That covers the Constant a Pattern or a `require` stores its value in, a
-Pattern Parameter's internal name, a table test's row taken apart by a Pattern, and a member path's `_0` Parameter.
-The Pattern's own bindings answer for their spans, and a `require` subject answers as written.
+Pattern Parameter's internal name, and a table test's row taken apart by a Pattern. The Pattern's own bindings
+answer for their spans, and a `require` subject answers as written. A member path reaches the language server as a
+`MemberPath`, so it has no made-up names; each step answers with the member it reads.
 
 ### How a declaration reads back
 

@@ -653,15 +653,25 @@ function probeReceiverIn(node: TypedNode): common.Type | undefined {
 			}
 
 			break
-		// A leading `.|` probes as `.lspProbeMember`, which the Enricher desugars into
-		// a Lookup chain on the position's Parameter Type. So `.maker.|` needs no
-		// branch of its own.
 		case "Lookup":
 			if (node.member.content === probeMemberName) {
 				return node.base.type
 			}
 
 			break
+		// A leading `.|` probes as `.lspProbeMember`, a step off the position's
+		// Parameter Type. In `.maker.|` the probe reads off the step before.
+		case "MemberPath": {
+			let index = node.steps.findIndex(
+				(step) => step.content === probeMemberName,
+			)
+
+			if (index !== -1) {
+				return index === 0 ? node.rootType : node.steps[index - 1].type
+			}
+
+			break
+		}
 		case "FunctionInvocation": {
 			let found = findProbeKeyInArguments(
 				node.arguments,

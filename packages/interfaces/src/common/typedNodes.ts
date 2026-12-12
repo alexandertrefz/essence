@@ -276,6 +276,20 @@ export type ExpressionNode =
 	| StartNode
 	| CompleteNode
 	| RefusedValueNode
+	| MemberPathNode
+
+// `.price` or `.address.city`: a Function of one Parameter that reads those
+// members. Each step is typed as the member it reads, and the Simplifier
+// writes the Function out. See "Member paths" in
+// packages/compiler/src/enricher/DEVELOPMENT.md.
+export interface MemberPathNode {
+	nodeType: "MemberPath"
+	// The Type the first step reads off, the Function's one Parameter.
+	rootType: Type
+	steps: Array<IdentifierNode>
+	position: Position
+	type: FunctionType
+}
 
 // A value the Parser refused, such as `primes[0]`, or a Namespace the enricher
 // refused as a value. It is typed as an Error, so no reader of it reports
@@ -437,14 +451,11 @@ export type BooleanValueNode = {
 	type: BooleanType
 }
 
-// `synthesized` marks a Function literal desugared from a member path such
-// as `.price`, so the language server does not show its invented names.
 export type FunctionValueNode = {
 	nodeType: "FunctionValue"
 	value: FunctionDefinitionNode
 	position: Position
 	type: FunctionType
-	synthesized?: "path"
 }
 
 export type ListValueNode = {

@@ -12,6 +12,7 @@ import { bodyDefinitelyReturns } from "../helpers/returns"
 import { runsNothing } from "../helpers/runsNothing"
 import { relativeIdentityKey, testIdentityKey } from "../testing/identity"
 import { isMergedLevel } from "../types/walks"
+import { memberPathFunction } from "./memberPaths"
 
 // `source` is the Module's text, read only by a test compile. Its span table
 // carries the source of every instrumented point, sliced once here so every
@@ -221,6 +222,7 @@ function simplifyImplementationNode(
 		case "Start":
 		case "Complete":
 		case "RefusedValue":
+		case "MemberPath":
 			return simplifyExpression(node)
 		case "ConstantDeclarationStatement":
 		case "VariableDeclarationStatement":
@@ -268,6 +270,10 @@ function simplifyExpression(
 			return simplifyBooleanValue(node)
 		case "FunctionValue":
 			return simplifyFunctionValue(node)
+		// Written out here, so every stage after reads the Function literal
+		// the author could have written.
+		case "MemberPath":
+			return simplifyFunctionValue(memberPathFunction(node))
 		case "ListValue":
 			return simplifyListValue(node)
 		case "DictionaryValue":

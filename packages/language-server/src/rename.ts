@@ -2913,6 +2913,9 @@ function walkTypedNode(node: TypedNode, context: WalkContext) {
 			forEachTypedChild(node, walkTypedNode, context)
 			bindLookupMember(node, context)
 			return
+		case "MemberPath":
+			bindMemberPathSteps(node, context)
+			return
 		case "Combination":
 			registerPathKeySite(node, context)
 			widenLiteral(node.rhs, node.lhs.type, context)
@@ -2985,6 +2988,26 @@ function bindInvocation(
 			position: node.member.position,
 			targets: reached.size,
 		})
+	}
+}
+
+// Each step of a path reads a member off the Type before it, as a Lookup does.
+function bindMemberPathSteps(
+	node: common.typed.MemberPathNode,
+	context: WalkContext,
+) {
+	let baseType = node.rootType
+
+	for (let step of node.steps) {
+		if (baseType.type === "Record" || baseType.type === "Case") {
+			context.recordLookups.push({
+				names: Object.keys(baseType.members),
+				name: step.content,
+				position: step.position,
+			})
+		}
+
+		baseType = step.type
 	}
 }
 

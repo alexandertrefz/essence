@@ -2901,7 +2901,7 @@ function enrichMemberPath(
 	node: parser.MemberPathNode,
 	scope: enricher.Scope,
 	expectedType: common.Type | null = null,
-): common.typed.FunctionValueNode {
+): common.typed.MemberPathNode {
 	// An Argument is matched in one pass and enriched in another, so a path
 	// matched as an Argument reads back what the matching recorded.
 	let expected = expectedType ?? recordedMemberPathType(node)
@@ -2914,14 +2914,14 @@ function enrichMemberPath(
 			reportPathWithoutContext(node, expected)
 		}
 
-		return memberPathFunction(
+		return memberPathNode(
 			node,
 			{ type: "Error" },
 			node.steps.map(() => ({ type: "Error" })),
 		)
 	}
 
-	return memberPathFunction(
+	return memberPathNode(
 		node,
 		rootType,
 		memberPathStepTypes(node, rootType, scope),
@@ -3078,83 +3078,26 @@ function pathContextNote(expected: common.Type | null): string {
 	return `This position expects ${withArticle(describeType(expected))}.`
 }
 
-// The one Parameter of the synthesized Function. No source can spell `_0`. See
-// "Member paths" in DEVELOPMENT.md.
-const memberPathParameterName = "_0"
-
-// `stepTypes[i]` is the Type of the Lookup that reads `steps[i]`. A refused
+// A path's typed Node, each step typed as the member it reads. A refused
 // path carries Error the whole way down but keeps its shape.
-function memberPathFunction(
+function memberPathNode(
 	node: parser.MemberPathNode,
 	rootType: common.Type,
 	stepTypes: Array<common.Type>,
-): common.typed.FunctionValueNode {
+): common.typed.MemberPathNode {
 	let returnType = stepTypes[stepTypes.length - 1] ?? rootType
-	// The Parameter and the name the body reads it under stand at the first
-	// step, so the leading dot is inside the Function's span only.
-	let rootPosition = node.steps[0].position
-	let expression: common.typed.ExpressionNode = {
-		nodeType: "Identifier",
-		content: memberPathParameterName,
-		position: rootPosition,
-		type: rootType,
-	}
-
-	for (let [index, step] of node.steps.entries()) {
-		let stepType = stepTypes[index] ?? { type: "Error" }
-
-		expression = {
-			nodeType: "Lookup",
-			base: expression,
-			member: {
-				nodeType: "Identifier",
-				content: step.content,
-				position: step.position,
-				type: stepType,
-			},
-			position: { start: rootPosition.start, end: step.position.end },
-			type: stepType,
-		}
-	}
 
 	return {
-		nodeType: "FunctionValue",
-		value: {
-			nodeType: "FunctionDefinition",
-			generics: [],
-			parameters: [
-				{
-					nodeType: "Parameter",
-					externalName: null,
-					internalName: {
-						nodeType: "Identifier",
-						content: memberPathParameterName,
-						position: rootPosition,
-						type: rootType,
-					},
-					position: rootPosition,
-					type: rootType,
-					// Null: an Inlay Hint draws an `inferredType`, and a path
-					// has no annotation slot to draw one into.
-					inferredType: null,
-					defaultValue: null,
-				},
-			],
-			body: [
-				{
-					nodeType: "ReturnStatement",
-					expression,
-					position: node.position,
-				},
-			],
-			returnType,
-			inferredReturnType: null,
-			parameterListPosition: node.position,
-			headPosition: node.position,
-		},
+		nodeType: "MemberPath",
+		rootType,
+		steps: node.steps.map((step, index) => ({
+			nodeType: "Identifier",
+			content: step.content,
+			position: step.position,
+			type: stepTypes[index] ?? { type: "Error" },
+		})),
 		position: node.position,
 		type: memberPathSignature(rootType, returnType),
-		synthesized: "path",
 	}
 }
 
@@ -6174,6 +6117,7 @@ function writtenKeyLookup(
 		case "RationalValue":
 		case "BooleanValue":
 		case "FunctionValue":
+		case "MemberPath":
 		case "NamespaceDefinitionStatement":
 		case "ProtocolDeclarationStatement":
 		case "TypeAliasStatement":

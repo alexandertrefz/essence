@@ -330,6 +330,7 @@ function validateImplementationNode(
 		case "CaseValue":
 		case "Start":
 		case "Complete":
+		case "MemberPath":
 		// Only in a Program the Parser or the enricher already reported on.
 		case "RefusedValue":
 			// A Statement drops its Expression's value, which is a mistake for
@@ -398,6 +399,8 @@ function validateExpression(
 		case "IntegerValue":
 		case "BooleanValue":
 		case "Self":
+		// The enricher reported every step it could not read.
+		case "MemberPath":
 		// Refused where it was written, so there is nothing to validate.
 		case "RefusedValue":
 			return node

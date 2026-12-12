@@ -212,6 +212,7 @@ const typedTable: Table<TypedNode> = {
 	Start: { expression: "node" },
 	Complete: { expression: "node" },
 	RefusedValue: { base: "node" },
+	MemberPath: { steps: "nodes" },
 	ConstantDeclarationStatement: { name: "node", value: "node" },
 	VariableDeclarationStatement: { name: "node", value: "node" },
 	VariableAssignmentStatement: { name: "node", value: "node" },

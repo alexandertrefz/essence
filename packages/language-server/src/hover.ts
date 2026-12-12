@@ -584,18 +584,15 @@ function visitNode(node: TypedNode, state: State): void {
 
 			break
 		case "FunctionValue":
-			// A member path is a Function literal the Compiler wrote. The path answers
-			// with its signature and each step with the member it reads; its `_0`
-			// Parameter is never offered.
-			if (node.synthesized === "path") {
-				consider(state, node.position, node.type, null)
-				visitMemberPathSteps(node, state)
-
-				return
-			}
-
 			consider(state, node.value.headPosition, node.type, null)
 			break
+		// The path answers with its signature, and each step with the member it
+		// reads.
+		case "MemberPath":
+			consider(state, node.position, node.type, null)
+			visitMemberPathSteps(node, state)
+
+			return
 		case "Self":
 			consider(state, node.position, node.type, "@")
 			return
@@ -1179,25 +1176,14 @@ function visitProtocolReference(
 	}
 }
 
-// Outwards in, so the innermost step containing the cursor wins. Only the
-// Lookups are the author's; the Parameter and root Identifier are not.
-function visitMemberPathSteps(
-	node: common.typed.FunctionValueNode,
-	state: State,
-) {
-	let returned = node.value.body[0]
+// Each step answers with the member it reads, over the path up to it, so the
+// innermost step containing the cursor wins.
+function visitMemberPathSteps(node: common.typed.MemberPathNode, state: State) {
+	let start = node.steps[0].position.start
 
-	if (returned?.nodeType !== "ReturnStatement") {
-		return
-	}
-
-	let expression: common.typed.ExpressionNode = returned.expression
-
-	while (expression.nodeType === "Lookup") {
-		consider(state, expression.position, expression.type, null)
-		visitIdentifier(expression.member, state)
-
-		expression = expression.base
+	for (let step of node.steps) {
+		consider(state, { start, end: step.position.end }, step.type, null)
+		visitIdentifier(step, state)
 	}
 }
 
