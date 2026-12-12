@@ -52,6 +52,7 @@ import {
 	derivedPrintableNamespaceForChoice,
 	derivesPrinting,
 } from "./derivedConformances"
+import { getAllNamespacesInScope } from "./namespacesInScope"
 import { narrowedBodyReport, narrowedMethodReport } from "./narrowedMethods"
 import { conformingBindings } from "./otherApplications"
 import { conformanceProvidersIn } from "./providedBodies"
@@ -63,7 +64,6 @@ import {
 	conformanceStateFor,
 	constrainedGenericOrder,
 	describeProtocol,
-	getAllNamespacesInScope,
 	knownProtocol,
 	noteReachedName,
 	protocolOf,

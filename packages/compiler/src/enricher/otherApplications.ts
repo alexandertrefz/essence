@@ -11,10 +11,10 @@ import {
 	typeMentionsGeneric,
 } from "../helpers/types"
 import {
-	describeProtocol,
 	getAllNamespacesInScope,
 	namespacesTargeting,
-} from "./resolvers"
+} from "./namespacesInScope"
+import { describeProtocol } from "./resolvers"
 import {
 	choiceBindingIn,
 	choiceNameIn,

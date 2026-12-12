@@ -14,8 +14,12 @@ import {
 	type LateNames,
 	topLevelScope,
 } from "../enricher/index"
-import { invalidateNamespacesInScope } from "../enricher/resolvers"
-import { countTypeDeclaration } from "../enricher/scope"
+import {
+	bindProtocol,
+	bindType,
+	bindValue,
+	countTypeDeclaration,
+} from "../enricher/scope"
 import {
 	derivedPrintableNamespaceName,
 	printableProtocolName,
@@ -432,8 +436,7 @@ function bindInto(
 	let value = surface.values[exportedName]
 
 	if (value !== undefined) {
-		scope.members[localName] = underLocalName(value, localName)
-		invalidateNamespacesInScope(scope, localName, value)
+		bindValue(scope, localName, underLocalName(value, localName))
 
 		if (surface.constants.has(exportedName)) {
 			scope.constants.add(localName)
@@ -443,14 +446,13 @@ function bindInto(
 	let type = surface.types[exportedName]
 
 	if (type !== undefined) {
-		scope.types[localName] = type
-		countTypeDeclaration()
+		bindType(scope, localName, type)
 	}
 
 	let protocol = surface.protocols[exportedName]
 
 	if (protocol !== undefined) {
-		scope.protocols[localName] = protocol
+		bindProtocol(scope, localName, protocol)
 	}
 
 	// The import entry's Position, since a Diagnostic about a use renders
@@ -467,9 +469,8 @@ function bindAsError(
 	localName: string,
 	position: common.Position,
 ): void {
-	scope.members[localName] = { type: "Error" }
-	scope.types[localName] = { type: "Error" }
-	countTypeDeclaration()
+	bindValue(scope, localName, { type: "Error" })
+	bindType(scope, localName, { type: "Error" })
 	scope.constants.add(localName)
 	scope.declarations[localName] = position
 }

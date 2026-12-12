@@ -32,6 +32,7 @@ import {
 	type HoistedTypes,
 	typedProvidedReads,
 } from "./enrichers"
+import { forgetNamespaceTargets } from "./namespacesInScope"
 import {
 	derivePredicateAliases,
 	deriveProvidedPredicateAliases,
@@ -40,9 +41,6 @@ import { enrichTestProperties } from "./propertyTests"
 import { hoistRefusedDeclarations, typeNamesMentionedBy } from "./refusedHoists"
 import {
 	collectReachedNames,
-	forgetNamespaceTargets,
-	invalidateConformancesInScope,
-	invalidateNamespacesInScope,
 	referencedTypeNames,
 	resolveChoiceDeclarationStatementType,
 	resolveFunctionSignatureType,
@@ -50,12 +48,17 @@ import {
 	resolveProtocolDeclarationStatementType,
 } from "./resolvers"
 import {
+	bindProtocol,
+	bindType,
+	bindValue,
 	childScope,
 	countTypeDeclaration,
+	invalidateScopeMemos,
 	modulePathOf,
 	protocolRegistryFor,
 	registerProtocol,
 	scopeMap,
+	unbindType,
 } from "./scope"
 import { hoistStalls } from "./staticProperties"
 import {
@@ -698,8 +701,7 @@ function abandonPendingPredicate(
 	}
 
 	hoistedTypes.delete(node)
-	delete scope.types[node.name.content]
-	countTypeDeclaration()
+	unbindType(scope, node.name.content)
 }
 
 // Every reading still waiting waits on another, so a walk from one comes
@@ -1286,8 +1288,7 @@ function hoistDeclarationsInner(
 			sink,
 		)) {
 			recursiveNodes.push({ node, scope })
-			scope.types[node.name.content] = { type: "Error" }
-			countTypeDeclaration()
+			bindType(scope, node.name.content, { type: "Error" })
 		}
 	}
 
@@ -1463,42 +1464,39 @@ function hoistDeclarationsInner(
 				continue
 			}
 
-			let targetMap: Record<string, common.Type | common.ProtocolType> =
+			let name = node.name.content
+			let kind =
 				node.nodeType === "TypeAliasStatement" ||
 				node.nodeType === "ChoiceDeclarationStatement"
-					? scope.types
+					? "type"
 					: node.nodeType === "ProtocolDeclarationStatement"
-						? scope.protocols
-						: scope.members
+						? "protocol"
+						: "value"
+			let taken =
+				kind === "type"
+					? scope.types[name]
+					: kind === "protocol"
+						? scope.protocols[name]
+						: scope.members[name]
 
 			// Only an Error keeps a declaration back. A kept resolution's
 			// Warnings go to the sink now, since a hoisted Type is not resolved
 			// again.
-			if (
-				!containsErrors(speculation.diagnostics) &&
-				targetMap[node.name.content] == null
-			) {
+			if (!containsErrors(speculation.diagnostics) && taken == null) {
 				sink(node, speculation.diagnostics)
 
-				targetMap[node.name.content] = speculation.result
-				countTypeDeclaration()
+				if (kind === "protocol") {
+					let protocol = speculation.result as common.ProtocolType
 
-				if (node.nodeType === "ProtocolDeclarationStatement") {
-					registerProtocol(
-						scope,
-						speculation.result as common.ProtocolType,
-					)
-				}
-
-				// The hoist bypasses `declareVariableInScope`, so it drops the
-				// Scope's Namespace memo itself: a bodied static Property is
-				// enriched during the rounds.
-				if (targetMap === scope.members) {
-					invalidateNamespacesInScope(
-						scope,
-						node.name.content,
-						speculation.result as common.Type,
-					)
+					bindProtocol(scope, name, protocol)
+					registerProtocol(scope, protocol)
+				} else if (kind === "type") {
+					bindType(scope, name, speculation.result as common.Type)
+				} else {
+					// A bodied static Property is enriched during the rounds,
+					// so a hoisted value is counted as a Type is.
+					bindValue(scope, name, speculation.result as common.Type)
+					countTypeDeclaration()
 				}
 
 				if (
@@ -1595,7 +1593,7 @@ function hoistDeclarationsInner(
 	// After the final seeding, so a clause is dropped only where its Protocol
 	// never arrives. The rounds solved against unsettled clauses, so every
 	// Scope's memo is dropped.
-	let settled: Array<common.NamespaceType> = []
+	let settledAny = false
 
 	for (let unit of units) {
 		for (let node of unit.nodes) {
@@ -1606,14 +1604,14 @@ function hoistDeclarationsInner(
 				node.nodeType === "NamespaceDefinitionStatement" &&
 				settleConformanceClauses(type, node, unit.scope)
 			) {
-				settled.push(type)
+				settledAny = true
 			}
 		}
 	}
 
-	for (let type of settled) {
+	if (settledAny) {
 		for (let unit of units) {
-			invalidateNamespacesInScope(unit.scope, type.name, type)
+			invalidateScopeMemos(unit.scope)
 		}
 	}
 
@@ -1637,8 +1635,7 @@ function hoistDeclarationsInner(
 
 		sink(node, diagnostics)
 
-		scope.types[node.name.content] = result
-		countTypeDeclaration()
+		bindType(scope, node.name.content, result)
 		hoistedTypes.set(node, result)
 	}
 
@@ -1672,7 +1669,7 @@ function hoistDeclarationsInner(
 
 		if (narrowed.some(({ reads }) => Object.keys(reads).length > 0)) {
 			for (let scope of new Set(units.map((unit) => unit.scope))) {
-				invalidateConformancesInScope(scope)
+				invalidateScopeMemos(scope)
 			}
 		}
 	}

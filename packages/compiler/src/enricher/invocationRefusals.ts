@@ -42,12 +42,12 @@ import {
 	methodMatchableArguments,
 	writtenArgumentTypes,
 } from "./invocations"
+import { namespacesTargeting } from "./namespacesInScope"
 import { silently } from "./probes"
 import { holdsOnlyHoles, typerAroundRefusedFunctions } from "./refusedArguments"
 import {
 	describeProtocol,
 	namespacesDeclaringMethod,
-	namespacesTargeting,
 	partitionInstanceMethodNamespaces,
 	protocolNameTaken,
 	protocolOf,

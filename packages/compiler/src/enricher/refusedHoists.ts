@@ -10,14 +10,19 @@ import type {
 import type { HoistedTypes } from "./enrichers"
 import { derivePredicateAliases } from "./predicateAliases"
 import {
-	invalidateNamespacesInScope,
 	referencedTypeNames,
 	resolveChoiceDeclarationStatementType,
 	resolveFunctionSignatureType,
 	resolveOverloadedFunctionStatementType,
 	resolveProtocolDeclarationStatementType,
 } from "./resolvers"
-import { countTypeDeclaration, registerProtocol } from "./scope"
+import {
+	bindProtocol,
+	bindType,
+	bindValue,
+	countTypeDeclaration,
+	registerProtocol,
+} from "./scope"
 import {
 	resolveNamespaceDefinitionStatementType,
 	resolveTypeAliasStatementType,
@@ -180,12 +185,13 @@ function hoistRefused(
 	}
 
 	sink(node, resolved.diagnostics)
-	target[node.name.content] = resolved.result
-	countTypeDeclaration()
 	hoistedTypes.set(node, resolved.result)
 
 	if (resolved.result.type === "Protocol") {
+		bindProtocol(scope, node.name.content, resolved.result)
 		registerProtocol(scope, resolved.result)
+	} else {
+		bindType(scope, node.name.content, resolved.result)
 	}
 
 	return true
@@ -234,10 +240,9 @@ function hoistRefusedFunctions(
 		}
 
 		sink(node, resolved.diagnostics)
-		scope.members[node.name.content] = resolved.result
+		bindValue(scope, node.name.content, resolved.result)
 		scope.constants.add(node.name.content)
 		countTypeDeclaration()
-		invalidateNamespacesInScope(scope, node.name.content, resolved.result)
 		hoistedTypes.set(node, resolved.result)
 	}
 }
@@ -384,10 +389,9 @@ function hoistRefusedNamespace(
 	}
 
 	sink(node, resolved.diagnostics)
-	scope.members[node.name.content] = resolved.result
+	bindValue(scope, node.name.content, resolved.result)
 	scope.constants.add(node.name.content)
 	countTypeDeclaration()
-	invalidateNamespacesInScope(scope, node.name.content, resolved.result)
 	hoistedTypes.set(node, resolved.result)
 
 	if (

@@ -18,9 +18,11 @@ import {
 	equatableKeyConformance,
 } from "./enrichers"
 import {
-	findTypeInScope,
 	getAllNamespacesInScope,
 	namespacesTargeting,
+} from "./namespacesInScope"
+import {
+	findTypeInScope,
 	protocolOf,
 	resolveType,
 	specializedNamespacesFor,

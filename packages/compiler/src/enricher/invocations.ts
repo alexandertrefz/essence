@@ -92,6 +92,10 @@ import {
 	unboundedParameterHelps,
 	unimportedNamespaceHelps,
 } from "./invocationRefusals"
+import {
+	getAllNamespacesInScope,
+	namespacesTargeting,
+} from "./namespacesInScope"
 import { namespaceCallHelps } from "./namespaceValues"
 import { selectOverload } from "./overloadSelection"
 import { resolvedDocumentation } from "./parameterDocumentation"
@@ -125,10 +129,8 @@ import {
 } from "./refusedArguments"
 import { insideRefusedCall, underRefusedCall } from "./refusedCalls"
 import {
-	getAllNamespacesInScope,
 	isStaticMethod,
 	namespacesDeclaringMethod,
-	namespacesTargeting,
 	partitionInstanceMethodNamespaces,
 	resolveFunctionSignatureType,
 	resolveGenericDeclarations,

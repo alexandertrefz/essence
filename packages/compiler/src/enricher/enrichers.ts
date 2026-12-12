@@ -150,7 +150,6 @@ import {
 	findTypeInScope,
 	impliedTargetBounds,
 	incompatibleRestatements,
-	invalidateNamespacesInScope,
 	knownProtocol,
 	listItemTypeOf,
 	lookupTypeOf,
@@ -176,11 +175,13 @@ import {
 } from "./resolvers"
 import { inferringReturnType, unionOfTypes } from "./returnInference"
 import {
+	bindProtocol,
+	bindType,
+	bindValue,
 	bodyCanWait,
 	childScope,
 	completionBarrierIn,
 	completionContextIn,
-	countTypeDeclaration,
 	expectedReturnTypeIn,
 	modulePathOf,
 	registerProtocol,
@@ -4400,7 +4401,7 @@ function narrowUnknownSlots(
 		return null
 	}
 
-	declaringScope.members[name] = narrowed
+	bindValue(declaringScope, name, narrowed)
 
 	return narrowed
 }
@@ -6360,9 +6361,7 @@ export function declareVariableInScope(
 		)
 	}
 
-	scope.members[variableName] = type
-
-	invalidateNamespacesInScope(scope, variableName, type)
+	bindValue(scope, variableName, type)
 
 	if (typeof identifier !== "string") {
 		scope.declarations[variableName] = identifier.position
@@ -6416,8 +6415,7 @@ function declareTypeInScope(
 		)
 	}
 
-	scope.types[variableName] = type
-	countTypeDeclaration()
+	bindType(scope, variableName, type)
 
 	return scope
 }
@@ -6437,7 +6435,7 @@ function declareProtocolInScope(
 		)
 	}
 
-	scope.protocols[identifier.content] = protocolType
+	bindProtocol(scope, identifier.content, protocolType)
 	registerProtocol(scope, protocolType)
 
 	return scope

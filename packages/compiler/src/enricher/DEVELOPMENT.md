@@ -1317,9 +1317,10 @@ can only be enriched this way. The hoist hands each Diagnostic to a `HoistDiagno
 The Diagnostic is then replayed into the collection of the Program that Node was written in. Otherwise a library
 file's Diagnostic would land in whichever compile first loaded the library.
 
-The hoist writes into the Scope tables directly, so it does what a declaration does itself. It calls
-`countTypeDeclaration`, and `invalidateNamespacesInScope` drops the memo of the Namespaces a Scope sees. Both
-matter during the rounds, because a bodied static Property's value is enriched while its Namespace resolves.
+The hoist binds through `bindValue`, `bindType` and `bindProtocol` in `scope.ts`, as a declaration does. Those
+are the only writes to a Scope's tables. They count Type declarations and drop the memo of the Namespaces a Scope
+sees. Both matter during the rounds, because a bodied static Property's value is enriched while its Namespace
+resolves.
 
 ### Seeding imports between rounds
 
@@ -1632,17 +1633,17 @@ body answering a requirement of `P` ahead of a descendant's body, since the desc
 Method resolution asks which visible Namespaces target a receiver once per Invocation. Three memos keep that
 cheap, and each is invalidated by something the code does in place.
 
-`getAllNamespacesInScope` answers the Namespaces a Scope sees: its parent's answer, amended by its own members. A
+`getAllNamespacesInScope`, in `namespacesInScope.ts`, answers the Namespaces a Scope sees: its parent's answer, amended by its own members. A
 member that is a Namespace adds one, and any other member of the name shadows one away. A named lookup, such as
 `::<Name>method()`, stops at the nearest binding of the name, whatever it is. Most Scopes neither declare nor shadow
 a Namespace, so they share their parent's answer by identity, and so does everything derived from it.
 
-Each answer records the version of every Scope on its chain (`scopeVersionSnapshot`), and revalidating compares
-those numbers. A declaration bumps its Scope's version only where it declares a Namespace, or shadows a name some
-remembered answer holds (`namespaceNames`). Declaring an ordinary Constant leaves every answer standing. The names are
+Each answer records the version of every Scope on its chain (`scopeVersionSnapshot` in `scope.ts`), and
+revalidating compares those numbers. `bindValue` bumps its Scope's version only where it binds a Namespace, or
+shadows a name some remembered answer holds (`namespaceNames`). Declaring an ordinary Constant leaves every answer standing. The names are
 collected from the answers as they are built, not from declarations: a process that restores the standard library
-from a snapshot declares none of its Namespaces. The hoist writes into Scopes directly and calls
-`invalidateNamespacesInScope` itself. The conformance memo of each Scope is version-guarded the same way.
+from a snapshot declares none of its Namespaces. The conformance memo of each Scope is version-guarded the same
+way, and `invalidateScopeMemos` bumps a version by hand where a Namespace changes in place.
 
 `namespacesTargeting` then matches the receiver against the visible Namespaces. `buildNamespaceIndex` buckets them
 by the kind of Type they target, since `matchTypes` can only match two Types of one kind. A Union, an Unknown or a

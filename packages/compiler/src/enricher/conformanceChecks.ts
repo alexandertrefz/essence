@@ -44,6 +44,7 @@ import {
 } from "./conformanceSolving"
 import { choiceCasesArePayloadFree } from "./derivedConformances"
 import { derivesWithImports } from "./derivedImports"
+import { getAllNamespacesInScope } from "./namespacesInScope"
 import { otherConformerNotes } from "./otherApplications"
 import { conformanceProvidersIn } from "./providedBodies"
 import {
@@ -51,7 +52,6 @@ import {
 	declaredChoiceGenerics,
 	describeProtocol,
 	foreignChoiceTypeOf,
-	getAllNamespacesInScope,
 	identityModulePath,
 	knownProtocol,
 	protocolNamed,

@@ -6,12 +6,9 @@ import { describeType, withArticle } from "../helpers/describe"
 import { argumentName, describeArguments } from "./argumentDispatch"
 import { joinedWithAnd } from "./invocationRefusals"
 import { type ArgumentTyper } from "./invocations"
+import { getAllNamespacesInScope } from "./namespacesInScope"
 import { compilesWithSpecifier } from "./protocolPicks"
-import {
-	describeProtocol,
-	getAllNamespacesInScope,
-	knownProtocol,
-} from "./resolvers"
+import { describeProtocol, knownProtocol } from "./resolvers"
 
 // One Namespace that answered a call, under the key its lookup filed it by.
 export type AnsweringCandidate = {

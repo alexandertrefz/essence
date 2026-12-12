@@ -302,3 +302,111 @@ export function typeDeclarationCount(): number {
 export function countTypeDeclaration(): void {
 	typeDeclarations += 1
 }
+
+// Each Scope's version. A memo about what a Scope sees keeps the versions of
+// its whole chain, and is dropped when one moves. See "Finding the Namespaces
+// for a receiver" in DEVELOPMENT.md.
+let scopeVersions = new WeakMap<enricher.Scope, number>()
+
+export type ScopeVersions = Array<{ scope: enricher.Scope; version: number }>
+
+// Every name a remembered Namespaces answer holds. Only binding a Namespace,
+// or a value under such a name, changes an answer. It is filled from the
+// answers, since a restored library declares nothing.
+let namespaceNames = new Set<string>()
+
+export function noteNamespaceName(name: string): void {
+	namespaceNames.add(name)
+}
+
+// Drops what this Scope and every Scope nested in it memoised about the
+// Namespaces they see and the witnesses those build.
+export function invalidateScopeMemos(scope: enricher.Scope): void {
+	scopeVersions.set(scope, (scopeVersions.get(scope) ?? 0) + 1)
+}
+
+// The version of every Scope on the chain, innermost first, which
+// `scopeVersionsAreCurrent` compares.
+export function scopeVersionSnapshot(scope: enricher.Scope): ScopeVersions {
+	let versions: ScopeVersions = []
+
+	for (
+		let current: enricher.Scope | null = scope;
+		current !== null;
+		current = current.parent
+	) {
+		versions.push({
+			scope: current,
+			version: scopeVersions.get(current) ?? 0,
+		})
+	}
+
+	return versions
+}
+
+export function scopeVersionsAreCurrent(
+	cached: { versions: ScopeVersions },
+	scope: enricher.Scope,
+): boolean {
+	let index = 0
+
+	for (
+		let current: enricher.Scope | null = scope;
+		current !== null;
+		current = current.parent
+	) {
+		let entry = cached.versions[index]
+
+		if (
+			entry === undefined ||
+			entry.scope !== current ||
+			entry.version !== (scopeVersions.get(current) ?? 0)
+		) {
+			return false
+		}
+
+		index++
+	}
+
+	return index === cached.versions.length
+}
+
+// Binds a value name. Every write to a Scope's values comes here, so a
+// binding that changes which Namespaces the Scope sees drops its memos.
+export function bindValue(
+	scope: enricher.Scope,
+	name: string,
+	type: common.Type,
+): void {
+	scope.members[name] = type
+
+	if (type.type === "Namespace" || namespaceNames.has(name)) {
+		invalidateScopeMemos(scope)
+	}
+}
+
+// Binds a Type name. Every write to a Scope's Types comes here, so it is
+// counted for the answers about refinements.
+export function bindType(
+	scope: enricher.Scope,
+	name: string,
+	type: common.Type,
+): void {
+	scope.types[name] = type
+	countTypeDeclaration()
+}
+
+// Binds a Protocol name, counted as a Type is.
+export function bindProtocol(
+	scope: enricher.Scope,
+	name: string,
+	protocol: common.ProtocolType,
+): void {
+	scope.protocols[name] = protocol
+	countTypeDeclaration()
+}
+
+export function unbindType(scope: enricher.Scope, name: string): void {
+	delete scope.types[name]
+	countTypeDeclaration()
+}
