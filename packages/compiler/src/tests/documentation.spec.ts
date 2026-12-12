@@ -3,7 +3,7 @@ import { describe, expect, it } from "bun:test"
 import {
 	type DocumentedParameter,
 	documentationParameterProblems,
-} from "../enricher/resolvers"
+} from "../enricher/parameterDocumentation"
 import { parseDocumentation } from "../parser/documentation"
 
 const position = {

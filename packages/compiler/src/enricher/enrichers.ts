@@ -121,6 +121,7 @@ import {
 } from "./invocations"
 import { valueOf } from "./namespaceValues"
 import { noteOuterRead, refuseShadowingAfterRead } from "./outerReads"
+import { reportDocumentationParameters } from "./parameterDocumentation"
 import {
 	bindsLastStep,
 	refuseBareNames,
@@ -156,12 +157,10 @@ import {
 	type MemberAccessContext,
 	type MethodGenericSplit,
 	methodGenericSplits,
-	type NameContext,
 	namespaceNamedByType,
 	namespacesDeclaringMethod,
 	protocolMethodBody,
 	recordValueTypeOf,
-	reportDocumentationParameters,
 	reportProvidedBodyReaches,
 	reportReservedTypeName,
 	resolveChoiceDeclarationStatementType,
@@ -207,6 +206,7 @@ import {
 	stepOffValueAdvice,
 } from "./typeParameterSteps"
 import { markDeclaredValue, reportUndecidedBareCase } from "./undecidedCases"
+import { type NameContext } from "./unknownNames"
 
 // Hoisting resolves each order-independent declaration's Type up front, keyed
 // by its Node, and the in-order enrichment reuses it. A Node absent from the

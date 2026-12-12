@@ -94,6 +94,7 @@ import {
 } from "./invocationRefusals"
 import { namespaceCallHelps } from "./namespaceValues"
 import { selectOverload } from "./overloadSelection"
+import { resolvedDocumentation } from "./parameterDocumentation"
 import {
 	CandidateProbes,
 	commitRecording,
@@ -129,7 +130,6 @@ import {
 	namespacesDeclaringMethod,
 	namespacesTargeting,
 	partitionInstanceMethodNamespaces,
-	resolvedDocumentation,
 	resolveFunctionSignatureType,
 	resolveGenericDeclarations,
 	resolveMethodLookupNamespacesForReceiverType,

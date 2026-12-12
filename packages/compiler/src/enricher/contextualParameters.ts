@@ -27,13 +27,12 @@ import {
 } from "../helpers/types"
 import { findParserChild, type ParserNode } from "../visitor/index"
 import type { ArgumentTyper } from "./invocations"
-import { insideRefusedCall, underRefusedCall } from "./refusedCalls"
 import {
 	parameterDocumentation,
 	reportDocumentationParameters,
-	resolveDeclaredType,
-	scopeWithGenerics,
-} from "./resolvers"
+} from "./parameterDocumentation"
+import { insideRefusedCall, underRefusedCall } from "./refusedCalls"
+import { resolveDeclaredType, scopeWithGenerics } from "./resolvers"
 import { inferReturnTypeFromBody } from "./returnInference"
 import { firstRead } from "./waitingReads"
 

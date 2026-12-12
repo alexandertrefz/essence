@@ -24,7 +24,9 @@ enricher imports the resolver, never the other way round.
 Conformance sits on the resolver's side, beside `resolvers.ts`. `conformanceSolving.ts` answers whether a Type
 conforms to a Protocol and with which witness, `conformanceChecks.ts` checks the conformances a Namespace declares
 and words their refusals, and `derivedConformances.ts` builds the Equatable, Printable and Enumerable Namespaces a
-Choice or Record derives.
+Choice or Record derives. Two more modules there word what a written name or comment gets wrong:
+`unknownNames.ts` explains an undeclared name that looks like another language's word or a bare Case, and
+`parameterDocumentation.ts` checks the `@param` lines of a documentation comment.
 
 ## Case construction
 

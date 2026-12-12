@@ -9,7 +9,7 @@ import {
 	matchArguments,
 	matchesType,
 } from "../helpers/types"
-import type { NameContext } from "./resolvers"
+import type { NameContext } from "./unknownNames"
 
 // A name read as a value. A declaration's own name and an assignment's target
 // are resolved without this. A refused Namespace is an Error to every reader,

@@ -613,7 +613,7 @@ nothing, so a line there can name a Parameter of any entry.
 internal name a body reads a labelled Parameter under is not a second spelling
 for it, and a Parameter no line reached is `undocumented-parameter`. That is
 `documentationStrictness = "strict"`
-(`packages/compiler/src/enricher/resolvers.ts`), which is what every Program is
+(`packages/compiler/src/enricher/parameterDocumentation.ts`), which is what every Program is
 held to. The `"lenient"` half of the rule — the internal name, and a run that
 stops before the last Parameter — survives only as the alternative
 `documentationParameterProblems` can be asked for, and only
