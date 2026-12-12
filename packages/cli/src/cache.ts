@@ -6,10 +6,11 @@ import {
 	compilerFingerprint,
 	isCacheDisabled,
 	writeAtomic,
+	toolchainKey,
 } from "@essence-lang/compiler/cache"
 import { modeKey } from "@essence-lang/compiler/compileMode"
 import { BRIDGE_KEY } from "@essence-lang/compiler/embed/bridge"
-import { hashGraph, toolchainKey } from "@essence-lang/compiler/embed/hash"
+import { hashGraph } from "@essence-lang/compiler/embed/hash"
 import { defaultOptimiserOptions } from "@essence-lang/compiler/optimiser"
 import {
 	BUNDLE_TARGET,

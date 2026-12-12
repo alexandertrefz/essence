@@ -1,11 +1,6 @@
 import { createHash, type Hash } from "node:crypto"
-import { readdirSync, readFileSync } from "node:fs"
-import * as path from "node:path"
 
-import { RUNTIME_DIRECTORY } from "@essence-lang/runtime"
-import { readStdlibFiles } from "@essence-lang/standard-library"
-
-import manifest from "../../package.json" with { type: "json" }
+import { toolchainKey } from "../cache/index"
 import { type OptimiserOptions, optimiserOptionsKey } from "../optimiser/index"
 
 type BundleHashParts = {
@@ -40,62 +35,6 @@ export function hashGraph(parts: BundleHashParts): string {
 	}
 
 	return hash.digest("hex")
-}
-
-// What compiled a bundle: the compiler's version, the standard library and the
-// runtime, read once per process. See "Bundle hashes" in DEVELOPMENT.md.
-let toolchain: string | null = null
-
-export function toolchainKey(): string {
-	toolchain ??= digestToolchain()
-
-	return toolchain
-}
-
-function digestToolchain(): string {
-	let hash = createHash("sha256")
-
-	mix(hash, compilerVersion())
-
-	// By base name, so one standard library installed under two prefixes hashes
-	// alike.
-	for (let { filePath, sourceText } of readStdlibFiles()) {
-		mix(hash, path.basename(filePath))
-		mix(hash, sourceText)
-	}
-
-	for (let filePath of runtimeSources()) {
-		mix(hash, path.relative(RUNTIME_DIRECTORY, filePath))
-		mix(hash, readFileSync(filePath, "utf8"))
-	}
-
-	return hash.digest("hex")
-}
-
-// Imported rather than read off disk, so a bundle that inlines the compiler
-// carries the version, and never reads a `package.json` that sits above it.
-function compilerVersion(): string {
-	return manifest.version
-}
-
-// Everything the Bundler could inline: the runtime's TypeScript and the
-// tsconfig it is transpiled under. Sorted, so directory order does not matter.
-function runtimeSources(): Array<string> {
-	let found: Array<string> = []
-
-	for (let entry of readdirSync(RUNTIME_DIRECTORY, {
-		recursive: true,
-		withFileTypes: true,
-	})) {
-		if (
-			entry.isFile() &&
-			(entry.name.endsWith(".ts") || entry.name === "tsconfig.json")
-		) {
-			found.push(path.join(entry.parentPath, entry.name))
-		}
-	}
-
-	return found.sort()
 }
 
 // Length-prefixed, so no two sequences of parts spell the same bytes.

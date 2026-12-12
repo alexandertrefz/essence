@@ -68,7 +68,7 @@ export {
 	type OverloadDescriptor,
 } from "./describe"
 // Exported for a host that keeps its own bundles somewhere shared.
-export { toolchainKey } from "./hash"
+export { toolchainKey } from "../cache/index"
 
 // How a host compiles Essence: the CLI's stages without the command line,
 // writing nothing. Diagnostics are returned, never thrown. The compile mode

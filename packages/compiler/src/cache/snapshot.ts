@@ -3,7 +3,7 @@ import { readdirSync, readFileSync, rmSync, statSync } from "node:fs"
 import * as path from "node:path"
 import * as v8 from "node:v8"
 
-import { toolchainKey } from "../embed/hash"
+import { toolchainKey } from "./index"
 import {
 	cacheDirectory,
 	compilerFingerprint,

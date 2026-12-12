@@ -14,8 +14,13 @@ import * as os from "node:os"
 import * as path from "node:path"
 import { fileURLToPath } from "node:url"
 
+import { RUNTIME_DIRECTORY } from "@essence-lang/runtime"
+import { readStdlibFiles } from "@essence-lang/standard-library"
+
+import manifest from "../../package.json" with { type: "json" }
+
 // What every on-disk cache of the toolchain shares: where it lives, the atomic
-// write, and the compiler's fingerprint. See "Developing the caches" in
+// write, the toolchain key and the compiler's fingerprint. See "Developing the caches" in
 // DEVELOPMENT.md.
 
 // The area names both the leaf directory and the variable that moves it, so
@@ -135,6 +140,62 @@ async function exists(file: string): Promise<boolean> {
 	} catch {
 		return false
 	}
+}
+
+// What compiled a bundle: the compiler's version, the standard library and the
+// runtime, read once per process. See "The compiler fingerprint" in DEVELOPMENT.md.
+let toolchain: string | null = null
+
+export function toolchainKey(): string {
+	toolchain ??= digestToolchain()
+
+	return toolchain
+}
+
+function digestToolchain(): string {
+	let hash = createHash("sha256")
+
+	mix(hash, compilerVersion())
+
+	// By base name, so one standard library installed under two prefixes hashes
+	// alike.
+	for (let { filePath, sourceText } of readStdlibFiles()) {
+		mix(hash, path.basename(filePath))
+		mix(hash, sourceText)
+	}
+
+	for (let filePath of runtimeSources()) {
+		mix(hash, path.relative(RUNTIME_DIRECTORY, filePath))
+		mix(hash, readFileSync(filePath, "utf8"))
+	}
+
+	return hash.digest("hex")
+}
+
+// Imported rather than read off disk, so a bundle that inlines the compiler
+// carries the version, and never reads a `package.json` that sits above it.
+function compilerVersion(): string {
+	return manifest.version
+}
+
+// Everything the Bundler could inline: the runtime's TypeScript and the
+// tsconfig it is transpiled under. Sorted, so directory order does not matter.
+function runtimeSources(): Array<string> {
+	let found: Array<string> = []
+
+	for (let entry of readdirSync(RUNTIME_DIRECTORY, {
+		recursive: true,
+		withFileTypes: true,
+	})) {
+		if (
+			entry.isFile() &&
+			(entry.name.endsWith(".ts") || entry.name === "tsconfig.json")
+		) {
+			found.push(path.join(entry.parentPath, entry.name))
+		}
+	}
+
+	return found.sort()
 }
 
 // The compiler's own code by content, which `toolchainKey` leaves out. Read

@@ -189,7 +189,7 @@ Diagnostics and helpers:
   collects.
 - `protocolSpeller` in `printType.ts`: how a printed Type names a Protocol. `withProtocolSpellings` sets it
   for one language server request.
-- `fingerprint` in `cache/index.ts` and `toolchain` in `embed/hash.ts`: computed once per process.
+- `fingerprint` and `toolchain` in `cache/index.ts`: computed once per process.
 - `graphemeSegmenter` in `helpers/predicateEval.ts`: created on first use.
 
 Enricher, including `helpers/types.ts`:

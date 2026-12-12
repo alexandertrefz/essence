@@ -46,7 +46,7 @@ is no error, since the writer that won the race wrote the same bytes.
 
 ## The compiler fingerprint
 
-`toolchainKey` in `embed/hash.ts` names the compiler's version, the standard library's sources and the
+`toolchainKey` in `cache/index.ts` names the compiler's version, the standard library's sources and the
 runtime's sources. It leaves out the compiler's own code, which is right for a host's cache: only someone
 editing the compiler would see a stale entry. The snapshots and the CLI's bundles add `compilerFingerprint`,
 because the compiler's code shapes them. An edit to the enricher changes the enriched standard library with no
