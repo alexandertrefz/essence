@@ -421,6 +421,21 @@ describe("Code Generation", () => {
 			).toEqual(['"first"', '"second"'])
 		})
 
+		it("runs a name that starts with '_' apart from the compiler's own", async () => {
+			// The compiler binds `_new` and `_self` itself. See "Escaped names"
+			// in packages/compiler/src/rewriter/DEVELOPMENT.md.
+			expect(
+				await run(`
+					implementation {
+						constant _new = "kept"
+						constant _self = 1_024
+						Terminal.inspect(_new)
+						Terminal.inspect(_self)
+					}
+				`),
+			).toEqual(['"kept"', "1024"])
+		})
+
 		it("leaves a call where it stands", () => {
 			// A call cannot be taken away, so it stays as written.
 			let generated = generate(`

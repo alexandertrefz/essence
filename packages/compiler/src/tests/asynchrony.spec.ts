@@ -608,7 +608,7 @@ ${deferredThree}
 			expect(
 				codesOf(`implementation {
 	function build() -> Integer {
-		constant inner = () -> Future<Integer> {
+		constant _inner = () -> Future<Integer> {
 			<- complete Async.deferred(() { <- 1 })
 		}
 

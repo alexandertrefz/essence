@@ -46,6 +46,7 @@ import {
 } from "./moduleSources"
 import {
 	compilerOwnedNames,
+	entryNames,
 	escapeName,
 	isJavaScriptIdentifierName,
 	mangleName,
@@ -549,12 +550,7 @@ function moduleImports(
 		mention(specifier)
 
 		if (entry.runtime) {
-			named
-				.get(specifier)!
-				.push([
-					escapeName(entry.name),
-					escapeName(entry.alias ?? entry.name),
-				])
+			named.get(specifier)!.push(entryNames(entry))
 		}
 	}
 
@@ -587,10 +583,7 @@ function moduleExports(
 			continue
 		}
 
-		let names: [string, string] = [
-			escapeName(entry.name),
-			escapeName(entry.alias ?? entry.name),
-		]
+		let names = entryNames(entry)
 		let specifier = specifierOf(entry.modulePath, spellings)
 
 		if (specifier === null) {

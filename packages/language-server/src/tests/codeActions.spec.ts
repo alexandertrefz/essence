@@ -4495,7 +4495,7 @@ describe("Code Actions", () => {
 			"\t\tsize() -> Integer",
 			"\t}",
 			"",
-			"\tfunction total<Item is Sized>(_ items: List<Item>) -> Integer {",
+			"\tfunction total<Item is Sized>(_: List<Item>) -> Integer {",
 			"\t\t<- 0",
 			"\t}",
 			"",
@@ -10441,7 +10441,7 @@ describe("Write it as a table test", () => {
 		let lines = [
 			"implementation {",
 			"\tfunction held(_ n: Integer) -> Optional<Integer> {",
-			"\t\t<- #Empty",
+			"\t\t<- [n]::item(at n)",
 			"\t}",
 			"}",
 			"",
@@ -10978,7 +10978,7 @@ describe("Quick Fixes for asynchrony", () => {
 			let lines = [
 				"implementation {",
 				"\tfunction doubled(_ value: Integer) -> Future<Integer> {",
-				"\t\tconstant ignored = complete Async.deferred(() { <- 1 })",
+				"\t\tconstant _ignored = complete Async.deferred(() { <- 1 })",
 				"",
 				"\t\t<- Async.deferred(() { <- value })",
 				"\t}",

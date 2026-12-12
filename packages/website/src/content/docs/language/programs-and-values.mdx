@@ -95,6 +95,8 @@ Error: Expected '=' but found '_'.
 
 </div>
 
+A `_` may start a name, though, as in `_draft`, and there it says the name is unused on purpose. A name the program declares and never reads is [`unused-name`](/docs/reference/diagnostics#unused-name), "'draft' is never used". Remove it, or rename it `_draft` where it stays on purpose.
+
 Fifteen words are reserved and cannot be names: `if`, `else`, `type`, `variable`, `constant`, `function`, `implementation`, `overload`, `match`, `define`, `namespace`, `protocol`, `for`, and the literals `true` and `false`. Words that mean something only in one position, such as `case`, `with`, `as` and `test`, can still be used as names. The [Syntax glossary](/docs/reference/syntax-glossary) lists both sets.
 
 ## Printing a value

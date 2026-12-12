@@ -1524,12 +1524,18 @@ tests {
 				"constant rate = 3",
 				"constant doubled = rate::multiply(with 2) §?\n\t\texpect doubled::is(6)",
 			),
-			asked("constant rate = 3::multiply(with 2) §", "expect true"),
+			asked(
+				"constant rate = 3::multiply(with 2) §",
+				"expect rate::is(6)",
+			),
 		]
 
 		expect(
 			analysedDiagnosticsFor(
-				asked("constant rate = 3::multiply(with 2) §?", "expect true"),
+				asked(
+					"constant rate = 3::multiply(with 2) §?",
+					"expect rate::is(6)",
+				),
 				{ tests: true },
 			).map((diagnostic) => diagnostic.helps),
 		).toEqual([

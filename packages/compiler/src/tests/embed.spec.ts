@@ -453,7 +453,7 @@ export {
 		await withProject(
 			{
 				"ThroughOptional.es": `implementation {
-	function found(_ value: Optional<Dictionary<String, Integer>>) -> Integer {
+	function found(_: Optional<Dictionary<String, Integer>>) -> Integer {
 		<- 1
 	}
 }
@@ -463,7 +463,7 @@ export {
 }
 `,
 				"ThroughRecord.es": `implementation {
-	function found(_ value: { sizes: Dictionary<String, Integer> }) -> Integer {
+	function found(_: { sizes: Dictionary<String, Integer> }) -> Integer {
 		<- 1
 	}
 }
@@ -478,7 +478,7 @@ export {
 		Empty,
 	}
 
-	function found(_ value: Holder) -> Integer {
+	function found(_: Holder) -> Integer {
 		<- 1
 	}
 }
@@ -490,7 +490,7 @@ export {
 				"ThroughUnion.es": `implementation {
 	type Either = Dictionary<String, Integer> | String
 
-	function found(_ value: Either) -> Integer {
+	function found(_: Either) -> Integer {
 		<- 1
 	}
 }

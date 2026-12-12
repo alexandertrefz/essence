@@ -1526,7 +1526,7 @@ describe("Dispatch and Resolution", () => {
 						}
 					}
 
-					function generic<Item is Defaultable>(_ item: Item) -> Item {
+					function generic<Item is Defaultable>(_: Item) -> Item {
 						<- Box<Item>#Empty::fallback()
 					}
 

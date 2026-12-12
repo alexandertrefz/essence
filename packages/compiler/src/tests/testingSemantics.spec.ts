@@ -110,6 +110,8 @@ describe("Tests Section Semantics", () => {
 				codesOf(
 					`implementation {
 						constant table = [1]
+
+						Terminal.inspect(table)
 					}
 
 					tests {

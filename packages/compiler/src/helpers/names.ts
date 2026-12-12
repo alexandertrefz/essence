@@ -63,3 +63,12 @@ export function parameterInternalName(
 		? parameter.internalName
 		: null
 }
+
+// A name a Program wrote with a leading `_`, which says it is unused on
+// purpose, kept apart from the compiler's own `_self` and `_new`. No Essence
+// name starts `$_`, since a `_` ends a word. Applied where a written name
+// enters the simplified tree. See "Escaped names" in
+// packages/compiler/src/rewriter/DEVELOPMENT.md.
+export function writtenName(name: string): string {
+	return name.length > 1 && name.startsWith("_") ? `$${name}` : name
+}

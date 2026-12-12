@@ -1,7 +1,8 @@
+import { runtimeNamespaceNames } from "@essence-lang/runtime"
 // How emitted code spells an Essence name. It imports nothing from the
 // pipeline, so a host such as the debug adapter loads it without the Rewriter.
 
-import { runtimeNamespaceNames } from "@essence-lang/runtime"
+import { writtenName } from "../helpers/names"
 
 // The key a set of standard library members holds one member under.
 export function stdlibMemberKey(
@@ -136,4 +137,16 @@ export function escapeName(name: string): string {
 	}
 
 	return reservedJavaScriptWords.has(name) ? `_${name}` : name
+}
+
+// An import or export entry's name and the name it binds or publishes, as
+// emitted code spells them.
+export function entryNames(entry: {
+	name: string
+	alias: string | null
+}): [string, string] {
+	return [
+		escapeName(writtenName(entry.name)),
+		escapeName(writtenName(entry.alias ?? entry.name)),
+	]
 }

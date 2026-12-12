@@ -137,6 +137,17 @@ and the Help rewrites the whole span as one escape. A braced high surrogate foll
 same way. The unbraced form of a low half takes exactly four digits; the braced form takes one to six and its
 closing brace.
 
+## A leading underscore
+
+`_` is a Symbol: it stands for a missing label, a skipped Parameter and the catch-all arm, and it groups digits.
+`startsUnderscoreName` lets it open a name too, as in `_unused`, which says the name is unused on purpose. It does
+so only where three things hold: the `_` opens a word, a character that can continue a name follows it, and that
+character is no digit. `my_value` keeps its `_` in the middle and stays refused.
+`1_024` is a digit group, and `_ value` and `(_: Integer)` keep their Symbol.
+
+A name written with a leading `_` must stay apart from the compiler's own `_self` and `_new`, so `writtenName`
+renames it on its way into the simplified tree. See "Escaped names" in the rewriter's DEVELOPMENT.md.
+
 ## Number Literals
 
 A Number Literal is digits and nothing else. Essence has no hexadecimal, binary or exponent form, so `0xFF`, `0b101`

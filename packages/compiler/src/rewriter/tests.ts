@@ -4,6 +4,7 @@
 import type { common } from "@essence-lang/interfaces"
 import type * as estree from "estree"
 
+import { writtenName } from "../helpers/names"
 import { escapeName } from "./names"
 import { hoistedCoverageCounter } from "./providedMethods"
 import {
@@ -215,7 +216,9 @@ function rewriteTestsNodes(
 								expression: false,
 								params: node.parameters.map((parameter) => ({
 									type: "Identifier",
-									name: escapeName(parameter.name),
+									name: escapeName(
+										writtenName(parameter.name),
+									),
 								})),
 								body: rewriteBlockStatement(node.body),
 							},
@@ -405,7 +408,9 @@ function generatorClosure(
 	return {
 		type: "ArrowFunctionExpression",
 		expression: true,
-		params: [{ type: "Identifier", name: escapeName(binding) }],
+		params: [
+			{ type: "Identifier", name: escapeName(writtenName(binding)) },
+		],
 		body: rewriteExpression(value),
 	}
 }
@@ -419,7 +424,9 @@ function rowClosure(
 	return {
 		type: "ArrowFunctionExpression",
 		expression: false,
-		params: [{ type: "Identifier", name: escapeName(binding) }],
+		params: [
+			{ type: "Identifier", name: escapeName(writtenName(binding)) },
+		],
 		body: { type: "BlockStatement", body },
 	}
 }

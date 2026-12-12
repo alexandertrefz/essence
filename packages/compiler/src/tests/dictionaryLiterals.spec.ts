@@ -859,7 +859,7 @@ describe("Dictionary literals", () => {
 					block(
 						ages,
 						'\tif ages::hasKey("alex") {',
-						'\t\tconstant age = ages::value(at "alex", defaultingTo 0)',
+						'\t\tconstant _age = ages::value(at "alex", defaultingTo 0)',
 						"\t}",
 					),
 				),
@@ -888,7 +888,7 @@ describe("Dictionary literals", () => {
 						ages,
 						'\tconstant who = "alex"',
 						"\tif ages::hasKey(who) {",
-						"\t\tconstant age = ages::value(at who, defaultingTo 0)",
+						"\t\tconstant _age = ages::value(at who, defaultingTo 0)",
 						"\t}",
 					),
 				),
@@ -902,7 +902,7 @@ describe("Dictionary literals", () => {
 						ages,
 						'\tconstant person = { name = "alex" }',
 						"\tif ages::hasKey(person.name) {",
-						"\t\tconstant age = ages::value(at person.name, defaultingTo 0)",
+						"\t\tconstant _age = ages::value(at person.name, defaultingTo 0)",
 						"\t}",
 					),
 				),
@@ -916,7 +916,7 @@ describe("Dictionary literals", () => {
 					block(
 						ages,
 						'\tif ages::hasKey("alex") {',
-						'\t\tconstant age = ages::value(at "alex", defaultingTo 0)',
+						'\t\tconstant _age = ages::value(at "alex", defaultingTo 0)',
 						"\t} else {",
 						'\t\tTerminal.print("nobody")',
 						"\t}",
@@ -930,7 +930,7 @@ describe("Dictionary literals", () => {
 				block(
 					ages,
 					'\tif ages::hasKey("alex") {',
-					'\t\tconstant age = ages::value(at "alex", defaultingTo 0)',
+					'\t\tconstant _age = ages::value(at "alex", defaultingTo 0)',
 					"\t}",
 				),
 			)
@@ -981,7 +981,7 @@ describe("Dictionary literals", () => {
 						ages,
 						'\tconstant scores = ["alex" = 1]',
 						'\tif ages::hasKey("alex") {',
-						'\t\tconstant score = scores::value(at "alex", defaultingTo 0)',
+						'\t\tconstant _score = scores::value(at "alex", defaultingTo 0)',
 						"\t}",
 					),
 				),
@@ -994,7 +994,7 @@ describe("Dictionary literals", () => {
 					block(
 						ages,
 						'\tif ages::hasKey("alex") {',
-						'\t\tconstant age = ages::value(at "sam", defaultingTo 0)',
+						'\t\tconstant _age = ages::value(at "sam", defaultingTo 0)',
 						"\t}",
 					),
 				),
@@ -1009,7 +1009,7 @@ describe("Dictionary literals", () => {
 					block(
 						ages,
 						'\tif ages::hasKey("alex")::negate() {',
-						'\t\tconstant age = ages::value(at "alex", defaultingTo 0)',
+						'\t\tconstant _age = ages::value(at "alex", defaultingTo 0)',
 						"\t}",
 					),
 				),
@@ -1022,7 +1022,7 @@ describe("Dictionary literals", () => {
 					block(
 						ages,
 						'\tif ages::hasKey("alex")::and(ages::hasKey("sam")) {',
-						'\t\tconstant age = ages::value(at "alex", defaultingTo 0)',
+						'\t\tconstant _age = ages::value(at "alex", defaultingTo 0)',
 						"\t}",
 					),
 				),
@@ -1035,9 +1035,9 @@ describe("Dictionary literals", () => {
 				codesFor(
 					block(
 						ages,
-						'\tconstant keyOf = (_ index: Integer) -> String { <- "alex" }',
+						'\tconstant keyOf = (_: Integer) -> String { <- "alex" }',
 						"\tif ages::hasKey(keyOf(1)) {",
-						"\t\tconstant age = ages::value(at keyOf(1), defaultingTo 0)",
+						"\t\tconstant _age = ages::value(at keyOf(1), defaultingTo 0)",
 						"\t}",
 					),
 				),
@@ -1052,7 +1052,7 @@ describe("Dictionary literals", () => {
 					block(
 						ages,
 						'\tif [ages with "kim" = 7]::hasKey("alex") {',
-						'\t\tconstant age = [ages with "kim" = 7]::value(at "alex", defaultingTo 0)',
+						'\t\tconstant _age = [ages with "kim" = 7]::value(at "alex", defaultingTo 0)',
 						"\t}",
 					),
 				),
@@ -1068,7 +1068,7 @@ describe("Dictionary literals", () => {
 						ages,
 						'\tif ages::hasKey("alex") {',
 						'\t\tTerminal.print("found")',
-						'\t\tconstant age = ages::value(at "alex", defaultingTo 0)',
+						'\t\tconstant _age = ages::value(at "alex", defaultingTo 0)',
 						"\t}",
 					),
 				),

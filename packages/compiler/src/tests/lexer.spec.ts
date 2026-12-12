@@ -1393,6 +1393,38 @@ describe("Lexer", () => {
 			expect(stripPosition(lexer.next())).toEqual(output)
 		})
 
+		it("starts a name with a '_' that opens a word before a letter", () => {
+			let lexer = new Lexer()
+			let tokens = (input: string) => {
+				lexer.reset(input)
+
+				let read: Array<SimpleToken> = []
+
+				for (let token = lexer.next(); token; token = lexer.next()) {
+					read.push({ value: token.value, type: token.type })
+				}
+
+				return read
+			}
+
+			expect(tokens("_unused")).toEqual([
+				{ value: "_unused", type: TokenType.Identifier },
+			])
+			expect(tokens("(_: x")).toEqual([
+				{ value: "(", type: TokenType.SymbolLeftParen },
+				{ value: "_", type: TokenType.SymbolUnderscore },
+				{ value: ":", type: TokenType.SymbolColon },
+				{ value: "x", type: TokenType.Identifier },
+			])
+			// A `_` in the middle of a name stays the Symbol, so `my_value`
+			// is still refused.
+			expect(tokens("my_value")).toEqual([
+				{ value: "my", type: TokenType.Identifier },
+				{ value: "_", type: TokenType.SymbolUnderscore },
+				{ value: "value", type: TokenType.Identifier },
+			])
+		})
+
 		it("should lex ~", () => {
 			let lexer = new Lexer()
 			let input: string

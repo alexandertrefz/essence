@@ -6,7 +6,11 @@ import {
 	recordDefaultNesting,
 } from "../helpers/defaults"
 import { eraseRefinements } from "../helpers/eraseRefinements"
-import { conformanceParameterName, overloadName } from "../helpers/names"
+import {
+	conformanceParameterName,
+	overloadName,
+	writtenName,
+} from "../helpers/names"
 import {
 	parameterBase,
 	writtenOutParameterPatterns,
@@ -921,7 +925,7 @@ function simplifyIdentifier(
 ): common.typedSimple.IdentifierNode {
 	return {
 		nodeType: "Identifier",
-		name: node.content,
+		name: writtenName(node.content),
 		type: node.type,
 		position: node.position,
 	}

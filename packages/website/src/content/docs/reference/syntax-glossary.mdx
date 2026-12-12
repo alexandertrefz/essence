@@ -383,7 +383,7 @@ Taught on [Programs and values](/docs/language/programs-and-values) and [Numbers
 
 | What it is | Where it is legal | What it is not |
 | --- | --- | --- |
-| Four things. A parameter without a label, `_ value: Integer`. A digit group, `1_000`. A parameter the body ignores, which binds no name: `(_) { <- 0 }`, `(_: Integer) -> Integer { <- 0 }`, or after a label, `on _: Integer`. The arm for every value left, `case _`. | In those four places. | Part of a name: `constant snake_case = 1` is a syntax error. So are `1__0` and a trailing `1_`. A value: a body that reads `_` is a syntax error. |
+| Five things. A parameter without a label, `_ value: Integer`. A digit group, `1_000`. A parameter the body ignores, which binds no name: `(_) { <- 0 }`, `(_: Integer) -> Integer { <- 0 }`, or after a label, `on _: Integer`. The arm for every value left, `case _`. The start of a name that is unused on purpose, `_draft`, which [`unused-name`](/docs/reference/diagnostics#unused-name) leaves alone. | In those five places. | The middle of a name: `constant snake_case = 1` is a syntax error. So are `1__0` and a trailing `1_`. A value: a body that reads `_` is a syntax error. |
 
 </div>
 
@@ -399,6 +399,9 @@ implementation {
 
 	§ a parameter the body ignores
 	constant zero = (_: Integer) -> Integer { <- 0 }
+
+	§ a name that is unused on purpose
+	constant _draft = "kept for later"
 
 	§ the arm for everything else
 	constant kind = match amount -> String {

@@ -10,7 +10,7 @@ implementation {
 		_ name: String,
 		after delay: Integer,
 	) -> Future<String> {
-		constant waited = complete Async.sleep(milliseconds delay)
+		complete Async.sleep(milliseconds delay)
 
 		Terminal.print("{name} finished")
 

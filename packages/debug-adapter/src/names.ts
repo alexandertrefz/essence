@@ -3,7 +3,8 @@
 // reading it back is exact.
 //
 // - `$user_` mangling keeps `[A-Za-z0-9$]` and writes any other character as
-//   `_<hex>_`. No Essence identifier holds a `_`, which lexes as a Symbol.
+//   `_<hex>_`. No Essence identifier holds a `_` past its first character.
+// - A name written with a leading `_` is emitted with a `$` in front, `$_x`.
 // - A reserved word is prefixed with `_`, and an overload ends `__overload$N`.
 // - A standard library Method is `$es_<Namespace>_<member>`.
 // - A Protocol's provided Method is `$es_<Protocol>__<member>` or
@@ -57,6 +58,10 @@ export function demangleName(name: string): string {
 		return demangleUserName(base)
 	}
 
+	if (base.startsWith("$_") && base.length > 2) {
+		return base.slice(1)
+	}
+
 	// A `_new` in a frame is the user's `new`, while `_self` is the compiler's
 	// receiver.
 	if (base.startsWith("_") && reservedJavaScriptWords.has(base.slice(1))) {
@@ -66,10 +71,11 @@ export function demangleName(name: string): string {
 	return base
 }
 
-// Whether the Lexer reads `text` as one word, such as `ok?`, `new` or
-// `with`: no whitespace, Symbol or sigil in it, and no leading digit.
+// Whether the Lexer reads `text` as one word, such as `ok?`, `new`, `with`
+// or `_unused`. It holds no whitespace, Symbol or sigil but a leading `_`,
+// and starts with no digit.
 const singleWord =
-	/^[^0-9 \t\r\n\uFEFF"§(){}[\]<>|/@,.:=\-~_#][^ \t\r\n\uFEFF"§(){}[\]<>|/@,.:=\-~_#]*$/
+	/^_?[^0-9 \t\r\n\uFEFF"§(){}[\]<>|/@,.:=\-~_#][^ \t\r\n\uFEFF"§(){}[\]<>|/@,.:=\-~_#]*$/
 
 export function isSingleWord(text: string): boolean {
 	return singleWord.test(text)

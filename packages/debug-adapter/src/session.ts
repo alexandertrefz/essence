@@ -4,6 +4,7 @@ import { tmpdir } from "node:os"
 import * as path from "node:path"
 import { pathToFileURL } from "node:url"
 
+import { writtenName } from "@essence-lang/compiler/helpers"
 import { escapeName } from "@essence-lang/compiler/rewriter/names"
 import {
 	DebugSession,
@@ -987,7 +988,7 @@ export class EssenceDebugSession extends DebugSession {
 		// is tried first under the spelling the bundle gives an author's name,
 		// such as `ok?`, `new` or `Object`, and then as JavaScript.
 		let escaped = isSingleWord(args.expression)
-			? escapeName(args.expression)
+			? escapeName(writtenName(args.expression))
 			: args.expression
 		let result = await evaluate(escaped)
 

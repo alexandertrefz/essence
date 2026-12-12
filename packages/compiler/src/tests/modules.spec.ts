@@ -7042,7 +7042,7 @@ implementation {
 implementation {
 	type Sized = { count: Integer }
 
-	function measureTwice <Item is ${bound}>(_ item: Item) -> Integer {
+	function measureTwice <Item is ${bound}>(_: Item) -> Integer {
 		<- 2
 	}
 }
@@ -9453,7 +9453,7 @@ implementation {
 		<- item::twice()
 	}
 
-	function local<Item is Made>(_ item: Item) -> String {
+	function local<Item is Made>(_: Item) -> String {
 		<- Item.constructor()
 	}
 
@@ -13657,7 +13657,7 @@ export {
 }
 
 implementation {
-	function countOf<T is Enumerable>(_ example: T) -> Integer {
+	function countOf<T is Enumerable>(_: T) -> Integer {
 		<- T.cases()::length()
 	}
 ${body}
@@ -13713,7 +13713,7 @@ export {
 }
 
 implementation {
-	function countOf<T is Enumerable>(_ example: T) -> Integer {
+	function countOf<T is Enumerable>(_: T) -> Integer {
 		<- T.cases()::length()
 	}
 ${body}
@@ -14180,7 +14180,7 @@ ${body}
 			await withBuiltProject(
 				importing(
 					"Boxes\n\t\tCrate\n\t\tInts",
-					`	function take(_ box: Crate<Integer>) -> String {
+					`	function take(_: Crate<Integer>) -> String {
 		<- "took"
 	}
 

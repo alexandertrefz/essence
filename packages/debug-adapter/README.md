@@ -24,7 +24,8 @@ the host injects: `essence dap` hands in the CLI's in-process pipeline, and
 the standalone `esdap` falls back to spawning `essence build`. From the
 compiler it imports only naming rules: `isSynthesizedName`, to tell the
 bindings the compiler made from the ones the author wrote,
-`withoutOverloadSuffix`, to drop an Overload's mangled suffix, and the rewriter's
+`withoutOverloadSuffix`, to drop an Overload's mangled suffix, `writtenName`,
+to spell a name written with a leading `_` as the bundle does, and the rewriter's
 `mangledNamePrefix`, `reservedJavaScriptWords` and `escapeName`, to read an
 emitted name back as the author spelled it and to spell a name typed into the
 debug console the way the bundle does. Debugging requires Node: the

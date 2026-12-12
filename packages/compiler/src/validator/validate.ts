@@ -2,6 +2,7 @@ import type { common, enricher, parser } from "@essence-lang/interfaces"
 
 import {
 	collectDiagnostics,
+	containsErrors,
 	primary,
 	reportError,
 	reportInformation,
@@ -89,6 +90,7 @@ import {
 } from "./runtimeOverlap"
 import { reportUnassertedTests } from "./unassertedTests"
 import { reportUntypedReads } from "./untypedReads"
+import { reportUnusedNames } from "./unusedNames"
 
 type CurrentFunctionContext = common.typed.FunctionDefinitionNode | null
 
@@ -130,6 +132,9 @@ export type ValidateOptions = {
 	recovery?: parser.Recovery
 	// Whether the parser or the enricher reported an Error about this Program.
 	reported?: boolean
+	// The names the export block publishes. The typed Program carries them
+	// only once the linker attached it.
+	exported?: Array<string>
 }
 
 export const validate = (
@@ -173,7 +178,18 @@ export const validate = (
 		reportUnassertedTests(program, partiallyRead)
 	})
 
-	return diagnostics
+	// Unused names wait until the Program compiles. A read a stage refused
+	// never reached the tree, and a half-written body reads little yet.
+	if (railsStandDown() || containsErrors(diagnostics)) {
+		return diagnostics
+	}
+
+	return [
+		...diagnostics,
+		...collectDiagnostics(() =>
+			reportUnusedNames(program, { exported: new Set(options.exported) }),
+		).diagnostics,
+	]
 }
 
 // Raises `topLevelStatementFloor` past a walked Statement other than a `<-`.

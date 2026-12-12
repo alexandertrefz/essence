@@ -210,6 +210,9 @@ function validateGuarded(
 		let validated = validate(program, {
 			recovery: parsed.recovery,
 			reported: containsErrors(earlier),
+			exported: (parsed.exports?.entries ?? []).map(
+				(entry) => entry.name.content,
+			),
 		})
 
 		return withLayoutDiagnostics(parsed.layoutSlips, earlier, validated)

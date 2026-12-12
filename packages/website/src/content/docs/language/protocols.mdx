@@ -256,7 +256,7 @@ implementation {
 		}
 	}
 
-	function reset<Item is Defaultable>(_ current: Item) -> Item {
+	function reset<Item is Defaultable>(_: Item) -> Item {
 		<- Item.default()
 	}
 
@@ -579,7 +579,7 @@ implementation {
 		}
 	}
 
-	function countOptions<Mode is Enumerable>(_ example: Mode) -> Integer {
+	function countOptions<Mode is Enumerable>(_: Mode) -> Integer {
 		<- Mode.cases()::length()
 	}
 

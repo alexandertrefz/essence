@@ -955,7 +955,10 @@ describe("A Case another application's Case crosses into at a member", () => {
 			"Write the matched value's Type as one application of 'Box'.",
 		])
 
-		let followed = boxes("List<Box<String>>", `<- "strings"`)
+		let followed = boxes(
+			"List<Box<String>>",
+			`<- "{value::length()} strings"`,
+		)
 
 		expect(compiles(followed)).toBe(true)
 		expect(analysedDiagnosticsFor(followed)).toEqual([])

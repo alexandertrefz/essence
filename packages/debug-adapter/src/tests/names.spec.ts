@@ -60,6 +60,10 @@ describe("demangleName", () => {
 		expect(demangleName("$user_List")).toBe("List")
 	})
 
+	it("uncovers a name that starts with an underscore", () => {
+		expect(demangleName("$_unused")).toBe("_unused")
+	})
+
 	it("uncovers a reserved word, and only a reserved word", () => {
 		expect(demangleName("_new")).toBe("new")
 		expect(demangleName("_default")).toBe("default")
@@ -112,6 +116,8 @@ describe("isSingleWord", () => {
 			"name§",
 			'"text"',
 			"a_b",
+			"_unused",
+			"_",
 			"",
 		]) {
 			expect([text, isSingleWord(text)]).toEqual([

@@ -56,6 +56,7 @@ export {
 	overloadName,
 	parameterInternalName,
 	withoutOverloadSuffix,
+	writtenName,
 } from "./names"
 export {
 	memberExpression,

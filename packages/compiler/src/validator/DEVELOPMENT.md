@@ -253,6 +253,28 @@ exempt. A benchmark measures. A skipped test does not run, so a placeholder may 
 the call it makes does not trap, and carries `contract`. A test the parser abandoned text in may have
 lost its assertions there, so `partiallyRead` leaves it to the syntax error.
 
+## Unused names
+
+`unusedNames.ts` reports a declared name nothing reads as `unused-name`. A read is an Identifier whose `declaration`
+points at the name. Assigning a Variable reads nothing, and a Function's reads inside its own body are recursion. The
+entries of one standard-library `overload function` block share a name, so a read of any entry counts for all. A name that starts with `_` is
+unused on purpose, which `startsUnderscoreName` in the Lexer allows.
+
+The check runs last, and only when the Program holds no Error. A name a refused Expression would have read looks
+unread, so judging it then would report a second problem the first one caused.
+
+Some declarations are left alone:
+
+- A Method's Parameters, since a Protocol or the rest of an Overload set fixes how many there are. A Function value
+  written as an Argument is the same, since the callee fixes its Parameters.
+- A top-level name the `export` block publishes, and a Statement a `§?` value comment asks about.
+- A top-level name where `program.tests` is null. Then the tests are not compiled in, and a test or an `@example` may
+  be the only reader. In a tests compile of a file with neither, the top level goes unjudged too.
+- A synthesized Constant, such as a Match payload's binder. Judging those is a follow-up.
+
+The Help keeps a call site unchanged. A labelled Parameter keeps its label, a one-name Parameter is split into label
+and name, and an unlabelled one becomes `_: …`, which binds nothing.
+
 ## Holes
 
 An Error Type is a hole the enricher left where it reported a mistake. A check measured against a hole answers that

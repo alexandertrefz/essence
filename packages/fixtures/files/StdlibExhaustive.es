@@ -84,7 +84,7 @@ implementation {
 		}
 	}
 
-	function noText(_ item: Integer) -> Optional<String> {
+	function noText(_: Integer) -> Optional<String> {
 		<- #Empty
 	}
 

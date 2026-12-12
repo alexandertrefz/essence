@@ -711,7 +711,7 @@ describe("Undecided Seeds", () => {
 		it("decides a Type Parameter a name bound to an undecided slot", async () => {
 			expect(
 				await run(`implementation {
-					function pair <T>(_ a: T, _ b: T) -> T {
+					function pair <T>(_: T, _ b: T) -> T {
 						<- b
 					}
 
@@ -743,7 +743,7 @@ describe("Undecided Seeds", () => {
 		it("binds the first of several blanks and reads the rest against it", async () => {
 			expect(
 				await run(`implementation {
-					function pair <T>(_ a: T, _ b: T, _ c: Integer) -> T {
+					function pair <T>(_: T, _ b: T, _: Integer) -> T {
 						<- b
 					}
 

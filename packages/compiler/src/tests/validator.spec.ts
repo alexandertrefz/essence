@@ -497,7 +497,7 @@ describe("Validator", () => {
 		it("should accept a call that writes the labels the signature declares", () => {
 			expect(
 				diagnosticsFor(`implementation {
-					function shout (about topic: String, times count: Integer) -> String {
+					function shout (about topic: String, times _count: Integer) -> String {
 						<- topic
 					}
 
@@ -4439,7 +4439,7 @@ describe("Validator", () => {
 						<- 4::isEvenly()
 					}
 
-					function both(_ a: Integer, _ b: Started<Boolean>) -> Started<Boolean> {
+					function both(_: Integer, _ b: Started<Boolean>) -> Started<Boolean> {
 						<- b
 					}
 
@@ -6267,7 +6267,9 @@ describe("Validator", () => {
 					).toEqual([])
 					expect(
 						codesFor(
-							inCountOf("constant again: Filled<Item> = items"),
+							inCountOf(
+								"constant again: Filled<Item> = items\n\t\t\t\t\t\t\tTerminal.inspect(first)",
+							),
 						),
 					).toEqual([])
 				})

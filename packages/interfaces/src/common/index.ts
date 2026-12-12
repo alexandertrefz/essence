@@ -478,6 +478,7 @@ export type DiagnosticCode =
 	| "cyclic-load-time-use"
 	| "cyclic-side-effects"
 	| "unused-import"
+	| "unused-name"
 	| "dependency-has-errors"
 	// Reading files and bundling the output.
 	| "file-not-found"

@@ -479,9 +479,15 @@ The Lexer ends an Identifier only at one of its own symbols, so `ok?` and `a+b` 
 JavaScript can not spell them.
 
 `mangleName` keeps `[A-Za-z0-9$]` and writes every other character as `_<code point in hex>_`, after the
-prefix `$user_`. No Essence name contains `_`, so the encoding is injective, and a mangled name can not
-collide with the compiler's names. A reserved word becomes `_<word>`, which is also injective, since no
-reserved word starts with `_`.
+prefix `$user_`. No Essence name holds a `_` after its first character, so the encoding is injective, and a
+mangled name can not collide with the compiler's names. A reserved word becomes `_<word>`, which is also
+injective, since no reserved word starts with `_`.
+
+A name may start with `_`, to say it is unused on purpose. Written as it stands, `_new` would meet the
+compiler's own `_new`, so `writtenName` in `helpers/names.ts` writes such a name as `$_new`. No Essence name
+starts `$_`, since a `_` after the `$` would end the word. The simplifier applies it to every Identifier, and
+the test and module names apply it where they read a name off the source. The debug adapter's
+`demangleName` reverses it.
 
 Member positions do not go through `escapeName`. A reserved word is a legal property key, as in
 `record.case`, and `memberKey` quotes a key JavaScript can not spell. `escapeName` is exported so a host's

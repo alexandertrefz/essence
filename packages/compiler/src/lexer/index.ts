@@ -152,6 +152,7 @@ const whitespaces = [" ", "\t", "\r", "﻿"]
 // character constants so the two spellings can not drift apart.
 const linebreakCode = linebreak.charCodeAt(0)
 const stringLiteralCode = stringLiteral.charCodeAt(0)
+const underscoreCode = "_".charCodeAt(0)
 const commentLiteralCode = commentLiteral.charCodeAt(0)
 const carriageReturnCode = "\r".charCodeAt(0)
 const backslashCode = "\\".charCodeAt(0)
@@ -593,6 +594,8 @@ export class Lexer {
 				}
 
 				token = this.lexComment()
+			} else if (this.startsUnderscoreName(code)) {
+				token = this.lexIdentifier(1)
 			} else if (symbolTypes[code] !== undefined) {
 				token = this.lexSymbol(symbolTypes[code]!)
 			} else if (code === stringLiteralCode) {
@@ -767,11 +770,37 @@ export class Lexer {
 		return token
 	}
 
-	protected lexIdentifier(): Token {
+	// A `_` that opens a word and stands flush against a letter starts a
+	// name, `_unused`, which says the name is unused on purpose. Before a
+	// digit it separates digits, as in `1_024`. Anywhere else it is the
+	// Symbol.
+	// See "A leading underscore" in DEVELOPMENT.md.
+	protected startsUnderscoreName(code: number): boolean {
+		if (code !== underscoreCode || this.index + 1 >= this.data.length) {
+			return false
+		}
+
+		// `my_value` holds a `_` in the middle, which stays refused.
+		if (
+			this.index > 0 &&
+			(classOfCode(this.data.charCodeAt(this.index - 1)) & endsWord) === 0
+		) {
+			return false
+		}
+
+		return (
+			(classOfCode(this.data.charCodeAt(this.index + 1)) &
+				(endsWord | isDigit)) ===
+			0
+		)
+	}
+
+	// `skip` counts the characters already known to belong to the name.
+	protected lexIdentifier(skip = 0): Token {
 		let data = this.data
 		let start = this.index
 		let startCursor = this.cursor()
-		let end = start
+		let end = start + skip
 
 		// The Comment and String sigils end an Identifier as a Symbol does:
 		// `name§ note` is a name and a Comment, not an Identifier `name§`.

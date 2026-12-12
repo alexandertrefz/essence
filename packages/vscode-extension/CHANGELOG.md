@@ -48,6 +48,13 @@
 
 ### Language
 
+- A name the program declares and never reads is the warning `unused-name`:
+  a constant, a variable, a pattern binding, a function nothing calls, or a
+  function's parameter. A name may now start with `_`, as in `_draft`, to say
+  it is unused on purpose; `my_value` is still a `syntax-error`. Exported
+  names, method parameters and the parameters of a function passed as an
+  argument are not reported, and nothing is reported while the program has
+  an error.
 - The type expected where a call stands now binds the type parameters its
   arguments leave open: `constant names: List<String> = emptied()` makes
   `emptied` return a `List<String>`. So does a declared return type at a `<-`.

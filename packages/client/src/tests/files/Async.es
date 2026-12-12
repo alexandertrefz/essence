@@ -53,7 +53,7 @@ implementation {
 		_ key: String,
 		using load: (_: String) -> Future<String>,
 	) -> Integer {
-		constant unread = load(key)
+		constant _unread = load(key)
 
 		<- 1
 	}

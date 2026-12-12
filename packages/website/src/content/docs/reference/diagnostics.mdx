@@ -1838,6 +1838,39 @@ Quick Fix: **Call it with '::'**. It writes the `::` and, where the method was r
 
 Taught on: [Method calls › Statics and the dot](/docs/language/method-calls#statics-and-the-dot)
 
+### `unused-name`
+
+**Warning.** Nothing reads a name the program declares: a constant, a variable, a name a pattern binds, a function nothing calls, or a parameter of a function. A function that calls only itself counts as unused. It is reported only once the program has no error, since a name an error hides may still be read.
+
+<div class="error-output">
+
+```
+[unused-name]
+Warning: 'count' is never used
+   ╭─┤ Total.es:2:49 │
+   │
+ 2 │     function total(of prices: List<Integer>, times count: Integer) -> Integer {
+   │                                                    ──┬──  
+   │                                                      ╰──── nothing reads this name
+   │ 
+   │ Help: Where it is unused on purpose, start its name with '_': 'times _count: …'.
+───╯
+```
+
+</div>
+
+Remove the name, or read it. A name that starts with `_`, as in `_count`, says it is unused on purpose and is never reported. A parameter with a label keeps the label, so every call stays as it was: `times _count: Integer`. A parameter whose name is its label, as in `count: Integer`, takes a name of its own, `count _count: Integer`. A parameter with no label leaves the name out: `_: Integer`.
+
+Some names are never reported:
+
+- A name the `export` block publishes, since the modules that import it read it.
+- A statement whose line ends in a `§?` value comment, since the comment reads it.
+- A parameter of a method, and a parameter of a function written as an argument, as in `list::map((item) { <- 0 })`. A protocol, an overload or the method that calls the function decides how many parameters there are.
+
+A name at the top of `implementation` is judged only where the file's tests compile with it, as in the editor, `essence check` and `essence test`, and only in a file that has tests. A test or an `@example` may be its only reader.
+
+Taught on: [Programs and values › Names](/docs/language/programs-and-values#names)
+
 ## Types
 
 A value or call that does not fit its type, a function that does not return, and a type written in a way the compiler refuses.
