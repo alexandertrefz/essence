@@ -33,6 +33,10 @@
 - A function's type parameter default now applies where no argument binds the
   parameter, as in TypeScript: `function emptied<Item = Integer>() ->
   List<Item>` makes `emptied()` a `List<Integer>`.
+- A statement that starts on the line where the one before it ended is now
+  `statements-on-one-line`, and a `[` that opens the line after a statement is
+  `index-on-new-line`. Both were silently read as separate statements. Neither
+  is reported on a line that already has an error.
 
 ### Language
 

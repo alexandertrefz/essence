@@ -660,6 +660,11 @@ export class TokenStream {
 		return this.tokens[this.index + offset]
 	}
 
+	// The Token most recently read, or undefined at the start.
+	previous(): Token | undefined {
+		return this.tokens[this.index - 1]
+	}
+
 	next(): Token {
 		let token = this.tokens[this.index]
 

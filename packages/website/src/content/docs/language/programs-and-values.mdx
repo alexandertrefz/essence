@@ -39,7 +39,7 @@ implementation {
 
 A file holds one [`implementation { … }`](/docs/reference/syntax-glossary#implementation) block, and the statements inside it run top to bottom. `implementation {}` with nothing inside is a valid program. A file may add an `import` block above the implementation, and `export` and `tests` blocks below it. Those belong to [Modules](/docs/language/modules) and [Tests](/docs/language/tests).
 
-Statements are separated by whitespace. There is no semicolon: `constant count = 1;` is refused as [`invalid-number`](/docs/reference/diagnostics#invalid-number), because `1;` is not a number. Two statements on one line are legal, and indentation carries no meaning. `essence format` rewrites every file to one layout, indented with tabs; see [Formatting](/docs/guides/formatting).
+Each statement starts on a line of its own. There is no semicolon: `constant count = 1;` is refused as [`foreign-syntax`](/docs/reference/diagnostics#foreign-syntax), `A Statement does not end with ';'`. Two statements on one line are refused as [`statements-on-one-line`](/docs/reference/diagnostics#statements-on-one-line). A statement may run over several lines, and indentation carries no meaning. `essence format` rewrites every file to one layout, indented with tabs; see [Formatting](/docs/guides/formatting).
 
 Any expression may stand on its own as a statement. The first [`width::multiply(with height)`](/docs/library/integer#multiply) above is one: its result is dropped, and nothing reports it. A bare `42` on a line of its own is not reported either.
 

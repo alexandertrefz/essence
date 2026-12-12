@@ -315,6 +315,21 @@ yet.
 `recovery` answers `undefined` where nothing was abandoned. It sorts every list, so one source always parses to one
 Program and a snapshot of a broken file is stable.
 
+## Layout errors
+
+A body of Statements holds one per line: the implementation block, a test or suite body, every `{ … }` block, and an
+`@example`. `parseStatementList(…, true)` compares where each Statement starts with where the one before it ended
+(`layoutSlip` in `parser/layout.ts`). A Statement on the same line is `statements-on-one-line`. A `[` that opens the
+very next line is `index-on-new-line`, since it opens a List where an index into the line above was most likely
+meant. Match Handlers, Namespace members and the other lists read by the same loop are not held to it.
+
+The Parser only records each slip on the Program (`layoutSlips`), and a thrown-away speculative reading drops its
+own. The report comes from the analysis, after every stage has spoken (`layoutDiagnostics`, called from
+`validateGuarded`). A slip is reported only where no Error stands on any line from the previous Statement's last
+Token to the next Statement. A refusal on such a line, such as `new Error("boom")` or a String left open, is how the
+line came to be misread, and a layout report beside it would be a second report of one mistake. The Parser cannot
+know that itself, since many such refusals come from the enricher.
+
 ## Test Modifiers
 
 A test, suite or benchmark takes zero or more Modifiers between its name and its body, written the way trailing

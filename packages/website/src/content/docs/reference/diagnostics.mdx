@@ -1094,6 +1094,61 @@ There is no Quick Fix. The rewrite moves the left operand in front of a `::` and
 
 Taught on: [Method calls](/docs/language/method-calls)
 
+### `statements-on-one-line`
+
+**Error.** A statement starts on the line where the one before it ended. A statement ends where its line ends, so a second one on that line was most often meant to continue the first. It is reported only where nothing else on those lines was refused, since a refusal there already explains how the line was misread.
+
+<div class="error-output">
+
+```
+[statements-on-one-line]
+Error: Two Statements stand on one line
+   ╭─┤ Total.es:3:45 │
+   │
+ 3 │     constant doubled = total::multiply(with 2) Terminal.print(doubled)
+   │                                              ▲ ────┬───  
+   │                                              ╰─────│───── that Statement ends here
+   │                                                    │     
+   │                                                    ╰───── this starts on the line of the Statement before it
+   │ 
+   │ Help: Move it onto a line of its own.
+   │ 
+   │ Note: A Statement ends where its line ends, so a second one on that line is most often a continuation that was not read as one.
+───╯
+```
+
+</div>
+
+Put `Terminal.print(doubled)` on a line of its own. A block written on one line, such as `case #Open { <- "open" }`, holds one statement and is fine.
+
+### `index-on-new-line`
+
+**Error.** A line starts with `[` right after a statement. A `[` written flush against a value would be an index, which Essence refuses as [`foreign-syntax`](#foreign-syntax). One that starts a new line opens a list literal instead, and the list does nothing.
+
+<div class="error-output">
+
+```
+[index-on-new-line]
+Error: This '[' starts a new line, so it opens a List
+   ╭─┤ First.es:4:2 │
+   │
+ 3 │     constant first = primes
+   │                      ───┬──  
+   │                         ╰──── the line above ends here
+ 4 │     [0]
+   │     ▲  
+   │     ╰── a List, not an index
+   │ 
+   │ Help: To read an item of the value above, write '::item(at …)' after it on its own line.
+   │ 
+   │ Note: Only a '[' written flush against a value reads as an index, and Essence refuses that too: an item is read with a Method.
+───╯
+```
+
+</div>
+
+Read the item with a method: `constant first = primes::item(at 0)`.
+
 ## Names
 
 A name that is declared twice, never declared, or used where it cannot be.

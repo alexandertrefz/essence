@@ -20,6 +20,7 @@ import {
 	semicolonAccount,
 } from "../../helpers/foreign"
 import { mixedRationalSpellings } from "../../helpers/mixedRational"
+import { layoutSlip } from "../layout"
 import * as generators from "../nodeGenerators"
 import {
 	abandonedDeclarationNames,
@@ -634,6 +635,8 @@ class DescentParser {
 	// How many speculations are on the stack, which tells sibling readings of
 	// one text from readings inside one of them.
 	private speculationDepth = 0
+	// See `parser/layout.ts`. A reading thrown away takes its slips with it.
+	private layoutSlips: Array<parser.LayoutSlip> = []
 	// The failure that reached furthest among the readings a speculation
 	// threw away, the level it was recorded at and its Token offset.
 	// See "The furthest failure" in DEVELOPMENT.md.
@@ -677,9 +680,13 @@ class DescentParser {
 		let program = this.readProgram()
 		let valueComments = this.tokens.valueComments
 
-		return valueComments.length === 0
-			? program
-			: { ...program, valueComments }
+		return {
+			...program,
+			...(valueComments.length === 0 ? {} : { valueComments }),
+			...(this.layoutSlips.length === 0
+				? {}
+				: { layoutSlips: this.layoutSlips }),
+		}
 	}
 
 	protected readProgram(): parser.Program {
@@ -751,8 +758,9 @@ class DescentParser {
 
 		this.mode = header.kind
 
-		let nodes = this.parseStatementList(() =>
-			this.parseImplementationNode(),
+		let nodes = this.parseStatementList(
+			() => this.parseImplementationNode(),
+			true,
 		)
 		let closingPosition = this.parseClosingBrace(
 			header.leftBrace.position,
@@ -1130,7 +1138,7 @@ class DescentParser {
 		let leftBrace = this.tokens.next()
 
 		let nodes = this.within({ insideTestsSection: true }, () =>
-			this.parseStatementList(() => this.parseTestsNode()),
+			this.parseStatementList(() => this.parseTestsNode(), true),
 		)
 		let closingPosition = this.parseClosingBrace(leftBrace.position, true)
 
@@ -1339,7 +1347,10 @@ class DescentParser {
 		let read = () => {
 			let leftBrace = this.tokens.expect(TokenType.SymbolLeftBrace)
 
-			let nodes = this.parseStatementList(() => this.parseTestsNode())
+			let nodes = this.parseStatementList(
+				() => this.parseTestsNode(),
+				true,
+			)
 			let closingPosition = this.parseClosingBrace(leftBrace.position)
 
 			return generators.suite(name, modifiers, nodes, keyword.position, {
@@ -1461,7 +1472,10 @@ class DescentParser {
 	// The Statement loop with no block around it, which reads the whole text
 	// of an `@example`.
 	parseStatements(): Array<parser.ImplementationNode> {
-		return this.parseStatementList(() => this.parseImplementationNode())
+		return this.parseStatementList(
+			() => this.parseImplementationNode(),
+			true,
+		)
 	}
 
 	// #region Error Recovery
@@ -1575,8 +1589,15 @@ class DescentParser {
 	// Parses list elements until the closing `}` or the end of the input. A
 	// broken element is reported once and dropped. See "Error recovery" in
 	// DEVELOPMENT.md.
-	protected parseStatementList<T>(parseElement: () => T): Array<T> {
+	// `lineSeparated` holds a body of Statements to one per line. See "Layout
+	// errors" in DEVELOPMENT.md.
+	protected parseStatementList<T>(
+		parseElement: () => T,
+		lineSeparated = false,
+	): Array<T> {
 		let elements: Array<T> = []
+		// Where the last element read whole ended, for `lineSeparated`.
+		let ended: lexer.Token | undefined
 
 		while (true) {
 			let token = this.tokens.peek()
@@ -1599,10 +1620,21 @@ class DescentParser {
 			// See "The furthest failure" in DEVELOPMENT.md.
 			this.forgetFailuresFrom(this.speculationDepth)
 
+			let slip =
+				lineSeparated && ended !== undefined
+					? layoutSlip(this.tokens.peek()!, ended)
+					: null
+
+			if (slip !== null) {
+				this.layoutSlips.push(slip)
+			}
+
 			try {
 				elements.push(parseElement())
+				ended = this.tokens.previous()
 			} catch (error) {
 				this.recoverFromError(error, startState)
+				ended = undefined
 			}
 		}
 
@@ -7057,8 +7089,9 @@ class DescentParser {
 
 			let leftBrace = this.tokens.expect(TokenType.SymbolLeftBrace)
 
-			let body = this.parseStatementList(() =>
-				this.parseImplementationNode(),
+			let body = this.parseStatementList(
+				() => this.parseImplementationNode(),
+				true,
 			)
 			let closingPosition = this.parseClosingBrace(leftBrace.position)
 
@@ -7419,6 +7452,7 @@ class DescentParser {
 		// A thrown-away reading must not mark the body around it completing.
 		let savedCompletesSeen = this.completesSeen
 		let diagnosticMark = markDiagnostics()
+		let slipMark = this.layoutSlips.length
 		let depth = this.speculationDepth
 
 		this.speculationDepth = depth + 1
@@ -7448,6 +7482,7 @@ class DescentParser {
 				this.suppressDiagnostics = savedSuppressDiagnostics
 				this.completesSeen = savedCompletesSeen
 				rewindDiagnostics(diagnosticMark)
+				this.layoutSlips.length = slipMark
 
 				throw error
 			}
@@ -7463,6 +7498,7 @@ class DescentParser {
 		this.suppressDiagnostics = savedSuppressDiagnostics
 		this.completesSeen = savedCompletesSeen
 		rewindDiagnostics(diagnosticMark)
+		this.layoutSlips.length = slipMark
 
 		return null
 	}

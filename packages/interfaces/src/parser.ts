@@ -50,7 +50,18 @@ export type Program = {
 	// Where each `§?` value comment stands, in source order. Absent where the
 	// file writes none.
 	valueComments?: Array<Position>
+	// Statements written against the layout, reported once the Program has
+	// been read through. Absent where there are none.
+	layoutSlips?: Array<LayoutSlip>
 	position: Position
+}
+
+// A Statement that starts where the one before it left off. It may start on
+// that line, or as a `[` on the next, which opens a List and indexes nothing.
+export type LayoutSlip = {
+	kind: "same-line" | "index-on-new-line"
+	start: Position
+	ended: Position
 }
 
 // #region Sections
