@@ -14,6 +14,7 @@ export {
 	namespaceMemberName,
 	orderEssenceMembers,
 	type PreludeReach,
+	type PreludeTables,
 	reachableEssenceMethods,
 	rewrite,
 	rewriteModules,

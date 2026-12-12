@@ -30,6 +30,7 @@ import {
 	type EssenceMember,
 	essenceMethodReferences,
 	essenceMemberBands,
+	type PreludeTables,
 	orderEssenceMembers,
 	reachableEssenceMethods,
 	rewrite,
@@ -46,6 +47,7 @@ import {
 } from "../rewriter/stdlibPrelude"
 import { simplify } from "../simplifier/index"
 import { validate } from "../validator/index"
+import type { SimpleNode } from "../visitor/typedSimple"
 
 // The CLI's stages without bundling, to assert on the emitted JavaScript.
 // `modulePath` enriches the source as a Module, whose Choices carry its path.
@@ -3583,8 +3585,13 @@ describe("Code Generation", () => {
 					"Target dispatched",
 				])
 
+				// The edge finder over a hand-built node, which spells only the
+				// fields the finder reads.
+				let edgesOf = (node: object, tables: PreludeTables) =>
+					essenceMethodReferences(node as SimpleNode, tables)
+
 				it("follows an instance MethodInvocation", () => {
-					let refs = essenceMethodReferences(
+					let refs = edgesOf(
 						{
 							nodeType: "MethodInvocation",
 							base: { nodeType: "Identifier", name: "Target" },
@@ -3613,7 +3620,7 @@ describe("Code Generation", () => {
 						member: { nodeType: "Identifier", name: "static" },
 					}
 
-					let called = essenceMethodReferences(
+					let called = edgesOf(
 						{
 							nodeType: "FunctionInvocation",
 							name: lookup,
@@ -3631,7 +3638,7 @@ describe("Code Generation", () => {
 
 					// A static Method held as a value is an edge but is not evaluated. It
 					// runs only when whoever holds it calls it.
-					let handedOn = essenceMethodReferences(
+					let handedOn = edgesOf(
 						{ nodeType: "Argument", value: lookup },
 						{ implemented },
 					)
@@ -3655,7 +3662,7 @@ describe("Code Generation", () => {
 						member: { nodeType: "Identifier", name: "CONSTANT" },
 					}
 
-					let refs = essenceMethodReferences(lookup, {
+					let refs = edgesOf(lookup, {
 						implemented,
 						implementedFreeFunctions: new Set(),
 						implementedProperties: new Set(["Target CONSTANT"]),
@@ -3670,8 +3677,7 @@ describe("Code Generation", () => {
 					])
 
 					expect([
-						...essenceMethodReferences(lookup, { implemented })
-							.references,
+						...edgesOf(lookup, { implemented }).references,
 					]).toEqual([])
 				})
 
@@ -3679,7 +3685,7 @@ describe("Code Generation", () => {
 				// `items::map(Boolean.isNot)` does, so the Method counts as evaluated. The
 				// callee here is a native free Function.
 				it("evaluates a static Method given to a call as an Argument", () => {
-					let refs = essenceMethodReferences(
+					let refs = edgesOf(
 						{
 							nodeType: "FunctionInvocation",
 							name: { nodeType: "Identifier", name: "loop" },
@@ -3710,7 +3716,7 @@ describe("Code Generation", () => {
 				})
 
 				it("follows a conformance witness's method map", () => {
-					let refs = essenceMethodReferences(
+					let refs = edgesOf(
 						{
 							nodeType: "ConformanceValue",
 							namespaceName: "Target",
@@ -3729,7 +3735,7 @@ describe("Code Generation", () => {
 				})
 
 				it("follows a Union dispatch case", () => {
-					let refs = essenceMethodReferences(
+					let refs = edgesOf(
 						{
 							nodeType: "UnionMethodInvocation",
 							base: { nodeType: "Identifier", name: "value" },
@@ -3738,6 +3744,7 @@ describe("Code Generation", () => {
 									namespaceName: "Target",
 									methodName: "dispatched",
 									conformanceArguments: [],
+									omittedParameterIndices: [],
 								},
 							],
 							arguments: [],
@@ -3753,7 +3760,7 @@ describe("Code Generation", () => {
 				// A `FunctionInvocation` off a bare Identifier draws a free-Function edge,
 				// keyed by the bare name the declaration is emitted under.
 				it("follows a bare free-Function call", () => {
-					let refs = essenceMethodReferences(
+					let refs = edgesOf(
 						{
 							nodeType: "FunctionInvocation",
 							name: {
@@ -3776,7 +3783,7 @@ describe("Code Generation", () => {
 				// A native free Function and a call on a Function-typed local share this
 				// shape. Neither is in the set, so neither draws an edge.
 				it("draws no edge to a free Function the run does not implement", () => {
-					let refs = essenceMethodReferences(
+					let refs = edgesOf(
 						{
 							nodeType: "FunctionInvocation",
 							name: {
@@ -3799,7 +3806,7 @@ describe("Code Generation", () => {
 				// The free-Function edge is keyed by the bare name and the Method edge by
 				// the `$es_` one, so the two sets decide independently.
 				it("follows a Method and a free Function out of one body", () => {
-					let refs = essenceMethodReferences(
+					let refs = edgesOf(
 						{
 							nodeType: "FunctionInvocation",
 							name: {
@@ -3838,7 +3845,7 @@ describe("Code Generation", () => {
 				it("draws no edge to a Method the prelude does not implement", () => {
 					// A Record field access is a `Lookup` too, and must not be read as a
 					// static reference.
-					let refs = essenceMethodReferences(
+					let refs = edgesOf(
 						{
 							nodeType: "Lookup",
 							base: {
@@ -3887,7 +3894,7 @@ describe("Code Generation", () => {
 					}
 
 					it("follows the merge a Dictionary on the right is emitted as", () => {
-						let refs = essenceMethodReferences(
+						let refs = edgesOf(
 							updateOf({ type: "Dictionary" }, other),
 							{ implemented: updates },
 						)
@@ -3901,12 +3908,23 @@ describe("Code Generation", () => {
 					})
 
 					it("follows the set written entries are emitted as", () => {
-						let refs = essenceMethodReferences(
+						let refs = edgesOf(
 							updateOf(
 								{ type: "Dictionary" },
 								{
 									nodeType: "DictionaryValue",
-									entries: [{ key: {}, value: {} }],
+									entries: [
+										{
+											key: {
+												nodeType: "Identifier",
+												name: "key",
+											},
+											value: {
+												nodeType: "Identifier",
+												name: "value",
+											},
+										},
+									],
 									keyConformance: null,
 								},
 							),
@@ -3919,7 +3937,7 @@ describe("Code Generation", () => {
 					})
 
 					it("reads the base through the Refinement it carries", () => {
-						let refs = essenceMethodReferences(
+						let refs = edgesOf(
 							updateOf(
 								{
 									type: "Refinement",
@@ -3936,7 +3954,7 @@ describe("Code Generation", () => {
 					})
 
 					it("draws no edge from a Record update", () => {
-						let refs = essenceMethodReferences(
+						let refs = edgesOf(
 							updateOf({ type: "Record" }, other),
 							{ implemented: updates },
 						)
@@ -3948,14 +3966,17 @@ describe("Code Generation", () => {
 					// handed to it counts as evaluated, as it does under a written
 					// `set`.
 					it("evaluates a static Method stored by the update", () => {
-						let refs = essenceMethodReferences(
+						let refs = edgesOf(
 							updateOf(
 								{ type: "Dictionary" },
 								{
 									nodeType: "DictionaryValue",
 									entries: [
 										{
-											key: {},
+											key: {
+												nodeType: "Identifier",
+												name: "key",
+											},
 											value: {
 												nodeType: "Lookup",
 												base: {
@@ -3986,7 +4007,7 @@ describe("Code Generation", () => {
 				// the Choice in its base and is emitted off the Namespace the
 				// Lookup carries.
 				it("follows a `cases` read off the Namespace that writes it", () => {
-					let refs = essenceMethodReferences(
+					let refs = edgesOf(
 						{
 							nodeType: "Lookup",
 							base: {
@@ -4009,9 +4030,9 @@ describe("Code Generation", () => {
 				describe("a native whose shim merges a Record default", () => {
 					const mergingShims = new Set(["Target sent"])
 
-					function referencesOf(root: unknown): Array<string> {
+					function referencesOf(root: object): Array<string> {
 						return [
-							...essenceMethodReferences(root, {
+							...edgesOf(root, {
 								implemented: new Set(),
 								implementedFreeFunctions: new Set(),
 								implementedProperties: new Set(),

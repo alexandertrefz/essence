@@ -24,6 +24,7 @@ import {
 	defaultOptimiserOptions,
 	type OptimiserOptions,
 } from "../optimiser/index"
+import { forEachSimpleChild, type SimpleNode } from "../visitor/typedSimple"
 import {
 	BUNDLE_TARGET,
 	type EmitTarget,
@@ -31,6 +32,7 @@ import {
 	RUNTIME_PACKAGE,
 	spelledFrom,
 } from "./emitTarget"
+import { walkEstree } from "./estreeWalk"
 import {
 	compilerOwnedNames,
 	escapeName,
@@ -1437,37 +1439,19 @@ function renamePooledReferences(
 	root: unknown,
 	names: ReadonlyMap<string, string>,
 ): void {
-	let visit = (node: unknown): void => {
-		if (Array.isArray(node)) {
-			for (let entry of node) {
-				visit(entry)
-			}
-
+	walkEstree(root, (node) => {
+		if (node["type"] !== "Identifier") {
 			return
 		}
 
-		if (node === null || typeof node !== "object") {
-			return
+		let name = names.get(node["name"] as string)
+
+		if (name !== undefined) {
+			node["name"] = name
 		}
 
-		let record = node as Record<string, unknown>
-
-		if (record["type"] === "Identifier") {
-			let name = names.get(record["name"] as string)
-
-			if (name !== undefined) {
-				record["name"] = name
-			}
-
-			return
-		}
-
-		for (let value of Object.values(record)) {
-			visit(value)
-		}
-	}
-
-	visit(root)
+		return "skip"
+	})
 }
 
 // #endregion
@@ -1602,7 +1586,7 @@ export function reachableEssenceMethods(
 					declaration: rewriteNativeShim(namespace.name, shim),
 					...essenceMethodReferences(
 						// A Record default stands in the prologue instead.
-						[shim.parameters, shim.prologue],
+						[...shim.parameters, ...shim.prologue],
 						preludeTables,
 					),
 				},
@@ -1695,7 +1679,7 @@ export type PreludeTables = {
 // INVARIANT: it recognises every shape `namespaceMember` emits as a `$es_`
 // Identifier. See "Prelude reachability" in DEVELOPMENT.md.
 export function essenceMethodReferences(
-	root: unknown,
+	root: SimpleNode | ReadonlyArray<SimpleNode>,
 	{
 		implemented,
 		implementedFreeFunctions = new Set(),
@@ -1708,295 +1692,225 @@ export function essenceMethodReferences(
 	let references = new Set<string>()
 	let evaluatedReferences = new Set<string>()
 
-	let considerProvided = (
-		protocolName: unknown,
-		memberName: unknown,
-	): void => {
-		let name =
-			typeof protocolName === "string" && typeof memberName === "string"
-				? provided.get(protocolName)?.get(memberName)
-				: undefined
+	// A name only reaches its const when it is evaluated: called, or read as a
+	// Property's value. A Function handed on is an edge that has not run yet.
+	let reach = (name: string, evaluated: "evaluated" | "named"): void => {
+		references.add(name)
 
-		if (name !== undefined) {
-			references.add(name)
+		if (evaluated === "evaluated") {
 			evaluatedReferences.add(name)
 		}
 	}
 
-	let consider = (
-		namespaceName: unknown,
-		memberName: unknown,
-		members: Set<string>,
-		isEvaluated: boolean,
-	): void => {
-		if (
-			typeof namespaceName === "string" &&
-			typeof memberName === "string" &&
-			members.has(stdlibMemberKey(namespaceName, memberName))
-		) {
-			let name = essenceMethodIdentifier(namespaceName, memberName)
+	let considerProvided = (protocolName: string, memberName: string): void => {
+		let name = provided.get(protocolName)?.get(memberName)
 
-			references.add(name)
-
-			if (isEvaluated) {
-				evaluatedReferences.add(name)
-			}
+		if (name !== undefined) {
+			reach(name, "evaluated")
 		}
 	}
 
-	// `isStored` is true where a Function reference is only handed on, and
-	// false under any call, which may run it at once. See "Prelude
-	// reachability" in DEVELOPMENT.md.
-	let visit = (node: unknown, isStored: boolean): void => {
-		if (Array.isArray(node)) {
-			for (let entry of node) {
-				visit(entry, isStored)
-			}
-
-			return
+	let consider = (
+		namespaceName: string,
+		memberName: string,
+		members: Set<string>,
+		evaluated: "evaluated" | "named",
+	): void => {
+		if (members.has(stdlibMemberKey(namespaceName, memberName))) {
+			reach(essenceMethodIdentifier(namespaceName, memberName), evaluated)
 		}
+	}
 
-		if (node === null || typeof node !== "object") {
-			return
-		}
-
-		let record = node as Record<string, unknown>
-		let isUpdatingDictionary =
-			record["nodeType"] === "Combination" &&
-			isDictionaryUpdate(
-				(record["lhs"] as { type?: common.Type } | undefined)?.type,
+	// One branch of a Union dispatch, as `UnionMethodInvocation` and the
+	// optimiser's `dispatch-chain` both hold them.
+	let considerDispatch = (dispatch: {
+		namespaceName: string
+		methodName: string
+		omittedParameterIndices: Array<number>
+		providedBy?: string
+	}): void => {
+		if (dispatch.providedBy !== undefined) {
+			considerProvided(dispatch.providedBy, dispatch.methodName)
+		} else {
+			consider(
+				dispatch.namespaceName,
+				dispatch.methodName,
+				implemented,
+				"evaluated",
 			)
+		}
+
+		consider(
+			dispatch.namespaceName,
+			dispatch.methodName,
+			dispatch.omittedParameterIndices.length > 0
+				? shimmed
+				: mergingShims,
+			"evaluated",
+		)
+	}
+
+	// `stored` is "stored" where a Function reference is only handed on, and
+	// "called" under any call, which may run it at once. See "Prelude
+	// reachability" in DEVELOPMENT.md.
+	let visit = (node: SimpleNode, stored: "stored" | "called"): void => {
+		let isUpdatingDictionary =
+			node.nodeType === "Combination" && isDictionaryUpdate(node.lhs.type)
 
 		if (
-			record["nodeType"] === "MethodInvocation" ||
-			record["nodeType"] === "UnionMethodInvocation" ||
-			record["nodeType"] === "FunctionInvocation" ||
+			node.nodeType === "MethodInvocation" ||
+			node.nodeType === "UnionMethodInvocation" ||
+			node.nodeType === "FunctionInvocation" ||
 			isUpdatingDictionary ||
-			(record["nodeType"] === "Intrinsic" &&
-				record["kind"] === "dispatch-chain") ||
+			(node.nodeType === "Intrinsic" && node.kind === "dispatch-chain") ||
 			// An inlined loop runs its bodies, as the call it replaced did.
-			record["kind"] === "inline-loop"
+			(node.nodeType === "Intrinsic" && node.kind === "inline-loop")
 		) {
-			isStored = false
+			stored = "called"
 		}
 
-		if (record["nodeType"] === "MethodInvocation") {
-			let base = record["base"] as Record<string, unknown> | undefined
-			let member = record["member"] as Record<string, unknown> | undefined
+		// A Function only named where it is stored is not evaluated there.
+		let read: "evaluated" | "named" =
+			stored === "stored" ? "named" : "evaluated"
+
+		if (node.nodeType === "MethodInvocation") {
+			let namespaceName = node.base.name
+			let memberName = node.member.name
 
 			// The node, not the name, picks the table, as in `namespaceMember`.
-			if (record["providedBy"] !== undefined) {
-				considerProvided(record["providedBy"], member?.["name"])
+			if (node.providedBy !== undefined) {
+				considerProvided(node.providedBy, memberName)
 			} else {
-				consider(base?.["name"], member?.["name"], implemented, true)
+				consider(namespaceName, memberName, implemented, "evaluated")
 			}
 
-			if (record["omitsArguments"] === true) {
-				consider(base?.["name"], member?.["name"], shimmed, true)
-			} else {
-				consider(base?.["name"], member?.["name"], mergingShims, true)
+			consider(
+				namespaceName,
+				memberName,
+				node.omitsArguments === true ? shimmed : mergingShims,
+				"evaluated",
+			)
+		} else if (node.nodeType === "UnionMethodInvocation") {
+			for (let dispatch of node.cases) {
+				considerDispatch(dispatch)
 			}
-		} else if (record["nodeType"] === "UnionMethodInvocation") {
-			for (let dispatch of (record["cases"] as Array<
-				Record<string, unknown>
-			>) ?? []) {
-				if (dispatch["providedBy"] !== undefined) {
-					considerProvided(
-						dispatch["providedBy"],
-						dispatch["methodName"],
-					)
-				} else {
-					consider(
-						dispatch["namespaceName"],
-						dispatch["methodName"],
-						implemented,
-						true,
-					)
-				}
-
-				consider(
-					dispatch["namespaceName"],
-					dispatch["methodName"],
-					(dispatch["omittedParameterIndices"] as Array<number>)
-						?.length > 0
-						? shimmed
-						: mergingShims,
-					true,
-				)
-			}
-		} else if (record["nodeType"] === "Intrinsic") {
+		} else if (node.nodeType === "Intrinsic") {
 			// The optimiser's intrinsics draw the edges of the nodes they
 			// replaced: `dispatch-chain` a Union dispatch's cases, `direct-method`
 			// a devirtualised witness's Method, which its site calls.
-			if (record["kind"] === "dispatch-chain") {
-				for (let dispatchCase of (record["cases"] as Array<
-					Record<string, unknown>
-				>) ?? []) {
-					if (dispatchCase["providedBy"] !== undefined) {
-						considerProvided(
-							dispatchCase["providedBy"],
-							dispatchCase["methodName"],
-						)
-					} else {
-						consider(
-							dispatchCase["namespaceName"],
-							dispatchCase["methodName"],
-							implemented,
-							true,
-						)
-					}
-
-					consider(
-						dispatchCase["namespaceName"],
-						dispatchCase["methodName"],
-						(
-							dispatchCase[
-								"omittedParameterIndices"
-							] as Array<number>
-						)?.length > 0
-							? shimmed
-							: mergingShims,
-						true,
-					)
+			if (node.kind === "dispatch-chain") {
+				for (let dispatch of node.cases) {
+					considerDispatch(dispatch)
 				}
-			} else if (record["kind"] === "direct-method") {
+			} else if (node.kind === "direct-method") {
 				consider(
-					record["namespaceName"],
-					record["memberName"],
+					node.namespaceName,
+					node.memberName,
 					implemented,
-					true,
+					"evaluated",
 				)
 				consider(
-					record["namespaceName"],
-					record["memberName"],
+					node.namespaceName,
+					node.memberName,
 					mergingShims,
-					true,
+					"evaluated",
 				)
 			}
-		} else if (record["nodeType"] === "Lookup") {
+		} else if (node.nodeType === "Lookup") {
 			// A Namespace member only where the base's Type is a Namespace, or
 			// the Lookup names one. A local named like a Namespace is a Record.
-			let base = record["base"] as Record<string, unknown> | undefined
-			let member = record["member"] as Record<string, unknown> | undefined
 			let namespaceName =
-				record["namespaceName"] ??
-				(base?.["nodeType"] === "Identifier" &&
-				(base["type"] as Record<string, unknown> | undefined)?.[
-					"type"
-				] === "Namespace"
-					? base["name"]
+				node.namespaceName ??
+				(node.base.nodeType === "Identifier" &&
+				node.base.type?.type === "Namespace"
+					? node.base.name
 					: undefined)
+			let memberName = node.member.name
 
 			if (namespaceName !== undefined) {
 				// A provided member is the Protocol's const.
-				if (record["providedBy"] !== undefined) {
-					considerProvided(record["providedBy"], member?.["name"])
+				if (node.providedBy !== undefined) {
+					considerProvided(node.providedBy, memberName)
 				} else {
 					// A static Method is evaluated where called; a Property
 					// wherever it is named.
+					consider(namespaceName, memberName, implemented, read)
 					consider(
 						namespaceName,
-						member?.["name"],
-						implemented,
-						!isStored,
-					)
-					consider(
-						namespaceName,
-						member?.["name"],
+						memberName,
 						implementedProperties,
-						true,
+						"evaluated",
 					)
 					// A bare reference to a merging native is its shim too.
-					consider(
-						namespaceName,
-						member?.["name"],
-						mergingShims,
-						!isStored,
-					)
+					consider(namespaceName, memberName, mergingShims, read)
 				}
 			}
-		} else if (isUpdatingDictionary) {
-			let rhs = record["rhs"] as Record<string, unknown> | undefined
+		} else if (node.nodeType === "Combination" && isUpdatingDictionary) {
 			let memberName =
-				rhs?.["nodeType"] === "DictionaryValue"
+				node.rhs.nodeType === "DictionaryValue"
 					? dictionarySetName
 					: dictionaryMergeName
 
-			consider("Dictionary", memberName, implemented, true)
-			consider("Dictionary", memberName, mergingShims, true)
-		} else if (record["nodeType"] === "ConformanceValue") {
-			let methodMap = record["methodMap"] as
-				| Record<string, unknown>
-				| undefined
-
+			consider("Dictionary", memberName, implemented, "evaluated")
+			consider("Dictionary", memberName, mergingShims, "evaluated")
+		} else if (node.nodeType === "ConformanceValue") {
 			// A witness is called at full arity, so a merging shim counts.
-			for (let namespaceMethodName of Object.values(methodMap ?? {})) {
+			for (let namespaceMethodName of Object.values(node.methodMap)) {
 				consider(
-					record["namespaceName"],
+					node.namespaceName,
 					namespaceMethodName,
 					implemented,
-					!isStored,
+					read,
 				)
 				consider(
-					record["namespaceName"],
+					node.namespaceName,
 					namespaceMethodName,
 					mergingShims,
-					!isStored,
+					read,
 				)
 			}
 
 			// A provided Method is the shared const of the Protocol that wrote
 			// it.
-			let providedMethods = record["providedMethods"] as
-				| Record<string, unknown>
-				| undefined
-
 			for (let [memberName, protocolName] of Object.entries(
-				providedMethods ?? {},
+				node.providedMethods ?? {},
 			)) {
 				considerProvided(protocolName, memberName)
 			}
-		} else if (record["nodeType"] === "FunctionInvocation") {
+		} else if (node.nodeType === "FunctionInvocation") {
 			// A bare free-Function call, already mangled, names its const by
 			// that name when the Function is bodied.
-			let callee = record["name"] as Record<string, unknown> | undefined
+			let callee = node.name
 
 			if (
-				callee?.["nodeType"] === "Identifier" &&
-				typeof callee["name"] === "string" &&
-				implementedFreeFunctions.has(callee["name"])
+				callee.nodeType === "Identifier" &&
+				implementedFreeFunctions.has(callee.name)
 			) {
-				references.add(callee["name"])
-				evaluatedReferences.add(callee["name"])
+				reach(callee.name, "evaluated")
 			}
 
 			// Only the call knows whether it left an Argument out, which sends
 			// it to the shim.
 			if (
-				record["omitsArguments"] === true &&
-				callee?.["nodeType"] === "Lookup"
+				node.omitsArguments === true &&
+				callee.nodeType === "Lookup" &&
+				callee.base.nodeType === "Identifier"
 			) {
-				let base = callee["base"] as Record<string, unknown> | undefined
-				let member = callee["member"] as
-					| Record<string, unknown>
-					| undefined
-
-				consider(base?.["name"], member?.["name"], shimmed, true)
+				consider(
+					callee.base.name,
+					callee.member.name,
+					shimmed,
+					"evaluated",
+				)
 			}
 		}
 
-		// `type` and `position` hold no edge but most of the object graph.
-		// See "Prelude reachability" in DEVELOPMENT.md.
-		for (let [key, value] of Object.entries(record)) {
-			if (key === "type" || key === "position") {
-				continue
-			}
-
-			visit(value, isStored)
-		}
+		forEachSimpleChild(node, (child) => visit(child, stored))
 	}
 
-	visit(root, true)
+	for (let node of Array.isArray(root) ? root : [root]) {
+		visit(node as SimpleNode, "stored")
+	}
 
 	return { references, evaluatedReferences }
 }
@@ -2007,43 +1921,24 @@ export function essenceMethodReferences(
 function referencedNames(root: unknown): Set<string> {
 	let names = new Set<string>()
 
-	let visit = (node: unknown): void => {
-		if (Array.isArray(node)) {
-			for (let entry of node) {
-				visit(entry)
-			}
-
-			return
-		}
-
-		if (node === null || typeof node !== "object") {
-			return
-		}
-
-		let record = node as Record<string, unknown>
-
+	walkEstree(root, (node, container, key) => {
 		if (
-			record["type"] === "Identifier" &&
-			typeof record["name"] === "string"
+			container !== null &&
+			!Array.isArray(container) &&
+			container["computed"] === false &&
+			(key === "property" || key === "key")
 		) {
-			names.add(record["name"])
-
-			return
+			return "skip"
 		}
 
-		for (let [key, value] of Object.entries(record)) {
-			if (
-				record["computed"] === false &&
-				(key === "property" || key === "key")
-			) {
-				continue
-			}
+		if (node["type"] === "Identifier" && typeof node["name"] === "string") {
+			names.add(node["name"])
 
-			visit(value)
+			return "skip"
 		}
-	}
 
-	visit(root)
+		return undefined
+	})
 
 	return names
 }
@@ -2201,30 +2096,22 @@ function calledWrapper(
 
 // Whether an `await` stands in this emitted JavaScript outside any Function
 // of its own. It walks every field, so new node shapes need no listing.
-function holdsAwait(node: unknown): boolean {
-	if (Array.isArray(node)) {
-		return node.some(holdsAwait)
-	}
+function holdsAwait(root: unknown): boolean {
+	return walkEstree(root, (node) => {
+		if (node["type"] === "AwaitExpression") {
+			return "stop"
+		}
 
-	if (node === null || typeof node !== "object") {
-		return false
-	}
+		if (
+			node["type"] === "FunctionExpression" ||
+			node["type"] === "ArrowFunctionExpression" ||
+			node["type"] === "FunctionDeclaration"
+		) {
+			return "skip"
+		}
 
-	let type = (node as { type?: unknown }).type
-
-	if (type === "AwaitExpression") {
-		return true
-	}
-
-	if (
-		type === "FunctionExpression" ||
-		type === "ArrowFunctionExpression" ||
-		type === "FunctionDeclaration"
-	) {
-		return false
-	}
-
-	return Object.values(node).some(holdsAwait)
+		return undefined
+	})
 }
 
 function rewriteExpressionStatement(
@@ -5735,38 +5622,12 @@ function pushedWhereBound(
 // Whether a name is mentioned anywhere in the emitted body, which an elided
 // List accumulator must not be.
 function mentionsIdentifier(root: unknown, name: string): boolean {
-	let found = false
-	// Guards against a shared node being walked once per path.
-	let seen = new Set<unknown>()
-
-	function visit(node: unknown): void {
-		if (
-			found ||
-			node === null ||
-			typeof node !== "object" ||
-			seen.has(node)
-		) {
-			return
-		}
-
-		seen.add(node)
-
-		let record = node as Record<string, unknown>
-
-		if (isNamed(record, name)) {
-			found = true
-
-			return
-		}
-
-		for (let value of Object.values(record)) {
-			visit(value)
-		}
-	}
-
-	visit(root)
-
-	return found
+	// Once per node, since a shared node would be walked once per path.
+	return walkEstree(
+		root,
+		(node) => (isNamed(node, name) ? "stop" : undefined),
+		{ sharedOnce: true },
+	)
 }
 
 // #endregion
@@ -6076,26 +5937,13 @@ function carriedAnswer(state: string, raw: boolean): estree.Expression {
 
 // Unboxes every write of a name: its declaration and its plain assignments.
 function unboxWrites(root: unknown, name: string): void {
-	function visit(node: unknown): void {
-		if (node === null || typeof node !== "object") {
-			return
-		}
-
-		let record = node as Record<string, unknown>
-		let written = writtenValue(record, name)
+	walkEstree(root, (node) => {
+		let written = writtenValue(node, name)
 
 		if (written !== null) {
-			record[written] = unboxedInteger(
-				record[written] as estree.Expression,
-			)
+			node[written] = unboxedInteger(node[written] as estree.Expression)
 		}
-
-		for (let value of Object.values(record)) {
-			visit(value)
-		}
-	}
-
-	visit(root)
+	})
 }
 
 // The key holding the value a node writes to a name, or null. A compound
@@ -6136,40 +5984,24 @@ function mentionsBeyondValue(
 	name: string,
 	slots: ReadonlyArray<string> = [],
 ): boolean {
-	let found = false
-
-	function visit(node: unknown): void {
-		if (found || node === null || typeof node !== "object") {
-			return
-		}
-
+	return walkEstree(root, (node) => {
 		if (isValueRead(node, name)) {
-			return
+			return "skip"
 		}
-
-		let record = node as Record<string, unknown>
 
 		if (
-			isNamed(record["right"], name) &&
-			slots.some((slot) => writtenValue(record, slot) === "right")
+			isNamed(node["right"], name) &&
+			slots.some((slot) => writtenValue(node, slot) === "right")
 		) {
-			return
+			return "skip"
 		}
 
-		if (record["type"] === "Identifier" && record["name"] === name) {
-			found = true
-
-			return
+		if (isNamed(node, name)) {
+			return "stop"
 		}
 
-		for (let value of Object.values(record)) {
-			visit(value)
-		}
-	}
-
-	visit(root)
-
-	return found
+		return undefined
+	})
 }
 
 // Whether the slot is mentioned other than in the writes `unboxWrites`
@@ -6179,95 +6011,63 @@ function mentionsBeyondWrites(
 	name: string,
 	parameters: ReadonlyArray<string>,
 ): boolean {
-	let found = false
+	let mentions = (subtree: unknown): boolean =>
+		walkEstree(subtree, (node) => {
+			let written = writtenValue(node, name)
 
-	function visit(node: unknown): void {
-		if (found || node === null || typeof node !== "object") {
-			return
-		}
+			// Only the written value; the write itself is `unboxWrites`'s.
+			if (written !== null) {
+				return mentions(node[written]) ? "stop" : "skip"
+			}
 
-		let record = node as Record<string, unknown>
-		let written = writtenValue(record, name)
+			if (
+				node["type"] === "VariableDeclarator" &&
+				isNamed(node["init"], name) &&
+				parameters.some((parameter) => isNamed(node["id"], parameter))
+			) {
+				return "skip"
+			}
 
-		if (written !== null) {
-			visit(record[written])
+			if (isNamed(node, name)) {
+				return "stop"
+			}
 
-			return
-		}
+			return undefined
+		})
 
-		if (
-			record["type"] === "VariableDeclarator" &&
-			isNamed(record["init"], name) &&
-			parameters.some((parameter) => isNamed(record["id"], parameter))
-		) {
-			return
-		}
-
-		if (record["type"] === "Identifier" && record["name"] === name) {
-			found = true
-
-			return
-		}
-
-		for (let value of Object.values(record)) {
-			visit(value)
-		}
-	}
-
-	visit(root)
-
-	return found
+	return mentions(root)
 }
 
 // Boxes `<- #Done(carried)` where it writes the answer slot, which holds
 // Integers. It runs once per walk.
 function boxedAnswers(root: unknown, answer: string, name: string): void {
-	function visit(node: unknown): void {
-		if (node === null || typeof node !== "object") {
-			return
-		}
-
-		let record = node as Record<string, unknown>
-
+	walkEstree(root, (node) => {
 		if (
-			writtenValue(record, answer) === "right" &&
-			isNamed(record["right"], name)
+			writtenValue(node, answer) === "right" &&
+			isNamed(node["right"], name)
 		) {
-			record["right"] = createdInteger(
-				record["right"] as estree.Expression,
-			)
+			node["right"] = createdInteger(node["right"] as estree.Expression)
 
-			return
+			return "skip"
 		}
 
-		for (let value of Object.values(record)) {
-			visit(value)
-		}
-	}
-
-	visit(root)
+		return undefined
+	})
 }
 
 // Replaces every `<name>.value` with a read of `held`, in place, from the
 // parent node.
 function replaceValueReads(root: unknown, name: string, held: string): void {
-	function visit(node: unknown): void {
-		if (node === null || typeof node !== "object") {
-			return
+	walkEstree(root, (node, container, key) => {
+		if (container !== null && key !== null && isValueRead(node, name)) {
+			;(container as Record<string | number, unknown>)[key] =
+				loopIdentifier(held)
+
+			return "skip"
 		}
 
-		let record = node as Record<string, unknown>
-
-		for (let [key, value] of Object.entries(record)) {
-			if (isValueRead(value, name)) {
-				record[key] = loopIdentifier(held)
-			} else {
-				visit(value)
-			}
-		}
-	}
-
-	visit(root)
+		return undefined
+	})
 }
 
 function isValueRead(node: unknown, name: string): boolean {

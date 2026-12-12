@@ -261,10 +261,9 @@ A node kind the walk does not list takes its parent's answer, which outside any 
 kind added later that runs a Function must join the calls `essenceMethodReferences` lists. Otherwise a
 Property read through it may be ordered too early.
 
-The walk skips each node's `type` and `position`. A Position holds no node, and a Type holds no Expression
-the search could draw an edge from. A Case payload default is the one Expression a Type carries, and the
-Enricher holds it to literals. Types reach most of the object graph, so walking them would be slow for no
-edge.
+The walk goes through `forEachSimpleChild`, so it reaches what the visitor's table lists and never a node's
+`type`. A Type holds no Expression the search could draw an edge from. A Case payload default is the one
+Expression a Type carries, and the Enricher holds it to literals.
 
 ## Prelude emission order
 
@@ -349,8 +348,9 @@ Promise. So `calledWrapper` makes the wrapper `async` and awaits its call, which
 Statement the source wrote it in.
 
 `holdsAwait` asks this of the emitted JavaScript: whether an `await` stands anywhere in the body without a
-Function of its own around it. It walks every field rather than a list per node kind, so a shape added to
-the emission later is covered without anyone listing it.
+Function of its own around it. It walks every field through `walkEstree` rather than a list per node kind,
+so a shape added to the emission later is covered without anyone listing it. Every pass that reads or patches
+emitted JavaScript walks it the same way.
 
 ## Hybrid Integers
 
