@@ -2533,6 +2533,10 @@ Error: 'Sizes' can not be read from a provided Method
     │                                  ──┬──  
     │                                    ╰──── this is declared outside the Protocol
     │ 
+ 37 │     namespace Sizes for Integer {
+    │               ──┬──  
+    │                 ╰──── 'Sizes' is declared here
+    │ 
     │ Help: Give 'Measured' a requirement the body calls on '@' instead, and let each conforming Namespace reach 'Sizes'.
     │ 
     │ Note: A provided Method is emitted once, above every Program that reaches 'Measured' — so its body can name the standard library and nothing the Program declares.

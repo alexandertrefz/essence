@@ -298,7 +298,7 @@ A branch's body is read in a child Scope of the shadow Scope, even when nothing 
 is a declaration, and the duplicate check is per Scope. Without the extra level,
 `if d::isNot(0) { constant d = 1 }` would report a duplicate against a declaration nobody wrote. A shadow says what
 a name's value is, not where it is read from, so `scopeShadowing` carries a lent name's `selfMemberAliases` onto
-the shadow.
+the shadow. It carries the name's declaration Position too, since the shadow is the same value.
 
 ### Choosing a refinement
 
@@ -1333,6 +1333,10 @@ The hoist binds through `bindValue`, `bindType` and `bindProtocol` in `scope.ts`
 are the only writes to a Scope's tables. They count Type declarations and drop the memo of the Namespaces a Scope
 sees. Both matter during the rounds, because a bodied static Property's value is enriched while its Namespace
 resolves.
+
+A hoisted value is bound through `bindDeclaredValue`, which also records its name's Position in the Scope's
+`declarations`, as `declareVariableInScope` does for a Statement. A report labels a declaration from there, and a
+written read carries it as its `declaration`, which the language server checks its own Scope model against.
 
 ### Seeding imports between rounds
 

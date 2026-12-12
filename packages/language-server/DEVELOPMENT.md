@@ -170,6 +170,12 @@ Scope's `values` correspond to the Enricher's members, and its `types` to the En
 - An argument label of a call whose callee is a plain Identifier links to the Parameter that declares it. Labels are
   collected during the walk and resolved after it, so a hoisted Function sees its labels whatever the order.
 
+The model stays, though the enricher resolves the same names. It answers for a file the enricher refused, and
+Completion lists the names a Scope holds at the cursor. A mirror can drift, so `resolutionAgreement.spec.ts` checks
+it. The enricher records where each written value read was declared, as the read's `declaration`. Over every
+fixture and example, the index must bind each such read to that Declaration. An `@example` is left out, since no
+walk here reads inside a comment, so a rename does not reach one.
+
 ### The parser walk
 
 `walkNode` carries a `Walk`: the Scope names resolve in, and the index it fills. A kind that opens a Scope or binds a

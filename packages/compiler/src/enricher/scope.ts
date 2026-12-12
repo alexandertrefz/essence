@@ -1,4 +1,4 @@
-import type { common, enricher } from "@essence-lang/interfaces"
+import type { common, enricher, parser } from "@essence-lang/interfaces"
 
 // A Scope map without a prototype, so a read answers about declarations only.
 // On a `{}`, a name such as `toString` would find an inherited function.
@@ -391,6 +391,17 @@ export function bindValue(
 	if (type.type === "Namespace" || namespaceNames.has(name)) {
 		invalidateScopeMemos(scope)
 	}
+}
+
+// Binds a hoisted value under its written name, and records where it was
+// declared, as `declareVariableInScope` does for a Statement's.
+export function bindDeclaredValue(
+	scope: enricher.Scope,
+	name: parser.IdentifierNode,
+	type: common.Type,
+): void {
+	bindValue(scope, name.content, type)
+	scope.declarations[name.content] = name.position
 }
 
 // Binds a Type name. Every write to a Scope's Types comes here, so it is

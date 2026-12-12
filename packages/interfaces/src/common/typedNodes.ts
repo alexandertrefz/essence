@@ -523,6 +523,10 @@ export interface IdentifierNode {
 	content: string
 	position: Position
 	type: Type
+	// Where the value this name reads was declared. Set on a written read
+	// that resolved through Scope; absent for a builtin and on every Identifier
+	// the compiler made up.
+	declaration?: Position
 }
 
 export interface SelfNode {

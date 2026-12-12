@@ -3131,10 +3131,17 @@ function enrichIdentifierExpression(
 
 	if (declaringScope === null || alias === undefined) {
 		let type = resolveIdentifierType(node, scope, context)
+		let declaration = declaringScope?.declarations[node.content]
 
 		noteOuterRead(node, type, scope)
 
-		return valueOf(enrichIdentifier(node, scope, type), context)
+		return valueOf(
+			{
+				...enrichIdentifier(node, scope, type),
+				...(declaration === undefined ? {} : { declaration }),
+			},
+			context,
+		)
 	}
 
 	return selfPathLookup(

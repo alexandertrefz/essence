@@ -80,8 +80,9 @@ export function scopeShadowing(
 	let narrowScope = childScope(scope)
 
 	for (let narrowing of narrowings) {
-		let alias = findDeclaringScope(narrowing.name, scope)
-			?.selfMemberAliases?.[narrowing.name]
+		let declaring = findDeclaringScope(narrowing.name, scope)
+		let alias = declaring?.selfMemberAliases?.[narrowing.name]
+		let declaration = declaring?.declarations[narrowing.name]
 
 		if (alias !== undefined) {
 			;(narrowScope.selfMemberAliases ??= scopeMap())[narrowing.name] =
@@ -94,6 +95,11 @@ export function scopeShadowing(
 			narrowScope,
 			"constant",
 		)
+
+		// The shadow is the same value, declared where the name was.
+		if (declaration !== undefined) {
+			narrowScope.declarations[narrowing.name] = declaration
+		}
 	}
 
 	return narrowScope

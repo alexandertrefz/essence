@@ -19,7 +19,7 @@ import {
 import {
 	bindProtocol,
 	bindType,
-	bindValue,
+	bindDeclaredValue,
 	countTypeDeclaration,
 	registerProtocol,
 } from "./scope"
@@ -240,7 +240,7 @@ function hoistRefusedFunctions(
 		}
 
 		sink(node, resolved.diagnostics)
-		bindValue(scope, node.name.content, resolved.result)
+		bindDeclaredValue(scope, node.name, resolved.result)
 		scope.constants.add(node.name.content)
 		countTypeDeclaration()
 		hoistedTypes.set(node, resolved.result)
@@ -389,7 +389,7 @@ function hoistRefusedNamespace(
 	}
 
 	sink(node, resolved.diagnostics)
-	bindValue(scope, node.name.content, resolved.result)
+	bindDeclaredValue(scope, node.name, resolved.result)
 	scope.constants.add(node.name.content)
 	countTypeDeclaration()
 	hoistedTypes.set(node, resolved.result)

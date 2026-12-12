@@ -49,7 +49,7 @@ import {
 import {
 	bindProtocol,
 	bindType,
-	bindValue,
+	bindDeclaredValue,
 	childScope,
 	countTypeDeclaration,
 	invalidateScopeMemos,
@@ -1478,7 +1478,11 @@ function hoistDeclarationsInner(
 				} else {
 					// A bodied static Property is enriched during the rounds,
 					// so a hoisted value is counted as a Type is.
-					bindValue(scope, name, speculation.result as common.Type)
+					bindDeclaredValue(
+						scope,
+						node.name,
+						speculation.result as common.Type,
+					)
 					countTypeDeclaration()
 				}
 

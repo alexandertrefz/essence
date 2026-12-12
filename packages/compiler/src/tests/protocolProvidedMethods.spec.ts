@@ -4048,6 +4048,7 @@ describe("Protocol-provided Methods", () => {
 			])
 			expect(labelsOf(source)).toEqual([
 				"this calls the 'shout' that 'Helpers' declares",
+				"'Helpers' is declared here",
 			])
 			expect(notesOf(source)).toEqual([
 				"A provided Method is emitted once, above every Program that reaches 'Sized', so its body can reach the standard library and nothing the Program declares.",
@@ -4086,6 +4087,8 @@ describe("Protocol-provided Methods", () => {
 				),
 			).toEqual([
 				"this calls the 'shout' that 'Boxes' and 'Texts' declare",
+				"'Boxes' is declared here",
+				"'Texts' is declared here",
 			])
 		})
 
@@ -4128,7 +4131,11 @@ describe("Protocol-provided Methods", () => {
 				),
 			).toEqual([
 				"this calls the 'measured' that 'CircleTools' and 'SquareTools' declare",
+				"'CircleTools' is declared here",
+				"'SquareTools' is declared here",
 				"this calls the 'area' that 'SquareArea' and 'CircleArea' declare",
+				"'SquareArea' is declared here",
+				"'CircleArea' is declared here",
 			])
 		})
 
@@ -4159,6 +4166,7 @@ describe("Protocol-provided Methods", () => {
 			])
 			expect(labelsOf(source)).toEqual([
 				"this needs the 'Printable' conformance that 'Boxes' declares",
+				"'Boxes' is declared here",
 			])
 			expect(helpsOf(source)).toEqual([
 				"Give 'Sized' a requirement the body calls on '@' in place of this, and let each conforming Namespace write it.",
@@ -4274,6 +4282,7 @@ describe("Protocol-provided Methods", () => {
 			])
 			expect(labelsOf(source)).toEqual([
 				"this needs the 'Sized' conformance that 'IntegerSized' declares",
+				"'IntegerSized' is declared here",
 			])
 		})
 
@@ -4313,6 +4322,7 @@ describe("Protocol-provided Methods", () => {
 			])
 			expect(labelsOf(source)).toEqual([
 				"this needs the 'Keyed' conformance that 'Boxes' declares",
+				"'Boxes' is declared here",
 			])
 		})
 
@@ -4410,6 +4420,7 @@ describe("Protocol-provided Methods", () => {
 			expect(codesOf(source)).toEqual(["provided-method-out-of-reach"])
 			expect(labelsOf(source)).toEqual([
 				"this calls the 'shout' that 'Helpers' declares",
+				"'Helpers' is declared here",
 			])
 		})
 

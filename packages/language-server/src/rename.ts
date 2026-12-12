@@ -621,6 +621,7 @@ function declareImports(
 	context: WalkContext,
 ) {
 	let declared = topLevelNames(program)
+	let imported = new Set<string>()
 
 	for (let entry of program.imports?.entries ?? []) {
 		let local = entry.alias ?? entry.name
@@ -633,9 +634,11 @@ function declareImports(
 		}
 
 		// The Compiler refuses an entry whose name this Module declares, and
-		// uses resolve to the declaration. The entry's Identifier is still
-		// indexed, so the mistake can be renamed.
-		if (!declared.has(local.content)) {
+		// uses resolve to the declaration. It refuses a second entry of one
+		// name too, and uses resolve to the first. The entry's Identifier is
+		// still indexed, so the mistake can be renamed.
+		if (!declared.has(local.content) && !imported.has(local.content)) {
+			imported.add(local.content)
 			scope.values.set(local.content, declaration)
 			scope.types.set(local.content, declaration)
 		}
