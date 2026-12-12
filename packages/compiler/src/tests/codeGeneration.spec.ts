@@ -1755,6 +1755,29 @@ describe("Code Generation", () => {
 		})
 	})
 
+	describe("Reserved words as members and labels", () => {
+		it("builds, reads, updates and destructures a member named by a keyword", async () => {
+			expect(
+				await run(`implementation {
+	type File = { type: String, for: Integer, if: Boolean }
+
+	function make(for owner: Integer, type kind: String) -> File {
+		<- { type = kind, for = owner, if = true }
+	}
+
+	constant file = make(for 3, type "pdf")
+	constant renamed = { file with type = "png" }
+	constant { type as kind } = renamed
+
+	Terminal.inspect(file.type)
+	Terminal.inspect(file.for)
+	Terminal.inspect(kind)
+	Terminal.inspect([file, renamed]::map(.type))
+}`),
+			).toEqual(['"pdf"', "3", '"png"', '[ "pdf", "png" ]'])
+		})
+	})
+
 	describe("Member paths", () => {
 		let product = `
 			type Product = { name: String, price: Integer, maker: Maker }

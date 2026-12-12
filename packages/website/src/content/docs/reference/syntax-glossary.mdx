@@ -1880,7 +1880,7 @@ Many of the words the forms above are written with are also ordinary names. Only
 
 | Words | As a name |
 | --- | --- |
-| `if`, `else`, `type`, `variable`, `constant`, `function`, `implementation`, `overload`, `match`, `define`, `namespace`, `protocol`, `for`, `true`, `false` | Reserved. `constant for = 1` is a syntax error, `Expected an Identifier but found 'for'`. |
+| `if`, `else`, `type`, `variable`, `constant`, `function`, `implementation`, `overload`, `match`, `define`, `namespace`, `protocol`, `for`, `true`, `false` | Reserved as a name you bind. `constant for = 1` is a syntax error, `Expected an Identifier but found 'for'`. Each may still name a record member, follow a `.`, and be a label. `match`, `define`, `true` and `false` open a value, so they can't be argument labels. |
 | `case`, `otherwise`, `with`, `infer`, `choice`, `import`, `export`, `from`, `as`, `static`, `tests`, `test`, `suite`, `expect`, `require`, `where`, `start`, `complete` | Allowed. Each works as a keyword only where a form expects it. |
 | `is`, `across`, `any`, `matches`, `snapshot`, `declarations` | Allowed. These are ordinary names that a few forms read in position. |
 
@@ -1898,7 +1898,7 @@ implementation {
 }
 ```
 
-A record may therefore have a member named `from` or `test`, and a library method may take a `where` label, as [`everyItem(where:)`](/docs/library/list#everyItem) does. `for` is reserved; it appears in `namespace Name for Type` and in `for any`. `start` and `complete` are read as keywords only where an expression follows them on the same line, which is the rule under [`start` and `complete` read the rest of the line](/docs/reference/syntax-glossary#keyword-before-expression).
+A record may therefore have a member named `from` or `test`, and a library method may take a `where` label, as [`everyItem(where:)`](/docs/library/list#everyItem) does. A reserved word works in those places too, because nothing is bound there: `{ type = "pdf" }`, `file.type`, `.type` and `move(for player: Player)` all compile. It can't stand where a name would be bound. `{ type }` and `function f(for: Integer)` are syntax errors, so write `{ type = kind }`, `{ type as kind }` in a pattern, or give the parameter a name after its label. `start` and `complete` are read as keywords only where an expression follows them on the same line, which is the rule under [`start` and `complete` read the rest of the line](/docs/reference/syntax-glossary#keyword-before-expression).
 
 ## Where whitespace matters
 

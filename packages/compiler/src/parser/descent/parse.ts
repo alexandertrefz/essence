@@ -21,6 +21,11 @@ import {
 } from "../../helpers/foreign"
 import { mixedRationalSpellings } from "../../helpers/mixedRational"
 import * as generators from "../nodeGenerators"
+import {
+	abandonedDeclarationNames,
+	abandonedRunOpensBody,
+	hoistableKeywordTokenTypes,
+} from "./abandonedStatements"
 import { readGroup, wrapsAValue } from "./groupingParentheses"
 import {
 	type MisplacedDefault,
@@ -51,7 +56,14 @@ import {
 	type TokenStreamState,
 } from "./tokenStream"
 import { reportTrailingTokens } from "./trailingTokens"
-
+import {
+	identifierTokenTypes,
+	isIdentifierToken,
+	isLabelWordToken,
+	isMemberWordToken,
+	reservedMemberBinding,
+	wordAsName,
+} from "./words"
 const TokenType = lexer.TokenType
 type Token = lexer.Token
 
@@ -63,34 +75,6 @@ type BlockResult = {
 type NamespaceBodyNode = Parameters<
 	typeof generators.namespaceDefinitionStatement
 >[4][number]
-
-// The Identifier rule of the grammar: every Keyword here is also a valid
-// Identifier. See "Contextual keywords" in DEVELOPMENT.md.
-const identifierTokenTypes = new Set([
-	TokenType.Identifier,
-	TokenType.KeywordWith,
-	TokenType.KeywordStatic,
-	TokenType.KeywordCase,
-	TokenType.KeywordInfer,
-	TokenType.KeywordChoice,
-	TokenType.KeywordImport,
-	TokenType.KeywordExport,
-	TokenType.KeywordFrom,
-	TokenType.KeywordAs,
-	TokenType.KeywordTests,
-	TokenType.KeywordTest,
-	TokenType.KeywordSuite,
-	TokenType.KeywordBenchmark,
-	TokenType.KeywordExpect,
-	TokenType.KeywordRequire,
-	TokenType.KeywordOtherwise,
-	TokenType.KeywordStart,
-	TokenType.KeywordComplete,
-])
-
-function isIdentifierToken(token: Token | undefined): boolean {
-	return token !== undefined && identifierTokenTypes.has(token.type)
-}
 
 // INVARIANT: exactly the Token types `parsePrimaryExpression` answers.
 // An extra one would make `parseArgument` read a label where an Expression
@@ -237,20 +221,6 @@ const statementStartTokenTypes = new Set([
 	TokenType.KeywordRequire,
 ])
 
-// The Keywords a Declaration opens with. `overload function` and `static`
-// reach their name one Token further in.
-const declarationKeywordTokenTypes = new Set([
-	TokenType.KeywordConstant,
-	TokenType.KeywordVariable,
-	TokenType.KeywordFunction,
-	TokenType.KeywordNamespace,
-	TokenType.KeywordProtocol,
-	TokenType.KeywordType,
-	TokenType.KeywordChoice,
-	TokenType.KeywordOverload,
-	TokenType.KeywordStatic,
-])
-
 // Whether `cursor` stands inside `span`, inclusive of both ends.
 function positionHolds(span: common.Position, cursor: common.Cursor): boolean {
 	let afterStart =
@@ -261,149 +231,6 @@ function positionHolds(span: common.Position, cursor: common.Cursor): boolean {
 		(cursor.line === span.end.line && cursor.column <= span.end.column)
 
 	return afterStart && beforeEnd
-}
-
-// The openings whose Declaration hoists, as the enricher's `isHoistable`
-// decides. See "Abandoned Statements" in DEVELOPMENT.md.
-const hoistableKeywordTokenTypes = new Set([
-	TokenType.KeywordFunction,
-	TokenType.KeywordOverload,
-	TokenType.KeywordType,
-	TokenType.KeywordChoice,
-	TokenType.KeywordNamespace,
-	TokenType.KeywordProtocol,
-])
-
-// The Parameters a dropped head declared: each name before a `:` inside the
-// brackets and outside every brace, where a `{ x: Integer }` Type names members.
-function abandonedParameterNames(tokens: Array<Token>): Array<string> {
-	let names: Array<string> = []
-	let parens = 0
-	let braces = 0
-
-	for (let [step, token] of tokens.entries()) {
-		if (token.type === TokenType.SymbolLeftParen) {
-			parens++
-		} else if (token.type === TokenType.SymbolRightParen) {
-			parens--
-		} else if (token.type === TokenType.SymbolLeftBrace) {
-			braces++
-		} else if (token.type === TokenType.SymbolRightBrace) {
-			braces--
-		} else if (
-			parens > 0 &&
-			braces === 0 &&
-			isIdentifierToken(token) &&
-			tokens[step + 1]?.type === TokenType.SymbolColon
-		) {
-			names.push(token.value)
-		}
-	}
-
-	return names
-}
-
-// Whether an abandoned run could have opened a body, the only way a `<-`
-// ends up outside a Function. See `parser.Recovery.headLines`.
-function abandonedRunOpensBody(tokens: Array<Token>): boolean {
-	let opening = tokens[0]
-
-	if (opening === undefined) {
-		return false
-	}
-
-	return (
-		opening.type === TokenType.KeywordFunction ||
-		opening.type === TokenType.KeywordOverload ||
-		opening.type === TokenType.KeywordStatic ||
-		(isIdentifierToken(opening) &&
-			tokens[1]?.type === TokenType.SymbolLeftParen)
-	)
-}
-
-// The names an abandoned Statement would have declared, read off its
-// Tokens. See "Abandoned Statements" in DEVELOPMENT.md.
-function abandonedDeclarationNames(tokens: Array<Token>): Array<string> {
-	let index = 0
-
-	while (
-		tokens[index] !== undefined &&
-		declarationKeywordTokenTypes.has(tokens[index]!.type)
-	) {
-		index++
-	}
-
-	let name = tokens[index]
-
-	if (!isIdentifierToken(name)) {
-		return []
-	}
-
-	let parameterNames = abandonedParameterNames(tokens)
-
-	if (index === 0) {
-		return tokens[1]?.type === TokenType.SymbolLeftParen
-			? [name!.value, ...parameterNames]
-			: []
-	}
-
-	let opening = tokens[0]!.type
-	let declaresMembers =
-		opening === TokenType.KeywordNamespace ||
-		opening === TokenType.KeywordProtocol ||
-		opening === TokenType.KeywordChoice
-	let names = [name!.value, ...parameterNames]
-
-	if (!declaresMembers) {
-		return names
-	}
-
-	// Members stand one brace in, at the body's own level. A Type's braces in
-	// a signature and every block a Method body opens are deeper.
-	let depth = 0
-
-	for (let step = index + 1; step < tokens.length; step++) {
-		let token = tokens[step]!
-
-		if (token.type === TokenType.SymbolLeftBrace) {
-			depth++
-
-			continue
-		}
-
-		if (token.type === TokenType.SymbolRightBrace) {
-			depth--
-
-			continue
-		}
-
-		if (depth !== 1) {
-			continue
-		}
-
-		if (
-			token.type === TokenType.SymbolHash &&
-			isIdentifierToken(tokens[step + 1])
-		) {
-			names.push(tokens[step + 1]!.value)
-		}
-
-		if (
-			token.type === TokenType.KeywordStatic &&
-			isIdentifierToken(tokens[step + 1])
-		) {
-			names.push(tokens[step + 1]!.value)
-		}
-
-		if (
-			isIdentifierToken(token) &&
-			tokens[step + 1]?.type === TokenType.SymbolLeftParen
-		) {
-			names.push(token.value)
-		}
-	}
-
-	return names
 }
 
 // The span a key was written across: the whole path, or the name alone.
@@ -3858,7 +3685,7 @@ class DescentParser {
 			} else if (token?.type === TokenType.SymbolDot) {
 				this.tokens.next()
 
-				let member = this.parseIdentifier()
+				let member = this.parseMemberName()
 
 				expression = generators.lookup(expression, member, {
 					start: expression.position.start,
@@ -4415,11 +4242,11 @@ class DescentParser {
 
 		this.refusePartialDecimal(dot)
 
-		let steps = [this.parseIdentifier()]
+		let steps = [this.parseMemberName()]
 
 		while (this.tokens.peek()?.type === TokenType.SymbolDot) {
 			this.tokens.next()
-			steps.push(this.parseIdentifier())
+			steps.push(this.parseMemberName())
 		}
 
 		this.refusePathPostfix(steps)
@@ -5019,7 +4846,8 @@ class DescentParser {
 	// `name` binds the member, `name: Type` also constrains its Type, and
 	// `name = value` constrains the value and binds nothing.
 	protected parsePatternMember(): [string, parser.PatternMemberNode] {
-		let name = this.parseIdentifier()
+		let word = this.tokens.peek()
+		let name = this.parseMemberName()
 
 		if (this.tokens.peek()?.type === TokenType.SymbolEqual) {
 			this.tokens.next()
@@ -5044,6 +4872,11 @@ class DescentParser {
 		}
 
 		let binder = this.parseMemberBinder()
+
+		// `{ type }` would bind a reserved word as a name.
+		if (binder === null && isMemberWordToken(word)) {
+			throw reservedMemberBinding(name, `${name.content} as …`)
+		}
 
 		return [
 			name.content,
@@ -5423,7 +5256,8 @@ class DescentParser {
 	protected parseKeyValuePair(
 		allowShorthand: boolean,
 	): ReturnType<typeof generators.keyValuePair> {
-		let name = this.parseIdentifier()
+		let word = this.tokens.peek()
+		let name = this.parseMemberName()
 		let path = this.parseKeyPath(name)
 
 		if (path !== null) {
@@ -5483,6 +5317,11 @@ class DescentParser {
 			allowShorthand &&
 			this.tokens.peek()?.type !== TokenType.SymbolEqual
 		) {
+			// `{ type }` would read a reserved word as a name.
+			if (isMemberWordToken(word)) {
+				throw reservedMemberBinding(name, `${name.content} = …`)
+			}
+
 			return generators.keyValuePair(
 				name,
 				generators.identifier(name.content, name.position),
@@ -5521,7 +5360,7 @@ class DescentParser {
 				return { steps, group: this.parseKeyGroup(steps) }
 			}
 
-			steps.push(this.parseIdentifier())
+			steps.push(this.parseMemberName())
 		}
 
 		return { steps, group: null }
@@ -6674,7 +6513,23 @@ class DescentParser {
 			)
 		}
 
-		let name = this.parseIdentifier()
+		let word = this.tokens.peek()
+		let name = this.parseLabel()
+
+		// `for value: Integer`: a reserved word is a label only, so a name
+		// must follow it.
+		if (
+			isLabelWordToken(word) &&
+			!isIdentifierToken(this.tokens.peek()) &&
+			this.tokens.peek()?.type !== TokenType.SymbolUnderscore &&
+			this.tokens.peek()?.type !== TokenType.SymbolLeftBrace
+		) {
+			throw reservedMemberBinding(
+				name,
+				`${name.content} value: …`,
+				"label",
+			)
+		}
 
 		// `of { width, height }: Rectangle`: a label, then a Pattern where the
 		// internal name goes.
@@ -6914,6 +6769,14 @@ class DescentParser {
 	}
 
 	protected parseArgumentValue(opening: Token): parser.ArgumentNode {
+		// A reserved word opens no Expression, so it can only be a label.
+		if (isLabelWordToken(this.tokens.peek()) && this.argumentIsLabelled()) {
+			let name = this.parseLabel()
+			let value = this.parseExpression()
+
+			return generators.argument(name, value)
+		}
+
 		if (isIdentifierToken(this.tokens.peek())) {
 			if (this.argumentIsLabelled()) {
 				let name = this.parseIdentifier()
@@ -7119,7 +6982,7 @@ class DescentParser {
 			})
 		}
 
-		let name = this.parseIdentifier()
+		let name = this.parseLabel()
 
 		if (isIdentifierToken(this.tokens.peek())) {
 			this.parseIdentifier()
@@ -7184,7 +7047,7 @@ class DescentParser {
 	}
 
 	protected parseKeyTypePair(): ReturnType<typeof generators.keyTypePair> {
-		let name = this.parseIdentifier()
+		let name = this.parseMemberName()
 
 		this.tokens.expect(TokenType.SymbolColon)
 
@@ -7375,6 +7238,21 @@ class DescentParser {
 		this.tokens.next()
 
 		return generators.identifier(token.value, token.position)
+	}
+
+	// A Record member's name or a step after `.`, where a reserved word is a
+	// name too.
+	protected parseMemberName(): parser.IdentifierNode {
+		return isMemberWordToken(this.tokens.peek())
+			? wordAsName(this.tokens.next())
+			: this.parseIdentifier()
+	}
+
+	// A label of an Argument, a Parameter or a Function Type's Parameter.
+	protected parseLabel(): parser.IdentifierNode {
+		return isLabelWordToken(this.tokens.peek())
+			? wordAsName(this.tokens.next())
+			: this.parseIdentifier()
 	}
 
 	protected peekOrFail(expected?: string): Token {

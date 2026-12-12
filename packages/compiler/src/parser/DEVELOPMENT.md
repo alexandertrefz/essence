@@ -187,6 +187,18 @@ opens its own form only in that form's position.
 The words `across`, `any`, `matches` and `snapshot` are no Keywords at all. Each opens a form only where it stands,
 as `where` does in a Guard, so `constant across = 1` and `matches::isEmpty()` mean what they say.
 
+### Keywords as members and labels
+
+The reserved words in `memberWordTokenTypes` never bind a name, but they may name a Record member, a step after `.`
+and a label. `parseMemberName` reads a member or a step, and `parseLabel` reads the label of an Argument, a Parameter
+or a Function Type's Parameter. No position needs a guess. A `.`, a key before `=` or `:`, or a member of a Pattern
+already says a name stands there, and an Argument's label is told from its value as for any other word.
+
+`match`, `define`, `true` and `false` open an Expression, so `isLabelWordToken` leaves them out. `f(match x { … })`
+passes a Match, never the label `match` and the value `x`. Where the word would bind a name as well, as in the
+shorthand `{ type }`, a Pattern member without `as`, or a Parameter whose label is its name, the parser refuses it
+with `reservedMemberBinding`. That error says what to write instead.
+
 ### Asynchrony keywords
 
 `opensAsynchrony` decides whether `start` or `complete` opens its prefix Expression or names a value. `complete` is

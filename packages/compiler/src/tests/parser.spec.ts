@@ -4170,6 +4170,76 @@ import { from "./Shapes.es" { Circle } }`,
 
 		// The Module Keywords stay valid Identifiers, since `from` and `as` are
 		// Argument labels, as in `slice(from 1, to 3)`.
+		describe("Reserved words as members and labels", () => {
+			it("should read a reserved word as a member, a step and a label", () => {
+				let { diagnostics } = parseWithDiagnostics(
+					`implementation {
+						type File = { type: String, if: Boolean }
+						function f(for owner: Integer, _ g: (type: String) -> String) -> Integer {
+							<- owner
+						}
+						constant file = { type = "pdf", if = true }
+						constant other = { file with type = "png" }
+						constant { type as kind } = file
+						constant read = file.type
+						constant path = .type
+						constant called = f(for 1, else 2)
+					}`,
+				)
+
+				expect(diagnostics).toEqual([])
+			})
+
+			it("should read 'match' and 'define' in an Argument as values", () => {
+				let { program, diagnostics } = parseWithDiagnostics(
+					"implementation { f(match x -> Integer { case _ { <- 1 } }) }",
+				)
+
+				expect(diagnostics).toEqual([])
+
+				let node = program.implementation.nodes[0]
+
+				if (node.nodeType === "FunctionInvocation") {
+					expect(node.arguments[0].name).toBeNull()
+					expect(node.arguments[0].value.nodeType).toBe("Match")
+				}
+			})
+
+			it("should refuse a reserved word where it would bind a name", () => {
+				let messages = (source: string) =>
+					parseWithDiagnostics(source).diagnostics.map(
+						(diagnostic) => [diagnostic.message, diagnostic.helps],
+					)
+
+				expect(
+					messages("implementation { constant r = { type } }"),
+				).toEqual([
+					[
+						"'type' is a keyword, so it can't name a value",
+						["Write 'type = …'."],
+					],
+				])
+				expect(
+					messages("implementation { constant { for } = r }"),
+				).toEqual([
+					[
+						"'for' is a keyword, so it can't name a value",
+						["Write 'for as …'."],
+					],
+				])
+				expect(
+					messages(
+						"implementation { function f(if: Integer) -> Integer { <- 1 } }",
+					),
+				).toEqual([
+					[
+						"'if' is a keyword, so it can't name a value",
+						["Write 'if value: …'."],
+					],
+				])
+			})
+		})
+
 		describe("Contextual Keywords", () => {
 			it("should read a Module Keyword as an Argument label", () => {
 				let { program, diagnostics } = parseWithDiagnostics(

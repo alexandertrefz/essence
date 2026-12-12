@@ -9,6 +9,14 @@
   matched value used to forge such a value; it is now `cases-not-exported`.
   Export the choice, or a type alias of it, to share its cases.
 
+### Language
+
+- Reserved words such as `type`, `for` and `if` can name record members, follow
+  a `.`, and be labels: `{ type = "pdf" }`, `file.type`, `.type`,
+  `move(for player: Player)`. They still can't be bound as names, so
+  `{ type }` is a syntax error. `match`, `define`, `true` and `false` can't be
+  argument labels, because they start a value.
+
 ## [0.8.0]
 
 Asynchronous code, much better compiler errors, and full documentation at
