@@ -298,4 +298,89 @@ describe("An expected Type", () => {
 			).toEqual(["match-without-type"])
 		})
 	})
+
+	describe("reaching a call's open Type Parameters", () => {
+		it("binds what the Arguments leave open from an annotation and a return Type", async () => {
+			expect(
+				await run(`
+					function emptied<Item>() -> List<Item> {
+						<- []
+					}
+
+					function nothing<Item is Printable>() -> Optional<Item> {
+						<- #Empty
+					}
+
+					function names() -> List<String> {
+						<- emptied()
+					}
+
+					constant counts: List<Integer> = emptied()
+					constant maybe: Optional<String> = nothing()
+
+					Terminal.inspect(counts::append(3))
+					Terminal.inspect(names()::append("Ada"))
+					Terminal.inspect(maybe)`),
+			).toEqual(["[ 3 ]", '[ "Ada" ]', "Optional#Empty"])
+		})
+
+		it("leaves one undecided where two Union members would bind it differently", () => {
+			expect(
+				codesFor(`
+					function emptied<Item>() -> List<Item> {
+						<- []
+					}
+
+					constant either: List<Integer> | List<String> = emptied()`),
+			).toEqual(["uninferable-type-parameter"])
+		})
+	})
+
+	describe("written at a call as Type Arguments", () => {
+		it("binds a Function's and a static Method's Type Parameters", async () => {
+			expect(
+				await run(`
+					function emptied<Item>() -> List<Item> {
+						<- []
+					}
+
+					function largest<Item is Comparable>(_ items: List<Item>, or fallback: Item) -> Item {
+						<- items::sort()::lastItem()::value(defaultingTo fallback)
+					}
+
+					constant names = emptied<String>()
+
+					Terminal.inspect(names::append("Ada"))
+					Terminal.inspect(largest<Integer>([3, 1], or 0))
+					Terminal.inspect(Dictionary.of<String, Integer>([]))`),
+			).toEqual(['[ "Ada" ]', "3", "[=]"])
+		})
+
+		it("checks the Arguments, the count and the bounds against them", () => {
+			expect(
+				codesFor(`
+					function identity<Value>(_ value: Value) -> Value {
+						<- value
+					}
+
+					function sorted<Item is Comparable>(_ items: List<Item>) -> List<Item> {
+						<- items::sort()
+					}
+
+					function plain(_ value: Integer) -> Integer {
+						<- value
+					}
+
+					Terminal.inspect(identity<Integer>("x"))
+					Terminal.inspect(identity<Integer, String>(1))
+					Terminal.inspect(plain<Integer>(1))
+					Terminal.inspect(sorted<{ a: Integer }>([]))`),
+			).toEqual([
+				"argument-type-mismatch",
+				"wrong-type-argument-count",
+				"wrong-type-argument-count",
+				"unsatisfied-bound",
+			])
+		})
+	})
 })

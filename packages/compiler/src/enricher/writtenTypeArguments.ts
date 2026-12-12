@@ -1,0 +1,152 @@
+import type { common, enricher, parser } from "@essence-lang/interfaces"
+
+import { primary, reportError } from "../diagnostics/index"
+import { applyGenericBindings } from "../types/algebra"
+import { resolveType } from "./resolvers"
+
+// The callee of `emptied<String>()` with the written Type Arguments put in. See
+// "Type Arguments written at a call" in
+// packages/compiler/src/enricher/DEVELOPMENT.md.
+export function withWrittenTypeArguments(
+	calleeType: common.Type,
+	node: parser.FunctionInvocationNode,
+	scope: enricher.Scope,
+): common.Type {
+	let written = node.typeArguments ?? []
+
+	if (written.length === 0) {
+		return calleeType
+	}
+
+	let typeArguments = written.map((argument) => resolveType(argument, scope))
+
+	switch (calleeType.type) {
+		case "Function":
+		case "SimpleMethod":
+		case "StaticMethod": {
+			let specialized = specialize(calleeType, typeArguments)
+
+			if (specialized === null) {
+				reportCount(node, [calleeType], typeArguments.length)
+
+				return calleeType
+			}
+
+			return { ...calleeType, ...specialized }
+		}
+		case "OverloadedMethod":
+		case "OverloadedStaticMethod": {
+			// An Overload that takes another count is kept as it was, so the
+			// indices the simplifier mangles by still line up.
+			let specialized = calleeType.overloads.map((overload) =>
+				specialize(overload, typeArguments),
+			)
+
+			if (specialized.every((overload) => overload === null)) {
+				reportCount(node, calleeType.overloads, typeArguments.length)
+
+				return calleeType
+			}
+
+			return {
+				...calleeType,
+				overloads: calleeType.overloads.map(
+					(overload, index) => specialized[index] ?? overload,
+				),
+			}
+		}
+		default:
+			return calleeType
+	}
+}
+
+// The signature with the first Type Parameters applied, or null where the count
+// does not fit. An applied one stays declared, bound to its Argument, so a
+// bound is still solved and passes its witness.
+function specialize<Signature extends common.BaseFunction>(
+	signature: Signature,
+	typeArguments: Array<common.Type>,
+): Signature | null {
+	let { generics } = signature
+	let required = generics.filter(
+		(generic) => generic.defaultType === null,
+	).length
+
+	if (
+		typeArguments.length > generics.length ||
+		typeArguments.length < required
+	) {
+		return null
+	}
+
+	let bindings = new Map(
+		typeArguments.map((type, index) => [generics[index]!.name, type]),
+	)
+
+	return {
+		...signature,
+		parameterTypes: signature.parameterTypes.map((parameter) => ({
+			...parameter,
+			type: applyGenericBindings(parameter.type, bindings),
+		})),
+		returnType: applyGenericBindings(signature.returnType, bindings),
+		generics: generics.map((generic) => {
+			let applied = bindings.get(generic.name)
+
+			return applied === undefined
+				? generic
+				: { ...generic, infer: false, defaultType: applied }
+		}),
+	}
+}
+
+function reportCount(
+	node: parser.FunctionInvocationNode,
+	signatures: Array<common.BaseFunction>,
+	written: number,
+): void {
+	let typeArguments = node.typeArguments!
+	let position = {
+		start: typeArguments[0]!.position.start,
+		end: typeArguments[typeArguments.length - 1]!.position.end,
+	}
+	let counts = [
+		...new Set(signatures.map((signature) => signature.generics.length)),
+	].sort((left, right) => left - right)
+	let takes =
+		counts.length === 1 && counts[0] === 0
+			? "takes no Type Parameters"
+			: `takes ${counts.join(" or ")} Type Parameter${counts.at(-1) === 1 ? "" : "s"}`
+
+	let callee =
+		node.name.nodeType === "Identifier"
+			? `'${node.name.content}'`
+			: node.name.nodeType === "Lookup"
+				? `'${node.name.member.content}'`
+				: "The callee"
+
+	reportError(
+		"This call was given the wrong number of Type Arguments",
+		position,
+		{
+			code: "wrong-type-argument-count",
+			labels: [
+				primary(
+					position,
+					`${written} Type Argument${written === 1 ? "" : "s"} written here`,
+				),
+			],
+			notes: [
+				counts[0] === 0 && counts.length === 1
+					? `${callee} ${takes}.`
+					: `${callee} ${takes}. Type Arguments are applied in the order they are declared, and only a Type Parameter with a default may be left out.`,
+			],
+			helps:
+				counts[0] === 0
+					? ["Remove the Type Arguments."]
+					: [
+							"Write one Type Argument per Type Parameter, or leave them all out and let the call infer them.",
+						],
+		},
+	)
+}

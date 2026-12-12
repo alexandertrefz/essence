@@ -568,10 +568,27 @@ Where a Type Parameter is declared decides whether it is inferred, and the Parse
 Function's, a Method's and a Namespace's are inferred from each call. A Choice's and a Type Alias's are applied at
 each use. No word says it, and an `infer` written before a name is a `syntax-error` (`refuseInferWord`).
 
-A Function's Type Parameter that no Argument binds takes its default (`withTypeParameterDefaults`), or is reported
-as `uninferable-type-parameter` at the call. A Method's entry naming its Namespace's Parameter is a bound, and
+A Function's Type Parameter that no Argument binds is bound by the Type expected where the call stands (see "Seeds
+an Invocation decides"). Failing that, it takes its default (`withTypeParameterDefaults`), or is reported as
+`uninferable-type-parameter` at the call. A Method's entry naming its Namespace's Parameter is a bound, and
 `refuseMalformedMethodBounds` answers it instead. Only a Method's own `<…>` is read that way: a Function written
 inside a Method's body declares Parameters of its own, whatever their names.
+
+### Type Arguments written at a call
+
+`emptied<String>()` writes its Type Arguments, flush between the callee and the `(` (`callTypeArgumentsAhead`). Only
+a Function's call or a static Method's takes them. A Method called with `::` reads its own off the receiver and the
+Arguments, and `refuseMethodTypeArguments` refuses them there.
+
+`withWrittenTypeArguments` puts them into the callee before the call is resolved. The first Type Parameters take the
+written Types in declaration order, substituted into the Parameter Types and the return Type. Each applied Type
+Parameter stays declared, bound to its Argument as a non-inferred default, so a bound on it is still solved and its
+witness passed. Everything after that is an ordinary call: an Argument is checked against the written Type, and the
+Type Parameters left over are inferred as usual. The typed callee carries the specialised signature, so the validator
+re-checks the call against what the enricher matched.
+
+A count that no signature takes is `wrong-type-argument-count`, and the written Types are then dropped. An Overload
+that takes another count is kept as it was, so the indices the simplifier mangles by still line up.
 
 ## Parameter defaults
 
@@ -862,7 +879,9 @@ which probes it afresh. `silently` runs a question whose recordings and reports 
 ### Seeds an Invocation decides
 
 An empty seed binds a Type Parameter to a Type with an undecided slot: `reduce(startingWith [], …)` binds
-`Answer := List<Unknown>`. `Unknown` is bottom as an Argument and top as a Parameter, so every later occurrence of
+`Answer := List<Unknown>`. A Type Parameter nothing bound at all, as in `constant names: List<String> = emptied()`, is
+decided too, but only by the position. Where an anonymous Union position gives two different answers for it, it is
+left undecided rather than guessed. `Unknown` is bottom as an Argument and top as a Parameter, so every later occurrence of
 `Answer` passes against it. A read may treat the slot as bottom, but a write has to decide it.
 `undecidedBindingNames` finds such bindings, and `decidedSeedBindings` fills their slots from what the call says
 elsewhere, in this order:

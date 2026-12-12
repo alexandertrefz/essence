@@ -446,7 +446,8 @@ describe("Undeclared members of a written Union", () => {
 				"uninferable-type-parameter",
 				["nothing here determines what it binds to"],
 				[
-					"Give the Type Parameter a place among the Parameters, so that an Argument binds it.",
+					"Write the Type Arguments at the call — 'kindIn<…>(…)', with the Type you mean in place of each '…'.",
+					"Or give the Type Parameter a place among the Parameters, so that an Argument binds it.",
 				],
 			],
 		])

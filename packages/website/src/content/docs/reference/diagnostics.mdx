@@ -2493,7 +2493,30 @@ Give it as many as it declares: `List<Integer>`.
 
 Writing none at all is the same mistake, and the same code: `Optional`, `Result`, [`Future`](/docs/library/future), `Started` and every generic choice are refused when the type arguments are left off entirely. `List` and `Dictionary` are the exceptions — a bare `List` is a list of anything and says so.
 
-Taught on: [Generics › A type alias applies its type arguments too](/docs/language/generics#a-type-alias-applies-its-type-arguments-too)
+A call that writes its type arguments reports the same code when their number does not fit the function's type parameters:
+
+<div class="error-output">
+
+```
+[wrong-type-argument-count]
+Error: This call was given the wrong number of Type Arguments
+   ╭─┤ Twice.es:6:26 │
+   │
+ 6 │     constant one = identity<Integer, String>(1)
+   │                             ───────┬───────  
+   │                                    ╰───────── 2 Type Arguments written here
+   │ 
+   │ Help: Write one Type Argument per Type Parameter, or leave them all out and let the call infer them.
+   │ 
+   │ Note: 'identity' takes 1 Type Parameter. Type Arguments are applied in the order they are declared, and only a Type Parameter with a default may be left out.
+───╯
+```
+
+</div>
+
+The type arguments are then ignored, and the call infers its type parameters as if none were written.
+
+Taught on: [Generics › A type alias applies its type arguments too](/docs/language/generics#a-type-alias-applies-its-type-arguments-too), [Generics › What binds a type parameter](/docs/language/generics#what-binds-a-type-parameter)
 
 ### `type-not-generic`
 
@@ -4366,7 +4389,7 @@ What the compiler could not work out on its own.
 
 ### `uninferable-type-parameter`
 
-**Error.** The compiler cannot infer a function's type parameter at a call, because no argument gives it the type. A function with no parameters, such as `empty<Item>() -> List<Item>`, reports it when called as `empty()`.
+**Error.** The compiler cannot infer a function's type parameter at a call: no argument gives it the type, no type is expected where the call stands, and the call writes no type arguments. A function with no parameters, such as `empty<Item>() -> List<Item>`, reports it when called as `constant items = empty()`.
 
 <div class="error-output">
 
@@ -4379,14 +4402,15 @@ Error: Type Parameter 'Item' could not be inferred
    │                      ───┬───  
    │                         ╰───── nothing here determines what it binds to
    │ 
-   │ Help 1: Give the Type Parameter a place among the Parameters, so that an Argument binds it.
-   │ Help 2: Or write the value itself, with the Type it answers written out — 'constant value: List<…> = []', with the Type you mean in place of each '…'.
+   │ Help 1: Write the Type Arguments at the call — 'empty<…>(…)', with the Type you mean in place of each '…'.
+   │ Help 2: Or give the Type Parameter a place among the Parameters, so that an Argument binds it.
+   │ Help 3: Or write the value itself, with the Type it answers written out — 'constant value: List<…> = []', with the Type you mean in place of each '…'.
 ───╯
 ```
 
 </div>
 
-The two helps are the only ways out, because no syntax pins a type argument at a call: `empty<Integer>()` is [`foreign-syntax`](/docs/reference/diagnostics#foreign-syntax). Annotating the constant does not help either. Give the function a parameter whose type mentions the type parameter, so that the compiler infers it from the argument: `emptyLike<Item>(_ sample: List<Item>)`. Or write the value the call would have returned, with its type spelled out: the second help is spelled from what the call returns, `[]` for a list, `[=]` for a dictionary and `#Empty` for an optional, and it is left out where the type has no empty value to write.
+Write the type argument, `empty<Integer>()`, or annotate the constant, `constant items: List<Integer> = empty()`, which binds it from the expected type. The first help is offered only on a function's or a static method's call, since a method called with `::` writes no type arguments. Give the function a parameter whose type mentions the type parameter, so that the compiler infers it from the argument: `emptyLike<Item>(_ sample: List<Item>)`. Or write the value the call would have returned, with its type spelled out: the last help is spelled from what the call returns, `[]` for a list, `[=]` for a dictionary and `#Empty` for an optional, and it is left out where the type has no empty value to write.
 
 A call that passes a function literal with no `-> Type` gets a different help, because neither of those two is the reader's to make: the type parameter already has its place among the parameters — `loop`'s `Answer` is written in the step's own answer type — and the signature it has that place in belongs to the standard library.
 
@@ -4410,7 +4434,7 @@ Error: Type Parameter 'Answer' could not be inferred
 
 Write it: `step (state) -> Step<Integer, Integer> { <- #Continue(state::add(1)) }`.
 
-Taught on: [Generics › Only the arguments bind](/docs/language/generics#only-the-arguments-bind)
+Taught on: [Generics › What binds a type parameter](/docs/language/generics#what-binds-a-type-parameter)
 
 ### `uninferable-parameter-type`
 

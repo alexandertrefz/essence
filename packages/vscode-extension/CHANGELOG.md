@@ -36,6 +36,14 @@
 
 ### Language
 
+- The type expected where a call stands now binds the type parameters its
+  arguments leave open: `constant names: List<String> = emptied()` makes
+  `emptied` return a `List<String>`. So does a declared return type at a `<-`.
+- A function's call and a static method's call may write type arguments:
+  `emptied<String>()`, `Dictionary.of<String, Integer>(rows)`. They are checked
+  like inferred ones, and the wrong number is `wrong-type-argument-count`. A
+  method called with `::` still takes its own from the receiver and the
+  arguments, and `list::map<String>(…)` is a `syntax-error`.
 - A `match` may leave out its `-> Type` where the position expects one: after
   `<-` in a function with a declared return type, as the value of an annotated
   constant, or as an argument to a parameter that is not a type parameter.

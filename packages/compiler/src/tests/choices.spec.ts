@@ -3065,7 +3065,7 @@ describe("Choices", () => {
 
 						function id<T>(_ b: Box<T>) -> Box<T> { <- b }
 
-						constant b: Box<Integer> = id(Box<Integer>#Empty)
+						constant b = id(Box<Integer>#Empty)
 					}`),
 				).toEqual(["uninferable-type-parameter"])
 			})

@@ -253,8 +253,15 @@ export function functionInvocation(
 	name: parser.ExpressionNode,
 	args: Array<parser.ArgumentNode>,
 	position: common.Position,
+	typeArguments: Array<parser.TypeDeclarationNode> = [],
 ): parser.FunctionInvocationNode {
-	return { nodeType: "FunctionInvocation", name, arguments: args, position }
+	return {
+		nodeType: "FunctionInvocation",
+		name,
+		arguments: args,
+		position,
+		...(typeArguments.length === 0 ? {} : { typeArguments }),
+	}
 }
 
 export function recordValueNode(

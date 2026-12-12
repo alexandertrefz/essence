@@ -570,7 +570,7 @@ Taught on [Functions](/docs/language/functions) and [Method calls](/docs/languag
 
 | What it is | Where it is legal | What it is not |
 | --- | --- | --- |
-| Type parameters where they are declared (`<Item>`), type arguments where they are applied (`List<String>`, `Optional<String>#Empty`), and a namespace or protocol pick after `::`. | After a type's name; after the name of a function, method or namespace in its declaration; after `::`. | Comparison, which is [`isLessThan(…)`](/docs/library/integer#isLessThan). A call can not write type arguments: `firstOf<String>(names, or "x")` is [`foreign-syntax`](/docs/reference/diagnostics#foreign-syntax). The `<` stays on the line of the type it applies to. |
+| Type parameters where they are declared (`<Item>`), type arguments where they are applied (`List<String>`, `Optional<String>#Empty`, `emptied<String>()`), and a namespace or protocol pick after `::`. | After a type's name; after the name of a function, method or namespace in its declaration; flush between a function's name and its `(` at a call; after `::`. | Comparison, which is [`isLessThan(…)`](/docs/library/integer#isLessThan). A method call can not write type arguments: `names::map<String>(…)` is a `syntax-error`. The `<` stays on the line of the type it applies to. |
 
 </div>
 
@@ -1941,7 +1941,7 @@ Each is a keyword where an expression follows it on the same line, and an ordina
 | Hexadecimal, binary and exponent numbers: `0xFF`, `0b101`, `1e5` | Decimal digits, grouped with `_` | `invalid-number` |
 | `null` and `undefined` | [`Optional`](/docs/library/optional): `#Value(item)` or `#Empty` | [`foreign-syntax`](/docs/reference/diagnostics#foreign-syntax), `'null' names nothing in Essence` |
 | Loop statements: `for`, `while` | `map`, [`reduce`](/docs/library/list#reduce) and the [`loop`](/docs/library/loop) functions | `for` is a syntax error; `while` is [`foreign-syntax`](/docs/reference/diagnostics#foreign-syntax), `'while' opens no block in Essence` |
-| Type arguments at a call: `first<Integer>(…)` | Nothing: the arguments decide the type | [`foreign-syntax`](/docs/reference/diagnostics#foreign-syntax), `A call writes no Type Arguments` |
+| Type arguments on a method call: `list::map<String>(…)` | Nothing: the receiver and the arguments decide the type | `syntax-error`, `A Method call writes no Type Arguments` |
 
 </div>
 

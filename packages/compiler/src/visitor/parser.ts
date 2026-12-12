@@ -307,7 +307,11 @@ const parserTable: Table<ParserNode> = {
 		member: "node",
 		arguments: "nodes",
 	},
-	FunctionInvocation: { name: "node", arguments: "nodes" },
+	FunctionInvocation: {
+		name: "node",
+		typeArguments: "nodes",
+		arguments: "nodes",
+	},
 	RecordValue: {
 		type: "node",
 		members: {

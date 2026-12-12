@@ -287,6 +287,9 @@ export interface FunctionInvocationNode {
 	name: ExpressionNode
 	arguments: Array<ArgumentNode>
 	position: Position
+	// `emptied<String>()`: the callee's Type Parameters, written out. Left off
+	// where the call infers them.
+	typeArguments?: Array<TypeDeclarationNode>
 }
 
 export type ValueNode =

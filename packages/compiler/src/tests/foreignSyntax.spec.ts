@@ -1276,32 +1276,24 @@ describe("Foreign syntax", () => {
 			])
 		})
 
-		it("refuses Type Arguments written at a call", () => {
-			let source = program(
-				"function identity<T>(_ value: T) -> T { <- value }",
-				"Terminal.print(identity<Integer>(1))",
-			)
-
-			expect(codesOf(source)).toEqual(["foreign-syntax"])
-			expect(messagesOf(source)).toEqual([
-				"A call writes no Type Arguments",
-			])
-			// The Help is the edit. The Parser has not seen the signature, so the
-			// case where the Arguments decide nothing is a Note.
-			expect(helpsOf(source)).toEqual([
-				"Write 'identity(…)' and let the Arguments decide.",
-			])
-			expect(notesOf(source)[1]).toBe(
-				"Where the Arguments do not decide one, the Type Parameter wants a place among the Parameters — a call reads it off an Argument or not at all.",
-			)
+		it("reads Type Arguments written at a call, and refuses them on a Method call", () => {
 			expect(
 				compiles(
 					program(
 						"function identity<T>(_ value: T) -> T { <- value }",
-						"Terminal.print(identity(1)::toString())",
+						"Terminal.print(identity<Integer>(1)::toString())",
 					),
 				),
 			).toBe(true)
+
+			let source = program(
+				'Terminal.print([1]::map<String>((n) { <- "a" }))',
+			)
+
+			expect(codesOf(source)).toEqual(["syntax-error"])
+			expect(messagesOf(source)).toEqual([
+				"A Method call writes no Type Arguments",
+			])
 		})
 
 		it("refuses a String written in the other quotes", () => {

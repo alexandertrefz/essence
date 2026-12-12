@@ -8977,24 +8977,19 @@ ${declared}
 				).toContain("uninferable-type-parameter")
 			})
 
-			// A call can not spell Type Arguments, and the binding's annotation
-			// does not reach the call, so the Help names another edit.
-			it("should offer an edit that is not the annotation already written", () => {
+			// The binding's annotation reaches the call and decides the Type
+			// Parameter, as written Type Arguments do.
+			it("should let an annotation or written Type Arguments decide a Type Parameter", () => {
 				let diagnostics = diagnosticsFor(`implementation {
 					function blank<Item>() -> List<Item> {
 						<- []
 					}
 
 					constant items: List<Integer> = blank()
+					constant names = blank<String>()
 				}`)
 
-				expect(diagnostics.map(({ code }) => code)).toEqual([
-					"uninferable-type-parameter",
-				])
-				expect(diagnostics[0]!.helps).toEqual([
-					"Give the Type Parameter a place among the Parameters, so that an Argument binds it.",
-					"Or write the value itself, with the Type it answers written out — 'constant value: List<…> = []', with the Type you mean in place of each '…'.",
-				])
+				expect(diagnostics.map(({ code }) => code)).toEqual([])
 			})
 		})
 

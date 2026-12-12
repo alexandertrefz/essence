@@ -59,9 +59,4 @@ implementation {
 	§ nothing below it is told a second thing about a mistake answered here.
 	constant primes = [2, 3, 5]
 	constant first = primes[0]
-
-	§ foreign-syntax — Type Arguments written at the call rather than inferred.
-	§ Written last: resynchronisation reads on from the '<' it was refused at,
-	§ and the '}' it finds first is the one that ends this block.
-	constant identity = twice<Integer>(2)
 }

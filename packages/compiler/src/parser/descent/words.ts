@@ -1,4 +1,4 @@
-import { lexer, type parser } from "@essence-lang/interfaces"
+import { type common, lexer, type parser } from "@essence-lang/interfaces"
 
 import * as generators from "../nodeGenerators"
 import { ParseError } from "./tokenStream"
@@ -91,5 +91,17 @@ export function reservedMemberBinding(
 			],
 			helps: [`Write '${spelling}'.`],
 		},
+	)
+}
+
+// Whether two Positions are written flush, with nothing between them. The
+// grammar reads some Token runs as one lexeme, such as `1/2`, only when flush.
+export function isAdjacent(
+	left: common.Position,
+	right: common.Position,
+): boolean {
+	return (
+		left.end.line === right.start.line &&
+		left.end.column === right.start.column
 	)
 }

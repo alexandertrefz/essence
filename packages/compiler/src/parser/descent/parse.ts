@@ -26,6 +26,7 @@ import {
 	abandonedRunOpensBody,
 	hoistableKeywordTokenTypes,
 } from "./abandonedStatements"
+import { callTypeArgumentsAhead } from "./callTypeArguments"
 import { readGroup, wrapsAValue } from "./groupingParentheses"
 import { refuseInferWord } from "./inferWord"
 import {
@@ -64,6 +65,7 @@ import {
 	isMemberWordToken,
 	reservedMemberBinding,
 	wordAsName,
+	isAdjacent,
 } from "./words"
 const TokenType = lexer.TokenType
 type Token = lexer.Token
@@ -260,15 +262,6 @@ function keysClash(left: string, right: string): boolean {
 		left.length < right.length ? [left, right] : [right, left]
 
 	return longer.startsWith(`${shorter}.`)
-}
-
-// Whether two Positions are written flush, with nothing between them. The
-// grammar reads some Token runs as one lexeme, such as `1/2`, only when flush.
-function isAdjacent(left: common.Position, right: common.Position): boolean {
-	return (
-		left.end.line === right.start.line &&
-		left.end.column === right.start.column
-	)
 }
 
 // What a Dictionary entry is, in one wording for every report.
@@ -3671,6 +3664,9 @@ class DescentParser {
 				}
 
 				let member = this.parseIdentifier()
+
+				this.refuseMethodTypeArguments(member)
+
 				let argumentList = this.parseArgumentList()
 
 				expression = generators.methodInvocation(
@@ -3692,7 +3688,11 @@ class DescentParser {
 					start: expression.position.start,
 					end: member.position.end,
 				})
-			} else if (token?.type === TokenType.SymbolLeftParen) {
+			} else if (
+				token?.type === TokenType.SymbolLeftParen ||
+				this.callTypeArgumentsAhead(expression)
+			) {
+				let typeArguments = this.parseCallTypeArguments(expression)
 				let argumentList = this.parseArgumentList()
 
 				expression = generators.functionInvocation(
@@ -3702,6 +3702,7 @@ class DescentParser {
 						start: expression.position.start,
 						end: argumentList.position.end,
 					},
+					typeArguments,
 				)
 			} else if (
 				token?.type === TokenType.SymbolLeftBracket &&
@@ -3732,8 +3733,6 @@ class DescentParser {
 			foreign !== null &&
 			foreign.position.start.line === expression.position.end.line
 		) {
-			this.refuseCallTypeArguments(expression)
-
 			if (!this.swallowForeignTail()) {
 				this.refuseForeignText(foreign)
 			}
@@ -3982,82 +3981,42 @@ class DescentParser {
 		})
 	}
 
-	// `identity<Integer>(1)`: Type Arguments on a call. Asked before the
-	// operator table, which would read the `<` as a comparison.
-	protected refuseCallTypeArguments(expression: parser.ExpressionNode): void {
-		if (
-			expression.nodeType !== "Identifier" ||
-			this.tokens.peek()?.type !== TokenType.SymbolLeftAngle
-		) {
+	protected callTypeArgumentsAhead(callee: parser.ExpressionNode): boolean {
+		return callTypeArgumentsAhead(this.tokens, callee)
+	}
+
+	// `list::folded<String>(…)`. A Method's Type Parameters are read off the
+	// receiver and the Arguments.
+	protected refuseMethodTypeArguments(member: parser.IdentifierNode): void {
+		if (!this.callTypeArgumentsAhead(member)) {
 			return
 		}
 
-		let depth = 0
+		let leftAngle = this.tokens.peek()!
+		let { position } = this.parseTypeArgumentList()
 
-		// Bounded and on one line, so unbalanced angles never scan the file.
-		for (let offset = 0; offset < 32; offset++) {
-			let token = this.tokens.peek(offset)
+		throw new ParseError(
+			"A Method call writes no Type Arguments",
+			{ start: leftAngle.position.start, end: position.end },
+			"these are read off the receiver and the Arguments",
+			{
+				notes: [
+					"A Function call or a static Method call may write its Type Arguments, as in 'emptied<String>()'.",
+				],
+				helps: [
+					`Write '::${member.content}(…)', and annotate the Declaration the call is written into where the Arguments do not decide them.`,
+				],
+			},
+		)
+	}
 
-			if (
-				token === undefined ||
-				token.position.start.line !== expression.position.end.line
-			) {
-				return
-			}
-
-			if (token.type === TokenType.SymbolLeftAngle) {
-				depth++
-
-				continue
-			}
-
-			if (token.type !== TokenType.SymbolRightAngle) {
-				continue
-			}
-
-			depth--
-
-			if (depth > 0) {
-				continue
-			}
-
-			let following = this.tokens.peek(offset + 1)
-
-			if (
-				following?.type !== TokenType.SymbolLeftParen ||
-				!isAdjacent(token.position, following.position)
-			) {
-				return
-			}
-
-			let position = {
-				start: expression.position.end,
-				end: token.position.end,
-			}
-
-			throw new ParseError(
-				"A call writes no Type Arguments",
-				position,
-				"these are worked out from the Arguments",
-				{
-					code: "foreign-syntax",
-					notes: [
-						"Every Type Argument is inferred at the call — there is no spelling that pins one.",
-						// A Note, not a Help: the parser can not tell whether
-						// the Arguments decide the Type Parameter.
-						"Where the Arguments do not decide one, the Type Parameter wants a place among the Parameters — a call reads it off an Argument or not at all.",
-					],
-					helps: [
-						`Write '${expression.content}(…)' and let the Arguments decide.`,
-					],
-					data: {
-						kind: "essence-spelling",
-						position,
-						spelling: "",
-					},
-				},
-			)
-		}
+	// The `<…>` a call writes ahead of its Arguments, or none.
+	protected parseCallTypeArguments(
+		callee: parser.ExpressionNode,
+	): Array<parser.TypeDeclarationNode> {
+		return this.callTypeArgumentsAhead(callee)
+			? this.parseTypeArgumentList().typeArguments
+			: []
 	}
 
 	protected parsePrimaryExpression(): parser.ExpressionNode {

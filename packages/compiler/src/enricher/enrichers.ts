@@ -216,6 +216,7 @@ import {
 } from "./typeParameterSteps"
 import { markDeclaredValue, reportUndecidedBareCase } from "./undecidedCases"
 import { type NameContext } from "./unknownNames"
+import { withWrittenTypeArguments } from "./writtenTypeArguments"
 
 // Hoisting resolves each order-independent declaration's Type up front, keyed
 // by its Node, and the in-order enrichment reuses it. A Node absent from the
@@ -900,7 +901,12 @@ function enrichFunctionInvocation(
 	// The callee and every Argument are enriched once and reused for the final
 	// Node.
 	let typer = makeArgumentTyper(scope, expectedType)
-	let name = enrichCalleeExpression(node.name, scope, null, { node, typer })
+	let callee = enrichCalleeExpression(node.name, scope, null, { node, typer })
+	let calleeType = withWrittenTypeArguments(callee.type, node, scope)
+	let name =
+		calleeType === callee.type
+			? callee
+			: ({ ...callee, type: calleeType } as common.typed.ExpressionNode)
 	let {
 		type,
 		conformances,

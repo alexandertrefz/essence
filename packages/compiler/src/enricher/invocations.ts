@@ -801,7 +801,17 @@ function decidedSeedBindings(
 	matchableArguments: Array<MatchableArgument>,
 	expectedType: common.Type | null,
 ): GenericBindings | null {
-	let undecided = undecidedBindingNames(context)
+	let seeded = undecidedBindingNames(context)
+	// A Type Parameter nothing bound at all is decided by the position alone,
+	// as `constant names: List<String> = emptied()` decides `Item`.
+	let unbound = new Set(
+		expectedType === null
+			? []
+			: [...context.bindableNames].filter(
+					(name) => !context.bindings.has(name),
+				),
+	)
+	let undecided = new Set([...seeded, ...unbound])
 
 	if (undecided.size === 0) {
 		return null
@@ -870,7 +880,13 @@ function decidedSeedBindings(
 		for (let [name, found] of candidates) {
 			let bound = context.bindings.get(name)
 
+			// Only one branch may speak for a Type Parameter nothing bound,
+			// since two would be a guess between them.
 			if (bound === undefined) {
+				if (unbound.has(name) && found.length === 1) {
+					decisions.set(name, found[0]!)
+				}
+
 				continue
 			}
 
@@ -900,7 +916,7 @@ function decidedSeedBindings(
 	let waitsOnAnOpenParameter = (type: common.Type): boolean =>
 		decisions.size < undecided.size &&
 		[...genericNamesMentioned(type)].some(
-			(name) => undecided.has(name) && !decisions.has(name),
+			(name) => seeded.has(name) && !decisions.has(name),
 		)
 
 	// The Arguments checked against an open Parameter rather than binding it.
@@ -1301,6 +1317,8 @@ export function reportUnboundGenerics(
 	// The call's written Arguments. A Function literal among them decides
 	// whether to report and which edit binds the Parameter.
 	writtenArguments: Array<parser.ArgumentNode> = [],
+	// A Function call's callee, where the Help can spell its Type Arguments.
+	callee: parser.ExpressionNode | null = null,
 ): void {
 	if (typer.hasErrorArgument() || unboundGenerics.length === 0) {
 		return
@@ -1380,21 +1398,44 @@ export function reportUnboundGenerics(
 						"nothing here determines what it binds to",
 					),
 				],
-				// No Type Argument can be written at a call, and an annotation
-				// on the binding does not reach into it. Where the literal's
-				// `-> Type` would bind this name, that is the edit; otherwise
-				// the Helps name the signature and the value.
+				// Where the literal's `-> Type` would bind this name, that is
+				// the edit. Otherwise a Function call can write its Type
+				// Arguments, and the Helps also name the signature and the value.
 				helps: boundByTheLiteral
 					? [
 							`Write the Function literal's return Type — '-> Type' after its Parameter list — which is what binds '${name}'.`,
 						]
 					: [
-							"Give the Type Parameter a place among the Parameters, so that an Argument binds it.",
+							...typeArgumentHelps(callee),
+							`${callee === null || calleeSpelling(callee) === null ? "Give" : "Or give"} the Type Parameter a place among the Parameters, so that an Argument binds it.`,
 							...writtenValueHelps(answer),
 						],
 			},
 		)
 	}
+}
+
+// `emptied` or `Dictionary.of`: a callee the Help can write Type Arguments on.
+function calleeSpelling(callee: parser.ExpressionNode): string | null {
+	if (callee.nodeType === "Identifier") {
+		return callee.content
+	}
+
+	return callee.nodeType === "Lookup" && callee.base.nodeType === "Identifier"
+		? `${callee.base.content}.${callee.member.content}`
+		: null
+}
+
+function typeArgumentHelps(
+	callee: parser.ExpressionNode | null,
+): Array<string> {
+	let spelling = callee === null ? null : calleeSpelling(callee)
+
+	return spelling === null
+		? []
+		: [
+				`Write the Type Arguments at the call — '${spelling}<…>(…)', with the Type you mean in place of each '…'.`,
+			]
 }
 
 // What every written Argument offers a match: its label, its Type under the
@@ -2144,6 +2185,7 @@ export function resolveFunctionInvocation(
 				typer,
 				null,
 				node.arguments,
+				node.name,
 			)
 
 			// Held until the candidate was selected, and the call's to report
@@ -2230,6 +2272,7 @@ export function resolveFunctionInvocation(
 				typer,
 				null,
 				node.arguments,
+				node.name,
 			)
 
 			// Held until the candidate was selected, and the call's to report

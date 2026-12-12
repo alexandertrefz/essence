@@ -30,7 +30,7 @@ The two rules side by side:
 
 | Declaration | The type argument comes from |
 |---|---|
-| a function or a method | the arguments of each call, or a default where none binds it |
+| a function or a method | the arguments of each call, the type expected where the call stands, or type arguments the call writes, then a default where none binds it |
 | a namespace | the receiver of each call, the value before `::` |
 | a choice | each use, written out or taken from its position; a bare case's payload can also decide it |
 | a type alias | each use, written out (a default fills one left out) |
@@ -52,9 +52,9 @@ function emptied<Item>(): Item[] {
 const names: string[] = emptied()
 ```
 
-TypeScript lets a call write its type arguments, as the second call does. It also infers them from the destination, so `emptied()` returns a `string[]` for `names`. Essence does neither: only the arguments bind a function's type parameters. More on [Coming from JavaScript › Types](/docs/getting-started/coming-from-javascript#types).
+TypeScript lets a call write its type arguments, as the second call does. It also infers them from the destination, so `emptied()` returns a `string[]` for `names`. Essence does both. More on [Coming from JavaScript › Types](/docs/getting-started/coming-from-javascript#types).
 
-## Only the arguments bind
+## What binds a type parameter
 
 ```essence
 implementation {
@@ -76,49 +76,54 @@ implementation {
 
 A type parameter is written as in TypeScript, `<Value>`, and nothing marks it as inferred. One that no parameter mentions has nothing to bind it, so a call takes its [default](#defaults-for-type-parameters) or reports it.
 
-There is no syntax for writing type arguments at a call. `paired<Integer, String>(1, with "one")` is [`foreign-syntax`](/docs/reference/diagnostics#foreign-syntax):
+A parameter is not the only thing that binds a type parameter. The type expected where the call stands binds what the arguments leave open, and a call can write its type arguments:
 
-<div class="error-output">
+```essence
+implementation {
+	function emptied<Item>() -> List<Item> {
+		<- []
+	}
 
+	function paired<First, Second>(
+		_ first: First,
+		with second: Second,
+	) -> { first: First, second: Second } {
+		<- { first, second }
+	}
+
+	constant names: List<String> = emptied()
+	constant scores = emptied<Integer>()
+
+	Terminal.print(names::append("Ada")) § ["Ada"]
+	Terminal.print(scores::append(3)) § [3]
+	Terminal.print(paired<Rational, String>(1, with "one")) § { first = 1, second = "one" }
+}
 ```
-[foreign-syntax]
-Error: A call writes no Type Arguments
-   ╭─┤ paired.es:9:23 │
-   │
- 9 │     Terminal.print(paired<Integer, String>(1, with "one"))
-   │                          ────────┬────────  
-   │                                  ╰────────── these are worked out from the Arguments
-   │ 
-   │ Help: Write 'paired(…)' and let the Arguments decide.
-   │ 
-   │ Note 1: Every Type Argument is inferred at the call — there is no spelling that pins one.
-   │ Note 2: Where the Arguments do not decide one, the Type Parameter wants a place among the Parameters — a call reads it off an Argument or not at all.
-───╯
-```
 
-</div>
+`emptied` mentions `Item` only in its return type, so no argument can bind it. The annotation on `names` binds it, and so would a declared return type at a `<-` or the parameter the call is passed to. `emptied<Integer>()` writes it, flush against the name and the parenthesis. The type arguments follow the order the type parameters are declared in, and only one with a [default](#defaults-for-type-parameters) may be left out. A written type argument is checked like an inferred one: `paired<Integer, String>("one", with 1)` is [`argument-type-mismatch`](/docs/reference/diagnostics#argument-type-mismatch), and the wrong number of them is [`wrong-type-argument-count`](/docs/reference/diagnostics#wrong-type-argument-count). A static method's call writes them too, as in `Dictionary.of<String, Integer>(rows)`. A method called with `::` takes its type arguments from the receiver and the arguments, so `list::map<String>(…)` is a `syntax-error`.
 
-The type of the destination does not reach back into a call either. `function emptied<Item>() -> List<Item>` mentions `Item` only in its return type, so no argument can bind it, and the annotation on `names` does not help. The call is [`uninferable-type-parameter`](/docs/reference/diagnostics#uninferable-type-parameter):
+Where nothing binds the type parameter, the call is [`uninferable-type-parameter`](/docs/reference/diagnostics#uninferable-type-parameter):
 
 <div class="error-output">
 
 ```
 [uninferable-type-parameter]
 Error: Type Parameter 'Item' could not be inferred
-   ╭─┤ names.es:6:33 │
+   ╭─┤ names.es:6:19 │
    │
- 6 │     constant names: List<String> = emptied()
-   │                                    ────┬────  
-   │                                        ╰────── nothing here determines what it binds to
+ 6 │     constant names = emptied()
+   │                      ────┬────  
+   │                          ╰────── nothing here determines what it binds to
    │ 
-   │ Help 1: Give the Type Parameter a place among the Parameters, so that an Argument binds it.
-   │ Help 2: Or write the value itself, where what it answers is already known — 'constant items: List<Integer> = []'.
+   │ Help 1: Write the Type Arguments at the call — 'emptied<…>(…)', with the Type you mean in place of each '…'.
+   │ Help 2: Or give the Type Parameter a place among the Parameters, so that an Argument binds it.
+   │ Help 3: Or write the value itself, with the Type it answers written out — 'constant value: List<…> = []', with the Type you mean in place of each '…'.
 ───╯
 ```
 
 </div>
 
-The two helps are the only ways out, because no syntax pins a type argument at the call. Give `Item` a place among the parameters, so that an argument can bind it, or write the value directly: `constant names: List<String> = []` compiles.
+Annotating the constant, `constant names: List<String> = emptied()`, binds it as well.
 
 A generic function is a value like any other function, and each call through the value binds its type parameters again:
 
@@ -461,7 +466,7 @@ Error: This payload does not fit Case '#Full'
 
 </div>
 
-On a function, a default stands in where no argument binds the parameter. `function emptied<Item = Integer>() -> List<Item>` has no argument to bind `Item` from, so `emptied()` returns a `List<Integer>`. When an argument binds the parameter, the argument decides and the default is ignored, as in TypeScript.
+On a function, a default stands in where nothing else binds the parameter. `function emptied<Item = Integer>() -> List<Item>` has no argument to bind `Item` from, so `emptied()` returns a `List<Integer>`. When an argument, the expected type or a written type argument binds the parameter, that decides and the default is ignored, as in TypeScript.
 
 ## Types erase before a match
 

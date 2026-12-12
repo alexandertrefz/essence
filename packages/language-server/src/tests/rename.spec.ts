@@ -90,6 +90,30 @@ describe("Rename", () => {
 		)
 	})
 
+	it("should rename a Type written as a call's Type Argument", () => {
+		let source = [
+			"implementation {",
+			"\ttype Score = Integer",
+			"\tfunction emptied<Item>() -> List<Item> {",
+			"\t\t<- []",
+			"\t}",
+			"\tconstant scores = emptied<Score>()",
+			"}",
+		].join("\n")
+
+		expect(rename(source, { line: 2, column: 7 }, "Points")).toBe(
+			[
+				"implementation {",
+				"\ttype Points = Integer",
+				"\tfunction emptied<Item>() -> List<Item> {",
+				"\t\t<- []",
+				"\t}",
+				"\tconstant scores = emptied<Points>()",
+				"}",
+			].join("\n"),
+		)
+	})
+
 	it("should rename a Variable across declaration, reference and assignment", () => {
 		let source = [
 			"implementation {",

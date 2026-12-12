@@ -348,7 +348,7 @@ The table lists the errors you are likely to hit first: what you typed, the erro
 | <span id="typed-arrow-argument"></span>`[1, 2]::map(n => n)` | [`foreign-syntax`](/docs/reference/diagnostics#foreign-syntax): `A Function literal has no '=>'` | `[1, 2]::map((n) { <- n })` |
 | <span id="typed-missing-return-arrow"></span>`(n) { n::add(1) }` | [`uninferable-return-type`](/docs/reference/diagnostics#uninferable-return-type): `The return Type could not be inferred from the body` | `(n) { <- n::add(1) }` |
 | <span id="typed-ternary"></span>`true ? 1 : 2` | [`foreign-syntax`](/docs/reference/diagnostics#foreign-syntax): `Essence has no conditional operator` | `define { as 1 if true as 2 otherwise }` |
-| <span id="typed-type-arguments"></span>`identity<Integer>(1)` | [`foreign-syntax`](/docs/reference/diagnostics#foreign-syntax): `A call writes no Type Arguments` | `identity(1)` |
+| <span id="typed-type-arguments"></span>`[1, 2]::map<String>((n) { <- n::toString() })` | [`syntax-error`](/docs/reference/diagnostics#syntax-error): `A Method call writes no Type Arguments` | `[1, 2]::map((n) { <- n::toString() })` |
 | <span id="typed-if-parentheses"></span>`if (count::isEven()) {` | [`syntax-error`](/docs/reference/diagnostics#syntax-error): `Expected a Type but found ':'.` | `if count::isEven() {` |
 | <span id="typed-if-parentheses-name"></span>`if (ready) {` | [`syntax-error`](/docs/reference/diagnostics#syntax-error): `Expected '{' but found '}'.` | `if ready {` |
 | <span id="typed-backtick"></span>`` `hi` `` | [`foreign-syntax`](/docs/reference/diagnostics#foreign-syntax): `A String is written in double quotes` | `"hi"` |
@@ -393,7 +393,7 @@ Each entry names what stands in its place, where anything does.
 - **`async`, `await` and `Promise`.** Work that has not run is a [`Future`](/docs/library/future), a value: `complete` waits for what one answers with and `start` puts one in flight. See [Asynchrony](/docs/language/asynchrony).
 - **Floating point.** `Integer` and `Rational` are exact: `0.1::add(0.2)::is(0.3)` is `true`.
 - **Calling JavaScript from Essence.** An import names `.es` files only; a `.js` specifier is an `invalid-module-specifier`. JavaScript calls Essence instead, as [Calling Essence from JavaScript](/docs/guides/calling-from-javascript) shows.
-- **Call-site type arguments.** `identity<Integer>(1)` is refused as `foreign-syntax`: a call writes no type arguments, and every one of them is inferred.
+- **Type arguments on a method call.** A function's call writes them as in TypeScript, `identity<Integer>(1)`, but `list::map<String>(…)` is a `syntax-error`: a method called with `::` takes them from the receiver and the arguments.
 - **More than one protocol bound per parameter.** `<T is A, is B>` is a syntax error. Combine them through a protocol: `protocol Both is A, is B` is the one bound.
 - **Reading program arguments.** No standard-library function reads the arguments a program was started with.
 

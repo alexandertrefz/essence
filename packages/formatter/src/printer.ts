@@ -1914,6 +1914,7 @@ export class Printer {
 			case "FunctionInvocation":
 				return concat([
 					this.printExpression(node.name),
+					this.printCallTypeArguments(node.typeArguments),
 					this.printArgumentList(node.arguments),
 				])
 
@@ -2573,6 +2574,24 @@ export class Printer {
 				: concat([text(" -> "), this.printType(node.returnType)]),
 			text(" "),
 			this.block(entries, { openLine: null, opening }),
+		])
+	}
+
+	// Never broken, as a Type application is not.
+	private printCallTypeArguments(
+		typeArguments: Array<parser.TypeDeclarationNode> | undefined,
+	): Doc {
+		if (typeArguments === undefined || typeArguments.length === 0) {
+			return EMPTY
+		}
+
+		return concat([
+			text("<"),
+			join(
+				text(", "),
+				typeArguments.map((argument) => this.printType(argument)),
+			),
+			text(">"),
 		])
 	}
 

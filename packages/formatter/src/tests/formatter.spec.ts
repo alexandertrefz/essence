@@ -2312,6 +2312,13 @@ describe("formatter", () => {
 				)
 			})
 
+			it("keeps Type Arguments written at a call flush", () => {
+				let source =
+					"implementation {\n\tconstant names = emptied<String>()\n\tconstant rows  = Dictionary.of<String, Integer>([])\n}\n"
+
+				expect(formatted(source)).toBe(source)
+			})
+
 			it("keeps a match without an arrow without one", () => {
 				let source =
 					'implementation {\n\tfunction label(_ status: Status) -> String {\n\t\t<- match status {\n\t\t\tcase #Open     { <- "open" }\n\t\t\tcase #Finished { <- "done" }\n\t\t}\n\t}\n}\n'

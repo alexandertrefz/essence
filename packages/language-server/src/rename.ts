@@ -1069,6 +1069,37 @@ function walkBody(
 // A kind that opens a Scope or binds a name has a case of its own, and every
 // other kind descends through `forEachParserChild`. See "The parser walk" in
 // DEVELOPMENT.md.
+// A call's callee, Type Arguments and Arguments. A label refers to the callee's
+// Parameter once the callee is known.
+function walkFunctionInvocation(
+	node: parser.FunctionInvocationNode,
+	walk: Walk,
+): void {
+	let { scope, context } = walk
+	let callee: Declaration | null = null
+
+	if (node.name.nodeType === "Identifier") {
+		callee = reference(scope, "values", node.name, context)
+	} else {
+		walkNode(node.name, walk)
+	}
+
+	for (let typeArgument of node.typeArguments ?? []) {
+		walkTypeDeclaration(typeArgument, walk)
+	}
+
+	for (let argument of node.arguments) {
+		if (argument.name !== null && callee !== null) {
+			context.pendingLabelReferences.push({
+				identifier: argument.name,
+				callee,
+			})
+		}
+
+		walkNode(argument, walk)
+	}
+}
+
 function walkNode(node: ParserNode, walk: Walk) {
 	let { scope, context } = walk
 
@@ -1289,28 +1320,9 @@ function walkNode(node: ParserNode, walk: Walk) {
 		case "Identifier":
 			reference(scope, "values", node, context)
 			return
-		case "FunctionInvocation": {
-			let callee: Declaration | null = null
-
-			if (node.name.nodeType === "Identifier") {
-				callee = reference(scope, "values", node.name, context)
-			} else {
-				walkNode(node.name, walk)
-			}
-
-			for (let argument of node.arguments) {
-				if (argument.name !== null && callee !== null) {
-					context.pendingLabelReferences.push({
-						identifier: argument.name,
-						callee,
-					})
-				}
-
-				walkNode(argument, walk)
-			}
-
+		case "FunctionInvocation":
+			walkFunctionInvocation(node, walk)
 			return
-		}
 		case "Match":
 			walkNode(node.value, walk)
 			walkTypeDeclaration(node.returnType, walk)

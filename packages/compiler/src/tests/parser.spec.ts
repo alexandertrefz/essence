@@ -1313,6 +1313,26 @@ describe("Parser", () => {
 				expect(input).toMatchSnapshot()
 			})
 
+			it("should read Type Arguments written at a call", () => {
+				let input: parser.Program = parse(
+					`implementation {
+						constant names = emptied<List<String>, (_: Integer) -> String>()
+					}`,
+				)
+				let [declaration] = input.implementation.nodes
+				let value =
+					declaration?.nodeType === "ConstantDeclarationStatement"
+						? declaration.value
+						: null
+
+				expect(value?.nodeType).toBe("FunctionInvocation")
+				expect(
+					value?.nodeType === "FunctionInvocation"
+						? value.typeArguments?.length
+						: null,
+				).toBe(2)
+			})
+
 			it("should leave a Match's return Type out where no arrow is written", () => {
 				let input: parser.Program = parse(
 					`implementation {

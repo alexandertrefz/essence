@@ -141,7 +141,6 @@ Three things in it do not exist in Essence. `Pricing.es` uses an exact [`Integer
 - **No floating point.** There is no floating-point `number` and no `NaN`. Essence's own [`Number`](/docs/library/number) is the union of its exact number types.
 - **No truthiness.** An `if` condition is a `Boolean`. `if 1` is refused as [`condition-not-boolean`](/docs/reference/diagnostics#condition-not-boolean).
 - **No default export.** An `export { … }` block lists names, and a JavaScript host imports each one by its name.
-- **No type arguments at a call site.** `identity<Integer>(1)` does not parse. A generic function's type parameters are inferred from its arguments, as [Generics](/docs/language/generics) shows.
 
 ## What Essence does instead
 
