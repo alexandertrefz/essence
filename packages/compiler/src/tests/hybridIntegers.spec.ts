@@ -664,25 +664,21 @@ describe("a walk's carried State", () => {
 
 	it("4: binds the Parameter each turn, so a closure holds that turn", async () => {
 		// The slot is one binding for the whole walk, while the Parameter's
-		// `const` is bound per turn. So a closure that outlives its turn answers
-		// what that turn carried.
-		let source = program(`	variable holder = () -> Integer { <- 0 }
-
-	constant total = loop(from 1, through 3, startingWith 100, (
-		index,
-		carried,
-	) {
-		holder = () -> Integer { <- carried::add(0) }
-
-		<- carried::add(index)
+		// `const` is bound per turn. So a closure that outlives its turn, carried
+		// out in the State, answers what that turn carried.
+		let source =
+			program(`	constant counters = loop(from 1, through 3, startingWith [
+		() -> Integer { <- 0 },
+	], (index, carried) {
+		<- carried::append(() -> Integer { <- carried::length() })
 	})
 
-	Terminal.print(total)
-	Terminal.print(holder())`)
+	Terminal.print(counters::map((counter) { <- counter() }))`)
 
 		expect(generate(source)).toContain("const carried = $loop_0_state;")
-		// 103 is what the third turn was handed, not the 106 the walk ends on.
-		expect(await outputOf(source)).toEqual(["106", "103"])
+		// Each closure answers the length of the List its own turn was handed,
+		// not the length the walk ends on.
+		expect(await outputOf(source)).toEqual(["[0, 1, 2, 3]"])
 	})
 
 	it("5: unboxes the seed and every write of the State", () => {

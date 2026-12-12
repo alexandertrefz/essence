@@ -342,6 +342,8 @@ export type DiagnosticCode =
 	| "return-type-mismatch"
 	| "condition-not-boolean"
 	| "constant-reassignment"
+	| "captured-variable-assignment"
+	| "captured-variable-reassigned"
 	| "missing-return"
 	| "infinite-recursion"
 	| "recursive-type-declaration"

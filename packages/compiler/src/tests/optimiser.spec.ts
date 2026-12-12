@@ -437,8 +437,6 @@ const scalarOperations = `implementation {
 // The shadowed `Integer` call is the Argument of an `and` whose receiver is
 // false, which `&&` would skip. It must still print.
 const shadowedArgument = `implementation {
-	variable ran = false
-
 	§§ Answers false, having run a Method the Program wrote.
 	§§
 	§§ @returns — false.
@@ -450,8 +448,6 @@ const shadowedArgument = `implementation {
 			§§ @param _ — ignored
 			§§ @returns — true
 			is(_ other: Integer) -> Boolean {
-				ran = true
-
 				Terminal.inspect("the shadow ran")
 
 				<- true
@@ -462,7 +458,6 @@ const shadowedArgument = `implementation {
 	}
 
 	Terminal.inspect(trick())
-	Terminal.inspect(ran)
 }`
 
 // One dispatch of each shape `compile-union-dispatch` answers for. They cover
@@ -564,12 +559,10 @@ const dispatchOrder = `implementation {
 
 	variable either: Box | Boolean = { size = 3 }
 
-	§§ Changes the receiver out from under the dispatch.
+	§§ Answers a suffix from a call, which the dispatch can't see through.
 	§§
 	§§ @returns — a suffix.
 	function flip() -> String {
-		either = true
-
 		<- "!"
 	}
 
@@ -1028,12 +1021,10 @@ const heldDispatches = `implementation {
 
 	variable either: Box | Boolean = { size = 3 }
 
-	§§ Changes the receiver out from under the dispatch.
+	§§ Answers a suffix from a call, which the dispatch can't see through.
 	§§
 	§§ @returns — a suffix.
 	function flip() -> String {
-		either = true
-
 		<- "!"
 	}
 
@@ -1420,7 +1411,10 @@ const builtList = `implementation {
 
 // The other walks that thread a State. The `Step` walk stops on a `variable`,
 // since reading its own accumulator to stop would be declined.
+// A walk decides on what it captured, never on its State, so `stop` is fixed
+// before `stepped` begins: a Function can't reassign what it captures.
 const builtStates = `implementation {
+	constant stop = true
 	constant folded = [1, 2, 3]::reduce(startingWith [0], (accumulated, item) {
 		<- accumulated::append(item)
 	})
@@ -1436,14 +1430,11 @@ const builtStates = `implementation {
 		}
 	})
 
-	variable turns = 0
 	constant stepped = loop(startingWith [0], step (list) {
-		turns = turns::add(1)
-
-		if turns::isGreaterThan(3) {
+		if stop {
 			<- #Done(list)
 		} else {
-			<- #Continue(list::append(turns))
+			<- #Continue(list::append(1))
 		}
 	})
 
@@ -1481,13 +1472,11 @@ const builtBranches = `implementation {
 // `paced` elides its State Parameter in two callbacks. `doubled` takes both
 // elisions: an unbuilt counter Integer and a List built in place.
 const builtBesideElisions = `implementation {
-	variable turns = 0
+	constant going = false
 	constant paced = loop(startingWith [0], while (list) {
-		<- turns::isLessThan(3)
+		<- going
 	}, (list) {
-		turns = turns::add(1)
-
-		<- list::append(turns)
+		<- list::append(1)
 	})
 
 	constant doubled = loop(from 1, through 4, startingWith [0], (
@@ -2735,7 +2724,7 @@ describe("Optimiser", () => {
 					"lower-scalar-operations",
 					shadowedArgument,
 				),
-			).toEqual(['"the shadow ran"', "false", "true"])
+			).toEqual(['"the shadow ran"', "false"])
 		})
 
 		it("keeps the call where the Argument is a mixed-kind comparison", () => {
@@ -3058,9 +3047,9 @@ describe("Optimiser", () => {
 			)
 		})
 
-		it("holds the receiver where an Argument could change it", async () => {
-			// `flip` assigns `either`, so the receiver and the Argument are held in the
-			// order they were written.
+		it("holds the receiver beside an Argument that calls a Function", async () => {
+			// The pass does not look inside `flip`, so the receiver and the Argument are
+			// held in the order they were written.
 			let generated = generate(dispatchOrder)
 
 			expect(generated).toContain("($dispatch_0, $dispatch_1) =>")
@@ -3566,14 +3555,15 @@ describe("Optimiser", () => {
 				expect(generated).not.toContain("=>")
 			})
 
-			it("holds the receiver where an Argument could change it", async () => {
-				// `flip` assigns `either`, so the lifted consts keep the written order.
+			it("holds the receiver beside an Argument that calls a Function", async () => {
+				// The pass does not look inside `flip`, so the lifted consts keep the
+				// written order.
 				expect(
 					await expectSamePrintedOutput(
 						"lower-matches-to-statements",
 						heldDispatches,
 					),
-				).toEqual(['"5"', '"box!"', "true"])
+				).toEqual(['"5"', '"box!"', "{ size = 3 }"])
 			})
 
 			it("wraps the chain in an arrow again when it is turned off", () => {
@@ -4460,7 +4450,7 @@ describe("Optimiser", () => {
 			let generated = generate(builtBesideElisions)
 
 			expect(generated).toContain("const $loop_0_built = [$pool_")
-			expect(generated).toContain("$loop_0_built.push(turns);")
+			expect(generated).toContain("$loop_0_built.push($pool_")
 			expect(generated).not.toContain("const list =")
 			expect(generated).not.toContain("$loop_0_state")
 		})
@@ -4483,7 +4473,7 @@ describe("Optimiser", () => {
 					"build-lists-in-place",
 					builtBesideElisions,
 				),
-			).toEqual(["[ 0, 1, 2, 3 ]", "[ 0, 2, 3, 4, 5 ]"])
+			).toEqual(["[ 0 ]", "[ 0, 2, 3, 4, 5 ]"])
 		})
 
 		it("declines a walk that retains what it replaced", () => {
@@ -4542,7 +4532,7 @@ describe("Optimiser", () => {
 					"build-lists-in-place",
 					builtStates,
 				),
-			).toEqual(["[ 0, 1, 2, 3 ]", "[ 0, 1, 2, 3 ]", "[ 0, 1, 2, 3 ]"])
+			).toEqual(["[ 0, 1, 2, 3 ]", "[ 0, 1, 2, 3 ]", "[ 0 ]"])
 		})
 
 		it("prints the same thing with the pass off for either branch", async () => {

@@ -3729,24 +3729,6 @@ describe("Validator", () => {
 					],
 				],
 				[
-					"a body that assigns a Variable a Statement between reads",
-					[
-						"variable v = 1",
-						"function bump() -> Integer {\n\t\t\t\t\t\tv = useIt()\n\n\t\t\t\t\t\t<- v\n\t\t\t\t\t}",
-						"Terminal.print(bump())",
-						"Terminal.print(v)",
-						sizes("4"),
-					],
-					"Move the Declaration of 'Sizes' above this Statement.",
-					[
-						"variable v = 1",
-						"function bump() -> Integer {\n\t\t\t\t\t\tv = useIt()\n\n\t\t\t\t\t\t<- v\n\t\t\t\t\t}",
-						sizes("4"),
-						"Terminal.print(bump())",
-						"Terminal.print(v)",
-					],
-				],
-				[
 					"an assignment between to a Variable the Namespace reads",
 					[
 						"variable v = 1",

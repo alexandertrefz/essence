@@ -402,28 +402,27 @@ describe("Unknown Slot Narrowing", () => {
 					<- items
 				}
 
-				items = [1, 2]
+				Terminal.inspect(launder())
 			}`)
 
 			expect(errors).toHaveLength(1)
 			expect(errors[0].code).toBe("uninferable-item-type")
 		})
 
-		// A later write that answers a refinement decides the slot too late as
-		// well.
-		it("refuses it above a write that answers a Refinement", () => {
-			let errors = errorsFor(`implementation {
-				variable items = []
+		// A write after the capture can't decide the slot, and a Function may not
+		// capture a Variable that is assigned later in any case.
+		it("refuses it above a write, and the write as well", () => {
+			expect(
+				codesFor(`implementation {
+					variable items = []
 
-				constant launder = () -> List<String> {
-					<- items
-				}
+					constant launder = () -> List<String> {
+						<- items
+					}
 
-				items = items::append(1)
-			}`)
-
-			expect(errors).toHaveLength(1)
-			expect(errors[0].code).toBe("uninferable-item-type")
+					items = items::append(1)
+				}`),
+			).toEqual(["uninferable-item-type", "captured-variable-reassigned"])
 		})
 
 		it("refuses it inside a callback Argument too", () => {
@@ -434,8 +433,6 @@ describe("Unknown Slot Narrowing", () => {
 					constant mapped = [1, 2]::map((value) -> List<String> {
 						<- items
 					})
-
-					items = [1, 2]
 				}`),
 			).toEqual(["uninferable-item-type"])
 		})
@@ -449,7 +446,21 @@ describe("Unknown Slot Narrowing", () => {
 						<- items
 					}
 
+					Terminal.inspect(read())
+				}`),
+			).toEqual(["[]"])
+		})
+
+		it("accepts it once a write before the Function decides it", async () => {
+			expect(
+				await run(`implementation {
+					variable items = []
+
 					items = [1, 2]
+
+					constant read = () -> List<Integer> {
+						<- items
+					}
 
 					Terminal.inspect(read())
 				}`),

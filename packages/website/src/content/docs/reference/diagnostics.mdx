@@ -1993,6 +1993,69 @@ Quick Fix: **Declare 'total' as a Variable**.
 
 Taught on: [Programs and values › Constants and variables](/docs/language/programs-and-values#constants-and-variables)
 
+### `captured-variable-assignment`
+
+**Error.** A function assigns a variable declared outside it. A function literal, a declared function and a method may read such a variable, but never assign it.
+
+<div class="error-output">
+
+```
+[captured-variable-assignment]
+Error: A Function can not assign 'count', which it captures
+   ╭─┤ Count.es:4:3 │
+   │
+ 2 │     variable count = 0
+   │              ──┬──  
+   │                ╰──── declared outside it
+   │ 
+ 4 │        count = count::add(1)
+   │        ──┬──  
+   │          ╰──── assigned inside the Function
+   │ 
+   │ Help: Answer the new value from the Function, and assign 'count' where it is declared.
+   │ 
+   │ Note: A Function may read a Variable declared outside it, but never assign it, so every reader of the Variable sees one value at a time.
+───╯
+```
+
+</div>
+
+Answer the new value from the function and assign it where the variable is declared, as `count = bump(count)`. A value a loop carries from turn to turn is its [state](/docs/library/loop), not a variable the body assigns. A variable the function declares itself is its own, and it may assign that one freely.
+
+Taught on: [Functions as values › Declared functions and closures](/docs/language/functions-as-values#declared-functions-and-closures)
+
+### `captured-variable-reassigned`
+
+**Error.** A variable is assigned after a function that reads it was made. A function reads the value a variable had when it was made, so nothing may assign the variable after that. A function declared directly in `implementation` and a method exist before any statement runs, so for them every assignment is refused. A function declared inside a body is made at its own line.
+
+<div class="error-output">
+
+```
+[captured-variable-reassigned]
+Error: 'rate' is reassigned after a Function captured it
+   ╭─┤ Rate.es:6:2 │
+   │
+ 4 │        <- price::add(rate)
+   │                      ──┬─  
+   │                        ╰─── read by a Function created before the assignment
+   │ 
+ 6 │     rate = 20
+   │     ──┬─  
+   │       ╰─── reassigned here
+   │ 
+   │ Help 1: Read a constant in the Function instead: declare 'constant current = rate' where the Function is created, and read 'current'.
+   │ Help 2: Or pass 'rate' to the Function as an Argument.
+   │ 
+   │ Note: A Function may capture a Variable only if nothing assigns it once the Function exists, so the Function reads the value it was created with.
+───╯
+```
+
+</div>
+
+Bind the value the function should read to a constant where the function is made, `constant current = rate`, and read `current` in the function. A value that should change from one call to the next is an argument. An assignment before the function is made is fine, so moving the function below the last assignment fixes it too.
+
+Taught on: [Functions as values › Declared functions and closures](/docs/language/functions-as-values#declared-functions-and-closures)
+
 ### `missing-return`
 
 **Error.** A path through a function with a return type reaches the end without a `<-`. An `if` without an `else` is the usual cause.

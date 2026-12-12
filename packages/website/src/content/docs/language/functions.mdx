@@ -321,22 +321,24 @@ A parameter may carry a default value: [`=`](/docs/reference/syntax-glossary#equ
 
 TypeScript's optional parameter has no counterpart. `?` is a name character, so `_ name?: String` declares a required parameter named `name?`, and a call that leaves it out is `argument-count-mismatch`. A parameter a call may leave out is one with a default. There is no rest parameter either: `_ ...values: Integer` is a `syntax-error`, so take a [`List<Integer>`](/docs/library/list) instead.
 
-The default is worked out at each call that leaves the argument out, the same as a JavaScript default parameter:
+The default is worked out at each call that leaves the argument out, the same as a JavaScript default parameter. What changes from one call to the next is what it reads to its left:
 
 ```essence
 implementation {
-	variable counter = 0
-
-	function stamp(_ text: String, at tick: Integer = counter) -> String {
+	function stamp(
+		_ text: String,
+		at tick: Integer = text::length(),
+	) -> String {
 		<- "{text}@{tick}"
 	}
 
-	Terminal.print(stamp("a")) § a@0
-	counter = counter::add(1)
-	Terminal.print(stamp("b")) § b@1
+	Terminal.print(stamp("a")) § a@1
+	Terminal.print(stamp("abc")) § abc@3
 	Terminal.print(stamp("c", at 99)) § c@99
 }
 ```
+
+A default reads a variable as a function body does, so it follows the same rule as a [closure](/docs/language/functions-as-values#declared-functions-and-closures): nothing may assign that variable once the function exists.
 
 Labels let a call skip a defaulted parameter in the middle. Arguments are matched by label, so `pad("ab", with "-")` leaves `to` at its default and still writes `with`:
 

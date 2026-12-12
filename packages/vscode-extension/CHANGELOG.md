@@ -16,6 +16,13 @@
   `apply(scale, to 2)` compiles where `scale` is declared `scale(by factor:
   Integer)`. Declared functions and methods keep their labels, and so does
   overload selection.
+- A function can no longer assign a variable declared outside it
+  (`captured-variable-assignment`), and a variable can no longer be assigned
+  once a function that reads it exists (`captured-variable-reassigned`). A
+  function reads the value the variable had when the function was made. A
+  method and a function declared directly in `implementation` exist before
+  any statement runs, so nothing may assign a variable they read. Pass a
+  changing value as an argument, or carry it in a loop's state.
 
 ### Language
 

@@ -16,21 +16,13 @@ declarations {
 		§§ The Function runs on the Program's own thread, from beginning to end, with nothing else in between. It is the way to describe a computation as work rather than to carry one out somewhere else.
 		§§
 		§§ @example
-		§§   variable starts = 0
+		§§   constant answer = Async.deferred(() { <- 6::multiply(with 7) })
 		§§
-		§§   constant counted = Async.deferred(() {
-		§§   	starts = starts::add(1)
+		§§   constant first = complete answer
+		§§   constant second = complete answer
 		§§
-		§§   	<- starts
-		§§   })
-		§§
-		§§   expect starts::is(0)
-		§§
-		§§   constant first = complete counted
-		§§   constant second = complete counted
-		§§
-		§§   expect first::is(1)
-		§§   expect second::is(2)
+		§§   expect first::is(42)
+		§§   expect second::is(42)
 		§§
 		§§ @param _ — the computation to run when the Future is started
 		§§ @returns — a Future answering what the computation answers.

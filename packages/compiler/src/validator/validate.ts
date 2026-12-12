@@ -62,6 +62,7 @@ import {
 	reportNestedApplicationOverlap,
 } from "./applicationOverlap"
 import { expectNotBooleanHelps } from "./booleanAssertions"
+import { reportCapturedVariables } from "./capturedVariables"
 import { type Claim, claimedCaseReport } from "./claimedCases"
 import { reportConditionNotBoolean } from "./conditions"
 import { reportNamespaceUse, reportReachedNamespaces } from "./declarationOrder"
@@ -165,6 +166,7 @@ export const validate = (
 		}
 
 		reportUntypedReads(run.declarationOrder)
+		reportCapturedVariables(program)
 	})
 
 	return diagnostics

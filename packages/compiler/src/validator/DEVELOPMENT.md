@@ -186,6 +186,32 @@ An initialiser that reads a Property of its own Namespace written at or after it
 reports such a read. A Method is installed with the class before every initialiser, and a Function literal inside an
 initialiser runs when it is called. Neither is a problem.
 
+## Captured Variables
+
+The rewriter emits a Variable as a JavaScript `let`, and a Function that reads it closes over the binding, not over a
+copy. Essence promises the copy: a Function reads the value the Variable had when the Function was made. The two agree
+only while nothing assigns the Variable once a Function has captured it, so `capturedVariables.ts` refuses the
+Programs where they would differ, and the emission stays a plain closure.
+
+A read captures a Variable when a Function stands between the read and the Variable's declaration. The outermost such
+Function is the one whose creation matters, since an inner literal is made while the outer one runs. Two codes cover
+the two ways to break the promise:
+
+- `captured-variable-assignment`: an assignment inside a Function to a Variable declared outside it. It is reported at
+  once, whether or not anything reads the Variable.
+- `captured-variable-reassigned`: an assignment outside the Function, after the Function was made. A Function literal
+  is made where it is written, so only an assignment after its start counts. A Method and a Function declared directly
+  in `implementation` are hoisted. They exist before any Statement runs, so every assignment counts. A Function
+  declared in a body comes into scope at its own line and is treated as a literal.
+
+An assignment inside the capturing Function's own span is the first code's case, so the second skips it. A `test` body
+is no Function: it may assign a Variable of the tests section, as setup does.
+
+The pass runs on the typed tree after the enricher, keyed by declaration position, so a Parameter or local of the same
+name is never mistaken for the captured Variable. The enricher's refusal of a capture whose Type is still undecided,
+`uninferable-item-type`, stays separate. Once a write after the capture is refused, a capture of `[]` with no write
+before it can never be decided at all.
+
 ## Holes
 
 An Error Type is a hole the enricher left where it reported a mistake. A check measured against a hole answers that

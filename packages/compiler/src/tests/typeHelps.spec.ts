@@ -378,14 +378,13 @@ describe("A return Type nothing could read off the body", () => {
 describe("A capture whose Type nothing has decided yet", () => {
 	// The annotation keeps the reader's keyword and fills the blank where it
 	// stands, with an example Type the Help says is one.
-	let captured = (declaration: string, read: string, assigned = "") =>
+	let captured = (declaration: string, read: string) =>
 		`implementation {
 		${declaration}
 
 		constant count = () -> Integer {
 			<- ${read}
 		}
-		${assigned}
 	}`
 
 	it("annotates a List at its item Type", () => {
@@ -402,7 +401,6 @@ describe("A capture whose Type nothing has decided yet", () => {
 				captured(
 					"variable items: List<Integer> = []",
 					"items::length()",
-					"items = [1, 2]",
 				),
 			),
 		).toBe(true)
@@ -422,7 +420,6 @@ describe("A capture whose Type nothing has decided yet", () => {
 				captured(
 					"variable ages: Dictionary<String, Integer> = [=]",
 					"ages::length()",
-					'ages = ["a" = 1]',
 				),
 			),
 		).toBe(true)

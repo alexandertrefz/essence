@@ -358,23 +358,25 @@ welcome("Ada") // "Hello, Ada!"
 
 In JavaScript, `welcome` is the same function object as `greet`, so it keeps the default. In Essence, `welcome` holds a value of a function type, and a function type has no defaults.
 
-A literal can also read a variable from the place it was written:
+A literal can also read a variable from the place it was written, as long as nothing assigns that variable once the function exists:
 
 ```essence
 implementation {
 	variable taxRate = 8
 
+	taxRate = 20
+
 	constant withTax = (_ price: Integer) -> Integer {
 		<- price::add(price::multiply(with taxRate)::quotient(dividingBy 100))
 	}
 
-	Terminal.print(withTax(100)) § 108
-	taxRate = 20
 	Terminal.print(withTax(100)) § 120
 }
 ```
 
-Closures work the same as in JavaScript. `withTax` reads the [variable](/docs/reference/syntax-glossary#variable) `taxRate` each time it runs, so the call after `taxRate = 20` sees 20. `takeOff`, in the section above, keeps the `discount` of the call that made it. More on [Coming from JavaScript › Functions](/docs/getting-started/coming-from-javascript#functions).
+`withTax` is made after `taxRate = 20`, so it reads 20, and it reads 20 for as long as it lives. Writing `taxRate = 30` below it is [`captured-variable-reassigned`](/docs/reference/diagnostics#captured-variable-reassigned), and writing it inside the literal is [`captured-variable-assignment`](/docs/reference/diagnostics#captured-variable-assignment). A function declared directly in `implementation` and a method exist before any statement runs, so they may read a variable only if nothing assigns it at all. A function declared inside a body is made at its own line, like a literal. `takeOff`, in the section above, keeps the `discount` of the call that made it.
+
+**Compared with JavaScript.** A JavaScript closure holds the variable itself, so it sees every later assignment, and it can assign the variable too. An Essence function holds the value the variable had when the function was made. A value that should change between calls is an argument, and a value a loop carries from turn to turn is its [state](/docs/library/loop). More on [Coming from JavaScript › Functions](/docs/getting-started/coming-from-javascript#functions).
 
 ## Member paths
 

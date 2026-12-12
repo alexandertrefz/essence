@@ -69,8 +69,6 @@ let preamble = [
 	"		<- number",
 	"	}",
 	"",
-	"	variable held = 0",
-	"",
 	"	function shown<infer Item is Printable>(_ item: Item) -> Integer {",
 	"		<- 0",
 	"	}",
@@ -119,8 +117,16 @@ let sites: Array<Site> = [
 	},
 	{
 		code: "assignment-type-mismatch",
-		written: "held = fetched()",
-		followed: "held = complete fetched()",
+		// The Variable is the body's own: a Function may not assign one it
+		// captures.
+		written: ["variable held = 0", "", "		held = fetched()"].join(
+			"\n",
+		),
+		followed: [
+			"variable held = 0",
+			"",
+			"		held = complete fetched()",
+		].join("\n"),
 		asDefault: null,
 	},
 	{

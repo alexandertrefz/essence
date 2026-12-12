@@ -46,7 +46,7 @@
 							],
 							"returns": "a Future answering what the computation answers.",
 							"examples": [
-								"variable starts = 0\n\nconstant counted = Async.deferred(() {\n\tstarts = starts::add(1)\n\n\t<- starts\n})\n\nexpect starts::is(0)\n\nconstant first = complete counted\nconstant second = complete counted\n\nexpect first::is(1)\nexpect second::is(2)"
+								"constant answer = Async.deferred(() { <- 6::multiply(with 7) })\n\nconstant first = complete answer\nconstant second = complete answer\n\nexpect first::is(42)\nexpect second::is(42)"
 							]
 						}
 					]
@@ -227,7 +227,7 @@
 							],
 							"returns": "a Future answering the first value, or the last reason.",
 							"examples": [
-								"variable calls = 0\n\nconstant flaky = Async.deferred(() -> Result<Integer, String> {\n\tcalls = calls::add(1)\n\n\tif calls::isLessThan(3) {\n\t\t<- #Failure(\"busy on call {calls}\")\n\t}\n\n\t<- #Value(calls)\n})\n\nconstant gaveUp = complete flaky::attempt(times 2)\nconstant answered = complete flaky::attempt(times 5)\n\nexpect gaveUp::is(#Failure(\"busy on call 2\"))\nexpect answered::is(3)"
+								"constant busy = Async.deferred(() -> Result<Integer, String> {\n\t<- #Failure(\"busy\")\n})\nconstant ready = Async.deferred(() -> Result<Integer, String> {\n\t<- #Value(3)\n})\n\nconstant gaveUp = complete busy::attempt(times 2)\nconstant answered = complete ready::attempt(times 5)\n\nexpect gaveUp::is(#Failure(\"busy\"))\nexpect answered::is(3)"
 							]
 						},
 						{

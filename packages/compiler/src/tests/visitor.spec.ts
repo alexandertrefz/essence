@@ -401,7 +401,7 @@ implementation {
 	}
 
 	function flip() -> String {
-		either = true
+		Terminal.print("flipped")
 
 		<- "!"
 	}

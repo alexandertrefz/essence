@@ -131,22 +131,17 @@ declarations {
 			§§ The answer is the first value, or the last reason where every attempt failed.
 			§§
 			§§ @example
-			§§   variable calls = 0
-			§§
-			§§   constant flaky = Async.deferred(() -> Result<Integer, String> {
-			§§   	calls = calls::add(1)
-			§§
-			§§   	if calls::isLessThan(3) {
-			§§   		<- #Failure("busy on call {calls}")
-			§§   	}
-			§§
-			§§   	<- #Value(calls)
+			§§   constant busy = Async.deferred(() -> Result<Integer, String> {
+			§§   	<- #Failure("busy")
+			§§   })
+			§§   constant ready = Async.deferred(() -> Result<Integer, String> {
+			§§   	<- #Value(3)
 			§§   })
 			§§
-			§§   constant gaveUp = complete flaky::attempt(times 2)
-			§§   constant answered = complete flaky::attempt(times 5)
+			§§   constant gaveUp = complete busy::attempt(times 2)
+			§§   constant answered = complete ready::attempt(times 5)
 			§§
-			§§   expect gaveUp::is(#Failure("busy on call 2"))
+			§§   expect gaveUp::is(#Failure("busy"))
 			§§   expect answered::is(3)
 			§§
 			§§ @param times — how many attempts to make in all

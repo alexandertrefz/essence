@@ -760,7 +760,6 @@ describe("Dictionary literals", () => {
 			"\tconstant read = () -> Dictionary<String, String> {",
 			"\t\t<- ages",
 			"\t}",
-			'\tages = ["alex" = 39]',
 			"\tTerminal.inspect(read())",
 		)
 

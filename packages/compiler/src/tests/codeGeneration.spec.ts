@@ -1119,21 +1119,18 @@ describe("Code Generation", () => {
 			const counted = `implementation {
 	type Point = { x: Integer, y: Integer }
 
-	variable calls = 0
-
 	function update() -> { x: Integer, y: Integer } {
-		calls = calls::add(1)
+		Terminal.inspect("called")
 		<- { x = 9, y = 8 }
 	}
 
 	constant point: Point = { x = 1, y = 2 }
 
 	Terminal.inspect({ point with update() })
-	Terminal.inspect(calls)
 }`
 
 			expect(generate(counted)).toContain("(_lhs, _rhs) => ({")
-			expect(await run(counted)).toEqual(["{ x = 9, y = 8 }", "1"])
+			expect(await run(counted)).toEqual(['"called"', "{ x = 9, y = 8 }"])
 		})
 
 		// The Enricher writes a dotted key as a hand-written nesting. Running it
@@ -1377,10 +1374,8 @@ describe("Code Generation", () => {
 			const source = `implementation {
 	${options}
 
-	variable calls = 0
-
 	function counted() -> Integer {
-		calls = calls::add(1)
+		Terminal.inspect("counted")
 		<- 3
 	}
 
@@ -1390,10 +1385,9 @@ describe("Code Generation", () => {
 
 	Terminal.inspect(connect(using { host = "a" }))
 	Terminal.inspect(connect(using { host = "b", retries = 7 }))
-	Terminal.inspect(calls)
 }`
 
-			expect(await run(source)).toEqual(['"a"', '"b"', "1"])
+			expect(await run(source)).toEqual(['"counted"', '"a"', '"b"'])
 		})
 
 		// A default that is not a Literal is hoisted into one `const`, evaluated
