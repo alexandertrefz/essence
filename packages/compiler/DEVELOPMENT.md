@@ -195,9 +195,9 @@ Diagnostics and helpers:
 Enricher, including `helpers/types.ts`:
 
 - Stacks and flags that the work setting them restores in `finally`. In `enricher/enrichers.ts`:
-  `captureBoundaries`, `inferReturnTypeFromBodyDepth`, `probingDeadFallback` and `erasingRefinementProof`. In
-  `enricher/probes.ts`: `runningProbes`, opened by `speculatively`. In `enricher/refusedCalls.ts`: `callRefused`, set by `underRefusedCall`. In
-  `enricher/contextualParameters.ts`: `heldReports`, opened by `probingCandidates` and `enteringCall`. In
+  `captureBoundaries`, `inferReturnTypeFromBodyDepth` and `probingDeadFallback`. In `enricher/probes.ts`:
+  `runningProbes`, opened by `speculatively`. In `enricher/proofErasure.ts`: `erasing`, set by `erasingProofs`.
+  In `enricher/refusedCalls.ts`: `callRefused`, set by `underRefusedCall`. In `enricher/contextualParameters.ts`: `heldReports`, opened by `probingCandidates` and `enteringCall`. In
   `enricher/resolvers.ts`: `reachedNames`, opened by `collectReachedNames`. In `enricher/annotations.ts`:
   `activeAnnotations`, opened by `collectAnnotations`.
 - `openHoists` and `pendingRefinementCopies` in `helpers/types.ts`: a hoist opens and closes them, and the

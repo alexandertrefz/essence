@@ -162,6 +162,7 @@ import {
 	speculatively,
 	underRecording,
 } from "./probes"
+import { erasingProofs, proofsErased } from "./proofErasure"
 import {
 	answeringNamespaces,
 	compilesWithoutPick,
@@ -9170,7 +9171,7 @@ function refinedLiteralReceiverType(
 	base: common.typed.ExpressionNode,
 	scope: enricher.Scope,
 ): common.RefinementType | null {
-	if (erasingRefinementProof) {
+	if (proofsErased()) {
 		return null
 	}
 
@@ -9921,16 +9922,11 @@ function makeArgumentTyper(
 			// A written value where a refinement stands is admitted by deciding
 			// the predicate, so `3` answers as a NonZeroInteger. The Node keeps
 			// its own Type, so a losing candidate leaves nothing behind.
-			// Skipped while the caller's proof is erased.
-			if (!erasingRefinementProof) {
-				let asked = admitted(value, expectedType)
-
-				if (asked !== null) {
-					return asked
-				}
+			if (proofsErased()) {
+				return withoutRefinement(type)
 			}
 
-			return erasingRefinementProof ? withoutRefinement(type) : type
+			return admitted(value, expectedType) ?? type
 		},
 		hasErrorArgument() {
 			return sawErrorArgument
@@ -12576,7 +12572,7 @@ export function typerSplittingArguments(
 			}
 
 			// As the typer reads a value while the caller's proof is erased.
-			return erasingRefinementProof ? withoutRefinement(member) : member
+			return proofsErased() ? withoutRefinement(member) : member
 		},
 	}
 }
@@ -12960,9 +12956,8 @@ function selectedEntry(
 // re-probed from inside; its own enrichment reports on it.
 let probingDeadFallback = false
 
-// Set during the second re-probe, which asks what the call answers with no
-// proof held. The Argument typer reads it.
-let erasingRefinementProof = false
+// Whether a re-probe keeps the caller's proof or erases it.
+type ProofKept = "kept" | "erased"
 
 // What one re-probe answered, and which entry answered it.
 type ProbedBareAnswer = {
@@ -12975,26 +12970,25 @@ type ProbedBareAnswer = {
 // null where that says nothing. See "Dead fallbacks" in DEVELOPMENT.md.
 function bareAnswerWithoutFallback(
 	writtenEntry: string,
-	probe: (erasingProof: boolean) => ProbedBareAnswer,
+	probe: (proof: ProofKept) => ProbedBareAnswer,
 ): common.Type | null {
 	if (probingDeadFallback) {
 		return null
 	}
 
-	function ask(erasingProof: boolean): {
+	function ask(proof: ProofKept): {
 		result: ProbedBareAnswer
 		diagnostics: Array<common.Diagnostic>
 	} {
+		let reprobe = () =>
+			discardingRecordings(() => collectDiagnostics(() => probe(proof)))
+
 		probingDeadFallback = true
-		erasingRefinementProof = erasingProof
 
 		try {
-			return discardingRecordings(() =>
-				collectDiagnostics(() => probe(erasingProof)),
-			)
+			return proof === "erased" ? erasingProofs(reprobe) : reprobe()
 		} finally {
 			probingDeadFallback = false
-			erasingRefinementProof = false
 		}
 	}
 
@@ -13010,13 +13004,13 @@ function bareAnswerWithoutFallback(
 		)
 	}
 
-	let bare = ask(false)
+	let bare = ask("kept")
 
 	if (!answersBare(bare) || bare.result.entry === writtenEntry) {
 		return null
 	}
 
-	if (answersBare(ask(true))) {
+	if (answersBare(ask("erased"))) {
 		return null
 	}
 
@@ -13070,7 +13064,7 @@ function reportDeadFallbackOnMethodInvocation(
 
 	let bareType = bareAnswerWithoutFallback(
 		methodInvocationEntry(written),
-		(erasingProof) => {
+		(proof) => {
 			let resolved = resolveMethodInvocation(
 				{
 					...node,
@@ -13080,7 +13074,7 @@ function reportDeadFallbackOnMethodInvocation(
 				},
 				// The receiver is the caller's other proof, so the erasing
 				// probe widens it to its base.
-				erasingProof ? withoutRefinement(baseType) : baseType,
+				proof === "erased" ? withoutRefinement(baseType) : baseType,
 				scope,
 				typer,
 			)

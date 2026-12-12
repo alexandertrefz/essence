@@ -574,7 +574,7 @@ Combination's brackets prove only what was set into it, a lower bound; `literalV
 `helpers/predicateEval.ts` says what that bound decides. A Boolean is never refined, since no refinement may be
 written on one.
 
-The receiver proves nothing while `erasingRefinementProof` is set. `fallback-never-used` asks what a call would
+The receiver proves nothing while `proofsErased()` holds. `fallback-never-used` asks what a call would
 answer with no proof at all, and a written receiver's proof is what that probe takes away.
 
 ## Receiver Type Arguments
@@ -1102,7 +1102,7 @@ Two more checks keep the Warning true:
 - A probe that lands on the entry the written call selected says nothing. A `defaultingTo` Parameter with a default
   value is filled in by the callee, so striking the Argument reaches the same entry. The written Argument is then
   read at run time.
-- The question is asked a second time with the caller's proof erased (`erasingRefinementProof`). The receiver is
+- The question is asked a second time with the caller's proof erased (`erasingProofs`). The receiver is
   widened to its base, and no written value is admitted to a refinement. If the call answers bare even then, the
   proof was not what made the fallback dead, and dropping it could change which entry runs. The Warning stays
   silent.
