@@ -8,7 +8,8 @@ import {
 	typeContainsError,
 } from "../helpers/types"
 import { needsContext } from "./contextualParameters"
-import { type ArgumentTyper, recordDecidedArgument } from "./enrichers"
+import { type ArgumentTyper } from "./enrichers"
+import { recordDecidedArgument } from "./probes"
 import { underRefusedCall } from "./refusedCalls"
 
 // The typer with each Function refused as a value read as a hole, or null where

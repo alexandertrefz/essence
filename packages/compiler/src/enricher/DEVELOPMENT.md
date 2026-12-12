@@ -706,7 +706,8 @@ Type Parameter the call has not decided is recorded without the call's bindings;
 
 The Arguments that read their position are read while the call is matched, the only moment the expected Type is
 known. The typed Nodes are built in a later pass without that context, so the reading is recorded per Node and read
-back. The records live in `contextualFunctionTypes`, `contextualCaseValueTypes` and `contextualMemberPathTypes`.
+back. The records live in the `ProbeTable`s of `probes.ts`: `contextualFunctionTypes`, `contextualCaseValueTypes`
+and `contextualMemberPathTypes`.
 They are keyed by the parser Node, so a re-parse starts empty and nothing needs invalidating.
 
 A record keeps the expected Type together with the call's bindings rather than substituting them at once. An
@@ -721,12 +722,17 @@ literal read under a candidate's Case is. So such a literal's signature is read 
 Its body is read once per Scope, for its Help.
 
 Every candidate of an Invocation is probed. A losing candidate must not leave a recording behind, since the
-enrichment would then type a literal's body by it. `probeRecordings` is a stack of the recordings of the probes
+enrichment would then type a literal's body by it. `runningProbes` is a stack of the recordings of the probes
 running, because an Argument's own Invocation is probed inside its caller's probe. A recording goes into the
 innermost probe, and a read looks innermost first, then at the committed records. A probe's recording is committed
 only for the candidate the caller keeps. A nested winner commits into its enclosing probe, so it is still discarded
 if the outer candidate loses. A decision written onto an Argument Node is held the same way, as the work to do
 (`recordDecidedArgument`).
+
+A call that probes several Namespaces does so through `CandidateProbes`, and every path through the call settles it
+once. `settle(winner)` keeps the winner's recording, or the last probe's where none won. The last probe stands in
+so a literal does not also report its Parameters as uninferable. `handOff` leaves the call to per-member dispatch,
+which probes it afresh. `silently` runs a question whose recordings and reports are both dropped.
 
 ### Seeds an Invocation decides
 

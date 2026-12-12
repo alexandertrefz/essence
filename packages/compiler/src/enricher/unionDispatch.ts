@@ -33,13 +33,10 @@ import {
 	type ArgumentTyper,
 	candidateNamespaceName,
 	closestMethodName,
-	commitContextualFunctionTypes,
 	contextualArgumentsForBranch,
-	type ContextualFunctionTypeRecording,
 	heldValueEvidence,
 	joinedWithAnd,
 	placeholderNamespace,
-	probeContextualFunctionTypes,
 	reportNoMatchingOverload,
 	reportUnboundGenerics,
 	reportUndecidedReceiverType,
@@ -48,6 +45,12 @@ import {
 	resolveInvokedMethodInNamespace,
 } from "./enrichers"
 import { otherApplicationNotes } from "./otherApplications"
+import {
+	CandidateProbes,
+	commitRecording,
+	type ProbeRecording,
+	speculatively,
+} from "./probes"
 import { compilesWithoutPick } from "./protocolPicks"
 import {
 	derivedEquatableDescriptorFor,
@@ -241,23 +244,21 @@ export function resolveUnionMethodDispatch(
 
 		let resolvedMethods = []
 		// As in `resolveMethodInvocation`, each probe's recordings are held
-		// until this member's branch picks its Namespace.
-		let lastRecording: ContextualFunctionTypeRecording | undefined
+		// until this member's branch picks its Namespace. Its literals report
+		// as they read.
+		let probes = new CandidateProbes(null)
 
 		for (let [namespaceName, namespaceType] of matchingNamespaces) {
-			let { result: resolvedMethod, recording } =
-				probeContextualFunctionTypes(() =>
-					resolveInvokedMethodInNamespace(
-						node,
-						namespaceType,
-						unionType,
-						scope,
-						typer,
-						memberType,
-					),
-				)
-
-			lastRecording = recording
+			let { result: resolvedMethod, recording } = probes.probe(() =>
+				resolveInvokedMethodInNamespace(
+					node,
+					namespaceType,
+					unionType,
+					scope,
+					typer,
+					memberType,
+				),
+			)
 
 			if (resolvedMethod) {
 				resolvedMethods.push({
@@ -273,7 +274,7 @@ export function resolveUnionMethodDispatch(
 			// As in `resolveMethodInvocation`, an undecided member Type does
 			// not let the order pick its Namespace.
 			if (typeContainsUnknown(memberType)) {
-				commitContextualFunctionTypes(lastRecording)
+				probes.settle(null)
 
 				reportUndecidedReceiverType(
 					node,
@@ -322,7 +323,7 @@ export function resolveUnionMethodDispatch(
 				continue
 			}
 
-			commitContextualFunctionTypes(lastRecording)
+			probes.settle(null)
 
 			if (dispatched.kind === "refused") {
 				return resolveFailedMethodInvocation()
@@ -345,7 +346,7 @@ export function resolveUnionMethodDispatch(
 		}
 
 		if (resolvedMethods.length > 1) {
-			commitContextualFunctionTypes(lastRecording)
+			probes.settle(null)
 
 			reportAmbiguousNamespace(
 				node,
@@ -394,7 +395,7 @@ export type ResolvedBranch = NonNullable<
 > & {
 	namespaceName: string
 	namespaceType: common.NamespaceType
-	recording: ContextualFunctionTypeRecording
+	recording: ProbeRecording
 }
 
 // The Namespaces among `namespaces` that resolve the Method for one receiver
@@ -411,17 +412,16 @@ export function resolvedBranches(
 	let resolvedMethods: Array<ResolvedBranch> = []
 
 	for (let [namespaceName, namespaceType] of namespaces) {
-		let { result: resolvedMethod, recording } =
-			probeContextualFunctionTypes(() =>
-				resolveInvokedMethodInNamespace(
-					node,
-					namespaceType,
-					receiver.baseType,
-					scope,
-					typer,
-					receiver.member,
-				),
-			)
+		let { result: resolvedMethod, recording } = speculatively(() =>
+			resolveInvokedMethodInNamespace(
+				node,
+				namespaceType,
+				receiver.baseType,
+				scope,
+				typer,
+				receiver.member,
+			),
+		)
 
 		if (resolvedMethod) {
 			resolvedMethods.push({
@@ -465,7 +465,7 @@ export function settledCase(
 		receiverType: common.Type
 	},
 ): SettledCase {
-	commitContextualFunctionTypes(resolvedMethod.recording)
+	commitRecording(resolvedMethod.recording)
 
 	// The branch's selection Diagnostics, replayed now that its Namespace is
 	// settled. A failure every branch shares deduplicates.

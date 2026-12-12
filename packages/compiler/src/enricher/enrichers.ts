@@ -147,6 +147,22 @@ import {
 	unresolvedCaseBindings,
 } from "./patternMembers"
 import {
+	CandidateProbes,
+	commitRecording,
+	contextualCaseValueTypes,
+	contextualFunctionTypes,
+	contextualMemberPathTypes,
+	discardingRecordings,
+	probeDepth,
+	recordDecidedArgument,
+	type ProbeRecording,
+	type RecordedCaseValueContext,
+	type RecordedContextualFunctionType,
+	silently,
+	speculatively,
+	underRecording,
+} from "./probes"
+import {
 	answeringNamespaces,
 	compilesWithoutPick,
 	reportPickedRequirement,
@@ -1916,7 +1932,7 @@ function enrichFunctionDefinition(
 function declaredReturnShape(node: parser.FunctionDefinitionNode): {
 	returnShape?: common.Type
 } {
-	let shape = recordedContextualFunctionType(node)?.declaredReturn ?? null
+	let shape = contextualFunctionTypes.lookup(node)?.declaredReturn ?? null
 
 	return node.returnType === null && shape !== null
 		? { returnShape: shape }
@@ -6847,11 +6863,11 @@ export function typedProvidedReads(
 	}
 
 	try {
-		let typed = probeContextualFunctionTypes(() =>
+		let typed = discardingRecordings(() =>
 			collectDiagnostics(() =>
 				enrichProvidedMethods(node, protocolType, scope),
 			),
-		).result
+		)
 
 		return containsErrors(typed.diagnostics)
 			? {}
@@ -9729,10 +9745,9 @@ function makeArgumentTyper(
 	function payloadOf(node: parser.CaseValueNode): PayloadReadings {
 		let byDepth = payloads.get(node) ?? new Map<number, PayloadReadings>()
 		let readings =
-			byDepth.get(probeRecordings.length) ??
-			makePayloadReadings(node, scope)
+			byDepth.get(probeDepth()) ?? makePayloadReadings(node, scope)
 
-		payloads.set(node, byDepth.set(probeRecordings.length, readings))
+		payloads.set(node, byDepth.set(probeDepth(), readings))
 
 		return readings
 	}
@@ -9774,7 +9789,10 @@ function makeArgumentTyper(
 			// A bare form is not, since the enrichment would read the recording
 			// back and let a candidate it does not fit decide it.
 			if (fits || !payloadDecides) {
-				recordContextualCaseValueType(node, { expectedType, bindings })
+				contextualCaseValueTypes.record(node, {
+					expectedType,
+					bindings,
+				})
 			}
 
 			if (fits) {
@@ -9817,7 +9835,7 @@ function makeArgumentTyper(
 		// that reading, which the Error answered here would otherwise bind.
 		let kept = stopsAtUndecidedStep(rootType, stepTypes) ? null : bindings
 
-		recordContextualMemberPathType(node, { expectedType, bindings: kept })
+		contextualMemberPathTypes.record(node, { expectedType, bindings: kept })
 
 		if (stepTypes.some((stepType) => stepType.type === "Error")) {
 			return { type: "Error" }
@@ -9997,7 +10015,7 @@ function resolveFunctionDefinitionType(
 	// A reading where no Function was expected decides nothing, and what it
 	// reported may have been dropped with a probe, so it is read again.
 	if (expectedType === null) {
-		let recorded = recordedContextualFunctionType(node)
+		let recorded = contextualFunctionTypes.lookup(node)
 
 		if (recorded !== undefined && recorded.expectedType !== null) {
 			return decidedContextualFunctionType(node, scope, recorded)
@@ -10032,7 +10050,7 @@ function resolveFunctionDefinitionType(
 		),
 	}
 
-	recordContextualFunctionType(node, {
+	contextualFunctionTypes.record(node, {
 		resolved,
 		expectedType: expectedFunction,
 		bindings,
@@ -10351,7 +10369,7 @@ function invocationWithDecidedSeeds(
 	let { result, sawErrorArgument } = typer.probeErrorArguments(() => {
 		// Under a recording of its own, which is dropped. The match the call
 		// keeps records its own positions.
-		let { result: decided } = probeContextualFunctionTypes(() =>
+		let decided = discardingRecordings(() =>
 			decidedSeedBindings(
 				signature,
 				parameterTypes,
@@ -10376,7 +10394,7 @@ function invocationWithDecidedSeeds(
 			}
 		}
 
-		let { result, recording } = probeContextualFunctionTypes(() =>
+		let { result, recording } = speculatively(() =>
 			collectDiagnostics(() =>
 				matchArguments(second.parameterTypes, matchableArguments, {
 					inference: second.context,
@@ -10389,7 +10407,7 @@ function invocationWithDecidedSeeds(
 			return undefined
 		}
 
-		commitContextualFunctionTypes(recording)
+		commitRecording(recording)
 
 		for (let diagnostic of result.diagnostics) {
 			report(diagnostic)
@@ -10620,7 +10638,7 @@ export function reportUnboundGenerics(
 	let literalAnswers =
 		literal === null
 			? null
-			: (recordedContextualFunctionType(literal.value)?.expectedType
+			: (contextualFunctionTypes.lookup(literal.value)?.expectedType
 					?.returnType ?? null)
 
 	// Compared by the names as shown, since inference renames a callee's Type
@@ -11540,16 +11558,12 @@ function refusedCandidates(
 	candidates: Array<OverloadCandidate>,
 	matchableArguments: Array<MatchableArgument>,
 ): Array<CandidateRefusal> {
-	let { result } = probeContextualFunctionTypes(() =>
-		collectDiagnostics(() =>
-			candidates.map((candidate) => ({
-				candidate,
-				detail: candidateRefusal(candidate, matchableArguments),
-			})),
-		),
+	return silently(() =>
+		candidates.map((candidate) => ({
+			candidate,
+			detail: candidateRefusal(candidate, matchableArguments),
+		})),
 	)
-
-	return result.result
 }
 
 // One candidate's first refusal, or null where the Arguments could not be
@@ -11585,29 +11599,24 @@ function candidateAccepts(
 	candidate: OverloadCandidate,
 	matchableArguments: Array<MatchableArgument>,
 ): boolean {
-	let { result } = probeContextualFunctionTypes(() =>
-		collectDiagnostics(() => {
-			let { signature } = candidate
+	return silently(() => {
+		let { signature } = candidate
 
-			if (signature.generics.length === 0) {
-				return (
-					matchArguments(signature.parameterTypes, matchableArguments)
-						.type === "Match"
-				)
-			}
-
-			let { parameterTypes, context } =
-				createFreshenedInference(signature)
-
+		if (signature.generics.length === 0) {
 			return (
-				matchArguments(parameterTypes, matchableArguments, {
-					inference: context,
-				}).type === "Match"
+				matchArguments(signature.parameterTypes, matchableArguments)
+					.type === "Match"
 			)
-		}),
-	)
+		}
 
-	return result.result
+		let { parameterTypes, context } = createFreshenedInference(signature)
+
+		return (
+			matchArguments(parameterTypes, matchableArguments, {
+				inference: context,
+			}).type === "Match"
+		)
+	})
 }
 
 // The Arguments after one edit: two exchanged where `swap` says so, each taking
@@ -12345,24 +12354,18 @@ export function resolveMethodInvocation(
 
 	// Every Namespace is probed, to find an ambiguity. Each probe's recordings
 	// and literal reports are held, and only the selected candidate's stand.
-	let lastRecording: ContextualFunctionTypeRecording | undefined
-	let literalReports = holdLiteralReports()
+	let probes = new CandidateProbes(holdLiteralReports())
 
 	for (let [namespaceName, namespaceType] of matchingNamespaces) {
-		let { result: resolvedMethod, recording } =
-			probeContextualFunctionTypes(() =>
-				literalReports.during(() =>
-					resolveInvokedMethodInNamespace(
-						node,
-						namespaceType,
-						baseType,
-						scope,
-						typer,
-					),
-				),
-			)
-
-		lastRecording = recording
+		let { result: resolvedMethod, recording } = probes.probe(() =>
+			resolveInvokedMethodInNamespace(
+				node,
+				namespaceType,
+				baseType,
+				scope,
+				typer,
+			),
+		)
 
 		if (resolvedMethod) {
 			resolvedMethods.push({
@@ -12386,8 +12389,7 @@ export function resolveMethodInvocation(
 		// asked; see `reportUndecidedReceiverType`. Completion still lists
 		// every Namespace.
 		if (typeContainsUnknown(baseType)) {
-			commitContextualFunctionTypes(lastRecording)
-			literalReports.release(true)
+			probes.settle(null)
 
 			reportUndecidedReceiverType(
 				node,
@@ -12426,7 +12428,7 @@ export function resolveMethodInvocation(
 		)
 
 		if (dispatched.kind === "resolved") {
-			literalReports.release(false)
+			probes.dispatched()
 
 			return dispatchedInvocation(
 				node,
@@ -12438,20 +12440,18 @@ export function resolveMethodInvocation(
 		}
 
 		if (dispatched.kind === "refused") {
-			literalReports.release(true)
-			commitContextualFunctionTypes(lastRecording)
+			probes.settle(null)
 
 			return resolveFailedMethodInvocation()
 		}
 	}
 
-	// A committed winner reads its literals again.
-	literalReports.release(resolvedMethods.length !== 1)
-
 	if (resolvedMethods.length === 0) {
 		// The covering Namespace rejects the Arguments, but per-member dispatch
 		// may accept them with each member's own receiver Type.
 		if (baseType.type === "Union") {
+			probes.handOff()
+
 			return resolveUnionMethodDispatch(
 				node,
 				baseType,
@@ -12461,9 +12461,7 @@ export function resolveMethodInvocation(
 			)
 		}
 
-		// No candidate to commit, so the last probe's recordings stand in,
-		// keeping a literal from also reporting its Parameters as uninferable.
-		commitContextualFunctionTypes(lastRecording)
+		probes.settle(null)
 
 		reportNoMatchingOverload(
 			node,
@@ -12477,7 +12475,7 @@ export function resolveMethodInvocation(
 	} else if (resolvedMethods.length === 1) {
 		let resolvedMethod = resolvedMethods[0]
 
-		commitContextualFunctionTypes(resolvedMethod.recording)
+		probes.settle(resolvedMethod.recording)
 
 		// Reported only for the selected candidate, so losing Overloads and
 		// Namespaces leak nothing.
@@ -12534,9 +12532,7 @@ export function resolveMethodInvocation(
 			dispatch: null,
 		}
 	} else {
-		// An ambiguity leaves no winner, so the last probe's recordings stand
-		// in.
-		commitContextualFunctionTypes(lastRecording)
+		probes.settle(null)
 
 		reportAmbiguousNamespace(
 			node,
@@ -12591,7 +12587,7 @@ export function typerSplittingArguments(
 export function contextualArgumentsForBranch(
 	node: parser.MethodInvocationNode,
 	scope: enricher.Scope,
-	recording: ContextualFunctionTypeRecording,
+	recording: ProbeRecording,
 ): common.DispatchCase["contextualArguments"] {
 	let contextualArguments: common.DispatchCase["contextualArguments"] = []
 
@@ -12607,7 +12603,7 @@ export function contextualArgumentsForBranch(
 			continue
 		}
 
-		let value = withContextualFunctionTypes(recording, () =>
+		let value = underRecording(recording, () =>
 			enrichExpression(argument.value, scope),
 		)
 
@@ -12993,9 +12989,9 @@ function bareAnswerWithoutFallback(
 		erasingRefinementProof = erasingProof
 
 		try {
-			return probeContextualFunctionTypes(() =>
+			return discardingRecordings(() =>
 				collectDiagnostics(() => probe(erasingProof)),
-			).result
+			)
 		} finally {
 			probingDeadFallback = false
 			erasingRefinementProof = false
@@ -13369,12 +13365,11 @@ function probeAcceptedOverload(
 ): common.Type | null {
 	nestingLevelProbes.count += 1
 
-	let { result } = probeContextualFunctionTypes(() =>
+	let { result: probed, diagnostics } = discardingRecordings(() =>
 		collectDiagnostics(() =>
 			probeOverload(overload, matchableArguments, scope, position, typer),
 		),
 	)
-	let probed = result.result
 
 	// None of these rejections can arise from the shapes that reach here: a
 	// payload-free Case's Type never matches a sibling Case's payload. They
@@ -13383,7 +13378,7 @@ function probeAcceptedOverload(
 	if (
 		probed === undefined ||
 		probed.sawErrorArgument ||
-		containsErrors(result.diagnostics) ||
+		containsErrors(diagnostics) ||
 		containsErrors(probed.diagnostics)
 	) {
 		return null
@@ -13405,9 +13400,7 @@ function probedArgumentType(
 		return null
 	}
 
-	return probeContextualFunctionTypes(() =>
-		collectDiagnostics(() => argument.getType(expectedType, null)),
-	).result.result
+	return silently(() => argument.getType(expectedType, null))
 }
 
 // Resolves `ChoiceName#CaseName` to the Case's Type. The Choice's name resolves
@@ -14791,7 +14784,7 @@ function contextualFunctionTypeOf(
 	node: parser.FunctionDefinitionNode,
 	scope: enricher.Scope,
 ): common.FunctionType | undefined {
-	let recorded = recordedContextualFunctionType(node)
+	let recorded = contextualFunctionTypes.lookup(node)
 
 	if (recorded !== undefined && recorded.expectedType !== null) {
 		return decidedContextualFunctionType(node, scope, recorded)
@@ -14844,153 +14837,15 @@ function decidedContextualFunctionType(
 	return result
 }
 
-// What a contextually typed Function literal resolved to, and the position and
-// bindings it was resolved against. See "Probe recordings" in DEVELOPMENT.md.
-// `expectedType` is null for a literal no call matched.
-type RecordedContextualFunctionType = {
-	resolved: common.FunctionType
-	expectedType: common.FunctionType | null
-	bindings: GenericBindings | null
-	// The return Type the Parameter declared, its Type Parameters left open.
-	declaredReturn: common.Type | null
-}
-
-const contextualFunctionTypes = new WeakMap<
-	parser.FunctionDefinitionNode,
-	RecordedContextualFunctionType
->()
-
-// The Parameter Type an Argument was matched against, for a prefixed Case
-// construction that reads its Type Arguments off it, as in `take(Holder#Bare)`.
-// It is kept with the call's bindings. See "Probe recordings" in
-// DEVELOPMENT.md.
-type RecordedCaseValueContext = {
-	expectedType: common.Type
-	bindings: GenericBindings | null
-}
-
-const contextualCaseValueTypes = new WeakMap<
-	parser.CaseValueNode,
-	RecordedCaseValueContext
->()
-
-// The position a member path was matched against, kept as a Case construction's
-// is.
-const contextualMemberPathTypes = new WeakMap<
-	parser.MemberPathNode,
-	RecordedCaseValueContext
->()
-
-// What one probe of a candidate resolved for the Nodes that read their
-// position. Each is right only for the winner, so all are held and committed
-// together.
-export type ContextualFunctionTypeRecording = {
-	functions: Map<
-		parser.FunctionDefinitionNode,
-		RecordedContextualFunctionType
-	>
-	cases: Map<parser.CaseValueNode, RecordedCaseValueContext>
-	paths: Map<parser.MemberPathNode, RecordedCaseValueContext>
-	// A candidate's decisions for its Argument Nodes, held as the work, since
-	// the Node belongs to the typer of the Invocation being probed. See
-	// `decideWrittenArguments`.
-	decided: Array<() => void>
-}
-
-// The recordings of the probes running, innermost last. See "Probe recordings"
-// in DEVELOPMENT.md.
-let probeRecordings: Array<ContextualFunctionTypeRecording> = []
-
-// A nested probe records into the enclosing probe's recording, so a losing
-// outer candidate discards it.
-function recordContextualFunctionType(
-	node: parser.FunctionDefinitionNode,
-	recorded: RecordedContextualFunctionType,
-): void {
-	let innermost = probeRecordings[probeRecordings.length - 1]
-
-	if (innermost === undefined) {
-		contextualFunctionTypes.set(node, recorded)
-	} else {
-		innermost.functions.set(node, recorded)
-	}
-}
-
-// Innermost first, then the committed record.
-function recordedContextualFunctionType(
-	node: parser.FunctionDefinitionNode,
-): RecordedContextualFunctionType | undefined {
-	for (let index = probeRecordings.length - 1; index >= 0; index--) {
-		let recorded = probeRecordings[index].functions.get(node)
-
-		if (recorded !== undefined) {
-			return recorded
-		}
-	}
-
-	return contextualFunctionTypes.get(node)
-}
-
-// The same rail for a decision written onto an Argument Node.
-export function recordDecidedArgument(decide: () => void): void {
-	let innermost = probeRecordings[probeRecordings.length - 1]
-
-	if (innermost === undefined) {
-		decide()
-	} else {
-		innermost.decided.push(decide)
-	}
-}
-
-function recordContextualCaseValueType(
-	node: parser.CaseValueNode,
-	recorded: RecordedCaseValueContext,
-): void {
-	let innermost = probeRecordings[probeRecordings.length - 1]
-
-	if (innermost === undefined) {
-		contextualCaseValueTypes.set(node, recorded)
-	} else {
-		innermost.cases.set(node, recorded)
-	}
-}
-
-function recordContextualMemberPathType(
-	node: parser.MemberPathNode,
-	recorded: RecordedCaseValueContext,
-): void {
-	let innermost = probeRecordings[probeRecordings.length - 1]
-
-	if (innermost === undefined) {
-		contextualMemberPathTypes.set(node, recorded)
-	} else {
-		innermost.paths.set(node, recorded)
-	}
-}
-
-// The recorded position with the call's bindings substituted: the Function the
-// finished call decided the path stands for. An unbound Type Parameter stays,
-// and the call reports it.
+// The member path's recorded position with the call's bindings substituted: the
+// Function the finished call decided the path stands for. An unbound Type
+// Parameter stays, and the call reports it.
 function recordedMemberPathType(
 	node: parser.MemberPathNode,
 ): common.Type | null {
-	for (let index = probeRecordings.length - 1; index >= 0; index--) {
-		let recorded = probeRecordings[index].paths.get(node)
-
-		if (recorded !== undefined) {
-			return decidedContext(recorded)
-		}
-	}
-
-	let recorded = contextualMemberPathTypes.get(node)
+	let recorded = contextualMemberPathTypes.lookup(node)
 
 	return recorded === undefined ? null : decidedContext(recorded)
-}
-
-function decidedContext(recorded: RecordedCaseValueContext): common.Type {
-	return recorded.bindings === null
-		? recorded.expectedType
-		: applyGenericBindings(recorded.expectedType, recorded.bindings)
 }
 
 // The recorded Parameter Type with the call's bindings substituted. An unbound
@@ -14999,88 +14854,15 @@ function decidedContext(recorded: RecordedCaseValueContext): common.Type {
 function recordedContextualCaseValueType(
 	node: parser.CaseValueNode,
 ): common.Type | undefined {
-	let recorded = recordedCaseValueContext(node)
+	let recorded = contextualCaseValueTypes.lookup(node)
 
 	return recorded === undefined ? undefined : decidedContext(recorded)
 }
 
-function recordedCaseValueContext(
-	node: parser.CaseValueNode,
-): RecordedCaseValueContext | undefined {
-	for (let index = probeRecordings.length - 1; index >= 0; index--) {
-		let recorded = probeRecordings[index].cases.get(node)
-
-		if (recorded !== undefined) {
-			return recorded
-		}
-	}
-
-	return contextualCaseValueTypes.get(node)
-}
-
-export function probeContextualFunctionTypes<Result>(probe: () => Result): {
-	result: Result
-	recording: ContextualFunctionTypeRecording
-} {
-	let recording: ContextualFunctionTypeRecording = {
-		functions: new Map(),
-		cases: new Map(),
-		paths: new Map(),
-		decided: [],
-	}
-
-	probeRecordings.push(recording)
-
-	try {
-		return { result: probe(), recording }
-	} finally {
-		probeRecordings.pop()
-	}
-}
-
-export function commitContextualFunctionTypes(
-	recording: ContextualFunctionTypeRecording | undefined,
-): void {
-	if (recording === undefined) {
-		return
-	}
-
-	for (let [node, resolved] of recording.functions) {
-		recordContextualFunctionType(node, resolved)
-	}
-
-	for (let [node, recorded] of recording.cases) {
-		recordContextualCaseValueType(node, recorded)
-	}
-
-	for (let [node, recorded] of recording.paths) {
-		recordContextualMemberPathType(node, recorded)
-	}
-
-	for (let decide of recording.decided) {
-		recordDecidedArgument(decide)
-	}
-}
-
-// Enriches under a recording that is not the committed one, as a dispatch
-// branch does for its copy of a literal. A copy is pushed, so what the copy's
-// body records is dropped with it.
-function withContextualFunctionTypes<Result>(
-	recording: ContextualFunctionTypeRecording,
-	work: () => Result,
-): Result {
-	probeRecordings.push({
-		functions: new Map(recording.functions),
-		cases: new Map(recording.cases),
-		paths: new Map(recording.paths),
-		decided: [...recording.decided],
-	})
-
-	try {
-		return work()
-	} finally {
-		probeRecordings.pop()
-	}
+function decidedContext(recorded: RecordedCaseValueContext): common.Type {
+	return recorded.bindings === null
+		? recorded.expectedType
+		: applyGenericBindings(recorded.expectedType, recorded.bindings)
 }
 
 // The Function literals whose return Type could not be read off their body. The

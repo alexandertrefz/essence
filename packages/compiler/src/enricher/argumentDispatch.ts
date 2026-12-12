@@ -20,10 +20,10 @@ import {
 	type ArgumentTyper,
 	candidateNamespaceName,
 	joinedWithAnd,
-	probeContextualFunctionTypes,
 	reportUndecidedReceiverType,
 	typerSplittingArguments,
 } from "./enrichers"
+import { silently } from "./probes"
 import { partitionInstanceMethodNamespaces } from "./resolvers"
 import {
 	type ResolvedBranch,
@@ -360,7 +360,7 @@ function refusedCombinationsFor(
 			combinationTyper,
 		).length === 0
 
-	let refused = silently(() =>
+	let refused = silentlyWithoutLiterals(() =>
 		refuses(typer)
 			? argumentCombinations(split).filter((combination) =>
 					refuses(typerSplittingArguments(node, typer, combination)),
@@ -388,7 +388,7 @@ function eachArgumentFits(
 	// The Errors stand in for other Arguments only here, so the call keeps no
 	// Error Argument from them.
 	return typer.probeErrorArguments(() =>
-		silently(() =>
+		silentlyWithoutLiterals(() =>
 			split.every((argument) =>
 				argument.members.some((memberType) => {
 					let combination = split.map((other) => ({
@@ -411,12 +411,9 @@ function eachArgumentFits(
 	).result
 }
 
-// Runs probes whose recordings, Diagnostics and literal reports are all
-// dropped.
-function silently<Result>(probe: () => Result): Result {
-	return probeContextualFunctionTypes(() =>
-		collectDiagnostics(() => discardingLiteralReports(probe)),
-	).result.result
+// Runs probes as questions only, their literal reports dropped too.
+function silentlyWithoutLiterals<Result>(probe: () => Result): Result {
+	return silently(() => discardingLiteralReports(probe))
 }
 
 // A combination more Namespaces than one answer, refused as a call with those

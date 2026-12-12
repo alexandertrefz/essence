@@ -6,12 +6,9 @@ import {
 	providedMethodProtocol,
 } from "../helpers/conformance"
 import { discardingLiteralReports } from "./contextualParameters"
-import {
-	type ArgumentTyper,
-	argumentMatchables,
-	probeContextualFunctionTypes,
-} from "./enrichers"
+import { type ArgumentTyper, argumentMatchables } from "./enrichers"
 import { selectOverload } from "./overloadSelection"
+import { discardingRecordings } from "./probes"
 import {
 	describeProtocol,
 	protocolGrants,
@@ -166,17 +163,16 @@ function argumentFit(
 	}
 
 	let { result, sawErrorArgument } = typer.probeErrorArguments(() =>
-		discardingLiteralReports(
-			() =>
-				probeContextualFunctionTypes(() =>
-					selectOverload(
-						[type],
-						argumentMatchables(node.arguments, typer),
-						scope,
-						node.position,
-						typer,
-					),
-				).result,
+		discardingLiteralReports(() =>
+			discardingRecordings(() =>
+				selectOverload(
+					[type],
+					argumentMatchables(node.arguments, typer),
+					scope,
+					node.position,
+					typer,
+				),
+			),
 		),
 	)
 

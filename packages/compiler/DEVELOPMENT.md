@@ -195,8 +195,8 @@ Diagnostics and helpers:
 Enricher, including `helpers/types.ts`:
 
 - Stacks and flags that the work setting them restores in `finally`. In `enricher/enrichers.ts`:
-  `captureBoundaries`, `probeRecordings`, `inferReturnTypeFromBodyDepth`, `probingDeadFallback` and
-  `erasingRefinementProof`. In `enricher/refusedCalls.ts`: `callRefused`, set by `underRefusedCall`. In
+  `captureBoundaries`, `inferReturnTypeFromBodyDepth`, `probingDeadFallback` and `erasingRefinementProof`. In
+  `enricher/probes.ts`: `runningProbes`, opened by `speculatively`. In `enricher/refusedCalls.ts`: `callRefused`, set by `underRefusedCall`. In
   `enricher/contextualParameters.ts`: `heldReports`, opened by `probingCandidates` and `enteringCall`. In
   `enricher/resolvers.ts`: `reachedNames`, opened by `collectReachedNames`. In `enricher/annotations.ts`:
   `activeAnnotations`, opened by `collectAnnotations`.
@@ -204,12 +204,13 @@ Enricher, including `helpers/types.ts`:
   outermost close clears the map. `activeCasePairs` is empty between top-level `matchTypes` calls.
 - Memos keyed by object identity, in `WeakMap`s and `WeakSet`s, which nothing resets. In `enrichers.ts`:
   `instantiatedRefinementMemos`, `literalReceiverConjunctions`, `refinedReceiverAnswers`,
-  `expectedChoicesForCase`, `contextualFunctionTypes`, `contextualCaseValueTypes`,
-  `contextualMemberPathTypes`, `capturesReportedUndecided`, `literalsAnsweringNothing` and
+  `expectedChoicesForCase`, `capturesReportedUndecided`, `literalsAnsweringNothing` and
   `unsettledNamespaces`. In `resolvers.ts`: `declaredAncestors`, `restatementsOf`, `conformanceStates`,
   `scopeVersions`, `namespacesInScopeCache`, `refusedSpecifiers`, `namespaceIndexes` and
   `namespacesTargetingMemos`. In `helpers/types.ts`: `phantomTypeArgumentsMemo`, `renamedNamespaceTargets`,
-  `bindingMentionsMemo` and `impliedKeyMemos`. In `enricher/tests.ts`: `answeredQuestions`, the questions an
+  `bindingMentionsMemo` and `impliedKeyMemos`. In `enricher/probes.ts`: the committed records of
+  `contextualFunctionTypes`, `contextualCaseValueTypes` and `contextualMemberPathTypes`. In `enricher/tests.ts`:
+  `answeredQuestions`, the questions an
   asserted value answers, which the validator reads when it refuses the assertion. In
   `enricher/refusedCaptures.ts`: `undecidedByRefusals`. In `enricher/contextualParameters.ts`: `returnTypeHelps`,
   keyed by the literal and by the Scope it stands in.

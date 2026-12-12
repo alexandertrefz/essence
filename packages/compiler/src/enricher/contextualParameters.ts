@@ -87,10 +87,12 @@ let holding: Array<common.Diagnostic> | null = null
 // committed winner reads its literals again, so they stand only where none is
 // committed. A report made directly, as an Argument's first enrichment, is not
 // held. See "Literals a candidate does not fit" in DEVELOPMENT.md.
-export function holdLiteralReports(): {
+export type HeldLiteralReports = {
 	during: <T>(work: () => T) => T
 	release: (stands: boolean) => void
-} {
+}
+
+export function holdLiteralReports(): HeldLiteralReports {
 	let held: Array<common.Diagnostic> = []
 
 	return {

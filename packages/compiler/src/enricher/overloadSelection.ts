@@ -15,11 +15,10 @@ import {
 } from "./contextualParameters"
 import {
 	type ArgumentTyper,
-	commitContextualFunctionTypes,
-	probeContextualFunctionTypes,
 	probeOverload,
 	type SelectedOverload,
 } from "./enrichers"
+import { commitRecording, speculatively } from "./probes"
 
 // The order candidates are probed in: entries asking for a refinement first,
 // then the rest, stably. See "Choosing an Overload" in DEVELOPMENT.md.
@@ -109,7 +108,7 @@ function selectFittingOverload(
 		let held =
 			firstArgumentMatch === undefined
 				? undefined
-				: probeContextualFunctionTypes(() => collectDiagnostics(probe))
+				: speculatively(() => collectDiagnostics(probe))
 		let { result: probed, diagnostics: argumentDiagnostics } =
 			held?.result ?? { result: probe(), diagnostics: [] }
 
@@ -129,14 +128,14 @@ function selectFittingOverload(
 			!probed.sawErrorArgument
 		) {
 			if (fitting.length === 0 && !answeredBy(index)) {
-				commitContextualFunctionTypes(held?.recording)
+				commitRecording(held?.recording)
 
 				return candidate
 			}
 
 			fitting.push({
 				selected: candidate,
-				commit: () => commitContextualFunctionTypes(held?.recording),
+				commit: () => commitRecording(held?.recording),
 			})
 			noteFitting(index)
 		}
