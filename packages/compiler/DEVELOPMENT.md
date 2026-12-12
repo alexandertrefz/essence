@@ -60,7 +60,8 @@ language server's analysis stops after validation (`packages/language-server/src
 | Rewriter, `rewriter/` | `rewriteModules`, `rewrite` | `common.typedSimple.Program`s | `ModuleSources`, or one module's text | nothing it is handed |
 | Bundler, `bundler/` | `bundle` | `ModuleSources` or one module's text | a `BundleResult`: output bytes and Diagnostics | nothing; `writeOutputs` writes files |
 
-Besides the parser's `TokenStream`, `valueComments.ts` and the formatter's `trivia.ts` run the `Lexer` directly.
+Besides the parser's `TokenStream`, only the formatter's `trivia.ts` runs the `Lexer` directly. The token stream also records
+where each `§?` value comment stands, as the Program's `valueComments`.
 
 The parser always returns a Program. It drops what it can not read and records what it dropped in
 `Program.recovery`. Callers hand that record to the validator, which then stands down checks about

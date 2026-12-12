@@ -47,6 +47,9 @@ export type Program = {
 	exports: ExportSectionNode | null
 	// Absent rather than empty where the Parser abandoned nothing.
 	recovery?: Recovery
+	// Where each `§?` value comment stands, in source order. Absent where the
+	// file writes none.
+	valueComments?: Array<Position>
 	position: Position
 }
 

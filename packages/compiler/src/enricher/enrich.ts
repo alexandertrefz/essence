@@ -19,8 +19,8 @@ import {
 	pendingRefinementCopiesOf,
 } from "../helpers/types"
 import { exampleSuite, exampleTestsOf } from "../parser/examples"
+import { VALUE_COMMENT } from "../parser/valueComments"
 import { nameTemplate } from "../testing/identity"
-import { VALUE_COMMENT, valueCommentLines } from "../valueComments"
 import { forEachTypedChild, type TypedNode } from "../visitor/index"
 import { collectAnnotations } from "./annotations"
 import { builtinMembers, builtinProtocols, builtinTypes } from "./builtins"
@@ -246,28 +246,11 @@ export const enrich = (
 	return { program: result, diagnostics, annotations }
 }
 
-// A `§?` value comment outside the `tests { … }` block, where nothing
-// records a value. It is a Warning, and only a compile of the tests reports
-// it; to a build it is an ordinary Comment.
-function reportStrayValueComments(
-	program: parser.Program,
-	source: string | undefined,
-): void {
-	if (source === undefined) {
-		return
-	}
-
-	let section = program.tests?.position ?? null
-
-	for (let [line, position] of valueCommentLines(source)) {
-		if (
-			section !== null &&
-			line >= section.start.line &&
-			line <= section.end.line
-		) {
-			continue
-		}
-
+// A value comment outside the tests section, where no test records a value.
+// It is a Warning, and only a compile of the tests reports it; to a build it is
+// an ordinary Comment.
+function reportStrayValueComments(stray: Array<common.Position>): void {
+	for (let position of stray) {
 		reportWarning("This value comment is answered by nothing", position, {
 			code: "value-comment-outside-tests",
 			labels: [
@@ -298,7 +281,18 @@ function testsSectionOf(
 		return null
 	}
 
-	reportStrayValueComments(program, source)
+	// A value comment asks for a value only inside the tests block.
+	let span = program.tests?.position ?? null
+	let insideTests = (position: common.Position): boolean =>
+		span !== null &&
+		position.start.line >= span.start.line &&
+		position.start.line <= span.end.line
+	let valueComments = program.valueComments ?? []
+	let inside = valueComments.filter(insideTests)
+
+	reportStrayValueComments(
+		valueComments.filter((position) => !insideTests(position)),
+	)
 
 	// The `@example` blocks join the written tests in one enrichment, so a
 	// file's tests come out as one manifest.
@@ -323,7 +317,7 @@ function testsSectionOf(
 			"examples",
 			"this file's '@example' blocks",
 		)
-	let section = enrichTestsSection(
+	let enriched = enrichTestsSection(
 		{
 			nodeType: "TestsSection",
 			// The examples come last, so the written tests keep their
@@ -337,9 +331,11 @@ function testsSectionOf(
 		scope,
 		testsPath,
 	)
+	let tests =
+		inside.length === 0 ? enriched : { ...enriched, valueComments: inside }
 
 	if (mode.contracts !== true) {
-		return section
+		return tests
 	}
 
 	if (
@@ -349,7 +345,7 @@ function testsSectionOf(
 			"the goals this run's declarations promise",
 		)
 	) {
-		return section
+		return tests
 	}
 
 	// After the written tests, in the implementation's Scope rather than the
@@ -362,10 +358,10 @@ function testsSectionOf(
 	)
 
 	if (contractsSuite === null) {
-		return program.tests === null && examples.length === 0 ? null : section
+		return program.tests === null && examples.length === 0 ? null : tests
 	}
 
-	return { ...section, nodes: [...section.nodes, contractsSuite] }
+	return { ...tests, nodes: [...tests.nodes, contractsSuite] }
 }
 
 // One Program and the Scope its top level is enriched in. Each Module of a

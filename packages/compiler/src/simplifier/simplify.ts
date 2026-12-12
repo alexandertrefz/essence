@@ -11,7 +11,6 @@ import { bodyDefinitelyReturns } from "../helpers/returns"
 import { runsNothing } from "../helpers/runsNothing"
 import { isMergedLevel } from "../helpers/types"
 import { relativeIdentityKey, testIdentityKey } from "../testing/identity"
-import { valueCommentLines } from "../valueComments"
 
 // `source` is the Module's text, read only by a test compile. Its span table
 // carries the source of every instrumented point, sliced once here so every
@@ -1749,7 +1748,7 @@ type TestLowering = {
 	spans: Array<common.typedSimple.TestSpan>
 	lines: Array<string>
 	// The lines that end in a `§?` value comment, with the comment's
-	// Position, read once per Module.
+	// Position, as the tests section carries them.
 	valueComments: Map<number, common.Position>
 	// The lines already probed, so a Statement the Enricher desugared into
 	// several, such as `require MATCHER = EXPR`, answers its comment once.
@@ -1766,10 +1765,12 @@ function simplifyTestsSection(
 	let lowering: TestLowering = {
 		spans: [],
 		lines: options.source === undefined ? [] : options.source.split("\n"),
-		valueComments:
-			options.source === undefined
-				? new Map()
-				: valueCommentLines(options.source),
+		valueComments: new Map(
+			(section.valueComments ?? []).map((position) => [
+				position.start.line,
+				position,
+			]),
+		),
 		probed: new Set(),
 	}
 

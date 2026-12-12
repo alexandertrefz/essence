@@ -67,7 +67,8 @@ function stripPositions(value: unknown): unknown {
 			key === "headPosition" ||
 			key === "declarationPosition" ||
 			key === "keywordPosition" ||
-			key === "valuePosition"
+			key === "valuePosition" ||
+			key === "valueComments"
 		) {
 			continue
 		}

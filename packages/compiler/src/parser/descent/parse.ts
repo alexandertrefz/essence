@@ -850,7 +850,18 @@ class DescentParser {
 
 	// #region Program & Sections
 
+	// The Program, carrying where its value comments stand. See
+	// `parser/valueComments.ts`.
 	parseProgram(): parser.Program {
+		let program = this.readProgram()
+		let valueComments = this.tokens.valueComments
+
+		return valueComments.length === 0
+			? program
+			: { ...program, valueComments }
+	}
+
+	protected readProgram(): parser.Program {
 		let above = this.parseModuleSections("above")
 
 		// A file of nothing but tests, such as `Season.tests.es`, has no

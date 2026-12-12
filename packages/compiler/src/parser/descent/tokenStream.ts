@@ -23,6 +23,7 @@ import {
 	type DocumentationProblem,
 	parseDocumentation,
 } from "../documentation"
+import { VALUE_COMMENT } from "../valueComments"
 
 const TokenType = lexer.TokenType
 type Token = lexer.Token
@@ -308,6 +309,9 @@ export class TokenStream {
 	// backtracks by Token index need not step over them. A Comment ends at its
 	// line break, so keying by line holds at most one per line.
 	protected documentationLines: Map<number, Token>
+	// Where each value comment stands. Other Comments are dropped. See
+	// `parser/valueComments.ts`.
+	public valueComments: Array<common.Position>
 	protected source: string
 	// Split on the first recovery that compares indentation.
 	protected sourceLines: Array<string> | null = null
@@ -317,7 +321,6 @@ export class TokenStream {
 
 		let sourceLexer = new Lexer()
 
-		sourceLexer.ignore(TokenType.Comment)
 		sourceLexer.ignore(TokenType.Linebreak)
 		sourceLexer.reset(source)
 
@@ -326,6 +329,7 @@ export class TokenStream {
 		this.braceDepth = 0
 		this.hadLexerError = false
 		this.documentationLines = new Map()
+		this.valueComments = []
 
 		// An unterminated String Literal is the one mistake the Lexer throws
 		// on. Lexing stops there, and the parser reads the Tokens so far with
@@ -338,6 +342,10 @@ export class TokenStream {
 						token.position.start.line,
 						token,
 					)
+				} else if (token.type === TokenType.Comment) {
+					if (token.value.startsWith(VALUE_COMMENT)) {
+						this.valueComments.push(token.position)
+					}
 				} else {
 					this.tokens.push(token)
 				}
