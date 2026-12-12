@@ -76,8 +76,8 @@ Module of a cycle is enriched in one `enrichPrograms` call and its declarations 
 enrichment the linker attaches the typed import and export sections, reports unused imports and export
 problems, and builds the Module's `ExportSurface`.
 
-The optimiser first runs `eraseRefinements`, which is not a pass and can not be turned off. Then it runs each
-entry of `optimiserPasses` in order, skipping the names in `disabledPasses`. `enabled: false` skips every
+The simplifier ends by running `eraseRefinements`, so no later stage sees a checked refinement. The optimiser
+runs each entry of `optimiserPasses` in order, skipping the names in `disabledPasses`. `enabled: false` skips every
 pass except `instrument-coverage`, which still runs when the options ask for coverage.
 
 The rewriter builds estree nodes and prints them with `generate` from `@essence-lang/escodegen`.

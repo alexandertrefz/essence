@@ -5,6 +5,9 @@ read. `packages/compiler/DEVELOPMENT.md` lists the kinds that change at this bou
 writes into the typed Program it is handed. The language server and the standard library loader hand the
 same typed Program out again. `simplifierInput.spec.ts` simplifies one Program twice to check this.
 
+The simplifier's last step is `eraseRefinements`, so the tree it hands on carries no checked refinement. See
+"Erasing refinements" in packages/compiler/src/helpers/DEVELOPMENT.md.
+
 The simplifier states what the Program says, not how it is tested. Fields such as `typeTest`, `memberTests`,
 `conditionIsRaw` and `finalHandlerIsElse` start empty or `false`, and optimiser passes fill them in.
 

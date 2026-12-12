@@ -71,9 +71,9 @@ holds on both sides of `enabled`, since `--no-optimise --coverage` emits other b
 
 ### Erasing refinements
 
-`optimise` first runs `eraseRefinements`, which is not a pass. A Program has no run-time notion of a checked
-refinement, so erasing them is what makes it emittable at all. There is no name to turn it off under. The rewriter
-refuses a refinement outright. Every pipeline that emits goes through `optimise`, which is why the erasure lives here.
+The optimiser is never handed a checked refinement. A Program has no run-time notion of one, so erasing them is
+what makes it emittable at all, and that is a lowering, not an optimisation. The simplifier runs
+`eraseRefinements` as its last step, and the rewriter refuses a refinement outright.
 
 With the phase off, `optimise` skips `declaredNamespaces` and hands `instrument-coverage` an empty answer, since
 that pass does not read it.

@@ -812,5 +812,5 @@ constants. The stripping comes before the refinement check. A refinement left on
 in `Box<NonZeroInteger>`, is then not held against the erased members.
 
 A checked refinement must never reach a descriptor: the runtime can not check its predicate, and the
-descriptor would quietly fail every value. The optimiser erases every refinement before the Rewriter runs, so
+descriptor would quietly fail every value. The simplifier erases every refinement before the Rewriter runs, so
 the throw only fires when that erasure missed one, and it names the compiler.

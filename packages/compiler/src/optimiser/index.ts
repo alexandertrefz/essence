@@ -1,6 +1,5 @@
 import type { common } from "@essence-lang/interfaces"
 
-import { eraseRefinements } from "../helpers/eraseRefinements"
 import { type DeclaredNamespaces, declaredNamespaces } from "./namespaces"
 import { buildListsInPlace } from "./passes/buildListsInPlace"
 import { collapseCombinations } from "./passes/collapseCombinations"
@@ -127,25 +126,23 @@ export function withoutCoverage(options: OptimiserOptions): OptimiserOptions {
 	return options.coverage === true ? { ...options, coverage: false } : options
 }
 
-// Erases refinements first, which is not a pass, then runs the registry. See
-// "Erasing refinements" in DEVELOPMENT.md.
+// Runs the registry over a simplified Program, whose refinements the
+// simplifier already erased.
 export function optimise(
 	program: common.typedSimple.Program,
 	options: OptimiserOptions = defaultOptimiserOptions,
 ): common.typedSimple.Program {
-	let erased = eraseRefinements(program)
-
 	// Instrumentation still runs with the phase off, and needs no Namespaces.
 	if (!options.enabled) {
 		return options.coverage === true &&
 			!options.disabledPasses.has(instrumentCoverage.name)
-			? instrumentCoverage.run(erased, emptyNamespaces, options)
-			: erased
+			? instrumentCoverage.run(program, emptyNamespaces, options)
+			: program
 	}
 
-	let result = erased
-	// Asked once, of the erased Program the first pass is given.
-	let namespaces = declaredNamespaces(erased)
+	let result = program
+	// Asked once, of the Program the first pass is given.
+	let namespaces = declaredNamespaces(program)
 
 	for (let pass of optimiserPasses) {
 		if (options.disabledPasses.has(pass.name)) {

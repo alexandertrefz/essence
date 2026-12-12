@@ -5,6 +5,7 @@ import {
 	recordDefaultMembers,
 	recordDefaultNesting,
 } from "../helpers/defaults"
+import { eraseRefinements } from "../helpers/eraseRefinements"
 import { conformanceParameterName, overloadName } from "../helpers/names"
 import { samePosition } from "../helpers/positions"
 import { bodyDefinitelyReturns } from "../helpers/returns"
@@ -19,11 +20,14 @@ export type SimplifyOptions = {
 	source?: string
 }
 
+// Refinements are erased last, since a Program has no run-time notion of a
+// checked refinement.
+// See "Erasing refinements" in packages/compiler/src/helpers/DEVELOPMENT.md.
 export const simplify = (
 	program: common.typed.Program,
 	options: SimplifyOptions = {},
 ): common.typedSimple.Program => {
-	return {
+	return eraseRefinements({
 		nodeType: "Program",
 		imports: simplifyImportSection(program.imports),
 		implementation: withExposedMethods(
@@ -38,7 +42,7 @@ export const simplify = (
 		// `instrument-coverage` pass fills this.
 		coverage: null,
 		exports: simplifyExportSection(program.exports),
-	}
+	})
 }
 
 // Both sections keep only what emission reads: names, the canonical path and

@@ -74,7 +74,8 @@ not parse.
 
 A checked refinement such as `NonZeroInteger` is the same value as its base at run time, and its predicate is
 decided while compiling. `eraseRefinements` replaces every refinement in a Type or a simplified Program with its
-base. The optimiser runs it before any pass, and the Enricher and the Validator call it on single Types.
+base. The simplifier runs it over the Program it built, and the Enricher and the Validator call it on single
+Types.
 
 It walks every field reflectively, where `optimiser/walk.ts` names each Node kind. A pass that misses a kind
 only misses an optimisation, but an erasure that misses a field lets a refinement reach the Rewriter. A

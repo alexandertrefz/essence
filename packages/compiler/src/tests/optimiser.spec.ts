@@ -1896,10 +1896,37 @@ describe("Optimiser", () => {
 		})
 	})
 
-	// Erasing checked refinements is no pass: it makes a Program emittable, so it
-	// runs with the phase off too. A refinement is written into a Program by hand,
-	// since every route through the stage erases it.
+	// Erasing checked refinements is the simplifier's last step, since a Program
+	// has no run-time notion of one. So the optimiser is never handed one, with
+	// the phase on or off.
 	describe("erasing checked refinements", () => {
+		it("leaves no refinement in a simplified Program", () => {
+			let source = `implementation {
+				constant divisor: NonZeroInteger = 3
+
+				Terminal.inspect(divisor)
+			}`
+			let enriched = enrich(parseWithDiagnostics(source).program)
+
+			expect(JSON.stringify(enriched.program)).toContain('"Refinement"')
+			expect(JSON.stringify(simplifiedSource(source))).not.toContain(
+				'"Refinement"',
+			)
+		})
+
+		it("hands a Program carrying none back as itself", () => {
+			let program = simplifiedSource(`implementation {
+				Terminal.inspect("nothing to erase")
+			}`)
+
+			expect(
+				optimise(program, {
+					enabled: false,
+					disabledPasses: new Set(),
+				}),
+			).toBe(program)
+		})
+
 		const integer: common.Type = { type: "Integer" }
 
 		const nonZeroInteger: common.Type = {
@@ -1916,8 +1943,8 @@ describe("Optimiser", () => {
 			],
 		}
 
-		// A Match over a bare Integer whose one Handler's Matcher is then refined, the
-		// field the Rewriter serializes.
+		// A Match over a bare Integer whose one Handler's Matcher is then refined
+		// by hand, after the simplifier erased every refinement.
 		function withRefinedMatcher(): common.typedSimple.Program {
 			let program = simplifiedSource(`implementation {
 				constant value: Integer | String = 1
@@ -1950,38 +1977,6 @@ describe("Optimiser", () => {
 
 			return refined
 		}
-
-		// Asked of the whole Program, since with the phase on the Match is lowered and
-		// compiled to a tag test.
-		it("erases one with the phase on", () => {
-			expect(
-				JSON.stringify(optimise(withRefinedMatcher())),
-			).not.toContain("Refinement")
-		})
-
-		it("erases one with the phase off", () => {
-			expect(
-				matchMatchers(
-					optimise(withRefinedMatcher(), {
-						enabled: false,
-						disabledPasses: new Set(),
-					}),
-				)[0],
-			).toEqual([integer, { type: "String" }])
-		})
-
-		it("hands a Program carrying none back as itself", () => {
-			let program = simplifiedSource(`implementation {
-				Terminal.inspect("nothing to erase")
-			}`)
-
-			expect(
-				optimise(program, {
-					enabled: false,
-					disabledPasses: new Set(),
-				}),
-			).toBe(program)
-		})
 
 		// A refinement that reaches emission fails the compile by name.
 		it("refuses to emit one that reached the Rewriter", () => {
