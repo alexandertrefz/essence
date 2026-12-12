@@ -1,5 +1,6 @@
 import type { common } from "@essence-lang/interfaces"
 
+import { overloadIndexOf, withoutOverloadSuffix } from "../../helpers/names"
 import type { OptimiserPass } from "../index"
 import { rewriteNodes } from "../walk"
 
@@ -130,30 +131,26 @@ class Inlining {
 	private freeLoop(
 		node: common.typedSimple.FunctionInvocationNode,
 	): common.typedSimple.InlineLoopDriver | null {
-		if (node.name.nodeType !== "Identifier") {
+		if (
+			node.name.nodeType !== "Identifier" ||
+			overloadIndexOf(node.name.name) === null ||
+			withoutOverloadSuffix(node.name.name) !== "loop"
+		) {
 			return null
 		}
 
-		// The mangled number follows the order of `Loop.es`, so each entry also
-		// checks its labels, in order.
-		switch (node.name.name) {
+		// Every entry of `Loop.es` writes its own labels, so the labels name
+		// the entry. The `upTo` entries and the `Step` counted entries are not
+		// written out.
+		return (
 			// The `while` walk, and `until`, which reads the condition the
 			// other way.
-			case "loop__overload$1":
-				return this.conditionLoop(node, "while", false)
-			case "loop__overload$2":
-				return this.conditionLoop(node, "until", true)
-			case "loop__overload$3":
-				return this.countedLoop(node, "through", false)
-			case "loop__overload$4":
-				return this.generalLoop(node)
-			// The down-counting entry. The `Step` counted entries are written
-			// on the general loop instead.
-			case "loop__overload$6":
-				return this.countedLoop(node, "downTo", true)
-			default:
-				return null
-		}
+			this.conditionLoop(node, "while", false) ??
+			this.conditionLoop(node, "until", true) ??
+			this.countedLoop(node, "through", false) ??
+			this.countedLoop(node, "downTo", true) ??
+			this.generalLoop(node)
+		)
 	}
 
 	private conditionLoop(
@@ -254,17 +251,16 @@ class Inlining {
 			return null
 		}
 
-		switch (node.member.name) {
+		// `everyItem` and `reduce` are overloaded, and each entry writes its
+		// own labels, so the labels name the entry. `everyItem(alsoIn:)` is a
+		// native with no walk to write out.
+		switch (withoutOverloadSuffix(node.member.name)) {
 			case "map":
 				return this.mapWalk(node)
-			// The filter is mangled, since `everyItem(alsoIn:)` stands beside
-			// it as a native with no walk to write out.
-			case "everyItem__overload$1":
+			case "everyItem":
 				return this.keepWalk(node)
-			case "reduce__overload$1":
-				return this.foldWalk(node, false)
-			case "reduce__overload$2":
-				return this.foldWalk(node, true)
+			case "reduce":
+				return this.foldWalk(node, false) ?? this.foldWalk(node, true)
 			default:
 				return null
 		}

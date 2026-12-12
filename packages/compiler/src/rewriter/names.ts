@@ -3,6 +3,28 @@
 
 import { runtimeNamespaceNames } from "./runtimeNamespaces"
 
+// The key a set of standard library members holds one member under.
+export function stdlibMemberKey(
+	namespaceName: string,
+	memberName: string,
+): string {
+	return `${namespaceName} ${memberName}`
+}
+
+// The keys of the members `membersOf` picks from each Namespace.
+export function stdlibMemberKeys<Namespace extends { name: string }>(
+	namespaces: Array<Namespace>,
+	membersOf: (namespace: Namespace) => Array<string>,
+): Set<string> {
+	return new Set(
+		namespaces.flatMap((namespace) =>
+			membersOf(namespace).map((member) =>
+				stdlibMemberKey(namespace.name, member),
+			),
+		),
+	)
+}
+
 // The words a strict-mode JavaScript module can not bind. Essence allows
 // many of them as names, even its own keywords as a Parameter's internal name.
 export const reservedJavaScriptWords = new Set([

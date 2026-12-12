@@ -3,7 +3,7 @@ import type { common } from "@essence-lang/interfaces"
 import { throughSnapshot } from "../cache/snapshot"
 import type { NativeBindings, Stdlib } from "../enricher/stdlib"
 import { isCanonicalStdlib, loadStdlib } from "../enricher/stdlib"
-import { resolveOverloadedMethodName } from "../helpers/types"
+import { overloadName } from "../helpers/names"
 import {
 	defaultOptimiserOptions,
 	optimise,
@@ -12,6 +12,7 @@ import {
 	withoutCoverage,
 } from "../optimiser/index"
 import { simplify } from "../simplifier/index"
+import { stdlibMemberKey, stdlibMemberKeys } from "./names"
 
 // The prelude holds the standard library members with Essence bodies,
 // simplified and optimised once per process. This file also answers which half
@@ -338,22 +339,19 @@ export function mergingNativeShimName(
 
 // The static Properties the prelude gives a value. They are asked apart from
 // Methods because a Property's const is ordered by what it reads.
-const essencePropertyNames = derivedFromStdlib(
-	() =>
-		new Set(
-			stdlibPrelude().flatMap((namespace) =>
-				Object.keys(namespace.node.properties).map(
-					(name) => `${namespace.name} ${name}`,
-				),
-			),
-		),
+const essencePropertyNames = derivedFromStdlib(() =>
+	stdlibMemberKeys(stdlibPrelude(), (namespace) =>
+		Object.keys(namespace.node.properties),
+	),
 )
 
 export function essencePropertyName(
 	namespaceName: string,
 	memberName: string,
 ): string | null {
-	return essencePropertyNames().has(`${namespaceName} ${memberName}`)
+	return essencePropertyNames().has(
+		stdlibMemberKey(namespaceName, memberName),
+	)
 		? essenceMethodIdentifier(namespaceName, memberName)
 		: null
 }
@@ -369,7 +367,7 @@ export const nativeFreeFunctionNames = derivedFromStdlib((stdlib) => {
 		if (member?.type === "OverloadedStaticMethod") {
 			flags.forEach((native, index) => {
 				if (native) {
-					names.add(resolveOverloadedMethodName(name, index))
+					names.add(overloadName(name, index))
 				}
 			})
 		} else if (flags[0]) {

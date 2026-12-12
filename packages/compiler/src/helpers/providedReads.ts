@@ -7,10 +7,10 @@ import {
 	type ParserNode,
 	type TypedNode,
 } from "../visitor/index"
-import { conformanceParameterName } from "./names"
+import { conformanceParameterName, overloadName } from "./names"
 import { forEachHeldRecord } from "./nodes"
 import { patternBindings } from "./patterns"
-import { resolveOverloadedMethodName, typeMentionsGeneric } from "./types"
+import { typeMentionsGeneric } from "./types"
 
 // How much of `Self` a value may hold: none of it, exactly `Self`, or
 // `Self` somewhere inside it.
@@ -533,7 +533,7 @@ export function typedBodyReads(
 				named.add(entry)
 			}
 		} else {
-			named.add(resolveOverloadedMethodName(name, overloadIndex))
+			named.add(overloadName(name, overloadIndex))
 		}
 	}
 
@@ -645,9 +645,7 @@ function witnessEntries(
 	method: common.MethodType,
 ): Array<string> {
 	return isOverloaded(method)
-		? method.overloads.map((_, index) =>
-				resolveOverloadedMethodName(name, index),
-			)
+		? method.overloads.map((_, index) => overloadName(name, index))
 		: [name]
 }
 

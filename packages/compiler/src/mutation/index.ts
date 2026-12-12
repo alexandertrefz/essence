@@ -2,8 +2,11 @@ import type { common } from "@essence-lang/interfaces"
 
 import { builtinNamespaces, builtinProtocols } from "../enricher/builtins"
 import { declaredCases } from "../helpers/describe"
-import { overloadIndexOf, resolveOverloadedMethodName } from "../helpers/types"
-import { withoutOverloadSuffix } from "../optimiser/purity"
+import {
+	overloadIndexOf,
+	overloadName,
+	withoutOverloadSuffix,
+} from "../helpers/names"
 import { rewriteNodes } from "../optimiser/walk"
 
 // A mutant is one deliberate lie about a simplified Program, and a run asks
@@ -474,10 +477,7 @@ function swappableMember(
 	// A Module's Namespace holds its Methods by mangled name. Both kinds check
 	// the arity, since the call's Arguments are handed on unchanged.
 	if (declared.kind === "module") {
-		let name =
-			overload === null
-				? target
-				: resolveOverloadedMethodName(target, overload)
+		let name = overload === null ? target : overloadName(target, overload)
 		let replacement = ownMethod(declared.methods, name)
 		let original = ownMethod(declared.methods, node.member.name)
 
@@ -527,7 +527,7 @@ function swappableMember(
 	return originalOverload !== undefined &&
 		originalOverload.parameterTypes.length ===
 			replacement.parameterTypes.length
-		? resolveOverloadedMethodName(target, overload)
+		? overloadName(target, overload)
 		: null
 }
 

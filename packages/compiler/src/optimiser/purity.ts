@@ -1,5 +1,6 @@
 import type { common } from "@essence-lang/interfaces"
 
+import { withoutOverloadSuffix } from "../helpers/names"
 import { findSimpleChild, type SimpleNode } from "../visitor/typedSimple"
 
 // Whether an Expression can be left unevaluated without the Program noticing.
@@ -274,11 +275,4 @@ function isPureMethodInvocation(
 			argument.value.type.type === valueType &&
 			isPureExpression(argument.value, shadowed),
 	)
-}
-
-// Every Overload of a listed Method is as pure as the others.
-export function withoutOverloadSuffix(name: string): string {
-	let suffix = name.indexOf("__overload$")
-
-	return suffix === -1 ? name : name.slice(0, suffix)
 }

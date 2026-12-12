@@ -43,7 +43,10 @@ export { mixedRationalSpellings } from "./mixedRational"
 export {
 	conformanceParameterName,
 	isSynthesizedName,
+	overloadIndexOf,
+	overloadName,
 	parameterInternalName,
+	withoutOverloadSuffix,
 } from "./names"
 export {
 	memberExpression,
@@ -104,7 +107,6 @@ export {
 	type NamespaceTarget,
 	negatedPredicateConjunct,
 	openPendingRefinementCopies,
-	overloadIndexOf,
 	pairArguments,
 	pendingRefinementCopiesOf,
 	phantomMismatchOf,
@@ -114,7 +116,6 @@ export {
 	provenConjuncts,
 	refinableBaseTag,
 	refinementWithTypeArguments,
-	resolveOverloadedMethodName,
 	resolveUnknownSlots,
 	typeContainsError,
 	typeContainsRefinement,

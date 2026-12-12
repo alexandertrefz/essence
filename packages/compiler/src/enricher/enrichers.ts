@@ -37,7 +37,12 @@ import {
 	writtenValueHelps,
 } from "../helpers/describe"
 import { eraseRefinements } from "../helpers/eraseRefinements"
-import { parameterInternalName, synthesizedName } from "../helpers/names"
+import {
+	overloadName,
+	parameterInternalName,
+	synthesizedName,
+	withoutOverloadSuffix,
+} from "../helpers/names"
 import {
 	patternBindings,
 	refutablePatternMembers,
@@ -91,7 +96,6 @@ import {
 	provenConjuncts,
 	refinableBaseTag,
 	refinementWithTypeArguments,
-	resolveOverloadedMethodName,
 	resolveUnknownSlots,
 	type GenericBindings,
 	type MatchableArgument,
@@ -6488,12 +6492,10 @@ function weaveMethodBounds(
 			continue
 		}
 
-		// The values are emitted names, and an overloaded fulfiller's carries a
-		// `__overload$N` suffix.
+		// The values are emitted names, which carry an overloaded fulfiller's
+		// suffix.
 		let fulfillingMethods = new Set(
-			Object.values(conformance.methodMap).map((emittedName) =>
-				emittedName.replace(/__overload\$\d+$/, ""),
-			),
+			Object.values(conformance.methodMap).map(withoutOverloadSuffix),
 		)
 
 		for (let methodName of fulfillingMethods) {
@@ -7907,7 +7909,7 @@ export function enrichOverloadedFunctionStatement(
 			nodeType: "FunctionStatement",
 			name: {
 				nodeType: "Identifier",
-				content: resolveOverloadedMethodName(node.name.content, index),
+				content: overloadName(node.name.content, index),
 				position: entry.position,
 				type,
 			},
@@ -15002,13 +15004,7 @@ function recordedContextualCaseValueType(
 ): common.Type | undefined {
 	let recorded = recordedCaseValueContext(node)
 
-	if (recorded === undefined) {
-		return undefined
-	}
-
-	return recorded.bindings === null
-		? recorded.expectedType
-		: applyGenericBindings(recorded.expectedType, recorded.bindings)
+	return recorded === undefined ? undefined : decidedContext(recorded)
 }
 
 function recordedCaseValueContext(

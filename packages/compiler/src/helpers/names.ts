@@ -8,6 +8,35 @@ export function conformanceParameterName(genericName: string): string {
 	return `${genericName}__conformance`
 }
 
+// The suffix the Simplifier mangles an Overload's name with. No other module
+// spells it, so every reader and writer of an overloaded name comes here.
+const OVERLOAD_SUFFIX = "__overload$"
+const OVERLOAD_SUFFIX_PATTERN = /__overload\$\d+$/
+
+// The emitted name of the Overload at `index`, counting from zero.
+export function overloadName(name: string, index: number): string {
+	return `${name}${OVERLOAD_SUFFIX}${index + 1}`
+}
+
+// The Overload a mangled name names, counting from zero, or null for a name
+// without the suffix, as a Method with one Overload emits.
+export function overloadIndexOf(name: string): number | null {
+	let suffix = name.indexOf(OVERLOAD_SUFFIX)
+
+	if (suffix === -1) {
+		return null
+	}
+
+	let index = Number(name.slice(suffix + OVERLOAD_SUFFIX.length))
+
+	return Number.isInteger(index) && index > 0 ? index - 1 : null
+}
+
+// The name as written, with any overload suffix taken off.
+export function withoutOverloadSuffix(name: string): string {
+	return name.replace(OVERLOAD_SUFFIX_PATTERN, "")
+}
+
 // A name no source can write, derived from a Position, such as the Constant a
 // Pattern or a `require` holds its value in. `_` is a Symbol to the Lexer and
 // `$` keeps it apart from `_self`. A Position rather than a counter, so the body

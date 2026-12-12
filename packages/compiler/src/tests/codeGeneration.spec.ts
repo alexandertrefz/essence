@@ -17,7 +17,7 @@ import {
 	type Stdlib,
 	useStdlib,
 } from "../enricher/stdlib"
-import { resolveOverloadedMethodName } from "../helpers/types"
+import { overloadName } from "../helpers/names"
 import {
 	defaultOptimiserOptions,
 	optimise,
@@ -3254,7 +3254,7 @@ describe("Code Generation", () => {
 						let emitted =
 							stdlib.members[name]?.type ===
 							"OverloadedStaticMethod"
-								? resolveOverloadedMethodName(name, index)
+								? overloadName(name, index)
 								: name
 
 						expect(natives.has(emitted)).toBe(native)

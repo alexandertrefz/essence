@@ -1,6 +1,7 @@
 import type { common } from "@essence-lang/interfaces"
 
 import { declaredCases, describeType } from "../../helpers/describe"
+import { withoutOverloadSuffix } from "../../helpers/names"
 import type { OptimiserPass } from "../index"
 import { rewriteNodes } from "../walk"
 
@@ -389,7 +390,7 @@ function scopesOf(program: common.typedSimple.Program): Array<CoverageScope> {
 					node.position !== undefined
 				) {
 					scopes.push({
-						name: displayMemberName(node.name.name),
+						name: withoutOverloadSuffix(node.name.name),
 						position: node.position,
 					})
 				}
@@ -407,7 +408,7 @@ function scopesOf(program: common.typedSimple.Program): Array<CoverageScope> {
 						}
 
 						scopes.push({
-							name: `${node.name.name}::${displayMemberName(member)}`,
+							name: `${node.name.name}::${withoutOverloadSuffix(member)}`,
 							position,
 						})
 					}
@@ -464,13 +465,6 @@ export function overlaps(
 	right: common.Position,
 ): boolean {
 	return !before(left.end, right.start) && !before(right.end, left.start)
-}
-
-// A report shows a Method's name without its overload suffix.
-const overloadSuffix = /__overload\$\d+$/
-
-function displayMemberName(name: string): string {
-	return name.replace(overloadSuffix, "")
 }
 
 // Every Choice the Module declares, with the tag of each of its Cases.

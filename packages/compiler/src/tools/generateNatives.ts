@@ -5,8 +5,7 @@ import type { common } from "@essence-lang/interfaces"
 import { RUNTIME_DIRECTORY } from "@essence-lang/runtime"
 
 import { loadStdlib, type Stdlib } from "../enricher/stdlib"
-import { conformanceParameterName } from "../helpers/names"
-import { resolveOverloadedMethodName } from "../helpers/types"
+import { conformanceParameterName, overloadName } from "../helpers/names"
 
 // Renders the loaded standard library into `natives.generated.ts`, the
 // TypeScript contract that `tsc` holds the runtime's natives to. Regenerate
@@ -557,7 +556,7 @@ function renderNamespace(
 			method.type === "OverloadedStaticMethod"
 		) {
 			method.overloads.forEach((overload, index) => {
-				let key = resolveOverloadedMethodName(name, index)
+				let key = overloadName(name, index)
 				let isNative = flags?.[index] ?? true
 
 				if (isNative) {
@@ -625,7 +624,7 @@ function renderFunctionsNatives(
 
 		if (member.type === "OverloadedStaticMethod") {
 			member.overloads.forEach((overload, index) => {
-				let key = resolveOverloadedMethodName(name, index)
+				let key = overloadName(name, index)
 				let isNative = flags[index] ?? true
 
 				if (isNative) {

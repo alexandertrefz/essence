@@ -36,7 +36,11 @@ import {
 	withArticle,
 } from "../helpers/describe"
 import { eraseRefinements } from "../helpers/eraseRefinements"
-import { isSynthesizedName, synthesizedName } from "../helpers/names"
+import {
+	isSynthesizedName,
+	overloadName,
+	synthesizedName,
+} from "../helpers/names"
 import { stripPosition, stripPositionFromArray } from "../helpers/nodes"
 import { closestMatch } from "../helpers/suggest"
 import {
@@ -58,7 +62,6 @@ import {
 	provenConjuncts,
 	refinementWithTypeArguments,
 	renamedNamespaceTarget,
-	resolveOverloadedMethodName,
 	resolveUnknownSlots,
 	typeContainsError,
 	typeContainsRefinement,
@@ -120,12 +123,12 @@ describe("Helpers", () => {
 		})
 	})
 
-	describe("resolveOverloadedMethodName", () => {
+	describe("overloadName", () => {
 		it("should resolve the overloaded method name", () => {
 			const name = "Test"
 			const index = 1
 
-			let input = resolveOverloadedMethodName(name, index)
+			let input = overloadName(name, index)
 			let output = `${name}__overload$${index + 1}`
 
 			expect(input).toEqual(output)

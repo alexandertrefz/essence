@@ -1,28 +1,8 @@
 import type { common } from "@essence-lang/interfaces"
 
+import { overloadName } from "./names"
 import { declaresMembers, undeclaredMembers } from "./undeclaredMembers"
 import { carryingArms, withArmsOf, writtenRecords } from "./writtenArms"
-
-// The suffix the Simplifier mangles an Overload's name with.
-const OVERLOAD_SUFFIX = "__overload$"
-
-export function resolveOverloadedMethodName(name: string, index: number) {
-	return `${name}${OVERLOAD_SUFFIX}${index + 1}`
-}
-
-// The Overload a mangled name names, counting from zero, or null for a name
-// without the suffix, as a Method with one Overload emits.
-export function overloadIndexOf(name: string): number | null {
-	let suffix = name.indexOf(OVERLOAD_SUFFIX)
-
-	if (suffix === -1) {
-		return null
-	}
-
-	let index = Number(name.slice(suffix + OVERLOAD_SUFFIX.length))
-
-	return Number.isInteger(index) && index > 0 ? index - 1 : null
-}
 
 // The unit Type, the empty Record `{}`: nothing can be read off it. The
 // Validator lets a body that promises it fall off its end.
@@ -2582,7 +2562,7 @@ export function findFulfillingMethod(
 	for (let [index, overload] of implementation.overloads.entries()) {
 		if (signatureMatches(requirement, overload, null)) {
 			return {
-				name: resolveOverloadedMethodName(methodName, index),
+				name: overloadName(methodName, index),
 				method: overload,
 			}
 		}

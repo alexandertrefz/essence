@@ -36,6 +36,8 @@ import {
 	escapeName,
 	isJavaScriptIdentifierName,
 	mangleName,
+	stdlibMemberKey,
+	stdlibMemberKeys,
 } from "./names"
 import {
 	graphProvidedMethods,
@@ -1498,12 +1500,8 @@ export function reachableEssenceMethods(
 	let provided = providedMemberIdentifiers(protocols)
 
 	// The bodied Methods, the only Methods an edge can reach.
-	let implemented = new Set(
-		namespaces.flatMap((namespace) =>
-			Object.keys(namespace.node.methods).map(
-				(memberName) => `${namespace.name} ${memberName}`,
-			),
-		),
+	let implemented = stdlibMemberKeys(namespaces, (namespace) =>
+		Object.keys(namespace.node.methods),
 	)
 
 	// The bodied free Functions, by the mangled name a call site resolves to.
@@ -1512,31 +1510,21 @@ export function reachableEssenceMethods(
 	)
 
 	// The natives with a shim, reached by a call that leaves an Argument out.
-	let shimmed = new Set(
-		namespaces.flatMap((namespace) =>
-			namespace.node.nativeShims.map(
-				(shim) => `${namespace.name} ${shim.memberName}`,
-			),
-		),
+	let shimmed = stdlibMemberKeys(namespaces, (namespace) =>
+		namespace.node.nativeShims.map((shim) => shim.memberName),
 	)
 
 	// The shims that merge a Record default, which every call reaches.
-	let mergingShimmed = new Set(
-		namespaces.flatMap((namespace) =>
-			namespace.node.nativeShims
-				.filter((shim) => shim.prologue.length > 0)
-				.map((shim) => `${namespace.name} ${shim.memberName}`),
-		),
+	let mergingShimmed = stdlibMemberKeys(namespaces, (namespace) =>
+		namespace.node.nativeShims
+			.filter((shim) => shim.prologue.length > 0)
+			.map((shim) => shim.memberName),
 	)
 
 	// The static Properties with a value. A Property read looks like a static
 	// Method reference, so which table answers tells them apart.
-	let implementedProperties = new Set(
-		namespaces.flatMap((namespace) =>
-			Object.keys(namespace.node.properties).map(
-				(memberName) => `${namespace.name} ${memberName}`,
-			),
-		),
+	let implementedProperties = stdlibMemberKeys(namespaces, (namespace) =>
+		Object.keys(namespace.node.properties),
 	)
 
 	// Each candidate's edges come from its typed body, not its emitted const.
@@ -1747,7 +1735,7 @@ export function essenceMethodReferences(
 		if (
 			typeof namespaceName === "string" &&
 			typeof memberName === "string" &&
-			members.has(`${namespaceName} ${memberName}`)
+			members.has(stdlibMemberKey(namespaceName, memberName))
 		) {
 			let name = essenceMethodIdentifier(namespaceName, memberName)
 

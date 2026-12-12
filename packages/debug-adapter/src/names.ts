@@ -9,7 +9,10 @@
 // - A Protocol's provided Method is `$es_<Protocol>__<member>` or
 //   `$es_<Protocol>_<n>__<member>`.
 
-import { isSynthesizedName } from "@essence-lang/compiler/helpers"
+import {
+	isSynthesizedName,
+	withoutOverloadSuffix,
+} from "@essence-lang/compiler/helpers"
 import {
 	mangledNamePrefix,
 	reservedJavaScriptWords,
@@ -18,7 +21,6 @@ import {
 const stdlibMethodPrefix = "$es_"
 // The Constant a `require` holds its subject in, as the Enricher names it.
 const requireSubjectPrefix = "$assertion_"
-const overloadSuffix = /__overload\$\d+$/
 const providedMethod = /^([^_]+)(?:_\d+)?__(.+)$/
 
 function demangleUserName(mangled: string): string {
@@ -32,7 +34,7 @@ function demangleUserName(mangled: string): string {
 // One emitted name as the author spelled it. The overload suffix is appended
 // to an escaped name, so it comes off first.
 export function demangleName(name: string): string {
-	let base = name.replace(overloadSuffix, "")
+	let base = withoutOverloadSuffix(name)
 
 	if (base.startsWith(stdlibMethodPrefix)) {
 		let rest = base.slice(stdlibMethodPrefix.length)

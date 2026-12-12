@@ -7,12 +7,9 @@ import {
 	subtractRationals,
 } from "@essence-lang/runtime/bigRational"
 
+import { withoutOverloadSuffix } from "../../helpers/names"
 import type { OptimiserPass } from "../index"
-import {
-	isPureExpression,
-	printingNamespaceOf,
-	withoutOverloadSuffix,
-} from "../purity"
+import { isPureExpression, printingNamespaceOf } from "../purity"
 import { rewriteExpressions } from "../walk"
 
 // Replaces an operation on literals with its answer, computed as the Program

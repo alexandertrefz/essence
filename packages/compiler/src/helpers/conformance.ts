@@ -1,11 +1,11 @@
 import type { common } from "@essence-lang/interfaces"
 
+import { overloadName } from "./names"
 import {
 	type GenericBindings,
 	applyGenericBindings,
 	findFulfillingMethod,
 	refusePendingPredicate,
-	resolveOverloadedMethodName,
 } from "./types"
 
 // The Namespace the derived equality of a Choice answers to. The Lexer reads
@@ -450,8 +450,7 @@ export function computeConformanceMethodMap(
 					return { kind: "needs-condition", methodName, ...bound }
 				}
 
-				methodMap[resolveOverloadedMethodName(methodName, index)] =
-					fulfilling.name
+				methodMap[overloadName(methodName, index)] = fulfilling.name
 			}
 		}
 	}

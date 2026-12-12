@@ -1,8 +1,8 @@
 import type { common } from "@essence-lang/interfaces"
 
 import { displayChoiceName } from "../helpers/describe"
+import { overloadName } from "../helpers/names"
 import {
-	resolveOverloadedMethodName,
 	withoutRecordNames,
 	withoutRecordNamesInSignature,
 } from "../helpers/types"
@@ -863,14 +863,14 @@ function describeOverloads(
 	context: DescribeContext,
 ): Array<OverloadDescriptor> {
 	return type.overloads.map((overload, index) => {
-		let overloadName = resolveOverloadedMethodName(name, index)
+		let emittedName = overloadName(name, index)
 
 		return {
-			name: overloadName,
-			emitted: emit(overloadName),
+			name: emittedName,
+			emitted: emit(emittedName),
 			signature: printSignature(
 				withoutRecordNamesInSignature(overload),
-				`${qualifier}${overloadName}`,
+				`${qualifier}${emittedName}`,
 			),
 			of: describeSignature(overload, context),
 		}

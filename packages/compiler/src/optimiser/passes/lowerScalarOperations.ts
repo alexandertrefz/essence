@@ -1,7 +1,8 @@
 import type { common } from "@essence-lang/interfaces"
 
+import { withoutOverloadSuffix } from "../../helpers/names"
 import type { OptimiserPass } from "../index"
-import { isPureExpression, withoutOverloadSuffix } from "../purity"
+import { isPureExpression } from "../purity"
 import { rewriteExpressions } from "../walk"
 
 // Writes the primitive operations on exact `Integer`, `String` and `Boolean`

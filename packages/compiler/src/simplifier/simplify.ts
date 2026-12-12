@@ -6,10 +6,10 @@ import {
 	recordDefaultMembers,
 	recordDefaultNesting,
 } from "../helpers/defaults"
-import { conformanceParameterName } from "../helpers/names"
+import { conformanceParameterName, overloadName } from "../helpers/names"
 import { bodyDefinitelyReturns } from "../helpers/returns"
 import { runsNothing } from "../helpers/runsNothing"
-import { isMergedLevel, resolveOverloadedMethodName } from "../helpers/types"
+import { isMergedLevel } from "../helpers/types"
 import { valueCommentLines } from "../valueComments"
 
 // `source` is the Module's text, read only by a test compile. Its span table
@@ -503,10 +503,7 @@ function simplifyMethodInvocation(
 	let memberName =
 		node.overloadedMethodIndex === null
 			? node.member.name
-			: resolveOverloadedMethodName(
-					node.member.name,
-					node.overloadedMethodIndex,
-				)
+			: overloadName(node.member.name, node.overloadedMethodIndex)
 
 	return {
 		nodeType: "MethodInvocation",
@@ -563,7 +560,7 @@ function simplifyUnionMethodInvocation(
 			namespaceName: dispatchCase.namespaceName,
 			methodName:
 				dispatchCase.overloadedMethodIndex !== null
-					? resolveOverloadedMethodName(
+					? overloadName(
 							node.member.name,
 							dispatchCase.overloadedMethodIndex,
 						)
@@ -600,17 +597,14 @@ function simplifyFunctionInvocation(
 	if (node.overloadedMethodIndex !== null) {
 		if (name.nodeType === "Lookup") {
 			// A `Namespace.method(…)` call to the Overload the Enricher picked.
-			name.member.name = resolveOverloadedMethodName(
+			name.member.name = overloadName(
 				name.member.name,
 				node.overloadedMethodIndex,
 			)
 		} else if (name.nodeType === "Identifier") {
 			// A bare call to an overloaded free Function, such as `loop(…)`,
 			// mangled on the Identifier itself.
-			name.name = resolveOverloadedMethodName(
-				name.name,
-				node.overloadedMethodIndex,
-			)
+			name.name = overloadName(name.name, node.overloadedMethodIndex)
 		}
 	}
 
@@ -1189,10 +1183,7 @@ function simplifyNativeShim(
 		memberName:
 			shim.overloadIndex === null
 				? shim.memberName
-				: resolveOverloadedMethodName(
-						shim.memberName,
-						shim.overloadIndex,
-					),
+				: overloadName(shim.memberName, shim.overloadIndex),
 		isStatic: shim.isStatic,
 		parameters,
 		prologue,
@@ -1385,12 +1376,10 @@ function simplifyMethods(
 					})
 				}
 
-				result[resolveOverloadedMethodName(memberKey, overloadIndex)] =
-					{
-						method: newMethod,
-						isStatic:
-							memberValue.nodeType === "OverloadedStaticMethod",
-					}
+				result[overloadName(memberKey, overloadIndex)] = {
+					method: newMethod,
+					isStatic: memberValue.nodeType === "OverloadedStaticMethod",
+				}
 			})
 		} else {
 			let method =

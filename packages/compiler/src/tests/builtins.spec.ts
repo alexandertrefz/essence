@@ -67,7 +67,7 @@ import * as transcendental from "@essence-lang/runtime/Transcendental"
 
 import { builtinMemberOrder, builtinNamespaces } from "../enricher/builtins"
 import { loadStdlib } from "../enricher/stdlib"
-import { resolveOverloadedMethodName } from "../helpers/types"
+import { overloadName } from "../helpers/names"
 import { runtimeNamespaceNames } from "../rewriter/index"
 import { nativeArity } from "../tools/generateNatives"
 
@@ -164,7 +164,7 @@ function expectedExports(
 		method.type === "OverloadedStaticMethod"
 	) {
 		return method.overloads.map((overload, index) => ({
-			name: resolveOverloadedMethodName(name, index),
+			name: overloadName(name, index),
 			arity: nativeArity(overload),
 		}))
 	}
@@ -339,7 +339,7 @@ describe("Builtins", () => {
 				if (member?.type === "OverloadedStaticMethod") {
 					flags.forEach((native, index) => {
 						if (native) {
-							names.push(resolveOverloadedMethodName(name, index))
+							names.push(overloadName(name, index))
 						}
 					})
 				} else if (flags[0]) {
