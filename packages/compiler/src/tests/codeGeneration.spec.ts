@@ -3591,7 +3591,7 @@ describe("Code Generation", () => {
 							member: { name: "instance" },
 							arguments: [],
 						},
-						implemented,
+						{ implemented },
 					)
 
 					expect([...refs.references]).toEqual([
@@ -3619,7 +3619,7 @@ describe("Code Generation", () => {
 							name: lookup,
 							arguments: [],
 						},
-						implemented,
+						{ implemented },
 					)
 
 					expect([...called.references]).toEqual([
@@ -3633,7 +3633,7 @@ describe("Code Generation", () => {
 					// runs only when whoever holds it calls it.
 					let handedOn = essenceMethodReferences(
 						{ nodeType: "Argument", value: lookup },
-						implemented,
+						{ implemented },
 					)
 
 					expect([...handedOn.references]).toEqual([
@@ -3655,12 +3655,11 @@ describe("Code Generation", () => {
 						member: { nodeType: "Identifier", name: "CONSTANT" },
 					}
 
-					let refs = essenceMethodReferences(
-						lookup,
+					let refs = essenceMethodReferences(lookup, {
 						implemented,
-						new Set(),
-						new Set(["Target CONSTANT"]),
-					)
+						implementedFreeFunctions: new Set(),
+						implementedProperties: new Set(["Target CONSTANT"]),
+					})
 
 					expect([...refs.references]).toEqual([
 						"$es_Target_CONSTANT",
@@ -3671,7 +3670,7 @@ describe("Code Generation", () => {
 					])
 
 					expect([
-						...essenceMethodReferences(lookup, implemented)
+						...essenceMethodReferences(lookup, { implemented })
 							.references,
 					]).toEqual([])
 				})
@@ -3702,7 +3701,7 @@ describe("Code Generation", () => {
 								},
 							],
 						},
-						implemented,
+						{ implemented },
 					)
 
 					expect([...refs.evaluatedReferences]).toEqual([
@@ -3718,7 +3717,7 @@ describe("Code Generation", () => {
 							methodMap: { someProtocolMethod: "witnessed" },
 							conditions: [],
 						},
-						implemented,
+						{ implemented },
 					)
 
 					expect([...refs.references]).toEqual([
@@ -3743,7 +3742,7 @@ describe("Code Generation", () => {
 							],
 							arguments: [],
 						},
-						implemented,
+						{ implemented },
 					)
 
 					expect([...refs.references]).toEqual([
@@ -3763,8 +3762,12 @@ describe("Code Generation", () => {
 							},
 							arguments: [],
 						},
-						implemented,
-						new Set(["loop__overload$2"]),
+						{
+							implemented,
+							implementedFreeFunctions: new Set([
+								"loop__overload$2",
+							]),
+						},
 					)
 
 					expect([...refs.references]).toEqual(["loop__overload$2"])
@@ -3782,8 +3785,12 @@ describe("Code Generation", () => {
 							},
 							arguments: [],
 						},
-						implemented,
-						new Set(["loop__overload$2"]),
+						{
+							implemented,
+							implementedFreeFunctions: new Set([
+								"loop__overload$2",
+							]),
+						},
 					)
 
 					expect([...refs.references]).toEqual([])
@@ -3814,8 +3821,12 @@ describe("Code Generation", () => {
 								},
 							],
 						},
-						implemented,
-						new Set(["loop__overload$2"]),
+						{
+							implemented,
+							implementedFreeFunctions: new Set([
+								"loop__overload$2",
+							]),
+						},
 					)
 
 					expect([...refs.references].sort()).toEqual([
@@ -3840,7 +3851,7 @@ describe("Code Generation", () => {
 								name: "instance",
 							},
 						},
-						implemented,
+						{ implemented },
 					)
 
 					expect([...refs.references]).toEqual([])
@@ -3878,7 +3889,7 @@ describe("Code Generation", () => {
 					it("follows the merge a Dictionary on the right is emitted as", () => {
 						let refs = essenceMethodReferences(
 							updateOf({ type: "Dictionary" }, other),
-							updates,
+							{ implemented: updates },
 						)
 
 						expect([...refs.references]).toEqual([
@@ -3899,7 +3910,7 @@ describe("Code Generation", () => {
 									keyConformance: null,
 								},
 							),
-							updates,
+							{ implemented: updates },
 						)
 
 						expect([...refs.references]).toEqual([
@@ -3916,7 +3927,7 @@ describe("Code Generation", () => {
 								},
 								other,
 							),
-							updates,
+							{ implemented: updates },
 						)
 
 						expect([...refs.references]).toEqual([
@@ -3927,7 +3938,7 @@ describe("Code Generation", () => {
 					it("draws no edge from a Record update", () => {
 						let refs = essenceMethodReferences(
 							updateOf({ type: "Record" }, other),
-							updates,
+							{ implemented: updates },
 						)
 
 						expect([...refs.references]).toEqual([])
@@ -3962,7 +3973,7 @@ describe("Code Generation", () => {
 									keyConformance: null,
 								},
 							),
-							implemented,
+							{ implemented },
 						)
 
 						expect([...refs.evaluatedReferences]).toEqual([
@@ -3986,7 +3997,7 @@ describe("Code Generation", () => {
 							member: { nodeType: "Identifier", name: "cases" },
 							namespaceName: "Shades",
 						},
-						new Set(["Shades cases"]),
+						{ implemented: new Set(["Shades cases"]) },
 					)
 
 					expect([...refs.references]).toEqual(["$es_Shades_cases"])
@@ -4000,15 +4011,14 @@ describe("Code Generation", () => {
 
 					function referencesOf(root: unknown): Array<string> {
 						return [
-							...essenceMethodReferences(
-								root,
-								new Set(),
-								new Set(),
-								new Set(),
-								new Set(),
-								new Map(),
+							...essenceMethodReferences(root, {
+								implemented: new Set(),
+								implementedFreeFunctions: new Set(),
+								implementedProperties: new Set(),
+								shimmed: new Set(),
+								provided: new Map(),
 								mergingShims,
-							).references,
+							}).references,
 						]
 					}
 

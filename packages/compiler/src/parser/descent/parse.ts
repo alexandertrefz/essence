@@ -4363,7 +4363,7 @@ class DescentParser {
 			return grouped
 		}
 
-		let literal = this.parseFunctionLiteral(true, false)
+		let literal = this.parseFunctionLiteral("expression")
 
 		this.refuseDefaultValues(literal.value.parameters, "Function literal")
 
@@ -6313,16 +6313,17 @@ class DescentParser {
 		)
 	}
 
-	// `ownsDocumentation` is false for a literal in Expression position, which
-	// declares nothing. `documentationHere` is keyed by line, so such a literal
-	// would claim the block of the Declaration on its line.
+	// A literal in Expression position may leave its Types to inference, and
+	// it declares nothing, so it owns no documentation. `documentationHere` is
+	// keyed by line, so such a literal would claim the block of the
+	// Declaration on its line.
 	protected parseFunctionLiteral(
-		allowsInferredTypes = false,
-		ownsDocumentation = true,
+		place: "declaration" | "expression" = "declaration",
 	): parser.FunctionValueNode {
-		let documentation = ownsDocumentation ? this.documentationHere() : null
-		let parameterList = this.parseParameterList(allowsInferredTypes)
-		let returnType = this.parseOptionalReturnType(allowsInferredTypes)
+		let inferred = place === "expression"
+		let documentation = inferred ? null : this.documentationHere()
+		let parameterList = this.parseParameterList(inferred)
+		let returnType = this.parseOptionalReturnType(inferred)
 		let { result: block, completes } = this.parseFunctionBody(
 			parameterList.parameters,
 		)

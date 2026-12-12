@@ -233,11 +233,19 @@ export class Printer {
 	// padding counts. A Handler's body is never hugged, so it is not expandable.
 	private block(
 		entries: Array<Entry>,
-		openLine: number | null,
-		allowFlat = false,
-		opening: Comment | null = null,
-		prefix: Doc = EMPTY,
-		expandable = allowFlat,
+		{
+			openLine,
+			allowFlat = false,
+			opening = null,
+			prefix = EMPTY,
+			expandable = allowFlat,
+		}: {
+			openLine: number | null
+			allowFlat?: boolean
+			opening?: Comment | null
+			prefix?: Doc
+			expandable?: boolean
+		},
 	): Doc {
 		let brace =
 			opening === null
@@ -288,13 +296,12 @@ export class Printer {
 			closeLine,
 		)
 
-		return this.block(
-			entries,
-			null,
-			allowFlat && flatAllowed,
+		return this.block(entries, {
+			openLine: null,
+			allowFlat: allowFlat && flatAllowed,
 			opening,
 			prefix,
-		)
+		})
 	}
 
 	// A body's entries, built once, since building moves the trivia cursor.
@@ -395,12 +402,10 @@ export class Printer {
 			parts.push(
 				concat(heading),
 				text(keyword + " "),
-				this.block(
-					entries,
-					program.position.start.line,
-					false,
+				this.block(entries, {
+					openLine: program.position.start.line,
 					opening,
-				),
+				}),
 			)
 
 			// A Comment trailing the Program's own `}` stays on it.
@@ -491,7 +496,10 @@ export class Printer {
 		return concat([
 			concat(heading),
 			text("tests "),
-			this.block(entries, node.position.start.line, false, opening),
+			this.block(entries, {
+				openLine: node.position.start.line,
+				opening,
+			}),
 		])
 	}
 
@@ -701,7 +709,7 @@ export class Printer {
 
 		return concat([
 			text(keyword + " "),
-			this.block(lines, null, false, opening),
+			this.block(lines, { openLine: null, opening }),
 		])
 	}
 
@@ -807,7 +815,11 @@ export class Printer {
 
 		let doc: Doc = concat([
 			text("from " + this.source.slice(group.node.source.position) + " "),
-			this.block(lines, null, true, group.opening),
+			this.block(lines, {
+				openLine: null,
+				allowFlat: true,
+				opening: group.opening,
+			}),
 		])
 
 		if (group.closing !== null) {
@@ -1118,7 +1130,7 @@ export class Printer {
 			text("choice " + node.name.content),
 			this.printGenericList(node.generics),
 			text(" "),
-			this.block(entries, null, false, opening),
+			this.block(entries, { openLine: null, opening }),
 		])
 	}
 
@@ -1235,7 +1247,10 @@ export class Printer {
 			entries.length === 0,
 		)
 
-		return concat([headDoc, this.block(entries, null, false, opening)])
+		return concat([
+			headDoc,
+			this.block(entries, { openLine: null, opening }),
+		])
 	}
 
 	// A Namespace or Protocol head, with its `for` clause and conformance list,
@@ -1449,7 +1464,10 @@ export class Printer {
 			entries.length === 0,
 		)
 
-		return concat([headDoc, this.block(entries, null, false, opening)])
+		return concat([
+			headDoc,
+			this.block(entries, { openLine: null, opening }),
+		])
 	}
 
 	private printProtocolMethod(method: parser.ProtocolMethods[string]): Doc {
@@ -1484,7 +1502,7 @@ export class Printer {
 
 				return concat([
 					text(keyword + method.name.content + " "),
-					this.block(entries, null),
+					this.block(entries, { openLine: null }),
 				])
 			}
 		}
@@ -1550,7 +1568,7 @@ export class Printer {
 
 		this.flushBefore(position.end.line, laid)
 
-		return this.block(laid, null, false, opening)
+		return this.block(laid, { openLine: null, opening })
 	}
 
 	// #endregion
@@ -2292,14 +2310,13 @@ export class Printer {
 			)
 			// The padding is inside the body's group, so the flat shape is
 			// measured with it.
-			let body = this.block(
-				bodyEntries,
-				null,
-				flatAllowed,
-				bodyOpening,
-				padding,
-				false,
-			)
+			let body = this.block(bodyEntries, {
+				openLine: null,
+				allowFlat: flatAllowed,
+				opening: bodyOpening,
+				prefix: padding,
+				expandable: false,
+			})
 
 			// A guard too wide for the Handler's line moves down whole, and the
 			// `{` takes a line of its own.
@@ -2310,13 +2327,11 @@ export class Printer {
 							concat([text("case "), matcher]),
 							guard,
 							body,
-							this.block(
-								bodyEntries,
-								null,
-								false,
-								bodyOpening,
-								padding,
-							),
+							this.block(bodyEntries, {
+								openLine: null,
+								opening: bodyOpening,
+								prefix: padding,
+							}),
 						)
 
 			if (trailing !== null) {
@@ -2360,7 +2375,7 @@ export class Printer {
 			hugged
 				? concat([head, text(" "), tail, text(" ")])
 				: this.headWithTail(head, tail, EMPTY),
-			this.block(entries, null, false, opening),
+			this.block(entries, { openLine: null, opening }),
 		])
 	}
 
@@ -2552,7 +2567,7 @@ export class Printer {
 				? EMPTY
 				: concat([text(" -> "), this.printType(node.returnType)]),
 			text(" "),
-			this.block(entries, null, false, opening),
+			this.block(entries, { openLine: null, opening }),
 		])
 	}
 

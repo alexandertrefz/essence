@@ -1736,7 +1736,7 @@ function methodScope(
 			"@",
 			shadowSelfTypeGenerics(selfType, generics, newScope),
 			newScope,
-			true,
+			"constant",
 		)
 	}
 
@@ -3761,7 +3761,7 @@ function enrichMatch(
 				"@",
 				refinedSelfType(matcher, namedValues, literal, scope),
 				bodyScope,
-				true,
+				"constant",
 			)
 
 			// What this Handler leaves to later ones: nothing where a Guard
@@ -4180,14 +4180,19 @@ export function enrichTestTable(
 		},
 		type,
 		bodyScope,
-		true,
+		"constant",
 	)
 
 	// The extra Parameters of a refused list are declared too, binding the row,
 	// so no unknown names cascade under the one report.
 	for (let extra of node.parameters.slice(1)) {
 		if (extra.internalName?.nodeType === "Identifier") {
-			declareVariableInScope(extra.internalName, type, bodyScope, true)
+			declareVariableInScope(
+				extra.internalName,
+				type,
+				bodyScope,
+				"constant",
+			)
 		}
 	}
 
@@ -4204,7 +4209,7 @@ export function enrichTestTable(
 						binding,
 						type,
 						bodyScope,
-						true,
+						"constant",
 					),
 		position: node.position,
 	}
@@ -4357,7 +4362,12 @@ function enrichTestProperty(
 						: { type: "Error" }
 
 			if (!named.has(bound.name.content)) {
-				declareVariableInScope(bound.name, boundType, bodyScope, true)
+				declareVariableInScope(
+					bound.name,
+					boundType,
+					bodyScope,
+					"constant",
+				)
 			}
 		}
 	}
@@ -4404,7 +4414,7 @@ function enrichTestProperty(
 		binding(name, parameter.position),
 		type,
 		bodyScope,
-		true,
+		"constant",
 	)
 
 	if (parameter.type === null) {
@@ -5463,7 +5473,7 @@ function enrichAssertionStatement(
 	let resolved = resolveMatcher(node.matcher, value.type, [], scope)
 	let baseName = synthesizedName("assertion", node.value.position)
 
-	declareVariableInScope(baseName, value.type, scope, true)
+	declareVariableInScope(baseName, value.type, scope, "constant")
 
 	let base: common.typed.ConstantDeclarationStatementNode = {
 		nodeType: "ConstantDeclarationStatement",
@@ -5530,7 +5540,7 @@ function declareAssertionBinding(
 	matcher: common.Type,
 	scope: enricher.Scope,
 ): common.typed.ConstantDeclarationStatementNode {
-	declareVariableInScope(binding.name, binding.type, scope, true)
+	declareVariableInScope(binding.name, binding.type, scope, "constant")
 
 	let base: common.typed.ExpressionNode = {
 		nodeType: "Identifier",
@@ -5730,7 +5740,7 @@ function enrichConstantDeclarationStatement(
 	let declaredType = node.type !== null ? resolveType(node.type, scope) : null
 	let value = enrichExpression(node.value, scope, declaredType)
 
-	declareVariableInScope(name, declaredType ?? value.type, scope, true)
+	declareVariableInScope(name, declaredType ?? value.type, scope, "constant")
 
 	recordConstantValue(name.content, value, scope)
 	recordWrittenConstant(name.content, scope)
@@ -5813,7 +5823,7 @@ function enrichPatternDeclarationStatement(
 	let subjectType = declaredType ?? value.type
 	let baseName = synthesizedName("pattern", pattern.position)
 
-	declareVariableInScope(baseName, subjectType, scope, true)
+	declareVariableInScope(baseName, subjectType, scope, "constant")
 
 	let base: common.typed.ConstantDeclarationStatementNode = {
 		nodeType: "ConstantDeclarationStatement",
@@ -5834,16 +5844,21 @@ function enrichPatternDeclarationStatement(
 
 	recordConstantValue(baseName, value, scope)
 
-	let isConstant = node.nodeType === "ConstantDeclarationStatement"
+	let kind: BindingKind =
+		node.nodeType === "ConstantDeclarationStatement"
+			? "constant"
+			: "variable"
 	let bindings = declarePatternBindings(
 		pattern,
 		baseName,
 		subjectType,
 		scope,
-		isConstant,
+		kind,
 	)
 
-	for (let binding of isConstant ? irrefutablePatternBindings(pattern) : []) {
+	for (let binding of kind === "constant"
+		? irrefutablePatternBindings(pattern)
+		: []) {
 		recordWrittenConstant(binding.name.content, scope)
 	}
 
@@ -5851,14 +5866,14 @@ function enrichPatternDeclarationStatement(
 }
 
 // The Statements a Pattern in a Declaration or a Parameter desugars into, each
-// reading a binding off the base name. `isConstant` follows the Declaration's
+// reading a binding off the base name. `kind` follows the Declaration's
 // keyword; a Parameter's bindings are always Constants.
 function declarePatternBindings(
 	pattern: parser.PatternNode,
 	baseName: string,
 	subjectType: common.Type,
 	scope: enricher.Scope,
-	isConstant: boolean,
+	kind: BindingKind,
 ): Array<common.typed.ImplementationNode> {
 	return irrefutablePatternBindings(pattern).map((binding) => {
 		let type = memberTypeInIrrefutablePosition(binding, subjectType, scope)
@@ -5867,12 +5882,7 @@ function declarePatternBindings(
 		let declaredType =
 			binding.type === null ? null : resolveType(binding.type, scope)
 
-		declareVariableInScope(
-			binding.name,
-			declaredType ?? type,
-			scope,
-			isConstant,
-		)
+		declareVariableInScope(binding.name, declaredType ?? type, scope, kind)
 
 		let value = memberPathLookup(
 			baseName,
@@ -5884,14 +5894,15 @@ function declarePatternBindings(
 
 		// Recorded like any Constant, so a payload default naming a binding is
 		// refused for being no literal rather than for an undeclared name.
-		if (isConstant) {
+		if (kind === "constant") {
 			recordConstantValue(binding.name.content, value, scope)
 		}
 
 		return {
-			nodeType: isConstant
-				? "ConstantDeclarationStatement"
-				: "VariableDeclarationStatement",
+			nodeType:
+				kind === "constant"
+					? "ConstantDeclarationStatement"
+					: "VariableDeclarationStatement",
 			name: {
 				nodeType: "Identifier",
 				content: binding.name.content,
@@ -6134,7 +6145,7 @@ function enrichNamespaceDefinitionStatement(
 		hoistedType ?? resolveNamespaceDefinitionStatementType(node, scope)
 
 	if (hoistedType === undefined) {
-		declareVariableInScope(node.name, type, scope, true)
+		declareVariableInScope(node.name, type, scope, "constant")
 	}
 
 	let checkedConformances = checkProtocolConformance(node, type, scope)
@@ -6209,7 +6220,7 @@ function enrichNamespaceDefinitionStatement(
 		type,
 		checkedConformances,
 		scope,
-		true,
+		"reported",
 	)
 
 	// Namespace Type Parameters are opaque GenericUses in every Method.
@@ -6431,7 +6442,7 @@ function weaveMethodBounds(
 	type: common.NamespaceType,
 	checkedConformances: Array<CheckedConformance>,
 	scope: enricher.Scope,
-	report: boolean,
+	conflicts: "reported" | "silent",
 ): Map<string, Array<Array<common.typed.GenericDeclarationNode>>> {
 	// Which Namespace Type Parameter each Method treats as bound, one map per
 	// Overload, keyed by Method name. The Overload index orders the retained
@@ -6480,7 +6491,7 @@ function weaveMethodBounds(
 		wanted: string,
 		position: common.Position,
 	) => {
-		if (!report) {
+		if (conflicts === "silent") {
 			return
 		}
 
@@ -6584,7 +6595,7 @@ function weaveMethodBounds(
 
 		type.methods[methodName] = methodType
 
-		if (!report) {
+		if (conflicts === "silent") {
 			continue
 		}
 
@@ -7872,7 +7883,7 @@ function enrichFunctionStatement(
 	let type = hoistedType ?? resolveFunctionSignatureType(node.value, scope)
 
 	if (hoistedType === undefined) {
-		declareVariableInScope(node.name, type, scope, true)
+		declareVariableInScope(node.name, type, scope, "constant")
 	}
 
 	return {
@@ -7973,11 +7984,14 @@ function reportDuplicateDeclaration(
 	})
 }
 
+// Whether a declared name may be assigned again.
+type BindingKind = "constant" | "variable"
+
 function declareVariableInScope(
 	identifier: parser.IdentifierNode | string,
 	type: common.Type,
 	scope: enricher.Scope,
-	isConstant = false,
+	binding: BindingKind = "variable",
 ): enricher.Scope {
 	const variableName =
 		typeof identifier === "string" ? identifier : identifier.content
@@ -8002,7 +8016,7 @@ function declareVariableInScope(
 		scope.declarations[variableName] = identifier.position
 	}
 
-	if (isConstant) {
+	if (binding === "constant") {
 		scope.constants.add(variableName)
 	} else {
 		scope.constants.delete(variableName)
@@ -8515,7 +8529,7 @@ function enrichParameter(
 		let internalName = synthesizedName("parameter", pattern.position)
 
 		refuseRefutablePattern(pattern, "Parameter")
-		declareVariableInScope(internalName, type, scope, true)
+		declareVariableInScope(internalName, type, scope, "constant")
 
 		return {
 			parameter: {
@@ -8539,14 +8553,14 @@ function enrichParameter(
 				internalName,
 				type,
 				scope,
-				true,
+				"constant",
 			),
 		}
 	}
 
 	// `_: Type` binds no name, which makes the Parameter unreferenceable.
 	if (node.internalName !== null) {
-		declareVariableInScope(node.internalName, type, scope, true)
+		declareVariableInScope(node.internalName, type, scope, "constant")
 	}
 
 	return {
@@ -8737,7 +8751,7 @@ function scopeShadowing(
 			narrowing.name,
 			narrowing.type,
 			narrowScope,
-			true,
+			"constant",
 		)
 	}
 
@@ -14519,7 +14533,12 @@ function scopeLendingBindings(
 	})
 
 	for (let binding of bindings) {
-		declareVariableInScope(binding.name, binding.type, guardScope, true)
+		declareVariableInScope(
+			binding.name,
+			binding.type,
+			guardScope,
+			"constant",
+		)
 	}
 
 	return guardScope
@@ -14540,7 +14559,7 @@ function declareMatcherBindings(
 			binding.name,
 			narrowings.get(binding.name.content) ?? binding.type,
 			bodyScope,
-			true,
+			"constant",
 		)
 
 		return {
@@ -15124,7 +15143,7 @@ function scopeWithRefinedSelf(
 		"@",
 		base,
 		childScope(scope, { isRefinementPredicate: true }),
-		true,
+		"constant",
 	)
 }
 
@@ -16005,7 +16024,7 @@ function aliasBodyScope(
 		"@",
 		aliasBodyType(entry.parameterTypes[0]?.type, bindings),
 		bodyScope,
-		true,
+		"constant",
 	)
 
 	for (let [index, parameter] of definition.parameters.entries()) {
@@ -16019,7 +16038,7 @@ function aliasBodyScope(
 				name,
 				aliasBodyType(type, bindings),
 				bodyScope,
-				true,
+				"constant",
 			)
 		}
 	}
@@ -16454,7 +16473,7 @@ export function resolveNamespaceDefinitionStatementType(
 				options.deferOnPendingConformance,
 			),
 			scope,
-			false,
+			"silent",
 		)
 	}
 

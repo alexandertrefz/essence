@@ -128,14 +128,23 @@ async function runEntry(
 	request: Extract<TestWorkerRequest, { kind: "run" }>,
 	entry: TestEntry,
 ): Promise<TestWorkerResponse> {
-	let answer = (
-		events: Array<TestEvent>,
-		sites: Array<TestSite>,
-		focused: boolean,
-		compiled: boolean,
-		problem: string | null,
-		rewrites: Array<SourceRewrite> = [],
-	): TestWorkerResponse => ({
+	// What the entry's run came to. A run that stopped early has nothing but
+	// its `problem`, or `compiled` where only the tests were missing.
+	let answer = ({
+		events = [],
+		sites = [],
+		focused = false,
+		compiled = false,
+		problem = null,
+		rewrites = [],
+	}: {
+		events?: Array<TestEvent>
+		sites?: Array<TestSite>
+		focused?: boolean
+		compiled?: boolean
+		problem?: string | null
+		rewrites?: Array<SourceRewrite>
+	}): TestWorkerResponse => ({
 		kind: "entry",
 		run: request.run,
 		entry: entry.filePath,
@@ -172,23 +181,20 @@ async function runEntry(
 
 		if (emitted.code === "") {
 			// What stopped it, in one line. The analysis publishes the Diagnostics.
-			return answer(
-				[],
-				[],
-				false,
-				false,
-				emitted.diagnostics
-					.map(
-						(diagnostic) =>
-							`[${diagnostic.code}] ${diagnostic.message}`,
-					)
-					.join("; ") || "the compile stopped",
-			)
+			return answer({
+				problem:
+					emitted.diagnostics
+						.map(
+							(diagnostic) =>
+								`[${diagnostic.code}] ${diagnostic.message}`,
+						)
+						.join("; ") || "the compile stopped",
+			})
 		}
 
 		bundle = stage(emitted.bundleHash, emitted.code)
 	} catch (error) {
-		return answer([], [], false, false, rendered(error))
+		return answer({ problem: rendered(error) })
 	}
 
 	try {
@@ -200,7 +206,7 @@ async function runEntry(
 		loaded.add(bundle)
 
 		if (tests === undefined) {
-			return answer([], [], false, true, null)
+			return answer({ compiled: true })
 		}
 
 		// This Module's tests only, so a file several entries import reports once.
@@ -257,18 +263,19 @@ async function runEntry(
 				})
 			: null
 
-		return answer(
+		return answer({
 			events,
-			sitesOf(registry, entry.filePath),
-			(await tests.select(registry, filters)).focused,
-			true,
-			written === null || written.problems.length === 0
-				? null
-				: written.problems.join("; "),
-			written?.sources ?? [],
-		)
+			sites: sitesOf(registry, entry.filePath),
+			focused: (await tests.select(registry, filters)).focused,
+			compiled: true,
+			problem:
+				written === null || written.problems.length === 0
+					? null
+					: written.problems.join("; "),
+			rewrites: written?.sources ?? [],
+		})
 	} catch (error) {
-		return answer([], [], false, true, rendered(error))
+		return answer({ compiled: true, problem: rendered(error) })
 	}
 }
 

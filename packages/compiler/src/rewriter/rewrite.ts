@@ -1527,6 +1527,15 @@ export function reachableEssenceMethods(
 		Object.keys(namespace.node.properties),
 	)
 
+	let preludeTables: PreludeTables = {
+		implemented,
+		implementedFreeFunctions,
+		implementedProperties,
+		shimmed,
+		provided,
+		mergingShims: mergingShimmed,
+	}
+
 	// Each candidate's edges come from its typed body, not its emitted const.
 	// See "Prelude reachability" in DEVELOPMENT.md.
 	let methodCandidates: Array<[string, EssenceMember]> = namespaces.flatMap(
@@ -1542,12 +1551,7 @@ export function reachableEssenceMethods(
 						),
 						...essenceMethodReferences(
 							method.method.value,
-							implemented,
-							implementedFreeFunctions,
-							implementedProperties,
-							shimmed,
-							provided,
-							mergingShimmed,
+							preludeTables,
 						),
 					},
 				],
@@ -1567,15 +1571,7 @@ export function reachableEssenceMethods(
 							memberName,
 							value,
 						),
-						...essenceMethodReferences(
-							value,
-							implemented,
-							implementedFreeFunctions,
-							implementedProperties,
-							shimmed,
-							provided,
-							mergingShimmed,
-						),
+						...essenceMethodReferences(value, preludeTables),
 					},
 				],
 			),
@@ -1591,12 +1587,7 @@ export function reachableEssenceMethods(
 				declaration: rewriteFunctionStatement(freeFunction.node),
 				...essenceMethodReferences(
 					freeFunction.node.value,
-					implemented,
-					implementedFreeFunctions,
-					implementedProperties,
-					shimmed,
-					provided,
-					mergingShimmed,
+					preludeTables,
 				),
 			},
 		])
@@ -1612,12 +1603,7 @@ export function reachableEssenceMethods(
 					...essenceMethodReferences(
 						// A Record default stands in the prologue instead.
 						[shim.parameters, shim.prologue],
-						implemented,
-						implementedFreeFunctions,
-						implementedProperties,
-						shimmed,
-						provided,
-						mergingShimmed,
+						preludeTables,
 					),
 				},
 			]),
@@ -1641,12 +1627,7 @@ export function reachableEssenceMethods(
 						),
 						...essenceMethodReferences(
 							method.method.value,
-							implemented,
-							implementedFreeFunctions,
-							implementedProperties,
-							shimmed,
-							provided,
-							mergingShimmed,
+							preludeTables,
 						),
 					},
 				],
@@ -1691,22 +1672,38 @@ export function reachableEssenceMethods(
 	return reachable
 }
 
+// What the prelude holds, keyed by `stdlibMemberKey` except where a table says
+// otherwise. Each table answers one kind of edge.
+export type PreludeTables = {
+	// The bodied Methods.
+	implemented: Set<string>
+	// The bodied free Functions, by the mangled name a call resolves to.
+	implementedFreeFunctions?: Set<string>
+	// The static Properties with a value.
+	implementedProperties?: Set<string>
+	// The natives with a shim, asked only where a call left an Argument out.
+	shimmed?: Set<string>
+	// The consts of Protocols' provided Methods, asked only where
+	// `providedBy` says a Protocol answered.
+	provided?: ProvidedMemberIdentifiers
+	// The natives whose shim merges a Record default, asked where a call
+	// left nothing out.
+	mergingShims?: Set<string>
+}
+
 // The prelude consts a typed body names, and which of them it evaluates.
 // INVARIANT: it recognises every shape `namespaceMember` emits as a `$es_`
 // Identifier. See "Prelude reachability" in DEVELOPMENT.md.
 export function essenceMethodReferences(
 	root: unknown,
-	implemented: Set<string>,
-	implementedFreeFunctions: Set<string> = new Set(),
-	implementedProperties: Set<string> = new Set(),
-	// The natives with a shim, asked only where a call left an Argument out.
-	shimmed: Set<string> = new Set(),
-	// The consts of Protocols' provided Methods, asked only where
-	// `providedBy` says a Protocol answered.
-	provided: ProvidedMemberIdentifiers = new Map(),
-	// The natives whose shim merges a Record default, asked where a call
-	// left nothing out.
-	mergingShims: Set<string> = new Set(),
+	{
+		implemented,
+		implementedFreeFunctions = new Set(),
+		implementedProperties = new Set(),
+		shimmed = new Set(),
+		provided = new Map(),
+		mergingShims = new Set(),
+	}: PreludeTables,
 ): EssenceMemberReferences {
 	let references = new Set<string>()
 	let evaluatedReferences = new Set<string>()
