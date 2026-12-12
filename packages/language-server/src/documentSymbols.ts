@@ -501,6 +501,19 @@ function collectDetails(node: TypedNode, details: Details): void {
 		case "VariableDeclarationStatement":
 			record(details, node.name.position.start, typeDetail(node.type))
 			break
+		// The entry titled by the bindings, and one per binding.
+		case "PatternDeclarationStatement":
+			record(details, node.patternPosition.start, typeDetail(node.type))
+
+			for (let binding of node.bindings) {
+				record(
+					details,
+					binding.name.position.start,
+					typeDetail(binding.type),
+				)
+			}
+
+			break
 		case "FunctionStatement":
 			record(
 				details,

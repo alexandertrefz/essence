@@ -158,6 +158,14 @@ export function collectUnits(
 				bodies: null,
 				declared: index,
 			})
+		} else if (node.nodeType === "PatternDeclarationStatement") {
+			for (let binding of node.bindings) {
+				top.names.set(binding.name.content, {
+					kind: "value",
+					bodies: null,
+					declared: index,
+				})
+			}
 		} else if (node.nodeType === "NamespaceDefinitionStatement") {
 			for (let method of declareMethods(build, node, node.name.content)) {
 				pending.push({
@@ -458,6 +466,26 @@ function visitStatement(
 					? { declared: declared.declared }
 					: {}),
 			})
+
+			return
+		}
+		// A binding reads a member, which holds no body a call could follow.
+		case "PatternDeclarationStatement": {
+			let ids = valueOf(node.value, walk)
+
+			visitExpression(node.value, walk, ids === null ? "value" : "bound")
+
+			for (let binding of node.bindings) {
+				let declared = resolve(walk.scope, binding.name.content)
+
+				walk.scope.names.set(binding.name.content, {
+					kind: "value",
+					bodies: null,
+					...(walk.scope.parent === null && declared?.kind === "value"
+						? { declared: declared.declared }
+						: {}),
+				})
+			}
 
 			return
 		}

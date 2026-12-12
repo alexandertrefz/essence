@@ -18,8 +18,10 @@ export function statementRunsNothing(
 			return Object.values(node.properties).every((property) =>
 				runsNothing(property.value),
 			)
+		// A Pattern's bindings only read members of its value.
 		case "ConstantDeclarationStatement":
 		case "VariableDeclarationStatement":
+		case "PatternDeclarationStatement":
 		case "VariableAssignmentStatement":
 			return runsNothing(node.value)
 		default:

@@ -449,9 +449,12 @@ function visitNode(node: TypedNode, state: State): void {
 	switch (node.nodeType) {
 		case "ConstantDeclarationStatement":
 		case "VariableDeclarationStatement":
-			// The Constant a Pattern or a `require` stores its value in has a made-up
-			// name, which is left out.
-			if (node.synthesized === "base" || node.synthesized === "subject") {
+			// The Constant a `require` stores its value in has a made-up name,
+			// which is left out.
+			if (
+				node.nodeType === "ConstantDeclarationStatement" &&
+				node.synthesized === "subject"
+			) {
 				visitDeclaration(node, state, null)
 				return
 			}
@@ -466,6 +469,12 @@ function visitNode(node: TypedNode, state: State): void {
 				node.documentation,
 			)
 			visitDeclaration(node, state, node.name.content, node.documentation)
+			return
+		case "PatternDeclarationStatement":
+			visitNode(node.value, state)
+			node.bindings.forEach((binding) =>
+				visitPatternBinding(binding, state),
+			)
 			return
 		// A declaration reads back with its keyword, as written.
 		case "FunctionStatement":
@@ -631,6 +640,16 @@ function visitDeclaration(
 		},
 		state,
 	)
+}
+
+// Each step answers with the member it reads, and the binder with its own name.
+// A bare member is both, and reads as the binder.
+function visitPatternBinding(
+	binding: common.typed.PatternBinding,
+	state: State,
+) {
+	binding.steps.forEach((step) => visitIdentifier(step, state))
+	visitIdentifier(binding.name, state)
 }
 
 function visitNamespace(

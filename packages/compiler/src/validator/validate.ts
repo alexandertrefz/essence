@@ -27,6 +27,7 @@ import {
 } from "../helpers/describe"
 import { eraseRefinements } from "../helpers/eraseRefinements"
 import { conformanceParameterName } from "../helpers/names"
+import { writtenOutPattern } from "../helpers/patterns"
 import { admittedMergeValue, admittedTypeOf } from "../helpers/predicateEval"
 import { bodyDefinitelyReturns } from "../helpers/returns"
 import { isWrittenLiteral } from "../helpers/undeclaredMembers"
@@ -333,6 +334,7 @@ function validateImplementationNode(
 			return validateExpression(node)
 		case "ConstantDeclarationStatement":
 		case "VariableDeclarationStatement":
+		case "PatternDeclarationStatement":
 		case "VariableAssignmentStatement":
 		case "TypeAliasStatement":
 		case "ChoiceDeclarationStatement":
@@ -2059,6 +2061,8 @@ function validateStatement(
 			return validateConstantDeclarationStatement(node)
 		case "VariableDeclarationStatement":
 			return validateVariableDeclarationStatement(node)
+		case "PatternDeclarationStatement":
+			return validatePatternDeclarationStatement(node)
 		case "VariableAssignmentStatement":
 			return validateVariableAssignmentStatement(node)
 		case "TypeAliasStatement":
@@ -2108,9 +2112,7 @@ function validateConstantDeclarationStatement(
 		if (!fitsExpectedType(node.declaredType, node.value)) {
 			reportDeclarationMismatch(
 				"Constant",
-				node.synthesized === "base" || node.synthesized === "subject"
-					? null
-					: node.name.content,
+				node.synthesized === "subject" ? null : node.name.content,
 				node.declaredType,
 				measuredValue(node.value),
 			)
@@ -2143,9 +2145,44 @@ function validateVariableDeclarationStatement(
 	return node
 }
 
+// The value is judged against the annotation as the Pattern's. Each binding is
+// judged as the Declaration the Simplifier writes it out as. So a binding read
+// off a value holding a refused Function stands down like any other read.
+function validatePatternDeclarationStatement(
+	node: common.typed.PatternDeclarationStatementNode,
+): common.typed.PatternDeclarationStatementNode {
+	if (
+		node.declaredType !== null &&
+		!fitsExpectedType(node.declaredType, node.value)
+	) {
+		reportDeclarationMismatch(
+			"Constant",
+			null,
+			node.declaredType,
+			measuredValue(node.value),
+		)
+	}
+
+	validateValue(node.value)
+
+	let [base, ...bindings] = writtenOutPattern(node)
+
+	rememberRefusedValue(run.refusedValues, base.name.content, node.value.type)
+
+	for (let binding of bindings) {
+		if (binding.nodeType === "ConstantDeclarationStatement") {
+			validateConstantDeclarationStatement(binding)
+		} else {
+			validateVariableDeclarationStatement(binding)
+		}
+	}
+
+	return node
+}
+
 // A Type Annotation has no Position, so the declared Type is a Note and the
-// value gets the arrow. `name` is null for the hidden Constant of a Pattern
-// Declaration, and the report names the Pattern.
+// value gets the arrow. `name` is null for a Pattern Declaration's value or a
+// `require` subject, and the report names the Pattern.
 function reportDeclarationMismatch(
 	kind: "Constant" | "Variable" | "Property",
 	name: string | null,

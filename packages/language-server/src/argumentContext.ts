@@ -96,6 +96,9 @@ function visitNode(
 			// An annotation names the Record Type a literal is written for.
 			visitExpecting(node, "value", node.declaredType ?? node.type, state)
 			return
+		case "PatternDeclarationStatement":
+			visitExpecting(node, "value", node.subjectType, state)
+			return
 		case "VariableAssignmentStatement":
 			visitExpecting(node, "value", node.value.type, state)
 			return

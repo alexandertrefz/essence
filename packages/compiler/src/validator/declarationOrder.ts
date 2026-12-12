@@ -120,17 +120,17 @@ export function collectDeclarationOrder(
 					},
 				)
 			}
-		} else if (
-			(node.nodeType === "ConstantDeclarationStatement" ||
-				node.nodeType === "VariableDeclarationStatement") &&
-			!constants.has(node.name.content)
-		) {
-			constants.set(node.name.content, {
-				index,
-				step: 1,
-				position: node.name.position,
-			})
-			last = index
+		} else {
+			for (let name of declaredIdentifiers(node)) {
+				if (!constants.has(name.content)) {
+					constants.set(name.content, {
+						index,
+						step: 1,
+						position: name.position,
+					})
+					last = index
+				}
+			}
 		}
 	}
 
@@ -814,7 +814,7 @@ function moveHelp(
 	let declarations = `Move the Declarations of ${quoted(
 		[...moving]
 			.sort((left, right) => left - right)
-			.flatMap((index) => declaredName(nodes[index]) ?? []),
+			.flatMap((index) => declaredNames(nodes[index])),
 	)} above this Statement, in the order they are written`
 
 	return moves(
@@ -881,23 +881,13 @@ function clashes(left: Needs, right: Needs): Array<string> {
 }
 
 // Whether a Statement can not move up with a Declaration: the Statement at
-// `use`, or one that declares nothing to name, such as an assignment. A
-// Pattern's base moves with the bindings that name it.
+// `use`, or one that declares nothing to name, such as an assignment.
 function stays(
 	nodes: Array<common.typed.ImplementationNode>,
 	index: number,
 	use: number,
 ): boolean {
-	let node = nodes[index]
-
-	return (
-		index === use ||
-		(declaredName(node) === null &&
-			!(
-				node.nodeType === "ConstantDeclarationStatement" &&
-				node.synthesized === "base"
-			))
-	)
+	return index === use || declaredNames(nodes[index]).length === 0
 }
 
 // What ties the Declaration at `declared` to a Statement that can not move up
@@ -918,10 +908,7 @@ function culprits(
 				)
 				.flatMap((tied) => [
 					...(needs.statements.has(tied)
-						? [
-								declaredName(simulation.order.nodes[tied]) ??
-									[],
-							].flat()
+						? declaredNames(simulation.order.nodes[tied])
 						: []),
 					...clashes(needs, needsOf(simulation, tied)),
 				]),
@@ -1028,20 +1015,27 @@ function needsOf(simulation: Simulation, index: number): Needs {
 	return needs
 }
 
-// The name a Statement declares, or null where no source wrote one, as for a
-// Pattern's base.
-function declaredName(node: common.typed.ImplementationNode): string | null {
+// The names a Statement declares that a source wrote: none for a `require`
+// subject, and every binding of a Pattern.
+function declaredNames(node: common.typed.ImplementationNode): Array<string> {
+	return node.nodeType === "NamespaceDefinitionStatement"
+		? [node.name.content]
+		: declaredIdentifiers(node).map((name) => name.content)
+}
+
+// The Constants and Variables a Statement declares.
+function declaredIdentifiers(
+	node: common.typed.ImplementationNode,
+): Array<common.typed.IdentifierNode> {
 	switch (node.nodeType) {
-		case "NamespaceDefinitionStatement":
-			return node.name.content
 		case "ConstantDeclarationStatement":
+			return node.synthesized === "subject" ? [] : [node.name]
 		case "VariableDeclarationStatement":
-			return node.synthesized === undefined ||
-				node.synthesized === "binding"
-				? node.name.content
-				: null
+			return [node.name]
+		case "PatternDeclarationStatement":
+			return node.bindings.map((binding) => binding.name)
 		default:
-			return null
+			return []
 	}
 }
 

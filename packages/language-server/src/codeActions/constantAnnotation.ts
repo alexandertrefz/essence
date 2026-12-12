@@ -346,6 +346,7 @@ function expectationAt(path: Array<Step>, index: number): Expectation {
 	switch (parent.nodeType) {
 		case "ConstantDeclarationStatement":
 		case "VariableDeclarationStatement":
+		case "PatternDeclarationStatement":
 			return parent.declaredType ?? "none"
 		case "ReturnStatement":
 			return answerAt(path, index - 1)

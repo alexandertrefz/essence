@@ -34,7 +34,7 @@ import {
 	synthesizedName,
 	withoutOverloadSuffix,
 } from "../helpers/names"
-import { type PatternBinding } from "../helpers/patterns"
+import { patternBase } from "../helpers/patterns"
 import { samePosition } from "../helpers/positions"
 import {
 	admittedPartialType,
@@ -73,7 +73,6 @@ import { wrapSingleMemberShorthand } from "./caseShorthand"
 import {
 	declareMatcherBindings,
 	irrefutablePatternBindings,
-	memberPathLookup,
 	payloadFitsCase,
 	PayloadReader,
 	PayloadRequirements,
@@ -130,6 +129,7 @@ import {
 	refuseBareNames,
 	reportBarePathKeys,
 } from "./pathKeyShorthand"
+import { declarePatternBindings, typePatternBindings } from "./patternBindings"
 import { isOneShapeMatch } from "./patternMembers"
 import { contextualFunctionTypes, discardingRecordings } from "./probes"
 import { type InvokingCall, providedNamespaceMember } from "./providedBodies"
@@ -264,10 +264,10 @@ function signatureHeadPositionOf(
 	])
 }
 
-// One parsed Node becomes a list of typed ones. A declaration whose name is a
-// Pattern becomes the Constants it stands for: the base, then one per bound
-// name. Returning an Array makes every body walk flatMap rather than drop
-// bindings.
+// One parsed Node becomes a list of typed ones. A `require` with a Matcher
+// becomes the Constant holding its subject, the assertion, and the Constants
+// the Matcher binds. Returning an Array makes every body walk flatMap rather
+// than drop any.
 export function enrichNode(
 	node: parser.ImplementationNode,
 	scope: enricher.Scope,
@@ -299,7 +299,7 @@ export function enrichNode(
 			return [enrichExpression(node, scope)]
 		case "ConstantDeclarationStatement":
 		case "VariableDeclarationStatement":
-			return enrichDeclarationStatement(node, scope)
+			return [enrichDeclarationStatement(node, scope)]
 		// The Parser reports `expect-outside-test` for an assertion outside a
 		// test, but the Statement is still typed so that Hover over it answers.
 		case "ExpectStatement":
@@ -4011,24 +4011,21 @@ function reportUnknownDocumentationOfValue(
 	}
 }
 
-// Several Statements exactly when the name is a Pattern.
 function enrichDeclarationStatement(
 	node:
 		| parser.ConstantDeclarationStatementNode
 		| parser.VariableDeclarationStatementNode,
 	scope: enricher.Scope,
-): Array<common.typed.ImplementationNode> {
+): common.typed.StatementNode {
 	if (node.name.nodeType === "Pattern") {
 		return enrichPatternDeclarationStatement(node, node.name, scope)
 	}
 
 	markDeclaredValue(node.value)
 
-	return [
-		node.nodeType === "ConstantDeclarationStatement"
-			? enrichConstantDeclarationStatement(node, node.name, scope)
-			: enrichVariableDeclarationStatement(node, node.name, scope),
-	]
+	return node.nodeType === "ConstantDeclarationStatement"
+		? enrichConstantDeclarationStatement(node, node.name, scope)
+		: enrichVariableDeclarationStatement(node, node.name, scope)
 }
 
 function enrichConstantDeclarationStatement(
@@ -4105,15 +4102,15 @@ function enrichVariableDeclarationStatement(
 	}
 }
 
-// Desugars a Pattern Declaration into a base Constant and one Declaration per
-// binding. See "Pattern declarations" in DEVELOPMENT.md.
+// A Declaration whose name is a Pattern, which the Simplifier writes out. See
+// "Pattern declarations" in DEVELOPMENT.md.
 function enrichPatternDeclarationStatement(
 	node:
 		| parser.ConstantDeclarationStatementNode
 		| parser.VariableDeclarationStatementNode,
 	pattern: parser.PatternNode,
 	scope: enricher.Scope,
-): Array<common.typed.ImplementationNode> {
+): common.typed.PatternDeclarationStatementNode {
 	reportUnknownDocumentationOfValue(node.documentation, node.value)
 
 	refuseRefutablePattern(pattern, "Declaration")
@@ -4124,174 +4121,38 @@ function enrichPatternDeclarationStatement(
 	// Members are read off the declared Type where there is one, so bindings
 	// and annotation agree.
 	let subjectType = declaredType ?? value.type
-	let baseName = synthesizedName("pattern", pattern.position)
+	let base = patternBase(
+		synthesizedName("pattern", pattern.position),
+		pattern.position,
+		subjectType,
+	)
 
-	declareVariableInScope(baseName, subjectType, scope, "constant")
-
-	let base: common.typed.ConstantDeclarationStatementNode = {
-		nodeType: "ConstantDeclarationStatement",
-		name: {
-			nodeType: "Identifier",
-			content: baseName,
-			position: pattern.position,
-			type: subjectType,
-		},
-		value,
-		position: pattern.position,
-		headPosition: pattern.position,
-		declaredType,
-		type: value.type,
-		documentation: null,
-		synthesized: "base",
-	}
-
-	recordConstantValue(baseName, value, scope)
+	// The hidden Constant is in Scope with its value, so a payload default
+	// naming a binding reads through it to a literal.
+	declareVariableInScope(base.content, subjectType, scope, "constant")
+	recordConstantValue(base.content, value, scope)
 
 	let kind: BindingKind =
 		node.nodeType === "ConstantDeclarationStatement"
 			? "constant"
 			: "variable"
-	let bindings = declarePatternBindings(
-		pattern,
-		baseName,
-		subjectType,
-		scope,
-		kind,
-	)
+	let bindings = typePatternBindings(pattern, base, scope, kind)
 
-	for (let binding of kind === "constant"
-		? irrefutablePatternBindings(pattern)
-		: []) {
+	for (let binding of kind === "constant" ? bindings : []) {
 		recordWrittenConstant(binding.name.content, scope)
 	}
 
-	return [base, ...bindings]
-}
-
-// The Statements a Pattern in a Declaration or a Parameter desugars into, each
-// reading a binding off the base name. `kind` follows the Declaration's
-// keyword; a Parameter's bindings are always Constants.
-export function declarePatternBindings(
-	pattern: parser.PatternNode,
-	baseName: string,
-	subjectType: common.Type,
-	scope: enricher.Scope,
-	kind: BindingKind,
-): Array<common.typed.ImplementationNode> {
-	return irrefutablePatternBindings(pattern).map((binding) => {
-		let type = memberTypeInIrrefutablePosition(binding, subjectType, scope)
-		// Carried as a written annotation, so a mismatch is the validator's
-		// `assignment-type-mismatch` at the member's span.
-		let declaredType =
-			binding.type === null ? null : resolveType(binding.type, scope)
-
-		declareVariableInScope(binding.name, declaredType ?? type, scope, kind)
-
-		let value = memberPathLookup(
-			baseName,
-			subjectType,
-			binding,
-			type,
-			pattern.position,
-		)
-
-		// Recorded like any Constant, so a payload default naming a binding is
-		// refused for being no literal rather than for an undeclared name.
-		if (kind === "constant") {
-			recordConstantValue(binding.name.content, value, scope)
-		}
-
-		return {
-			nodeType:
-				kind === "constant"
-					? "ConstantDeclarationStatement"
-					: "VariableDeclarationStatement",
-			name: {
-				nodeType: "Identifier",
-				content: binding.name.content,
-				position: binding.name.position,
-				type,
-			},
-			value,
-			position: binding.name.position,
-			headPosition: binding.name.position,
-			declaredType,
-			type,
-			documentation: null,
-			synthesized: "binding",
-		} as common.typed.ImplementationNode
-	})
-}
-
-// What a binding reads in a Declaration or a Parameter, through the resolver a
-// written Lookup uses. See "Pattern declarations" in DEVELOPMENT.md.
-function memberTypeInIrrefutablePosition(
-	binding: PatternBinding,
-	subjectType: common.Type,
-	scope: enricher.Scope,
-): common.Type {
-	let type = subjectType
-
-	for (let step of binding.steps) {
-		type = lookupTypeOf(
-			type,
-			step.name.content,
-			{
-				member: step.name.position,
-				base: step.name.position,
-			},
-			null,
-			scope,
-		)
-
-		// An annotation on an intermediate step constrains that step only, so
-		// it is checked here. The validator checks the last one through
-		// `declaredType`.
-		let annotation = step.type
-
-		if (annotation !== null && step !== binding.steps.at(-1)) {
-			let declared = resolveType(annotation, scope)
-
-			if (!matchesType(declared, type)) {
-				reportPatternMemberMismatch(step.name, declared, type)
-			}
-
-			type = declared
-		}
+	return {
+		nodeType: "PatternDeclarationStatement",
+		kind,
+		value,
+		bindings,
+		subjectType,
+		position: node.position,
+		patternPosition: pattern.position,
+		declaredType,
+		type: value.type,
 	}
-
-	return type
-}
-
-// Reported by hand because an intermediate step becomes no Statement for the
-// validator to check.
-function reportPatternMemberMismatch(
-	name: parser.IdentifierNode,
-	declared: common.Type,
-	actual: common.Type,
-): void {
-	// Notes and no labels: the step is a member read off the subject, with no
-	// Literal to point into.
-	let record = recordMismatchEvidence(declared, actual, null)
-
-	reportError(
-		`This value does not fit the declared Type of member '${name.content}'`,
-		name.position,
-		{
-			code: "assignment-type-mismatch",
-			labels: [
-				primary(
-					name.position,
-					`this is ${withArticle(describeType(actual))}`,
-				),
-			],
-			notes: [
-				`'${name.content}' is declared as ${describeType(declared)}.`,
-				...record.notes,
-			],
-			helps: record.helps,
-		},
-	)
 }
 
 function enrichVariableAssignmentStatement(
@@ -6095,6 +5956,7 @@ function writtenKeyLookup(
 		}
 		case "ConstantDeclarationStatement":
 		case "VariableDeclarationStatement":
+		case "PatternDeclarationStatement":
 		case "VariableAssignmentStatement":
 		case "ExpectStatement":
 		case "RequireStatement":
@@ -6289,7 +6151,7 @@ function reportDuplicateDeclaration(
 }
 
 // Whether a declared name may be assigned again.
-type BindingKind = "constant" | "variable"
+export type BindingKind = "constant" | "variable"
 
 export function declareVariableInScope(
 	identifier: parser.IdentifierNode | string,
@@ -6854,7 +6716,6 @@ function enrichParameter(
 				internalName,
 				type,
 				scope,
-				"constant",
 			),
 		}
 	}

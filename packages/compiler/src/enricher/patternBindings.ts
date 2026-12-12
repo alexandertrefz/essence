@@ -1,0 +1,177 @@
+import type { common, enricher, parser } from "@essence-lang/interfaces"
+
+import { primary, reportError } from "../diagnostics/index"
+import {
+	describeType,
+	recordMismatchEvidence,
+	withArticle,
+} from "../helpers/describe"
+import {
+	bindingDeclaration,
+	bindingLookup,
+	type PatternBinding,
+	patternBase,
+} from "../helpers/patterns"
+import { matchesType } from "../types/algebra"
+import { irrefutablePatternBindings, memberTypeOf } from "./caseValues"
+import {
+	type BindingKind,
+	declareVariableInScope,
+	recordConstantValue,
+} from "./enrichers"
+import { lookupTypeOf, resolveType } from "./resolvers"
+
+// The Statements a Pattern in a Parameter or a table row desugars into, each
+// reading a binding off the base name. They are always Constants.
+export function declarePatternBindings(
+	pattern: parser.PatternNode,
+	baseName: string,
+	subjectType: common.Type,
+	scope: enricher.Scope,
+): Array<common.typed.ImplementationNode> {
+	let base = patternBase(baseName, pattern.position, subjectType)
+
+	return typePatternBindings(pattern, base, scope, "constant").map(
+		(binding) => bindingDeclaration(base, binding, "constant"),
+	)
+}
+
+// Each name a Pattern binds, declared in Scope and typed with every step it
+// reads. `kind` follows the Declaration's keyword.
+export function typePatternBindings(
+	pattern: parser.PatternNode,
+	base: common.typed.IdentifierNode,
+	scope: enricher.Scope,
+	kind: BindingKind,
+): Array<common.typed.PatternBinding> {
+	return irrefutablePatternBindings(pattern).map((binding) => {
+		let type = memberTypeInIrrefutablePosition(binding, base.type, scope)
+		// Carried as a written annotation, so a mismatch is the validator's
+		// `assignment-type-mismatch` at the member's span.
+		let declaredType =
+			binding.type === null ? null : resolveType(binding.type, scope)
+
+		declareVariableInScope(binding.name, declaredType ?? type, scope, kind)
+
+		let typed: common.typed.PatternBinding = {
+			name: {
+				nodeType: "Identifier",
+				content: binding.name.content,
+				position: binding.name.position,
+				type,
+			},
+			steps: typedPatternSteps(binding, base.type, type),
+			declaredType,
+			type,
+		}
+
+		// Recorded like any Constant, so a payload default naming a binding is
+		// refused for being no literal rather than for an undeclared name.
+		if (kind === "constant") {
+			recordConstantValue(
+				binding.name.content,
+				bindingLookup(base, typed),
+				scope,
+			)
+		}
+
+		return typed
+	})
+}
+
+// Each step typed as the member it reads. The last is the binding's own Type,
+// which an annotation on an earlier step may have narrowed.
+function typedPatternSteps(
+	binding: PatternBinding,
+	subjectType: common.Type,
+	type: common.Type,
+): Array<common.typed.IdentifierNode> {
+	let current = subjectType
+
+	return binding.steps.map((step, index) => {
+		current =
+			index === binding.steps.length - 1
+				? type
+				: memberTypeOf(current, step.name.content)
+
+		return {
+			nodeType: "Identifier",
+			content: step.name.content,
+			// The span each step was written at, so the language server
+			// indexes each step as its own member.
+			position: step.name.position,
+			type: current,
+		}
+	})
+}
+
+// What a binding reads in a Declaration or a Parameter, through the resolver a
+// written Lookup uses. See "Pattern declarations" in DEVELOPMENT.md.
+function memberTypeInIrrefutablePosition(
+	binding: PatternBinding,
+	subjectType: common.Type,
+	scope: enricher.Scope,
+): common.Type {
+	let type = subjectType
+
+	for (let step of binding.steps) {
+		type = lookupTypeOf(
+			type,
+			step.name.content,
+			{
+				member: step.name.position,
+				base: step.name.position,
+			},
+			null,
+			scope,
+		)
+
+		// An annotation on an intermediate step constrains that step only, so
+		// it is checked here. The validator checks the last one through
+		// `declaredType`.
+		let annotation = step.type
+
+		if (annotation !== null && step !== binding.steps.at(-1)) {
+			let declared = resolveType(annotation, scope)
+
+			if (!matchesType(declared, type)) {
+				reportPatternMemberMismatch(step.name, declared, type)
+			}
+
+			type = declared
+		}
+	}
+
+	return type
+}
+
+// Reported here because an intermediate step's annotation is no binding's
+// `declaredType`, which is all the validator checks.
+function reportPatternMemberMismatch(
+	name: parser.IdentifierNode,
+	declared: common.Type,
+	actual: common.Type,
+): void {
+	// Notes and no labels: the step is a member read off the subject, with no
+	// Literal to point into.
+	let record = recordMismatchEvidence(declared, actual, null)
+
+	reportError(
+		`This value does not fit the declared Type of member '${name.content}'`,
+		name.position,
+		{
+			code: "assignment-type-mismatch",
+			labels: [
+				primary(
+					name.position,
+					`this is ${withArticle(describeType(actual))}`,
+				),
+			],
+			notes: [
+				`'${name.content}' is declared as ${describeType(declared)}.`,
+				...record.notes,
+			],
+			helps: record.helps,
+		},
+	)
+}

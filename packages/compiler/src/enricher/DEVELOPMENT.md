@@ -378,22 +378,30 @@ to tell this from an undeclared Case, which is also an Error.
 
 ## Pattern declarations
 
-A Pattern in a Declaration, such as `constant { accepted, refused } = list::partition(where …)`, desugars into the
-Statements an author could have written instead (`enrichPatternDeclarationStatement`). One Constant holds the
-value, and one Declaration per bound name reads its way down that Constant (`declarePatternBindings`). A
-Parameter's Pattern desugars the same way at the head of the body, and a table test's at the table.
+A Pattern in a Declaration, such as `constant { accepted, refused } = list::partition(where …)`, stays one typed
+`PatternDeclarationStatement` (`enrichPatternDeclarationStatement`). It holds the value and one binding per bound
+name, each with the steps it reads, every step typed as the member it reads. A reader of the typed tree sees what was
+written.
+
+The Simplifier writes it out as the Statements an author could have written instead (`writtenOutPattern` in
+`helpers/patterns.ts`). One Constant, the base, holds the value. One Declaration per binding then reads its way down
+the base. The validator judges each binding as that Declaration, so the two agree.
+
+A Parameter's Pattern and a table test's row Pattern still desugar in the enricher, at the head of the body and at
+the table (`declarePatternBindings`). Their bindings are written out by the same `bindingDeclaration`.
 
 The base is a Constant even under `variable`, and even where the value is a bare name, so the value is evaluated
 exactly once. Only the bindings follow the Declaration's keyword: `variable { index, total } = …` gives two
 Variables, while a Parameter's bindings are always Constants.
 
-The base keeps its Position, because it holds the Declaration's own value Expression, the Statement a debugger
-stops on for that line. The debug adapter treats an unmapped Statement as compiler glue and steps out of it. An
-unmapped base would make Step Over leave the body.
+The base keeps the Pattern's Position, because it holds the Declaration's own value Expression, the Statement a
+debugger stops on for that line. The debug adapter treats an unmapped Statement as compiler glue and steps out of it.
+An unmapped base would make Step Over leave the body.
 
 Only the base's name is the compiler's. `synthesizedName` derives it from the Pattern's Position, so enriching a
 body twice, as return Type inference does, mints the same name both times. No Essence Identifier can spell it, and
-`isSynthesizedName` is what every place that must not show it asks.
+`isSynthesizedName` is what every place that must not show it asks. The enricher still declares it in Scope with the
+value, so a payload default naming a binding reads through it to a literal.
 
 The members are read off the declared Type where there is one, so the bindings and the annotation never disagree
 about one value. A member annotation is carried as a written annotation rather than checked here, so a mismatch is
@@ -404,8 +412,8 @@ A binding in a Declaration or a Parameter reads its member through `lookupTypeOf
 uses (`memberTypeInIrrefutablePosition`). The Pattern stands for the Constants an author could have written, so it
 must refuse what they are refused for. That is `type-without-members` on a Union, or `unknown-member` on a
 misspelled member. A Matcher reads through `memberTypeOf` instead, because naming a member only some arms carry is
-how it discriminates. An annotation on an intermediate step becomes no Statement, so it is checked where it is
-read.
+how it discriminates. An annotation on an intermediate step is no binding's `declaredType`, so it is checked where
+it is read.
 
 ## Matcher Patterns
 

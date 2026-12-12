@@ -131,10 +131,12 @@ function visitNode(node: TypedNode, hints: Hints) {
 		case "ConstantDeclarationStatement":
 		case "VariableDeclarationStatement":
 			// `declaredType` is set when the source spelled the Type out, and
-			// then no Hint is needed. A synthesized Declaration, such as a
-			// Pattern's `{ width }` binder, takes no annotation and is skipped.
+			// then no Hint is needed. A synthesized Constant, such as a
+			// Parameter Pattern's `{ width }` binder, takes no annotation and is
+			// skipped.
 			if (
-				node.synthesized === undefined &&
+				(node.nodeType === "VariableDeclarationStatement" ||
+					node.synthesized === undefined) &&
 				node.declaredType === null &&
 				!writesItsOwnType(node.value)
 			) {

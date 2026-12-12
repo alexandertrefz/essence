@@ -891,52 +891,6 @@ export function irrefutablePatternBindings(
 	]
 }
 
-// A binding's value in a Declaration or Parameter: the base Constant read down
-// the binding's path. The last step carries the member's span, so renaming the
-// member rewrites the member, not the binder.
-export function memberPathLookup(
-	baseName: string,
-	baseType: common.Type,
-	binding: PatternBinding,
-	type: common.Type,
-	basePosition: common.Position,
-): common.typed.ExpressionNode {
-	let node: common.typed.ExpressionNode = {
-		nodeType: "Identifier",
-		content: baseName,
-		position: basePosition,
-		type: baseType,
-	}
-
-	let currentType = baseType
-
-	for (let [index, step] of binding.steps.entries()) {
-		let isLast = index === binding.steps.length - 1
-		let stepType = isLast
-			? type
-			: memberTypeOf(currentType, step.name.content)
-
-		node = {
-			nodeType: "Lookup",
-			base: node,
-			member: {
-				nodeType: "Identifier",
-				content: step.name.content,
-				// The span each step was written at, so the language server
-				// indexes each step as its own member.
-				position: step.name.position,
-				type: stepType,
-			},
-			position: binding.name.position,
-			type: stepType,
-		}
-
-		currentType = stepType
-	}
-
-	return node
-}
-
 // One name a Matcher brings into scope, with the path from `@` and the Type at
 // its end. An empty path is `@` itself, which only a payload's `as` binder is.
 export type MatcherBinding = {

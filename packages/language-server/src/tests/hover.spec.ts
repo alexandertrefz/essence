@@ -1455,8 +1455,8 @@ describe("Hover of a standard library Method", () => {
 	})
 })
 
-// A Pattern's bindings read off a Constant the Compiler named at the Pattern's
-// span. That name answers nothing, and the bindings answer for their spans.
+// A Pattern's braces answer nothing. Each binder answers for its span, and each
+// member it reads for its own.
 describe("Hover of a Pattern", () => {
 	const source = [
 		"implementation {",
@@ -1476,6 +1476,20 @@ describe("Hover of a Pattern", () => {
 
 	it("answers for a binder with the binder", () => {
 		expect(hover(source, { line: 2, column: 13 })).toBe("width: Integer")
+	})
+
+	it("answers for a renamed binder with the binder, at any depth", () => {
+		let renamed = [
+			"implementation {",
+			"\tconstant { origin as o, size as { width as w } } = { origin = 1, size = { width = 2 } }",
+			"}",
+		].join("\n")
+
+		expect(hover(renamed, { line: 2, column: 23 })).toBe("o: Integer")
+		expect(hover(renamed, { line: 2, column: 45 })).toBe("w: Integer")
+		expect(hover(renamed, { line: 2, column: 30 })).toBe(
+			"size: { width: Integer }",
+		)
 	})
 
 	// A Parameter taken apart by a Pattern has a Compiler-made internal name

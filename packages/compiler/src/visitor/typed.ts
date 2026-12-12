@@ -215,6 +215,11 @@ const typedTable: Table<TypedNode> = {
 	MemberPath: { steps: "nodes" },
 	ConstantDeclarationStatement: { name: "node", value: "node" },
 	VariableDeclarationStatement: { name: "node", value: "node" },
+	// The value first, as the Statements it is written out as read it.
+	PatternDeclarationStatement: {
+		value: "node",
+		bindings: { each: { name: "node", steps: "nodes" } },
+	},
 	VariableAssignmentStatement: { name: "node", value: "node" },
 	NamespaceDefinitionStatement: {
 		name: "node",

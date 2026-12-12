@@ -171,12 +171,15 @@ function visitNode(node: TypedNode, answers: Answers, walk: Walk) {
 
 	switch (node.nodeType) {
 		// A Declaration's value answers its Type. An assignment's falls through
-		// and answers nothing. A Pattern's binding reads a member at the
-		// binder's Position. No source wrote that read, and a `match` before it
-		// would land in the Matcher.
+		// and answers nothing. A Parameter Pattern's binding reads a member at
+		// the binder's Position. No source wrote that read, and a `match`
+		// before it would land in the Matcher.
 		case "ConstantDeclarationStatement":
 		case "VariableDeclarationStatement":
-			if (node.synthesized !== "binding") {
+			if (
+				node.nodeType === "VariableDeclarationStatement" ||
+				node.synthesized !== "binding"
+			) {
 				visitAnswering(
 					node,
 					"value",
@@ -185,6 +188,10 @@ function visitNode(node: TypedNode, answers: Answers, walk: Walk) {
 				)
 			}
 
+			return
+		// The value answers the Type the bindings read their members off.
+		case "PatternDeclarationStatement":
+			visitAnswering(node, "value", node.subjectType, walk)
 			return
 		case "ReturnStatement":
 			visitAnswering(node, "expression", answers, walk)

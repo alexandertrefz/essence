@@ -7,11 +7,8 @@ import { synthesizedName } from "../helpers/names"
 import { fitsWritten } from "../helpers/predicateEval"
 import { undeclaredMembers } from "../helpers/undeclaredMembers"
 import { typeContainsError } from "../types/walks"
-import {
-	declarePatternBindings,
-	declareVariableInScope,
-	enrichExpression,
-} from "./enrichers"
+import { declareVariableInScope, enrichExpression } from "./enrichers"
+import { declarePatternBindings } from "./patternBindings"
 import { listItemTypeOf, resolveType } from "./resolvers"
 import { reportRowTypeMismatch } from "./tests"
 
@@ -168,13 +165,7 @@ export function enrichTestTable(
 		bindings:
 			pattern === null
 				? []
-				: declarePatternBindings(
-						pattern,
-						binding,
-						type,
-						bodyScope,
-						"constant",
-					),
+				: declarePatternBindings(pattern, binding, type, bodyScope),
 		position: node.position,
 	}
 }

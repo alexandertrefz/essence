@@ -795,7 +795,8 @@ function record(
 ) {
 	// One Position is one occurrence of one Declaration, or a rename would
 	// write it twice. A shorthand binder is reached twice for its member, from
-	// the Pattern and from its desugared Lookup; the entry with edits wins.
+	// the Pattern and from the step or Lookup that reads it. The entry with
+	// edits wins.
 	let existing = siteAt(declaration.occurrences, position, context)
 
 	if (existing !== undefined) {
@@ -2914,7 +2915,15 @@ function walkTypedNode(node: TypedNode, context: WalkContext) {
 			bindLookupMember(node, context)
 			return
 		case "MemberPath":
-			bindMemberPathSteps(node, context)
+			bindMemberSteps(node.rootType, node.steps, context)
+			return
+		case "PatternDeclarationStatement":
+			forEachTypedChild(node, walkTypedNode, context)
+
+			for (let binding of node.bindings) {
+				bindMemberSteps(node.subjectType, binding.steps, context)
+			}
+
 			return
 		case "Combination":
 			registerPathKeySite(node, context)
@@ -2992,19 +3001,18 @@ function bindInvocation(
 }
 
 // Each step of a path reads a member off the Type before it, as a Lookup does.
-function bindMemberPathSteps(
-	node: common.typed.MemberPathNode,
+// Each step of a path or a Pattern's binding reads a member off the Type
+// before it, as a Lookup does.
+function bindMemberSteps(
+	rootType: common.Type,
+	steps: Array<common.typed.IdentifierNode>,
 	context: WalkContext,
 ) {
-	let baseType = node.rootType
+	let baseType = rootType
 
-	for (let step of node.steps) {
+	for (let step of steps) {
 		if (baseType.type === "Record" || baseType.type === "Case") {
-			context.recordLookups.push({
-				names: Object.keys(baseType.members),
-				name: step.content,
-				position: step.position,
-			})
+			bindRecordMember(baseType, step, context)
 		}
 
 		baseType = step.type
@@ -3041,20 +3049,26 @@ function bindLookupMember(node: common.typed.LookupNode, context: WalkContext) {
 			)
 		}
 	} else if (baseType.type === "Record" || baseType.type === "Case") {
-		// A Pattern's member is read through the Lookup its desugar writes.
-		let pattern = context.patternSites.get(
-			positionKey(node.member.position),
-		)
-
-		if (pattern !== undefined) {
-			widenSite(pattern, baseType)
-		}
-
-		// A Case's payload members read like a Record's.
-		context.recordLookups.push({
-			names: Object.keys(baseType.members),
-			name: node.member.content,
-			position: node.member.position,
-		})
+		bindRecordMember(baseType, node.member, context)
 	}
+}
+
+// A Case's payload members read like a Record's. A Pattern's member written
+// at the same span takes in the Type it is read off.
+function bindRecordMember(
+	baseType: common.RecordType | common.CaseType,
+	member: common.typed.IdentifierNode,
+	context: WalkContext,
+) {
+	let pattern = context.patternSites.get(positionKey(member.position))
+
+	if (pattern !== undefined) {
+		widenSite(pattern, baseType)
+	}
+
+	context.recordLookups.push({
+		names: Object.keys(baseType.members),
+		name: member.content,
+		position: member.position,
+	})
 }

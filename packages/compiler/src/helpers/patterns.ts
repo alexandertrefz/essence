@@ -1,4 +1,6 @@
-import type { parser } from "@essence-lang/interfaces"
+import type { common, parser } from "@essence-lang/interfaces"
+
+import { synthesizedName } from "./names"
 
 // One step of a binding's spine as the source wrote it: the member Identifier
 // and its Type annotation, if any. Each step keeps its own span, so in
@@ -123,4 +125,98 @@ export function refutablePatternMembers(
 	}
 
 	return members
+}
+
+// The hidden Constant a Pattern's bindings read their members off, named and
+// placed by the Pattern.
+export function patternBase(
+	name: string,
+	position: common.Position,
+	type: common.Type,
+): common.typed.IdentifierNode {
+	return { nodeType: "Identifier", content: name, position, type }
+}
+
+// The Statements a Pattern Declaration is written out as: the hidden Constant
+// holding the value, then one Declaration per binding. The hidden one is a
+// Constant even under `variable`, and borrows the Pattern's span so the
+// debugger can step over it. See "Pattern declarations" in
+// packages/compiler/src/enricher/DEVELOPMENT.md.
+export function writtenOutPattern(
+	node: common.typed.PatternDeclarationStatementNode,
+): Array<
+	| common.typed.ConstantDeclarationStatementNode
+	| common.typed.VariableDeclarationStatementNode
+> {
+	let base = patternBase(
+		synthesizedName("pattern", node.patternPosition),
+		node.patternPosition,
+		node.subjectType,
+	)
+
+	return [
+		{
+			nodeType: "ConstantDeclarationStatement",
+			name: base,
+			value: node.value,
+			position: node.patternPosition,
+			headPosition: node.patternPosition,
+			declaredType: node.declaredType,
+			type: node.type,
+			documentation: null,
+		},
+		...node.bindings.map((binding) =>
+			bindingDeclaration(base, binding, node.kind),
+		),
+	]
+}
+
+// A binding as a Declaration reading its members off the base. A Constant one
+// is marked as synthesized.
+export function bindingDeclaration(
+	base: common.typed.IdentifierNode,
+	binding: common.typed.PatternBinding,
+	kind: "constant" | "variable",
+):
+	| common.typed.ConstantDeclarationStatementNode
+	| common.typed.VariableDeclarationStatementNode {
+	let declaration = {
+		name: binding.name,
+		value: bindingLookup(base, binding),
+		position: binding.name.position,
+		headPosition: binding.name.position,
+		declaredType: binding.declaredType,
+		type: binding.type,
+		documentation: null,
+	}
+
+	return kind === "constant"
+		? {
+				nodeType: "ConstantDeclarationStatement",
+				...declaration,
+				synthesized: "binding",
+			}
+		: { nodeType: "VariableDeclarationStatement", ...declaration }
+}
+
+// The base read down a binding's steps. Each Lookup takes the binder's span
+// and each member its own, so renaming the member rewrites the member, not the
+// binder.
+export function bindingLookup(
+	base: common.typed.IdentifierNode,
+	binding: common.typed.PatternBinding,
+): common.typed.ExpressionNode {
+	let value: common.typed.ExpressionNode = { ...base }
+
+	for (let step of binding.steps) {
+		value = {
+			nodeType: "Lookup",
+			base: value,
+			member: step,
+			position: binding.name.position,
+			type: step.type,
+		}
+	}
+
+	return value
 }

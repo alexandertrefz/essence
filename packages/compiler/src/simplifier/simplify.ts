@@ -7,6 +7,7 @@ import {
 } from "../helpers/defaults"
 import { eraseRefinements } from "../helpers/eraseRefinements"
 import { conformanceParameterName, overloadName } from "../helpers/names"
+import { writtenOutPattern } from "../helpers/patterns"
 import { samePosition } from "../helpers/positions"
 import { bodyDefinitelyReturns } from "../helpers/returns"
 import { runsNothing } from "../helpers/runsNothing"
@@ -191,14 +192,26 @@ function simplifyImplementationSection(
 ): common.typedSimple.ImplementationSectionNode {
 	return {
 		nodeType: "ImplementationSection",
-		nodes: implementation.nodes.map((node) =>
-			simplifyImplementationNode(node),
-		),
+		nodes: implementation.nodes.flatMap(simplifyStatements),
 	}
 }
 
-function simplifyImplementationNode(
+// The Statements a typed one is written out as: several for a Pattern
+// Declaration, and one for anything else. Every list of Statements is
+// simplified through here.
+function simplifyStatements(
 	node: common.typed.ImplementationNode,
+): Array<common.typedSimple.ImplementationNode> {
+	return node.nodeType === "PatternDeclarationStatement"
+		? writtenOutPattern(node).map(simplifyStatement)
+		: [simplifyImplementationNode(node)]
+}
+
+function simplifyImplementationNode(
+	node: Exclude<
+		common.typed.ImplementationNode,
+		common.typed.PatternDeclarationStatementNode
+	>,
 ): common.typedSimple.ImplementationNode {
 	switch (node.nodeType) {
 		case "MethodInvocation":
@@ -1040,7 +1053,9 @@ function simplifyDefine(
 function simplifyStatement(
 	node: Exclude<
 		common.typed.StatementNode,
-		common.typed.ExpectStatementNode | common.typed.RequireStatementNode
+		| common.typed.ExpectStatementNode
+		| common.typed.RequireStatementNode
+		| common.typed.PatternDeclarationStatementNode
 	>,
 ): common.typedSimple.StatementNode {
 	switch (node.nodeType) {
@@ -1293,12 +1308,8 @@ function simplifyConditional(
 		// An Essence Boolean, until `unbox-conditions` finds a raw
 		// JavaScript one.
 		conditionIsRaw: false,
-		trueBody: convertedNode.trueBody.map((node) =>
-			simplifyImplementationNode(node),
-		),
-		falseBody: convertedNode.falseBody.map((node) =>
-			simplifyImplementationNode(node),
-		),
+		trueBody: convertedNode.trueBody.flatMap(simplifyStatements),
+		falseBody: convertedNode.falseBody.flatMap(simplifyStatements),
 		position: node.position,
 	}
 }
@@ -1682,7 +1693,7 @@ function expandOmittedArguments(
 function simplifyBody(
 	body: Array<common.typed.ImplementationNode>,
 ): Array<common.typedSimple.ImplementationNode> {
-	let simplifiedBody = body.map((node) => simplifyImplementationNode(node))
+	let simplifiedBody = body.flatMap(simplifyStatements)
 
 	if (bodyDefinitelyReturns(body)) {
 		return simplifiedBody
@@ -1826,7 +1837,7 @@ function simplifyTestsNodes(
 	nodes: Array<common.typed.TestsNode>,
 	tests: Array<common.typedSimple.TestManifestEntry>,
 ): Array<common.typedSimple.TestsNode> {
-	return nodes.map((node) => {
+	return nodes.flatMap<common.typedSimple.TestsNode>((node) => {
 		if (node.nodeType === "Test") {
 			let index = tests.length
 			let interpolated = node.name.nodeType === "InterpolatedStringValue"
@@ -1848,18 +1859,10 @@ function simplifyTestsNodes(
 					first: index,
 					binding: node.table.binding,
 					rows: node.table.rows.map((row) => simplifyExpression(row)),
-					bindings: node.table.bindings.map((binding) =>
-						simplifyImplementationNode(binding),
-					),
+					bindings: node.table.bindings.flatMap(simplifyStatements),
 					name: interpolated ? simplifyExpression(node.name) : null,
 					benchmark: node.form === "benchmark",
-					body: node.body.map((child) =>
-						probeStatement(
-							simplifyImplementationNode(child),
-							child.nodeType === "ConstantDeclarationStatement" &&
-								child.synthesized === undefined,
-						),
-					),
+					body: probeTestBody(node.body),
 					position: node.position,
 				}
 			}
@@ -1882,13 +1885,7 @@ function simplifyTestsNodes(
 						name: parameter.name,
 						generator: simplifyTestGenerator(parameter.generator),
 					})),
-					body: node.body.map((child) =>
-						probeStatement(
-							simplifyImplementationNode(child),
-							child.nodeType === "ConstantDeclarationStatement" &&
-								child.synthesized === undefined,
-						),
-					),
+					body: probeTestBody(node.body),
 					position: node.position,
 				}
 			}
@@ -1899,16 +1896,7 @@ function simplifyTestsNodes(
 				// Only an interpolated name; a plain one is in the manifest.
 				name: interpolated ? simplifyExpression(node.name) : null,
 				benchmark: node.form === "benchmark",
-				// A Constant the test wrote is probed even without a `§?`, so
-				// an editor can show each named step's value. A synthesized
-				// Constant is a Matcher's subject, which its assertion reports.
-				body: node.body.map((child) =>
-					probeStatement(
-						simplifyImplementationNode(child),
-						child.nodeType === "ConstantDeclarationStatement" &&
-							child.synthesized === undefined,
-					),
-				),
+				body: probeTestBody(node.body),
 				position: node.position,
 			}
 		}
@@ -1928,8 +1916,28 @@ function simplifyTestsNodes(
 			}
 		}
 
-		return probeStatement(simplifyImplementationNode(node))
+		return simplifyStatements(node).map((statement) =>
+			probeStatement(statement),
+		)
 	})
+}
+
+// A Constant the test wrote is probed even without a `§?`, so an editor can
+// show each named step's value. A Matcher's subject is reported by its
+// assertion instead, and a Pattern Declaration is probed only where a `§?`
+// asks.
+function probeTestBody(
+	body: Array<common.typed.ImplementationNode>,
+): Array<common.typedSimple.ImplementationNode> {
+	return body.flatMap((child) =>
+		simplifyStatements(child).map((statement) =>
+			probeStatement(
+				statement,
+				child.nodeType === "ConstantDeclarationStatement" &&
+					child.synthesized === undefined,
+			),
+		),
+	)
 }
 
 // A generator with its Expression leaves lowered: a refinement's checks and

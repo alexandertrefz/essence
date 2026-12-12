@@ -603,6 +603,7 @@ export type DefineOtherwiseArm = {
 export type StatementNode =
 	| ConstantDeclarationStatementNode
 	| VariableDeclarationStatementNode
+	| PatternDeclarationStatementNode
 	| VariableAssignmentStatementNode
 	| NamespaceDefinitionStatementNode
 	| ProtocolDeclarationStatementNode
@@ -666,10 +667,11 @@ export interface RequireStatementNode {
 	answeredQuestions?: Array<string>
 }
 
-// `synthesized` marks a Constant no source wrote: a Pattern's `base`, a
-// `binding` it desugars into, or the `subject` of `require MATCHER = EXPR`,
-// whose value a failure reports. Its Position is borrowed from what the author
-// wrote, so the debugger can still step over it.
+// `synthesized` marks a Constant no source wrote. A `binding` is one that a
+// Pattern in a Parameter, a table row or a Matcher desugars into. The
+// `subject` of `require MATCHER = EXPR` holds the value a failure reports.
+// Either borrows its Position from what the author wrote, so the debugger can
+// still step over it.
 export interface ConstantDeclarationStatementNode {
 	nodeType: "ConstantDeclarationStatement"
 	name: IdentifierNode
@@ -679,11 +681,9 @@ export interface ConstantDeclarationStatementNode {
 	declaredType: Type | null
 	type: Type
 	documentation: Documentation | null
-	synthesized?: "base" | "binding" | "subject"
+	synthesized?: "binding" | "subject"
 }
 
-// `synthesized` is as on a Constant, but only a `binding`: a Pattern's base
-// is a Constant even under `variable`.
 export interface VariableDeclarationStatementNode {
 	nodeType: "VariableDeclarationStatement"
 	name: IdentifierNode
@@ -693,7 +693,35 @@ export interface VariableDeclarationStatementNode {
 	declaredType: Type | null
 	type: Type
 	documentation: Documentation | null
-	synthesized?: "binding"
+}
+
+// `constant { width, height } = size`: a Declaration whose name is a Pattern.
+// The value is computed once and each binding reads its members off it. The
+// Simplifier writes it out as a hidden Constant and one Declaration per
+// binding. See "Pattern declarations" in
+// packages/compiler/src/enricher/DEVELOPMENT.md.
+export interface PatternDeclarationStatementNode {
+	nodeType: "PatternDeclarationStatement"
+	kind: "constant" | "variable"
+	value: ExpressionNode
+	bindings: Array<PatternBinding>
+	// The Type the bindings read their members off: the annotation where one
+	// is written, else the value's.
+	subjectType: Type
+	position: Position
+	patternPosition: Position
+	declaredType: Type | null
+	type: Type
+}
+
+// One name a Pattern binds. Each step is typed as the member it reads, and
+// the last step's Type is the binding's. `declaredType` is the last step's
+// annotation; one on an earlier step the enricher checked itself.
+export interface PatternBinding {
+	name: IdentifierNode
+	steps: Array<IdentifierNode>
+	declaredType: Type | null
+	type: Type
 }
 
 export interface VariableAssignmentStatementNode {

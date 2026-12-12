@@ -1295,6 +1295,9 @@ function analyseCaseProbe(program: common.typed.Program): {
 			case "VariableDeclarationStatement":
 				visitExpecting(node, "value", node.declaredType ?? node.type)
 				return
+			case "PatternDeclarationStatement":
+				visitExpecting(node, "value", node.subjectType)
+				return
 			// A default is read against its own Parameter's Type, so `= #|` offers its
 			// Choice.
 			case "Parameter":
@@ -1624,6 +1627,20 @@ function describeDeclarations(
 					type: node.declaredType ?? node.type,
 					documentation: describe(node.documentation) || null,
 				})
+				break
+			case "PatternDeclarationStatement":
+				describeAt(node.patternPosition, {
+					type: node.subjectType,
+					documentation: null,
+				})
+
+				for (let binding of node.bindings) {
+					describeAt(binding.name.position, {
+						type: binding.declaredType ?? binding.type,
+						documentation: null,
+					})
+				}
+
 				break
 			case "FunctionStatement": {
 				let documentation = documentationOf(node.type)
