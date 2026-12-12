@@ -236,9 +236,10 @@ Optimiser: the passes keep none. `CONTEXTS` in `mutation/index.ts` memoises one 
 Rewriter:
 
 - In `rewriter/rewrite.ts`: `emission`, set by `withEmission`; `currentSourcePath`, set by
-  `withSourcePath`; `pooledConstants`, set by `collectingConstantPool`; `poolingConstants`, unset by
-  `withoutConstantPool`; `shadowingNamespaceScopes`;
+  `withSourcePath`; `shadowingNamespaceScopes`, set by `withNamespaceScope` and `atModuleScope`;
   `completingDepth` and `contextTaken`, set while a completing body is rewritten.
+- In `rewriter/constantPool.ts`: `pooledConstants`, set by `collectingConstantPool`; `poolingConstants`, unset
+  by `withoutConstantPool`.
 - In `stdlib/prelude.ts`: the prelude cache, keyed by the `Stdlib` object and by `optimiserOptionsKey`, so
   `useStdlib` needs no second reset. In `rewriter/prelude.ts`: the member sets of each prelude, in a `WeakMap`
   keyed by the prelude object.

@@ -2,7 +2,9 @@
 
 The rewriter turns simplified Programs into JavaScript. `packages/compiler/DEVELOPMENT.md` places it in the
 pipeline and lists its module state. This page holds the reasoning behind `rewrite.ts`, `prelude.ts`,
-`providedMethods.ts`, `emitTarget.ts` and `names.ts`.
+`providedMethods.ts`, `emitTarget.ts` and `names.ts`. `rewrite.ts` emits each Node. Four modules hold what it
+hands off: `preludeReach.ts` the prelude's reach and order, `constantPool.ts` the pool, `loops.ts` the walks
+and Lists the optimiser marked, and `tests.ts` the tests section.
 
 ## Emit targets
 
@@ -769,8 +771,9 @@ and its output would be reported under the wrong test. `essence test` would also
 Stopping it is the language's rule that stopping a run stops everything it started.
 
 A test body that never reaches for the context binds none. `contextArgument` sets `contextTaken` when it
-hands out `$ctx`, and `testBody` reads it to decide. `testBody` restores `completingDepth` in a `finally`,
-but restores `contextTaken` only after a body that did not throw. Every reader resets `contextTaken` before
+hands out `$ctx`, and `testBody` reads it to decide. Both live in `rewrite.ts`, so `tests.ts` asks
+`rewriteCompletingBlock` for the body and whether it took the context. That restores `completingDepth` in a
+`finally`, but restores `contextTaken` only after a body that did not throw. Every reader resets `contextTaken` before
 reading it, so a value left by a throw is never read.
 
 `awaitedRegistration` makes a registration call `async` and awaits it only where the Function it registers

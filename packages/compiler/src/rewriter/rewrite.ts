@@ -16,7 +16,14 @@ import {
 import { openArgumentHoles } from "../helpers/defaults"
 import { displayProtocolName } from "../helpers/describe"
 import { typeContainsRefinement, withoutRecordNames } from "../helpers/types"
-import { forEachSimpleChild, type SimpleNode } from "../visitor/typedSimple"
+import {
+	collectingConstantPool,
+	pooledConstants,
+	constantPoolBand,
+	withoutConstantPool,
+	PooledConstant,
+	pooledReference,
+} from "./constantPool"
 import {
 	BUNDLE_TARGET,
 	type EmitTarget,
@@ -25,6 +32,14 @@ import {
 	spelledFrom,
 } from "./emitTarget"
 import { walkEstree } from "./estreeWalk"
+import {
+	inlineLoopExpression,
+	createdInteger,
+	loopDeclaration,
+	loopIdentifier,
+	loopAssignment,
+	inlineLoopStatement,
+} from "./loops"
 import {
 	PRELUDE_SPECIFIER,
 	moduleSpecifier,
@@ -35,25 +50,26 @@ import {
 	escapeName,
 	isJavaScriptIdentifierName,
 	mangleName,
-	stdlibMemberKey,
-	stdlibMemberKeys,
 } from "./names"
 import {
-	ESSENCE_METHOD_PREFIX,
 	essenceMethodIdentifier,
 	essenceMethodName,
 	essencePropertyName,
 	mergingNativeShimName,
 	nativeShimName,
 	type Prelude,
-	type PreludeFreeFunction,
 	type PreludeNamespace,
 	protocolMemberIdentifier,
 } from "./prelude"
 import {
+	reachableEssenceMethods,
+	essenceMemberBands,
+	checkEssenceMethodsAreDeclared,
+	referencedNames,
+	EssenceMember,
+} from "./preludeReach"
+import {
 	graphProvidedMethods,
-	hoistedCoverageCounter,
-	protocolEntryIdentity,
 	protocolPreludeNamespaces,
 	providedMethodDeclarations,
 	providedMethodExports,
@@ -61,6 +77,15 @@ import {
 	providedMemberIdentifiers,
 	providedMethodImports,
 } from "./providedMethods"
+import {
+	rewriteTestsSection,
+	coverageHead,
+	testEntryPointsExport,
+	TESTING_MODULE,
+	rewriteTestAssertion,
+	rewriteTestTrace,
+	rewriteCoverageCounter,
+} from "./tests"
 
 export {
 	BUNDLE_TARGET,
@@ -700,7 +725,7 @@ function withSourcePath<Value>(
 }
 
 // Emits code the compiler writes of its own accord without a mapping.
-function unmapped<Value>(emit: () => Value): Value {
+export function unmapped<Value>(emit: () => Value): Value {
 	return withSourcePath(null, emit)
 }
 
@@ -729,7 +754,7 @@ function locOf(
 // One nominal identity as the emitted Modules spell it, with the declaring
 // Module's path replaced by its spelling. See "Case tags and identities" in
 // DEVELOPMENT.md.
-function renderIdentity(text: string): string {
+export function renderIdentity(text: string): string {
 	for (let [modulePath, spelling] of emission.spellings) {
 		if (text.startsWith(`${modulePath}#`)) {
 			return `${spelling}${text.slice(modulePath.length)}`
@@ -774,7 +799,7 @@ function rewriteImplementationSection(
 
 // One Statement in, its emitted Statements out, each carrying the node's
 // Position. An intrinsic Statement and a looped Function's turn emit several.
-function rewriteStatements(
+export function rewriteStatements(
 	node: common.typedSimple.ImplementationNode,
 ): Array<estree.Statement> {
 	let statements =
@@ -787,7 +812,7 @@ function rewriteStatements(
 	return withStatementLocation(statements, node.position)
 }
 
-function withStatementLocation(
+export function withStatementLocation(
 	statements: Array<estree.Statement>,
 	position: common.Position | undefined,
 ): Array<estree.Statement> {
@@ -900,7 +925,7 @@ function rewriteNamespaceDefinitionStatement(
 //   const $es_Boolean_isNot = function (_self, other) { … }
 //
 // `builtins.spec.ts` fails a bodied Method that the runtime also exports.
-function rewriteEssenceMember(
+export function rewriteEssenceMember(
 	name: string,
 	method: common.typedSimple.Method,
 ): estree.VariableDeclaration {
@@ -924,7 +949,7 @@ function rewriteEssenceMember(
 //
 // It passes every Parameter on, so the native's contract is unchanged. The
 // callee is spelled by hand, since `namespaceMember` would answer with the shim.
-function rewriteNativeShim(
+export function rewriteNativeShim(
 	namespaceName: string,
 	shim: common.typedSimple.NativeShimNode,
 ): estree.VariableDeclaration {
@@ -989,7 +1014,7 @@ function rewriteNativeShim(
 // the value band. `static EMPTY: String = ""` becomes:
 //
 //   const $es_String_EMPTY = String.createString("")
-function rewriteEssenceProperty(
+export function rewriteEssenceProperty(
 	namespaceName: string,
 	memberName: string,
 	value: common.typedSimple.ExpressionNode,
@@ -1007,947 +1032,6 @@ function rewriteEssenceProperty(
 				init: rewriteExpression(value),
 			},
 		],
-	}
-}
-
-// The `$es_` consts a body names, which reachability follows, and the subset
-// it needs as soon as it runs. See "Prelude emission order" in DEVELOPMENT.md.
-export type EssenceMemberReferences = {
-	references: Set<string>
-	evaluatedReferences: Set<string>
-}
-
-// One member the emitted Program needs, with the kind that picks its band.
-// The kind can not be read off the declaration.
-export type EssenceMember = {
-	kind: "function" | "value"
-	declaration: estree.VariableDeclaration | estree.FunctionDeclaration
-} & EssenceMemberReferences
-
-// The bands of `essenceMemberBands` as one list, for the tests.
-export function orderEssenceMembers(
-	members: Map<string, EssenceMember>,
-): Array<estree.VariableDeclaration | estree.FunctionDeclaration> {
-	let bands = essenceMemberBands(members)
-
-	return [...bands.functions, ...bands.values]
-}
-
-// The reached members in emission order: Function-valued members in
-// discovery order, then static Properties ordered by what they read. Returned
-// apart, since the pool stands between them. See "Prelude emission order" in
-// DEVELOPMENT.md.
-export function essenceMemberBands(members: Map<string, EssenceMember>): {
-	functions: Array<estree.VariableDeclaration | estree.FunctionDeclaration>
-	values: Array<estree.VariableDeclaration | estree.FunctionDeclaration>
-} {
-	let functions: Array<
-		estree.VariableDeclaration | estree.FunctionDeclaration
-	> = []
-	let ordered: Array<
-		estree.VariableDeclaration | estree.FunctionDeclaration
-	> = []
-	let values = new Map(
-		[...members].filter(([, member]) => member.kind === "value"),
-	)
-
-	for (let member of members.values()) {
-		if (member.kind === "function") {
-			functions.push(member.declaration)
-		}
-	}
-
-	// The Properties a Function reads once called, each with the chain of
-	// Functions leading to it. Breadth first, so an error names the shortest
-	// chain.
-	let readsThroughFunctions = new Map<string, Map<string, Array<string>>>()
-
-	let readsThrough = (functionName: string): Map<string, Array<string>> => {
-		let known = readsThroughFunctions.get(functionName)
-
-		if (known !== undefined) {
-			return known
-		}
-
-		let reads = new Map<string, Array<string>>()
-		let routes = new Map<string, Array<string>>([
-			[functionName, [functionName]],
-		])
-		let pending: Array<string> = [functionName]
-
-		while (pending.length > 0) {
-			let current = pending.shift()!
-			let route = routes.get(current)!
-
-			for (let target of members.get(current)?.evaluatedReferences ??
-				[]) {
-				if (values.has(target)) {
-					if (!reads.has(target)) {
-						reads.set(target, route)
-					}
-				} else if (
-					members.get(target)?.kind === "function" &&
-					!routes.has(target)
-				) {
-					routes.set(target, [...route, target])
-					pending.push(target)
-				}
-			}
-		}
-
-		readsThroughFunctions.set(functionName, reads)
-
-		return reads
-	}
-
-	// The Properties a Property's value reads before its const is bound, each
-	// with the Functions it was reached through. A reference only handed on is
-	// not a read.
-	let readsOf = (
-		member: EssenceMember,
-	): Array<{ target: string; through: Array<string> }> => {
-		let reads: Array<{ target: string; through: Array<string> }> = []
-
-		for (let reference of member.evaluatedReferences) {
-			if (values.has(reference)) {
-				reads.push({ target: reference, through: [] })
-			} else if (members.get(reference)?.kind === "function") {
-				for (let [target, through] of readsThrough(reference)) {
-					reads.push({ target, through })
-				}
-			}
-		}
-
-		return reads
-	}
-
-	let finished = new Set<string>()
-	let path: Array<string> = []
-	let onPath = new Set<string>()
-
-	let walk = (name: string, through: Array<string>): void => {
-		let member = values.get(name)!
-		let depth = path.length
-
-		path.push(...through, name)
-		onPath.add(name)
-
-		for (let read of readsOf(member)) {
-			if (onPath.has(read.target)) {
-				let cycle = [
-					...path.slice(path.indexOf(read.target)),
-					...read.through,
-					read.target,
-				]
-
-				throw new Error(
-					`The standard library's static Properties read each other in a cycle, so no order of their consts can initialise them all — one of them is read before it exists:\n\n  ${cycle.join(
-						" -> ",
-					)}`,
-				)
-			}
-
-			if (!finished.has(read.target)) {
-				walk(read.target, read.through)
-			}
-		}
-
-		path.length = depth
-		onPath.delete(name)
-		finished.add(name)
-		ordered.push(member.declaration)
-	}
-
-	for (let name of values.keys()) {
-		if (!finished.has(name)) {
-			walk(name, [])
-		}
-	}
-
-	return { functions, values: ordered }
-}
-
-// #region The constant pool
-
-// One constant the emitted module builds once. `marker` is a placeholder
-// until `constantPoolBand` names the survivors. See "The constant pool" in
-// DEVELOPMENT.md.
-type PooledConstant = { marker: string; value: estree.Expression }
-
-// Module state, because a pooled reference is emitted deep inside expression
-// rewriting.
-let pooledConstants = new Map<string, PooledConstant>()
-
-// Unset while a graph's provided Method is emitted, which may run before its
-// Module does. See "Provided Methods in a graph" in DEVELOPMENT.md.
-let poolingConstants = true
-
-function withoutConstantPool(
-	method: common.typedSimple.Method,
-): estree.FunctionExpression {
-	let outer = poolingConstants
-
-	poolingConstants = false
-
-	try {
-		return rewriteFunctionExpression(method.method.value)
-	} finally {
-		poolingConstants = outer
-	}
-}
-
-// One pool per emitted module, since a name declared in one module is not in
-// scope in another.
-function collectingConstantPool<Value>(emit: () => Value): {
-	value: Value
-	pool: Map<string, PooledConstant>
-} {
-	let previous = pooledConstants
-
-	pooledConstants = new Map()
-
-	try {
-		return { value: emit(), pool: pooledConstants }
-	} finally {
-		pooledConstants = previous
-	}
-}
-
-// No Essence identifier contains `_`, so neither prefix collides with a
-// user's name, and `at` keeps a marker apart from a finished name.
-const POOL_MARKER_PREFIX = "$pool_at_"
-const POOL_NAME_PREFIX = "$pool_"
-
-function pooledReference(
-	node: common.typedSimple.PooledReferenceNode,
-): estree.Expression {
-	if (!poolingConstants) {
-		return rewriteExpression(node.value)
-	}
-
-	let known = pooledConstants.get(node.key)
-
-	if (known === undefined) {
-		// Rewritten at module scope, before recording and unmapped. See
-		// "The constant pool" in DEVELOPMENT.md.
-		let value = unmapped(() =>
-			atModuleScope(() => rewriteExpression(node.value)),
-		)
-
-		known = {
-			marker: `${POOL_MARKER_PREFIX}${pooledConstants.size}`,
-			value,
-		}
-
-		pooledConstants.set(node.key, known)
-	}
-
-	return { type: "Identifier", name: known.marker }
-}
-
-function atModuleScope<Value>(emit: () => Value): Value {
-	let previous = shadowingNamespaceScopes
-
-	shadowingNamespaceScopes = [new Set()]
-
-	try {
-		return emit()
-	} finally {
-		shadowingNamespaceScopes = previous
-	}
-}
-
-// The band, in recording order, of the constants whose markers survive in
-// `roots`, and what those read. Renames every marker in place.
-function constantPoolBand(
-	pool: Map<string, PooledConstant>,
-	roots: unknown,
-	// The module's own Statements, into which `deferredPoolPositions`'
-	// constants are spliced in place, so `roots` still reaches them. Null for
-	// the prelude Module.
-	body: Array<estree.ModuleDeclaration | estree.Statement> | null = null,
-): Array<estree.VariableDeclaration> {
-	if (pool.size === 0) {
-		return []
-	}
-
-	let constants = [...pool.values()]
-	let byMarker = new Map(
-		constants.map((constant) => [constant.marker, constant]),
-	)
-	let used = new Set<string>()
-	let pending = [...referencedNames(roots)].filter((name) =>
-		byMarker.has(name),
-	)
-
-	while (pending.length > 0) {
-		let marker = pending.pop()!
-
-		if (used.has(marker)) {
-			continue
-		}
-
-		used.add(marker)
-
-		for (let name of referencedNames(byMarker.get(marker)!.value)) {
-			if (byMarker.has(name)) {
-				pending.push(name)
-			}
-		}
-	}
-
-	let names = new Map<string, string>()
-	let band: Array<estree.VariableDeclaration> = []
-	let deferred = deferredPoolPositions(constants, used, body)
-	let deferredBands = new Map<number, Array<estree.VariableDeclaration>>()
-
-	for (let constant of constants) {
-		if (!used.has(constant.marker)) {
-			continue
-		}
-
-		let name = `${POOL_NAME_PREFIX}${names.size}`
-
-		names.set(constant.marker, name)
-
-		let declaration: estree.VariableDeclaration = {
-			type: "VariableDeclaration",
-			kind: "const",
-			declarations: [
-				{
-					type: "VariableDeclarator",
-					id: { type: "Identifier", name },
-					init: constant.value,
-				},
-			],
-		}
-
-		let after = deferred.get(constant.marker)
-
-		if (after === undefined) {
-			band.push(declaration)
-
-			continue
-		}
-
-		let standing = deferredBands.get(after)
-
-		if (standing === undefined) {
-			standing = []
-			deferredBands.set(after, standing)
-		}
-
-		standing.push(declaration)
-	}
-
-	// Back to front, so each index still names its Statement when spliced.
-	if (body !== null) {
-		for (let index of [...deferredBands.keys()].sort((a, b) => b - a)) {
-			body.splice(index + 1, 0, ...deferredBands.get(index)!)
-		}
-	}
-
-	renamePooledReferences(roots, names)
-	renamePooledReferences(band, names)
-
-	return band
-}
-
-// The constants that read a top-level declaration of the module, each with
-// the index of the Statement it must follow. See "The constant pool" in
-// DEVELOPMENT.md.
-function deferredPoolPositions(
-	constants: Array<PooledConstant>,
-	used: ReadonlySet<string>,
-	body: Array<estree.ModuleDeclaration | estree.Statement> | null,
-): Map<string, number> {
-	let deferred = new Map<string, number>()
-
-	if (body === null) {
-		return deferred
-	}
-
-	let declaredAt = topLevelDeclarationIndices(body)
-
-	if (declaredAt.size === 0) {
-		return deferred
-	}
-
-	for (let constant of constants) {
-		if (!used.has(constant.marker)) {
-			continue
-		}
-
-		let below: number | null = null
-
-		for (let name of referencedNames(constant.value)) {
-			let index = declaredAt.get(name) ?? deferred.get(name) ?? null
-
-			if (index !== null && (below === null || index > below)) {
-				below = index
-			}
-		}
-
-		if (below !== null) {
-			deferred.set(constant.marker, below)
-		}
-	}
-
-	return deferred
-}
-
-// The names each top-level Statement of the emitted module binds, by index,
-// read off the emitted JavaScript.
-function topLevelDeclarationIndices(
-	body: Array<estree.ModuleDeclaration | estree.Statement>,
-): Map<string, number> {
-	let declaredAt = new Map<string, number>()
-
-	for (let [index, statement] of body.entries()) {
-		if (statement.type === "VariableDeclaration") {
-			for (let declarator of statement.declarations) {
-				if (declarator.id.type === "Identifier") {
-					declaredAt.set(declarator.id.name, index)
-				}
-			}
-		} else if (
-			(statement.type === "FunctionDeclaration" ||
-				statement.type === "ClassDeclaration") &&
-			statement.id !== null
-		) {
-			declaredAt.set(statement.id.name, index)
-		}
-	}
-
-	return declaredAt
-}
-
-// Replaces the markers with the band's names, in place. Only a pool reference
-// can match a marker, so every Identifier is checked.
-function renamePooledReferences(
-	root: unknown,
-	names: ReadonlyMap<string, string>,
-): void {
-	walkEstree(root, (node) => {
-		if (node["type"] !== "Identifier") {
-			return
-		}
-
-		let name = names.get(node["name"] as string)
-
-		if (name !== undefined) {
-			node["name"] = name
-		}
-
-		return "skip"
-	})
-}
-
-// #endregion
-
-export type PreludeReach = "reached" | "whole"
-
-// The prelude consts the emitted code needs, found by a fixed point over the
-// candidates' own references. See "Prelude reachability" in DEVELOPMENT.md.
-export function reachableEssenceMethods(
-	prelude: Array<PreludeNamespace>,
-	implementation: Array<estree.ModuleDeclaration | estree.Statement>,
-	freeFunctions: Array<PreludeFreeFunction> = [],
-	// The pooled constants collected so far, whose values hold `$es_`
-	// references the module's body no longer does.
-	poolRoots: unknown = null,
-	// `whole` keeps every candidate, for a host's build. See "Emit targets"
-	// in DEVELOPMENT.md.
-	reach: PreludeReach = "reached",
-): Map<string, EssenceMember> {
-	let reachable = new Map<string, EssenceMember>()
-
-	if (prelude.length === 0 && freeFunctions.length === 0) {
-		return reachable
-	}
-
-	// Protocols and Namespaces are separate tables, so a Protocol spelled
-	// like a Namespace can not draw the other's edge.
-	let protocols = prelude.filter((entry) => entry.protocol === true)
-	let namespaces = prelude.filter((entry) => entry.protocol !== true)
-	let provided = providedMemberIdentifiers(protocols)
-
-	// The bodied Methods, the only Methods an edge can reach.
-	let implemented = stdlibMemberKeys(namespaces, (namespace) =>
-		Object.keys(namespace.node.methods),
-	)
-
-	// The bodied free Functions, by the mangled name a call site resolves to.
-	let implementedFreeFunctions = new Set(
-		freeFunctions.map((freeFunction) => freeFunction.name),
-	)
-
-	// The natives with a shim, reached by a call that leaves an Argument out.
-	let shimmed = stdlibMemberKeys(namespaces, (namespace) =>
-		namespace.node.nativeShims.map((shim) => shim.memberName),
-	)
-
-	// The shims that merge a Record default, which every call reaches.
-	let mergingShimmed = stdlibMemberKeys(namespaces, (namespace) =>
-		namespace.node.nativeShims
-			.filter((shim) => shim.prologue.length > 0)
-			.map((shim) => shim.memberName),
-	)
-
-	// The static Properties with a value. A Property read looks like a static
-	// Method reference, so which table answers tells them apart.
-	let implementedProperties = stdlibMemberKeys(namespaces, (namespace) =>
-		Object.keys(namespace.node.properties),
-	)
-
-	let preludeTables: PreludeTables = {
-		implemented,
-		implementedFreeFunctions,
-		implementedProperties,
-		shimmed,
-		provided,
-		mergingShims: mergingShimmed,
-	}
-
-	// Each candidate's edges come from its typed body, not its emitted const.
-	// See "Prelude reachability" in DEVELOPMENT.md.
-	let methodCandidates: Array<[string, EssenceMember]> = namespaces.flatMap(
-		(namespace) =>
-			Object.entries(namespace.node.methods).map(
-				([memberName, method]): [string, EssenceMember] => [
-					essenceMethodIdentifier(namespace.name, memberName),
-					{
-						kind: "function",
-						declaration: rewriteEssenceMember(
-							essenceMethodIdentifier(namespace.name, memberName),
-							method,
-						),
-						...essenceMethodReferences(
-							method.method.value,
-							preludeTables,
-						),
-					},
-				],
-			),
-	)
-
-	// A static Property with a value belongs in the value band.
-	let propertyCandidates: Array<[string, EssenceMember]> = namespaces.flatMap(
-		(namespace) =>
-			Object.entries(namespace.node.properties).map(
-				([memberName, value]): [string, EssenceMember] => [
-					essenceMethodIdentifier(namespace.name, memberName),
-					{
-						kind: "value",
-						declaration: rewriteEssenceProperty(
-							namespace.name,
-							memberName,
-							value,
-						),
-						...essenceMethodReferences(value, preludeTables),
-					},
-				],
-			),
-	)
-
-	// A bodied free Function shares the fixed point, since edges cross
-	// between kinds.
-	let freeFunctionCandidates: Array<[string, EssenceMember]> =
-		freeFunctions.map((freeFunction): [string, EssenceMember] => [
-			freeFunction.name,
-			{
-				kind: "function",
-				declaration: rewriteFunctionStatement(freeFunction.node),
-				...essenceMethodReferences(
-					freeFunction.node.value,
-					preludeTables,
-				),
-			},
-		])
-
-	// A native shim, whose edges are whatever its defaults reach.
-	let shimCandidates: Array<[string, EssenceMember]> = namespaces.flatMap(
-		(namespace) =>
-			namespace.node.nativeShims.map((shim): [string, EssenceMember] => [
-				essenceMethodIdentifier(namespace.name, shim.memberName),
-				{
-					kind: "function",
-					declaration: rewriteNativeShim(namespace.name, shim),
-					...essenceMethodReferences(
-						// A Record default stands in the prologue instead.
-						[...shim.parameters, ...shim.prologue],
-						preludeTables,
-					),
-				},
-			]),
-	)
-
-	// A Protocol's provided Methods, under their names from `provided`.
-	let protocolCandidates: Array<[string, EssenceMember]> = protocols.flatMap(
-		(protocol) =>
-			Object.entries(protocol.node.methods).map(
-				([memberName, method]): [string, EssenceMember] => [
-					provided
-						.get(protocolEntryIdentity(protocol))!
-						.get(memberName)!,
-					{
-						kind: "function",
-						declaration: rewriteEssenceMember(
-							provided
-								.get(protocolEntryIdentity(protocol))!
-								.get(memberName)!,
-							method,
-						),
-						...essenceMethodReferences(
-							method.method.value,
-							preludeTables,
-						),
-					},
-				],
-			),
-	)
-
-	let candidates = new Map<string, EssenceMember>([
-		...methodCandidates,
-		...protocolCandidates,
-		...propertyCandidates,
-		...freeFunctionCandidates,
-		...shimCandidates,
-	])
-
-	let pending: Array<string> = []
-
-	let include = (names: Set<string>): void => {
-		for (let name of names) {
-			let candidate = candidates.get(name)
-
-			if (candidate === undefined || reachable.has(name)) {
-				continue
-			}
-
-			reachable.set(name, candidate)
-			pending.push(name)
-		}
-	}
-
-	// Seeded from the names the emitted code holds, or under `whole` with
-	// every candidate, in candidate order.
-	include(
-		reach === "whole"
-			? new Set(candidates.keys())
-			: referencedNames([implementation, poolRoots]),
-	)
-
-	while (pending.length > 0) {
-		include(candidates.get(pending.pop()!)!.references)
-	}
-
-	return reachable
-}
-
-// What the prelude holds, keyed by `stdlibMemberKey` except where a table says
-// otherwise. Each table answers one kind of edge.
-export type PreludeTables = {
-	// The bodied Methods.
-	implemented: Set<string>
-	// The bodied free Functions, by the mangled name a call resolves to.
-	implementedFreeFunctions?: Set<string>
-	// The static Properties with a value.
-	implementedProperties?: Set<string>
-	// The natives with a shim, asked only where a call left an Argument out.
-	shimmed?: Set<string>
-	// The consts of Protocols' provided Methods, asked only where
-	// `providedBy` says a Protocol answered.
-	provided?: ProvidedMemberIdentifiers
-	// The natives whose shim merges a Record default, asked where a call
-	// left nothing out.
-	mergingShims?: Set<string>
-}
-
-// The prelude consts a typed body names, and which of them it evaluates.
-// INVARIANT: it recognises every shape `namespaceMember` emits as a `$es_`
-// Identifier. See "Prelude reachability" in DEVELOPMENT.md.
-export function essenceMethodReferences(
-	root: SimpleNode | ReadonlyArray<SimpleNode>,
-	{
-		implemented,
-		implementedFreeFunctions = new Set(),
-		implementedProperties = new Set(),
-		shimmed = new Set(),
-		provided = new Map(),
-		mergingShims = new Set(),
-	}: PreludeTables,
-): EssenceMemberReferences {
-	let references = new Set<string>()
-	let evaluatedReferences = new Set<string>()
-
-	// A name only reaches its const when it is evaluated: called, or read as a
-	// Property's value. A Function handed on is an edge that has not run yet.
-	let reach = (name: string, evaluated: "evaluated" | "named"): void => {
-		references.add(name)
-
-		if (evaluated === "evaluated") {
-			evaluatedReferences.add(name)
-		}
-	}
-
-	let considerProvided = (protocolName: string, memberName: string): void => {
-		let name = provided.get(protocolName)?.get(memberName)
-
-		if (name !== undefined) {
-			reach(name, "evaluated")
-		}
-	}
-
-	let consider = (
-		namespaceName: string,
-		memberName: string,
-		members: Set<string>,
-		evaluated: "evaluated" | "named",
-	): void => {
-		if (members.has(stdlibMemberKey(namespaceName, memberName))) {
-			reach(essenceMethodIdentifier(namespaceName, memberName), evaluated)
-		}
-	}
-
-	// One branch of a Union dispatch, as `UnionMethodInvocation` and the
-	// optimiser's `dispatch-chain` both hold them.
-	let considerDispatch = (dispatch: {
-		namespaceName: string
-		methodName: string
-		omittedParameterIndices: Array<number>
-		providedBy?: string
-	}): void => {
-		if (dispatch.providedBy !== undefined) {
-			considerProvided(dispatch.providedBy, dispatch.methodName)
-		} else {
-			consider(
-				dispatch.namespaceName,
-				dispatch.methodName,
-				implemented,
-				"evaluated",
-			)
-		}
-
-		consider(
-			dispatch.namespaceName,
-			dispatch.methodName,
-			dispatch.omittedParameterIndices.length > 0
-				? shimmed
-				: mergingShims,
-			"evaluated",
-		)
-	}
-
-	// `stored` is "stored" where a Function reference is only handed on, and
-	// "called" under any call, which may run it at once. See "Prelude
-	// reachability" in DEVELOPMENT.md.
-	let visit = (node: SimpleNode, stored: "stored" | "called"): void => {
-		let isUpdatingDictionary =
-			node.nodeType === "Combination" && isDictionaryUpdate(node.lhs.type)
-
-		if (
-			node.nodeType === "MethodInvocation" ||
-			node.nodeType === "UnionMethodInvocation" ||
-			node.nodeType === "FunctionInvocation" ||
-			isUpdatingDictionary ||
-			(node.nodeType === "Intrinsic" && node.kind === "dispatch-chain") ||
-			// An inlined loop runs its bodies, as the call it replaced did.
-			(node.nodeType === "Intrinsic" && node.kind === "inline-loop")
-		) {
-			stored = "called"
-		}
-
-		// A Function only named where it is stored is not evaluated there.
-		let read: "evaluated" | "named" =
-			stored === "stored" ? "named" : "evaluated"
-
-		if (node.nodeType === "MethodInvocation") {
-			let namespaceName = node.base.name
-			let memberName = node.member.name
-
-			// The node, not the name, picks the table, as in `namespaceMember`.
-			if (node.providedBy !== undefined) {
-				considerProvided(node.providedBy, memberName)
-			} else {
-				consider(namespaceName, memberName, implemented, "evaluated")
-			}
-
-			consider(
-				namespaceName,
-				memberName,
-				node.omitsArguments === true ? shimmed : mergingShims,
-				"evaluated",
-			)
-		} else if (node.nodeType === "UnionMethodInvocation") {
-			for (let dispatch of node.cases) {
-				considerDispatch(dispatch)
-			}
-		} else if (node.nodeType === "Intrinsic") {
-			// The optimiser's intrinsics draw the edges of the nodes they
-			// replaced: `dispatch-chain` a Union dispatch's cases, `direct-method`
-			// a devirtualised witness's Method, which its site calls.
-			if (node.kind === "dispatch-chain") {
-				for (let dispatch of node.cases) {
-					considerDispatch(dispatch)
-				}
-			} else if (node.kind === "direct-method") {
-				consider(
-					node.namespaceName,
-					node.memberName,
-					implemented,
-					"evaluated",
-				)
-				consider(
-					node.namespaceName,
-					node.memberName,
-					mergingShims,
-					"evaluated",
-				)
-			}
-		} else if (node.nodeType === "Lookup") {
-			// A Namespace member only where the base's Type is a Namespace, or
-			// the Lookup names one. A local named like a Namespace is a Record.
-			let namespaceName =
-				node.namespaceName ??
-				(node.base.nodeType === "Identifier" &&
-				node.base.type?.type === "Namespace"
-					? node.base.name
-					: undefined)
-			let memberName = node.member.name
-
-			if (namespaceName !== undefined) {
-				// A provided member is the Protocol's const.
-				if (node.providedBy !== undefined) {
-					considerProvided(node.providedBy, memberName)
-				} else {
-					// A static Method is evaluated where called; a Property
-					// wherever it is named.
-					consider(namespaceName, memberName, implemented, read)
-					consider(
-						namespaceName,
-						memberName,
-						implementedProperties,
-						"evaluated",
-					)
-					// A bare reference to a merging native is its shim too.
-					consider(namespaceName, memberName, mergingShims, read)
-				}
-			}
-		} else if (node.nodeType === "Combination" && isUpdatingDictionary) {
-			let memberName =
-				node.rhs.nodeType === "DictionaryValue"
-					? dictionarySetName
-					: dictionaryMergeName
-
-			consider("Dictionary", memberName, implemented, "evaluated")
-			consider("Dictionary", memberName, mergingShims, "evaluated")
-		} else if (node.nodeType === "ConformanceValue") {
-			// A witness is called at full arity, so a merging shim counts.
-			for (let namespaceMethodName of Object.values(node.methodMap)) {
-				consider(
-					node.namespaceName,
-					namespaceMethodName,
-					implemented,
-					read,
-				)
-				consider(
-					node.namespaceName,
-					namespaceMethodName,
-					mergingShims,
-					read,
-				)
-			}
-
-			// A provided Method is the shared const of the Protocol that wrote
-			// it.
-			for (let [memberName, protocolName] of Object.entries(
-				node.providedMethods ?? {},
-			)) {
-				considerProvided(protocolName, memberName)
-			}
-		} else if (node.nodeType === "FunctionInvocation") {
-			// A bare free-Function call, already mangled, names its const by
-			// that name when the Function is bodied.
-			let callee = node.name
-
-			if (
-				callee.nodeType === "Identifier" &&
-				implementedFreeFunctions.has(callee.name)
-			) {
-				reach(callee.name, "evaluated")
-			}
-
-			// Only the call knows whether it left an Argument out, which sends
-			// it to the shim.
-			if (
-				node.omitsArguments === true &&
-				callee.nodeType === "Lookup" &&
-				callee.base.nodeType === "Identifier"
-			) {
-				consider(
-					callee.base.name,
-					callee.member.name,
-					shimmed,
-					"evaluated",
-				)
-			}
-		}
-
-		forEachSimpleChild(node, (child) => visit(child, stored))
-	}
-
-	for (let node of Array.isArray(root) ? root : [root]) {
-		visit(node as SimpleNode, "stored")
-	}
-
-	return { references, evaluatedReferences }
-}
-
-// Every Identifier in the tree, bindings included, but no non-computed member
-// or key: `{ isNot: Boolean.isNot }` names only `Boolean`. Over-collecting is
-// the safe direction.
-function referencedNames(root: unknown): Set<string> {
-	let names = new Set<string>()
-
-	walkEstree(root, (node, container, key) => {
-		if (
-			container !== null &&
-			!Array.isArray(container) &&
-			container["computed"] === false &&
-			(key === "property" || key === "key")
-		) {
-			return "skip"
-		}
-
-		if (node["type"] === "Identifier" && typeof node["name"] === "string") {
-			names.add(node["name"])
-
-			return "skip"
-		}
-
-		return undefined
-	})
-
-	return names
-}
-
-// Throws when the finished tree names a `$es_` const that was not emitted.
-// It reads the emitted JavaScript, while reachability reads typed bodies, so a
-// shape `essenceMethodReferences` misses fails the compile instead of the run.
-// It answers only for `$es_` names. A bodied free Function's const carries its
-// bare name, which a user's Function may share, so a missed free-Function
-// edge is not caught here.
-export function checkEssenceMethodsAreDeclared(
-	program: estree.Program,
-	declared: ReadonlySet<string>,
-): void {
-	for (let name of referencedNames(program.body)) {
-		if (name.startsWith(ESSENCE_METHOD_PREFIX) && !declared.has(name)) {
-			throw new Error(
-				`The emitted Program names '${name}', but no const was emitted for it. This is a bug in the Compiler.`,
-			)
-		}
 	}
 }
 
@@ -2011,7 +1095,7 @@ function rewriteReturnStatement(
 	}
 }
 
-function rewriteFunctionStatement(
+export function rewriteFunctionStatement(
 	node: common.typedSimple.FunctionStatementNode,
 ): estree.FunctionDeclaration {
 	return {
@@ -2063,7 +1147,7 @@ const discardedValueName = "$discarded_value"
 // Expression position, called at once. When its body awaits, the wrapper is
 // made `async` and its call awaited. See "Awaiting through wrappers" in
 // DEVELOPMENT.md.
-function calledWrapper(
+export function calledWrapper(
 	callee: estree.FunctionExpression | estree.ArrowFunctionExpression,
 	args: Array<estree.Expression>,
 ): estree.Expression {
@@ -2085,7 +1169,7 @@ function calledWrapper(
 
 // Whether an `await` stands in this emitted JavaScript outside any Function
 // of its own. It walks every field, so new node shapes need no listing.
-function holdsAwait(root: unknown): boolean {
+export function holdsAwait(root: unknown): boolean {
 	return walkEstree(root, (node) => {
 		if (node["type"] === "AwaitExpression") {
 			return "stop"
@@ -2115,7 +1199,7 @@ function rewriteExpressionStatement(
 
 // #region Expressions
 
-function rewriteExpression(
+export function rewriteExpression(
 	node:
 		| common.typedSimple.ExpressionNode
 		| common.typedSimple.VariableAssignmentStatementNode,
@@ -2508,13 +1592,13 @@ function noDispatchCaseMatched(): estree.CallExpression {
 }
 
 // The runtime field a scalar wrapper holds its JavaScript value in.
-function valueRead(object: estree.Expression): estree.MemberExpression {
+export function valueRead(object: estree.Expression): estree.MemberExpression {
 	return memberRead(object, "value")
 }
 
 // `Number.MAX_SAFE_INTEGER` as a literal, because emitted code imports the
 // language's `Number` Namespace over the global.
-const SAFE_INTEGER = 9007199254740991
+export const SAFE_INTEGER = 9007199254740991
 
 // Integers compare with `===`, which the canonical invariant makes exact.
 // Strings go through the normalising runtime helper. See "Hybrid Integers" in
@@ -2622,7 +1706,7 @@ function boxedInteger(value: estree.Expression): estree.ObjectExpression {
 // DEVELOPMENT.md.
 const exitBoxes = new WeakMap<estree.Expression, estree.Expression>()
 
-function exitBox(value: estree.Expression): estree.Expression {
+export function exitBox(value: estree.Expression): estree.Expression {
 	let box = createdInteger(value)
 
 	exitBoxes.set(box, value)
@@ -2632,7 +1716,7 @@ function exitBox(value: estree.Expression): estree.Expression {
 
 // One Integer-valued Expression read for the value it holds, through both
 // arms of a guarded arithmetic. See "Hybrid Integers" in DEVELOPMENT.md.
-function unboxedInteger(value: estree.Expression): estree.Expression {
+export function unboxedInteger(value: estree.Expression): estree.Expression {
 	let held = exitBoxes.get(value)
 
 	if (held !== undefined) {
@@ -2691,7 +1775,7 @@ function heldAsNumber(value: estree.Expression): estree.Expression {
 	return typeIs(value, "===")
 }
 
-function heldAsBigInt(value: estree.Expression): estree.Expression {
+export function heldAsBigInt(value: estree.Expression): estree.Expression {
 	return typeIs(value, "!==")
 }
 
@@ -2733,7 +1817,7 @@ function withinSafeRange(
 
 // A number as a literal. The emitter refuses a negative literal, so a
 // negative value is written as a negation.
-function numberLiteral(value: number): estree.Expression {
+export function numberLiteral(value: number): estree.Expression {
 	return value < 0
 		? {
 				type: "UnaryExpression",
@@ -2793,7 +1877,7 @@ function typeKeyProperty(tag: string): estree.Property {
 // The Type key read off a value. `optional` reads `?.[…]`, for a member an
 // open Record Matcher names that may be missing; ESTree wraps it in a
 // `ChainExpression`.
-function typeKeyRead(
+export function typeKeyRead(
 	object: estree.Expression,
 	optional = false,
 ): estree.Expression {
@@ -3545,7 +2629,7 @@ function rewriteCombination(
 
 // Whether a Combination with a base of this Type is a Dictionary update.
 // `essenceMethodReferences` asks it too, so its edges follow these calls.
-function isDictionaryUpdate(lhsType: common.Type | undefined): boolean {
+export function isDictionaryUpdate(lhsType: common.Type | undefined): boolean {
 	let baseType = lhsType?.type === "Refinement" ? lhsType.base : lhsType
 
 	return baseType?.type === "Dictionary"
@@ -3553,8 +2637,8 @@ function isDictionaryUpdate(lhsType: common.Type | undefined): boolean {
 
 // The Dictionary Methods an update is emitted as calls of. `merge`'s first
 // entry is the one taking only `with`.
-const dictionaryMergeName = "merge__overload$1"
-const dictionarySetName = "set"
+export const dictionaryMergeName = "merge__overload$1"
+export const dictionarySetName = "set"
 
 // A Dictionary update as calls: `set` over `set` for written entries, or
 // `merge`. See "Record and Dictionary updates" in DEVELOPMENT.md.
@@ -3795,7 +2879,7 @@ function rewriteInterpolatedStringValue(
 
 // The leading decimal digits, or `0`. The Lexer refuses any other number
 // form, but `BigInt` would read `"0xFF"` as 255 and throw on `"FF"`.
-function decimalDigits(value: string): string {
+export function decimalDigits(value: string): string {
 	let digits = /^-?[0-9]+/.exec(value)?.[0]
 
 	return digits === undefined ? "0" : digits
@@ -4028,7 +3112,7 @@ function rewriteLookup(node: common.typedSimple.LookupNode): estree.Expression {
 // The builtin Namespaces, whose names are the module's `import * as <Name>`.
 const runtimeNamespaceNameSet = new Set(runtimeNamespaceNames)
 
-function rewriteIdentifier(
+export function rewriteIdentifier(
 	node: common.typedSimple.IdentifierNode,
 ): estree.Identifier {
 	return {
@@ -4058,13 +3142,27 @@ let shadowingNamespaceScopes: Array<Set<string>> = [new Set()]
 
 // Popped in `finally`, so a throw can not leave the stack deeper for the
 // next Program.
-function withNamespaceScope<Value>(rewriteScope: () => Value): Value {
+export function withNamespaceScope<Value>(rewriteScope: () => Value): Value {
 	shadowingNamespaceScopes.push(new Set())
 
 	try {
 		return rewriteScope()
 	} finally {
 		shadowingNamespaceScopes.pop()
+	}
+}
+
+// A pooled value is declared at module scope, where no user Namespace has
+// taken a name yet.
+export function atModuleScope<Value>(emit: () => Value): Value {
+	let previous = shadowingNamespaceScopes
+
+	shadowingNamespaceScopes = [new Set()]
+
+	try {
+		return emit()
+	} finally {
+		shadowingNamespaceScopes = previous
 	}
 }
 
@@ -4092,7 +3190,7 @@ function isShadowingUserNamespace(namespaceName: string): boolean {
 
 // A name in key or property position. A reserved word stays as it is, and a
 // name JavaScript can not spell, such as `ok?`, becomes a string Literal.
-function memberKey(name: string): estree.Identifier | estree.Literal {
+export function memberKey(name: string): estree.Identifier | estree.Literal {
 	return isJavaScriptIdentifierName(name)
 		? { type: "Identifier", name }
 		: { type: "Literal", value: name }
@@ -4116,7 +3214,7 @@ function shallowestFirst(spines: Array<string>): Array<string> {
 }
 
 // One member read, bracketed where the key had to become a Literal.
-function memberRead(
+export function memberRead(
 	object: estree.Expression,
 	name: string,
 ): estree.MemberExpression {
@@ -4187,7 +3285,7 @@ function callAnyIs(
 }
 
 // One Handler's test. See "Handler tests" in DEVELOPMENT.md.
-function handlerTest(
+export function handlerTest(
 	handler: common.typedSimple.MatchHandler,
 	value: estree.Identifier,
 	tagName: string | null,
@@ -4268,7 +3366,7 @@ function noCaseMatched(value: estree.Identifier): estree.ExpressionStatement {
 
 // The matched value's name, which `@` lowers to in a Handler. A fresh node
 // each time, since a Position may be written onto one.
-function selfIdentifier(): estree.Identifier {
+export function selfIdentifier(): estree.Identifier {
 	return { type: "Identifier", name: "_self" }
 }
 
@@ -4552,13 +3650,13 @@ function resultStatement(
 }
 
 // Where an answer goes: a Statement position's result, or a compiler name.
-type PlacedTarget =
+export type PlacedTarget =
 	| common.typedSimple.StatementResult
 	| { kind: "temporary"; name: string }
 
 // A target may also be a writer, for an inlined loop's callback whose answer
 // decides whether the walk goes on.
-type RedirectTarget =
+export type RedirectTarget =
 	| PlacedTarget
 	| {
 			kind: "answer"
@@ -4570,14 +3668,14 @@ type RedirectTarget =
 
 // One answer: the node it was written as, so `#Done(…)` is recognised where
 // it is built, and its JavaScript. `node` is null for a nested loop's answer.
-type LoopAnswer = {
+export type LoopAnswer = {
 	node: common.typedSimple.ExpressionNode | null
 	value: () => estree.Expression
 }
 
 // One answer written to its target, then a `break` unless it is in tail
 // position.
-function answerStatements(
+export function answerStatements(
 	result: RedirectTarget,
 	answer: LoopAnswer,
 	redirect: ReturnRedirect | null,
@@ -4592,7 +3690,7 @@ function answerStatements(
 // Where a body's Returns are written instead of a JavaScript Return. It
 // travels down nested lowered Statements with the outermost label. See
 // "Redirected Returns" in DEVELOPMENT.md.
-type ReturnRedirect = {
+export type ReturnRedirect = {
 	result: RedirectTarget
 	label: string
 	// True where nothing follows the answer, so no `break` is needed.
@@ -4617,7 +3715,7 @@ function intrinsicStatementBody(
 
 // Where a lowered Statement's answer goes: the held name, else the outer
 // redirect's target, else its own result.
-function placedResult(
+export function placedResult(
 	node: common.typedSimple.IntrinsicStatementNode,
 	redirect: ReturnRedirect | null,
 	held: PlacedTarget | null,
@@ -4771,7 +3869,9 @@ function boundChain(
 	}
 }
 
-function breakOut(redirect: ReturnRedirect | null): Array<estree.Statement> {
+export function breakOut(
+	redirect: ReturnRedirect | null,
+): Array<estree.Statement> {
 	if (redirect === null || redirect.isTail) {
 		return []
 	}
@@ -4789,7 +3889,7 @@ function breakOut(redirect: ReturnRedirect | null): Array<estree.Statement> {
 // A body with each of its own Returns written to the redirect's target. A
 // nested Function's Returns are its own. See "Redirected Returns" in
 // DEVELOPMENT.md.
-function redirectedStatements(
+export function redirectedStatements(
 	nodes: Array<common.typedSimple.ImplementationNode>,
 	redirect: ReturnRedirect,
 ): Array<estree.Statement> {
@@ -4882,1424 +3982,9 @@ function redirectedConditional(
 
 // #endregion
 
-// #region Inlined loops
-
-// A walk written out: the Statements that run it, and the Expression that
-// reads what it settled on.
-type InlinedWalk = {
-	statements: Array<estree.Statement>
-	answer: estree.Expression
-}
-
-// A walk in an Expression position, as one arrow called at once.
-function inlineLoopExpression(
-	node: common.typedSimple.InlineLoopNode,
-): estree.Expression {
-	let walk = inlinedLoop(node)
-
-	return calledWrapper(
-		{
-			type: "ArrowFunctionExpression",
-			expression: false,
-			params: [],
-			body: loopBlock([
-				...walk.statements,
-				{ type: "ReturnStatement", argument: walk.answer },
-			]),
-		},
-		[],
-	)
-}
-
-// A walk in a Statement position, in a block, its answer written where the
-// position says.
-function inlineLoopStatement(
-	node: common.typedSimple.InlineLoopStatementNode,
-	redirect: ReturnRedirect | null,
-	held: PlacedTarget | null,
-): estree.Statement {
-	let result = placedResult(node, redirect, held)
-	let walk = inlinedLoop(node)
-
-	return loopBlock([
-		...walk.statements,
-		// The answer is the name the walk settled in, with no node behind it,
-		// so a writer reads its value.
-		...answerStatements(
-			result,
-			{ node: null, value: () => walk.answer },
-			redirect,
-		),
-	])
-}
-
-function inlinedLoop(loop: common.typedSimple.InlineLoop): InlinedWalk {
-	switch (loop.driver.kind) {
-		case "condition":
-			return conditionWalk(loop, loop.driver)
-		case "counted":
-			return countedWalk(loop, loop.driver)
-		case "general":
-			return generalWalk(loop, loop.driver)
-		case "fold":
-			return foldWalk(loop, loop.driver)
-		// These two build an Array already.
-		case "map":
-			return mapWalk(loop.name, loop.driver)
-		case "keep":
-			return keepWalk(loop.name, loop.driver)
-	}
-}
-
-// `loop(startingWith:while:_)`, checking the predicate before each step, so a
-// predicate false on the seed answers the seed. `until` asks the other way.
-function conditionWalk(
-	loop: common.typedSimple.InlineLoop,
-	driver: Extract<common.typedSimple.InlineLoopDriver, { kind: "condition" }>,
-): InlinedWalk {
-	let prefix = loop.name
-	let state = `${prefix}_state`
-	let built = builtArray(loop)
-	let accumulator = loop.build?.parameter ?? null
-	// The predicate and the step share the State, so both decide whether it
-	// is carried raw.
-	let carried =
-		built === null
-			? carriedInteger(state, null, 0, [driver.predicate, driver.step])
-			: null
-	// The seed before the bodies, so pooled constants are collected in source
-	// order.
-	let seed =
-		built === null
-			? loopDeclaration("let", state, rewriteExpression(driver.seed))
-			: loopDeclaration("const", built, ownedItems(driver.seed))
-	let check = inlinedCallback(
-		driver.predicate,
-		[loopIdentifier(state)],
-		`${prefix}_check`,
-		{
-			kind: "answer",
-			write: (answer, redirect) => [
-				{
-					type: "IfStatement",
-					// `while` leaves on false, `until` on true.
-					test: driver.until
-						? rawAnswer(answer)
-						: negatedAnswer(rawAnswer(answer)),
-					consequent: loopBreak(prefix),
-					alternate: null,
-				},
-				...breakOut(redirect),
-			],
-		},
-		null,
-		carried,
-		accumulator,
-	)
-	let step = inlinedCallback(
-		driver.step,
-		[loopIdentifier(state)],
-		`${prefix}_body`,
-		built === null
-			? { kind: "temporary", name: state }
-			: builtTarget(built),
-		null,
-		carried,
-		accumulator,
-	)
-	let statements: Array<estree.Statement> = [
-		seed,
-		labelled(prefix, {
-			type: "WhileStatement",
-			test: { type: "Literal", value: true },
-			body: loopBlock([check, step]),
-		}),
-	]
-
-	return {
-		statements,
-		answer:
-			built === null
-				? carriedAnswer(state, heldRaw(carried, statements))
-				: createdList(loopIdentifier(built)),
-	}
-}
-
-// `loop(from:through:startingWith:_)` and `loop(from:downTo:startingWith:_)`
-// as a `for` over the bounds. See "Counted walks" in DEVELOPMENT.md.
-function countedWalk(
-	loop: common.typedSimple.InlineLoop,
-	driver: Extract<common.typedSimple.InlineLoopDriver, { kind: "counted" }>,
-): InlinedWalk {
-	let prefix = loop.name
-	let from = `${prefix}_from`
-	let to = `${prefix}_to`
-	let bound = `${prefix}_bound`
-	let escaped = `${prefix}_big`
-	let delta = `${prefix}_delta`
-	let index = `${prefix}_index`
-	let held = `${prefix}_held`
-	let state = `${prefix}_state`
-	// With both bounds written as safe Integers, no bigint machinery is
-	// emitted at all.
-	let mayEscape = !(safeBound(driver.from) && safeBound(driver.through))
-	let built = builtArray(loop)
-	// The State is the second Argument, after the counter, and each may be
-	// carried raw on its own.
-	let carried =
-		built === null ? carriedInteger(state, null, 1, [driver.step]) : null
-	// The bounds and the seed in call order, before the body.
-	let bounds = [
-		loopDeclaration(
-			"const",
-			from,
-			valueRead(rewriteExpression(driver.from)),
-		),
-		loopDeclaration(
-			"const",
-			to,
-			valueRead(rewriteExpression(driver.through)),
-		),
-		built === null
-			? loopDeclaration("let", state, rewriteExpression(driver.seed))
-			: loopDeclaration("const", built, ownedItems(driver.seed)),
-	]
-	let body = inlinedCallback(
-		driver.step,
-		// The counter as an Integer, which `inlinedCallback` unboxes where
-		// the body only reads its value.
-		[createdInteger(loopIdentifier(index)), loopIdentifier(state)],
-		`${prefix}_body`,
-		built === null
-			? { kind: "temporary", name: state }
-			: builtTarget(built),
-		mayEscape
-			? { read: held, binding: [canonicalCounter(held, index, escaped)] }
-			: { read: index, binding: [] },
-		carried,
-		loop.build?.parameter ?? null,
-	)
-
-	let statements: Array<estree.Statement> = [
-		...bounds,
-		// Counting down clamps its end to the start, so the first turn always
-		// runs. Counting up tests its end directly.
-		...(driver.descending
-			? [
-					loopDeclaration("const", bound, {
-						type: "ConditionalExpression",
-						test: {
-							type: "BinaryExpression",
-							operator: "<=",
-							left: loopIdentifier(to),
-							right: loopIdentifier(from),
-						},
-						consequent: loopIdentifier(to),
-						alternate: loopIdentifier(from),
-					}),
-				]
-			: []),
-		// A bound held as a bigint, which the canonical invariant makes the
-		// same as one outside the safe range, sends the counter to bigint.
-		...(mayEscape
-			? [
-					loopDeclaration("const", escaped, {
-						type: "LogicalExpression",
-						operator: "||",
-						left: heldAsBigInt(loopIdentifier(from)),
-						right: heldAsBigInt(loopIdentifier(to)),
-					}),
-				]
-			: []),
-		loopDeclaration(
-			"const",
-			delta,
-			mayEscape
-				? {
-						type: "ConditionalExpression",
-						test: loopIdentifier(escaped),
-						consequent: countLiteral(driver.descending ? -1n : 1n),
-						alternate: steppedBy(driver.descending),
-					}
-				: steppedBy(driver.descending),
-		),
-		{
-			type: "ForStatement",
-			// A bigint walk converts a number start once, since a number
-			// stepped by a bigint throws.
-			init: loopDeclaration(
-				"let",
-				index,
-				mayEscape
-					? {
-							type: "ConditionalExpression",
-							test: loopIdentifier(escaped),
-							consequent: {
-								type: "CallExpression",
-								optional: false,
-								callee: loopIdentifier("BigInt"),
-								arguments: [loopIdentifier(from)],
-							},
-							alternate: loopIdentifier(from),
-						}
-					: loopIdentifier(from),
-			),
-			// Up to the end, or down to the clamp. The comparison is exact
-			// across number and bigint.
-			test: driver.descending
-				? {
-						type: "BinaryExpression",
-						operator: ">=",
-						left: loopIdentifier(index),
-						right: loopIdentifier(bound),
-					}
-				: {
-						type: "BinaryExpression",
-						operator: "<=",
-						left: loopIdentifier(index),
-						right: loopIdentifier(to),
-					},
-			update: {
-				type: "AssignmentExpression",
-				operator: "+=",
-				left: loopIdentifier(index),
-				right: loopIdentifier(delta),
-			},
-			body: loopBlock([body]),
-		},
-	]
-
-	return {
-		statements,
-		answer:
-			built === null
-				? carriedAnswer(state, heldRaw(carried, statements))
-				: createdList(loopIdentifier(built)),
-	}
-}
-
-// `loop(startingWith:step:)`, whose body answers a `Step` each turn: `#Done`
-// stops with its value and `#Continue` carries the next State.
-function generalWalk(
-	loop: common.typedSimple.InlineLoop,
-	driver: Extract<common.typedSimple.InlineLoopDriver, { kind: "general" }>,
-): InlinedWalk {
-	let prefix = loop.name
-	let state = `${prefix}_state`
-	let answer = `${prefix}_answer`
-	let stops = false
-	let built = builtArray(loop)
-	let carried =
-		built === null ? carriedInteger(state, answer, 0, [driver.step]) : null
-	let seed =
-		built === null
-			? loopDeclaration("let", state, rewriteExpression(driver.seed))
-			: loopDeclaration("const", built, ownedItems(driver.seed))
-	let stop = () => {
-		stops = true
-	}
-	let body = inlinedCallback(
-		driver.step,
-		[loopIdentifier(state)],
-		`${prefix}_body`,
-		built === null
-			? steppedTarget(prefix, state, answer, stop)
-			: steppedBuiltTarget(prefix, built, answer, stop),
-		null,
-		carried,
-		loop.build?.parameter ?? null,
-	)
-	let walk: estree.Statement = {
-		type: "WhileStatement",
-		test: { type: "Literal", value: true },
-		body: loopBlock([body]),
-	}
-	let statements: Array<estree.Statement> = [
-		seed,
-		loopDeclaration("let", answer, null),
-		// Labelled only where a `#Done` leaves through it. Without one the
-		// walk never ends, as the driver's would not.
-		stops ? labelled(prefix, walk) : walk,
-	]
-
-	// The answer is the slot a `#Done` writes, never the State, so the exit
-	// boxes nothing; a raw State is boxed where `#Done` writes it.
-	heldRaw(carried, statements)
-
-	return {
-		statements,
-		answer: loopIdentifier(answer),
-	}
-}
-
-// `List.reduce`, both entries. The early-stopping one walks in a labelled
-// block and answers the accumulator after it unless a `#Done` left first.
-function foldWalk(
-	loop: common.typedSimple.InlineLoop,
-	driver: Extract<common.typedSimple.InlineLoopDriver, { kind: "fold" }>,
-): InlinedWalk {
-	let prefix = loop.name
-	let items = `${prefix}_items`
-	let count = `${prefix}_count`
-	let position = `${prefix}_position`
-	let state = `${prefix}_state`
-	let answer = `${prefix}_answer`
-	let stops = false
-	// Apart from `items`, since a fold seeded with its own receiver holds the
-	// walked and the built Array at once.
-	let built = builtArray(loop)
-	let carried =
-		built === null
-			? carriedInteger(state, driver.stepped ? answer : null, 0, [
-					driver.step,
-				])
-			: null
-	let stop = () => {
-		stops = true
-	}
-	let target: RedirectTarget =
-		built === null
-			? driver.stepped
-				? steppedTarget(prefix, state, answer, stop)
-				: { kind: "temporary", name: state }
-			: driver.stepped
-				? steppedBuiltTarget(prefix, built, answer, stop)
-				: builtTarget(built)
-	// The receiver, then the seed, in call order. The count is read with the
-	// receiver, so a seed that appends to the receiver does not lengthen the
-	// walk.
-	let held = [
-		...heldItems(items, count, rewriteExpression(driver.items)),
-		built === null
-			? loopDeclaration("let", state, rewriteExpression(driver.seed))
-			: loopDeclaration("const", built, ownedItems(driver.seed)),
-	]
-	let body = inlinedCallback(
-		driver.step,
-		[loopIdentifier(state), itemAt(items, position)],
-		`${prefix}_body`,
-		target,
-		null,
-		carried,
-		loop.build?.parameter ?? null,
-	)
-	let walk = itemsWalk(count, position, [body])
-
-	if (!driver.stepped) {
-		let statements = [...held, walk]
-
-		return {
-			statements,
-			answer:
-				built === null
-					? carriedAnswer(state, heldRaw(carried, statements))
-					: createdList(loopIdentifier(built)),
-		}
-	}
-
-	// Asked of the seed and the walk, where the State is written.
-	let raw = built === null ? heldRaw(carried, [...held, walk]) : false
-	let tail = [
-		walk,
-		loopAssignment(
-			answer,
-			built === null
-				? carriedAnswer(state, raw)
-				: createdList(loopIdentifier(built)),
-		),
-	]
-
-	return {
-		statements: [
-			...held,
-			loopDeclaration("let", answer, null),
-			...(stops ? [labelled(prefix, loopBlock(tail))] : tail),
-		],
-		answer: loopIdentifier(answer),
-	}
-}
-
-// `List.map`: an Array built beside the walk and wrapped once at the end.
-function mapWalk(
-	prefix: string,
-	driver: Extract<common.typedSimple.InlineLoopDriver, { kind: "map" }>,
-): InlinedWalk {
-	let items = `${prefix}_items`
-	let count = `${prefix}_count`
-	let position = `${prefix}_position`
-	let mapped = `${prefix}_mapped`
-	let held = heldItems(items, count, rewriteExpression(driver.items))
-	let body = inlinedCallback(
-		driver.transform,
-		[itemAt(items, position)],
-		`${prefix}_body`,
-		{
-			kind: "answer",
-			write: (answer, redirect) => [
-				pushed(mapped, answer.value()),
-				...breakOut(redirect),
-			],
-		},
-	)
-
-	return {
-		statements: [
-			...held,
-			loopDeclaration("const", mapped, {
-				type: "ArrayExpression",
-				elements: [],
-			}),
-			itemsWalk(count, position, [body]),
-		],
-		answer: createdList(loopIdentifier(mapped)),
-	}
-}
-
-// `List.everyItem`: the same walk, keeping each item the check accepts. The
-// item is bound, since both the check and the push read it.
-function keepWalk(
-	prefix: string,
-	driver: Extract<common.typedSimple.InlineLoopDriver, { kind: "keep" }>,
-): InlinedWalk {
-	let items = `${prefix}_items`
-	let count = `${prefix}_count`
-	let position = `${prefix}_position`
-	let item = `${prefix}_item`
-	let kept = `${prefix}_kept`
-	let held = heldItems(items, count, rewriteExpression(driver.items))
-	let body = inlinedCallback(
-		driver.check,
-		[loopIdentifier(item)],
-		`${prefix}_body`,
-		{
-			kind: "answer",
-			write: (answer, redirect) => [
-				{
-					type: "IfStatement",
-					test: rawAnswer(answer),
-					consequent: pushed(kept, loopIdentifier(item)),
-					alternate: null,
-				},
-				...breakOut(redirect),
-			],
-		},
-	)
-
-	return {
-		statements: [
-			...held,
-			loopDeclaration("const", kept, {
-				type: "ArrayExpression",
-				elements: [],
-			}),
-			itemsWalk(count, position, [
-				loopDeclaration("const", item, itemAt(items, position)),
-				body,
-			]),
-		],
-		answer: createdList(loopIdentifier(kept)),
-	}
-}
-
-// #region Lists built in place
-
-// The Array a walk building its List in place pushes into, or null. See
-// "Lists built in place" in DEVELOPMENT.md.
-function builtArray(loop: common.typedSimple.InlineLoop): string | null {
-	return loop.build === undefined ? null : `${loop.name}_built`
-}
-
-// The Array the walk starts with: a literal seed's own, or a copy of any
-// other seed. See "Lists built in place" in DEVELOPMENT.md.
-function ownedItems(
-	seed: common.typedSimple.ExpressionNode,
-): estree.Expression {
-	let literal = listLiteral(seed)
-
-	if (literal !== null) {
-		return {
-			type: "ArrayExpression",
-			elements: literal.map((value) => rewriteExpression(value)),
-		}
-	}
-
-	return {
-		type: "CallExpression",
-		optional: false,
-		callee: memberRead(loopIdentifier("List"), "ownItemsOf"),
-		arguments: [rewriteExpression(seed)],
-	}
-}
-
-// The items a List Literal wrote, in either of its spellings, or null.
-function listLiteral(
-	node: common.typedSimple.ExpressionNode,
-): Array<common.typedSimple.ExpressionNode> | null {
-	if (node.nodeType === "ListValue") {
-		return node.values
-	}
-
-	return node.nodeType === "Intrinsic" && node.kind === "direct-list"
-		? node.values
-		: null
-}
-
-// A whole List's items pushed onto an Array the caller owns.
-function pushedItemsOf(
-	list: estree.Expression,
-	into: estree.Expression,
-): estree.CallExpression {
-	return {
-		type: "CallExpression",
-		optional: false,
-		callee: memberRead(loopIdentifier("List"), "pushItemsOf"),
-		arguments: [list, into],
-	}
-}
-
-// A building walk's answer, written as its pushes. The Array is the State,
-// so there is nothing to assign.
-function builtTarget(built: string): RedirectTarget {
-	return {
-		kind: "answer",
-		write: (written, redirect) => [
-			...builtAdditions(built, written.node),
-			...breakOut(redirect),
-		],
-	}
-}
-
-// The same for a body answering a `Step`. `#Done` boxes the Array once, or
-// finishes with a value of its own.
-function steppedBuiltTarget(
-	prefix: string,
-	built: string,
-	answer: string,
-	stop: () => void,
-): RedirectTarget {
-	return {
-		kind: "answer",
-		write: (written, redirect) => {
-			let step = stepConstruction(written.node)
-
-			// `build-lists-in-place` declines a body whose `Step` is not
-			// visible, since it would replace the State whole.
-			if (step === null) {
-				throw new Error(
-					"Internal Compiler Error: a walk that builds its List in place answered with a Step the Compiler can not see being built.",
-				)
-			}
-
-			if (!step.done) {
-				return [
-					...builtAdditions(built, step.value),
-					...breakOut(redirect),
-				]
-			}
-
-			stop()
-
-			if (!isListBuild(step.value)) {
-				return [
-					loopAssignment(answer, rewriteExpression(step.value)),
-					loopBreak(prefix),
-				]
-			}
-
-			return [
-				...builtAdditions(built, step.value),
-				loopAssignment(answer, createdList(loopIdentifier(built))),
-				loopBreak(prefix),
-			]
-		},
-	}
-}
-
-// One turn's additions as pushes, in order. A whole List written as a
-// literal pushes its items directly.
-function builtAdditions(
-	built: string,
-	node: common.typedSimple.ExpressionNode | null,
-): Array<estree.Statement> {
-	if (node === null || !isListBuild(node)) {
-		throw new Error(
-			"Internal Compiler Error: a walk that builds its List in place answered with something other than a build.",
-		)
-	}
-
-	return node.additions.flatMap((addition): Array<estree.Statement> => {
-		if (!addition.contentsOf) {
-			return [pushed(built, rewriteExpression(addition.value))]
-		}
-
-		let literal = listLiteral(addition.value)
-
-		if (literal === null) {
-			return [
-				{
-					type: "ExpressionStatement",
-					expression: pushedItemsOf(
-						rewriteExpression(addition.value),
-						loopIdentifier(built),
-					),
-				},
-			]
-		}
-
-		return literal.length === 0
-			? []
-			: [
-					pushed(
-						built,
-						...literal.map((value) => rewriteExpression(value)),
-					),
-				]
-	})
-}
-
-function isListBuild(
-	node: common.typedSimple.ExpressionNode,
-): node is common.typedSimple.ListBuildNode {
-	return node.nodeType === "Intrinsic" && node.kind === "list-build"
-}
-
-// A body that binds one value and pushes it pushes the value directly. See
-// "Lists built in place" in DEVELOPMENT.md.
-function pushedWhereBound(
-	body: Array<estree.Statement>,
-): Array<estree.Statement> {
-	let [binding, push] = body
-
-	if (body.length !== 2 || binding === undefined || push === undefined) {
-		return body
-	}
-
-	if (
-		binding.type !== "VariableDeclaration" ||
-		binding.declarations.length !== 1 ||
-		push.type !== "ExpressionStatement" ||
-		push.expression.type !== "CallExpression" ||
-		push.expression.arguments.length !== 1 ||
-		// Only the walk's own Array and its `push` move ahead of the Argument.
-		push.expression.callee.type !== "MemberExpression" ||
-		push.expression.callee.object.type !== "Identifier"
-	) {
-		return body
-	}
-
-	let bound = binding.declarations[0]!
-	let argument = push.expression.arguments[0]!
-	let init = bound.init ?? null
-
-	if (
-		init === null ||
-		bound.id.type !== "Identifier" ||
-		argument.type !== "Identifier" ||
-		argument.name !== bound.id.name
-	) {
-		return body
-	}
-
-	return [
-		{
-			...push,
-			expression: { ...push.expression, arguments: [init] },
-		},
-	]
-}
-
-// Whether a name is mentioned anywhere in the emitted body, which an elided
-// List accumulator must not be.
-function mentionsIdentifier(root: unknown, name: string): boolean {
-	// Once per node, since a shared node would be walked once per path.
-	return walkEstree(
-		root,
-		(node) => (isNamed(node, name) ? "stop" : undefined),
-		{ sharedOnce: true },
-	)
-}
-
-// #endregion
-
-// A `Step` answer: `#Continue` assigns the State, `#Done` assigns the answer
-// and breaks the walk. See "Step answers" in DEVELOPMENT.md.
-function steppedTarget(
-	prefix: string,
-	state: string,
-	answer: string,
-	stop: () => void,
-): RedirectTarget {
-	return {
-		kind: "answer",
-		write: (written, redirect) => {
-			let step = stepConstruction(written.node)
-
-			if (step !== null) {
-				if (!step.done) {
-					return [
-						loopAssignment(state, rewriteExpression(step.value)),
-						...breakOut(redirect),
-					]
-				}
-
-				stop()
-
-				return [
-					loopAssignment(answer, rewriteExpression(step.value)),
-					loopBreak(prefix),
-				]
-			}
-
-			stop()
-
-			// A block of its own, so two such answers in one body do not share
-			// the held name.
-			let held = `${prefix}_step`
-
-			return [
-				loopBlock([
-					loopDeclaration("const", held, written.value()),
-					{
-						type: "IfStatement",
-						test: {
-							type: "BinaryExpression",
-							operator: "===",
-							left: typeKeyRead(loopIdentifier(held)),
-							right: {
-								type: "Literal",
-								value: renderIdentity(doneTag),
-							},
-						},
-						consequent: loopBlock([
-							loopAssignment(
-								answer,
-								memberRead(loopIdentifier(held), "value"),
-							),
-							loopBreak(prefix),
-						]),
-						alternate: null,
-					},
-					loopAssignment(
-						state,
-						memberRead(loopIdentifier(held), "state"),
-					),
-				]),
-				...breakOut(redirect),
-			]
-		},
-	}
-}
-
-// The builtin `Step`'s Cases: `#Done(x)` carries `value` and `#Continue(x)`
-// carries `state`.
-const doneTag = "Step#Done"
-const continueTag = "Step#Continue"
-
-// A `Step` the Compiler can see being built, as a `CaseValue` or as the
-// `direct-case` `collapse-construction` makes of one, or null.
-function stepConstruction(
-	node: common.typedSimple.ExpressionNode | null,
-): { done: boolean; value: common.typedSimple.ExpressionNode } | null {
-	if (node === null) {
-		return null
-	}
-
-	if (node.nodeType === "CaseValue") {
-		return node.value !== null && node.value.nodeType === "RecordValue"
-			? stepPayload(node.tag, node.value.members)
-			: null
-	}
-
-	if (
-		node.nodeType === "Intrinsic" &&
-		node.kind === "direct-case" &&
-		node.payload === null
-	) {
-		return stepPayload(node.tag, node.members)
-	}
-
-	return null
-}
-
-// A `Step` payload's one member. A payload with any other member is refused,
-// since dropping the Case would drop that member's evaluation.
-function stepPayload(
-	tag: string,
-	members: Record<string, common.typedSimple.ExpressionNode>,
-): { done: boolean; value: common.typedSimple.ExpressionNode } | null {
-	let names = Object.keys(members)
-
-	if (names.length !== 1) {
-		return null
-	}
-
-	let done = members["value"]
-	let carried = members["state"]
-
-	if (tag === doneTag && done !== undefined) {
-		return { done: true, value: done }
-	}
-
-	if (tag === continueTag && carried !== undefined) {
-		return { done: false, value: carried }
-	}
-
-	return null
-}
-
-// What a body reads in place of `<first Parameter>.value`, and the binding
-// that name needs, emitted only where the swap is taken.
-type UnboxedArgument = {
-	read: string
-	binding: Array<estree.Statement>
-}
-
-// One callback's body where the call to it was, its Parameters bound as
-// `const`s. See "Callbacks" in DEVELOPMENT.md.
-function inlinedCallback(
-	callback: common.typedSimple.InlineLoopCallback,
-	args: Array<estree.Expression>,
-	label: string,
-	result: RedirectTarget,
-	unboxable: UnboxedArgument | null = null,
-	carried: CarriedState | null = null,
-	dropped: number | null = null,
-): estree.Statement {
-	let broke = false
-	let body = withNamespaceScope(() => [
-		...callback.parameters.flatMap(
-			(parameter, index): Array<estree.Statement> =>
-				index === dropped
-					? []
-					: [
-							{
-								type: "VariableDeclaration",
-								kind: "const",
-								declarations: [
-									{
-										type: "VariableDeclarator",
-										id: rewriteIdentifier(parameter),
-										init: args[index]!,
-									},
-								],
-							},
-						],
-		),
-		...redirectedStatements(callback.body, {
-			result,
-			label,
-			// The body is the block, so its last answer needs no `break`.
-			isTail: true,
-			broke: () => {
-				broke = true
-			},
-		}),
-	])
-	let first = callback.parameters[0]
-	// One `const` fewer where the accumulator's was elided.
-	let bound = callback.parameters.length - (dropped === null ? 0 : 1)
-	// The body's own Statements, taken before any swap reshapes `body`.
-	let statements = body.slice(bound)
-
-	// The accumulator of a List built in place is not bound, so a surviving
-	// mention is a compiler bug.
-	if (dropped !== null) {
-		let accumulator = callback.parameters[dropped]
-
-		if (
-			accumulator !== undefined &&
-			mentionsIdentifier(statements, rewriteIdentifier(accumulator).name)
-		) {
-			throw new Error(
-				`Internal Compiler Error: the accumulator '${accumulator.name}' of a walk that builds its List in place is still mentioned by the emitted body — every mention should have been a build.`,
-			)
-		}
-	}
-
-	// The State is swapped by the walk, which may hand it to two bodies.
-	if (carried !== null) {
-		let held = callback.parameters[carried.parameter]
-
-		if (held !== undefined) {
-			carried.bodies.push({
-				parameter: rewriteIdentifier(held).name,
-				statements,
-			})
-		}
-	}
-
-	// The counter's Integer is never built where the body only reads its
-	// value. See "Unboxed counters and States" in DEVELOPMENT.md.
-	if (unboxable !== null && first !== undefined) {
-		let name = rewriteIdentifier(first).name
-
-		if (!mentionsBeyondValue(statements, name)) {
-			replaceValueReads(statements, name, unboxable.read)
-			body = [
-				...unboxable.binding,
-				...body.slice(1, bound),
-				...statements,
-			]
-		}
-	}
-
-	// Last, on the Statements as they will be emitted.
-	if (dropped !== null) {
-		body = pushedWhereBound(body)
-	}
-
-	return broke ? labelled(label, loopBlock(body)) : loopBlock(body)
-}
-
-// A walk's State that may be held raw. `bodies` holds each receiving
-// callback's Parameter name and Statements; `answer` is a `Step` walk's answer
-// slot. See "Unboxed counters and States" in DEVELOPMENT.md.
-type CarriedState = {
-	name: string
-	answer: string | null
-	parameter: number
-	bodies: Array<{ parameter: string; statements: Array<estree.Statement> }>
-}
-
-// A State that may be held raw, or null. Its Type must be exactly Integer in
-// every receiving body.
-function carriedInteger(
-	name: string,
-	answer: string | null,
-	parameter: number,
-	callbacks: Array<common.typedSimple.InlineLoopCallback>,
-): CarriedState | null {
-	return callbacks.every(
-		(callback) => callback.parameters[parameter]?.type.type === "Integer",
-	)
-		? { name, answer, parameter, bodies: [] }
-		: null
-}
-
-// Decides and performs the State swap, answering whether the State is held
-// raw. See "Unboxed counters and States" in DEVELOPMENT.md.
-function heldRaw(
-	state: CarriedState | null,
-	statements: Array<estree.Statement>,
-): boolean {
-	if (state === null) {
-		return false
-	}
-
-	let slots =
-		state.answer === null ? [state.name] : [state.name, state.answer]
-
-	for (let body of state.bodies) {
-		if (mentionsBeyondValue(body.statements, body.parameter, slots)) {
-			return false
-		}
-	}
-
-	if (
-		mentionsBeyondWrites(
-			statements,
-			state.name,
-			state.bodies.map((body) => body.parameter),
-		)
-	) {
-		return false
-	}
-
-	unboxWrites(statements, state.name)
-
-	for (let body of state.bodies) {
-		if (state.answer !== null) {
-			boxedAnswers(body.statements, state.answer, body.parameter)
-		}
-
-		replaceValueReads(body.statements, body.parameter, body.parameter)
-	}
-
-	return true
-}
-
-// How a walk answers with its State: boxed once with `createInteger` where
-// it was held raw.
-function carriedAnswer(state: string, raw: boolean): estree.Expression {
-	return raw ? exitBox(loopIdentifier(state)) : loopIdentifier(state)
-}
-
-// Unboxes every write of a name: its declaration and its plain assignments.
-function unboxWrites(root: unknown, name: string): void {
-	walkEstree(root, (node) => {
-		let written = writtenValue(node, name)
-
-		if (written !== null) {
-			node[written] = unboxedInteger(node[written] as estree.Expression)
-		}
-	})
-}
-
-// The key holding the value a node writes to a name, or null. A compound
-// assignment is never unboxed.
-function writtenValue(
-	record: Record<string, unknown>,
-	name: string,
-): "init" | "right" | null {
-	let type = record["type"]
-
-	if (type === "VariableDeclarator") {
-		return isNamed(record["id"], name) && record["init"] !== null
-			? "init"
-			: null
-	}
-
-	return type === "AssignmentExpression" &&
-		record["operator"] === "=" &&
-		isNamed(record["left"], name)
-		? "right"
-		: null
-}
-
-function isNamed(node: unknown, name: string): boolean {
-	if (node === null || typeof node !== "object") {
-		return false
-	}
-
-	let record = node as Record<string, unknown>
-
-	return record["type"] === "Identifier" && record["name"] === name
-}
-
-// Whether a name is mentioned anywhere other than as `<name>.value`, keys
-// included. `slots` admits the name written whole into one of the walk's slots.
-function mentionsBeyondValue(
-	root: unknown,
-	name: string,
-	slots: ReadonlyArray<string> = [],
-): boolean {
-	return walkEstree(root, (node) => {
-		if (isValueRead(node, name)) {
-			return "skip"
-		}
-
-		if (
-			isNamed(node["right"], name) &&
-			slots.some((slot) => writtenValue(node, slot) === "right")
-		) {
-			return "skip"
-		}
-
-		if (isNamed(node, name)) {
-			return "stop"
-		}
-
-		return undefined
-	})
-}
-
-// Whether the slot is mentioned other than in the writes `unboxWrites`
-// rewrites and the `const` binding a body's Parameter to it.
-function mentionsBeyondWrites(
-	root: unknown,
-	name: string,
-	parameters: ReadonlyArray<string>,
-): boolean {
-	let mentions = (subtree: unknown): boolean =>
-		walkEstree(subtree, (node) => {
-			let written = writtenValue(node, name)
-
-			// Only the written value; the write itself is `unboxWrites`'s.
-			if (written !== null) {
-				return mentions(node[written]) ? "stop" : "skip"
-			}
-
-			if (
-				node["type"] === "VariableDeclarator" &&
-				isNamed(node["init"], name) &&
-				parameters.some((parameter) => isNamed(node["id"], parameter))
-			) {
-				return "skip"
-			}
-
-			if (isNamed(node, name)) {
-				return "stop"
-			}
-
-			return undefined
-		})
-
-	return mentions(root)
-}
-
-// Boxes `<- #Done(carried)` where it writes the answer slot, which holds
-// Integers. It runs once per walk.
-function boxedAnswers(root: unknown, answer: string, name: string): void {
-	walkEstree(root, (node) => {
-		if (
-			writtenValue(node, answer) === "right" &&
-			isNamed(node["right"], name)
-		) {
-			node["right"] = createdInteger(node["right"] as estree.Expression)
-
-			return "skip"
-		}
-
-		return undefined
-	})
-}
-
-// Replaces every `<name>.value` with a read of `held`, in place, from the
-// parent node.
-function replaceValueReads(root: unknown, name: string, held: string): void {
-	walkEstree(root, (node, container, key) => {
-		if (container !== null && key !== null && isValueRead(node, name)) {
-			;(container as Record<string | number, unknown>)[key] =
-				loopIdentifier(held)
-
-			return "skip"
-		}
-
-		return undefined
-	})
-}
-
-function isValueRead(node: unknown, name: string): boolean {
-	if (node === null || typeof node !== "object") {
-		return false
-	}
-
-	let record = node as Record<string, unknown>
-	let object = record["object"] as Record<string, unknown> | undefined
-	let property = record["property"] as Record<string, unknown> | undefined
-
-	return (
-		record["type"] === "MemberExpression" &&
-		record["computed"] === false &&
-		record["optional"] !== true &&
-		object?.["type"] === "Identifier" &&
-		object["name"] === name &&
-		property?.["type"] === "Identifier" &&
-		property["name"] === "value"
-	)
-}
-
-// A List walk's items and their count, read once. See "List walks" in
-// DEVELOPMENT.md.
-function heldItems(
-	items: string,
-	count: string,
-	expression: estree.Expression,
-): Array<estree.VariableDeclaration> {
-	return [
-		loopDeclaration("const", items, materialisedRead(expression)),
-		loopDeclaration(
-			"const",
-			count,
-			memberRead(loopIdentifier(items), "length"),
-		),
-	]
-}
-
-// A `for` over the positions of a List's Array, up to the count `heldItems`
-// read.
-function itemsWalk(
-	count: string,
-	position: string,
-	body: Array<estree.Statement>,
-): estree.Statement {
-	return {
-		type: "ForStatement",
-		init: loopDeclaration("let", position, { type: "Literal", value: 0 }),
-		test: {
-			type: "BinaryExpression",
-			operator: "<",
-			left: loopIdentifier(position),
-			right: loopIdentifier(count),
-		},
-		update: {
-			type: "UpdateExpression",
-			operator: "++",
-			prefix: false,
-			argument: loopIdentifier(position),
-		},
-		body: loopBlock(body),
-	}
-}
-
-function itemAt(items: string, position: string): estree.MemberExpression {
-	return {
-		type: "MemberExpression",
-		optional: false,
-		computed: true,
-		object: loopIdentifier(items),
-		property: loopIdentifier(position),
-	}
-}
-
-// The raw boolean a predicate's answer decides by. A Boolean built from a
-// JavaScript test answers that test.
-function rawAnswer(answer: LoopAnswer): estree.Expression {
-	let node = answer.node
-
-	return node !== null &&
-		node.nodeType === "Intrinsic" &&
-		node.kind === "essence-boolean"
-		? rewriteExpression(node.value)
-		: valueRead(answer.value())
-}
-
-function negatedAnswer(test: estree.Expression): estree.Expression {
-	return {
-		type: "UnaryExpression",
-		operator: "!",
-		prefix: true,
-		argument: test,
-	}
-}
-
-// A literal constructor, read off the runtime Namespace import.
-function createdInteger(value: estree.Expression): estree.Expression {
-	return {
-		type: "CallExpression",
-		optional: false,
-		callee: memberRead(loopIdentifier("Integer"), "createInteger"),
-		arguments: [value],
-	}
-}
-
-// Whether a bound is an Integer Literal held as a number, read through a
-// pooled reference. Anything else is decided at run time.
-function safeBound(node: common.typedSimple.ExpressionNode): boolean {
-	if (node.nodeType === "Intrinsic" && node.kind === "pooled-reference") {
-		return safeBound(node.value)
-	}
-
-	if (node.nodeType !== "IntegerValue") {
-		return false
-	}
-
-	let held = BigInt(decimalDigits(node.value))
-
-	return held >= -BigInt(SAFE_INTEGER) && held <= BigInt(SAFE_INTEGER)
-}
-
-// One step of a number counter, up or down by one.
-function steppedBy(descending: boolean): estree.Expression {
-	return numberLiteral(descending ? -1 : 1)
-}
-
-// One step of a bigint counter.
-function countLiteral(value: bigint): estree.BigIntLiteral {
-	return { type: "Literal", bigint: value.toString(), value }
-}
-
-// The turn's counter in its canonical representation, for an unboxed body.
-// See "Counted walks" in DEVELOPMENT.md.
-function canonicalCounter(
-	held: string,
-	index: string,
-	escaped: string,
-): estree.Statement {
-	return loopDeclaration("const", held, {
-		type: "ConditionalExpression",
-		test: loopIdentifier(escaped),
-		consequent: {
-			type: "CallExpression",
-			optional: false,
-			callee: memberRead(loopIdentifier("Integer"), "canonical"),
-			arguments: [loopIdentifier(index)],
-		},
-		alternate: loopIdentifier(index),
-	})
-}
-
-function createdList(value: estree.Expression): estree.Expression {
-	return {
-		type: "CallExpression",
-		optional: false,
-		callee: memberRead(loopIdentifier("List"), "createList"),
-		arguments: [value],
-	}
-}
-
-// The one Array a List's items live in, through the runtime's
-// `List.materialise`.
-function materialisedRead(list: estree.Expression): estree.Expression {
-	return {
-		type: "CallExpression",
-		optional: false,
-		callee: memberRead(loopIdentifier("List"), "materialise"),
-		arguments: [list],
-	}
-}
-
-function pushed(
-	array: string,
-	...values: Array<estree.Expression>
-): estree.Statement {
-	return {
-		type: "ExpressionStatement",
-		expression: {
-			type: "CallExpression",
-			optional: false,
-			callee: memberRead(loopIdentifier(array), "push"),
-			arguments: values,
-		},
-	}
-}
-
-// A name an inlined loop binds, emitted as it is. It comes from the loop's
-// prefix, which contains `_`.
-function loopIdentifier(name: string): estree.Identifier {
-	return { type: "Identifier", name }
-}
-
-function loopDeclaration(
-	kind: "let" | "const",
-	name: string,
-	init: estree.Expression | null,
-): estree.VariableDeclaration {
-	return {
-		type: "VariableDeclaration",
-		kind,
-		declarations: [
-			{
-				type: "VariableDeclarator",
-				id: loopIdentifier(name),
-				init,
-			},
-		],
-	}
-}
-
-function loopAssignment(
-	name: string,
-	value: estree.Expression,
-): estree.Statement {
-	return {
-		type: "ExpressionStatement",
-		expression: {
-			type: "AssignmentExpression",
-			operator: "=",
-			left: loopIdentifier(name),
-			right: value,
-		},
-	}
-}
-
-function loopBreak(label: string): estree.Statement {
-	return { type: "BreakStatement", label: loopIdentifier(label) }
-}
-
-function labelled(label: string, body: estree.Statement): estree.Statement {
-	return { type: "LabeledStatement", label: loopIdentifier(label), body }
-}
-
-function loopBlock(body: Array<estree.Statement>): estree.BlockStatement {
-	return { type: "BlockStatement", body }
-}
-
-// #endregion
-
 // #region Helpers
 
-function rewriteBlockStatement(
+export function rewriteBlockStatement(
 	nodes: Array<common.typedSimple.ImplementationNode>,
 ): estree.BlockStatement {
 	return {
@@ -6333,7 +4018,7 @@ function rewriteParameter(
 
 // Every emitted Function goes through here, so a completing body becomes a
 // Function answering a `Future`. See "Completing bodies" in DEVELOPMENT.md.
-function rewriteFunctionExpression(
+export function rewriteFunctionExpression(
 	node: common.typedSimple.FunctionDefinitionNode,
 ): estree.FunctionExpression {
 	return {
@@ -6450,12 +4135,12 @@ function rewriteTailCallStatement(
 	]
 }
 
-function futureModule(): estree.Identifier {
+export function futureModule(): estree.Identifier {
 	return { type: "Identifier", name: "$future" }
 }
 
 // The context a completing body's work runs under.
-function contextIdentifier(): estree.Identifier {
+export function contextIdentifier(): estree.Identifier {
 	return { type: "Identifier", name: "$ctx" }
 }
 
@@ -6492,6 +4177,32 @@ let completingDepth = 0
 
 // Whether the body being rewritten has used `$ctx`, which `testBody` reads.
 let contextTaken = false
+
+// A body rewritten as a completing one, and whether it used `$ctx`. The
+// enclosing body's `contextTaken` is restored only when this one does not
+// throw. See "Test bodies" in DEVELOPMENT.md.
+export function rewriteCompletingBlock(
+	body: Array<common.typedSimple.ImplementationNode>,
+): { block: estree.BlockStatement; taken: boolean } {
+	let enclosing = contextTaken
+
+	contextTaken = false
+	completingDepth += 1
+
+	let block: estree.BlockStatement
+
+	try {
+		block = rewriteBlockStatement(body)
+	} finally {
+		completingDepth -= 1
+	}
+
+	let taken = contextTaken
+
+	contextTaken = enclosing || taken
+
+	return { block, taken }
+}
 
 function contextArgument(): estree.Expression {
 	if (completingDepth > 0) {
@@ -6644,859 +4355,6 @@ function typeDescriptorExpression(
 	}
 
 	return convertObjectToObjectExpression(descriptor)
-}
-// #endregion
-
-// #region Tests
-
-// The test runtime's import name and the name of a test's context, both in
-// `compilerOwnedNames`.
-const TESTING_MODULE = "$testing"
-const TEST_CONTEXT = "$context"
-
-// What a bundle exports so a runner reaches every Module's tests. It comes
-// from inside the bundle, whose runtime owns its values' Type key.
-const TEST_ENTRY_POINTS = "$tests"
-
-function testingModule(): estree.Identifier {
-	return { type: "Identifier", name: TESTING_MODULE }
-}
-
-function testContext(): estree.Identifier {
-	return { type: "Identifier", name: TEST_CONTEXT }
-}
-
-function testingCall(
-	name: string,
-	args: Array<estree.Expression>,
-): estree.CallExpression {
-	return {
-		type: "CallExpression",
-		optional: false,
-		callee: memberRead(testingModule(), name),
-		arguments: args,
-	}
-}
-
-// The `tests` block as one call registering the Module's manifest. Its `run`
-// evaluates the setup a selected test sees afresh, then that test.
-function rewriteTestsSection(
-	section: common.typedSimple.TestsSectionNode,
-): Array<estree.Statement> {
-	return [
-		{
-			type: "ExpressionStatement",
-			expression: testingCall("register", [
-				{
-					type: "ObjectExpression",
-					properties: [
-						property("module", literalOrNull(section.module)),
-						property("spans", testSpans(section.spans)),
-						property("tests", testManifest(section.tests)),
-						property("run", sectionRun(section)),
-					],
-				},
-			]),
-		},
-	]
-}
-
-// The section as a Function of the per-test context, `async` exactly where
-// something inside it waits.
-function sectionRun(
-	section: common.typedSimple.TestsSectionNode,
-): estree.ArrowFunctionExpression {
-	let run: estree.ArrowFunctionExpression = {
-		type: "ArrowFunctionExpression",
-		expression: false,
-		params: [testContext()],
-		body: {
-			type: "BlockStatement",
-			body: withNamespaceScope(() => rewriteTestsNodes(section.nodes)),
-		},
-	}
-
-	if (holdsAwait(run.body)) {
-		run.async = true
-	}
-
-	return run
-}
-
-// One Scope's run of Nodes. A suite gets a block of its own, so its Constants
-// stay inside it and may shadow the section's.
-function rewriteTestsNodes(
-	nodes: Array<common.typedSimple.TestsNode>,
-): Array<estree.Statement> {
-	return nodes.flatMap((node) => {
-		if (node.nodeType === "TestEntry") {
-			// In Argument order, so pooled constants are numbered in that order.
-			let name = testName(node.name)
-			let body = testBody(node.body)
-
-			return withStatementLocation(
-				[
-					{
-						type: "ExpressionStatement",
-						// A benchmark is the same call through `benchmark`, whose
-						// runtime times the body.
-						expression: awaitedRegistration(
-							testingCall(
-								node.benchmark ? "benchmark" : "entry",
-								[
-									testContext(),
-									numberLiteral(node.index),
-									name,
-									body,
-								],
-							),
-							body,
-						),
-					},
-				],
-				node.position,
-			)
-		}
-
-		if (node.nodeType === "TestRows") {
-			let rowName: estree.Expression =
-				node.name === null
-					? { type: "Literal", value: null }
-					: rowClosure(node.binding, [
-							...node.bindings.flatMap((binding) =>
-								rewriteStatements(binding),
-							),
-							{
-								type: "ReturnStatement",
-								argument: rewriteExpression(node.name),
-							},
-						])
-			let rowBody = rowClosure(node.binding, [
-				...node.bindings.flatMap((binding) =>
-					rewriteStatements(binding),
-				),
-				...rewriteBlockStatement(node.body).body,
-			])
-			let rows: estree.Expression = {
-				type: "ArrayExpression",
-				elements: node.rows.map((row) => rewriteExpression(row)),
-			}
-
-			return withStatementLocation(
-				[
-					{
-						type: "ExpressionStatement",
-						// Benchmark rows go through `benchmarkRows`.
-						expression: awaitedRegistration(
-							testingCall(
-								node.benchmark ? "benchmarkRows" : "rows",
-								[
-									testContext(),
-									numberLiteral(node.first),
-									rows,
-									rowName,
-									rowBody,
-								],
-							),
-							rowBody,
-						),
-					},
-				],
-				node.position,
-			)
-		}
-
-		if (node.nodeType === "TestProperties") {
-			return withStatementLocation(
-				[
-					{
-						type: "ExpressionStatement",
-						expression: testingCall("properties", [
-							testContext(),
-							numberLiteral(node.index),
-							node.name === null
-								? { type: "Literal", value: null }
-								: rewriteExpression(node.name),
-							{
-								type: "ArrayExpression",
-								elements: node.parameters.map((parameter) => ({
-									type: "ObjectExpression",
-									properties: [
-										property("name", {
-											type: "Literal",
-											value: parameter.name,
-										}),
-										property(
-											"generator",
-											testGenerator(parameter.generator),
-										),
-									],
-								})),
-							},
-							{
-								type: "ArrowFunctionExpression",
-								expression: false,
-								params: node.parameters.map((parameter) => ({
-									type: "Identifier",
-									name: escapeName(parameter.name),
-								})),
-								body: rewriteBlockStatement(node.body),
-							},
-						]),
-					},
-				],
-				node.position,
-			)
-		}
-
-		if (node.nodeType === "TestScope") {
-			// A call rather than a block, so the runtime can skip a suite the
-			// running test is not in.
-			let held: estree.ArrowFunctionExpression = {
-				type: "ArrowFunctionExpression",
-				expression: false,
-				params: [],
-				body: {
-					type: "BlockStatement",
-					body: withNamespaceScope(() =>
-						rewriteTestsNodes(node.nodes),
-					),
-				},
-			}
-
-			return [
-				{
-					type: "ExpressionStatement",
-					expression: awaitedRegistration(
-						testingCall("scope", [
-							testContext(),
-							numberLiteral(node.first),
-							numberLiteral(node.last),
-							held,
-						]),
-						held,
-					),
-				},
-			]
-		}
-
-		return rewriteStatements(node)
-	})
-}
-
-// A generator as plain data, but for the leaves that carry an Expression,
-// which become closures of the one name they bind.
-function testGenerator(
-	generator: common.typedSimple.TestGenerator,
-): estree.Expression {
-	let properties: Array<estree.Property> = [
-		property("kind", { type: "Literal", value: generator.kind }),
-	]
-
-	switch (generator.kind) {
-		case "list":
-			properties.push(property("item", testGenerator(generator.item)))
-
-			break
-		case "dictionary":
-			properties.push(
-				property("key", testGenerator(generator.key)),
-				property("value", testGenerator(generator.value)),
-			)
-
-			// The key witness every drawn Dictionary is built through, where
-			// one was resolved.
-			if (generator.keyConformance !== undefined) {
-				properties.push(
-					property(
-						"keyConformance",
-						rewriteExpression(generator.keyConformance),
-					),
-				)
-			}
-
-			break
-		case "record":
-			properties.push(
-				property("members", testGeneratorMembers(generator.members)),
-			)
-
-			break
-		case "case":
-			properties.push(
-				// Through `renderIdentity`, as `createCase` stamps it.
-				property("tag", {
-					type: "Literal",
-					value: renderIdentity(generator.tag),
-				}),
-				property("members", testGeneratorMembers(generator.members)),
-			)
-
-			break
-		case "union":
-			properties.push(
-				property("members", {
-					type: "ArrayExpression",
-					elements: generator.members.map((member) =>
-						testGenerator(member),
-					),
-				}),
-			)
-
-			break
-		case "refined":
-			properties.push(
-				property("name", { type: "Literal", value: generator.name }),
-				property("base", testGenerator(generator.base)),
-				property("checks", {
-					type: "ArrayExpression",
-					elements: generator.checks.map((check) =>
-						generatorClosure(generator.binding, check),
-					),
-				}),
-				property("narrowing", testNarrowing(generator.narrowing)),
-			)
-
-			break
-		case "generated":
-			properties.push(
-				property("name", { type: "Literal", value: generator.name }),
-				property(
-					"generate",
-					generatorClosure(generator.binding, generator.call),
-				),
-				// Always emitted: without a written `shrink`, the Protocol's
-				// provided one answers an empty List.
-				property(
-					"shrink",
-					generatorClosure(generator.shrinkBinding, generator.shrink),
-				),
-			)
-
-			break
-		default:
-			break
-	}
-
-	return { type: "ObjectExpression", properties }
-}
-
-function testGeneratorMembers(
-	members: Array<common.typedSimple.TestGeneratorMember>,
-): estree.ArrayExpression {
-	return {
-		type: "ArrayExpression",
-		elements: members.map((member) => ({
-			type: "ObjectExpression",
-			properties: [
-				property("name", { type: "Literal", value: member.name }),
-				property("generator", testGenerator(member.generator)),
-			],
-		})),
-	}
-}
-
-function testNarrowing(
-	narrowing: common.typedSimple.TestNarrowing,
-): estree.ObjectExpression {
-	let properties: Array<estree.Property> = []
-
-	for (let [name, value] of Object.entries(narrowing)) {
-		properties.push(
-			property(
-				name,
-				Array.isArray(value)
-					? {
-							type: "ArrayExpression",
-							elements: value.map((entry) => ({
-								type: "Literal" as const,
-								value: entry,
-							})),
-						}
-					: { type: "Literal", value },
-			),
-		)
-	}
-
-	return { type: "ObjectExpression", properties }
-}
-
-function generatorClosure(
-	binding: string,
-	value: common.typedSimple.ExpressionNode,
-): estree.Expression {
-	return {
-		type: "ArrowFunctionExpression",
-		expression: true,
-		params: [{ type: "Identifier", name: escapeName(binding) }],
-		body: rewriteExpression(value),
-	}
-}
-
-// A Function of the row, for a table test's name or body, so only the
-// running row is evaluated.
-function rowClosure(
-	binding: string,
-	body: Array<estree.Statement>,
-): estree.ArrowFunctionExpression {
-	return {
-		type: "ArrowFunctionExpression",
-		expression: false,
-		params: [{ type: "Identifier", name: escapeName(binding) }],
-		body: { type: "BlockStatement", body },
-	}
-}
-
-// An item's interpolated name, or `null` for a plain one in the manifest.
-function testName(
-	name: common.typedSimple.ExpressionNode | null,
-): estree.Expression {
-	return name === null
-		? { type: "Literal", value: null }
-		: rewriteExpression(name)
-}
-
-// A test body with a context of its own, aborted when the body settles,
-// where the body uses one. `contextTaken` is restored only when the body does
-// not throw. See "Test bodies" in DEVELOPMENT.md.
-function testBody(
-	body: Array<common.typedSimple.ImplementationNode>,
-): estree.ArrowFunctionExpression {
-	let enclosing = contextTaken
-
-	contextTaken = false
-	completingDepth += 1
-
-	let block: estree.BlockStatement
-
-	try {
-		block = rewriteBlockStatement(body)
-	} finally {
-		completingDepth -= 1
-	}
-
-	let taken = contextTaken
-
-	contextTaken = enclosing || taken
-
-	if (!taken) {
-		return {
-			type: "ArrowFunctionExpression",
-			expression: false,
-			params: [],
-			body: block,
-		}
-	}
-
-	return {
-		type: "ArrowFunctionExpression",
-		expression: false,
-		params: [],
-		body: {
-			type: "BlockStatement",
-			body: [
-				{
-					type: "VariableDeclaration",
-					kind: "let",
-					declarations: [
-						{
-							type: "VariableDeclarator",
-							id: contextIdentifier(),
-							init: {
-								type: "CallExpression",
-								optional: false,
-								callee: memberRead(futureModule(), "root"),
-								arguments: [],
-							},
-						},
-					],
-				},
-				{
-					type: "TryStatement",
-					block,
-					finalizer: {
-						type: "BlockStatement",
-						body: [
-							{
-								type: "ExpressionStatement",
-								expression: {
-									type: "CallExpression",
-									optional: false,
-									callee: memberRead(
-										memberRead(
-											contextIdentifier(),
-											"controller",
-										),
-										"abort",
-									),
-									arguments: [],
-								},
-							},
-						],
-					},
-				},
-			],
-		},
-	}
-}
-
-// A registration call, made `async` and awaited only where the Function it
-// registers awaits. See "Test bodies" in DEVELOPMENT.md.
-function awaitedRegistration(
-	call: estree.CallExpression,
-	handed: estree.ArrowFunctionExpression,
-): estree.Expression {
-	if (!holdsAwait(handed.body)) {
-		return call
-	}
-
-	handed.async = true
-
-	return { type: "AwaitExpression", argument: call }
-}
-
-// The span table, indexed by point id, so a reader of an event needs no
-// compiler.
-function testSpans(
-	spans: Array<common.typedSimple.TestSpan>,
-): estree.ArrayExpression {
-	return {
-		type: "ArrayExpression",
-		elements: spans.map((span) => ({
-			type: "ObjectExpression",
-			properties: [
-				property("start", cursorObject(span.position.start)),
-				property("end", cursorObject(span.position.end)),
-				property("source", { type: "Literal", value: span.source }),
-			],
-		})),
-	}
-}
-
-function testManifest(
-	tests: Array<common.typedSimple.TestManifestEntry>,
-): estree.ArrayExpression {
-	return {
-		type: "ArrayExpression",
-		elements: tests.map((entry) => ({
-			type: "ObjectExpression",
-			properties: [
-				property("id", { type: "Literal", value: entry.id }),
-				property("name", { type: "Literal", value: entry.name }),
-				property("interpolated", {
-					type: "Literal",
-					value: entry.interpolated,
-				}),
-				property("row", {
-					type: "Literal",
-					value: entry.row,
-				}),
-				property("suitePath", {
-					type: "ArrayExpression",
-					elements: entry.suitePath.map((step) => ({
-						type: "Literal" as const,
-						value: step,
-					})),
-				}),
-				property("tags", {
-					type: "ArrayExpression",
-					elements: entry.tags.map((tag) => ({
-						type: "Literal" as const,
-						value: tag,
-					})),
-				}),
-				property("focused", { type: "Literal", value: entry.focused }),
-				property("skipped", literalOrNull(entry.skipped)),
-				property("benchmark", {
-					type: "Literal",
-					value: entry.benchmark,
-				}),
-				property("cases", { type: "Literal", value: entry.cases }),
-				property("key", { type: "Literal", value: entry.key }),
-				property("position", rangeObject(entry.position)),
-				property("keywordPosition", rangeObject(entry.keywordPosition)),
-			],
-		})),
-	}
-}
-
-function rangeObject(position: common.Position): estree.ObjectExpression {
-	return {
-		type: "ObjectExpression",
-		properties: [
-			property("start", cursorObject(position.start)),
-			property("end", cursorObject(position.end)),
-		],
-	}
-}
-
-function cursorObject(cursor: common.Cursor): estree.ObjectExpression {
-	return {
-		type: "ObjectExpression",
-		properties: [
-			property("line", numberLiteral(cursor.line)),
-			property("column", numberLiteral(cursor.column)),
-		],
-	}
-}
-
-function literalOrNull(value: string | null): estree.Expression {
-	return { type: "Literal", value }
-}
-
-function property(name: string, value: estree.Expression): estree.Property {
-	return {
-		type: "Property",
-		kind: "init",
-		method: false,
-		shorthand: false,
-		computed: false,
-		key: memberKey(name),
-		value,
-	}
-}
-
-// The test entry points the entry Module exports whenever any Module of the
-// graph declared a test.
-function testEntryPointsExport(): estree.ExportNamedDeclaration {
-	return {
-		type: "ExportNamedDeclaration",
-		declaration: {
-			type: "VariableDeclaration",
-			kind: "const",
-			declarations: [
-				{
-					type: "VariableDeclarator",
-					id: { type: "Identifier", name: TEST_ENTRY_POINTS },
-					init: memberRead(testingModule(), "entryPoints"),
-				},
-			],
-		},
-		specifiers: [],
-		attributes: [],
-	}
-}
-
-// The name of a Module's coverage counter, a closure over the Module's own
-// counts that every counter in the body calls.
-const COVERAGE_COUNTER = "$cover"
-
-function coverageCounter(): estree.Identifier {
-	return { type: "Identifier", name: COVERAGE_COUNTER }
-}
-
-// Binds the counter by registering the Module's table of points, which says
-// what each counter means. It stands above every instrumented Statement. A
-// Module that declares provided Methods hoists it, as they do.
-function coverageHead(
-	section: common.typedSimple.CoverageSectionNode,
-	modulePath: string | null,
-	hoisted: boolean = false,
-): Array<estree.Statement> {
-	let counters = testingCall("counters", [
-		{
-			type: "ObjectExpression",
-			properties: [
-				property("module", literalOrNull(modulePath)),
-				property("points", coveragePoints(section.points)),
-				property("choices", coverageChoices(section.choices)),
-			],
-		},
-	])
-
-	return hoisted
-		? hoistedCoverageCounter(COVERAGE_COUNTER, counters)
-		: [
-				{
-					type: "VariableDeclaration",
-					kind: "const",
-					declarations: [
-						{
-							type: "VariableDeclarator",
-							id: coverageCounter(),
-							init: counters,
-						},
-					],
-				},
-			]
-}
-
-function coveragePoints(
-	points: Array<common.typedSimple.CoveragePoint>,
-): estree.ArrayExpression {
-	return {
-		type: "ArrayExpression",
-		elements: points.map((point) => ({
-			type: "ObjectExpression",
-			properties: [
-				property("kind", { type: "Literal", value: point.kind }),
-				property("label", { type: "Literal", value: point.label }),
-				property("scope", { type: "Literal", value: point.scope }),
-				property("position", rangeObject(point.position)),
-				property("refinement", {
-					type: "Literal",
-					value: point.refinement,
-				}),
-				property("tag", literalOrNull(point.tag)),
-			],
-		})),
-	}
-}
-
-function coverageChoices(
-	choices: Array<common.typedSimple.CoverageChoice>,
-): estree.ArrayExpression {
-	return {
-		type: "ArrayExpression",
-		elements: choices.map((choice) => ({
-			type: "ObjectExpression",
-			properties: [
-				property("name", { type: "Literal", value: choice.name }),
-				property("cases", {
-					type: "ArrayExpression",
-					elements: choice.cases.map((tag) => ({
-						type: "Literal" as const,
-						value: tag,
-					})),
-				}),
-				property("position", rangeObject(choice.position)),
-			],
-		})),
-	}
-}
-
-// One counter: alone, around a value it passes through, or, where it `leads`,
-// counting before the value is built.
-function rewriteCoverageCounter(
-	node: common.typedSimple.CoverageCounterNode,
-): estree.Expression {
-	let count = (
-		args: Array<estree.Expression>,
-	): estree.SimpleCallExpression => ({
-		type: "CallExpression",
-		optional: false,
-		callee: coverageCounter(),
-		arguments: args,
-	})
-	let point = numberLiteral(node.point)
-
-	if (node.value === null) {
-		return count([point])
-	}
-
-	let value = rewriteExpression(node.value)
-
-	return node.leads
-		? { type: "SequenceExpression", expressions: [count([point]), value] }
-		: count([point, value])
-}
-
-// An instrumented point, answering the value it recorded. A `probe` records
-// into the test's buffer rather than the next assertion's.
-function rewriteTestTrace(
-	node: common.typedSimple.TestTraceNode,
-): estree.Expression {
-	return testingCall(node.kind === "probe" ? "probe" : "trace", [
-		testContext(),
-		numberLiteral(node.point),
-		rewriteExpression(node.value),
-	])
-}
-
-// One call for either form. A failed `require` unwinds the test through the
-// runtime, since a `return` inside a Match's wrapper would only end the wrapper.
-function rewriteTestAssertion(
-	node: common.typedSimple.TestAssertionStatementNode,
-): estree.Statement {
-	// A snapshot hands the runtime the rendered text, its slot and what the
-	// slot holds now; only the run knows the stored snapshot.
-	if (node.snapshot !== null) {
-		return {
-			type: "ExpressionStatement",
-			expression: testingCall("snapshotted", [
-				testContext(),
-				numberLiteral(node.point),
-				{ type: "Literal", value: node.form },
-				{
-					type: "ObjectExpression",
-					properties: [
-						property("name", literalOrNull(node.snapshot.name)),
-						property(
-							"recorded",
-							literalOrNull(node.snapshot.recorded),
-						),
-						property("slot", numberLiteral(node.snapshot.slot)),
-					],
-				},
-				rewriteExpression(node.value),
-			]),
-		}
-	}
-
-	return {
-		type: "ExpressionStatement",
-		expression: testingCall(
-			node.form === "expect" ? "expected" : "required",
-			[
-				testContext(),
-				numberLiteral(node.point),
-				assertionTest(node),
-				assertionComparison(node.comparison),
-			],
-		),
-	}
-}
-
-// What has to hold, as a raw JavaScript boolean: a Matcher's Handler test, or
-// a Boolean's `value`.
-function assertionTest(
-	node: common.typedSimple.TestAssertionStatementNode,
-): estree.Expression {
-	let value = rewriteExpression(node.value)
-
-	if (node.matcher === null) {
-		return valueRead(value)
-	}
-
-	// The test reads the value more than once, so it must be a name. A
-	// compiled Matcher reads `_self`, so it, or a value that is no name, is
-	// bound by an arrow.
-	if (value.type === "Identifier" && !isCompiledHandler(node.matcher)) {
-		return handlerTest(node.matcher, value, null)
-	}
-
-	return calledWrapper(
-		{
-			type: "ArrowFunctionExpression",
-			expression: true,
-			params: [selfIdentifier()],
-			body: handlerTest(node.matcher, selfIdentifier(), null),
-		},
-		[value],
-	)
-}
-
-// Whether `compile-type-tests` wrote this Handler's checks, which read
-// `_self`.
-function isCompiledHandler(handler: common.typedSimple.MatchHandler): boolean {
-	return handler.typeTest !== null || handler.memberTests !== null
-}
-
-function assertionComparison(
-	comparison: common.typedSimple.TestComparison | null,
-): estree.Expression {
-	if (comparison === null) {
-		return { type: "Literal", value: null }
-	}
-
-	return {
-		type: "ObjectExpression",
-		properties: [
-			property("kind", { type: "Literal", value: comparison.kind }),
-			property("left", numberLiteral(comparison.left)),
-			property("right", numberLiteral(comparison.right)),
-		],
-	}
 }
 
 // #endregion
