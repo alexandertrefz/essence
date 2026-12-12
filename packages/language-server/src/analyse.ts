@@ -165,6 +165,12 @@ export function documentFilePath(documentPath: string): string {
 	return canonicalPath(filePath)
 }
 
+// The inverse of `documentFilePath`. Each segment is encoded on its own, so
+// the separators survive and `a b.es` becomes `a%20b.es`.
+export function uriOf(filePath: string): string {
+	return `file://${filePath.split("/").map(encodeURIComponent).join("/")}`
+}
+
 // The whole graph the document reaches, enriched together and judged per
 // Module. For callers without a Workspace; `workspace.analysisOf` runs the
 // same passes, and the two must answer alike.

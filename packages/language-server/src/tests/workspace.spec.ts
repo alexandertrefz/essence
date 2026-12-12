@@ -6,7 +6,7 @@ import * as path from "node:path"
 import { canonicalPath, parseDocument } from "@essence-lang/compiler/documents"
 import type { common } from "@essence-lang/interfaces"
 
-import { analyseDocument, documentFilePath } from "../analyse"
+import { analyseDocument, documentFilePath, uriOf } from "../analyse"
 import {
 	insertExportEdit,
 	insertImportEdit,
@@ -20,7 +20,6 @@ import {
 import { findCompletions } from "../completion"
 import { findHover } from "../hover"
 import { renameEdits } from "../rename"
-import { uriOf } from "../server"
 import {
 	createWorkspace,
 	dispatchedDefinitionsAt,

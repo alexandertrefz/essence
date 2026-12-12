@@ -16,9 +16,8 @@ import {
 	ShutdownRequest,
 } from "vscode-languageserver/node"
 
-import { analyseDocument } from "../analyse"
+import { analyseDocument, uriOf } from "../analyse"
 import { compilationCounts, resetCompilationCounts } from "../compilation"
-import { uriOf } from "../server"
 import {
 	createWorkspace,
 	type OpenDocument,

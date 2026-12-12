@@ -13,9 +13,9 @@ import {
 	InlayHintResolveRequest,
 } from "vscode-languageserver/node"
 
-import { analyseDocument } from "../analyse"
+import { analyseDocument, uriOf } from "../analyse"
 import { findInlayHints, type InlayHint } from "../inlayHints"
-import { toLspInlayHint, uriOf } from "../server"
+import { toLspInlayHint } from "../server"
 import { makeSessionWorkspace, startSession } from "./lspSession"
 import { applyEdits } from "./textEdits"
 

@@ -2,7 +2,6 @@ import * as path from "node:path"
 import { pathToFileURL } from "node:url"
 
 import {
-	parseProjectConfiguration,
 	PROJECT_FILE_NAME,
 	skippedDirectories,
 } from "@essence-lang/compiler/configuration"
@@ -13,6 +12,7 @@ import type { TestEvent } from "@essence-lang/runtime/Testing"
 import { TextDocument } from "vscode-languageserver-textdocument"
 import {
 	type CallHierarchyItem as LspCallHierarchyItem,
+	type ClientCapabilities,
 	type CancellationToken,
 	type CodeAction,
 	CodeActionKind,
@@ -48,11 +48,12 @@ import {
 } from "vscode-languageserver/node"
 
 import {
-	analyseDocument,
 	type Cancellation,
 	documentFilePath,
 	isCancelled,
+	uriOf,
 } from "./analyse"
+import { AnalysisLoop } from "./analysisLoop"
 import {
 	type CallHierarchyItem,
 	type CallHierarchyItemKind,
@@ -74,7 +75,7 @@ import {
 	type CompletionKind,
 	findCompletions,
 } from "./completion"
-import { toCursor, toLspDiagnostic, toLspRange, toRange } from "./conversion"
+import { toCursor, toLspRange, toRange } from "./conversion"
 import {
 	type DocumentSymbolEntry,
 	findDocumentSymbols,
@@ -89,6 +90,7 @@ import {
 	type InlayHintEdit,
 } from "./inlayHints"
 import { samePosition } from "./positions"
+import { Publisher } from "./publisher"
 import {
 	findDefinitions,
 	findOccurrence,
@@ -126,8 +128,6 @@ import {
 	type WorkspaceOccurrence,
 	type WorkspaceSymbolEntry,
 } from "./workspace"
-
-const analysisDebounceInMilliseconds = 200
 
 // Answered once no analysis window or sweep is pending, after every publish on
 // the way there. See "Waiting for idle" in DEVELOPMENT.md.
@@ -253,38 +253,38 @@ function defaultConnection(): Connection {
 
 // The connection is injectable so a spec can drive the real request loop over
 // in-memory pipes. Every other caller gets stdio.
+// What the client said it supports. Every client takes `changes`; only one
+// that said so takes `documentChanges` and resource operations. A client sent
+// a shape it never advertised applies nothing.
+type ClientSupport = {
+	// Whether it answers `workspace/configuration`.
+	configuration: boolean
+	documentChanges: boolean
+	createsFiles: boolean
+	// Whether it resolves an Inlay Hint's `textEdits` lazily.
+	resolvesHintEdits: boolean
+}
+
+function clientSupportOf(capabilities: ClientCapabilities): ClientSupport {
+	let workspaceEdit = capabilities.workspace?.workspaceEdit
+	let documentChanges = workspaceEdit?.documentChanges === true
+
+	return {
+		configuration: capabilities.workspace?.configuration === true,
+		documentChanges,
+		createsFiles:
+			documentChanges &&
+			(workspaceEdit?.resourceOperations ?? []).includes("create"),
+		resolvesHintEdits: (
+			capabilities.textDocument?.inlayHint?.resolveSupport?.properties ??
+			[]
+		).includes("textEdits"),
+	}
+}
+
 export function startServer(options: { connection?: Connection } = {}) {
 	let connection = options.connection ?? defaultConnection()
 	let documents = new TextDocuments(TextDocument)
-	// Changed files by analysis deadline. One timer serves them all, armed for
-	// the earliest deadline. See "The debounce window" in DEVELOPMENT.md.
-	let pendingChanges = new Map<string, number>()
-	// The deadline of a sweep over every entry, or null when none is waiting.
-	let pendingSweep: number | null = null
-	let analysisTimer: ReturnType<typeof setTimeout> | null = null
-	// The entries a started sweep still owes, one per callback. See "The
-	// workspace sweep" in DEVELOPMENT.md.
-	let sweepQueue: Array<string> = []
-	// The reach of each queued entry, which orders the queue and names what
-	// each entry should have covered.
-	let sweepReaches = new Map<string, Set<string>>()
-	// Whether the queue holds entries or the fallbacks they left uncovered.
-	let sweepPhase: "entries" | "fallbacks" = "entries"
-	// The files the queue's entries should have judged and did not, collected
-	// right after each entry runs.
-	let sweepUncovered = new Set<string>()
-	// URIs the sweep's entries stopped reporting on, cleared once the queue
-	// empties. A replacing sweep inherits them.
-	let sweepDropped = new Set<string>()
-	// The focus the sweep started with. A root is linked once, so the focus is
-	// named to every callback of the queue.
-	let sweepFocus: string | undefined
-	let sweepChunk: ReturnType<typeof setImmediate> | null = null
-	// Callers of `essence/idle` waiting for the loop to go quiet.
-	let idleWaiters: Array<() => void> = []
-	// The file the last keystroke landed in, whose annotations the next Hover
-	// reads. See "The debounce window" in DEVELOPMENT.md.
-	let analysisFocus: string | null = null
 	// Open documents by canonical path, the key of the Workspace and the Module
 	// graph. An unsaved buffer wins over the file on disk.
 	let openPaths = new Map<string, string>()
@@ -304,24 +304,31 @@ export function startServer(options: { connection?: Connection } = {}) {
 		// errors. The test session runs the tests in its Worker.
 		tests: true,
 	})
-	// The URIs each entry published to, keyed by the entry's canonical path.
-	// See "Who owns a published list" in DEVELOPMENT.md.
-	let publishedByEntry = new Map<string, Set<string>>()
-	// The list each URI was last sent, so an unchanged one is not sent again.
-	let publishedContent = new Map<string, string>()
-	// The URIs the project files' problems were last published to. A file
-	// whose problems went away is owed an empty list.
-	let publishedConfiguration = new Set<string>()
+	let publisher = new Publisher(
+		connection,
+		documents,
+		workspace,
+		openPaths,
+		openProjectFiles,
+	)
+	let loop = new AnalysisLoop(
+		publisher,
+		documents,
+		workspace,
+		openPaths,
+		testDiagnosticsFor,
+	)
+
 	// The client's `essence.inlayHints.enabled`. True until a client says
 	// otherwise.
 	let inlayHintsEnabled = true
-	let clientSupportsConfiguration = false
-	// What the client can apply. Every client takes `changes`; only one that
-	// said so takes `documentChanges` and resource operations. A client sent a
-	// shape it never advertised applies nothing.
-	let clientSupportsDocumentChanges = false
-	let clientCreatesFiles = false
-	let clientResolvesHintEdits = false
+	// Nothing until the client says what it supports in `onInitialize`.
+	let client: ClientSupport = {
+		configuration: false,
+		documentChanges: false,
+		createsFiles: false,
+		resolvesHintEdits: false,
+	}
 	// The live test session, which compiles and runs in a Worker of its own.
 	let session = createTestSession({
 		testFiles,
@@ -360,7 +367,7 @@ export function startServer(options: { connection?: Connection } = {}) {
 		// entries owning those files publish again, with the held focus. See
 		// "The analysis loop" in DEVELOPMENT.md.
 		onResults: (filePaths) => {
-			analyseBatch(entriesFor([...filePaths]), analysisFocus ?? undefined)
+			loop.reanalyse([...filePaths])
 
 			connection.languages.inlayHint.refresh().catch(() => {})
 		},
@@ -482,19 +489,7 @@ export function startServer(options: { connection?: Connection } = {}) {
 	// ships bundled inside the extension, so its own location names nothing.
 	connection.onInitialize((params) => {
 		loadStdlib()
-		clientSupportsConfiguration =
-			params.capabilities.workspace?.configuration === true
-
-		let workspaceEdit = params.capabilities.workspace?.workspaceEdit
-
-		clientSupportsDocumentChanges = workspaceEdit?.documentChanges === true
-		clientCreatesFiles =
-			clientSupportsDocumentChanges &&
-			(workspaceEdit?.resourceOperations ?? []).includes("create")
-		clientResolvesHintEdits = (
-			params.capabilities.textDocument?.inlayHint?.resolveSupport
-				?.properties ?? []
-		).includes("textEdits")
+		client = clientSupportOf(params.capabilities)
 
 		workspace.setFolders(
 			params.workspaceFolders?.map((folder) =>
@@ -524,7 +519,7 @@ export function startServer(options: { connection?: Connection } = {}) {
 
 		// Pulled on every change, since the notification only says something
 		// under `essence` changed. A changed setting refreshes the Hints.
-		if (clientSupportsConfiguration) {
+		if (client.configuration) {
 			let readInlayHintSetting = () =>
 				connection.workspace
 					.getConfiguration("essence.inlayHints.enabled")
@@ -572,7 +567,7 @@ export function startServer(options: { connection?: Connection } = {}) {
 		}
 
 		// First, since the project files configure the walk and the run.
-		publishConfiguration()
+		publisher.publishConfiguration()
 
 		// Here rather than in `onInitialize`, which is owed a prompt answer:
 		// the first run walks the workspace for test files.
@@ -580,7 +575,7 @@ export function startServer(options: { connection?: Connection } = {}) {
 
 		// The whole project, so the Problems panel lists every file. Debounced,
 		// so the documents a client restores cost one window.
-		scheduleSweep()
+		loop.scheduleSweep()
 
 		connection.workspace.onDidChangeWorkspaceFolders((event) => {
 			let folders = new Set(workspace.folders())
@@ -598,7 +593,7 @@ export function startServer(options: { connection?: Connection } = {}) {
 			session.runAll("open")
 			// A folder arriving brings files nothing analysed, and one leaving
 			// takes the owners of its squiggles, so every entry runs again.
-			scheduleSweep()
+			loop.scheduleSweep()
 		})
 	})
 
@@ -662,63 +657,10 @@ export function startServer(options: { connection?: Connection } = {}) {
 		}),
 	)
 
-	// Idle when neither the window nor a sweep callback is armed. See "Waiting
-	// for idle" in DEVELOPMENT.md.
-	function isIdle(): boolean {
-		return analysisTimer === null && sweepChunk === null
-	}
-
-	// The waiters are taken before they are told, so one that asks again waits
-	// for the next quiet moment.
-	function answerIdle(): void {
-		if (!isIdle() || idleWaiters.length === 0) {
-			return
-		}
-
-		let waiters = idleWaiters
-
-		idleWaiters = []
-
-		for (let waiter of waiters) {
-			waiter()
-		}
-	}
-
-	connection.onRequest(IDLE_REQUEST, (): null | Promise<null> => {
-		if (isIdle()) {
-			return null
-		}
-
-		return new Promise((resolve) => {
-			idleWaiters.push(() => {
-				resolve(null)
-			})
-		})
-	})
+	connection.onRequest(IDLE_REQUEST, () => loop.whenIdle())
 
 	connection.onShutdown(() => {
-		// A closing Editor schedules an analysis per closed file, and one firing
-		// after the connection is gone would throw from a timer.
-		if (analysisTimer !== null) {
-			clearTimeout(analysisTimer)
-			analysisTimer = null
-		}
-
-		// The sweep in flight goes too.
-		if (sweepChunk !== null) {
-			clearImmediate(sweepChunk)
-			sweepChunk = null
-		}
-
-		pendingChanges.clear()
-		pendingSweep = null
-		sweepQueue = []
-		sweepReaches = new Map()
-		sweepUncovered.clear()
-		sweepDropped.clear()
-
-		// A waiter left in the list would wait for a cancelled callback.
-		answerIdle()
+		loop.shutdown()
 
 		void session.dispose()
 	})
@@ -786,9 +728,9 @@ export function startServer(options: { connection?: Connection } = {}) {
 		if (projectFileChanged) {
 			workspace.setFolders(workspace.folders())
 			tags = null
-			publishConfiguration()
+			publisher.publishConfiguration()
 			session.runAll("open")
-			scheduleSweep()
+			loop.scheduleSweep()
 
 			return
 		}
@@ -797,7 +739,7 @@ export function startServer(options: { connection?: Connection } = {}) {
 		// `essence` key, and its Diagnostic is published.
 		if (manifestChanged) {
 			workspace.forgetConfiguration()
-			publishConfiguration()
+			publisher.publishConfiguration()
 		}
 
 		if (changed.length === 0) {
@@ -810,7 +752,7 @@ export function startServer(options: { connection?: Connection } = {}) {
 		// The same debounce as a keystroke, so a branch switch is one window. An
 		// importer records an edge to a missing file, so a file appearing reaches
 		// the root that waited for it.
-		scheduleAnalysis(changed)
+		loop.scheduleAnalysis(changed)
 	})
 
 	// The import edits a move needs so the workspace still means the same.
@@ -1622,11 +1564,11 @@ export function startServer(options: { connection?: Connection } = {}) {
 					isRequestedKind(entry.kind, params.context.only) &&
 					// Withheld from a client that cannot create files: a text
 					// edit cannot create the file it edits, so it would do nothing.
-					(clientCreatesFiles ||
+					(client.createsFiles ||
 						!entry.edits.some((edit) => edit.createFile === true)),
 			)
 			.map((entry) =>
-				toLspCodeAction(entry, params, clientSupportsDocumentChanges),
+				toLspCodeAction(entry, params, client.documentChanges),
 			)
 	}
 
@@ -1679,7 +1621,7 @@ export function startServer(options: { connection?: Connection } = {}) {
 		return inlayHintsOf(toRange(params.range), sourceDocument(uri), {
 			events: session.eventsFor(documentFilePath(uri)),
 			parsed: parseAndEnrich(uri, { cancellation: token }),
-			spelled: !clientResolvesHintEdits,
+			spelled: !client.resolvesHintEdits,
 		})
 	})
 
@@ -1782,533 +1724,6 @@ export function startServer(options: { connection?: Connection } = {}) {
 		}
 	})
 
-	// Whether an entry other than `exceptPath` still reports on the URI. See
-	// "Who owns a published list" in DEVELOPMENT.md.
-	function claimedElsewhere(targetUri: string, exceptPath?: string): boolean {
-		for (let [entryPath, published] of publishedByEntry) {
-			if (entryPath !== exceptPath && published.has(targetUri)) {
-				return true
-			}
-		}
-
-		return false
-	}
-
-	// The open document's URI, so the Editor ties the list to its buffer, or
-	// the path's URI for a file nobody has open.
-	function uriFor(filePath: string): string {
-		return openPaths.get(filePath) ?? uriOf(filePath)
-	}
-
-	// Sends a list only when it changed. The `version` names the buffer it was
-	// computed against, so a client can drop a list that raced a keystroke.
-	function publish(uri: string, diagnostics: Array<common.Diagnostic>): void {
-		let sent = diagnostics.map((diagnostic) =>
-			toLspDiagnostic(diagnostic, uri),
-		)
-		let signature = JSON.stringify(sent)
-
-		if (publishedContent.get(uri) === signature) {
-			return
-		}
-
-		publishedContent.set(uri, signature)
-		// A connection that has gone away throws when closed and rejects when
-		// the pipe went first. Inside an analysis callback, either would end the
-		// process.
-		try {
-			void connection
-				.sendDiagnostics({
-					uri,
-					version: documents.get(uri)?.version,
-					diagnostics: sent,
-				})
-				.catch(() => {})
-		} catch {}
-	}
-
-	// A URI this entry stopped reporting on is collected in `dropped`, for
-	// `retireEntries` to clear. See "Who owns a published list" in DEVELOPMENT.md.
-	function publishAnalysis(
-		entryPath: string,
-		results: Map<string, Array<common.Diagnostic>>,
-		dropped: Set<string>,
-	) {
-		for (let [targetUri, diagnostics] of results) {
-			publish(targetUri, diagnostics)
-		}
-
-		for (let staleUri of publishedByEntry.get(entryPath) ?? []) {
-			if (results.has(staleUri)) {
-				continue
-			}
-
-			dropped.add(staleUri)
-		}
-
-		publishedByEntry.set(entryPath, new Set(results.keys()))
-	}
-
-	// Publishes each project file's problems on that file, including a stale
-	// `essence` key in a `package.json`. See "Project files" in DEVELOPMENT.md.
-	function publishConfiguration(): void {
-		let byUri = new Map<string, Array<common.Diagnostic>>()
-
-		for (let problem of workspace.configurationProblems()) {
-			byUri.set(
-				configurationUriFor(problem.filePath),
-				problem.diagnostics,
-			)
-		}
-
-		for (let [filePath, uri] of openProjectFiles) {
-			let document = documents.get(uri)
-
-			if (document === undefined) {
-				continue
-			}
-
-			byUri.set(
-				uri,
-				parseProjectConfiguration(
-					document.getText(),
-					filePath,
-				).problems.flatMap((each) => each.diagnostics),
-			)
-		}
-
-		for (let [uri, diagnostics] of byUri) {
-			publish(uri, diagnostics)
-		}
-
-		// A file whose problems went away is owed an empty list.
-		for (let uri of publishedConfiguration) {
-			if (!byUri.has(uri)) {
-				publish(uri, [])
-			}
-		}
-
-		publishedConfiguration = new Set(byUri.keys())
-	}
-
-	// `uriFor` for a project file, so it is never published under two URIs.
-	function configurationUriFor(filePath: string): string {
-		return openProjectFiles.get(filePath) ?? uriOf(filePath)
-	}
-
-	// The entry and its transitive dependencies, read off the parses the
-	// Workspace holds: what the entry's graph should cover.
-	function reachOf(filePath: string): Set<string> {
-		let reached = new Set<string>([filePath])
-		let pending = [filePath]
-
-		while (pending.length > 0) {
-			let current = pending.shift()!
-
-			for (let dependency of workspace.dependenciesOf(current).values()) {
-				if (reached.has(dependency)) {
-					continue
-				}
-
-				reached.add(dependency)
-				pending.push(dependency)
-			}
-		}
-
-		return reached
-	}
-
-	// Each entry's reach, walked once for both the order and the coverage check.
-	function reachesOf(filePaths: Iterable<string>): Map<string, Set<string>> {
-		return new Map(
-			[...filePaths].map((filePath) => [filePath, reachOf(filePath)]),
-		)
-	}
-
-	// The entries reaching the most files first, so an overlapping smaller
-	// graph is a cache read. See "Batches" in DEVELOPMENT.md.
-	function analysisOrder(reaches: Map<string, Set<string>>): Array<string> {
-		return [...reaches.keys()].sort(
-			(left, right) => reaches.get(right)!.size - reaches.get(left)!.size,
-		)
-	}
-
-	// A file no root's graph reaches: a standard library source, or a buffer
-	// outside the workspace folders. An open one is an entry of its own.
-	function needsOwnEntry(filePath: string): boolean {
-		return (
-			!workspace.knownFiles().has(filePath) ||
-			workspace.programOf(filePath) === null
-		)
-	}
-
-	// The entries that cover a set of changed files. See "The debounce window"
-	// in DEVELOPMENT.md.
-	function entriesFor(filePaths: Array<string>): Array<string> {
-		let entries = new Set(workspace.rootsReaching(filePaths))
-		let changed = new Set(filePaths)
-		// A sweep's queued roots have not published yet and would all look new.
-		let queued = new Set(sweepQueue)
-
-		// A root that has never published is new. The cache cannot tell, since
-		// an edit drops the enrichment of its whole undirected component.
-		for (let root of workspace.roots()) {
-			if (!publishedByEntry.has(root) && !queued.has(root)) {
-				entries.add(root)
-			}
-		}
-
-		for (let filePath of openPaths.keys()) {
-			if (!needsOwnEntry(filePath)) {
-				continue
-			}
-
-			for (let reached of reachOf(filePath)) {
-				if (changed.has(reached)) {
-					entries.add(filePath)
-					break
-				}
-			}
-		}
-
-		return [...entries]
-	}
-
-	// Every root, which between them cover every file, and every open document
-	// that needs an entry of its own.
-	function everyEntry(): Array<string> {
-		let entries = new Set(workspace.roots())
-
-		for (let filePath of openPaths.keys()) {
-			if (needsOwnEntry(filePath)) {
-				entries.add(filePath)
-			}
-		}
-
-		return [...entries]
-	}
-
-	// The entries, then the fallbacks, then the hand-over, in one callback. See
-	// "Batches" in DEVELOPMENT.md.
-	function analyseBatch(entries: Array<string>, focus?: string): void {
-		let reaches = reachesOf(entries)
-		// The URIs the entries stopped reporting on, for `retireEntries`.
-		let dropped = new Set<string>()
-		let analysed = new Set<string>()
-
-		for (let entryPath of analysisOrder(reaches)) {
-			analyseAndPublish(entryPath, focus, dropped)
-			analysed.add(entryPath)
-		}
-
-		for (let uncovered of analysisOrder(reachesOf(uncoveredBy(reaches)))) {
-			// A fallback that ran earlier may have covered it.
-			if (!needsOwnAnalysis(uncovered)) {
-				continue
-			}
-
-			analyseAndPublish(uncovered, focus, dropped)
-			analysed.add(uncovered)
-		}
-
-		// A sweep no longer owes what this batch analysed.
-		if (sweepQueue.length > 0) {
-			sweepQueue = sweepQueue.filter(
-				(entryPath) => !analysed.has(entryPath),
-			)
-		}
-
-		retireEntries(dropped)
-	}
-
-	// Queues a batch over every entry, replacing what a previous sweep left.
-	// See "The workspace sweep" in DEVELOPMENT.md.
-	function startSweep(focus: string | undefined): void {
-		sweepReaches = reachesOf(everyEntry())
-		sweepQueue = analysisOrder(sweepReaches)
-		sweepUncovered = new Set()
-		sweepPhase = "entries"
-		sweepFocus = focus
-
-		armSweepChunk()
-	}
-
-	// Arms the next entry of the sweep one macrotask away, after the loop has
-	// read waiting requests. At most one is armed.
-	function armSweepChunk(): void {
-		if (sweepChunk !== null) {
-			return
-		}
-
-		sweepChunk = setImmediate(() => {
-			sweepChunk = null
-			runSweepChunk()
-		})
-	}
-
-	// One entry of the sweep, start to finish, so no compilation interleaves.
-	// See "Where the Server suspends" in DEVELOPMENT.md.
-	function runSweepChunk(): void {
-		let entryPath = sweepQueue.shift()
-
-		if (entryPath === undefined) {
-			if (sweepPhase === "entries") {
-				sweepPhase = "fallbacks"
-				sweepQueue = analysisOrder(reachesOf(sweepUncovered))
-				sweepReaches = new Map()
-				sweepUncovered = new Set()
-
-				armSweepChunk()
-
-				return
-			}
-
-			// Retired once, at the end: mid-sweep, the entry taking a file over is
-			// usually still queued.
-			retireEntries(sweepDropped)
-			sweepDropped.clear()
-			sweepFocus = undefined
-			publishConfiguration()
-			// After the last publish. A window armed mid-sweep keeps this a no-op.
-			answerIdle()
-
-			return
-		}
-
-		if (sweepPhase === "entries") {
-			analyseAndPublish(entryPath, sweepFocus, sweepDropped)
-
-			// Collected now and analysed once every entry has run, since a later
-			// root may read what this one could not.
-			for (let filePath of uncoveredIn(
-				sweepReaches.get(entryPath) ?? [],
-			)) {
-				sweepUncovered.add(filePath)
-			}
-		} else if (needsOwnAnalysis(entryPath)) {
-			// A later entry or a change batch may have covered it since it was
-			// queued.
-			analyseAndPublish(entryPath, sweepFocus, sweepDropped)
-		}
-
-		armSweepChunk()
-	}
-
-	// The files these entries should have judged and did not: the fallbacks.
-	// See "Batches" in DEVELOPMENT.md.
-	function uncoveredBy(reaches: Map<string, Set<string>>): Array<string> {
-		let uncovered = new Set<string>()
-
-		for (let reached of reaches.values()) {
-			for (let filePath of uncoveredIn(reached)) {
-				uncovered.add(filePath)
-			}
-		}
-
-		return [...uncovered]
-	}
-
-	// The same question about one entry's reach. It reads the cache, so it is
-	// only true right after the entry ran. A file the Workspace cannot read is
-	// left out: there is no text to judge.
-	function uncoveredIn(reached: Iterable<string>): Array<string> {
-		let uncovered: Array<string> = []
-
-		for (let filePath of reached) {
-			if (
-				!needsOwnAnalysis(filePath) ||
-				workspace.programOf(filePath) === null
-			) {
-				continue
-			}
-
-			uncovered.push(filePath)
-		}
-
-		return uncovered
-	}
-
-	// Whether a file needs its own entry: nothing judged it, or it writes
-	// neither Module section. The second holds even when cached, since only its
-	// own entry publishes its list.
-	function needsOwnAnalysis(filePath: string): boolean {
-		return (
-			!workspace.isAnalysed(filePath) || !workspace.isModuleFile(filePath)
-		)
-	}
-
-	// Retires the entries that stopped being entries and clears what nobody
-	// claims, after every analysis has published. See "Who owns a published
-	// list" in DEVELOPMENT.md.
-	function retireEntries(dropped: Set<string>): void {
-		let roots = new Set(workspace.roots())
-		let retiring = new Set<string>()
-
-		for (let entryPath of publishedByEntry.keys()) {
-			// A current root, or an open document no root reaches, stays.
-			if (
-				roots.has(entryPath) ||
-				(openPaths.has(entryPath) && needsOwnEntry(entryPath))
-			) {
-				continue
-			}
-
-			if (
-				claimedElsewhere(uriFor(entryPath), entryPath) ||
-				!workspace.knownFiles().has(entryPath) ||
-				workspace.programOf(entryPath) === null
-			) {
-				retiring.add(entryPath)
-			}
-		}
-
-		let orphaned = new Set(dropped)
-
-		// Every retirement is recorded before anything is cleared, so two
-		// entries owning each other's URIs do not each count on the other.
-		for (let entryPath of retiring) {
-			for (let targetUri of publishedByEntry.get(entryPath) ?? []) {
-				orphaned.add(targetUri)
-			}
-
-			publishedByEntry.delete(entryPath)
-		}
-
-		// Mid-sweep, the new owner of an orphan may still be queued, so the
-		// sweep decides at its end.
-		if (sweepChunk !== null) {
-			for (let targetUri of orphaned) {
-				sweepDropped.add(targetUri)
-			}
-
-			return
-		}
-
-		for (let targetUri of orphaned) {
-			if (claimedElsewhere(targetUri)) {
-				continue
-			}
-
-			publish(targetUri, [])
-		}
-	}
-
-	// Records changed files for the next window, which works out the entries.
-	function scheduleAnalysis(filePaths: Iterable<string>, focus?: string) {
-		let deadline = Date.now() + analysisDebounceInMilliseconds
-
-		for (let filePath of filePaths) {
-			pendingChanges.set(filePath, deadline)
-		}
-
-		if (focus !== undefined) {
-			analysisFocus = focus
-		}
-
-		armAnalysis()
-	}
-
-	// Asks the next window for a sweep over every entry.
-	function scheduleSweep() {
-		pendingSweep = Date.now() + analysisDebounceInMilliseconds
-		armAnalysis()
-	}
-
-	// Arms the one timer for the earliest deadline; everything pending runs
-	// together. See "The debounce window" in DEVELOPMENT.md.
-	function armAnalysis() {
-		if (analysisTimer !== null) {
-			clearTimeout(analysisTimer)
-			analysisTimer = null
-		}
-
-		if (pendingChanges.size === 0 && pendingSweep === null) {
-			return
-		}
-
-		let due = pendingSweep ?? Infinity
-
-		for (let deadline of pendingChanges.values()) {
-			due = Math.min(due, deadline)
-		}
-
-		analysisTimer = setTimeout(
-			() => {
-				analysisTimer = null
-
-				let focus = analysisFocus ?? undefined
-				let changed = [...pendingChanges.keys()]
-				let sweeping = pendingSweep !== null
-
-				pendingChanges.clear()
-				pendingSweep = null
-				analysisFocus = null
-
-				// A sweep covers every changed file too.
-				if (sweeping) {
-					startSweep(focus)
-				} else {
-					analyseBatch(entriesFor(changed), focus)
-				}
-
-				// A no-op after arming a sweep, which answers when it drains.
-				answerIdle()
-			},
-			Math.max(0, due - Date.now()),
-		)
-	}
-
-	function analyseAndPublish(
-		filePath: string,
-		focus: string | undefined,
-		dropped: Set<string>,
-	) {
-		// Through the Workspace, so the analysis fills the cache every request
-		// reads, for every Module of the graph.
-		let uri = openPaths.get(filePath)
-		let document = uri === undefined ? undefined : documents.get(uri)
-		let analysis = workspace.analysisOf(filePath, { annotationsFor: focus })
-
-		// The Workspace holds nothing for a standard library source or an
-		// unreadable path. An open one is analysed alone; a closed one has nothing
-		// to say.
-		if (analysis === null) {
-			if (uri === undefined || document === undefined) {
-				return
-			}
-
-			analysis = analyseDocument(document.getText(), uri, {
-				host: workspace.host,
-				// As in the Workspace, the `tests` block is typed too.
-				tests: true,
-			})
-		}
-
-		// Every file's list under its own URI, dependencies included. See "The
-		// analysis loop" in DEVELOPMENT.md.
-		let results = new Map<string, Array<common.Diagnostic>>([
-			[
-				uriFor(filePath),
-				[...analysis.diagnostics, ...testDiagnosticsFor(filePath)],
-			],
-		])
-
-		for (let [dependencyPath, diagnostics] of analysis.dependencies) {
-			// A dependency writing neither Module section publishes from its own
-			// entry; the graph's list for it is a second opinion.
-			if (!workspace.isModuleFile(dependencyPath)) {
-				continue
-			}
-
-			results.set(uriFor(dependencyPath), [
-				...diagnostics,
-				...testDiagnosticsFor(dependencyPath),
-			])
-		}
-
-		publishAnalysis(filePath, results, dropped)
-	}
-
 	// `onDidChangeContent` also fires when a document is opened.
 	documents.onDidChangeContent((event) => {
 		let filePath = documentFilePath(event.document.uri)
@@ -2317,7 +1732,7 @@ export function startServer(options: { connection?: Connection } = {}) {
 		// keystroke. See "Project files" in DEVELOPMENT.md.
 		if (isProjectDocument(filePath)) {
 			openProjectFiles.set(filePath, event.document.uri)
-			publishConfiguration()
+			publisher.publishConfiguration()
 
 			return
 		}
@@ -2325,7 +1740,7 @@ export function startServer(options: { connection?: Connection } = {}) {
 		openPaths.set(filePath, event.document.uri)
 		workspace.changed(filePath)
 		tags = null
-		scheduleAnalysis([filePath], filePath)
+		loop.scheduleAnalysis([filePath], filePath)
 		// The session runs on the unsaved buffer, as the analysis does.
 		session.changed([filePath])
 	})
@@ -2335,7 +1750,7 @@ export function startServer(options: { connection?: Connection } = {}) {
 
 		// The file on disk answers for a closed project file again.
 		if (openProjectFiles.delete(filePath)) {
-			publishConfiguration()
+			publisher.publishConfiguration()
 
 			return
 		}
@@ -2347,7 +1762,7 @@ export function startServer(options: { connection?: Connection } = {}) {
 
 		// Nothing is cleared; the roots reaching the file run again against the
 		// disk. A closed document no root reaches is retired by the same batch.
-		scheduleAnalysis([filePath])
+		loop.scheduleAnalysis([filePath])
 	})
 
 	documents.listen(connection)
@@ -2519,12 +1934,6 @@ function definitionLocationsAt(
 	}))
 
 	return locations.length > 1 ? locations : (locations[0] ?? null)
-}
-
-// The inverse of `documentFilePath`. Each segment is encoded on its own, so
-// the separators survive and `a b.es` becomes `a%20b.es`.
-export function uriOf(filePath: string): string {
-	return `file://${filePath.split("/").map(encodeURIComponent).join("/")}`
 }
 
 // The outline's kinds, so the outline and the symbol search agree.

@@ -23,8 +23,9 @@ import {
 	UnregistrationRequest,
 } from "vscode-languageserver/node"
 
+import { uriOf } from "../analyse"
 import { compilationCounts, resetCompilationCounts } from "../compilation"
-import { IDLE_REQUEST, uriOf } from "../server"
+import { IDLE_REQUEST } from "../server"
 import { startServer } from "../server"
 import {
 	TEST_RUN_NOTIFICATION,

@@ -5,8 +5,9 @@ parts fit together; [README.md](README.md) covers using it.
 
 ## The analysis loop
 
-`startServer` in `src/server.ts` publishes Diagnostics for the whole workspace, not only for the open documents. It
-does so by analysing entries. An entry is one of these:
+`startServer` in `src/server.ts` publishes Diagnostics for the whole workspace, not only for the open documents.
+`AnalysisLoop` in `src/analysisLoop.ts` decides when, and `Publisher` in `src/publisher.ts` keeps what was sent. The
+loop analyses entries. An entry is one of these:
 
 - A root of the workspace's dependency graph, as `roots` in `src/workspace.ts` chooses them. Between them the roots
   reach every file of the workspace, and no root's graph holds another root.
@@ -24,8 +25,8 @@ Workspace drops the result, so the graph's list for it is a second opinion. `ana
 file gets an entry of its own as a fallback.
 
 The test session's `test-failed` Diagnostics join each file's list in `analyseAndPublish`. The protocol holds one
-list per URI, and a second sender would replace the first. When a run finishes, `onResults` runs a batch over the
-entries covering the files it ran. Nothing moved, so those analyses are mostly cache reads.
+list per URI, and a second sender would replace the first. When a run finishes, `onResults` asks `reanalyse` for a
+batch over the entries covering the files it ran. Nothing moved, so those analyses are mostly cache reads.
 
 ### The debounce window
 
@@ -99,7 +100,7 @@ that drops out of an analysis is sent an empty list, unless another entry still 
 
 - `publishedByEntry` records which URIs each entry published. Two roots whose graphs reach one broken Module both
   report on it, and `claimedElsewhere` stops one of them clearing what the other still answers for.
-- `publishAnalysis` does not clear a URI its entry stopped reporting on. It collects it, because an entry usually
+- `publishEntry` does not clear a URI its entry stopped reporting on. It collects it, because an entry usually
   drops a file to another entry, and reach, not the hand-over, decides which runs first.
 - `retireEntries` runs after every analysis of the batch has published. It retires an entry that is neither a current
   root nor an open document needing its own entry. It does so once another entry claims its URI, or once its file is

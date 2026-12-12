@@ -46,7 +46,7 @@ import {
 	WillRenameFilesRequest,
 } from "vscode-languageserver/node"
 
-import { analyse, documentFilePath } from "../analyse"
+import { analyse, documentFilePath, uriOf } from "../analyse"
 import {
 	type CodeActionEntry,
 	findCodeActions,
@@ -64,7 +64,6 @@ import {
 	serverCapabilities,
 	toLspCodeAction,
 	toLspCompletionItem,
-	uriOf,
 } from "../server"
 import {
 	type LspSession,
