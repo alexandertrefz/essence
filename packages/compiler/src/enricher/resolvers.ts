@@ -2772,17 +2772,6 @@ export function conformanceStateFor(
 	return state
 }
 
-// The derived Namespace names, shared with the rewriter through
-// `helpers/conformance.ts`.
-export {
-	derivedEnumerableNamespaceName,
-	derivedEquatableNamespaceName,
-	derivedPrintableNamespaceName,
-	enumerableMethodName,
-	enumerableProtocolName,
-	printableProtocolName,
-} from "../helpers/conformance"
-
 // The names an enrichment reached a conformance or a refused call through
 // without writing them, for the linker's unused-import check. A library load
 // nested in a compile records into its collection, which can only quiet the

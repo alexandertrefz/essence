@@ -13,9 +13,9 @@ import {
 	derivedPrintableNamespace,
 } from "../enricher/derivedConformances"
 import { enrich } from "../enricher/index"
-import { derivedEnumerableNamespaceName } from "../enricher/resolvers"
 import { loadStdlib } from "../enricher/stdlib"
 import {
+	derivedEnumerableNamespaceName,
 	enumerableMethodName,
 	enumerableProtocolName,
 } from "../helpers/conformance"

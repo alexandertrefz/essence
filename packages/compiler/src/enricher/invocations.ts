@@ -9,6 +9,7 @@ import {
 	reportWarning,
 	secondary,
 } from "../diagnostics/index"
+import { derivedEquatableNamespaceName } from "../helpers/conformance"
 import {
 	describeType,
 	displayGenericName,
@@ -123,7 +124,6 @@ import {
 } from "./refusedArguments"
 import { insideRefusedCall, underRefusedCall } from "./refusedCalls"
 import {
-	derivedEquatableNamespaceName,
 	getAllNamespacesInScope,
 	isStaticMethod,
 	namespacesDeclaringMethod,

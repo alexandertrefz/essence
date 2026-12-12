@@ -13,7 +13,7 @@ import {
 	enumerableMethodName,
 	enumerableProtocolName,
 	printableProtocolName,
-} from "@essence-lang/compiler/enricher/resolvers"
+} from "@essence-lang/compiler/helpers"
 import {
 	applyGenericBindings,
 	bindNamespaceTarget,

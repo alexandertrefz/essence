@@ -2,6 +2,10 @@ import type { common, enricher, parser } from "@essence-lang/interfaces"
 
 import { primary, reportError, secondary } from "../diagnostics/index"
 import {
+	derivedEquatableNamespaceName,
+	derivedPrintableNamespaceName,
+} from "../helpers/conformance"
+import {
 	asynchronyState,
 	barredCompletion,
 	countOf,
@@ -41,8 +45,6 @@ import {
 import { silently } from "./probes"
 import { holdsOnlyHoles, typerAroundRefusedFunctions } from "./refusedArguments"
 import {
-	derivedEquatableNamespaceName,
-	derivedPrintableNamespaceName,
 	describeProtocol,
 	namespacesDeclaringMethod,
 	namespacesTargeting,

@@ -1,6 +1,7 @@
 import type { common, enricher, parser } from "@essence-lang/interfaces"
 
 import { primary, report, reportError, secondary } from "../diagnostics/index"
+import { derivedEquatableNamespaceName } from "../helpers/conformance"
 import {
 	countOf,
 	describeType,
@@ -57,7 +58,6 @@ import {
 } from "./probes"
 import { compilesWithoutPick } from "./protocolPicks"
 import {
-	derivedEquatableNamespaceName,
 	describeProtocol,
 	partitionInstanceMethodNamespaces,
 	resolveMethodLookupNamespacesForReceiverType,

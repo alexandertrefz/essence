@@ -10,6 +10,7 @@ import {
 	secondary,
 } from "../diagnostics/index"
 import {
+	derivedEnumerableNamespaceName,
 	enumerableMethodName,
 	providedMethodProtocol,
 } from "../helpers/conformance"
@@ -149,7 +150,6 @@ import {
 } from "./refusedPathKeys"
 import {
 	combinationTypeOf,
-	derivedEnumerableNamespaceName,
 	describeProtocol,
 	enclosingNamespaceOf,
 	findTypeInScope,

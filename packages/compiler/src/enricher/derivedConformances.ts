@@ -2,6 +2,9 @@ import type { common, enricher } from "@essence-lang/interfaces"
 
 import { primary, report, reportError } from "../diagnostics/index"
 import {
+	derivedEnumerableNamespaceName,
+	derivedEquatableNamespaceName,
+	derivedPrintableNamespaceName,
 	enumerableMethodName,
 	enumerableProtocolName,
 	equatableProtocolName,
@@ -28,9 +31,6 @@ import {
 	choiceTypeOf,
 	constrainedGenericOrder,
 	declaredChoiceAliasOf,
-	derivedEnumerableNamespaceName,
-	derivedEquatableNamespaceName,
-	derivedPrintableNamespaceName,
 	knownProtocol,
 	typeMentionsGenerics,
 } from "./resolvers"

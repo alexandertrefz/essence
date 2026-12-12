@@ -1,6 +1,6 @@
 import type { common } from "@essence-lang/interfaces"
 
-import { derivedEquatableNamespaceName } from "../../enricher/resolvers"
+import { derivedEquatableNamespaceName } from "../../helpers/conformance"
 import type { OptimiserPass } from "../index"
 import { rewriteExpressions } from "../walk"
 

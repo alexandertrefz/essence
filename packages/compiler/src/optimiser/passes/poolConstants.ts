@@ -3,7 +3,7 @@ import type { common } from "@essence-lang/interfaces"
 import {
 	derivedEnumerableNamespaceName,
 	derivedEquatableNamespaceName,
-} from "../../enricher/resolvers"
+} from "../../helpers/conformance"
 import { withoutRecordNames } from "../../helpers/types"
 import { runtimeNamespaceNames } from "../../rewriter/runtimeNamespaces"
 import type { OptimiserPass } from "../index"
