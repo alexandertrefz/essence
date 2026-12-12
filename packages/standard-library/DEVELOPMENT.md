@@ -770,7 +770,7 @@ A new Namespace is a new runtime module. The Simplifier emits
 `<Namespace>.<method>(…)`, so each name needs
 
 1. an entry in `runtimeNamespaceNames`
-   (`packages/compiler/src/rewriter/runtimeNamespaces.ts`),
+   (`packages/runtime/src/index.ts`),
 2. a `@essence-lang/runtime` module — a re-export of the implementation is
    enough,
 3. a place in `builtinMemberOrder` (`packages/compiler/src/enricher/builtins.ts`),

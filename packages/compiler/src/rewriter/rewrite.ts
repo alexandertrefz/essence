@@ -3,6 +3,7 @@ import * as path from "node:path"
 import { generate } from "@essence-lang/escodegen"
 import type { common } from "@essence-lang/interfaces"
 import { RUNTIME_DIRECTORY } from "@essence-lang/runtime"
+import { runtimeNamespaceNames } from "@essence-lang/runtime"
 import type * as estree from "estree"
 
 import {
@@ -52,7 +53,6 @@ import {
 	providedMemberIdentifiers,
 	providedMethodImports,
 } from "./providedMethods"
-import { runtimeNamespaceNames } from "./runtimeNamespaces"
 import {
 	ESSENCE_METHOD_PREFIX,
 	essenceMethodIdentifier,
@@ -68,8 +68,6 @@ import {
 	stdlibPrelude,
 	withOptimiserOptions,
 } from "./stdlibPrelude"
-
-export { runtimeNamespaceNames }
 
 export {
 	BUNDLE_TARGET,

@@ -19,7 +19,6 @@ export {
 	rewrite,
 	rewriteModules,
 	RUNTIME_PACKAGE,
-	runtimeNamespaceNames,
 	type SourceMapOptions,
 } from "./rewrite"
 export { escapeName } from "./names"

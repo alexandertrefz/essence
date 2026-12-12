@@ -1,11 +1,11 @@
 import type { common } from "@essence-lang/interfaces"
+import { runtimeNamespaceNames } from "@essence-lang/runtime"
 
 import {
 	derivedEnumerableNamespaceName,
 	derivedEquatableNamespaceName,
 } from "../../helpers/conformance"
 import { withoutRecordNames } from "../../helpers/types"
-import { runtimeNamespaceNames } from "../../rewriter/runtimeNamespaces"
 import type { OptimiserPass } from "../index"
 import type { DeclaredNamespaces } from "../namespaces"
 import { rewriteExpressions } from "../walk"

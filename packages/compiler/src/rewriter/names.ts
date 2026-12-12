@@ -1,7 +1,7 @@
 // How emitted code spells an Essence name. It imports nothing from the
 // pipeline, so a host such as the debug adapter loads it without the Rewriter.
 
-import { runtimeNamespaceNames } from "./runtimeNamespaces"
+import { runtimeNamespaceNames } from "@essence-lang/runtime"
 
 // The key a set of standard library members holds one member under.
 export function stdlibMemberKey(

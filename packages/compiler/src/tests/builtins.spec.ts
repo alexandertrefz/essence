@@ -1,6 +1,7 @@
 import { describe, expect, it } from "bun:test"
 
 import type { common } from "@essence-lang/interfaces"
+import { runtimeNamespaceNames } from "@essence-lang/runtime"
 import * as algebraic from "@essence-lang/runtime/Algebraic"
 import * as async from "@essence-lang/runtime/Async"
 import * as boolean from "@essence-lang/runtime/Boolean"
@@ -68,7 +69,6 @@ import * as transcendental from "@essence-lang/runtime/Transcendental"
 import { builtinMemberOrder, builtinNamespaces } from "../enricher/builtins"
 import { loadStdlib } from "../enricher/stdlib"
 import { overloadName } from "../helpers/names"
-import { runtimeNamespaceNames } from "../rewriter/index"
 import { nativeArity } from "../tools/generateNatives"
 
 // The Rewriter imports one runtime module per builtin Namespace under the
