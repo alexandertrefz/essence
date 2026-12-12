@@ -1,10 +1,6 @@
 import { readFile, writeFile } from "node:fs/promises"
 import * as path from "node:path"
 
-import {
-	MODULE_SCHEME,
-	PRELUDE_SPECIFIER,
-} from "@essence-lang/compiler/bundler"
 import { containsErrors } from "@essence-lang/compiler/diagnostics"
 import {
 	carriesDictionary,
@@ -15,6 +11,10 @@ import {
 import { canonicalPath, type ModuleHost } from "@essence-lang/compiler/modules"
 import type { OptimiserOptions } from "@essence-lang/compiler/optimiser"
 import { RUNTIME_PACKAGE } from "@essence-lang/compiler/rewriter"
+import {
+	MODULE_SCHEME,
+	PRELUDE_SPECIFIER,
+} from "@essence-lang/compiler/rewriter/moduleSources"
 
 import { EssenceCompileError } from "./compile-error"
 import {

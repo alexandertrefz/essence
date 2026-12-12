@@ -6,10 +6,7 @@ import {
 	analyseEnriched,
 	analyseLinkedModules,
 } from "@essence-lang/compiler/analysis"
-import type {
-	BundleOutput,
-	ModuleSources,
-} from "@essence-lang/compiler/bundler"
+import type { BundleOutput } from "@essence-lang/compiler/bundler"
 import { type CompileMode, modeOf } from "@essence-lang/compiler/compileMode"
 import {
 	containsErrors,
@@ -28,6 +25,7 @@ import {
 	type OptimiserOptions,
 } from "@essence-lang/compiler/optimiser"
 import type { EmitTarget } from "@essence-lang/compiler/rewriter/emitTarget"
+import type { ModuleSources } from "@essence-lang/compiler/rewriter/moduleSources"
 import type { common } from "@essence-lang/interfaces"
 
 import {

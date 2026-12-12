@@ -7,30 +7,10 @@ import type { Plugin } from "esbuild"
 import type { RawSourceMap } from "source-map"
 
 import { placelessDiagnostic } from "../diagnostics/index"
-
-// The scheme every emitted Module specifier wears. The specifier is a token
-// this bundler claims, not a path, since every Module comes from memory. See
-// "How esbuild reads a bundle" in DEVELOPMENT.md.
-export const MODULE_SCHEME = "essence:"
+import { MODULE_SCHEME, type ModuleSources } from "../rewriter/moduleSources"
 
 // The esbuild namespace the plugin claims `MODULE_SCHEME` specifiers into.
 const MODULE_NAMESPACE = "essence"
-
-// The synthetic Module that holds the shared standard library prelude. No
-// source Module can be spelled like it, since those spellings end in `.es`.
-export const PRELUDE_SPECIFIER = `${MODULE_SCHEME}$prelude`
-
-// One Module's specifier, built from the spelling of its path.
-export function moduleSpecifier(spelling: string): string {
-	return `${MODULE_SCHEME}${spelling}`
-}
-
-// A whole bundle's rewritten JavaScript, keyed by the specifier the emitted
-// imports name each Module by. `moduleSourcePlugin` serves it from memory.
-export type ModuleSources = {
-	entry: string
-	sources: ReadonlyMap<string, string>
-}
 
 export type BundleOptions = {
 	sourceFileName: string

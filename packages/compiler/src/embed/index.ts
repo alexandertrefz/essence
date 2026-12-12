@@ -3,7 +3,6 @@ import * as path from "node:path"
 import type { common } from "@essence-lang/interfaces"
 
 import { analyseLinkedModules } from "../analysis"
-import type { ModuleSources } from "../bundler/index"
 import { type CompileMode, modeKey, modeOf } from "../compileMode"
 import { containsErrors } from "../diagnostics/index"
 import { loadModuleGraph, type ModuleGraph } from "../modules/graph"
@@ -19,6 +18,7 @@ import {
 	type EmitTarget,
 	emitTargetKey,
 } from "../rewriter/index"
+import { type ModuleSources } from "../rewriter/moduleSources"
 import { emitBundle, type EmitModule, generateModules } from "./emit"
 import { hashGraph } from "./hash"
 

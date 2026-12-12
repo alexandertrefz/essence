@@ -1,8 +1,9 @@
 import { statSync } from "node:fs"
 import * as path from "node:path"
 
-import { BUNDLE_DEFINES, MODULE_SCHEME } from "@essence-lang/compiler/bundler"
+import { BUNDLE_DEFINES } from "@essence-lang/compiler/bundler"
 import { canonicalPath } from "@essence-lang/compiler/modules"
+import { MODULE_SCHEME } from "@essence-lang/compiler/rewriter/moduleSources"
 
 import {
 	createCompiler,

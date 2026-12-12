@@ -6,11 +6,6 @@ import { RUNTIME_DIRECTORY } from "@essence-lang/runtime"
 import type * as estree from "estree"
 
 import {
-	type ModuleSources,
-	moduleSpecifier,
-	PRELUDE_SPECIFIER,
-} from "../bundler/index"
-import {
 	conditionallyStructuralNamespaces,
 	derivedEnumerableNamespaceName,
 	derivedEquatableNamespaceName,
@@ -33,6 +28,11 @@ import {
 	spelledFrom,
 } from "./emitTarget"
 import { walkEstree } from "./estreeWalk"
+import {
+	PRELUDE_SPECIFIER,
+	moduleSpecifier,
+	type ModuleSources,
+} from "./moduleSources"
 import {
 	compilerOwnedNames,
 	escapeName,

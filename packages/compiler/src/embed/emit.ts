@@ -1,12 +1,13 @@
 import type { common } from "@essence-lang/interfaces"
 
-import { bundle, type BundleResult, type ModuleSources } from "../bundler/index"
+import { bundle, type BundleResult } from "../bundler/index"
 import {
 	defaultOptimiserOptions,
 	optimise,
 	type OptimiserOptions,
 } from "../optimiser/index"
 import { type EmitTarget, rewriteModules } from "../rewriter/index"
+import { type ModuleSources } from "../rewriter/moduleSources"
 import { simplify, type SimplifyOptions } from "../simplifier/index"
 
 // The back half of the pipeline, enriched Programs in and a bundle out, shared

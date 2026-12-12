@@ -2,7 +2,7 @@ import * as path from "node:path"
 
 import { RUNTIME_DIRECTORY } from "@essence-lang/runtime"
 
-import { MODULE_SCHEME, type ModuleSources } from "../bundler/index"
+import { MODULE_SCHEME, type ModuleSources } from "../rewriter/moduleSources"
 
 // A synthetic entry Module hands a bundle's own Type key and value
 // constructors out of it, since each bundle mints its own key. See "The runtime
