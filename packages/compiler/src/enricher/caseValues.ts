@@ -46,9 +46,11 @@ import {
 } from "./resolvers"
 import { bodyCanWait, childScope, declarationWasAbandoned } from "./scope"
 import {
+	choiceCasesShared,
 	declaredCaseOf,
 	reportAmbiguousCase,
 	suggestionData,
+	unboundForeignChoice,
 	unknownTypeRemedy,
 } from "./spelling"
 import {
@@ -386,6 +388,42 @@ function resolveCaseInExpectedType(
 	return candidates[0]
 }
 
+// A bare Case of a Choice another Module declares and keeps private. Only that
+// Module builds and matches its Cases, so a value of the Choice can't be forged
+// from outside it. A prefixed Case needs the Choice's name, which a private
+// Choice never binds elsewhere. See "Private Cases" in DEVELOPMENT.md.
+function refusePrivateCase(
+	caseName: parser.IdentifierNode,
+	resolved: common.CaseType | common.ErrorType,
+	scope: enricher.Scope,
+): common.CaseType | common.ErrorType {
+	let foreign =
+		resolved.type === "Case" ? unboundForeignChoice(resolved, scope) : null
+
+	if (foreign === null || choiceCasesShared(foreign, scope)) {
+		return resolved
+	}
+
+	reportError(
+		`'${foreign.name}' keeps its Case '#${caseName.content}' to ${foreign.fileName}`,
+		caseName.position,
+		{
+			code: "cases-not-exported",
+			labels: [primary(caseName.position, "a Case of a private Choice")],
+			notes: [
+				`${foreign.fileName} does not export '${foreign.name}', so only ${foreign.fileName} builds and matches its Cases.`,
+			],
+			helps: [
+				`Export '${foreign.name}' from ${foreign.fileName} to share its Cases, or call a Function ${foreign.fileName} exports to build or read the value.`,
+			],
+		},
+	)
+
+	// The Case stays resolved, so the call or Match around it still types and
+	// this is its one report.
+	return resolved
+}
+
 // The payload is read per candidate Case rather than handed over. It is kept
 // per candidate, so the winner is committed without a second reading.
 export type PayloadReader = (
@@ -408,7 +446,7 @@ export function resolveCaseValueType(
 			)
 
 			if (contextual !== null) {
-				return contextual
+				return refusePrivateCase(node.caseName, contextual, scope)
 			}
 
 			// Kept for the refusal, written where the position is gone; see
@@ -416,7 +454,11 @@ export function resolveCaseValueType(
 			noteExpectedChoice(node.caseName, expectedType)
 		}
 
-		let bareCase = resolveBareCaseReference(node.caseName, scope, refused)
+		let bareCase = refusePrivateCase(
+			node.caseName,
+			resolveBareCaseReference(node.caseName, scope, refused),
+			scope,
+		)
 
 		// A unit Case of a generic Choice has no payload to decide its Type
 		// Arguments, so an undecided bare `#Bare` reports as `Holder#Bare`
@@ -1311,7 +1353,11 @@ export function resolveCaseMatcherType(
 		candidates.length > 0 &&
 		new Set(candidates.map((candidate) => candidate.choice)).size === 1
 	) {
-		return joinCaseInstantiations(candidates) ?? { type: "Error" }
+		return refusePrivateCase(
+			node.caseName,
+			joinCaseInstantiations(candidates) ?? { type: "Error" },
+			scope,
+		)
 	}
 
 	if (candidates.length === 0) {

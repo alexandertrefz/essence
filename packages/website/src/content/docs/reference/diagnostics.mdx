@@ -3372,6 +3372,33 @@ under `Box<Integer> | Crate` compiles. Where nothing decides them, the prefix le
 
 Taught on: [Choices and `match` › Building a case](/docs/language/choices-and-match#building-a-case)
 
+### `cases-not-exported`
+
+**Error.** A bare `#Case` names a case of a choice that another module declares and does not export. Only the module that declares a private choice can build or match its cases.
+
+<div class="error-output">
+
+```
+[cases-not-exported]
+Error: 'Token' keeps its Case '#Sealed' to Tokens.es
+   ╭─┤ Main.es:6:25 │
+   │
+ 6 │     Terminal.print(reveal(#Sealed({ secret = -1 })))
+   │                            ───┬──  
+   │                               ╰──── a Case of a private Choice
+   │ 
+   │ Help: Export 'Token' from Tokens.es to share its Cases, or call a Function Tokens.es exports to build or read the value.
+   │ 
+   │ Note: Tokens.es does not export 'Token', so only Tokens.es builds and matches its Cases.
+───╯
+```
+
+</div>
+
+`reveal` takes a `Token`, so the bare `#Sealed` resolves against `Token`'s cases. `Tokens.es` keeps `Token` private, though, so it is the only module that can build one. Ask `Tokens.es` for a value through a function it exports. If other modules should build and match the cases, export the choice, or a type alias of it.
+
+Taught on: [Modules › Exporting names](/docs/language/modules#exporting-names)
+
 ### `missing-payload`
 
 **Error.** A case that carries a payload is written without one. A bare `#Case` is only for a case without a payload.

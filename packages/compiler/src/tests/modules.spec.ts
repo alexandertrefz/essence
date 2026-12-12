@@ -1357,6 +1357,74 @@ export {
 		)
 	})
 
+	// `Token` is private, so only `Tokens.es` builds or matches its Cases. A
+	// bare Case would otherwise resolve from `reveal`'s Parameter and forge a
+	// value. Exporting the Choice, or an Alias of it, shares the Cases.
+	it("refuses a bare Case of a Choice another Module keeps private", () => {
+		let analysed = (exports: string) =>
+			withProject(
+				{
+					"Main.es": `import {
+	from "./Tokens.es" {
+		make
+		reveal
+	}
+}
+
+implementation {
+	Terminal.print(reveal(#Sealed({ secret = -1 })))
+	Terminal.print(match make() -> Integer {
+		case #Sealed { <- @.secret }
+	})
+	Terminal.print(match make() -> Integer {
+		case _ { <- 0 }
+	})
+}
+`,
+					"Tokens.es": `implementation {
+	choice Token {
+		Sealed { secret: Integer }
+	}
+
+	type Wrapped = Token
+
+	function make() -> Token {
+		<- #Sealed({ secret = 42 })
+	}
+
+	function reveal(_ token: Token) -> Integer {
+		<- match token -> Integer {
+			case #Sealed { <- @.secret }
+		}
+	}
+}
+
+export {
+	make
+	reveal${exports}
+}
+`,
+				},
+				(directory) => analysedAt(directory, "Main.es", "Main.es"),
+			)
+
+		expect(reportsOf(analysed(""))).toEqual([
+			[
+				"cases-not-exported",
+				"'Token' keeps its Case '#Sealed' to Tokens.es",
+			],
+			[
+				"cases-not-exported",
+				"'Token' keeps its Case '#Sealed' to Tokens.es",
+			],
+		])
+		expect(analysed("")[0]?.helps).toEqual([
+			"Export 'Token' from Tokens.es to share its Cases, or call a Function Tokens.es exports to build or read the value.",
+		])
+		expect(codesOf(analysed("\n\tToken"))).toEqual([])
+		expect(codesOf(analysed("\n\tWrapped"))).toEqual([])
+	})
+
 	it("refuses an import of a name the dependency keeps private", () => {
 		withProject(
 			{
@@ -9787,7 +9855,7 @@ export {
 	})
 
 	// A payload default merges where the Case is built, which may be a Module
-	// that never named the Choice. So the default travels on the Case Type as a
+	// that never named the Choice, though its own Module exports it. So the default travels on the Case Type as a
 	// literal. See "Payload defaults" in packages/compiler/src/simplifier/DEVELOPMENT.md.
 	it("fills a payload default in a Module that never named the Choice", async () => {
 		await withBuiltProject(
@@ -9817,6 +9885,7 @@ implementation {
 }
 
 export {
+	Fetch
 	describe
 }
 `,
@@ -14655,7 +14724,8 @@ ${body}
 	})
 
 	// Two Choices no import names share `#Full`, so neither can be written
-	// bare, and `case _` takes both.
+	// bare, and `case _` takes both. Both are exported, since a private
+	// Choice's Cases can't be matched here at all.
 	it("leaves the Cases no name here can write to a 'case _'", () => {
 		let matched = (handlers: string) =>
 			withProject(
@@ -14680,6 +14750,8 @@ implementation {
 }
 
 export {
+	Box
+	Crate
 	parcels
 }
 `,

@@ -1,5 +1,14 @@
 # Change Log
 
+## [Unreleased]
+
+### Breaking changes
+
+- A module can no longer build or match the cases of a choice that another
+  module keeps private. A bare `#Case` that resolved from a parameter or a
+  matched value used to forge such a value; it is now `cases-not-exported`.
+  Export the choice, or a type alias of it, to share its cases.
+
 ## [0.8.0]
 
 Asynchronous code, much better compiler errors, and full documentation at

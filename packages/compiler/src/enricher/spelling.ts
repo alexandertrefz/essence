@@ -201,6 +201,39 @@ function exportedChoiceName(
 	return declared
 }
 
+// Whether the declaring Module shares a Choice's Cases: it exports the Choice,
+// or an Alias that applies it, as `type Crate<W> = Box<W>` does. Without a link
+// to ask, it does.
+export function choiceCasesShared(
+	foreign: ForeignChoice,
+	scope: enricher.Scope,
+): boolean {
+	if (foreign.exportedAs !== null) {
+		return true
+	}
+
+	for (
+		let current: enricher.Scope | null = scope;
+		current !== null;
+		current = current.parent
+	) {
+		if (current.exportedTypes === undefined) {
+			continue
+		}
+
+		let exported = current.exportedTypes(foreign.modulePath)
+
+		return (
+			exported === null ||
+			Object.values(exported).some(
+				(type) => choiceCarried(type) === foreign.identity,
+			)
+		)
+	}
+
+	return true
+}
+
 // The declaration of a Choice no name here binds, read off its own Module,
 // where it may be private. Null where no link answers.
 export function foreignChoiceDeclaration(

@@ -61,6 +61,15 @@ So does a Record whose written members prove a refinement, as `{ count = 3 }` pr
 A Case that defaults its payload also accepts a Record Literal that is a partial of its Record, as in
 `#Post({ url = "/x" })`.
 
+### Private Cases
+
+A bare Case resolves from its position, so without a check any Module holding a Function that takes a Choice
+could build that Choice's Cases, private or not. `refusePrivateCase` refuses a bare Case, built or matched, whose
+Choice another Module declares and shares by no export: neither the Choice nor an Alias applying it
+(`choiceCasesShared`). A prefixed Case needs no check, because it names the Choice and a private Choice has no name
+outside its Module. The refusal keeps the Case resolved, so the call or Match around it still types and the report
+is its only one. Overload probes then read it once per candidate, like any other payload.
+
 ### Resolving a Case
 
 A Choice's Type Parameters are applied, never inferred. `resolveCaseValueType` resolves a construction in this

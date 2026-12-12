@@ -119,6 +119,8 @@ The entry `Money` exports the type `Money` and the namespace of the same name to
 
 An entry can name a function, a constant, a [type alias](/docs/language/unions-and-type-aliases), a [choice](/docs/language/choices-and-match), a [protocol](/docs/language/protocols) or a namespace. A variable cannot be exported: the compiler reports [`export-of-variable`](/docs/reference/diagnostics#export-of-variable). JavaScript's `export let` gives importers a live binding that changes under them, and Essence has no counterpart. Export a constant instead, or a function that returns the value.
 
+A private choice keeps its cases private too. Another module can hold a value of the choice, say one that an exported function returned, but it cannot build one with `#Case` or match one with `case #Case`. Writing either is [`cases-not-exported`](/docs/reference/diagnostics#cases-not-exported). So a module can make sure that every value of its choice was built by its own functions. Exporting the choice, or a type alias of it, shares the cases.
+
 ```essence
 § file: Catalogue.es
 import {

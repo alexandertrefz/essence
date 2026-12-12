@@ -387,6 +387,7 @@ export type DiagnosticCode =
 	| "empty-choice"
 	| "unknown-case"
 	| "ambiguous-case"
+	| "cases-not-exported"
 	| "missing-payload"
 	| "unexpected-payload"
 	| "payload-type-mismatch"
