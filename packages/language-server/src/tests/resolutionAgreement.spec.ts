@@ -7,11 +7,13 @@ import { FIXTURES_DIRECTORY } from "@essence-lang/fixtures"
 import type { common } from "@essence-lang/interfaces"
 
 import { analyseDocument } from "../analyse"
+import { documentAnalysisOf } from "../moduleLink"
+import { matchingNamespaces } from "../namespaces"
 import { type Occurrence, indexProgram } from "../rename"
 
-// The rename index resolves names through a Scope model of its own, which
-// mirrors the enricher's binding rules. The enricher records where each value
-// read was declared, and here the two must agree. See "Scopes" in
+// Two models here mirror the enricher's rules: the rename index's Scopes, and
+// the Namespaces `matchingNamespaces` offers a receiver. Each must agree with
+// what the enricher resolved, over every fixture and example. See "Scopes" in
 // DEVELOPMENT.md.
 
 const EXAMPLES_DIRECTORY = path.join(
@@ -147,7 +149,82 @@ function disagreements(file: string): Array<string> {
 	return found
 }
 
-describe("The rename index and the enricher", () => {
+// Every Method Invocation in a typed tree that one Namespace answered.
+function answeredCalls(
+	node: unknown,
+	found: Array<common.typed.MethodInvocationNode>,
+	seen = new Set<unknown>(),
+): Array<common.typed.MethodInvocationNode> {
+	if (node === null || typeof node !== "object" || seen.has(node)) {
+		return found
+	}
+
+	seen.add(node)
+
+	let fields = node as Record<string, unknown>
+
+	if (
+		fields.nodeType === "MethodInvocation" &&
+		(node as common.typed.MethodInvocationNode).dispatch === null
+	) {
+		found.push(node as common.typed.MethodInvocationNode)
+	}
+
+	for (let [field, value] of Object.entries(fields)) {
+		if (field !== "type" && field !== "namespace") {
+			answeredCalls(value, found, seen)
+		}
+	}
+
+	return found
+}
+
+// The calls whose Namespace `matchingNamespaces` does not offer. A refused
+// call names no Namespace. A bounded Type Parameter's call names its
+// conformance, which the editor offers as the Protocol, so any offered
+// Namespace holding the Method stands for it.
+function unofferedNamespaces(file: string): Array<string> {
+	let source = readFileSync(file, "utf8")
+	let document = documentAnalysisOf(source, file)
+
+	if (document?.enrichedProgram == null) {
+		return []
+	}
+
+	let found: Array<string> = []
+
+	for (let call of answeredCalls(document.enrichedProgram, [])) {
+		let receiver = call.base.type
+
+		if (receiver.type === "Error" || call.namespace.name === "") {
+			continue
+		}
+
+		let offered = matchingNamespaces(
+			source,
+			receiver,
+			null,
+			file,
+			[],
+			document,
+		)
+		let answers = offered.some((namespace) =>
+			receiver.type === "GenericUse"
+				? Object.hasOwn(namespace.methods, call.member.name)
+				: namespace.name === call.namespace.name,
+		)
+
+		if (!answers) {
+			found.push(
+				`${spanKey(call.position)} '::${call.member.name}': the enricher took '${call.namespace.name}', the editor offers ${offered.map((namespace) => `'${namespace.name}'`).join(", ")}`,
+			)
+		}
+	}
+
+	return found
+}
+
+describe("The editor's models and the enricher", () => {
 	for (let file of [
 		...essenceFilesUnder(FIXTURES_DIRECTORY),
 		...essenceFilesUnder(EXAMPLES_DIRECTORY),
@@ -156,6 +233,10 @@ describe("The rename index and the enricher", () => {
 
 		it(`resolve every value read in ${name} to one Declaration`, () => {
 			expect(disagreements(file)).toEqual([])
+		})
+
+		it(`offer the Namespace each call in ${name} took`, () => {
+			expect(unofferedNamespaces(file)).toEqual([])
 		})
 	}
 })
