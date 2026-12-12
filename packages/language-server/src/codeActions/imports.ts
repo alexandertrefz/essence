@@ -1,6 +1,6 @@
 import type { common, parser } from "@essence-lang/interfaces"
 
-import { isSamePosition } from "../positions"
+import { samePosition } from "../positions"
 import { isBefore, removeLinesEdit } from "./geometry"
 import type { CodeActionEdit, CodeActionEntry } from "./index"
 
@@ -34,7 +34,7 @@ export function organizeImportActions(
 		// as `removeImportAction` reads it.
 		let removed = group.entries.filter((entry) =>
 			unused.some((position) =>
-				isSamePosition((entry.alias ?? entry.name).position, position),
+				samePosition((entry.alias ?? entry.name).position, position),
 			),
 		)
 

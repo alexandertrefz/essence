@@ -1,4 +1,5 @@
 import { parseDocument } from "@essence-lang/compiler/documents"
+import { sameStart } from "@essence-lang/compiler/helpers"
 import type { common, parser } from "@essence-lang/interfaces"
 import { quotedText } from "@essence-lang/runtime/String"
 
@@ -254,11 +255,4 @@ function offsetOf(source: string, cursor: common.Cursor): number {
 	}
 
 	return Math.min(offset + cursor.column - 1, source.length)
-}
-
-function sameStart(left: common.Position, right: common.Position): boolean {
-	return (
-		left.start.line === right.start.line &&
-		left.start.column === right.start.column
-	)
 }

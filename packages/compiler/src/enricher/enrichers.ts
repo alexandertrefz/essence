@@ -49,6 +49,7 @@ import {
 	type PatternBinding,
 	type PatternStep,
 } from "../helpers/patterns"
+import { samePosition } from "../helpers/positions"
 import {
 	admissionOfWrittenValue,
 	admittedMergeValue,
@@ -7537,11 +7538,7 @@ function declarationLabel(
 
 	if (
 		position === undefined ||
-		(taken !== undefined &&
-			position.start.line === taken.start.line &&
-			position.start.column === taken.start.column &&
-			position.end.line === taken.end.line &&
-			position.end.column === taken.end.column)
+		(taken !== undefined && samePosition(position, taken))
 	) {
 		return []
 	}

@@ -5,7 +5,7 @@ import {
 import type { common, parser } from "@essence-lang/interfaces"
 
 import { methodsOf } from "../namespaceMembers"
-import { isSamePosition } from "../positions"
+import { samePosition } from "../positions"
 import { programBodies } from "../sections"
 import { containsRange, isBefore } from "./geometry"
 
@@ -43,7 +43,7 @@ export function findMatch(
 	walk(program, (node) => {
 		if (
 			node.nodeType === "Match" &&
-			isSamePosition(node.position, position)
+			samePosition(node.position, position)
 		) {
 			found = node
 
@@ -68,7 +68,7 @@ export function findHandler(
 		}
 
 		for (let handler of node.handlers) {
-			if (isSamePosition(handler.matcher.position, matcherPosition)) {
+			if (samePosition(handler.matcher.position, matcherPosition)) {
 				found = handler
 
 				return false
@@ -96,7 +96,7 @@ export function findMatchHolding(
 
 		if (
 			node.handlers.some((handler) =>
-				isSamePosition(handler.matcher.position, matcherPosition),
+				samePosition(handler.matcher.position, matcherPosition),
 			)
 		) {
 			found = node
@@ -119,7 +119,7 @@ export function findConstantDeclaration(
 	walk(program, (node) => {
 		if (
 			node.nodeType === "ConstantDeclarationStatement" &&
-			isSamePosition(node.name.position, namePosition)
+			samePosition(node.name.position, namePosition)
 		) {
 			found = node
 
@@ -144,7 +144,7 @@ export function findVariableDeclaration(
 		if (
 			node.nodeType === "VariableDeclarationStatement" &&
 			node.name.nodeType === "Identifier" &&
-			isSamePosition(node.name.position, namePosition)
+			samePosition(node.name.position, namePosition)
 		) {
 			found = node
 
@@ -173,7 +173,7 @@ export function findTypeParameter(
 		}
 
 		for (let generic of generics) {
-			if (isSamePosition(generic.position, position)) {
+			if (samePosition(generic.position, position)) {
 				found = generic
 
 				return false
@@ -215,7 +215,7 @@ export function findCaseValueOfPayload(
 		if (
 			node.nodeType === "CaseValue" &&
 			node.value !== null &&
-			isSamePosition(node.value.position, payloadPosition)
+			samePosition(node.value.position, payloadPosition)
 		) {
 			found = node
 
@@ -247,7 +247,7 @@ export function findRecordMemberName(
 			if (
 				written.name.content === member &&
 				written.value !== null &&
-				isSamePosition(written.value.position, valuePosition)
+				samePosition(written.value.position, valuePosition)
 			) {
 				found = written.name
 
@@ -275,7 +275,7 @@ export function findDictionaryEntry(
 		}
 
 		for (let entry of node.entries) {
-			if (isSamePosition(entry.key.position, keyPosition)) {
+			if (samePosition(entry.key.position, keyPosition)) {
 				found = entry
 
 				return false
@@ -364,7 +364,7 @@ export function findProtocolExtension(
 		for (let clause of node.conformsTo) {
 			if (
 				clause.conditions.some((condition) =>
-					isSamePosition(condition.position, conditionPosition),
+					samePosition(condition.position, conditionPosition),
 				)
 			) {
 				found = clause
@@ -402,12 +402,12 @@ export function findTestModifierWord(
 			}
 
 			for (let modifier of node.modifiers) {
-				if (isSamePosition(modifier.name.position, position)) {
+				if (samePosition(modifier.name.position, position)) {
 					found = { modifier, argument: null }
 				}
 
 				for (let argument of modifier.arguments) {
-					if (isSamePosition(argument.position, position)) {
+					if (samePosition(argument.position, position)) {
 						found = { modifier, argument }
 					}
 				}
@@ -433,7 +433,7 @@ export function findNodeAt(
 	let found: parser.ImplementationNode | null = null
 
 	walk(program, (node) => {
-		if (!isSamePosition(node.position, position)) {
+		if (!samePosition(node.position, position)) {
 			return true
 		}
 
@@ -459,8 +459,8 @@ export function findMethodInvocation(
 		}
 
 		if (
-			isSamePosition(node.position, position) ||
-			isSamePosition(node.member.position, position)
+			samePosition(node.position, position) ||
+			samePosition(node.member.position, position)
 		) {
 			found = node
 
@@ -483,7 +483,7 @@ export function findFunctionDefinition(
 	let found: parser.FunctionDefinitionNode | null = null
 
 	walk(program, (node) => {
-		if (!isSamePosition(node.position, position)) {
+		if (!samePosition(node.position, position)) {
 			return true
 		}
 

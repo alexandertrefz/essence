@@ -6,7 +6,7 @@ import {
 	insertImportEdit,
 	relativeSpecifier,
 } from "../autoImport"
-import { isSamePosition } from "../positions"
+import { samePosition } from "../positions"
 import { namesBoundBy, type Workspace } from "../workspace"
 import {
 	closingBraceAfter,
@@ -446,7 +446,7 @@ export function forwardExportActions(
 	let entry = (imports.program.exports?.entries ?? []).find(
 		(candidate) =>
 			candidate.source === null &&
-			isSamePosition(candidate.name.position, diagnostic.position),
+			samePosition(candidate.name.position, diagnostic.position),
 	)
 
 	if (entry === undefined) {
@@ -506,7 +506,7 @@ function moduleEntryAt(
 	for (let entry of entries) {
 		if (
 			entry.source !== null &&
-			isSamePosition(entry.name.position, position)
+			samePosition(entry.name.position, position)
 		) {
 			return { name: entry.name.content, specifier: entry.source.path }
 		}
@@ -587,7 +587,7 @@ function importEntryEdit(
 ): CodeActionEdit | null {
 	let group = (program.imports?.groups ?? []).find((candidate) =>
 		candidate.entries.some((entry) =>
-			isSamePosition((entry.alias ?? entry.name).position, local),
+			samePosition((entry.alias ?? entry.name).position, local),
 		),
 	)
 
@@ -599,7 +599,7 @@ function importEntryEdit(
 		group.entries.length === 1
 			? group.position
 			: group.entries.find((entry) =>
-					isSamePosition((entry.alias ?? entry.name).position, local),
+					samePosition((entry.alias ?? entry.name).position, local),
 				)!.position
 
 	return removeLinesEdit(lines, removed)
@@ -645,7 +645,7 @@ export function removeDuplicateImportAction(
 	if (
 		first === undefined ||
 		!entries.some((entry) =>
-			isSamePosition((entry.alias ?? entry.name).position, first),
+			samePosition((entry.alias ?? entry.name).position, first),
 		)
 	) {
 		return null
@@ -2149,7 +2149,7 @@ export function moveDeclarationAction(
 	let declaration = statements.findIndex(
 		(node) =>
 			node.nodeType === "NamespaceDefinitionStatement" &&
-			isSamePosition(node.name.position, declared) &&
+			samePosition(node.name.position, declared) &&
 			sliceOf(lines, declared) === node.name.content,
 	)
 	let use = statements.findIndex((node) =>

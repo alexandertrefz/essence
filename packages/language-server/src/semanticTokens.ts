@@ -4,6 +4,7 @@ import {
 } from "@essence-lang/compiler/visitor"
 import type { common, parser } from "@essence-lang/interfaces"
 
+import { sameStart } from "./positions"
 import { type DeclarationKind, indexProgram, type ProgramIndex } from "./rename"
 import { programBodies } from "./sections"
 
@@ -120,8 +121,7 @@ export function findSemanticTokens(
 
 		if (
 			declaration.definition !== null &&
-			declaration.definition.start.line === position.start.line &&
-			declaration.definition.start.column === position.start.column
+			sameStart(declaration.definition, position)
 		) {
 			modifiers.push("declaration")
 		}

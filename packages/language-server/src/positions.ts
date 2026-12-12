@@ -9,17 +9,7 @@ export function isAtOrBefore(a: common.Cursor, b: common.Cursor): boolean {
 
 // Compared by value: nothing guarantees a `definition` is one of the
 // occurrence objects.
-export function isSamePosition(
-	a: common.Position,
-	b: common.Position,
-): boolean {
-	return (
-		a.start.line === b.start.line &&
-		a.start.column === b.start.column &&
-		a.end.line === b.end.line &&
-		a.end.column === b.end.column
-	)
-}
+export { samePosition, sameStart } from "@essence-lang/compiler/helpers"
 
 export function contains(
 	range: common.Position,

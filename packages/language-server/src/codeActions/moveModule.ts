@@ -21,7 +21,7 @@ import {
 	relativeSpecifier,
 	spellName,
 } from "../autoImport"
-import { isSamePosition } from "../positions"
+import { samePosition } from "../positions"
 import {
 	type Declaration,
 	type DeclarationKind,
@@ -1065,7 +1065,7 @@ function importsRead(
 		let named = declarations.some(
 			(candidate) =>
 				candidate.definition !== null &&
-				isSamePosition(candidate.definition, local.position),
+				samePosition(candidate.definition, local.position),
 		)
 
 		if (
@@ -1220,8 +1220,8 @@ function readOutside(
 		(occurrence) =>
 			occurrence.declaration.kind === "import" &&
 			occurrence.declaration.definition !== null &&
-			isSamePosition(occurrence.declaration.definition, local) &&
-			!isSamePosition(occurrence.position, local) &&
+			samePosition(occurrence.declaration.definition, local) &&
+			!samePosition(occurrence.position, local) &&
 			!containsRange(span, occurrence.position),
 	)
 }
@@ -1297,7 +1297,7 @@ function usedOutside(
 	moved: { span: common.Position; exportEntry: parser.ExportNode | null },
 ): boolean {
 	let declaration = index.find((occurrence) =>
-		isSamePosition(occurrence.position, definition),
+		samePosition(occurrence.position, definition),
 	)?.declaration
 
 	if (declaration === undefined) {
@@ -1309,7 +1309,7 @@ function usedOutside(
 			occurrence.declaration === declaration &&
 			!containsRange(moved.span, occurrence.position) &&
 			(moved.exportEntry === null ||
-				!isSamePosition(
+				!samePosition(
 					occurrence.position,
 					moved.exportEntry.name.position,
 				)),
@@ -1704,7 +1704,7 @@ function cycleMayFail(
 	}
 
 	let moved = move.typed.implementation.nodes.find((node) =>
-		isSamePosition(node.position, move.statement.position),
+		samePosition(node.position, move.statement.position),
 	)
 	let targetTyped =
 		target.program === null ? null : workspace.enrichedOf(target.filePath)

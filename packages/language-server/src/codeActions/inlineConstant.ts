@@ -1,7 +1,7 @@
 import { memberExpression } from "@essence-lang/compiler/helpers"
 import type { common, parser } from "@essence-lang/interfaces"
 
-import { isSamePosition } from "../positions"
+import { samePosition } from "../positions"
 import type {
 	Declaration,
 	Occurrence,
@@ -315,14 +315,14 @@ function isAdmitted(
 		let definition =
 			callee.nodeType === "Identifier"
 				? index.find((occurrence) =>
-						isSamePosition(occurrence.position, callee.position),
+						samePosition(occurrence.position, callee.position),
 					)?.declaration.definition
 				: null
 
 		return (
 			definition !== null &&
 			definition !== undefined &&
-			plain.some((position) => isSamePosition(position, definition))
+			plain.some((position) => samePosition(position, definition))
 		)
 	}
 
@@ -376,9 +376,7 @@ function isAdmitted(
 	})
 
 	return (occurrence) =>
-		admitted.some((position) =>
-			isSamePosition(position, occurrence.position),
-		)
+		admitted.some((position) => samePosition(position, occurrence.position))
 }
 
 // The file's Function literals, walked once. A read inside one runs once per
@@ -419,7 +417,7 @@ function readsOf(
 			continue
 		}
 
-		if (isSamePosition(occurrence.position, definition)) {
+		if (samePosition(occurrence.position, definition)) {
 			continue
 		}
 

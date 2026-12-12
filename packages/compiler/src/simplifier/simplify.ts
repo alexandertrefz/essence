@@ -7,6 +7,7 @@ import {
 	recordDefaultNesting,
 } from "../helpers/defaults"
 import { conformanceParameterName, overloadName } from "../helpers/names"
+import { samePosition } from "../helpers/positions"
 import { bodyDefinitelyReturns } from "../helpers/returns"
 import { runsNothing } from "../helpers/runsNothing"
 import { isMergedLevel } from "../helpers/types"
@@ -2368,15 +2369,6 @@ function instrumentAssertion(
 const emptyPosition: common.Position = {
 	start: { line: 0, column: 0 },
 	end: { line: 0, column: 0 },
-}
-
-function samePosition(left: common.Position, right: common.Position): boolean {
-	return (
-		left.start.line === right.start.line &&
-		left.start.column === right.start.column &&
-		left.end.line === right.end.line &&
-		left.end.column === right.end.column
-	)
 }
 
 // A call's answer, a completed one included, and a member read are worth a

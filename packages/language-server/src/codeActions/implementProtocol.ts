@@ -18,7 +18,7 @@ import type { ImportedNames } from "@essence-lang/compiler/modules"
 import { withoutSelf } from "@essence-lang/compiler/printType"
 import type { common, parser } from "@essence-lang/interfaces"
 
-import { isSamePosition } from "../positions"
+import { samePosition } from "../positions"
 import { programNodes, typedProgramNodes } from "../sections"
 import { type SpellingScope, spellTypeAt } from "../spellableTypes"
 import {
@@ -66,7 +66,7 @@ export function implementProtocolAction(
 	// Type.
 	let conformer = conformersOf(program, enrichedProgram).find((candidate) =>
 		candidate.node.conformsTo.some((clause) =>
-			isSamePosition(clause.protocol.position, diagnostic.position),
+			samePosition(clause.protocol.position, diagnostic.position),
 		),
 	)
 
@@ -535,7 +535,7 @@ function conformersOf(
 		// Paired by the name's Position, which survives Parser recovery
 		// where the Statement's may not.
 		let typed = typedNodes.find((candidate) =>
-			isSamePosition(candidate.name.position, node.name.position),
+			samePosition(candidate.name.position, node.name.position),
 		)
 
 		if (typed !== undefined) {

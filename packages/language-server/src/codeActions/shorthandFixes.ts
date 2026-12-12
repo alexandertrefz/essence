@@ -1,6 +1,6 @@
 import type { common, parser } from "@essence-lang/interfaces"
 
-import { isSamePosition } from "../positions"
+import { samePosition } from "../positions"
 import { sliceOf } from "./geometry"
 import type { CodeActionEntry } from "./index"
 import { walk } from "./lookups"
@@ -68,7 +68,7 @@ function isRecordKey(
 			if (
 				member.shorthand === true &&
 				member.steps === undefined &&
-				isSamePosition(member.name.position, diagnostic.position)
+				samePosition(member.name.position, diagnostic.position)
 			) {
 				found = true
 			}

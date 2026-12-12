@@ -38,7 +38,7 @@ import {
 	findDocumentSymbols,
 } from "./documentSymbols"
 import { type ModuleView, moduleViewsOf } from "./moduleLink"
-import { contains } from "./positions"
+import { contains, samePosition } from "./positions"
 import { relatedMembers, type ShapeGroup } from "./recordShapes"
 import {
 	type Declaration,
@@ -1154,7 +1154,7 @@ export function createWorkspace(options: WorkspaceOptions = {}) {
 			for (let node of program.implementation.nodes) {
 				if (
 					node.nodeType === "NamespaceDefinitionStatement" &&
-					isSamePosition(node.name.position, offer.position)
+					samePosition(node.name.position, offer.position)
 				) {
 					found.push({
 						offer,
@@ -2158,15 +2158,6 @@ function cursorOf(identifier: parser.IdentifierNode): common.Cursor {
 		line: identifier.position.start.line,
 		column: identifier.position.start.column,
 	}
-}
-
-function isSamePosition(a: common.Position, b: common.Position): boolean {
-	return (
-		a.start.line === b.start.line &&
-		a.start.column === b.start.column &&
-		a.end.line === b.end.line &&
-		a.end.column === b.end.column
-	)
 }
 
 // A subsequence match, case-insensitive. The client filters and ranks the

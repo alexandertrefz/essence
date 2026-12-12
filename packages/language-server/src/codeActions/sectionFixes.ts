@@ -1,6 +1,6 @@
 import type { common, parser } from "@essence-lang/interfaces"
 
-import { isSamePosition } from "../positions"
+import { samePosition } from "../positions"
 import {
 	indentationOf,
 	opensItsLine,
@@ -48,13 +48,13 @@ function groupOf(
 	specifier: common.Position,
 ): SpecifierGroup | null {
 	for (let group of program.imports?.groups ?? []) {
-		if (isSamePosition(group.source.position, specifier)) {
+		if (samePosition(group.source.position, specifier)) {
 			return { group, section: "import" }
 		}
 	}
 
 	for (let group of program.exports?.groups ?? []) {
-		if (isSamePosition(group.source.position, specifier)) {
+		if (samePosition(group.source.position, specifier)) {
 			return { group, section: "export" }
 		}
 	}

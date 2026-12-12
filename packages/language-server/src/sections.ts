@@ -1,6 +1,6 @@
 import type { common, parser } from "@essence-lang/interfaces"
 
-import { isSamePosition } from "./positions"
+import { samePosition } from "./positions"
 
 // Every body of a Program, each with the Scope it opens. See "Sections" in
 // DEVELOPMENT.md.
@@ -154,7 +154,7 @@ export function typedProgramSections(
 	let written = program.tests.nodes.filter(
 		(node) =>
 			isTypedStatement(node) ||
-			!isSamePosition(node.position, sectionPosition),
+			!samePosition(node.position, sectionPosition),
 	)
 	let tests: TypedSection = {
 		kind: "tests",

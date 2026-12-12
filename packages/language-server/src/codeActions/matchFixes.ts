@@ -1,6 +1,6 @@
 import type { common, parser } from "@essence-lang/interfaces"
 
-import { isSamePosition } from "../positions"
+import { samePosition } from "../positions"
 import {
 	indentationOf,
 	insertBeforeClosingBrace,
@@ -80,10 +80,7 @@ export function dropGuardAction(
 		(label) => label.kind === "primary",
 	)?.position
 
-	if (
-		underlined === undefined ||
-		!isSamePosition(underlined, guard.position)
-	) {
+	if (underlined === undefined || !samePosition(underlined, guard.position)) {
 		return null
 	}
 

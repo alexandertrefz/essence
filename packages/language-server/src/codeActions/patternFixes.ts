@@ -4,7 +4,7 @@ import {
 } from "@essence-lang/compiler/visitor"
 import type { common, parser } from "@essence-lang/interfaces"
 
-import { isSamePosition } from "../positions"
+import { samePosition } from "../positions"
 import { programBodies } from "../sections"
 import { isWordBounded, sliceOf } from "./geometry"
 import type { CodeActionEntry } from "./index"
@@ -89,7 +89,7 @@ function memberNamedAt(
 				if (
 					member.kind === "Type" &&
 					member.binder === null &&
-					isSamePosition(member.name.position, position)
+					samePosition(member.name.position, position)
 				) {
 					return { pattern: node, member }
 				}

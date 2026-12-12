@@ -17,7 +17,7 @@ import {
 import type { common, parser } from "@essence-lang/interfaces"
 
 import { calledSignature, pairedParameters } from "../argumentContext"
-import { isSamePosition } from "../positions"
+import { samePosition } from "../positions"
 import { typedProgramBodies } from "../sections"
 import { spellTypeAt } from "../spellableTypes"
 
@@ -517,7 +517,7 @@ function typedPathTo(
 			) ??
 			(step.node.nodeType === node.nodeType &&
 			"position" in step.node &&
-			isSamePosition(step.node.position, node.position)
+			samePosition(step.node.position, node.position)
 				? [...path]
 				: undefined)
 
@@ -547,7 +547,7 @@ export function conditionNarrows(
 	position: common.Position,
 ): boolean {
 	let visit = (node: TypedNode): boolean | undefined => {
-		if ("position" in node && isSamePosition(node.position, position)) {
+		if ("position" in node && samePosition(node.position, position)) {
 			switch (node.nodeType) {
 				case "IfStatement":
 					return node.narrows

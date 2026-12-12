@@ -1,6 +1,6 @@
 import type { common, parser } from "@essence-lang/interfaces"
 
-import { isSamePosition } from "../positions"
+import { samePosition } from "../positions"
 import type { RenameIndex } from "../rename"
 import { overlaps, sliceOf } from "./geometry"
 import type { CodeActionEntry } from "./index"
@@ -51,7 +51,7 @@ export function constantActions(
 		let declared = index().find(
 			(occurrence) =>
 				occurrence.access === "write" &&
-				isSamePosition(occurrence.position, name.position),
+				samePosition(occurrence.position, name.position),
 		)
 
 		if (declared === undefined) {

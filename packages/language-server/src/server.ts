@@ -88,7 +88,7 @@ import {
 	type InlayHint as InlayHintEntry,
 	type InlayHintEdit,
 } from "./inlayHints"
-import { isSamePosition } from "./positions"
+import { samePosition } from "./positions"
 import {
 	findDefinitions,
 	findOccurrence,
@@ -1295,7 +1295,7 @@ export function startServer(options: { connection?: Connection } = {}) {
 					(site) =>
 						params.context.includeDeclaration ||
 						definition === null ||
-						!isSamePosition(site.position, definition),
+						!samePosition(site.position, definition),
 				)
 				.map((site) => ({
 					uri: params.textDocument.uri,
@@ -1311,7 +1311,7 @@ export function startServer(options: { connection?: Connection } = {}) {
 					params.context.includeDeclaration ||
 					definition === null ||
 					entry.filePath !== symbol.filePath ||
-					!isSamePosition(entry.position, definition),
+					!samePosition(entry.position, definition),
 			)
 			.map((entry) => ({
 				uri: uriOf(entry.filePath),

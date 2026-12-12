@@ -24,6 +24,7 @@ import { derivedPrintableNamespaceName } from "../helpers/conformance"
 import { isDeclaration, specifierTo } from "../helpers/describe"
 import { forEachHeldRecord } from "../helpers/nodes"
 import { patternBindings } from "../helpers/patterns"
+import { sameStart } from "../helpers/positions"
 import { closestMatch } from "../helpers/suggest"
 import { flattenUnionMembers } from "../helpers/types"
 import {
@@ -2198,8 +2199,7 @@ function publishedProtocols(
 					!surface.forwarded.has(publicName) &&
 					declaration.kind === "protocol" &&
 					position !== undefined &&
-					declaration.position.start.line === position.start.line &&
-					declaration.position.start.column === position.start.column,
+					sameStart(declaration.position, position),
 			)
 
 			if (declared !== undefined) {

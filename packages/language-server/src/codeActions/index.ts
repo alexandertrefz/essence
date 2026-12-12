@@ -2,7 +2,7 @@ import type { ImportedNames } from "@essence-lang/compiler/modules"
 import type { common, parser } from "@essence-lang/interfaces"
 
 import { type Analysis, analyseDocument, documentFilePath } from "../analyse"
-import { isSamePosition } from "../positions"
+import { samePosition } from "../positions"
 import { indexProgram, type ProgramIndex } from "../rename"
 import type { Workspace } from "../workspace"
 import {
@@ -693,7 +693,7 @@ function alreadyOffered(
 				(edit, index) =>
 					edit.newText === entry.edits[index]?.newText &&
 					edit.filePath === entry.edits[index]?.filePath &&
-					isSamePosition(
+					samePosition(
 						edit.range,
 						(entry.edits[index] as CodeActionEdit).range,
 					),

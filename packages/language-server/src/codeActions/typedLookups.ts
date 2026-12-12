@@ -1,7 +1,7 @@
 import { findTypedChild, type TypedNode } from "@essence-lang/compiler/visitor"
 import type { common } from "@essence-lang/interfaces"
 
-import { isSamePosition } from "../positions"
+import { samePosition } from "../positions"
 import { typedProgramBodies } from "../sections"
 
 // What the typed Program says about a span of the source. Other lookups read
@@ -31,7 +31,7 @@ function findExpression(
 	node: TypedNode,
 	position: common.Position,
 ): common.typed.ExpressionNode | undefined {
-	if (isExpression(node) && isSamePosition(node.position, position)) {
+	if (isExpression(node) && samePosition(node.position, position)) {
 		return node
 	}
 

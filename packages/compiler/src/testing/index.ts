@@ -14,6 +14,7 @@ import type {
 import { DEFAULT_CASES } from "@essence-lang/runtime/Testing"
 
 import { primary, secondary } from "../diagnostics/index"
+import { samePosition } from "../helpers/positions"
 import { printableText } from "../helpers/terminalText"
 
 // A test run read back out of its event stream, and its Diagnostics. Both
@@ -390,15 +391,6 @@ export function collectTestRun(events: Array<TestEvent>): TestRun {
 	}
 
 	return { tests, counts, duration, focused, cached }
-}
-
-function samePosition(left: common.Position, right: common.Position): boolean {
-	return (
-		left.start.line === right.start.line &&
-		left.start.column === right.start.column &&
-		left.end.line === right.end.line &&
-		left.end.column === right.end.column
-	)
 }
 
 // A comparison's difference as one multi-line note, which Ariadne indents as

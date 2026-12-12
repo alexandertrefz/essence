@@ -21,7 +21,7 @@ import type { common, parser } from "@essence-lang/interfaces"
 
 import { calledSignature, pairedParameters } from "./argumentContext"
 import { methodsOf, nativeSignaturesOf } from "./namespaceMembers"
-import { contains, isSamePosition, isSmaller } from "./positions"
+import { contains, samePosition, isSmaller } from "./positions"
 import { groupRelatedShapes, type ShapeGroup } from "./recordShapes"
 import {
 	type ParserSection,
@@ -429,7 +429,7 @@ export function findDefinitions(
 	}
 
 	let declarations = dispatchedCalls.some((call) =>
-		isSamePosition(call.position, occurrence.position),
+		samePosition(call.position, occurrence.position),
 	)
 		? declarationsAt(index, occurrence.position)
 		: [occurrence.declaration]
@@ -703,7 +703,7 @@ export function declarationsAt(
 		...new Set(
 			index
 				.filter((occurrence) =>
-					isSamePosition(occurrence.position, position),
+					samePosition(occurrence.position, position),
 				)
 				.map((occurrence) => occurrence.declaration),
 		),
@@ -769,7 +769,7 @@ function siteAt(
 	context: WalkContext,
 ): RenameSite | undefined {
 	if (sites.length <= sitesScannedAtMost) {
-		return sites.find((site) => isSamePosition(site.position, position))
+		return sites.find((site) => samePosition(site.position, position))
 	}
 
 	let byPosition = context.sitesByPosition.get(sites)
@@ -2165,7 +2165,7 @@ function barePathKeyEdits(
 ): Array<RenameEdit> | null {
 	if (
 		value?.nodeType !== "Identifier" ||
-		!isSamePosition(value.position, position)
+		!samePosition(value.position, position)
 	) {
 		return null
 	}

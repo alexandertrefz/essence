@@ -40,6 +40,7 @@ export {
 	withArticle,
 } from "./describe"
 export { mixedRationalSpellings } from "./mixedRational"
+export { samePosition, sameStart } from "./positions"
 export {
 	conformanceParameterName,
 	isSynthesizedName,
