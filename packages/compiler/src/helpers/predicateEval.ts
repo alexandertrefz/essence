@@ -1,5 +1,12 @@
 import type { common } from "@essence-lang/interfaces"
+import { reduced } from "@essence-lang/runtime/bigRational"
 
+import {
+	evaluatePrimitive,
+	integerLiteral,
+	type Literal,
+	rationalLiteral,
+} from "./literalPrimitives"
 import {
 	applyGenericBindings,
 	buildUnion,
@@ -14,8 +21,8 @@ import {
 } from "./types"
 
 // Whether a written value is admitted into a refinement by deciding its
-// predicate while compiling, through a table of the standard library's
-// primitives. See "Deciding a written value" in DEVELOPMENT.md.
+// predicate while compiling, through the standard library's primitives as
+// `evaluatePrimitive` carries them out. See "Deciding a written value" in DEVELOPMENT.md.
 function admittedByEvaluation(
 	refinement: common.RefinementType,
 	value: common.typed.ExpressionNode,
@@ -463,14 +470,10 @@ function spellScalar(scalar: string | boolean): string {
 	return typeof scalar === "boolean" ? String(scalar) : scalar
 }
 
-// A written value as the scalars the predicate table compares. A List's or a
-// Dictionary's unreadable part is `Opaque`, and `whole` tells a Literal from an
-// update. See "The literal table" in DEVELOPMENT.md.
+// What a written value is read as. A List or Dictionary item that is no
+// literal is opaque: it counts, but answers nothing.
 type LiteralValue =
-	| { kind: "Integer"; value: bigint }
-	| { kind: "Rational"; numerator: bigint; denominator: bigint }
-	| { kind: "String"; value: string }
-	| { kind: "Boolean"; value: boolean }
+	| Literal
 	| { kind: "List"; items: Array<LiteralItem> }
 	| { kind: "Dictionary"; entries: Array<LiteralEntry>; whole: boolean }
 
@@ -481,217 +484,92 @@ type LiteralEntry = { key: LiteralItem; value: LiteralItem }
 
 const OPAQUE_ITEM: LiteralItem = { kind: "Opaque" }
 
-// Null where the entry can not decide this value or read these Arguments.
-type PredicateEvaluator = (
+// The negation flag applies to the answer, so a question nothing decides stays
+// undecided either way round. A scalar question is the standard library's
+// primitive, carried out by `evaluatePrimitive`.
+function evaluateConjunct(
+	conjunct: common.PredicateConjunct,
 	value: LiteralValue,
-	args: Array<string | boolean>,
-) => boolean | null
+): boolean | null {
+	let answer =
+		value.kind === "List" || value.kind === "Dictionary"
+			? collectionQuestion(conjunct, value)
+			: primitiveQuestion(conjunct, value)
 
-// The comparisons over Integers and Rationals, keyed by the Namespace whose
-// conformance answered, whether a member wrote the entry or `Orderable`
-// provides it. The standard library compares the two kinds by value, so each
-// entry reads either kind of value and bound exactly.
-const NUMERIC_COMPARISONS: Record<string, PredicateEvaluator> = {
-	is: numericComparison((value, other) => compareExact(value, other) === 0),
-	isLessThan: numericComparison(
-		(value, other) => compareExact(value, other) < 0,
-	),
-	isGreaterThan: numericComparison(
-		(value, other) => compareExact(value, other) > 0,
-	),
+	return answer === null ? null : answer !== conjunct.negated
+}
 
-	// Both bounds included, in either order, as the standard library's body reads.
-	isBetween: (value, args) => {
-		let number = exactLiteral(value)
+function primitiveQuestion(
+	conjunct: common.PredicateConjunct,
+	value: Literal,
+): boolean | null {
+	let operands: Array<Literal> = [value]
 
-		if (number === null || args.length !== 2) {
+	for (let argument of conjunct.args) {
+		let operand = boundLiteral(argument)
+
+		if (operand === null) {
 			return null
 		}
 
-		let first = rationalScalar(args[0])
-		let second = rationalScalar(args[1])
+		operands.push(operand)
+	}
 
-		if (first === null || second === null) {
-			return null
-		}
+	let answer = evaluatePrimitive(
+		conjunct.namespaceName,
+		conjunct.methodName,
+		operands,
+	)
 
-		let exchanged = compareExact(first, second) > 0
-		let lower = exchanged ? second : first
-		let upper = exchanged ? first : second
-
-		return (
-			compareExact(number, lower) >= 0 && compareExact(number, upper) <= 0
-		)
-	},
+	return answer?.kind === "Boolean" ? answer.value : null
 }
 
-// Integer's own questions. `isZero` and its kin arrive as comparisons.
-const INTEGER_QUESTIONS: Record<string, PredicateEvaluator> = {
-	// `-3 % 2` is `-1` in JavaScript, so evenness asks for a zero remainder, as
-	// Integer writes it. Oddness is this leaf negated.
-	isEven: integerQuestion((value) => value % 2n === 0n),
-}
+// `isEmpty` alone; `hasItems` and `hasEntries` are it negated. An update
+// writing no entry leaves a Dictionary undecided, since its entries are only
+// a lower bound.
+function collectionQuestion(
+	conjunct: common.PredicateConjunct,
+	value: Extract<LiteralValue, { kind: "List" | "Dictionary" }>,
+): boolean | null {
+	if (
+		conjunct.namespaceName !== value.kind ||
+		conjunct.methodName !== "isEmpty" ||
+		conjunct.args.length !== 0
+	) {
+		return null
+	}
 
-// String equality compares NFC forms, as the runtime's `is` does. An `isNot`
-// over raw code units would prove something false.
-const STRING_PREDICATES: Record<string, PredicateEvaluator> = {
-	is: stringComparison((value, other) => value === other),
+	if (value.kind === "List") {
+		return value.items.length === 0
+	}
 
-	// No grapheme clusters means no code units, so the JavaScript length decides
-	// emptiness. `hasCharacters` is this leaf negated.
-	isEmpty: stringQuestion((value) => value.length === 0),
-
-	// One grapheme cluster must be counted, as the runtime's `clustersIn` does.
-	isOneCharacter: stringQuestion((value) => isOneGrapheme(value)),
-}
-
-// Whether the text is one grapheme cluster. The Segmenter is built on first use,
-// since building one is slow.
-let graphemeSegmenter: Intl.Segmenter | null = null
-
-function isOneGrapheme(value: string): boolean {
-	if (value.length === 0) {
+	if (value.entries.length > 0) {
 		return false
 	}
 
-	if (graphemeSegmenter === null) {
-		graphemeSegmenter = new Intl.Segmenter(undefined, {
-			granularity: "grapheme",
-		})
+	return value.whole ? true : null
+}
+
+// A conjunct keeps a bound as written. A number is digits, with a slash for a
+// Rational. A String is JSON, quotes included, which tells it from digits.
+function boundLiteral(scalar: string | boolean): Literal | null {
+	if (typeof scalar === "boolean") {
+		return { kind: "Boolean", value: scalar }
 	}
 
-	let segments = 0
+	if (scalar.startsWith('"')) {
+		let parsed: unknown = JSON.parse(scalar)
 
-	for (let _ of graphemeSegmenter.segment(value.normalize("NFC"))) {
-		segments++
-
-		if (segments > 1) {
-			return false
-		}
+		return typeof parsed === "string"
+			? { kind: "String", value: parsed }
+			: null
 	}
 
-	return segments === 1
-}
+	let slash = scalar.indexOf("/")
 
-const LIST_PREDICATES: Record<string, PredicateEvaluator> = {
-	// `hasItems` is this leaf negated.
-	isEmpty: listQuestion((items) => items.length === 0),
-}
-
-// `hasEntries` is this leaf negated. An update writing no entry leaves it
-// undecided, since its entries are only a lower bound.
-const DICTIONARY_PREDICATES: Record<string, PredicateEvaluator> = {
-	isEmpty: (value, args) => {
-		if (value.kind !== "Dictionary" || args.length !== 0) {
-			return null
-		}
-
-		if (value.entries.length > 0) {
-			return false
-		}
-
-		return value.whole ? true : null
-	},
-}
-
-// #region Rational literals
-
-// A Rational in lowest terms with the sign on the numerator, as the runtime
-// canonicalises one, so `1/2` and `2/4` read alike.
-type ExactValue = { numerator: bigint; denominator: bigint }
-
-// Rational's own question.
-const RATIONAL_QUESTIONS: Record<string, PredicateEvaluator> = {
-	// Rational's body reads the lowest-terms denominator, so `4/2` is whole.
-	isWholeNumber: rationalQuestion((value) => value.denominator === 1n),
-}
-
-function numericComparison(
-	compare: (value: ExactValue, other: ExactValue) => boolean,
-): PredicateEvaluator {
-	return (value, args) => {
-		let number = exactLiteral(value)
-		let other = args.length === 1 ? rationalScalar(args[0]) : null
-
-		return number === null || other === null ? null : compare(number, other)
-	}
-}
-
-function rationalQuestion(
-	ask: (value: ExactValue) => boolean,
-): PredicateEvaluator {
-	return (value, args) => {
-		let rational = rationalLiteral(value)
-
-		return rational === null || args.length !== 0 ? null : ask(rational)
-	}
-}
-
-// A denominator in lowest terms is positive, so the cross-multiplication
-// keeps the order and no division is taken anywhere.
-function compareExact(value: ExactValue, other: ExactValue): number {
-	let left = value.numerator * other.denominator
-	let right = other.numerator * value.denominator
-
-	return left < right ? -1 : left > right ? 1 : 0
-}
-
-function rationalLiteral(value: LiteralItem): ExactValue | null {
-	return value.kind === "Rational" ? value : null
-}
-
-// An Integer read as `n/1`, so one comparison reads both kinds.
-function exactLiteral(value: LiteralItem): ExactValue | null {
-	return value.kind === "Integer"
-		? { numerator: value.value, denominator: 1n }
-		: rationalLiteral(value)
-}
-
-// Reads a numeric bound, written as digits with a slash, or as bare digits for
-// an Integer bound read as `n/1`.
-function rationalScalar(scalar: string | boolean): ExactValue | null {
-	if (typeof scalar !== "string") {
-		return null
-	}
-
-	let parts = /^(-?\d+)(?:\/(-?\d+))?$/.exec(scalar)
-
-	if (parts === null) {
-		return null
-	}
-
-	let numerator = BigInt(parts[1]!)
-	let denominator = parts[2] === undefined ? 1n : BigInt(parts[2])
-
-	return denominator === 0n ? null : reducedExact(numerator, denominator)
-}
-
-// The lowest-terms form with the sign on the numerator, as the runtime keeps a
-// Rational, so two spellings of one number are one value.
-function reducedExact(numerator: bigint, denominator: bigint): ExactValue {
-	if (denominator < 0n) {
-		numerator = -numerator
-		denominator = -denominator
-	}
-
-	let divisor = greatestCommonDivisor(
-		numerator < 0n ? -numerator : numerator,
-		denominator,
-	)
-
-	return {
-		numerator: numerator / divisor,
-		denominator: denominator / divisor,
-	}
-}
-
-// `gcd(0, d)` is `d`, so every zero reduces to `0/1`.
-function greatestCommonDivisor(magnitude: bigint, denominator: bigint): bigint {
-	while (denominator !== 0n) {
-		;[magnitude, denominator] = [denominator, magnitude % denominator]
-	}
-
-	return magnitude
+	return slash === -1
+		? integerLiteral(scalar)
+		: rationalLiteral(scalar.slice(0, slash), scalar.slice(slash + 1))
 }
 
 // The spelling a conjunct keeps for a written Rational: its lowest terms, so
@@ -701,121 +579,15 @@ export function reducedRationalSpelling(
 	numerator: string,
 	denominator: string,
 ): string {
-	let reduced = rationalScalar(`${numerator}/${denominator}`)
+	let literal = rationalLiteral(numerator, denominator)
 
-	return reduced === null
-		? `${numerator}/${denominator}`
-		: `${reduced.numerator}/${reduced.denominator}`
-}
-
-// #endregion
-
-// Keyed as `Namespace::method`. No written name holds a `:`, so no key meets a
-// property an Object carries of its own.
-const PREDICATES: Record<string, PredicateEvaluator> = {
-	...keyedByNamespace("Integer", NUMERIC_COMPARISONS),
-	...keyedByNamespace("Number", NUMERIC_COMPARISONS),
-	...keyedByNamespace("Integer", INTEGER_QUESTIONS),
-	...keyedByNamespace("Rational", NUMERIC_COMPARISONS),
-	...keyedByNamespace("Rational", RATIONAL_QUESTIONS),
-	...keyedByNamespace("String", STRING_PREDICATES),
-	...keyedByNamespace("List", LIST_PREDICATES),
-	...keyedByNamespace("Dictionary", DICTIONARY_PREDICATES),
-}
-
-function keyedByNamespace(
-	namespaceName: string,
-	predicates: Record<string, PredicateEvaluator>,
-): Record<string, PredicateEvaluator> {
-	return Object.fromEntries(
-		Object.entries(predicates).map(([methodName, evaluator]) => [
-			`${namespaceName}::${methodName}`,
-			evaluator,
-		]),
-	)
-}
-
-// The negation flag applies to the answer, so a question the table declines
-// stays undecided either way round.
-function evaluateConjunct(
-	conjunct: common.PredicateConjunct,
-	value: LiteralValue,
-): boolean | null {
-	let evaluator =
-		PREDICATES[`${conjunct.namespaceName}::${conjunct.methodName}`]
-
-	if (evaluator === undefined) {
-		return null
+	if (literal === null) {
+		return `${numerator}/${denominator}`
 	}
 
-	let answer = evaluator(value, conjunct.args)
+	let parts = reduced(literal.numerator, literal.denominator)
 
-	return answer === null ? null : answer !== conjunct.negated
-}
-
-function integerQuestion(ask: (value: bigint) => boolean): PredicateEvaluator {
-	return (value, args) => {
-		let integer = integerLiteral(value)
-
-		return integer === null || args.length !== 0 ? null : ask(integer)
-	}
-}
-
-function stringComparison(
-	compare: (value: string, other: string) => boolean,
-): PredicateEvaluator {
-	return (value, args) => {
-		let text = stringLiteral(value)
-		let other = args.length === 1 ? stringScalar(args[0]!) : null
-
-		return text === null || other === null
-			? null
-			: compare(text.normalize("NFC"), other.normalize("NFC"))
-	}
-}
-
-function stringQuestion(ask: (value: string) => boolean): PredicateEvaluator {
-	return (value, args) => {
-		let text = stringLiteral(value)
-
-		return text === null || args.length !== 0 ? null : ask(text)
-	}
-}
-
-function listQuestion(
-	ask: (items: Array<LiteralItem>) => boolean,
-): PredicateEvaluator {
-	return (value, args) =>
-		value.kind !== "List" || args.length !== 0 ? null : ask(value.items)
-}
-
-// These take an item, so an opaque item is refused as any wrong kind is.
-function integerLiteral(value: LiteralItem): bigint | null {
-	return value.kind === "Integer" ? value.value : null
-}
-
-function stringLiteral(value: LiteralItem): string | null {
-	return value.kind === "String" ? value.value : null
-}
-
-// An Integer Literal keeps its digits as a String. Any other spelling is no
-// Integer.
-function integerScalar(scalar: string | boolean): bigint | null {
-	return typeof scalar === "string" && /^-?\d+$/.test(scalar)
-		? BigInt(scalar)
-		: null
-}
-
-// A conjunct keeps a String bound as JSON, quotes included, which tells it
-// from digits. Anything else is another kind of Argument.
-function stringScalar(scalar: string | boolean): string | null {
-	if (typeof scalar !== "string" || !scalar.startsWith('"')) {
-		return null
-	}
-
-	let parsed: unknown = JSON.parse(scalar)
-
-	return typeof parsed === "string" ? parsed : null
+	return `${parts.numerator}/${parts.denominator}`
 }
 
 // One bracket list's entries, each half read as an item, for a Literal and for
@@ -833,20 +605,11 @@ function literalValueOf(
 	value: common.typed.ExpressionNode,
 ): LiteralValue | null {
 	switch (value.nodeType) {
-		case "IntegerValue": {
-			let integer = integerScalar(value.value)
-
-			return integer === null ? null : { kind: "Integer", value: integer }
-		}
-		// Read as the number, so `2/4` is `1/2`. A zero denominator is no Rational, and
-		// the Validator reports it.
-		case "RationalValue": {
-			let rational = rationalScalar(
-				`${value.numerator}/${value.denominator}`,
-			)
-
-			return rational === null ? null : { kind: "Rational", ...rational }
-		}
+		case "IntegerValue":
+			return integerLiteral(value.value)
+		// A zero denominator is no Rational, and the Validator reports it.
+		case "RationalValue":
+			return rationalLiteral(value.numerator, value.denominator)
 		case "StringValue":
 			return { kind: "String", value: value.value }
 		case "BooleanValue":

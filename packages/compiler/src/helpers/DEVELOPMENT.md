@@ -234,18 +234,33 @@ an Argument's callee's own `infer` Type Parameters bind while the base is matche
 is fixed, so a `List<String>` is no `List<Item>`.
 
 Only a written Literal is admitted. Deciding anything else would need an interpreter and a second implementation
-of every native. So the evaluator is an allowlist: a table of predicates over JavaScript scalars, keyed by the
-Namespace that answered and the Method. A conjunct the table does not name is not admitted, and the value then
-needs a branch, as any other value does.
+of every native. A scalar conjunct is answered by `evaluatePrimitive` (see "Primitives on literals" below), asked
+with the Namespace that answered, the Method, the value and the conjunct's bounds. A List or Dictionary conjunct is
+`isEmpty` alone, read off the written items. A conjunct nothing answers is not admitted, and the value then needs a
+branch, as any other value does.
 
-The key can be trusted because a Program can not redeclare a standard library Namespace: `namespace Integer for
+The Namespace can be trusted because a Program can not redeclare a standard library Namespace: `namespace Integer for
 Integer` is refused as a duplicate name. So an `Integer::isNot` conjunct is the standard library's `isNot`. The key
-holds no Overload, so an entry reads every Argument kind its Overloads take. An entry that can not decode the
+names no Overload, so a primitive reads every Argument kind its Overloads take. One that can not read the
 Arguments it is given refuses, and the conjunct stays undecided.
 
-The table holds only primitives, since a conjunct is stored resolved: `isGreaterThanOrEqualTo` arrives as a negated
+Only primitives are asked about, since a conjunct is stored resolved: `isGreaterThanOrEqualTo` arrives as a negated
 `isLessThan`. Which Methods resolve to which is read off the standard library's bodies. The census in
 `stdlibLoader.spec.ts` lists the primitives, so a body rewritten to stop forwarding shows up there.
+
+### Primitives on literals
+
+`literalPrimitives.ts` carries out the standard library's primitives on literals: Integer and Rational arithmetic,
+`negate`, `absolute`, the comparisons, `isEven`, `isWholeNumber`, `isBetween`, String equality, `isEmpty`,
+`isOneCharacter`, concatenation, and `toString` for the four scalars. Refinement admission and `fold-constants`
+both ask it, so the two can not disagree. Each decides only which questions it asks. `evaluatePrimitive` answers
+null for anything else.
+
+A Rational holds the parts `Rational.createRational` stores, not its lowest terms, since a fold must reproduce
+what an operation stores. Arithmetic goes through the bigint-rational functions the natives call. Comparisons read
+an Integer as `n/1`, as the standard library compares the two kinds by value. The lookup tables are Maps, so a
+Method named `toString` meets no inherited entry. `primitiveEvaluation.spec.ts` runs a sample of every answer
+unoptimised and checks that the runtime prints the same.
 
 ### Containers
 

@@ -662,15 +662,17 @@ the answer instead: `60::multiply(with 60)::multiply(with 24)` becomes `86400`, 
 String literal that the pool then declares once.
 
 It is safe because the compiler computes the answer as the Program would. Essence arithmetic is exact, bigints
-and pairs of bigints, so there is no rounding to disagree about. Each fold carries out the body of the Method it
-replaces: a native's one bigint operation, or an Essence body followed Statement by Statement.
+and pairs of bigints, so there is no rounding to disagree about. The answer comes from `evaluatePrimitive`, which
+refinement admission shares and a spec holds to the runtime. This pass decides only which operations to fold
+(`FOLDED_METHODS`).
+See "Primitives on literals" in packages/compiler/src/helpers/DEVELOPMENT.md.
 
 Rationals need the most care, since a fold has to reproduce what an operation stores, not only what it is worth.
 A Rational holds the parts it was built with and reduces only what it answers with. So `4/2` stores 4 and 2,
 and answers 2 for its numerator. Construction stores what it was given, so `4/2` folds to a Rational holding 4 and 2.
 The same-kind arithmetic entries are natives on the bigint-rational core, which answers in lowest terms, so
-`1/2::add(1/4)` folds to 3 and 4. The pass calls the same functions the natives call, so there is one definition
-of the answer. `negate` and `absolute` are Essence bodies and are followed exactly: `absolute` answers a
+`1/2::add(1/4)` folds to 3 and 4. The evaluator calls the same functions the natives call, so there is one
+definition of the answer. `negate` and `absolute` are Essence bodies and are followed exactly: `absolute` answers a
 non-negative Rational itself, keeping its stored parts. Comparisons cross-multiply the stored parts, as
 `Rational.compare` does. A Rational beside an Integer is left alone.
 
