@@ -2,7 +2,7 @@
 	"slug": "optional",
 	"title": "Optional",
 	"kind": "choice",
-	"declaration": "namespace Optional<infer ItemType> for Optional<ItemType>",
+	"declaration": "namespace Optional<ItemType> for Optional<ItemType>",
 	"choice": "choice Optional<ItemType> {\n\tValue { item: ItemType },\n\tEmpty,\n}",
 	"namespaces": ["Optional", "NestedOptional"],
 	"conformsTo": [
@@ -267,7 +267,7 @@
 					"examples": [],
 					"entries": [
 						{
-							"signature": "map<infer Other>(\n\t_ transform: (_: ItemType) -> Other,\n) -> Optional<Other>",
+							"signature": "map<Other>(_ transform: (_: ItemType) -> Other) -> Optional<Other>",
 							"summary": "Answers the value transformed, wrapped in an Optional.\n\nAn empty Optional answers empty, and the transform does not run. This is `List::map` for the at-most-one case.",
 							"parameters": [
 								{
@@ -299,7 +299,7 @@
 					"examples": [],
 					"entries": [
 						{
-							"signature": "andThen<infer Other>(\n\t_ step: (_: ItemType) -> Optional<Other>,\n) -> Optional<Other>",
+							"signature": "andThen<Other>(\n\t_ step: (_: ItemType) -> Optional<Other>,\n) -> Optional<Other>",
 							"summary": "Answers with the Optional the step answers for the value.\n\nThe two Optionals do not nest: the answer has one level. An empty Optional answers empty, and the step does not run.",
 							"parameters": [
 								{
@@ -407,7 +407,7 @@
 					"examples": [],
 					"entries": [
 						{
-							"signature": "pair<infer Other>(\n\twith other: Optional<Other>,\n) -> Optional<{ first: ItemType, second: Other }>",
+							"signature": "pair<Other>(\n\twith other: Optional<Other>,\n) -> Optional<{ first: ItemType, second: Other }>",
 							"summary": "Answers the two values in one Record, and empty when either Optional is empty.\n\nThis is `List::pair(with:)` for the at-most-one case. Both values are needed, so one empty Optional answers empty.",
 							"parameters": [
 								{
@@ -463,7 +463,7 @@
 					"examples": [],
 					"entries": [
 						{
-							"signature": "toResult<infer FailureType>(\n\tfailingWith reason: FailureType,\n) -> Result<ItemType, FailureType>",
+							"signature": "toResult<FailureType>(\n\tfailingWith reason: FailureType,\n) -> Result<ItemType, FailureType>",
 							"summary": "Answers the value as a Result, failing with the given reason where there is none.\n\nAn Optional says that there is no value, and a Result says why. The reason is read whether or not it is used.\n\nThe reason's own Type decides the Result's failure Type. A bare `#NotFound` binds it to that Case alone, and a `Problem#NotFound` written out does the same. The next call in the chain then works on a Result of a Type it does not expect. Bind the reason to a Constant annotated with the Choice to say the Choice.",
 							"parameters": [
 								{

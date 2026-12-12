@@ -2,7 +2,7 @@
 	"slug": "future",
 	"title": "Future",
 	"kind": "type",
-	"declaration": "namespace Future<infer Value> for Future<Value>",
+	"declaration": "namespace Future<Value> for Future<Value>",
 	"choice": null,
 	"namespaces": [
 		"Future",
@@ -33,7 +33,7 @@
 					"examples": [],
 					"entries": [
 						{
-							"signature": "static deferred<infer Value>(_ compute: () -> Value) -> Future<Value>",
+							"signature": "static deferred<Value>(_ compute: () -> Value) -> Future<Value>",
 							"summary": "Answers a Future that runs the given Function when it is started.\n\nNothing runs while the Future is being built. Each start calls the Function again, so two starts answer two values, and a Function reading something that changes reads it at each start.\n\nThe Function runs on the Program's own thread, from beginning to end, with nothing else in between. It is the way to describe a computation as work rather than to carry one out somewhere else.",
 							"parameters": [
 								{
@@ -101,7 +101,7 @@
 					"examples": [],
 					"entries": [
 						{
-							"signature": "map<infer Other>(_ transform: (_: Value) -> Other) -> Future<Other>",
+							"signature": "map<Other>(_ transform: (_: Value) -> Other) -> Future<Other>",
 							"summary": "Answers a Future that runs this one and hands its value to the transform.\n\nNothing runs while the answer is being built. Each start of the answer starts the receiver again, so two starts run the work twice and call the transform twice.",
 							"parameters": [
 								{
@@ -133,7 +133,7 @@
 					"examples": [],
 					"entries": [
 						{
-							"signature": "andThen<infer Other>(\n\t_ next: (_: Value) -> Future<Other>,\n) -> Future<Other>",
+							"signature": "andThen<Other>(_ next: (_: Value) -> Future<Other>) -> Future<Other>",
 							"summary": "Answers a Future that runs this one, and then the one the next Function builds from its value.\n\nThe Function is called once the receiver has answered, so what it builds can read that value. Nothing runs while the answer is being built.",
 							"parameters": [
 								{
@@ -150,7 +150,7 @@
 							]
 						},
 						{
-							"signature": "andThen<infer Other>(_ next: Future<Other>) -> Future<Other>",
+							"signature": "andThen<Other>(_ next: Future<Other>) -> Future<Other>",
 							"summary": "Answers a Future that runs this one, and then the given one.\n\nThe value the receiver answers with is dropped. This is the entry for work run for its effect, where what comes next does not read it.",
 							"parameters": [
 								{
@@ -395,7 +395,7 @@
 					"examples": [],
 					"entries": [
 						{
-							"signature": "map<infer Other>(_ transform: (_: Value) -> Other) -> Started<Other>",
+							"signature": "map<Other>(_ transform: (_: Value) -> Other) -> Started<Other>",
 							"summary": "Answers the same run, with its value handed to the transform.\n\nThe work is in flight already and nothing here starts it again, so the transform runs once however often the answer is completed.",
 							"parameters": [
 								{

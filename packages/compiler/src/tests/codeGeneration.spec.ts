@@ -1833,7 +1833,7 @@ describe("Code Generation", () => {
 			expect(
 				await run(`implementation {
 					${product}
-					function keyed<infer Item, infer Key>(
+					function keyed<Item, Key>(
 						_ items: List<Item>,
 						on key: (_: Item) -> Key,
 					) -> List<Key> {
@@ -1952,7 +1952,7 @@ describe("Code Generation", () => {
 		// selected `id`. The path is the one mistake.
 		it("still reports a path a call answering an Error selected", () => {
 			let diagnostics = diagnosticsOf(`implementation {
-				function id<infer T>(_ value: T) -> T {
+				function id<T>(_ value: T) -> T {
 					<- value
 				}
 
@@ -1969,7 +1969,7 @@ describe("Code Generation", () => {
 		it("refuses a path the call decides no Type for", () => {
 			for (let bound of ["", " is Printable"]) {
 				let diagnostics = diagnosticsOf(`implementation {
-					function free<infer T${bound}>(
+					function free<T${bound}>(
 						_ items: List<T>,
 						_ by: (_ item: T) -> Integer,
 					) -> Integer {
@@ -1992,7 +1992,7 @@ describe("Code Generation", () => {
 		// one report and the path stays silent.
 		it("reports only the count where a lone signature's Arguments do not pair", () => {
 			let diagnostics = diagnosticsOf(`implementation {
-				function free<infer T>(_ items: List<T>, _ by: (_ item: T) -> Integer) -> Integer {
+				function free<T>(_ items: List<T>, _ by: (_ item: T) -> Integer) -> Integer {
 					<- items::length()
 				}
 
@@ -2007,7 +2007,7 @@ describe("Code Generation", () => {
 		// The path's own Error would bind `T`, which then reads as decided.
 		it("refuses a path no Argument decides the Type of", () => {
 			let diagnostics = diagnosticsOf(`implementation {
-				function apply<infer T>(_ by: (_ item: T) -> Integer) -> Integer {
+				function apply<T>(_ by: (_ item: T) -> Integer) -> Integer {
 					<- 1
 				}
 
@@ -2023,7 +2023,7 @@ describe("Code Generation", () => {
 		// emitted read would find no member.
 		it("refuses a step read off a Type Parameter the Function declares", () => {
 			let diagnostics = diagnosticsOf(`implementation {
-				function prices<infer T>(_ items: List<T>) -> List<Integer> {
+				function prices<T>(_ items: List<T>) -> List<Integer> {
 					<- items::map(.price)
 				}
 
@@ -2111,7 +2111,7 @@ describe("Code Generation", () => {
 					}
 				}
 
-				function describeValue <infer Value is Showable>(_ value: Value) -> String {
+				function describeValue <Value is Showable>(_ value: Value) -> String {
 					<- value::toString()
 				}
 
@@ -2127,7 +2127,7 @@ describe("Code Generation", () => {
 
 		it("should package builtin Namespace Methods into conformance values", () => {
 			const code = generate(`implementation {
-				function smaller <infer Item is Comparable>(_ a: Item, _ b: Item) -> Item {
+				function smaller <Item is Comparable>(_ a: Item, _ b: Item) -> Item {
 					<- match a::compare(to b) -> Item {
 						case #Less    { <- a }
 						case #Equal   { <- a }
@@ -2156,11 +2156,11 @@ describe("Code Generation", () => {
 					}
 				}
 
-				function inner <infer Value is Showable>(_ value: Value) -> String {
+				function inner <Value is Showable>(_ value: Value) -> String {
 					<- value::toString()
 				}
 
-				function outer <infer Item is Showable>(_ item: Item) -> String {
+				function outer <Item is Showable>(_ item: Item) -> String {
 					<- inner(item)
 				}
 
@@ -2195,7 +2195,7 @@ describe("Code Generation", () => {
 
 		it("should order multiple retrofitted bounds by Namespace Generic declaration", () => {
 			const code = generate(`implementation {
-				namespace Pair<infer Key, infer Value> for { key: Key, value: Value }
+				namespace Pair<Key, Value> for { key: Key, value: Value }
 					is Comparable where Key is Comparable, Value is Comparable
 				{
 					compare(to other: { key: Key, value: Value }) -> Ordering {
@@ -2325,7 +2325,7 @@ describe("Code Generation", () => {
 		it("should emit void 0 for an omission before a conformance Argument", () => {
 			expect(
 				generate(`implementation {
-					function show<infer Value is Printable>(_ value: Value, with prefix: String = "> ") -> String {
+					function show<Value is Printable>(_ value: Value, with prefix: String = "> ") -> String {
 						<- prefix::append(value::toString())
 					}
 
@@ -2485,7 +2485,7 @@ describe("Code Generation", () => {
 				await run(`implementation {
 					namespace Runner for Integer {
 						overload run {
-							<infer T>(step value: T) -> Integer {
+							<T>(step value: T) -> Integer {
 								<- 0
 							}
 							(step advance: (_ a: Integer, _ b: Integer) -> Integer) -> Integer {
@@ -2737,7 +2737,7 @@ describe("Code Generation", () => {
 		// `toString` is native and resolves statically, so it would not dispatch.
 		it("should dispatch a bounded Type Parameter member through the conformance parameter", async () => {
 			const source = `implementation {
-				function describe <infer Item is Printable>(_ item: Item, or fallback: Item | Boolean) -> String {
+				function describe <Item is Printable>(_ item: Item, or fallback: Item | Boolean) -> String {
 					<- fallback::toString()
 				}
 
@@ -2757,7 +2757,7 @@ describe("Code Generation", () => {
 
 		it("should order the catch-all Type Parameter case last", () => {
 			const code = generate(`implementation {
-				function describe <infer Item is Printable>(_ item: Item, or fallback: Item | Boolean) -> String {
+				function describe <Item is Printable>(_ item: Item, or fallback: Item | Boolean) -> String {
 					<- fallback::toString()
 				}
 
@@ -2800,11 +2800,11 @@ describe("Code Generation", () => {
 	describe("Conditional Conformance", () => {
 		it("runs List's is and toString through bounded generic Functions", async () => {
 			let output = await run(`implementation {
-				function stringify <infer Value is Printable>(_ value: Value) -> String {
+				function stringify <Value is Printable>(_ value: Value) -> String {
 					<- value::toString()
 				}
 
-				function same <infer Value is Equatable>(_ a: Value, _ b: Value) -> Boolean {
+				function same <Value is Equatable>(_ a: Value, _ b: Value) -> Boolean {
 					<- a::is(b)
 				}
 
@@ -2996,7 +2996,7 @@ describe("Code Generation", () => {
 		// a dispatch target and a plain call are all Identifiers.
 		it("finds a Method named only through a conformance witness", () => {
 			const code = generate(`implementation {
-				function describe <infer Value is Printable>(_ a: Value) -> String {
+				function describe <Value is Printable>(_ a: Value) -> String {
 					<- a::toString()
 				}
 
@@ -3063,7 +3063,7 @@ describe("Code Generation", () => {
 		// `Printable` because Boolean's `is` is native and `isNot` is `Equatable`'s.
 		it("witnesses Printable with the Essence Method", async () => {
 			const source = `implementation {
-				function describe <infer Value is Printable>(_ a: Value) -> String {
+				function describe <Value is Printable>(_ a: Value) -> String {
 					<- a::toString()
 				}
 
@@ -5504,7 +5504,7 @@ declarations {
 		const SOURCE = `implementation {
 	§ Total for the same reason as ever, and generic on top: there is no first item
 	§ of an empty List, and no value of this Parameter's Type is empty.
-	function firstOf<infer Item>(_ items: NonEmptyList<Item>) -> Item {
+	function firstOf<Item>(_ items: NonEmptyList<Item>) -> Item {
 		<- items::firstItem()
 	}
 
@@ -5517,7 +5517,7 @@ declarations {
 		// The empty List decides no `Item` and fails the predicate, and either is
 		// enough to refuse it.
 		const EMPTY = `implementation {
-	function firstOf<infer Item>(_ items: NonEmptyList<Item>) -> Item {
+	function firstOf<Item>(_ items: NonEmptyList<Item>) -> Item {
 		<- items::firstItem()
 	}
 

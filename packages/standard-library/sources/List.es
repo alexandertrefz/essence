@@ -65,7 +65,7 @@ declarations {
 	§ bound. The structural comparison it replaced was not a Type the language
 	§ could name. It gave `1/2` and `2/4` whatever answer the runtime
 	§ representation happened to give.
-	namespace List<infer ItemType> for List<ItemType>
+	namespace List<ItemType> for List<ItemType>
 		is Printable where ItemType is Printable,
 		is Equatable where ItemType is Equatable,
 		is Comparable where ItemType is Comparable
@@ -502,7 +502,7 @@ declarations {
 			§§
 			§§ @param on — the key read off each item
 			§§ @returns — `true` when two items share a key.
-			<infer Key is Equatable>(on key: (_: ItemType) -> Key) -> Boolean
+			<Key is Equatable>(on key: (_: ItemType) -> Key) -> Boolean
 		}
 
 		§ The four questions `String` asks of its text, asked of a List. A
@@ -1404,7 +1404,7 @@ declarations {
 		§§
 		§§ @param _ — the transform each item is handed to
 		§§ @returns — the List of transformed items.
-		map<infer Other>(_ transform: (_: ItemType) -> Other) -> List<Other>
+		map<Other>(_ transform: (_: ItemType) -> Other) -> List<Other>
 
 		§ The second entry can stop early, because its combiner answers with a
 		§ `Step`, which is what lets an Essence expression leave a walk early.
@@ -1427,7 +1427,7 @@ declarations {
 			§§ @param startingWith — the value the first combination builds on
 			§§ @param _ — the combiner, handed the value so far and each item
 			§§ @returns — the combined value.
-			<infer Answer>(
+			<Answer>(
 				startingWith initial: Answer,
 				_ combine: (_: Answer, _: ItemType) -> Answer,
 			) -> Answer
@@ -1455,7 +1455,7 @@ declarations {
 			§§ @param startingWith — the value the first combination builds on
 			§§ @param step — the combiner, handed the value so far and each item, answering with a `Step`
 			§§ @returns — the combined value, or the value the first `#Done` carries.
-			<infer Answer>(
+			<Answer>(
 				startingWith initial: Answer,
 				step combine: (_: Answer, _: ItemType) -> Step<Answer, Answer>,
 			) -> Answer
@@ -1629,7 +1629,7 @@ declarations {
 			§§ @param on — the key each item is ordered by
 			§§ @param in — the direction to order in, `#Ascending` when it is left out
 			§§ @returns — the ordered List.
-			<infer Key is Comparable>(
+			<Key is Comparable>(
 				on key: (_: ItemType) -> Key,
 				in order: SortOrder = #Ascending,
 			) -> List<ItemType>
@@ -1910,7 +1910,7 @@ declarations {
 		§§
 		§§ @param with — the List to pair the items with
 		§§ @returns — a List of Records, each holding one item of this List under `first` and its counterpart under `second`.
-		pair<infer Other>(
+		pair<Other>(
 			with other: List<Other>,
 		) -> List<{ first: ItemType, second: Other }>
 
@@ -2006,7 +2006,7 @@ declarations {
 			§§
 			§§ @param on — the key the items are ordered by
 			§§ @returns — the item, or nothing for the empty List.
-			<infer Key is Comparable>(
+			<Key is Comparable>(
 				on key: (_: ItemType) -> Key,
 			) -> Optional<ItemType> {
 				constant start: Optional<ItemType> = #Empty
@@ -2042,7 +2042,7 @@ declarations {
 			§§ @param on — the key the items are ordered by
 			§§ @param defaultingTo — the item to answer with when there is none
 			§§ @returns — the item, or the fallback in its place.
-			<infer Key is Comparable>(
+			<Key is Comparable>(
 				on key: (_: ItemType) -> Key,
 				defaultingTo fallback: ItemType,
 			) -> ItemType {
@@ -2112,7 +2112,7 @@ declarations {
 			§§
 			§§ @param on — the key the items are ordered by
 			§§ @returns — the item, or nothing for the empty List.
-			<infer Key is Comparable>(
+			<Key is Comparable>(
 				on key: (_: ItemType) -> Key,
 			) -> Optional<ItemType> {
 				constant start: Optional<ItemType> = #Empty
@@ -2148,7 +2148,7 @@ declarations {
 			§§ @param on — the key the items are ordered by
 			§§ @param defaultingTo — the item to answer with when there is none
 			§§ @returns — the item, or the fallback in its place.
-			<infer Key is Comparable>(
+			<Key is Comparable>(
 				on key: (_: ItemType) -> Key,
 				defaultingTo fallback: ItemType,
 			) -> ItemType {
@@ -2344,7 +2344,7 @@ declarations {
 		§§ @param startingWith — the value the first combination builds on
 		§§ @param _ — the combiner, handed the value so far and each item
 		§§ @returns — the List of values, which is never empty.
-		accumulate<infer Answer>(
+		accumulate<Answer>(
 			startingWith initial: Answer,
 			_ combine: (_: Answer, _: ItemType) -> Answer,
 		) -> NonEmptyList<Answer>
@@ -2371,7 +2371,7 @@ declarations {
 		§§
 		§§ @param from — the transform each item is handed to
 		§§ @returns — the List of values.
-		everyValue<infer Other>(
+		everyValue<Other>(
 			from transform: (_: ItemType) -> Optional<Other>,
 		) -> List<Other> {
 			constant kept: List<Other> = []
@@ -2433,9 +2433,7 @@ declarations {
 			§§
 			§§ @param on — the key read off each item
 			§§ @returns — the List holding the first item met at each key.
-			<infer Key is Equatable>(
-				on key: (_: ItemType) -> Key,
-			) -> List<ItemType>
+			<Key is Equatable>(on key: (_: ItemType) -> Key) -> List<ItemType>
 		}
 
 		§ The twin of `String::pad`, and its default is the other end. A
@@ -2546,7 +2544,7 @@ declarations {
 	§ `[[1, 2], [3]]::flatten()` answers a `List<Integer>`. No Protocol bound
 	§ can name a Type that is not in the signature, which is why `flatten` is
 	§ not a Method of `List`.
-	namespace NestedList<infer ItemType> for List<List<ItemType>> {
+	namespace NestedList<ItemType> for List<List<ItemType>> {
 		§§ Answers the inner Lists flattened by one level, into a single List.
 		§§
 		§§ Every inner List's items keep their order.
@@ -2591,7 +2589,7 @@ declarations {
 	§ There is no proven twin. A List with something in it can hold nothing but
 	§ empty Optionals, so a proof about the receiver says nothing about the
 	§ answer.
-	namespace OptionalList<infer ItemType> for List<Optional<ItemType>> {
+	namespace OptionalList<ItemType> for List<Optional<ItemType>> {
 		§§ Answers the values the Optionals hold, in order.
 		§§
 		§§ The empty Optionals are left out, so the answer can be shorter than the receiver. A List of empty Optionals answers the empty List. Where one empty Optional has to answer nothing at all, the Method is `allValues()`.
@@ -2677,7 +2675,7 @@ declarations {
 	§ makes it a narrowing of `List` rather than a Namespace of `Result.es`.
 	§ Declaring it there would close a second cycle around this file, which
 	§ imports that one.
-	namespace ResultList<infer ValueType, infer FailureType>
+	namespace ResultList<ValueType, FailureType>
 		for List<Result<ValueType, FailureType>>
 	{
 		§§ Answers the values the Results hold, in order.
@@ -2818,7 +2816,7 @@ declarations {
 	§ growers are absent for the opposite reason: `append(_:)`, `prepend(_:)`
 	§ and `insert(_:at:)` answer a `NonEmptyList` on `List` itself, whatever
 	§ they were handed.
-	namespace NonEmptyList<infer ItemType> for NonEmptyList<ItemType> {
+	namespace NonEmptyList<ItemType> for NonEmptyList<ItemType> {
 		§§ Answers the first item of the List, which certainly has one.
 		§§
 		§§ @example
@@ -2926,9 +2924,7 @@ declarations {
 		§§
 		§§ @param _ — the transform each item is handed to
 		§§ @returns — the List of transformed items, which certainly has something in it.
-		map<infer Other>(
-			_ transform: (_: ItemType) -> Other,
-		) -> NonEmptyList<Other>
+		map<Other>(_ transform: (_: ItemType) -> Other) -> NonEmptyList<Other>
 
 		§ The fold with no starting value, which is the proof spent on a
 		§ question `List` can not be asked. A seedless fold over the empty
@@ -3028,7 +3024,7 @@ declarations {
 			§§ @param on — the key each item is ordered by
 			§§ @param in — the direction to order in, `#Ascending` when it is left out
 			§§ @returns — the ordered List, which certainly has something in it.
-			<infer Key is Comparable>(
+			<Key is Comparable>(
 				on key: (_: ItemType) -> Key,
 				in order: SortOrder = #Ascending,
 			) -> NonEmptyList<ItemType>
@@ -3113,7 +3109,7 @@ declarations {
 		§§
 		§§ @param with — the List to pair the items with
 		§§ @returns — a List of Records, each holding one item of this List under `first` and its counterpart under `second`. It is never empty.
-		pair<infer Other>(
+		pair<Other>(
 			with other: NonEmptyList<Other>,
 		) -> NonEmptyList<{ first: ItemType, second: Other }>
 
@@ -3168,9 +3164,7 @@ declarations {
 			§§
 			§§ @param on — the key the items are ordered by
 			§§ @returns — the item.
-			<infer Key is Comparable>(
-				on key: (_: ItemType) -> Key,
-			) -> ItemType {
+			<Key is Comparable>(on key: (_: ItemType) -> Key) -> ItemType {
 				<- @::<List>lowestItem(on key)
 					::value(defaultingTo @::firstItem())
 			}
@@ -3211,9 +3205,7 @@ declarations {
 			§§
 			§§ @param on — the key the items are ordered by
 			§§ @returns — the item.
-			<infer Key is Comparable>(
-				on key: (_: ItemType) -> Key,
-			) -> ItemType {
+			<Key is Comparable>(on key: (_: ItemType) -> Key) -> ItemType {
 				<- @::<List>highestItem(on key)
 					::value(defaultingTo @::firstItem())
 			}
@@ -3272,7 +3264,7 @@ declarations {
 			§§
 			§§ @param on — the key read off each item
 			§§ @returns — the List holding the first item met at each key, which certainly has something in it.
-			<infer Key is Equatable>(
+			<Key is Equatable>(
 				on key: (_: ItemType) -> Key,
 			) -> NonEmptyList<ItemType>
 		}
@@ -3287,7 +3279,7 @@ declarations {
 	§
 	§ It mirrors `NestedList`, and sits after it and after `NonEmptyList` for
 	§ the reason every proven Namespace sits after the one it narrows.
-	namespace NonEmptyNestedList<infer ItemType>
+	namespace NonEmptyNestedList<ItemType>
 		for NonEmptyList<NonEmptyList<ItemType>>
 	{
 		§§ Answers the inner Lists flattened by one level, into a single List.

@@ -137,7 +137,7 @@ implementation {
 
 `type Name = …` declares a type alias: a second name for a type. The right side can be any type: a plain type, a record shape, a union, or a generic type with its type arguments filled in. [`List<String>`](/docs/library/list) is one, and so is the [choice](/docs/reference/syntax-glossary#choice) [`Optional<String>`](/docs/library/optional). `subject` prints through [`toString()`](/docs/library/string#toString) because `print` refuses `Greetable`; "Using a union before a match" below explains why that call compiles.
 
-Two more forms have their own pages. An alias for a function type is on [Functions as values](/docs/language/functions-as-values). An alias with type parameters of its own, like `type Pair<A, B = Integer>`, is on [Generics](/docs/language/generics), which also covers its error [`infer-on-applied-parameter`](/docs/reference/diagnostics#infer-on-applied-parameter).
+Two more forms have their own pages. An alias for a function type is on [Functions as values](/docs/language/functions-as-values). An alias with type parameters of its own, like `type Pair<A, B = Integer>`, is on [Generics](/docs/language/generics).
 
 Aliases hoist: a program can use an alias above the line that declares it, the same as in TypeScript.
 

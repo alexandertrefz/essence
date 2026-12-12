@@ -6,83 +6,13 @@ import {
 	enclosingNamespace,
 	findProtocolExtension,
 	findStaticMethodName,
-	findTypeParameter,
 	readsNamespaceMember,
 } from "./lookups"
 
 // Fixes for a declaration's head: its Type Parameters, a Method's `static`, a
 // Protocol extension's `where`. Each edits the head, never the body.
 
-const inferKeyword = /^infer[ \t]+$/
 const staticKeyword = "static"
-
-// Removes `infer` and its blanks: the span from the Type Parameter's start to
-// its name. A marker over a line break is refused. A bound or default after
-// the name stays.
-export function removeInferAction(
-	diagnostic: common.Diagnostic & { position: common.Position },
-	program: parser.Program,
-	lines: Array<string>,
-): CodeActionEntry | null {
-	let parameter = findTypeParameter(program, diagnostic.position)
-
-	if (parameter === null || !parameter.inferred) {
-		return null
-	}
-
-	let range = {
-		start: parameter.position.start,
-		end: parameter.name.position.start,
-	}
-
-	if (!inferKeyword.test(sliceOf(lines, range))) {
-		return null
-	}
-
-	return {
-		title: "Remove 'infer'",
-		kind: "quickfix",
-		diagnosticCode: diagnostic.code,
-		diagnosticPosition: diagnostic.position,
-		isPreferred: true,
-		edits: [{ range, newText: "" }],
-	}
-}
-
-// Writes `infer` before the Type Parameter's name, once the buffer confirms
-// the name stands where the Node says.
-export function inferParameterAction(
-	diagnostic: common.Diagnostic & { position: common.Position },
-	program: parser.Program,
-	lines: Array<string>,
-): CodeActionEntry | null {
-	let parameter = findTypeParameter(program, diagnostic.position)
-
-	if (parameter === null || parameter.inferred) {
-		return null
-	}
-
-	if (sliceOf(lines, parameter.name.position) !== parameter.name.content) {
-		return null
-	}
-
-	return {
-		title: `Declare it as 'infer ${parameter.name.content}'`,
-		kind: "quickfix",
-		diagnosticCode: diagnostic.code,
-		diagnosticPosition: diagnostic.position,
-		isPreferred: true,
-		edits: [
-			{
-				range: {
-					start: parameter.name.position.start,
-					end: parameter.name.position.start,
-				},
-				newText: "infer ",
-			},
-		],
-	}
-}
 
 // Drops the `static` before the Method whose body uses `@`. Not preferred:
 // taking the value as a Parameter is the other answer, and dropping `static`

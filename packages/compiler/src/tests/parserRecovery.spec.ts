@@ -854,7 +854,7 @@ are red"::append("x")
 	it("should ask for a condition after where", () => {
 		let { diagnostics } = parseWithDiagnostics(
 			`implementation {
-				namespace Box<infer Item> for List<Item> is Comparable where {}
+				namespace Box<Item> for List<Item> is Comparable where {}
 			}`,
 		)
 
@@ -868,7 +868,7 @@ are red"::append("x")
 	it("should ask for is in a where condition", () => {
 		let { diagnostics } = parseWithDiagnostics(
 			`implementation {
-				namespace Box<infer Item> for List<Item> is Comparable where Item Comparable {}
+				namespace Box<Item> for List<Item> is Comparable where Item Comparable {}
 			}`,
 		)
 

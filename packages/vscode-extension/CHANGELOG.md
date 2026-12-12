@@ -23,6 +23,16 @@
   method and a function declared directly in `implementation` exist before
   any statement runs, so nothing may assign a variable they read. Pass a
   changing value as an argument, or carry it in a loop's state.
+- `infer` is gone. Where a type parameter is declared decides whether it is
+  inferred: a function's, a method's and a namespace's are inferred from each
+  call, and a choice's and a type alias's are applied at each use. Write
+  `function first<Item>(…)` and `namespace Stack<Item> for List<Item>`.
+  `<infer Item>` is now a `syntax-error`. The codes `uninferred-type-parameter`,
+  `uninferred-namespace-parameter`, `infer-on-applied-parameter` and
+  `restated-inferred-parameter` are retired.
+- A function's type parameter default now applies where no argument binds the
+  parameter, as in TypeScript: `function emptied<Item = Integer>() ->
+  List<Item>` makes `emptied()` a `List<Integer>`.
 
 ### Language
 

@@ -26,7 +26,7 @@ declarations {
 	§§ Building one runs nothing. `start` puts it in flight and answers the one run of it, and `complete` waits for what it answers with. A Future can be started any number of times, and each start is a fresh run.
 	§§
 	§§ A Function whose body writes `complete` declares `-> Future<Value>`. Calling it is an ordinary call that builds the future without running any of it.
-	namespace Future<infer Value> for Future<Value> {
+	namespace Future<Value> for Future<Value> {
 		§ The first three are written in Essence, on `complete` and on the
 		§ Keyword's own rule. A body that completes something is a Future. So a
 		§ combinator that waits for the receiver and answers something else is
@@ -44,7 +44,7 @@ declarations {
 		§§
 		§§ @param _ — the transform the value is handed to
 		§§ @returns — a Future answering what the transform answers.
-		map<infer Other>(_ transform: (_: Value) -> Other) -> Future<Other> {
+		map<Other>(_ transform: (_: Value) -> Other) -> Future<Other> {
 			<- transform(complete @)
 		}
 
@@ -66,9 +66,7 @@ declarations {
 			§§
 			§§ @param _ — the Function building the work to run next
 			§§ @returns — a Future answering what the next work answers.
-			<infer Other>(
-				_ next: (_: Value) -> Future<Other>,
-			) -> Future<Other> {
+			<Other>(_ next: (_: Value) -> Future<Other>) -> Future<Other> {
 				<- complete next(complete @)
 			}
 
@@ -85,7 +83,7 @@ declarations {
 			§§
 			§§ @param _ — the work to run once the receiver has answered
 			§§ @returns — a Future answering what the given work answers.
-			<infer Other>(_ next: Future<Other>) -> Future<Other> {
+			<Other>(_ next: Future<Other>) -> Future<Other> {
 				complete @
 
 				<- complete next
@@ -112,9 +110,7 @@ declarations {
 	§§ A Future answering a Result.
 	§§
 	§§ The Namespace holds what only a fallible answer makes sense of: running the work again while it fails.
-	namespace ResultFuture<infer Value, infer Failure>
-		for Future<Result<Value, Failure>>
-	{
+	namespace ResultFuture<Value, Failure> for Future<Result<Value, Failure>> {
 		§ Written in Essence on `complete` and on the Method itself. A Future is
 		§ a description, so running one again is starting it again. There is
 		§ nothing for a runtime to hold between two attempts, which is what makes
@@ -220,7 +216,7 @@ declarations {
 	§§ A List of Futures.
 	§§
 	§§ The Namespace answers the ways a List of descriptions becomes one description: in order, at once, or a few at a time.
-	namespace FutureList<infer Value> for List<Future<Value>> {
+	namespace FutureList<Value> for List<Future<Value>> {
 		§ Each of these is native, for two reasons. An Essence body can not
 		§ `complete` inside a callback. A callback that completes is a completing
 		§ body, so a `map` over one answers a List of Futures rather than a List
@@ -302,7 +298,7 @@ declarations {
 	§§ A List of Futures with something in it.
 	§§
 	§§ The proof is what makes a first answer an answer: a race between nothing has none.
-	namespace NonEmptyFutureList<infer Value> for NonEmptyList<Future<Value>> {
+	namespace NonEmptyFutureList<Value> for NonEmptyList<Future<Value>> {
 		§§ Answers a Future starting every one of them at once, and answering with the first value any of them answers.
 		§§
 		§§ Every other run is stopped as soon as one has answered. What a stopped run would have answered is never read.
@@ -324,7 +320,7 @@ declarations {
 	§§ A List of Futures each answering a Result.
 	§§
 	§§ The Namespace answers the question a fallible race asks: the first that worked, rather than the first that finished.
-	namespace ResultFutureList<infer Value, infer Failure>
+	namespace ResultFutureList<Value, Failure>
 		for List<Future<Result<Value, Failure>>>
 	{
 		§§ Answers a Future starting every one of them at once, and answering with the value of the first that answers one.
@@ -356,7 +352,7 @@ declarations {
 	§§ One run of a Future, already in flight.
 	§§
 	§§ `complete` waits for it, any number of times and from anywhere. It always answers the same value, because the work runs once. Holding a Started is how a Program says "run this once, read it many times".
-	namespace Started<infer Value> for Started<Value> {
+	namespace Started<Value> for Started<Value> {
 		§§ Answers the same run, with its value handed to the transform.
 		§§
 		§§ The work is in flight already and nothing here starts it again, so the transform runs once however often the answer is completed.
@@ -369,7 +365,7 @@ declarations {
 		§§
 		§§ @param _ — the transform the value is handed to
 		§§ @returns — the run, answering what the transform answers.
-		map<infer Other>(_ transform: (_: Value) -> Other) -> Started<Other>
+		map<Other>(_ transform: (_: Value) -> Other) -> Started<Other>
 
 		§§ Answers the same run, giving up on it after the given number of milliseconds.
 		§§

@@ -2322,10 +2322,10 @@ describe("formatter", () => {
 			it("breaks a Namespace head at its is list first, then at its for", () => {
 				expect(
 					formatted(
-						'implementation {\n\tnamespace Standing for Standing is Comparable, is Printable, is Equatable, is Orderable, is Hashable {\n\t\ttoString() -> String {\n\t\t\t<- ""\n\t\t}\n\t}\n\n\tnamespace Empty<infer ItemType> for List<ItemType> is Printable, is Comparable, is Equatable, is Order {}\n\n\tnamespace NonEmptyNestedList<infer ItemType> for NonEmptyList<NonEmptyList<ItemType>> {\n\t\tshort() -> String {\n\t\t\t<- ""\n\t\t}\n\t}\n}\n',
+						'implementation {\n\tnamespace Standing for Standing is Comparable, is Printable, is Equatable, is Orderable, is Hashable {\n\t\ttoString() -> String {\n\t\t\t<- ""\n\t\t}\n\t}\n\n\tnamespace Empty<ItemType> for List<ItemType> is Printable, is Comparable, is Equatable, is Order {}\n\n\tnamespace NonEmptyNestedList<ItemType> for NonEmptyList<NonEmptyList<ItemType>> {\n\t\tshort() -> String {\n\t\t\t<- ""\n\t\t}\n\t}\n}\n',
 					),
 				).toBe(
-					'implementation {\n\tnamespace Standing for Standing\n\t\tis Comparable,\n\t\tis Printable,\n\t\tis Equatable,\n\t\tis Orderable,\n\t\tis Hashable\n\t{\n\t\ttoString() -> String {\n\t\t\t<- ""\n\t\t}\n\t}\n\n\tnamespace Empty<infer ItemType> for List<ItemType>\n\t\tis Printable,\n\t\tis Comparable,\n\t\tis Equatable,\n\t\tis Order {}\n\n\tnamespace NonEmptyNestedList<infer ItemType>\n\t\tfor NonEmptyList<NonEmptyList<ItemType>>\n\t{\n\t\tshort() -> String {\n\t\t\t<- ""\n\t\t}\n\t}\n}\n',
+					'implementation {\n\tnamespace Standing for Standing\n\t\tis Comparable,\n\t\tis Printable,\n\t\tis Equatable,\n\t\tis Orderable,\n\t\tis Hashable\n\t{\n\t\ttoString() -> String {\n\t\t\t<- ""\n\t\t}\n\t}\n\n\tnamespace Empty<ItemType> for List<ItemType>\n\t\tis Printable,\n\t\tis Comparable,\n\t\tis Equatable,\n\t\tis Order {}\n\n\tnamespace NonEmptyNestedList<ItemType>\n\t\tfor NonEmptyList<NonEmptyList<ItemType>>\n\t{\n\t\tshort() -> String {\n\t\t\t<- ""\n\t\t}\n\t}\n}\n',
 				)
 			})
 
@@ -2341,14 +2341,14 @@ describe("formatter", () => {
 
 			it("breaks a signature with no Parameters before its ->", () => {
 				let source =
-					"declarations {\n\tnamespace Dictionary<infer KeyType, infer ValueType> for Dictionary<KeyType, ValueType> is Printable where KeyType is Printable, ValueType is Printable {\n\t\ttoString<infer KeyType is Printable, infer ValueType is Printable>() -> String\n\t\tshort() -> String\n\t}\n}\n"
+					"declarations {\n\tnamespace Dictionary<KeyTypeName, ValueTypeName> for Dictionary<KeyTypeName, ValueTypeName> is Printable where KeyTypeName is Printable, ValueTypeName is Printable {\n\t\ttoString<KeyTypeName is Printable, ValueTypeName is Printable>() -> String\n\t\tshort() -> String\n\t}\n}\n"
 				let result = format(source, {
 					documentPath: path.join(STDLIB_DIRECTORY, "Probe.es"),
 				})
 
 				expect(result.refusal).toBeNull()
 				expect(result.text).toBe(
-					"declarations {\n\tnamespace Dictionary<infer KeyType, infer ValueType>\n\t\tfor Dictionary<KeyType, ValueType>\n\t\tis Printable where KeyType is Printable, ValueType is Printable\n\t{\n\t\ttoString<infer KeyType is Printable, infer ValueType is Printable>()\n\t\t\t-> String\n\t\tshort() -> String\n\t}\n}\n",
+					"declarations {\n\tnamespace Dictionary<KeyTypeName, ValueTypeName>\n\t\tfor Dictionary<KeyTypeName, ValueTypeName>\n\t\tis Printable where KeyTypeName is Printable, ValueTypeName is Printable\n\t{\n\t\ttoString<KeyTypeName is Printable, ValueTypeName is Printable>()\n\t\t\t-> String\n\t\tshort() -> String\n\t}\n}\n",
 				)
 			})
 		})
@@ -2356,10 +2356,10 @@ describe("formatter", () => {
 		it("breaks a generic list one per line once the name and it overflow", () => {
 			expect(
 				formatted(
-					"implementation {\n\tfunction generic<infer ItemType is Comparable, infer Other is Equatable, infer Key is Comparable>(_ items: List<ItemType>) -> ItemType {\n\t\t<- items::firstItem()\n\t}\n\n\tfunction shorter<infer ItemType is Comparable, infer Other>(_ items: List<ItemType>, other: Other) -> ItemType {\n\t\t<- items::firstItem()\n\t}\n}\n",
+					"implementation {\n\tfunction generic<ItemType is Comparable, Other is Equatable, Key is Comparable>(_ items: List<ItemType>) -> ItemType {\n\t\t<- items::firstItem()\n\t}\n\n\tfunction shorter<ItemType is Comparable, Other>(_ items: List<ItemType>, other: Other) -> ItemType {\n\t\t<- items::firstItem()\n\t}\n}\n",
 				),
 			).toBe(
-				"implementation {\n\tfunction generic<\n\t\tinfer ItemType is Comparable,\n\t\tinfer Other is Equatable,\n\t\tinfer Key is Comparable,\n\t>(_ items: List<ItemType>) -> ItemType {\n\t\t<- items::firstItem()\n\t}\n\n\tfunction shorter<infer ItemType is Comparable, infer Other>(\n\t\t_ items: List<ItemType>,\n\t\tother: Other,\n\t) -> ItemType {\n\t\t<- items::firstItem()\n\t}\n}\n",
+				"implementation {\n\tfunction generic<\n\t\tItemType is Comparable,\n\t\tOther is Equatable,\n\t\tKey is Comparable,\n\t>(_ items: List<ItemType>) -> ItemType {\n\t\t<- items::firstItem()\n\t}\n\n\tfunction shorter<ItemType is Comparable, Other>(\n\t\t_ items: List<ItemType>,\n\t\tother: Other,\n\t) -> ItemType {\n\t\t<- items::firstItem()\n\t}\n}\n",
 			)
 		})
 

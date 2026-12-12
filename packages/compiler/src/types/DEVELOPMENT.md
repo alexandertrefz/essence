@@ -63,7 +63,7 @@ specificity order all ask it. A `NamespaceTarget` holds the target as declared, 
 Namespaces spell their Generics alike, `ItemType` across the standard library, and Generic identity is by name. So
 the target's Generics are renamed fresh before the match, as `createFreshenedInference` does for a call, and the
 bindings are translated back. Without the rename, `List<List<ItemType>>` would bind `ItemType` to a Type
-mentioning itself, and tie with `List<ItemType>` in the specificity order. A `Pairing<infer Item>` reached from a
+mentioning itself, and tie with `List<ItemType>` in the specificity order. A `Pairing<Item>` reached from a
 caller's own `Item` would bind `Item := List<Item>` and chase the name through itself. `isOpenBindable`'s occurs
 check stops such a binding, and the rename keeps it from arising.
 

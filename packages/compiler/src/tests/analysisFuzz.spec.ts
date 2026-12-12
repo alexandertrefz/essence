@@ -417,7 +417,6 @@ const DECLARING_TOKEN_TYPES = new Set([
 	TokenType.KeywordNamespace,
 	TokenType.KeywordProtocol,
 	TokenType.KeywordStatic,
-	TokenType.KeywordInfer,
 	TokenType.KeywordAs,
 	TokenType.KeywordCase,
 ])
@@ -518,7 +517,7 @@ function declaresACase(tokens: Array<Token>, index: number): boolean {
 }
 
 // A Method a Namespace or a Protocol declares, written `name(…) -> Type` or
-// `name<infer T>(…) -> Type`. A call written so stands after a receiver or
+// `name<T>(…) -> Type`. A call written so stands after a receiver or
 // after `match` instead.
 function declaresAMethod(tokens: Array<Token>, index: number): boolean {
 	let previous = tokens[index - 1]?.type

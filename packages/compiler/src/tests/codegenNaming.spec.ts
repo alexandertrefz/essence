@@ -466,7 +466,7 @@ describe("Code Generation — Naming and Escaping", () => {
 
 				type Vector = { x: Integer }
 
-				function describeValue <infer Value is Showable>(_ value: Value) -> String {
+				function describeValue <Value is Showable>(_ value: Value) -> String {
 					<- value::toString()
 				}
 

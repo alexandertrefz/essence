@@ -4,7 +4,7 @@ implementation {
 	§ Parameter is inferred from the receiver of each call. This one turns any
 	§ List into a Stack, and a Stack of Strings into an undo history.
 
-	namespace Stack<infer Item> for List<Item> {
+	namespace Stack<Item> for List<Item> {
 		push(_ item: Item) -> NonEmptyList<Item> {
 			<- @::append(item)
 		}
@@ -41,7 +41,7 @@ implementation {
 	§ A generic Function stands alone, and infers several Type Parameters at
 	§ once — `First` and `Second` bind from the two Arguments, and the Record
 	§ Type of the answer is built from both.
-	function paired<infer First, infer Second>(
+	function paired<First, Second>(
 		_ first: First,
 		with second: Second,
 	) -> { first: First, second: Second } {

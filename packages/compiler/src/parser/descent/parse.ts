@@ -27,6 +27,7 @@ import {
 	hoistableKeywordTokenTypes,
 } from "./abandonedStatements"
 import { readGroup, wrapsAValue } from "./groupingParentheses"
+import { refuseInferWord } from "./inferWord"
 import {
 	type MisplacedDefault,
 	reportMisplacedDefault,
@@ -2543,7 +2544,7 @@ class DescentParser {
 	protected parseTypeAliasStatement(): parser.TypeAliasStatementNode {
 		let keyword = this.tokens.expect(TokenType.KeywordType)
 		let name = this.parseIdentifier()
-		let generics = this.parseOptionalGenericList()
+		let generics = this.parseOptionalGenericList(false)
 
 		this.tokens.expect(TokenType.SymbolEqual)
 
@@ -2592,7 +2593,7 @@ class DescentParser {
 	protected parseChoiceDeclarationStatement(): parser.ChoiceDeclarationStatementNode {
 		let keyword = this.tokens.expect(TokenType.KeywordChoice)
 		let name = this.parseIdentifier()
-		let generics = this.parseOptionalGenericList()
+		let generics = this.parseOptionalGenericList(false)
 
 		let leftBrace = this.tokens.expect(TokenType.SymbolLeftBrace)
 
@@ -4041,7 +4042,7 @@ class DescentParser {
 				{
 					code: "foreign-syntax",
 					notes: [
-						"Every Type Argument is inferred at the call, which is why a Generic Parameter is declared 'infer' — there is no spelling that pins one.",
+						"Every Type Argument is inferred at the call — there is no spelling that pins one.",
 						// A Note, not a Help: the parser can not tell whether
 						// the Arguments decide the Type Parameter.
 						"Where the Arguments do not decide one, the Type Parameter wants a place among the Parameters — a call reads it off an Argument or not at all.",
@@ -4167,7 +4168,6 @@ class DescentParser {
 			case TokenType.KeywordWith:
 			case TokenType.KeywordStatic:
 			case TokenType.KeywordCase:
-			case TokenType.KeywordInfer:
 			case TokenType.KeywordChoice:
 			case TokenType.KeywordImport:
 			case TokenType.KeywordExport:
@@ -6236,30 +6236,32 @@ class DescentParser {
 
 	// #region Functions
 
-	protected parseOptionalGenericList(): Array<parser.GenericDeclarationNode> {
-		return this.parseOptionalGenericListWithPosition().generics
+	protected parseOptionalGenericList(
+		inferred = true,
+	): Array<parser.GenericDeclarationNode> {
+		return this.parseOptionalGenericListWithPosition(inferred).generics
 	}
 
 	// The same list with the span of its `<…>`, or null where none was
 	// written. See `FunctionDefinitionNode.genericListPosition`.
-	protected parseOptionalGenericListWithPosition(): {
+	protected parseOptionalGenericListWithPosition(inferred = true): {
 		generics: Array<parser.GenericDeclarationNode>
 		position: common.Position | null
 	} {
 		if (this.tokens.peek()?.type === TokenType.SymbolLeftAngle) {
-			return this.parseGenericList()
+			return this.parseGenericList(inferred)
 		}
 
 		return { generics: [], position: null }
 	}
 
-	protected parseGenericList(): {
+	protected parseGenericList(inferred = true): {
 		generics: Array<parser.GenericDeclarationNode>
 		position: common.Position
 	} {
 		let leftAngle = this.tokens.expect(TokenType.SymbolLeftAngle)
 
-		let generics = [this.parseGenericDeclaration()]
+		let generics = [this.parseGenericDeclaration(inferred)]
 
 		while (this.tokens.peek()?.type === TokenType.SymbolComma) {
 			this.tokens.next()
@@ -6270,7 +6272,7 @@ class DescentParser {
 
 			this.refuseListContinuation(TokenType.SymbolRightAngle, leftAngle)
 
-			generics.push(this.parseGenericDeclaration())
+			generics.push(this.parseGenericDeclaration(inferred))
 		}
 
 		let rightAngle = this.tokens.expectClosing(
@@ -6287,25 +6289,19 @@ class DescentParser {
 		}
 	}
 
-	protected parseGenericDeclaration(): parser.GenericDeclarationNode {
-		// `infer` is the modifier only where a name follows, so `<infer>`
-		// declares a Generic named `infer`.
-		let inferred = false
-		let inferKeyword: Token | null = null
-
-		if (
-			this.tokens.peek()?.type === TokenType.KeywordInfer &&
-			isIdentifierToken(this.tokens.peek(1))
-		) {
-			inferKeyword = this.tokens.next()
-			inferred = true
-		}
+	// `inferred` says where the list stands. A Function's, a Method's and a
+	// Namespace's Type Parameters are inferred from each call. A Choice's and
+	// a Type Alias's are applied at each use.
+	protected parseGenericDeclaration(
+		inferred: boolean,
+	): parser.GenericDeclarationNode {
+		refuseInferWord(this.tokens)
 
 		let name = this.parseIdentifier()
-		let start = inferKeyword?.position.start ?? name.position.start
+		let start = name.position.start
 
 		// A contextual `is` bounds the Type Parameter by a Protocol, as in
-		// `<infer Item is Comparable>`.
+		// `<Item is Comparable>`.
 		let constraint: parser.IdentifierNode | null = null
 		let peeked = this.tokens.peek()
 		if (
@@ -6849,7 +6845,7 @@ class DescentParser {
 		let leftAngleToken = this.tokens.peek()
 
 		// A `<` applies the Type only on the Type's own line. On the next line it
-		// may open an `overload` entry's `<infer …>` list.
+		// may open an `overload` entry's `<…>` list.
 		if (
 			leftAngleToken?.type === TokenType.SymbolLeftAngle &&
 			leftAngleToken.position.start.line === baseType.position.end.line

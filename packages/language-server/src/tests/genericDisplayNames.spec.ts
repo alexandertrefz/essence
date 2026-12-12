@@ -26,7 +26,7 @@ describe("Display names of freshened Generics", () => {
 	// reader sees those Types.
 	const source = [
 		"implementation {",
-		"\tfunction apply <infer T>(_ f: (_: T) -> T, times n: Integer) -> {} {",
+		"\tfunction apply <T>(_ f: (_: T) -> T, times n: Integer) -> {} {",
 		"\t\t<- {}",
 		"\t}",
 		"\tconstant r = apply((x) { <- x }, times 5)",

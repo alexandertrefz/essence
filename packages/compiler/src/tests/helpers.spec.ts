@@ -1876,7 +1876,7 @@ describe("Helpers", () => {
 		}
 
 		describe("createInferenceContext", () => {
-			it("should leave infer Generics unbound", () => {
+			it("should leave Generics unbound", () => {
 				let context = createInferenceContext([
 					{ name: "T", infer: true, defaultType: null },
 				])
@@ -2317,7 +2317,7 @@ describe("Helpers", () => {
 				{ name: null, type: genericT },
 			]
 
-			it("should infer Arguments left to right", () => {
+			it("should Arguments left to right", () => {
 				let context = inferContextFor(["T"])
 
 				expect(

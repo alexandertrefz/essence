@@ -628,7 +628,7 @@ const foreignWords: ReadonlyMap<string, ForeignWord> = new Map([
 			spelling: null,
 			note: "A Type Parameter is bounded by a Protocol, and a Protocol extends another in its own head.",
 			helps: [
-				"Write '<infer T is Comparable>' for a bound.",
+				"Write '<T is Comparable>' for a bound.",
 				"Write 'protocol Loud is Named' for a Protocol that extends one.",
 			],
 		},

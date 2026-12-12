@@ -1046,7 +1046,7 @@ describe("Validator", () => {
 		// since the Program would answer with the wrong value.
 		it("should reject a Case shadowed by an earlier Generic Case", () => {
 			let diagnostics = diagnosticsFor(`implementation {
-				function unwrap <infer Value>(
+				function unwrap <Value>(
 					_ candidate: Value | String,
 					fallback fallbackValue: Value,
 				) -> Value {
@@ -1081,7 +1081,7 @@ describe("Validator", () => {
 		// erased covers the wildcard.
 		it("should warn about a wildcard after a Generic Case that claims its own member", () => {
 			let diagnostics = diagnosticsFor(`implementation {
-				function d<infer Item is Printable>(_ value: Item | Integer) -> String {
+				function d<Item is Printable>(_ value: Item | Integer) -> String {
 					<- match value -> String {
 						case Integer { <- "number" }
 						case Item { <- "item" }
@@ -1100,7 +1100,7 @@ describe("Validator", () => {
 
 		it("should warn about a Generic Case after a wildcard that claims its member", () => {
 			let diagnostics = diagnosticsFor(`implementation {
-				function d<infer Item is Printable>(_ value: Item | Integer) -> String {
+				function d<Item is Printable>(_ value: Item | Integer) -> String {
 					<- match value -> String {
 						case Integer { <- "number" }
 						case _ { <- "other" }
@@ -1118,7 +1118,7 @@ describe("Validator", () => {
 		// the Union Matcher does too.
 		it("should reject a Case shadowed by a Union Matcher naming a Type Parameter", () => {
 			let source = `implementation {
-				function q<infer Item is Printable>(_ v: Item | Integer | Boolean) -> String {
+				function q<Item is Printable>(_ v: Item | Integer | Boolean) -> String {
 					<- match v -> String {
 						case Item | Boolean { <- "item" }
 						case Integer { <- "int" }
@@ -1151,7 +1151,7 @@ describe("Validator", () => {
 		// holds, so it takes every Record with an `a`. No Function is involved.
 		it("should reject a Case shadowed by a Record Matcher naming a Type Parameter", () => {
 			let program = (handlers: string): string => `implementation {
-				function pick<infer Item>(_ value: { a: Item } | { a: Integer }) -> String {
+				function pick<Item>(_ value: { a: Item } | { a: Integer }) -> String {
 					<- match value -> String {
 						${handlers}
 					}
@@ -1182,7 +1182,7 @@ describe("Validator", () => {
 		it("should not warn about a Generic Case written below the Cases it would swallow", () => {
 			expect(
 				diagnosticsFor(`implementation {
-					function unwrap <infer Value>(
+					function unwrap <Value>(
 						_ candidate: Value | String,
 						fallback fallbackValue: Value,
 					) -> Value {
@@ -1362,7 +1362,7 @@ describe("Validator", () => {
 		it("should not warn about a Case below a Guarded Generic Case", () => {
 			expect(
 				diagnosticsFor(`implementation {
-					function unwrap <infer Value>(
+					function unwrap <Value>(
 						_ candidate: Value | String,
 						fallback fallbackValue: Value,
 					) -> Value {
@@ -2588,7 +2588,7 @@ describe("Validator", () => {
 
 		it("should treat Generics as opaque inside Generic Functions", () => {
 			let diagnostics = diagnosticsFor(`implementation {
-				function broken <infer T>(_ value: T) -> T {
+				function broken <T>(_ value: T) -> T {
 					<- "constant"
 				}
 			}`)
@@ -2602,7 +2602,7 @@ describe("Validator", () => {
 		it("should accept returning a Generic value as its own Generic Type", () => {
 			expect(
 				diagnosticsFor(`implementation {
-					function identity <infer T>(_ value: T) -> T {
+					function identity <T>(_ value: T) -> T {
 						<- value
 					}
 				}`),
@@ -2615,7 +2615,7 @@ describe("Validator", () => {
 			// exhaustive.
 			expect(
 				diagnosticsFor(`implementation {
-					namespace Wrapper<infer Item> for List<Item> {
+					namespace Wrapper<Item> for List<Item> {
 						firstOr(fallback fallbackValue: Item) -> Item {
 							<- match @::firstItem() -> Item {
 								case #Value(item) { <- item }
@@ -2644,7 +2644,7 @@ describe("Validator", () => {
 				}
 			}
 
-			function describeValue <infer Value is Showable>(_ value: Value) -> String {
+			function describeValue <Value is Showable>(_ value: Value) -> String {
 				<- value::toString()
 			}
 		`
@@ -2722,7 +2722,7 @@ describe("Validator", () => {
 			// The conformance's `where` bound puts hidden conformance Parameters
 			// on its Method, which can then not be a value.
 			let diagnostics = diagnosticsFor(`implementation {
-				namespace Wrapper<infer Item> for { value: Item }
+				namespace Wrapper<Item> for { value: Item }
 					is Comparable where Item is Comparable
 				{
 					compare(to other: { value: Item }) -> Ordering {
@@ -3009,7 +3009,7 @@ describe("Validator", () => {
 
 		it("reports a bounded Function call whose witness comes from a Namespace declared below it", () => {
 			let source = `implementation {
-				function ordered <infer Item is Comparable>(_ items: List<Item>) -> List<Item> {
+				function ordered <Item is Comparable>(_ items: List<Item>) -> List<Item> {
 					<- items::sort()
 				}
 
@@ -3044,7 +3044,7 @@ describe("Validator", () => {
 
 				Terminal.inspect(boxes::sort()::length()::toString())
 
-				namespace Boxes<infer Item> for { item: Item }
+				namespace Boxes<Item> for { item: Item }
 					is Comparable where Item is Comparable
 				{
 					compare(to other: { item: Item }) -> Ordering {
@@ -3084,13 +3084,13 @@ describe("Validator", () => {
 		it("reports every dispatch branch whose witness comes from a Namespace declared below", () => {
 			let source = `implementation {
 				namespace Lefts for { left: Integer } {
-					ranked <infer Item is Comparable>(_ item: Item) -> String {
+					ranked <Item is Comparable>(_ item: Item) -> String {
 						<- item::compare(to item)::toString()
 					}
 				}
 
 				namespace Rights for { right: Integer } {
-					ranked <infer Item is Printable>(_ item: Item) -> String {
+					ranked <Item is Printable>(_ item: Item) -> String {
 						<- item::toString()
 					}
 				}
@@ -5069,18 +5069,18 @@ describe("Validator", () => {
 		// bounded Type Parameter, so all forward one hidden conformance.
 		const dispatchedWitnesses = `implementation {
 			namespace Firsts for Integer {
-				pair <infer Item is Printable>(_ item: Item) -> String {
+				pair <Item is Printable>(_ item: Item) -> String {
 					<- item::toString()
 				}
 			}
 
 			namespace Seconds for String {
-				pair <infer Item is Printable>(_ item: Item) -> String {
+				pair <Item is Printable>(_ item: Item) -> String {
 					<- item::toString()
 				}
 			}
 
-			function both <infer Item is Printable>(
+			function both <Item is Printable>(
 				_ receiver: Integer | String,
 				_ item: Item,
 			) -> String {
@@ -5094,7 +5094,7 @@ describe("Validator", () => {
 			expect(
 				validate(
 					enrichedProgram(`implementation {
-						function ordered <infer Item is Comparable>(_ items: List<Item>) -> List<Item> {
+						function ordered <Item is Comparable>(_ items: List<Item>) -> List<Item> {
 							<- items::sort()
 						}
 
@@ -5187,7 +5187,7 @@ describe("Validator", () => {
 
 		it("reports a witness no enclosing Function declares", () => {
 			let program = enrichedProgram(`implementation {
-				function ordered <infer Item is Comparable>(_ items: List<Item>) -> List<Item> {
+				function ordered <Item is Comparable>(_ items: List<Item>) -> List<Item> {
 					<- items::sort()
 				}
 
@@ -5656,7 +5656,7 @@ describe("Validator", () => {
 		// the check is offered.
 		it("should ask an Argument a Parameter could bind to check the predicate", () => {
 			let diagnostics = diagnosticsFor(`implementation {
-				function countOf<infer Item>(_ items: NonEmptyList<Item>) -> Integer {
+				function countOf<Item>(_ items: NonEmptyList<Item>) -> Integer {
 					<- items::length()
 				}
 
@@ -5680,7 +5680,7 @@ describe("Validator", () => {
 			let diagnostics = diagnosticsFor(`implementation {
 				type Filled<Item> = List<Item> where @::hasItems()
 
-				function countOf<infer Item>(_ items: Filled<Item>) -> Integer {
+				function countOf<Item>(_ items: Filled<Item>) -> Integer {
 					constant counted = (_ xs: Filled<Item>) -> Integer { <- xs::length() }
 					constant words: List<String> = ["a"]
 
@@ -5709,7 +5709,7 @@ describe("Validator", () => {
 			let program = (call: string): string => `implementation {
 				type Filled<Item> = List<Item> where @::hasItems()
 
-				function pair<infer T>(_ a: Filled<T>, _ b: Filled<T>) -> Integer {
+				function pair<T>(_ a: Filled<T>, _ b: Filled<T>) -> Integer {
 					<- a::length()::add(b::length())
 				}
 
@@ -5729,7 +5729,7 @@ describe("Validator", () => {
 		// could make them fit.
 		it("should not ask an Argument to check the predicate where the other Argument binds its Type Parameter apart", () => {
 			let program = (call: string): string => `implementation {
-				function pair<infer T>(_ a: NonEmptyList<T>, _ b: List<T>) -> Integer {
+				function pair<T>(_ a: NonEmptyList<T>, _ b: List<T>) -> Integer {
 					<- 1
 				}
 
@@ -5754,7 +5754,7 @@ describe("Validator", () => {
 		// so checking it is what makes it fit.
 		it("should ask an Argument to check the predicate where the other Argument binds its Type Parameter alike", () => {
 			let program = (call: string): string => `implementation {
-				function pair<infer T>(_ a: NonEmptyList<T>, _ b: List<T>) -> Integer {
+				function pair<T>(_ a: NonEmptyList<T>, _ b: List<T>) -> Integer {
 					<- 1
 				}
 
@@ -5844,7 +5844,7 @@ describe("Validator", () => {
 		// any item fits it, and only the predicate is left to ask.
 		it("should bind a generic base before judging the value against it", () => {
 			let diagnostics = diagnosticsOfBody(`
-				function first<infer Item>(_ items: NonEmptyList<Item>) -> Item {
+				function first<Item>(_ items: NonEmptyList<Item>) -> Item {
 					<- items::firstItem()
 				}
 
@@ -6059,7 +6059,7 @@ describe("Validator", () => {
 			describe("a Type Argument the call infers", () => {
 				function withCountOf(
 					body: string,
-					generics = "<infer Item>",
+					generics = "<Item>",
 				): string {
 					return `implementation {
 						type Filled<Item> = List<Item> where @::hasItems()
@@ -6106,11 +6106,11 @@ describe("Validator", () => {
 				it("should admit a written List of refined values beside written Lists", () => {
 					expect(
 						diagnosticsFor(`implementation {
-							function nested<infer Item>(_ rows: List<NonEmptyList<Item>>) -> Integer {
+							function nested<Item>(_ rows: List<NonEmptyList<Item>>) -> Integer {
 								<- rows::length()
 							}
 
-							function keyed<infer Item>(_ rows: Dictionary<String, NonEmptyList<Item>>) -> Integer {
+							function keyed<Item>(_ rows: Dictionary<String, NonEmptyList<Item>>) -> Integer {
 								<- rows::length()
 							}
 
@@ -6126,11 +6126,11 @@ describe("Validator", () => {
 				// points at the part no `Item` makes fit.
 				it("should point past a refined value an inferred Type Parameter takes", () => {
 					let source = `implementation {
-						function nested<infer Item>(_ rows: List<NonEmptyList<Item>>) -> Integer {
+						function nested<Item>(_ rows: List<NonEmptyList<Item>>) -> Integer {
 							<- rows::length()
 						}
 
-						function keyed<infer Item>(_ rows: Dictionary<String, NonEmptyList<Item>>) -> Integer {
+						function keyed<Item>(_ rows: Dictionary<String, NonEmptyList<Item>>) -> Integer {
 							<- rows::length()
 						}
 
@@ -6165,7 +6165,7 @@ describe("Validator", () => {
 				it("should refuse refined values against an opaque Type Parameter's items", () => {
 					expect(
 						diagnosticsFor(`implementation {
-							function countOf<infer Item>(_ items: NonEmptyList<Item>) -> Integer {
+							function countOf<Item>(_ items: NonEmptyList<Item>) -> Integer {
 								constant counted = (_ rows: List<NonEmptyList<Item>>) -> Integer {
 									<- rows::length()
 								}
@@ -6184,7 +6184,7 @@ describe("Validator", () => {
 						parse(`implementation {
 						type Filled<Item> = List<Item> where @::hasItems()
 
-						namespace Boxes<infer Item> for List<Item> {
+						namespace Boxes<Item> for List<Item> {
 							counted(_ items: Filled<Item>) -> Integer {
 								<- items::length()
 							}
@@ -6209,7 +6209,7 @@ describe("Validator", () => {
 					return `implementation {
 						type Filled<Item> = List<Item> where @::hasItems()
 
-						function countOf<infer Item>(_ items: Filled<Item>) -> Integer {
+						function countOf<Item>(_ items: Filled<Item>) -> Integer {
 							constant first: Item = items::firstItem()
 							${declaration}
 
@@ -6278,7 +6278,7 @@ describe("Validator", () => {
 						parse(`implementation {
 							type Filled<Item> = List<Item> where @::hasItems()
 
-							function countOf<infer Item>(_ items: Filled<Item> = ["a"]) -> Integer {
+							function countOf<Item>(_ items: Filled<Item> = ["a"]) -> Integer {
 								<- items::length()
 							}
 						}`),
@@ -6297,7 +6297,7 @@ describe("Validator", () => {
 							type Both<A, B> = List<A | B> where @::hasItems()
 							type Filled<Item> = List<Item> where @::hasItems()
 
-							function countOf<infer Item>(_ items: Filled<Item>) -> Integer {
+							function countOf<Item>(_ items: Filled<Item>) -> Integer {
 								constant first: Item = items::firstItem()
 								constant words: Both<Item, String> = ["a"]
 								constant mixed: Both<Item, String> = ["a", first]
@@ -6316,7 +6316,7 @@ describe("Validator", () => {
 			// at the empty List, which no `Item` makes a `NonEmptyList`.
 			it("should point at the item no inferred Type Parameter admits", () => {
 				let source = `implementation {
-					function nested<infer Item>(_ rows: List<NonEmptyList<Item>>) -> Integer {
+					function nested<Item>(_ rows: List<NonEmptyList<Item>>) -> Integer {
 						<- rows::length()
 					}
 
@@ -6719,7 +6719,7 @@ describe("Validator", () => {
 					diagnosticsFor(`implementation {
 						type Filled<Item> = List<Item> where @::hasItems()
 
-						function countOf<infer Item>(_ groups: List<Filled<Item>>) -> Integer {
+						function countOf<Item>(_ groups: List<Filled<Item>>) -> Integer {
 							<- groups::length()
 						}
 

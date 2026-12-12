@@ -18,7 +18,7 @@ describe("A bound on a Namespace's own Type Parameter", () => {
 	let underAWhere = `implementation {
 		type Box<Item> = { items: List<Item> }
 
-		namespace Boxes<infer Item> for Box<Item> is Printable where Item is Comparable {
+		namespace Boxes<Item> for Box<Item> is Printable where Item is Comparable {
 			toString() -> String {
 				<- "a box"
 			}
@@ -34,7 +34,7 @@ describe("A bound on a Namespace's own Type Parameter", () => {
 	let withoutTheWhere = `implementation {
 		type Box<Item> = { items: List<Item> }
 
-		namespace Boxes<infer Item> for Box<Item> is Printable {
+		namespace Boxes<Item> for Box<Item> is Printable {
 			toString() -> String {
 				<- "a box"
 			}
@@ -50,7 +50,7 @@ describe("A bound on a Namespace's own Type Parameter", () => {
 	let noConformanceAtAll = `implementation {
 		type Box<Item> = { items: List<Item> }
 
-		namespace Boxes<infer Item> for Box<Item> {
+		namespace Boxes<Item> for Box<Item> {
 			biggest() -> Optional<Item> {
 				<- @.items::sort()::lastItem()
 			}
@@ -62,7 +62,7 @@ describe("A bound on a Namespace's own Type Parameter", () => {
 	it("should never ask for the spelling a Namespace can not carry", () => {
 		for (let source of [underAWhere, withoutTheWhere, noConformanceAtAll]) {
 			expect(firstOf(source, "unsatisfied-bound").helps).not.toContain(
-				"Declare it as '<infer Item is Comparable>'.",
+				"Declare it as '<Item is Comparable>'.",
 			)
 		}
 	})
@@ -118,7 +118,7 @@ describe("A bound on a Namespace's own Type Parameter", () => {
 		let fulfilling = `implementation {
 			type Box<Item> = { item: Item }
 
-			namespace Boxes<infer Item> for Box<Item> is Printable {
+			namespace Boxes<Item> for Box<Item> is Printable {
 				toString() -> String {
 					<- "a box of {@.item}"
 				}
@@ -168,7 +168,7 @@ describe("A bound on a Namespace's own Type Parameter", () => {
 	// second Help gives those Methods the conformance's `where`.
 	it("should send a refused Namespace bound to the Methods", () => {
 		let source = `implementation {
-			namespace Boxes<infer Item is Comparable> for List<Item> is Printable {
+			namespace Boxes<Item is Comparable> for List<Item> is Printable {
 				toString() -> String {
 					<- "a box"
 				}
@@ -186,7 +186,7 @@ describe("A bound on a Namespace's own Type Parameter", () => {
 		expect(
 			compiles(
 				source
-					.replace("<infer Item is Comparable>", "<infer Item>")
+					.replace("<Item is Comparable>", "<Item>")
 					.replace(
 						"is Printable {",
 						"is Printable where Item is Comparable {",
@@ -201,7 +201,7 @@ describe("A bound on a Namespace's own Type Parameter", () => {
 	it("should report a refused Namespace bound once", () => {
 		expect(
 			codesOfSource(`implementation {
-			namespace Boxes<infer Item is Comparable> for { items: List<Item> } is Printable {
+			namespace Boxes<Item is Comparable> for { items: List<Item> } is Printable {
 				toString() -> String {
 					<- "{@.items::sort()::length()} items"
 				}
@@ -218,7 +218,7 @@ describe("A bound on a Namespace's own Type Parameter", () => {
 		let source = `implementation {
 			type Bag<Item> = { items: List<Item> }
 
-			namespace Bags<infer Item is Comparable> for Bag<Item> is Printable {
+			namespace Bags<Item is Comparable> for Bag<Item> is Printable {
 				toString() -> String {
 					<- "{@.items::sort()::length()} items"
 				}
@@ -249,7 +249,7 @@ describe("A bound on a Namespace's own Type Parameter", () => {
 				Box { items: List<Item> },
 			}
 
-			namespace Boxes<infer Item> for SortedBox<Item> is Printable {
+			namespace Boxes<Item> for SortedBox<Item> is Printable {
 				toString() -> String {
 					<- match @ -> String {
 						case #Box(items) { <- "{${body}::length()} items" }
@@ -282,10 +282,7 @@ describe("A bound on a Namespace's own Type Parameter", () => {
 
 		expect(
 			firstOf(
-				source(
-					"infer Item is Comparable, infer Other",
-					"where Other is Printable",
-				),
+				source("Item is Comparable, Other", "where Other is Printable"),
 				"protocol-bound-namespace-generic",
 			).helps[1],
 		).toBe(
@@ -294,7 +291,7 @@ describe("A bound on a Namespace's own Type Parameter", () => {
 		expect(
 			compiles(
 				source(
-					"infer Item, infer Other",
+					"Item, Other",
 					"where Other is Printable, Item is Comparable",
 				),
 			),
@@ -316,16 +313,14 @@ describe("A bound on a Namespace's own Type Parameter", () => {
 		}`
 		let refusedWith = (clause: string) =>
 			firstOf(
-				boxes("infer Item is Comparable", clause),
+				boxes("Item is Comparable", clause),
 				"protocol-bound-namespace-generic",
 			).helps[1]
 
 		expect(refusedWith("where Item is Printable")).toBe(
 			"A Method that fulfils 'Printable' can carry no bound of its own, and 'Item' already carries 'Printable' on that conformance, which takes one bound per Type Parameter — declare 'is Printable where Item is Comparable' on a Namespace of its own.",
 		)
-		expect(compiles(boxes("infer Item", "where Item is Comparable"))).toBe(
-			true,
-		)
+		expect(compiles(boxes("Item", "where Item is Comparable"))).toBe(true)
 		expect(refusedWith("where Item is Comparable")).toBe(
 			"A Method that fulfils 'Printable' can carry no bound of its own, so bound it on the conformance instead: 'is Printable where Item is Comparable'.",
 		)
@@ -337,7 +332,7 @@ describe("A bound on a Namespace's own Type Parameter", () => {
 		expect(
 			firstOf(
 				`implementation {
-			namespace Boxes<infer Item is Comparable> for { items: List<Item> } is Printable, is Equatable {
+			namespace Boxes<Item is Comparable> for { items: List<Item> } is Printable, is Equatable {
 				toString() -> String {
 					<- "a box"
 				}
@@ -358,7 +353,7 @@ describe("A bound on a Namespace's own Type Parameter", () => {
 	// takes the `where`, while `biggest` takes a bound of its own.
 	it("should compile with each Help applied to the Methods it names", () => {
 		let source = `implementation {
-			namespace Boxes<infer Item is Comparable> for { items: List<Item> } is Printable {
+			namespace Boxes<Item is Comparable> for { items: List<Item> } is Printable {
 				toString() -> String {
 					<- "{@.items::sort()::length()} items"
 				}
@@ -370,10 +365,7 @@ describe("A bound on a Namespace's own Type Parameter", () => {
 
 			Terminal.print({ items = [3, 1] })
 		}`
-		let unbounded = source.replace(
-			"<infer Item is Comparable>",
-			"<infer Item>",
-		)
+		let unbounded = source.replace("<Item is Comparable>", "<Item>")
 
 		expect(
 			compiles(
@@ -396,7 +388,7 @@ describe("A bound on a Namespace's own Type Parameter", () => {
 
 	it("should offer the per-Method edit where nothing is declared", () => {
 		let source = `implementation {
-			namespace Boxes<infer Item is Comparable> for List<Item> {
+			namespace Boxes<Item is Comparable> for List<Item> {
 				biggest() -> Optional<Item> {
 					<- @::sort()::lastItem()
 				}
@@ -414,7 +406,7 @@ describe("A bound on a Namespace's own Type Parameter", () => {
 		expect(
 			compiles(
 				source
-					.replace("<infer Item is Comparable>", "<infer Item>")
+					.replace("<Item is Comparable>", "<Item>")
 					.replace("biggest()", "biggest<Item is Comparable>()"),
 			),
 		).toBe(true)
@@ -423,7 +415,7 @@ describe("A bound on a Namespace's own Type Parameter", () => {
 	// A Function's own Type Parameter can carry the bound, so the Help says so.
 	it("should still bound a Function's own Type Parameter", () => {
 		let source = `implementation {
-			function biggest<infer Item>(of items: List<Item>) -> Optional<Item> {
+			function biggest<Item>(of items: List<Item>) -> Optional<Item> {
 				<- items::sort()::lastItem()
 			}
 
@@ -431,12 +423,12 @@ describe("A bound on a Namespace's own Type Parameter", () => {
 		}`
 
 		expect(firstOf(source, "unsatisfied-bound").helps).toEqual([
-			"Declare it as '<infer Item is Comparable>'.",
+			"Declare it as '<Item is Comparable>'.",
 		])
 
 		expect(
 			compiles(`implementation {
-				function biggest<infer Item is Comparable>(of items: List<Item>) -> Optional<Item> {
+				function biggest<Item is Comparable>(of items: List<Item>) -> Optional<Item> {
 					<- items::sort()::lastItem()
 				}
 
@@ -461,7 +453,7 @@ describe("A conformance condition that can not be added", () => {
 			show() -> String
 		}
 
-		namespace Boxes<infer Item> for Box<Item>
+		namespace Boxes<Item> for Box<Item>
 			is Shown where Item is Printable,
 			is Told where Item is Comparable {
 			show() -> String {
@@ -491,13 +483,13 @@ describe("A conformance condition that can not be added", () => {
 					tell() -> String
 				}
 
-				namespace ShownBoxes<infer Item> for Box<Item> is Shown where Item is Printable {
+				namespace ShownBoxes<Item> for Box<Item> is Shown where Item is Printable {
 					show() -> String {
 						<- "a box of {@.item}"
 					}
 				}
 
-				namespace ToldBoxes<infer Item> for Box<Item> is Told where Item is Comparable {
+				namespace ToldBoxes<Item> for Box<Item> is Told where Item is Comparable {
 					tell() -> String {
 						<- "a box"
 					}
@@ -512,7 +504,7 @@ describe("A conformance condition that can not be added", () => {
 		let source = `implementation {
 			type Wrapper<Item> = { item: Item }
 
-			namespace Wrappers<infer Item> for Wrapper<Item>
+			namespace Wrappers<Item> for Wrapper<Item>
 				is Comparable where Item is Comparable, Item is Equatable {
 				compare(to other: Wrapper<Item>) -> Ordering {
 					<- Ordering#Equal
@@ -615,11 +607,11 @@ describe("A requirement another conformance provides a body for", () => {
 
 		${namespaces.join("\n\n\t\t")}
 
-		function show<infer Item is Described>(_ item: Item) -> ${described} {
+		function show<Item is Described>(_ item: Item) -> ${described} {
 			<- item::describe()
 		}
 
-		function count<infer Item is Counted>(_ item: Item) -> ${counted} {
+		function count<Item is Counted>(_ item: Item) -> ${counted} {
 			<- item::describe()
 		}
 
@@ -897,7 +889,7 @@ describe("A Type in want of a conformance", () => {
 	// A Type Parameter of the culprit is not in scope where the Namespace
 	// stands, so the Namespace declares it, inferred from the value.
 	it("should declare the Type Parameters a Function value's Type mentions", () => {
-		let printed = `function pair<infer A, infer B>(_ a: A, _ b: B) -> A {
+		let printed = `function pair<A, B>(_ a: A, _ b: B) -> A {
 				<- a
 			}
 
@@ -911,11 +903,11 @@ describe("A Type in want of a conformance", () => {
 				"unsatisfied-bound",
 			).helps,
 		).toContain(
-			"Declare a Namespace '<infer A, infer B> for (_: A, _: B) -> A is Printable'.",
+			"Declare a Namespace '<A, B> for (_: A, _: B) -> A is Printable'.",
 		)
 		expect(
 			compiles(`implementation {
-				namespace Shown<infer A, infer B> for (_: A, _: B) -> A is Printable {
+				namespace Shown<A, B> for (_: A, _: B) -> A is Printable {
 					toString() -> String {
 						<- "a pair"
 					}
@@ -932,7 +924,7 @@ describe("A Type in want of a conformance", () => {
 				Empty,
 			}
 
-			function show<infer Item>(_ box: Box<Item>) -> String {
+			function show<Item>(_ box: Box<Item>) -> String {
 				Terminal.print(box)
 
 				<- ""
@@ -945,12 +937,10 @@ describe("A Type in want of a conformance", () => {
 			}`,
 				"unsatisfied-bound",
 			).helps,
-		).toContain(
-			"Declare a Namespace '<infer Item> for Box<Item> is Printable'.",
-		)
+		).toContain("Declare a Namespace '<Item> for Box<Item> is Printable'.")
 		expect(
 			compiles(`implementation {
-				namespace Shown<infer Item> for Box<Item> is Printable {
+				namespace Shown<Item> for Box<Item> is Printable {
 					toString() -> String {
 						<- "a box"
 					}
@@ -969,7 +959,7 @@ describe("A Type in want of a conformance", () => {
 				Bottom,
 			}
 
-			function show<infer Item is Equatable>(_ ranked: Ranked<Item>) -> Integer {
+			function show<Item is Equatable>(_ ranked: Ranked<Item>) -> Integer {
 				Terminal.print(ranked)
 
 				<- 1
@@ -983,11 +973,11 @@ describe("A Type in want of a conformance", () => {
 				"unsatisfied-bound",
 			).helps,
 		).toContain(
-			"Declare a Namespace '<infer Item> for Ranked<Item> is Printable where Item is Equatable'.",
+			"Declare a Namespace '<Item> for Ranked<Item> is Printable where Item is Equatable'.",
 		)
 		expect(
 			compiles(`implementation {
-				namespace Shown<infer Item> for Ranked<Item> is Printable where Item is Equatable {
+				namespace Shown<Item> for Ranked<Item> is Printable where Item is Equatable {
 					toString() -> String {
 						<- "ranked"
 					}
@@ -1000,7 +990,7 @@ describe("A Type in want of a conformance", () => {
 
 	// A Function's Type only mentions the Type Parameter, so no bound applies.
 	it("should carry no bound for a Type Parameter a Function only mentions", () => {
-		let printing = `function show<infer Item is Printable>(_ x: Item) -> Integer {
+		let printing = `function show<Item is Printable>(_ x: Item) -> Integer {
 				constant same = (_ y: Item) -> Item { <- y }
 
 				Terminal.print(same)
@@ -1016,11 +1006,11 @@ describe("A Type in want of a conformance", () => {
 				"unsatisfied-bound",
 			).helps,
 		).toContain(
-			"Declare a Namespace '<infer Item> for (_: Item) -> Item is Printable'.",
+			"Declare a Namespace '<Item> for (_: Item) -> Item is Printable'.",
 		)
 		expect(
 			compiles(`implementation {
-				namespace Shown<infer Item> for (_: Item) -> Item is Printable {
+				namespace Shown<Item> for (_: Item) -> Item is Printable {
 					toString() -> String {
 						<- "a function"
 					}
@@ -1041,7 +1031,7 @@ describe("A Record in want of a conformance", () => {
 
 	it("should compile a bound with the Namespace it asks for", () => {
 		let largest = (declared: string) => `implementation {
-			function largest<infer Item is Comparable>(of items: List<Item>) -> Optional<Item> {
+			function largest<Item is Comparable>(of items: List<Item>) -> Optional<Item> {
 				<- items::sort()::lastItem()
 			}
 
@@ -1076,7 +1066,7 @@ describe("A bounded Function used as a value", () => {
 	// Invoking the Function would throw the value away, so the Help also offers
 	// a wrapping Function literal, which keeps it.
 	let source = `implementation {
-		function largest<infer Item is Comparable>(of items: List<Item>) -> Optional<Item> {
+		function largest<Item is Comparable>(of items: List<Item>) -> Optional<Item> {
 			<- items::sort()::lastItem()
 		}
 
@@ -1096,7 +1086,7 @@ describe("A bounded Function used as a value", () => {
 	it("should compile once the call is wrapped", () => {
 		expect(
 			compiles(`implementation {
-				function largest<infer Item is Comparable>(of items: List<Item>) -> Optional<Item> {
+				function largest<Item is Comparable>(of items: List<Item>) -> Optional<Item> {
 					<- items::sort()::lastItem()
 				}
 
@@ -1113,7 +1103,7 @@ describe("A bounded Function used as a value", () => {
 // still answer that the Parameter is the Namespace's and is bounded.
 describe("A second bound wanted by a Method that carries one", () => {
 	let source = `implementation {
-		namespace Boxes<infer Item> for { items: List<Item> } {
+		namespace Boxes<Item> for { items: List<Item> } {
 			described<Item is Printable>() -> String {
 				<- "{@.items::sort()::length()}"
 			}
@@ -1149,7 +1139,7 @@ describe("A second bound wanted by a Method that carries one", () => {
 // compiles. Keeping the other reports the call that needs the missing one.
 describe("Two bounds on one Type Parameter", () => {
 	let source = `implementation {
-		namespace Boxes<infer Item> for { items: List<Item> } {
+		namespace Boxes<Item> for { items: List<Item> } {
 			described<Item is Comparable, Item is Printable>() -> String {
 				<- "{@.items::sort()::length()}"
 			}
@@ -1208,7 +1198,7 @@ describe("A Protocol restating a Method it extends", () => {
 			}
 		}
 
-		function label<infer T is Labelled>(_ t: T) -> String {
+		function label<T is Labelled>(_ t: T) -> String {
 			<- t::tag()
 		}
 
@@ -1372,7 +1362,7 @@ describe("A Protocol pick of a requirement", () => {
 				}
 			}
 
-			function measured<infer T${bound}>(_ x: T) -> Integer {
+			function measured<T${bound}>(_ x: T) -> Integer {
 				<- x::<Shape>area()
 			}
 
@@ -1518,7 +1508,7 @@ describe("A Protocol pick of a requirement", () => {
 
 		namespace Things for Thing ${clauses} {}
 
-		function viaRequiring<infer Item is Requiring>(_ item: Item) -> String {
+		function viaRequiring<Item is Requiring>(_ item: Item) -> String {
 			<- item::trail(3)
 		}
 

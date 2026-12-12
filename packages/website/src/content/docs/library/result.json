@@ -2,7 +2,7 @@
 	"slug": "result",
 	"title": "Result",
 	"kind": "choice",
-	"declaration": "namespace Result<infer ValueType, infer FailureType>\n\t\tfor Result<ValueType, FailureType>",
+	"declaration": "namespace Result<ValueType, FailureType> for Result<ValueType, FailureType>",
 	"choice": "choice Result<ValueType, FailureType> {\n\tValue { item: ValueType },\n\tFailure { reason: FailureType },\n}",
 	"namespaces": ["Result", "NestedResult"],
 	"conformsTo": [
@@ -300,7 +300,7 @@
 					"examples": [],
 					"entries": [
 						{
-							"signature": "map<infer Other>(\n\t_ transform: (_: ValueType) -> Other,\n) -> Result<Other, FailureType>",
+							"signature": "map<Other>(\n\t_ transform: (_: ValueType) -> Other,\n) -> Result<Other, FailureType>",
 							"summary": "Answers the value transformed, wrapped in a Result.\n\nA failed Result answers the same failure, and the transform does not run. The reason is carried through unchanged.",
 							"parameters": [
 								{
@@ -332,7 +332,7 @@
 					"examples": [],
 					"entries": [
 						{
-							"signature": "andThen<infer Other>(\n\t_ step: (_: ValueType) -> Result<Other, FailureType>,\n) -> Result<Other, FailureType>",
+							"signature": "andThen<Other>(\n\t_ step: (_: ValueType) -> Result<Other, FailureType>,\n) -> Result<Other, FailureType>",
 							"summary": "Answers with the Result the step answers for the value.\n\nThe two Results do not nest: the answer has one level. A failed Result answers the same failure, and the step does not run. The step fails with the receiver's own failure Type.",
 							"parameters": [
 								{
@@ -364,7 +364,7 @@
 					"examples": [],
 					"entries": [
 						{
-							"signature": "mapFailure<infer Other>(\n\t_ transform: (_: FailureType) -> Other,\n) -> Result<ValueType, Other>",
+							"signature": "mapFailure<Other>(\n\t_ transform: (_: FailureType) -> Other,\n) -> Result<ValueType, Other>",
 							"summary": "Answers the reason transformed, wrapped in a Result.\n\nA Result holding a value answers the same value, and the transform does not run. This is `map` over the other Case.",
 							"parameters": [
 								{

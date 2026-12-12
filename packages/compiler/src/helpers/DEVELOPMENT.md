@@ -313,7 +313,7 @@ opaque one, so a written value proves nothing about the enclosing Declaration's 
 Only an Argument binds the Type Parameters its Type names, so only an Argument asks `admittedTypeOf` with
 `binds` set. Everywhere else, such as a declared Constant or a Parameter's default, `fitsWritten` asks the
 refinement as written. Its Type Parameters are the enclosing Declaration's, fixed, so nothing is decided. Inside
-`countOf<infer Item>`, `["a"]` is then asked about a `List<Item>`, which it is not, and `[first]` with
+`countOf<Item>`, `["a"]` is then asked about a `List<Item>`, which it is not, and `[first]` with
 `first: Item` is admitted. `Both<Item, String> = ["a"]` is admitted too, since its base `List<Item | String>`
 takes a String without saying what `Item` is.
 

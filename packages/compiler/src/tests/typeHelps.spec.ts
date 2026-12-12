@@ -116,7 +116,7 @@ describe("A member path with no Function around it", () => {
 
 describe("A member path off a Type Parameter", () => {
 	let undecided = `implementation {
-		function apply<infer T>(_ by: (_ item: T) -> Integer) -> Integer {
+		function apply<T>(_ by: (_ item: T) -> Integer) -> Integer {
 			<- 1
 		}
 
@@ -142,7 +142,7 @@ describe("A member path off a Type Parameter", () => {
 	// Argument that bound nothing.
 	it("leaves the call's own mismatch once the literal is written", () => {
 		let followed = `implementation {
-		function free<infer T>(_ items: List<T>, _ by: (_ item: T) -> Integer) -> Integer {
+		function free<T>(_ items: List<T>, _ by: (_ item: T) -> Integer) -> Integer {
 			<- items::length()
 		}
 
@@ -153,7 +153,7 @@ describe("A member path off a Type Parameter", () => {
 	})
 
 	let written = `implementation {
-		function total<infer T is Printable>(_ items: List<T>) -> Integer {
+		function total<T is Printable>(_ items: List<T>) -> Integer {
 			constant priceOf: (_ item: T) -> Integer = .price
 			<- items::length()
 		}
@@ -174,7 +174,7 @@ describe("A member path off a Type Parameter", () => {
 
 describe("A Method that can not be dispatched", () => {
 	let source = `implementation {
-		function describe<infer First is Printable, infer Second is Printable>(_ value: First | Second) -> String {
+		function describe<First is Printable, Second is Printable>(_ value: First | Second) -> String {
 			<- value::toString()
 		}
 	}`
@@ -183,14 +183,14 @@ describe("A Method that can not be dispatched", () => {
 	// of Type Parameters. Offering one would lead into `erased-case-conflict`.
 	it("names the signature that works instead of a Match", () => {
 		expect(helpsOfCode(source, "undispatchable-method")).toEqual([
-			"Take one Type Parameter in place of the Union — '<infer Item is Printable>(_ value: Item)' — since Types erase before a Match runs, and a Match is the only thing that narrows.",
+			"Take one Type Parameter in place of the Union — '<Item is Printable>(_ value: Item)' — since Types erase before a Match runs, and a Match is the only thing that narrows.",
 		])
 	})
 
 	it("compiles when the signature is written that way", () => {
 		expect(
 			compiles(`implementation {
-		function describe<infer Item is Printable>(_ value: Item) -> String {
+		function describe<Item is Printable>(_ value: Item) -> String {
 			<- value::toString()
 		}
 	}`),
@@ -226,7 +226,7 @@ describe("A Type Parameter nothing bound", () => {
 	// the literal's `-> Type` would not bind it.
 	it("keeps the general pair for a name the literal does not answer", () => {
 		let elsewhere = `implementation {
-		function make<infer A, infer B>(_ step: (_ n: Integer) -> A) -> Dictionary<String, B> {
+		function make<A, B>(_ step: (_ n: Integer) -> A) -> Dictionary<String, B> {
 			<- [=]
 		}
 
@@ -243,7 +243,7 @@ describe("A Type Parameter nothing bound", () => {
 	// call, so both general Helps apply.
 	it("keeps the general pair for a signature no Argument binds", () => {
 		let unbindable = `implementation {
-		function blank<infer Item>() -> List<Item> {
+		function blank<Item>() -> List<Item> {
 			<- []
 		}
 
@@ -260,7 +260,7 @@ describe("A Type Parameter nothing bound", () => {
 	// an Optional, and a bare Type Parameter has no empty Literal to offer.
 	it("spells the value from what the call answers", () => {
 		let answering = (answer: string, body: string) => `implementation {
-		function nothing<infer Item>() -> ${answer} {
+		function nothing<Item>() -> ${answer} {
 			<- ${body}
 		}
 
@@ -294,7 +294,7 @@ describe("A Type Parameter nothing bound", () => {
 	it("compiles either way the general pair is followed", () => {
 		expect(
 			compiles(`implementation {
-		function blank<infer Item>(_ sample: List<Item>) -> List<Item> {
+		function blank<Item>(_ sample: List<Item>) -> List<Item> {
 			<- []
 		}
 
@@ -542,7 +542,7 @@ describe("A Namespace written as a value", () => {
 			}
 		}
 
-		namespace Boxes<infer Item> for List<Item> {
+		namespace Boxes<Item> for List<Item> {
 			counted() -> Integer {
 				<- @::length()
 			}
@@ -986,7 +986,7 @@ describe("Reports that knew the fix and said nothing", () => {
 	// offered. Bounded by `Equatable` it answers `::is`.
 	it("asks a Type Parameter only what its bound answers", () => {
 		let checked = (bound: string, condition: string) => `implementation {
-		function counted<infer Item${bound}>(_ item: Item) -> Integer {
+		function counted<Item${bound}>(_ item: Item) -> Integer {
 			if ${condition} {
 				<- 1
 			}
@@ -1327,17 +1327,17 @@ describe("Reports that knew the fix and said nothing", () => {
 	// Protocol that declares the Method.
 	it("names a Protocol that would give the Parameter a Namespace", () => {
 		let source = `implementation {
-		function show<infer Item>(_ item: Item) -> String {
+		function show<Item>(_ item: Item) -> String {
 			<- item::toString()
 		}
 	}`
 
 		expect(helpsOfCode(source, "no-namespace-for-value")).toEqual([
-			"Bound the Type Parameter by a Protocol that declares 'toString' — '<infer Item is Printable>' at the Declaration that introduces it.",
+			"Bound the Type Parameter by a Protocol that declares 'toString' — '<Item is Printable>' at the Declaration that introduces it.",
 		])
 		expect(
 			compiles(`implementation {
-		function show<infer Item is Printable>(_ item: Item) -> String {
+		function show<Item is Printable>(_ item: Item) -> String {
 			<- item::toString()
 		}
 	}`),

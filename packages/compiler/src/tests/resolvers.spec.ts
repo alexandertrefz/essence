@@ -469,7 +469,7 @@ describe("Resolvers", () => {
 		it("names itself from a generic Namespace's static Property", async () => {
 			expect(
 				await run(`implementation {
-					namespace Boxes<infer Item> for List<Item> {
+					namespace Boxes<Item> for List<Item> {
 						static empty = "none"
 						static label = Boxes.empty
 
@@ -589,15 +589,15 @@ describe("Resolvers", () => {
 		// specifier is read all the same.
 		it("should report a specifier on a Type Parameter receiver", () => {
 			let diagnostics = diagnosticsFor(`implementation {
-				function bounded<infer T is Printable>(_ x: T) -> String {
+				function bounded<T is Printable>(_ x: T) -> String {
 					<- x::<Nope>toString()
 				}
 
-				function unbounded<infer T>(_ x: T) -> String {
+				function unbounded<T>(_ x: T) -> String {
 					<- x::<Nope>toString()
 				}
 
-				function viaInteger<infer T is Printable>(_ x: T) -> String {
+				function viaInteger<T is Printable>(_ x: T) -> String {
 					<- x::<Integer>toString()
 				}
 			}`)
@@ -701,7 +701,7 @@ describe("Resolvers", () => {
 		it("should keep a Protocol pick on a Type Parameter receiver", () => {
 			expect(
 				diagnosticsFor(`implementation {
-					function differs<infer T is Equatable>(_ x: T, _ y: T) -> Boolean {
+					function differs<T is Equatable>(_ x: T, _ y: T) -> Boolean {
 						<- x::<Equatable>isNot(y)
 					}
 
@@ -760,7 +760,7 @@ describe("Resolvers", () => {
 				}
 			}
 
-			function describeIt <infer T is Tag>(_ value: T) -> String {
+			function describeIt <T is Tag>(_ value: T) -> String {
 				<- value::tag()
 			}
 
@@ -831,7 +831,7 @@ describe("Resolvers", () => {
 				<- rank(a, b)
 			}`
 
-			let namespace = `namespace Boxes<infer Item> for { value: Item }
+			let namespace = `namespace Boxes<Item> for { value: Item }
 				is Rankable,
 				is Comparable where Item is Comparable {
 				compare(to other: { value: Item }) -> Ordering {
@@ -844,7 +844,7 @@ describe("Resolvers", () => {
 					compare(to other: Self) -> Ordering
 				}
 
-				function rank<infer Item is Rankable>(_ a: Item, _ b: Item) -> String {
+				function rank<Item is Rankable>(_ a: Item, _ b: Item) -> String {
 					<- a::compare(to b)::toString()
 				}
 
@@ -875,7 +875,7 @@ describe("Resolvers", () => {
 				<- a::rank(b)
 			}`
 
-			let namespace = `namespace Boxes<infer Item> for { value: Item }
+			let namespace = `namespace Boxes<Item> for { value: Item }
 				is Rankable where Item is Comparable {
 				rank(_ other: { value: Item }) -> String {
 					<- @.value::compare(to other.value)::toString()
@@ -1006,11 +1006,11 @@ describe("Resolvers", () => {
 				diagnosticsFor(`implementation {
 					${ranked}
 
-					function take<infer Item>(_ item: Item) -> Ranked<Item> {
+					function take<Item>(_ item: Item) -> Ranked<Item> {
 						<- { value = item }
 					}
 				}`).map((diagnostic) => diagnostic.helps),
-			).toEqual([["Declare it as '<infer Item is Rankable>'."]])
+			).toEqual([["Declare it as '<Item is Rankable>'."]])
 		})
 
 		it("should accept a Type Argument a Namespace makes conform", async () => {
@@ -1132,7 +1132,7 @@ describe("Resolvers", () => {
 				await run(`implementation {
 					${pace}
 
-					function compareNarrowed <infer T is Equatable>(_ value: Pace<T, String>) -> Boolean {
+					function compareNarrowed <T is Equatable>(_ value: Pace<T, String>) -> Boolean {
 						<- match value -> Boolean {
 							case #First {
 								<- @::is(@)

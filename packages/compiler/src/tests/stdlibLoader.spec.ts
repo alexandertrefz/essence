@@ -140,7 +140,7 @@ describe("Standard Library Loader", () => {
 				`import { from "./Fallible.es" { Optional } }
 
 				declarations {
-				namespace Boxes <infer ItemType> for List<ItemType> {
+				namespace Boxes <ItemType> for List<ItemType> {
 					§§ The first item, if there is one.
 					§§ @returns — the first item.
 					firstItem() -> Optional<ItemType>
@@ -559,7 +559,7 @@ describe("Standard Library Loader", () => {
 				}
 
 				declarations {
-				namespace Boxes <infer Item> for { value: Item }
+				namespace Boxes <Item> for { value: Item }
 					is Comparable where Item is Comparable
 				{
 					§§ Orders two Boxes by their values.
@@ -664,11 +664,11 @@ describe("Standard Library Loader", () => {
 			`declarations {
 				type NonEmptyList<Item> = List<Item> where @::hasItems()
 
-				namespace List <infer Item> for List<Item> {
+				namespace List <Item> for List<Item> {
 					hasItems() -> Boolean
 				}
 
-				namespace NonEmptyList <infer Item> for NonEmptyList<Item> {
+				namespace NonEmptyList <Item> for NonEmptyList<Item> {
 					firstItem() -> Item
 
 					firstOf(_ numbers: NonEmptyList<Integer>) -> Integer
@@ -757,7 +757,7 @@ describe("Standard Library Loader", () => {
 			`declarations {
 				type NonEmptyList<Item> = List<Item> where @::hasItems()
 
-				namespace List <infer Item> for List<Item> {
+				namespace List <Item> for List<Item> {
 					hasItems() -> Boolean
 
 					append(_ item: Item) -> NonEmptyList<Item>
@@ -1331,7 +1331,7 @@ describe("Standard Library Loader", () => {
 }
 
 declarations {
-	function measure <infer Item is Sized>(_ item: Item) -> Integer {
+	function measure <Item is Sized>(_ item: Item) -> Integer {
 		<- helper()
 	}
 }
@@ -1349,7 +1349,7 @@ declarations {
 			"Functions.es",
 			`declarations {
 				§§ Answers with the value it was given.
-				function identity <infer Item>(_ value: Item) -> Item {
+				function identity <Item>(_ value: Item) -> Item {
 					<- value
 				}
 			}`,
@@ -1717,7 +1717,7 @@ declarations {
 					"Identity.es",
 					`declarations {
 						§§ Answers with the value it was given.
-						function identity <infer Item>(_ value: Item) -> Item
+						function identity <Item>(_ value: Item) -> Item
 					}`,
 				]),
 			).toThrow()
@@ -1729,7 +1729,7 @@ declarations {
 				"Identity.es",
 				`declarations {
 					§§ Answers with the value it was given.
-					function identity <infer Item>(_ value: Item) -> Item {
+					function identity <Item>(_ value: Item) -> Item {
 						<- value
 					}
 				}`,

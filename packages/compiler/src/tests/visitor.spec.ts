@@ -131,13 +131,13 @@ implementation {
 		}
 	}
 
-	namespace Holders <infer Item> for Holder<Item> is Sized where Item is Sized {
+	namespace Holders <Item> for Holder<Item> is Sized where Item is Sized {
 		size() -> Integer {
 			<- 1
 		}
 	}
 
-	function area<infer Item is Sized = Point>(of item: Item, _ scale: Integer = 1) -> Integer {
+	function area<Item is Sized = Point>(of item: Item, _ scale: Integer = 1) -> Integer {
 		<- item::size()::multiply(with scale)
 	}
 
@@ -267,7 +267,7 @@ tests {
 // The forms only the standard library may write. A typed native shim comes
 // from the standard library itself.
 const declarationsSource = `declarations {
-	namespace Boxes <infer ItemType> for List<ItemType> {
+	namespace Boxes <ItemType> for List<ItemType> {
 		firstItem() -> Integer
 
 		static wrap <Item>(_ value: Item) -> List<Item>
@@ -362,7 +362,7 @@ implementation {
 		}
 	}
 
-	namespace Holders <infer Item> for Holder<Item> is Sized where Item is Sized {
+	namespace Holders <Item> for Holder<Item> is Sized where Item is Sized {
 		size() -> Integer {
 			<- 1
 		}
@@ -459,11 +459,11 @@ implementation {
 		<- "{fill}{text}{width}"
 	}
 
-	function full<infer Value is Shaped>(_ value: Value) -> Boolean {
+	function full<Value is Shaped>(_ value: Value) -> Boolean {
 		<- value::isFull()
 	}
 
-	function sized<infer Value is Sized>(_ value: Value) -> Integer {
+	function sized<Value is Sized>(_ value: Value) -> Integer {
 		<- value::size()
 	}
 

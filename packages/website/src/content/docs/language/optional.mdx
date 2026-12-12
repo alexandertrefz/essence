@@ -184,7 +184,7 @@ Error: Nothing decides the Type Arguments of '#Empty'
 
 </div>
 
-Only `Optional` declares `#Empty` in this program, so the choice is settled. What is missing is its type argument. The fix is the one `grace` uses: bind the record to an annotated constant, then pass the constant. A bare `#Empty` with nothing around it, as in `constant nickname = #Empty`, is the same error. Written with `#Value("G")`, the same argument is [`ambiguous-case`](/docs/reference/diagnostics#ambiguous-case), because `Result` declares a `#Value` case too; [Result](/docs/language/result) explains the rule. A parameter typed `Optional<T>` in a generic function, where the call works out `T`, decides nothing either. Generics covers `<infer T>`.
+Only `Optional` declares `#Empty` in this program, so the choice is settled. What is missing is its type argument. The fix is the one `grace` uses: bind the record to an annotated constant, then pass the constant. A bare `#Empty` with nothing around it, as in `constant nickname = #Empty`, is the same error. Written with `#Value("G")`, the same argument is [`ambiguous-case`](/docs/reference/diagnostics#ambiguous-case), because `Result` declares a `#Value` case too; [Result](/docs/language/result) explains the rule. A parameter typed `Optional<T>` in a generic function, where the call works out `T`, decides nothing either. Generics covers `<T>`.
 
 A [`define`](/docs/language/conditions) whose arms are a bare `#Value` and a bare `#Empty` cannot take its type from its arms. Write the type on its arrow:
 

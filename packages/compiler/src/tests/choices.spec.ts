@@ -978,59 +978,35 @@ describe("Choices", () => {
 		})
 	})
 
-	// `infer` marks a Type Parameter a use works out for itself. Every use of a
-	// Choice or a Type Alias applies its Arguments, so the marker is refused.
-	describe("'infer' on an Applied Type Parameter", () => {
-		it("refuses it on a Choice", () => {
-			let source = `implementation {
-				choice Box<infer Value> { Full { value: Value }, Empty }
-			}`
-
-			expect(codesOf(source)).toEqual(["infer-on-applied-parameter"])
-			expect(messagesOf(source)).toEqual([
-				"A Choice's Type Parameters can not be inferred",
-			])
-		})
-
-		it("refuses it on a bounded Choice Parameter", () => {
+	// Where a Type Parameter stands decides whether it is inferred. A
+	// Choice's and a Type Alias's are applied with nothing written, and an
+	// `infer` before one is refused like any other.
+	describe("Applied Type Parameters", () => {
+		it("applies a Choice's and a Type Alias's with nothing written", () => {
 			expect(
 				codesOf(`implementation {
-					choice Box<infer Value is Equatable> {
-						Full { value: Value },
-						Empty,
-					}
+					choice Box<Value is Equatable> { Full { value: Value }, Empty }
+					type Boxed<T> = { value: T }
+
+					constant box: Box<Integer> = #Full(1)
+					constant boxed: Boxed<String> = { value = "a" }
 				}`),
-			).toEqual(["infer-on-applied-parameter"])
+			).toEqual([])
 		})
 
-		it("refuses it on a generic Type Alias", () => {
-			let source = `implementation {
-				type Boxed<infer T> = { value: T }
-			}`
-
-			expect(codesOf(source)).toEqual(["infer-on-applied-parameter"])
-			expect(messagesOf(source)).toEqual([
-				"A Type Alias's Type Parameters can not be inferred",
-			])
-		})
-
-		it("names the Parameter to unmark", () => {
+		it("refuses an 'infer' before a Choice's Type Parameter", () => {
 			expect(
-				helpsOf(`implementation {
-					choice Pair<Left, infer Right> {
-						Both { left: Left, right: Right },
-					}
+				messagesOf(`implementation {
+					choice Box<infer Value> { Full { value: Value }, Empty }
 				}`),
-			).toEqual(["Remove the 'infer' before 'Right'."])
+			).toEqual(["A Type Parameter takes no 'infer'"])
 		})
 
-		// A Method's Generic list has the same grammar and needs the marker, so
-		// the refusal is a Diagnostic, not a parse error.
-		it("leaves a Method's own Type Parameters alone", async () => {
+		it("infers a Method's own Type Parameters", async () => {
 			expect(
 				await run(`implementation {
 					namespace Nums for Integer {
-						pick<infer Target>(
+						pick<Target>(
 							_ transform: (_ value: Integer) -> Target,
 						) -> Target {
 							<- transform(@)
@@ -1043,7 +1019,7 @@ describe("Choices", () => {
 		})
 
 		// `infer` is a valid Identifier, so `<infer>` declares a Generic named
-		// `infer`. The Parser reads the modifier only when a name follows.
+		// `infer`. The Parser refuses the word only where a name follows.
 		it("leaves a Type Parameter actually named 'infer' alone", () => {
 			expect(
 				messagesOf(`implementation {
@@ -1253,7 +1229,7 @@ describe("Choices", () => {
 					Empty,
 				}`
 				let wrapped = (payload: string) => `implementation { ${box}
-					function wrap<infer Item>(_ x: Item) -> Box<Item> {
+					function wrap<Item>(_ x: Item) -> Box<Item> {
 						<- ${payload}
 					}
 
@@ -1274,11 +1250,11 @@ describe("Choices", () => {
 
 				expect(
 					await run(`implementation { ${box}
-						function wrap<infer Item>(_ x: Item) -> Box<Item> {
+						function wrap<Item>(_ x: Item) -> Box<Item> {
 							<- #Full({ items = [x] })
 						}
 
-						function twice<infer Item>(_ x: Item) -> Box<Item> {
+						function twice<Item>(_ x: Item) -> Box<Item> {
 							<- #Full([x, x])
 						}
 
@@ -1528,7 +1504,7 @@ describe("Choices", () => {
 			it("waits for an Argument that decides the Parameter", async () => {
 				expect(
 					await run(`implementation { ${box}
-						function orElse<infer Value is Equatable>(
+						function orElse<Value is Equatable>(
 							_ b: Box<Value>,
 							_ fallback: Value,
 						) -> Value {
@@ -1593,7 +1569,7 @@ describe("Choices", () => {
 			// bound makes the call answer an Error. So its Arguments still report.
 			it("reports one a bounded lone signature that took nothing decides", () => {
 				let source = `implementation { ${blankBox}
-					function count<infer Item is Printable>(
+					function count<Item is Printable>(
 						_ items: List<Item>,
 						_ box: Box<Item>,
 					) -> Integer {
@@ -2025,14 +2001,14 @@ describe("Choices", () => {
 
 		it("tells an unbounded Type Parameter what to declare", () => {
 			let source = `implementation { ${boundedBox}
-				function wrap<infer Value>(_ value: Value) -> Box<Value> {
+				function wrap<Value>(_ value: Value) -> Box<Value> {
 					<- #Full({ value = value })
 				}
 			}`
 
 			expect(codesOf(source)).toEqual(["unsatisfied-bound"])
 			expect(helpsOf(source)).toEqual([
-				"Declare it as '<infer Value is Equatable>'.",
+				"Declare it as '<Value is Equatable>'.",
 			])
 		})
 
@@ -2041,7 +2017,7 @@ describe("Choices", () => {
 		it("carries that Parameter and Protocol as data", () => {
 			expect(
 				diagnosticsOf(`implementation { ${boundedBox}
-					function wrap<infer Value>(_ value: Value) -> Box<Value> {
+					function wrap<Value>(_ value: Value) -> Box<Value> {
 						<- #Full({ value = value })
 					}
 				}`)[0].data,
@@ -2445,7 +2421,7 @@ describe("Choices", () => {
 			it("takes a partially generic decision inside generic code", async () => {
 				expect(
 					await run(`implementation { ${holder}
-						function wrap <infer Item is Equatable>(_ value: Item) -> Holder<Item> {
+						function wrap <Item is Equatable>(_ value: Item) -> Holder<Item> {
 							<- Holder#Full({ value = value })
 						}
 
@@ -2461,7 +2437,7 @@ describe("Choices", () => {
 			// decides nothing, so the construction is undecided.
 			it("refuses a Parameter Type the call has not decided either", () => {
 				let source = `implementation { ${holder}
-					function take<infer Item is Equatable>(_ h: Holder<Item>) -> String {
+					function take<Item is Equatable>(_ h: Holder<Item>) -> String {
 						<- "took"
 					}
 
@@ -2478,7 +2454,7 @@ describe("Choices", () => {
 				expect(
 					codesOf(`implementation { ${holder}
 						namespace Takers for Integer {
-							take<infer Item is Equatable>(_ h: Holder<Item>) -> String {
+							take<Item is Equatable>(_ h: Holder<Item>) -> String {
 								<- "took"
 							}
 						}
@@ -2494,7 +2470,7 @@ describe("Choices", () => {
 					codesOf(`implementation {
 						choice Box<Value> { Full { value: Value }, Empty }
 
-						function take<infer Item>(_ b: Box<Item>) -> String {
+						function take<Item>(_ b: Box<Item>) -> String {
 							<- "took"
 						}
 
@@ -2568,7 +2544,7 @@ describe("Choices", () => {
 						choice Box<Value> { Full { value: Value }, Empty }
 						type Boxes<A> = Box<List<A>>
 
-						function take<infer T>(_ b: Box<Integer> | T) -> Integer {
+						function take<T>(_ b: Box<Integer> | T) -> Integer {
 							<- 1
 						}
 
@@ -2589,7 +2565,7 @@ describe("Choices", () => {
 				): string => `implementation {
 					${declarations}
 
-					function take<infer Item>(_ b: Box<Item>) -> String {
+					function take<Item>(_ b: Box<Item>) -> String {
 						<- "took"
 					}
 
@@ -2673,7 +2649,7 @@ describe("Choices", () => {
 				let source = `implementation {
 					choice Outcome<Value is Equatable> { Ok { value: Value } }
 
-					function unwrap<infer Value is Equatable>(
+					function unwrap<Value is Equatable>(
 						_ r: Outcome<Value>,
 					) -> Value {
 						<- match r -> Value {
@@ -2692,7 +2668,7 @@ describe("Choices", () => {
 			it("takes every spelling that decides such a call", async () => {
 				expect(
 					await run(`implementation { ${holder}
-						function take<infer Item is Equatable>(_ h: Holder<Item>) -> String {
+						function take<Item is Equatable>(_ h: Holder<Item>) -> String {
 							<- "took"
 						}
 
@@ -2714,7 +2690,7 @@ describe("Choices", () => {
 						Err,
 					}
 
-					function orElse<infer Value is Equatable>(
+					function orElse<Value is Equatable>(
 						_ r: Outcome<Value>,
 						_ fallback: Value,
 					) -> Value {
@@ -2776,7 +2752,7 @@ describe("Choices", () => {
 			// the bound.
 			it("still reports an unbounded Type Parameter at the annotation", () => {
 				let source = `implementation { ${holder}
-					function bare<infer Item>() -> Holder<Item> { <- Holder#Bare }
+					function bare<Item>() -> Holder<Item> { <- Holder#Bare }
 				}`
 
 				expect(codesOf(source)).toEqual(["unsatisfied-bound"])
@@ -3017,7 +2993,7 @@ describe("Choices", () => {
 
 				expect(
 					await run(`implementation { ${box}
-						function id<infer T>(_ b: Box<T>, _ seed: T) -> String {
+						function id<T>(_ b: Box<T>, _ seed: T) -> String {
 							<- "ok"
 						}
 
@@ -3028,7 +3004,7 @@ describe("Choices", () => {
 				expect(
 					await run(`implementation { ${box}
 						namespace Nums for Integer {
-							id<infer T>(_ b: Box<T>, _ seed: T) -> String {
+							id<T>(_ b: Box<T>, _ seed: T) -> String {
 								<- "ok"
 							}
 						}
@@ -3039,7 +3015,7 @@ describe("Choices", () => {
 
 				expect(
 					await run(`implementation { ${tagged}
-						function id<infer T>(_ b: Tagged<T>, _ seed: T) -> String {
+						function id<T>(_ b: Tagged<T>, _ seed: T) -> String {
 							<- "ok"
 						}
 
@@ -3049,7 +3025,7 @@ describe("Choices", () => {
 
 				expect(
 					await run(`implementation { ${box}
-						function id<infer T>(with b: Box<T>, seed s: T) -> String {
+						function id<T>(with b: Box<T>, seed s: T) -> String {
 							<- "ok"
 						}
 
@@ -3063,7 +3039,7 @@ describe("Choices", () => {
 				let source = `implementation {
 					choice Box<Value> { Full { value: Value }, Empty }
 
-					function id<infer T>(_ b: Box<T>, _ seed: T) -> String {
+					function id<T>(_ b: Box<T>, _ seed: T) -> String {
 						<- "ok"
 					}
 
@@ -3087,7 +3063,7 @@ describe("Choices", () => {
 					codesOf(`implementation {
 						choice Box<Value> { Full { value: Value }, Empty }
 
-						function id<infer T>(_ b: Box<T>) -> Box<T> { <- b }
+						function id<T>(_ b: Box<T>) -> Box<T> { <- b }
 
 						constant b: Box<Integer> = id(Box<Integer>#Empty)
 					}`),
@@ -3099,7 +3075,7 @@ describe("Choices", () => {
 					await run(`implementation {
 						choice Box<Value> { Full { value: Value }, Empty }
 
-						function empty <infer Value>(_ seed: Value) -> Box<Value> {
+						function empty <Value>(_ seed: Value) -> Box<Value> {
 							<- Box<Value>#Empty
 						}
 
@@ -3411,7 +3387,7 @@ describe("Choices", () => {
 				await run(`implementation { ${colourChoice}
 					namespace Colour for Colour is Printable { }
 
-					function label <infer Value is Printable>(_ value: Value) -> String {
+					function label <Value is Printable>(_ value: Value) -> String {
 						<- "{value}"
 					}
 
@@ -3597,7 +3573,7 @@ describe("Choices", () => {
 				}
 			}
 
-			function countOf <infer Mode is Enumerable>(_ example: Mode) -> Integer {
+			function countOf <Mode is Enumerable>(_ example: Mode) -> Integer {
 				<- Mode.cases()::length()
 			}
 
@@ -3820,7 +3796,7 @@ describe("Choices", () => {
 				await run(`implementation { ${colourChoice}
 					namespace Colour for Colour is Printable { }
 
-					function namesOf <infer T is Enumerable>(_ example: T) -> Integer {
+					function namesOf <T is Enumerable>(_ example: T) -> Integer {
 						<- T.cases()::length()
 					}
 
@@ -3851,7 +3827,7 @@ describe("Choices", () => {
 						}
 					}
 
-					function countOf <infer T is Enumerable>(_ example: T) -> Integer {
+					function countOf <T is Enumerable>(_ example: T) -> Integer {
 						<- T.cases()::length()
 					}
 
@@ -3866,7 +3842,7 @@ describe("Choices", () => {
 		// that Case but get the Choice's. The Case is refused.
 		it("refuses a bound bound to a single Case", () => {
 			let source = `implementation { ${colourChoice}
-				function countOf <infer T is Enumerable>(_ example: T) -> Integer {
+				function countOf <T is Enumerable>(_ example: T) -> Integer {
 					<- T.cases()::length()
 				}
 
@@ -3884,7 +3860,7 @@ describe("Choices", () => {
 		it("answers a bound for a value annotated at the Choice", async () => {
 			expect(
 				await run(`implementation { ${colourChoice}
-					function countOf <infer T is Enumerable>(_ example: T) -> Integer {
+					function countOf <T is Enumerable>(_ example: T) -> Integer {
 						<- T.cases()::length()
 					}
 
@@ -3945,7 +3921,7 @@ describe("Choices", () => {
 
 			expect(
 				await run(`implementation { ${flag}
-					function count <infer Mode is Enumerable>(_ example: Mode) -> Integer {
+					function count <Mode is Enumerable>(_ example: Mode) -> Integer {
 						<- Mode.cases()::length()
 					}
 
@@ -4184,7 +4160,7 @@ describe("Choices", () => {
 		it("lets a written Namespace beat the derive for a generic Choice", async () => {
 			expect(
 				await run(`implementation { ${maybe}
-					namespace Maybe<infer T> for Maybe<T> is Equatable {
+					namespace Maybe<T> for Maybe<T> is Equatable {
 						§§ Every Maybe is the same Maybe.
 						§§
 						§§ @param _ — the Maybe to compare with
@@ -4217,11 +4193,11 @@ describe("Choices", () => {
 		it("derives for a caller whose Type Parameter shares the Choice's name", async () => {
 			expect(
 				await run(`implementation { ${maybe}
-					function same<infer T is Equatable>(_ a: Maybe<T>, _ b: Maybe<T>) -> Boolean {
+					function same<T is Equatable>(_ a: Maybe<T>, _ b: Maybe<T>) -> Boolean {
 						<- a::is(b)
 					}
 
-					function differs<infer T is Equatable>(_ a: Maybe<T>, _ b: Maybe<T>) -> Boolean {
+					function differs<T is Equatable>(_ a: Maybe<T>, _ b: Maybe<T>) -> Boolean {
 						<- a::isNot(b)
 					}
 
@@ -4243,7 +4219,7 @@ describe("Choices", () => {
 				await run(`implementation {
 					choice Pair<A, B> { Both { a: A, b: B }, Neither }
 
-					function same<infer A is Equatable, infer Z is Equatable>(
+					function same<A is Equatable, Z is Equatable>(
 						_ x: Pair<A, Z>,
 						_ y: Pair<A, Z>,
 					) -> Boolean {
@@ -4264,7 +4240,7 @@ describe("Choices", () => {
 		it("names the missing bound the same way under a colliding name", () => {
 			const unbounded = (parameter: string) =>
 				`implementation { ${maybe}
-					function same<infer ${parameter}>(
+					function same<${parameter}>(
 						_ a: Maybe<${parameter}>,
 						_ b: Maybe<${parameter}>,
 					) -> Boolean {
@@ -4283,7 +4259,7 @@ describe("Choices", () => {
 		it("takes a colliding name through the List witness too", async () => {
 			expect(
 				await run(`implementation { ${maybe}
-					function has<infer T is Equatable>(_ xs: List<Maybe<T>>, _ b: Maybe<T>) -> Boolean {
+					function has<T is Equatable>(_ xs: List<Maybe<T>>, _ b: Maybe<T>) -> Boolean {
 						<- xs::contains(b)
 					}
 
@@ -4325,7 +4301,7 @@ describe("Choices", () => {
 
 					Terminal.inspect(a::is(a)::toString())
 				}`),
-			).toEqual(["uninferred-namespace-parameter"])
+			).toEqual([])
 		})
 
 		// A generic Record needs no derive: its members compare by their own
@@ -4394,7 +4370,7 @@ describe("Choices", () => {
 			it("refuses the comparison where no Type Argument tells them apart", () => {
 				expect(
 					codesOf(`implementation { ${wrapped}
-						function same <infer T is Equatable>(_ w: Wrapped<T>) -> Boolean {
+						function same <T is Equatable>(_ w: Wrapped<T>) -> Boolean {
 							<- match w -> Boolean {
 								case #Val  { <- true }
 								case #None { <- @::is(@) }
@@ -4744,7 +4720,7 @@ describe("Choices", () => {
 	describe("End-to-end Inference", () => {
 		const driver = `${progressChoice}
 			namespace Loop {
-				static run<infer State, infer Result>(
+				static run<State, Result>(
 					startingWith state: State,
 					step advance: (_ state: State) -> Progress<State, Result>,
 				) -> Result {

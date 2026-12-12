@@ -35,8 +35,7 @@ declarations {
 	§ out too. The `Printable` conformance is written because both Cases carry
 	§ a payload, and only a Choice of Cases that carry none derives a
 	§ `toString`.
-	namespace Result<infer ValueType, infer FailureType>
-		for Result<ValueType, FailureType>
+	namespace Result<ValueType, FailureType> for Result<ValueType, FailureType>
 		is Equatable where ValueType is Equatable, FailureType is Equatable,
 		is Printable where ValueType is Printable, FailureType is Printable
 	{
@@ -292,7 +291,7 @@ declarations {
 		§§
 		§§ @param _ — the transform to run on the value
 		§§ @returns — the transformed value in a Result, or the failure unchanged.
-		map<infer Other>(
+		map<Other>(
 			_ transform: (_: ValueType) -> Other,
 		) -> Result<Other, FailureType> {
 			<- match @ -> Result<Other, FailureType> {
@@ -317,7 +316,7 @@ declarations {
 		§§
 		§§ @param _ — the step to run on the value
 		§§ @returns — the Result the step answers, or the failure unchanged.
-		andThen<infer Other>(
+		andThen<Other>(
 			_ step: (_: ValueType) -> Result<Other, FailureType>,
 		) -> Result<Other, FailureType> {
 			<- match @ -> Result<Other, FailureType> {
@@ -347,7 +346,7 @@ declarations {
 		§§
 		§§ @param _ — the transform to run on the reason
 		§§ @returns — the transformed reason in a Result, or the value unchanged.
-		mapFailure<infer Other>(
+		mapFailure<Other>(
 			_ transform: (_: FailureType) -> Other,
 		) -> Result<ValueType, Other> {
 			<- match @ -> Result<ValueType, Other> {
@@ -467,7 +466,7 @@ declarations {
 	§ Namespace that states one, as `NestedOptional::flatten` does. Both
 	§ levels fail with one Type, because a `Result<Result<V, F>, G>` has two
 	§ reasons to carry and one Case to carry them in.
-	namespace NestedResult<infer ValueType, infer FailureType>
+	namespace NestedResult<ValueType, FailureType>
 		for Result<Result<ValueType, FailureType>, FailureType>
 	{
 		§§ Answers the inner Result, one level down.

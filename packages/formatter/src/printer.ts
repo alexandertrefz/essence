@@ -1859,9 +1859,7 @@ export class Printer {
 		}
 
 		let parts = generics.map((generic) => {
-			let inner: Array<Doc> = [
-				text((generic.inferred ? "infer " : "") + generic.name.content),
-			]
+			let inner: Array<Doc> = [text(generic.name.content)]
 
 			if (generic.constraint !== null) {
 				inner.push(text(" is " + generic.constraint.content))

@@ -12,7 +12,7 @@ implementation {
 		}
 	}
 
-	function measure<infer Item is Sized>(_ item: Item) -> Integer {
+	function measure<Item is Sized>(_ item: Item) -> Integer {
 		<- item::size()
 	}
 }

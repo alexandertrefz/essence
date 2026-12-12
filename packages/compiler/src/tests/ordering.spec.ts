@@ -128,7 +128,7 @@ describe("Comparable's provided inequalities", () => {
 			await run(
 				[
 					"implementation {",
-					"\tfunction below<infer Item is Comparable>(",
+					"\tfunction below<Item is Comparable>(",
 					"\t\t_ value: Item,",
 					"\t\t_ other: Item,",
 					"\t) -> Boolean {",

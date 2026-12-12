@@ -908,7 +908,7 @@ export interface GenericDeclarationNode {
 	name: IdentifierNode
 	defaultType: TypeDeclarationNode | null
 	inferred: boolean
-	// The Protocol bound of `<infer Item is Comparable>`.
+	// The Protocol bound of `<Item is Comparable>`.
 	constraint: IdentifierNode | null
 	position: Position
 }

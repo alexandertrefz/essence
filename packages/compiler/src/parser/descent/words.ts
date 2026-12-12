@@ -13,7 +13,6 @@ export const identifierTokenTypes = new Set([
 	TokenType.KeywordWith,
 	TokenType.KeywordStatic,
 	TokenType.KeywordCase,
-	TokenType.KeywordInfer,
 	TokenType.KeywordChoice,
 	TokenType.KeywordImport,
 	TokenType.KeywordExport,

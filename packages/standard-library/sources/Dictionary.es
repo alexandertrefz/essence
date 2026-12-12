@@ -48,8 +48,7 @@ declarations {
 	§ printable exactly when its keys and its values are, and a use site
 	§ solving `Dictionary<KeyType, ValueType> is Equatable` solves both
 	§ conditions.
-	namespace Dictionary<infer KeyType, infer ValueType>
-		for Dictionary<KeyType, ValueType>
+	namespace Dictionary<KeyType, ValueType> for Dictionary<KeyType, ValueType>
 		is Equatable where KeyType is Equatable, ValueType is Equatable,
 		is Printable where KeyType is Printable, ValueType is Printable
 	{
@@ -644,7 +643,7 @@ declarations {
 		§§
 		§§ @param _ — the transform each entry is handed to
 		§§ @returns — the Dictionary of transformed values.
-		map<infer Other>(
+		map<Other>(
 			_ transform: (_: { key: KeyType, value: ValueType }) -> Other,
 		) -> Dictionary<KeyType, Other>
 
@@ -795,7 +794,7 @@ declarations {
 			§§ @param on — the key each entry is ordered by
 			§§ @param in — the direction to order in, `#Ascending` when it is left out
 			§§ @returns — the ordered Dictionary.
-			<infer Key is Comparable>(
+			<Key is Comparable>(
 				on key: (_: { key: KeyType, value: ValueType }) -> Key,
 				in order: SortOrder = #Ascending,
 			) -> Dictionary<KeyType, ValueType>
@@ -861,7 +860,7 @@ declarations {
 	§ written in Essence over `set`, whose answer is proven. It is deferred:
 	§ four copied bodies and their golden lines weigh more than a proof one
 	§ `if` takes back.
-	namespace NonEmptyDictionary<infer KeyType, infer ValueType>
+	namespace NonEmptyDictionary<KeyType, ValueType>
 		for NonEmptyDictionary<KeyType, ValueType>
 	{
 		§§ Answers how many entries the Dictionary has, which is at least one.
@@ -933,7 +932,7 @@ declarations {
 		§§
 		§§ @param _ — the transform each entry is handed to
 		§§ @returns — the Dictionary of transformed values, which certainly has an entry.
-		map<infer Other>(
+		map<Other>(
 			_ transform: (_: { key: KeyType, value: ValueType }) -> Other,
 		) -> NonEmptyDictionary<KeyType, Other>
 
@@ -968,7 +967,7 @@ declarations {
 			§§ @param on — the key each entry is ordered by
 			§§ @param in — the direction to order in, `#Ascending` when it is left out
 			§§ @returns — the ordered Dictionary, which certainly has an entry.
-			<infer Key is Comparable>(
+			<Key is Comparable>(
 				on key: (_: { key: KeyType, value: ValueType }) -> Key,
 				in order: SortOrder = #Ascending,
 			) -> NonEmptyDictionary<KeyType, ValueType>
@@ -1006,7 +1005,7 @@ declarations {
 	§ is above zero. Indexing has a proven twin below whose promise is about
 	§ the answer. An Essence body building any of them out of `set` and
 	§ `append` would answer a bare `Dictionary` of bare Lists.
-	namespace GroupedList<infer ItemType> for List<ItemType> {
+	namespace GroupedList<ItemType> for List<ItemType> {
 		§§ Answers the items grouped under the key the given Function reads off each one.
 		§§
 		§§ The groups stand in the order their keys first appear, and the items of a group keep the order they had. Every group holds at least one item, and the empty List answers the empty Dictionary. Equality is the keys' own `is`. The List of groups is what `entries()` answers: one Record per group, holding the `key` and its items under `value`.
@@ -1022,7 +1021,7 @@ declarations {
 		§§
 		§§ @param on — the key read off each item
 		§§ @returns — the Dictionary of groups, each of which has an item in it.
-		group<infer Key is Equatable>(
+		group<Key is Equatable>(
 			on key: (_: ItemType) -> Key,
 		) -> Dictionary<Key, NonEmptyList<ItemType>>
 
@@ -1052,7 +1051,7 @@ declarations {
 		§§
 		§§ @param on — the key read off each item
 		§§ @returns — the Dictionary of items, keyed by what the Function read off each.
-		index<infer Key is Equatable>(
+		index<Key is Equatable>(
 			on key: (_: ItemType) -> Key,
 		) -> Dictionary<Key, ItemType>
 	}
@@ -1068,7 +1067,7 @@ declarations {
 	§ Namespace sits after the one it narrows. All three entries are
 	§ `GroupedList`'s own natives under this Namespace's names. So each pair
 	§ is one Function under two names and can not come apart.
-	namespace GroupedNonEmptyList<infer ItemType> for NonEmptyList<ItemType> {
+	namespace GroupedNonEmptyList<ItemType> for NonEmptyList<ItemType> {
 		§§ Answers the items grouped under the key the given Function reads off each one.
 		§§
 		§§ The groups stand in the order their keys first appear, and the items of a group keep the order they had. Every group holds at least one item. Equality is the keys' own `is`.
@@ -1082,7 +1081,7 @@ declarations {
 		§§
 		§§ @param on — the key read off each item
 		§§ @returns — the Dictionary of groups, which certainly has a group in it.
-		group<infer Key is Equatable>(
+		group<Key is Equatable>(
 			on key: (_: ItemType) -> Key,
 		) -> NonEmptyDictionary<Key, NonEmptyList<ItemType>>
 
@@ -1113,7 +1112,7 @@ declarations {
 		§§
 		§§ @param on — the key read off each item
 		§§ @returns — the Dictionary of items, which certainly has an entry in it.
-		index<infer Key is Equatable>(
+		index<Key is Equatable>(
 			on key: (_: ItemType) -> Key,
 		) -> NonEmptyDictionary<Key, ItemType>
 	}

@@ -206,7 +206,7 @@ const typeTests = `implementation {
 		Blank,
 	}
 
-	function label<infer Item>(
+	function label<Item>(
 		_ items: List<Item>,
 		or fallback: List<Integer> | Item,
 	) -> Integer {
@@ -282,7 +282,7 @@ const recordMembers = `implementation {
 		}
 	}
 
-	function tagged<infer Item>(
+	function tagged<Item>(
 		_ value: { held: Item, mark: Integer } | { held: Item, mark: String },
 	) -> String {
 		<- match value -> String {
@@ -486,7 +486,7 @@ const unionDispatch = `implementation {
 	§§ @param item — decides what the Type Parameter is
 	§§ @param fallback — the value to render
 	§§ @returns — the value, written out.
-	function describe<infer Item is Printable>(
+	function describe<Item is Printable>(
 		_ item: Item,
 		or fallback: Item | Boolean,
 	) -> String {
@@ -678,7 +678,7 @@ const derivedCaseListings = `implementation {
 		Large,
 	}
 
-	function count<infer Mode is Enumerable>(_ example: Mode) -> Integer {
+	function count<Mode is Enumerable>(_ example: Mode) -> Integer {
 		<- Mode.cases()::length()
 	}
 
@@ -2267,7 +2267,7 @@ describe("Optimiser", () => {
 		it("keeps the full check where a Type Parameter could carry the tag", () => {
 			// A value of `Item` may be a List, so the item walk decides.
 			let generated = generate(`implementation {
-				function label<infer Item>(
+				function label<Item>(
 					_ items: List<Item>,
 					or fallback: List<Integer> | Item,
 				) -> Integer {
@@ -3210,7 +3210,7 @@ describe("Optimiser", () => {
 				§§
 				§§ @param item — the value to render
 				§§ @returns — the value as a String.
-				function show<infer Item is Printable>(
+				function show<Item is Printable>(
 					_ item: Item,
 				) -> String {
 					<- "it is {item}"
@@ -5219,7 +5219,7 @@ describe("Optimiser", () => {
 		it("declines where a value of any kind at all can arrive", () => {
 			// Beside a Type Parameter a value may be anything, so the walk stays.
 			let generated = generate(`implementation {
-				function describe<infer Item>(
+				function describe<Item>(
 					_ value: Item | { x: Integer },
 					like witness: Item,
 				) -> String {
@@ -5521,7 +5521,7 @@ describe("Optimiser", () => {
 		size() -> Integer { <- @.extended }
 	}
 
-	function trailed<infer Item is Counting>(_ item: Item) -> String {
+	function trailed<Item is Counting>(_ item: Item) -> String {
 		<- item::trail(from 3, "")
 	}
 
@@ -5579,11 +5579,11 @@ describe("Optimiser", () => {
 		size() -> Integer { <- 1 }
 	}
 
-	function viaStepping<infer Item is Stepping>(_ item: Item) -> String {
+	function viaStepping<Item is Stepping>(_ item: Item) -> String {
 		<- item::walk(3, "")
 	}
 
-	function viaOther<infer Item is Other>(_ item: Item) -> String {
+	function viaOther<Item is Other>(_ item: Item) -> String {
 		<- item::walk(3, "")
 	}
 
@@ -5858,7 +5858,7 @@ describe("Optimiser", () => {
 		it("carries the hidden conformance Argument", async () => {
 			// The hidden witness is a Parameter, and a turn rebinds it like any other.
 			let source = `implementation {
-	function indexOf<infer Item is Equatable>(
+	function indexOf<Item is Equatable>(
 		_ rest: List<Item>,
 		seeking needle: Item,
 		startingAt index: Integer = 0,

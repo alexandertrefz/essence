@@ -403,24 +403,11 @@ Error: 'Item' is already this Namespace's Type Parameter
     │ Note: 'Item' is worked out from the receiver at every call to 'held', so a second one here could only shadow it — and nothing would ever bind that.
 ────╯
 
-[restated-inferred-parameter]
-Error: 'Item' is already inferred by this Namespace
-    ╭─┤ Conformance.es:47:9 │
-    │
- 47 │        shown<infer Item is Printable>() -> String {
-    │              ───────────┬───────────  
-    │                         ╰───────────── 'infer' belongs on 'Restating's own declaration, where it is
-    │ 
-    │ Help: Write '<Item is Printable>' on 'shown'.
-    │ 
-    │ Note: A Method bounds a Type Parameter it shares rather than declaring one of its own, so '<Item is Printable>' is the whole of what 'shown' has to say about it.
-────╯
-
 [unsatisfied-bound]
 Error: Type Parameter 'Item' does not conform to 'Comparable'
-    ╭─┤ Conformance.es:56:7 │
+    ╭─┤ Conformance.es:48:7 │
     │
- 56 │          <- @.items::sort()
+ 48 │          <- @.items::sort()
     │             ───────┬───────  
     │                    ╰───────── bound here to an unbounded Type Parameter
     │ 
@@ -432,9 +419,9 @@ Error: Type Parameter 'Item' does not conform to 'Comparable'
 
 [duplicate-type-parameter]
 Error: Type Parameter 'Item' is declared twice
-    ╭─┤ Conformance.es:64:33 │
+    ╭─┤ Conformance.es:56:33 │
     │
- 64 │        described<Item is Comparable, Item is Printable>() -> String {
+ 56 │        described<Item is Comparable, Item is Printable>() -> String {
     │                  ─────────┬────────  ────────┬────────  
     │                           ╰──────────────────│────────── first declared here
     │                                              │          
@@ -448,9 +435,9 @@ Error: Type Parameter 'Item' is declared twice
 
 [unsatisfied-bound]
 Error: Type Parameter 'Item' does not conform to 'Comparable'
-    ╭─┤ Conformance.es:65:9 │
+    ╭─┤ Conformance.es:57:9 │
     │
- 65 │          <- "{@.items::sort()}"
+ 57 │          <- "{@.items::sort()}"
     │               ───────┬───────  
     │                      ╰───────── bound here to a Type Parameter bounded by 'Printable'
     │ 
@@ -460,9 +447,9 @@ Error: Type Parameter 'Item' does not conform to 'Comparable'
 
 [unsatisfied-bound]
 Error: Type Parameter 'Item' does not conform to 'Comparable'
-    ╭─┤ Conformance.es:78:17 │
+    ╭─┤ Conformance.es:69:17 │
     │
- 78 │          <- "{@.tag} {@.items::sort()::length()}"
+ 69 │          <- "{@.tag} {@.items::sort()::length()}"
     │                       ───────┬───────  
     │                              ╰───────── bound here to an unbounded Type Parameter
     │ 
@@ -472,7 +459,7 @@ Error: Type Parameter 'Item' does not conform to 'Comparable'
     │ Note 2: 'Item' is 'Fulfilling's own Type Parameter, and this Method fulfils 'Printable' — so the bound belongs on the conformance, which promises the Method under it.
 ────╯
 
-─── 9 errors
+─── 8 errors
 "
 `;
 
@@ -1701,7 +1688,7 @@ Error: A call writes no Type Arguments
     │ 
     │ Help: Write 'twice(…)' and let the Arguments decide.
     │ 
-    │ Note 1: Every Type Argument is inferred at the call, which is why a Generic Parameter is declared 'infer' — there is no spelling that pins one.
+    │ Note 1: Every Type Argument is inferred at the call — there is no spelling that pins one.
     │ Note 2: Where the Arguments do not decide one, the Type Parameter wants a place among the Parameters — a call reads it off an Argument or not at all.
 ────╯
 

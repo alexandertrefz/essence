@@ -1839,7 +1839,7 @@ describe("Tests Section Semantics", () => {
 
 		// The Namespace declares the Type Parameter it can not see.
 		it("offers a generic Function value a Namespace that infers its Types", () => {
-			let generic = `function generic<infer T>(_ x: T) -> T {
+			let generic = `function generic<T>(_ x: T) -> T {
 				<- x
 			}`
 			let snapshot = `tests {
@@ -1855,14 +1855,14 @@ describe("Tests Section Semantics", () => {
 
 				${snapshot}`),
 			).toEqual([
-				"Declare a 'Printable' conformance for it — 'namespace …<infer T> for (_: T) -> T is Printable { … }'.",
+				"Declare a 'Printable' conformance for it — 'namespace …<T> for (_: T) -> T is Printable { … }'.",
 				"Or snapshot a String you build yourself.",
 			])
 			expect(
 				codesOf(`implementation {
 					${generic}
 
-					namespace Shown<infer T> for (_: T) -> T is Printable {
+					namespace Shown<T> for (_: T) -> T is Printable {
 						toString() -> String {
 							<- "generic"
 						}

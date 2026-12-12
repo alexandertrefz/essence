@@ -67,7 +67,7 @@ implementation {
 		Wrapped { value: Value },
 	}
 
-	namespace Tag<infer Value> for Tag<Value> is Labelled {
+	namespace Tag<Value> for Tag<Value> is Labelled {
 		label() -> String {
 			<- "tag"
 		}
@@ -75,7 +75,7 @@ implementation {
 
 	type Box<Item> = { item: Item }
 
-	namespace Boxes<infer Item> for Box<Item> is Labelled {
+	namespace Boxes<Item> for Box<Item> is Labelled {
 		label() -> String {
 			<- "box"
 		}
@@ -83,7 +83,7 @@ implementation {
 
 	type Tagged<Item> = { tag: Item }
 
-	namespace Taggeds<infer Item> for Tagged<Item>
+	namespace Taggeds<Item> for Tagged<Item>
 		is Labelled where Item is Printable
 	{
 		label() -> String {

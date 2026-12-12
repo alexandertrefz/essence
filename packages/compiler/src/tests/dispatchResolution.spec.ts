@@ -399,7 +399,7 @@ describe("Dispatch and Resolution", () => {
 						Empty,
 					}
 
-					namespace Boxes<infer Item> for Box<Item> {
+					namespace Boxes<Item> for Box<Item> {
 						describe() -> String {
 							<- "a box"
 						}
@@ -513,7 +513,7 @@ describe("Dispatch and Resolution", () => {
 								<- "base"
 							}
 
-							<infer Value is Showable>(_ value: Value, with extra: NonZero) -> String {
+							<Value is Showable>(_ value: Value, with extra: NonZero) -> String {
 								<- value::show()
 							}
 						}
@@ -630,7 +630,7 @@ describe("Dispatch and Resolution", () => {
 						§§ @param by — any Integer
 						§§ @param with — a Showable
 						§§ @returns — the text
-						<infer Value is Showable>(by other: Integer, with extra: Value) -> String {
+						<Value is Showable>(by other: Integer, with extra: Value) -> String {
 							<- extra::show()
 						}
 
@@ -639,7 +639,7 @@ describe("Dispatch and Resolution", () => {
 						§§ @param by — ${refined}
 						§§ @param with — a Renderable
 						§§ @returns — the text
-						<infer Value is Renderable>(by other: ${refined}, with extra: Value) -> String {
+						<Value is Renderable>(by other: ${refined}, with extra: Value) -> String {
 							<- extra::render()
 						}
 					}
@@ -879,7 +879,7 @@ describe("Dispatch and Resolution", () => {
 								<- "int"
 							}
 
-							<infer T>(step f: T, by n: Integer = 5) -> String {
+							<T>(step f: T, by n: Integer = 5) -> String {
 								<- "any"
 							}
 						}
@@ -1087,7 +1087,7 @@ describe("Dispatch and Resolution", () => {
 			Empty,
 		}
 
-		namespace Slots<infer Item> for Slot<Item> {
+		namespace Slots<Item> for Slot<Item> {
 			value() -> Item {
 				<- match @ -> Item {
 					case #Full { <- @.item }
@@ -1101,7 +1101,7 @@ describe("Dispatch and Resolution", () => {
 			Empty,
 		}
 
-		namespace Boxes<infer Item> for Box<Item> {
+		namespace Boxes<Item> for Box<Item> {
 			fallback<Item is Defaultable>() -> Item {
 				<- Item.default()
 			}
@@ -1219,7 +1219,7 @@ describe("Dispatch and Resolution", () => {
 					Empty,
 				}
 
-				namespace Boxes<infer Item> for Box<Item> is Describable where Item is Named {
+				namespace Boxes<Item> for Box<Item> is Describable where Item is Named {
 					name() -> String {
 						<- Item.label()
 					}
@@ -1270,7 +1270,7 @@ describe("Dispatch and Resolution", () => {
 
 			expect(
 				await run(
-					boxes(`namespace Boxes<infer Item> for Box<Item> {
+					boxes(`namespace Boxes<Item> for Box<Item> {
 						describe() -> String {
 							<- "any boxes"
 						}
@@ -1314,7 +1314,7 @@ describe("Dispatch and Resolution", () => {
 					Neither,
 				}
 
-				namespace Sames<infer Item> for Pair<Item, Item> {
+				namespace Sames<Item> for Pair<Item, Item> {
 					label<Item is Named>() -> String {
 						<- Item.label()
 					}
@@ -1516,7 +1516,7 @@ describe("Dispatch and Resolution", () => {
 						Empty,
 					}
 
-					namespace Boxes<infer Item> for Box<Item> {
+					namespace Boxes<Item> for Box<Item> {
 						fallback<Item is Defaultable>() -> Item {
 							<- Item.default()
 						}
@@ -1526,7 +1526,7 @@ describe("Dispatch and Resolution", () => {
 						}
 					}
 
-					function generic<infer Item is Defaultable>(_ item: Item) -> Item {
+					function generic<Item is Defaultable>(_ item: Item) -> Item {
 						<- Box<Item>#Empty::fallback()
 					}
 
@@ -1547,7 +1547,7 @@ describe("Dispatch and Resolution", () => {
 						Empty,
 					}
 
-					namespace Boxes<infer Item> for Box<Item> {
+					namespace Boxes<Item> for Box<Item> {
 						size(_ x: Integer) -> Integer {
 							<- x
 						}
@@ -1585,7 +1585,7 @@ describe("Dispatch and Resolution", () => {
 					Off,
 				}
 
-				namespace Tags<infer Item> for Tag<Item> {
+				namespace Tags<Item> for Tag<Item> {
 					wrap(_ x: Item) -> List<Item> {
 						<- [x]
 					}
@@ -1668,7 +1668,7 @@ describe("Dispatch and Resolution", () => {
 					Bad { reason: F },
 				}
 
-				namespace Nested<infer V, infer F> for Res<Res<V, F>, F> {
+				namespace Nested<V, F> for Res<Res<V, F>, F> {
 					fallback<V is Defaultable>() -> V {
 						<- V.default()
 					}
@@ -1719,7 +1719,7 @@ describe("Dispatch and Resolution", () => {
 						Pending,
 					}
 
-					namespace Joined<infer T> for Res<T, T> {
+					namespace Joined<T> for Res<T, T> {
 						either() -> List<T> {
 							<- match @ -> List<T> {
 								case #Ok(value) { <- [value] }
@@ -1791,7 +1791,7 @@ describe("Dispatch and Resolution", () => {
 					Neither,
 				}
 
-				namespace Sames<infer Item> for Pair<Item, Item> {
+				namespace Sames<Item> for Pair<Item, Item> {
 					label<Item is Named>() -> String {
 						<- Item.label()
 					}
@@ -1841,7 +1841,7 @@ describe("Dispatch and Resolution", () => {
 							Off,
 						}
 
-						namespace Lists<infer Item> for Tag<List<Item>> {
+						namespace Lists<Item> for Tag<List<Item>> {
 							describe() -> String {
 								<- "list tag"
 							}
@@ -1921,13 +1921,13 @@ describe("Dispatch and Resolution", () => {
 						Neither,
 					}
 
-					namespace Sames<infer Item> for Pair<Item, Item> is Labelled {
+					namespace Sames<Item> for Pair<Item, Item> is Labelled {
 						label() -> String {
 							<- "same"
 						}
 					}
 
-					function describe<infer T is Labelled>(_ value: T) -> String {
+					function describe<T is Labelled>(_ value: T) -> String {
 						<- value::label()
 					}
 
@@ -1972,7 +1972,7 @@ describe("Dispatch and Resolution", () => {
 								}
 							}
 
-							function describe<infer T is Labelled>(_ value: T) -> String {
+							function describe<T is Labelled>(_ value: T) -> String {
 								<- value::label()
 							}
 
@@ -2009,7 +2009,7 @@ describe("Dispatch and Resolution", () => {
 								flattened() -> Integer
 							}
 
-							namespace NestedFlattens<infer V, infer F> for Result<Result<V, F>, F> is Flattens {
+							namespace NestedFlattens<V, F> for Result<Result<V, F>, F> is Flattens {
 								flattened() -> Integer {
 									<- match @::flatten() -> Integer {
 										case #Value { <- 1 }
@@ -2018,7 +2018,7 @@ describe("Dispatch and Resolution", () => {
 								}
 							}
 
-							function count<infer T is Flattens>(_ value: T) -> Integer {
+							function count<T is Flattens>(_ value: T) -> Integer {
 								<- value::flattened()
 							}
 
@@ -2047,7 +2047,7 @@ describe("Dispatch and Resolution", () => {
 							Empty,
 						}
 
-						namespace Boxes<infer Item> for Box<Item> {
+						namespace Boxes<Item> for Box<Item> {
 							describe() -> String {
 								<- "box"
 							}
@@ -2106,7 +2106,7 @@ describe("Dispatch and Resolution", () => {
 			}
 
 			namespace Names for String {
-				make<infer T>() -> List<T> {
+				make<T>() -> List<T> {
 					<- []
 				}
 			}
@@ -2134,13 +2134,13 @@ describe("Dispatch and Resolution", () => {
 		it("is reported once where every branch leaves it", () => {
 			let diagnostics = diagnosticsFor(`implementation {
 				namespace Counts for Integer {
-					make<infer T>() -> List<T> {
+					make<T>() -> List<T> {
 						<- []
 					}
 				}
 
 				namespace Names for String {
-					make<infer T>() -> List<T> {
+					make<T>() -> List<T> {
 						<- []
 					}
 				}
@@ -2613,11 +2613,11 @@ describe("What a refused call is told", () => {
 		let diagnostics = diagnosticsFor(`implementation {
 			namespace Keeps {
 				overload static keep {
-					<infer T>(_ seed: T, _ more: T) -> T {
+					<T>(_ seed: T, _ more: T) -> T {
 						<- seed
 					}
 
-					<infer T>(_ seed: T, _ more: T, _ third: T) -> T {
+					<T>(_ seed: T, _ more: T, _ third: T) -> T {
 						<- seed
 					}
 				}

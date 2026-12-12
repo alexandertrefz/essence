@@ -25,7 +25,7 @@
 					"examples": [],
 					"entries": [
 						{
-							"signature": "static print<infer Value is Printable>(\n\t_ value: Value,\n\tto stream: Stream = #Output,\n) -> {}",
+							"signature": "static print<Value is Printable>(\n\t_ value: Value,\n\tto stream: Stream = #Output,\n) -> {}",
 							"summary": "Prints a value and a newline, for the reader of the Program.\n\nThe value renders through its own `toString`. A String prints as its text, without the quotes a Literal is written with. The line goes to `#Output` unless `to` names a different Stream.",
 							"parameters": [
 								{
@@ -105,7 +105,7 @@
 					"examples": [],
 					"entries": [
 						{
-							"signature": "static inspect<infer Value>(_ value: Value) -> Value",
+							"signature": "static inspect<Value>(_ value: Value) -> Value",
 							"summary": "Prints the structure of a value for the author of the Program, and answers with that value.\n\nStrings print quoted, Cases print as their tags, and Records and Lists are laid out. The value needs no conformance. The answer is the value itself, so a call wraps any Expression without changing what that Expression evaluates to.",
 							"parameters": [
 								{
@@ -135,7 +135,7 @@
 					"examples": [],
 					"entries": [
 						{
-							"signature": "static describe<infer Value>(_ value: Value) -> String",
+							"signature": "static describe<Value>(_ value: Value) -> String",
 							"summary": "Answers the structure of a value as a String, for the author of the Program.\n\nThis is the rendering `inspect` writes. Strings are quoted, Cases print as their tags, and Records and Lists are laid out. The value needs no conformance.",
 							"parameters": [
 								{

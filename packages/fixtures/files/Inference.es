@@ -36,8 +36,8 @@ implementation {
 
 	Terminal.inspect(withoutTwo)
 
-	namespace Mapper<infer Item> for List<Item> {
-		transformFirst<infer Target>(
+	namespace Mapper<Item> for List<Item> {
+		transformFirst<Target>(
 			_ transform: (_ item: Item) -> Target,
 			fallback fallbackValue: Target,
 		) -> Target {

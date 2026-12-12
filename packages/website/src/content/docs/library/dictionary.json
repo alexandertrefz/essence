@@ -2,7 +2,7 @@
 	"slug": "dictionary",
 	"title": "Dictionary",
 	"kind": "type",
-	"declaration": "namespace Dictionary<infer KeyType, infer ValueType>\n\t\tfor Dictionary<KeyType, ValueType>",
+	"declaration": "namespace Dictionary<KeyType, ValueType> for Dictionary<KeyType, ValueType>",
 	"choice": null,
 	"namespaces": ["Dictionary", "NonEmptyDictionary"],
 	"conformsTo": [
@@ -936,7 +936,7 @@
 					"examples": [],
 					"entries": [
 						{
-							"signature": "map<infer Other>(\n\t_ transform: (_: { key: KeyType, value: ValueType }) -> Other,\n) -> Dictionary<KeyType, Other>",
+							"signature": "map<Other>(\n\t_ transform: (_: { key: KeyType, value: ValueType }) -> Other,\n) -> Dictionary<KeyType, Other>",
 							"summary": "Answers a new Dictionary with the given transform applied to every entry.\n\nThe keys are kept, and what the transform answers becomes the value of the entry it was handed. The answer holds the same keys in the same order.",
 							"parameters": [
 								{
@@ -968,7 +968,7 @@
 					"examples": [],
 					"entries": [
 						{
-							"signature": "map<infer Other>(\n\t_ transform: (_: { key: KeyType, value: ValueType }) -> Other,\n) -> NonEmptyDictionary<KeyType, Other>",
+							"signature": "map<Other>(\n\t_ transform: (_: { key: KeyType, value: ValueType }) -> Other,\n) -> NonEmptyDictionary<KeyType, Other>",
 							"summary": "Answers a new Dictionary with the given transform applied to every entry.\n\nThe keys are kept, and what the transform answers becomes the value of the entry it was handed. The answer holds the same keys in the same order.",
 							"parameters": [
 								{
@@ -1073,7 +1073,7 @@
 							]
 						},
 						{
-							"signature": "sort<infer Key is Comparable>(\n\ton key: (_: { key: KeyType, value: ValueType }) -> Key,\n\tin order: SortOrder = #Ascending,\n) -> Dictionary<KeyType, ValueType>",
+							"signature": "sort<Key is Comparable>(\n\ton key: (_: { key: KeyType, value: ValueType }) -> Key,\n\tin order: SortOrder = #Ascending,\n) -> Dictionary<KeyType, ValueType>",
 							"summary": "Answers a new Dictionary in the given direction of what the key reads off each entry.\n\nThe key is read once per entry. The sort is stable, so entries whose keys compare equal keep the order they had. The entry is available whenever what the key answers conforms to `Comparable`. The direction is `#Ascending` when a call names none.",
 							"parameters": [
 								{
@@ -1129,7 +1129,7 @@
 							]
 						},
 						{
-							"signature": "sort<infer Key is Comparable>(\n\ton key: (_: { key: KeyType, value: ValueType }) -> Key,\n\tin order: SortOrder = #Ascending,\n) -> NonEmptyDictionary<KeyType, ValueType>",
+							"signature": "sort<Key is Comparable>(\n\ton key: (_: { key: KeyType, value: ValueType }) -> Key,\n\tin order: SortOrder = #Ascending,\n) -> NonEmptyDictionary<KeyType, ValueType>",
 							"summary": "Answers a new Dictionary in the given direction of what the key reads off each entry.\n\nThe key is read once per entry. The sort is stable, so entries whose keys compare equal keep the order they had. The entry is available whenever what the key answers conforms to `Comparable`. The direction is `#Ascending` when a call names none.",
 							"parameters": [
 								{

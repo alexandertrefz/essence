@@ -4316,7 +4316,7 @@ export {
 }
 
 implementation {
-	function countOf<infer Item>(_ items: Filled<Item>) -> Integer {
+	function countOf<Item>(_ items: Filled<Item>) -> Integer {
 		constant first: Item = items::firstItem()
 		constant own: Filled<Item> = [first]
 		constant strings: Filled<Item> = ["a"]
@@ -4365,7 +4365,7 @@ implementation {
 }
 `,
 				"Rows.es": `implementation {
-	function nested<infer Item>(_ rows: List<NonEmptyList<Item>>) -> Integer {
+	function nested<Item>(_ rows: List<NonEmptyList<Item>>) -> Integer {
 		<- rows::length()
 	}
 }
@@ -4487,7 +4487,7 @@ implementation {
 }
 
 implementation {
-	function wrap<infer Item>(_ x: Item) -> Box<Item> {
+	function wrap<Item>(_ x: Item) -> Box<Item> {
 		<- #Full([1])
 	}
 
@@ -5293,7 +5293,7 @@ export {
 		}
 	}
 
-	function measure <infer Item is Sized>(_ item: Item) -> Integer {
+	function measure <Item is Sized>(_ item: Item) -> Integer {
 		<- item::size()
 	}
 }
@@ -5379,7 +5379,7 @@ implementation {
 		Empty,
 	}
 
-	namespace Slots<infer Item> for Slot<Item> {
+	namespace Slots<Item> for Slot<Item> {
 		value() -> Item {
 			<- match @ -> Item {
 				case #Full { <- @.item }
@@ -5454,7 +5454,7 @@ implementation {
 
 	choice Pair<A, B> { Both { a: A, b: B }, Neither }
 
-	namespace Targets<infer Item> for Pair<Integer, Item> {
+	namespace Targets<Item> for Pair<Integer, Item> {
 		label<Item is Named>() -> String {
 			<- Item.label()
 		}
@@ -5540,13 +5540,13 @@ implementation {
 		Empty,
 	}
 
-	namespace Boxes<infer Item> for Box<List<Item>> {
+	namespace Boxes<Item> for Box<List<Item>> {
 		fallback<Item is Defaultable>() -> Item {
 			<- Item.default()
 		}
 	}
 
-	namespace Options<infer Item> for Box<Optional<Item>> {
+	namespace Options<Item> for Box<Optional<Item>> {
 		other<Item is Defaultable>() -> Item {
 			<- Item.default()
 		}
@@ -5627,7 +5627,7 @@ implementation {
 		Off,
 	}
 
-	namespace Tags<infer Item> for Tag<Item> {
+	namespace Tags<Item> for Tag<Item> {
 		fallback<Item is Defaultable>() -> Item {
 			<- Item.default()
 		}
@@ -5754,7 +5754,7 @@ ${body}
 		Neither,
 	}
 
-	namespace Sames<infer Item> for Pair<Item, Item> {
+	namespace Sames<Item> for Pair<Item, Item> {
 		label<Item is Named>() -> String {
 			<- Item.label()
 		}
@@ -5812,7 +5812,7 @@ export {
 }
 
 implementation {
-	function describe<infer T is Labelled>(_ value: T) -> String {
+	function describe<T is Labelled>(_ value: T) -> String {
 		<- value::label()
 	}
 
@@ -5829,7 +5829,7 @@ ${body}
 		Neither,
 	}
 
-	namespace Sames<infer Item> for Pair<Item, Item> is Labelled {
+	namespace Sames<Item> for Pair<Item, Item> is Labelled {
 		label() -> String {
 			<- "same"
 		}
@@ -5893,7 +5893,7 @@ implementation {
 		}
 	}
 
-	function measured <infer Item is Measured>(_ item: Item) -> Integer {
+	function measured <Item is Measured>(_ item: Item) -> Integer {
 		<- item::area(of { width = 4, height = 1 })
 	}
 
@@ -5999,7 +5999,7 @@ implementation {
 		}
 	}
 
-	function gauge <infer Item is Sized>(_ item: Item) -> String {
+	function gauge <Item is Sized>(_ item: Item) -> String {
 		<- item::describe()
 	}
 }
@@ -6044,7 +6044,7 @@ implementation {
 		describe() -> String
 	}
 
-	function gauge <infer Item is Sized>(_ item: Item) -> String {
+	function gauge <Item is Sized>(_ item: Item) -> String {
 		<- item::describe()
 	}
 }
@@ -6126,7 +6126,7 @@ export {
 		}
 	}
 
-	function relay <infer T is A>(_ t: T) -> String {
+	function relay <T is A>(_ t: T) -> String {
 		<- t::y()
 	}
 }
@@ -6168,7 +6168,7 @@ implementation {
 		}
 	}
 
-	function hand <infer T is B>(_ t: T) -> String {
+	function hand <T is B>(_ t: T) -> String {
 		<- relay(t)
 	}
 
@@ -6357,7 +6357,7 @@ implementation {
 		withProject(
 			{
 				"Lib.es": `implementation {
-	function shown<infer Item is Printable>(_ item: Item) -> String {
+	function shown<Item is Printable>(_ item: Item) -> String {
 		<- item::toString()
 	}
 
@@ -6451,7 +6451,7 @@ implementation {
 
 	${extension}
 
-	function viaHalved <infer T is Halved>(_ t: T) -> Number {
+	function viaHalved <T is Halved>(_ t: T) -> Number {
 		<- t::z()
 	}
 }
@@ -6486,7 +6486,7 @@ implementation {
 		}
 	}
 
-	function hand <infer T is ${extending}>(_ t: T) -> Number {
+	function hand <T is ${extending}>(_ t: T) -> Number {
 		<- viaHalved(t)
 	}
 
@@ -6683,7 +6683,7 @@ implementation {
 		}
 	}
 
-	namespace ListSized<infer ItemType> for List<ItemType>
+	namespace ListSized<ItemType> for List<ItemType>
 		is Sized where ItemType is Weighed
 	{
 		size() -> Integer {
@@ -6691,7 +6691,7 @@ implementation {
 		}
 	}
 
-	function measure <infer Item is Sized>(_ item: Item) -> Integer {
+	function measure <Item is Sized>(_ item: Item) -> Integer {
 		<- item::size()
 	}
 }
@@ -6779,7 +6779,7 @@ implementation {
 		}
 	}
 
-	namespace ListSized<infer ItemType> for List<ItemType>
+	namespace ListSized<ItemType> for List<ItemType>
 		is Sized where ItemType is Weighed
 	{
 		size() -> Integer {
@@ -6787,7 +6787,7 @@ implementation {
 		}
 	}
 
-	function measure <infer Item is Sized>(_ item: Item) -> Integer {
+	function measure <Item is Sized>(_ item: Item) -> Integer {
 		<- item::size()
 	}
 }
@@ -6937,7 +6937,7 @@ export {
 }
 
 implementation {
-	function measure <infer Item is Sized>(_ item: Item) -> Integer {
+	function measure <Item is Sized>(_ item: Item) -> Integer {
 		<- 1
 	}
 
@@ -6968,7 +6968,7 @@ implementation {
 }
 
 implementation {
-	function outer <infer Item is Sizd>(_ item: Item) -> Integer {
+	function outer <Item is Sizd>(_ item: Item) -> Integer {
 		<- measure(item)::add(measure([item]))
 	}
 
@@ -6978,7 +6978,7 @@ implementation {
 				"Sized.es": sizedModule
 					.replace(
 						"\tfunction measure",
-						`\tnamespace ListSized<infer ItemType> for List<ItemType>
+						`\tnamespace ListSized<ItemType> for List<ItemType>
 \t\tis Sized where ItemType is Sized
 \t{
 \t\tsize() -> Integer {
@@ -7011,7 +7011,7 @@ implementation {
 }
 
 implementation {
-	function measureTwice <infer Item is Sized>(_ item: Item) -> Integer {
+	function measureTwice <Item is Sized>(_ item: Item) -> Integer {
 		<- 2
 	}
 
@@ -7042,7 +7042,7 @@ implementation {
 implementation {
 	type Sized = { count: Integer }
 
-	function measureTwice <infer Item is ${bound}>(_ item: Item) -> Integer {
+	function measureTwice <Item is ${bound}>(_ item: Item) -> Integer {
 		<- 2
 	}
 }
@@ -7098,7 +7098,7 @@ implementation {
 }
 `,
 				"Measure.es": `implementation {
-	function measure <infer Item is Sized>(_ item: Item) -> Integer {
+	function measure <Item is Sized>(_ item: Item) -> Integer {
 		<- 1
 	}
 }
@@ -7142,7 +7142,7 @@ implementation {
 		size() -> Integer
 	}
 
-	namespace ListSized<infer ItemType> for List<ItemType>
+	namespace ListSized<ItemType> for List<ItemType>
 		is Sized where ItemType is Weighed
 	{
 		size() -> Integer {
@@ -7150,7 +7150,7 @@ implementation {
 		}
 	}
 
-	function measure <infer Item is Sized>(_ item: Item) -> Integer {
+	function measure <Item is Sized>(_ item: Item) -> Integer {
 		<- item::size()
 	}
 }
@@ -7209,7 +7209,7 @@ implementation {
 }
 
 implementation {
-	function measure <infer Item is Measurable>(_ item: Item) -> Integer {
+	function measure <Item is Measurable>(_ item: Item) -> Integer {
 		<- item::size()
 	}
 }
@@ -9040,7 +9040,7 @@ implementation {
 		}
 	}
 
-	function doubled<infer Item is Alpha>(_ item: Item) -> Integer {
+	function doubled<Item is Alpha>(_ item: Item) -> Integer {
 		<- item::twice()
 	}
 
@@ -9333,11 +9333,11 @@ export {
 }
 
 implementation {
-	function viaLeft<infer Item is Left>(_ item: Item) -> String {
+	function viaLeft<Item is Left>(_ item: Item) -> String {
 		<- item::<Left>describe()
 	}
 
-	function viaBoth<infer Item is Both>(_ item: Item) -> String {
+	function viaBoth<Item is Both>(_ item: Item) -> String {
 		<- item::<Both>describe()
 	}
 
@@ -9390,7 +9390,7 @@ implementation {
 		}
 	}
 
-	function show<infer Item is Shown>(_ item: Item) -> String {
+	function show<Item is Shown>(_ item: Item) -> String {
 		<- item::describe()::append(item::constructor())
 	}
 
@@ -9449,11 +9449,11 @@ export {
 }
 
 implementation {
-	function echo<infer Item is Echo>(_ item: Item) -> String {
+	function echo<Item is Echo>(_ item: Item) -> String {
 		<- item::twice()
 	}
 
-	function local<infer Item is Made>(_ item: Item) -> String {
+	function local<Item is Made>(_ item: Item) -> String {
 		<- Item.constructor()
 	}
 
@@ -9488,7 +9488,7 @@ implementation {
 		}
 	}
 
-	function build<infer Item is Made>(_ item: Item) -> String {
+	function build<Item is Made>(_ item: Item) -> String {
 		<- Item.constructor()::append(item::prototype())
 	}
 }
@@ -9552,7 +9552,7 @@ implementation {
 		B,
 	}
 
-	namespace Tags<infer T> for Tag<T> is Named where T is Equatable {}
+	namespace Tags<T> for Tag<T> is Named where T is Equatable {}
 }
 
 export {
@@ -9678,7 +9678,7 @@ implementation {
 		B,
 	}
 
-	namespace Tags<infer T> for Tag<T> is Printable, is Named where T is Loud {}
+	namespace Tags<T> for Tag<T> is Printable, is Named where T is Loud {}
 }
 
 export {
@@ -10238,7 +10238,7 @@ export {
 		}
 	}
 
-	function viaR <infer T is R>(_ t: T) -> String {
+	function viaR <T is R>(_ t: T) -> String {
 		<- t::m()
 	}
 
@@ -10375,7 +10375,7 @@ implementation {
 
 	namespace IntegerAll for Integer is X, is Y, is S, is Own {}
 
-	function viaS <infer T is S>(_ t: T) -> String {
+	function viaS <T is S>(_ t: T) -> String {
 		<- "{t::k()} {t::describe()}"
 	}
 
@@ -10413,7 +10413,7 @@ implementation {
 		}
 	}
 
-	namespace Lists<infer Item> for List<Item> {
+	namespace Lists<Item> for List<Item> {
 		tagAll<Item is Tagged>() -> String {
 			<- @::map((_ i: Item) -> String { <- i::tag() })::join(with "+")
 		}
@@ -10425,7 +10425,7 @@ implementation {
 		}
 	}
 
-	function gauge <infer T is Sized>(_ t: T) -> String {
+	function gauge <T is Sized>(_ t: T) -> String {
 		<- t::describe()
 	}
 
@@ -10500,7 +10500,7 @@ implementation {
 
 	it("refuses a body calling a Namespace another Module declares, in a cycle or not", () => {
 		let a = (imports: string) => `${imports}implementation {
-	namespace ShowB<infer Item> for NonEmptyList<Item> {
+	namespace ShowB<Item> for NonEmptyList<Item> {
 		show<Item is Printable>() -> String {
 			<- "B{@::firstItem()}"
 		}
@@ -10745,7 +10745,7 @@ describe("Protocol identity", () => {
 		}
 	}
 
-	function measure <infer Item is Sized>(_ item: Item) -> Integer {
+	function measure <Item is Sized>(_ item: Item) -> Integer {
 		<- item::size()
 	}
 }
@@ -10790,11 +10790,11 @@ export {
 }
 
 implementation {
-	function gauge <infer Item is Measurable>(_ item: Item) -> Integer {
+	function gauge <Item is Measurable>(_ item: Item) -> Integer {
 		<- item::size()
 	}
 
-	function tally <infer Item is Sized>(_ item: Item) -> Integer {
+	function tally <Item is Sized>(_ item: Item) -> Integer {
 		<- item::count()
 	}
 
@@ -10834,11 +10834,11 @@ implementation {
 		}
 	}
 
-	function gauge <infer Item is Measurable>(_ item: Item) -> Integer {
+	function gauge <Item is Measurable>(_ item: Item) -> Integer {
 		<- item::size()
 	}
 
-	function tally <infer Item is Sized>(_ item: Item) -> Integer {
+	function tally <Item is Sized>(_ item: Item) -> Integer {
 		<- item::count()
 	}
 
@@ -10928,7 +10928,7 @@ implementation {
 		size() -> Integer
 	}
 
-	function measure <infer Item is Sized>(_ item: Item) -> Integer {
+	function measure <Item is Sized>(_ item: Item) -> Integer {
 		<- item::size()
 	}
 
@@ -11039,7 +11039,7 @@ implementation {
 		}
 	}
 
-	function gauge <infer Item is Sized>(_ item: Item) -> Boolean {
+	function gauge <Item is Sized>(_ item: Item) -> Boolean {
 		<- item::isBig()
 	}
 
@@ -11153,7 +11153,7 @@ implementation {
 		size() -> Integer
 	}
 
-	function measure <infer Item is Sized>(_ item: Item) -> Integer {
+	function measure <Item is Sized>(_ item: Item) -> Integer {
 		<- item::size()
 	}
 
@@ -11178,7 +11178,7 @@ implementation {
 		}
 	}
 
-	namespace ListSized<infer Item> for List<Item>
+	namespace ListSized<Item> for List<Item>
 		is Sized where Item is Sized
 	{
 		size() -> Integer {
@@ -11330,7 +11330,7 @@ implementation {
 		}
 	}
 
-	function measure <infer Item is Sized>(_ item: Item) -> Integer {
+	function measure <Item is Sized>(_ item: Item) -> Integer {
 		<- item::size()
 	}
 }
@@ -11383,7 +11383,7 @@ export {
 }
 
 implementation {
-	namespace Boxes<infer Item> for SizedBox<Item> {
+	namespace Boxes<Item> for SizedBox<Item> {
 		weighed() -> Integer {
 			<- match @ -> Integer {
 				case #Box({ item }) { <- weigh(item) }
@@ -11433,7 +11433,7 @@ export {
 		}
 	}
 
-	function weigh <infer T is Weighed>(_ t: T) -> Integer {
+	function weigh <T is Weighed>(_ t: T) -> Integer {
 		<- t::weight()
 	}
 }
@@ -11493,7 +11493,7 @@ implementation {
 		}
 	}
 
-	namespace ListSized<infer ItemType> for List<ItemType>
+	namespace ListSized<ItemType> for List<ItemType>
 		is Sized where ItemType is Weighed
 	{
 		size() -> Integer {
@@ -11501,7 +11501,7 @@ implementation {
 		}
 	}
 
-	function measure <infer Item is Sized>(_ item: Item) -> Integer {
+	function measure <Item is Sized>(_ item: Item) -> Integer {
 		<- item::size()
 	}
 }
@@ -11604,7 +11604,7 @@ implementation {
 		}
 	}
 
-	function big <infer Item is Sized>(_ item: Item) -> Boolean {
+	function big <Item is Sized>(_ item: Item) -> Boolean {
 		<- item::isBig()
 	}
 }
@@ -11668,7 +11668,7 @@ implementation {
 		size() -> Integer
 	}
 
-	function relay <infer Item is Sized>(_ item: Item) -> Integer {
+	function relay <Item is Sized>(_ item: Item) -> Integer {
 		<- measure(item)
 	}
 }
@@ -11711,7 +11711,7 @@ export {
 implementation {
 	type Sized = { count: Integer }
 
-	function relay <infer Item>(_ item: Item) -> Integer {
+	function relay <Item>(_ item: Item) -> Integer {
 		<- measure(item)
 	}
 
@@ -11822,7 +11822,7 @@ implementation {
 }
 
 implementation {
-	function relay <infer Sized>(_ item: Sized) -> Integer {
+	function relay <Sized>(_ item: Sized) -> Integer {
 		<- measure(item)
 	}
 }
@@ -11842,7 +11842,7 @@ export {
 					"'Sized' carries no 'Sized' bound of its own, so it can not satisfy one.",
 				])
 				expect(refusal?.helps[0]).toBe(
-					"Declare it as '<infer Sized is Sized>'.",
+					"Declare it as '<Sized is Sized>'.",
 				)
 			},
 		)
@@ -11925,7 +11925,7 @@ implementation {
 		size() -> Integer
 	}
 
-	namespace ListSized<infer ItemType> for List<ItemType>
+	namespace ListSized<ItemType> for List<ItemType>
 		is Sized where ItemType is Weighed
 	{
 		size() -> Integer {
@@ -11933,7 +11933,7 @@ implementation {
 		}
 	}
 
-	function measure <infer Item is Sized>(_ item: Item) -> Integer {
+	function measure <Item is Sized>(_ item: Item) -> Integer {
 		<- item::size()
 	}
 }
@@ -11969,7 +11969,7 @@ export {
 }
 
 implementation {
-	function relay <infer Item>(_ item: Item) -> Integer {
+	function relay <Item>(_ item: Item) -> Integer {
 		<- measure(item)
 	}
 }
@@ -11986,7 +11986,7 @@ export {
 				)
 
 				expect(refusal?.helps).toEqual([
-					"Declare it as '<infer Item is Sized>'.",
+					"Declare it as '<Item is Sized>'.",
 					"'Sized' is declared in Sized.es — import it here.",
 				])
 				expect(refusal?.data).toEqual({
@@ -12010,7 +12010,7 @@ export {
 }
 
 implementation {
-	function relay <infer Item>(_ item: Item) -> Integer {
+	function relay <Item>(_ item: Item) -> Integer {
 		<- measure(item)
 	}
 }
@@ -12027,7 +12027,7 @@ export {
 				)
 
 				expect(refusal?.helps).toEqual([
-					"Declare it as '<infer Item is Sized>'.",
+					"Declare it as '<Item is Sized>'.",
 					"'Sized' is declared in Sized.es, which does not export it — export it there and import it here.",
 				])
 				expect(refusal?.data).toBeUndefined()
@@ -12045,7 +12045,7 @@ export {
 }
 
 implementation {
-	function relay <infer Item${bound}>(_ item: Item) -> Integer {
+	function relay <Item${bound}>(_ item: Item) -> Integer {
 		<- measure(item)
 	}
 
@@ -12065,7 +12065,7 @@ implementation {
 				)
 
 				expect(refusal?.helps).toEqual([
-					"Declare it as '<infer Item is Measurable>'.",
+					"Declare it as '<Item is Measurable>'.",
 					"'Sized' is declared in Sized.es, which exports it as 'Measurable' — import 'Measurable' here.",
 				])
 				expect(refusal?.data).toEqual({
@@ -12144,7 +12144,7 @@ implementation {
 }
 
 implementation {
-	function relay <infer Item>(_ item: Item) -> Integer {
+	function relay <Item>(_ item: Item) -> Integer {
 		<- measure(item)
 	}
 
@@ -12172,7 +12172,7 @@ export {
 				)
 
 				expect(refusal?.helps).toEqual([
-					"Declare it as '<infer Item is Sized>'.",
+					"Declare it as '<Item is Sized>'.",
 					"'Sized' is declared in Sized.es, which does not export it — export it there and import it here.",
 				])
 				expect(refusal?.data).toBeUndefined()
@@ -12274,7 +12274,7 @@ implementation {
 		count() -> Integer
 	}
 
-	function relay <infer Item>(_ item: Item) -> Integer {
+	function relay <Item>(_ item: Item) -> Integer {
 		<- measure(item)
 	}
 }
@@ -12310,7 +12310,7 @@ export {
 implementation {
 	type Sized = { count: Integer }
 
-	function relay <infer Item>(_ item: Item) -> Integer {
+	function relay <Item>(_ item: Item) -> Integer {
 		<- measure(item)
 	}
 
@@ -12368,7 +12368,7 @@ implementation {
 		<- 1
 	}
 
-	function relay <infer Item>(_ item: Item) -> Integer {
+	function relay <Item>(_ item: Item) -> Integer {
 		<- measure(item)
 	}
 }
@@ -12421,7 +12421,7 @@ export {
 		size() -> Integer
 	}
 
-	namespace ListSized<infer ItemType> for List<ItemType>
+	namespace ListSized<ItemType> for List<ItemType>
 		is Sized where ItemType is Weighed
 	{
 		size() -> Integer {
@@ -12429,7 +12429,7 @@ export {
 		}
 	}
 
-	function measure <infer Item is Sized>(_ item: Item) -> Integer {
+	function measure <Item is Sized>(_ item: Item) -> Integer {
 		<- item::size()
 	}
 }
@@ -12566,7 +12566,7 @@ export {
 }
 
 implementation {
-	function pick <infer A is Measurable, infer B is Measurable>(_ value: A | B) -> Integer {
+	function pick <A is Measurable, B is Measurable>(_ value: A | B) -> Integer {
 		<- value::size()
 	}
 
@@ -12581,7 +12581,7 @@ implementation {
 				)
 
 				expect(refusal?.helps).toEqual([
-					"Take one Type Parameter in place of the Union — '<infer Item is Measurable>(_ value: Item)' — since Types erase before a Match runs, and a Match is the only thing that narrows.",
+					"Take one Type Parameter in place of the Union — '<Item is Measurable>(_ value: Item)' — since Types erase before a Match runs, and a Match is the only thing that narrows.",
 				])
 			},
 		)
@@ -12598,7 +12598,7 @@ implementation {
 }
 
 implementation {
-	function pick <infer A is Measurable, infer B is Measurable>(_ value: A | B) -> Integer {
+	function pick <A is Measurable, B is Measurable>(_ value: A | B) -> Integer {
 		<- match value -> Integer {
 			case A { <- 1 }
 			case B { <- 2 }
@@ -12616,7 +12616,7 @@ implementation {
 				)
 
 				expect(refusal?.helps).toEqual([
-					"Take one Type Parameter in place of the Union — '<infer Item is Measurable>(_ value: Item)' — since Types erase before a Match runs, and a Match is the only thing that narrows.",
+					"Take one Type Parameter in place of the Union — '<Item is Measurable>(_ value: Item)' — since Types erase before a Match runs, and a Match is the only thing that narrows.",
 				])
 			},
 		)
@@ -12635,7 +12635,7 @@ implementation {
 implementation {
 	type Pair<A, B> = { first: A, second: B }
 
-	namespace Pairs<infer A, infer B> for Pair<A, B> {
+	namespace Pairs<A, B> for Pair<A, B> {
 		pick<A is Measurable, B is Measurable>(_ value: A | B) -> Integer {
 			<- match value -> Integer {
 				case A { <- 1 }
@@ -12653,7 +12653,7 @@ implementation {
 				)
 
 				expect(refusal?.helps).toEqual([
-					"Take one Type Parameter in place of the Union — '<infer Item is Measurable>(_ value: Item)' — since Types erase before a Match runs, and a Match is the only thing that narrows.",
+					"Take one Type Parameter in place of the Union — '<Item is Measurable>(_ value: Item)' — since Types erase before a Match runs, and a Match is the only thing that narrows.",
 				])
 			},
 		)
@@ -12888,7 +12888,7 @@ describe("Names a report writes for the reader", () => {
 	let boxModule = `implementation {
 	choice Box<Value> { Full { value: Value }, Empty }
 
-	namespace BoxShown<infer Item> for Box<Item> is Printable {
+	namespace BoxShown<Item> for Box<Item> is Printable {
 		toString() -> String { <- "box" }
 	}
 }
@@ -12909,7 +12909,7 @@ export {
 }
 
 implementation {
-	function boxed<infer Item>(_ b: Box<Item>) -> Integer {
+	function boxed<Item>(_ b: Box<Item>) -> Integer {
 		Terminal.print(b)
 		<- 1
 	}
@@ -12969,7 +12969,7 @@ export {
 }
 
 implementation {${declared}
-	function same<infer T is Equatable>(_ a: T, _ b: T) -> Boolean {
+	function same<T is Equatable>(_ a: T, _ b: T) -> Boolean {
 		<- a::is(b)
 	}
 
@@ -13046,7 +13046,7 @@ export {
 }
 
 implementation {${declared}
-	function less<infer T is Comparable>(_ a: T, _ b: T) -> Boolean {
+	function less<T is Comparable>(_ a: T, _ b: T) -> Boolean {
 		<- a::isLessThan(b)
 	}
 
@@ -13175,7 +13175,7 @@ export {
 }
 
 implementation {
-	function same<infer T is Equatable>(_ a: T, _ b: T) -> Boolean {
+	function same<T is Equatable>(_ a: T, _ b: T) -> Boolean {
 		<- a::is(b)
 	}
 
@@ -13237,7 +13237,7 @@ export {
 }
 
 implementation {
-	function same<infer T is Equatable>(_ a: T, _ b: T) -> Boolean {
+	function same<T is Equatable>(_ a: T, _ b: T) -> Boolean {
 		<- a::is(b)
 	}
 ${declared}
@@ -13331,7 +13331,7 @@ export {
 }
 
 implementation {
-	function same<infer T is Equatable>(_ a: T, _ b: T) -> Boolean {
+	function same<T is Equatable>(_ a: T, _ b: T) -> Boolean {
 		<- a::is(b)
 	}
 	constant v: Pair<Integer, Integer> = Pair<Integer, Integer>#Neither
@@ -13402,7 +13402,7 @@ export {
 }
 
 implementation {
-	function less<infer T is Comparable>(_ a: T, _ b: T) -> Boolean {
+	function less<T is Comparable>(_ a: T, _ b: T) -> Boolean {
 		<- a::isLessThan(b)
 	}
 ${body}
@@ -13465,7 +13465,7 @@ export {
 }
 
 implementation {
-	function less<infer T is Comparable>(_ a: T, _ b: T) -> Boolean {
+	function less<T is Comparable>(_ a: T, _ b: T) -> Boolean {
 		<- a::isLessThan(b)
 	}
 ${body}
@@ -13528,7 +13528,7 @@ export {
 }
 
 implementation {
-	function same<infer T is Equatable>(_ a: T, _ b: T) -> Boolean {
+	function same<T is Equatable>(_ a: T, _ b: T) -> Boolean {
 		<- a::is(b)
 	}
 ${body}
@@ -13588,7 +13588,7 @@ ${entries}
 }
 
 implementation {
-	function less<infer T is Comparable>(_ a: T, _ b: T) -> Boolean {
+	function less<T is Comparable>(_ a: T, _ b: T) -> Boolean {
 		<- a::isLessThan(b)
 	}
 
@@ -13657,7 +13657,7 @@ export {
 }
 
 implementation {
-	function countOf<infer T is Enumerable>(_ example: T) -> Integer {
+	function countOf<T is Enumerable>(_ example: T) -> Integer {
 		<- T.cases()::length()
 	}
 ${body}
@@ -13713,7 +13713,7 @@ export {
 }
 
 implementation {
-	function countOf<infer T is Enumerable>(_ example: T) -> Integer {
+	function countOf<T is Enumerable>(_ example: T) -> Integer {
 		<- T.cases()::length()
 	}
 ${body}
@@ -13767,7 +13767,7 @@ export {
 }
 
 implementation {
-	function step<infer T is Cycled>(_ a: T) -> T {
+	function step<T is Cycled>(_ a: T) -> T {
 		<- a::next()
 	}
 ${body}
@@ -13928,7 +13928,7 @@ ${body}
 		expect(
 			reordered(
 				"Reversed",
-				`	namespace ReversedOrder<infer Tag, infer Item> for Reversed<Tag, Item> {
+				`	namespace ReversedOrder<Tag, Item> for Reversed<Tag, Item> {
 		tagBefore(_ other: Tag) -> Boolean {
 			<- match @ -> Boolean {
 				case #Entry { <- @.tag::isLessThan(other) }
@@ -14385,7 +14385,7 @@ implementation {
 
 	it("spells a Namespace's target and condition as the imports name them", () => {
 		let entries = "Shown as Visible\n\t\tTagged as Label"
-		let printed = `	function show<infer Item is Visible>(_ tagged: Label<Item>) -> Integer {
+		let printed = `	function show<Item is Visible>(_ tagged: Label<Item>) -> Integer {
 		Terminal.print(tagged)
 		<- 1
 	}`
@@ -14396,13 +14396,13 @@ implementation {
 
 		expect(refusal?.helps).toEqual([
 			"Write 'Terminal.inspect(…)' instead — it renders any value structurally and asks for no conformance.",
-			"Declare a Namespace '<infer Item> for Label<Item> is Printable where Item is Visible'.",
+			"Declare a Namespace '<Item> for Label<Item> is Printable where Item is Visible'.",
 		])
 		expect(
 			codesIn(
 				importing(
 					entries,
-					`	namespace LabelShown<infer Item> for Label<Item> is Printable where Item is Visible {
+					`	namespace LabelShown<Item> for Label<Item> is Printable where Item is Visible {
 		toString() -> String { <- "label" }
 	}
 

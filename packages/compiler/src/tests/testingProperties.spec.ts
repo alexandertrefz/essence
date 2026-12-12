@@ -645,7 +645,7 @@ describe("Property tests", () => {
 				}
 			}
 
-			namespace Pair<infer Item> for Pair<Item>
+			namespace Pair<Item> for Pair<Item>
 				is Generatable where Item is Generatable
 			{
 				static generate(from source: Randomness) -> Pair<Item> {

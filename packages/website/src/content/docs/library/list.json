@@ -2,7 +2,7 @@
 	"slug": "list",
 	"title": "List",
 	"kind": "type",
-	"declaration": "namespace List<infer ItemType> for List<ItemType>",
+	"declaration": "namespace List<ItemType> for List<ItemType>",
 	"choice": null,
 	"namespaces": [
 		"List",
@@ -701,7 +701,7 @@
 							"examples": ["expect [1, 2, 1]::hasDuplicates()"]
 						},
 						{
-							"signature": "hasDuplicates<infer Key is Equatable>(on key: (_: ItemType) -> Key) -> Boolean",
+							"signature": "hasDuplicates<Key is Equatable>(on key: (_: ItemType) -> Key) -> Boolean",
 							"summary": "Answers whether any two items share the key the given Function reads off each one.\n\nThe walk stops at the first repeated key. Equality is the keys' own `is`. The entry is available whenever what the key answers conforms to `Equatable`.",
 							"parameters": [
 								{
@@ -1731,7 +1731,7 @@
 					"examples": [],
 					"entries": [
 						{
-							"signature": "lowestItem<infer Key is Comparable>(\n\ton key: (_: ItemType) -> Key,\n) -> Optional<ItemType>",
+							"signature": "lowestItem<Key is Comparable>(\n\ton key: (_: ItemType) -> Key,\n) -> Optional<ItemType>",
 							"summary": "Answers the item whose key is lowest.",
 							"parameters": [
 								{
@@ -1748,7 +1748,7 @@
 							]
 						},
 						{
-							"signature": "lowestItem<infer Key is Comparable>(\n\ton key: (_: ItemType) -> Key,\n\tdefaultingTo fallback: ItemType,\n) -> ItemType",
+							"signature": "lowestItem<Key is Comparable>(\n\ton key: (_: ItemType) -> Key,\n\tdefaultingTo fallback: ItemType,\n) -> ItemType",
 							"summary": "Answers the item whose key is lowest, or the given fallback for the empty List.",
 							"parameters": [
 								{
@@ -1813,7 +1813,7 @@
 					"examples": [],
 					"entries": [
 						{
-							"signature": "lowestItem<infer Key is Comparable>(\n\ton key: (_: ItemType) -> Key,\n) -> ItemType",
+							"signature": "lowestItem<Key is Comparable>(on key: (_: ItemType) -> Key) -> ItemType",
 							"summary": "Answers the item whose key is lowest, which a non-empty List always has.\n\nTies keep the earlier item.",
 							"parameters": [
 								{
@@ -1854,7 +1854,7 @@
 					"examples": [],
 					"entries": [
 						{
-							"signature": "highestItem<infer Key is Comparable>(\n\ton key: (_: ItemType) -> Key,\n) -> Optional<ItemType>",
+							"signature": "highestItem<Key is Comparable>(\n\ton key: (_: ItemType) -> Key,\n) -> Optional<ItemType>",
 							"summary": "Answers the item whose key is highest.",
 							"parameters": [
 								{
@@ -1871,7 +1871,7 @@
 							]
 						},
 						{
-							"signature": "highestItem<infer Key is Comparable>(\n\ton key: (_: ItemType) -> Key,\n\tdefaultingTo fallback: ItemType,\n) -> ItemType",
+							"signature": "highestItem<Key is Comparable>(\n\ton key: (_: ItemType) -> Key,\n\tdefaultingTo fallback: ItemType,\n) -> ItemType",
 							"summary": "Answers the item whose key is highest, or the given fallback for the empty List.",
 							"parameters": [
 								{
@@ -1936,7 +1936,7 @@
 					"examples": [],
 					"entries": [
 						{
-							"signature": "highestItem<infer Key is Comparable>(\n\ton key: (_: ItemType) -> Key,\n) -> ItemType",
+							"signature": "highestItem<Key is Comparable>(on key: (_: ItemType) -> Key) -> ItemType",
 							"summary": "Answers the item whose key is highest, which a non-empty List always has.\n\nTies keep the earlier item.",
 							"parameters": [
 								{
@@ -2665,7 +2665,7 @@
 							]
 						},
 						{
-							"signature": "removeDuplicates<infer Key is Equatable>(\n\ton key: (_: ItemType) -> Key,\n) -> List<ItemType>",
+							"signature": "removeDuplicates<Key is Equatable>(on key: (_: ItemType) -> Key) -> List<ItemType>",
 							"summary": "Answers a new List keeping only the first item met at each key.\n\nThe kept items keep the order they had. A later item whose key is already met goes, whatever the rest of it holds. Equality is the keys' own `is`. The entry is available whenever what the key answers conforms to `Equatable`.",
 							"parameters": [
 								{
@@ -2706,7 +2706,7 @@
 							]
 						},
 						{
-							"signature": "removeDuplicates<infer Key is Equatable>(\n\ton key: (_: ItemType) -> Key,\n) -> NonEmptyList<ItemType>",
+							"signature": "removeDuplicates<Key is Equatable>(\n\ton key: (_: ItemType) -> Key,\n) -> NonEmptyList<ItemType>",
 							"summary": "Answers a new List keeping only the first item met at each key.\n\nThe kept items keep the order they had. Equality is the keys' own `is`. The entry is available whenever what the key answers conforms to `Equatable`.",
 							"parameters": [
 								{
@@ -2744,7 +2744,7 @@
 					"examples": [],
 					"entries": [
 						{
-							"signature": "map<infer Other>(_ transform: (_: ItemType) -> Other) -> List<Other>",
+							"signature": "map<Other>(_ transform: (_: ItemType) -> Other) -> List<Other>",
 							"summary": "Answers a new List with the given transform applied to every item.",
 							"parameters": [
 								{
@@ -2776,7 +2776,7 @@
 					"examples": [],
 					"entries": [
 						{
-							"signature": "map<infer Other>(\n\t_ transform: (_: ItemType) -> Other,\n) -> NonEmptyList<Other>",
+							"signature": "map<Other>(_ transform: (_: ItemType) -> Other) -> NonEmptyList<Other>",
 							"summary": "Answers a new List with the given transform applied to every item.",
 							"parameters": [
 								{
@@ -2808,7 +2808,7 @@
 					"examples": [],
 					"entries": [
 						{
-							"signature": "reduce<infer Answer>(\n\tstartingWith initial: Answer,\n\t_ combine: (_: Answer, _: ItemType) -> Answer,\n) -> Answer",
+							"signature": "reduce<Answer>(\n\tstartingWith initial: Answer,\n\t_ combine: (_: Answer, _: ItemType) -> Answer,\n) -> Answer",
 							"summary": "Answers the items combined into a single value, starting from the given one.",
 							"parameters": [
 								{
@@ -2832,7 +2832,7 @@
 							]
 						},
 						{
-							"signature": "reduce<infer Answer>(\n\tstartingWith initial: Answer,\n\tstep combine: (_: Answer, _: ItemType) -> Step<Answer, Answer>,\n) -> Answer",
+							"signature": "reduce<Answer>(\n\tstartingWith initial: Answer,\n\tstep combine: (_: Answer, _: ItemType) -> Step<Answer, Answer>,\n) -> Answer",
 							"summary": "Answers the items combined into a single value, starting from the given one, and can stop before the end.\n\nThe `step` combiner answers with a `Step`: `#Continue` carries the value forward, and `#Done` finishes at once with its own value. Both of that `Step`'s Type Parameters are the `Answer` here, so a fold stops with the Type it carries. The empty List answers the starting value untouched.",
 							"parameters": [
 								{
@@ -2952,7 +2952,7 @@
 					"examples": [],
 					"entries": [
 						{
-							"signature": "accumulate<infer Answer>(\n\tstartingWith initial: Answer,\n\t_ combine: (_: Answer, _: ItemType) -> Answer,\n) -> NonEmptyList<Answer>",
+							"signature": "accumulate<Answer>(\n\tstartingWith initial: Answer,\n\t_ combine: (_: Answer, _: ItemType) -> Answer,\n) -> NonEmptyList<Answer>",
 							"summary": "Answers every value the combiner builds, starting from the given one.\n\nThe answer opens with the starting value and holds one value for every item after it. So it is one longer than the List, and it is never empty. The empty List answers the starting value alone.",
 							"parameters": [
 								{
@@ -2991,7 +2991,7 @@
 					"examples": [],
 					"entries": [
 						{
-							"signature": "everyValue<infer Other>(\n\tfrom transform: (_: ItemType) -> Optional<Other>,\n) -> List<Other>",
+							"signature": "everyValue<Other>(\n\tfrom transform: (_: ItemType) -> Optional<Other>,\n) -> List<Other>",
 							"summary": "Answers every value the transform answers for an item.\n\nThe items the transform answers nothing for are left out, so the answer can be shorter than the receiver. It is `map(transform)::values()` in one walk.",
 							"parameters": [
 								{
@@ -3111,7 +3111,7 @@
 							]
 						},
 						{
-							"signature": "sort<infer Key is Comparable>(\n\ton key: (_: ItemType) -> Key,\n\tin order: SortOrder = #Ascending,\n) -> List<ItemType>",
+							"signature": "sort<Key is Comparable>(\n\ton key: (_: ItemType) -> Key,\n\tin order: SortOrder = #Ascending,\n) -> List<ItemType>",
 							"summary": "Answers a new List in the given direction of what the key reads off each item.\n\nThe key is read once per item. The sort is stable, so items whose keys compare equal keep the order they had. The entry is available whenever what the key answers conforms to `Comparable`. The direction is `#Ascending` when a call names none.",
 							"parameters": [
 								{
@@ -3184,7 +3184,7 @@
 							]
 						},
 						{
-							"signature": "sort<infer Key is Comparable>(\n\ton key: (_: ItemType) -> Key,\n\tin order: SortOrder = #Ascending,\n) -> NonEmptyList<ItemType>",
+							"signature": "sort<Key is Comparable>(\n\ton key: (_: ItemType) -> Key,\n\tin order: SortOrder = #Ascending,\n) -> NonEmptyList<ItemType>",
 							"summary": "Answers a new List in the given direction of what the key reads off each item.\n\nThe key is read once per item. The sort is stable, so items whose keys compare equal keep the order they had. The entry is available whenever what the key answers conforms to `Comparable`. The direction is `#Ascending` when a call names none.",
 							"parameters": [
 								{
@@ -3534,7 +3534,7 @@
 					"examples": [],
 					"entries": [
 						{
-							"signature": "pair<infer Other>(\n\twith other: List<Other>,\n) -> List<{ first: ItemType, second: Other }>",
+							"signature": "pair<Other>(\n\twith other: List<Other>,\n) -> List<{ first: ItemType, second: Other }>",
 							"summary": "Answers the items of the two Lists paired position by position.\n\nThe pairing stops with the shorter List.",
 							"parameters": [
 								{
@@ -3566,7 +3566,7 @@
 					"examples": [],
 					"entries": [
 						{
-							"signature": "pair<infer Other>(\n\twith other: NonEmptyList<Other>,\n) -> NonEmptyList<{ first: ItemType, second: Other }>",
+							"signature": "pair<Other>(\n\twith other: NonEmptyList<Other>,\n) -> NonEmptyList<{ first: ItemType, second: Other }>",
 							"summary": "Answers the items of the two Lists paired position by position.\n\nThe pairing stops with the shorter List, which certainly has something in it.",
 							"parameters": [
 								{
@@ -3856,7 +3856,7 @@
 					"examples": [],
 					"entries": [
 						{
-							"signature": "group<infer Key is Equatable>(\n\ton key: (_: ItemType) -> Key,\n) -> Dictionary<Key, NonEmptyList<ItemType>>",
+							"signature": "group<Key is Equatable>(\n\ton key: (_: ItemType) -> Key,\n) -> Dictionary<Key, NonEmptyList<ItemType>>",
 							"summary": "Answers the items grouped under the key the given Function reads off each one.\n\nThe groups stand in the order their keys first appear, and the items of a group keep the order they had. Every group holds at least one item, and the empty List answers the empty Dictionary. Equality is the keys' own `is`. The List of groups is what `entries()` answers: one Record per group, holding the `key` and its items under `value`.",
 							"parameters": [
 								{
@@ -3888,7 +3888,7 @@
 					"examples": [],
 					"entries": [
 						{
-							"signature": "group<infer Key is Equatable>(\n\ton key: (_: ItemType) -> Key,\n) -> NonEmptyDictionary<Key, NonEmptyList<ItemType>>",
+							"signature": "group<Key is Equatable>(\n\ton key: (_: ItemType) -> Key,\n) -> NonEmptyDictionary<Key, NonEmptyList<ItemType>>",
 							"summary": "Answers the items grouped under the key the given Function reads off each one.\n\nThe groups stand in the order their keys first appear, and the items of a group keep the order they had. Every group holds at least one item. Equality is the keys' own `is`.",
 							"parameters": [
 								{
@@ -3968,7 +3968,7 @@
 					"examples": [],
 					"entries": [
 						{
-							"signature": "index<infer Key is Equatable>(\n\ton key: (_: ItemType) -> Key,\n) -> Dictionary<Key, ItemType>",
+							"signature": "index<Key is Equatable>(\n\ton key: (_: ItemType) -> Key,\n) -> Dictionary<Key, ItemType>",
 							"summary": "Answers the items under the key the given Function reads off each one, one item per key.\n\nA later item with the same key replaces the earlier one as the value. The key keeps the place it was first met at, as `set` does. The keys stand in the order they first appear. Equality is the keys' own `is`. To keep every item under a key, use `group(on:)`.",
 							"parameters": [
 								{
@@ -4000,7 +4000,7 @@
 					"examples": [],
 					"entries": [
 						{
-							"signature": "index<infer Key is Equatable>(\n\ton key: (_: ItemType) -> Key,\n) -> NonEmptyDictionary<Key, ItemType>",
+							"signature": "index<Key is Equatable>(\n\ton key: (_: ItemType) -> Key,\n) -> NonEmptyDictionary<Key, ItemType>",
 							"summary": "Answers the items under the key the given Function reads off each one, one item per key.\n\nA later item with the same key replaces the earlier one as the value. The key keeps the place it was first met at, as `set` does. The keys stand in the order they first appear. Equality is the keys' own `is`.",
 							"parameters": [
 								{

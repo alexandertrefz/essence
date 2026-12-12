@@ -53,7 +53,7 @@ export function undispatchableHelps(
 
 	let bounds = new Set(parameters.map((parameter) => parameter.constraint))
 	let bounded = parameters[0]
-	let declaration = `<infer Item${bounds.size !== 1 || bounded.constraint === undefined ? "" : ` is ${spellBound({ ...bounded, constraint: bounded.constraint })}`}>`
+	let declaration = `<Item${bounds.size !== 1 || bounded.constraint === undefined ? "" : ` is ${spellBound({ ...bounded, constraint: bounded.constraint })}`}>`
 	let spelling =
 		valueName === null
 			? `'${declaration}', with the Parameter declared as an 'Item'`
@@ -608,14 +608,14 @@ export function unnameableTargetNote(type: common.Type): string | null {
 
 // A Namespace's head for the Type, written after `name`, as a Help spells it. A
 // Type Parameter the Type mentions is not in scope where the Namespace stands,
-// so the head declares it: `<infer T> for (_: T) -> T`.
+// so the head declares it: `<T> for (_: T) -> T`.
 export function namespaceHead(
 	type: common.Type,
 	name: string = "",
 	spell: Spelling = declaredSpelling,
 ): string {
-	let parameters = [...genericNamesMentioned(type)].map(
-		(parameter) => `infer ${displayGenericName(parameter)}`,
+	let parameters = [...genericNamesMentioned(type)].map((parameter) =>
+		displayGenericName(parameter),
 	)
 	let target = `for ${spellType(type, spell)}`
 

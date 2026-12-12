@@ -288,7 +288,7 @@
 					"examples": [],
 					"entries": [
 						{
-							"signature": "pick<infer ItemType>(from items: NonEmptyList<ItemType>) -> ItemType",
+							"signature": "pick<ItemType>(from items: NonEmptyList<ItemType>) -> ItemType",
 							"summary": "",
 							"parameters": [
 								{
@@ -305,7 +305,7 @@
 							]
 						},
 						{
-							"signature": "pick<infer ItemType>(\n\t_ count: PositiveInteger,\n\tfrom items: NonEmptyList<ItemType>,\n) -> NonEmptyList<ItemType>",
+							"signature": "pick<ItemType>(\n\t_ count: PositiveInteger,\n\tfrom items: NonEmptyList<ItemType>,\n) -> NonEmptyList<ItemType>",
 							"summary": "",
 							"parameters": [
 								{
@@ -329,7 +329,7 @@
 							]
 						},
 						{
-							"signature": "pick<infer ItemType>(\n\tfrom items: NonEmptyList<ItemType>,\n\tweightedBy weight: (_: ItemType) -> Rational,\n) -> ItemType",
+							"signature": "pick<ItemType>(\n\tfrom items: NonEmptyList<ItemType>,\n\tweightedBy weight: (_: ItemType) -> Rational,\n) -> ItemType",
 							"summary": "",
 							"parameters": [
 								{
@@ -368,7 +368,7 @@
 					"examples": [],
 					"entries": [
 						{
-							"signature": "shuffle<infer ItemType>(_ items: List<ItemType>) -> List<ItemType>",
+							"signature": "shuffle<ItemType>(_ items: List<ItemType>) -> List<ItemType>",
 							"summary": "",
 							"parameters": [
 								{
@@ -385,7 +385,7 @@
 							]
 						},
 						{
-							"signature": "shuffle<infer ItemType>(\n\t_ items: NonEmptyList<ItemType>,\n) -> NonEmptyList<ItemType>",
+							"signature": "shuffle<ItemType>(\n\t_ items: NonEmptyList<ItemType>,\n) -> NonEmptyList<ItemType>",
 							"summary": "",
 							"parameters": [
 								{

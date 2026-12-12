@@ -242,7 +242,7 @@ describe("Patterns", () => {
 		// Matcher names and the value lacks is no second one.
 		it("reports a Match over no Union once, whatever members its Matchers name", () => {
 			let diagnostics = diagnosticsOf(`implementation {
-				function first<infer Item>(_ item: Item) -> Integer {
+				function first<Item>(_ item: Item) -> Integer {
 					<- match item -> Integer {
 						case { x } { <- x }
 						case _     { <- 0 }

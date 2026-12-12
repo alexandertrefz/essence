@@ -518,10 +518,9 @@ implies sits in the same field, so `boundNamespaceGenerics` marks the written on
 site solves the refused bound against the binding as it would that `where` (`conformanceConditionsOf`), so a
 binding it does not hold for is still refused there.
 
-`refuseMalformedMethodBounds` refuses the two entries a Method may write against a Namespace Type Parameter that
-are no bound. `<infer Item>` restates what the Namespace already declares (`restated-inferred-parameter`). `<Item>`
-without a bound shadows the Namespace's `Item` with a Parameter nothing can bind (`shadowed-type-parameter`). Each
-is reported once per Parameter per Method. Only the reporting pass reports them, since a Diagnostic during the
+`refuseMalformedMethodBounds` refuses an entry a Method writes against a Namespace Type Parameter that is no bound.
+`<Item>` without a bound shadows the Namespace's `Item` with a Parameter nothing can bind
+(`shadowed-type-parameter`). It is reported once per Parameter per Method. Only the reporting pass reports them, since a Diagnostic during the
 hoist keeps the whole Namespace out of Scope.
 
 `weaveMethodBounds` collects the bounds into one map per Method and Overload. A per-Method bound is written on one
@@ -549,14 +548,14 @@ Parameter declares nothing and counts as neither.
 
 ## Function Type Parameters
 
-A call writes no Type Arguments, so a Function's own Type Parameter is decided by `infer` or by a default, and by
-nothing else. One with neither is refused where it is declared (`uninferred-type-parameter`, in
-`typeParameters.ts`), for a free Function, a Method and a static Method alike. A Method's entry naming its
-Namespace's Parameter is a bound, and `refuseMalformedMethodBounds` answers it instead. Only a Method's own `<…>`
-is read that way: a Function written inside a Method's body declares Parameters of its own, whatever their names.
+Where a Type Parameter is declared decides whether it is inferred, and the Parser records it in `inferred`. A
+Function's, a Method's and a Namespace's are inferred from each call. A Choice's and a Type Alias's are applied at
+each use. No word says it, and an `infer` written before a name is a `syntax-error` (`refuseInferWord`).
 
-Once refused, the Parameter resolves as `infer` (`inferringRefused`). Each call is then checked as the Help would
-have it, so it reports nothing beyond the refusal.
+A Function's Type Parameter that no Argument binds takes its default (`withTypeParameterDefaults`), or is reported
+as `uninferable-type-parameter` at the call. A Method's entry naming its Namespace's Parameter is a bound, and
+`refuseMalformedMethodBounds` answers it instead. Only a Method's own `<…>` is read that way: a Function written
+inside a Method's body declares Parameters of its own, whatever their names.
 
 ## Parameter defaults
 
@@ -626,7 +625,7 @@ declaration, an assignment, a `<-`, an Argument, a List item, a Dictionary entry
 payload. A written Integer reaches a refinement of Rational, such as `NonNegativeRational`, the same way, because
 `admissionOfWrittenValue` asks the refinement's base through `fitsWritten` and then decides the predicate on the
 literal. `asksAdmission` opens the written-container walks to a widening as `refinementInside` opens them to evidence.
-A Type Parameter never widens, so `<infer T>(_: T)` binds `Integer`. A Namespace Type Parameter the receiver has
+A Type Parameter never widens, so `<T>(_: T)` binds `Integer`. A Namespace Type Parameter the receiver has
 already bound does widen, as `Optional<Rational>::value(defaultingTo 0)` shows.
 
 **Exact first.** A widening must never beat an entry that takes the Arguments as written. Within an Overload set,
@@ -686,8 +685,8 @@ answer with no proof at all, and a written receiver's proof is what that probe t
 ## Receiver Type Arguments
 
 Matching reads a Case's payload and nothing else. So `Box<String>#Empty` binds no `Item` of `namespace
-Boxes<infer Item> for Box<Item>`, and a whole `Tag<String>`, whose Cases carry no payload, binds none of `namespace
-Tags<infer Item> for Tag<Item>`. The receiver's Type Arguments decide it instead, through the target's Case of the
+Boxes<Item> for Box<Item>`, and a whole `Tag<String>`, whose Cases carry no payload, binds none of `namespace
+Tags<Item> for Tag<Item>`. The receiver's Type Arguments decide it instead, through the target's Case of the
 same tag (`typeArgumentBindings`; see "Namespace targets" in `packages/compiler/src/helpers/DEVELOPMENT.md`).
 
 `pinnedForReceiver` pins each Type Parameter they decide to its Type Argument before the call is matched, as a
@@ -704,7 +703,7 @@ default along with its Parameter, so under the declared name the pin would bind 
 A Type Parameter of a Choice that no payload of any of its Cases names is phantom, as `B` is in `choice Pair<A, B> {
 Left { a: A }, Neither }`. Only the Type Argument says what a value's `B` is. `bindNamespaceTarget` matches each Type
 Argument on its own and leaves a Type Parameter the target's payload names to the payload. `Pair<Item, Item>` names
-`Item` in `#Left`, so `Pair<Integer, String>#Left` would reach `namespace Sames<infer Item> for Pair<Item, Item>`,
+`Item` in `#Left`, so `Pair<Integer, String>#Left` would reach `namespace Sames<Item> for Pair<Item, Item>`,
 with its payload binding `Item` to Integer.
 
 The lookup every `::` call makes, a dispatch branch's included, turns such a Namespace away (`namespacesCovering`).
@@ -719,7 +718,7 @@ refuses.
 
 A conformance is solved from its Namespace's target read the same way (`conformingBindings`), a target without Type
 Parameters included, so a call through a bound agrees with a direct call. `describe(Pair<Integer, String>#Left(…))`
-under `describe<infer T is Labelled>` is `unsatisfied-bound`, and `otherConformerNotes` names the Namespace as the
+under `describe<T is Labelled>` is `unsatisfied-bound`, and `otherConformerNotes` names the Namespace as the
 `::` refusal does.
 
 Binding a target to compare is a full match, so it runs only for a receiver whose Choice has a phantom Type
@@ -822,7 +821,7 @@ They are keyed by the parser Node, so a re-parse starts empty and nothing needs 
 
 A record keeps the expected Type together with the call's bindings rather than substituting them at once. An
 Argument is matched before the Arguments after it bind anything: in `id(Box<Integer>#Empty, 1)` against
-`id<infer T>(_ b: Box<T>, _ seed: T)`, only the `1` decides `T`. The bindings are the Map the match keeps filling.
+`id<T>(_ b: Box<T>, _ seed: T)`, only the `1` decides `T`. The bindings are the Map the match keeps filling.
 A record read once the call has finished therefore reads the position as the call decided it. For a Function
 literal, `decidedContextualFunctionType` resolves the literal again under the finished bindings, silently, where
 they close a position the match left open. A callback such as the `step` of `loop` is matched while its `Result` is
@@ -1045,7 +1044,7 @@ branch has settled, each name once per call, whatever order the members stand in
 branch's Method takes a witness for is always reported, since the branch would run without one. Any other is
 decided where a branch calling the same Method binds it. That is how the Cases of a generic Choice share a binding.
 On a `Res<Integer, String>` receiver, the branches of `#Ok` and `#Bad` bind the `T` of
-`namespace Joined<infer T> for Res<T, T>`, and the payload-free `#Pending` holds no `T` to run with. Any other
+`namespace Joined<T> for Res<T, T>`, and the payload-free `#Pending` holds no `T` to run with. Any other
 unbound Type Parameter is reported, as in `count(either)` where only the `List` member's Overload is generic and an
 empty List binds nothing.
 
@@ -1054,7 +1053,7 @@ call: the Overload's selection Diagnostics, a generic Choice's equality descript
 a Record's routed members (see "Records that route their members").
 
 A member that is a Case of a generic Choice, such as `Box<String>#Empty`, is resolved as a receiver of that Type is.
-Its Type Arguments bind the Type Parameters its payload leaves out, so `namespace Boxes<infer Item> for Box<Item>`
+Its Type Arguments bind the Type Parameters its payload leaves out, so `namespace Boxes<Item> for Box<Item>`
 passes the witness for `String`; see "Receiver Type Arguments". They are read through the Namespace's own target,
 so the calling Module needs no name for the Choice.
 
@@ -1606,7 +1605,7 @@ Parameters from the receiver, and the conformance rail produces a witness per Pa
 payload mentions needs neither a bound nor a witness.
 
 The Methods borrow the Choice's Type Parameters under names no source can spell (`borrowedGenericName`). The
-Choice's own names could also be the caller's. Take `function same<infer T is Equatable>(_ a: Maybe<T>, …)` over a
+Choice's own names could also be the caller's. Take `function same<T is Equatable>(_ a: Maybe<T>, …)` over a
 `choice Maybe<T>`: a pin of `T` would be renamed along with the Parameter and match nothing. A receiver's Type
 Arguments pin the Parameters as defaults rather than leaving them to inference. A receiver narrowed to one Case
 matches only that Case's arm, which may not mention every Parameter. A pin is still checked against the Arguments.

@@ -92,7 +92,7 @@ A conformance that names an undeclared protocol is [`unknown-protocol`](/docs/re
 
 ## Bounds
 
-A type parameter is the placeholder type a generic function declares, such as `Item` in `<infer Item>`, as [Generics](/docs/language/generics) showed. A bound limits it to the types that conform to a protocol.
+A type parameter is the placeholder type a generic function declares, such as `Item` in `<Item>`, as [Generics](/docs/language/generics) showed. A bound limits it to the types that conform to a protocol.
 
 ```essence
 implementation {
@@ -108,7 +108,7 @@ implementation {
 		}
 	}
 
-	function announce<infer Item is Describable>(_ item: Item) -> String {
+	function announce<Item is Describable>(_ item: Item) -> String {
 		<- "Now: {item::describe()}"
 	}
 
@@ -118,7 +118,7 @@ implementation {
 }
 ```
 
-`<infer Item is Describable>` is a bound, and it is two things at once. It is a demand on every call: `announce` accepts only a type that conforms to `Describable`. It is also a permission inside the body: `item::describe()` is allowed because the protocol declares `describe`. The body knows nothing else about `Item`. Without the bound, `item::describe()` is [`no-namespace-for-value`](/docs/reference/diagnostics#no-namespace-for-value), "No Namespace in scope targets Item."
+`<Item is Describable>` is a bound, and it is two things at once. It is a demand on every call: `announce` accepts only a type that conforms to `Describable`. It is also a permission inside the body: `item::describe()` is allowed because the protocol declares `describe`. The body knows nothing else about `Item`. Without the bound, `item::describe()` is [`no-namespace-for-value`](/docs/reference/diagnostics#no-namespace-for-value), "No Namespace in scope targets Item."
 
 Inside the body, the type parameter can stand where a namespace would. `Item.describe(item)` is the same call as `item::describe()`, with the receiver passed first.
 
@@ -183,7 +183,7 @@ implementation {
 		}
 	}
 
-	function describeChange<infer Item is Shown>(
+	function describeChange<Item is Shown>(
 		from before: Item,
 		to after: Item,
 	) -> String {
@@ -202,7 +202,7 @@ implementation {
 }
 ```
 
-A type parameter takes exactly one bound. `<infer Item is Printable, Equatable>` does not bound `Item` twice. The comma starts a second type parameter, named `Equatable`. `Item` is then only `Printable`, so `before::is(after)` is [`method-not-on-protocol`](/docs/reference/diagnostics#method-not-on-protocol), and each call is [`uninferable-type-parameter`](/docs/reference/diagnostics#uninferable-type-parameter). Writing the name twice — `<infer Item is Printable, infer Item is Equatable>` — is [`duplicate-type-parameter`](/docs/reference/diagnostics#duplicate-type-parameter): only the last would hold, so neither is taken. TypeScript's `A & B` has no counterpart: `<infer Item is Printable & Equatable>` is a [`syntax-error`](/docs/reference/diagnostics#syntax-error), `Expected '>' but found '&'.`
+A type parameter takes exactly one bound. `<Item is Printable, Equatable>` does not bound `Item` twice. The comma starts a second type parameter, named `Equatable`. `Item` is then only `Printable`, so `before::is(after)` is [`method-not-on-protocol`](/docs/reference/diagnostics#method-not-on-protocol), and each call is [`uninferable-type-parameter`](/docs/reference/diagnostics#uninferable-type-parameter). Writing the name twice — `<Item is Printable, Item is Equatable>` — is [`duplicate-type-parameter`](/docs/reference/diagnostics#duplicate-type-parameter): only the last would hold, so neither is taken. TypeScript's `A & B` has no counterpart: `<Item is Printable & Equatable>` is a [`syntax-error`](/docs/reference/diagnostics#syntax-error), `Expected '>' but found '&'.`
 
 To demand two protocols, declare one that extends both, as `Shown` does, and bound by that. Conforming to `Shown` is declared by name like any other. With an empty body, `Labels` is refused, "Method 'toString' is missing", even though every record already prints. An `Integer` prints and compares too, and passing one is still `unsatisfied-bound`. A combined protocol suits the types you declare. A namespace that makes `Integer` conform to `Shown` makes it `Printable` a second time, so `Terminal.print(5)` becomes [`ambiguous-conformance`](/docs/reference/diagnostics#ambiguous-conformance).
 
@@ -217,7 +217,7 @@ A bounded function is not a value either. `constant say = announce` is [`protoco
 
 ```essence
 implementation {
-	namespace Shelves<infer Item> for List<Item> {
+	namespace Shelves<Item> for List<Item> {
 		overload arranged {
 			<Item is Comparable>() -> List<Item> {
 				<- @::sort()
@@ -238,7 +238,7 @@ implementation {
 }
 ```
 
-An entry of an `overload` block can carry a bound of its own. It names the namespace's type parameter again, with `is` and no `infer`, before its parameter list — the parameter is still the namespace's, still worked out from the receiver, and the entry only says what it must conform to. The bound applies to that entry alone, so `products::arranged()` is `unsatisfied-bound`: a record is not [`Comparable`](/docs/library/protocols#Comparable). Generics showed the library's [`sort`](/docs/library/list#sort) declared the same way.
+An entry of an `overload` block can carry a bound of its own. It names the namespace's type parameter again, with `is`, before its parameter list — the parameter is still the namespace's, still worked out from the receiver, and the entry only says what it must conform to. The bound applies to that entry alone, so `products::arranged()` is `unsatisfied-bound`: a record is not [`Comparable`](/docs/library/protocols#Comparable). Generics showed the library's [`sort`](/docs/library/list#sort) declared the same way.
 
 ## What a requirement can be
 
@@ -256,7 +256,7 @@ implementation {
 		}
 	}
 
-	function reset<infer Item is Defaultable>(_ current: Item) -> Item {
+	function reset<Item is Defaultable>(_ current: Item) -> Item {
 		<- Item.default()
 	}
 
@@ -273,7 +273,7 @@ A protocol cannot declare:
 
 - **A default on a parameter.** `greet(_ name: String = "world") -> String` is [`default-on-protocol-method`](/docs/reference/diagnostics#default-on-protocol-method). Write the default on the conforming method. A provided method can not carry one either, since a namespace may replace it and a bound call then runs the replacement.
 - **A property.** `size: Integer` in a protocol is a `syntax-error`. A protocol holds methods only. To ask for a member, use a record type: a parameter typed `{ name: String }` accepts any record that has a `name`.
-- **A type parameter.** `protocol Container<Item>` and a requirement `transform<infer Target>(…)` are both syntax errors.
+- **A type parameter.** `protocol Container<Item>` and a requirement `transform<Target>(…)` are both syntax errors.
 - **A pattern in a requirement's parameter.** `area(of { width, height }: …)` with no body is [`pattern-without-body`](/docs/reference/diagnostics#pattern-without-body). A requirement has no body to bind the names in. A provided method has one, so it may take a parameter apart.
 
 ## Provided methods
@@ -307,7 +307,7 @@ implementation {
 		}
 	}
 
-	function isBlank<infer Shape is Measurable>(_ shape: Shape) -> Boolean {
+	function isBlank<Shape is Measurable>(_ shape: Shape) -> Boolean {
 		<- shape::isEmpty()
 	}
 
@@ -399,7 +399,7 @@ implementation {
 		}
 	}
 
-	function lightestOf<infer Item is Ordered>(
+	function lightestOf<Item is Ordered>(
 		_ items: List<Item>,
 	) -> Optional<Item> {
 		<- items::sort()::firstItem()
@@ -433,7 +433,7 @@ A protocol can give its own body for a method that a protocol it extends provide
 implementation {
 	type Boxed<Item> = { value: Item }
 
-	namespace Boxes<infer Item> for Boxed<Item>
+	namespace Boxes<Item> for Boxed<Item>
 		is Printable where Item is Printable,
 		is Comparable where Item is Comparable
 	{
@@ -487,7 +487,7 @@ Error: { value: { grams: Integer } } does not conform to 'Comparable'
 
 A few conditions are refused:
 
-- A bound on the namespace's own type parameter, `namespace Boxes<infer Item is Printable>`, is [`protocol-bound-namespace-generic`](/docs/reference/diagnostics#protocol-bound-namespace-generic). It would bound every method, including the ones that do not need it. A conformance carries one for the methods that fulfil it — `is Printable where Item is Printable` — and a method beside the requirements carries its own: `biggest<Item is Comparable>()`. See [Generics › A namespace infers from its receiver](/docs/language/generics#a-namespace-infers-from-its-receiver).
+- A bound on the namespace's own type parameter, `namespace Boxes<Item is Printable>`, is [`protocol-bound-namespace-generic`](/docs/reference/diagnostics#protocol-bound-namespace-generic). It would bound every method, including the ones that do not need it. A conformance carries one for the methods that fulfil it — `is Printable where Item is Printable` — and a method beside the requirements carries its own: `biggest<Item is Comparable>()`. See [Generics › A namespace infers from its receiver](/docs/language/generics#a-namespace-infers-from-its-receiver).
 - A condition on a type parameter the namespace does not declare is [`unknown-where-generic`](/docs/reference/diagnostics#unknown-where-generic).
 - The same type parameter bound twice in one clause is [`conflicting-where-condition`](/docs/reference/diagnostics#conflicting-where-condition).
 - A condition on a type parameter the target type never mentions is [`unwitnessable-where-condition`](/docs/reference/diagnostics#unwitnessable-where-condition). The target type is what proves the condition at each call.
@@ -525,7 +525,7 @@ implementation {
 		}
 	}
 
-	function announce<infer Item is Describable>(_ item: Item) -> String {
+	function announce<Item is Describable>(_ item: Item) -> String {
 		<- "Now: {item::describe()}"
 	}
 
@@ -579,9 +579,7 @@ implementation {
 		}
 	}
 
-	function countOptions<infer Mode is Enumerable>(
-		_ example: Mode,
-	) -> Integer {
+	function countOptions<Mode is Enumerable>(_ example: Mode) -> Integer {
 		<- Mode.cases()::length()
 	}
 

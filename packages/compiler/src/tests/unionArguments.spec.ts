@@ -887,7 +887,7 @@ describe("Union Arguments", () => {
 			let source = `implementation {
 				type Pair<Left, Right> = { left: Left, right: Right }
 
-				namespace Pairs<infer Left, infer Right> for Pair<Left, Right> {
+				namespace Pairs<Left, Right> for Pair<Left, Right> {
 					overload put {
 						(_ left: Left) -> String {
 							<- "left"
@@ -899,7 +899,7 @@ describe("Union Arguments", () => {
 					}
 				}
 
-				function either<infer First, infer Second>(_ pair: Pair<First, Second>, _ value: First | Second) -> String | Integer {
+				function either<First, Second>(_ pair: Pair<First, Second>, _ value: First | Second) -> String | Integer {
 					<- pair::put(value)
 				}
 			}`
@@ -966,7 +966,7 @@ describe("Union Arguments", () => {
 				let diagnostics = diagnosticsFor(`implementation {
 					namespace Count for String {
 						overload count {
-							<infer T>(_ items: List<T>) -> List<T> {
+							<T>(_ items: List<T>) -> List<T> {
 								<- items
 							}
 

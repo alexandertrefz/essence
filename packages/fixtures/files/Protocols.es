@@ -33,7 +33,7 @@ implementation {
 	}
 
 	§§ Works for any Type with a Measurable conformance in scope.
-	function describeArea<infer Shape is Measurable>(_ shape: Shape) -> String {
+	function describeArea<Shape is Measurable>(_ shape: Shape) -> String {
 		<- match shape::area() -> String {
 			case Integer        { <- @::toString() }
 			case Rational       { <- @::toString() }
@@ -73,7 +73,7 @@ implementation {
 
 	§ `sort` asks for `Comparable`; the bound below names only `Ordered`. The
 	§ one conformance answers both.
-	function lightestOf<infer Item is Ordered>(
+	function lightestOf<Item is Ordered>(
 		_ items: List<Item>,
 	) -> Optional<Item> {
 		<- items::sort()::firstItem()
@@ -94,7 +94,7 @@ implementation {
 	§ `is Orderable`, which extends it and adds `isBetween` and `clamp` —
 	§ so the bound below is satisfied by a conformance that never names it.
 
-	function smallerOf<infer Item is Comparable>(_ a: Item, _ b: Item) -> Item {
+	function smallerOf<Item is Comparable>(_ a: Item, _ b: Item) -> Item {
 		<- match a::compare(to b) -> Item {
 			case #Less    { <- a }
 			case #Equal   { <- a }

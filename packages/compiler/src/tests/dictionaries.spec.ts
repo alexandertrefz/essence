@@ -283,7 +283,7 @@ describe("Dictionary", () => {
 				await run(`implementation {
 					choice Colour { Red, Green, Blue }
 
-					function evens<infer Key>(
+					function evens<Key>(
 						_ counts: Dictionary<Key, Integer>,
 					) -> Dictionary<Key, Integer> {
 						<- counts::everyEntry(where ({ value }) { <- value::isEven() })
@@ -923,7 +923,7 @@ describe("Dictionary", () => {
 					None,
 				}
 
-				namespace Wrap<infer ItemType> for Wrap<ItemType>
+				namespace Wrap<ItemType> for Wrap<ItemType>
 					is Equatable where ItemType is Equatable
 				{
 					is(_ other: Wrap<ItemType>) -> Boolean {
@@ -952,7 +952,7 @@ describe("Dictionary", () => {
 		// Type Parameter's name, as in `genericWitnessArity.spec.ts`.
 		it("leaves a forwarded generic Choice key on the scan path under a written 'is'", async () => {
 			let source = `implementation {
-				function counted<infer KeyType is Equatable>(
+				function counted<KeyType is Equatable>(
 					_ first: Optional<KeyType>,
 					_ second: Optional<KeyType>,
 				) -> Integer {
@@ -961,14 +961,14 @@ describe("Dictionary", () => {
 					<- seen::set(first, to 1)::set(second, to 2)::length()
 				}
 
-				function forwarded<infer KeyType is Equatable>(
+				function forwarded<KeyType is Equatable>(
 					_ first: Optional<KeyType>,
 					_ second: Optional<KeyType>,
 				) -> Integer {
 					<- counted(first, second)
 				}
 
-				function again<infer ItemType is Equatable>(
+				function again<ItemType is Equatable>(
 					_ first: Optional<ItemType>,
 					_ second: Optional<ItemType>,
 				) -> Integer {

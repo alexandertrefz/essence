@@ -161,7 +161,7 @@ declarations {
 			§§
 			§§ @param from — the items to choose from, which certainly has one.
 			§§ @returns — an item of the List, with each item equally likely.
-			<infer ItemType>(from items: NonEmptyList<ItemType>) -> ItemType
+			<ItemType>(from items: NonEmptyList<ItemType>) -> ItemType
 
 			§§ @example
 			§§   constant team: NonEmptyList<String> = ["Ada", "Grace", "Alan"]
@@ -175,7 +175,7 @@ declarations {
 			§§ @param _ — how many items to answer, proven to be above zero
 			§§ @param from — the items to choose from, which certainly has one.
 			§§ @returns — the drawn items, which certainly holds one.
-			<infer ItemType>(
+			<ItemType>(
 				_ count: PositiveInteger,
 				from items: NonEmptyList<ItemType>,
 			) -> NonEmptyList<ItemType>
@@ -195,7 +195,7 @@ declarations {
 			§§ @param from — the items to choose from, which certainly has one.
 			§§ @param weightedBy — how likely each item is, against the weights of the others
 			§§ @returns — an item of the List, as likely as its own weight.
-			<infer ItemType>(
+			<ItemType>(
 				from items: NonEmptyList<ItemType>,
 				weightedBy weight: (_: ItemType) -> Rational,
 			) -> ItemType
@@ -218,7 +218,7 @@ declarations {
 			§§
 			§§ @param _ — the items to reorder
 			§§ @returns — the reordered List.
-			<infer ItemType>(_ items: List<ItemType>) -> List<ItemType>
+			<ItemType>(_ items: List<ItemType>) -> List<ItemType>
 
 			§§ @example
 			§§   constant names: NonEmptyList<String> = ["Ada", "Grace", "Alan"]
@@ -230,7 +230,7 @@ declarations {
 			§§
 			§§ @param _ — the items to reorder, which certainly has one
 			§§ @returns — the reordered List, which certainly holds one.
-			<infer ItemType>(
+			<ItemType>(
 				_ items: NonEmptyList<ItemType>,
 			) -> NonEmptyList<ItemType>
 		}

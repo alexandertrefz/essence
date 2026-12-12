@@ -155,7 +155,7 @@ const prelude = `type Tag = { text: String }
 
 	choice Door { Open, Shut }
 
-	function same<infer T is Equatable>(_ x: T, _ y: T) -> Boolean {
+	function same<T is Equatable>(_ x: T, _ y: T) -> Boolean {
 		<- x::is(y)
 	}`
 

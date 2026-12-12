@@ -520,7 +520,7 @@ Error: Variable 'describe' is already declared
 
 A constant and a function that share a name are the same error. So is [`loop`](/docs/library/loop), the one function the standard library brings into every program: declaring `function loop` is `duplicate-variable`.
 
-A function you declare carries one signature. In a program, several signatures under one name form an `overload` block, which exists only inside a namespace. That form is on Namespaces and methods. A function may also declare a type parameter, TypeScript's `<T>`, as in `function pairUp<infer Value>(…)`. `infer` here is unrelated to TypeScript's `infer`: the arguments decide the type at each call, as [Generics](/docs/language/generics) shows.
+A function you declare carries one signature. In a program, several signatures under one name form an `overload` block, which exists only inside a namespace. That form is on Namespaces and methods. A function may also declare a type parameter, TypeScript's `<T>`, as in `function pairUp<Value>(…)`. The arguments decide the type at each call, as [Generics](/docs/language/generics) shows.
 
 ## Documenting a function
 

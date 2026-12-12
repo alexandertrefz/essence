@@ -291,7 +291,7 @@ describe("Match Lowering", () => {
 	// refused.
 	describe("Generic Cases", () => {
 		let pick = (cases: string) => `implementation {
-			function pick <infer Value>(
+			function pick <Value>(
 				_ candidate: Value | String,
 				fallback fallbackValue: Value,
 			) -> Value {

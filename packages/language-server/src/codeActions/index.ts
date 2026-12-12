@@ -11,12 +11,7 @@ import {
 	requireKeywordAction,
 } from "./assertionFixes"
 import { constantActions } from "./constants"
-import {
-	dropStaticAction,
-	dropWhereClauseAction,
-	inferParameterAction,
-	removeInferAction,
-} from "./declarationFixes"
+import { dropStaticAction, dropWhereClauseAction } from "./declarationFixes"
 import { removeDefaultAction } from "./defaultFixes"
 import {
 	inlineDefineValueAction,
@@ -497,8 +492,6 @@ const fixesByCode: Partial<Record<common.DiagnosticCode, FixProvider>> = {
 		),
 	"incomplete-record-argument": ({ diagnostic, lines }) =>
 		listed(missingMembersAction(diagnostic, lines)),
-	"infer-on-applied-parameter": ({ diagnostic, program, lines }) =>
-		listed(removeInferAction(diagnostic, program, lines)),
 	// A hole holding a Future, marked by the same `data`.
 	"interpolation-not-printable": ({ diagnostic }) =>
 		listed(waitForValueAction(diagnostic)),
@@ -587,10 +580,6 @@ const fixesByCode: Partial<Record<common.DiagnosticCode, FixProvider>> = {
 	"unexpected-token": ({ diagnostic, lines }) =>
 		listed(essenceSpellingAction(diagnostic, lines)),
 	"ungeneratable-type": makeGeneratableAction,
-	"uninferred-namespace-parameter": ({ diagnostic, program, lines }) =>
-		listed(inferParameterAction(diagnostic, program, lines)),
-	"uninferred-type-parameter": ({ diagnostic, program, lines }) =>
-		listed(inferParameterAction(diagnostic, program, lines)),
 	// The span is the name without its `#`, so only the title shows the `#`.
 	"unknown-case": ({ diagnostic, lines }) =>
 		listed(
@@ -656,8 +645,6 @@ const fixesByCode: Partial<Record<common.DiagnosticCode, FixProvider>> = {
 		...listed(declarationImportAction(diagnostic, imports)),
 	],
 	"shadowed-type-parameter": ({ diagnostic, program, lines }) =>
-		listed(reDeclaredParameterAction(diagnostic, program, lines)),
-	"restated-inferred-parameter": ({ diagnostic, program, lines }) =>
 		listed(reDeclaredParameterAction(diagnostic, program, lines)),
 	"unsatisfied-conformance-condition": ({ diagnostic, imports }) =>
 		listed(declarationImportAction(diagnostic, imports)),

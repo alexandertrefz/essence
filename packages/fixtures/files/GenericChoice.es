@@ -13,7 +13,7 @@ implementation {
 	§ binds from `startingWith`, then the callback's Parameter and its `#Stopped`
 	§ payload bind `Result`. The recursion is the loop.
 	namespace Loop {
-		static run<infer State, infer Result>(
+		static run<State, Result>(
 			startingWith state: State,
 			step advance: (_ state: State) -> Progress<State, Result>,
 		) -> Result {

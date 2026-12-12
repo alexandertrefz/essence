@@ -398,8 +398,8 @@ not have to know that `Integer.es` carries the same one.
 
 **A Method Generic has to be written `infer`.** A Generic without it never
 enters `bindableNames`, and inference then leaves it unbound. Every Generic a
-Method adds here is written that way, as `<infer Other>` or
-`<infer Key is Comparable>`. A bound on the Namespace's own Parameter
+Method adds here is written that way, as `<Other>` or
+`<Key is Comparable>`. A bound on the Namespace's own Parameter
 re-declares that Parameter bare, as `<ItemType is Equatable>`, and shadows it.
 
 **A written literal is its own refinement proof.** The Compiler reads the value
@@ -695,7 +695,7 @@ rule stated there.
 - **A narrower receiver needs a Namespace of its own — and only when no bound
   can express it.** `flatten` is the clearest case: its items have to be
   Lists AND it names the inner item Type, which no Protocol bound can do. It is
-  declared as `NestedList<infer ItemType> for List<List<ItemType>>` in
+  declared as `NestedList<ItemType> for List<List<ItemType>>` in
   `List.es`, beside the Namespace it left. The numeric aggregates are the same
   shape for a plainer reason — `sum` is about numbers rather than about any item
   — so `IntegerList`, `RationalList` and `NumberList` (`NumberList.es`) each
@@ -712,7 +712,7 @@ rule stated there.
   says.
 - **A receiver narrowed by EVIDENCE is the same rule with a refinement as the
   target.** `NonEmptyList<ItemType>` is a checked refinement of `List<ItemType>`,
-  and `namespace NonEmptyList<infer ItemType> for NonEmptyList<ItemType>` holds the
+  and `namespace NonEmptyList<ItemType> for NonEmptyList<ItemType>` holds the
   Methods the proof changes the answer of. Among them, `firstItem` and
   `lastItem` answer an item where `List`'s own answer an Optional, and `length`
   answers a `PositiveInteger` where `List`'s answers a `NonNegativeInteger`.
@@ -734,7 +734,7 @@ rule stated there.
   `reduce`, `lowestItem` and `highestItem` spend the proof in Essence bodies all
   the same, by reading it off the native `firstItem`.
 - **The two rules meet in one Namespace where a target is narrower both
-  ways.** `NonEmptyNestedList<infer ItemType> for NonEmptyList<NonEmptyList<ItemType>>`
+  ways.** `NonEmptyNestedList<ItemType> for NonEmptyList<NonEmptyList<ItemType>>`
   targets a List proven to have something in it whose items are Lists proven the
   same. Its `flatten` answers a `NonEmptyList<ItemType>` where `NestedList`'s
   answers a `List<ItemType>`, and neither proof alone is enough to say that: an

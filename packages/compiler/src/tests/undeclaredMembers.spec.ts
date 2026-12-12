@@ -283,8 +283,8 @@ describe("Undeclared members", () => {
 	// A literal answers to the shape its Parameter declared, Type Parameters
 	// left open, whichever Argument bound them first.
 	it.each([
-		"function apply<infer T>(_ x: T, _ f: (_: T) -> { a: T }) -> { a: T } {\n\t\t<- f(x)\n\t}\n\tconstant applied = apply(1, (x) { <- { a = x, b = 2 } })",
-		"function apply<infer T>(_ f: (_: Integer) -> { a: T }, _ x: T) -> { a: T } {\n\t\t<- f(1)\n\t}\n\tconstant applied = apply((x) { <- { a = x, b = 2 } }, 5)",
+		"function apply<T>(_ x: T, _ f: (_: T) -> { a: T }) -> { a: T } {\n\t\t<- f(x)\n\t}\n\tconstant applied = apply(1, (x) { <- { a = x, b = 2 } })",
+		"function apply<T>(_ f: (_: Integer) -> { a: T }, _ x: T) -> { a: T } {\n\t\t<- f(1)\n\t}\n\tconstant applied = apply((x) { <- { a = x, b = 2 } }, 5)",
 	])("refuses what a declared return shape lacks in %s", (written) => {
 		let errors = errorsOf(written)
 
@@ -301,7 +301,7 @@ describe("Undeclared members", () => {
 			compiles(
 				program(
 					[
-						"function twice<infer T>(_ x: T, _ f: (_: T) -> T) -> T {",
+						"function twice<T>(_ x: T, _ f: (_: T) -> T) -> T {",
 						"\t<- f(f(x))",
 						"}",
 						"constant start: { a: Integer } = { a = 1 }",
@@ -422,7 +422,7 @@ describe("Undeclared members of a written Union", () => {
 		let errors = analysedDiagnosticsFor(`${shapes}
 	type Box<T> = { kind: String } | { kind: String, value: T }
 
-	function kindIn<infer T>(_ box: Box<T>) -> String {
+	function kindIn<T>(_ box: Box<T>) -> String {
 		<- box.kind
 	}
 

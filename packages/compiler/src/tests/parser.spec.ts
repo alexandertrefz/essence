@@ -2404,7 +2404,7 @@ describe("Parser", () => {
 				it("should parse a bounded Generic on a Function", () => {
 					let input: parser.Program = parse(
 						`implementation {
-							function smallest <infer Item is Comparable>(_ list: List<Item>) -> Optional<Item> {
+							function smallest <Item is Comparable>(_ list: List<Item>) -> Optional<Item> {
 								<- #Empty
 							}
 						}`,
@@ -2416,7 +2416,7 @@ describe("Parser", () => {
 				it("should parse a bounded Generic with a default Type", () => {
 					let input: parser.Program = parse(
 						`implementation {
-							function describe <infer Value is Printable = String>(_ value: Value) -> String {
+							function describe <Value is Printable = String>(_ value: Value) -> String {
 								<- ""
 							}
 						}`,
@@ -2467,7 +2467,7 @@ describe("Parser", () => {
 			describe("Where Clauses", () => {
 				it("should parse a single where condition", () => {
 					let input: parser.Program = parse(
-						"implementation { namespace List<infer Item> for List<Item> is Comparable where Item is Comparable {} }",
+						"implementation { namespace List<Item> for List<Item> is Comparable where Item is Comparable {} }",
 					)
 
 					expect(input).toMatchSnapshot()
@@ -2475,7 +2475,7 @@ describe("Parser", () => {
 
 				it("should parse several where conditions", () => {
 					let input: parser.Program = parse(
-						"implementation { namespace Pair<infer Key, infer Value> for { key: Key, value: Value } is Comparable where Key is Comparable, Value is Comparable {} }",
+						"implementation { namespace Pair<Key, Value> for { key: Key, value: Value } is Comparable where Key is Comparable, Value is Comparable {} }",
 					)
 
 					expect(input).toMatchSnapshot()
@@ -2483,7 +2483,7 @@ describe("Parser", () => {
 
 				it("should end the where list at a comma followed by is", () => {
 					let program: parser.Program = parse(
-						"implementation { namespace Box<infer Item> for List<Item> is Comparable where Item is Comparable, is Printable {} }",
+						"implementation { namespace Box<Item> for List<Item> is Comparable where Item is Comparable, is Printable {} }",
 					)
 
 					let namespace = program.implementation
@@ -2507,7 +2507,7 @@ describe("Parser", () => {
 
 				it("should parse two conditional clauses", () => {
 					let input: parser.Program = parse(
-						"implementation { namespace Pair<infer Item> for { first: Item, second: Item } is Equatable where Item is Equatable, is Comparable where Item is Comparable {} }",
+						"implementation { namespace Pair<Item> for { first: Item, second: Item } is Equatable where Item is Equatable, is Comparable where Item is Comparable {} }",
 					)
 
 					expect(input).toMatchSnapshot()
@@ -2515,7 +2515,7 @@ describe("Parser", () => {
 
 				it("should end the where conditions at the opening brace", () => {
 					let program: parser.Program = parse(
-						"implementation { namespace Box<infer Item> for List<Item> is Comparable where Item is Comparable {} }",
+						"implementation { namespace Box<Item> for List<Item> is Comparable where Item is Comparable {} }",
 					)
 
 					let namespace = program.implementation
@@ -2748,10 +2748,10 @@ describe("Parser", () => {
 				return parse(source).implementation.nodes[0]
 			}
 
-			it("should parse infer Generics on FunctionStatements", () => {
+			it("should parse Generics on FunctionStatements", () => {
 				let node = firstNode(
 					`implementation {
-						function identity <infer T>(_ value: T) -> T {
+						function identity <T>(_ value: T) -> T {
 							<- value
 						}
 					}`,
@@ -2780,7 +2780,7 @@ describe("Parser", () => {
 
 				if (node.nodeType === "FunctionStatement") {
 					expect(node.value.generics[0].name.content).toBe("T")
-					expect(node.value.generics[0].inferred).toBe(false)
+					expect(node.value.generics[0].inferred).toBe(true)
 					expect(node.value.generics[0].defaultType).not.toBeNull()
 				}
 			})
@@ -2788,7 +2788,7 @@ describe("Parser", () => {
 			it("should parse Generic NamespaceDefinitionStatements", () => {
 				let node = firstNode(
 					`implementation {
-						namespace Wrapper<infer Item> for List<Item> {
+						namespace Wrapper<Item> for List<Item> {
 							first() -> Optional<Item> {
 								<- @::firstItem()
 							}
@@ -2806,11 +2806,11 @@ describe("Parser", () => {
 				}
 			})
 
-			it("should parse infer Generics on Methods", () => {
+			it("should parse Generics on Methods", () => {
 				let node = firstNode(
 					`implementation {
-						namespace Wrapper<infer Item> for List<Item> {
-							map<infer Target>(_ transform: (_ item: Item) -> Target) -> List<Target> {
+						namespace Wrapper<Item> for List<Item> {
+							map<Target>(_ transform: (_ item: Item) -> Target) -> List<Target> {
 								<- [transform(@::firstItem())]
 							}
 						}
@@ -2908,8 +2908,61 @@ describe("Parser", () => {
 
 				if (node.nodeType === "FunctionStatement") {
 					expect(node.value.generics[0].name.content).toBe("infer")
-					expect(node.value.generics[0].inferred).toBe(false)
+					expect(node.value.generics[0].inferred).toBe(true)
 				}
+			})
+
+			// Where a Type Parameter stands decides whether it is inferred.
+			it("should infer a Function's Type Parameters and apply a Choice's", () => {
+				let { program } = parseWithDiagnostics(
+					`implementation {
+						function first<Item>(_ items: List<Item>) -> Item { <- items::firstItem() }
+						choice Box<Value> { Full { value: Value }, Empty }
+						type Pair<First> = { first: First }
+					}`,
+				)
+
+				expect(
+					program.implementation.nodes.flatMap((node) =>
+						node.nodeType === "FunctionStatement"
+							? node.value.generics.map(
+									(generic) => generic.inferred,
+								)
+							: node.nodeType === "ChoiceDeclarationStatement" ||
+								  node.nodeType === "TypeAliasStatement"
+								? node.generics.map(
+										(generic) => generic.inferred,
+									)
+								: [],
+					),
+				).toEqual([true, false, false])
+			})
+
+			it("should refuse an 'infer' before a Type Parameter's name and read past it", () => {
+				let { program, diagnostics } = parseWithDiagnostics(
+					`implementation {
+						function same<infer Item>(_ value: Item) -> Item { <- value }
+					}`,
+				)
+				let [node] = program.implementation.nodes
+
+				expect(
+					diagnostics.map((diagnostic) => [
+						diagnostic.code,
+						diagnostic.message,
+						diagnostic.helps,
+					]),
+				).toEqual([
+					[
+						"syntax-error",
+						"A Type Parameter takes no 'infer'",
+						["Remove 'infer'."],
+					],
+				])
+				expect(
+					node?.nodeType === "FunctionStatement" &&
+						node.value.generics[0]?.name.content,
+				).toBe("Item")
 			})
 		})
 	})
@@ -3340,7 +3393,7 @@ describe("Parser", () => {
 			let { diagnostics } = parseWithDiagnostics(
 				`declarations {
 					§§ Answers with the value it was given.
-					function identity <infer Item>(_ value: Item) -> Item
+					function identity <Item>(_ value: Item) -> Item
 				}`,
 				{ allowDeclarationsHeader: true },
 			)

@@ -172,15 +172,9 @@ export type DiagnosticData =
 			parameter: string
 			import?: ProtocolImport
 	  }
-	// A Method's `<…>` entry that names its Namespace's own Type Parameter.
-	// The kind names the edit: remove the entry, or drop its `infer` and keep
-	// its bound.
+	// A Method's `<…>` entry that names its Namespace's own Type Parameter
+	// without a bound, which the edit removes.
 	| { kind: "shadowed-type-parameter"; parameter: string }
-	| {
-			kind: "restated-inferred-parameter"
-			parameter: string
-			protocol: string
-	  }
 	// A Declaration of another Module that this one does not import, by that
 	// Module's canonical path. The language server works out the specifier.
 	| {
@@ -360,9 +354,6 @@ export type DiagnosticCode =
 	| "partial-type-mismatch"
 	| "wrong-type-argument-count"
 	| "type-not-generic"
-	| "infer-on-applied-parameter"
-	| "uninferred-namespace-parameter"
-	| "uninferred-type-parameter"
 	| "zero-denominator"
 	| "invalid-refinement-predicate"
 	| "predicate-not-boolean"
@@ -441,7 +432,6 @@ export type DiagnosticCode =
 	| "overloaded-function-value"
 	| "protocol-bound-namespace-generic"
 	| "shadowed-type-parameter"
-	| "restated-inferred-parameter"
 	| "unknown-where-generic"
 	| "conflicting-where-condition"
 	| "unwitnessable-where-condition"
@@ -789,7 +779,7 @@ export type GenericDeclaration = {
 	name: GenericName
 	infer: boolean
 	defaultType: Type | null
-	// The identity of the Protocol bound of `<infer Item is Comparable>`,
+	// The identity of the Protocol bound of `<Item is Comparable>`,
 	// null when the Type Parameter is unbounded or its bound named no Protocol.
 	constraint?: string | null
 	// The Namespace whose conformance gives this witness, for a Protocol pick

@@ -343,7 +343,7 @@ function signatureOf(
 			: `<${declared
 					.map(
 						(generic) =>
-							`${generic.infer ? "infer " : ""}${generic.name}${
+							`${generic.name}${
 								generic.constraint == null
 									? ""
 									: ` is ${displayProtocolName(generic.constraint)}`

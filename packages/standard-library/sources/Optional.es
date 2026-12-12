@@ -37,7 +37,7 @@ declarations {
 	§ the whole-Optional entry is spelled out too. The `Printable` conformance
 	§ is written here because `#Value` carries a payload, and only a Choice of
 	§ Cases that carry none derives a `toString`.
-	namespace Optional<infer ItemType> for Optional<ItemType>
+	namespace Optional<ItemType> for Optional<ItemType>
 		is Equatable where ItemType is Equatable,
 		is Printable where ItemType is Printable
 	{
@@ -236,9 +236,7 @@ declarations {
 		§§
 		§§ @param _ — the transform to run on the value
 		§§ @returns — the transformed value in an Optional, or an empty Optional.
-		map<infer Other>(
-			_ transform: (_: ItemType) -> Other,
-		) -> Optional<Other> {
+		map<Other>(_ transform: (_: ItemType) -> Other) -> Optional<Other> {
 			<- match @ -> Optional<Other> {
 				case #Value(item) { <- #Value(transform(item)) }
 				case #Empty       { <- #Empty }
@@ -258,7 +256,7 @@ declarations {
 		§§
 		§§ @param _ — the step to run on the value
 		§§ @returns — the Optional the step answers, or an empty Optional.
-		andThen<infer Other>(
+		andThen<Other>(
 			_ step: (_: ItemType) -> Optional<Other>,
 		) -> Optional<Other> {
 			<- match @ -> Optional<Other> {
@@ -342,7 +340,7 @@ declarations {
 		§§
 		§§ @param with — the Optional to pair the value with
 		§§ @returns — a Record holding this value under `first` and the other under `second`, or an empty Optional.
-		pair<infer Other>(
+		pair<Other>(
 			with other: Optional<Other>,
 		) -> Optional<{ first: ItemType, second: Other }> {
 			<- match @ -> Optional<{ first: ItemType, second: Other }> {
@@ -406,7 +404,7 @@ declarations {
 		§§
 		§§ @param failingWith — the reason to fail with where there is no value
 		§§ @returns — the value in a Result, or the reason as a failure.
-		toResult<infer FailureType>(
+		toResult<FailureType>(
 			failingWith reason: FailureType,
 		) -> Result<ItemType, FailureType> {
 			<- match @ -> Result<ItemType, FailureType> {
@@ -423,7 +421,7 @@ declarations {
 	§ `andThen` Method needs no such Namespace: a step that answers an Optional
 	§ never builds a nested one. Neither does `or`, which takes what it
 	§ answers.
-	namespace NestedOptional<infer ItemType> for Optional<Optional<ItemType>> {
+	namespace NestedOptional<ItemType> for Optional<Optional<ItemType>> {
 		§§ Answers the inner Optional, one level down.
 		§§
 		§§ An empty outer Optional answers empty.

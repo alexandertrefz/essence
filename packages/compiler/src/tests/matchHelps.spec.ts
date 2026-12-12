@@ -227,7 +227,7 @@ describe("Two Cases naming Type Parameters", () => {
 	// Types erase before a Match runs, so each Case accepts every value and
 	// neither is narrower. A reorder would only move the report.
 	let source = `implementation {
-		function describe<infer First is Printable, infer Second is Printable>(_ value: First | Second) -> String {
+		function describe<First is Printable, Second is Printable>(_ value: First | Second) -> String {
 			<- match value -> String {
 				case First { <- "first" }
 				case Second { <- "second" }
@@ -237,7 +237,7 @@ describe("Two Cases naming Type Parameters", () => {
 
 	it("should name the signature rather than an order to write them in", () => {
 		expect(firstAnalysed(source, "erased-case-conflict").helps).toEqual([
-			"Take one Type Parameter in place of the Union — '<infer Item is Printable>(_ value: Item)' — since Types erase before a Match runs, and a Match is the only thing that narrows.",
+			"Take one Type Parameter in place of the Union — '<Item is Printable>(_ value: Item)' — since Types erase before a Match runs, and a Match is the only thing that narrows.",
 		])
 	})
 
@@ -246,7 +246,7 @@ describe("Two Cases naming Type Parameters", () => {
 	it("should compile when the signature is written that way", () => {
 		expect(
 			compiles(`implementation {
-		function describe<infer Item is Printable>(_ value: Item) -> String {
+		function describe<Item is Printable>(_ value: Item) -> String {
 			<- value::toString()
 		}
 	}`),
@@ -257,7 +257,7 @@ describe("Two Cases naming Type Parameters", () => {
 	// the reorder clause holds.
 	it("should keep the reorder clause where this Case is narrower", () => {
 		let narrower = `implementation {
-		function describe<infer Item is Printable>(_ value: Item | Integer) -> String {
+		function describe<Item is Printable>(_ value: Item | Integer) -> String {
 			<- match value -> String {
 				case Item { <- "item" }
 				case Integer { <- "number" }
@@ -270,7 +270,7 @@ describe("Two Cases naming Type Parameters", () => {
 		])
 		expect(
 			compiles(`implementation {
-		function describe<infer Item is Printable>(_ value: Item | Integer) -> String {
+		function describe<Item is Printable>(_ value: Item | Integer) -> String {
 			<- match value -> String {
 				case Integer { <- "number" }
 				case Item { <- "item" }

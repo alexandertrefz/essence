@@ -95,7 +95,6 @@ import {
 	unknownTypeRemedy,
 } from "./spelling"
 import { namespaceMemberType } from "./staticProperties"
-import { inferringRefused } from "./typeParameters"
 import {
 	NameContext,
 	reportForeignName,
@@ -1355,12 +1354,12 @@ export function resolveIdentifierType(
 					code: "protocol-as-value",
 					labels: [primary(node.position, "this names a Protocol")],
 					notes: [
-						`A Protocol is only usable as a Generic bound ('<infer T is ${name}>') or in a conformance clause ('is ${name}').`,
+						`A Protocol is only usable as a Generic bound ('<T is ${name}>') or in a conformance clause ('is ${name}').`,
 					],
 					// A value conforming to the Protocol is what a bounded Type
 					// Parameter carries.
 					helps: [
-						`Name a value instead, and bound the Type Parameter that takes it: '<infer T is ${name}>'.`,
+						`Name a value instead, and bound the Type Parameter that takes it: '<T is ${name}>'.`,
 					],
 				},
 			)
@@ -1880,11 +1879,7 @@ export function resolveFunctionSignatureType(
 
 	return {
 		type: "Function",
-		generics: inferringRefused(
-			resolveGenericDeclarations(node.generics, scope),
-			node.generics,
-			new Set(),
-		),
+		generics: resolveGenericDeclarations(node.generics, scope),
 		parameterTypes: resolveParameterTypes(node, functionScope),
 		returnType: resolveDeclaredType(node.returnType, functionScope),
 		documentation: resolvedDocumentation(
@@ -1904,11 +1899,7 @@ function resolveFreeFunctionEntry(
 	let functionScope = scopeWithGenerics(signature.generics, scope)
 
 	return {
-		generics: inferringRefused(
-			resolveGenericDeclarations(signature.generics, scope),
-			signature.generics,
-			new Set(),
-		),
+		generics: resolveGenericDeclarations(signature.generics, scope),
 		parameterTypes: resolveParameterTypes(signature, functionScope),
 		returnType: resolveDeclaredType(signature.returnType, functionScope),
 		documentation: resolvedDocumentation(
@@ -2927,12 +2918,12 @@ function resolveIdentifierTypeDeclarationType(
 					code: "protocol-as-type",
 					labels: [primary(node.position, "this names a Protocol")],
 					notes: [
-						`A Protocol is only usable as a Generic bound ('<infer T is ${name}>') or in a conformance clause ('is ${name}').`,
+						`A Protocol is only usable as a Generic bound ('<T is ${name}>') or in a conformance clause ('is ${name}').`,
 					],
 					// A Protocol in a Type position usually meant a Type
 					// Parameter bounded by it.
 					helps: [
-						`Write a Type Parameter bounded by it — '<infer T is ${name}>' — and name 'T' here.`,
+						`Write a Type Parameter bounded by it — '<T is ${name}>' — and name 'T' here.`,
 					],
 				},
 			)
@@ -4107,11 +4098,7 @@ export function resolveMethodType(
 			scope,
 		)
 		let methodScope = scopeWithGenerics(split.own, scope)
-		let entryGenerics = inferringRefused(
-			resolveGenericDeclarations(split.own, scope),
-			split.own,
-			new Set(namespaceGenerics.map((generic) => generic.name)),
-		)
+		let entryGenerics = resolveGenericDeclarations(split.own, scope)
 
 		let signature = {
 			parameterTypes: [

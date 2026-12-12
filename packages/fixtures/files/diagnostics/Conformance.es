@@ -11,7 +11,7 @@
 implementation {
 	§ unknown-where-generic — the condition names 'Other', which is not one of
 	§ this Namespace's Type Parameters.
-	namespace Unknown<infer Item> for { value: Item }
+	namespace Unknown<Item> for { value: Item }
 		is Comparable where Other is Comparable
 	{
 		compare(to other: { value: Item }) -> Ordering {
@@ -20,7 +20,7 @@ implementation {
 	}
 
 	§ conflicting-where-condition — 'Item' is bound twice in one clause.
-	namespace Conflicting<infer Item> for { value: Item }
+	namespace Conflicting<Item> for { value: Item }
 		is Comparable where Item is Comparable, Item is Equatable
 	{
 		compare(to other: { value: Item }) -> Ordering {
@@ -34,24 +34,16 @@ implementation {
 	constant ordered = [[{ x = 1 }], [{ x = 2 }]]::sort()
 
 	§ shadowed-type-parameter — 'Item' is already this Namespace's Parameter,
-	§ and a second one carries no 'infer', so nothing could ever bind it.
-	namespace Shadowing<infer Item> for { value: Item } {
+	§ and a second one without a bound is one nothing could ever bind.
+	namespace Shadowing<Item> for { value: Item } {
 		held<Item>() -> Item {
 			<- @.value
 		}
 	}
 
-	§ restated-inferred-parameter — the bound is what this Method has to say;
-	§ 'infer' is the Namespace's own word and is already written above.
-	namespace Restating<infer Item> for { value: Item } {
-		shown<infer Item is Printable>() -> String {
-			<- "{@.value}"
-		}
-	}
-
 	§ unsatisfied-bound — 'Item' is the Namespace's, unbounded, and 'sort' needs
 	§ 'Comparable'. The Help writes the bound onto this Method.
-	namespace Unbounded<infer Item> for { items: List<Item> } {
+	namespace Unbounded<Item> for { items: List<Item> } {
 		ordered() -> List<Item> {
 			<- @.items::sort()
 		}
@@ -60,7 +52,7 @@ implementation {
 	§ duplicate-type-parameter — one '<…>' naming 'Item' twice. Only the last
 	§ bound would take effect, so the first is thrown away; a Type Parameter
 	§ carries one bound and the report says which two were written.
-	namespace Twice<infer Item> for { items: List<Item> } {
+	namespace Twice<Item> for { items: List<Item> } {
 		described<Item is Comparable, Item is Printable>() -> String {
 			<- "{@.items::sort()}"
 		}
@@ -70,8 +62,7 @@ implementation {
 	§ 'Printable', so a bound of its own would break the promise the conformance
 	§ makes — the edit belongs on the 'where', and nothing offers the per-Method
 	§ one the Help withholds.
-	namespace Fulfilling<infer Item, infer Tag>
-		for { items: List<Item>, tag: Tag }
+	namespace Fulfilling<Item, Tag> for { items: List<Item>, tag: Tag }
 		is Printable where Tag is Printable
 	{
 		toString() -> String {

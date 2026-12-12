@@ -47,7 +47,7 @@ export function reportUnknownWhereGeneric(
 						],
 			helps: [
 				named
-					? `Declare it in the Namespace's Generic list: '<infer ${name}>'.`
+					? `Declare it in the Namespace's Generic list: '<${name}>'.`
 					: suggestion === null
 						? "Drop this condition."
 						: `Did you mean '${suggestion}'?`,

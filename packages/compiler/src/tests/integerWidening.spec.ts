@@ -276,7 +276,7 @@ describe("An Integer where a Rational is declared", () => {
 		it("binds a Type Parameter to Integer rather than widening it", () => {
 			expect(
 				codesFor(`
-					function same<infer Item>(_ value: Item) -> Item {
+					function same<Item>(_ value: Item) -> Item {
 						<- value
 					}
 

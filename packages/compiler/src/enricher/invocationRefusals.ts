@@ -1436,6 +1436,6 @@ export function unboundedParameterHelps(
 
 	return protocolsDeclaringMethod(methodName, scope).map(
 		(protocolName) =>
-			`Bound the Type Parameter by a Protocol that declares '${methodName}' — '<infer ${baseType.name} is ${protocolName}>' at the Declaration that introduces it.`,
+			`Bound the Type Parameter by a Protocol that declares '${methodName}' — '<${baseType.name} is ${protocolName}>' at the Declaration that introduces it.`,
 	)
 }

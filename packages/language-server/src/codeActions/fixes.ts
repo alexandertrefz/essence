@@ -1300,12 +1300,8 @@ export function boundParameterAction(
 		return null
 	}
 
-	// The title spells the declaration as it will read. The Help always
-	// spells `infer`, but the fix keeps the declaration's own form.
-	let written = declared.inferred ? `infer ${parameter}` : parameter
-
 	return {
-		title: `Declare it as '<${written} is ${protocol}>'${importing.title}`,
+		title: `Declare it as '<${parameter} is ${protocol}>'${importing.title}`,
 		kind: "quickfix",
 		diagnosticCode: diagnostic.code,
 		diagnosticPosition: diagnostic.position,
@@ -1405,8 +1401,8 @@ export function methodBoundAction(
 	}
 }
 
-// A Method's `<…>` entry re-declaring a Namespace Type Parameter. An unbounded
-// one is removed with its separator; one restating `infer` loses the word.
+// A Method's `<…>` entry re-declaring a Namespace Type Parameter without a
+// bound, removed with its separator.
 export function reDeclaredParameterAction(
 	diagnostic: common.Diagnostic & { position: common.Position },
 	program: parser.Program,
@@ -1414,10 +1410,7 @@ export function reDeclaredParameterAction(
 ): CodeActionEntry | null {
 	let data = diagnostic.data
 
-	if (
-		data?.kind !== "shadowed-type-parameter" &&
-		data?.kind !== "restated-inferred-parameter"
-	) {
+	if (data?.kind !== "shadowed-type-parameter") {
 		return null
 	}
 
@@ -1428,26 +1421,6 @@ export function reDeclaredParameterAction(
 
 	if (found === null || entry === undefined) {
 		return null
-	}
-
-	if (data.kind === "restated-inferred-parameter") {
-		let word = {
-			start: entry.position.start,
-			end: entry.name.position.start,
-		}
-
-		if (sliceOf(lines, word).includes("§")) {
-			return null
-		}
-
-		return {
-			title: `Write '<${data.parameter} is ${data.protocol}>'`,
-			kind: "quickfix",
-			diagnosticCode: diagnostic.code,
-			diagnosticPosition: diagnostic.position,
-			isPreferred: true,
-			edits: [{ range: word, newText: "" }],
-		}
 	}
 
 	let previous = generics[index - 1]
@@ -1544,7 +1517,7 @@ export function declareParameterAction(
 	let after = last?.position.end ?? namespace.name.position.end
 
 	return {
-		title: `Declare it as '<infer ${name}>'`,
+		title: `Declare it as '<${name}>'`,
 		kind: "quickfix",
 		diagnosticCode: diagnostic.code,
 		diagnosticPosition: diagnostic.position,
@@ -1552,8 +1525,7 @@ export function declareParameterAction(
 		edits: [
 			{
 				range: { start: after, end: after },
-				newText:
-					last === undefined ? `<infer ${name}>` : `, infer ${name}`,
+				newText: last === undefined ? `<${name}>` : `, ${name}`,
 			},
 		],
 	}

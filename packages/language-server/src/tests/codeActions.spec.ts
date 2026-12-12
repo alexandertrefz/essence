@@ -1476,7 +1476,7 @@ describe("Code Actions", () => {
 				"\t\tBlank,",
 				"\t}",
 				"",
-				"\tnamespace Boxes<infer ItemType> for Box<ItemType> {",
+				"\tnamespace Boxes<ItemType> for Box<ItemType> {",
 				"\t\toverload holds {",
 				"\t\t\t(_ other: Box<ItemType>) -> Boolean {",
 				"\t\t\t\t<- true",
@@ -1513,7 +1513,7 @@ describe("Code Actions", () => {
 				"\t\tBlank,",
 				"\t}",
 				"",
-				"\tnamespace Twins<infer ItemType> for Twin<ItemType> {",
+				"\tnamespace Twins<ItemType> for Twin<ItemType> {",
 				"\t\toverload holds {",
 				"\t\t\t(_ other: Twin<ItemType>) -> Boolean {",
 				"\t\t\t\t<- true",
@@ -3486,92 +3486,6 @@ describe("Code Actions", () => {
 		})
 	})
 
-	describe("infer-on-applied-parameter", () => {
-		it("should take the marker off and leave the Parameter", () => {
-			let lines = [
-				"implementation {",
-				"\tchoice Holder<infer Item> { Bare }",
-				"}",
-			]
-
-			let [fix] = quickFixes(lines)
-			let result = applied(lines, fix)
-
-			expect(fix.title).toBe("Remove 'infer'")
-			expect(fix.isPreferred).toBe(true)
-			expect(result[1]).toBe("\tchoice Holder<Item> { Bare }")
-
-			expect(codesOf(result)).toEqual([])
-		})
-
-		// The Diagnostic spans the whole Type Parameter and its bound, and only
-		// the Keyword in front of it is the mistake.
-		it("should keep a bound the Parameter carries", () => {
-			let lines = [
-				"implementation {",
-				"\ttype Pair<infer Item is Comparable> = { left: Item, right: Item }",
-				"}",
-			]
-
-			let [fix] = quickFixes(lines)
-			let result = applied(lines, fix)
-
-			expect(result[1]).toBe(
-				"\ttype Pair<Item is Comparable> = { left: Item, right: Item }",
-			)
-
-			expect(codesOf(result)).toEqual([])
-		})
-	})
-
-	describe("uninferred-namespace-parameter", () => {
-		it("should write the marker in front of the Parameter", () => {
-			let lines = [
-				"implementation {",
-				"\tnamespace Boxes<Item> for { value: Integer } {",
-				"\t\tget () -> Integer { <- @.value }",
-				"\t}",
-				"}",
-			]
-
-			let [fix] = quickFixes(lines)
-			let result = applied(lines, fix)
-
-			expect(fix.title).toBe("Declare it as 'infer Item'")
-			expect(fix.isPreferred).toBe(true)
-			expect(result[1]).toBe(
-				"\tnamespace Boxes<infer Item> for { value: Integer } {",
-			)
-
-			expect(codesOf(result)).toEqual([])
-		})
-	})
-
-	describe("uninferred-type-parameter", () => {
-		it("should write the marker in front of a Function's Parameter", () => {
-			let lines = [
-				"implementation {",
-				"\tfunction plain<Item>(_ item: Item) -> Item {",
-				"\t\t<- item",
-				"\t}",
-				"",
-				"\tTerminal.inspect(plain(5))",
-				"}",
-			]
-
-			let [fix] = quickFixes(lines)
-			let result = applied(lines, fix)
-
-			expect(fix.title).toBe("Declare it as 'infer Item'")
-			expect(fix.isPreferred).toBe(true)
-			expect(result[1]).toBe(
-				"\tfunction plain<infer Item>(_ item: Item) -> Item {",
-			)
-
-			expect(codesOf(result)).toEqual([])
-		})
-	})
-
 	describe("at-in-static-method", () => {
 		it("should drop the Keyword in front of the Method's name", () => {
 			let lines = [
@@ -4359,7 +4273,7 @@ describe("Code Actions", () => {
 		it("should bound the Method the call is written in", () => {
 			let lines = [
 				"implementation {",
-				"\tnamespace Boxes<infer Item> for { items: List<Item> } {",
+				"\tnamespace Boxes<Item> for { items: List<Item> } {",
 				"\t\tordered() -> List<Item> {",
 				"\t\t\t<- @.items::sort()",
 				"\t\t}",
@@ -4384,8 +4298,8 @@ describe("Code Actions", () => {
 		it("should add the bound beside the Method's own Parameters", () => {
 			let lines = [
 				"implementation {",
-				"\tnamespace Boxes<infer Item> for { items: List<Item> } {",
-				"\t\tordered<infer Other>(_ other: Other) -> List<Item> {",
+				"\tnamespace Boxes<Item> for { items: List<Item> } {",
+				"\t\tordered<Other>(_ other: Other) -> List<Item> {",
 				"\t\t\t<- @.items::sort()",
 				"\t\t}",
 				"\t}",
@@ -4397,7 +4311,7 @@ describe("Code Actions", () => {
 			let result = applied(lines, quickFixes(lines)[0])
 
 			expect(result[2]).toBe(
-				"\t\tordered<infer Other, Item is Comparable>(_ other: Other) -> List<Item> {",
+				"\t\tordered<Other, Item is Comparable>(_ other: Other) -> List<Item> {",
 			)
 			expect(codesOf(result)).toEqual([])
 		})
@@ -4405,56 +4319,8 @@ describe("Code Actions", () => {
 		it("should drop a re-declaration that carries no bound", () => {
 			let lines = [
 				"implementation {",
-				"\tnamespace Boxes<infer Item> for List<Item> {",
+				"\tnamespace Boxes<Item> for List<Item> {",
 				"\t\theld<Item>() -> Integer {",
-				"\t\t\t<- 0",
-				"\t\t}",
-				"\t}",
-				"",
-				"\tTerminal.inspect(1)",
-				"}",
-			]
-
-			let [fix] = quickFixes(lines)
-			let result = applied(lines, fix)
-
-			expect(fix.title).toBe(
-				"Drop 'Item' from this Method's Type Parameters",
-			)
-			expect(result[2]).toBe("\t\theld() -> Integer {")
-			expect(codesOf(result)).toEqual([])
-		})
-
-		it("should drop the 'infer' a bound restates", () => {
-			let lines = [
-				"implementation {",
-				"\tnamespace Boxes<infer Item> for List<Item> {",
-				"\t\tordered<infer Item is Comparable>() -> List<Item> {",
-				"\t\t\t<- @::sort()",
-				"\t\t}",
-				"\t}",
-				"",
-				"\tTerminal.inspect(1)",
-				"}",
-			]
-
-			let [fix] = quickFixes(lines)
-			let result = applied(lines, fix)
-
-			expect(fix.title).toBe("Write '<Item is Comparable>'")
-			expect(result[2]).toBe(
-				"\t\tordered<Item is Comparable>() -> List<Item> {",
-			)
-			expect(codesOf(result)).toEqual([])
-		})
-
-		// A restated `infer` with no bound has nothing to keep, so the edit
-		// removes it.
-		it("should drop a restated 'infer' that carries no bound", () => {
-			let lines = [
-				"implementation {",
-				"\tnamespace Boxes<infer Item> for List<Item> {",
-				"\t\theld<infer Item>() -> Integer {",
 				"\t\t\t<- 0",
 				"\t\t}",
 				"\t}",
@@ -4479,7 +4345,7 @@ describe("Code Actions", () => {
 		it("should drop a lone re-declaration written across lines", () => {
 			let lines = [
 				"implementation {",
-				"\tnamespace Boxes<infer Item> for List<Item> {",
+				"\tnamespace Boxes<Item> for List<Item> {",
 				"\t\theld<",
 				"\t\t\tItem,",
 				"\t\t>() -> Integer {",
@@ -4500,10 +4366,10 @@ describe("Code Actions", () => {
 		it("should drop the first of several written across lines", () => {
 			let lines = [
 				"implementation {",
-				"\tnamespace Boxes<infer Item> for List<Item> {",
+				"\tnamespace Boxes<Item> for List<Item> {",
 				"\t\theld<",
 				"\t\t\tItem,",
-				"\t\t\tinfer Other,",
+				"\t\t\tOther,",
 				"\t\t>(_ other: Other) -> Integer {",
 				"\t\t\t<- 0",
 				"\t\t}",
@@ -4517,7 +4383,7 @@ describe("Code Actions", () => {
 
 			expect(result.slice(2, 5)).toEqual([
 				"\t\theld<",
-				"\t\t\tinfer Other,",
+				"\t\t\tOther,",
 				"\t\t>(_ other: Other) -> Integer {",
 			])
 			expect(codesOf(result)).toEqual([])
@@ -4526,11 +4392,11 @@ describe("Code Actions", () => {
 		it("should drop the middle of several written across lines", () => {
 			let lines = [
 				"implementation {",
-				"\tnamespace Boxes<infer Item> for List<Item> {",
+				"\tnamespace Boxes<Item> for List<Item> {",
 				"\t\theld<",
-				"\t\t\tinfer First,",
+				"\t\t\tFirst,",
 				"\t\t\tItem,",
-				"\t\t\tinfer Other,",
+				"\t\t\tOther,",
 				"\t\t>(_ first: First, _ other: Other) -> Integer {",
 				"\t\t\t<- 0",
 				"\t\t}",
@@ -4544,8 +4410,8 @@ describe("Code Actions", () => {
 
 			expect(result.slice(2, 6)).toEqual([
 				"\t\theld<",
-				"\t\t\tinfer First,",
-				"\t\t\tinfer Other,",
+				"\t\t\tFirst,",
+				"\t\t\tOther,",
 				"\t\t>(_ first: First, _ other: Other) -> Integer {",
 			])
 			expect(codesOf(result)).toEqual([])
@@ -4554,9 +4420,9 @@ describe("Code Actions", () => {
 		it("should drop the last of several written across lines", () => {
 			let lines = [
 				"implementation {",
-				"\tnamespace Boxes<infer Item> for List<Item> {",
+				"\tnamespace Boxes<Item> for List<Item> {",
 				"\t\theld<",
-				"\t\t\tinfer Other,",
+				"\t\t\tOther,",
 				"\t\t\tItem,",
 				"\t\t>(_ other: Other) -> Integer {",
 				"\t\t\t<- 0",
@@ -4571,7 +4437,7 @@ describe("Code Actions", () => {
 
 			expect(result.slice(2, 5)).toEqual([
 				"\t\theld<",
-				"\t\t\tinfer Other,",
+				"\t\t\tOther,",
 				"\t\t>(_ other: Other) -> Integer {",
 			])
 			expect(codesOf(result)).toEqual([])
@@ -4580,7 +4446,7 @@ describe("Code Actions", () => {
 		it("should drop a lone re-declaration written with a trailing comma", () => {
 			let lines = [
 				"implementation {",
-				"\tnamespace Boxes<infer Item> for List<Item> {",
+				"\tnamespace Boxes<Item> for List<Item> {",
 				"\t\theld<Item,>() -> Integer {",
 				"\t\t\t<- 0",
 				"\t\t}",
@@ -4601,7 +4467,7 @@ describe("Code Actions", () => {
 		it("should withhold the drop where a Comment sits in the list", () => {
 			let lines = [
 				"implementation {",
-				"\tnamespace Boxes<infer Item> for List<Item> {",
+				"\tnamespace Boxes<Item> for List<Item> {",
 				"\t\theld<",
 				"\t\t\t§ the receiver already says what Item is",
 				"\t\t\tItem,",
@@ -4625,7 +4491,7 @@ describe("Code Actions", () => {
 			"\t\tsize() -> Integer",
 			"\t}",
 			"",
-			"\tfunction total<infer Item is Sized>(_ items: List<Item>) -> Integer {",
+			"\tfunction total<Item is Sized>(_ items: List<Item>) -> Integer {",
 			"\t\t<- 0",
 			"\t}",
 			"",
@@ -4636,7 +4502,7 @@ describe("Code Actions", () => {
 		it("should bound the Type Parameter the call passes", () => {
 			let lines = [
 				...SIZED,
-				"\tfunction wrap<infer Thing>(_ things: List<Thing>) -> Integer {",
+				"\tfunction wrap<Thing>(_ things: List<Thing>) -> Integer {",
 				"\t\t<- total(things)",
 				"\t}",
 				"}",
@@ -4645,10 +4511,10 @@ describe("Code Actions", () => {
 			let [fix] = quickFixes(lines)
 			let result = applied(lines, fix)
 
-			expect(fix.title).toBe("Declare it as '<infer Thing is Sized>'")
+			expect(fix.title).toBe("Declare it as '<Thing is Sized>'")
 			expect(fix.isPreferred).toBe(true)
 			expect(result[9]).toBe(
-				"\tfunction wrap<infer Thing is Sized>(_ things: List<Thing>) -> Integer {",
+				"\tfunction wrap<Thing is Sized>(_ things: List<Thing>) -> Integer {",
 			)
 
 			expect(codesOf(result)).toEqual([])
@@ -4660,7 +4526,7 @@ describe("Code Actions", () => {
 			let lines = [
 				...SIZED,
 				"\tnamespace Extras for Integer {",
-				"\t\tcount<infer Thing>(_ things: List<Thing>) -> Integer {",
+				"\t\tcount<Thing>(_ things: List<Thing>) -> Integer {",
 				"\t\t\t<- total(things)",
 				"\t\t}",
 				"\t}",
@@ -4670,13 +4536,13 @@ describe("Code Actions", () => {
 			let result = applied(lines, quickFixes(lines)[0])
 
 			expect(result[10]).toBe(
-				"\t\tcount<infer Thing is Sized>(_ things: List<Thing>) -> Integer {",
+				"\t\tcount<Thing is Sized>(_ things: List<Thing>) -> Integer {",
 			)
 
 			expect(codesOf(result)).toEqual([])
 		})
 
-		// `<infer T is A is P>` is not a spelling, and the Diagnostic cannot say
+		// `<T is A is P>` is not a spelling, and the Diagnostic cannot say
 		// which bound to keep.
 		it("should offer nothing where the Parameter is bound already", () => {
 			let lines = [
@@ -4689,11 +4555,11 @@ describe("Code Actions", () => {
 				"\t\tname() -> String",
 				"\t}",
 				"",
-				"\tfunction total<infer Item is Sized>(_ items: List<Item>) -> Integer {",
+				"\tfunction total<Item is Sized>(_ items: List<Item>) -> Integer {",
 				"\t\t<- 0",
 				"\t}",
 				"",
-				"\tfunction wrap<infer Thing is Named>(_ things: List<Thing>) -> Integer {",
+				"\tfunction wrap<Thing is Named>(_ things: List<Thing>) -> Integer {",
 				"\t\t<- total(things)",
 				"\t}",
 				"}",
@@ -4807,10 +4673,10 @@ describe("Code Actions", () => {
 			let [fix] = parameterFixes(lines)
 			let result = applied(lines, fix)
 
-			expect(fix.title).toBe("Declare it as '<infer Thing>'")
+			expect(fix.title).toBe("Declare it as '<Thing>'")
 			expect(fix.isPreferred).toBe(true)
 			expect(result[7]).toBe(
-				"\tnamespace Boxes<infer Thing> for Box<Thing> is Sized where Thing is Sized {",
+				"\tnamespace Boxes<Thing> for Box<Thing> is Sized where Thing is Sized {",
 			)
 
 			expect(codesOf(result)).toEqual([])
@@ -4821,7 +4687,7 @@ describe("Code Actions", () => {
 		it("should write it into a Generic list already there", () => {
 			let lines = [
 				...BOXES,
-				"\tnamespace Boxes<infer Item> for { item: Item, thing: Thing } is Sized where Thing is Sized {",
+				"\tnamespace Boxes<Item> for { item: Item, thing: Thing } is Sized where Thing is Sized {",
 				"\t\tsize() -> Integer {",
 				"\t\t\t<- 1",
 				"\t\t}",
@@ -4832,7 +4698,7 @@ describe("Code Actions", () => {
 			let result = applied(lines, parameterFixes(lines)[0])
 
 			expect(result[7]).toBe(
-				"\tnamespace Boxes<infer Item, infer Thing> for { item: Item, thing: Thing } is Sized where Thing is Sized {",
+				"\tnamespace Boxes<Item, Thing> for { item: Item, thing: Thing } is Sized where Thing is Sized {",
 			)
 
 			expect(codesOf(result)).toEqual([])
@@ -4841,7 +4707,7 @@ describe("Code Actions", () => {
 		it("should change a misspelt Type Parameter to the one it is closest to", () => {
 			let lines = [
 				...BOXES,
-				"\tnamespace Boxes<infer Item> for Box<Item> is Sized where Itme is Sized {",
+				"\tnamespace Boxes<Item> for Box<Item> is Sized where Itme is Sized {",
 				"\t\tsize() -> Integer {",
 				"\t\t\t<- 1",
 				"\t\t}",
@@ -4854,7 +4720,7 @@ describe("Code Actions", () => {
 
 			expect(fix?.title).toBe("Change to 'Item'")
 			expect(result[7]).toBe(
-				"\tnamespace Boxes<infer Item> for Box<Item> is Sized where Item is Sized {",
+				"\tnamespace Boxes<Item> for Box<Item> is Sized where Item is Sized {",
 			)
 			expect(codesOf(result)).toEqual([])
 		})
@@ -4864,7 +4730,7 @@ describe("Code Actions", () => {
 		it("should offer no declaration where the target never names it", () => {
 			let lines = [
 				...BOXES,
-				"\tnamespace Boxes<infer Item> for Box<Item> is Sized where Thing is Sized {",
+				"\tnamespace Boxes<Item> for Box<Item> is Sized where Thing is Sized {",
 				"\t\tsize() -> Integer {",
 				"\t\t\t<- 1",
 				"\t\t}",
@@ -8480,11 +8346,8 @@ describe("A Diagnostic the analysis did not produce", () => {
 			"duplicate-modifier",
 			"empty-dictionary-overlap",
 			"empty-list-overlap",
-			"infer-on-applied-parameter",
 			"literal-match-shape",
 			"unexpected-payload",
-			"uninferred-namespace-parameter",
-			"uninferred-type-parameter",
 			"unknown-modifier",
 			"where-on-protocol-extension",
 		]

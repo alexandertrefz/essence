@@ -1160,6 +1160,8 @@ function substituteInferredReturnType(
 	bindings: GenericBindings,
 	omittedParameterIndices: Array<number> = [],
 ): InferredInvocation {
+	bindings = withTypeParameterDefaults(signature, bindings)
+
 	let originalBindings = bindings
 	let unboundGenerics = signature.generics
 		.filter((generic) => !bindings.has(generic.name))
@@ -1179,6 +1181,33 @@ function substituteInferredReturnType(
 		bindings: originalBindings,
 		omittedParameterIndices,
 	}
+}
+
+// A Type Parameter no Argument bound takes its default, as `<Item = Integer>`
+// writes it. An Argument that binds it decides instead.
+function withTypeParameterDefaults(
+	signature: common.BaseFunction,
+	bindings: GenericBindings,
+): GenericBindings {
+	let defaulted = signature.generics.filter(
+		(generic) =>
+			!bindings.has(generic.name) && generic.defaultType !== null,
+	)
+
+	if (defaulted.length === 0) {
+		return bindings
+	}
+
+	let completed = new Map(bindings)
+
+	for (let generic of defaulted) {
+		completed.set(
+			generic.name,
+			applyGenericBindings(generic.defaultType!, completed),
+		)
+	}
+
+	return completed
 }
 
 // The Overload an Invocation settled on. `diagnostics` are what probing it

@@ -9,7 +9,7 @@ implementation {
 		None,
 	}
 
-	namespace Maybe<infer Value> for Maybe<Value> {
+	namespace Maybe<Value> for Maybe<Value> {
 		§ Overloads dispatch by their labels — `to` hands over a ready value,
 		§ `computedBy` a Function that only runs when the value is absent.
 		overload default {
@@ -28,7 +28,7 @@ implementation {
 			}
 		}
 
-		andThen<infer NewType>(
+		andThen<NewType>(
 			_ transformer: (_: Value) -> Maybe<NewType>,
 		) -> Maybe<NewType> {
 			<- match @ -> Maybe<NewType> {
@@ -41,7 +41,7 @@ implementation {
 	§ Crossing from the standard library's `Optional` into this Choice is
 	§ written out, because the two are different Types — which is the whole
 	§ point of both being nominal.
-	function asMaybe<infer Value>(_ optional: Optional<Value>) -> Maybe<Value> {
+	function asMaybe<Value>(_ optional: Optional<Value>) -> Maybe<Value> {
 		<- match optional -> Maybe<Value> {
 			case #Value(item) { <- #Some(item) }
 			case #Empty       { <- #None }

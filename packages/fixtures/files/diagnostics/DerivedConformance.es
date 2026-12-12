@@ -19,7 +19,7 @@ implementation {
 	}
 
 	§ undeclared-conformance — `Colour.cases()` would read this Method, and
-	§ `<infer Mode is Enumerable>` would read the derived listing of all three.
+	§ `<Mode is Enumerable>` would read the derived listing of all three.
 	namespace Offered for Colour {
 		static cases() -> NonEmptyList<Colour> {
 			<- [#Red]

@@ -482,7 +482,7 @@ describe("Semantic Tokens in where clauses", () => {
 			"\tprotocol Sizable {",
 			"\t\tsize() -> Integer",
 			"\t}",
-			"\tnamespace Boxy<infer Item> for { value: Item }",
+			"\tnamespace Boxy<Item> for { value: Item }",
 			"\t\tis Sizable where Item is Sizable",
 			"\t{",
 			"\t\tsize() -> Integer {",

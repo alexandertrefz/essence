@@ -12,7 +12,7 @@ describe("A hole holding a Type Parameter", () => {
 	let source = `implementation {
 		type Box<Item> = { item: Item }
 
-		namespace Boxes<infer Item> for Box<Item> is Printable {
+		namespace Boxes<Item> for Box<Item> is Printable {
 			toString() -> String {
 				<- "a box of {@.item}"
 			}
@@ -44,7 +44,7 @@ describe("A hole holding a Type Parameter", () => {
 			compiles(`implementation {
 				type Box<Item> = { item: Item }
 
-				namespace Boxes<infer Item> for Box<Item> is Printable where Item is Printable {
+				namespace Boxes<Item> for Box<Item> is Printable where Item is Printable {
 					toString() -> String {
 						<- "a box of {@.item}"
 					}
@@ -321,12 +321,12 @@ describe("The codes that knew the fix and said nothing", () => {
 		}`
 
 		expect(firstOf(source, "protocol-as-type").helps).toEqual([
-			"Write a Type Parameter bounded by it — '<infer T is Comparable>' — and name 'T' here.",
+			"Write a Type Parameter bounded by it — '<T is Comparable>' — and name 'T' here.",
 		])
 
 		expect(
 			compiles(`implementation {
-				function largest<infer T is Comparable>(of items: List<T>) -> Integer {
+				function largest<T is Comparable>(of items: List<T>) -> Integer {
 					<- 1
 				}
 

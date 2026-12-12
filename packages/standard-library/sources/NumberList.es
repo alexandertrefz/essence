@@ -1141,7 +1141,7 @@ declarations {
 	§ it can. `average` needs no such split. It divides, so it answers a
 	§ Rational whatever the key reads, and one entry over the widest key serves
 	§ every one of them.
-	namespace KeyedNumberList<infer ItemType> for List<ItemType> {
+	namespace KeyedNumberList<ItemType> for List<ItemType> {
 		§§ Adds together what the key reads off every item.
 		§§
 		§§ The empty List totals zero.
@@ -1705,9 +1705,7 @@ declarations {
 	§
 	§ `NonEmptyList::map` carries the proof, and the mean of a proven List of
 	§ Numbers is bare, so the body needs no fallback.
-	namespace NonEmptyKeyedNumberList<infer ItemType>
-		for NonEmptyList<ItemType>
-	{
+	namespace NonEmptyKeyedNumberList<ItemType> for NonEmptyList<ItemType> {
 		§§ The mean of what the key reads off every item: their total divided by their count.
 		§§
 		§§ The List has an item, so the answer is the mean itself rather than an Optional.

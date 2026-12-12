@@ -102,7 +102,7 @@ describe("A per-Method bound on a Namespace's Type Parameter", () => {
 	it("bounds the Parameter for that Method and no other", async () => {
 		expect(
 			await run(`implementation {
-	namespace Pairing<infer Item> for { left: Item, right: Item } {
+	namespace Pairing<Item> for { left: Item, right: Item } {
 		differing<Item is Equatable>() -> Boolean {
 			<- @.left::isNot(@.right)
 		}
@@ -123,7 +123,7 @@ describe("A per-Method bound on a Namespace's Type Parameter", () => {
 	it("refuses the call whose receiver does not conform", () => {
 		expect(
 			diagnosticsOf(`implementation {
-	namespace Pairing<infer Item> for { left: Item, right: Item } {
+	namespace Pairing<Item> for { left: Item, right: Item } {
 		differing<Item is Equatable>() -> Boolean {
 			<- @.left::isNot(@.right)
 		}
@@ -141,17 +141,17 @@ describe("A per-Method bound on a Namespace's Type Parameter", () => {
 	it("answers through a generic caller spelling its Parameter alike", async () => {
 		expect(
 			await run(`implementation {
-	function distinct<infer Item is Equatable>(_ items: List<Item>) -> Integer {
+	function distinct<Item is Equatable>(_ items: List<Item>) -> Integer {
 		<- items::removeDuplicates()::length()
 	}
 
-	namespace Pairing<infer Item> for { left: Item, right: Item } {
+	namespace Pairing<Item> for { left: Item, right: Item } {
 		differing<Item is Equatable>() -> Integer {
 			<- distinct([@.left, @.right])
 		}
 	}
 
-	function viaNamespaceMethod<infer Item is Equatable>(
+	function viaNamespaceMethod<Item is Equatable>(
 		_ pair: { left: List<Item>, right: List<Item> },
 	) -> Integer {
 		<- pair::differing()
@@ -166,7 +166,7 @@ describe("A per-Method bound on a Namespace's Type Parameter", () => {
 		expect(
 			await run(`implementation {
 ${words}
-	namespace Boxes<infer Item> for { items: List<Item> } {
+	namespace Boxes<Item> for { items: List<Item> } {
 		ordered<Item is Comparable>() -> List<Item> {
 			<- @.items::sort()
 		}
@@ -201,7 +201,7 @@ ${words}
 	it("emits the witness as a hidden Argument at the call", () => {
 		let javaScript = compile(`implementation {
 ${words}
-	namespace Boxes<infer Item> for { items: List<Item> } {
+	namespace Boxes<Item> for { items: List<Item> } {
 		ordered<Item is Comparable>() -> List<Item> {
 			<- @.items::sort()
 		}
@@ -222,7 +222,7 @@ ${words}
 		expect(
 			await run(`implementation {
 ${words}
-	namespace Shelves<infer Item> for List<Item> {
+	namespace Shelves<Item> for List<Item> {
 		overload arranged {
 			<Item is Comparable>() -> List<Item> {
 				<- @::sort()
@@ -249,7 +249,7 @@ ${words}
 	it("reports a static Method whose bound nothing can bind", () => {
 		expect(
 			diagnosticsOf(`implementation {
-	namespace Boxes<infer Item> for List<Item> {
+	namespace Boxes<Item> for List<Item> {
 		static empty<Item is Comparable>() -> Integer {
 			<- 0
 		}
@@ -266,7 +266,7 @@ ${words}
 		expect(
 			await run(`implementation {
 ${words}
-	namespace Boxes<infer Item> for { items: List<Item> } {
+	namespace Boxes<Item> for { items: List<Item> } {
 		ordered<Item is Comparable>() -> List<Item> {
 			<- @.items::sort()
 		}
@@ -286,7 +286,7 @@ ${words}
 	it("refuses a call on '@' the caller's own bound does not cover", () => {
 		expect(
 			diagnosticsOf(`implementation {
-	namespace Boxes<infer Item> for { items: List<Item> } {
+	namespace Boxes<Item> for { items: List<Item> } {
 		ordered<Item is Comparable>() -> List<Item> {
 			<- @.items::sort()
 		}
@@ -304,7 +304,7 @@ ${words}
 	it("refuses re-declaring the Parameter with no bound", () => {
 		expect(
 			diagnosticsOf(`implementation {
-	namespace Boxes<infer Item> for List<Item> {
+	namespace Boxes<Item> for List<Item> {
 		held<Item>() -> Integer {
 			<- 0
 		}
@@ -315,26 +315,12 @@ ${words}
 		).toEqual(["shadowed-type-parameter"])
 	})
 
-	it("refuses a bound that restates 'infer'", () => {
-		expect(
-			diagnosticsOf(`implementation {
-	namespace Boxes<infer Item> for List<Item> {
-		ordered<infer Item is Comparable>() -> List<Item> {
-			<- @::sort()
-		}
-	}
-
-	Terminal.inspect(1)
-}`),
-		).toEqual(["restated-inferred-parameter"])
-	})
-
 	// Refused where it is written and not carried, so the call does not report
 	// it again.
 	it("refuses a bound that names no Protocol at the Method", () => {
 		expect(
 			diagnosticsOf(`implementation {
-	namespace Boxes<infer Item> for List<Item> {
+	namespace Boxes<Item> for List<Item> {
 		firstSize<Item is Sizd>() -> Integer {
 			<- 1
 		}
@@ -350,7 +336,7 @@ ${words}
 	it("refuses a per-Method bound on a Method that fulfils a requirement", () => {
 		expect(
 			diagnosticsOf(`implementation {
-	namespace Boxes<infer Item> for { items: List<Item> } is Printable {
+	namespace Boxes<Item> for { items: List<Item> } is Printable {
 		toString<Item is Printable>() -> String {
 			<- "{@.items}"
 		}
@@ -371,7 +357,7 @@ ${words}
 		show() -> String
 	}
 
-	namespace Boxes<infer Item> for { items: List<Item> }
+	namespace Boxes<Item> for { items: List<Item> }
 		is Shown where Item is Printable
 	{
 		show<Item is Comparable>() -> String {
@@ -393,7 +379,7 @@ describe("A Namespace for a bounded generic Choice", () => {
 		Box { items: List<Item> },
 	}
 
-	namespace Boxes<infer Item> for SortedBox<Item> {
+	namespace Boxes<Item> for SortedBox<Item> {
 		sorted() -> List<Item> {
 			<- match @ -> List<Item> {
 				case #Box(items) { <- items::sort() }
@@ -432,7 +418,7 @@ ${sortedBox}
 		Both { a: A, b: B },
 	}
 
-	namespace Pairs<infer X, infer Y> for Pair<Y, X> {
+	namespace Pairs<X, Y> for Pair<Y, X> {
 		orderedFirst() -> List<Y> {
 			<- match @ -> List<Y> {
 				case #Both({ a, b }) { <- [a]::sort() }
@@ -457,7 +443,7 @@ ${crossed}
 		Both { a: A, b: B },
 	}
 
-	namespace Pairs<infer X, infer Y> for Pair<Y, X> {
+	namespace Pairs<X, Y> for Pair<Y, X> {
 		orderedSecond() -> List<X> {
 			<- match @ -> List<X> {
 				case #Both({ a, b }) { <- [b]::sort() }

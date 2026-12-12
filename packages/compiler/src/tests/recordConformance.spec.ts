@@ -362,11 +362,11 @@ describe("A Record asks its declared members", () => {
 			await run(`implementation {
 				${tag}
 
-				function same<infer Item is Equatable>(_ a: Item, _ b: Item) -> Boolean {
+				function same<Item is Equatable>(_ a: Item, _ b: Item) -> Boolean {
 					<- a::is(b)
 				}
 
-				function sameAgain<infer Item is Equatable>(
+				function sameAgain<Item is Equatable>(
 					_ a: Item,
 					_ b: Item,
 				) -> Boolean {
@@ -662,7 +662,7 @@ describe("A Record asks its declared members how to print", () => {
 		let source = `implementation {
 			choice Colour { Red, Green }
 
-			function countOf<infer T is Enumerable>(_ example: T) -> Integer {
+			function countOf<T is Enumerable>(_ example: T) -> Integer {
 				<- T.cases()::length()
 			}
 
@@ -991,7 +991,7 @@ describe("A Case payload asks its members", () => {
 				${tag}
 				${box}
 
-				function same<infer Item is Equatable>(_ a: Item, _ b: Item) -> Boolean {
+				function same<Item is Equatable>(_ a: Item, _ b: Item) -> Boolean {
 					<- a::is(b)
 				}
 
@@ -1173,11 +1173,11 @@ describe("A routed key and the comparison agree", () => {
 			await run(`implementation {
 				${tag}
 
-				function held<infer Key is Equatable>(_ key: Key, _ other: Key) -> Boolean {
+				function held<Key is Equatable>(_ key: Key, _ other: Key) -> Boolean {
 					<- [key = 1]::hasKey(other)
 				}
 
-				function heldAgain<infer Key is Equatable>(
+				function heldAgain<Key is Equatable>(
 					_ key: Key,
 					_ other: Key,
 				) -> Boolean {
@@ -1198,11 +1198,11 @@ describe("A routed key and the comparison agree", () => {
 			await run(`implementation {
 				${tag}
 
-				function inner<infer Item is Equatable>(_ a: Item, _ b: Item) -> Boolean {
+				function inner<Item is Equatable>(_ a: Item, _ b: Item) -> Boolean {
 					<- [a = 1]::hasKey(b)
 				}
 
-				function outer<infer Item is Equatable>(_ a: Item, _ b: Item) -> Boolean {
+				function outer<Item is Equatable>(_ a: Item, _ b: Item) -> Boolean {
 					<- inner(a, b)
 				}
 
@@ -1255,7 +1255,7 @@ describe("Two Record Types routing the same member Type", () => {
 			await run(`implementation {
 				${tag}
 
-				function same<infer T is Equatable>(_ x: T, _ y: T) -> Boolean {
+				function same<T is Equatable>(_ x: T, _ y: T) -> Boolean {
 					<- x::is(y)
 				}
 
@@ -1301,7 +1301,7 @@ describe("Two Record Types routing the same member Type", () => {
 					}
 				}
 
-				function same<infer T is Equatable>(_ x: T, _ y: T) -> Boolean {
+				function same<T is Equatable>(_ x: T, _ y: T) -> Boolean {
 					<- x::is(y)
 				}
 
@@ -1327,7 +1327,7 @@ describe("Two Record Types routing the same member Type", () => {
 		let emitted = generate(`implementation {
 			${tag}
 
-			function same<infer T is Equatable>(_ x: T, _ y: T) -> Boolean {
+			function same<T is Equatable>(_ x: T, _ y: T) -> Boolean {
 				<- x::is(y)
 			}
 
@@ -1424,7 +1424,7 @@ describe("A Record member whose Choice holds a refinement", () => {
 
 				${refined}
 
-				function same<infer Item is Equatable>(
+				function same<Item is Equatable>(
 					_ left: Item,
 					as right: Item,
 				) -> Boolean {

@@ -479,7 +479,7 @@ describe("Hover", () => {
 		let source = [
 			"implementation {",
 			"\tchoice Colour { Red, Green, }",
-			"\tfunction count<infer Mode is Enumerable>(_ example: Mode) -> Integer {",
+			"\tfunction count<Mode is Enumerable>(_ example: Mode) -> Integer {",
 			"\t\t<- Mode.cases()::length()",
 			"\t}",
 			"\tconstant red: Colour = #Red",
@@ -570,7 +570,7 @@ describe("Hover", () => {
 	it("should describe a Generic under the name the source wrote", () => {
 		let source = [
 			"implementation {",
-			"\tfunction apply <infer T>(_ f: (_: T) -> T, times n: Integer) -> {} {",
+			"\tfunction apply <T>(_ f: (_: T) -> T, times n: Integer) -> {} {",
 			"\t\t<- {}",
 			"\t}",
 			"\tconstant r = apply((x) { <- x }, times 5)",
@@ -666,7 +666,7 @@ describe("Hover of Type annotations", () => {
 	it("should describe a Namespace's target Type and its Methods' annotations", () => {
 		let source = [
 			"implementation {",
-			"\tnamespace Boxes<infer Item> for List<Item> {",
+			"\tnamespace Boxes<Item> for List<Item> {",
 			"\t\tfirst(fallback: Item) -> Item {",
 			"\t\t\t<- fallback",
 			"\t\t}",
@@ -674,8 +674,8 @@ describe("Hover of Type annotations", () => {
 			"}",
 		].join("\n")
 
-		expect(hover(source, { line: 2, column: 35 })).toBe("List<Item>")
-		expect(hover(source, { line: 2, column: 40 })).toBe("Item")
+		expect(hover(source, { line: 2, column: 29 })).toBe("List<Item>")
+		expect(hover(source, { line: 2, column: 34 })).toBe("Item")
 		expect(hover(source, { line: 3, column: 20 })).toBe("Item")
 		expect(hover(source, { line: 3, column: 29 })).toBe("Item")
 	})
@@ -683,7 +683,7 @@ describe("Hover of Type annotations", () => {
 	it("should describe a Record annotation and the Types within it", () => {
 		let source = [
 			"implementation {",
-			"\tnamespace Box<infer Item> for { value: Item }",
+			"\tnamespace Box<Item> for { value: Item }",
 			"\t\tis Comparable where Item is Comparable",
 			"\t{",
 			"\t\tcompare(to other: { value: Item }) -> Ordering {",
@@ -749,15 +749,13 @@ describe("Hover of declaration parts", () => {
 	it("should describe a Type Parameter as it was declared", () => {
 		let source = [
 			"implementation {",
-			"\tfunction firstOr <infer Item is Printable>(_ items: List<Item>) -> String {",
+			"\tfunction firstOr <Item is Printable>(_ items: List<Item>) -> String {",
 			'\t\t<- "x"',
 			"\t}",
 			"}",
 		].join("\n")
 
-		expect(hover(source, { line: 2, column: 25 })).toBe(
-			"infer Item is Printable",
-		)
+		expect(hover(source, { line: 2, column: 25 })).toBe("Item is Printable")
 	})
 
 	// `_: Integer` has neither label nor name, so the Parameter answers.
@@ -776,14 +774,14 @@ describe("Hover of declaration parts", () => {
 	it("should describe a Parameter the cursor sits on but not inside", () => {
 		let source = [
 			"implementation {",
-			"\tfunction firstOr <infer Item is Printable>(_ items: List<Item>) -> String {",
+			"\tfunction firstOr <Item is Printable>(_ items: List<Item>) -> String {",
 			'\t\t<- "x"',
 			"\t}",
 			"}",
 		].join("\n")
 
 		// The bare `_` binds no name, so the Parameter itself answers.
-		expect(hover(source, { line: 2, column: 45 })).toBe("List<Item>")
+		expect(hover(source, { line: 2, column: 39 })).toBe("List<Item>")
 	})
 
 	// The requirement and the inequalities `Comparable` provides over it,
@@ -800,7 +798,7 @@ describe("Hover of declaration parts", () => {
 	it("should describe a conformance clause as the Protocol it names", () => {
 		let source = [
 			"implementation {",
-			"\tnamespace Box<infer Item> for { value: Item }",
+			"\tnamespace Box<Item> for { value: Item }",
 			"\t\tis Comparable where Item is Comparable",
 			"\t{",
 			"\t\tcompare(to other: { value: Item }) -> Ordering {",
@@ -828,7 +826,7 @@ describe("Hover of declaration parts", () => {
 	it("should describe both halves of a where condition", () => {
 		let source = [
 			"implementation {",
-			"\tnamespace Box<infer Item> for { value: Item }",
+			"\tnamespace Box<Item> for { value: Item }",
 			"\t\tis Comparable where Item is Comparable",
 			"\t{",
 			"\t\tcompare(to other: { value: Item }) -> Ordering {",
@@ -838,7 +836,7 @@ describe("Hover of declaration parts", () => {
 			"}",
 		].join("\n")
 
-		expect(hover(source, { line: 3, column: 24 })).toBe("infer Item")
+		expect(hover(source, { line: 3, column: 24 })).toBe("Item")
 		expect(hover(source, { line: 3, column: 33 })).toBe(COMPARABLE_HOVER)
 	})
 })
@@ -1277,7 +1275,7 @@ describe("Hover of conformance clauses", () => {
 	it("should describe a Namespace with its conformance clauses", () => {
 		let source = [
 			"implementation {",
-			"\tnamespace Box<infer Item> for { value: Item }",
+			"\tnamespace Box<Item> for { value: Item }",
 			"\t\tis Comparable where Item is Comparable",
 			"\t{",
 			"\t\tcompare(to other: { value: Item }) -> Ordering {",
@@ -1288,7 +1286,7 @@ describe("Hover of conformance clauses", () => {
 		].join("\n")
 
 		expect(hover(source, { line: 2, column: 13 })).toBe(
-			"namespace Box<infer Item> for { value: Item } is Comparable where Item is Comparable",
+			"namespace Box<Item> for { value: Item } is Comparable where Item is Comparable",
 		)
 	})
 
@@ -1306,7 +1304,7 @@ describe("Hover of conformance clauses", () => {
 			"\t\t\tbulk() -> Integer",
 			"\t\t}",
 			"",
-			"\t\tnamespace Crates<infer Item> for List<Item>",
+			"\t\tnamespace Crates<Item> for List<Item>",
 			"\t\t\tis Sized where Item is Sized",
 			"\t\t{",
 			"\t\t\tbulk() -> Integer {",
@@ -1621,7 +1619,7 @@ describe("Hover of a Protocol-provided Method", () => {
 			"\t\t}",
 			"\t}",
 			"",
-			"\tfunction say<infer Item is Shape>(_ item: Item) -> String {",
+			"\tfunction say<Item is Shape>(_ item: Item) -> String {",
 			"\t\t<- item::describe()",
 			"\t}",
 			"}",

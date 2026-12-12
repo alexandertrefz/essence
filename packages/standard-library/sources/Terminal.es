@@ -42,7 +42,7 @@ declarations {
 		§§
 		§§ @param _ — the value to print, rendered by its `Printable` conformance.
 		§§ @param to — the Stream the line lands on; `#Output` when it is left out.
-		static print<infer Value is Printable>(
+		static print<Value is Printable>(
 			_ value: Value,
 			to stream: Stream = #Output,
 		) -> {} {
@@ -69,7 +69,7 @@ declarations {
 		§§
 		§§ @param _ — the value to inspect
 		§§ @returns — the value it was given, unchanged.
-		static inspect<infer Value>(_ value: Value) -> Value
+		static inspect<Value>(_ value: Value) -> Value
 
 		§ The rendering `inspect` writes, handed back instead of written. A
 		§ message can then carry a value's structure. It is native for the
@@ -90,7 +90,7 @@ declarations {
 		§§
 		§§ @param _ — the value to describe
 		§§ @returns — the structural rendering.
-		static describe<infer Value>(_ value: Value) -> String
+		static describe<Value>(_ value: Value) -> String
 
 		§ An Optional, because the end of the input is not a failure. It is not
 		§ an empty line either. A `String` answer would spell the end of the

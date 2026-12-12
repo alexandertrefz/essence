@@ -142,7 +142,7 @@ describe("Type matching", () => {
 					type Pair = Integer | Colr
 					type Boxed = { n: Integer }
 
-					function id<infer T>(_ v: T) -> T {
+					function id<T>(_ v: T) -> T {
 						<- v
 					}
 
@@ -296,7 +296,7 @@ describe("Type matching", () => {
 		it("should try each Union member from a clean set of bindings", () => {
 			expect(
 				errorsFor(`implementation {
-					function pick <infer T>(_ value: { left: T, right: String } | { left: String, right: T }) -> {} {
+					function pick <T>(_ value: { left: T, right: String } | { left: String, right: T }) -> {} {
 						<- {}
 					}
 
@@ -308,7 +308,7 @@ describe("Type matching", () => {
 		it("should accept the same call with the members written the other way round", () => {
 			expect(
 				errorsFor(`implementation {
-					function pick <infer T>(_ value: { left: String, right: T } | { left: T, right: String }) -> {} {
+					function pick <T>(_ value: { left: String, right: T } | { left: T, right: String }) -> {} {
 						<- {}
 					}
 
@@ -319,7 +319,7 @@ describe("Type matching", () => {
 
 		it("should still reject an Argument no member accepts", () => {
 			let errors = errorsFor(`implementation {
-				function pick <infer T>(_ value: { left: T, right: String } | { left: String, right: T }) -> {} {
+				function pick <T>(_ value: { left: T, right: String } | { left: String, right: T }) -> {} {
 					<- {}
 				}
 
@@ -338,7 +338,7 @@ describe("Type matching", () => {
 		it("should infer a Generic from the Argument that follows a callback", () => {
 			expect(
 				errorsFor(`implementation {
-					function apply <infer T>(transform fn: (_: T) -> T, to value: T) -> T {
+					function apply <T>(transform fn: (_: T) -> T, to value: T) -> T {
 						<- fn(value)
 					}
 
@@ -353,7 +353,7 @@ describe("Type matching", () => {
 		it("should hand the callback the Type the other Argument bound", () => {
 			expect(
 				errorsFor(`implementation {
-					function apply <infer T>(transform fn: (_: T) -> T, to value: T) -> T {
+					function apply <T>(transform fn: (_: T) -> T, to value: T) -> T {
 						<- fn(value)
 					}
 
@@ -371,7 +371,7 @@ describe("Type matching", () => {
 					<- f(f(n))
 				}
 
-				function apply <infer T>(_ fn: (_: T) -> T, _ value: T) -> T {
+				function apply <T>(_ fn: (_: T) -> T, _ value: T) -> T {
 					<- fn(value)
 				}
 
@@ -557,7 +557,7 @@ describe("Type matching", () => {
 		// is a return-Type mismatch inside the literal, at the answer.
 		it("should still reject a callback that disagrees with the binding", () => {
 			let errors = errorsFor(`implementation {
-				function apply <infer T>(transform fn: (_: T) -> T, to value: T) -> T {
+				function apply <T>(transform fn: (_: T) -> T, to value: T) -> T {
 					<- fn(value)
 				}
 
@@ -873,7 +873,7 @@ describe("Type matching", () => {
 		// and the call's missing witness is no compiler bug.
 		it("should refuse a Function value passed to a bounded Parameter once", () => {
 			let errors = errorsFor(`implementation {
-				function shown<infer Item is Printable>(_ item: Item) -> String {
+				function shown<Item is Printable>(_ item: Item) -> String {
 					<- item::toString()
 				}
 
@@ -892,7 +892,7 @@ describe("Type matching", () => {
 		// same holds inside a List or a Record.
 		it("should refuse a Function value once in every value position", () => {
 			let errors = errorsFor(`implementation {
-				function shown<infer Item is Printable>(_ item: Item) -> String {
+				function shown<Item is Printable>(_ item: Item) -> String {
 					<- item::toString()
 				}
 
@@ -965,7 +965,7 @@ describe("Type matching", () => {
 		// report, and a call of a `define` holding one adds none.
 		it("should refuse a Function value once beside the checks on its position", () => {
 			let diagnostics = diagnosticsFor(`implementation {
-				function shown<infer Item is Printable>(_ item: Item) -> String {
+				function shown<Item is Printable>(_ item: Item) -> String {
 					<- item::toString()
 				}
 
@@ -1047,11 +1047,11 @@ describe("Type matching", () => {
 		// more. A Function's own name is written where it is read.
 		it("should refuse a Function value where it is written, not where it is read", () => {
 			let errors = errorsFor(`implementation {
-				function shown<infer Item is Printable>(_ item: Item) -> String {
+				function shown<Item is Printable>(_ item: Item) -> String {
 					<- item::toString()
 				}
 
-				constant bounded = <infer Item is Printable>(_ item: Item) -> String {
+				constant bounded = <Item is Printable>(_ item: Item) -> String {
 					<- item::toString()
 				}
 				constant added = Integer.add
@@ -1108,7 +1108,7 @@ describe("Type matching", () => {
 					<- shown(1, 2)
 				}
 
-				function shown<infer Item is Printable>(_ item: Item) -> String {
+				function shown<Item is Printable>(_ item: Item) -> String {
 					<- item::toString()
 				}
 
@@ -1126,7 +1126,7 @@ describe("Type matching", () => {
 		// it alone. The shape of the value around it is still measured.
 		it("should measure the value around a refused Function", () => {
 			let errors = errorsFor(`implementation {
-				constant bounded = <infer Item is Printable>(_ item: Item) -> String {
+				constant bounded = <Item is Printable>(_ item: Item) -> String {
 					<- item::toString()
 				}
 

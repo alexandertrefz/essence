@@ -69,7 +69,7 @@ let preamble = [
 	"		<- number",
 	"	}",
 	"",
-	"	function shown<infer Item is Printable>(_ item: Item) -> Integer {",
+	"	function shown<Item is Printable>(_ item: Item) -> Integer {",
 	"		<- 0",
 	"	}",
 	"",

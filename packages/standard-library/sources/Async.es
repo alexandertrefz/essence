@@ -26,7 +26,7 @@ declarations {
 		§§
 		§§ @param _ — the computation to run when the Future is started
 		§§ @returns — a Future answering what the computation answers.
-		static deferred<infer Value>(_ compute: () -> Value) -> Future<Value>
+		static deferred<Value>(_ compute: () -> Value) -> Future<Value>
 
 		§§ Answers a Future that waits the given number of milliseconds.
 		§§

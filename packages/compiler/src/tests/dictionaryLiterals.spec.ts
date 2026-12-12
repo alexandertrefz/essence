@@ -1135,7 +1135,7 @@ describe("Dictionary literals", () => {
 		it("forwards a bound the enclosing signature carries", () => {
 			let js = generate(
 				block(
-					"\tfunction sized <infer Key is Equatable> (_ key: Key) -> Integer {",
+					"\tfunction sized <Key is Equatable> (_ key: Key) -> Integer {",
 					"\t\t<- [key = 1]::length()",
 					"\t}",
 					'\tTerminal.inspect(sized("alex"))',

@@ -52,17 +52,17 @@ const jobs: Array<{ name: string; job: Job }> = [
 		job: {
 			kind: "source",
 			source: `implementation {
-	function distinct<infer Item is Equatable>(_ items: List<Item>) -> Integer {
+	function distinct<Item is Equatable>(_ items: List<Item>) -> Integer {
 		<- items::removeDuplicates()::length()
 	}
 
-	namespace Pairing<infer Item> for { left: Item, right: Item } {
+	namespace Pairing<Item> for { left: Item, right: Item } {
 		differing<Item is Equatable>() -> Integer {
 			<- distinct([@.left, @.right])
 		}
 	}
 
-	function viaNamespaceMethod<infer Item is Equatable>(
+	function viaNamespaceMethod<Item is Equatable>(
 		_ pair: { left: List<Item>, right: List<Item> },
 	) -> Integer {
 		<- pair::differing()
@@ -78,13 +78,13 @@ const jobs: Array<{ name: string; job: Job }> = [
 		job: {
 			kind: "source",
 			source: `implementation {
-	namespace Pairing<infer Item> for { left: Item, right: Item } {
+	namespace Pairing<Item> for { left: Item, right: Item } {
 		differing<Item>() -> Integer {
 			<- 1
 		}
 	}
 
-	function via<infer Item>(_ pair: { left: List<Item>, right: List<Item> }) -> Integer {
+	function via<Item>(_ pair: { left: List<Item>, right: List<Item> }) -> Integer {
 		<- pair::differing()
 	}
 
@@ -98,13 +98,13 @@ const jobs: Array<{ name: string; job: Job }> = [
 		job: {
 			kind: "source",
 			source: `implementation {
-	namespace Pairing<infer Item> for { left: Item, right: Item } {
+	namespace Pairing<Item> for { left: Item, right: Item } {
 		swapped() -> { left: Item, right: Item } {
 			<- { left = @.right, right = @.left }
 		}
 	}
 
-	function via<infer Item>(
+	function via<Item>(
 		_ pair: { left: List<Item>, right: List<Item> },
 	) -> { left: List<Item>, right: List<Item> } {
 		<- pair::swapped()
@@ -120,13 +120,13 @@ const jobs: Array<{ name: string; job: Job }> = [
 		job: {
 			kind: "source",
 			source: `implementation {
-	namespace Nested<infer Item> for { held: List<Item>, spare: List<Item> } {
+	namespace Nested<Item> for { held: List<Item>, spare: List<Item> } {
 		count() -> Integer {
 			<- @.held::length()
 		}
 	}
 
-	function via<infer Item>(
+	function via<Item>(
 		_ boxed: { held: List<List<Item>>, spare: List<List<Item>> },
 	) -> Integer {
 		<- boxed::count()
@@ -146,13 +146,13 @@ const jobs: Array<{ name: string; job: Job }> = [
 		size() -> Integer
 	}
 
-	namespace Holder<infer Item> for { one: Item, two: Item } is Sized where Item is Sized {
+	namespace Holder<Item> for { one: Item, two: Item } is Sized where Item is Sized {
 		size() -> Integer {
 			<- @.one::size()
 		}
 	}
 
-	function via<infer Item is Sized>(_ pair: { one: List<Item>, two: List<Item> }) -> Integer {
+	function via<Item is Sized>(_ pair: { one: List<Item>, two: List<Item> }) -> Integer {
 		<- pair::size()
 	}
 

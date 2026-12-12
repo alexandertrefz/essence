@@ -1105,16 +1105,15 @@ function aliasedRecordShape(type: common.Type): common.Type | null {
 		: null
 }
 
-// A Type Parameter as declared, `infer Item` or `Item is Comparable`, for
+// A Type Parameter as declared, `Item` or `Item is Comparable`, for
 // declarations. Call sites print Generics through `printType`.
 function printGenericDeclaration(generic: common.GenericDeclaration): string {
-	let inferKeyword = generic.infer ? "infer " : ""
 	let constraint =
 		generic.constraint == null
 			? ""
 			: ` is ${spellProtocol(generic.constraint)}`
 
-	return `${inferKeyword}${generic.name}${constraint}`
+	return `${generic.name}${constraint}`
 }
 
 // The typed node spells the field `inferred`, the resolved Type `infer`. An

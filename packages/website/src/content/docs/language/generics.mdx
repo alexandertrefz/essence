@@ -7,11 +7,11 @@ group: Abstraction
 template: article
 ---
 
-A type parameter is a name that stands for a type in a declaration, like `ItemType` in [`List<ItemType>`](/docs/library/list). Each use of the declaration fills it with a type argument. Essence has two rules for where that argument comes from, and the kind of declaration picks the rule. [Functions](/docs/language/functions), methods and [namespaces](/docs/language/namespaces-and-methods) infer it from each call, and mark each type parameter with [`infer`](/docs/reference/syntax-glossary#infer). [Choices](/docs/language/choices-and-match) and [type aliases](/docs/language/unions-and-type-aliases) apply it: each use writes it, and a choice's bare case, written without the choice's name, can also take it from where the use stands. Coming from TypeScript, two things differ: `infer` is required on every type parameter a call binds, and a call never writes its type arguments.
+A type parameter is a name that stands for a type in a declaration, like `ItemType` in [`List<ItemType>`](/docs/library/list). Each use of the declaration fills it with a type argument. Essence has two rules for where that argument comes from, and the kind of declaration picks the rule. [Functions](/docs/language/functions), methods and [namespaces](/docs/language/namespaces-and-methods) infer it from each call. [Choices](/docs/language/choices-and-match) and [type aliases](/docs/language/unions-and-type-aliases) apply it: each use writes it, and a choice's bare case, written without the choice's name, can also take it from where the use stands. Nothing is written to say which rule applies: where a type parameter is declared decides it. Coming from TypeScript, one thing differs: a call never writes its type arguments.
 
 ```essence
 implementation {
-	function paired<infer First, infer Second>(
+	function paired<First, Second>(
 		_ first: First,
 		with second: Second,
 	) -> { first: First, second: Second } {
@@ -28,12 +28,12 @@ implementation {
 
 The two rules side by side:
 
-| Declaration | The type argument comes from | `infer` on the parameter |
-|---|---|---|
-| a function or a method | the arguments of each call | required |
-| a namespace | the receiver of each call, the value before `::` | required |
-| a choice | each use, written out or taken from its position; a bare case's payload can also decide it | refused |
-| a type alias | each use, written out (a default fills one left out) | refused |
+| Declaration | The type argument comes from |
+|---|---|
+| a function or a method | the arguments of each call, or a default where none binds it |
+| a namespace | the receiver of each call, the value before `::` |
+| a choice | each use, written out or taken from its position; a bare case's payload can also decide it |
+| a type alias | each use, written out (a default fills one left out) |
 
 **Compared with JavaScript.**
 
@@ -52,17 +52,17 @@ function emptied<Item>(): Item[] {
 const names: string[] = emptied()
 ```
 
-TypeScript lets a call write its type arguments, as the second call does. It also infers them from the destination, so `emptied()` returns a `string[]` for `names`. Essence does neither: only the arguments bind a function's type parameters. Essence's `infer` is not the `infer` of TypeScript's conditional types. It marks a parameter that each call binds. More on [Coming from JavaScript › Types](/docs/getting-started/coming-from-javascript#types).
+TypeScript lets a call write its type arguments, as the second call does. It also infers them from the destination, so `emptied()` returns a `string[]` for `names`. Essence does neither: only the arguments bind a function's type parameters. More on [Coming from JavaScript › Types](/docs/getting-started/coming-from-javascript#types).
 
 ## Only the arguments bind
 
 ```essence
 implementation {
-	function twice<infer Value>(_ value: Value) -> List<Value> {
+	function twice<Value>(_ value: Value) -> List<Value> {
 		<- [value, value]
 	}
 
-	function lastOr<infer Item>(_ items: List<Item>, fallback: Item) -> Item {
+	function lastOr<Item>(_ items: List<Item>, fallback: Item) -> Item {
 		<- items::lastItem()::value(defaultingTo fallback)
 	}
 
@@ -74,26 +74,7 @@ implementation {
 
 `twice` binds `Value` from its one argument. `lastOr` binds `Item` from both arguments together. In `lastOr([], fallback "none")` the empty list says nothing about its items, and `"none"` binds `Item` to `String`. The calls in its body are [`lastItem`](/docs/library/list#lastItem) and [`value(defaultingTo:)`](/docs/library/optional#value).
 
-`infer` is required. In TypeScript you write `<Value>`; here you write `<infer Value>`. A type parameter written without it, and without a [default](#defaults-for-type-parameters), could never be bound by a call, so it is refused where it is declared. `function identity<Value>(_ value: Value) -> Value` is [`uninferred-type-parameter`](/docs/reference/diagnostics#uninferred-type-parameter), and its calls report nothing further:
-
-<div class="error-output">
-
-```
-[uninferred-type-parameter]
-Error: Type Parameter 'Value' needs 'infer' or a default
-   ╭─┤ identity.es:2:20 │
-   │
- 2 │     function identity<Value>(_ value: Value) -> Value {
-   │                       ──┬──  
-   │                         ╰──── nothing can ever bind this Parameter
-   │ 
-   │ Help: Write 'infer Value'.
-   │ 
-   │ Note: A Function's Type Parameters are worked out from the Arguments at every call, which is what 'infer' says, or taken from a default. A call writes no Type Arguments.
-───╯
-```
-
-</div>
+A type parameter is written as in TypeScript, `<Value>`, and nothing marks it as inferred. One that no parameter mentions has nothing to bind it, so a call takes its [default](#defaults-for-type-parameters) or reports it.
 
 There is no syntax for writing type arguments at a call. `paired<Integer, String>(1, with "one")` is [`foreign-syntax`](/docs/reference/diagnostics#foreign-syntax):
 
@@ -110,14 +91,14 @@ Error: A call writes no Type Arguments
    │ 
    │ Help: Write 'paired(…)' and let the Arguments decide.
    │ 
-   │ Note 1: Every Type Argument is inferred at the call, which is why a Generic Parameter is declared 'infer' — there is no spelling that pins one.
+   │ Note 1: Every Type Argument is inferred at the call — there is no spelling that pins one.
    │ Note 2: Where the Arguments do not decide one, the Type Parameter wants a place among the Parameters — a call reads it off an Argument or not at all.
 ───╯
 ```
 
 </div>
 
-The type of the destination does not reach back into a call either. `function emptied<infer Item>() -> List<Item>` mentions `Item` only in its return type, so no argument can bind it, and the annotation on `names` does not help. The call is [`uninferable-type-parameter`](/docs/reference/diagnostics#uninferable-type-parameter):
+The type of the destination does not reach back into a call either. `function emptied<Item>() -> List<Item>` mentions `Item` only in its return type, so no argument can bind it, and the annotation on `names` does not help. The call is [`uninferable-type-parameter`](/docs/reference/diagnostics#uninferable-type-parameter):
 
 <div class="error-output">
 
@@ -143,12 +124,12 @@ A generic function is a value like any other function, and each call through the
 
 ```essence
 implementation {
-	function identity<infer Value>(_ value: Value) -> Value {
+	function identity<Value>(_ value: Value) -> Value {
 		<- value
 	}
 
 	constant stored = identity
-	constant twice  = <infer Value>(_ value: Value) -> List<Value> {
+	constant twice  = <Value>(_ value: Value) -> List<Value> {
 		<- [value, value]
 	}
 
@@ -169,7 +150,7 @@ Two kinds of function cannot be values at all. A bound requires a type parameter
 
 ```essence
 implementation {
-	function swapped<infer First, infer Second>(
+	function swapped<First, Second>(
 		_ pair: { first: First, second: Second },
 	) -> { first: Second, second: First } {
 		<- { first = pair.second, second = pair.first }
@@ -187,7 +168,7 @@ A hole in a string asks for the same thing. `"value: {value}"` is [`interpolatio
 
 ```essence
 implementation {
-	namespace Stack<infer Item> for List<Item> {
+	namespace Stack<Item> for List<Item> {
 		push(_ item: Item) -> NonEmptyList<Item> {
 			<- @::append(item)
 		}
@@ -212,16 +193,14 @@ implementation {
 }
 ```
 
-A namespace can take a type parameter of its own and use it in its target type, the type after `for`. `Stack<infer Item>` targets `List<Item>`, so every list has its methods, whatever it holds. The receiver binds `Item` at each call: `history` binds it to `String`, and `[4]` binds it to `Integer`. The methods use `Item` like any other type. `push` takes one, and `peek` returns an `Optional<Item>`. The calls inside are [`append`](/docs/library/list#append), [`removeLast`](/docs/library/list#removeLast) and `lastItem`.
-
-`infer` is required here too, and the compiler checks it where the namespace is declared. A namespace's type parameter has only the receiver to bind from, so without `infer` nothing ever could. That is [`uninferred-namespace-parameter`](/docs/reference/diagnostics#uninferred-namespace-parameter), and its Help reads `Declare it as 'infer Item'.`
+A namespace can take a type parameter of its own and use it in its target type, the type after `for`. `Stack<Item>` targets `List<Item>`, so every list has its methods, whatever it holds. The receiver binds `Item` at each call: `history` binds it to `String`, and `[4]` binds it to `Integer`. The methods use `Item` like any other type. `push` takes one, and `peek` returns an `Optional<Item>`. The calls inside are [`append`](/docs/library/list#append), [`removeLast`](/docs/library/list#removeLast) and `lastItem`.
 
 A method can declare type parameters of its own, after its name. The two levels bind from different places:
 
 ```essence
 implementation {
-	namespace Mapper<infer Item> for List<Item> {
-		transformFirst<infer Target>(
+	namespace Mapper<Item> for List<Item> {
+		transformFirst<Target>(
 			_ transform: (_ item: Item) -> Target,
 			fallback fallbackValue: Target,
 		) -> Target {
@@ -250,7 +229,7 @@ A method can also NAME the namespace's type parameter, with a bound, and that bo
 
 ```essence
 implementation {
-	namespace Boxes<infer Item> for { items: List<Item> } {
+	namespace Boxes<Item> for { items: List<Item> } {
 		biggest<Item is Comparable>() -> Optional<Item> {
 			<- @.items::sort()::lastItem()
 		}
@@ -272,14 +251,13 @@ There is one `Item` here, the namespace's, and the receiver decides it at every 
 
 Three rules follow from "it is the same parameter":
 
-- No `infer`. The namespace's declaration already said where `Item` comes from, and a method bounding it says nothing about that. `<infer Item is Comparable>` is [`restated-inferred-parameter`](/docs/reference/diagnostics#restated-inferred-parameter), and so is a bare `<infer Item>`: it re-states the inference and adds nothing, so the fix is to drop it.
 - No bare name. `<Item>` adds no requirement and could only shadow, so it is [`shadowed-type-parameter`](/docs/reference/diagnostics#shadowed-type-parameter).
 - One bound. `<Item is Comparable, Item is Printable>` is [`duplicate-type-parameter`](/docs/reference/diagnostics#duplicate-type-parameter): a type parameter carries one bound, so the second would replace the first rather than stand beside it.
 - A name the namespace does NOT declare is an ordinary method type parameter, as `Target` is above.
 
 An entry of an [`overload`](/docs/reference/syntax-glossary#overload) can carry such a bound while its siblings do not, so the entry exists only for some type arguments. The library's [`sort`](/docs/library/list#sort) is declared this way. Protocols covers bounds and that error.
 
-A namespace whose target is a bounded generic [choice](/docs/language/choices-and-match) needs no bound written at all. `choice SortedBox<Item is Comparable>` can not be built out of anything else, so every value a `namespace Boxes<infer Item> for SortedBox<Item>` can ever be reached by already proves it — and every method of it may sort.
+A namespace whose target is a bounded generic [choice](/docs/language/choices-and-match) needs no bound written at all. `choice SortedBox<Item is Comparable>` can not be built out of anything else, so every value a `namespace Boxes<Item> for SortedBox<Item>` can ever be reached by already proves it — and every method of it may sort.
 
 ## A choice applies its type arguments
 
@@ -344,8 +322,6 @@ The Help names both ways out, with `…` where a type argument goes. Write the t
 
 The payload decides only in the bare spelling. `Box#Full("a letter")` on a constant with no annotation is `undecided-type-arguments` as well. The block's second Note holds for that spelling with the choice's name: the payload is checked against the type arguments, and it decides nothing. A payload also decides only the type parameters its members mention. In a `choice Either<First, Second>`, a bare `#Left(1)` decides `First`, and the error says that nothing decides `Second`.
 
-Writing `infer` on a choice's parameter is [`infer-on-applied-parameter`](/docs/reference/diagnostics#infer-on-applied-parameter), "A Choice's Type Parameters can not be inferred". Its note says why: they are "applied at every use, never inferred from one".
-
 No choice can name itself, generic or not; Choices and match shows the plain case. TypeScript's `type Tree<Item> = { value: Item } | { left: Tree<Item>, right: Tree<Item> }` has no twin here. A generic choice that tries, as `choice Tree<Item> { Leaf { value: Item }, Branch { left: Tree<Item>, right: Tree<Item> } }` does, is [`recursive-generic-choice`](/docs/reference/diagnostics#recursive-generic-choice):
 
 <div class="error-output">
@@ -377,7 +353,7 @@ implementation {
 		})
 	}
 
-	function firsts<infer First, infer Second>(
+	function firsts<First, Second>(
 		_ pairs: List<Pair<First, Second>>,
 	) -> List<First> {
 		<- pairs::map((pair) { <- pair.first })
@@ -392,7 +368,7 @@ A [`type`](/docs/reference/syntax-glossary#type) alias takes type parameters the
 
 The number of type arguments must match, unless a parameter has a default. A bare `Pair` gives none, `Pair<String>` gives one too few, and `Pair<String, Integer, Boolean>` one too many. All three are [`wrong-type-argument-count`](/docs/reference/diagnostics#wrong-type-argument-count). For `Pair<String>` the label reads `1 Type Argument given`, with the note `'Pair' takes 2 Type Parameters.`
 
-Type arguments on a type that takes none, such as `Integer<String>`, are [`type-not-generic`](/docs/reference/diagnostics#type-not-generic), "This Type takes no Type Arguments". `infer` on an alias's parameter is `infer-on-applied-parameter` again. Its note reads "A Type Alias's Type Parameters are applied at every use, never inferred from one."
+Type arguments on a type that takes none, such as `Integer<String>`, are [`type-not-generic`](/docs/reference/diagnostics#type-not-generic), "This Type takes no Type Arguments".
 
 A [checked refinement](/docs/language/checked-refinements) is an alias with a `where` clause, and it takes type parameters too:
 
@@ -400,11 +376,11 @@ A [checked refinement](/docs/language/checked-refinements) is an alias with a `w
 implementation {
 	type NonEmpty<Item> = List<Item> where @::hasItems()
 
-	function firstOf<infer Item>(_ items: NonEmpty<Item>) -> Item {
+	function firstOf<Item>(_ items: NonEmpty<Item>) -> Item {
 		<- items::firstItem()
 	}
 
-	function listed<infer Item>(_ item: Item) -> NonEmptyList<Item> {
+	function listed<Item>(_ item: Item) -> NonEmptyList<Item> {
 		<- [item]
 	}
 
@@ -433,7 +409,7 @@ The standard library's generic types follow the same rules. Each is applied wher
 | [`Step<State, Answer>`](/docs/library/loop#Step) | what a loop carries, and what it returns | a choice: `#Continue` or `#Done` |
 | `NonEmptyList<ItemType>` | the items | a refinement: `List<ItemType> where @::hasItems()` |
 
-`Step` is the choice a [`loop`](/docs/library/loop) body labelled `step` returns, as [Iteration](/docs/language/iteration) showed. A wrong count is `wrong-type-argument-count` here too: `Step<Integer>` has the note `'Step' takes 2 Type Parameters.` The library's namespaces infer, the same as `Stack`. Its `List` namespace begins `namespace List<infer ItemType> for List<ItemType>`.
+`Step` is the choice a [`loop`](/docs/library/loop) body labelled `step` returns, as [Iteration](/docs/language/iteration) showed. A wrong count is `wrong-type-argument-count` here too: `Step<Integer>` has the note `'Step' takes 2 Type Parameters.` The library's namespaces infer, the same as `Stack`. Its `List` namespace begins `namespace List<ItemType> for List<ItemType>`.
 
 ## Defaults for type parameters
 
@@ -485,13 +461,13 @@ Error: This payload does not fit Case '#Full'
 
 </div>
 
-On a function, the same spelling is accepted and does nothing. `function emptied<infer Item = Integer>() -> List<Item>` still has no argument to bind `Item` from, and a call to it is `uninferable-type-parameter`. When an argument binds the parameter, the argument decides and the default is ignored. TypeScript uses a function's default when nothing infers the parameter. Essence does not.
+On a function, a default stands in where no argument binds the parameter. `function emptied<Item = Integer>() -> List<Item>` has no argument to bind `Item` from, so `emptied()` returns a `List<Integer>`. When an argument binds the parameter, the argument decides and the default is ignored, as in TypeScript.
 
 ## Types erase before a match
 
 ```essence
 implementation {
-	function unwrap<infer Value>(
+	function unwrap<Value>(
 		_ candidate: Value | String,
 		fallback fallbackValue: Value,
 	) -> Value {

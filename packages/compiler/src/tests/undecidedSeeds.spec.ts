@@ -651,7 +651,7 @@ describe("Undecided Seeds", () => {
 		it("decides a user-written generic's Answer", async () => {
 			expect(
 				await run(`implementation {
-					function collect<infer Answer>(
+					function collect<Answer>(
 						_ seed: Answer,
 						step: (_: Answer) -> Answer,
 					) -> Answer {
@@ -669,7 +669,7 @@ describe("Undecided Seeds", () => {
 		it("decides one Type Parameter where a second is already decided", async () => {
 			expect(
 				await run(`implementation {
-					function zip<infer Answer, infer Other>(
+					function zip<Answer, Other>(
 						_ seed: Answer,
 						with other: Other,
 						step: (_: Answer, _: Other) -> Answer,
@@ -711,7 +711,7 @@ describe("Undecided Seeds", () => {
 		it("decides a Type Parameter a name bound to an undecided slot", async () => {
 			expect(
 				await run(`implementation {
-					function pair <infer T>(_ a: T, _ b: T) -> T {
+					function pair <T>(_ a: T, _ b: T) -> T {
 						<- b
 					}
 
@@ -728,7 +728,7 @@ describe("Undecided Seeds", () => {
 		it("reports only the Argument that is wrong beside a blank", () => {
 			expect(
 				codesFor(`implementation {
-					function pair <infer T>(_ a: T, _ b: T, _ c: Integer) -> T {
+					function pair <T>(_ a: T, _ b: T, _ c: Integer) -> T {
 						<- b
 					}
 
@@ -743,7 +743,7 @@ describe("Undecided Seeds", () => {
 		it("binds the first of several blanks and reads the rest against it", async () => {
 			expect(
 				await run(`implementation {
-					function pair <infer T>(_ a: T, _ b: T, _ c: Integer) -> T {
+					function pair <T>(_ a: T, _ b: T, _ c: Integer) -> T {
 						<- b
 					}
 
@@ -780,7 +780,7 @@ describe("Undecided Seeds", () => {
 		it("reports a member the Record does not have", () => {
 			expect(
 				codesFor(`implementation {
-					function triple <infer T>(_ a: T, _ b: T, _ c: Boolean) -> T {
+					function triple <T>(_ a: T, _ b: T, _ c: Boolean) -> T {
 						<- b
 					}
 
@@ -794,7 +794,7 @@ describe("Undecided Seeds", () => {
 		it("reports a Method no overload of which takes these Types", () => {
 			expect(
 				codesFor(`implementation {
-					function triple <infer T>(_ a: T, _ b: T, _ c: Boolean) -> T {
+					function triple <T>(_ a: T, _ b: T, _ c: Boolean) -> T {
 						<- b
 					}
 
@@ -809,7 +809,7 @@ describe("Undecided Seeds", () => {
 		it("reports what a written callback's body gets wrong", () => {
 			expect(
 				codesFor(`implementation {
-					function triple <infer T>(_ a: T, _ b: T, _ c: (_ n: Integer) -> Integer) -> T {
+					function triple <T>(_ a: T, _ b: T, _ c: (_ n: Integer) -> Integer) -> T {
 						<- b
 					}
 
@@ -825,7 +825,7 @@ describe("Undecided Seeds", () => {
 		// the Argument, and it is still reported once.
 		it("reports it once where the first match reached it too", () => {
 			let withoutABlank = `implementation {
-				function triple <infer T>(_ a: T, _ b: T, _ c: Boolean) -> T {
+				function triple <T>(_ a: T, _ b: T, _ c: Boolean) -> T {
 					<- b
 				}
 
@@ -833,7 +833,7 @@ describe("Undecided Seeds", () => {
 				constant made = triple(["b"], ["a"], record.missing)
 			}`
 			let withABlank = `implementation {
-				function triple <infer T>(_ a: T, _ b: Boolean, _ c: T) -> T {
+				function triple <T>(_ a: T, _ b: Boolean, _ c: T) -> T {
 					<- c
 				}
 

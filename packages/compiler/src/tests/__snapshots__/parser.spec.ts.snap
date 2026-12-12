@@ -3752,7 +3752,7 @@ exports[`Parser Expressions Literals GenericFunctionLiterals should parse Generi
             {
               "constraint": null,
               "defaultType": null,
-              "inferred": false,
+              "inferred": true,
               "name": {
                 "content": "Generic",
                 "nodeType": "Identifier",
@@ -3913,7 +3913,7 @@ exports[`Parser Expressions Literals GenericFunctionLiterals should parse Generi
             {
               "constraint": null,
               "defaultType": null,
-              "inferred": false,
+              "inferred": true,
               "name": {
                 "content": "Generic",
                 "nodeType": "Identifier",
@@ -4145,7 +4145,7 @@ exports[`Parser Expressions Literals GenericFunctionLiterals should parse Generi
             {
               "constraint": null,
               "defaultType": null,
-              "inferred": false,
+              "inferred": true,
               "name": {
                 "content": "Generic",
                 "nodeType": "Identifier",
@@ -4377,7 +4377,7 @@ exports[`Parser Expressions Literals GenericFunctionLiterals should parse Generi
             {
               "constraint": null,
               "defaultType": null,
-              "inferred": false,
+              "inferred": true,
               "name": {
                 "content": "Generic",
                 "nodeType": "Identifier",
@@ -4596,7 +4596,7 @@ exports[`Parser Expressions Literals GenericFunctionLiterals should parse Functi
             {
               "constraint": null,
               "defaultType": null,
-              "inferred": false,
+              "inferred": true,
               "name": {
                 "content": "Generic",
                 "nodeType": "Identifier",
@@ -18970,7 +18970,7 @@ exports[`Parser Statements ProtocolDeclarationStatements Generic Bounds should p
           "documentation": null,
           "genericListPosition": {
             "end": {
-              "column": 52,
+              "column": 46,
               "line": 2,
             },
             "start": {
@@ -18985,11 +18985,11 @@ exports[`Parser Statements ProtocolDeclarationStatements Generic Bounds should p
                 "nodeType": "Identifier",
                 "position": {
                   "end": {
-                    "column": 51,
+                    "column": 45,
                     "line": 2,
                   },
                   "start": {
-                    "column": 41,
+                    "column": 35,
                     "line": 2,
                   },
                 },
@@ -19001,11 +19001,11 @@ exports[`Parser Statements ProtocolDeclarationStatements Generic Bounds should p
                 "nodeType": "Identifier",
                 "position": {
                   "end": {
-                    "column": 37,
+                    "column": 31,
                     "line": 2,
                   },
                   "start": {
-                    "column": 33,
+                    "column": 27,
                     "line": 2,
                   },
                 },
@@ -19013,7 +19013,7 @@ exports[`Parser Statements ProtocolDeclarationStatements Generic Bounds should p
               "nodeType": "GenericDeclarationNode",
               "position": {
                 "end": {
-                  "column": 51,
+                  "column": 45,
                   "line": 2,
                 },
                 "start": {
@@ -19026,11 +19026,11 @@ exports[`Parser Statements ProtocolDeclarationStatements Generic Bounds should p
           "nodeType": "FunctionDefinition",
           "parameterListPosition": {
             "end": {
-              "column": 72,
+              "column": 66,
               "line": 2,
             },
             "start": {
-              "column": 52,
+              "column": 46,
               "line": 2,
             },
           },
@@ -19044,11 +19044,11 @@ exports[`Parser Statements ProtocolDeclarationStatements Generic Bounds should p
                 "nodeType": "Identifier",
                 "position": {
                   "end": {
-                    "column": 59,
+                    "column": 53,
                     "line": 2,
                   },
                   "start": {
-                    "column": 55,
+                    "column": 49,
                     "line": 2,
                   },
                 },
@@ -19056,11 +19056,11 @@ exports[`Parser Statements ProtocolDeclarationStatements Generic Bounds should p
               "nodeType": "Parameter",
               "position": {
                 "end": {
-                  "column": 71,
+                  "column": 65,
                   "line": 2,
                 },
                 "start": {
-                  "column": 53,
+                  "column": 47,
                   "line": 2,
                 },
               },
@@ -19069,11 +19069,11 @@ exports[`Parser Statements ProtocolDeclarationStatements Generic Bounds should p
                   "nodeType": "IdentifierTypeDeclaration",
                   "position": {
                     "end": {
-                      "column": 65,
+                      "column": 59,
                       "line": 2,
                     },
                     "start": {
-                      "column": 61,
+                      "column": 55,
                       "line": 2,
                     },
                   },
@@ -19082,11 +19082,11 @@ exports[`Parser Statements ProtocolDeclarationStatements Generic Bounds should p
                     "nodeType": "Identifier",
                     "position": {
                       "end": {
-                        "column": 65,
+                        "column": 59,
                         "line": 2,
                       },
                       "start": {
-                        "column": 61,
+                        "column": 55,
                         "line": 2,
                       },
                     },
@@ -19097,11 +19097,11 @@ exports[`Parser Statements ProtocolDeclarationStatements Generic Bounds should p
                     "nodeType": "IdentifierTypeDeclaration",
                     "position": {
                       "end": {
-                        "column": 70,
+                        "column": 64,
                         "line": 2,
                       },
                       "start": {
-                        "column": 66,
+                        "column": 60,
                         "line": 2,
                       },
                     },
@@ -19110,11 +19110,11 @@ exports[`Parser Statements ProtocolDeclarationStatements Generic Bounds should p
                       "nodeType": "Identifier",
                       "position": {
                         "end": {
-                          "column": 70,
+                          "column": 64,
                           "line": 2,
                         },
                         "start": {
-                          "column": 66,
+                          "column": 60,
                           "line": 2,
                         },
                       },
@@ -19124,11 +19124,11 @@ exports[`Parser Statements ProtocolDeclarationStatements Generic Bounds should p
                 "nodeType": "GenericTypeDeclaration",
                 "position": {
                   "end": {
-                    "column": 71,
+                    "column": 65,
                     "line": 2,
                   },
                   "start": {
-                    "column": 61,
+                    "column": 55,
                     "line": 2,
                   },
                 },
@@ -19140,11 +19140,11 @@ exports[`Parser Statements ProtocolDeclarationStatements Generic Bounds should p
               "nodeType": "IdentifierTypeDeclaration",
               "position": {
                 "end": {
-                  "column": 84,
+                  "column": 78,
                   "line": 2,
                 },
                 "start": {
-                  "column": 76,
+                  "column": 70,
                   "line": 2,
                 },
               },
@@ -19153,11 +19153,11 @@ exports[`Parser Statements ProtocolDeclarationStatements Generic Bounds should p
                 "nodeType": "Identifier",
                 "position": {
                   "end": {
-                    "column": 84,
+                    "column": 78,
                     "line": 2,
                   },
                   "start": {
-                    "column": 76,
+                    "column": 70,
                     "line": 2,
                   },
                 },
@@ -19168,11 +19168,11 @@ exports[`Parser Statements ProtocolDeclarationStatements Generic Bounds should p
                 "nodeType": "IdentifierTypeDeclaration",
                 "position": {
                   "end": {
-                    "column": 89,
+                    "column": 83,
                     "line": 2,
                   },
                   "start": {
-                    "column": 85,
+                    "column": 79,
                     "line": 2,
                   },
                 },
@@ -19181,11 +19181,11 @@ exports[`Parser Statements ProtocolDeclarationStatements Generic Bounds should p
                   "nodeType": "Identifier",
                   "position": {
                     "end": {
-                      "column": 89,
+                      "column": 83,
                       "line": 2,
                     },
                     "start": {
-                      "column": 85,
+                      "column": 79,
                       "line": 2,
                     },
                   },
@@ -19195,11 +19195,11 @@ exports[`Parser Statements ProtocolDeclarationStatements Generic Bounds should p
             "nodeType": "GenericTypeDeclaration",
             "position": {
               "end": {
-                "column": 90,
+                "column": 84,
                 "line": 2,
               },
               "start": {
-                "column": 76,
+                "column": 70,
                 "line": 2,
               },
             },
@@ -19300,7 +19300,7 @@ exports[`Parser Statements ProtocolDeclarationStatements Generic Bounds should p
           "documentation": null,
           "genericListPosition": {
             "end": {
-              "column": 61,
+              "column": 55,
               "line": 2,
             },
             "start": {
@@ -19315,11 +19315,11 @@ exports[`Parser Statements ProtocolDeclarationStatements Generic Bounds should p
                 "nodeType": "Identifier",
                 "position": {
                   "end": {
-                    "column": 51,
+                    "column": 45,
                     "line": 2,
                   },
                   "start": {
-                    "column": 42,
+                    "column": 36,
                     "line": 2,
                   },
                 },
@@ -19328,11 +19328,11 @@ exports[`Parser Statements ProtocolDeclarationStatements Generic Bounds should p
                 "nodeType": "IdentifierTypeDeclaration",
                 "position": {
                   "end": {
-                    "column": 60,
+                    "column": 54,
                     "line": 2,
                   },
                   "start": {
-                    "column": 54,
+                    "column": 48,
                     "line": 2,
                   },
                 },
@@ -19341,11 +19341,11 @@ exports[`Parser Statements ProtocolDeclarationStatements Generic Bounds should p
                   "nodeType": "Identifier",
                   "position": {
                     "end": {
-                      "column": 60,
+                      "column": 54,
                       "line": 2,
                     },
                     "start": {
-                      "column": 54,
+                      "column": 48,
                       "line": 2,
                     },
                   },
@@ -19357,11 +19357,11 @@ exports[`Parser Statements ProtocolDeclarationStatements Generic Bounds should p
                 "nodeType": "Identifier",
                 "position": {
                   "end": {
-                    "column": 38,
+                    "column": 32,
                     "line": 2,
                   },
                   "start": {
-                    "column": 33,
+                    "column": 27,
                     "line": 2,
                   },
                 },
@@ -19369,7 +19369,7 @@ exports[`Parser Statements ProtocolDeclarationStatements Generic Bounds should p
               "nodeType": "GenericDeclarationNode",
               "position": {
                 "end": {
-                  "column": 60,
+                  "column": 54,
                   "line": 2,
                 },
                 "start": {
@@ -19382,11 +19382,11 @@ exports[`Parser Statements ProtocolDeclarationStatements Generic Bounds should p
           "nodeType": "FunctionDefinition",
           "parameterListPosition": {
             "end": {
-              "column": 77,
+              "column": 71,
               "line": 2,
             },
             "start": {
-              "column": 61,
+              "column": 55,
               "line": 2,
             },
           },
@@ -19400,11 +19400,11 @@ exports[`Parser Statements ProtocolDeclarationStatements Generic Bounds should p
                 "nodeType": "Identifier",
                 "position": {
                   "end": {
-                    "column": 69,
+                    "column": 63,
                     "line": 2,
                   },
                   "start": {
-                    "column": 64,
+                    "column": 58,
                     "line": 2,
                   },
                 },
@@ -19412,11 +19412,11 @@ exports[`Parser Statements ProtocolDeclarationStatements Generic Bounds should p
               "nodeType": "Parameter",
               "position": {
                 "end": {
-                  "column": 76,
+                  "column": 70,
                   "line": 2,
                 },
                 "start": {
-                  "column": 62,
+                  "column": 56,
                   "line": 2,
                 },
               },
@@ -19424,11 +19424,11 @@ exports[`Parser Statements ProtocolDeclarationStatements Generic Bounds should p
                 "nodeType": "IdentifierTypeDeclaration",
                 "position": {
                   "end": {
-                    "column": 76,
+                    "column": 70,
                     "line": 2,
                   },
                   "start": {
-                    "column": 71,
+                    "column": 65,
                     "line": 2,
                   },
                 },
@@ -19437,11 +19437,11 @@ exports[`Parser Statements ProtocolDeclarationStatements Generic Bounds should p
                   "nodeType": "Identifier",
                   "position": {
                     "end": {
-                      "column": 76,
+                      "column": 70,
                       "line": 2,
                     },
                     "start": {
-                      "column": 71,
+                      "column": 65,
                       "line": 2,
                     },
                   },
@@ -19453,11 +19453,11 @@ exports[`Parser Statements ProtocolDeclarationStatements Generic Bounds should p
             "nodeType": "IdentifierTypeDeclaration",
             "position": {
               "end": {
-                "column": 87,
+                "column": 81,
                 "line": 2,
               },
               "start": {
-                "column": 81,
+                "column": 75,
                 "line": 2,
               },
             },
@@ -19466,11 +19466,11 @@ exports[`Parser Statements ProtocolDeclarationStatements Generic Bounds should p
               "nodeType": "Identifier",
               "position": {
                 "end": {
-                  "column": 87,
+                  "column": 81,
                   "line": 2,
                 },
                 "start": {
-                  "column": 81,
+                  "column": 75,
                   "line": 2,
                 },
               },
@@ -20149,11 +20149,11 @@ exports[`Parser Statements ProtocolDeclarationStatements Where Clauses should pa
                   "nodeType": "Identifier",
                   "position": {
                     "end": {
-                      "column": 84,
+                      "column": 78,
                       "line": 1,
                     },
                     "start": {
-                      "column": 80,
+                      "column": 74,
                       "line": 1,
                     },
                   },
@@ -20161,11 +20161,11 @@ exports[`Parser Statements ProtocolDeclarationStatements Where Clauses should pa
                 "nodeType": "WhereCondition",
                 "position": {
                   "end": {
-                    "column": 98,
+                    "column": 92,
                     "line": 1,
                   },
                   "start": {
-                    "column": 80,
+                    "column": 74,
                     "line": 1,
                   },
                 },
@@ -20174,11 +20174,11 @@ exports[`Parser Statements ProtocolDeclarationStatements Where Clauses should pa
                   "nodeType": "Identifier",
                   "position": {
                     "end": {
-                      "column": 98,
+                      "column": 92,
                       "line": 1,
                     },
                     "start": {
-                      "column": 88,
+                      "column": 82,
                       "line": 1,
                     },
                   },
@@ -20188,11 +20188,11 @@ exports[`Parser Statements ProtocolDeclarationStatements Where Clauses should pa
             "nodeType": "ConformanceClause",
             "position": {
               "end": {
-                "column": 98,
+                "column": 92,
                 "line": 1,
               },
               "start": {
-                "column": 60,
+                "column": 54,
                 "line": 1,
               },
             },
@@ -20201,11 +20201,11 @@ exports[`Parser Statements ProtocolDeclarationStatements Where Clauses should pa
               "nodeType": "Identifier",
               "position": {
                 "end": {
-                  "column": 73,
+                  "column": 67,
                   "line": 1,
                 },
                 "start": {
-                  "column": 63,
+                  "column": 57,
                   "line": 1,
                 },
               },
@@ -20223,11 +20223,11 @@ exports[`Parser Statements ProtocolDeclarationStatements Where Clauses should pa
               "nodeType": "Identifier",
               "position": {
                 "end": {
-                  "column": 43,
+                  "column": 37,
                   "line": 1,
                 },
                 "start": {
-                  "column": 39,
+                  "column": 33,
                   "line": 1,
                 },
               },
@@ -20235,7 +20235,7 @@ exports[`Parser Statements ProtocolDeclarationStatements Where Clauses should pa
             "nodeType": "GenericDeclarationNode",
             "position": {
               "end": {
-                "column": 43,
+                "column": 37,
                 "line": 1,
               },
               "start": {
@@ -20263,7 +20263,7 @@ exports[`Parser Statements ProtocolDeclarationStatements Where Clauses should pa
         "nodeType": "NamespaceDefinitionStatement",
         "position": {
           "end": {
-            "column": 101,
+            "column": 95,
             "line": 1,
           },
           "start": {
@@ -20277,11 +20277,11 @@ exports[`Parser Statements ProtocolDeclarationStatements Where Clauses should pa
             "nodeType": "IdentifierTypeDeclaration",
             "position": {
               "end": {
-                "column": 53,
+                "column": 47,
                 "line": 1,
               },
               "start": {
-                "column": 49,
+                "column": 43,
                 "line": 1,
               },
             },
@@ -20290,11 +20290,11 @@ exports[`Parser Statements ProtocolDeclarationStatements Where Clauses should pa
               "nodeType": "Identifier",
               "position": {
                 "end": {
-                  "column": 53,
+                  "column": 47,
                   "line": 1,
                 },
                 "start": {
-                  "column": 49,
+                  "column": 43,
                   "line": 1,
                 },
               },
@@ -20305,11 +20305,11 @@ exports[`Parser Statements ProtocolDeclarationStatements Where Clauses should pa
               "nodeType": "IdentifierTypeDeclaration",
               "position": {
                 "end": {
-                  "column": 58,
+                  "column": 52,
                   "line": 1,
                 },
                 "start": {
-                  "column": 54,
+                  "column": 48,
                   "line": 1,
                 },
               },
@@ -20318,11 +20318,11 @@ exports[`Parser Statements ProtocolDeclarationStatements Where Clauses should pa
                 "nodeType": "Identifier",
                 "position": {
                   "end": {
-                    "column": 58,
+                    "column": 52,
                     "line": 1,
                   },
                   "start": {
-                    "column": 54,
+                    "column": 48,
                     "line": 1,
                   },
                 },
@@ -20332,11 +20332,11 @@ exports[`Parser Statements ProtocolDeclarationStatements Where Clauses should pa
           "nodeType": "GenericTypeDeclaration",
           "position": {
             "end": {
-              "column": 59,
+              "column": 53,
               "line": 1,
             },
             "start": {
-              "column": 49,
+              "column": 43,
               "line": 1,
             },
           },
@@ -20345,7 +20345,7 @@ exports[`Parser Statements ProtocolDeclarationStatements Where Clauses should pa
     ],
     "position": {
       "end": {
-        "column": 103,
+        "column": 97,
         "line": 1,
       },
       "start": {
@@ -20359,7 +20359,7 @@ exports[`Parser Statements ProtocolDeclarationStatements Where Clauses should pa
   "nodeType": "Program",
   "position": {
     "end": {
-      "column": 103,
+      "column": 97,
       "line": 1,
     },
     "start": {
@@ -20387,11 +20387,11 @@ exports[`Parser Statements ProtocolDeclarationStatements Where Clauses should pa
                   "nodeType": "Identifier",
                   "position": {
                     "end": {
-                      "column": 111,
+                      "column": 99,
                       "line": 1,
                     },
                     "start": {
-                      "column": 108,
+                      "column": 96,
                       "line": 1,
                     },
                   },
@@ -20399,11 +20399,11 @@ exports[`Parser Statements ProtocolDeclarationStatements Where Clauses should pa
                 "nodeType": "WhereCondition",
                 "position": {
                   "end": {
-                    "column": 125,
+                    "column": 113,
                     "line": 1,
                   },
                   "start": {
-                    "column": 108,
+                    "column": 96,
                     "line": 1,
                   },
                 },
@@ -20412,11 +20412,11 @@ exports[`Parser Statements ProtocolDeclarationStatements Where Clauses should pa
                   "nodeType": "Identifier",
                   "position": {
                     "end": {
-                      "column": 125,
+                      "column": 113,
                       "line": 1,
                     },
                     "start": {
-                      "column": 115,
+                      "column": 103,
                       "line": 1,
                     },
                   },
@@ -20428,11 +20428,11 @@ exports[`Parser Statements ProtocolDeclarationStatements Where Clauses should pa
                   "nodeType": "Identifier",
                   "position": {
                     "end": {
-                      "column": 132,
+                      "column": 120,
                       "line": 1,
                     },
                     "start": {
-                      "column": 127,
+                      "column": 115,
                       "line": 1,
                     },
                   },
@@ -20440,11 +20440,11 @@ exports[`Parser Statements ProtocolDeclarationStatements Where Clauses should pa
                 "nodeType": "WhereCondition",
                 "position": {
                   "end": {
-                    "column": 146,
+                    "column": 134,
                     "line": 1,
                   },
                   "start": {
-                    "column": 127,
+                    "column": 115,
                     "line": 1,
                   },
                 },
@@ -20453,11 +20453,11 @@ exports[`Parser Statements ProtocolDeclarationStatements Where Clauses should pa
                   "nodeType": "Identifier",
                   "position": {
                     "end": {
-                      "column": 146,
+                      "column": 134,
                       "line": 1,
                     },
                     "start": {
-                      "column": 136,
+                      "column": 124,
                       "line": 1,
                     },
                   },
@@ -20467,11 +20467,11 @@ exports[`Parser Statements ProtocolDeclarationStatements Where Clauses should pa
             "nodeType": "ConformanceClause",
             "position": {
               "end": {
-                "column": 146,
+                "column": 134,
                 "line": 1,
               },
               "start": {
-                "column": 88,
+                "column": 76,
                 "line": 1,
               },
             },
@@ -20480,11 +20480,11 @@ exports[`Parser Statements ProtocolDeclarationStatements Where Clauses should pa
               "nodeType": "Identifier",
               "position": {
                 "end": {
-                  "column": 101,
+                  "column": 89,
                   "line": 1,
                 },
                 "start": {
-                  "column": 91,
+                  "column": 79,
                   "line": 1,
                 },
               },
@@ -20502,11 +20502,11 @@ exports[`Parser Statements ProtocolDeclarationStatements Where Clauses should pa
               "nodeType": "Identifier",
               "position": {
                 "end": {
-                  "column": 42,
+                  "column": 36,
                   "line": 1,
                 },
                 "start": {
-                  "column": 39,
+                  "column": 33,
                   "line": 1,
                 },
               },
@@ -20514,7 +20514,7 @@ exports[`Parser Statements ProtocolDeclarationStatements Where Clauses should pa
             "nodeType": "GenericDeclarationNode",
             "position": {
               "end": {
-                "column": 42,
+                "column": 36,
                 "line": 1,
               },
               "start": {
@@ -20532,11 +20532,11 @@ exports[`Parser Statements ProtocolDeclarationStatements Where Clauses should pa
               "nodeType": "Identifier",
               "position": {
                 "end": {
-                  "column": 55,
+                  "column": 43,
                   "line": 1,
                 },
                 "start": {
-                  "column": 50,
+                  "column": 38,
                   "line": 1,
                 },
               },
@@ -20544,11 +20544,11 @@ exports[`Parser Statements ProtocolDeclarationStatements Where Clauses should pa
             "nodeType": "GenericDeclarationNode",
             "position": {
               "end": {
-                "column": 55,
+                "column": 43,
                 "line": 1,
               },
               "start": {
-                "column": 44,
+                "column": 38,
                 "line": 1,
               },
             },
@@ -20572,7 +20572,7 @@ exports[`Parser Statements ProtocolDeclarationStatements Where Clauses should pa
         "nodeType": "NamespaceDefinitionStatement",
         "position": {
           "end": {
-            "column": 149,
+            "column": 137,
             "line": 1,
           },
           "start": {
@@ -20589,11 +20589,11 @@ exports[`Parser Statements ProtocolDeclarationStatements Where Clauses should pa
                 "nodeType": "Identifier",
                 "position": {
                   "end": {
-                    "column": 66,
+                    "column": 54,
                     "line": 1,
                   },
                   "start": {
-                    "column": 63,
+                    "column": 51,
                     "line": 1,
                   },
                 },
@@ -20602,11 +20602,11 @@ exports[`Parser Statements ProtocolDeclarationStatements Where Clauses should pa
                 "nodeType": "IdentifierTypeDeclaration",
                 "position": {
                   "end": {
-                    "column": 71,
+                    "column": 59,
                     "line": 1,
                   },
                   "start": {
-                    "column": 68,
+                    "column": 56,
                     "line": 1,
                   },
                 },
@@ -20615,11 +20615,11 @@ exports[`Parser Statements ProtocolDeclarationStatements Where Clauses should pa
                   "nodeType": "Identifier",
                   "position": {
                     "end": {
-                      "column": 71,
+                      "column": 59,
                       "line": 1,
                     },
                     "start": {
-                      "column": 68,
+                      "column": 56,
                       "line": 1,
                     },
                   },
@@ -20632,11 +20632,11 @@ exports[`Parser Statements ProtocolDeclarationStatements Where Clauses should pa
                 "nodeType": "Identifier",
                 "position": {
                   "end": {
-                    "column": 78,
+                    "column": 66,
                     "line": 1,
                   },
                   "start": {
-                    "column": 73,
+                    "column": 61,
                     "line": 1,
                   },
                 },
@@ -20645,11 +20645,11 @@ exports[`Parser Statements ProtocolDeclarationStatements Where Clauses should pa
                 "nodeType": "IdentifierTypeDeclaration",
                 "position": {
                   "end": {
-                    "column": 85,
+                    "column": 73,
                     "line": 1,
                   },
                   "start": {
-                    "column": 80,
+                    "column": 68,
                     "line": 1,
                   },
                 },
@@ -20658,11 +20658,11 @@ exports[`Parser Statements ProtocolDeclarationStatements Where Clauses should pa
                   "nodeType": "Identifier",
                   "position": {
                     "end": {
-                      "column": 85,
+                      "column": 73,
                       "line": 1,
                     },
                     "start": {
-                      "column": 80,
+                      "column": 68,
                       "line": 1,
                     },
                   },
@@ -20673,11 +20673,11 @@ exports[`Parser Statements ProtocolDeclarationStatements Where Clauses should pa
           "nodeType": "RecordTypeDeclaration",
           "position": {
             "end": {
-              "column": 87,
+              "column": 75,
               "line": 1,
             },
             "start": {
-              "column": 61,
+              "column": 49,
               "line": 1,
             },
           },
@@ -20686,7 +20686,7 @@ exports[`Parser Statements ProtocolDeclarationStatements Where Clauses should pa
     ],
     "position": {
       "end": {
-        "column": 151,
+        "column": 139,
         "line": 1,
       },
       "start": {
@@ -20700,7 +20700,7 @@ exports[`Parser Statements ProtocolDeclarationStatements Where Clauses should pa
   "nodeType": "Program",
   "position": {
     "end": {
-      "column": 151,
+      "column": 139,
       "line": 1,
     },
     "start": {
@@ -20728,11 +20728,11 @@ exports[`Parser Statements ProtocolDeclarationStatements Where Clauses should pa
                   "nodeType": "Identifier",
                   "position": {
                     "end": {
-                      "column": 102,
+                      "column": 96,
                       "line": 1,
                     },
                     "start": {
-                      "column": 98,
+                      "column": 92,
                       "line": 1,
                     },
                   },
@@ -20740,11 +20740,11 @@ exports[`Parser Statements ProtocolDeclarationStatements Where Clauses should pa
                 "nodeType": "WhereCondition",
                 "position": {
                   "end": {
-                    "column": 115,
+                    "column": 109,
                     "line": 1,
                   },
                   "start": {
-                    "column": 98,
+                    "column": 92,
                     "line": 1,
                   },
                 },
@@ -20753,11 +20753,11 @@ exports[`Parser Statements ProtocolDeclarationStatements Where Clauses should pa
                   "nodeType": "Identifier",
                   "position": {
                     "end": {
-                      "column": 115,
+                      "column": 109,
                       "line": 1,
                     },
                     "start": {
-                      "column": 106,
+                      "column": 100,
                       "line": 1,
                     },
                   },
@@ -20767,11 +20767,11 @@ exports[`Parser Statements ProtocolDeclarationStatements Where Clauses should pa
             "nodeType": "ConformanceClause",
             "position": {
               "end": {
-                "column": 115,
+                "column": 109,
                 "line": 1,
               },
               "start": {
-                "column": 79,
+                "column": 73,
                 "line": 1,
               },
             },
@@ -20780,11 +20780,11 @@ exports[`Parser Statements ProtocolDeclarationStatements Where Clauses should pa
               "nodeType": "Identifier",
               "position": {
                 "end": {
-                  "column": 91,
+                  "column": 85,
                   "line": 1,
                 },
                 "start": {
-                  "column": 82,
+                  "column": 76,
                   "line": 1,
                 },
               },
@@ -20798,11 +20798,11 @@ exports[`Parser Statements ProtocolDeclarationStatements Where Clauses should pa
                   "nodeType": "Identifier",
                   "position": {
                     "end": {
-                      "column": 141,
+                      "column": 135,
                       "line": 1,
                     },
                     "start": {
-                      "column": 137,
+                      "column": 131,
                       "line": 1,
                     },
                   },
@@ -20810,11 +20810,11 @@ exports[`Parser Statements ProtocolDeclarationStatements Where Clauses should pa
                 "nodeType": "WhereCondition",
                 "position": {
                   "end": {
-                    "column": 155,
+                    "column": 149,
                     "line": 1,
                   },
                   "start": {
-                    "column": 137,
+                    "column": 131,
                     "line": 1,
                   },
                 },
@@ -20823,11 +20823,11 @@ exports[`Parser Statements ProtocolDeclarationStatements Where Clauses should pa
                   "nodeType": "Identifier",
                   "position": {
                     "end": {
-                      "column": 155,
+                      "column": 149,
                       "line": 1,
                     },
                     "start": {
-                      "column": 145,
+                      "column": 139,
                       "line": 1,
                     },
                   },
@@ -20837,11 +20837,11 @@ exports[`Parser Statements ProtocolDeclarationStatements Where Clauses should pa
             "nodeType": "ConformanceClause",
             "position": {
               "end": {
-                "column": 155,
+                "column": 149,
                 "line": 1,
               },
               "start": {
-                "column": 117,
+                "column": 111,
                 "line": 1,
               },
             },
@@ -20850,11 +20850,11 @@ exports[`Parser Statements ProtocolDeclarationStatements Where Clauses should pa
               "nodeType": "Identifier",
               "position": {
                 "end": {
-                  "column": 130,
+                  "column": 124,
                   "line": 1,
                 },
                 "start": {
-                  "column": 120,
+                  "column": 114,
                   "line": 1,
                 },
               },
@@ -20872,11 +20872,11 @@ exports[`Parser Statements ProtocolDeclarationStatements Where Clauses should pa
               "nodeType": "Identifier",
               "position": {
                 "end": {
-                  "column": 43,
+                  "column": 37,
                   "line": 1,
                 },
                 "start": {
-                  "column": 39,
+                  "column": 33,
                   "line": 1,
                 },
               },
@@ -20884,7 +20884,7 @@ exports[`Parser Statements ProtocolDeclarationStatements Where Clauses should pa
             "nodeType": "GenericDeclarationNode",
             "position": {
               "end": {
-                "column": 43,
+                "column": 37,
                 "line": 1,
               },
               "start": {
@@ -20912,7 +20912,7 @@ exports[`Parser Statements ProtocolDeclarationStatements Where Clauses should pa
         "nodeType": "NamespaceDefinitionStatement",
         "position": {
           "end": {
-            "column": 158,
+            "column": 152,
             "line": 1,
           },
           "start": {
@@ -20929,11 +20929,11 @@ exports[`Parser Statements ProtocolDeclarationStatements Where Clauses should pa
                 "nodeType": "Identifier",
                 "position": {
                   "end": {
-                    "column": 56,
+                    "column": 50,
                     "line": 1,
                   },
                   "start": {
-                    "column": 51,
+                    "column": 45,
                     "line": 1,
                   },
                 },
@@ -20942,11 +20942,11 @@ exports[`Parser Statements ProtocolDeclarationStatements Where Clauses should pa
                 "nodeType": "IdentifierTypeDeclaration",
                 "position": {
                   "end": {
-                    "column": 62,
+                    "column": 56,
                     "line": 1,
                   },
                   "start": {
-                    "column": 58,
+                    "column": 52,
                     "line": 1,
                   },
                 },
@@ -20955,11 +20955,11 @@ exports[`Parser Statements ProtocolDeclarationStatements Where Clauses should pa
                   "nodeType": "Identifier",
                   "position": {
                     "end": {
-                      "column": 62,
+                      "column": 56,
                       "line": 1,
                     },
                     "start": {
-                      "column": 58,
+                      "column": 52,
                       "line": 1,
                     },
                   },
@@ -20972,11 +20972,11 @@ exports[`Parser Statements ProtocolDeclarationStatements Where Clauses should pa
                 "nodeType": "Identifier",
                 "position": {
                   "end": {
-                    "column": 70,
+                    "column": 64,
                     "line": 1,
                   },
                   "start": {
-                    "column": 64,
+                    "column": 58,
                     "line": 1,
                   },
                 },
@@ -20985,11 +20985,11 @@ exports[`Parser Statements ProtocolDeclarationStatements Where Clauses should pa
                 "nodeType": "IdentifierTypeDeclaration",
                 "position": {
                   "end": {
-                    "column": 76,
+                    "column": 70,
                     "line": 1,
                   },
                   "start": {
-                    "column": 72,
+                    "column": 66,
                     "line": 1,
                   },
                 },
@@ -20998,11 +20998,11 @@ exports[`Parser Statements ProtocolDeclarationStatements Where Clauses should pa
                   "nodeType": "Identifier",
                   "position": {
                     "end": {
-                      "column": 76,
+                      "column": 70,
                       "line": 1,
                     },
                     "start": {
-                      "column": 72,
+                      "column": 66,
                       "line": 1,
                     },
                   },
@@ -21013,11 +21013,11 @@ exports[`Parser Statements ProtocolDeclarationStatements Where Clauses should pa
           "nodeType": "RecordTypeDeclaration",
           "position": {
             "end": {
-              "column": 78,
+              "column": 72,
               "line": 1,
             },
             "start": {
-              "column": 49,
+              "column": 43,
               "line": 1,
             },
           },
@@ -21026,7 +21026,7 @@ exports[`Parser Statements ProtocolDeclarationStatements Where Clauses should pa
     ],
     "position": {
       "end": {
-        "column": 160,
+        "column": 154,
         "line": 1,
       },
       "start": {
@@ -21040,7 +21040,7 @@ exports[`Parser Statements ProtocolDeclarationStatements Where Clauses should pa
   "nodeType": "Program",
   "position": {
     "end": {
-      "column": 160,
+      "column": 154,
       "line": 1,
     },
     "start": {

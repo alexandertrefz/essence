@@ -56,7 +56,7 @@ export interface Member {
 
 export interface Namespace {
 	name: string
-	/** As in `namespace List<infer ItemType> for List<ItemType>`, without its conformances. */
+	/** As in `namespace List<ItemType> for List<ItemType>`, without its conformances. */
 	declaration: string
 	/** The `for` Type as written; null for a Namespace with no target (`Terminal`). */
 	targetType: string | null

@@ -244,7 +244,7 @@ describe("Rename", () => {
 	it("should rename a per-Method bound along with the Parameter", () => {
 		let source = [
 			"implementation {",
-			"\tnamespace Boxes<infer Item> for { items: List<Item> } {",
+			"\tnamespace Boxes<Item> for { items: List<Item> } {",
 			"\t\tbiggest<Item is Comparable>() -> Optional<Item> {",
 			"\t\t\t<- @.items::sort()::lastItem()",
 			"\t\t}",
@@ -252,10 +252,10 @@ describe("Rename", () => {
 			"}",
 		].join("\n")
 
-		expect(rename(source, { line: 2, column: 24 }, "Held")).toBe(
+		expect(rename(source, { line: 2, column: 18 }, "Held")).toBe(
 			[
 				"implementation {",
-				"\tnamespace Boxes<infer Held> for { items: List<Held> } {",
+				"\tnamespace Boxes<Held> for { items: List<Held> } {",
 				"\t\tbiggest<Held is Comparable>() -> Optional<Held> {",
 				"\t\t\t<- @.items::sort()::lastItem()",
 				"\t\t}",
@@ -1806,7 +1806,7 @@ describe("identifierPattern", () => {
 				"\t\t\t<- 1",
 				"\t\t}",
 				"\t}",
-				"\tfunction measure <infer Value is Sizable>(_ value: Value) -> Integer {",
+				"\tfunction measure <Value is Sizable>(_ value: Value) -> Integer {",
 				"\t\t<- value::size()",
 				"\t}",
 				"}",
@@ -1823,7 +1823,7 @@ describe("identifierPattern", () => {
 					"\t\t\t<- 1",
 					"\t\t}",
 					"\t}",
-					"\tfunction measure <infer Value is Measurable>(_ value: Value) -> Integer {",
+					"\tfunction measure <Value is Measurable>(_ value: Value) -> Integer {",
 					"\t\t<- value::size()",
 					"\t}",
 					"}",
@@ -2085,7 +2085,7 @@ describe("identifierPattern", () => {
 			"\t\t}",
 			"\t}",
 			"",
-			"\tfunction measure <infer Value is Listed>(_ value: Value) -> Integer {",
+			"\tfunction measure <Value is Listed>(_ value: Value) -> Integer {",
 			"\t\t<- value::size()::add(Value.empty()::size())",
 			"\t}",
 			"",
@@ -2166,7 +2166,7 @@ describe("identifierPattern", () => {
 				"\t\t}",
 				"\t}",
 				"",
-				"\tfunction twice <infer Value is Growable>(_ value: Value) -> Value {",
+				"\tfunction twice <Value is Growable>(_ value: Value) -> Value {",
 				"\t\t<- value::grow(value)::grow(by 1)",
 				"\t}",
 				"",
@@ -2255,14 +2255,14 @@ describe("identifierPattern", () => {
 				"\t\t\t}",
 				"\t\t}",
 				"",
-				"\t\tfunction gauge <infer Item is Sized>(_ item: Item) -> Integer {",
+				"\t\tfunction gauge <Item is Sized>(_ item: Item) -> Integer {",
 				"\t\t\t<- item::size()",
 				"\t\t}",
 				"",
 				'\t\t<- gauge("a")',
 				"\t}",
 				"",
-				"\tfunction outer <infer Item is Sized>(_ item: Item) -> Integer {",
+				"\tfunction outer <Item is Sized>(_ item: Item) -> Integer {",
 				"\t\t<- item::size()",
 				"\t}",
 				"",
@@ -2303,7 +2303,7 @@ describe("identifierPattern", () => {
 				"\t\t\t}",
 				"\t\t}",
 				"",
-				"\t\tfunction read <infer Item is Tagged>(_ item: Item) -> Integer {",
+				"\t\tfunction read <Item is Tagged>(_ item: Item) -> Integer {",
 				"\t\t\t<- item::tag()",
 				"\t\t}",
 				"",
@@ -2385,7 +2385,7 @@ describe("identifierPattern", () => {
 describe("Rename through where clauses", () => {
 	let conditionalSource = [
 		"implementation {",
-		"\tnamespace Box<infer Item> for { value: Item }",
+		"\tnamespace Box<Item> for { value: Item }",
 		"\t\tis Comparable where Item is Comparable",
 		"\t{",
 		"\t\tcompare(to other: { value: Item }) -> Ordering {",
@@ -2397,7 +2397,7 @@ describe("Rename through where clauses", () => {
 
 	it("should rename a Namespace Generic from its declaration through the where clause", () => {
 		expect(
-			rename(conditionalSource, { line: 2, column: 23 }, "Element"),
+			rename(conditionalSource, { line: 2, column: 17 }, "Element"),
 		).toBe(conditionalSource.replaceAll("Item", "Element"))
 	})
 
@@ -2413,7 +2413,7 @@ describe("Rename through where clauses", () => {
 			"\tprotocol Sizable {",
 			"\t\tsize() -> Integer",
 			"\t}",
-			"\tnamespace Boxy<infer Item> for { value: Item }",
+			"\tnamespace Boxy<Item> for { value: Item }",
 			"\t\tis Sizable where Item is Sizable",
 			"\t{",
 			"\t\tsize() -> Integer {",

@@ -570,16 +570,13 @@ Taught on [Functions](/docs/language/functions) and [Method calls](/docs/languag
 
 | What it is | Where it is legal | What it is not |
 | --- | --- | --- |
-| Type parameters where they are declared (`<infer Item>`), type arguments where they are applied (`List<String>`, `Optional<String>#Empty`), and a namespace or protocol pick after `::`. | After a type's name; after the name of a function, method or namespace in its declaration; after `::`. | Comparison, which is [`isLessThan(…)`](/docs/library/integer#isLessThan). A call can not write type arguments: `firstOf<String>(names, or "x")` is [`foreign-syntax`](/docs/reference/diagnostics#foreign-syntax). The `<` stays on the line of the type it applies to. |
+| Type parameters where they are declared (`<Item>`), type arguments where they are applied (`List<String>`, `Optional<String>#Empty`), and a namespace or protocol pick after `::`. | After a type's name; after the name of a function, method or namespace in its declaration; after `::`. | Comparison, which is [`isLessThan(…)`](/docs/library/integer#isLessThan). A call can not write type arguments: `firstOf<String>(names, or "x")` is [`foreign-syntax`](/docs/reference/diagnostics#foreign-syntax). The `<` stays on the line of the type it applies to. |
 
 </div>
 
 ```essence
 implementation {
-	function firstOf<infer Item>(
-		_ items: List<Item>,
-		or fallback: Item,
-	) -> Item {
+	function firstOf<Item>(_ items: List<Item>, or fallback: Item) -> Item {
 		<- items::firstItem(defaultingTo fallback)
 	}
 
@@ -858,9 +855,7 @@ implementation {
 
 	type Box<Item> = { value: Item }
 
-	namespace Boxes<infer Item> for Box<Item>
-		is Printable where Item is Printable
-	{
+	namespace Boxes<Item> for Box<Item> is Printable where Item is Printable {
 		toString() -> String {
 			<- "Box({@.value})"
 		}
@@ -960,19 +955,9 @@ implementation {
 
 Taught on [Namespaces and methods](/docs/language/namespaces-and-methods).
 
-<h3 id="infer">`infer`</h3>
-
-<div class="table-scroll">
-
-| What it is | Where it is legal | What it is not |
-| --- | --- | --- |
-| A mark on a type parameter whose type is read from a call's arguments, or from the receiver in a namespace. One `is` bound may follow: `<infer Item is Comparable>`. A method bounding its namespace's own parameter writes the bound WITHOUT `infer` — `biggest<Item is Comparable>()` — because the namespace already said where the type comes from ([`restated-inferred-parameter`](/docs/reference/diagnostics#restated-inferred-parameter)). | In the `< >` of a function, method or namespace. | TypeScript's `infer`, which pulls a type out of a conditional type. Nor is it written at a call: there are no call-site type arguments. A choice's or type alias's parameters are applied, never inferred ([`infer-on-applied-parameter`](/docs/reference/diagnostics#infer-on-applied-parameter)). |
-
-</div>
-
 ```essence
 implementation {
-	function pair<infer Item>(_ first: Item, with second: Item) -> List<Item> {
+	function pair<Item>(_ first: Item, with second: Item) -> List<Item> {
 		<- [first, second]
 	}
 
@@ -1881,7 +1866,7 @@ Many of the words the forms above are written with are also ordinary names. Only
 | Words | As a name |
 | --- | --- |
 | `if`, `else`, `type`, `variable`, `constant`, `function`, `implementation`, `overload`, `match`, `define`, `namespace`, `protocol`, `for`, `true`, `false` | Reserved as a name you bind. `constant for = 1` is a syntax error, `Expected an Identifier but found 'for'`. Each may still name a record member, follow a `.`, and be a label. `match`, `define`, `true` and `false` open a value, so they can't be argument labels. |
-| `case`, `otherwise`, `with`, `infer`, `choice`, `import`, `export`, `from`, `as`, `static`, `tests`, `test`, `suite`, `expect`, `require`, `where`, `start`, `complete` | Allowed. Each works as a keyword only where a form expects it. |
+| `case`, `otherwise`, `with`, `choice`, `import`, `export`, `from`, `as`, `static`, `tests`, `test`, `suite`, `expect`, `require`, `where`, `start`, `complete` | Allowed. Each works as a keyword only where a form expects it. |
 | `is`, `across`, `any`, `matches`, `snapshot`, `declarations` | Allowed. These are ordinary names that a few forms read in position. |
 
 </div>

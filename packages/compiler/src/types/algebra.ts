@@ -77,7 +77,7 @@ export function applyGenericBindings(
 				? type
 				: { type: "List", itemType }
 		}
-		// A Future's slot, so a `namespace Future<infer Value>` resolves its Methods as
+		// A Future's slot, so a `namespace Future<Value>` resolves its Methods as
 		// any container does.
 		case "Future": {
 			let valueType = applyGenericBindings(type.valueType, bindings)

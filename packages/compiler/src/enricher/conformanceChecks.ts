@@ -538,7 +538,7 @@ export function typeParameterBoundReport(
 	if (namespaceType === null) {
 		return {
 			notes: [],
-			helps: [`Declare it as '<infer ${parameter} is ${wanted}>'.`],
+			helps: [`Declare it as '<${parameter} is ${wanted}>'.`],
 			bounded: "declaration",
 		}
 	}

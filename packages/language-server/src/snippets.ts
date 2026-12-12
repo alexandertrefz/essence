@@ -211,7 +211,7 @@ export const snippets: Array<Snippet> = [
 		description:
 			"A generic function — the Type Parameter is inferred from the Argument.",
 		body: [
-			"function ${1:name}<infer ${2:Item}>(${3:_} ${4:parameter}: ${2:Item}) -> ${5:ReturnType} {",
+			"function ${1:name}<${2:Item}>(${3:_} ${4:parameter}: ${2:Item}) -> ${5:ReturnType} {",
 			"\t<- $0",
 			"}",
 		],
@@ -222,7 +222,7 @@ export const snippets: Array<Snippet> = [
 		description:
 			"A generic function whose Type Parameter must conform to a Protocol.",
 		body: [
-			"function ${1:name}<infer ${2:Item} is ${3:Protocol}>(${4:_} ${5:parameter}: ${2:Item}) -> ${6:ReturnType} {",
+			"function ${1:name}<${2:Item} is ${3:Protocol}>(${4:_} ${5:parameter}: ${2:Item}) -> ${6:ReturnType} {",
 			"\t<- $0",
 			"}",
 		],
@@ -250,7 +250,7 @@ export const snippets: Array<Snippet> = [
 		description:
 			"A generic namespace — written once, and bound to an Item by each receiver.",
 		body: [
-			"namespace ${1:Name}<infer ${2:Item}> for ${3:List}<${2:Item}> {",
+			"namespace ${1:Name}<${2:Item}> for ${3:List}<${2:Item}> {",
 			"\t$0",
 			"}",
 		],
@@ -261,7 +261,7 @@ export const snippets: Array<Snippet> = [
 		description:
 			"A conditional conformance — the Type conforms only where its Type Parameter does.",
 		body: [
-			"namespace ${1:Name}<infer ${2:Item}> for ${3:Type}",
+			"namespace ${1:Name}<${2:Item}> for ${3:Type}",
 			"\tis ${4:Protocol} where ${2:Item} is ${5:Bound}",
 			"{",
 			"\t$0",

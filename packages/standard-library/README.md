@@ -373,7 +373,7 @@ not a type error. `sort<ItemType is Comparable>()` is the same shape for
 ordering.
 
 `sort(on:)`, `lowestItem(on:)` and `highestItem(on:)` bound the KEY rather
-than the item — `<infer Key is Comparable>` — so a List of anything can be
+than the item — `<Key is Comparable>` — so a List of anything can be
 ordered by anything comparable read off it. The key is what has to be ordered,
 and the item never is. Where there is no key to read the item is what has to be
 ordered instead: the keyless `lowestItem()`, `highestItem()` and `isSorted(in:)`

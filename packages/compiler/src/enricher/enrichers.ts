@@ -207,9 +207,7 @@ import {
 } from "./typeDeclarations"
 import {
 	conformanceBoundHelps,
-	namespaceParameterNames,
 	refuseDuplicateTypeParameters,
-	refuseUndecidedTypeParameters,
 } from "./typeParameters"
 import {
 	answersStepOffTypeParameter,
@@ -252,7 +250,7 @@ function headPositionOf(
 	return { start: position.start, end }
 }
 
-// A signature's own span, such as `<infer Item>(a: Integer) -> String`. No
+// A signature's own span, such as `<Item>(a: Integer) -> String`. No
 // parser Node covers it: a FunctionValue starts at its `(`, and a
 // FunctionDefinition has no Position.
 function signatureHeadPositionOf(
@@ -1585,11 +1583,6 @@ export function enrichMethodFunctionDefinition(
 	// `scope` and `selfType` already carry any injected bounds. The Method's
 	// own Type Parameters are registered as GenericUses for its signature and
 	// body.
-	refuseUndecidedTypeParameters(
-		method.value.generics,
-		namespaceParameterNames(scope),
-	)
-
 	let newScope = methodScope(method.value.generics, scope, selfType, isStatic)
 
 	if (methodName !== null) {
@@ -1637,7 +1630,7 @@ export function enrichMethodFunctionDefinition(
 }
 
 // A Method's Type Parameter shadows a Namespace's of the same name, as in
-// `List.sorted<infer ItemType is Comparable>`. `@` must then carry the Method's
+// `List.sorted<ItemType is Comparable>`. `@` must then carry the Method's
 // bounded Type Parameter so the body can call through the bound.
 // `withInjectedBounds` does the same for injected Namespace Type Parameters.
 function shadowSelfTypeGenerics(
@@ -1685,7 +1678,6 @@ function enrichFunctionDefinition(
 	scope: enricher.Scope,
 ): common.typed.FunctionDefinitionNode {
 	refuseDuplicateTypeParameters(node.generics)
-	refuseUndecidedTypeParameters(node.generics, new Set())
 
 	// Declared Type Parameters are opaque GenericUses in the body; each call
 	// site binds them through inference.
@@ -4221,32 +4213,6 @@ function enrichNamespaceDefinitionStatement(
 
 	let checkedConformances = checkProtocolConformance(node, type, scope)
 
-	// A Namespace's Type Parameters can only be worked out from a receiver,
-	// which is what `infer` says. Without it the target matches no receiver and
-	// the Namespace is never found, so the spelling is refused rather than
-	// re-read as `infer`.
-	for (let generic of node.generics) {
-		if (!generic.inferred) {
-			reportError(
-				"A Namespace's Type Parameters must be inferred",
-				generic.position,
-				{
-					code: "uninferred-namespace-parameter",
-					labels: [
-						primary(
-							generic.position,
-							"nothing can ever bind this Parameter",
-						),
-					],
-					notes: [
-						"A Namespace's Type Parameters are worked out from the receiver at every call, which is what 'infer' says.",
-					],
-					helps: [`Declare it as 'infer ${generic.name.content}'.`],
-				},
-			)
-		}
-	}
-
 	// A bound on a Namespace's own Type Parameter would apply to every Method.
 	// It belongs on a Method's `<…>`. A Method that fulfils a conformance can
 	// carry no bound of its own, so its bound goes on that conformance's
@@ -4377,60 +4343,6 @@ function refuseMalformedMethodBounds(
 			}
 
 			reported.add(parameter)
-
-			// `infer` is asked first, because the word decides which mistake
-			// this is. `<infer Item>` is no shadow: the receiver binds it, so
-			// it restates the Namespace's own declaration.
-			if (entry.inferred) {
-				// With a bound the edit keeps the bound and drops `infer`.
-				// Without one the edit removes the entry, so `data` names the
-				// edit rather than the code.
-				let bound = entry.constraint
-				let restated =
-					bound === null
-						? {
-								notes: [
-									`'${parameter}' is worked out from the receiver at every call to '${methodName}' already, so this entry re-states what '${node.name.content}' declares and adds nothing to it.`,
-								],
-								helps: [
-									`Drop '${parameter}' from '${methodName}'s Type Parameters.`,
-								],
-								data: {
-									kind: "shadowed-type-parameter" as const,
-									parameter,
-								},
-							}
-						: {
-								notes: [
-									`A Method bounds a Type Parameter it shares rather than declaring one of its own, so '<${parameter} is ${bound.content}>' is the whole of what '${methodName}' has to say about it.`,
-								],
-								helps: [
-									`Write '<${parameter} is ${bound.content}>' on '${methodName}'.`,
-								],
-								data: {
-									kind: "restated-inferred-parameter" as const,
-									parameter,
-									protocol: bound.content,
-								},
-							}
-
-				reportError(
-					`'${parameter}' is already inferred by this Namespace`,
-					entry.position,
-					{
-						code: "restated-inferred-parameter",
-						labels: [
-							primary(
-								entry.position,
-								`'infer' belongs on '${node.name.content}'s own declaration, where it is`,
-							),
-						],
-						...restated,
-					},
-				)
-
-				continue
-			}
 
 			if (entry.constraint === null) {
 				// Nothing can bind this entry, since the receiver binds the
@@ -5134,43 +5046,12 @@ function quotedSignatures(
 		.join(" and ")
 }
 
-// `infer` marks a Type Parameter a use works out from its Arguments. A Choice
-// and a Type Alias apply theirs at every use, so the marker means nothing
-// there. Reported in enrichment rather than resolution, so the Choice still
-// hoists.
-function reportInferredTypeParameters(
-	generics: Array<parser.GenericDeclarationNode>,
-	declaration: "Choice" | "Type Alias",
-): void {
-	for (let generic of generics) {
-		if (!generic.inferred) {
-			continue
-		}
-
-		reportError(
-			`A ${declaration}'s Type Parameters can not be inferred`,
-			generic.position,
-			{
-				code: "infer-on-applied-parameter",
-				labels: [
-					primary(generic.position, "'infer' has nothing to do here"),
-				],
-				notes: [
-					`A ${declaration}'s Type Parameters are applied at every use, never inferred from one.`,
-				],
-				helps: [`Remove the 'infer' before '${generic.name.content}'.`],
-			},
-		)
-	}
-}
-
 function enrichTypeAliasStatement(
 	node: parser.TypeAliasStatementNode,
 	scope: enricher.Scope,
 	hoistedType?: common.Type,
 ): common.typed.TypeAliasStatementNode {
 	reportDocumentationParameters(node.documentation, [])
-	reportInferredTypeParameters(node.generics, "Type Alias")
 	refuseDuplicateTypeParameters(node.generics)
 
 	let type = hoistedType ?? resolveTypeAliasStatementType(node, scope)
@@ -5226,7 +5107,6 @@ function enrichChoiceDeclarationStatement(
 	hoistedType?: common.UnionType | common.GenericAliasType,
 ): common.typed.ChoiceDeclarationStatementNode {
 	reportDocumentationParameters(node.documentation, [])
-	reportInferredTypeParameters(node.generics, "Choice")
 	refuseDuplicateTypeParameters(node.generics)
 
 	let type = hoistedType ?? resolveChoiceDeclarationStatementType(node, scope)

@@ -1278,7 +1278,7 @@ describe("Foreign syntax", () => {
 
 		it("refuses Type Arguments written at a call", () => {
 			let source = program(
-				"function identity<infer T>(_ value: T) -> T { <- value }",
+				"function identity<T>(_ value: T) -> T { <- value }",
 				"Terminal.print(identity<Integer>(1))",
 			)
 
@@ -1297,7 +1297,7 @@ describe("Foreign syntax", () => {
 			expect(
 				compiles(
 					program(
-						"function identity<infer T>(_ value: T) -> T { <- value }",
+						"function identity<T>(_ value: T) -> T { <- value }",
 						"Terminal.print(identity(1)::toString())",
 					),
 				),
@@ -1912,7 +1912,7 @@ describe("Foreign syntax", () => {
 			expect(
 				codesOf(
 					program(
-						"function first<infer T>(_ items: List<T>, ifEmpty fallback: T) -> T {",
+						"function first<T>(_ items: List<T>, ifEmpty fallback: T) -> T {",
 						"\t<- items::firstItem(defaultingTo fallback)",
 						"}",
 						"constant held: Optional<Integer> = #Value(1)",
@@ -2143,7 +2143,7 @@ describe("Foreign syntax", () => {
 					"Terminal.print(double())",
 					"Terminal.print(Origins.origin())",
 				)
-			let source = heads("double<infer Item>(self)", "origin(self)")
+			let source = heads("double<Item>(self)", "origin(self)")
 
 			expect(messagesOf(source)).toEqual([
 				"A Function has no receiver for 'self' to name",

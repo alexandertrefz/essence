@@ -313,7 +313,7 @@ export type ConformanceCheckResult =
 			provider?: string
 	  }
 	// The fulfilling Method matches, but carries a bound of its own, such as
-	// `<infer Item is Comparable>`, that no `where` clause supplies. So
+	// `<Item is Comparable>`, that no `where` clause supplies. So
 	// `List is Comparable` needs `where Item is Comparable`.
 	| {
 			kind: "needs-condition"

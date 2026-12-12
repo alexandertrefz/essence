@@ -49,7 +49,6 @@ export enum TokenType {
 	KeywordNamespace = "KeywordNamespace",
 	KeywordProtocol = "KeywordProtocol",
 	KeywordFor = "KeywordFor",
-	KeywordInfer = "KeywordInfer",
 	KeywordChoice = "KeywordChoice",
 	KeywordImport = "KeywordImport",
 	KeywordExport = "KeywordExport",

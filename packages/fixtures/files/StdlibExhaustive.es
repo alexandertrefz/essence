@@ -26,10 +26,7 @@ implementation {
 	§ Method returns — an `Optional` included, since it is a Choice with a
 	§ Namespace of its own and conforms whenever its payload does. It used to
 	§ need a `showMaybe` beside it that matched the Optional apart first.
-	function show<infer Value is Printable>(
-		_ label: String,
-		_ value: Value,
-	) -> {} {
+	function show<Value is Printable>(_ label: String, _ value: Value) -> {} {
 		Terminal.inspect("{label} => {value}")
 		<- {}
 	}

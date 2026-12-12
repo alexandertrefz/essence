@@ -310,8 +310,8 @@ describe("Inlay Hints", () => {
 		it("should annotate a return Type inferred from the body", () => {
 			let source = [
 				"implementation {",
-				"\tnamespace Mapper<infer Item> for List<Item> {",
-				"\t\ttransformFirst<infer Target>(",
+				"\tnamespace Mapper<Item> for List<Item> {",
+				"\t\ttransformFirst<Target>(",
 				"\t\t\t_ transform: (_ item: Item) -> Target,",
 				"\t\t) -> Target {",
 				"\t\t\t<- transform(1)",
@@ -333,7 +333,7 @@ describe("Inlay Hints", () => {
 			let source = [
 				"implementation {",
 				"\tnamespace Picker for Number {",
-				"\t\tpick<infer Target>(",
+				"\t\tpick<Target>(",
 				"\t\t\t_ transform: (_ value: Number) -> Target,",
 				"\t\t) -> Target {",
 				"\t\t\t<- transform(1)",
@@ -393,7 +393,7 @@ describe("Inlay Hints", () => {
 		it("should substitute the applied spelling along with the members", () => {
 			let source = [
 				"implementation {",
-				"\tnamespace Firsts<infer Item> for List<Item> {",
+				"\tnamespace Firsts<Item> for List<Item> {",
 				"\t\tmaybeFirst() -> Optional<Item> {",
 				"\t\t\t<- #Empty",
 				"\t\t}",
@@ -494,7 +494,7 @@ describe("Inlay Hints", () => {
 			let source = [
 				"implementation {",
 				"\tnamespace Picker for Integer {",
-				"\t\tpick<infer Target>(_ transform: (_ value: Integer) -> Target) -> Target {",
+				"\t\tpick<Target>(_ transform: (_ value: Integer) -> Target) -> Target {",
 				"\t\t\t<- transform(1)",
 				"\t\t}",
 				"\t}",

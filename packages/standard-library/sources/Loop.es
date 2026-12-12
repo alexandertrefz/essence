@@ -57,7 +57,7 @@ declarations {
 		§§ @param while — the condition, checked against the State before each step; the loop continues while it is `true`.
 		§§ @param _ — the body, handed the running State and answering with the next.
 		§§ @returns — the first State the condition rejects.
-		<infer State>(
+		<State>(
 			startingWith state: State,
 			while condition: (_: State) -> Boolean,
 			_ advance: (_: State) -> State,
@@ -80,7 +80,7 @@ declarations {
 		§§ @param until — the condition, checked against the State before each step; the loop continues while it is `false`.
 		§§ @param _ — the body, handed the running State and answering with the next.
 		§§ @returns — the first State the condition accepts.
-		<infer State>(
+		<State>(
 			startingWith state: State,
 			until condition: (_: State) -> Boolean,
 			_ advance: (_: State) -> State,
@@ -116,7 +116,7 @@ declarations {
 		§§ @param startingWith — the State the first step builds on.
 		§§ @param _ — the body, handed each Integer and the running State, answering with the next State.
 		§§ @returns — the State after the last step, or the seed when the body never runs.
-		<infer State>(
+		<State>(
 			from start: Integer,
 			through end: Integer,
 			startingWith state: State,
@@ -157,7 +157,7 @@ declarations {
 		§§ @param startingWith — the State the loop begins from.
 		§§ @param step — the body, handed the running State and answering with a `Step`: `#Continue` to go again, `#Done` to stop.
 		§§ @returns — the value the first `#Done` carries.
-		<infer State, infer Answer>(
+		<State, Answer>(
 			startingWith state: State,
 			step advance: (_: State) -> Step<State, Answer>,
 		) -> Answer
@@ -178,7 +178,7 @@ declarations {
 		§§ @param startingWith — the State the first step builds on.
 		§§ @param _ — the body, handed each Integer and the running State, answering with the next State.
 		§§ @returns — the State after the last step, or the seed when the body never runs.
-		<infer State>(
+		<State>(
 			from start: Integer,
 			upTo end: Integer,
 			startingWith state: State,
@@ -217,7 +217,7 @@ declarations {
 		§§ @param startingWith — the State the first step builds on.
 		§§ @param _ — the body, handed each Integer and the running State, answering with the next State.
 		§§ @returns — the State after the last step.
-		<infer State>(
+		<State>(
 			from start: Integer,
 			downTo end: Integer,
 			startingWith state: State,
@@ -271,7 +271,7 @@ declarations {
 		§§ @param startingWith — the State the first step builds on.
 		§§ @param step — the body, handed each Integer and the running State, answering with a `Step`.
 		§§ @returns — the State the count ran out on, or the value the first `#Done` carries.
-		<infer State>(
+		<State>(
 			from start: Integer,
 			through end: Integer,
 			startingWith state: State,
@@ -329,7 +329,7 @@ declarations {
 		§§ @param startingWith — the State the first step builds on.
 		§§ @param step — the body, handed each Integer and the running State, answering with a `Step`.
 		§§ @returns — the State the count ran out on, or the value the first `#Done` carries.
-		<infer State>(
+		<State>(
 			from start: Integer,
 			upTo end: Integer,
 			startingWith state: State,
@@ -371,7 +371,7 @@ declarations {
 		§§ @param startingWith — the State the first step builds on.
 		§§ @param step — the body, handed each Integer and the running State, answering with a `Step`.
 		§§ @returns — the State the count ran out on, or the value the first `#Done` carries.
-		<infer State>(
+		<State>(
 			from start: Integer,
 			downTo end: Integer,
 			startingWith state: State,

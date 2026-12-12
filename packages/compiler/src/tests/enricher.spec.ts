@@ -2273,7 +2273,7 @@ describe("Enricher", () => {
 		it("should hoist a Protocol whose Method names a Type declared nowhere", () => {
 			expect(
 				diagnosticsFor(`implementation {
-					function describe<infer T is Shows>(_ value: T) -> String {
+					function describe<T is Shows>(_ value: T) -> String {
 						<- value::shown()
 					}
 
@@ -2641,7 +2641,7 @@ describe("Enricher", () => {
 
 		// A written List reaches `NonEmptyList::firstItem`, which answers the
 		// item bare. The receiver decides `ItemType` either way.
-		it("should infer List item Types through Method Invocations", () => {
+		it("should List item Types through Method Invocations", () => {
 			expect(
 				typeOfFirstConstant(`implementation {
 					constant first = [1, 2]::firstItem()
@@ -2703,12 +2703,12 @@ describe("Enricher", () => {
 			).toEqual({ type: "List", itemType: { type: "String" } })
 		})
 
-		it("should infer Namespace Generics from the receiver", () => {
+		it("should Namespace Generics from the receiver", () => {
 			// `firstAgain` returns `firstItem`'s `Optional<Item>` answer. The
 			// receiver alone binds `Item` to String.
 			expect(
 				typeOfFirstConstant(`implementation {
-					namespace Wrapper<infer Item> for List<Item> {
+					namespace Wrapper<Item> for List<Item> {
 						firstAgain() -> Optional<Item> {
 							<- @::firstItem()
 						}
@@ -2725,7 +2725,7 @@ describe("Enricher", () => {
 			// `isOpenBindable` treats that as opaque, so inference terminates.
 			expect(
 				typeOfFirstConstant(`implementation {
-					namespace Finder<infer ItemType> for List<ItemType> {
+					namespace Finder<ItemType> for List<ItemType> {
 						firstMatch(where check: (_: ItemType) -> Boolean) -> Optional<ItemType> {
 							constant start: Optional<ItemType> = #Empty
 
@@ -2749,7 +2749,7 @@ describe("Enricher", () => {
 			// not substitute into itself.
 			expect(
 				diagnosticsFor(`implementation {
-					function myCount<infer State>(
+					function myCount<State>(
 						startingWith state: State,
 						step advance: (_: State) -> State,
 					) -> State {
@@ -2766,7 +2766,7 @@ describe("Enricher", () => {
 		// rather than `Step`'s `State`.
 		it("freshens a Choice's own Generics against a same-named caller Generic", () => {
 			let { program, diagnostics } = enrichSource(`implementation {
-				function myCount<infer State>(
+				function myCount<State>(
 					startingWith state: State,
 					step advance: (_: State) -> State,
 				) -> State {
@@ -2799,8 +2799,8 @@ describe("Enricher", () => {
 		it("should bind Method Generics from Function Argument return Types", () => {
 			expect(
 				typeOfFirstConstant(`implementation {
-					namespace Mapper<infer Item> for List<Item> {
-						transformFirst<infer Target>(
+					namespace Mapper<Item> for List<Item> {
+						transformFirst<Target>(
 							_ transform: (_ item: Item) -> Target,
 							fallback fallbackValue: Target,
 						) -> Target {
@@ -2821,8 +2821,8 @@ describe("Enricher", () => {
 
 		it("should check Function Argument parameters against bound Generics", () => {
 			let diagnostics = diagnosticsFor(`implementation {
-				namespace Mapper<infer Item> for List<Item> {
-					transformFirst<infer Target>(
+				namespace Mapper<Item> for List<Item> {
+					transformFirst<Target>(
 						_ transform: (_ item: Item) -> Target,
 						fallback fallbackValue: Target,
 					) -> Target {
@@ -2956,8 +2956,8 @@ describe("Enricher", () => {
 				// literal's body binds `Target`, which then types the invocation.
 				expect(
 					typeOfFirstConstant(`implementation {
-						namespace Mapper<infer Item> for List<Item> {
-							transformFirst<infer Target>(
+						namespace Mapper<Item> for List<Item> {
+							transformFirst<Target>(
 								_ transform: (_ item: Item) -> Target,
 								fallback fallbackValue: Target,
 							) -> Target {
@@ -2977,8 +2977,8 @@ describe("Enricher", () => {
 				// The return Type is the Union of every return, not the first.
 				expect(
 					typeOfFirstConstant(`implementation {
-						namespace Mapper<infer Item> for List<Item> {
-							transformFirst<infer Target>(
+						namespace Mapper<Item> for List<Item> {
+							transformFirst<Target>(
 								_ transform: (_ item: Item) -> Target,
 							) -> Target {
 								<- transform(1)
@@ -3007,8 +3007,8 @@ describe("Enricher", () => {
 			it("infers the Parameter while the return Type is written", () => {
 				expect(
 					typeOfFirstConstant(`implementation {
-						namespace Mapper<infer Item> for List<Item> {
-							transformFirst<infer Target>(
+						namespace Mapper<Item> for List<Item> {
+							transformFirst<Target>(
 								_ transform: (_ item: Item) -> Target,
 								fallback fallbackValue: Target,
 							) -> Target {
@@ -3170,7 +3170,7 @@ describe("Enricher", () => {
 			it("keeps its context behind a mismatching Argument", () => {
 				expect(
 					diagnosticsFor(`implementation {
-						function apply<infer Item>(
+						function apply<Item>(
 							_ value: Item,
 							_ label: String,
 							_ transform: (_ item: Integer) -> Integer,
@@ -3202,7 +3202,7 @@ describe("Enricher", () => {
 								) -> String {
 									<- state
 								}
-								<infer State, infer Result>(
+								<State, Result>(
 									startingWith state: State,
 									step advance: (_ current: State) -> Progress<State, Result>,
 								) -> Optional<Result> {
@@ -3301,7 +3301,7 @@ describe("Enricher", () => {
 			// as `caseHeader` leaves out the unbound `Item`.
 			it("decides a Case in a callback by the enclosing Namespace's Type Parameter", () => {
 				let { program, diagnostics } = enrichSource(`implementation {
-					namespace Finder<infer Item> for List<Item> {
+					namespace Finder<Item> for List<Item> {
 						firstMatch(where check: (_ item: Item) -> Boolean) -> Optional<Item> {
 							constant start: Optional<Item> = #Empty
 
@@ -3352,10 +3352,10 @@ describe("Enricher", () => {
 			})
 		})
 
-		it("should infer Generic Functions from their Arguments", () => {
+		it("should Generic Functions from their Arguments", () => {
 			expect(
 				typeOfFirstConstant(`implementation {
-					function identity <infer T>(_ value: T) -> T {
+					function identity <T>(_ value: T) -> T {
 						<- value
 					}
 
@@ -3375,7 +3375,7 @@ describe("Enricher", () => {
 
 		it("should report Type Parameters that can not be inferred", () => {
 			let diagnostics = diagnosticsFor(`implementation {
-				function broken <infer T>() -> T {
+				function broken <T>() -> T {
 					<- "value"
 				}
 
@@ -3395,7 +3395,7 @@ describe("Enricher", () => {
 			// reach `NonEmptyList` and break the tie.
 			expect(
 				diagnosticsFor(`implementation {
-					namespace AnyList<infer ItemType> for List<ItemType> {
+					namespace AnyList<ItemType> for List<ItemType> {
 						firstItem() -> Integer {
 							<- 0
 						}
@@ -3426,7 +3426,7 @@ describe("Enricher", () => {
 		it("should let another Argument bind a Type Parameter an Error met", () => {
 			expect(
 				diagnosticsFor(`implementation {
-					function pair<infer T>(_ first: T, _ second: T) -> T {
+					function pair<T>(_ first: T, _ second: T) -> T {
 						<- first
 					}
 
@@ -3445,11 +3445,11 @@ describe("Enricher", () => {
 		// body is read with `x` an Integer, so its own mistake is reported.
 		it("should type a callback by what a later Argument binds past an Error", () => {
 			let diagnostics = diagnosticsFor(`implementation {
-				function apply<infer T>(_ f: T, _ cb: (_: T) -> T, _ v: T) -> T {
+				function apply<T>(_ f: T, _ cb: (_: T) -> T, _ v: T) -> T {
 					<- cb(v)
 				}
 
-				function over<infer T>(_ f: List<T>, _ cb: (_: T) -> T, _ v: T) -> T {
+				function over<T>(_ f: List<T>, _ cb: (_: T) -> T, _ v: T) -> T {
 					<- cb(v)
 				}
 
@@ -3664,10 +3664,10 @@ describe("Enricher", () => {
 			let source = `implementation {
 				namespace Gen for Integer {
 					overload gen {
-						<infer T>(step f: (_ a: Integer) -> T, by n: String) -> T {
+						<T>(step f: (_ a: Integer) -> T, by n: String) -> T {
 							<- f(@)
 						}
-						<infer T>(step f: (_ a: String) -> T, by n: Integer) -> T {
+						<T>(step f: (_ a: String) -> T, by n: Integer) -> T {
 							<- f("s")
 						}
 					}
@@ -3784,7 +3784,7 @@ describe("Enricher", () => {
 				typeOfFirstConstant(`implementation {
 					type Tagged<Value> = Value | String
 
-					namespace Tagged<infer Value> for Tagged<Value> {
+					namespace Tagged<Value> for Tagged<Value> {
 						unwrapped(_ fallbackValue: Value) -> Value {
 							<- match @ -> Value {
 								case String { <- fallbackValue }
@@ -3950,7 +3950,7 @@ describe("Enricher", () => {
 
 		it("should reserve Self as a Generic name", () => {
 			let diagnostics = diagnosticsFor(`implementation {
-				function identity <infer Self>(_ value: Self) -> Self {
+				function identity <Self>(_ value: Self) -> Self {
 					<- value
 				}
 			}`)
@@ -4128,7 +4128,7 @@ describe("Enricher", () => {
 						toString() -> String
 					}
 
-					namespace ListShowable<infer Item> for List<Item> is Showable {
+					namespace ListShowable<Item> for List<Item> is Showable {
 						toString() -> String {
 							<- "list"
 						}
@@ -4139,7 +4139,7 @@ describe("Enricher", () => {
 
 		it("should resolve a generic Namespace's conformance at a bounded call site", () => {
 			let { program, diagnostics } = enrichSource(`implementation {
-				function areEqual <infer Value is Equatable>(_ a: Value, _ b: Value) -> Boolean {
+				function areEqual <Value is Equatable>(_ a: Value, _ b: Value) -> Boolean {
 					<- a::is(b)
 				}
 
@@ -4184,7 +4184,7 @@ describe("Enricher", () => {
 					isNot(_ other: List<Integer>) -> Boolean { <- false }
 				}
 
-				function areEqual <infer Value is Equatable>(_ a: Value, _ b: Value) -> Boolean {
+				function areEqual <Value is Equatable>(_ a: Value, _ b: Value) -> Boolean {
 					<- a::is(b)
 				}
 
@@ -4219,7 +4219,7 @@ describe("Enricher", () => {
 					isNot(_ other: List<Integer> | String) -> Boolean { <- false }
 				}
 
-				function areEqual <infer Value is Equatable>(_ a: Value, _ b: Value) -> Boolean {
+				function areEqual <Value is Equatable>(_ a: Value, _ b: Value) -> Boolean {
 					<- a::is(b)
 				}
 
@@ -4237,7 +4237,7 @@ describe("Enricher", () => {
 					compare(to other: Self) -> Ordering
 				}
 
-				namespace ListRankable<infer Item> for List<Item> is Rankable {
+				namespace ListRankable<Item> for List<Item> is Rankable {
 					compare<Item is Comparable>(to other: List<Item>) -> Ordering {
 						<- Ordering#Equal
 					}
@@ -4283,7 +4283,7 @@ describe("Enricher", () => {
 					}
 				}
 ${declared}
-				function step<infer T is Cycled>(_ a: T) -> T {
+				function step<T is Cycled>(_ a: T) -> T {
 					<- a::next()
 				}
 
@@ -4331,7 +4331,7 @@ ${declared}
 					}
 				}
 ${declared}
-				function step<infer T is Cycled>(_ a: T) -> T {
+				function step<T is Cycled>(_ a: T) -> T {
 					<- a::next()
 				}
 
@@ -4415,7 +4415,7 @@ ${declared}
 
 				namespace IntegerDescribed for Integer is Described {}
 
-				function show<infer Item is Described>(_ item: Item) -> String {
+				function show<Item is Described>(_ item: Item) -> String {
 					<- item::describe()
 				}
 
@@ -4443,7 +4443,7 @@ ${declared}
 		it("should accept a conditional clause whose body uses the bound", () => {
 			expect(
 				diagnosticsFor(`implementation {
-					namespace Wrapper<infer Item> for { value: Item }
+					namespace Wrapper<Item> for { value: Item }
 						is Comparable where Item is Comparable
 					{
 						compare(to other: { value: Item }) -> Ordering {
@@ -4460,7 +4460,7 @@ ${declared}
 					compare(to other: Self) -> Ordering
 				}
 
-				namespace ListRankable<infer Item> for List<Item> is Rankable {
+				namespace ListRankable<Item> for List<Item> is Rankable {
 					compare<Item is Comparable>(to other: List<Item>) -> Ordering {
 						<- Ordering#Equal
 					}
@@ -4476,7 +4476,7 @@ ${declared}
 
 		it("should reject a where condition naming an unknown Generic", () => {
 			let diagnostics = diagnosticsFor(`implementation {
-				namespace Wrapper<infer Item> for { value: Item }
+				namespace Wrapper<Item> for { value: Item }
 					is Comparable where Other is Comparable
 				{
 					compare(to other: { value: Item }) -> Ordering {
@@ -4496,7 +4496,7 @@ ${declared}
 		// Parameter the condition reads.
 		it("should carry that Generic's name as data", () => {
 			let diagnostics = diagnosticsFor(`implementation {
-				namespace Wrapper<infer Item> for { value: Item, other: Other }
+				namespace Wrapper<Item> for { value: Item, other: Other }
 					is Comparable where Other is Comparable
 				{
 					compare(to other: { value: Item }) -> Ordering {
@@ -4527,20 +4527,20 @@ ${declared}
 			}`
 
 			expect(
-				diagnosticsFor(source("infer Item")).map(
+				diagnosticsFor(source("Item")).map(
 					(diagnostic) => diagnostic.helps,
 				),
 			).toContainEqual([
-				"Declare it in the Namespace's Generic list: '<infer Other>'.",
+				"Declare it in the Namespace's Generic list: '<Other>'.",
 			])
-			expect(compiles(source("infer Item, infer Other"))).toBe(true)
+			expect(compiles(source("Item, Other"))).toBe(true)
 		})
 
 		// A target Type that never reads `Other` could not witness the condition
 		// on a declared `Other` either, so dropping the condition is the edit.
 		it("should drop a condition on a Generic the target never reads", () => {
 			let source = (conformance: string) => `implementation {
-				namespace Pairs<infer Item> for List<Item> is ${conformance} {
+				namespace Pairs<Item> for List<Item> is ${conformance} {
 					toString() -> String {
 						<- "pairs"
 					}
@@ -4568,7 +4568,7 @@ ${declared}
 			let source = (generic: string) => `implementation {
 				type Box<Item> = { item: Item }
 
-				namespace Boxes<infer Item> for Box<Item> is Printable where ${generic} is Printable {
+				namespace Boxes<Item> for Box<Item> is Printable where ${generic} is Printable {
 					toString() -> String {
 						<- @.item::toString()
 					}
@@ -4590,7 +4590,7 @@ ${declared}
 			// A phantom Generic's condition can never be witnessed at a use site,
 			// so it is refused at the Namespace.
 			let diagnostics = diagnosticsFor(`implementation {
-				namespace Weird<infer Ghost, infer Item> for { value: Item }
+				namespace Weird<Ghost, Item> for { value: Item }
 					is Comparable where Ghost is Comparable, Item is Comparable
 				{
 					compare(to other: { value: Item }) -> Ordering {
@@ -4608,7 +4608,7 @@ ${declared}
 
 		it("should reject a Generic bound twice in one clause", () => {
 			let diagnostics = diagnosticsFor(`implementation {
-				namespace Wrapper<infer Item> for { value: Item }
+				namespace Wrapper<Item> for { value: Item }
 					is Comparable where Item is Comparable, Item is Equatable
 				{
 					compare(to other: { value: Item }) -> Ordering {
@@ -4633,13 +4633,13 @@ ${declared}
 					size() -> Integer
 				}
 
-				function measure <infer Item is Sized>(_ item: Item) -> Integer {
+				function measure <Item is Sized>(_ item: Item) -> Integer {
 					<- item::size()
 				}
 
 				constant measured: Integer = measure([1, 2])
 
-				namespace ListSized<infer ItemType> for List<ItemType>
+				namespace ListSized<ItemType> for List<ItemType>
 					is Sized where ItemType is Undeclared
 				{
 					size() -> Integer {
@@ -4793,7 +4793,7 @@ ${declared}
 		it("should prune a Namespace Generic a Method never mentions", () => {
 			let method = methodTypeFor(
 				`implementation {
-					namespace Tags<infer Item> for Integer {
+					namespace Tags<Item> for Integer {
 						describe() -> String {
 							<- "tag"
 						}
@@ -4809,7 +4809,7 @@ ${declared}
 		it("should keep a Namespace Generic the injected self Parameter mentions", () => {
 			let method = methodTypeFor(
 				`implementation {
-					namespace Boxes<infer Item> for List<Item> {
+					namespace Boxes<Item> for List<Item> {
 						describe() -> String {
 							<- "box"
 						}
@@ -4832,7 +4832,7 @@ ${declared}
 		it("should bound the Namespace's own Generic for one Method", () => {
 			let method = methodTypeFor(
 				`implementation {
-					namespace Tags<infer Item> for Integer {
+					namespace Tags<Item> for Integer {
 						ranked<Item is Comparable>(_ items: List<Item>) -> List<Item> {
 							<- items
 						}
@@ -4854,34 +4854,10 @@ ${declared}
 			])
 		})
 
-		it("should refuse a re-declaration that only restates 'infer'", () => {
-			let { diagnostics } = enrichSource(
-				`implementation {
-					namespace Tags<infer Item> for Integer {
-						ranked<infer Item is Comparable>(_ items: List<Item>) -> List<Item> {
-							<- items
-						}
-					}
-				}`,
-			)
-
-			expect(
-				diagnostics.map((diagnostic) => [
-					diagnostic.code,
-					diagnostic.helps?.[0],
-				]),
-			).toEqual([
-				[
-					"restated-inferred-parameter",
-					"Write '<Item is Comparable>' on 'ranked'.",
-				],
-			])
-		})
-
-		it("should compile once the bound is written without 'infer'", () => {
+		it("should compile a Method's bound on the Namespace's Type Parameter", () => {
 			expect(
 				compiles(`implementation {
-					namespace Restating<infer Item> for { value: Item } {
+					namespace Restating<Item> for { value: Item } {
 						shown<Item is Printable>() -> String {
 							<- "{@.value}"
 						}
@@ -4895,7 +4871,7 @@ ${declared}
 		it("should refuse a re-declaration carrying no bound at all", () => {
 			let { diagnostics } = enrichSource(
 				`implementation {
-					namespace Tags<infer Item> for Integer {
+					namespace Tags<Item> for Integer {
 						ranked<Item>(_ items: List<Item>) -> List<Item> {
 							<- items
 						}
@@ -4920,8 +4896,8 @@ ${declared}
 		// the same words, two bounds on one Parameter included.
 		it("should refuse a Type Parameter declared twice in every head", () => {
 			let heads = [
-				"function twice<infer T is Comparable, infer T is Printable>(_ v: T) -> T {\n\t\t\t\t\t\t<- v\n\t\t\t\t\t}",
-				"namespace Twice<infer T, infer T> for List<T> {}",
+				"function twice<T is Comparable, T is Printable>(_ v: T) -> T {\n\t\t\t\t\t\t<- v\n\t\t\t\t\t}",
+				"namespace Twice<T, T> for List<T> {}",
 				"choice Twice<A, A> {\n\t\t\t\t\t\tOne { a: A },\n\t\t\t\t\t}",
 				"type Twice<A, A> = List<A>",
 			]
@@ -4943,7 +4919,7 @@ ${declared}
 		it("should refuse two bounds on one Namespace Parameter", () => {
 			let { diagnostics } = enrichSource(
 				`implementation {
-					namespace Boxes<infer Item> for { items: List<Item> } {
+					namespace Boxes<Item> for { items: List<Item> } {
 						described<Item is Comparable, Item is Printable>() -> String {
 							<- "{@.items::sort()::length()}"
 						}
@@ -4979,7 +4955,7 @@ ${declared}
 		it("should leave two Overloads naming one Parameter alone", () => {
 			let { diagnostics } = enrichSource(
 				`implementation {
-					namespace Boxes<infer Item> for { items: List<Item> } {
+					namespace Boxes<Item> for { items: List<Item> } {
 						overload described {
 							<Item is Comparable>() -> Integer {
 								<- @.items::sort()::length()
@@ -4996,13 +4972,13 @@ ${declared}
 			expect(diagnostics.map((diagnostic) => diagnostic.code)).toEqual([])
 		})
 
-		// `<infer Item>` is no shadow but the Namespace's own word written
+		// `<Item>` is no shadow but the Namespace's own word written
 		// twice, so the edit is its removal.
-		it("should refuse a restated 'infer' that carries no bound", () => {
+		it("should refuse a re-declared entry that carries no bound", () => {
 			let { diagnostics } = enrichSource(
 				`implementation {
-					namespace Tags<infer Item> for Integer {
-						ranked<infer Item>(_ items: List<Item>) -> List<Item> {
+					namespace Tags<Item> for Integer {
+						ranked<Item>(_ items: List<Item>) -> List<Item> {
 							<- items
 						}
 					}
@@ -5017,7 +4993,7 @@ ${declared}
 				]),
 			).toEqual([
 				[
-					"restated-inferred-parameter",
+					"shadowed-type-parameter",
 					"Drop 'Item' from 'ranked's Type Parameters.",
 					"shadowed-type-parameter",
 				],
@@ -5027,7 +5003,7 @@ ${declared}
 		it("should compile once the restated entry is dropped", () => {
 			expect(
 				compiles(`implementation {
-					namespace Restating<infer Item> for { value: Item } {
+					namespace Restating<Item> for { value: Item } {
 						held() -> Item {
 							<- @.value
 						}
@@ -5043,7 +5019,7 @@ ${declared}
 		it("should offer one Help for a shadowing re-declaration", () => {
 			let { diagnostics } = enrichSource(
 				`implementation {
-					namespace Tags<infer Item> for Integer {
+					namespace Tags<Item> for Integer {
 						ranked<Item>(_ items: List<Item>) -> List<Item> {
 							<- items
 						}
@@ -5059,8 +5035,8 @@ ${declared}
 		it("should keep the Namespace Generics ahead of the Method's own", () => {
 			let method = methodTypeFor(
 				`implementation {
-					namespace Boxes<infer Item> for List<Item> {
-						pair<infer Other>(_ other: Other) -> Boolean {
+					namespace Boxes<Item> for List<Item> {
+						pair<Other>(_ other: Other) -> Boolean {
 							<- true
 						}
 					}
@@ -5078,7 +5054,7 @@ ${declared}
 		it("should prune per Overload", () => {
 			let method = methodTypeFor(
 				`implementation {
-					namespace Tags<infer Item> for Integer {
+					namespace Tags<Item> for Integer {
 						overload static make {
 							(_ item: Item) -> Boolean {
 								<- true
@@ -5136,7 +5112,7 @@ ${declared}
 						`implementation {
 							type Tagged<Value> = Value | String
 
-							namespace Tags<infer Item> for Integer {
+							namespace Tags<Item> for Integer {
 								${signature} {
 									<- ${returnsUnion ? '"tag"' : "true"}
 								}
@@ -5157,7 +5133,7 @@ ${declared}
 			// `compare` uses `Item`, so it survives pruning and keeps the bound
 			// woven in by the conditional conformance.
 			let source = `implementation {
-				namespace Boxes<infer Item> for { value: Item }
+				namespace Boxes<Item> for { value: Item }
 					is Comparable where Item is Comparable
 				{
 					compare(to other: { value: Item }) -> Ordering {
@@ -5214,7 +5190,7 @@ ${declared}
 					static nameOf() -> String
 				}
 
-				namespace Bags<infer Item> for List<Item>
+				namespace Bags<Item> for List<Item>
 					is Nameable where Item is Comparable
 				{
 					static nameOf() -> String {
@@ -5255,7 +5231,7 @@ ${declared}
 					static nameOf() -> String
 				}
 
-				namespace Bags<infer Item> for { items: List<Item> }
+				namespace Bags<Item> for { items: List<Item> }
 					is Nameable where Item is Comparable
 				{
 					overload static nameOf {
@@ -5267,7 +5243,7 @@ ${declared}
 							<- "item"
 						}
 
-						<infer Other is Comparable>(_ a: Other, _ b: Other) -> String {
+						<Other is Comparable>(_ a: Other, _ b: Other) -> String {
 							<- a::compare(to b)::toString()
 						}
 					}
@@ -5323,7 +5299,7 @@ ${declared}
 					static nameOf() -> String
 				}
 
-				namespace Bags<infer Item> for { items: List<Item> }
+				namespace Bags<Item> for { items: List<Item> }
 					is Nameable where Item is Comparable
 				{
 					overload static nameOf {
@@ -5331,7 +5307,7 @@ ${declared}
 							<- "bag"
 						}
 
-						<infer Other is Comparable>(_ a: Other, _ b: Other) -> String {
+						<Other is Comparable>(_ a: Other, _ b: Other) -> String {
 							<- a::compare(to b)::toString()
 						}
 					}
@@ -5366,7 +5342,7 @@ ${declared}
 				diagnosticsFor(`implementation {
 					${printableSetup}
 
-					function describeValue <infer Value is Showable>(_ value: Value) -> String {
+					function describeValue <Value is Showable>(_ value: Value) -> String {
 						<- value::toString()
 					}
 
@@ -5384,7 +5360,7 @@ ${declared}
 						size() -> Integer
 					}
 
-					function measure <infer Item is Sized>(_ item: Item) -> Integer {
+					function measure <Item is Sized>(_ item: Item) -> Integer {
 						<- item::size()
 					}
 
@@ -5422,7 +5398,7 @@ ${declared}
 						}
 					}
 
-					function areEqual <infer Value is Matchable>(_ a: Value, _ b: Value) -> Boolean {
+					function areEqual <Value is Matchable>(_ a: Value, _ b: Value) -> Boolean {
 						<- a::is(b)
 					}
 
@@ -5437,7 +5413,7 @@ ${declared}
 					is(_ other: Self) -> Boolean
 				}
 
-				function areEqual <infer Value is Matchable>(_ a: Value, _ b: Value) -> Boolean {
+				function areEqual <Value is Matchable>(_ a: Value, _ b: Value) -> Boolean {
 					<- a::is(1)
 				}
 			}`)
@@ -5451,7 +5427,7 @@ ${declared}
 
 		it("should not resolve Methods on an unbounded Type Parameter", () => {
 			let diagnostics = diagnosticsFor(`implementation {
-				function describeValue <infer Value>(_ value: Value) -> String {
+				function describeValue <Value>(_ value: Value) -> String {
 					<- value::toString()
 				}
 			}`)
@@ -5493,7 +5469,7 @@ ${declared}
 					toString() -> String
 				}
 
-				function describeValue <infer Value is Showable>(_ value: Value) -> String {
+				function describeValue <Value is Showable>(_ value: Value) -> String {
 					<- value::toString()
 				}
 
@@ -5511,11 +5487,11 @@ ${declared}
 				diagnosticsFor(`implementation {
 					${printableSetup}
 
-					function inner <infer Value is Showable>(_ value: Value) -> String {
+					function inner <Value is Showable>(_ value: Value) -> String {
 						<- value::toString()
 					}
 
-					function outer <infer Item is Showable>(_ item: Item) -> String {
+					function outer <Item is Showable>(_ item: Item) -> String {
 						<- inner(item)
 					}
 
@@ -5534,11 +5510,11 @@ ${declared}
 					is(_ other: Self) -> Boolean
 				}
 
-				function inner <infer Value is Showable>(_ value: Value) -> String {
+				function inner <Value is Showable>(_ value: Value) -> String {
 					<- value::toString()
 				}
 
-				function outer <infer Item is Matchable>(_ item: Item) -> String {
+				function outer <Item is Matchable>(_ item: Item) -> String {
 					<- inner(item)
 				}
 			}`)
@@ -5559,7 +5535,7 @@ ${declared}
 					}
 				}
 
-				function describeValue <infer Value is Showable>(_ value: Value) -> String {
+				function describeValue <Value is Showable>(_ value: Value) -> String {
 					<- value::toString()
 				}
 
@@ -5582,7 +5558,7 @@ ${declared}
 						}
 					}
 
-					function describeValue <infer Value is Showable>(_ value: Value) -> String {
+					function describeValue <Value is Showable>(_ value: Value) -> String {
 						<- value::toString()
 					}
 
@@ -5594,7 +5570,7 @@ ${declared}
 
 		it("should reject an unknown Protocol in a bound", () => {
 			let diagnostics = diagnosticsFor(`implementation {
-				function describeValue <infer Value is Undeclared>(_ value: Value) -> String {
+				function describeValue <Value is Undeclared>(_ value: Value) -> String {
 					<- ""
 				}
 			}`)
@@ -5611,7 +5587,7 @@ ${declared}
 					toString() -> String
 				}
 
-				namespace Wrapper<infer Item is Showable> for List<Item> {
+				namespace Wrapper<Item is Showable> for List<Item> {
 					firstText() -> String {
 						<- ""
 					}
@@ -5624,64 +5600,17 @@ ${declared}
 			)
 		})
 
-		// Without `infer` the Parameter is opaque, so the target matches no
-		// receiver and the Namespace is never found. It is refused at the
-		// declaration.
-		it("should reject Namespace Type Parameters written without 'infer'", () => {
-			let diagnostics = diagnosticsFor(`implementation {
-				namespace Wrapper<Item> for List<Item> {
-					firstText() -> String {
-						<- ""
-					}
-				}
-			}`)
-
-			expect(diagnostics).toHaveLength(1)
-			expect(diagnostics[0].code).toBe("uninferred-namespace-parameter")
-			expect(diagnostics[0].message).toBe(
-				"A Namespace's Type Parameters must be inferred",
-			)
-			expect(diagnostics[0].helps).toEqual([
-				"Declare it as 'infer Item'.",
-			])
-		})
-
-		// A call writes no Type Arguments, so only `infer` or a default decides a
-		// Function's Type Parameter. The calls are checked as the Help would
-		// have them, and add nothing.
-		it("should reject Function Type Parameters written without 'infer'", () => {
-			let diagnostics = diagnosticsFor(`implementation {
+		// Where a Type Parameter stands decides that it is inferred, so a
+		// Namespace's and a Function's need nothing written.
+		it("should infer Namespace and Function Type Parameters with nothing written", () => {
+			expect(
+				compiles(`implementation {
 				function plain<Item>(_ item: Item) -> Item {
 					<- item
 				}
 
-				namespace Boxes<infer Item> for List<Item> {
+				namespace Boxes<Item> for List<Item> {
 					paired<Other>(_ other: Other) -> List<Item> {
-						<- @
-					}
-				}
-
-				Terminal.inspect(plain(5))
-				Terminal.inspect([1]::paired("a"))
-			}`)
-
-			expect(
-				diagnostics.map((diagnostic) => [
-					diagnostic.code,
-					diagnostic.helps,
-				]),
-			).toEqual([
-				["uninferred-type-parameter", ["Write 'infer Item'."]],
-				["uninferred-type-parameter", ["Write 'infer Other'."]],
-			])
-			expect(
-				compiles(`implementation {
-				function plain<infer Item>(_ item: Item) -> Item {
-					<- item
-				}
-
-				namespace Boxes<infer Item> for List<Item> {
-					paired<infer Other>(_ other: Other) -> List<Item> {
 						<- @
 					}
 				}
@@ -5692,8 +5621,8 @@ ${declared}
 			).toBe(true)
 		})
 
-		// A default decides the Parameter, and a Method's entry naming the
-		// Namespace's own Parameter is a bound.
+		// A default stands in where no Argument binds the Parameter, and a
+		// Method's entry naming the Namespace's own Parameter is a bound.
 		it("should accept a defaulted Function Type Parameter and a Method bound", () => {
 			expect(
 				diagnosticsFor(`implementation {
@@ -5701,7 +5630,7 @@ ${declared}
 						<- value
 					}
 
-					namespace Lists<infer Item> for List<Item> {
+					namespace Lists<Item> for List<Item> {
 						holds<Item is Equatable>(_ item: Item) -> Boolean {
 							<- @::contains(item)
 						}
@@ -5715,10 +5644,10 @@ ${declared}
 
 		// Only a Method's own `<…>` may name the Namespace's Parameter. A
 		// Function inside the body declares one of its own by that name.
-		it("should reject a Function in a Method body that reuses the Namespace's name", () => {
+		it("should let a Function in a Method body declare its own Type Parameter", () => {
 			expect(
 				diagnosticsFor(`implementation {
-					namespace Lists<infer Item> for List<Item> {
+					namespace Lists<Item> for List<Item> {
 						described() -> String {
 							function helper<Item>(_ x: Item) -> Item {
 								<- x
@@ -5730,7 +5659,7 @@ ${declared}
 
 					Terminal.print([1]::described())
 				}`).map((diagnostic) => diagnostic.code),
-			).toEqual(["uninferred-type-parameter"])
+			).toEqual([])
 		})
 
 		// Bounds decide which Overload is selected, so the order of entries does
@@ -5738,7 +5667,7 @@ ${declared}
 		// accepts a Boolean wins either way.
 		describe("Overload selection", () => {
 			const boundedFirst = `
-				<infer Value is Showable>(_ value: Value) -> String {
+				<Value is Showable>(_ value: Value) -> String {
 					<- value::toString()
 				}
 				(_ value: Boolean) -> String {
@@ -5750,7 +5679,7 @@ ${declared}
 				(_ value: Boolean) -> String {
 					<- "boolean"
 				}
-				<infer Value is Showable>(_ value: Value) -> String {
+				<Value is Showable>(_ value: Value) -> String {
 					<- value::toString()
 				}
 			`
@@ -5855,7 +5784,7 @@ ${declared}
 					let source = `implementation {
 						namespace Gen for Integer {
 							overload keep {
-								<infer T>(step value: T) -> Integer {
+								<T>(step value: T) -> Integer {
 									<- 0
 								}
 								(step advance: (_ a: Integer, _ b: Integer) -> Integer) -> Integer {
@@ -6551,7 +6480,7 @@ ${declared}
 							(_ value: Boolean) -> String {
 								<- "boolean"
 							}
-							<infer Value is Showable>(_ value: Value) -> String {
+							<Value is Showable>(_ value: Value) -> String {
 								<- value::toString()
 							}
 						}
@@ -6585,10 +6514,10 @@ ${declared}
 
 					namespace Renderer for {} {
 						overload static render {
-							<infer Value is Showable>(_ value: Value) -> String {
+							<Value is Showable>(_ value: Value) -> String {
 								<- value::toString()
 							}
-							<infer Item is Matchable>(_ value: Item) -> String {
+							<Item is Matchable>(_ value: Item) -> String {
 								<- "matchable"
 							}
 						}
@@ -6626,7 +6555,7 @@ ${declared}
 
 					namespace Renderer for {} {
 						overload static render {
-							<infer Value is Showable>(_ value: Value) -> String {
+							<Value is Showable>(_ value: Value) -> String {
 								<- value::toString()
 							}
 							(_ value: Boolean) -> String {
@@ -6656,7 +6585,7 @@ ${declared}
 
 					namespace Renderer for {} {
 						overload static render {
-							<infer Value is Showable>(_ value: Value) -> String {
+							<Value is Showable>(_ value: Value) -> String {
 								<- value::toString()
 							}
 							(_ value: Boolean, _ other: Boolean) -> String {
@@ -6749,7 +6678,7 @@ ${declared}
 
 					namespace IntegerRunner for Integer {
 						overload run {
-							<infer Value is Showable>(_ value: Value, _ transform: (_ x: Integer) -> Integer) -> String {
+							<Value is Showable>(_ value: Value, _ transform: (_ x: Integer) -> Integer) -> String {
 								<- value::toString()
 							}
 							(_ value: Boolean, _ transform: Integer) -> String {
@@ -6775,7 +6704,7 @@ ${declared}
 
 					namespace WideRunner for Integer | String {
 						overload run {
-							<infer Value is Showable>(_ value: Value, _ transform: (_ x: Integer) -> Integer) -> String {
+							<Value is Showable>(_ value: Value, _ transform: (_ x: Integer) -> Integer) -> String {
 								<- value::toString()
 							}
 							(_ value: Boolean, _ transform: Integer) -> String {
@@ -6816,7 +6745,7 @@ ${declared}
 			}
 
 			const genericFirst = `
-				<infer Item is Equatable>(_ holder: Holder<Item>) -> String {
+				<Item is Equatable>(_ holder: Holder<Item>) -> String {
 					<- "generic"
 				}
 				(_ holder: Holder<Integer>) -> String {
@@ -6828,7 +6757,7 @@ ${declared}
 				(_ holder: Holder<Integer>) -> String {
 					<- "integer"
 				}
-				<infer Item is Equatable>(_ holder: Holder<Item>) -> String {
+				<Item is Equatable>(_ holder: Holder<Item>) -> String {
 					<- "generic"
 				}
 			`
@@ -6953,7 +6882,7 @@ ${declared}
 		it("should satisfy builtin Protocol bounds with builtin Types", () => {
 			expect(
 				diagnosticsFor(`implementation {
-					function describeValue <infer Value is Printable>(_ value: Value) -> String {
+					function describeValue <Value is Printable>(_ value: Value) -> String {
 						<- value::toString()
 					}
 
@@ -6971,7 +6900,7 @@ ${declared}
 		it("should order values through a Comparable bound", () => {
 			expect(
 				diagnosticsFor(`implementation {
-					function smaller <infer Item is Comparable>(_ a: Item, _ b: Item) -> Item {
+					function smaller <Item is Comparable>(_ a: Item, _ b: Item) -> Item {
 						<- match a::compare(to b) -> Item {
 							case #Less    { <- a }
 							case #Equal   { <- a }
@@ -7027,11 +6956,11 @@ ${declared}
 		it("should satisfy bounds with the Number Union through its covering Namespace", () => {
 			expect(
 				diagnosticsFor(`implementation {
-					function describeValue <infer Value is Printable>(_ value: Value) -> String {
+					function describeValue <Value is Printable>(_ value: Value) -> String {
 						<- value::toString()
 					}
 
-					function smaller <infer Item is Comparable>(_ a: Item, _ b: Item) -> Item {
+					function smaller <Item is Comparable>(_ a: Item, _ b: Item) -> Item {
 						<- match a::compare(to b) -> Item {
 							case #Less    { <- a }
 							case #Equal   { <- a }
@@ -7060,7 +6989,7 @@ ${declared}
 						}
 					}
 
-					function describeValue <infer Value is Printable>(_ value: Value) -> String {
+					function describeValue <Value is Printable>(_ value: Value) -> String {
 						<- value::toString()
 					}
 
@@ -7332,7 +7261,7 @@ ${declared}
 		it("should dispatch a bounded Type Parameter member through its conformance", () => {
 			expect(
 				diagnosticsFor(`implementation {
-					function textOrLabel <infer Item is Printable>(_ value: Item | String) -> String {
+					function textOrLabel <Item is Printable>(_ value: Item | String) -> String {
 						<- value::toString()
 					}
 
@@ -7347,7 +7276,7 @@ ${declared}
 		it("should satisfy a conditional conformance from a Type Parameter's bound", () => {
 			expect(
 				diagnosticsFor(`implementation {
-					function firstText <infer Item is Printable>(_ items: List<Item>) -> String {
+					function firstText <Item is Printable>(_ items: List<Item>) -> String {
 						<- items::firstItem()::toString()
 					}
 
@@ -7629,13 +7558,13 @@ ${declared}
 			// Both spell their Generic `ItemType`, which the comparison renames
 			// apart.
 			let invocation = lastConstantMethodInvocation(`implementation {
-				namespace FlatTag<infer ItemType> for List<ItemType> {
+				namespace FlatTag<ItemType> for List<ItemType> {
 					tag() -> String {
 						<- "flat"
 					}
 				}
 
-				namespace NestedTag<infer ItemType> for List<List<ItemType>> {
+				namespace NestedTag<ItemType> for List<List<ItemType>> {
 					tag() -> Integer {
 						<- 1
 					}
@@ -7651,13 +7580,13 @@ ${declared}
 		it("should keep two identically targeted generic Namespaces ambiguous", () => {
 			expect(
 				diagnosticsFor(`implementation {
-					namespace FirstTag<infer ItemType> for List<ItemType> {
+					namespace FirstTag<ItemType> for List<ItemType> {
 						tag() -> String {
 							<- "first"
 						}
 					}
 
-					namespace SecondTag<infer Item> for List<Item> {
+					namespace SecondTag<Item> for List<Item> {
 						tag() -> String {
 							<- "second"
 						}
@@ -7672,13 +7601,13 @@ ${declared}
 		// would pick on an undecided Type. The refusal comes before the order is
 		// asked.
 		describe("An undecided receiver", () => {
-			let overlappingNamespaces = `namespace FlatTag<infer ItemType> for List<ItemType> {
+			let overlappingNamespaces = `namespace FlatTag<ItemType> for List<ItemType> {
 					tag() -> String {
 						<- "flat"
 					}
 				}
 
-				namespace NestedTag<infer ItemType> for List<List<ItemType>> {
+				namespace NestedTag<ItemType> for List<List<ItemType>> {
 					tag() -> Integer {
 						<- 1
 					}
@@ -7805,7 +7734,7 @@ ${declared}
 				${overlappingNamespaces}
 
 				namespace Picker for Integer {
-					pick<infer Result>(_ choose: (_ value: Integer) -> Result) -> Result {
+					pick<Result>(_ choose: (_ value: Integer) -> Result) -> Result {
 						<- choose(@)
 					}
 				}
@@ -9024,7 +8953,7 @@ ${declared}
 				expect(
 					printType(
 						lastConstantValue(`implementation {
-							function pick<infer T>(_ x: T, _ y: T = x) -> T {
+							function pick<T>(_ x: T, _ y: T = x) -> T {
 								<- y
 							}
 
@@ -9036,7 +8965,7 @@ ${declared}
 
 			it("should report a Type Parameter only an omitted Parameter could bind", () => {
 				let diagnostics = diagnosticsFor(`implementation {
-					function empty<infer T>(_ items: List<T> = []) -> List<T> {
+					function empty<T>(_ items: List<T> = []) -> List<T> {
 						<- items
 					}
 
@@ -9052,7 +8981,7 @@ ${declared}
 			// does not reach the call, so the Help names another edit.
 			it("should offer an edit that is not the annotation already written", () => {
 				let diagnostics = diagnosticsFor(`implementation {
-					function blank<infer Item>() -> List<Item> {
+					function blank<Item>() -> List<Item> {
 						<- []
 					}
 
@@ -10229,7 +10158,7 @@ ${declared}
 				return `implementation {
 					type Filled<Item> = List<Item> where @::isFilled()
 
-					namespace Listing<infer Item> for List<Item> {
+					namespace Listing<Item> for List<Item> {
 						${entries}
 					}
 				}`
@@ -12112,7 +12041,7 @@ ${declared}
 				expect(
 					narrowedTypeOf(
 						`implementation {
-							function probe<infer Item>(_ items: List<Item>) -> Integer {
+							function probe<Item>(_ items: List<Item>) -> Integer {
 								if items::hasItems() {
 									Terminal.inspect(items)
 								}
@@ -13166,7 +13095,7 @@ ${declared}
 				return `implementation {
 					namespace Counting for {} {
 						overload static counted {
-							<infer Item>(_ items: NonEmptyList<Item>) -> String {
+							<Item>(_ items: NonEmptyList<Item>) -> String {
 								<- "refined"
 							}
 
@@ -13202,7 +13131,7 @@ ${declared}
 				expect(
 					printType(
 						lastConstantValue(`implementation {
-							function firstOf<infer Item>(_ items: NonEmptyList<Item>) -> Item {
+							function firstOf<Item>(_ items: NonEmptyList<Item>) -> Item {
 								<- items::firstItem()
 							}
 
@@ -14005,7 +13934,7 @@ ${declared}
 					Blank,
 				}
 
-				namespace Boxes<infer ItemType> for Box<ItemType> {
+				namespace Boxes<ItemType> for Box<ItemType> {
 					overload holds {
 						(_ other: Box<ItemType>) -> Boolean {
 							<- true
@@ -14043,7 +13972,7 @@ ${declared}
 					Blank,
 				}
 
-				namespace Twins<infer ItemType> for Twin<ItemType> {
+				namespace Twins<ItemType> for Twin<ItemType> {
 					overload holds {
 						(_ other: Twin<ItemType>) -> Boolean {
 							<- true
@@ -14085,7 +14014,7 @@ ${declared}
 					Blank,
 				}
 
-				namespace Boxes<infer ItemType> for Box<ItemType> {
+				namespace Boxes<ItemType> for Box<ItemType> {
 					overload holds {
 						(_ other: Box<ItemType>) -> Boolean {
 							<- true
@@ -14146,7 +14075,7 @@ ${declared}
 						Blank,
 					}
 
-					namespace Boxes<infer ItemType> for Box<ItemType> {
+					namespace Boxes<ItemType> for Box<ItemType> {
 						overload holds {
 							(_ other: Box<ItemType>) -> Boolean {
 								<- true
@@ -14324,7 +14253,7 @@ ${declared}
 		it("should find a Namespace written for a Dictionary", () => {
 			expect(
 				diagnosticsFor(`implementation {
-					namespace Boxes<infer Key, infer Value> for Dictionary<Key, Value> {
+					namespace Boxes<Key, Value> for Dictionary<Key, Value> {
 						sample(_ key: Key, to value: Value) -> Boolean {
 							<- true
 						}
@@ -14339,7 +14268,7 @@ ${declared}
 
 		it("should bind each slot of the receiver to its own Type Parameter", () => {
 			let diagnostics = diagnosticsFor(`implementation {
-				namespace Boxes<infer Key, infer Value> for Dictionary<Key, Value> {
+				namespace Boxes<Key, Value> for Dictionary<Key, Value> {
 					sample(_ key: Key, to value: Value) -> Boolean {
 						<- true
 					}
@@ -14358,7 +14287,7 @@ ${declared}
 			expect(
 				printType(
 					lastConstantValue(`implementation {
-						namespace Boxes<infer Key, infer Value> for Dictionary<Key, Value> {
+						namespace Boxes<Key, Value> for Dictionary<Key, Value> {
 							anyKey() -> Optional<Key> {
 								<- #Empty
 							}
@@ -14410,7 +14339,7 @@ ${declared}
 		// never answers a List.
 		it("should not offer a Dictionary Namespace to a List receiver", () => {
 			let diagnostics = diagnosticsFor(`implementation {
-				namespace Boxes<infer Key, infer Value> for Dictionary<Key, Value> {
+				namespace Boxes<Key, Value> for Dictionary<Key, Value> {
 					sample(_ key: Key, to value: Value) -> Boolean {
 						<- true
 					}

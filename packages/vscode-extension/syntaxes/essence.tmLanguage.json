@@ -404,7 +404,7 @@
 			"name": "storage.type.essence"
 		},
 		"modifierKeyword": {
-			"match": "\\b(static|overload|infer)\\b",
+			"match": "\\b(static|overload)\\b",
 			"name": "storage.modifier.essence"
 		},
 		"languageConstant": {
