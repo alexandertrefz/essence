@@ -17,8 +17,8 @@ import {
 	isValueOfType,
 } from "@essence-lang/runtime/type"
 
-import { loadStdlib } from "../enricher/stdlib"
 import { applyGenericBindings } from "../helpers/types"
+import { loadStdlib } from "../stdlib/load"
 import { acceptsAllAtRuntime, overlapsAtRuntime } from "../validator/index"
 
 // The Validator decides which Handlers can run from Types, the runtime from

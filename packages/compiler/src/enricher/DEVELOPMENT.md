@@ -1250,7 +1250,7 @@ dropped by `eliminate-dead-code` wherever the call is pure, and the goal would p
 
 ## Builtin order
 
-`builtins.ts` states the order of the three builtin tables. A declaration is enriched into its Scope, so without
+`stdlib/order.ts` states the order of the three builtin tables. A declaration is enriched into its Scope, so without
 these lists a name's position would follow the order the standard library's file names sort in. `inBuiltinOrder`
 in `stdlib.ts` sorts each finished table against its list, and an unlisted name follows the listed ones in the
 order it was declared.

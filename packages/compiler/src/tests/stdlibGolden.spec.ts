@@ -13,7 +13,6 @@ import {
 	derivedPrintableNamespace,
 } from "../enricher/derivedConformances"
 import { enrich } from "../enricher/index"
-import { loadStdlib } from "../enricher/stdlib"
 import {
 	derivedEnumerableNamespaceName,
 	enumerableMethodName,
@@ -26,6 +25,7 @@ import { parseWithDiagnostics } from "../parser/index"
 import { signaturesOf } from "../printType"
 import { rewrite } from "../rewriter/index"
 import { simplify } from "../simplifier/index"
+import { loadStdlib } from "../stdlib/load"
 import { validate } from "../validator/index"
 
 // The failure message prints the short names, and the paths are read.

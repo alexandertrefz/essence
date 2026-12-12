@@ -2,7 +2,6 @@ import { describe, expect, it } from "bun:test"
 
 import type { common } from "@essence-lang/interfaces"
 
-import { loadStdlibFrom, parseStdlibSource } from "../enricher/stdlib"
 import { optimise } from "../optimiser/index"
 import {
 	buildStdlibPrelude,
@@ -12,6 +11,7 @@ import {
 	stdlibPrelude,
 } from "../rewriter/stdlibPrelude"
 import { simplify } from "../simplifier/index"
+import { loadStdlibFrom, parseStdlibSource } from "../stdlib/load"
 
 // The graph is built from the prelude's simplified and optimised Nodes. There
 // every `::` call names its answering Namespace in `base`. Each Overload entry

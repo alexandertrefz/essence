@@ -18,7 +18,7 @@ parser/          parseWithDiagnostics             -> parser.Program, Diagnostics
     v
 modules/link.ts  linkModuleGraph: one Scope per Module, imports seeded, one enrichment per group
     |
-    |  enricher/stdlib.ts   loadStdlib fills the builtin tables  <-- snapshot "stdlib"
+    |  stdlib/load.ts   loadStdlib fills the builtin tables  <-- snapshot "stdlib"
     v
 enricher/        enrichPrograms                   -> common.typed.Program, Diagnostics
     |
@@ -88,7 +88,7 @@ The rewriter builds estree nodes and prints them with `generate` from `@essence-
 ### The standard library and the cache
 
 The enricher's top-level Scope starts from `builtinMembers`, `builtinTypes` and `builtinProtocols` in
-`enricher/builtins.ts`. Each reads `loadStdlib` in `enricher/stdlib.ts`, which builds the library once per
+`enricher/builtins.ts`. Each reads `loadStdlib` in `stdlib/load.ts`, which builds the library once per
 process. `parseStdlibSource` parses each file with `allowDeclarationsHeader`. `loadStdlibFrom` links the
 files with `linkModuleGraph` under a `scopeFor` of its own and validates each one. Any Diagnostic there throws.
 
@@ -218,7 +218,7 @@ Enricher, including `helpers/types.ts`:
 - Values that only grow for the life of the process: `typeDeclarations` in `enricher/scope.ts`,
   `namespaceNames` in `resolvers.ts`, `freshGenericCounter` and the `identityPairings` cache in
   `helpers/types.ts`.
-- `cachedStdlib` and `canonicalStdlib` in `enricher/stdlib.ts`. `loadStdlib` fills both once. `useStdlib`
+- `cachedStdlib` and `canonicalStdlib` in `stdlib/load.ts`. `loadStdlib` fills both once. `useStdlib`
   installs another library, for a test, and returns the previous one so the caller can put it back.
 
 Validator: one validation's state is a `ValidationRun` (`validator/run.ts`), and `validate` replaces it with a

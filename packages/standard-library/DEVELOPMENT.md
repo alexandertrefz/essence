@@ -90,7 +90,7 @@ forced: `Result::value()` and `reason()` answer the two Cases as Optionals, so
 backwards in a chain — a Method belongs on its receiver's Namespace, and that
 was judged worth more than a graph with no cycle in it. A new cycle anywhere,
 or a file joining one of these, means an import closed a circle nobody decided
-on. `EXPECTED_CYCLES` in `packages/compiler/src/enricher/stdlib.ts` is where
+on. `EXPECTED_CYCLES` in `packages/compiler/src/stdlib/load.ts` is where
 they are stated.
 
 `ResultList` is in `List.es` beside `OptionalList` for the same graph: it
@@ -129,7 +129,7 @@ one](#what-to-weigh-before-writing-the-next-one).
 The ORDER the builtins are listed in is the one thing a source file can not say
 about itself, because each declares only its own name. It is stated in
 `builtinMemberOrder`, `builtinTypeOrder` and `builtinProtocolOrder`
-(`packages/compiler/src/enricher/builtins.ts`), and it is observable: Completion
+(`packages/compiler/src/stdlib/order.ts`), and it is observable: Completion
 dedupes members first-Namespace-wins, the Enricher searches `matchingNamespaces`
 in that order, and `closestMatch` breaks a "did you mean …?" tie on the first
 candidate.
@@ -252,7 +252,7 @@ its own sign, so that call reaches `NonNegativeInteger`'s entry and answers
 `Integer | Algebraic`. That is a Union the `Algebraic` annotation refuses, so
 `GoldenRatio` stays value-less with the others. So the band is
 exercised through `useStdlib`
-(`packages/compiler/src/enricher/stdlib.ts`), the seam that swaps the
+(`packages/compiler/src/stdlib/load.ts`), the seam that swaps the
 process-wide library for one a test wrote, until a Property that can carry a
 value is written here.
 
@@ -773,7 +773,7 @@ A new Namespace is a new runtime module. The Simplifier emits
    (`packages/runtime/src/index.ts`),
 2. a `@essence-lang/runtime` module — a re-export of the implementation is
    enough,
-3. a place in `builtinMemberOrder` (`packages/compiler/src/enricher/builtins.ts`),
+3. a place in `builtinMemberOrder` (`packages/compiler/src/stdlib/order.ts`),
 4. a row in `builtins.spec.ts`'s `runtimeModules`, and
 5. a place in the Namespace order `packages/compiler/src/tests/stdlibLoader.spec.ts`
    asserts, which reads the same list back.

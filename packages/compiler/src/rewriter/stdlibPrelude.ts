@@ -1,8 +1,6 @@
 import type { common } from "@essence-lang/interfaces"
 
 import { throughSnapshot } from "../cache/snapshot"
-import type { NativeBindings, Stdlib } from "../enricher/stdlib"
-import { isCanonicalStdlib, loadStdlib } from "../enricher/stdlib"
 import { overloadName } from "../helpers/names"
 import {
 	defaultOptimiserOptions,
@@ -12,6 +10,8 @@ import {
 	withoutCoverage,
 } from "../optimiser/index"
 import { simplify } from "../simplifier/index"
+import type { NativeBindings, Stdlib } from "../stdlib/load"
+import { isCanonicalStdlib, loadStdlib } from "../stdlib/load"
 import { stdlibMemberKey, stdlibMemberKeys } from "./names"
 
 // The prelude holds the standard library members with Essence bodies,

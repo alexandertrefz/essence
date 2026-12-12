@@ -5,7 +5,7 @@
  * in DEVELOPMENT.md.
  */
 
-import { builtinProtocolOrder } from "@essence-lang/compiler/enricher/builtins"
+import { builtinProtocolOrder } from "@essence-lang/compiler/stdlib/order"
 
 import type {
 	ManifestAlias,

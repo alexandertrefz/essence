@@ -6,8 +6,8 @@ import { STDLIB_DIRECTORY } from "@essence-lang/standard-library"
 
 import type { CompileMode } from "./compileMode"
 import { enrich } from "./enricher/index"
-import { declaredNames } from "./enricher/stdlib"
 import { parseWithDiagnostics } from "./parser/index"
+import { declaredNames } from "./stdlib/load"
 
 // A standard library source may open with `declarations { … }`, and its
 // declarations are builtins already. So it is parsed and enriched by where it

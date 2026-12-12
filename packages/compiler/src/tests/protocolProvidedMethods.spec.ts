@@ -17,13 +17,6 @@ import { readStdlibFiles } from "@essence-lang/standard-library"
 import { bundle } from "../bundler/index"
 import { containsErrors } from "../diagnostics/index"
 import { enrich } from "../enricher/index"
-import {
-	loadStdlib,
-	loadStdlibFrom,
-	parseStdlibSource,
-	type Stdlib,
-	useStdlib,
-} from "../enricher/stdlib"
 import * as conformance from "../helpers/conformance"
 import { loadModuleGraph } from "../modules/graph"
 import { diskModuleHost } from "../modules/host"
@@ -40,6 +33,13 @@ import {
 	type PreludeNamespace,
 } from "../rewriter/stdlibPrelude"
 import { simplify } from "../simplifier/index"
+import {
+	loadStdlib,
+	loadStdlibFrom,
+	parseStdlibSource,
+	type Stdlib,
+	useStdlib,
+} from "../stdlib/load"
 import { renderNativesModule } from "../tools/generateNatives"
 import { validate } from "../validator/index"
 import { compiles } from "./followedHelps"

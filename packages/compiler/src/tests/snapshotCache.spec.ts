@@ -26,7 +26,7 @@ import {
 	loadStdlib,
 	type Stdlib,
 	useStdlib,
-} from "../enricher/stdlib"
+} from "../stdlib/load"
 
 // The Compiler keeps the enriched standard library and its prelude between
 // processes, written with `v8.serialize` under a key naming their inputs. These

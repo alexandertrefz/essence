@@ -4,7 +4,7 @@ import path from "node:path"
 
 import { RUNTIME_DIRECTORY } from "@essence-lang/runtime"
 
-import { loadStdlib } from "../enricher/stdlib"
+import { loadStdlib } from "../stdlib/load"
 import { renderNativesModule } from "../tools/generateNatives"
 
 // The spec re-renders the native contract and compares, but never writes it:

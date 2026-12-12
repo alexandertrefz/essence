@@ -5,7 +5,7 @@
  * reference" in DEVELOPMENT.md.
  */
 
-import { parseStdlibSource } from "@essence-lang/compiler/enricher/stdlib"
+import { parseStdlibSource } from "@essence-lang/compiler/stdlib/load"
 import type { common } from "@essence-lang/interfaces"
 import { readStdlibFiles } from "@essence-lang/standard-library"
 

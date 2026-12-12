@@ -6,7 +6,7 @@ import {
 	skippedDirectories,
 } from "@essence-lang/compiler/configuration"
 import { isStdlibDocument } from "@essence-lang/compiler/documents"
-import { loadStdlib } from "@essence-lang/compiler/enricher/stdlib"
+import { loadStdlib } from "@essence-lang/compiler/stdlib/load"
 import type { common, parser } from "@essence-lang/interfaces"
 import type { TestEvent } from "@essence-lang/runtime/Testing"
 import { TextDocument } from "vscode-languageserver-textdocument"

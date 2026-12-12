@@ -66,9 +66,10 @@ import * as string from "@essence-lang/runtime/String"
 import * as terminal from "@essence-lang/runtime/Terminal"
 import * as transcendental from "@essence-lang/runtime/Transcendental"
 
-import { builtinMemberOrder, builtinNamespaces } from "../enricher/builtins"
-import { loadStdlib } from "../enricher/stdlib"
+import { builtinNamespaces } from "../enricher/builtins"
 import { overloadName } from "../helpers/names"
+import { loadStdlib } from "../stdlib/load"
+import { builtinMemberOrder } from "../stdlib/order"
 import { nativeArity } from "../tools/generateNatives"
 
 // The Rewriter imports one runtime module per builtin Namespace under the

@@ -9,7 +9,6 @@ import { readStdlibFiles } from "@essence-lang/standard-library"
 
 import { containsErrors } from "../diagnostics/index"
 import { enrich } from "../enricher/index"
-import { loadStdlibFrom, parseStdlibSource } from "../enricher/stdlib"
 import {
 	defaultOptimiserOptions,
 	optimise,
@@ -19,6 +18,7 @@ import { parse, parseWithDiagnostics } from "../parser/index"
 import { printType } from "../printType"
 import { rewrite } from "../rewriter/index"
 import { simplify } from "../simplifier/index"
+import { loadStdlibFrom, parseStdlibSource } from "../stdlib/load"
 import { validate } from "../validator/index"
 import { codesOfSource, compiles } from "./followedHelps"
 

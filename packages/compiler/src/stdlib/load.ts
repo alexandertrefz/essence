@@ -6,6 +6,9 @@ import {
 
 import { throughSnapshot } from "../cache/snapshot"
 import { renderDiagnostics } from "../diagnostics/render"
+import { primitiveTypes } from "../enricher/primitives"
+import { nativeMethodEntries } from "../enricher/resolvers"
+import { scopeMap } from "../enricher/scope"
 import { patternBindings } from "../helpers/patterns"
 import {
 	linkModuleGraph,
@@ -19,10 +22,7 @@ import {
 	builtinMemberOrder,
 	builtinProtocolOrder,
 	builtinTypeOrder,
-} from "./builtins"
-import { primitiveTypes } from "./primitives"
-import { nativeMethodEntries } from "./resolvers"
-import { scopeMap } from "./scope"
+} from "./order"
 
 // The last segment of a path, whether a source arrives under an absolute path
 // or a test's bare file name. A specifier names a sibling, so this is all it
@@ -280,7 +280,8 @@ export function declaredNames(programs: Array<parser.Program>): {
 }
 
 // A finished table sorted against its order, with unlisted names after the
-// listed ones in insertion order. See "Builtin order" in DEVELOPMENT.md.
+// listed ones in insertion order.
+// See "Builtin order" in packages/compiler/src/enricher/DEVELOPMENT.md.
 function inBuiltinOrder<Entry>(
 	members: Record<string, Entry>,
 	order: Array<string>,

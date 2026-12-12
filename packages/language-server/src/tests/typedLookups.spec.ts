@@ -1,8 +1,8 @@
 import { describe, expect, it } from "bun:test"
 
 import { enrich } from "@essence-lang/compiler/enricher"
-import { loadStdlib } from "@essence-lang/compiler/enricher/stdlib"
 import { parseWithDiagnostics } from "@essence-lang/compiler/parser"
+import { loadStdlib } from "@essence-lang/compiler/stdlib/load"
 import type { common } from "@essence-lang/interfaces"
 
 import { typedExpressionAt } from "../codeActions/typedLookups"

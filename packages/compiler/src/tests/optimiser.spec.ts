@@ -10,12 +10,6 @@ import { readStdlibFiles } from "@essence-lang/standard-library"
 import { containsErrors } from "../diagnostics/index"
 import { enrich } from "../enricher/index"
 import {
-	loadStdlibFrom,
-	parseStdlibSource,
-	type Stdlib,
-	useStdlib,
-} from "../enricher/stdlib"
-import {
 	defaultOptimiserOptions,
 	optimise,
 	type OptimiserOptions,
@@ -37,6 +31,12 @@ import { parseWithDiagnostics } from "../parser/index"
 import { rewrite } from "../rewriter/index"
 import { stdlibPrelude, withOptimiserOptions } from "../rewriter/stdlibPrelude"
 import { simplify } from "../simplifier/index"
+import {
+	loadStdlibFrom,
+	parseStdlibSource,
+	type Stdlib,
+	useStdlib,
+} from "../stdlib/load"
 import { validate } from "../validator/index"
 
 // The Optimiser's gates: the registry, the shared walk and what each pass

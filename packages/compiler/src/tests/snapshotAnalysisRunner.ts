@@ -4,7 +4,7 @@
 import type { common } from "@essence-lang/interfaces"
 
 import { analyseSource } from "../analysis"
-import { loadStdlib } from "../enricher/stdlib"
+import { loadStdlib } from "../stdlib/load"
 import { forEachTypedChild, type TypedNode } from "../visitor/typed"
 
 function describeInvocations(node: TypedNode, lines: Array<string>): void {

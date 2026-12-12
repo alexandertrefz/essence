@@ -7,18 +7,18 @@ import {
 } from "@essence-lang/standard-library"
 
 import { collectDiagnostics } from "../diagnostics/index"
-import { builtinMemberOrder, builtinTypeOrder } from "../enricher/builtins"
 import { enrichPrograms } from "../enricher/index"
 import { primitiveTypes } from "../enricher/primitives"
+import { parseWithDiagnostics } from "../parser/index"
+import { printType } from "../printType"
+import { simplify } from "../simplifier/index"
 import {
 	loadStdlib,
 	loadStdlibFrom,
 	parseStdlibSource,
 	type Stdlib,
-} from "../enricher/stdlib"
-import { parseWithDiagnostics } from "../parser/index"
-import { printType } from "../printType"
-import { simplify } from "../simplifier/index"
+} from "../stdlib/load"
+import { builtinMemberOrder, builtinTypeOrder } from "../stdlib/order"
 import { validate } from "../validator/index"
 
 function load(...files: Array<[string, string]>): Stdlib {

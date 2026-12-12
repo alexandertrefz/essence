@@ -9,7 +9,6 @@ import type { common } from "@essence-lang/interfaces"
 import { containsErrors } from "../diagnostics/index"
 import { canonicalPath } from "../documents"
 import { enrich } from "../enricher/index"
-import { loadStdlib } from "../enricher/stdlib"
 import { loadModuleGraph } from "../modules/graph"
 import { linkModuleGraph } from "../modules/link"
 import {
@@ -21,6 +20,7 @@ import {
 import { rewriteNodes } from "../optimiser/walk"
 import { parseWithDiagnostics } from "../parser"
 import { simplify } from "../simplifier/index"
+import { loadStdlib } from "../stdlib/load"
 import { validate } from "../validator/index"
 import {
 	findParserChild,

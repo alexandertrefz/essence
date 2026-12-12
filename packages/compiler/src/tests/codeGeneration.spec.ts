@@ -10,13 +10,6 @@ import type * as estree from "estree"
 
 import { containsErrors } from "../diagnostics/index"
 import { enrich } from "../enricher/index"
-import {
-	loadStdlib,
-	loadStdlibFrom,
-	parseStdlibSource,
-	type Stdlib,
-	useStdlib,
-} from "../enricher/stdlib"
 import { overloadName } from "../helpers/names"
 import {
 	defaultOptimiserOptions,
@@ -46,6 +39,13 @@ import {
 	stdlibPrelude,
 } from "../rewriter/stdlibPrelude"
 import { simplify } from "../simplifier/index"
+import {
+	loadStdlib,
+	loadStdlibFrom,
+	parseStdlibSource,
+	type Stdlib,
+	useStdlib,
+} from "../stdlib/load"
 import { validate } from "../validator/index"
 import type { SimpleNode } from "../visitor/typedSimple"
 

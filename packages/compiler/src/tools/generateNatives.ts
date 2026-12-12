@@ -4,8 +4,8 @@ import path from "node:path"
 import type { common } from "@essence-lang/interfaces"
 import { RUNTIME_DIRECTORY } from "@essence-lang/runtime"
 
-import { loadStdlib, type Stdlib } from "../enricher/stdlib"
 import { conformanceParameterName, overloadName } from "../helpers/names"
+import { loadStdlib, type Stdlib } from "../stdlib/load"
 
 // Renders the loaded standard library into `natives.generated.ts`, the
 // TypeScript contract that `tsc` holds the runtime's natives to. Regenerate

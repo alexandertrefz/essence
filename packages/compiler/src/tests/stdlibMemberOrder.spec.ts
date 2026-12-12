@@ -5,7 +5,7 @@ import * as path from "node:path"
 import type { common } from "@essence-lang/interfaces"
 import { readStdlibFiles } from "@essence-lang/standard-library"
 
-import { loadStdlib, parseStdlibSource } from "../enricher/stdlib"
+import { loadStdlib, parseStdlibSource } from "../stdlib/load"
 
 // One member order for every Namespace in the standard library. See "Member
 // order" in packages/standard-library/DEVELOPMENT.md.
