@@ -272,6 +272,13 @@ export function memberDeclarationWasAbandoned(
 	return abandonedDeclarationsIn(scope).some((record) => record.name === name)
 }
 
+// Records that a use resolved `name` through this Scope's chain, for the
+// linker's unused-import check. See "Unused imports" in
+// packages/compiler/src/modules/DEVELOPMENT.md.
+export function noteResolvedName(scope: enricher.Scope, name: string): void {
+	scope.resolvedNames?.add(name)
+}
+
 // A fresh child Scope under `parent`. A map passed in `overrides` arrives as
 // an ordinary object, so it is copied onto a map without a prototype.
 export function childScope(
@@ -281,6 +288,7 @@ export function childScope(
 	return {
 		...overrides,
 		parent,
+		resolvedNames: overrides.resolvedNames ?? parent.resolvedNames,
 		members: scopeMap(overrides.members),
 		declarations: scopeMap(overrides.declarations),
 		constants: overrides.constants ?? new Set(),

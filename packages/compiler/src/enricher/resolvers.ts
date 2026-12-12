@@ -73,12 +73,14 @@ import {
 import { providedMethodNamespacesNamed } from "./protocolPicks"
 import type { NamespaceReach } from "./providedReach"
 import { providedBodyReads } from "./providedReads"
+import { resolveWrittenTypeName } from "./resolvedNames"
 import {
 	childScope,
 	declarationWasAbandoned,
 	memberDeclarationWasAbandoned,
 	moduleBindsName,
 	modulePathOf,
+	noteResolvedName,
 	protocolRegistryOf,
 	type ScopeVersions,
 	scopeVersionSnapshot,
@@ -1321,6 +1323,10 @@ export function resolveIdentifierType(
 	let name = node.content
 	let resolved = findVariableOrBarredName(name, scope)
 
+	if (resolved?.found === "variable") {
+		noteResolvedName(scope, name)
+	}
+
 	if (resolved?.found === "barred") {
 		reportBarredDefaultName(
 			node,
@@ -2471,32 +2477,6 @@ export function conformanceStateFor(
 	return state
 }
 
-// The names an enrichment reached a conformance or a refused call through
-// without writing them, for the linker's unused-import check. A library load
-// nested in a compile records into its collection, which can only quiet the
-// check.
-let reachedNames: Set<string> | null = null
-
-export function collectReachedNames<Result>(run: () => Result): {
-	result: Result
-	names: Set<string>
-} {
-	let outer = reachedNames
-	let names = new Set<string>()
-
-	reachedNames = names
-
-	try {
-		return { result: run(), names }
-	} finally {
-		reachedNames = outer
-	}
-}
-
-export function noteReachedName(name: string): void {
-	reachedNames?.add(name)
-}
-
 // The identity of the Choice a receiver belongs to: a Case's own, or a
 // Union's where every member is a Case of one Choice. Two Modules' Choices
 // of one name have two identities.
@@ -2624,7 +2604,7 @@ export function declaredChoiceAliasOf(
 	let binding = choiceBindingIn(identity, scope)
 	let declared = binding?.type ?? null
 
-	noteReachedName(binding?.name ?? displayChoiceName(identity))
+	noteResolvedName(scope, binding?.name ?? displayChoiceName(identity))
 
 	if (declared === null || declared.type !== "GenericAlias") {
 		return null
@@ -2669,7 +2649,7 @@ export function choiceTypeOf(
 	let declared = binding?.type ?? null
 
 	// Recorded whatever the lookup answers, for the unused-import check.
-	noteReachedName(binding?.name ?? displayChoiceName(identity))
+	noteResolvedName(scope, binding?.name ?? displayChoiceName(identity))
 
 	if (declared === null) {
 		return null
@@ -2928,7 +2908,7 @@ function resolveIdentifierTypeDeclarationType(
 	scope: enricher.Scope,
 ): common.Type {
 	let name = node.type.content
-	let result = findTypeInScope(name, scope)
+	let result = resolveWrittenTypeName(name, scope)
 
 	if (result === null) {
 		// Silent where the parser dropped the Declaration. See
@@ -3035,7 +3015,7 @@ export function resolveGenericTypeDeclarationType(
 	// a Generic Alias' defaults first.
 	if (node.baseType.nodeType === "IdentifierTypeDeclaration") {
 		let name = node.baseType.type.content
-		let result = findTypeInScope(name, scope)
+		let result = resolveWrittenTypeName(name, scope)
 
 		if (result === null) {
 			// Silent where the parser dropped the Declaration.
@@ -3369,7 +3349,13 @@ export function resolveWrittenProtocol(
 	identifier: parser.IdentifierNode,
 	scope: enricher.Scope,
 ): common.ProtocolType | null {
-	return protocolNamed(identifier.content, scope)
+	let protocol = protocolNamed(identifier.content, scope)
+
+	if (protocol !== null) {
+		noteResolvedName(scope, identifier.content)
+	}
+
+	return protocol
 }
 
 // The Protocol a stored identity names: the nearest Protocol of its name
@@ -3555,7 +3541,7 @@ export function namespaceNamedByType(
 		return null
 	}
 
-	let declared = findTypeInScope(node.base.content, scope)
+	let declared = resolveWrittenTypeName(node.base.content, scope)
 
 	if (declared === null) {
 		return null
@@ -3626,6 +3612,10 @@ export function resolveMethodLookupNamespacesForReceiverType(
 		namespaceSpecifier === null
 			? null
 			: getAllNamespacesInScope(scope, namespaceSpecifier)
+
+	if (namespaceSpecifier !== null) {
+		noteResolvedName(scope, namespaceSpecifier.content)
+	}
 
 	// An Error receiver matches no Namespace, so it raises nothing further.
 	if (baseType.type === "Error") {

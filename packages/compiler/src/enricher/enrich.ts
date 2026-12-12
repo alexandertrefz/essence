@@ -40,7 +40,6 @@ import {
 import { enrichTestProperties } from "./propertyTests"
 import { hoistRefusedDeclarations, typeNamesMentionedBy } from "./refusedHoists"
 import {
-	collectReachedNames,
 	referencedTypeNames,
 	resolveChoiceDeclarationStatementType,
 	resolveFunctionSignatureType,
@@ -401,7 +400,6 @@ export const enrichPrograms = (
 	program: common.typed.Program
 	diagnostics: Array<common.Diagnostic>
 	annotations: Array<common.TypeAnnotation>
-	reachedNames: Set<string>
 }> => {
 	if (options.annotationsFor === undefined) {
 		return enrichProgramsInner(inputs, options).map((entry) => ({
@@ -430,9 +428,6 @@ const enrichProgramsInner = (
 ): Array<{
 	program: common.typed.Program
 	diagnostics: Array<common.Diagnostic>
-	// The names this Program reached a conformance through without
-	// writing them, for the linker's unused-import check.
-	reachedNames: Set<string>
 }> => {
 	// The hoist runs before any Program's collection is open, so its
 	// Diagnostics are kept per Node and replayed into the Node's own Program.
@@ -460,19 +455,9 @@ const enrichProgramsInner = (
 
 	let enriched = inputs.map((input) => {
 		let diagnostics: Array<common.Diagnostic> = []
-		let reachedNames = new Set<string>()
 		// Each turn reports into the Program's one collection.
-		let within = <Result>(work: () => Result): Result => {
-			let { result, names } = collectReachedNames(() =>
-				collectDiagnosticsInto(diagnostics, work),
-			)
-
-			for (let name of names) {
-				reachedNames.add(name)
-			}
-
-			return result
-		}
+		let within = <Result>(work: () => Result): Result =>
+			collectDiagnosticsInto(diagnostics, work)
 
 		within(() => {
 			for (let node of input.program.implementation.nodes) {
@@ -485,7 +470,6 @@ const enrichProgramsInner = (
 		return {
 			...input,
 			diagnostics,
-			reachedNames,
 			within,
 			nodes: [] as Array<common.typed.ImplementationNode>,
 			tests: null as common.typed.TestsSectionNode | null,
@@ -530,7 +514,6 @@ const enrichProgramsInner = (
 			position: entry.program.position,
 		},
 		diagnostics: entry.diagnostics,
-		reachedNames: entry.reachedNames,
 	}))
 }
 

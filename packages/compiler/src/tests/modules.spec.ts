@@ -3503,6 +3503,58 @@ export {
 		)
 	})
 
+	// `Colour.cases()` spells the Choice, but `Colours` writes the Method that
+	// answers, so removing that entry changes what the call answers.
+	it("counts the Namespace a written 'cases' is answered by as used", () => {
+		withProject(
+			{
+				"Main.es": `import {
+	from "./Colours.es" {
+		Colour
+		Colours
+	}
+}
+
+implementation {
+	Terminal.inspect(Colour.cases()::length())
+}
+`,
+				"Colours.es": `implementation {
+	choice Colour {
+		Red,
+		Green,
+	}
+
+	namespace Colours for Colour is Enumerable {
+		§§ The Colours worth offering.
+		§§
+		§§ @returns — one Colour.
+		static cases() -> NonEmptyList<Colour> {
+			<- [#Red]
+		}
+	}
+}
+
+export {
+	Colour
+	Colours
+}
+`,
+			},
+			(directory) => {
+				expect(
+					reportsOf(
+						linkedAt(
+							directory,
+							linkProject(directory, "Main.es"),
+							"Main.es",
+						).diagnostics,
+					),
+				).toEqual([])
+			},
+		)
+	})
+
 	// A bare Case with no Choice expected resolves through the Choices in
 	// Scope, so removing the entry would leave `#Hearts` an `unknown-case`.
 	it("counts a bare Case as a use of the Choice it resolves through", () => {

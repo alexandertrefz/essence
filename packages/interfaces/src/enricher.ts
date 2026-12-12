@@ -61,6 +61,10 @@ export type Scope = {
 	// Set on a Program's top level Scope. A Protocol declared in any other
 	// Scope carries its Position in its identity.
 	programTop?: true
+	// Every name a use in this Program resolved through Scope, by spelling.
+	// Made on the top level Scope and shared by every Scope under it, so the
+	// linker's unused-import check reads what the enricher resolved.
+	resolvedNames?: Set<string>
 	// The canonical path of the Module, which a Choice declared in it takes
 	// its identity from. Absent for a Program that is no Module, whose Choices
 	// are identified by name alone.

@@ -203,8 +203,7 @@ Enricher, including `types/`:
   `enricher/invocations.ts`: `probingDeadFallback`. In `enricher/probes.ts`:
   `runningProbes`, opened by `speculatively`. In `enricher/proofErasure.ts`: `erasing`, set by `erasingProofs`.
   In `enricher/refusedCalls.ts`: `callRefused`, set by `underRefusedCall`. In `enricher/contextualParameters.ts`: `heldReports`, opened by `probingCandidates` and `enteringCall`. In
-  `enricher/resolvers.ts`: `reachedNames`, opened by `collectReachedNames`. In `enricher/annotations.ts`:
-  `activeAnnotations`, opened by `collectAnnotations`.
+  `enricher/annotations.ts`: `activeAnnotations`, opened by `collectAnnotations`.
 - `openHoists` and `pendingRefinementCopies` in `enricher/hoisting.ts`: a hoist opens and closes them, and the
   outermost close clears the map and uninstalls `openHoist` in `types/pendingRefinements.ts`. `activeCasePairs`
   in `types/algebra.ts` is empty between top-level `matchTypes` calls.

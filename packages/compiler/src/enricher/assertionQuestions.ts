@@ -4,7 +4,6 @@ import { collectDiagnostics, containsErrors } from "../diagnostics/index"
 import { ASSERTION_QUESTIONS } from "../helpers/assertionVocabulary"
 import { synthesizedName } from "../helpers/names"
 import { enrichExpression } from "./enrichers"
-import { collectReachedNames } from "./resolvers"
 import { childScope } from "./scope"
 
 // Which questions an asserted value that is no Boolean answers. Each is asked
@@ -27,10 +26,12 @@ export function askAssertionQuestions(
 		content: asked,
 		position,
 	}
+	// What the questions resolve is recorded apart and dropped.
 	let askedScope = childScope(scope, {
 		members: { [asked]: value.type },
 		declarations: { [asked]: position },
 		constants: new Set([asked]),
+		resolvedNames: new Set(),
 	})
 
 	return ASSERTION_QUESTIONS.filter((question) => {
@@ -50,9 +51,8 @@ export function askAssertionQuestions(
 		}
 
 		return !containsErrors(
-			collectReachedNames(() =>
-				collectDiagnostics(() => enrichExpression(call, askedScope)),
-			).result.diagnostics,
+			collectDiagnostics(() => enrichExpression(call, askedScope))
+				.diagnostics,
 		)
 	}).map((question) => question.spelling)
 }

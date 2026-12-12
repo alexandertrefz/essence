@@ -38,10 +38,10 @@ import {
 	misspellsPayloadMember,
 	unresolvedCaseBindings,
 } from "./patternMembers"
+import { resolveWrittenTypeName } from "./resolvedNames"
 import {
 	applyTypeArguments,
 	findCaseTypesInScope,
-	findTypeInScope,
 	resolveType,
 } from "./resolvers"
 import { bodyCanWait, childScope, declarationWasAbandoned } from "./scope"
@@ -63,7 +63,7 @@ export function resolveCaseReference(
 	caseName: parser.IdentifierNode,
 	scope: enricher.Scope,
 ): common.CaseType | common.ErrorType {
-	let choiceType = findTypeInScope(choice.content, scope)
+	let choiceType = resolveWrittenTypeName(choice.content, scope)
 
 	if (choiceType === null) {
 		// Silent for a Choice whose Declaration the Parser dropped; see
@@ -522,7 +522,7 @@ function resolveAppliedCase(
 ): common.CaseType | common.ErrorType {
 	// Looked up raw, so a Generic Alias does not apply its defaults before
 	// these Arguments, as in `resolveGenericTypeDeclarationType`.
-	let baseType = findTypeInScope(choice.content, scope) ?? {
+	let baseType = resolveWrittenTypeName(choice.content, scope) ?? {
 		type: "Error" as const,
 	}
 

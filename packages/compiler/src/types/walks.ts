@@ -620,6 +620,15 @@ export function flattenUnionMembers(
 	return members
 }
 
+// The Cases a Type declares: a Choice's, a generic Choice's through its
+// Generic Alias, or a lone Case.
+export function declaredCasesOf(type: common.Type): Array<common.CaseType> {
+	let body = type.type === "GenericAlias" ? type.aliasedType : type
+	let members = body.type === "Union" ? flattenUnionMembers(body) : [body]
+
+	return members.filter((member) => member.type === "Case")
+}
+
 // Like `flattenUnionMembers`, but a named nested Union, such as a Choice or an
 // applied `Optional<X>`, stays whole, so its name is displayed.
 export function unionMembersKeepingNames(

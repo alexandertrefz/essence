@@ -20,17 +20,12 @@ import {
 	bindValue,
 	countTypeDeclaration,
 } from "../enricher/scope"
-import {
-	derivedPrintableNamespaceName,
-	printableProtocolName,
-} from "../helpers/conformance"
 import { isDeclaration, specifierTo } from "../helpers/describe"
-import { forEachHeldRecord } from "../helpers/nodes"
 import { patternBindings } from "../helpers/patterns"
 import { sameStart } from "../helpers/positions"
 import { closestMatch } from "../helpers/suggest"
 import { exampleTestsOf } from "../parser/examples"
-import { flattenUnionMembers } from "../types/walks"
+import { declaredCasesOf } from "../types/walks"
 import {
 	findParserChild,
 	forEachParserChild,
@@ -766,6 +761,8 @@ function linkGroup(
 
 		state.scope.protocolRegistry = protocols
 		state.scope.programTop = true
+		// What the Module's uses resolve, for `reportUnusedImports`.
+		state.scope.resolvedNames = new Set()
 		state.scope.unimportedNamespaces = () =>
 			unimportedNamespacesFor(state, surfaces, dependencies)
 		state.scope.protocolDeclarations = (name) =>
@@ -907,11 +904,7 @@ function linkGroup(
 	return [...states.values()].map((state, index) => {
 		let { diagnostics } = collectDiagnostics(() => {
 			reportExportProblems(state, declares, surfaceFor)
-			reportUnusedImports(
-				state,
-				enriched[index]!.program,
-				enriched[index]!.reachedNames,
-			)
+			reportUnusedImports(state, enriched[index]!.program)
 
 			if (group.length > 1) {
 				reportCyclicSideEffects(state, group)
@@ -1707,26 +1700,21 @@ function reportExportProblems(
 	}
 }
 
-// Every name the Module reads, from both trees and collected generously. See
-// "Unused imports" in DEVELOPMENT.md.
+// Every name the Module reads. The enricher recorded what it resolved. The
+// typed tree says what a bare Case or a narrowing chose, and a section nothing
+// typed counts what it wrote. See "Unused imports" in DEVELOPMENT.md.
 function usedNames(
 	module: Module,
 	program: common.typed.Program,
-	// Names a conformance was reached through without being written. See
-	// `collectReachedNames`.
-	reachedNames: Set<string>,
 	// The Module's own, binding each import under its local name.
 	scope: enricher.Scope,
 ): Set<string> {
-	let names = new Set(reachedNames)
-	let identities = new Set<string>()
+	let names = new Set(scope.resolvedNames)
 	// A bare Case by `choice#name` where the typed tree resolved it. Otherwise
 	// by its name alone.
 	let bareCases = new Set<string>()
 	let bareCaseNames = new Set<string>()
 	let byName = false
-	// The Choices a call printed through the derive.
-	let printedChoices = new Set<string>()
 	// The refinements a narrowing gave a binding, by name.
 	let narrowedRefinements = new Set<string>()
 
@@ -1754,30 +1742,6 @@ function usedNames(
 		forEachParserChild(node, visitParsed)
 	}
 
-	// A Union receiver's branch or a conformance witness names a Namespace. A
-	// provided Method needs its Protocol in Scope, though the call names only
-	// the conforming Namespace.
-	let noteRecord = (value: object): boolean => {
-		let record = value as Record<string, unknown>
-
-		if (typeof record["namespaceName"] === "string") {
-			names.add(record["namespaceName"])
-		}
-
-		if (typeof record["providedBy"] === "string") {
-			identities.add(record["providedBy"])
-		}
-
-		if (
-			record["kind"] === "namespace" &&
-			typeof record["name"] === "string"
-		) {
-			names.add(record["name"])
-		}
-
-		return true
-	}
-
 	// A resolved Type's name is not a use, or an import whose Type only flows
 	// through would never be reported. So the walk reads no Type but the
 	// Namespace a call resolved to.
@@ -1791,23 +1755,7 @@ function usedNames(
 			narrowedRefinements.add(node.type.name)
 		}
 
-		if (node.nodeType === "Identifier") {
-			names.add(node.content)
-		} else if (node.nodeType === "MethodInvocation") {
-			names.add(node.namespace.name)
-
-			if (node.namespace.type.providedBy !== undefined) {
-				identities.add(node.namespace.type.providedBy)
-			}
-
-			// The derive answers only where a Namespace declared the Choice
-			// `is Printable`, and the call names neither.
-			if (node.namespace.name === derivedPrintableNamespaceName) {
-				for (let member of casesOf(node.base.type)) {
-					printedChoices.add(member.choice)
-				}
-			}
-
+		if (node.nodeType === "MethodInvocation") {
 			// A branch types its Function literal Arguments anew.
 			for (let branch of node.dispatch ?? []) {
 				for (let contextual of branch.contextualArguments) {
@@ -1818,12 +1766,9 @@ function usedNames(
 			noteBareCase(node.caseName.content, node.type)
 		}
 
-		noteRecord(node)
-		forEachHeldRecord(node, noteRecord)
 		forEachTypedChild(node, visitTyped, narrowed || narrowsInside(node))
 	}
 
-	visitParsed(module.program.implementation)
 	visitTyped(program, false)
 	// The parser's tests section and `@example` blocks, which only a test
 	// compile types. Parsed here, so an import an example needs counts.
@@ -1851,15 +1796,9 @@ function usedNames(
 		}
 	}
 
-	for (let [name, protocol] of Object.entries(scope.protocols)) {
-		if (identities.has(protocol.identity)) {
-			names.add(name)
-		}
-	}
-
 	for (let [name, type] of Object.entries(scope.types)) {
 		if (
-			casesOf(type).some(
+			declaredCasesOf(type).some(
 				(member) =>
 					bareCases.has(`${member.choice}#${member.name}`) ||
 					bareCaseNames.has(member.name),
@@ -1874,19 +1813,6 @@ function usedNames(
 		if (
 			refinement.type === "Refinement" &&
 			narrowedRefinements.has(refinement.name)
-		) {
-			names.add(name)
-		}
-	}
-
-	for (let [name, value] of Object.entries(scope.members)) {
-		if (
-			value.type === "Namespace" &&
-			value.targetType !== null &&
-			value.conformsTo?.includes(printableProtocolName) === true &&
-			casesOf(value.targetType).some((member) =>
-				printedChoices.has(member.choice),
-			)
 		) {
 			names.add(name)
 		}
@@ -1921,7 +1847,7 @@ function conformanceReachableNames(scope: enricher.Scope): Array<string> {
 	let types = Object.entries(scope.types).filter(([, type]) => {
 		let body = type.type === "GenericAlias" ? type.aliasedType : type
 
-		return casesOf(type).length > 0 || body.type === "Refinement"
+		return declaredCasesOf(type).length > 0 || body.type === "Refinement"
 	})
 
 	return [
@@ -1931,19 +1857,9 @@ function conformanceReachableNames(scope: enricher.Scope): Array<string> {
 	]
 }
 
-// The Cases a Type declares: a Choice's, a generic Choice's through its
-// Generic Alias, or a lone Case.
-function casesOf(type: common.Type): Array<common.CaseType> {
-	let body = type.type === "GenericAlias" ? type.aliasedType : type
-	let members = body.type === "Union" ? flattenUnionMembers(body) : [body]
-
-	return members.filter((member) => member.type === "Case")
-}
-
 function reportUnusedImports(
 	state: ModuleState,
 	program: common.typed.Program,
-	reachedNames: Set<string>,
 ): void {
 	let bound = state.imports.filter((binding) => binding.state === "bound")
 
@@ -1956,7 +1872,7 @@ function reportUnusedImports(
 		return
 	}
 
-	let used = usedNames(state.module, program, reachedNames, state.scope)
+	let used = usedNames(state.module, program, state.scope)
 
 	for (let binding of bound) {
 		if (used.has(binding.localName)) {
@@ -1997,7 +1913,7 @@ function unusedImportNotes(scope: enricher.Scope, name: string): Array<string> {
 					"A Namespace counts as used when a Method dispatches through it, even where the call never spells its name.",
 				]
 			: []),
-		...(type === undefined || casesOf(type).length === 0
+		...(type === undefined || declaredCasesOf(type).length === 0
 			? []
 			: isDeclaration(type)
 				? [

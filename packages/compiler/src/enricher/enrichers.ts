@@ -138,7 +138,6 @@ import { readsEveryEntry, typedBodyReads } from "./providedReads"
 import { recordWrittenConstant, refuseReassignment } from "./reassignment"
 import {
 	insideRefusedCall,
-	noteRefusedCallNamespaces,
 	refusedPosition,
 	underRefusedCall,
 } from "./refusedCalls"
@@ -148,6 +147,7 @@ import {
 	readDroppedPathValues,
 	refusePathKeys,
 } from "./refusedPathKeys"
+import { noteCallNamespaces, noteNamespace } from "./resolvedNames"
 import {
 	combinationTypeOf,
 	describeProtocol,
@@ -941,9 +941,7 @@ function enrichMethodInvocation(
 		resolved,
 	)
 
-	if (resolved.failed === true) {
-		noteRefusedCallNamespaces(node, base.type, scope)
-	}
+	noteCallNamespaces(node, resolved, base.type, scope)
 
 	return {
 		nodeType: "MethodInvocation",
@@ -2758,6 +2756,8 @@ function enrichLookup(
 			),
 			scope,
 		)
+
+	noteNamespace(scope, fabricated?.namespaceName, provided?.providedBy)
 
 	return {
 		nodeType: "Lookup",

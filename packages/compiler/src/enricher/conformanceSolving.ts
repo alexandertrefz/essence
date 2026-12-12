@@ -69,11 +69,11 @@ import {
 	constrainedGenericOrder,
 	describeProtocol,
 	knownProtocol,
-	noteReachedName,
 	protocolOf,
 	restatementEcho,
 	specializeNamespace,
 } from "./resolvers"
+import { noteResolvedName } from "./scope"
 import { annotateAtChoiceHelp, choiceNameIn } from "./spelling"
 import { structuralIn } from "./structuralSources"
 import { conformanceConditionsOf, orderConditions } from "./typeParameters"
@@ -1137,7 +1137,7 @@ function solveNamespaceConformance(
 	)
 
 	for (let candidate of candidates) {
-		noteReachedName(candidate.name)
+		noteResolvedName(scope, candidate.name)
 	}
 
 	if (candidates.length === 0) {

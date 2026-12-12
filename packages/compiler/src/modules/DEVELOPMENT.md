@@ -100,47 +100,51 @@ Statement is enriched.
 ## Unused imports
 
 `reportUnusedImports` warns about a bound entry whose local name nothing reads. A warning on a name the Module
-does use is worse than silence, so `usedNames` collects generously. A Method name spelled like an import
-counts as a use.
+does use is worse than silence, so where a use can not be told apart, `usedNames` counts it.
 
-It reads both trees, since neither holds every use:
+The enricher records what each use resolved. The linker gives each Module's top level Scope a `resolvedNames`
+set, which every Scope under it shares, and the enricher adds a name where it resolves one:
 
-- The parser's tree holds the written Type positions. An imported Type named in an annotation resolves to a
-  Type object and leaves no Identifier in the typed tree. The parser's tests section is read in every compile
-  mode, so an import used only by tests is used.
-- The typed tree holds implicit dispatch. `rect::area()` never spells its Namespace, which appears only on the
-  resolved Invocation. That is the local name, since `underLocalName` binds a Namespace import as a copy
-  carrying it. A `namespaceName` field covers Union branches and conformance witnesses, and `providedBy`
-  names the Protocol whose provided Method was called. Every local name bound to that Protocol counts.
-- `reachedNames` from the enricher adds the names a conformance was reached through without being written. It
-  adds the Namespaces declaring the Method of a `::` call that resolved to none, too, since that call's typed Node
-  names no Namespace (`noteRefusedCallNamespaces`).
+- A name the Module wrote: a value, a Type (`resolveWrittenTypeName`), a Protocol (`resolveWrittenProtocol`),
+  the Choice before a `#Case`, and a `::<Namespace>` specifier. A lookup the compiler makes on its own behalf,
+  such as conformance solving asking for a Protocol by name, records nothing, or an import used only for a
+  bound would never be reported.
+- A name a use reaches without writing it (`enricher/resolvedNames.ts`). `rect::area()` never spells its
+  Namespace, so the Namespace that answered counts, as do a Union branch's and the one a Lookup such as
+  `Colour.cases()` was answered by. That is the local name, since `underLocalName` binds a Namespace import as
+  a copy carrying it. A provided Method counts every local name bound to the Protocol that wrote it. A Choice
+  printed through the derive counts every Namespace over it declaring `is Printable`. A `::` call that
+  resolved to no Method counts the Namespaces declaring the Method.
+- The Namespace of a conformance witness, where conformance solving picks it.
+
+A probe that enriches on the compiler's own behalf gives its child Scope a throwaway set, as
+`askAssertionQuestions` does. What it reaches is not the file's.
+
+The typed tree adds what the record can not say:
+
 - A bare Case such as `#Hearts` with no Choice expected resolves through the Choices in Scope, so every name
   whose Type declares that Case counts. The typed tree does not say whether the position resolved it instead,
   so such a Case counts too, which only quiets the warning. A Matcher's bare Case resolves against its
   subject and counts nothing.
-- Where no typed Case stands for a bare Case, every Type declaring a Case of its name counts. That holds for
-  one that did not resolve, and for the tests section of a compile without the tests, which nothing types.
-  Such a compile also parses each `@example` here, so what an example reads counts.
-- Such a compile cannot see a conformance the tests or the examples reach without writing a name, as comparing
-  two Records asks a member's Choice for its derived `Equatable`. So where a Module has either, every Protocol,
-  Namespace, Choice and refinement in Scope counts, which only quiets the warning. A test compile reads
-  `reachedNames` instead.
-- A Choice printed through the derive needs the Namespace that declared it `is Printable`, though the call
-  names neither. Every bound Namespace over that Choice declaring `is Printable` counts.
 - A narrowing establishes only a refinement declared in Scope, so `if n::isTwice()` needs `Even` imported for
   `n` to become one. The typed tree does not say which condition chose a refinement. So inside a narrowing
   `if`, `define` or Match, every refinement a binding or `@` carries counts by name, which only quiets the
   warning.
 
-A named Type the typed tree resolved to does not count as a use. Every Type object carries a name, so an
-import whose Type merely flows through a call would otherwise never be reported. So the walk reads no Type but
-the Namespace a call resolved to, for its `providedBy`. A refinement's predicate names its Namespace inside a
-Type, as a conjunct or as a Method's predicate alias. That is no use either. A call the Module writes to that
-Namespace counts on its own.
+A compile without the tests types neither the tests section nor the `@example` blocks, so the parser's trees
+stand in for them:
 
-Both trees are walked with the visitor, and the typed tree's Conformances and dispatch branches with
-`forEachHeldRecord`. See "What a node holds" in [the helpers' notes](../helpers/DEVELOPMENT.md).
+- Every Identifier written there counts. Where no typed Case stands for a bare Case, every Type declaring a
+  Case of its name counts.
+- Such a compile cannot see a conformance the tests or the examples reach without writing a name, as comparing
+  two Records asks a member's Choice for its derived `Equatable`. So where a Module has either, every Protocol,
+  Namespace, Choice and refinement in Scope counts, which only quiets the warning. A test compile records them
+  instead.
+
+A named Type the typed tree resolved to does not count as a use. Every Type object carries a name, so an
+import whose Type merely flows through a call would otherwise never be reported. A refinement's predicate
+names its Namespace inside a Type, as a conjunct or as a Method's predicate alias. That is no use either. A call
+the Module writes to that Namespace counts on its own.
 
 The warning stays off for a Module whose parser recovery abandoned lines, since a dropped line may be the one
 that read the import. It asks for `recovery.lines` rather than for the record, because a dropped Pattern

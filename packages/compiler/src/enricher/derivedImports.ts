@@ -2,7 +2,6 @@ import type { common, enricher } from "@essence-lang/interfaces"
 
 import { collectDiagnostics } from "../diagnostics/index"
 import { solveConformance } from "./conformanceSolving"
-import { collectReachedNames } from "./resolvers"
 import { childScope } from "./scope"
 import { type ForeignChoice, importedChoiceTypes } from "./spelling"
 
@@ -10,7 +9,7 @@ import { type ForeignChoice, importedChoiceTypes } from "./spelling"
 // asked of a Scope that binds them as the imports would. `Light | Integer`
 // derives no equality even then, where `List<Light>` does. Where no link
 // answers, the import is taken to bring the derive. The names the question
-// reaches are kept from the unused-import check, since the file reaches none.
+// resolves are recorded apart and dropped, since the file reaches none.
 export function derivesWithImports(
 	culprit: common.Type,
 	protocolName: string,
@@ -22,15 +21,13 @@ export function derivesWithImports(
 
 	return (
 		types === null ||
-		collectReachedNames(() =>
-			collectDiagnostics(() =>
-				solveConformance(
-					culprit,
-					protocolName,
-					childScope(scope, { types }),
-					position,
-				),
+		collectDiagnostics(() =>
+			solveConformance(
+				culprit,
+				protocolName,
+				childScope(scope, { types, resolvedNames: new Set() }),
+				position,
 			),
-		).result.result.ok
+		).result.ok
 	)
 }
