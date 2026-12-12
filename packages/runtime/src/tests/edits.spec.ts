@@ -76,7 +76,7 @@ const referenceRemove = (
 	items: Array<number>,
 	position: number,
 ): Array<number> => {
-	let resolved = position < 0 ? position + items.length : position
+	let resolved = position < 0 ? -1 : position
 
 	if (resolved < 0 || resolved >= items.length) {
 		return items
@@ -94,7 +94,7 @@ const referenceInsert = (
 	value: number,
 	position: number,
 ): Array<number> => {
-	let resolved = position < 0 ? position + items.length : position
+	let resolved = position < 0 ? -1 : position
 	let clamped =
 		resolved < 0 ? 0 : resolved > items.length ? items.length : resolved
 	let answer = items.slice()
@@ -109,7 +109,7 @@ const referenceReplace = (
 	value: number,
 	position: number,
 ): Array<number> => {
-	let resolved = position < 0 ? position + items.length : position
+	let resolved = position < 0 ? -1 : position
 
 	if (resolved < 0 || resolved >= items.length) {
 		return items
@@ -128,8 +128,8 @@ const referenceSlice = (
 	to: number,
 ): Array<number> => {
 	let length = items.length
-	let resolvedFrom = from < 0 ? from + length : from
-	let resolvedTo = to < 0 ? to + length : to
+	let resolvedFrom = from < 0 ? -1 : from
+	let resolvedTo = to < 0 ? -1 : to
 	let start =
 		resolvedFrom < 0 ? 0 : resolvedFrom > length ? length : resolvedFrom
 	let end = resolvedTo < 0 ? 0 : resolvedTo > length ? length : resolvedTo
@@ -268,8 +268,8 @@ const shapes: Array<Shape> = [
 ]
 
 // Positions placed against the box's seam. Both ends, both sides of the seam
-// and of the last item, and past the end, each also as a negative position.
-// The far ones would wrap in 32-bit arithmetic.
+// and of the last item, and past the end, each also less the length, which
+// names no item. The far ones would wrap in 32-bit arithmetic.
 const positionsFor = (total: number, seam: number): Array<number> => {
 	let positions = new Set<number>()
 
@@ -409,7 +409,7 @@ describe("what an edit shares", () => {
 
 	test("dropping the last item shrinks the back view", () => {
 		let receiver = upgradedSix()
-		let answer = remove(receiver, integer(-1))
+		let answer = remove(receiver, integer(5))
 
 		expect(answer.front).toBe(receiver.front)
 		expect(answer.value).toBe(receiver.value)
@@ -620,7 +620,7 @@ describe("a shared answer and the box it was cut from", () => {
 			build: () => {
 				let receiver = upgradedSix()
 
-				return { receiver, answer: remove(receiver, integer(-1)) }
+				return { receiver, answer: remove(receiver, integer(5)) }
 			},
 		},
 		{
@@ -869,7 +869,7 @@ describe("what a walk over a List moves", () => {
 	}
 
 	const initLast = (originalList: ListType<IntegerType>) => {
-		item(originalList, integer(-1))
+		item(originalList, integer(lengthOf(originalList) - 1))
 
 		return slice(
 			originalList,
@@ -882,7 +882,7 @@ describe("what a walk over a List moves", () => {
 	// `removeLast()`.
 	const bothEnds = (originalList: ListType<IntegerType>) => {
 		item(originalList, integer(0))
-		item(originalList, integer(-1))
+		item(originalList, integer(lengthOf(originalList) - 1))
 
 		return slice(
 			originalList,
@@ -893,7 +893,7 @@ describe("what a walk over a List moves", () => {
 
 	const bothEndsInTwoSlices = (originalList: ListType<IntegerType>) => {
 		item(originalList, integer(0))
-		item(originalList, integer(-1))
+		item(originalList, integer(lengthOf(originalList) - 1))
 
 		let dropped = slice(originalList, integer(1), length(originalList))
 
@@ -1017,7 +1017,7 @@ describe("what a walk over a List moves", () => {
 		expect(answer.front?.length).toBe(2)
 		expect(itemsOf(answer)).toEqual([77, 88])
 		expect(itemAt(answer, 1)).toBe(88)
-		expect(itemAt(answer, -1)).toBe(88)
+		expect(itemAt(answer, -1)).toBeNull()
 		expect(itemAt(answer, 2)).toBeNull()
 		expect(itemsOf(deep)).toEqual([11, 22, 33, 44, 55, 66, 77, 88])
 	})

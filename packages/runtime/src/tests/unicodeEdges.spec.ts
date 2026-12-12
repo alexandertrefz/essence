@@ -34,16 +34,6 @@ const integer = createInteger
 const value = createValue
 const countOf = (value: string) => length(createString(value)).value
 
-// The text rather than the Optional. A character of an ASCII String carries the
-// ASCII marker and its count, which a deep comparison with a fresh String trips
-// on.
-const characterAt = (value: string, position: bigint) => {
-	let answer = character(createString(value), createInteger(position))
-
-	return answer[typeKeySymbol] === "Optional#Empty"
-		? undefined
-		: answer.item.value
-}
 const orderOf = (first: string, second: string) =>
 	compare(createString(first), createString(second))[typeKeySymbol]
 
@@ -171,18 +161,15 @@ describe("combining marks", () => {
 	})
 })
 
-// Positions count from zero, a negative one counts back from the end, and an
-// empty or inverted range is the empty String.
+// Positions count from zero, a negative one names nothing, and an empty or
+// inverted range is the empty String.
 describe("positions", () => {
-	test("a negative position counts back from the end", () => {
-		expect(slice(string("abcde"), integer(0n), integer(-1n)).value).toBe(
-			"abcd",
-		)
+	test("a negative position never counts back from the end", () => {
+		expect(slice(string("abcde"), integer(0n), integer(-1n)).value).toBe("")
 		expect(slice(string("abcde"), integer(-2n), integer(5n)).value).toBe(
-			"de",
+			"abcde",
 		)
-		expect(characterAt("abcde", -1n)).toBe("e")
-		expect(characterAt("abcde", -5n)).toBe("a")
+		expect(character(string("abcde"), integer(-1n))).toEqual(createEmpty())
 	})
 
 	test("a position outside the String has no character", () => {

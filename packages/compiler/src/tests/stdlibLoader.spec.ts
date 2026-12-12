@@ -1495,7 +1495,7 @@ declarations {
 		}
 
 		expect(stdlib.namespaces).toHaveLength(62)
-		expect(entries).toBe(750)
+		expect(entries).toBe(754)
 	})
 
 	// `builtinMemberOrder` is the only source of order. A listed name that no

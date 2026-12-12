@@ -559,13 +559,12 @@ declarations {
 		§ `@::characters()::item(at index)`, allocates 10,001 values to read
 		§ one character of a String of 10,000.
 
-		§§ Answers the character at the given position, counting from zero.
+		§§ Answers the character at the given position, counting from the start or from the end.
 		§§
-		§§ A negative position counts back from the end: -1 is the last character. A position outside the String answers nothing, and the `defaultingTo:` entry answers the given character instead.
+		§§ A position counts from zero: `at 0` is the first character and `fromEnd 0` the last. A negative position, or one past the other end, answers nothing, and the `defaultingTo:` entries answer the given character instead.
 		overload character {
 			§§ @example
 			§§   expect "Ada"::character(at 0)::is("A")
-			§§   expect "Ada"::character(at -1)::is("a")
 			§§   expect "Ada"::character(at 3)::isEmpty()
 			§§
 			§§ @param at — the position to read
@@ -581,6 +580,30 @@ declarations {
 			§§ @returns — the character, or the given one in its place.
 			(at index: Integer, defaultingTo fallback: Character) -> Character {
 				<- @::character(at index)::value(defaultingTo fallback)
+			}
+
+			§§ @example
+			§§   expect "Ada"::character(fromEnd 0)::is("a")
+			§§   expect "Ada"::character(fromEnd 3)::isEmpty()
+			§§
+			§§ @param fromEnd — how many characters stand between the character and the end
+			§§ @returns — the character, or nothing when the position is outside the String.
+			(fromEnd offset: Integer) -> Optional<Character> {
+				<- @::character(at @::length()::subtract(offset)::subtract(1))
+			}
+
+			§§ @example
+			§§   expect "Ada"::character(fromEnd 1, defaultingTo "?")::is("d")
+			§§   expect "Ada"::character(fromEnd 3, defaultingTo "?")::is("?")
+			§§
+			§§ @param fromEnd — how many characters stand between the character and the end
+			§§ @param defaultingTo — the character to answer with when the position is outside the String
+			§§ @returns — the character, or the given one in its place.
+			(
+				fromEnd offset: Integer,
+				defaultingTo fallback: Character,
+			) -> Character {
+				<- @::character(fromEnd offset)::value(defaultingTo fallback)
 			}
 		}
 
@@ -670,8 +693,8 @@ declarations {
 		}
 
 		§ Both read `character(at:)`, the native that resolves a position.
-		§ `List` names its two ends `firstItem` and `lastItem`. A String had
-		§ to spell `character(at -1)` to reach its own.
+		§ `List` names its two ends `firstItem` and `lastItem`, and these
+		§ name a String's.
 
 		§§ Answers the first character of the String.
 		§§
@@ -709,7 +732,7 @@ declarations {
 			§§
 			§§ @returns — the last character, or nothing when the String is empty.
 			() -> Optional<Character> {
-				<- @::character(at -1)
+				<- @::character(fromEnd 0)
 			}
 
 			§§ @example
@@ -721,7 +744,7 @@ declarations {
 			§§ @param defaultingTo — the character to answer with when the String is empty
 			§§ @returns — the last character, or the given one in its place.
 			(defaultingTo fallback: Character) -> Character {
-				<- @::character(at -1, defaultingTo fallback)
+				<- @::character(fromEnd 0, defaultingTo fallback)
 			}
 		}
 
@@ -1096,11 +1119,11 @@ declarations {
 
 		§§ Answers the characters from one position up to, but not including, another.
 		§§
-		§§ A negative position counts back from the end, so `slice(from 0, to -1)` drops the last character. An empty or inverted range answers the empty String.
+		§§ A position outside the String settles on the nearer end, so a negative position stands for zero. An empty or inverted range answers the empty String.
 		§§
 		§§ @example
 		§§   expect "Lions"::slice(from 1, to 3)::is("io")
-		§§   expect "Lions"::slice(to -1)::is("Lion")
+		§§   expect "Lions"::slice(to 4)::is("Lion")
 		§§   expect "Lions"::slice(from 3, to 1)::isEmpty()
 		§§
 		§§ @param from — the first position to include; zero when it is left out.

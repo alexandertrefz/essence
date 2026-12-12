@@ -253,6 +253,19 @@ exempt. A benchmark measures. A skipped test does not run, so a placeholder may 
 the call it makes does not trap, and carries `contract`. A test the parser abandoned text in may have
 lost its assertions there, so `partiallyRead` leaves it to the syntax error.
 
+## Negative positions
+
+A position counts from zero and never back from the end. The runtime's `positionWithin` reads a negative position as
+lying before the start, so `item(at:)` answers `#Empty`, `remove`, `replace` and `partition` leave the List as it
+is, and `insert` and `slice` settle on zero. `item(fromEnd:)` and `character(fromEnd:)` count back from the end.
+
+`negativePositions.ts` refuses a written negative Integer as `negative-position`, since it can only be a habit from
+JavaScript's `at(-1)` or Python. `positionLabels` lists the Library Methods and the labels that carry a position;
+`negativePositions.spec.ts` checks every entry against the Library's declarations. A Namespace the Program declares
+under a Library name keeps its own Methods. For `item(at:)` and `character(at:)` the Diagnostic carries an
+`essence-spelling`, so the Quick Fix writes `fromEnd` with the count one lower. A computed negative position is left
+to the runtime.
+
 ## Unused names
 
 `unusedNames.ts` reports a declared name nothing reads as `unused-name`. A read is an Identifier whose `declaration`

@@ -73,6 +73,7 @@ import { reportEmptyContainerOverlap } from "./emptyOverlap"
 import { declaredReturnType, fitsExpectedType } from "./expectedTypes"
 import { holesShiftTheCall } from "./holes"
 import { reportMissingCases } from "./missingCases"
+import { reportNegativePositions } from "./negativePositions"
 import {
 	payloadNamesUndeclared,
 	payloadWritesTheCasesRecord,
@@ -176,6 +177,7 @@ export const validate = (
 		reportCapturedVariables(program)
 		reportDiscardedValues(program)
 		reportUnassertedTests(program, partiallyRead)
+		reportNegativePositions(program)
 	})
 
 	// Unused names wait until the Program compiles. A read a stage refused

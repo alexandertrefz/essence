@@ -441,7 +441,7 @@ function readsByUnit(string: StringType): boolean {
 
 // How many characters a String holds, counted at most once. A window was
 // given its count when it was cut.
-function graphemeCountIn(string: StringType): number {
+export function graphemeCountIn(string: StringType): number {
 	let measured = string as MeasuredString
 	let characterCount = measured[graphemeCountKey]
 
@@ -1101,15 +1101,15 @@ export function ends__overload$2(
 	)
 }
 
-// A negative position counts back from the end, as `List.positionFromEnd` does.
+// A negative position names no character, as in `List.positionWithin`.
 // Spelled here so a Program slicing Strings carries no List.
-function positionFromEnd(index: number | bigint, count: number): number {
+function positionWithin(index: number | bigint, count: number): number {
 	// A bigint index is past either end of any String.
 	if (typeof index !== "number") {
 		return index < 0n ? -1 : count
 	}
 
-	return index < 0 ? index + count : index
+	return index < 0 ? -1 : index
 }
 
 // One read of the character view, answered as a plain String: a single
@@ -1147,11 +1147,7 @@ export function characterIn(
 		let text = string.value
 		let units = text.length
 		let position =
-			typeof index === "number"
-				? index < 0
-					? index + units
-					: index
-				: positionFromEnd(index, units)
+			typeof index === "number" ? index : positionWithin(index, units)
 
 		if (position < 0 || position >= units) {
 			return undefined
@@ -1164,11 +1160,7 @@ export function characterIn(
 	let clusters = measured[graphemesKey] ?? clustersIn(string)
 	let count = measured[graphemeCountKey]!
 	let position =
-		typeof index === "number"
-			? index < 0
-				? index + count
-				: index
-			: positionFromEnd(index, count)
+		typeof index === "number" ? index : positionWithin(index, count)
 
 	if (position < 0 || position >= count) {
 		return undefined
@@ -1177,9 +1169,8 @@ export function characterIn(
 	return createString(clusters[(measured[viewStartKey] ?? 0) + position]!)
 }
 
-// The characters in [from, to): a negative position counts back from the end,
-// then each end is clamped, as in `List.slice`. An ASCII String is cut by the
-// intrinsic and stays marked.
+// The characters in [from, to), each end clamped as in `List.slice`. An ASCII
+// String is cut by the intrinsic and stays marked.
 export function slice(
 	originalString: StringType,
 	from: IntegerType,
@@ -1188,8 +1179,8 @@ export function slice(
 	if (readsByUnit(originalString)) {
 		let text = originalString.value
 		let count = text.length
-		let first = positionFromEnd(from.value, count)
-		let last = positionFromEnd(to.value, count)
+		let first = positionWithin(from.value, count)
+		let last = positionWithin(to.value, count)
 		let start = first < 0 ? 0 : first > count ? count : first
 		let end = last < 0 ? 0 : last > count ? count : last
 
@@ -1208,8 +1199,8 @@ function cutThroughView(
 ): StringType {
 	let clusters = clustersIn(originalString)
 	let count = (originalString as MeasuredString)[graphemeCountKey]!
-	let first = positionFromEnd(from.value, count)
-	let last = positionFromEnd(to.value, count)
+	let first = positionWithin(from.value, count)
+	let last = positionWithin(to.value, count)
 	let start = first < 0 ? 0 : first > count ? count : first
 	let end = last < 0 ? 0 : last > count ? count : last
 

@@ -180,18 +180,34 @@ third"::lines())
 	show("String.characters() [empty]", emptyText::characters())
 	show("String.character(at: Integer)", greeting::character(at 1))
 	show("String.character(at: Integer) [zero]", greeting::character(at 0))
-	show("String.character(at: Integer) [negative]", greeting::character(at -1))
+	show(
+		"String.character(at: Integer) [negative]",
+		greeting::character(at 0::subtract(1)),
+	)
 	show(
 		"String.character(at: Integer) [at length]",
 		greeting::character(at greeting::length()),
 	)
 	show(
-		"String.character(at: Integer) [from the end, first]",
+		"String.character(at: Integer) [minus the length]",
 		greeting::character(at 0::subtract(greeting::length())),
 	)
 	show(
 		"String.character(at: Integer) [before the start]",
-		greeting::character(at -99),
+		greeting::character(at 0::subtract(99)),
+	)
+	show("String.character(fromEnd: Integer)", greeting::character(fromEnd 0))
+	show(
+		"String.character(fromEnd: Integer) [past the start]",
+		greeting::character(fromEnd greeting::length()),
+	)
+	show(
+		"String.character(fromEnd: Integer, defaultingTo: Character)",
+		greeting::character(fromEnd 1, defaultingTo "?"),
+	)
+	show(
+		"String.character(fromEnd: Integer, defaultingTo: Character) [outside]",
+		greeting::character(fromEnd 99, defaultingTo "?"),
 	)
 	show(
 		"String.character(at: Integer, defaultingTo: Character)",
@@ -288,19 +304,19 @@ third"::lines())
 	)
 	show(
 		"String.slice(from?: Integer, to?: Integer) [negative to]",
-		greeting::slice(from 0, to -1),
+		greeting::slice(from 0, to 0::subtract(1)),
 	)
 	show(
 		"String.slice(from?: Integer, to?: Integer) [negative from]",
-		greeting::slice(from -5, to 12),
+		greeting::slice(from 0::subtract(5), to 12),
 	)
 	show(
 		"String.slice(from?: Integer, to?: Integer) [both negative]",
-		greeting::slice(from -5, to -1),
+		greeting::slice(from 0::subtract(5), to 0::subtract(1)),
 	)
 	show(
 		"String.slice(from?: Integer, to?: Integer) [negative past the start]",
-		greeting::slice(from -99, to 5),
+		greeting::slice(from 0::subtract(99), to 5),
 	)
 	§ The three short spellings the defaults are for — a tail, a head, and the
 	§ whole String. `to` defaults to `@::length()`, which reads the receiver.
@@ -3868,19 +3884,19 @@ c"::quote())
 	show("List.remove<ItemType>(at: Integer) [zero]", numbers::remove(at 0))
 	show(
 		"List.remove<ItemType>(at: Integer) [negative]",
-		numbers::remove(at -1),
+		numbers::remove(at 0::subtract(1)),
 	)
 	show(
 		"List.remove<ItemType>(at: Integer) [at length]",
 		numbers::remove(at numbers::length()),
 	)
 	show(
-		"List.remove<ItemType>(at: Integer) [from the end, first]",
+		"List.remove<ItemType>(at: Integer) [minus the length]",
 		numbers::remove(at 0::subtract(numbers::length())),
 	)
 	show(
 		"List.remove<ItemType>(at: Integer) [before the start]",
-		numbers::remove(at -99),
+		numbers::remove(at 0::subtract(99)),
 	)
 	show(
 		"List.removeEvery<ItemType is Equatable>(_ ItemType)",
@@ -4051,19 +4067,43 @@ c"::quote())
 	)
 	show("List.item<ItemType>(at: Integer)", numbers::item(at 2))
 	show("List.item<ItemType>(at: Integer) [zero]", numbers::item(at 0))
-	show("List.item<ItemType>(at: Integer) [negative]", numbers::item(at -1))
+	show(
+		"List.item<ItemType>(at: Integer) [negative]",
+		numbers::item(at 0::subtract(1)),
+	)
 	show(
 		"List.item<ItemType>(at: Integer) [at length]",
 		numbers::item(at numbers::length()),
 	)
 	show("List.item<ItemType>(at: Integer) [empty]", noNumbers::item(at 0))
 	show(
-		"List.item<ItemType>(at: Integer) [from the end, first]",
+		"List.item<ItemType>(at: Integer) [minus the length]",
 		numbers::item(at 0::subtract(numbers::length())),
 	)
 	show(
 		"List.item<ItemType>(at: Integer) [before the start]",
-		numbers::item(at -99),
+		numbers::item(at 0::subtract(99)),
+	)
+	show("List.item<ItemType>(fromEnd: Integer)", numbers::item(fromEnd 0))
+	show(
+		"List.item<ItemType>(fromEnd: Integer) [first]",
+		numbers::item(fromEnd 4),
+	)
+	show(
+		"List.item<ItemType>(fromEnd: Integer) [past the start]",
+		numbers::item(fromEnd numbers::length()),
+	)
+	show(
+		"List.item<ItemType>(fromEnd: Integer) [negative]",
+		numbers::item(fromEnd 0::subtract(1)),
+	)
+	show(
+		"List.item<ItemType>(fromEnd: Integer, defaultingTo: ItemType)",
+		numbers::item(fromEnd 1, defaultingTo 0),
+	)
+	show(
+		"List.item<ItemType>(fromEnd: Integer, defaultingTo: ItemType) [outside]",
+		numbers::item(fromEnd 99, defaultingTo 0),
 	)
 	show(
 		"List.item<ItemType>(at: Integer, defaultingTo: ItemType)",
@@ -4125,19 +4165,19 @@ c"::quote())
 	)
 	show(
 		"List.slice<ItemType>(from?: Integer, to?: Integer) [negative to]",
-		numbers::slice(from 0, to -1),
+		numbers::slice(from 0, to 0::subtract(1)),
 	)
 	show(
 		"List.slice<ItemType>(from?: Integer, to?: Integer) [negative from]",
-		numbers::slice(from -2, to 5),
+		numbers::slice(from 0::subtract(2), to 5),
 	)
 	show(
 		"List.slice<ItemType>(from?: Integer, to?: Integer) [both negative]",
-		numbers::slice(from -3, to -1),
+		numbers::slice(from 0::subtract(3), to 0::subtract(1)),
 	)
 	show(
 		"List.slice<ItemType>(from?: Integer, to?: Integer) [negative past the start]",
-		numbers::slice(from -99, to 2),
+		numbers::slice(from 0::subtract(99), to 2),
 	)
 	show(
 		"List.slice<ItemType>(from?: Integer, to?: Integer) [no to]",
@@ -4436,11 +4476,11 @@ c"::quote())
 	)
 	show(
 		"List.insert<ItemType>(_ ItemType, at: Integer) [negative]",
-		numbers::insert(99, at -1),
+		numbers::insert(99, at 0::subtract(1)),
 	)
 	show(
 		"List.insert<ItemType>(_ ItemType, at: Integer) [before the start]",
-		numbers::insert(99, at -99),
+		numbers::insert(99, at 0::subtract(99)),
 	)
 	show(
 		"List.replace<ItemType>(_ ItemType, at: Integer)",
@@ -4452,15 +4492,15 @@ c"::quote())
 	)
 	show(
 		"List.replace<ItemType>(_ ItemType, at: Integer) [negative]",
-		numbers::replace(99, at -1),
+		numbers::replace(99, at 0::subtract(1)),
 	)
 	show(
-		"List.replace<ItemType>(_ ItemType, at: Integer) [from the end, first]",
+		"List.replace<ItemType>(_ ItemType, at: Integer) [minus the length]",
 		numbers::replace(99, at 0::subtract(numbers::length())),
 	)
 	show(
 		"List.replace<ItemType>(_ ItemType, at: Integer) [before the start]",
-		numbers::replace(99, at -99),
+		numbers::replace(99, at 0::subtract(99)),
 	)
 	§ The transform entry, over the same five positions. It is written on the
 	§ entry above, so the two answer the same position the same way — and the
@@ -4477,11 +4517,13 @@ c"::quote())
 	)
 	show(
 		"List.replace<ItemType>(at: Integer, _ (_: ItemType) -> ItemType) [negative]",
-		numbers::replace(at -1, (item) { <- item::multiply(with 10) }),
+		numbers::replace(at 0
+			::subtract(1), (item) { <- item::multiply(with 10) }),
 	)
 	show(
 		"List.replace<ItemType>(at: Integer, _ (_: ItemType) -> ItemType) [before the start]",
-		numbers::replace(at -99, (item) { <- item::multiply(with 10) }),
+		numbers::replace(at 0
+			::subtract(99), (item) { <- item::multiply(with 10) }),
 	)
 	show(
 		"List.replace<ItemType>(at: Integer, _ (_: ItemType) -> ItemType) [empty]",
@@ -4595,7 +4637,7 @@ c"::quote())
 	show("List.partition<ItemType>(at: Integer)", numbers::partition(at 2))
 	show(
 		"List.partition<ItemType>(at: Integer) [negative]",
-		numbers::partition(at -1),
+		numbers::partition(at 0::subtract(1)),
 	)
 	show(
 		"List.partition<ItemType>(at: Integer) [past the end]",
@@ -5192,7 +5234,7 @@ c"::quote())
 	)
 	show(
 		"NonEmptyList.replace<ItemType>(_ ItemType, at: Integer) [negative]",
-		provenNumbers::replace(99, at -1),
+		provenNumbers::replace(99, at 0::subtract(1)),
 	)
 	§ The three positions that name no item at all. Each answers with the
 	§ receiver untouched, which keeps the length as surely as a swap does.
@@ -5201,16 +5243,16 @@ c"::quote())
 		provenNumbers::replace(99, at provenNumbers::length()),
 	)
 	show(
-		"NonEmptyList.replace<ItemType>(_ ItemType, at: Integer) [from the end, first]",
+		"NonEmptyList.replace<ItemType>(_ ItemType, at: Integer) [minus the length]",
 		provenNumbers::replace(99, at 0::subtract(provenNumbers::length())),
 	)
 	show(
 		"NonEmptyList.replace<ItemType>(_ ItemType, at: Integer) [before the start]",
-		provenNumbers::replace(99, at -99),
+		provenNumbers::replace(99, at 0::subtract(99)),
 	)
 	show(
 		"NonEmptyList.replace<ItemType>(_ ItemType, at: Integer) [proof carried]",
-		provenNumbers::replace(99, at -99)::lastItem(),
+		provenNumbers::replace(99, at 0::subtract(99))::lastItem(),
 	)
 	§ The transform entry, which carries the proof by handing
 	§ `replace(_:at:)` an item and answering what that answers.
@@ -5220,16 +5262,18 @@ c"::quote())
 	)
 	show(
 		"NonEmptyList.replace<ItemType>(at: Integer, _ (_: ItemType) -> ItemType) [negative]",
-		provenNumbers::replace(at -1, (item) { <- item::multiply(with 10) }),
+		provenNumbers::replace(at 0
+			::subtract(1), (item) { <- item::multiply(with 10) }),
 	)
 	show(
 		"NonEmptyList.replace<ItemType>(at: Integer, _ (_: ItemType) -> ItemType) [before the start]",
-		provenNumbers::replace(at -99, (item) { <- item::multiply(with 10) }),
+		provenNumbers::replace(at 0
+			::subtract(99), (item) { <- item::multiply(with 10) }),
 	)
 	show(
 		"NonEmptyList.replace<ItemType>(at: Integer, _ (_: ItemType) -> ItemType) [proof carried]",
 		provenNumbers
-			::replace(at -99, (item) { <- item::multiply(with 10) })
+			::replace(at 0::subtract(99), (item) { <- item::multiply(with 10) })
 			::lastItem(),
 	)
 	§ Pairing asks the Argument for the proof the receiver carries, since the
@@ -5306,7 +5350,7 @@ c"::quote())
 	§ still something in there to ask for.
 	show(
 		"NonEmptyList.firstItem<ItemType>() [from List.insert]",
-		noNumbers::insert(5, at -99)::firstItem(),
+		noNumbers::insert(5, at 0::subtract(99))::firstItem(),
 	)
 
 	§ ——— NonEmptyNestedList ———————————————————————————————————————————————

@@ -151,10 +151,9 @@ implementation {
 		§§ five long unless asked otherwise.
 		recentForm(_ count: Integer = 5) -> List<Outcome> {
 			§ A count is lenient here as everywhere in the library, so a form
-			§ shorter than the count is answered whole. The alternative is
-			§ `slice(from length::subtract(count))`, which needs a guard of
-			§ its own: the subtraction goes negative on a short form, and a
-			§ negative position counts back from the end.
+			§ shorter than the count is answered whole. The alternative,
+			§ `slice(from length::subtract(count))`, answers the same, since a
+			§ negative position settles on zero, but it says less.
 			<- @.form::lastItems(count)
 		}
 	}

@@ -240,18 +240,12 @@ implementation {
 
 		§§ The board with one tile set. A row off the board changes nothing.
 		place(_ value: Integer, at cell: Cell) -> Board {
-			§ One row is rebuilt, and every other rides along. The guard is
-			§ what the alternative — a walk comparing each position against
-			§ `cell.row` — gives for free: a negative position counts back
-			§ from the end at both `replace` entries, so without it a row of
-			§ -1 would set a tile on the last row.
-			if cell.row::isLessThan(0) {
-				<- @
-			} else {
-				<- @::replace(at cell.row, (row) {
-					<- row::replace(value, at cell.column)
-				})
-			}
+			§ One row is rebuilt, and every other rides along. A row or a
+			§ column off the board, a negative one included, names no item,
+			§ so each `replace` answers its List unchanged.
+			<- @::replace(at cell.row, (row) {
+				<- row::replace(value, at cell.column)
+			})
 		}
 
 		§§ The highest tile on the board.
@@ -458,8 +452,6 @@ tests {
 		}
 
 		§ Both ways off: a row past the last one, and a row before the first.
-		§ The second is the one `place` guards for itself, since `replace`
-		§ reads a negative position as a count back from the end.
 		test "changes nothing for a square off the board" {
 			expect Board.empty
 				::place(2, at { row = 9, column = 9 })

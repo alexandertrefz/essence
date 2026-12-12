@@ -445,7 +445,7 @@ describe("The two new cuts, and the filter-map", () => {
 
 				constant leadingRun = [1, 2, 3, 1]::partition(while small)
 				constant atTwo = numbers::partition(at 2)
-				constant atMinusOne = numbers::partition(at -1)
+				constant beforeTheStart = numbers::partition(at 0::subtract(1))
 				constant pastTheEnd = numbers::partition(at 99)
 				constant nothing = noNumbers::partition(while small)
 
@@ -453,8 +453,8 @@ describe("The two new cuts, and the filter-map", () => {
 				Terminal.inspect(leadingRun.trailing::toString())
 				Terminal.inspect(atTwo.leading::toString())
 				Terminal.inspect(atTwo.trailing::toString())
-				Terminal.inspect(atMinusOne.leading::toString())
-				Terminal.inspect(atMinusOne.trailing::toString())
+				Terminal.inspect(beforeTheStart.leading::toString())
+				Terminal.inspect(beforeTheStart.trailing::toString())
 				Terminal.inspect(pastTheEnd.leading::toString())
 				Terminal.inspect(pastTheEnd.trailing::toString())
 				Terminal.inspect(nothing.leading::toString())
@@ -465,8 +465,8 @@ describe("The two new cuts, and the filter-map", () => {
 			'"[3, 1]"',
 			'"[3, 1]"',
 			'"[2, 1, 4]"',
-			'"[3, 1, 2, 1]"',
-			'"[4]"',
+			'"[]"',
+			'"[3, 1, 2, 1, 4]"',
 			'"[3, 1, 2, 1, 4]"',
 			'"[]"',
 			'"[]"',

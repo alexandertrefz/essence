@@ -45,6 +45,13 @@
   `§?` value comment are not reported.
 - A test with no `expect` and no `require` is now `test-without-assertion`. A
   `benchmark` and a `skipped` test are exempt.
+- A position no longer counts back from the end. A negative position is
+  outside every list and string: `item(at:)` and `character(at:)` answer
+  `#Empty`, `remove`, `replace` and `partition` leave the list unchanged, and
+  `insert` and `slice` settle on zero. A written negative position, such as
+  `item(at -1)`, is now `negative-position`, with a Quick Fix to
+  `item(fromEnd 0)`. The new `item(fromEnd:)` and `character(fromEnd:)` count
+  back from the last item, from zero.
 
 ### Language
 

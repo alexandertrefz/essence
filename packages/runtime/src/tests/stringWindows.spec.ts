@@ -56,13 +56,11 @@ function assembled(clusters: Array<string>): Model {
 	return { clusters, value: clusters.join("") }
 }
 
-// The position rules again, in the model's terms: half-open, a negative
-// position counts back, and each end is then clamped. Spelled here rather than
+// The position rules again, in the model's terms: half-open, and each end
+// clamped, so a negative position settles on zero. Spelled here rather than
 // imported, so the two are independent.
 function resolve(index: number, count: number): number {
-	let position = index < 0 ? index + count : index
-
-	return position < 0 ? 0 : position > count ? count : position
+	return index < 0 ? 0 : index > count ? count : index
 }
 
 function sliceModel(model: Model, from: number, to: number): Model {
@@ -198,8 +196,7 @@ function compareWithModel(value: StringType, model: Model, note: string) {
 		model.clusters.length,
 		model.clusters.length + 1,
 	]) {
-		let expected =
-			model.clusters[resolveRead(index, model.clusters.length)] ?? null
+		let expected = model.clusters[resolveRead(index)] ?? null
 
 		expect(
 			`${note} character(at ${index}) ${characterAt(value, index)}`,
@@ -303,8 +300,8 @@ function compareWithModel(value: StringType, model: Model, note: string) {
 
 // A read is never clamped: a position outside the String answers nothing,
 // where a cut clamps to the nearer end.
-function resolveRead(index: number, count: number): number {
-	return index < 0 ? index + count : index
+function resolveRead(index: number): number {
+	return index < 0 ? -1 : index
 }
 
 // Reads what `String.ts` remembered under a private Symbol key, found by its

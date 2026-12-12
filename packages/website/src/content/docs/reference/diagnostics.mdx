@@ -1203,6 +1203,35 @@ Warning: This Statement's answer is dropped
 
 Taught on: [Programs and values › The shape of a file](/docs/language/programs-and-values#the-shape-of-a-file)
 
+### `negative-position`
+
+**Error.** A call writes a negative position, such as `item(at -1)`. A position counts from zero, and a negative one is outside every list and every string, so the call would answer as it does for any position outside it: `#Empty`, the list unchanged, or the nearer end.
+
+<div class="error-output">
+
+```
+[negative-position]
+Error: A position never counts back from the end
+   ╭─┤ Last.es:4:35 │
+   │
+ 4 │     Terminal.inspect(scores::item(at -1))
+   │                                      ─┐  
+   │                                       ╰── no item stands at -1
+   │ 
+   │ Help: Write 'item(fromEnd 0)' to count back from the end.
+   │ 
+   │ Note: A negative position is outside every List, so 'item' answers as it does for any position outside it.
+───╯
+```
+
+</div>
+
+[`item(fromEnd:)`](/docs/library/list#item) and [`character(fromEnd:)`](/docs/library/string#character) count back from the end, also from zero: `fromEnd 0` is the last. [`lastItem()`](/docs/library/list#lastItem), [`lastItems`](/docs/library/list#lastItems) and [`removeLast`](/docs/library/list#removeLast) work from the end of a list. Only a written negative number is refused. A negative position the program computes names nothing, the same way at run time.
+
+Quick Fix: **Write 'fromEnd 0' instead of 'at -1'**, for `item(at:)` and `character(at:)`.
+
+Taught on: [Lists › Writing a list and reading a position](/docs/language/lists#writing-a-list-and-reading-a-position)
+
 ## Names
 
 A name that is declared twice, never declared, or used where it cannot be.

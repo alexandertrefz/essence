@@ -5644,6 +5644,27 @@ describe("Code Actions", () => {
 
 	// The stubs a Namespace owes, with the Protocol's signatures and empty
 	// bodies. Each leaves a `missing-return` for the reader.
+	describe("negative-position", () => {
+		it("should count back from the end with 'fromEnd'", () => {
+			let lines = [
+				"implementation {",
+				"\tconstant items = [3, 1, 2]",
+				"\tTerminal.inspect(items::item(at -2))",
+				"}",
+			]
+			let fixes = quickFixes(lines)
+
+			expect(titles(fixes)).toEqual([
+				"Write 'fromEnd 1' instead of 'at -2'",
+			])
+
+			let result = applied(lines, fixes[0])
+
+			expect(result[2]).toBe("\tTerminal.inspect(items::item(fromEnd 1))")
+			expect(codesOf(result)).toEqual([])
+		})
+	})
+
 	describe("nonconforming-namespace", () => {
 		it("should write a stub for the one requirement a Namespace owes", () => {
 			let lines = [

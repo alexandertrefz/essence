@@ -1148,19 +1148,13 @@ describe("Rewriter", () => {
 					).toEqual(optional.createEmpty())
 				})
 
-				it("counts a negative position back from the end", () => {
+				it("names no item at a negative position", () => {
 					expect(
 						list.item__overload$1(
 							list.createList([integerOne(), integerTwo()]),
 							integer.createInteger(-1n),
 						),
-					).toEqual(optional.createValue(integerTwo()))
-					expect(
-						list.item__overload$1(
-							list.createList([integerOne(), integerTwo()]),
-							integer.createInteger(-2n),
-						),
-					).toEqual(optional.createValue(integerOne()))
+					).toEqual(optional.createEmpty())
 				})
 			})
 
@@ -1202,31 +1196,14 @@ describe("Rewriter", () => {
 					).toEqual(booleanTrue())
 				})
 
-				it("counts a negative end back from the end", () => {
+				it("settles a negative end on zero", () => {
 					expect(
-						sameItems(
-							list.slice(
-								abcd(),
-								integerZero(),
-								integer.createInteger(-1n),
-							),
-							list.createList([
-								integerZero(),
-								integerOne(),
-								integerTwo(),
-							]),
+						list.slice(
+							abcd(),
+							integerZero(),
+							integer.createInteger(-1n),
 						),
-					).toEqual(booleanTrue())
-					expect(
-						sameItems(
-							list.slice(
-								abcd(),
-								integer.createInteger(-2n),
-								integer.createInteger(-1n),
-							),
-							list.createList([integerTwo()]),
-						),
-					).toEqual(booleanTrue())
+					).toEqual(listEmpty())
 				})
 
 				it("returns empty when the range is empty or reversed", () => {
@@ -1305,25 +1282,11 @@ describe("Rewriter", () => {
 					).toEqual(booleanTrue())
 				})
 
-				it("counts a negative position back from the end", () => {
+				it("leaves the List alone at a negative position", () => {
 					expect(
 						sameItems(
 							list.remove(abcd(), integer.createInteger(-1n)),
-							list.createList([
-								integerZero(),
-								integerOne(),
-								integerTwo(),
-							]),
-						),
-					).toEqual(booleanTrue())
-					expect(
-						sameItems(
-							list.remove(abcd(), integer.createInteger(-4n)),
-							list.createList([
-								integerOne(),
-								integerTwo(),
-								integerHundred(),
-							]),
+							abcd(),
 						),
 					).toEqual(booleanTrue())
 				})

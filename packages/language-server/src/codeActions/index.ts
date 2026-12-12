@@ -534,6 +534,8 @@ const fixesByCode: Partial<Record<common.DiagnosticCode, FixProvider>> = {
 		listed(dropKeywordAction(diagnostic, program, lines)),
 	"needless-start": ({ diagnostic, program, lines }) =>
 		listed(dropKeywordAction(diagnostic, program, lines)),
+	"negative-position": ({ diagnostic, lines }) =>
+		listed(essenceSpellingAction(diagnostic, lines)),
 	// Only an Argument that is work where its answer is wanted, marked by
 	// `data`, has a mechanical fix.
 	"no-matching-overload": ({ diagnostic, program, lines }) => [

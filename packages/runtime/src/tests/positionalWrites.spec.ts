@@ -219,12 +219,11 @@ const readers: Array<[string, (tracked: Tracked) => void]> = [
 				).toBe(items[index])
 			}
 
+			// A negative position names no item.
 			for (let index = 1; index <= items.length; index++) {
-				let answer = item(box, createInteger(BigInt(-index)))
-
 				expect(
-					Number((answer as { item: IntegerType }).item.value),
-				).toBe(items[items.length - index])
+					item(box, createInteger(BigInt(-index)))[typeKeySymbol],
+				).toBe("Optional#Empty")
 			}
 
 			expect(
@@ -451,7 +450,7 @@ const edits: Array<
 		},
 	],
 	[
-		"replace from the end",
+		"replace counted from the end",
 		({ box, items }, next) => {
 			if (items.length === 0) {
 				return { box, items }
@@ -467,7 +466,7 @@ const edits: Array<
 				box: replace(
 					box,
 					createInteger(BigInt(value)),
-					createInteger(BigInt(-back)),
+					createInteger(BigInt(items.length - back)),
 				),
 				items: changed,
 			}

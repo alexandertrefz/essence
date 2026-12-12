@@ -19,11 +19,11 @@ implementation {
 	Terminal.inspect(word::characters()) § [ "c", "a", "f", "é" ]
 	Terminal.inspect(word::reverse()) § "éfac"
 	Terminal.inspect(word::slice(from 0, to 3)) § "caf"
-	Terminal.inspect(word::character(at -1)) § Optional#Value("é")
+	Terminal.inspect(word::character(fromEnd 0)) § Optional#Value("é")
 }
 ```
 
-A character here is a grapheme cluster: what Unicode counts as one visible character. A code point is one number in the Unicode table. The flag is two code points, and `é` can be written as one code point or two, but each is one character. [`length()`](/docs/library/string#length) counts characters, and [`characters()`](/docs/library/string#characters) lists them. [`reverse()`](/docs/library/string#reverse) keeps every accent on its letter, and [`slice(from:to:)`](/docs/library/string#slice) cannot cut an emoji in half, because both work in whole characters. [`character(at:)`](/docs/library/string#character) reads one character, counting from zero; `-1` is the last. Nothing in `String` counts bytes or UTF-16 units.
+A character here is a grapheme cluster: what Unicode counts as one visible character. A code point is one number in the Unicode table. The flag is two code points, and `é` can be written as one code point or two, but each is one character. [`length()`](/docs/library/string#length) counts characters, and [`characters()`](/docs/library/string#characters) lists them. [`reverse()`](/docs/library/string#reverse) keeps every accent on its letter, and [`slice(from:to:)`](/docs/library/string#slice) cannot cut an emoji in half, because both work in whole characters. [`character(at:)`](/docs/library/string#character) reads one character, counting from zero, and `character(fromEnd 0)` is the last. Nothing in `String` counts bytes or UTF-16 units.
 
 **Compared with JavaScript.**
 
@@ -50,7 +50,7 @@ implementation {
 
 	Terminal.inspect(letters) § [ "c", "a", "f", "é" ]
 	Terminal.inspect(first) § Optional#Value("c")
-	Terminal.inspect(word::character(at -2)) § Optional#Value("f")
+	Terminal.inspect(word::character(fromEnd 1)) § Optional#Value("f")
 	Terminal.inspect(word::character(at 9)) § Optional#Empty
 	Terminal.inspect(word::character(at 9, defaultingTo "?")) § "?"
 	Terminal.inspect(word::character(at 0, defaultingTo "?")::append("!")) § "c!"
@@ -59,7 +59,7 @@ implementation {
 
 A [`Character`](/docs/library/string#Character) is a string of exactly one character. It is a [checked refinement](/docs/language/checked-refinements) of `String`, a type whose values are proven to meet a condition. Its declaration is `type Character = String where @::isOneCharacter()`. A `Character` is a `String`. It has every string method and goes wherever a string is wanted. `append` on it returns an ordinary `String`.
 
-`characters()` returns a [`List`](/docs/library/list)`<Character>`. `character(at:)` returns an [`Optional`](/docs/language/optional)`<Character>`: `#Value` with the character, or `#Empty` when the position is outside the string. A negative position counts back from the end, so `-2` is the second to last. The `defaultingTo:` form returns a bare `Character`, with the fallback in place of `#Empty`.
+`characters()` returns a [`List`](/docs/library/list)`<Character>`. `character(at:)` returns an [`Optional`](/docs/language/optional)`<Character>`: `#Value` with the character, or `#Empty` when the position is outside the string. `fromEnd:` counts back from the last character, so `fromEnd 1` is the second to last. A negative position names no character, so a computed one answers `#Empty`, and a written one is [`negative-position`](/docs/reference/diagnostics#negative-position). The `defaultingTo:` form returns a bare `Character`, with the fallback in place of `#Empty`.
 
 The fallback has to be one character too. `""` has none, so the call is [`no-matching-overload`](/docs/reference/diagnostics#no-matching-overload):
 
@@ -296,13 +296,13 @@ implementation {
 	Terminal.inspect("🇩🇪"::split(on "")) § [ "🇩🇪" ]
 	Terminal.inspect(cleaned::slice(from 5)) § "users/42"
 	Terminal.inspect(cleaned::slice(to 4)) § "/api"
-	Terminal.inspect(cleaned::slice(from -2)) § "42"
+	Terminal.inspect(cleaned::slice(from cleaned::length()::subtract(2))) § "42"
 	Terminal.inspect(cleaned::remove(prefix "/api")) § "/users/42"
 	Terminal.inspect("Hello, World"::truncate(to 8)) § "Hello, …"
 }
 ```
 
-*Cutting* returns part of a string. None of these methods changes the string it was called on, so `path` keeps its spaces. [`trim`](/docs/library/string#trim) removes whitespace from both ends, or from the end a [`Side`](/docs/library/string#Side) names. `split(on:)` cuts at every occurrence of a separator, and splitting on `""` cuts between characters. `slice(from:to:)` returns the characters from one position up to, but not including, another. `from` defaults to `0` and `to` to the length, and a negative position counts back from the end. [`remove(prefix:)`](/docs/library/string#remove) and `remove(suffix:)` take off a prefix or a suffix when it is there. [`truncate(to:)`](/docs/library/string#truncate) cuts a string down to a length and ends it with `…`, which counts toward the length.
+*Cutting* returns part of a string. None of these methods changes the string it was called on, so `path` keeps its spaces. [`trim`](/docs/library/string#trim) removes whitespace from both ends, or from the end a [`Side`](/docs/library/string#Side) names. `split(on:)` cuts at every occurrence of a separator, and splitting on `""` cuts between characters. `slice(from:to:)` returns the characters from one position up to, but not including, another. `from` defaults to `0` and `to` to the length, and a position outside the string settles on the nearer end. [`remove(prefix:)`](/docs/library/string#remove) and `remove(suffix:)` take off a prefix or a suffix when it is there. [`truncate(to:)`](/docs/library/string#truncate) cuts a string down to a length and ends it with `…`, which counts toward the length.
 
 `split(on:)` with a `NonEmptyString` separator returns a `NonEmptyList<String>`, because such a separator always leaves at least one piece. A written separator carries that proof, so `"2.4.1"::split(on ".")::firstItem()` returns a bare `String`. [`firstItem()`](/docs/library/list#firstItem) on a list that may be empty returns an `Optional`; [Lists](/docs/language/lists) covers the proof.
 
@@ -393,7 +393,7 @@ Each row takes a JavaScript string method or habit and gives the Essence call th
 | `s.includes(part)` | `s::contains(part)` | |
 | `s.startsWith(part)`, `s.endsWith(part)` | `s::starts(with part)`, `s::ends(with part)` | |
 | `s.indexOf(part)`, `s.lastIndexOf(part)` | `s::firstIndex(of part)`, `s::lastIndex(of part)` | `#Empty` in place of `-1`. |
-| `s.slice(a, b)`, `s.substring(a, b)` | `s::slice(from a, to b)` | A negative position counts back from the end, as JavaScript's `slice` does and `substring` does not. |
+| `s.slice(a, b)`, `s.substring(a, b)` | `s::slice(from a, to b)` | A negative position stands for zero, as in `substring`. JavaScript's `slice` counts it back from the end. |
 | `s.split(separator)` | `s::split(on separator)` | Splitting on `""` cuts between characters. |
 | `s.trim().split(/\s+/)` | `s::words()` | The empty string has no words. |
 | `s.split(/\r?\n/)` | `s::lines()` | A lone `\r` is a line break too. |

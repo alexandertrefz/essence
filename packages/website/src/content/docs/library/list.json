@@ -1516,7 +1516,7 @@
 					"origin": "declared",
 					"protocol": null,
 					"condition": null,
-					"summary": "Answers the item at the given position.\n\nThe position counts from zero. A negative position counts back from the end: -1 is the last item. A position outside the List answers nothing, and the `defaultingTo:` entry answers the given item instead.",
+					"summary": "Answers the item at the given position, counting from the start or from the end.\n\nA position counts from zero: `at 0` is the first item and `fromEnd 0` the last. A negative position, or one past the other end, answers nothing, and the `defaultingTo:` entries answer the given item instead.",
 					"returns": null,
 					"examples": [],
 					"entries": [
@@ -1534,7 +1534,7 @@
 							],
 							"returns": "the item, or nothing when the position is outside the List.",
 							"examples": [
-								"expect [\"a\", \"b\", \"c\"]::item(at 0)::is(\"a\")\nexpect [\"a\", \"b\", \"c\"]::item(at -1)::is(\"c\")\nexpect [\"a\", \"b\", \"c\"]::item(at 3)::isEmpty()"
+								"expect [\"a\", \"b\", \"c\"]::item(at 0)::is(\"a\")\nexpect [\"a\", \"b\", \"c\"]::item(at 3)::isEmpty()"
 							]
 						},
 						{
@@ -1559,6 +1559,47 @@
 							"returns": "the item at that position, or the fallback in its place.",
 							"examples": [
 								"expect [\"a\", \"b\"]::item(at 1, defaultingTo \"?\")::is(\"b\")\nexpect [\"a\", \"b\"]::item(at 5, defaultingTo \"?\")::is(\"?\")"
+							]
+						},
+						{
+							"signature": "item(fromEnd offset: Integer) -> Optional<ItemType>",
+							"summary": "Answers the item at the given position counted back from the end, where zero is the last item.",
+							"parameters": [
+								{
+									"name": "fromEnd",
+									"type": "Integer",
+									"default": null,
+									"description": "how many items stand between the item and the end",
+									"href": null
+								}
+							],
+							"returns": "the item, or nothing when the position is outside the List.",
+							"examples": [
+								"expect [\"a\", \"b\", \"c\"]::item(fromEnd 0)::is(\"c\")\nexpect [\"a\", \"b\", \"c\"]::item(fromEnd 2)::is(\"a\")\nexpect [\"a\", \"b\", \"c\"]::item(fromEnd 3)::isEmpty()"
+							]
+						},
+						{
+							"signature": "item(\n\tfromEnd offset: Integer,\n\tdefaultingTo fallback: ItemType,\n) -> ItemType",
+							"summary": "Answers the item at the given position counted back from the end, or the given fallback when the position is outside the List.",
+							"parameters": [
+								{
+									"name": "fromEnd",
+									"type": "Integer",
+									"default": null,
+									"description": "how many items stand between the item and the end",
+									"href": null
+								},
+								{
+									"name": "defaultingTo",
+									"type": "ItemType",
+									"default": null,
+									"description": "the item to answer with when the position names none",
+									"href": null
+								}
+							],
+							"returns": "the item at that position, or the fallback in its place.",
+							"examples": [
+								"expect [\"a\", \"b\"]::item(fromEnd 1, defaultingTo \"?\")::is(\"a\")\nexpect [\"a\", \"b\"]::item(fromEnd 5, defaultingTo \"?\")::is(\"?\")"
 							]
 						}
 					]
@@ -2244,7 +2285,7 @@
 					"entries": [
 						{
 							"signature": "insert(_ item: ItemType, at index: Integer) -> NonEmptyList<ItemType>",
-							"summary": "Answers a new List with the given item inserted before the given position.\n\nA negative position counts back from the end, so `insert(_, at -1)` puts the item before the last one. A position outside the List clamps to the nearer end. The item is never dropped, so the answer certainly has something in it.",
+							"summary": "Answers a new List with the given item inserted before the given position.\n\nA position outside the List clamps to the nearer end, so a negative position inserts at the start. The item is never dropped, so the answer certainly has something in it.",
 							"parameters": [
 								{
 									"name": "_",
@@ -2263,7 +2304,7 @@
 							],
 							"returns": "the List with the item inserted. It is never empty.",
 							"examples": [
-								"expect [\"a\", \"c\"]::insert(\"b\", at 1)::is([\"a\", \"b\", \"c\"])\nexpect [\"a\", \"b\", \"d\"]::insert(\"c\", at -1)::is([\"a\", \"b\", \"c\", \"d\"])\nexpect [\"a\", \"b\"]::insert(\"z\", at 9)::is([\"a\", \"b\", \"z\"])"
+								"expect [\"a\", \"c\"]::insert(\"b\", at 1)::is([\"a\", \"b\", \"c\"])\nexpect [\"a\", \"b\"]::insert(\"z\", at 9)::is([\"a\", \"b\", \"z\"])"
 							]
 						}
 					]
@@ -2277,13 +2318,13 @@
 					"origin": "declared",
 					"protocol": null,
 					"condition": null,
-					"summary": "Answers a new List with the item at the given position replaced by a given item, or by a transform of it.\n\nA negative position counts back from the end: -1 is the last item. A position outside the List leaves it unchanged.",
+					"summary": "Answers a new List with the item at the given position replaced by a given item, or by a transform of it.\n\nA negative position, or one past the end, leaves the List unchanged.",
 					"returns": "the List with the item replaced.",
 					"examples": [],
 					"entries": [
 						{
 							"signature": "replace(_ item: ItemType, at index: Integer) -> List<ItemType>",
-							"summary": "Answers a new List with the item at the given position replaced.\n\nA negative position counts back from the end: -1 is the last item. A position outside the List leaves it unchanged.",
+							"summary": "Answers a new List with the item at the given position replaced.\n\nA negative position, or one past the end, leaves the List unchanged.",
 							"parameters": [
 								{
 									"name": "_",
@@ -2302,7 +2343,7 @@
 							],
 							"returns": "the List with the item replaced.",
 							"examples": [
-								"constant letters: List<String> = [\"a\", \"b\", \"c\"]\n\nexpect letters::replace(\"B\", at 1)::is([\"a\", \"B\", \"c\"])\nexpect letters::replace(\"C\", at -1)::is([\"a\", \"b\", \"C\"])\nexpect letters::replace(\"z\", at 5)::is([\"a\", \"b\", \"c\"])"
+								"constant letters: List<String> = [\"a\", \"b\", \"c\"]\n\nexpect letters::replace(\"B\", at 1)::is([\"a\", \"B\", \"c\"])\nexpect letters::replace(\"z\", at 5)::is([\"a\", \"b\", \"c\"])"
 							]
 						},
 						{
@@ -2340,13 +2381,13 @@
 					"origin": "declared",
 					"protocol": null,
 					"condition": null,
-					"summary": "Answers a new List with the item at the given position replaced by a given item, or by a transform of it.\n\nA negative position counts back from the end: -1 is the last item. A position outside the List leaves it unchanged. No case can empty the List.",
+					"summary": "Answers a new List with the item at the given position replaced by a given item, or by a transform of it.\n\nA negative position, or one past the end, leaves the List unchanged. No case can empty the List.",
 					"returns": "the List with the item replaced, which is never empty.",
 					"examples": [],
 					"entries": [
 						{
 							"signature": "replace(_ item: ItemType, at index: Integer) -> NonEmptyList<ItemType>",
-							"summary": "Answers a new List with the item at the given position replaced.\n\nA negative position counts back from the end: -1 is the last item. A position outside the List leaves it unchanged. Neither case can empty the List.",
+							"summary": "Answers a new List with the item at the given position replaced.\n\nA negative position, or one past the end, leaves the List unchanged. Neither case can empty the List.",
 							"parameters": [
 								{
 									"name": "_",
@@ -2365,7 +2406,7 @@
 							],
 							"returns": "the List with the item replaced, which is never empty.",
 							"examples": [
-								"constant names: NonEmptyList<String> = [\"Ada\", \"Bo\"]\n\nexpect names::replace(\"Al\", at -1)::is([\"Ada\", \"Al\"])\nexpect names::replace(\"Al\", at 5)::is([\"Ada\", \"Bo\"])"
+								"constant names: NonEmptyList<String> = [\"Ada\", \"Bo\"]\n\nexpect names::replace(\"Al\", at 1)::is([\"Ada\", \"Al\"])\nexpect names::replace(\"Al\", at 5)::is([\"Ada\", \"Bo\"])"
 							]
 						},
 						{
@@ -2510,7 +2551,7 @@
 					"entries": [
 						{
 							"signature": "remove(at index: Integer) -> List<ItemType>",
-							"summary": "Answers a new List without the item at the given position.\n\nThe position counts from zero. A negative position counts back from the end: -1 is the last item. A position outside the List leaves it unchanged.",
+							"summary": "Answers a new List without the item at the given position.\n\nThe position counts from zero. A negative position, or one past the end, leaves the List unchanged. `removeLast()` drops the last item.",
 							"parameters": [
 								{
 									"name": "at",
@@ -2522,7 +2563,7 @@
 							],
 							"returns": "the List without that item.",
 							"examples": [
-								"expect [\"a\", \"b\", \"c\"]::remove(at 1)::is([\"a\", \"c\"])\nexpect [\"a\", \"b\", \"c\"]::remove(at -1)::is([\"a\", \"b\"])\nexpect [\"a\", \"b\", \"c\"]::remove(at 5)::is([\"a\", \"b\", \"c\"])"
+								"expect [\"a\", \"b\", \"c\"]::remove(at 1)::is([\"a\", \"c\"])\nexpect [\"a\", \"b\", \"c\"]::remove(at 5)::is([\"a\", \"b\", \"c\"])"
 							]
 						}
 					]
@@ -3230,26 +3271,26 @@
 					"entries": [
 						{
 							"signature": "slice(\n\tfrom start: Integer = 0,\n\tto end: Integer = @::length(),\n) -> List<ItemType>",
-							"summary": "Answers a new List of the items from one position up to, but not including, another.\n\nA negative position counts back from the end, so `slice(from 0, to -1)` drops the last item.",
+							"summary": "Answers a new List of the items from one position up to, but not including, another.\n\nA position outside the List settles on the nearer end, so a negative position stands for zero. `firstItems` and `lastItems` take a count of items off either end.",
 							"parameters": [
 								{
 									"name": "from",
 									"type": "Integer",
 									"default": "0",
-									"description": "the first position to include, counting from zero, or back from the end when negative. It is zero when the call leaves it out.",
+									"description": "the first position to include, counting from zero. It is zero when the call leaves it out.",
 									"href": null
 								},
 								{
 									"name": "to",
 									"type": "Integer",
 									"default": "@::length()",
-									"description": "the position to stop before, counting the same way. It is the length when the call leaves it out.",
+									"description": "the position to stop before, counting from zero. It is the length when the call leaves it out.",
 									"href": null
 								}
 							],
 							"returns": "the List of items in that range. It is empty when the range is empty, inverted, or entirely outside the List.",
 							"examples": [
-								"constant letters = [\"a\", \"b\", \"c\", \"d\"]\n\nexpect letters::slice(from 1, to 3)::is([\"b\", \"c\"])\nexpect letters::slice(from 0, to -1)::is([\"a\", \"b\", \"c\"])\nexpect letters::slice(from 2)::is([\"c\", \"d\"])"
+								"constant letters = [\"a\", \"b\", \"c\", \"d\"]\n\nexpect letters::slice(from 1, to 3)::is([\"b\", \"c\"])\nexpect letters::slice(from 2)::is([\"c\", \"d\"])"
 							]
 						}
 					]
@@ -3303,7 +3344,7 @@
 						},
 						{
 							"signature": "partition(\n\tat index: Integer,\n) -> { leading: List<ItemType>, trailing: List<ItemType> }",
-							"summary": "Answers the List split in two at the given position.\n\nThe item at that position opens the trailing half. A negative position counts back from the end: -1 cuts before the last item. A position outside the List leaves one half empty.",
+							"summary": "Answers the List split in two at the given position.\n\nThe item at that position opens the trailing half. A position outside the List, a negative one included, leaves one half empty.",
 							"parameters": [
 								{
 									"name": "at",

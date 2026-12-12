@@ -461,8 +461,8 @@ describe("the bridges that carry a position", () => {
 
 		expect(item(list, far)[typeKeySymbol]).toBe("Optional#Empty")
 		expect(item(list, farBack)[typeKeySymbol]).toBe("Optional#Empty")
-		expect(item(list, createInteger(-1))).toEqual(
-			item(list, createInteger(1)),
+		expect(item(list, createInteger(-1))[typeKeySymbol]).toBe(
+			"Optional#Empty",
 		)
 
 		// A slice clamps a bound past either end, as it does a safe one.

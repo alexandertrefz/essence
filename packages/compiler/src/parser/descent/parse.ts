@@ -484,7 +484,7 @@ function indexRefusal(
 			: [
 					`Write '${written}::item(at ${at})' for a List, and '${written}::character(at ${at})' for a String.`,
 					`Write '${written}::value(at ${at})' for a Dictionary, whose keys are values of its own key Type rather than positions.`,
-					`A negative position counts back from the end, and 'firstItem()' and 'lastItem()' name the two ends of a List.`,
+					`'item(fromEnd 0)' reads the last item, and 'firstItem()' and 'lastItem()' name the two ends of a List.`,
 				],
 	}
 }

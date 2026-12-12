@@ -542,12 +542,12 @@ describe("what a Program computes across the boundary", () => {
 
 	Terminal.print(items::length())
 	Terminal.print(items::item(at 9007199254740992)::value(defaultingTo 0))
-	Terminal.print(items::item(at -9007199254740992)::value(defaultingTo 0))
-	Terminal.print(items::item(at -1)::value(defaultingTo 0))
+	Terminal.print(items::item(at 0::subtract(9007199254740992))::value(defaultingTo 0))
+	Terminal.print(items::item(at 0::subtract(1))::value(defaultingTo 0))
 	Terminal.print("abc"::length())
 	Terminal.print("abc"::character(at 9007199254740992)::value(defaultingTo "-"))`),
 			),
-		).toEqual(["3", "0", "0", "30", "3", "-"])
+		).toEqual(["3", "0", "0", "0", "3", "-"])
 	})
 })
 

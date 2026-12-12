@@ -104,14 +104,14 @@ describe("cutting by either route", () => {
 		expect(ends(string("hello"), string("hello!")).value).toBeFalse()
 		expect(ends(string("hello"), string("")).value).toBeTrue()
 
-		expect(slice(string("hello"), int(1), int(-1)).value).toBe("ell")
+		expect(slice(string("hello"), int(1), int(4)).value).toBe("ell")
+		expect(slice(string("hello"), int(1), int(-1)).value).toBe("")
 		expect(slice(string("hello"), int(3), int(1)).value).toBe("")
-		expect(slice(string("hello"), int(-2), int(5)).value).toBe("lo")
+		expect(slice(string("hello"), int(-2), int(5)).value).toBe("hello")
 		expect(slice(string("hello"), int(0), int(99)).value).toBe("hello")
 
-		expect(characterOf(character(string("hello"), int(-1)))?.value).toBe(
-			"o",
-		)
+		expect(characterOf(character(string("hello"), int(4)))?.value).toBe("o")
+		expect(characterOf(character(string("hello"), int(-1)))).toBeUndefined()
 		expect(characterOf(character(string("hello"), int(5)))).toBeUndefined()
 		expect(characterOf(character(string("hello"), int(-6)))).toBeUndefined()
 	})

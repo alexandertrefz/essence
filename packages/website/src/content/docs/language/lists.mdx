@@ -51,7 +51,7 @@ console.log([10, 9, 1].sort()) // [ 1, 10, 9 ]
 
 | JavaScript | Essence |
 | --- | --- |
-| `items[0]`, `items.at(-1)` | `items::item(at 0)`, `items::item(at -1)`: an `Optional`; the brackets are [`foreign-syntax`](/docs/reference/diagnostics#foreign-syntax) |
+| `items[0]`, `items.at(-1)` | `items::item(at 0)`, `items::item(fromEnd 0)`: an `Optional`; the brackets are [`foreign-syntax`](/docs/reference/diagnostics#foreign-syntax) |
 | `items.length` | [`items::length()`](/docs/library/list#length): a method, with the parentheses |
 | `items.push(x)`, `[...items, x]`, `items.concat(more)` | `items::append(x)`, `items::append(contentsOf more)`: a new list; spread is a [`syntax-error`](/docs/reference/diagnostics#syntax-error) |
 | `items.pop()`, `items.shift()` | [`items::lastItem()`](/docs/library/list#lastItem) to read the item, then [`items::removeLast()`](/docs/library/list#removeLast) for the rest; `firstItem()` and [`removeFirst()`](/docs/library/list#removeFirst) at the front |
@@ -90,7 +90,7 @@ implementation {
 	Terminal.inspect(scores) § [ 3, 1, 2 ]
 	Terminal.inspect(labels) § [ 1, "two", 3 ]
 	Terminal.print(scores::item(at 0)) § Value(3)
-	Terminal.print(scores::item(at -1)) § Value(2)
+	Terminal.print(scores::item(fromEnd 0)) § Value(2)
 	Terminal.print(scores::item(at 3)) § Empty
 }
 ```
@@ -99,7 +99,7 @@ The literal is on [Programs and values](/docs/language/programs-and-values): ite
 
 `Terminal.print(labels)` is refused as [`unsatisfied-conformance-condition`](/docs/reference/diagnostics#unsatisfied-conformance-condition): [`print`](/docs/library/terminal#print) needs items that are [`Printable`](/docs/library/protocols#Printable), and a union is not. [`inspect`](/docs/library/terminal#inspect) prints any value. `print` writes `[3, 1, 2]`. `inspect` writes `[ 3, 1, 2 ]`, with spaces inside the brackets, as Node's `console.log` spaces an array. Both quote the strings in a list. Only a bare string differs: `print("two")` writes `two`, and `inspect("two")` writes `"two"`.
 
-There is no indexing. `item(at:)` reads a position, counting from 0, and a negative position counts from the end. `item(at 0)` prints `Value(3)`, the `#Value` case without its `#`. `scores[0]` is refused at the brackets, wherever it is written, as [`foreign-syntax`](/docs/reference/diagnostics#foreign-syntax):
+There is no indexing. `item(at:)` reads a position, counting from 0, and `item(fromEnd:)` counts back from the last item, also from 0. `item(at 0)` prints `Value(3)`, the `#Value` case without its `#`. A position never counts back on its own: a written `item(at -1)` is [`negative-position`](/docs/reference/diagnostics#negative-position), and a computed negative position names no item, so it answers `#Empty`. `scores[0]` is refused at the brackets, wherever it is written, as [`foreign-syntax`](/docs/reference/diagnostics#foreign-syntax):
 
 <div class="error-output">
 
@@ -114,7 +114,7 @@ Error: A value is not indexed with brackets
    │
    │ Help 1: Write 'scores::item(at 0)' for a List, and 'scores::character(at 0)' for a String.
    │ Help 2: Write 'scores::value(at 0)' for a Dictionary, whose keys are values of its own key Type rather than positions.
-   │ Help 3: A negative position counts back from the end, and 'firstItem()' and 'lastItem()' name the two ends of a List.
+   │ Help 3: 'item(fromEnd 0)' reads the last item, and 'firstItem()' and 'lastItem()' name the two ends of a List.
    │
    │ Note 1: Nothing carries an Expression on into brackets: what stands here is 'scores' and then a List of its own — two Statements, and a reading of an item in neither.
    │ Note 2: A position or a key can always name nothing, so each of these answers an Optional — and each takes a 'defaultingTo:' entry that answers a value in its place.

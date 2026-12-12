@@ -1308,7 +1308,7 @@ const bothEnds = `implementation {
 	Terminal.inspect(more::length())
 	Terminal.inspect(more::item(at 0))
 	Terminal.inspect(more::item(at 2))
-	Terminal.inspect(more::item(at -1))
+	Terminal.inspect(more::item(fromEnd 0))
 	Terminal.inspect(more::slice(from 1, to 4))
 	Terminal.inspect(more::reverse())
 	Terminal.inspect(more::map((item) { <- item::multiply(with 2) }))
@@ -1332,19 +1332,19 @@ const bothEndsEdited = `implementation {
 
 	constant withoutFirst = both::remove(at 0)
 	constant withoutMiddle = both::remove(at 3)
-	constant withoutLast = both::remove(at -1)
+	constant withoutLast = both::remove(at 7)
 	constant pastTheEnd = both::remove(at 8)
-	constant beforeTheStart = both::remove(at -9)
+	constant beforeTheStart = both::remove(at 0::subtract(9))
 
 	constant atTheHead = both::insert(0, at 0)
 	constant inTheMiddle = both::insert(99, at 3)
 	constant atTheTail = both::insert(99, at 8)
-	constant beforeTheLast = both::insert(99, at -1)
+	constant beforeTheLast = both::insert(99, at 7)
 	constant clampedPastTheEnd = both::insert(99, at 99)
 
 	constant firstReplaced = both::replace(99, at 0)
 	constant fifthReplaced = both::replace(99, at 4)
-	constant lastReplaced = both::replace(99, at -1)
+	constant lastReplaced = both::replace(99, at 7)
 	constant nothingReplaced = both::replace(99, at 99)
 
 	constant windowReplaced = window::replace(99, at 2)

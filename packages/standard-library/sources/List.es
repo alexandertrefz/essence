@@ -721,10 +721,9 @@ declarations {
 			§§
 			§§ @returns — the item, or nothing for the empty List.
 			() -> Optional<ItemType> {
-				§ -1 is the last position. The empty List has no such item: the
-				§ position lands outside the List, so `item(at:)` answers empty
-				§ without a guard here.
-				<- @::item(at -1)
+				§ The empty List has no last item: the position lands outside the
+				§ List, so `item(fromEnd:)` answers empty without a guard here.
+				<- @::item(fromEnd 0)
 			}
 
 			§§ Answers the last item the check accepts.
@@ -784,15 +783,14 @@ declarations {
 			}
 		}
 
-		§§ Answers the item at the given position.
+		§§ Answers the item at the given position, counting from the start or from the end.
 		§§
-		§§ The position counts from zero. A negative position counts back from the end: -1 is the last item. A position outside the List answers nothing, and the `defaultingTo:` entry answers the given item instead.
+		§§ A position counts from zero: `at 0` is the first item and `fromEnd 0` the last. A negative position, or one past the other end, answers nothing, and the `defaultingTo:` entries answer the given item instead.
 		overload item {
 			§§ Answers the item at the given position.
 			§§
 			§§ @example
 			§§   expect ["a", "b", "c"]::item(at 0)::is("a")
-			§§   expect ["a", "b", "c"]::item(at -1)::is("c")
 			§§   expect ["a", "b", "c"]::item(at 3)::isEmpty()
 			§§
 			§§ @param at — the position of the item
@@ -810,6 +808,35 @@ declarations {
 			§§ @returns — the item at that position, or the fallback in its place.
 			(at index: Integer, defaultingTo fallback: ItemType) -> ItemType {
 				<- @::item(at index)::value(defaultingTo fallback)
+			}
+
+			§§ Answers the item at the given position counted back from the end, where zero is the last item.
+			§§
+			§§ @example
+			§§   expect ["a", "b", "c"]::item(fromEnd 0)::is("c")
+			§§   expect ["a", "b", "c"]::item(fromEnd 2)::is("a")
+			§§   expect ["a", "b", "c"]::item(fromEnd 3)::isEmpty()
+			§§
+			§§ @param fromEnd — how many items stand between the item and the end
+			§§ @returns — the item, or nothing when the position is outside the List.
+			(fromEnd offset: Integer) -> Optional<ItemType> {
+				<- @::item(at @::length()::subtract(offset)::subtract(1))
+			}
+
+			§§ Answers the item at the given position counted back from the end, or the given fallback when the position is outside the List.
+			§§
+			§§ @example
+			§§   expect ["a", "b"]::item(fromEnd 1, defaultingTo "?")::is("a")
+			§§   expect ["a", "b"]::item(fromEnd 5, defaultingTo "?")::is("?")
+			§§
+			§§ @param fromEnd — how many items stand between the item and the end
+			§§ @param defaultingTo — the item to answer with when the position names none
+			§§ @returns — the item at that position, or the fallback in its place.
+			(
+				fromEnd offset: Integer,
+				defaultingTo fallback: ItemType,
+			) -> ItemType {
+				<- @::item(fromEnd offset)::value(defaultingTo fallback)
 			}
 		}
 
@@ -1200,11 +1227,10 @@ declarations {
 
 		§§ Answers a new List without the item at the given position.
 		§§
-		§§ The position counts from zero. A negative position counts back from the end: -1 is the last item. A position outside the List leaves it unchanged.
+		§§ The position counts from zero. A negative position, or one past the end, leaves the List unchanged. `removeLast()` drops the last item.
 		§§
 		§§ @example
 		§§   expect ["a", "b", "c"]::remove(at 1)::is(["a", "c"])
-		§§   expect ["a", "b", "c"]::remove(at -1)::is(["a", "b"])
 		§§   expect ["a", "b", "c"]::remove(at 5)::is(["a", "b", "c"])
 		§§
 		§§ @param at — the position of the item to remove
@@ -1280,13 +1306,11 @@ declarations {
 			§§ @param _ — how many trailing items to remove, which is one when it is left out
 			§§ @returns — the shortened List.
 			(_ count: Integer = 1) -> List<ItemType> {
-				§ The Parameter is a count, not a position. A count at or past
-				§ the length makes the subtraction go negative, and `slice`
-				§ would read that as a position counting back from the end.
-				§ Both ends are answered here instead.
+				§ The Parameter is a count, not a position. A count past the
+				§ length makes the subtraction go negative, and `slice` settles
+				§ a negative position on zero, which answers the empty List.
 				<- define {
-					as @  if count::isLessThan(1)
-					as [] if count::isGreaterThanOrEqualTo(@::length())
+					as @ if count::isLessThan(1)
 					as @::slice(to @::length()::subtract(count)) otherwise
 				}
 			}
@@ -1513,17 +1537,16 @@ declarations {
 
 		§§ Answers a new List of the items from one position up to, but not including, another.
 		§§
-		§§ A negative position counts back from the end, so `slice(from 0, to -1)` drops the last item.
+		§§ A position outside the List settles on the nearer end, so a negative position stands for zero. `firstItems` and `lastItems` take a count of items off either end.
 		§§
 		§§ @example
 		§§   constant letters = ["a", "b", "c", "d"]
 		§§
 		§§   expect letters::slice(from 1, to 3)::is(["b", "c"])
-		§§   expect letters::slice(from 0, to -1)::is(["a", "b", "c"])
 		§§   expect letters::slice(from 2)::is(["c", "d"])
 		§§
-		§§ @param from — the first position to include, counting from zero, or back from the end when negative. It is zero when the call leaves it out.
-		§§ @param to — the position to stop before, counting the same way. It is the length when the call leaves it out.
+		§§ @param from — the first position to include, counting from zero. It is zero when the call leaves it out.
+		§§ @param to — the position to stop before, counting from zero. It is the length when the call leaves it out.
 		§§ @returns — the List of items in that range. It is empty when the range is empty, inverted, or entirely outside the List.
 		slice(
 			from start: Integer = 0,
@@ -1692,7 +1715,7 @@ declarations {
 		}
 
 		§ A position outside the List settles on the nearer end, so no position
-		§ drops the item, however far out or however negative it stands.
+		§ drops the item, however far out it stands.
 		§
 		§ Native for the reason `append`'s and `prepend`'s single-item entries
 		§ are. The body it had was a `slice`, an `append` and an `append`, and
@@ -1700,11 +1723,10 @@ declarations {
 
 		§§ Answers a new List with the given item inserted before the given position.
 		§§
-		§§ A negative position counts back from the end, so `insert(_, at -1)` puts the item before the last one. A position outside the List clamps to the nearer end. The item is never dropped, so the answer certainly has something in it.
+		§§ A position outside the List clamps to the nearer end, so a negative position inserts at the start. The item is never dropped, so the answer certainly has something in it.
 		§§
 		§§ @example
 		§§   expect ["a", "c"]::insert("b", at 1)::is(["a", "b", "c"])
-		§§   expect ["a", "b", "d"]::insert("c", at -1)::is(["a", "b", "c", "d"])
 		§§   expect ["a", "b"]::insert("z", at 9)::is(["a", "b", "z"])
 		§§
 		§§ @param _ — the item to insert
@@ -1714,19 +1736,18 @@ declarations {
 
 		§§ Answers a new List with the item at the given position replaced by a given item, or by a transform of it.
 		§§
-		§§ A negative position counts back from the end: -1 is the last item. A position outside the List leaves it unchanged.
+		§§ A negative position, or one past the end, leaves the List unchanged.
 		§§
 		§§ @returns — the List with the item replaced.
 		overload replace {
 			§§ Answers a new List with the item at the given position replaced.
 			§§
-			§§ A negative position counts back from the end: -1 is the last item. A position outside the List leaves it unchanged.
+			§§ A negative position, or one past the end, leaves the List unchanged.
 			§§
 			§§ @example
 			§§   constant letters: List<String> = ["a", "b", "c"]
 			§§
 			§§   expect letters::replace("B", at 1)::is(["a", "B", "c"])
-			§§   expect letters::replace("C", at -1)::is(["a", "b", "C"])
 			§§   expect letters::replace("z", at 5)::is(["a", "b", "c"])
 			§§
 			§§ @param _ — the item to put at that position
@@ -1745,13 +1766,13 @@ declarations {
 			§ The guard is gone with the body. It was there because
 			§ `remove(at:)` ignores a position outside the List while
 			§ `insert(_:at:)` clamps one. Without it the item was added at an
-			§ end. The native resolves the position from the end once, and
-			§ answers the receiver untouched where it names no item.
+			§ end. The native answers the receiver untouched where the position
+			§ names no item.
 
 			§ Written on the entry above, over the item that is already there.
 			§ The position needs no guard of its own. The `item(at:)` call
-			§ counts a negative position back from the end exactly as the entry
-			§ above does. It answers nothing for a position outside the List.
+			§ reads positions exactly as the entry above does, and answers
+			§ nothing for a position outside the List.
 			§ That is the case that leaves the receiver alone, so the transform
 			§ is never handed an item the List does not hold.
 
@@ -1876,7 +1897,7 @@ declarations {
 
 			§§ Answers the List split in two at the given position.
 			§§
-			§§ The item at that position opens the trailing half. A negative position counts back from the end: -1 cuts before the last item. A position outside the List leaves one half empty.
+			§§ The item at that position opens the trailing half. A position outside the List, a negative one included, leaves one half empty.
 			§§
 			§§ @example
 			§§   constant halves = [1, 2, 3]::partition(at 1)
@@ -2292,7 +2313,7 @@ declarations {
 				if count::isLessThan(1) {
 					<- []
 				} else {
-					<- @::slice(from count::negate())
+					<- @::slice(from @::length()::subtract(count))
 				}
 			}
 
@@ -3036,18 +3057,18 @@ declarations {
 
 		§§ Answers a new List with the item at the given position replaced by a given item, or by a transform of it.
 		§§
-		§§ A negative position counts back from the end: -1 is the last item. A position outside the List leaves it unchanged. No case can empty the List.
+		§§ A negative position, or one past the end, leaves the List unchanged. No case can empty the List.
 		§§
 		§§ @returns — the List with the item replaced, which is never empty.
 		overload replace {
 			§§ Answers a new List with the item at the given position replaced.
 			§§
-			§§ A negative position counts back from the end: -1 is the last item. A position outside the List leaves it unchanged. Neither case can empty the List.
+			§§ A negative position, or one past the end, leaves the List unchanged. Neither case can empty the List.
 			§§
 			§§ @example
 			§§   constant names: NonEmptyList<String> = ["Ada", "Bo"]
 			§§
-			§§   expect names::replace("Al", at -1)::is(["Ada", "Al"])
+			§§   expect names::replace("Al", at 1)::is(["Ada", "Al"])
 			§§   expect names::replace("Al", at 5)::is(["Ada", "Bo"])
 			§§
 			§§ @param _ — the item to put at that position

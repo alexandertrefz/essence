@@ -773,18 +773,15 @@ export function partition__overload$1<ItemType extends AnyType>(
 	}
 }
 
-// A negative position counts back from the end, so -1 is the last item. Double
-// arithmetic keeps an out-of-range position out of range at any size.
-export function positionFromEnd(
-	index: number | bigint,
-	length: number,
-): number {
+// A negative position names no item: it lies before the start, as -1 does.
+// A position never counts back from the end.
+export function positionWithin(index: number | bigint, length: number): number {
 	// A bigint index is outside the safe range, so past either end of any Array.
 	if (typeof index !== "number") {
 		return index < 0n ? -1 : length
 	}
 
-	return index < 0 ? index + length : index
+	return index < 0 ? -1 : index
 }
 
 // Reads the item out of its run without combining the runs. `viewOf` rather than
@@ -795,7 +792,7 @@ export function item__overload$1<ItemType extends AnyType>(
 ): OptionalType<ItemType> {
 	let view = viewOf(originalList)
 	let length = view.total
-	let position = positionFromEnd(index.value, length)
+	let position = positionWithin(index.value, length)
 
 	if (position > -1 && position < length) {
 		return createValue(itemOfView(view, position))
@@ -833,12 +830,12 @@ export function slice<ItemType extends AnyType>(
 	from: IntegerType,
 	to: IntegerType,
 ): ListType<ItemType> {
-	// Half-open. A negative end counts back from the end, and then each end is
-	// clamped, so a position before the start settles on zero.
+	// Half-open. Each end is clamped, so a position before the start settles
+	// on zero.
 	let view = runsOf(originalList)
 	let length = view.total
-	let fromPosition = positionFromEnd(from.value, length)
-	let toPosition = positionFromEnd(to.value, length)
+	let fromPosition = positionWithin(from.value, length)
+	let toPosition = positionWithin(to.value, length)
 	let first =
 		fromPosition < 0 ? 0 : fromPosition > length ? length : fromPosition
 	let last = toPosition < 0 ? 0 : toPosition > length ? length : toPosition
@@ -907,7 +904,7 @@ export function remove<ItemType extends AnyType>(
 ): ListType<ItemType> {
 	let view = runsOf(originalList)
 	let total = view.total
-	let position = positionFromEnd(at.value, total)
+	let position = positionWithin(at.value, total)
 
 	if (position < 0 || position >= total) {
 		return originalList
@@ -986,7 +983,7 @@ export function insert<ItemType extends AnyType>(
 ): ListType<ItemType> {
 	let view = runsOf(originalList)
 	let length = view.total
-	let requested = positionFromEnd(at.value, length)
+	let requested = positionWithin(at.value, length)
 	let position = requested < 0 ? 0 : requested > length ? length : requested
 
 	if (position === 0) {
@@ -1047,7 +1044,7 @@ export function replace__overload$1<ItemType extends AnyType>(
 ): ListType<ItemType> {
 	let view = runsOf(originalList)
 	let length = view.total
-	let position = positionFromEnd(at.value, length)
+	let position = positionWithin(at.value, length)
 
 	if (position < 0 || position >= length) {
 		return originalList

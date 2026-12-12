@@ -214,11 +214,11 @@ describe("divergent appends", () => {
 		expect(Number(length(fromHeld).value)).toBe(501)
 		expect(Number(length(fromTip).value)).toBe(1001)
 
-		expect(itemAt(held, -1)).toBe(499)
-		expect(itemAt(fromHeld, -1)).toBe(-1)
+		expect(itemAt(held, 499)).toBe(499)
+		expect(itemAt(fromHeld, 500)).toBe(-1)
 		expect(itemAt(fromHeld, 499)).toBe(499)
-		expect(itemAt(fromTip, -1)).toBe(-2)
-		expect(itemAt(built, -1)).toBe(999)
+		expect(itemAt(fromTip, 1000)).toBe(-2)
+		expect(itemAt(built, 999)).toBe(999)
 
 		// Read again after the two tips diverged.
 		expect(Number(length(held).value)).toBe(500)
@@ -334,12 +334,8 @@ describe("every native against an upgraded receiver", () => {
 		expect(itemAt(built, 1)).toBe(2)
 		expect(itemAt(built, 2)).toBe(3)
 		expect(itemAt(built, 4)).toBe(5)
-		expect(itemAt(built, -1)).toBe(5)
-		expect(itemAt(built, -3)).toBe(3)
-		expect(itemAt(built, -4)).toBe(2)
-		expect(itemAt(built, -5)).toBe(1)
 		expect(itemAt(built, 5)).toBeNull()
-		expect(itemAt(built, -6)).toBeNull()
+		expect(itemAt(built, -1)).toBeNull()
 
 		// Reading a position must not collapse the box.
 		expect(built.front).toBeDefined()
@@ -357,7 +353,7 @@ describe("every native against an upgraded receiver", () => {
 		).toEqual([3, 4, 5])
 		expect(
 			itemsOf(slice(upgraded(), createInteger(0n), createInteger(-1n))),
-		).toEqual([1, 2, 3, 4])
+		).toEqual([])
 	})
 
 	test("reverse, sort and insert", () => {
@@ -384,7 +380,7 @@ describe("every native against an upgraded receiver", () => {
 		).toEqual([9, 1, 2, 3, 4, 5])
 		expect(
 			itemsOf(insert(upgraded(), createInteger(9n), createInteger(-1n))),
-		).toEqual([1, 2, 3, 4, 9, 5])
+		).toEqual([9, 1, 2, 3, 4, 5])
 	})
 
 	// The key is read once per item, and items whose keys tie keep their order
@@ -615,7 +611,7 @@ describe("NonEmptyList against an upgraded receiver", () => {
 		).toEqual([1, 2, 3, 9, 5])
 		expect(
 			itemsOf(replace(upgraded(), createInteger(9n), createInteger(-1n))),
-		).toEqual([1, 2, 3, 4, 9])
+		).toEqual([1, 2, 3, 4, 5])
 		expect(
 			itemsOf(replace(upgraded(), createInteger(9n), createInteger(5n))),
 		).toEqual([1, 2, 3, 4, 5])
@@ -703,8 +699,8 @@ const referenceSlice = (
 	to: number,
 ): Array<number> => {
 	let count = items.length
-	let resolvedFrom = from < 0 ? from + count : from
-	let resolvedTo = to < 0 ? to + count : to
+	let resolvedFrom = from < 0 ? -1 : from
+	let resolvedTo = to < 0 ? -1 : to
 	let start =
 		resolvedFrom < 0 ? 0 : resolvedFrom > count ? count : resolvedFrom
 	let end = resolvedTo < 0 ? 0 : resolvedTo > count ? count : resolvedTo
@@ -716,7 +712,7 @@ const referenceRemove = (
 	items: Array<number>,
 	position: number,
 ): Array<number> => {
-	let resolved = position < 0 ? position + items.length : position
+	let resolved = position < 0 ? -1 : position
 
 	if (resolved < 0 || resolved >= items.length) {
 		return items
@@ -734,7 +730,7 @@ const referenceInsert = (
 	value: number,
 	position: number,
 ): Array<number> => {
-	let resolved = position < 0 ? position + items.length : position
+	let resolved = position < 0 ? -1 : position
 	let clamped =
 		resolved < 0 ? 0 : resolved > items.length ? items.length : resolved
 	let answer = items.slice()
@@ -749,7 +745,7 @@ const referenceReplace = (
 	value: number,
 	position: number,
 ): Array<number> => {
-	let resolved = position < 0 ? position + items.length : position
+	let resolved = position < 0 ? -1 : position
 
 	if (resolved < 0 || resolved >= items.length) {
 		return items
@@ -777,9 +773,9 @@ const expectAnswers = (held: Held): void => {
 		position++
 	) {
 		let expected =
-			position < -held.items.length || position >= held.items.length
+			position < 0 || position >= held.items.length
 				? null
-				: held.items.at(position)
+				: held.items[position]
 
 		expect(itemAt(held.list, position)).toBe(expected ?? null)
 	}
@@ -891,7 +887,7 @@ describe("a random chain of List operations against an Array model", () => {
 					return {
 						list: slice(
 							list,
-							createInteger(BigInt(-keep)),
+							createInteger(BigInt(count - keep)),
 							createInteger(BigInt(count)),
 						),
 						items: items.slice(count - keep),
@@ -988,7 +984,7 @@ describe("a random chain of List operations against an Array model", () => {
 					return {
 						list: slice(
 							held.list,
-							createInteger(BigInt(-keep)),
+							createInteger(BigInt(held.items.length - keep)),
 							createInteger(BigInt(held.items.length)),
 						),
 						items: held.items.slice(
