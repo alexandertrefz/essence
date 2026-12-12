@@ -18,6 +18,13 @@ pass off is a diagnosis rather than a gamble. Passes cooperate, one leaving a sh
 none depends on another. A new pass is inserted where it belongs rather than appended. What a pass finds in front of
 it is part of what it was written against.
 
+Five passes are lowerings by name: `compile-type-tests`, `lower-scalar-operations`, `compile-union-dispatch`,
+`lower-matches-to-statements` and `compile-record-members`. They stay optional like the rest, since turning one off
+is how a wrong result is traced to it, and `--no-optimise` turns them all off. So the rewriter emits both shapes: the
+Node a lowering leaves, and the Node it would have replaced. `listLiteral` reads a `ListValue` as well as the
+`direct-list` that `collapse-construction` writes, for one. A new lowering keeps its unlowered path in the rewriter,
+and the spec's `expectSamePrintedOutput` runs a sample with the pass off to hold it to that.
+
 Every pass is a pure function of its input. The prelude cache shares the standard library's simplified Programs across
 a process. A pass that wrote into one would change what a later compilation reads.
 
