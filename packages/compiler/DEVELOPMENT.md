@@ -219,9 +219,9 @@ Enricher, including `helpers/types.ts`:
 - `cachedStdlib` and `canonicalStdlib` in `enricher/stdlib.ts`. `loadStdlib` fills both once. `useStdlib`
   installs another library, for a test, and returns the previous one so the caller can put it back.
 
-Validator: `validate` resets `witnessScopes`, `writtenBounds`, `topLevelNamespaces`, `executingTopLevelIndex`,
-`initialisingProperty`, `abandonedLines`, `abandonedHeadLines`, `topLevelStatementFloor` and
-`alreadyReported` on entry. `insideBody` pushes and pops `waitingBodies`. Because of the reset, `validate` is not
+Validator: `validate` resets `witnessScopes`, `writtenBounds`, `declarationOrder`, `executingTopLevelIndex`,
+`initialisingProperty`, `abandonedLines`, `abandonedHeadLines`, `topLevelStatementFloor`, `alreadyReported`,
+`readerSpelling` and `boundSpelling` on entry. `insideBody` pushes and pops `waitingBodies`. Because of the reset, `validate` is not
 re-entrant.
 
 Simplifier: `staticMethodDepth`, set by `withinStaticMethod` and `withoutStaticMethodBarrier`, and
@@ -232,7 +232,8 @@ Optimiser: the passes keep none. `CONTEXTS` in `mutation/index.ts` memoises one 
 Rewriter:
 
 - In `rewriter/rewrite.ts`: `emission`, set by `withEmission`; `currentSourcePath`, set by
-  `withSourcePath`; `pooledConstants`, set by `collectingConstantPool`; `shadowingNamespaceScopes`;
+  `withSourcePath`; `pooledConstants`, set by `collectingConstantPool`; `poolingConstants`, unset by
+  `withoutConstantPool`; `shadowingNamespaceScopes`;
   `completingDepth` and `contextTaken`, set while a completing body is rewritten.
 - In `rewriter/stdlibPrelude.ts`: `currentOptimiserOptions`, set by `withOptimiserOptions`, and the caches
   `derivedFromStdlib` makes. They are keyed by the `Stdlib` object and by `optimiserOptionsKey`, so
