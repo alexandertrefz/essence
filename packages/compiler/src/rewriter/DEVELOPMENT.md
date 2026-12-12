@@ -112,7 +112,7 @@ per Module, and a shared prelude Module under `PRELUDE_SPECIFIER`. Both forms em
 
 The prelude is why a graph is more than one `rewrite` per Module. A bodied standard library member is a
 top-level `$es_` const, and rewriting each Module alone would give each Module its own copy. So
-`rewriteModuleGraph` rewrites every body first and runs `reachableEssenceMethods` once over all of them. The
+`rewriteModuleGraph` runs `reachableEssenceMethods` once, from the roots of every Module. The
 reached consts go into the prelude Module, and each Module imports the ones it names. The prelude exports
 every const it holds. The bundler shakes away the ones nothing imports, and deciding per Module would mean
 running the fixed point once per Module.
@@ -122,9 +122,10 @@ const answers for every conformer. A graph keeps them out of the prelude. See "P
 Either way a Protocol the standard library prelude already holds is left out, since a standard library source
 compiled for its `@example` tests declares the very Protocols the prelude carries.
 
-The user's code is rewritten before reachability runs, so the fixed point reads the finished estree. By then
-every reference to a bodied member is a plain `Identifier`, however it was written: a call, a witness's
-method map, a `dispatchMethod` target. A survey of the source would have to know each of those shapes.
+Reachability starts from `preludeRoots`, which reads the typed Programs with `essenceMethodReferences`, the
+walk that draws each candidate's edges. So one walk knows every shape that names a const, and only a reached
+body is rewritten. `checkEssenceMethodsAreDeclared` still reads the finished estree, so a shape the walk missed
+fails the compile.
 
 ### Runtime imports
 
@@ -226,7 +227,7 @@ initialisers, such as `Number.Pi`, can not be dropped. A Method left out leaves 
 The candidates are every bodied Method, the provided Methods of every Protocol in the prelude, every static
 Property with a value, every bodied free Function and every native shim. They share one fixed point, because an
 edge may cross between kinds. A Method may call a free Function, and a Property's value may call a Method. The
-search starts from the names `referencedNames` finds in the emitted code and the pooled constants. It then
+search starts from the names `preludeRoots` finds in the typed Program, pooled values included. It then
 follows each reached candidate's `references` until nothing new is reached. Stopping after the first round would
 emit a const that names one never declared. Under `whole`, every candidate is reached from the start, so the
 result depends on the standard library alone.
@@ -301,11 +302,9 @@ Property's value may read a pooled constant.
 The `pool-constants` optimiser pass marks values to build once per module, as `pooled-reference`
 intrinsics. `pooledReference` emits each value once and reads it by name everywhere.
 
-Which constants are declared is only known when the module is finished, because reachability rewrites
-every candidate standard library body and keeps only some. So each value gets a marker, `$pool_at_<N>`.
-`constantPoolBand` reads the finished module for the markers that survived, adds what they read, and renames
-them `$pool_0` upward in place. Both prefixes contain `_`, which no Essence identifier does, so a name that
-matches a marker is a reference.
+Each value is named `$pool_<N>` when it is first recorded. Reachability is decided before any prelude body is
+rewritten, so only code the module emits records a value, and `constantPoolBand` declares every one. The
+prefix contains `_`, which no Essence identifier does, so the name collides with no user's.
 
 There is one pool per emitted module, since a name declared in one module is not in scope in another. A
 lone Program shares one pool between its prelude and its own code. A graph has a pool per Module, and one

@@ -8201,24 +8201,7 @@ describe("two Protocols of one name", () => {
 
 		let reachable = reachableEssenceMethods(
 			[entryFor("/b.es#Tagged"), entryFor("/a.es#Tagged")],
-			[
-				{
-					type: "ExpressionStatement",
-					expression: {
-						type: "ArrayExpression",
-						elements: [
-							{
-								type: "Identifier",
-								name: "$es_Tagged__describe",
-							},
-							{
-								type: "Identifier",
-								name: "$es_Tagged_2__describe",
-							},
-						],
-					},
-				},
-			],
+			new Set(["$es_Tagged__describe", "$es_Tagged_2__describe"]),
 		)
 
 		expect([...reachable.keys()]).toEqual([

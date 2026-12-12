@@ -1,6 +1,7 @@
 // Which prelude consts an emitted module needs, and the order they are
 // declared in. See "Prelude reachability" in DEVELOPMENT.md.
 
+import type { common } from "@essence-lang/interfaces"
 import type * as estree from "estree"
 
 import { forEachSimpleChild, type SimpleNode } from "../visitor/typedSimple"
@@ -186,30 +187,25 @@ export function essenceMemberBands(members: Map<string, EssenceMember>): {
 
 export type PreludeReach = "reached" | "whole"
 
-// The prelude consts the emitted code needs, found by a fixed point over the
-// candidates' own references. See "Prelude reachability" in DEVELOPMENT.md.
-export function reachableEssenceMethods(
+// One prelude member before it is reached: its edges, and how to emit it.
+// Only a reached member is rewritten.
+type Candidate = {
+	kind: EssenceMember["kind"]
+	declare: () => EssenceMember["declaration"]
+} & EssenceMemberReferences
+
+// What the prelude holds, as the tables `essenceMethodReferences` answers an
+// edge from.
+export function preludeTablesOf(
 	prelude: Array<PreludeNamespace>,
-	implementation: Array<estree.ModuleDeclaration | estree.Statement>,
 	freeFunctions: Array<PreludeFreeFunction> = [],
-	// The pooled constants collected so far, whose values hold `$es_`
-	// references the module's body no longer does.
-	poolRoots: unknown = null,
-	// `whole` keeps every candidate, for a host's build. See "Emit targets"
-	// in DEVELOPMENT.md.
-	reach: PreludeReach = "reached",
-): Map<string, EssenceMember> {
-	let reachable = new Map<string, EssenceMember>()
-
-	if (prelude.length === 0 && freeFunctions.length === 0) {
-		return reachable
-	}
-
+): PreludeTables {
 	// Protocols and Namespaces are separate tables, so a Protocol spelled
 	// like a Namespace can not draw the other's edge.
-	let protocols = prelude.filter((entry) => entry.protocol === true)
 	let namespaces = prelude.filter((entry) => entry.protocol !== true)
-	let provided = providedMemberIdentifiers(protocols)
+	let provided = providedMemberIdentifiers(
+		prelude.filter((entry) => entry.protocol === true),
+	)
 
 	// The bodied Methods, the only Methods an edge can reach.
 	let implemented = stdlibMemberKeys(namespaces, (namespace) =>
@@ -239,7 +235,7 @@ export function reachableEssenceMethods(
 		Object.keys(namespace.node.properties),
 	)
 
-	let preludeTables: PreludeTables = {
+	return {
 		implemented,
 		implementedFreeFunctions,
 		implementedProperties,
@@ -247,43 +243,92 @@ export function reachableEssenceMethods(
 		provided,
 		mergingShims: mergingShimmed,
 	}
+}
+
+// The prelude consts the Programs' emitted sections name, from which
+// reachability starts. They are read off the typed Programs, as each
+// candidate's edges are, so one walk describes every edge. See "Prelude
+// reachability" in DEVELOPMENT.md.
+export function preludeRoots(
+	prelude: Array<PreludeNamespace>,
+	freeFunctions: Array<PreludeFreeFunction>,
+	programs: ReadonlyArray<common.typedSimple.Program>,
+): Set<string> {
+	if (prelude.length === 0 && freeFunctions.length === 0) {
+		return new Set()
+	}
+
+	return essenceMethodReferences(
+		programs.flatMap(
+			(program): Array<SimpleNode> =>
+				program.tests === null
+					? [program.implementation]
+					: [program.implementation, program.tests],
+		),
+		preludeTablesOf(prelude, freeFunctions),
+	).references
+}
+
+// The prelude consts the emitted code needs, found by a fixed point over the
+// candidates' own references from `roots`. Only the reached candidates are
+// rewritten. See "Prelude reachability" in DEVELOPMENT.md.
+export function reachableEssenceMethods(
+	prelude: Array<PreludeNamespace>,
+	roots: ReadonlySet<string>,
+	freeFunctions: Array<PreludeFreeFunction> = [],
+	// `whole` keeps every candidate, for a host's build. See "Emit targets"
+	// in DEVELOPMENT.md.
+	reach: PreludeReach = "reached",
+): Map<string, EssenceMember> {
+	if (prelude.length === 0 && freeFunctions.length === 0) {
+		return new Map()
+	}
+
+	// Protocols and Namespaces are separate tables, so a Protocol spelled
+	// like a Namespace can not draw the other's edge.
+	let protocols = prelude.filter((entry) => entry.protocol === true)
+	let namespaces = prelude.filter((entry) => entry.protocol !== true)
+	let tables = preludeTablesOf(prelude, freeFunctions)
+	let provided = tables.provided!
 
 	// Each candidate's edges come from its typed body, not its emitted const.
 	// See "Prelude reachability" in DEVELOPMENT.md.
-	let methodCandidates: Array<[string, EssenceMember]> = namespaces.flatMap(
+	let methodCandidates: Array<[string, Candidate]> = namespaces.flatMap(
 		(namespace) =>
 			Object.entries(namespace.node.methods).map(
-				([memberName, method]): [string, EssenceMember] => [
+				([memberName, method]): [string, Candidate] => [
 					essenceMethodIdentifier(namespace.name, memberName),
 					{
 						kind: "function",
-						declaration: rewriteEssenceMember(
-							essenceMethodIdentifier(namespace.name, memberName),
-							method,
-						),
-						...essenceMethodReferences(
-							method.method.value,
-							preludeTables,
-						),
+						declare: () =>
+							rewriteEssenceMember(
+								essenceMethodIdentifier(
+									namespace.name,
+									memberName,
+								),
+								method,
+							),
+						...essenceMethodReferences(method.method.value, tables),
 					},
 				],
 			),
 	)
 
 	// A static Property with a value belongs in the value band.
-	let propertyCandidates: Array<[string, EssenceMember]> = namespaces.flatMap(
+	let propertyCandidates: Array<[string, Candidate]> = namespaces.flatMap(
 		(namespace) =>
 			Object.entries(namespace.node.properties).map(
-				([memberName, value]): [string, EssenceMember] => [
+				([memberName, value]): [string, Candidate] => [
 					essenceMethodIdentifier(namespace.name, memberName),
 					{
 						kind: "value",
-						declaration: rewriteEssenceProperty(
-							namespace.name,
-							memberName,
-							value,
-						),
-						...essenceMethodReferences(value, preludeTables),
+						declare: () =>
+							rewriteEssenceProperty(
+								namespace.name,
+								memberName,
+								value,
+							),
+						...essenceMethodReferences(value, tables),
 					},
 				],
 			),
@@ -291,62 +336,58 @@ export function reachableEssenceMethods(
 
 	// A bodied free Function shares the fixed point, since edges cross
 	// between kinds.
-	let freeFunctionCandidates: Array<[string, EssenceMember]> =
-		freeFunctions.map((freeFunction): [string, EssenceMember] => [
+	let freeFunctionCandidates: Array<[string, Candidate]> = freeFunctions.map(
+		(freeFunction): [string, Candidate] => [
 			freeFunction.name,
 			{
 				kind: "function",
-				declaration: rewriteFunctionStatement(freeFunction.node),
-				...essenceMethodReferences(
-					freeFunction.node.value,
-					preludeTables,
-				),
+				declare: () => rewriteFunctionStatement(freeFunction.node),
+				...essenceMethodReferences(freeFunction.node.value, tables),
 			},
-		])
+		],
+	)
 
 	// A native shim, whose edges are whatever its defaults reach.
-	let shimCandidates: Array<[string, EssenceMember]> = namespaces.flatMap(
+	let shimCandidates: Array<[string, Candidate]> = namespaces.flatMap(
 		(namespace) =>
-			namespace.node.nativeShims.map((shim): [string, EssenceMember] => [
+			namespace.node.nativeShims.map((shim): [string, Candidate] => [
 				essenceMethodIdentifier(namespace.name, shim.memberName),
 				{
 					kind: "function",
-					declaration: rewriteNativeShim(namespace.name, shim),
+					declare: () => rewriteNativeShim(namespace.name, shim),
 					...essenceMethodReferences(
 						// A Record default stands in the prologue instead.
 						[...shim.parameters, ...shim.prologue],
-						preludeTables,
+						tables,
 					),
 				},
 			]),
 	)
 
 	// A Protocol's provided Methods, under their names from `provided`.
-	let protocolCandidates: Array<[string, EssenceMember]> = protocols.flatMap(
+	let protocolCandidates: Array<[string, Candidate]> = protocols.flatMap(
 		(protocol) =>
 			Object.entries(protocol.node.methods).map(
-				([memberName, method]): [string, EssenceMember] => [
+				([memberName, method]): [string, Candidate] => [
 					provided
 						.get(protocolEntryIdentity(protocol))!
 						.get(memberName)!,
 					{
 						kind: "function",
-						declaration: rewriteEssenceMember(
-							provided
-								.get(protocolEntryIdentity(protocol))!
-								.get(memberName)!,
-							method,
-						),
-						...essenceMethodReferences(
-							method.method.value,
-							preludeTables,
-						),
+						declare: () =>
+							rewriteEssenceMember(
+								provided
+									.get(protocolEntryIdentity(protocol))!
+									.get(memberName)!,
+								method,
+							),
+						...essenceMethodReferences(method.method.value, tables),
 					},
 				],
 			),
 	)
 
-	let candidates = new Map<string, EssenceMember>([
+	let candidates = new Map<string, Candidate>([
 		...methodCandidates,
 		...protocolCandidates,
 		...propertyCandidates,
@@ -354,31 +395,43 @@ export function reachableEssenceMethods(
 		...shimCandidates,
 	])
 
+	let reached = new Map<string, Candidate>()
 	let pending: Array<string> = []
 
-	let include = (names: Set<string>): void => {
+	let include = (names: ReadonlySet<string>): void => {
 		for (let name of names) {
 			let candidate = candidates.get(name)
 
-			if (candidate === undefined || reachable.has(name)) {
+			if (candidate === undefined || reached.has(name)) {
 				continue
 			}
 
-			reachable.set(name, candidate)
+			reached.set(name, candidate)
 			pending.push(name)
 		}
 	}
 
-	// Seeded from the names the emitted code holds, or under `whole` with
-	// every candidate, in candidate order.
-	include(
-		reach === "whole"
-			? new Set(candidates.keys())
-			: referencedNames([implementation, poolRoots]),
-	)
+	// Seeded from the roots, or under `whole` with every candidate, in
+	// candidate order.
+	include(reach === "whole" ? new Set(candidates.keys()) : roots)
 
 	while (pending.length > 0) {
 		include(candidates.get(pending.pop()!)!.references)
+	}
+
+	// Rewritten in discovery order, so the pool records in that order too.
+	let reachable = new Map<string, EssenceMember>()
+
+	for (let [
+		name,
+		{ kind, declare, references, evaluatedReferences },
+	] of reached) {
+		reachable.set(name, {
+			kind,
+			declaration: declare(),
+			references,
+			evaluatedReferences,
+		})
 	}
 
 	return reachable

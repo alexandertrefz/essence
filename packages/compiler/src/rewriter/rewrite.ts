@@ -18,11 +18,10 @@ import { displayProtocolName } from "../helpers/describe"
 import { typeContainsRefinement, withoutRecordNames } from "../helpers/types"
 import {
 	collectingConstantPool,
-	pooledConstants,
 	constantPoolBand,
-	withoutConstantPool,
-	PooledConstant,
+	type PooledConstant,
 	pooledReference,
+	withoutConstantPool,
 } from "./constantPool"
 import {
 	BUNDLE_TARGET,
@@ -33,12 +32,12 @@ import {
 } from "./emitTarget"
 import { walkEstree } from "./estreeWalk"
 import {
-	inlineLoopExpression,
 	createdInteger,
+	inlineLoopExpression,
+	inlineLoopStatement,
+	loopAssignment,
 	loopDeclaration,
 	loopIdentifier,
-	loopAssignment,
-	inlineLoopStatement,
 } from "./loops"
 import {
 	PRELUDE_SPECIFIER,
@@ -62,11 +61,12 @@ import {
 	protocolMemberIdentifier,
 } from "./prelude"
 import {
-	reachableEssenceMethods,
-	essenceMemberBands,
 	checkEssenceMethodsAreDeclared,
+	type EssenceMember,
+	essenceMemberBands,
+	preludeRoots,
+	reachableEssenceMethods,
 	referencedNames,
-	EssenceMember,
 } from "./preludeReach"
 import {
 	graphProvidedMethods,
@@ -78,13 +78,13 @@ import {
 	providedMethodImports,
 } from "./providedMethods"
 import {
-	rewriteTestsSection,
 	coverageHead,
+	rewriteCoverageCounter,
+	rewriteTestAssertion,
+	rewriteTestsSection,
+	rewriteTestTrace,
 	testEntryPointsExport,
 	TESTING_MODULE,
-	rewriteTestAssertion,
-	rewriteTestTrace,
-	rewriteCoverageCounter,
 } from "./tests"
 
 export {
@@ -121,8 +121,8 @@ function rewriteLoneProgram(
 	program: common.typedSimple.Program,
 	prelude: Array<PreludeNamespace>,
 ): string {
-	// The Program is rewritten first, so reachability reads the finished
-	// tree. See "A lone Program and a graph" in DEVELOPMENT.md.
+	// Reachability reads the typed Program. See "A lone Program and a graph"
+	// in DEVELOPMENT.md.
 	const freeFunctions = emission.prelude.freeFunctions
 	// One pool for the whole file, shared by the prelude and the Program.
 	const { value: rewritten, pool } = collectingConstantPool(() => {
@@ -138,23 +138,13 @@ function rewriteLoneProgram(
 			tests,
 			essenceMembers: reachableEssenceMethods(
 				prelude,
-				[...implementation, ...tests],
+				preludeRoots(prelude, freeFunctions, [program]),
 				freeFunctions,
-				[...pooledConstants.values()],
 			),
 		}
 	})
 	const bands = essenceMemberBands(rewritten.essenceMembers)
-	const constantPool = constantPoolBand(
-		pool,
-		[
-			bands.functions,
-			bands.values,
-			rewritten.implementation,
-			rewritten.tests,
-		],
-		rewritten.implementation,
-	)
+	const constantPool = constantPoolBand(pool, rewritten.implementation)
 	const essenceMembers = rewritten.essenceMembers
 
 	const rewrittenProgram: estree.Program = {
@@ -321,7 +311,7 @@ export function rewriteModules(
 					]),
 				)
 
-				let band = constantPoolBand(pool, body, body)
+				let band = constantPoolBand(pool, body)
 				let imports = providedMethodImports(
 					referencedNames([body, band]),
 					module.filePath,
@@ -339,9 +329,12 @@ export function rewriteModules(
 				collectingConstantPool(() =>
 					reachableEssenceMethods(
 						prelude,
-						bodies.flatMap((rewritten) => rewritten.body),
+						preludeRoots(
+							prelude,
+							freeFunctions,
+							modules.map((module) => module.program),
+						),
 						freeFunctions,
-						bodies.map((rewritten) => rewritten.pool),
 						// A host's prelude holds the whole standard library. See
 						// "Emit targets" in DEVELOPMENT.md.
 						target.mode === "host" ? "whole" : "reached",
@@ -449,7 +442,7 @@ function preludeModule(
 	pool: Map<string, PooledConstant>,
 ): estree.Program {
 	let bands = essenceMemberBands(members)
-	let constantPool = constantPoolBand(pool, [bands.functions, bands.values])
+	let constantPool = constantPoolBand(pool)
 	let names = [...members.keys()]
 
 	return {

@@ -4,7 +4,6 @@
 import type { common } from "@essence-lang/interfaces"
 import type * as estree from "estree"
 
-import { walkEstree } from "./estreeWalk"
 import { referencedNames } from "./preludeReach"
 import {
 	atModuleScope,
@@ -13,14 +12,13 @@ import {
 	unmapped,
 } from "./rewrite"
 
-// One constant the emitted module builds once. `marker` is a placeholder
-// until `constantPoolBand` names the survivors. See "The constant pool" in
-// DEVELOPMENT.md.
-export type PooledConstant = { marker: string; value: estree.Expression }
+// One constant the emitted module builds once, under `name`. See "The
+// constant pool" in DEVELOPMENT.md.
+export type PooledConstant = { name: string; value: estree.Expression }
 
 // Module state, because a pooled reference is emitted deep inside expression
 // rewriting.
-export let pooledConstants = new Map<string, PooledConstant>()
+let pooledConstants = new Map<string, PooledConstant>()
 
 // Unset while a graph's provided Method is emitted, which may run before its
 // Module does. See "Provided Methods in a graph" in DEVELOPMENT.md.
@@ -57,9 +55,8 @@ export function collectingConstantPool<Value>(emit: () => Value): {
 	}
 }
 
-// No Essence identifier contains `_`, so neither prefix collides with a
-// user's name, and `at` keeps a marker apart from a finished name.
-const POOL_MARKER_PREFIX = "$pool_at_"
+// No Essence identifier contains `_`, so the prefix collides with no user's
+// name.
 const POOL_NAME_PREFIX = "$pool_"
 
 export function pooledReference(
@@ -79,82 +76,43 @@ export function pooledReference(
 		)
 
 		known = {
-			marker: `${POOL_MARKER_PREFIX}${pooledConstants.size}`,
+			name: `${POOL_NAME_PREFIX}${pooledConstants.size}`,
 			value,
 		}
 
 		pooledConstants.set(node.key, known)
 	}
 
-	return { type: "Identifier", name: known.marker }
+	return { type: "Identifier", name: known.name }
 }
 
-// The band, in recording order, of the constants whose markers survive in
-// `roots`, and what those read. Renames every marker in place.
+// The band of the pool's constants, in recording order. Only reached code is
+// rewritten, so every constant recorded is read.
 export function constantPoolBand(
 	pool: Map<string, PooledConstant>,
-	roots: unknown,
 	// The module's own Statements, into which `deferredPoolPositions`'
-	// constants are spliced in place, so `roots` still reaches them. Null for
-	// the prelude Module.
+	// constants are spliced in place. Null for the prelude Module.
 	body: Array<estree.ModuleDeclaration | estree.Statement> | null = null,
 ): Array<estree.VariableDeclaration> {
-	if (pool.size === 0) {
-		return []
-	}
-
 	let constants = [...pool.values()]
-	let byMarker = new Map(
-		constants.map((constant) => [constant.marker, constant]),
-	)
-	let used = new Set<string>()
-	let pending = [...referencedNames(roots)].filter((name) =>
-		byMarker.has(name),
-	)
-
-	while (pending.length > 0) {
-		let marker = pending.pop()!
-
-		if (used.has(marker)) {
-			continue
-		}
-
-		used.add(marker)
-
-		for (let name of referencedNames(byMarker.get(marker)!.value)) {
-			if (byMarker.has(name)) {
-				pending.push(name)
-			}
-		}
-	}
-
-	let names = new Map<string, string>()
 	let band: Array<estree.VariableDeclaration> = []
-	let deferred = deferredPoolPositions(constants, used, body)
+	let deferred = deferredPoolPositions(constants, body)
 	let deferredBands = new Map<number, Array<estree.VariableDeclaration>>()
 
 	for (let constant of constants) {
-		if (!used.has(constant.marker)) {
-			continue
-		}
-
-		let name = `${POOL_NAME_PREFIX}${names.size}`
-
-		names.set(constant.marker, name)
-
 		let declaration: estree.VariableDeclaration = {
 			type: "VariableDeclaration",
 			kind: "const",
 			declarations: [
 				{
 					type: "VariableDeclarator",
-					id: { type: "Identifier", name },
+					id: { type: "Identifier", name: constant.name },
 					init: constant.value,
 				},
 			],
 		}
 
-		let after = deferred.get(constant.marker)
+		let after = deferred.get(constant.name)
 
 		if (after === undefined) {
 			band.push(declaration)
@@ -179,9 +137,6 @@ export function constantPoolBand(
 		}
 	}
 
-	renamePooledReferences(roots, names)
-	renamePooledReferences(band, names)
-
 	return band
 }
 
@@ -190,7 +145,6 @@ export function constantPoolBand(
 // DEVELOPMENT.md.
 function deferredPoolPositions(
 	constants: Array<PooledConstant>,
-	used: ReadonlySet<string>,
 	body: Array<estree.ModuleDeclaration | estree.Statement> | null,
 ): Map<string, number> {
 	let deferred = new Map<string, number>()
@@ -206,10 +160,6 @@ function deferredPoolPositions(
 	}
 
 	for (let constant of constants) {
-		if (!used.has(constant.marker)) {
-			continue
-		}
-
 		let below: number | null = null
 
 		for (let name of referencedNames(constant.value)) {
@@ -221,7 +171,7 @@ function deferredPoolPositions(
 		}
 
 		if (below !== null) {
-			deferred.set(constant.marker, below)
+			deferred.set(constant.name, below)
 		}
 	}
 
@@ -252,25 +202,4 @@ function topLevelDeclarationIndices(
 	}
 
 	return declaredAt
-}
-
-// Replaces the markers with the band's names, in place. Only a pool reference
-// can match a marker, so every Identifier is checked.
-function renamePooledReferences(
-	root: unknown,
-	names: ReadonlyMap<string, string>,
-): void {
-	walkEstree(root, (node) => {
-		if (node["type"] !== "Identifier") {
-			return
-		}
-
-		let name = names.get(node["name"] as string)
-
-		if (name !== undefined) {
-			node["name"] = name
-		}
-
-		return "skip"
-	})
 }

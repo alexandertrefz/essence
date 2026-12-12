@@ -3322,9 +3322,10 @@ describe("Code Generation", () => {
 			}
 
 			it("follows a reference out of an Essence Method's body", () => {
-				let reachable = reachableEssenceMethods(preludeOf(pair), [
-					callOf("Outer", "quadruple"),
-				])
+				let reachable = reachableEssenceMethods(
+					preludeOf(pair),
+					new Set([essenceMethodIdentifier("Outer", "quadruple")]),
+				)
 
 				expect([...reachable.keys()].sort()).toEqual([
 					"$es_Inner_double",
@@ -3333,17 +3334,21 @@ describe("Code Generation", () => {
 			})
 
 			it("keeps a Method nothing names out", () => {
-				let reachable = reachableEssenceMethods(preludeOf(pair), [
-					callOf("Elsewhere", "somewhere"),
-				])
+				let reachable = reachableEssenceMethods(
+					preludeOf(pair),
+					new Set([
+						essenceMethodIdentifier("Elsewhere", "somewhere"),
+					]),
+				)
 
 				expect([...reachable.keys()]).toEqual([])
 			})
 
 			it("does not pull a Method in through the one it calls", () => {
-				let reachable = reachableEssenceMethods(preludeOf(pair), [
-					callOf("Inner", "double"),
-				])
+				let reachable = reachableEssenceMethods(
+					preludeOf(pair),
+					new Set([essenceMethodIdentifier("Inner", "double")]),
+				)
 
 				expect([...reachable.keys()]).toEqual(["$es_Inner_double"])
 			})
@@ -3406,25 +3411,12 @@ describe("Code Generation", () => {
 					)
 				}
 
-				// A free Function is reached as a bare Identifier call, overloaded or not.
-				function callOfFunction(
-					name: string,
-				): estree.ExpressionStatement {
-					return {
-						type: "ExpressionStatement",
-						expression: {
-							type: "CallExpression",
-							optional: false,
-							callee: { type: "Identifier", name },
-							arguments: [],
-						},
-					}
-				}
-
 				it("follows the chain across both boundaries", () => {
 					let reachable = reachableEssenceMethods(
 						preludeOf(crossing),
-						[callOf("Inner", "fourTimes")],
+						new Set([
+							essenceMethodIdentifier("Inner", "fourTimes"),
+						]),
 						freeFunctionsOf(crossing),
 					)
 
@@ -3439,7 +3431,7 @@ describe("Code Generation", () => {
 				it("follows a free Function's own edges when the Program names it", () => {
 					let reachable = reachableEssenceMethods(
 						preludeOf(crossing),
-						[callOfFunction("double")],
+						new Set(["double"]),
 						freeFunctionsOf(crossing),
 					)
 
@@ -3452,7 +3444,7 @@ describe("Code Generation", () => {
 				it("keeps a free Function nothing names out", () => {
 					let reachable = reachableEssenceMethods(
 						preludeOf(crossing),
-						[callOf("Inner", "twice")],
+						new Set([essenceMethodIdentifier("Inner", "twice")]),
 						freeFunctionsOf(crossing),
 					)
 
@@ -3464,7 +3456,7 @@ describe("Code Generation", () => {
 				it("emits a free Function as its own declaration", () => {
 					let reachable = reachableEssenceMethods(
 						preludeOf(crossing),
-						[callOfFunction("double")],
+						new Set(["double"]),
 						freeFunctionsOf(crossing),
 					)
 
@@ -3482,7 +3474,9 @@ describe("Code Generation", () => {
 				it("draws no edge to a free Function this run does not implement", () => {
 					let reachable = reachableEssenceMethods(
 						preludeOf(crossing),
-						[callOf("Inner", "fourTimes")],
+						new Set([
+							essenceMethodIdentifier("Inner", "fourTimes"),
+						]),
 					)
 
 					expect([...reachable.keys()]).toEqual([
@@ -4174,7 +4168,7 @@ export {
 				it("reaches merge from a body that writes a Dictionary update", () => {
 					let reachable = reachableEssenceMethods(
 						stdlibPrelude().namespaces,
-						[callOf("Reached", "merged")],
+						new Set([essenceMethodIdentifier("Reached", "merged")]),
 					)
 
 					expect([...reachable.keys()]).toContain(
@@ -4185,7 +4179,7 @@ export {
 				it("reaches a cases written in a Namespace of another name", () => {
 					let reachable = reachableEssenceMethods(
 						stdlibPrelude().namespaces,
-						[callOf("Reached", "shades")],
+						new Set([essenceMethodIdentifier("Reached", "shades")]),
 					)
 
 					expect([...reachable.keys()]).toContain("$es_Shades_cases")
@@ -4210,9 +4204,8 @@ export {
 				it("draws an edge to every const a library body names", () => {
 					let whole = reachableEssenceMethods(
 						stdlibPrelude().namespaces,
-						[],
+						new Set(),
 						stdlibPrelude().freeFunctions,
-						null,
 						"whole",
 					)
 
@@ -4265,15 +4258,6 @@ export {
 	}
 }`
 
-			// The seed sees an Essence member as a bare `$es_` Identifier, whether it
-			// is a Property's value or a Method passed as one.
-			function referenceOf(name: string): estree.ExpressionStatement {
-				return {
-					type: "ExpressionStatement",
-					expression: { type: "Identifier", name },
-				}
-			}
-
 			function nameOf(
 				declaration:
 					| estree.VariableDeclaration
@@ -4301,9 +4285,10 @@ export {
 			// The fixed point covers Properties as it covers Methods. The kind comes
 			// back with each, since neither name nor declaration tells the two apart.
 			it("emits the value as a const of its own, and reaches what it reads", () => {
-				let reachable = reachableEssenceMethods(preludeOf(constants), [
-					referenceOf("$es_Constants_DOUBLE"),
-				])
+				let reachable = reachableEssenceMethods(
+					preludeOf(constants),
+					new Set(["$es_Constants_DOUBLE"]),
+				)
 
 				expect([...reachable.keys()].sort()).toEqual([
 					"$es_Constants_DOUBLE",
@@ -4331,9 +4316,10 @@ export {
 			})
 
 			it("keeps a Property nothing reads out", () => {
-				let reachable = reachableEssenceMethods(preludeOf(constants), [
-					referenceOf("$es_Other_doubled"),
-				])
+				let reachable = reachableEssenceMethods(
+					preludeOf(constants),
+					new Set(["$es_Other_doubled"]),
+				)
 
 				expect([...reachable.keys()]).toEqual(["$es_Other_doubled"])
 			})
@@ -4342,9 +4328,10 @@ export {
 			// `BASE` before the `DOUBLE` that reads it.
 			it("emits the Functions first, then each Property below the one it reads", () => {
 				let ordered = orderEssenceMembers(
-					reachableEssenceMethods(preludeOf(constants), [
-						referenceOf("$es_Constants_DOUBLE"),
-					]),
+					reachableEssenceMethods(
+						preludeOf(constants),
+						new Set(["$es_Constants_DOUBLE"]),
+					),
 				)
 
 				expect(ordered.map(nameOf)).toEqual([
@@ -4381,7 +4368,7 @@ export {
 
 				let reachable = reachableEssenceMethods(
 					preludeOf(throughAMethod),
-					[referenceOf("$es_Constants_DOUBLE")],
+					new Set(["$es_Constants_DOUBLE"]),
 				)
 
 				expect(
@@ -4410,7 +4397,7 @@ export {
 
 				let reachable = reachableEssenceMethods(
 					preludeOf(ownNamespace),
-					[referenceOf("$es_Constants_ECHO")],
+					new Set(["$es_Constants_ECHO"]),
 				)
 
 				expect(
