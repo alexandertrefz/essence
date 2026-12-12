@@ -14,16 +14,13 @@ import {
 	asynchronyData,
 	asynchronyHelps,
 	countOf,
-	declaredSpelling,
 	describeDispatchCase,
 	describeParameter,
 	describeSignature,
 	describeType,
 	displayProtocolName,
-	programSpelling,
 	recordMismatchEvidence,
 	returnAsynchronyHelps,
-	type Spelling,
 	spellType,
 	undecidedSlotEvidence,
 	undispatchableHelps,
@@ -64,12 +61,7 @@ import {
 } from "./applicationOverlap"
 import { type Claim, claimedCaseReport } from "./claimedCases"
 import { reportConditionNotBoolean } from "./conditions"
-import {
-	collectDeclarationOrder,
-	type DeclarationOrder,
-	reportNamespaceUse,
-	reportReachedNamespaces,
-} from "./declarationOrder"
+import { reportNamespaceUse, reportReachedNamespaces } from "./declarationOrder"
 import { validateDispatchCases } from "./dispatchOverlap"
 import { reportEmptyContainerOverlap } from "./emptyOverlap"
 import { declaredReturnType, fitsExpectedType } from "./expectedTypes"
@@ -85,6 +77,7 @@ import {
 	rememberRefusedValue,
 	validateNoBoundFunctionValue,
 } from "./refusedValues"
+import { freshRun, type ValidationRun } from "./run"
 import {
 	acceptsAllAtRuntime,
 	emptyCrossover,
@@ -96,29 +89,16 @@ type CurrentFunctionContext = common.typed.FunctionDefinitionNode | null
 
 type MatchHandler = common.typed.MatchNode["handlers"][number]
 
-// The Protocol-bounded Type Parameters of every enclosing Function, innermost
-// last. A closure reaches an enclosing hidden conformance Parameter, so a
-// witness resolves against the whole stack.
-// See "Compiler invariant rails" in DEVELOPMENT.md.
-let witnessScopes: Array<Set<string>> = []
-
-// The bounds of every enclosing Function Definition's Type Parameters as
-// its source spells them, innermost last, for a Help that writes one. A
-// provided Method's `Self` holds an identity and shows its name.
-let writtenBounds: Array<Map<string, string>> = []
-
-// Whether each enclosing body may write `complete`, innermost last, or why
-// it may not. See "Completing bodies" in DEVELOPMENT.md.
-let waitingBodies: Array<true | enricher.CompletionBarrier | "plain-body"> = []
+let run: ValidationRun = freshRun(null, {})
 
 function bodyCanWait(): boolean {
-	return (waitingBodies.at(-1) ?? true) === true
+	return (run.waitingBodies.at(-1) ?? true) === true
 }
 
 // The barrier that refused, for a Help naming the edit it leaves. Null for a
 // body that answers something other than a Future.
 function completionBarrier(): enricher.CompletionBarrier | null {
-	let top = waitingBodies.at(-1)
+	let top = run.waitingBodies.at(-1)
 
 	return top === undefined || top === true || top === "plain-body"
 		? null
@@ -130,54 +110,14 @@ function insideBody(
 	state: true | enricher.CompletionBarrier | "plain-body",
 	walk: () => void,
 ): void {
-	waitingBodies.push(state)
+	run.waitingBodies.push(state)
 
 	try {
 		walk()
 	} finally {
-		waitingBodies.pop()
+		run.waitingBodies.pop()
 	}
 }
-
-// Where each top-level Namespace is declared. A Namespace is emitted as a
-// `class`, so a use that runs before its Declaration fails. See "Use before
-// declaration" in DEVELOPMENT.md.
-let declarationOrder: DeclarationOrder = collectDeclarationOrder(null)
-
-// The index of the top-level Statement being validated, or null inside a
-// Function body, which runs when called. A static Property's initialiser keeps
-// its index, since it runs with its Namespace's Declaration.
-let executingTopLevelIndex: number | null = null
-
-// The static Property initialiser being validated: its Namespace's name and
-// the Properties not yet bound where it runs, itself included. Null elsewhere,
-// including in a Function literal inside it.
-let initialisingProperty: {
-	namespaceName: string
-	unbound: Map<string, common.Position>
-} | null = null
-
-// The lines the parser abandoned text on. See "After a parse recovery" in
-// DEVELOPMENT.md.
-let abandonedLines: ReadonlySet<number> = new Set()
-
-// The lines of the abandoned runs that could have opened a body. See
-// `parser.Recovery.headLines`.
-let abandonedHeadLines: ReadonlySet<number> = new Set()
-
-// The line the last top-level Statement other than a `<-` ended on.
-// See "Top-level returns" in DEVELOPMENT.md.
-let topLevelStatementFloor = 0
-
-// Whether an earlier stage reported an Error about this Program, which
-// stands the invariant rails down. See "Compiler invariant rails" in
-// DEVELOPMENT.md.
-let alreadyReported = false
-
-// How a report writes a declared name for this Program's reader. The bound
-// one answers null for a name nothing here binds.
-let readerSpelling: Spelling = declaredSpelling
-let boundSpelling: Spelling = declaredSpelling
 
 export type ValidateOptions = {
 	// What the parser abandoned on its way to this Program. The typed Program
@@ -191,29 +131,18 @@ export const validate = (
 	program: common.typed.Program,
 	options: ValidateOptions = {},
 ): Array<common.Diagnostic> => {
-	// Fresh state per run. See "Module state" in DEVELOPMENT.md.
-	witnessScopes = []
-	writtenBounds = []
-	declarationOrder = collectDeclarationOrder(program)
-	executingTopLevelIndex = null
-	initialisingProperty = null
-	abandonedLines = new Set(options.recovery?.lines ?? [])
-	abandonedHeadLines = new Set(options.recovery?.headLines ?? [])
-	topLevelStatementFloor = 0
-	alreadyReported = options.reported === true
-	readerSpelling = programSpelling(program)
-	boundSpelling = programSpelling(program, true)
+	run = freshRun(program, options)
 	resetRefusedValues(program.imports)
 
 	let { diagnostics } = collectDiagnostics(() => {
 		for (let [index, node] of program.implementation.nodes.entries()) {
-			executingTopLevelIndex = index
+			run.executingTopLevelIndex = index
 
 			// A throw here is a compiler bug, reported at the Statement so the
 			// rest of the Program is still validated.
 			try {
 				validateImplementationNode(node, null)
-				reportReachedNamespaces(declarationOrder, index)
+				reportReachedNamespaces(run.declarationOrder, index)
 			} catch (error) {
 				reportInternalError(error, node.position)
 			}
@@ -234,7 +163,7 @@ export const validate = (
 			raiseTopLevelStatementFloor(node)
 		}
 
-		reportUntypedReads(declarationOrder)
+		reportUntypedReads(run.declarationOrder)
 	})
 
 	return diagnostics
@@ -248,8 +177,8 @@ function raiseTopLevelStatementFloor(
 		return
 	}
 
-	topLevelStatementFloor = Math.max(
-		topLevelStatementFloor,
+	run.topLevelStatementFloor = Math.max(
+		run.topLevelStatementFloor,
 		node.position.end.line,
 	)
 }
@@ -258,12 +187,12 @@ function raiseTopLevelStatementFloor(
 // by every check about a construct being whole. See "After a parse recovery" in
 // DEVELOPMENT.md.
 function partiallyRead(position: common.Position): boolean {
-	if (abandonedLines.size === 0) {
+	if (run.abandonedLines.size === 0) {
 		return false
 	}
 
 	for (let line = position.start.line; line <= position.end.line; line++) {
-		if (abandonedLines.has(line)) {
+		if (run.abandonedLines.has(line)) {
 			return true
 		}
 	}
@@ -546,7 +475,7 @@ function validateValue(node: common.typed.ExpressionNode): void {
 // Whether the invariant rails stand down. See "Compiler invariant rails" in
 // DEVELOPMENT.md.
 function railsStandDown(): boolean {
-	return alreadyReported
+	return run.alreadyReported
 }
 
 // The Type Parameters of the Signature an Invocation resolved to, or null
@@ -711,7 +640,7 @@ function checkWitnessScope(
 
 		let name = conformance.source.name
 
-		if (!witnessScopes.some((scope) => scope.has(name))) {
+		if (!run.witnessScopes.some((scope) => scope.has(name))) {
 			throw new Error(
 				`${describeSite()} forwards the conformance Parameter '${name}', which no enclosing Function declares. This is a bug in the Compiler.`,
 			)
@@ -782,7 +711,7 @@ function validateMethodInvocation(
 			}
 		}
 
-		validateDispatchCases(node, node.dispatch, readerSpelling)
+		validateDispatchCases(node, node.dispatch, run.readerSpelling)
 	}
 
 	let describeCallee = () => `'${node.namespace.name}::${node.member.name}'`
@@ -985,14 +914,14 @@ function validateFunctionDefinition(
 
 	// The hidden conformance Parameters this Function is emitted with, read off
 	// the Generics as the simplifier reads them.
-	witnessScopes.push(
+	run.witnessScopes.push(
 		new Set(
 			node.generics
 				.filter((generic) => generic.constraint !== null)
 				.map((generic) => conformanceParameterName(generic.name)),
 		),
 	)
-	writtenBounds.push(
+	run.writtenBounds.push(
 		new Map(
 			node.generics.flatMap((generic) =>
 				generic.constraint === null
@@ -1010,14 +939,16 @@ function validateFunctionDefinition(
 
 	// A body runs when called, so nothing in it is a top-level use. See "Use
 	// before declaration" in DEVELOPMENT.md.
-	let enclosingIndex = executingTopLevelIndex
-	let enclosingProperty = initialisingProperty
+	let enclosingIndex = run.executingTopLevelIndex
+	let enclosingProperty = run.initialisingProperty
 
-	executingTopLevelIndex = null
-	initialisingProperty = null
+	run.executingTopLevelIndex = null
+	run.initialisingProperty = null
 	// The declared Type rather than the parser's `completing` mark, so a
 	// `-> Future<…>` body that has not written a `complete` yet may.
-	waitingBodies.push(node.returnType.type === "Future" ? true : "plain-body")
+	run.waitingBodies.push(
+		node.returnType.type === "Future" ? true : "plain-body",
+	)
 
 	try {
 		// A default runs in the body's frame when the Function is called. It is
@@ -1030,11 +961,11 @@ function validateFunctionDefinition(
 
 		node.body.map((bodyNode) => validateImplementationNode(bodyNode, node))
 	} finally {
-		executingTopLevelIndex = enclosingIndex
-		initialisingProperty = enclosingProperty
-		waitingBodies.pop()
-		witnessScopes.pop()
-		writtenBounds.pop()
+		run.executingTopLevelIndex = enclosingIndex
+		run.initialisingProperty = enclosingProperty
+		run.waitingBodies.pop()
+		run.witnessScopes.pop()
+		run.writtenBounds.pop()
 	}
 
 	validateDefiniteReturn(node, position)
@@ -1045,8 +976,8 @@ function validateFunctionDefinition(
 function writtenBoundOf(
 	parameter: common.GenericUse & { constraint: string },
 ): string {
-	for (let index = writtenBounds.length - 1; index >= 0; index -= 1) {
-		let written = writtenBounds[index].get(parameter.name)
+	for (let index = run.writtenBounds.length - 1; index >= 0; index -= 1) {
+		let written = run.writtenBounds[index].get(parameter.name)
 
 		if (written !== undefined) {
 			return written
@@ -1059,21 +990,21 @@ function writtenBoundOf(
 // A native Method has no body, so only its synthesized frame for defaults is
 // checked.
 function validateNativeShim(shim: common.typed.NativeShimNode): void {
-	let enclosingIndex = executingTopLevelIndex
-	let enclosingProperty = initialisingProperty
+	let enclosingIndex = run.executingTopLevelIndex
+	let enclosingProperty = run.initialisingProperty
 
-	executingTopLevelIndex = null
-	initialisingProperty = null
-	witnessScopes.push(new Set())
+	run.executingTopLevelIndex = null
+	run.initialisingProperty = null
+	run.witnessScopes.push(new Set())
 
 	try {
 		for (let defaultValue of parameterDefaults(shim.parameters)) {
 			validateValue(defaultValue)
 		}
 	} finally {
-		executingTopLevelIndex = enclosingIndex
-		initialisingProperty = enclosingProperty
-		witnessScopes.pop()
+		run.executingTopLevelIndex = enclosingIndex
+		run.initialisingProperty = enclosingProperty
+		run.witnessScopes.pop()
 	}
 }
 
@@ -1090,22 +1021,22 @@ function validateLookup(
 // yet bound. See "Use before declaration" in DEVELOPMENT.md.
 function checkPropertyIsBound(node: common.typed.LookupNode): void {
 	if (
-		initialisingProperty === null ||
+		run.initialisingProperty === null ||
 		node.base.nodeType !== "Identifier" ||
 		node.base.type.type !== "Namespace" ||
-		node.base.content !== initialisingProperty.namespaceName
+		node.base.content !== run.initialisingProperty.namespaceName
 	) {
 		return
 	}
 
-	let declaration = initialisingProperty.unbound.get(node.member.content)
+	let declaration = run.initialisingProperty.unbound.get(node.member.content)
 
 	if (declaration === undefined) {
 		return
 	}
 
 	reportError(
-		`Property '${initialisingProperty.namespaceName}.${node.member.content}' is read before it has a value`,
+		`Property '${run.initialisingProperty.namespaceName}.${node.member.content}' is read before it has a value`,
 		node.member.position,
 		{
 			code: "use-before-declaration",
@@ -1181,8 +1112,8 @@ function validateMatch(node: common.typed.MatchNode): common.typed.MatchNode {
 				node,
 				memberTypes,
 				unhandledTypes,
-				readerSpelling,
-				boundSpelling,
+				run.readerSpelling,
+				run.boundSpelling,
 			)
 		}
 
@@ -1286,9 +1217,9 @@ function validateMatch(node: common.typed.MatchNode): common.typed.MatchNode {
 									writtenBoundOf,
 								)
 							: [
-									`Write this Case above 'case ${spellType(claimer.matcher, readerSpelling)}', which can only ever be the last one.`,
+									`Write this Case above 'case ${spellType(claimer.matcher, run.readerSpelling)}', which can only ever be the last one.`,
 								],
-					(matcher) => spellType(matcher, readerSpelling),
+					(matcher) => spellType(matcher, run.readerSpelling),
 				)
 
 				if (erased) {
@@ -1564,7 +1495,7 @@ function reportErasedOverlap(
 				earlierMatcher,
 				reachingTypes,
 				memberTypes,
-				readerSpelling,
+				run.readerSpelling,
 			)
 
 			if (crossed.length > 0) {
@@ -2177,16 +2108,16 @@ function validateStatement(
 function validateTypeAliasStatement(
 	node: common.typed.TypeAliasStatementNode,
 ): common.typed.TypeAliasStatementNode {
-	let enclosingIndex = executingTopLevelIndex
+	let enclosingIndex = run.executingTopLevelIndex
 
-	executingTopLevelIndex = null
+	run.executingTopLevelIndex = null
 
 	try {
 		if (node.predicate !== null) {
 			validateExpression(node.predicate)
 		}
 	} finally {
-		executingTopLevelIndex = enclosingIndex
+		run.executingTopLevelIndex = enclosingIndex
 	}
 
 	return node
@@ -2524,13 +2455,13 @@ function validateNamespaceDefinitionStatement(
 			)
 		}
 
-		initialisingProperty = { namespaceName: node.name.content, unbound }
+		run.initialisingProperty = { namespaceName: node.name.content, unbound }
 
 		try {
 			validateValue(property.value)
 			rememberRefusedValue(qualifiedName, property.value.type)
 		} finally {
-			initialisingProperty = null
+			run.initialisingProperty = null
 		}
 
 		unbound.delete(propertyName)
@@ -2618,8 +2549,8 @@ function validateIfStatement(
 // Whether a head was abandoned after `topLevelStatementFloor` and at or
 // before `line`. See "Top-level returns" in DEVELOPMENT.md.
 function aHeadWasAbandonedAbove(line: number): boolean {
-	for (let headLine of abandonedHeadLines) {
-		if (headLine > topLevelStatementFloor && headLine <= line) {
+	for (let headLine of run.abandonedHeadLines) {
+		if (headLine > run.topLevelStatementFloor && headLine <= line) {
 			return true
 		}
 	}
@@ -2739,8 +2670,8 @@ function checkNamespaceIsDeclared(
 	position: common.Position,
 	useLabel: string,
 ): void {
-	if (executingTopLevelIndex !== null) {
-		reportNamespaceUse(declarationOrder, executingTopLevelIndex, {
+	if (run.executingTopLevelIndex !== null) {
+		reportNamespaceUse(run.declarationOrder, run.executingTopLevelIndex, {
 			kind: "namespace",
 			name: namespaceName,
 			position,
@@ -2802,7 +2733,7 @@ function validateCondition(
 		reportConditionNotBoolean(condition, description, {
 			canWait: bodyCanWait(),
 			barrier: completionBarrier(),
-			spell: boundSpelling,
+			spell: run.boundSpelling,
 		})
 	}
 
