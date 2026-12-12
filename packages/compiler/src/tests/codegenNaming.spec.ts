@@ -13,8 +13,8 @@ import {
 	type OptimiserOptions,
 } from "../optimiser/index"
 import { parseWithDiagnostics } from "../parser/index"
-import { rewrite } from "../rewriter/index"
 import { simplify } from "../simplifier/index"
+import { rewrite } from "../stdlib/rewrite"
 import { validate } from "../validator/index"
 
 // The CLI's stages without bundling. A naming rule must hold with any

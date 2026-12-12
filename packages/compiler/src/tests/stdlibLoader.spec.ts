@@ -1814,7 +1814,7 @@ declarations {
 
 		// A bodied entry becomes its own top-level `FunctionStatement`, named by
 		// its slot in the Function Type. A native slot is the runtime export
-		// `nativeFreeFunctionNames` spells the same way.
+		// `nativeFreeFunctionsOf` spells the same way.
 		describe("numbers a bodied Overload by its position in the Function Type", () => {
 			it("skips the slot a leading native occupies", () => {
 				let stdlib = overloadFunction(["native", "bodiedString"])

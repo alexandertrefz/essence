@@ -9,6 +9,7 @@ import {
 import { type EmitTarget, rewriteModules } from "../rewriter/index"
 import { type ModuleSources } from "../rewriter/moduleSources"
 import { simplify, type SimplifyOptions } from "../simplifier/index"
+import { stdlibPrelude } from "../stdlib/prelude"
 
 // The back half of the pipeline, enriched Programs in and a bundle out, shared
 // by the CLI and the in-memory entries so they emit alike. The hooks exist
@@ -96,8 +97,8 @@ export async function generateModules(
 			// The prelude's bodies are optimised under the user Program's Options, so a
 			// pass is never on in one and off in the other.
 			{
+				prelude: stdlibPrelude(optimisation),
 				sourcemap: request.sourcemap,
-				optimiser: optimisation,
 				emit: request.emit,
 			},
 		)

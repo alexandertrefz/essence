@@ -13,8 +13,8 @@ import {
 } from "../helpers/literalPrimitives"
 import { optimise, type OptimiserOptions } from "../optimiser/index"
 import { parseWithDiagnostics } from "../parser/index"
-import { rewrite } from "../rewriter/index"
 import { simplify } from "../simplifier/index"
+import { rewrite } from "../stdlib/rewrite"
 import { validate } from "../validator/index"
 
 // `evaluatePrimitive` answers for the runtime while compiling, so it is held

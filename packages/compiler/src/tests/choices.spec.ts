@@ -16,9 +16,9 @@ import {
 } from "../optimiser/index"
 import { parse, parseWithDiagnostics } from "../parser/index"
 import { printType } from "../printType"
-import { rewrite } from "../rewriter/index"
 import { simplify } from "../simplifier/index"
 import { loadStdlibFrom, parseStdlibSource } from "../stdlib/load"
+import { rewrite } from "../stdlib/rewrite"
 import { validate } from "../validator/index"
 import { codesOfSource, compiles } from "./followedHelps"
 

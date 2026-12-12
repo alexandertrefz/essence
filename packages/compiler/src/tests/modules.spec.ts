@@ -31,6 +31,7 @@ import { defaultOptimiserOptions, optimise } from "../optimiser/index"
 import { rewriteModules } from "../rewriter/index"
 import { type ModuleSources } from "../rewriter/moduleSources"
 import { simplify } from "../simplifier/index"
+import { stdlibPrelude } from "../stdlib/prelude"
 import { validate } from "../validator/index"
 import { compiles } from "./followedHelps"
 
@@ -8573,6 +8574,7 @@ function generateModules(linked: LinkedGraph): ModuleSources {
 			}
 		}),
 		linked.entryPath,
+		{ prelude: stdlibPrelude() },
 	)
 }
 
@@ -11238,6 +11240,7 @@ export {
 								program: optimise(simplify(module.program)),
 							})),
 							linked.entryPath,
+							{ prelude: stdlibPrelude() },
 						),
 						directory,
 					),

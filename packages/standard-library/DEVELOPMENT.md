@@ -143,7 +143,7 @@ inside `packages/standard-library/sources` works normally.
 ## Native and Essence in one Namespace
 
 The library is part native and part Essence, and emitted user code can not
-tell the two apart. `packages/compiler/src/rewriter/stdlibPrelude.ts` simplifies the enriched
+tell the two apart. `packages/compiler/src/stdlib/prelude.ts` simplifies the enriched
 sources once per process, and the Rewriter emits each Essence-implemented
 Method as its OWN top-level const:
 

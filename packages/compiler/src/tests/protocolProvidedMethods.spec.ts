@@ -23,15 +23,8 @@ import { diskModuleHost } from "../modules/host"
 import { linkModuleGraph } from "../modules/link"
 import { optimise } from "../optimiser/index"
 import { parseWithDiagnostics } from "../parser/index"
-import {
-	reachableEssenceMethods,
-	rewrite,
-	rewriteModules,
-} from "../rewriter/index"
-import {
-	essenceMethodName,
-	type PreludeNamespace,
-} from "../rewriter/stdlibPrelude"
+import { reachableEssenceMethods, rewriteModules } from "../rewriter/index"
+import { essenceMethodName, type PreludeNamespace } from "../rewriter/prelude"
 import { simplify } from "../simplifier/index"
 import {
 	loadStdlib,
@@ -40,6 +33,8 @@ import {
 	type Stdlib,
 	useStdlib,
 } from "../stdlib/load"
+import { stdlibPrelude } from "../stdlib/prelude"
+import { rewrite } from "../stdlib/rewrite"
 import { renderNativesModule } from "../tools/generateNatives"
 import { validate } from "../validator/index"
 import { compiles } from "./followedHelps"
@@ -179,6 +174,7 @@ function emitModules(directory: string, entry: string) {
 			program: optimise(simplify(module.program)),
 		})),
 		linked.entryPath,
+		{ prelude: stdlibPrelude() },
 	)
 }
 
@@ -8165,6 +8161,7 @@ describe("two Protocols of one name", () => {
 					moduleAt("/b.es", taggedProviding("describe")),
 				],
 				"/a.es",
+				{ prelude: stdlibPrelude() },
 			),
 		).toThrow(/Two Protocols named 'Tagged'/)
 	})
@@ -8319,6 +8316,7 @@ describe("two Protocols of one name", () => {
 					moduleAt("/b.es", taggedProviding("announce")),
 				],
 				"/a.es",
+				{ prelude: stdlibPrelude() },
 			).sources.values(),
 		].join("\n")
 
@@ -9000,7 +8998,9 @@ describe("a provided Method in the standard library", () => {
 	// spelled like the Protocol would reach the Protocol's const. A provided
 	// Method is reached through the Invocation's `providedBy`.
 	it("should load a provided body out of a declarations Program", () => {
-		expect(essenceMethodName("Printable", "describe")).toBeNull()
+		expect(
+			essenceMethodName(stdlibPrelude(), "Printable", "describe"),
+		).toBeNull()
 		expect(
 			generate(
 				[

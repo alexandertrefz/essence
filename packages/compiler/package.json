@@ -18,6 +18,8 @@
 		"./enricher/resolvers": "./src/enricher/resolvers.ts",
 		"./stdlib/load": "./src/stdlib/load.ts",
 		"./stdlib/order": "./src/stdlib/order.ts",
+		"./stdlib/prelude": "./src/stdlib/prelude.ts",
+		"./stdlib/rewrite": "./src/stdlib/rewrite.ts",
 		"./enricher/tests": "./src/enricher/tests.ts",
 		"./modules": "./src/modules/index.ts",
 		"./mutation": "./src/mutation/index.ts",

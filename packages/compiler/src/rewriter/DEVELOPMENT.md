@@ -1,7 +1,7 @@
 # Developing the rewriter
 
 The rewriter turns simplified Programs into JavaScript. `packages/compiler/DEVELOPMENT.md` places it in the
-pipeline and lists its module state. This page holds the reasoning behind `rewrite.ts`, `stdlibPrelude.ts`,
+pipeline and lists its module state. This page holds the reasoning behind `rewrite.ts`, `prelude.ts`,
 `providedMethods.ts`, `emitTarget.ts` and `names.ts`.
 
 ## Emit targets
@@ -33,8 +33,10 @@ specifier leaves one runtime, and so one `typeKeySymbol`, in the finished app.
 
 A standard library Namespace is written in two languages. Some members are bound to a runtime module in
 `@essence-lang/runtime`, and the rest have bodies in `packages/standard-library/sources/`. Emitted code
-calls both the same way, so `stdlibPrelude.ts` answers which half a member belongs to. The prelude is the
-bodied half: the typed nodes of the bodied members, simplified and optimised once per process.
+calls both the same way, so `prelude.ts` answers which half a member belongs to. The prelude is the bodied
+half: the typed nodes of the bodied members, simplified and optimised once per process and options by
+`stdlib/prelude.ts`. The caller hands it to `rewriteProgram` or `rewriteModules`, and emission reads it from
+its `Emission` record.
 
 The halves are not merged into one object. A native member stays a read off `import * as <Namespace>`, which
 esbuild can turn into a direct reference and shake. A bodied member is its own top-level const, so nothing
@@ -77,7 +79,7 @@ from the loader's `nativeBindings`.
 - `mergingNativeShimName` answers for a shim whose default is a Record. A Record default is merged into
   the written Argument rather than standing in for a missing one, so every call goes through the shim. The
   shim's `prologue` does the merge.
-- `nativeFreeFunctionNames` lists the native free Functions, which the Rewriter reads off the runtime's
+- `nativeFreeFunctions` on the prelude lists the native free Functions, which the Rewriter reads off the runtime's
   `functions` module. Free Functions invert the Method default. A bare call is usually to a user's own
   Function, so a free Function is bodied unless this set names it.
 
@@ -87,15 +89,13 @@ Function. So keys and lookups agree without translation.
 
 ### Caching the prelude
 
-`derivedFromStdlib` caches a value computed from the standard library. The cache is keyed by the `Stdlib`
-object, so a library installed with `useStdlib` gets its own answers and no one has to invalidate anything.
-Within one library, entries are keyed by `optimiserOptionsKey`, because one process may compile under
-several option sets.
+`stdlibPrelude` in `stdlib/prelude.ts` keeps one prelude per `Stdlib` object, so a library installed with
+`useStdlib` gets its own answers and no one has to invalidate anything. Within one library, entries are keyed
+by `optimiserOptionsKey`, because one process may compile under several option sets.
 
-The prelude's bodies are optimised under the same options as the Program that imports them, set by
-`withOptimiserOptions`. The options are ambient because the prelude is read through argument-less accessors,
-several of them deep inside emission. Coverage is removed at that door. The standard library is never
-instrumented, and a coverage run then shares its prelude with a plain one.
+The prelude's bodies are optimised under the same options as the Program that imports them, which the caller
+passes. Coverage is removed first. The standard library is never instrumented, and a coverage run then shares
+its prelude with a plain one. The member sets `prelude.ts` answers from are kept per prelude object.
 
 `snapshotStdlibArtifacts` keeps the artifacts between processes through `throughSnapshot`. It does so only
 for the library `isCanonicalStdlib` accepts, which compares by identity. A test's library would otherwise

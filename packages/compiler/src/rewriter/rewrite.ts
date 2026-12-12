@@ -16,10 +16,6 @@ import {
 import { openArgumentHoles } from "../helpers/defaults"
 import { displayProtocolName } from "../helpers/describe"
 import { typeContainsRefinement, withoutRecordNames } from "../helpers/types"
-import {
-	defaultOptimiserOptions,
-	type OptimiserOptions,
-} from "../optimiser/index"
 import { forEachSimpleChild, type SimpleNode } from "../visitor/typedSimple"
 import {
 	BUNDLE_TARGET,
@@ -43,6 +39,18 @@ import {
 	stdlibMemberKeys,
 } from "./names"
 import {
+	ESSENCE_METHOD_PREFIX,
+	essenceMethodIdentifier,
+	essenceMethodName,
+	essencePropertyName,
+	mergingNativeShimName,
+	nativeShimName,
+	type Prelude,
+	type PreludeFreeFunction,
+	type PreludeNamespace,
+	protocolMemberIdentifier,
+} from "./prelude"
+import {
 	graphProvidedMethods,
 	hoistedCoverageCounter,
 	protocolEntryIdentity,
@@ -53,21 +61,6 @@ import {
 	providedMemberIdentifiers,
 	providedMethodImports,
 } from "./providedMethods"
-import {
-	ESSENCE_METHOD_PREFIX,
-	essenceMethodIdentifier,
-	essenceMethodName,
-	essencePropertyName,
-	protocolMemberIdentifier,
-	mergingNativeShimName,
-	nativeFreeFunctionNames,
-	nativeShimName,
-	type PreludeFreeFunction,
-	type PreludeNamespace,
-	stdlibFreeFunctions,
-	stdlibPrelude,
-	withOptimiserOptions,
-} from "./stdlibPrelude"
 
 export {
 	BUNDLE_TARGET,
@@ -78,19 +71,14 @@ export {
 
 // One Program in, the JavaScript text of one module out, the same text for
 // the same Program. See "A lone Program and a graph" in DEVELOPMENT.md.
-export function rewrite(
+export function rewriteProgram(
 	program: common.typedSimple.Program,
-	// The options the Program was optimised under, which the prelude is
-	// optimised under too.
-	optimiserOptions: OptimiserOptions = defaultOptimiserOptions,
+	// The standard library's prelude, optimised as the Program was.
+	stdlibPrelude: Prelude,
 ): string {
-	return withOptimiserOptions(optimiserOptions, () => rewriteProgram(program))
-}
-
-function rewriteProgram(program: common.typedSimple.Program): string {
 	// The Program's own Protocol-provided Methods join the prelude, so one
 	// const answers for every conformer.
-	const stdlib = stdlibPrelude()
+	const stdlib = stdlibPrelude.namespaces
 	const prelude = [...stdlib, ...protocolPreludeNamespaces([program], stdlib)]
 
 	return withEmission(
@@ -98,6 +86,7 @@ function rewriteProgram(program: common.typedSimple.Program): string {
 			spellings: new Map(),
 			target: BUNDLE_TARGET,
 			providedMembers: providedMemberIdentifiers(prelude),
+			prelude: stdlibPrelude,
 		},
 		() => rewriteLoneProgram(program, prelude),
 	)
@@ -109,7 +98,7 @@ function rewriteLoneProgram(
 ): string {
 	// The Program is rewritten first, so reachability reads the finished
 	// tree. See "A lone Program and a graph" in DEVELOPMENT.md.
-	const freeFunctions = stdlibFreeFunctions()
+	const freeFunctions = emission.prelude.freeFunctions
 	// One pool for the whole file, shared by the prelude and the Program.
 	const { value: rewritten, pool } = collectingConstantPool(() => {
 		let implementation = rewriteImplementationSection(
@@ -247,24 +236,14 @@ export type ModuleInput = {
 export function rewriteModules(
 	modules: Array<ModuleInput>,
 	entryPath: string,
-	options?: {
+	options: {
+		// The standard library's prelude, optimised as the Modules were.
+		prelude: Prelude
 		sourcemap?: boolean
-		optimiser?: OptimiserOptions
 		emit?: EmitTarget
 	},
 ): ModuleSources {
-	return withOptimiserOptions(
-		options?.optimiser ?? defaultOptimiserOptions,
-		() => rewriteModuleGraph(modules, entryPath, options),
-	)
-}
-
-function rewriteModuleGraph(
-	modules: Array<ModuleInput>,
-	entryPath: string,
-	options?: { sourcemap?: boolean; emit?: EmitTarget },
-): ModuleSources {
-	let target = options?.emit ?? BUNDLE_TARGET
+	let target = options.emit ?? BUNDLE_TARGET
 	let spellingDirectory = spelledFrom(entryPath, target)
 	let spellings = new Map(
 		modules.map((module) => [
@@ -273,7 +252,7 @@ function rewriteModuleGraph(
 		]),
 	)
 	let sourceTexts: ReadonlyMap<string, string> | null =
-		options?.sourcemap === true
+		options.sourcemap === true
 			? new Map(
 					modules.flatMap((module) =>
 						module.sourceText === undefined
@@ -286,150 +265,156 @@ function rewriteModuleGraph(
 	// A Module declares its own Protocols' provided Methods, so the prelude
 	// holds the standard library alone. See "Provided Methods in a graph" in
 	// DEVELOPMENT.md.
-	let prelude = stdlibPrelude()
+	let prelude = options.prelude.namespaces
 	let { protocols, providedMembers, homes } = graphProvidedMethods(
 		modules,
 		prelude,
 	)
 
-	return withEmission({ spellings, target, providedMembers }, () => {
-		let freeFunctions = stdlibFreeFunctions()
-		// A pool per Module, since a Module's names are not in scope in
-		// another. It is built first, because its constants' reads decide the
-		// Module's imports.
-		let bodies = modules.map((module) => {
-			let { value: body, pool } = collectingConstantPool(() =>
-				withSourcePath(module.filePath, () => [
-					...providedMethodDeclarations(
-						protocols.get(module.filePath)!,
-						providedMembers,
-						withoutConstantPool,
-					),
-					...rewriteImplementationSection(
-						module.program.implementation,
-					),
-					// Tests share the Module's pool.
-					...(module.program.tests === null
-						? []
-						: rewriteTestsSection(module.program.tests)),
-				]),
-			)
-
-			let band = constantPoolBand(pool, body, body)
-			let imports = providedMethodImports(
-				referencedNames([body, band]),
-				module.filePath,
-				homes,
-			)
-
-			return { module, body, pool: band, imports }
-		})
-		let exported = providedMethodExports(
-			homes,
-			bodies.map(({ imports }) => imports),
-		)
-
-		let { value: essenceMembers, pool: preludePool } =
-			collectingConstantPool(() =>
-				reachableEssenceMethods(
-					prelude,
-					bodies.flatMap((rewritten) => rewritten.body),
-					freeFunctions,
-					bodies.map((rewritten) => rewritten.pool),
-					// A host's prelude holds the whole standard library. See
-					// "Emit targets" in DEVELOPMENT.md.
-					target.mode === "host" ? "whole" : "reached",
-				),
-			)
-
-		let declared = new Set(essenceMembers.keys())
-		// A provided Method is declared by one Module and imported by the rest.
-		let reachable = new Set([...declared, ...homes.keys()])
-		let sources = new Map<string, string>()
-		let preludeProgram = preludeModule(essenceMembers, preludePool)
-
-		checkEssenceMethodsAreDeclared(preludeProgram, declared)
-		sources.set(PRELUDE_SPECIFIER, generateProgram(preludeProgram))
-
-		// The entry exports the test entry points whenever any Module has
-		// tests, because a bundle exports what its entry exports.
-		let testRegistry = modules.some(
-			(module) => module.program.tests !== null,
-		)
-
-		for (let { module, body, pool, imports } of bodies) {
-			let provides = exported.get(module.filePath) ?? []
-			let published = [
-				...moduleExports(module.program, spellings),
-				...(provides.length === 0
-					? []
-					: [namedExport(provides.map((name) => [name, name]))]),
-				...(testRegistry && module.filePath === entryPath
-					? [testEntryPointsExport()]
-					: []),
-			]
-			// Built before `referencedNames`, because the coverage head names
-			// `$testing`.
-			let head =
-				module.program.coverage === null
-					? []
-					: coverageHead(
-							module.program.coverage,
-							module.filePath,
-							protocols.get(module.filePath)!.length > 0,
-						)
-			let names = referencedNames([body, pool, published, head])
-			let preludeNames = [...essenceMembers.keys()].filter((name) =>
-				names.has(name),
-			)
-
-			let moduleProgram: estree.Program = {
-				type: "Program",
-				sourceType: "module",
-				body: [
-					...runtimeImports(names),
-					...(preludeNames.length === 0
-						? []
-						: [
-								namedImport(
-									preludeNames.map((name) => [name, name]),
-									PRELUDE_SPECIFIER,
-								),
-							]),
-					...moduleImports(module.program, spellings),
-					...[...imports].map(([home, imported]) =>
-						namedImport(
-							imported.map((name) => [name, name]),
-							moduleSpecifier(spellings.get(home)!),
+	return withEmission(
+		{ spellings, target, providedMembers, prelude: options.prelude },
+		() => {
+			let freeFunctions = options.prelude.freeFunctions
+			// A pool per Module, since a Module's names are not in scope in
+			// another. It is built first, because its constants' reads decide the
+			// Module's imports.
+			let bodies = modules.map((module) => {
+				let { value: body, pool } = collectingConstantPool(() =>
+					withSourcePath(module.filePath, () => [
+						...providedMethodDeclarations(
+							protocols.get(module.filePath)!,
+							providedMembers,
+							withoutConstantPool,
 						),
+						...rewriteImplementationSection(
+							module.program.implementation,
+						),
+						// Tests share the Module's pool.
+						...(module.program.tests === null
+							? []
+							: rewriteTestsSection(module.program.tests)),
+					]),
+				)
+
+				let band = constantPoolBand(pool, body, body)
+				let imports = providedMethodImports(
+					referencedNames([body, band]),
+					module.filePath,
+					homes,
+				)
+
+				return { module, body, pool: band, imports }
+			})
+			let exported = providedMethodExports(
+				homes,
+				bodies.map(({ imports }) => imports),
+			)
+
+			let { value: essenceMembers, pool: preludePool } =
+				collectingConstantPool(() =>
+					reachableEssenceMethods(
+						prelude,
+						bodies.flatMap((rewritten) => rewritten.body),
+						freeFunctions,
+						bodies.map((rewritten) => rewritten.pool),
+						// A host's prelude holds the whole standard library. See
+						// "Emit targets" in DEVELOPMENT.md.
+						target.mode === "host" ? "whole" : "reached",
 					),
-					// Above everything else, so a top-level Statement's counter
-					// finds its name bound.
-					...head,
-					...pool,
-					...body,
-					...published,
-				],
+				)
+
+			let declared = new Set(essenceMembers.keys())
+			// A provided Method is declared by one Module and imported by the rest.
+			let reachable = new Set([...declared, ...homes.keys()])
+			let sources = new Map<string, string>()
+			let preludeProgram = preludeModule(essenceMembers, preludePool)
+
+			checkEssenceMethodsAreDeclared(preludeProgram, declared)
+			sources.set(PRELUDE_SPECIFIER, generateProgram(preludeProgram))
+
+			// The entry exports the test entry points whenever any Module has
+			// tests, because a bundle exports what its entry exports.
+			let testRegistry = modules.some(
+				(module) => module.program.tests !== null,
+			)
+
+			for (let { module, body, pool, imports } of bodies) {
+				let provides = exported.get(module.filePath) ?? []
+				let published = [
+					...moduleExports(module.program, spellings),
+					...(provides.length === 0
+						? []
+						: [namedExport(provides.map((name) => [name, name]))]),
+					...(testRegistry && module.filePath === entryPath
+						? [testEntryPointsExport()]
+						: []),
+				]
+				// Built before `referencedNames`, because the coverage head names
+				// `$testing`.
+				let head =
+					module.program.coverage === null
+						? []
+						: coverageHead(
+								module.program.coverage,
+								module.filePath,
+								protocols.get(module.filePath)!.length > 0,
+							)
+				let names = referencedNames([body, pool, published, head])
+				let preludeNames = [...essenceMembers.keys()].filter((name) =>
+					names.has(name),
+				)
+
+				let moduleProgram: estree.Program = {
+					type: "Program",
+					sourceType: "module",
+					body: [
+						...runtimeImports(names),
+						...(preludeNames.length === 0
+							? []
+							: [
+									namedImport(
+										preludeNames.map((name) => [
+											name,
+											name,
+										]),
+										PRELUDE_SPECIFIER,
+									),
+								]),
+						...moduleImports(module.program, spellings),
+						...[...imports].map(([home, imported]) =>
+							namedImport(
+								imported.map((name) => [name, name]),
+								moduleSpecifier(spellings.get(home)!),
+							),
+						),
+						// Above everything else, so a top-level Statement's counter
+						// finds its name bound.
+						...head,
+						...pool,
+						...body,
+						...published,
+					],
+				}
+
+				checkEssenceMethodsAreDeclared(moduleProgram, reachable)
+				sources.set(
+					moduleSpecifier(spellings.get(module.filePath)!),
+					generateProgram(
+						moduleProgram,
+						sourceTexts === null ? undefined : { sourceTexts },
+					),
+				)
 			}
 
-			checkEssenceMethodsAreDeclared(moduleProgram, reachable)
-			sources.set(
-				moduleSpecifier(spellings.get(module.filePath)!),
-				generateProgram(
-					moduleProgram,
-					sourceTexts === null ? undefined : { sourceTexts },
+			return {
+				entry: moduleSpecifier(
+					spellings.get(entryPath) ??
+						moduleSpelling(spellingDirectory, entryPath),
 				),
-			)
-		}
-
-		return {
-			entry: moduleSpecifier(
-				spellings.get(entryPath) ??
-					moduleSpelling(spellingDirectory, entryPath),
-			),
-			sources,
-		}
-	})
+				sources,
+			}
+		},
+	)
 }
 
 // The shared prelude as its own Module, exporting every const it holds.
@@ -668,12 +653,18 @@ type Emission = {
 	spellings: ReadonlyMap<string, string>
 	target: EmitTarget
 	providedMembers: ProvidedMemberIdentifiers
+	prelude: Prelude
 }
 
 let emission: Emission = {
 	spellings: new Map(),
 	target: BUNDLE_TARGET,
 	providedMembers: new Map(),
+	prelude: {
+		namespaces: [],
+		freeFunctions: [],
+		nativeFreeFunctions: new Set(),
+	},
 }
 
 // Restored in `finally`, so a throw out of one bundle can not leave the next
@@ -3188,7 +3179,7 @@ function rewriteFunctionInvocation(
 	// A native free Function's callee is a bare, already mangled Identifier.
 	let callee: estree.Expression =
 		node.name.nodeType === "Identifier" &&
-		nativeFreeFunctionNames().has(node.name.name)
+		emission.prelude.nativeFreeFunctions.has(node.name.name)
 			? functionsModuleMember(node.name.name)
 			: calleeExpression(node)
 
@@ -3356,8 +3347,8 @@ function namespaceMember(
 	// user Namespace that shadows its name.
 	let essenceName = isShadowingUserNamespace(namespaceName)
 		? null
-		: (essenceMethodName(namespaceName, memberName) ??
-			essencePropertyName(namespaceName, memberName))
+		: (essenceMethodName(emission.prelude, namespaceName, memberName) ??
+			essencePropertyName(emission.prelude, namespaceName, memberName))
 
 	if (essenceName !== null) {
 		return { type: "Identifier", name: essenceName }
@@ -3367,8 +3358,8 @@ function namespaceMember(
 	// of a native whose shim merges a Record default.
 	if (!isShadowingUserNamespace(namespaceName)) {
 		let shimName = omitsArguments
-			? nativeShimName(namespaceName, memberName)
-			: mergingNativeShimName(namespaceName, memberName)
+			? nativeShimName(emission.prelude, namespaceName, memberName)
+			: mergingNativeShimName(emission.prelude, namespaceName, memberName)
 
 		if (shimName !== null) {
 			return { type: "Identifier", name: shimName }

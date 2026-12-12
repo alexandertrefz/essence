@@ -9,8 +9,8 @@ import { enrich } from "../enricher/index"
 import { phantomTargetChecks } from "../enricher/otherApplications"
 import { optimise } from "../optimiser/index"
 import { parse } from "../parser/index"
-import { rewrite } from "../rewriter/index"
 import { simplify } from "../simplifier/index"
+import { rewrite } from "../stdlib/rewrite"
 import { validate } from "../validator/index"
 
 // What a resolved Invocation does: which Method the emitted Program calls, with

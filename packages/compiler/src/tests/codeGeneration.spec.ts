@@ -26,18 +26,13 @@ import {
 	type PreludeTables,
 	orderEssenceMembers,
 	reachableEssenceMethods,
-	rewrite,
 } from "../rewriter/index"
 import {
-	buildStdlibPrelude,
 	essenceMethodIdentifier,
 	essenceMethodName,
 	essencePropertyName,
-	nativeFreeFunctionNames,
 	type PreludeFreeFunction,
-	stdlibFreeFunctions,
-	stdlibPrelude,
-} from "../rewriter/stdlibPrelude"
+} from "../rewriter/prelude"
 import { simplify } from "../simplifier/index"
 import {
 	loadStdlib,
@@ -46,6 +41,8 @@ import {
 	type Stdlib,
 	useStdlib,
 } from "../stdlib/load"
+import { buildStdlibPrelude, stdlibPrelude } from "../stdlib/prelude"
+import { rewrite } from "../stdlib/rewrite"
 import { validate } from "../validator/index"
 import type { SimpleNode } from "../visitor/typedSimple"
 
@@ -2793,25 +2790,31 @@ describe("Code Generation", () => {
 	// See "Const names" in packages/compiler/src/rewriter/DEVELOPMENT.md.
 	describe("Essence Method Names", () => {
 		it("names a Method the standard library implements in Essence", () => {
-			expect(essenceMethodName("Boolean", "exclusiveOr")).toBe(
-				"$es_Boolean_exclusiveOr",
-			)
-			expect(essenceMethodName("Number", "toString")).toBe(
-				"$es_Number_toString",
-			)
+			expect(
+				essenceMethodName(stdlibPrelude(), "Boolean", "exclusiveOr"),
+			).toBe("$es_Boolean_exclusiveOr")
+			expect(
+				essenceMethodName(stdlibPrelude(), "Number", "toString"),
+			).toBe("$es_Number_toString")
 		})
 
 		it("returns null for a native Method", () => {
 			// `Boolean.negate` is bound to the runtime module, so it stays
 			// a member read and has no top-level const.
-			expect(essenceMethodName("Boolean", "negate")).toBeNull()
-			expect(essenceMethodName("String", "append")).toBeNull()
+			expect(
+				essenceMethodName(stdlibPrelude(), "Boolean", "negate"),
+			).toBeNull()
+			expect(
+				essenceMethodName(stdlibPrelude(), "String", "append"),
+			).toBeNull()
 		})
 
 		it("returns null for a native static Property", () => {
 			// The lookup keys on Methods only. `Number.Pi` is a Property
 			// and reaches a call site through a member read, never a const.
-			expect(essenceMethodName("Number", "Pi")).toBeNull()
+			expect(
+				essenceMethodName(stdlibPrelude(), "Number", "Pi"),
+			).toBeNull()
 		})
 
 		it("keeps an overload's mangled suffix in the name", () => {
@@ -2823,15 +2826,21 @@ describe("Code Generation", () => {
 		// A Property's const takes the same name a Method's would, so the two
 		// tables must not both answer for one member.
 		it("returns null for a static Property the library gives no value", () => {
-			expect(essencePropertyName("Number", "Pi")).toBeNull()
-			expect(essencePropertyName("Number", "Tau")).toBeNull()
+			expect(
+				essencePropertyName(stdlibPrelude(), "Number", "Pi"),
+			).toBeNull()
+			expect(
+				essencePropertyName(stdlibPrelude(), "Number", "Tau"),
+			).toBeNull()
 		})
 
 		it("keeps a Method out of the Property table", () => {
-			expect(essencePropertyName("Boolean", "exclusiveOr")).toBeNull()
-			expect(essenceMethodName("Boolean", "exclusiveOr")).toBe(
-				"$es_Boolean_exclusiveOr",
-			)
+			expect(
+				essencePropertyName(stdlibPrelude(), "Boolean", "exclusiveOr"),
+			).toBeNull()
+			expect(
+				essenceMethodName(stdlibPrelude(), "Boolean", "exclusiveOr"),
+			).toBe("$es_Boolean_exclusiveOr")
 		})
 	})
 
@@ -3147,7 +3156,7 @@ describe("Code Generation", () => {
 		// compiled would be paid once per file for an answer that can not
 		// differ.
 		it("builds the prelude once per process", () => {
-			expect(stdlibPrelude()).toBe(stdlibPrelude())
+			expect(stdlibPrelude().namespaces).toBe(stdlibPrelude().namespaces)
 		})
 
 		// The standard library's typed Programs are a process-wide
@@ -3198,7 +3207,7 @@ describe("Code Generation", () => {
 		describe("the standard library's free Functions", () => {
 			it("collects the Essence-bodied entries by their emitted name", () => {
 				expect(
-					stdlibFreeFunctions().map(
+					stdlibPrelude().freeFunctions.map(
 						(freeFunction) => freeFunction.name,
 					),
 				).toEqual([
@@ -3215,26 +3224,27 @@ describe("Code Generation", () => {
 			// The Rewriter keys a candidate by name, so that name has to be the one
 			// the emitted declaration answers to.
 			it("names each one after the Node it hands over", () => {
-				for (let freeFunction of stdlibFreeFunctions()) {
+				for (let freeFunction of stdlibPrelude().freeFunctions) {
 					expect(freeFunction.node.nodeType).toBe("FunctionStatement")
 					expect(freeFunction.node.name.name).toBe(freeFunction.name)
 				}
 			})
 
 			it("builds them once per process, beside the prelude", () => {
-				expect(stdlibFreeFunctions()).toBe(stdlibFreeFunctions())
+				expect(stdlibPrelude().freeFunctions).toBe(
+					stdlibPrelude().freeFunctions,
+				)
 			})
 
 			it("names every native entry, one per native slot", () => {
-				expect([...nativeFreeFunctionNames()].sort()).toEqual([
-					"loop__overload$1",
-					"loop__overload$4",
-				])
+				expect([...stdlibPrelude().nativeFreeFunctions].sort()).toEqual(
+					["loop__overload$1", "loop__overload$4"],
+				)
 			})
 
 			it("memoises the native names", () => {
-				expect(nativeFreeFunctionNames()).toBe(
-					nativeFreeFunctionNames(),
+				expect(stdlibPrelude().nativeFreeFunctions).toBe(
+					stdlibPrelude().nativeFreeFunctions,
 				)
 			})
 
@@ -3243,11 +3253,11 @@ describe("Code Generation", () => {
 			it("accounts for every declared entry exactly once", () => {
 				let stdlib = loadStdlib()
 				let bodied = new Set(
-					stdlibFreeFunctions().map(
+					stdlibPrelude().freeFunctions.map(
 						(freeFunction) => freeFunction.name,
 					),
 				)
-				let natives = nativeFreeFunctionNames()
+				let natives = stdlibPrelude().nativeFreeFunctions
 
 				for (let [name, flags] of Object.entries(
 					stdlib.functionBindings,
@@ -3378,8 +3388,8 @@ describe("Code Generation", () => {
 
 				// The free-Function half of a synthetic prelude, built the
 				// way `buildStdlibArtifacts` builds the real one, copy included.
-				// It can not be read off `stdlibFreeFunctions`, which answers for
-				// the process-wide standard library.
+				// It can not be read off `stdlibPrelude`, which answers for the
+				// process-wide standard library.
 				function freeFunctionsOf(
 					source: string,
 				): Array<PreludeFreeFunction> {
@@ -4162,9 +4172,10 @@ export {
 				})
 
 				it("reaches merge from a body that writes a Dictionary update", () => {
-					let reachable = reachableEssenceMethods(stdlibPrelude(), [
-						callOf("Reached", "merged"),
-					])
+					let reachable = reachableEssenceMethods(
+						stdlibPrelude().namespaces,
+						[callOf("Reached", "merged")],
+					)
 
 					expect([...reachable.keys()]).toContain(
 						"$es_Dictionary_merge__overload$1",
@@ -4172,9 +4183,10 @@ export {
 				})
 
 				it("reaches a cases written in a Namespace of another name", () => {
-					let reachable = reachableEssenceMethods(stdlibPrelude(), [
-						callOf("Reached", "shades"),
-					])
+					let reachable = reachableEssenceMethods(
+						stdlibPrelude().namespaces,
+						[callOf("Reached", "shades")],
+					)
 
 					expect([...reachable.keys()]).toContain("$es_Shades_cases")
 				})
@@ -4197,9 +4209,9 @@ export {
 				// off the typed body, so a shape only one of them knows fails here.
 				it("draws an edge to every const a library body names", () => {
 					let whole = reachableEssenceMethods(
-						stdlibPrelude(),
+						stdlibPrelude().namespaces,
 						[],
-						stdlibFreeFunctions(),
+						stdlibPrelude().freeFunctions,
 						null,
 						"whole",
 					)
@@ -4698,15 +4710,27 @@ declarations {
 				})
 
 				it("answers with the const for a Property that has a value", () => {
-					expect(essencePropertyName("Constants", "DOUBLE")).toBe(
-						"$es_Constants_DOUBLE",
-					)
-					expect(essencePropertyName("Constants", "BASE")).toBe(
-						"$es_Constants_BASE",
-					)
-					expect(essenceMethodName("Constants", "doubled")).toBe(
-						"$es_Constants_doubled",
-					)
+					expect(
+						essencePropertyName(
+							stdlibPrelude(),
+							"Constants",
+							"DOUBLE",
+						),
+					).toBe("$es_Constants_DOUBLE")
+					expect(
+						essencePropertyName(
+							stdlibPrelude(),
+							"Constants",
+							"BASE",
+						),
+					).toBe("$es_Constants_BASE")
+					expect(
+						essenceMethodName(
+							stdlibPrelude(),
+							"Constants",
+							"doubled",
+						),
+					).toBe("$es_Constants_doubled")
 				})
 
 				it("routes a Property read to its const, in a band below the Functions", () => {

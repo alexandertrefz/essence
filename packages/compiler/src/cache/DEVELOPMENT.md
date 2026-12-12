@@ -76,7 +76,7 @@ The fingerprint is computed once per process.
 
 A snapshot is a whole value written to disk with `v8.serialize`, so that a process reads it instead of building
 it. `throughSnapshot` in `cache/snapshot.ts` serves two: the enriched standard library from
-`stdlib/load.ts`, and the prelude that `rewriter/stdlibPrelude.ts` simplifies and optimises from it.
+`stdlib/load.ts`, and the prelude that `stdlib/prelude.ts` simplifies and optimises from it.
 Neither depends on the user's Program, and building them is most of what a small compile costs.
 `v8.serialize` keeps the Sets, Maps and shared objects these values hold, which JSON would not.
 

@@ -13,8 +13,8 @@ import {
 	type OptimiserOptions,
 } from "../optimiser/index"
 import { parseWithDiagnostics } from "../parser/index"
-import { rewrite } from "../rewriter/index"
 import { simplify } from "../simplifier/index"
+import { rewrite } from "../stdlib/rewrite"
 import { validate } from "../validator/index"
 
 // The stages the CLI runs, minus bundling. A Match is lowered to an `if`

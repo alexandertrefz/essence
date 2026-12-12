@@ -28,8 +28,6 @@ import {
 	rewriteStatements,
 } from "../optimiser/walk"
 import { parseWithDiagnostics } from "../parser/index"
-import { rewrite } from "../rewriter/index"
-import { stdlibPrelude, withOptimiserOptions } from "../rewriter/stdlibPrelude"
 import { simplify } from "../simplifier/index"
 import {
 	loadStdlibFrom,
@@ -37,6 +35,8 @@ import {
 	type Stdlib,
 	useStdlib,
 } from "../stdlib/load"
+import { stdlibPrelude } from "../stdlib/prelude"
+import { rewrite } from "../stdlib/rewrite"
 import { validate } from "../validator/index"
 
 // The Optimiser's gates: the registry, the shared walk and what each pass
@@ -2028,24 +2028,18 @@ describe("Optimiser", () => {
 	// set of Options. A test process compiles under several.
 	describe("the prelude cache", () => {
 		it("builds one prelude per set of Options", () => {
-			let optimised = withOptimiserOptions(defaultOptimiserOptions, () =>
-				stdlibPrelude(),
-			)
-			let again = withOptimiserOptions(defaultOptimiserOptions, () =>
-				stdlibPrelude(),
-			)
-			let unoptimised = withOptimiserOptions(
-				{ enabled: false, disabledPasses: new Set() },
-				() => stdlibPrelude(),
-			)
+			let optimised = stdlibPrelude(defaultOptimiserOptions).namespaces
+			let again = stdlibPrelude(defaultOptimiserOptions).namespaces
+			let unoptimised = stdlibPrelude({
+				enabled: false,
+				disabledPasses: new Set(),
+			}).namespaces
 
 			expect(again).toBe(optimised)
 			expect(unoptimised).not.toBe(optimised)
 			expect(
-				withOptimiserOptions(
-					{ enabled: false, disabledPasses: new Set() },
-					() => stdlibPrelude(),
-				),
+				stdlibPrelude({ enabled: false, disabledPasses: new Set() })
+					.namespaces,
 			).toBe(unoptimised)
 		})
 	})
@@ -2147,7 +2141,7 @@ describe("Optimiser", () => {
 		// A shim's prologue merges a Record default into the written Argument,
 		// so it is a body like the one a bodied Method's default opens.
 		it("walks the prologue of a native Method's shim as a body", () => {
-			let http = stdlibPrelude().find(
+			let http = stdlibPrelude().namespaces.find(
 				(namespace) => namespace.name === "Http",
 			)
 			let shim = http?.node.nativeShims.find(

@@ -7,8 +7,8 @@ import { containsErrors } from "../diagnostics/index"
 import { enrich } from "../enricher/index"
 import { optimise } from "../optimiser/index"
 import { parseWithDiagnostics } from "../parser/index"
-import { rewrite } from "../rewriter/index"
 import { simplify } from "../simplifier/index"
+import { rewrite } from "../stdlib/rewrite"
 import { validate } from "../validator/index"
 
 // The ordering vocabulary is written in Essence, so what it answers shows

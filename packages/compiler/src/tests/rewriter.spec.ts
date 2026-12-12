@@ -30,10 +30,11 @@ import { parseWithDiagnostics } from "../parser/index"
 import {
 	emittedIdentity,
 	type ModuleInput,
-	rewrite,
 	rewriteModules,
 } from "../rewriter/index"
 import { simplify } from "../simplifier/index"
+import { stdlibPrelude } from "../stdlib/prelude"
+import { rewrite } from "../stdlib/rewrite"
 import { validate } from "../validator/index"
 
 const booleanTrue = () => boolean.createBoolean(true)
@@ -1915,6 +1916,7 @@ describe("Rewriter", () => {
 					moduleOf("/project/deep/Third.es", printing("true")),
 				],
 				"/project/Main.es",
+				{ prelude: stdlibPrelude() },
 			)
 
 			expect([...bundle.sources.keys()]).toEqual([
@@ -1953,6 +1955,7 @@ describe("Rewriter", () => {
 			let bundle = rewriteModules(
 				[moduleOf("/project/Main.es", printing("true"))],
 				"/project/Main.es",
+				{ prelude: stdlibPrelude() },
 			)
 
 			expect(bundle.sources.get("essence:$prelude")).not.toContain(
@@ -1987,6 +1990,7 @@ describe("Rewriter", () => {
 					}),
 				],
 				"/project/deep/Main.es",
+				{ prelude: stdlibPrelude() },
 			)
 			let emitted = bundle.sources.get("essence:./Main.es")!
 
@@ -2040,6 +2044,7 @@ describe("Rewriter", () => {
 						),
 					],
 					"/project/deep/Main.es",
+					{ prelude: stdlibPrelude() },
 				)
 
 				expect(bundle.sources.get("essence:./Main.es")!).toContain(

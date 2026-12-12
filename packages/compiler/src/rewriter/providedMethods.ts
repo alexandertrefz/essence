@@ -1,10 +1,7 @@
 import type { common } from "@essence-lang/interfaces"
 import type * as estree from "estree"
 
-import {
-	type PreludeNamespace,
-	protocolMemberIdentifier,
-} from "./stdlibPrelude"
+import { type PreludeNamespace, protocolMemberIdentifier } from "./prelude"
 
 // The user's Protocols with provided Methods, and the const name of each
 // provided Method. See "Const names" in DEVELOPMENT.md.

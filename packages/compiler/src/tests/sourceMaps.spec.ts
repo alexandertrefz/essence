@@ -16,6 +16,7 @@ import { parseWithDiagnostics } from "../parser/index"
 import { type ModuleInput, rewriteModules } from "../rewriter/index"
 import { PRELUDE_SPECIFIER, moduleSpecifier } from "../rewriter/moduleSources"
 import { simplify } from "../simplifier/index"
+import { stdlibPrelude } from "../stdlib/prelude"
 import { validate } from "../validator/index"
 
 // The `modules` fixtures through the stages the CLI runs after linking, with
@@ -78,7 +79,7 @@ function unoptimisedModule(
 			},
 		],
 		filePath,
-		{ sourcemap: true, optimiser: unoptimisedOptions },
+		{ prelude: stdlibPrelude(unoptimisedOptions), sourcemap: true },
 	)
 	let text = generated.sources.get(generated.entry)!
 
@@ -110,7 +111,7 @@ function optimisedModule(
 			},
 		],
 		filePath,
-		{ sourcemap: true },
+		{ prelude: stdlibPrelude(), sourcemap: true },
 	)
 	let text = generated.sources.get(generated.entry)!
 
@@ -134,7 +135,10 @@ function decodeInlineMap(moduleText: string): RawSourceMap {
 describe("Source Maps", () => {
 	it("maps a Module's statements back onto its own source", () => {
 		let { inputs, entryPath, texts } = moduleInputs()
-		let { sources } = rewriteModules(inputs, entryPath, { sourcemap: true })
+		let { sources } = rewriteModules(inputs, entryPath, {
+			prelude: stdlibPrelude(),
+			sourcemap: true,
+		})
 
 		let geometryPath = fixturePath("modules", "Geometry.es")
 		let geometryText = texts.get(geometryPath)!
@@ -174,8 +178,13 @@ describe("Source Maps", () => {
 	// pins it.
 	it("changes nothing about the emitted JavaScript itself", () => {
 		let { inputs, entryPath } = moduleInputs()
-		let plain = rewriteModules(inputs, entryPath)
-		let mapped = rewriteModules(inputs, entryPath, { sourcemap: true })
+		let plain = rewriteModules(inputs, entryPath, {
+			prelude: stdlibPrelude(),
+		})
+		let mapped = rewriteModules(inputs, entryPath, {
+			prelude: stdlibPrelude(),
+			sourcemap: true,
+		})
 
 		expect([...mapped.sources.keys()].sort()).toEqual(
 			[...plain.sources.keys()].sort(),
@@ -260,7 +269,10 @@ describe("Source Maps", () => {
 	// packages/compiler/src/bundler/DEVELOPMENT.md.
 	it("gives the prelude no map of its own", () => {
 		let { inputs, entryPath } = moduleInputs()
-		let { sources } = rewriteModules(inputs, entryPath, { sourcemap: true })
+		let { sources } = rewriteModules(inputs, entryPath, {
+			prelude: stdlibPrelude(),
+			sourcemap: true,
+		})
 
 		expect(
 			sources.get(PRELUDE_SPECIFIER)!.includes("sourceMappingURL"),
@@ -272,7 +284,10 @@ describe("Source Maps", () => {
 	// to an unrelated line.
 	it("gives the pooled constants no mapping", () => {
 		let { inputs, entryPath } = moduleInputs()
-		let { sources } = rewriteModules(inputs, entryPath, { sourcemap: true })
+		let { sources } = rewriteModules(inputs, entryPath, {
+			prelude: stdlibPrelude(),
+			sourcemap: true,
+		})
 		let moduleText = sources.get(moduleSpecifier("./Main.es"))!
 		let lines = moduleText.split("\n")
 		let bandLines = new Set(
@@ -427,7 +442,9 @@ describe("Source Maps", () => {
 
 	it("emits no comment at all when no map was asked for", () => {
 		let { inputs, entryPath } = moduleInputs()
-		let { sources } = rewriteModules(inputs, entryPath)
+		let { sources } = rewriteModules(inputs, entryPath, {
+			prelude: stdlibPrelude(),
+		})
 
 		for (let [specifier, text] of sources) {
 			expect([specifier, text.includes("sourceMappingURL")]).toEqual([
@@ -442,7 +459,10 @@ describe("Source Maps", () => {
 	// Function on its declaring line.
 	it("composes through esbuild into the bundle's final map", async () => {
 		let { inputs, entryPath, texts } = moduleInputs()
-		let generated = rewriteModules(inputs, entryPath, { sourcemap: true })
+		let generated = rewriteModules(inputs, entryPath, {
+			prelude: stdlibPrelude(),
+			sourcemap: true,
+		})
 
 		let result = await bundle(generated, {
 			sourceFileName: entryPath,

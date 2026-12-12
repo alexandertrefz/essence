@@ -31,10 +31,10 @@ simplifier/      simplify                         -> common.typedSimple.Program
     v
 optimiser/       optimise                         -> common.typedSimple.Program
     |
-    |  rewriter/stdlibPrelude.ts   the standard library's bodies, simplified and
-    |                              optimised once  <-- snapshot "prelude"
+    |  stdlib/prelude.ts   the standard library's bodies, simplified and
+    |                      optimised once per options  <-- snapshot "prelude"
     v
-rewriter/        rewriteModules                   -> ModuleSources (JavaScript per Module)
+rewriter/        rewriteModules(…, { prelude })   -> ModuleSources (JavaScript per Module)
     |
     |  embed/emit.ts   generateModules stops here for a host bundler
     v
@@ -92,8 +92,10 @@ The enricher's top-level Scope starts from `builtinMembers`, `builtinTypes` and 
 process. `parseStdlibSource` parses each file with `allowDeclarationsHeader`. `loadStdlibFrom` links the
 files with `linkModuleGraph` under a `scopeFor` of its own and validates each one. Any Diagnostic there throws.
 
-The rewriter's prelude reads the same library. `rewriter/stdlibPrelude.ts` simplifies and optimises its typed
-Programs under the options the user Program is compiled with, minus coverage, set by `withOptimiserOptions`.
+The rewriter's prelude reads the same library. `stdlibPrelude(options)` in `stdlib/prelude.ts` simplifies and
+optimises its typed Programs under the options the user Program is compiled with, minus coverage. The caller hands
+the result to `rewriteModules` or `rewriteProgram`, so the rewriter never builds it. `stdlib/rewrite.ts` is the
+short form for a lone Program. The loader and the prelude live in `stdlib/` because each drives several stages.
 
 Both results go through `throughSnapshot` in `cache/snapshot.ts`, which stores them with `v8.serialize` under
 `cacheDirectory("compiler")`. The key covers the toolchain, the compiler's own sources, and for the prelude
@@ -236,9 +238,9 @@ Rewriter:
   `withSourcePath`; `pooledConstants`, set by `collectingConstantPool`; `poolingConstants`, unset by
   `withoutConstantPool`; `shadowingNamespaceScopes`;
   `completingDepth` and `contextTaken`, set while a completing body is rewritten.
-- In `rewriter/stdlibPrelude.ts`: `currentOptimiserOptions`, set by `withOptimiserOptions`, and the caches
-  `derivedFromStdlib` makes. They are keyed by the `Stdlib` object and by `optimiserOptionsKey`, so
-  `useStdlib` needs no second reset.
+- In `stdlib/prelude.ts`: the prelude cache, keyed by the `Stdlib` object and by `optimiserOptionsKey`, so
+  `useStdlib` needs no second reset. In `rewriter/prelude.ts`: the member sets of each prelude, in a `WeakMap`
+  keyed by the prelude object.
 
 ## Adding a node kind
 

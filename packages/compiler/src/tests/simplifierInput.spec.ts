@@ -6,8 +6,8 @@ import { containsErrors } from "../diagnostics/index"
 import { enrich } from "../enricher/index"
 import { optimise } from "../optimiser/index"
 import { parseWithDiagnostics } from "../parser/index"
-import { rewrite } from "../rewriter/index"
 import { simplify } from "../simplifier/index"
+import { rewrite } from "../stdlib/rewrite"
 
 // The Simplifier reads a typed Program and writes a new one. The Language
 // Server and the prelude read the typed Program again afterwards. Writing into

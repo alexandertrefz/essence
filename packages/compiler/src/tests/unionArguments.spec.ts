@@ -16,8 +16,8 @@ import {
 } from "../optimiser/index"
 import { parse } from "../parser/index"
 import { printType } from "../printType"
-import { rewrite } from "../rewriter/index"
 import { simplify } from "../simplifier/index"
+import { rewrite } from "../stdlib/rewrite"
 import { validate } from "../validator/index"
 import { compiles } from "./followedHelps"
 

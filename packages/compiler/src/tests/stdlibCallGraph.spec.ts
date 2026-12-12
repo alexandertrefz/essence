@@ -4,14 +4,12 @@ import type { common } from "@essence-lang/interfaces"
 
 import { optimise } from "../optimiser/index"
 import {
-	buildStdlibPrelude,
 	type PreludeFreeFunction,
 	type PreludeNamespace,
-	stdlibFreeFunctions,
-	stdlibPrelude,
-} from "../rewriter/stdlibPrelude"
+} from "../rewriter/prelude"
 import { simplify } from "../simplifier/index"
 import { loadStdlibFrom, parseStdlibSource } from "../stdlib/load"
+import { buildStdlibPrelude, stdlibPrelude } from "../stdlib/prelude"
 
 // The graph is built from the prelude's simplified and optimised Nodes. There
 // every `::` call names its answering Namespace in `base`. Each Overload entry
@@ -321,8 +319,8 @@ function propertyReadsIn(node: unknown): Array<string> {
 
 // A synthetic standard library rather than hand-built Nodes, so the walkers
 // see the shapes the real Loader produces. Its free Functions are collected
-// as `buildStdlibArtifacts` collects them, since `stdlibFreeFunctions`
-// answers for the process-wide standard library.
+// as `buildStdlibArtifacts` collects them, since `stdlibPrelude` answers for
+// the process-wide standard library.
 function artifactsOf(source: string): {
 	prelude: Array<PreludeNamespace>
 	freeFunctions: Array<PreludeFreeFunction>
@@ -362,7 +360,10 @@ describe("Stdlib Call Graph", () => {
 	// edge.
 	it("has no cycle among the Essence-implemented Methods", () => {
 		let cycle = findCycle(
-			buildCallGraph(stdlibPrelude(), stdlibFreeFunctions()),
+			buildCallGraph(
+				stdlibPrelude().namespaces,
+				stdlibPrelude().freeFunctions,
+			),
 		)
 
 		if (cycle !== null) {
@@ -375,7 +376,10 @@ describe("Stdlib Call Graph", () => {
 	})
 
 	it("names every Essence-implemented Method and free Function as a Node", () => {
-		let graph = buildCallGraph(stdlibPrelude(), stdlibFreeFunctions())
+		let graph = buildCallGraph(
+			stdlibPrelude().namespaces,
+			stdlibPrelude().freeFunctions,
+		)
 
 		expect([...graph.keys()].sort()).toEqual([
 			"Algebraic.absolute",
@@ -1157,7 +1161,10 @@ describe("Stdlib Call Graph", () => {
 		// until one does.
 		it("has no cycle among the Essence-implemented static Properties", () => {
 			let cycle = findCycle(
-				buildPropertyGraph(stdlibPrelude(), stdlibFreeFunctions()),
+				buildPropertyGraph(
+					stdlibPrelude().namespaces,
+					stdlibPrelude().freeFunctions,
+				),
 				true,
 			)
 

@@ -9,8 +9,8 @@ import {
 } from "../mutation/index"
 import { optimise } from "../optimiser/index"
 import { parseWithDiagnostics } from "../parser/index"
-import { rewrite } from "../rewriter/index"
 import { simplify } from "../simplifier/index"
+import { rewrite } from "../stdlib/rewrite"
 
 // What the walker finds and what a mutant emits, side by side, as in
 // `testingCodegen.spec.ts`. A list of sites says nothing about the emitted

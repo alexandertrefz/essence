@@ -9,8 +9,8 @@ import { containsErrors } from "../diagnostics/index"
 import { enrich } from "../enricher/index"
 import { optimise } from "../optimiser/index"
 import { parse, parseWithDiagnostics } from "../parser/index"
-import { rewrite } from "../rewriter/index"
 import { simplify } from "../simplifier/index"
+import { rewrite } from "../stdlib/rewrite"
 import { validate } from "../validator/index"
 
 // End to end. The Enricher decides what a call carries, the Validator

@@ -16,9 +16,10 @@ export {
 	type PreludeReach,
 	type PreludeTables,
 	reachableEssenceMethods,
-	rewrite,
 	rewriteModules,
+	rewriteProgram,
 	RUNTIME_PACKAGE,
 	type SourceMapOptions,
 } from "./rewrite"
 export { escapeName } from "./names"
+export type { Prelude } from "./prelude"

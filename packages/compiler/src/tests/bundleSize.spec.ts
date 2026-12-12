@@ -10,8 +10,10 @@ import { diskModuleHost } from "../modules/host"
 import { linkModuleGraph } from "../modules/link"
 import { optimise } from "../optimiser/index"
 import { parseWithDiagnostics } from "../parser/index"
-import { rewrite, rewriteModules } from "../rewriter/index"
+import { rewriteModules } from "../rewriter/index"
 import { simplify } from "../simplifier/index"
+import { stdlibPrelude } from "../stdlib/prelude"
+import { rewrite } from "../stdlib/rewrite"
 import { validate } from "../validator/index"
 
 // Each Essence Method is its own const, so a native the Program does not use
@@ -132,6 +134,7 @@ describe("Bundle Size", () => {
 				program: optimise(simplify(module.program)),
 			})),
 			linked.entryPath,
+			{ prelude: stdlibPrelude() },
 		)
 
 		let result = await bundle(sources, {
