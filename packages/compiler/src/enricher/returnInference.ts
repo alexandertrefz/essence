@@ -58,7 +58,7 @@ export function inferringReturnType(): boolean {
 // real pass silences. See "Return Type inference from a body" in
 // DEVELOPMENT.md.
 const undecidedWithoutAReturnType: ReadonlySet<common.DiagnosticCode> = new Set(
-	["ambiguous-case", "undecided-type-arguments"],
+	["ambiguous-case", "undecided-type-arguments", "match-without-type"],
 )
 // Infers a Function literal's return Type by enriching its body, with the
 // Diagnostics dropped. See "Return Type inference from a body" in

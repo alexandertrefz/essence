@@ -2365,6 +2365,13 @@ export class Printer {
 		// A head too wide for its line breaks before the `->`, not inside the
 		// value. See "Heads with a closing clause" in DEVELOPMENT.md.
 		let head = concat([text("match "), this.printExpression(node.value)])
+		let block = this.block(entries, { openLine: null, opening })
+
+		// Without an arrow there is no tail to break before.
+		if (node.returnType === null) {
+			return concat([head, text(" "), block])
+		}
+
 		let tail = concat([text("-> "), this.printType(node.returnType)])
 
 		// The block stays outside the head's layouts, so that its hard breaks
@@ -2373,7 +2380,7 @@ export class Printer {
 			hugged
 				? concat([head, text(" "), tail, text(" ")])
 				: this.headWithTail(head, tail, EMPTY),
-			this.block(entries, { openLine: null, opening }),
+			block,
 		])
 	}
 

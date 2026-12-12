@@ -36,6 +36,11 @@
 
 ### Language
 
+- A `match` may leave out its `-> Type` where the position expects one: after
+  `<-` in a function with a declared return type, as the value of an annotated
+  constant, or as an argument to a parameter that is not a type parameter.
+  Where nothing expects a type, as in `constant label = match status {`, the
+  arrow is still required (`match-without-type`).
 - Reserved words such as `type`, `for` and `if` can name record members, follow
   a `.`, and be labels: `{ type = "pdf" }`, `file.type`, `.type`,
   `move(for player: Player)`. They still can't be bound as names, so

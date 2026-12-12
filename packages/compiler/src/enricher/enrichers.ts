@@ -125,6 +125,7 @@ import {
 	resolveFunctionValueType,
 	resolveMethodInvocation,
 } from "./invocations"
+import { matchAnswerType } from "./matchAnswer"
 import { valueOf } from "./namespaceValues"
 import { noteOuterRead, refuseShadowingAfterRead } from "./outerReads"
 import { reportDocumentationParameters } from "./parameterDocumentation"
@@ -389,7 +390,7 @@ function enrichCalleeExpression(
 		case "Self":
 			return enrichSelf(node, scope)
 		case "Match":
-			return enrichMatch(node, scope)
+			return enrichMatch(node, scope, expectedType)
 		case "Define":
 			return enrichDefine(node, scope, expectedType)
 		case "CaseValue":
@@ -3468,9 +3469,10 @@ const findExpectedReturnType = expectedReturnTypeIn
 function enrichMatch(
 	node: parser.MatchNode,
 	scope: enricher.Scope,
+	expectedType: common.Type | null,
 ): common.typed.MatchNode {
 	let value = enrichExpression(node.value, scope)
-	let returnType = resolveType(node.returnType, scope)
+	let returnType = matchAnswerType(node, scope, expectedType)
 	let handledMatchers: Array<common.Type> = []
 	// The values earlier Handlers named, as the questions they asked: after
 	// `case 0`, every Handler is reached by a value that is not `0`. See

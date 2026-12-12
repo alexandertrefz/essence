@@ -1462,7 +1462,8 @@ function enrichedContainer(
 
 // Whether a written Record, List or Dictionary holds a member path or a
 // Function literal that leaves an annotation out. Both read the Type their
-// position expects, and either may sit in a nested written container.
+// position expects, and either may sit in a nested written container. A Match
+// without an arrow is read as a whole under that Type, as such a container is.
 export function holdsPositionReader(value: parser.ExpressionNode): boolean {
 	let readsPosition = (inner: parser.ExpressionNode | null): boolean =>
 		inner !== null &&
@@ -1485,6 +1486,8 @@ export function holdsPositionReader(value: parser.ExpressionNode): boolean {
 				(entry) =>
 					readsPosition(entry.key) || readsPosition(entry.value),
 			)
+		case "Match":
+			return value.returnType === null
 		default:
 			return false
 	}

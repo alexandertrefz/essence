@@ -231,4 +231,71 @@ describe("An expected Type", () => {
 			).toEqual(["argument-type-mismatch"])
 		})
 	})
+
+	describe("reaching a Match", () => {
+		it("gives a Match without an arrow its Type from a return Type, an annotation and a Parameter", async () => {
+			expect(
+				await run(`
+					${statusAndTask}
+
+					function label(_ status: Status) -> String {
+						<- match status {
+							case #Open { <- "open" }
+							case #Finished { <- "done" }
+						}
+					}
+
+					function shout(_ text: String) -> String {
+						<- text::uppercase()
+					}
+
+					function pick<Item>(_ items: List<Item>, fallback fallback: Item) -> Item {
+						<- match items::firstItem() {
+							case #Value(item) { <- item }
+							case #Empty { <- fallback }
+						}
+					}
+
+					constant status: Status = #Finished
+					constant next: Status = match status {
+						case #Open { <- #Finished }
+						case #Finished { <- match status { case #Open { <- #Finished } case #Finished { <- #Open } } }
+					}
+
+					Terminal.inspect(label(status))
+					Terminal.inspect(shout(match next {
+						case #Open { <- "open" }
+						case #Finished { <- "done" }
+					}))
+					Terminal.inspect(pick([4, 5], fallback 0))`),
+			).toEqual(['"done"', '"OPEN"', "4"])
+		})
+
+		it("refuses a Match without an arrow where nothing expects a Type", () => {
+			expect(
+				codesFor(`
+					${statusAndTask}
+
+					constant status: Status = #Open
+					constant label = match status {
+						case #Open { <- "open" }
+						case #Finished { <- "done" }
+					}`),
+			).toEqual(["match-without-type"])
+		})
+
+		it("refuses one passed to a Type Parameter, which the call decides", () => {
+			expect(
+				codesFor(`
+					${statusAndTask}
+
+					constant status: Status = #Open
+
+					Terminal.print(match status {
+						case #Open { <- "open" }
+						case #Finished { <- "done" }
+					})`),
+			).toEqual(["match-without-type"])
+		})
+	})
 })

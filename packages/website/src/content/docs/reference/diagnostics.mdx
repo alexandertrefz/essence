@@ -4116,6 +4116,33 @@ Quick Fix: **Add a 'case _' for the rest of the values**. A guard on a case that
 
 Taught on: [Choices and `match` › Matching something other than a choice](/docs/language/choices-and-match#matching-something-other-than-a-choice)
 
+### `match-without-type`
+
+**Error.** A `match` has no arrow, and nothing where it stands expects a type, so nothing says what it returns. The arrow is optional only where a type is expected: after a `<-` in a function with a declared return type, as the value of an annotated constant, or as an argument to a parameter that is not a type parameter.
+
+<div class="error-output">
+
+```
+[match-without-type]
+Error: This 'match' does not say what it answers
+   ╭─┤ Signal.es:8:19 │
+   │
+ 8 │     constant label = match signal {
+   │                      ──────┬─────  
+   │                            ╰─────── nothing here expects a Type of it
+   │ 
+   │ Help: Write the Type after the value: 'match <value> -> <Type> { … }'.
+   │ 
+   │ Note: A 'match' answers with the Type its arrow writes, or else with the Type expected where it stands: a declared return Type, an annotation or a Parameter.
+───╯
+```
+
+</div>
+
+Write `match signal -> String {`, or annotate the constant: `constant label: String = match signal {`.
+
+Taught on: [Choices and `match` › Taking a choice apart with `match`](/docs/language/choices-and-match#taking-a-choice-apart-with-match)
+
 ## Define
 
 Choosing a value with `define`.

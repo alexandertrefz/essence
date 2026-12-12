@@ -436,7 +436,8 @@ export interface CombinationNode {
 
 export interface MatchNode {
 	nodeType: "Match"
-	returnType: TypeDeclarationNode
+	// Left out where an expected Type says what the Match answers.
+	returnType: TypeDeclarationNode | null
 	value: ExpressionNode
 	handlers: Array<{
 		matcher: MatcherNode

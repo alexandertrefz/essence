@@ -413,6 +413,7 @@ export type DiagnosticCode =
 	| "needless-start"
 	// Define Expressions.
 	| "define-without-otherwise"
+	| "match-without-type"
 	| "unreachable-define-arm"
 	| "define-without-answer-type"
 	| "define-without-cases"

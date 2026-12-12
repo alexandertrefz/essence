@@ -364,6 +364,22 @@ Bindings such as `case #Value(item)` and `case { x, y }` desugar into Constants 
 (`declareMatcherBindings`). The simplifier, the rewriter and every later walk see the Constants an author could
 have written. `@` still means the narrowed value, so an arm can bind the parts and pass the whole value on.
 
+### Match answer Types
+
+A Match answers with the Type its arrow writes, or else with the Type expected where it stands (`matchAnswerType`).
+That is the declared return Type at a `<-`, an annotation, or a Parameter. Taken from the position, the Type is what
+the arrow would have written, so each Handler's `<-` reads it as its expected Type and the validator holds every
+Handler to it. Unlike `define`, a Match never settles its Type off its arms. Those arms are `<-` Statements spread
+through Handler bodies, so the arrow or the position must speak first.
+
+A Type Parameter of the callee says nothing yet, because the call decides it, so a Match passed to
+`Terminal.print<Value is Printable>` still writes its arrow. One the surrounding body declares is a Type there, and
+counts. Without a Type from either, the Match is `match-without-type`, typed as an Error so nothing cascades. Return
+Type inference reads a body with no expected Type, so it drops that code as it drops `ambiguous-case`.
+
+As an Argument, a Match without an arrow is read whole against each candidate's Parameter Type, as a written
+container is (see "Arguments that read their position").
+
 ### define arms
 
 An arm of a `define` is reached only where every earlier condition answered `false`. Their complements hold
@@ -786,7 +802,7 @@ once.
 - A member path reads its first member off the Parameter of the Function the position expects
   (`probedMemberPathType`).
 - A written Record, List or Dictionary holding either of the two kinds above, at any depth, is read whole against
-  each candidate's Parameter Type (`probedContainerType`). The probe keeps its reading beside its recording
+  each candidate's Parameter Type (`probedContainerType`). So is a Match without an arrow. The probe keeps its reading beside its recording
   (`contextualContainerTypes`), so the committed candidate's reading is reused rather than read again. Read again,
   a literal nested a dozen levels deep would have its body read once per path through the levels.
 

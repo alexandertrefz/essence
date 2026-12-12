@@ -273,7 +273,7 @@ Taught on [Functions](/docs/language/functions).
 
 | What it is | Where it is legal | What it is not |
 | --- | --- | --- |
-| The type something returns. | After the parameters of a function, a method, a protocol requirement or an overload entry, where it is required, and after a function literal's parameters. In a function type such as `(_: Integer) -> Rational`. After `match`, where it is required, and after `define`, where it is optional. | JavaScript's `=>`. A function literal passed as an argument is `(n) { … }`, with no arrow. |
+| The type something returns. | After the parameters of a function, a method, a protocol requirement or an overload entry, where it is required, and after a function literal's parameters. In a function type such as `(_: Integer) -> Rational`. After `match`, where it is required unless the position expects a type, and after `define`, where it is optional. | JavaScript's `=>`. A function literal passed as an argument is `(n) { … }`, with no arrow. |
 
 </div>
 

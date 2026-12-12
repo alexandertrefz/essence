@@ -183,7 +183,10 @@ function headEnd(expression: parser.ExpressionNode): common.Cursor | null {
 
 	switch (expression.nodeType) {
 		case "Match":
-			return expression.returnType.position.end
+			return (
+				expression.returnType?.position.end ??
+				expression.value.position.end
+			)
 		case "Define":
 			return (
 				expression.returnType?.position.end ?? {

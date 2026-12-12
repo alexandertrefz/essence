@@ -1312,6 +1312,31 @@ describe("Parser", () => {
 
 				expect(input).toMatchSnapshot()
 			})
+
+			it("should leave a Match's return Type out where no arrow is written", () => {
+				let input: parser.Program = parse(
+					`implementation {
+						constant label: String = match status {
+							case _ { <- "any" }
+						}
+					}`,
+				)
+				let [declaration] = input.implementation.nodes
+
+				expect(declaration.nodeType).toBe(
+					"ConstantDeclarationStatement",
+				)
+
+				let value =
+					declaration.nodeType === "ConstantDeclarationStatement"
+						? declaration.value
+						: null
+
+				expect(value?.nodeType).toBe("Match")
+				expect(
+					value?.nodeType === "Match" ? value.returnType : "",
+				).toBeNull()
+			})
 		})
 
 		describe("Define", () => {

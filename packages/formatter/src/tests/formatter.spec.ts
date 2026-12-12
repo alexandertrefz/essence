@@ -2312,6 +2312,13 @@ describe("formatter", () => {
 				)
 			})
 
+			it("keeps a match without an arrow without one", () => {
+				let source =
+					'implementation {\n\tfunction label(_ status: Status) -> String {\n\t\t<- match status {\n\t\t\tcase #Open     { <- "open" }\n\t\t\tcase #Finished { <- "done" }\n\t\t}\n\t}\n}\n'
+
+				expect(formatted(source)).toBe(source)
+			})
+
 			it("keeps a match head whole where its value holds a hugged callback", () => {
 				let source =
 					"implementation {\n\tconstant total = fewKeys::reduce(startingWith 0, (sum, key) {\n\t\t<- match entries::firstItem(where (entry) {\n\t\t\tconstant wanted = key\n\n\t\t\t<- entry.key::is(wanted)\n\t\t}) -> Integer {\n\t\t\tcase #Value({ value }) { <- sum::add(value) }\n\t\t\tcase #Empty            { <- sum }\n\t\t}\n\t})\n}\n"

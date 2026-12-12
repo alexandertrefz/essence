@@ -441,7 +441,7 @@ export function combination(
 
 export function match(
 	value: parser.ExpressionNode,
-	returnType: parser.TypeDeclarationNode,
+	returnType: parser.TypeDeclarationNode | null,
 	handlers: Array<{
 		matcher: parser.MatcherNode
 		guard: parser.ExpressionNode | null

@@ -4465,7 +4465,7 @@ class DescentParser {
 	protected parseMatch(): parser.MatchNode {
 		let keyword = this.tokens.expect(TokenType.KeywordMatch)
 		let value = this.parseExpression()
-		let returnType = this.parseReturnType()
+		let returnType = this.parseOptionalReturnType(true)
 
 		let leftBrace = this.tokens.expect(TokenType.SymbolLeftBrace)
 
