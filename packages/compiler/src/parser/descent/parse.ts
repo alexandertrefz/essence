@@ -769,6 +769,29 @@ const closingBracketTokenTypes = new Set([
 	TokenType.SymbolRightBrace,
 ])
 
+// Where the text being read stands, as the readers around it set it. A reader
+// that enters a new place sets it for the reading through `within`, which
+// puts the outer place back however that reading ends.
+type ReadingContext = {
+	// Whether a Function body being read has a Parameter that binds no name,
+	// its own or an enclosing Function's. See `expressionExpected`.
+	namelessParameter: boolean
+	// Whether the Statement being read stands in a test's own body. A
+	// Function body inside clears it, and a `suite` body, which is setup,
+	// never sets it.
+	insideTestBody: boolean
+	// Whether the Statement being read stands anywhere in the tests section,
+	// a Function body or a block written there included.
+	insideTestsSection: boolean
+	// Whether the Expression being read stands in an Argument list, the one
+	// position that hands a Function literal its Types. Every block clears it,
+	// so a literal's body is judged where it stands.
+	insideArgumentList: boolean
+	// The `config` of `{ config with … }` while the update is read, spelled for
+	// a Help, or null. The key readers are far below the `with`.
+	updatedValue: string | null
+}
+
 class DescentParser {
 	protected tokens: TokenStream
 	protected suppressDiagnostics: boolean
@@ -779,23 +802,14 @@ class DescentParser {
 	// The levels of Expressions, Types and blocks being read. One shared
 	// budget, since all three recur into each other on one call stack.
 	protected nestingDepth = 0
-	// Whether a Function body being read has a Parameter that binds no name,
-	// its own or an enclosing Function's. See `expressionExpected`.
-	protected namelessParameter = false
-	// Whether the Statement being read stands in a test's own body. A
-	// Function body inside clears it, and a `suite` body, which is setup,
-	// never sets it.
-	protected insideTestBody = false
-	// Whether the Statement being read stands anywhere in the tests section,
-	// a Function body or a block written there included.
-	protected insideTestsSection = false
-	// Whether the Expression being read stands in an Argument list, the one
-	// position that hands a Function literal its Types. Every block clears it,
-	// so a literal's body is judged where it stands.
-	protected insideArgumentList = false
-	// The `config` of `{ config with … }` while the update is read, spelled for
-	// a Help, or null. The key readers are far below the `with`.
-	protected updatedValue: string | null = null
+	// Where the text being read stands. Only `within` changes it.
+	protected context: ReadingContext = {
+		namelessParameter: false,
+		insideTestBody: false,
+		insideTestsSection: false,
+		insideArgumentList: false,
+		updatedValue: null,
+	}
 	// How many speculations are on the stack, which tells sibling readings of
 	// one text from readings inside one of them.
 	private speculationDepth = 0
@@ -827,7 +841,7 @@ class DescentParser {
 		this.tokens = new TokenStream(source)
 		this.sourceLines = source.split("\n")
 		this.allowDeclarationsHeader = options.allowDeclarationsHeader ?? false
-		this.insideTestBody = options.insideTestBody ?? false
+		this.context.insideTestBody = options.insideTestBody ?? false
 
 		// A Lexer error truncates the Token stream, so every end-of-input
 		// error after it would be a cascade.
@@ -1283,7 +1297,7 @@ class DescentParser {
 		let keyword = this.tokens.next()
 		let leftBrace = this.tokens.next()
 
-		let nodes = this.withinTestsSection(() =>
+		let nodes = this.within({ insideTestsSection: true }, () =>
 			this.parseStatementList(() => this.parseTestsNode()),
 		)
 		let closingPosition = this.parseClosingBrace(leftBrace.position, true)
@@ -1409,10 +1423,7 @@ class DescentParser {
 			? this.parseTestProperties()
 			: null
 
-		let outerInsideTestBody = this.insideTestBody
-		this.insideTestBody = true
-
-		try {
+		return this.within({ insideTestBody: true }, () => {
 			let block = this.parseBlock()
 
 			return generators.test(
@@ -1425,9 +1436,7 @@ class DescentParser {
 				keyword.position,
 				{ start: keyword.position.start, end: block.position.end },
 			)
-		} finally {
-			this.insideTestBody = outerInsideTestBody
-		}
+		})
 	}
 
 	// `for any` opens the form only as a pair, since `any` is an ordinary name.
@@ -1495,12 +1504,7 @@ class DescentParser {
 		let modifiers = this.parseTestModifiers()
 
 		// A suite's own Statements are shared setup, not a test body.
-		let outerInsideTestBody = this.insideTestBody
-		this.insideTestBody = false
-
-		this.enterNesting()
-
-		try {
+		let read = () => {
 			let leftBrace = this.tokens.expect(TokenType.SymbolLeftBrace)
 
 			let nodes = this.parseStatementList(() => this.parseTestsNode())
@@ -1510,10 +1514,9 @@ class DescentParser {
 				start: keyword.position.start,
 				end: closingPosition.end,
 			})
-		} finally {
-			this.nestingDepth--
-			this.insideTestBody = outerInsideTestBody
 		}
+
+		return this.within({ insideTestBody: false }, () => this.nested(read))
 	}
 
 	// A name is a String Literal that says what the test proves. A table test
@@ -2126,9 +2129,9 @@ class DescentParser {
 
 			throw refusedTestItem(
 				token,
-				this.insideTestBody
+				this.context.insideTestBody
 					? "test-body"
-					: this.insideTestsSection
+					: this.context.insideTestsSection
 						? "block"
 						: "outside",
 			)
@@ -3265,7 +3268,7 @@ class DescentParser {
 
 		if (this.tokens.peek()?.type === TokenType.SymbolLeftBrace) {
 			let { result: block, completes } = this.completingBody(() =>
-				this.outsideTestBody(() => this.parseBlock()),
+				this.within({ insideTestBody: false }, () => this.parseBlock()),
 			)
 
 			let definition =
@@ -3427,7 +3430,7 @@ class DescentParser {
 
 		if (this.tokens.peek()?.type === TokenType.SymbolLeftBrace) {
 			let { result: block, completes } = this.completingBody(() =>
-				this.outsideTestBody(() => this.parseBlock()),
+				this.within({ insideTestBody: false }, () => this.parseBlock()),
 			)
 
 			body = generators.functionValueNode(
@@ -3740,7 +3743,7 @@ class DescentParser {
 		keyword: Token,
 		position: common.Position,
 	): void {
-		if (this.insideTestBody || this.suppressDiagnostics) {
+		if (this.context.insideTestBody || this.suppressDiagnostics) {
 			return
 		}
 
@@ -3787,13 +3790,9 @@ class DescentParser {
 	protected parseExpression(
 		endsBeforeBlockParameters = false,
 	): parser.ExpressionNode {
-		this.enterNesting()
-
-		try {
-			return this.parseExpressionLevels(endsBeforeBlockParameters)
-		} finally {
-			this.nestingDepth--
-		}
+		return this.nested(() =>
+			this.parseExpressionLevels(endsBeforeBlockParameters),
+		)
 	}
 
 	protected parseExpressionLevels(
@@ -4345,7 +4344,10 @@ class DescentParser {
 			case TokenType.KeywordOtherwise:
 				return this.parseIdentifier()
 			default:
-				throw expressionExpected(this.tokens, this.namelessParameter)
+				throw expressionExpected(
+					this.tokens,
+					this.context.namelessParameter,
+				)
 		}
 	}
 
@@ -4453,7 +4455,7 @@ class DescentParser {
 				// literal reads its Types. Elsewhere the Help spells the Types
 				// as holes.
 				helps: [
-					this.insideArgumentList
+					this.context.insideArgumentList
 						? `Write the Function literal instead: '${this.pathFunctionLiteral(steps, spelling)}'.`
 						: `Write the Function literal instead, with the Parameter and return Types a path leaves out — '${this.pathFunctionLiteral(steps, spelling, true)}', filling each '<Type>' in.`,
 				],
@@ -4653,9 +4655,7 @@ class DescentParser {
 		let keyword = this.tokens.expect(TokenType.KeywordDefine)
 		let returnType = this.parseOptionalReturnType(true)
 
-		this.enterNesting()
-
-		try {
+		return this.nested(() => {
 			let leftBrace = this.tokens.expect(TokenType.SymbolLeftBrace)
 			let { arms, otherwise, recovered } = this.parseDefineArms()
 			// Asked of the Token, since `parseClosingBrace` answers with a
@@ -4704,9 +4704,7 @@ class DescentParser {
 			}
 
 			return generators.define(returnType, arms, otherwise, position)
-		} finally {
-			this.nestingDepth--
-		}
+		})
 	}
 
 	// The arm loop, with recovery to the next `as`. See "Define" in
@@ -5282,12 +5280,10 @@ class DescentParser {
 
 		let combinationOfKeys = (allowShorthand: boolean) =>
 			this.backtrack(() => {
-				// The value being updated, for the key readers' Helps. Saved
-				// and restored, since updates nest.
-				let outer = this.updatedValue
-				this.updatedValue = writtenReceiver(lhs)
+				// The value being updated, for the key readers' Helps.
+				let updatedValue = writtenReceiver(lhs)
 
-				try {
+				return this.within({ updatedValue }, () => {
 					let keyValuePairList = this.parseKeyValuePairList(
 						allowShorthand,
 						leftBrace,
@@ -5310,9 +5306,7 @@ class DescentParser {
 						},
 						{ bare: true },
 					)
-				} finally {
-					this.updatedValue = outer
-				}
+				})
 			})
 
 		let keyValuePairCombination = combinationOfKeys(false)
@@ -5529,13 +5523,7 @@ class DescentParser {
 	): parser.RecordValueNode {
 		// Counted, since nested descends recur through the key list rather
 		// than through an Expression.
-		this.enterNesting()
-
-		try {
-			return this.parseKeyGroupInterior(steps)
-		} finally {
-			this.nestingDepth--
-		}
+		return this.nested(() => this.parseKeyGroupInterior(steps))
 	}
 
 	protected parseKeyGroupInterior(
@@ -5595,13 +5583,13 @@ class DescentParser {
 			// Dropping the only key drops the update, so the Help names the
 			// value written on its own.
 			helps:
-				this.updatedValue === null
+				this.context.updatedValue === null
 					? [
 							"Write the members to update inside it, or drop the key.",
 						]
 					: [
 							"Write the members to update inside it.",
-							`Or drop the key — and where it is the only one, drop the update with it and write '${this.updatedValue}' on its own.`,
+							`Or drop the key — and where it is the only one, drop the update with it and write '${this.context.updatedValue}' on its own.`,
 						],
 		})
 	}
@@ -6345,19 +6333,14 @@ class DescentParser {
 	}
 
 	protected parseFunctionBody(parameters: Array<parser.ParameterNode>) {
-		let outer = this.namelessParameter
+		let namelessParameter =
+			this.context.namelessParameter ||
+			parameters.some((parameter) => parameter.internalName === null)
 
-		this.namelessParameter ||= parameters.some(
-			(parameter) => parameter.internalName === null,
+		// A Function's body is never part of the test it is written in.
+		return this.within({ namelessParameter, insideTestBody: false }, () =>
+			this.completingBody(() => this.parseBlock()),
 		)
-
-		try {
-			return this.completingBody(() =>
-				this.outsideTestBody(() => this.parseBlock()),
-			)
-		} finally {
-			this.namelessParameter = outer
-		}
 	}
 
 	protected parseGenericFunctionLiteral(
@@ -6914,15 +6897,9 @@ class DescentParser {
 	}
 
 	protected parseArgument(opening: Token): parser.ArgumentNode {
-		let outerInsideArgumentList = this.insideArgumentList
-
-		this.insideArgumentList = true
-
-		try {
-			return this.parseArgumentValue(opening)
-		} finally {
-			this.insideArgumentList = outerInsideArgumentList
-		}
+		return this.within({ insideArgumentList: true }, () =>
+			this.parseArgumentValue(opening),
+		)
 	}
 
 	protected parseArgumentValue(opening: Token): parser.ArgumentNode {
@@ -6971,9 +6948,7 @@ class DescentParser {
 	// and `String`. Inside angle brackets, `List<Item | String>`, it is an
 	// Argument.
 	protected parseType(): parser.TypeDeclarationNode {
-		this.enterNesting()
-
-		try {
+		return this.nested(() => {
 			let firstType = this.parseGenericType()
 
 			if (this.tokens.peek()?.type === TokenType.SymbolPipe) {
@@ -6991,9 +6966,7 @@ class DescentParser {
 			}
 
 			return firstType
-		} finally {
-			this.nestingDepth--
-		}
+		})
 	}
 
 	protected parseGenericType(): parser.TypeDeclarationNode {
@@ -7239,14 +7212,8 @@ class DescentParser {
 	// #region Helpers
 
 	protected parseBlock(): BlockResult {
-		this.enterNesting()
-
 		// A Statement in a block does not stand in the Argument list around it.
-		let outerInsideArgumentList = this.insideArgumentList
-
-		this.insideArgumentList = false
-
-		try {
+		let read = (): BlockResult => {
 			// `(n: Integer) => n`: an arrow written where a block belongs. Every
 			// block is read here, so each `=>` is answered in the same words.
 			let arrow = this.foreignLexeme()
@@ -7273,16 +7240,16 @@ class DescentParser {
 					end: closingPosition.end,
 				},
 			}
-		} finally {
-			this.nestingDepth--
-			this.insideArgumentList = outerInsideArgumentList
 		}
+
+		return this.nested(() =>
+			this.within({ insideArgumentList: false }, read),
+		)
 	}
 
-	// Called on entry to every reader that recurs once per written level. The
-	// caller decrements `nestingDepth` in a `finally`, since a throw unwinds
-	// many levels at once.
-	protected enterNesting(): void {
+	// Wraps every reader that recurs once per written level. The level is
+	// left in a `finally`, since a throw unwinds many levels at once.
+	protected nested<T>(read: () => T): T {
 		if (this.nestingDepth >= maximumNestingDepth) {
 			let position =
 				this.tokens.peek()?.position ?? this.tokens.endPosition()
@@ -7304,6 +7271,12 @@ class DescentParser {
 		}
 
 		this.nestingDepth++
+
+		try {
+			return read()
+		} finally {
+			this.nestingDepth--
+		}
 	}
 
 	// Whether the `(` at the cursor opens a Parameter list rather than a call:
@@ -7365,25 +7338,16 @@ class DescentParser {
 		}
 	}
 
-	protected withinTestsSection<T>(parse: () => T): T {
-		this.insideTestsSection = true
+	// Reads with `changes` made to the context, and puts the outer context back
+	// however the reading ends.
+	protected within<T>(changes: Partial<ReadingContext>, read: () => T): T {
+		let outer = this.context
+		this.context = { ...outer, ...changes }
 
 		try {
-			return parse()
+			return read()
 		} finally {
-			this.insideTestsSection = false
-		}
-	}
-
-	// Reads a Function's body, which is never part of the test it is written in.
-	protected outsideTestBody<T>(parse: () => T): T {
-		let outerInsideTestBody = this.insideTestBody
-		this.insideTestBody = false
-
-		try {
-			return parse()
-		} finally {
-			this.insideTestBody = outerInsideTestBody
+			this.context = outer
 		}
 	}
 
