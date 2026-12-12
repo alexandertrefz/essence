@@ -944,13 +944,11 @@ function visitParameter(parameter: common.typed.ParameterNode, state: State) {
 				field === "internalName" &&
 				child.nodeType === "Identifier"
 			) {
-				// A Pattern Parameter's internal name is made up, so it is not offered.
-				// The names the Pattern binds are Constants of the body.
-				if (!isSynthesizedName(child.content)) {
-					visitIdentifier(child, state, child.content, null, note)
-				}
+				visitIdentifier(child, state, child.content, null, note)
 			} else {
 				// A default's Expressions answer for themselves, as in `= @::length()`.
+				// A Pattern's binders and the members they read answer as in a
+				// Declaration.
 				visitNode(child, state)
 			}
 		},

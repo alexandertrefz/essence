@@ -220,3 +220,33 @@ export function bindingLookup(
 
 	return value
 }
+
+// The name a Parameter's body reads it under: the one written, or the one the
+// Simplifier gives a Parameter taken apart by a Pattern. Null for `_: Type`.
+export function parameterBase(
+	parameter: common.typed.ParameterNode,
+): common.typed.IdentifierNode | null {
+	return parameter.patternPosition === undefined
+		? parameter.internalName
+		: patternBase(
+				synthesizedName("parameter", parameter.patternPosition),
+				parameter.patternPosition,
+				parameter.type,
+			)
+}
+
+// The Constants the Parameters' Patterns are written out as, at the head of
+// the body, each reading its member off its Parameter.
+export function writtenOutParameterPatterns(
+	parameters: Array<common.typed.ParameterNode>,
+): Array<common.typed.ImplementationNode> {
+	return parameters.flatMap((parameter) => {
+		let base = parameterBase(parameter)
+
+		return parameter.bindings === undefined || base === null
+			? []
+			: parameter.bindings.map((binding) =>
+					bindingDeclaration(base, binding, "constant"),
+				)
+	})
+}

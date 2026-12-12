@@ -120,10 +120,11 @@ Kinds change at each boundary:
 
 - Parser to typed. Written Type annotations such as `IdentifierTypeDeclaration` and `RecordTypeDeclaration`
   have no typed node: the enricher resolves them to `common.Type` values. Their positions survive only as
-  `common.TypeAnnotation` records, collected for the language server. A `Pattern` in a Parameter desugars into
-  Constants, and one in a Declaration becomes a `PatternDeclarationStatement`.
+  `common.TypeAnnotation` records, collected for the language server. A `Pattern` in a Declaration becomes a
+  `PatternDeclarationStatement`, one in a Parameter its `bindings`, and one on a table row Constants.
 - Typed to typed-simple. `IfStatement` and `IfElseStatement` become `ConditionalStatement`. A
-  `PatternDeclarationStatement` becomes its base Constant and one Declaration per binding.
+  `PatternDeclarationStatement` becomes its base Constant and one Declaration per binding, and a Parameter's
+  `bindings` become Constants at the head of its body.
   `ConstantDeclarationStatement` becomes `VariableDeclarationStatement`, `Self` becomes an `Identifier`, and
   `ExpectStatement` and `RequireStatement` become `TestAssertionStatement`. The simplifier also introduces
   `UnionMethodInvocation` and `ConformanceValue`.

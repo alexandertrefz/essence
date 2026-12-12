@@ -118,7 +118,7 @@ written.
 In the typed AST, a node the enricher desugars stands where the enricher put it, with a Position borrowed from what the
 author wrote. So the typed walk is in written order only up to them. Such nodes include:
 
-- the Constants a Parameter's or a table row's Pattern becomes, and the Constant holding a `require`'s subject;
+- the Constants a table row's Pattern becomes, and the Constant holding a `require`'s subject;
 - the Lookup a Guard's use of a Pattern binding lowers to, whose member keeps the Pattern's Position;
 - the suite of `@example` blocks, which takes the tests block's span.
 

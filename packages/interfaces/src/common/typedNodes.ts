@@ -923,6 +923,13 @@ export interface ParameterNode {
 	// The enriched default, which the simplifier lowers into a JavaScript
 	// default parameter.
 	defaultValue: ExpressionNode | null
+	// Each name a Pattern binds and where the Pattern was written, set where
+	// one stands in place of the internal name. That name is then null. The
+	// Simplifier names the Parameter after that Position and writes the
+	// bindings out at the head of the body. Flat, so a visit's field and key
+	// reach every binding.
+	bindings?: Array<PatternBinding>
+	patternPosition?: Position
 }
 
 export interface GenericDeclarationNode {

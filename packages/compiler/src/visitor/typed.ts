@@ -264,6 +264,7 @@ const typedTable: Table<TypedNode> = {
 	Parameter: {
 		externalName: "node",
 		internalName: "node",
+		bindings: { each: { name: "node", steps: "nodes" } },
 		defaultValue: "node",
 	},
 	GenericDeclaration: {},

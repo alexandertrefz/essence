@@ -2931,6 +2931,11 @@ function walkTypedNode(node: TypedNode, context: WalkContext) {
 			break
 		case "Parameter":
 			widenLiteral(node.defaultValue, node.type, context)
+
+			for (let binding of node.bindings ?? []) {
+				bindMemberSteps(node.type, binding.steps, context)
+			}
+
 			break
 		case "CaseValue":
 			widenLiteral(node.value, node.type, context)

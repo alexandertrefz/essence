@@ -1304,7 +1304,10 @@ function analyseCaseProbe(program: common.typed.Program): {
 				visitExpecting(
 					node,
 					"defaultValue",
-					node.internalName?.type ?? node.externalName?.type ?? null,
+					node.internalName?.type ??
+						(node.patternPosition === undefined
+							? (node.externalName?.type ?? null)
+							: node.type),
 				)
 				return
 			case "FunctionDefinition":
@@ -1600,8 +1603,9 @@ function describeDeclarations(
 			let info: DeclarationInfo = {
 				type:
 					parameter.internalName?.type ??
-					parameter.externalName?.type ??
-					null,
+					(parameter.patternPosition === undefined
+						? (parameter.externalName?.type ?? null)
+						: parameter.type),
 				// A Parameter's `@param` text is on the callable's `§§` block, at the
 				// Parameter's line.
 				documentation: documentation?.parameters[index]?.text ?? null,
@@ -1613,6 +1617,17 @@ function describeDeclarations(
 
 			if (parameter.internalName !== null) {
 				describeAt(parameter.internalName.position, info)
+			}
+
+			if (parameter.patternPosition !== undefined) {
+				describeAt(parameter.patternPosition, info)
+			}
+
+			for (let binding of parameter.bindings ?? []) {
+				describeAt(binding.name.position, {
+					type: binding.declaredType ?? binding.type,
+					documentation: null,
+				})
 			}
 		}
 

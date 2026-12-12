@@ -79,7 +79,7 @@ export function inferReturnTypeFromBody(
 			let inferenceScope = childScope(scope)
 
 			// Declared as the real pass declares them, so Pattern bindings are
-			// in scope. The bindings themselves are discarded.
+			// in scope.
 			enrichParameterList(node.parameters, inferenceScope, parameterTypes)
 
 			// Null rather than unset, so the search does not walk out to the

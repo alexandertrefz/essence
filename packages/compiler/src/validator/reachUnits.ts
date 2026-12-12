@@ -2,6 +2,7 @@ import type { common } from "@essence-lang/interfaces"
 
 import { displayProtocolName } from "../helpers/describe"
 import { forEachHeldRecord } from "../helpers/nodes"
+import { parameterBase, writtenOutParameterPatterns } from "../helpers/patterns"
 import { forEachTypedChild, type TypedNode } from "../visitor/index"
 
 // What code needs while it runs. See "Use before declaration" in
@@ -409,15 +410,22 @@ function walkDefinition(
 			)
 		}
 
-		if (parameter.internalName !== null) {
-			inner.names.set(parameter.internalName.content, {
-				kind: "value",
-				bodies: null,
-			})
+		let name = parameterBase(parameter)
+
+		if (name !== null) {
+			inner.names.set(name.content, { kind: "value", bodies: null })
 		}
 	}
 
-	visitStatements(definition.body, walk, body.completing)
+	// A Parameter's Pattern binds at the head of the body.
+	visitStatements(
+		[
+			...writtenOutParameterPatterns(definition.parameters),
+			...definition.body,
+		],
+		walk,
+		body.completing,
+	)
 }
 
 // `splits` says the statements belong to a completing body, whose part after

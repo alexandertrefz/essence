@@ -7,7 +7,11 @@ import {
 } from "../helpers/defaults"
 import { eraseRefinements } from "../helpers/eraseRefinements"
 import { conformanceParameterName, overloadName } from "../helpers/names"
-import { writtenOutPattern } from "../helpers/patterns"
+import {
+	parameterBase,
+	writtenOutParameterPatterns,
+	writtenOutPattern,
+} from "../helpers/patterns"
 import { samePosition } from "../helpers/positions"
 import { bodyDefinitelyReturns } from "../helpers/returns"
 import { runsNothing } from "../helpers/runsNothing"
@@ -1439,13 +1443,15 @@ function simplifyParameter(
 	node: common.typed.ParameterNode,
 	index: number,
 ): common.typedSimple.ParameterNode {
+	let base = parameterBase(node)
+
 	return {
 		nodeType: "Parameter",
 		externalName: node.externalName
 			? simplifyIdentifier(node.externalName)
 			: null,
-		internalName: node.internalName
-			? simplifyIdentifier(node.internalName)
+		internalName: base
+			? simplifyIdentifier(base)
 			: {
 					nodeType: "Identifier",
 					name: `_${index}`,
@@ -1740,9 +1746,14 @@ function simplifyFunctionDefinition(
 		parameters: [...parameters, ...conformanceParameters],
 		// The prologue opens the body; `simplifyBody` only adds a closing
 		// Return.
+		// A Parameter's Pattern is written out after it, at the head of
+		// the body the author wrote.
 		body: [
 			...recordDefaultPrologue(node.parameters, parameters),
-			...simplifyBody(node.body),
+			...simplifyBody([
+				...writtenOutParameterPatterns(node.parameters),
+				...node.body,
+			]),
 		],
 		returnType: node.returnType,
 		...(node.completing === true ? { completing: true as const } : {}),

@@ -129,7 +129,7 @@ import {
 	refuseBareNames,
 	reportBarePathKeys,
 } from "./pathKeyShorthand"
-import { declarePatternBindings, typePatternBindings } from "./patternBindings"
+import { typePatternBindings } from "./patternBindings"
 import { isOneShapeMatch } from "./patternMembers"
 import { contextualFunctionTypes, discardingRecordings } from "./probes"
 import { type InvokingCall, providedNamespaceMember } from "./providedBodies"
@@ -1694,7 +1694,7 @@ export function enrichMethodFunctionDefinition(
 	newScope.completing = null
 	newScope.completingBarrier = "parameter-default"
 
-	let { parameters, bindings } = enrichParameterList(
+	let parameters = enrichParameterList(
 		method.value.parameters,
 		newScope,
 		signature.parameterTypes,
@@ -1712,12 +1712,7 @@ export function enrichMethodFunctionDefinition(
 			),
 		],
 		parameters,
-		// A Parameter's Pattern desugars into Constants at the head of the
-		// body, as a Matcher's bindings do.
-		body: [
-			...bindings,
-			...method.value.body.flatMap((node) => enrichNode(node, newScope)),
-		],
+		body: method.value.body.flatMap((node) => enrichNode(node, newScope)),
 		returnType,
 		// A Method always writes its annotations; only a Function literal may
 		// omit them.
@@ -1806,7 +1801,7 @@ function enrichFunctionDefinition(
 	newScope.completing = null
 	newScope.completingBarrier = "parameter-default"
 
-	let { parameters, bindings } = enrichParameterList(
+	let parameters = enrichParameterList(
 		node.parameters,
 		newScope,
 		contextualType?.parameterTypes,
@@ -1821,15 +1816,10 @@ function enrichFunctionDefinition(
 		generics: node.generics.map((generic) =>
 			enrichGenericDeclarationNode(generic, scope),
 		),
-		// A Parameter's Pattern desugars into Constants at the head of the
-		// body, as a Matcher's bindings do.
 		// A body stands in no Argument; see `callRefused`.
-		body: [
-			...bindings,
-			...underRefusedCall(false, () =>
-				node.body.flatMap((node) => enrichNode(node, newScope)),
-			),
-		],
+		body: underRefusedCall(false, () =>
+			node.body.flatMap((node) => enrichNode(node, newScope)),
+		),
 		returnType,
 		inferredReturnType: node.returnType === null ? returnType : null,
 		...declaredReturnShape(node),
@@ -6386,7 +6376,7 @@ function enrichNativeShim(
 		overloadIndex ?? 0
 	]
 
-	let { parameters } = enrichParameterList(
+	let parameters = enrichParameterList(
 		signature.parameters,
 		newScope,
 		resolved?.parameterTypes,
@@ -6593,18 +6583,13 @@ function enrichMethods(
 	return { methods: result, nativeShims }
 }
 
-// A Parameter list and the Statements its Patterns desugar into, which belong
-// at the head of the body, as a Matcher's bindings do.
+// A Parameter list, each declared in Scope, with every name a Pattern binds.
 export function enrichParameterList(
 	nodes: Array<parser.ParameterNode>,
 	scope: enricher.Scope,
 	contextualParameters?: Array<common.Parameter | undefined>,
-): {
-	parameters: Array<common.typed.ParameterNode>
-	bindings: Array<common.typed.ImplementationNode>
-} {
+): Array<common.typed.ParameterNode> {
 	let parameters: Array<common.typed.ParameterNode> = []
-	let bindings: Array<common.typed.ImplementationNode> = []
 	// Built once for the whole list, since every default is barred from the
 	// same names. A list without defaults builds nothing.
 	let barred = nodes.some((node) => node.defaultValue !== null)
@@ -6612,18 +6597,17 @@ export function enrichParameterList(
 		: null
 
 	for (let [index, node] of nodes.entries()) {
-		let enriched = enrichParameter(
-			node,
-			scope,
-			contextualParameters?.[index],
-			barred === null ? null : { names: barred, index },
+		parameters.push(
+			enrichParameter(
+				node,
+				scope,
+				contextualParameters?.[index],
+				barred === null ? null : { names: barred, index },
+			),
 		)
-
-		parameters.push(enriched.parameter)
-		bindings.push(...enriched.bindings)
 	}
 
-	return { parameters, bindings }
+	return parameters
 }
 
 // Every name this Parameter list binds, with what a default may make of each.
@@ -6650,7 +6634,7 @@ function barredParameterNames(
 			continue
 		}
 
-		// Exactly the bindings `declarePatternBindings` declares.
+		// Exactly the bindings `typePatternBindings` declares.
 		for (let binding of irrefutablePatternBindings(name)) {
 			names.set(binding.name.content, {
 				kind: "pattern",
@@ -6672,10 +6656,7 @@ function enrichParameter(
 	// The names the list binds and this Parameter's index, so a default is told
 	// what it may not read. Null for a list without defaults.
 	barrier: enricher.Scope["parameterDefaultBarrier"] | null = null,
-): {
-	parameter: common.typed.ParameterNode
-	bindings: Array<common.typed.ImplementationNode>
-} {
+): common.typed.ParameterNode {
 	let type =
 		contextualParameter?.type ??
 		(node.type === null
@@ -6684,39 +6665,32 @@ function enrichParameter(
 
 	let defaultValue = enrichParameterDefault(node, type, scope, barrier)
 
-	// A Pattern in place of the internal name. The Parameter still needs a name
-	// for the Constants to read off. The simplifier's `_0` could collide with a
-	// sibling `_: Type`, so one is synthesized from the Pattern's Position.
+	// A Pattern in place of the internal name. The Simplifier names the
+	// Parameter after the Pattern's Position, which `parameterBase` spells. The
+	// enricher declares that name too, as for a Pattern Declaration's base.
 	if (node.internalName?.nodeType === "Pattern") {
 		let pattern = node.internalName
-		let internalName = synthesizedName("parameter", pattern.position)
+		let base = patternBase(
+			synthesizedName("parameter", pattern.position),
+			pattern.position,
+			type,
+		)
 
 		refuseRefutablePattern(pattern, "Parameter")
-		declareVariableInScope(internalName, type, scope, "constant")
+		declareVariableInScope(base.content, type, scope, "constant")
 
 		return {
-			parameter: {
-				nodeType: "Parameter",
-				externalName: node.externalName
-					? enrichIdentifier(node.externalName, scope, type)
-					: null,
-				internalName: {
-					nodeType: "Identifier",
-					content: internalName,
-					position: pattern.position,
-					type,
-				},
-				position: node.position,
-				type,
-				inferredType: node.type === null ? type : null,
-				defaultValue,
-			},
-			bindings: declarePatternBindings(
-				pattern,
-				internalName,
-				type,
-				scope,
-			),
+			nodeType: "Parameter",
+			externalName: node.externalName
+				? enrichIdentifier(node.externalName, scope, type)
+				: null,
+			internalName: null,
+			bindings: typePatternBindings(pattern, base, scope, "constant"),
+			patternPosition: pattern.position,
+			position: node.position,
+			type,
+			inferredType: node.type === null ? type : null,
+			defaultValue,
 		}
 	}
 
@@ -6726,20 +6700,17 @@ function enrichParameter(
 	}
 
 	return {
-		parameter: {
-			nodeType: "Parameter",
-			externalName: node.externalName
-				? enrichIdentifier(node.externalName, scope, type)
-				: null,
-			internalName: node.internalName
-				? enrichIdentifier(node.internalName, scope)
-				: null,
-			position: node.position,
-			type,
-			inferredType: node.type === null ? type : null,
-			defaultValue,
-		},
-		bindings: [],
+		nodeType: "Parameter",
+		externalName: node.externalName
+			? enrichIdentifier(node.externalName, scope, type)
+			: null,
+		internalName: node.internalName
+			? enrichIdentifier(node.internalName, scope)
+			: null,
+		position: node.position,
+		type,
+		inferredType: node.type === null ? type : null,
+		defaultValue,
 	}
 }
 

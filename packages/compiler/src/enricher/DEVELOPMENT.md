@@ -387,8 +387,10 @@ The Simplifier writes it out as the Statements an author could have written inst
 `helpers/patterns.ts`). One Constant, the base, holds the value. One Declaration per binding then reads its way down
 the base. The validator judges each binding as that Declaration, so the two agree.
 
-A Parameter's Pattern and a table test's row Pattern still desugar in the enricher, at the head of the body and at
-the table (`declarePatternBindings`). Their bindings are written out by the same `bindingDeclaration`.
+A Parameter's Pattern stays typed the same way: the Parameter carries its `bindings` and `patternPosition`, and its
+internal name is null. The Simplifier names the Parameter after the Pattern (`parameterBase`) and writes the bindings
+out at the head of the body (`writtenOutParameterPatterns`). A table test's row Pattern still desugars in the
+enricher, at the table (`declarePatternBindings`). All three are written out by the same `bindingDeclaration`.
 
 The base is a Constant even under `variable`, and even where the value is a bare name, so the value is evaluated
 exactly once. Only the bindings follow the Declaration's keyword: `variable { index, total } = …` gives two

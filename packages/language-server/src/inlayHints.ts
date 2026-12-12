@@ -215,7 +215,12 @@ function labelEditOf(
 		return null
 	}
 
-	let binder = parameter.internalName
+	// A Pattern stands where a name would, and is never the label.
+	let binder =
+		parameter.internalName ??
+		(parameter.patternPosition === undefined
+			? null
+			: { content: null, position: parameter.patternPosition })
 
 	if (binder === null) {
 		let start = parameter.position.start
@@ -226,7 +231,10 @@ function labelEditOf(
 	}
 
 	let range = { start: parameter.position.start, end: binder.position.start }
-	let newText = label === binder.content ? "" : `${label ?? "_"} `
+	let newText =
+		binder.content !== null && label === binder.content
+			? ""
+			: `${label ?? "_"} `
 
 	// An `_` before the binder says there is no label already.
 	if (!isAtOrBefore(binder.position.start, parameter.position.start)) {

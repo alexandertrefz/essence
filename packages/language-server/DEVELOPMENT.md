@@ -233,9 +233,8 @@ not rename together. A Case's payload members read like a Record's, so a Lookup 
 
 A site that writes part of a Record would relate, by its keys alone, every Type holding them. The typed pass widens it
 to the Record it writes into. `widenLiteral` does so for the keys of an update, a Parameter's default, a Case value, a
-payload default and a literal Argument. A Pattern's member is widened to the Type it is read off, from the step a
-Declaration's binding records or the Lookup a Parameter's Pattern desugars into. An Argument
-meets its Parameter through `calledSignature` and `pairedParameters` in `src/argumentContext.ts`, which pair by label
+payload default and a literal Argument. A Pattern's member is widened to the Type it is read off, from the step its
+binding records, or from the Lookup a table row's Pattern desugars into. An Argument meets its Parameter through `calledSignature` and `pairedParameters` in `src/argumentContext.ts`, which pair by label
 as the Compiler does.
 
 `groupRelatedShapes` in `src/recordShapes.ts` does the grouping, and the index keeps each group's shapes as
@@ -546,10 +545,10 @@ parts. Each parsed Program's declarations are indexed once, the first time the c
 - An import or export entry pairs its typed entry, which holds the bound Type, with the parsed entry by the entry's
   span. An entry the linking refused stays silent; its Diagnostic is already on it.
 
-Names the Compiler made up answer nothing. That covers the Constant a `require` stores its value in, a Pattern
-Parameter's internal name, and a table test's row taken apart by a Pattern. A Pattern Declaration reaches the
-language server as a `PatternDeclarationStatement`, with no made-up names. Each binder answers for its span, each
-step with the member it reads, and a `require` subject answers as written. A member path reaches the language server as a
+Names the Compiler made up answer nothing. That covers the Constant a `require` stores its value in and a table
+test's row taken apart by a Pattern. A Pattern Declaration reaches the language server as a
+`PatternDeclarationStatement`, and a Pattern Parameter carries its `bindings`, so neither has made-up names. Each
+binder answers for its span, each step with the member it reads, and a `require` subject answers as written. A member path reaches the language server as a
 `MemberPath`, so it has no made-up names; each step answers with the member it reads.
 
 ### How a declaration reads back

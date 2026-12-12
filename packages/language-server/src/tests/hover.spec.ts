@@ -1492,12 +1492,13 @@ describe("Hover of a Pattern", () => {
 		)
 	})
 
-	// A Parameter taken apart by a Pattern has a Compiler-made internal name
-	// over the Pattern's span. The label is what a reader wrote there.
+	// A Parameter taken apart by a Pattern has no internal name. Its label
+	// answers for the Parameter, and each binder for itself.
 	it("answers for a Parameter Pattern with its label", () => {
 		expect(hover(source, { line: 4, column: 18 })).toBe(
 			"of: { w: Integer, h: Integer }",
 		)
+		expect(hover(source, { line: 4, column: 21 })).toBe("w: Integer")
 	})
 })
 

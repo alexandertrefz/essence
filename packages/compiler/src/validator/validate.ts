@@ -27,7 +27,11 @@ import {
 } from "../helpers/describe"
 import { eraseRefinements } from "../helpers/eraseRefinements"
 import { conformanceParameterName } from "../helpers/names"
-import { writtenOutPattern } from "../helpers/patterns"
+import {
+	parameterBase,
+	writtenOutParameterPatterns,
+	writtenOutPattern,
+} from "../helpers/patterns"
 import { admittedMergeValue, admittedTypeOf } from "../helpers/predicateEval"
 import { bodyDefinitelyReturns } from "../helpers/returns"
 import { isWrittenLiteral } from "../helpers/undeclaredMembers"
@@ -881,7 +885,7 @@ function validateFunctionDefinition(
 	// A written Type is never a refused Function, so a Parameter holding one
 	// took it from a value refused where it was written.
 	for (let parameter of node.parameters) {
-		let name = parameter.internalName
+		let name = parameterBase(parameter)
 
 		if (name !== null) {
 			rememberRefusedValue(
@@ -939,7 +943,11 @@ function validateFunctionDefinition(
 			}
 		})
 
-		node.body.map((bodyNode) => validateImplementationNode(bodyNode, node))
+		// A Parameter's Pattern is judged as the Constants it is written out
+		// as, as a Pattern Declaration is.
+		;[...writtenOutParameterPatterns(node.parameters), ...node.body].map(
+			(bodyNode) => validateImplementationNode(bodyNode, node),
+		)
 	} finally {
 		run.executingTopLevelIndex = enclosingIndex
 		run.initialisingProperty = enclosingProperty
