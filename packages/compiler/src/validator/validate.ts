@@ -27,6 +27,7 @@ import {
 } from "../helpers/describe"
 import { eraseRefinements } from "../helpers/eraseRefinements"
 import { conformanceParameterName } from "../helpers/names"
+import { reportPathKeyStep } from "../helpers/pathKeys"
 import {
 	parameterBase,
 	writtenOutParameterPatterns,
@@ -824,24 +825,8 @@ function validateFunctionInvocation(
 		functionType.type !== "OverloadedMethod" &&
 		functionType.type !== "OverloadedStaticMethod"
 	) {
-		// Silent where the enricher already refused this call and typed it
-		// an Error.
-		if (functionType.type !== "Error" && node.type.type !== "Error") {
-			reportError("This Expression is not a Function", node.position, {
-				code: "not-a-function",
-				labels: [
-					primary(
-						node.position,
-						`this is ${withArticle(describeType(functionType))}`,
-					),
-				],
-				helps: [
-					"Remove the '()' — the name already reads the value.",
-					"Or call a Method on it with '::', which is how a Method is reached.",
-				],
-			})
-		}
-
+		// The enricher reports a call of anything but a Function, and types
+		// the call an Error.
 		return node
 	}
 
@@ -3008,19 +2993,7 @@ function reportUnmergedPathKey(
 		let declaredType = into.members[name]!
 
 		if (declaredType.type !== "Record") {
-			reportError("A path key steps through Records only", position, {
-				code: "path-step-not-a-record",
-				labels: [
-					primary(
-						position,
-						`this is ${withArticle(describeType(declaredType))}`,
-					),
-				],
-				notes: [
-					"Every step but the last names the value the step after it reaches into, and only a Record has members to reach.",
-				],
-				helps: [`Set '${name}' as a whole instead.`],
-			})
+			reportPathKeyStep(position, name, declaredType)
 
 			return true
 		}

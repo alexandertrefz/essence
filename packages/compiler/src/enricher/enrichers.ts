@@ -34,6 +34,7 @@ import {
 	synthesizedName,
 	withoutOverloadSuffix,
 } from "../helpers/names"
+import { reportPathKeyStep } from "../helpers/pathKeys"
 import { patternBase } from "../helpers/patterns"
 import { samePosition } from "../helpers/positions"
 import {
@@ -1584,19 +1585,7 @@ function pathKeyStepType(
 		return stepType
 	}
 
-	reportError("A path key steps through Records only", step.position, {
-		code: "path-step-not-a-record",
-		labels: [
-			primary(
-				step.position,
-				`this is ${withArticle(describeType(stepType))}`,
-			),
-		],
-		notes: [
-			"Every step but the last names the value the step after it reaches into, and only a Record has members to reach.",
-		],
-		helps: [`Set '${step.content}' as a whole instead.`],
-	})
+	reportPathKeyStep(step.position, step.content, stepType)
 
 	return { type: "Error" }
 }

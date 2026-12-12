@@ -365,6 +365,22 @@ Only Integer and String qualify, because their literal Matcher asks what their `
 compares Integers as bigints and Strings normalised, as `Integer.is` and `String.is` do. Every other scrutinee, and
 an Integer or String Match naming no value, is `match-on-non-union`.
 
+## Which stage reports a fit
+
+The enricher reports what only its choices can see: which Overload a call took, and what a position decided for a
+written Type Argument. The validator reports whether a finished value fits a written Type. That covers a
+Declaration, an assignment, a `<-`, a `define` arm, a Case payload and a Property. It also owns the checks over a
+whole body, such as exhaustiveness, declaration order and missing returns.
+
+Those fit reports stay here on purpose. The enricher picks among candidates by whether a probe reported an Error,
+as `overloadSelection.ts` and `returnInference.ts` do. A probe enriches a Function literal's body too. A fit report
+raised there would change which candidate a call takes. Raised after enrichment, it can not.
+
+A code is raised by both stages only where each finds the mistake in a place the other can not see. The enricher
+raises `assignment-type-mismatch` for a Pattern step's annotation and for a Case's written Type Arguments, which no
+typed Node keeps. `path-step-not-a-record` is the enricher's for a `with` path and the validator's for a default
+path key. Both stages report it through `reportPathKeyStep`, in the same words.
+
 ## Argument refusals
 
 The enricher owns whether a plain call's Arguments fit. A call to a lone signature that selection refused records
