@@ -6,7 +6,18 @@ relative to `packages/compiler/src/enricher` unless they name another directory.
 
 `enrichers.ts` enriches Nodes, and `resolvers.ts` resolves written Types and looks names up. Typing an Invocation,
 a contextual Function literal, a Case value, Property values or an Alias predicate enriches Expressions, so that
-code lives in `enrichers.ts`. The enricher imports the resolver, never the other way round.
+code belongs to the enricher, in a module per concern beside `enrichers.ts`:
+
+- `invocations.ts` types Method and Function calls, their Arguments and contextual Function literals.
+  `invocationRefusals.ts` words what a call that matched nothing is told.
+- `caseValues.ts` resolves Case references, payloads and the Matchers of a `match`.
+- `typeDeclarations.ts` resolves Type Alias and Namespace declarations and their conformance clauses.
+- `flowNarrowing.ts` narrows a binding by what a condition proves, and `predicateAliases.ts` reads an Alias
+  predicate into the conjuncts it asks.
+- `returnInference.ts` infers a Function literal's return Type from its body.
+
+These modules and `enrichers.ts` call each other, since an Expression holds calls and a call holds Expressions. The
+enricher imports the resolver, never the other way round.
 
 ## Case construction
 

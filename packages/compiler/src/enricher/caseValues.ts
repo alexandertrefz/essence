@@ -1,0 +1,1465 @@
+import { isDeepStrictEqual } from "util"
+
+import type { common, enricher, parser } from "@essence-lang/interfaces"
+
+import { primary, reportError } from "../diagnostics/index"
+import {
+	countOf,
+	describeType,
+	displayChoiceName,
+	withArticle,
+} from "../helpers/describe"
+import {
+	type PatternBinding,
+	patternBindings,
+	type PatternStep,
+	refutablePatternMembers,
+} from "../helpers/patterns"
+import { admittedMergeValue, admittedTypeOf } from "../helpers/predicateEval"
+import { closestMatch } from "../helpers/suggest"
+import {
+	buildUnion,
+	caseWithBlanks,
+	flattenUnionMembers,
+	isPartialOf,
+	matchesType,
+	mergedRecordType,
+	typeContainsError,
+} from "../helpers/types"
+import { aliasTypeParameters, offeredCases, payloadCase } from "./aliasCases"
+import {
+	declareVariableInScope,
+	enrichExpression,
+	positionWasRefused,
+	refuseRefinementMatcher,
+} from "./enrichers"
+import { heldValuesOf } from "./invocationRefusals"
+import {
+	isUnknownMember,
+	misspellsPayloadMember,
+	unresolvedCaseBindings,
+} from "./patternMembers"
+import {
+	applyTypeArguments,
+	findCaseTypesInScope,
+	findTypeInScope,
+	resolveType,
+} from "./resolvers"
+import { bodyCanWait, childScope, declarationWasAbandoned } from "./scope"
+import {
+	declaredCaseOf,
+	reportAmbiguousCase,
+	suggestionData,
+	unknownTypeRemedy,
+} from "./spelling"
+import {
+	reportUndecidedBareCase,
+	reportUndecidedTypeArguments,
+} from "./undecidedCases"
+
+// Resolves `ChoiceName#CaseName` to the Case's Type. The Choice's name resolves
+// through the Type scope, so `type Op = CalculatorOperation` admits `Op#Add`.
+export function resolveCaseReference(
+	choice: parser.IdentifierNode,
+	caseName: parser.IdentifierNode,
+	scope: enricher.Scope,
+): common.CaseType | common.ErrorType {
+	let choiceType = findTypeInScope(choice.content, scope)
+
+	if (choiceType === null) {
+		// Silent for a Choice whose Declaration the Parser dropped; see
+		// `declarationWasAbandoned`.
+		if (declarationWasAbandoned(scope, choice.content, choice.position)) {
+			return { type: "Error" }
+		}
+
+		reportError(
+			`Type '${choice.content}' is not declared`,
+			choice.position,
+			{
+				code: "unknown-type",
+				labels: [primary(choice.position, "no such Type")],
+				...unknownTypeRemedy(choice.content, scope),
+			},
+		)
+
+		return { type: "Error" }
+	}
+
+	if (choiceType.type === "Error") {
+		return { type: "Error" }
+	}
+
+	// A generic Choice is a Generic Alias over the Union of its Cases, and the
+	// declared Case comes from that Union.
+	let members =
+		choiceType.type === "Union"
+			? flattenUnionMembers(choiceType)
+			: choiceType.type === "GenericAlias" &&
+				  choiceType.aliasedType.type === "Union"
+				? flattenUnionMembers(choiceType.aliasedType)
+				: [choiceType]
+
+	let caseType = members.find(
+		(member): member is common.CaseType =>
+			member.type === "Case" && member.name === caseName.content,
+	)
+
+	if (caseType === undefined) {
+		reportUnknownCase(
+			caseName,
+			`'${choice.content}'`,
+			members.flatMap((member) =>
+				member.type === "Case" ? [member.name] : [],
+			),
+		)
+
+		return { type: "Error" }
+	}
+
+	return caseType
+}
+
+// Every Type a bare Case was measured against before it failed to resolve, read
+// only by the report. Probes leave no recording on failure, so this keeps the
+// positions. Keyed on the name Node, and each Type is recorded once, since the
+// language server reuses one parse tree on every keystroke.
+const expectedChoicesForCase = new WeakMap<
+	parser.IdentifierNode,
+	Array<common.Type>
+>()
+function noteExpectedChoice(
+	caseName: parser.IdentifierNode,
+	expectedType: common.Type,
+): void {
+	let expectations = expectedChoicesForCase.get(caseName)
+
+	if (expectations === undefined) {
+		expectedChoicesForCase.set(caseName, [expectedType])
+	} else if (
+		!expectations.some((recorded) =>
+			isDeepStrictEqual(recorded, expectedType),
+		)
+	) {
+		expectations.push(expectedType)
+	}
+}
+
+// The Choices a position accepts, grouped by Choice, each with the Cases the
+// position accepts rather than the Choice's whole declaration.
+function expectedChoicesOf(
+	caseName: parser.IdentifierNode,
+): Map<string, Array<common.CaseType>> {
+	let choices = new Map<string, Array<common.CaseType>>()
+
+	for (let expectation of expectedChoicesForCase.get(caseName) ?? []) {
+		for (let member of unionArmsOf(expectation)) {
+			if (member.type !== "Case") {
+				continue
+			}
+
+			let choiceName = displayChoiceName(member.choice)
+			let declared = choices.get(choiceName)
+
+			if (declared === undefined) {
+				choices.set(choiceName, [member])
+			} else if (
+				!declared.some((candidate) => candidate.name === member.name)
+			) {
+				declared.push(member)
+			}
+		}
+	}
+
+	return choices
+}
+
+// A Case as a reader would write it at a construction, payload included.
+// Several payload members are a Record, `'#Rect({ width, height })'`, since the
+// pattern form `'#Rect(width, height)'` is refused there.
+const CASE_LIST_CAP = 8
+function spelledCases(cases: Array<common.CaseType>): string {
+	let spelled = cases.slice(0, CASE_LIST_CAP).map((candidate) => {
+		let members = Object.keys(candidate.members)
+
+		return members.length === 0
+			? `'#${candidate.name}'`
+			: members.length === 1
+				? `'#${candidate.name}(${members[0]})'`
+				: `'#${candidate.name}({ ${members.join(", ")} })'`
+	})
+
+	return cases.length > CASE_LIST_CAP
+		? `${spelled.join(", ")} and ${cases.length - CASE_LIST_CAP} more`
+		: spelled.join(", ")
+}
+
+// A `match` written one level out, whose subject holds the Choice, as a Future
+// answering one does. Answered through `heldValuesOf`, as a Method call is, and
+// only where the held Type declares the written Case.
+function heldCaseSubject(
+	valueType: common.Type,
+	caseName: string,
+	scope: enricher.Scope,
+): { notes: Array<string>; helps: Array<string> } {
+	for (let held of heldValuesOf(valueType)) {
+		let declares = unionArmsOf(held.type).some(
+			(member) => member.type === "Case" && member.name === caseName,
+		)
+
+		if (!declares) {
+			continue
+		}
+
+		// Only a body that may wait can write the `complete` the Help asks for;
+		// otherwise the Help first declares a `Future` return Type.
+		let waits = held.kind !== "future" && held.kind !== "started"
+
+		return {
+			notes: [
+				`'#${caseName}' is a Case of ${describeType(held.type)}, which is what ${withArticle(describeType(valueType))} holds.`,
+			],
+			helps: waits
+				? [
+						`Match what it holds rather than the ${describeType(valueType)} around it.`,
+					]
+				: bodyCanWait(scope)
+					? [
+							`Wait for it first — 'constant answered = complete …' — and match 'answered'.`,
+						]
+					: [
+							`Declare the enclosing Function '-> Future<…>', which is what lets its body wait, then wait for it first — 'constant answered = complete …' — and match 'answered'.`,
+						],
+		}
+	}
+
+	return { notes: [], helps: [] }
+}
+
+// Whether the subject holds a Union declaring this Case, the rule that decides
+// which arm reports and which stay silent.
+function holdsCaseNamed(valueType: common.Type, caseName: string): boolean {
+	return heldValuesOf(valueType).some((held) =>
+		unionArmsOf(held.type).some(
+			(member) => member.type === "Case" && member.name === caseName,
+		),
+	)
+}
+
+export function resolveBareCaseReference(
+	caseName: parser.IdentifierNode,
+	scope: enricher.Scope,
+	// See `positionWasRefused`. A refused position reports no ambiguity, but a
+	// name no Choice declares still reports.
+	refusedPosition: boolean = false,
+): common.CaseType | common.ErrorType {
+	let casesInScope = findCaseTypesInScope(scope)
+	let candidates = casesInScope.filter(
+		(candidate) => candidate.name === caseName.content,
+	)
+
+	if (candidates.length === 1) {
+		return declaredCaseOf(candidates[0], scope)
+	}
+
+	// A Case dropped with its `choice` block is declared, so writing it is no
+	// mistake; see `declarationWasAbandoned`.
+	if (declarationWasAbandoned(scope, caseName.content, caseName.position)) {
+		return { type: "Error" }
+	}
+
+	if (candidates.length === 0) {
+		reportUnknownBareCase(caseName, casesInScope)
+	} else if (!refusedPosition) {
+		reportAmbiguousCase(caseName, candidates, "in scope", scope)
+	}
+
+	return { type: "Error" }
+}
+
+// Where the position names the Choice, the report is about that Choice: its
+// Cases as a note, and the near miss among them. Otherwise it names the Choices
+// that declare the near miss.
+function reportUnknownBareCase(
+	caseName: parser.IdentifierNode,
+	casesInScope: Array<common.CaseType>,
+): void {
+	let expected = expectedChoicesOf(caseName)
+
+	if (expected.size > 0) {
+		let choiceNames = [...expected.keys()]
+		let accepted = [...expected.values()].flat()
+
+		reportError(
+			// One Choice is named outright. Several come from Overload
+			// candidates that disagree, so each is a note.
+			choiceNames.length === 1
+				? `'${choiceNames[0]}' declares no Case '#${caseName.content}'`
+				: `No Choice this position accepts declares a Case '#${caseName.content}'`,
+			caseName.position,
+			{
+				code: "unknown-case",
+				labels: [primary(caseName.position, "no such Case")],
+				notes: [...expected].map(
+					([choiceName, cases]) =>
+						`This position takes ${withArticle(choiceName)}: ${spelledCases(cases)}.`,
+				),
+				...caseSuggestion(
+					caseName.content,
+					accepted.map((candidate) => candidate.name),
+				),
+			},
+		)
+
+		return
+	}
+
+	let suggestion = caseSuggestion(
+		caseName.content,
+		casesInScope.map((candidate) => candidate.name),
+	)
+	// Which Choices declare the near miss. The Cases themselves are not listed,
+	// since the scan covers the whole prelude.
+	let declaring =
+		suggestion.data?.kind === "suggestion"
+			? [
+					...new Set(
+						casesInScope
+							.filter(
+								(candidate) =>
+									candidate.name ===
+									(suggestion.data as { suggestion: string })
+										.suggestion,
+							)
+							.map((candidate) =>
+								displayChoiceName(candidate.choice),
+							),
+					),
+				]
+			: []
+
+	reportError(
+		`No Choice in scope declares a Case '#${caseName.content}'`,
+		caseName.position,
+		{
+			code: "unknown-case",
+			labels: [primary(caseName.position, "no such Case")],
+			notes: declaring.map(
+				(choiceName) =>
+					`'${choiceName}' declares '#${(suggestion.data as { suggestion: string }).suggestion}'.`,
+			),
+			...suggestion,
+			helps: [
+				...suggestion.helps,
+				"Annotate the value, or pass it where a Choice is expected, so the Case resolves against that Choice's own Cases.",
+			],
+		},
+	)
+}
+
+// A bare Case resolved against the expected Type of its position, before the
+// scope scan. `null` where the position does not decide it.
+function resolveCaseInExpectedType(
+	caseName: parser.IdentifierNode,
+	expectedType: common.Type,
+	scope: enricher.Scope,
+): common.CaseType | common.ErrorType | null {
+	let members =
+		expectedType.type === "Union"
+			? flattenUnionMembers(expectedType)
+			: [expectedType]
+
+	let candidates = members.filter(
+		(member): member is common.CaseType =>
+			member.type === "Case" && member.name === caseName.content,
+	)
+
+	if (candidates.length === 0) {
+		return null
+	}
+
+	if (candidates.length > 1) {
+		reportAmbiguousCase(caseName, candidates, "in the expected Type", scope)
+
+		return { type: "Error" }
+	}
+
+	return candidates[0]
+}
+
+// The payload is read per candidate Case rather than handed over. It is kept
+// per candidate, so the winner is committed without a second reading.
+export type PayloadReader = (
+	under: common.Type,
+) => common.typed.ExpressionNode | null
+export function resolveCaseValueType(
+	node: parser.CaseValueNode,
+	scope: enricher.Scope,
+	expectedType: common.Type | null = null,
+	payloadUnder: PayloadReader = () => null,
+): common.CaseType | common.ErrorType {
+	if (node.choice === null) {
+		let refused = positionWasRefused(expectedType)
+
+		if (expectedType !== null && !refused) {
+			let contextual = resolveCaseInExpectedType(
+				node.caseName,
+				expectedType,
+				scope,
+			)
+
+			if (contextual !== null) {
+				return contextual
+			}
+
+			// Kept for the refusal, written where the position is gone; see
+			// `expectedChoicesForCase`.
+			noteExpectedChoice(node.caseName, expectedType)
+		}
+
+		let bareCase = resolveBareCaseReference(node.caseName, scope, refused)
+
+		// A unit Case of a generic Choice has no payload to decide its Type
+		// Arguments, so an undecided bare `#Bare` reports as `Holder#Bare`
+		// does. A bare form with a payload still decides through it, as in `<-
+		// #Done(item)`.
+		if (
+			bareCase.type === "Case" &&
+			bareCase.choiceGenerics !== undefined &&
+			Object.keys(bareCase.members).length === 0
+		) {
+			if (refused) {
+				return { type: "Error" }
+			}
+
+			return reportUndecidedBareCase(
+				`#${node.caseName.content}`,
+				bareCase,
+				bareCase.choiceGenerics,
+				node,
+				false,
+				scope,
+			)
+		}
+
+		return bareCase
+	}
+
+	return resolvePrefixedCaseValueType(
+		node,
+		node.choice,
+		scope,
+		expectedType,
+		payloadUnder,
+	)
+}
+
+// A prefixed construction is decided by its written Type Arguments, then by its
+// position. See "Resolving a Case" in DEVELOPMENT.md.
+function resolvePrefixedCaseValueType(
+	node: parser.CaseValueNode,
+	choice: parser.IdentifierNode,
+	scope: enricher.Scope,
+	expectedType: common.Type | null,
+	payloadUnder: PayloadReader,
+): common.CaseType | common.ErrorType {
+	let declaredCase = resolveCaseReference(choice, node.caseName, scope)
+
+	if (declaredCase.type === "Error") {
+		return declaredCase
+	}
+
+	if (node.typeArguments !== null) {
+		return resolveAppliedCase(
+			node.typeArguments,
+			declaredCase,
+			choice,
+			scope,
+		)
+	}
+
+	let aliasGenerics = aliasTypeParameters(choice.content, declaredCase, scope)
+	let generics = aliasGenerics ?? declaredCase.choiceGenerics
+
+	if (generics === undefined) {
+		return declaredCase
+	}
+
+	if (expectedType !== null) {
+		let decided = decideCaseFromExpectedType(
+			declaredCase,
+			expectedType,
+			payloadUnder,
+			aliasGenerics,
+		)
+
+		if (decided !== null) {
+			return decided
+		}
+	}
+
+	if (positionWasRefused(expectedType)) {
+		return caseWithBlanks(declaredCase, generics)
+	}
+
+	return reportUndecidedTypeArguments(
+		`${choice.content}#${node.caseName.content}`,
+		choice.content,
+		node.caseName.content,
+		generics,
+		node,
+		Object.keys(declaredCase.members).length > 0,
+	)
+}
+
+// `Holder<Integer>#Full(…)`: Type Arguments written at the value, applied as an
+// annotation's are, then the Case picked out. `null` from the lookup means the
+// application failed and reported.
+function resolveAppliedCase(
+	typeArguments: Array<parser.TypeDeclarationNode>,
+	declaredCase: common.CaseType,
+	choice: parser.IdentifierNode,
+	scope: enricher.Scope,
+): common.CaseType | common.ErrorType {
+	// Looked up raw, so a Generic Alias does not apply its defaults before
+	// these Arguments, as in `resolveGenericTypeDeclarationType`.
+	let baseType = findTypeInScope(choice.content, scope) ?? {
+		type: "Error" as const,
+	}
+
+	let applied = applyTypeArguments(
+		baseType,
+		typeArguments,
+		scope,
+		choice.position,
+	)
+
+	return instantiatedCaseOf(declaredCase, applied) ?? { type: "Error" }
+}
+
+// The instantiation the position decides for a prefixed construction, or `null`
+// where it says nothing about this Choice. Several instantiations are chosen
+// between by the payload, and the first stands where none fits. Through an
+// Alias that writes none of them, it is the Case the payload writes.
+function decideCaseFromExpectedType(
+	declaredCase: common.CaseType,
+	expectedType: common.Type,
+	payloadUnder: PayloadReader,
+	// Set where the Case is written through a generic Alias of an application.
+	aliasGenerics: Array<common.GenericDeclaration> | null,
+): common.CaseType | null {
+	let candidates = offeredCases(declaredCase, expectedType, aliasGenerics)
+
+	if (candidates.length <= 1) {
+		return (
+			candidates[0] ??
+			payloadCase(declaredCase, expectedType, payloadUnder, aliasGenerics)
+		)
+	}
+
+	return (
+		candidates.find((candidate) => {
+			let payload = payloadUnder(candidate)
+
+			if (payload === null) {
+				return true
+			}
+
+			// A payload that could not be read under a candidate does not fit
+			// it, although an Error matches everything elsewhere.
+			return (
+				!typeContainsError(payload.type) &&
+				payloadFitsCase(candidate, payload.type, payload)
+			)
+		}) ?? candidates[0]
+	)
+}
+
+// Whether a payload stands for an instantiated Case's Record, as written or
+// through the one-member shorthand, so `Box#Full("hello")` picks `Box<String>`.
+export function payloadFitsCase(
+	caseType: common.CaseType,
+	payloadType: common.Type,
+	// The payload as written, so path keys are measured by the merge and a
+	// written member answers a refinement.
+	payloadValue: common.typed.ExpressionNode | null,
+): boolean {
+	let recordShape: common.RecordType = {
+		type: "Record",
+		members: caseType.members,
+	}
+	// Each written member is typed as it is admitted, a partial's included.
+	let written = admittedMergeValue(recordShape, payloadValue, false)
+	let effectiveType =
+		mergedRecordType(
+			recordShape,
+			caseType.payloadDefault?.nesting,
+			written,
+		) ??
+		written?.type ??
+		payloadType
+
+	if (matchesType(recordShape, effectiveType)) {
+		return true
+	}
+
+	// A Case that defaults its payload is fitted as a partial, judged on the
+	// payload's Type. Whether the spelling may be partial is
+	// `casePayloadIsPartial`'s question.
+	if (
+		caseType.payloadDefault !== undefined &&
+		effectiveType.type === "Record" &&
+		isPartialOf(recordShape, effectiveType)
+	) {
+		return true
+	}
+
+	let memberNames = Object.keys(caseType.members)
+
+	if (memberNames.length !== 1) {
+		return false
+	}
+
+	return (
+		matchesType(recordShape, {
+			type: "Record",
+			members: { [memberNames[0]]: payloadType },
+		}) ||
+		(payloadValue !== null &&
+			admittedTypeOf(
+				caseType.members[memberNames[0]]!,
+				payloadValue,
+				false,
+			) !== null)
+	)
+}
+
+// What a Type offers as its arms, nested Unions spelled out. A Type that is no
+// Union is its own only arm.
+export function unionArmsOf(type: common.Type): Array<common.Type> {
+	return type.type === "Union" ? flattenUnionMembers(type) : [type]
+}
+
+// The subject's own member for a declared Case, with the applied Type Arguments
+// substituted, or `null`. The declared Case can not stand in, since its members
+// are still the Choice's bounded Type Parameters.
+function instantiatedCaseOf(
+	declaredCase: common.CaseType,
+	valueType: common.Type,
+): common.CaseType | null {
+	return joinCaseInstantiations(
+		unionArmsOf(valueType).filter(
+			(member): member is common.CaseType =>
+				member.type === "Case" &&
+				member.name === declaredCase.name &&
+				member.choice === declaredCase.choice,
+		),
+	)
+}
+
+// One Matcher for several instantiations of the same Case: each member is
+// joined across them, so `@.value` in `Box<Integer> | Box<String>` is
+// `Integer | String`. The join keeps no `typeArguments`.
+function joinCaseInstantiations(
+	instantiations: Array<common.CaseType>,
+): common.CaseType | null {
+	if (instantiations.length === 0) {
+		return null
+	}
+
+	if (instantiations.length === 1) {
+		return instantiations[0]
+	}
+
+	let members: Record<string, common.Type> = {}
+
+	for (let name of Object.keys(instantiations[0].members)) {
+		members[name] = buildUnion(
+			instantiations.flatMap((instantiation) => {
+				let member = instantiation.members[name]
+
+				return member === undefined ? [] : [member]
+			}),
+		)
+	}
+
+	return {
+		type: "Case",
+		choice: instantiations[0].choice,
+		name: instantiations[0].name,
+		members,
+		// `unitChoice` is a fact about the declaration, so it survives the
+		// join.
+		...(instantiations[0].unitChoice === true
+			? { unitChoice: true as const }
+			: {}),
+	}
+}
+
+// The Type a value has for one member, asked silently, since a Pattern on a
+// Union names members only some arms carry. No arm carrying it answers
+// `Unknown`, which `resolvePatternMatcherType` reports as `unknown-member`.
+export function memberTypeOf(type: common.Type, name: string): common.Type {
+	let found: Array<common.Type> = []
+
+	for (let arm of unionArmsOf(type)) {
+		// `Object.hasOwn`, so a member named like a prototype property is not
+		// read off the prototype.
+		if (
+			(arm.type === "Record" || arm.type === "Case") &&
+			Object.hasOwn(arm.members, name)
+		) {
+			found.push(arm.members[name]!)
+		}
+	}
+
+	return found.length === 0 ? { type: "Unknown" } : buildUnion(found)
+}
+
+// The Type at the end of a Pattern binding's path, such as
+// `["state", "total"]`, walked from the value the Pattern took apart. A bare
+// member no arm carries is reported at the member, so it binds the Error Type.
+export function typeAtPath(
+	type: common.Type,
+	path: Array<string>,
+): common.Type {
+	let reached = path.reduce(memberTypeOf, type)
+
+	return reached.type === "Unknown" ? { type: "Error" } : reached
+}
+
+// What a value proves by passing a Pattern: each arm that could pass, with the
+// required members merged over its own. The emitted test and the bindings both
+// read it, so an `as` binder keeps every member the arm proved.
+function provenPatternType(
+	valueType: common.Type,
+	required: common.Type,
+): common.Type {
+	if (required.type !== "Record") {
+		return required
+	}
+
+	// A narrowed Record is one the Pattern built, so it drops the Alias
+	// spelling the arm had: a shape with extra members is no `Standing`. A Case
+	// is nominal and keeps its name.
+	let narrowed = unionArmsOf(valueType).flatMap<common.Type>((arm) => {
+		if (arm.type === "Record") {
+			return [
+				{
+					type: "Record",
+					members: { ...arm.members, ...required.members },
+				},
+			]
+		}
+
+		if (arm.type === "Case") {
+			return [
+				{ ...arm, members: { ...arm.members, ...required.members } },
+			]
+		}
+
+		return []
+	})
+
+	return narrowed.length === 0 ? required : buildUnion(narrowed)
+}
+
+// What a Pattern in Matcher position establishes: every member contributes a
+// Type, so `@.name` works in the Handler. `literals` collects the
+// value-constrained members keyed by their dotted path, which the rewriter
+// walks to build its test. A member no arm declares is refused only when bare.
+// See "Matcher Patterns" in DEVELOPMENT.md.
+export function resolvePatternMatcherType(
+	pattern: parser.PatternNode,
+	valueType: common.Type,
+	scope: enricher.Scope,
+	literals: Record<string, common.typed.ExpressionNode>,
+	path: Array<string> = [],
+	oneShape = false,
+): common.Type {
+	let members: Record<string, common.Type> = {}
+
+	for (let [name, member] of Object.entries(pattern.members)) {
+		let memberPath = [...path, name]
+		let carried = memberTypeOf(valueType, name)
+		// Decided before a nested Pattern is walked, which would otherwise report
+		// its own members against `Unknown`.
+		let unknown = isUnknownMember(
+			member,
+			carried,
+			valueType,
+			oneShape,
+			path,
+		)
+
+		if (member.kind === "Value") {
+			let enrichedValue = enrichExpression(member.value, scope)
+
+			literals[memberPath.join(".")] = enrichedValue
+			members[name] = enrichedValue.type
+
+			continue
+		}
+
+		let declaredType =
+			member.type === null
+				? null
+				: refuseRefinementMatcher(
+						resolveType(member.type, scope),
+						member.type.position,
+					)
+		let memberType: common.Type = unknown
+			? { type: "Error" }
+			: (declaredType ?? carried)
+
+		if (member.binder?.nodeType === "Pattern") {
+			// A written annotation is what the arm narrows to. The nested
+			// Pattern's requirements are merged over it, so the arm never runs
+			// for a value without the members it reads.
+			let nested = resolvePatternMatcherType(
+				member.binder,
+				memberType,
+				scope,
+				literals,
+				memberPath,
+				oneShape,
+			)
+
+			members[name] = provenPatternType(memberType, nested)
+
+			continue
+		}
+
+		members[name] = memberType
+	}
+
+	return { type: "Record", members }
+}
+
+// A Pattern member constrained by value can decline, and only a Matcher has a
+// next arm to fall through to. A member constrained by Type is an annotation
+// and fails as `assignment-type-mismatch`.
+export function refuseRefutablePattern(
+	pattern: parser.PatternNode,
+	kind: string,
+): void {
+	for (let { member } of refutablePatternMembers(pattern)) {
+		reportError(
+			`A ${kind} can not match a value against a Pattern`,
+			member.position,
+			{
+				code: "refutable-pattern",
+				labels: [
+					primary(member.position, "this can decline the value"),
+				],
+				notes: [
+					`A Matcher may constrain a member by value, because an arm that declines falls through to the next one. A ${kind} has nowhere to fall through to.`,
+				],
+				helps: [
+					`Write only '${member.name.content}' to bind it, and ask about its value with 'match'.`,
+				],
+			},
+		)
+	}
+}
+
+// What a Pattern binds in a Declaration or Parameter, refused members included,
+// so a body reading them is not told again that they are undeclared.
+export function irrefutablePatternBindings(
+	pattern: parser.PatternNode,
+): Array<PatternBinding> {
+	return [
+		...patternBindings(pattern),
+		...refutablePatternMembers(pattern).map(({ member, path }) => ({
+			name: member.name,
+			path,
+			// Recovered as if written bare: the path ends at its own name, with
+			// no Type.
+			steps: path.map((step, index) => ({
+				name:
+					index === path.length - 1
+						? member.name
+						: {
+								nodeType: "Identifier" as const,
+								content: step,
+								position: member.name.position,
+							},
+				type: null,
+			})),
+			type: null,
+			member: member.name,
+		})),
+	]
+}
+
+// A binding's value in a Declaration or Parameter: the base Constant read down
+// the binding's path. The last step carries the member's span, so renaming the
+// member rewrites the member, not the binder.
+export function memberPathLookup(
+	baseName: string,
+	baseType: common.Type,
+	binding: PatternBinding,
+	type: common.Type,
+	basePosition: common.Position,
+): common.typed.ExpressionNode {
+	let node: common.typed.ExpressionNode = {
+		nodeType: "Identifier",
+		content: baseName,
+		position: basePosition,
+		type: baseType,
+	}
+
+	let currentType = baseType
+
+	for (let [index, step] of binding.steps.entries()) {
+		let isLast = index === binding.steps.length - 1
+		let stepType = isLast
+			? type
+			: memberTypeOf(currentType, step.name.content)
+
+		node = {
+			nodeType: "Lookup",
+			base: node,
+			member: {
+				nodeType: "Identifier",
+				content: step.name.content,
+				// The span each step was written at, so the language server
+				// indexes each step as its own member.
+				position: step.name.position,
+				type: stepType,
+			},
+			position: binding.name.position,
+			type: stepType,
+		}
+
+		currentType = stepType
+	}
+
+	return node
+}
+
+// One name a Matcher brings into scope, with the path from `@` and the Type at
+// its end. An empty path is `@` itself, which only a payload's `as` binder is.
+export type MatcherBinding = {
+	name: parser.IdentifierNode
+	member: parser.IdentifierNode | null
+	path: Array<string>
+	// Where each step of the path was written; see `selfPathLookup`.
+	stepPositions: Array<common.Position>
+	type: common.Type
+}
+
+// Every name a Handler's Matcher binds: a Pattern's member names, or a Case
+// Matcher's payload binder.
+export function resolveMatcherBindings(
+	node: parser.MatcherNode,
+	matcher: common.Type,
+	payload: PayloadRequirements | null = null,
+): Array<MatcherBinding> {
+	if (node.nodeType === "Pattern") {
+		return bindingsOf(node, matcher, [])
+	}
+
+	if (node.nodeType !== "CaseMatcher" || node.binding === null) {
+		return []
+	}
+
+	// An unresolved Case was already reported, so what it binds is a hole.
+	if (matcher.type !== "Case") {
+		return unresolvedCaseBindings(node.binding)
+	}
+
+	if (node.binding.nodeType === "Pattern") {
+		// Read at what the arm proved, so `case #Some({ value: Integer })`
+		// binds an Integer as the equivalent Record Matcher does.
+		let subject = payload ?? {
+			subjectType: payloadPatternSubject(node.binding, matcher).type,
+			subjectPath: payloadPatternSubject(node.binding, matcher).path,
+			memberTypes: null,
+		}
+
+		return bindingsOf(
+			node.binding,
+			subject.subjectType,
+			subject.subjectPath.map((step) => ({
+				name: {
+					nodeType: "Identifier" as const,
+					content: step,
+					position: node.position,
+				},
+				type: null,
+			})),
+		)
+	}
+
+	let binding = node.binding
+	let memberNames = Object.keys(matcher.members)
+
+	// A binder that is one name names a one-member Case's value. A Case with no
+	// members or several has no single value; the Help offers the Pattern form.
+	if (memberNames.length !== 1) {
+		reportError(
+			`'${describeType(matcher)}' has no single value to bind`,
+			binding.position,
+			{
+				code: "unbindable-case-payload",
+				labels: [
+					primary(
+						binding.position,
+						memberNames.length === 0
+							? "this Case carries no value"
+							: `this Case carries ${countOf(memberNames.length, "value")}`,
+					),
+				],
+				notes: [
+					memberNames.length === 0
+						? "A binding names the value a Case carries, and this one carries none."
+						: `Its values are ${memberNames.map((name) => `'${name}'`).join(", ")}.`,
+				],
+				helps:
+					memberNames.length === 0
+						? ["Drop the binding — the Matcher alone is the test."]
+						: [
+								`Take the payload apart instead: '#${node.caseName.content}({ ${memberNames.join(", ")} })'.`,
+							],
+			},
+		)
+
+		return []
+	}
+
+	let memberName = memberNames[0]!
+
+	return [
+		{
+			name: binding,
+			member: null,
+			path: [memberName],
+			// The shorthand's step is not written, so it stands at the binder.
+			stepPositions: [binding.position],
+			type: matcher.members[memberName]!,
+		},
+	]
+}
+
+// What a Case Matcher's payload Pattern requires, keyed by dotted path, beside
+// the Matcher rather than inside it. See "Matcher Patterns" in DEVELOPMENT.md.
+export type PayloadRequirements = {
+	// What the Handler tests, keyed by dotted path.
+	memberTypes: Record<string, common.Type> | null
+	// What the Handler proved: where the payload Pattern's bindings are read,
+	// and at which Type, so a tested `value: Integer` binds an Integer.
+	subjectPath: Array<string>
+	subjectType: common.Type
+}
+
+export function resolvePayloadRequirements(
+	node: parser.CaseMatcherNode,
+	caseType: common.Type,
+	scope: enricher.Scope,
+	literals: Record<string, common.typed.ExpressionNode>,
+): PayloadRequirements {
+	let fallback = { memberTypes: null, subjectPath: [], subjectType: caseType }
+
+	if (node.binding?.nodeType !== "Pattern" || caseType.type !== "Case") {
+		return fallback
+	}
+
+	let subject = payloadPatternSubject(node.binding, caseType)
+	let required = resolvePatternMatcherType(
+		node.binding,
+		typeAtPath(caseType, subject.path),
+		scope,
+		literals,
+		subject.path,
+	)
+
+	if (required.type !== "Record") {
+		return {
+			...fallback,
+			subjectPath: subject.path,
+			subjectType: subject.type,
+		}
+	}
+
+	// The shorthand reading requires its one member to be the Pattern's Record;
+	// the Record reading requires each named member. A requirement the declared
+	// Type already guarantees is dropped, so naming declared members stays
+	// unconditional.
+	let requirements: Record<string, common.Type> = {}
+	// A member the Case does not declare is always required, since nothing
+	// guarantees a payload carries it.
+	let require = (path: string, requiredType: common.Type) => {
+		let declared = path.split(".").reduce(memberTypeOf, caseType)
+
+		if (
+			declared.type === "Unknown" ||
+			!matchesType(requiredType, declared)
+		) {
+			requirements[path] = requiredType
+		}
+	}
+
+	if (subject.path.length > 0) {
+		require(subject.path.join("."), required)
+	} else {
+		for (let [name, memberType] of Object.entries(required.members)) {
+			require(name, memberType)
+		}
+	}
+
+	return {
+		memberTypes: Object.keys(requirements).length > 0 ? requirements : null,
+		subjectPath: subject.path,
+		// What the arm proved about the payload. The bindings read the narrowed
+		// Types, and an `as` binder keeps the members the Pattern did not name.
+		subjectType: provenPatternType(subject.type, required),
+	}
+}
+
+// Which reading a payload Pattern is: the payload Record where the Case carries
+// every member the Pattern names, else the one-member shorthand. A misspelt
+// payload member keeps the Record. See "Matcher Patterns" in DEVELOPMENT.md.
+function payloadPatternSubject(
+	pattern: parser.PatternNode,
+	matcher: common.CaseType,
+): { path: Array<string>; type: common.Type } {
+	let [memberName, ...others] = Object.keys(matcher.members)
+	let fitsPayloadRecord = Object.keys(pattern.members).every((name) =>
+		Object.hasOwn(matcher.members, name),
+	)
+	let value = memberName === undefined ? null : matcher.members[memberName]!
+
+	if (
+		fitsPayloadRecord ||
+		value === null ||
+		others.length > 0 ||
+		misspellsPayloadMember(pattern, matcher, value)
+	) {
+		return { path: [], type: matcher }
+	}
+
+	return { path: [memberName!], type: value }
+}
+
+// The Type of each name `patternBindings` brings in. `subjectType` is the Type
+// at the end of `prefix`, the unwritten shorthand step, which stands at the
+// Matcher's Position.
+function bindingsOf(
+	pattern: parser.PatternNode,
+	subjectType: common.Type,
+	prefix: Array<PatternStep>,
+): Array<MatcherBinding> {
+	return patternBindings(pattern, prefix).map((binding) => ({
+		name: binding.name,
+		member: binding.member,
+		path: binding.path,
+		stepPositions: binding.steps.map((step) => step.name.position),
+		type: typeAtPath(subjectType, binding.path.slice(prefix.length)),
+	}))
+}
+
+// The Scope a Guard is enriched in when its Handler binds anything. Each name
+// is declared, but resolves through `selfMemberAliases` to its path off `@`,
+// since the body's Constants do not exist where a Guard runs.
+export function scopeLendingBindings(
+	bindings: Array<MatcherBinding>,
+	matcher: common.Type,
+	bodyScope: enricher.Scope,
+): enricher.Scope {
+	let guardScope = childScope(bodyScope, {
+		selfMemberAliases: Object.fromEntries(
+			bindings.map((binding) => [
+				binding.name.content,
+				{
+					path: binding.path,
+					stepPositions: binding.stepPositions,
+					selfType: matcher,
+				},
+			]),
+		),
+	})
+
+	for (let binding of bindings) {
+		declareVariableInScope(
+			binding.name,
+			binding.type,
+			guardScope,
+			"constant",
+		)
+	}
+
+	return guardScope
+}
+
+// Desugared into the Constants an author could write, such as
+// `constant item = @.item` at the head of the arm. The Scope holds the Guard's
+// narrowings, while the Statement keeps the Matcher's Type, since refinements
+// never reach the emitted Program.
+export function declareMatcherBindings(
+	bindings: Array<MatcherBinding>,
+	matcher: common.Type,
+	bodyScope: enricher.Scope,
+	narrowings: Map<string, common.RefinementType>,
+): Array<common.typed.ImplementationNode> {
+	return bindings.map((binding) => {
+		declareVariableInScope(
+			binding.name,
+			narrowings.get(binding.name.content) ?? binding.type,
+			bodyScope,
+			"constant",
+		)
+
+		return {
+			nodeType: "ConstantDeclarationStatement",
+			name: {
+				nodeType: "Identifier",
+				content: binding.name.content,
+				position: binding.name.position,
+				type: binding.type,
+			},
+			value: selfPathLookup(
+				binding.path,
+				binding.type,
+				matcher,
+				binding.name.position,
+				binding.stepPositions,
+			),
+			position: binding.name.position,
+			headPosition: binding.name.position,
+			declaredType: null,
+			type: binding.type,
+			documentation: null,
+			synthesized: "binding",
+		} satisfies common.typed.ConstantDeclarationStatementNode
+	})
+}
+
+// A `Self` Node at the bottom, not an Identifier spelled `@`: inside a lifted
+// Handler the subject is the `_self` Parameter.
+export function selfPathLookup(
+	path: Array<string>,
+	type: common.Type,
+	selfType: common.Type,
+	position: common.Position,
+	// Where each step was written, where the caller knows. A Guard's lent alias
+	// stands for a Lookup nobody wrote, so it has none.
+	stepPositions?: Array<common.Position>,
+): common.typed.ExpressionNode {
+	let base: common.typed.ExpressionNode = {
+		nodeType: "Self",
+		position,
+		type: selfType,
+	}
+
+	let baseType = selfType
+
+	for (let [index, step] of path.entries()) {
+		let isLast = index === path.length - 1
+		let stepType = isLast ? type : memberTypeOf(baseType, step)
+
+		base = {
+			nodeType: "Lookup",
+			base,
+			member: {
+				nodeType: "Identifier",
+				content: step,
+				position: stepPositions?.[index] ?? position,
+				type: stepType,
+			},
+			position,
+			type: stepType,
+		}
+
+		baseType = stepType
+	}
+
+	return base
+}
+
+// A bare Case Matcher, `case #Add`, resolves against the matched value's own
+// Union, so the Case need not be in scope. Two Choices sharing the name ask for
+// the prefixed form.
+export function resolveCaseMatcherType(
+	node: parser.CaseMatcherNode,
+	valueType: common.Type,
+	scope: enricher.Scope,
+	heldSubject: { reported: boolean },
+): common.Type {
+	if (node.choice !== null) {
+		let declaredCase = resolveCaseReference(
+			node.choice,
+			node.caseName,
+			scope,
+		)
+
+		if (declaredCase.type === "Error") {
+			return declaredCase
+		}
+
+		// The prefix names the Choice, never its Type Arguments. `@` binds to
+		// the matching member of the subject's Union, as the bare form does, so
+		// `case Walk#Done` types `@.value` like `case #Done`.
+		let instantiated = instantiatedCaseOf(declaredCase, valueType)
+
+		if (instantiated !== null) {
+			return instantiated
+		}
+
+		// The prefix names a Case the value can not be. Only the name is
+		// underlined, so the Quick Fix replaces just the name, and the near
+		// miss comes from this Choice's Cases in the Union. A value holding an
+		// Error elsewhere may carry no report, so only the Error itself is
+		// silent.
+		if (valueType.type !== "Error") {
+			reportError(
+				`The matched value has no Case '${node.choice.content}#${node.caseName.content}'`,
+				node.caseName.position,
+				{
+					code: "unknown-case",
+					labels: [
+						primary(
+							node.caseName.position,
+							"no such Case in this Union",
+						),
+					],
+					notes: [`The matched value is ${describeType(valueType)}.`],
+					...caseSuggestion(
+						node.caseName.content,
+						unionArmsOf(valueType).flatMap((member) =>
+							member.type === "Case" &&
+							member.choice === declaredCase.choice
+								? [member.name]
+								: [],
+						),
+					),
+				},
+			)
+		}
+
+		return { type: "Error" }
+	}
+
+	if (valueType.type === "Error") {
+		return { type: "Error" }
+	}
+
+	let members = unionArmsOf(valueType)
+
+	let candidates = members.filter(
+		(member): member is common.CaseType =>
+			member.type === "Case" && member.name === node.caseName.content,
+	)
+
+	// Several candidates of one Choice are instantiations of one Case, which no
+	// Matcher tells apart at runtime, so they are joined. Only different
+	// Choices are ambiguous.
+	if (
+		candidates.length > 0 &&
+		new Set(candidates.map((candidate) => candidate.choice)).size === 1
+	) {
+		return joinCaseInstantiations(candidates) ?? { type: "Error" }
+	}
+
+	if (candidates.length === 0) {
+		// De-duplicated by name, since `A | B` may both declare one Case.
+		let memberCaseNames = [
+			...new Set(
+				members.flatMap((member) =>
+					member.type === "Case" ? [member.name] : [],
+				),
+			),
+		]
+
+		// A subject that holds the Choice, as a Future answering one does, is
+		// one mistake about the whole Match. The first Case Matcher naming such
+		// a Case reports it.
+		let held = heldSubject.reported
+			? null
+			: heldCaseSubject(valueType, node.caseName.content, scope)
+
+		if (held === null && holdsCaseNamed(valueType, node.caseName.content)) {
+			return { type: "Error" }
+		}
+
+		heldSubject.reported ||= (held?.notes.length ?? 0) > 0
+
+		let suggestion = caseSuggestion(node.caseName.content, memberCaseNames)
+
+		// Only the name is underlined, so a Quick Fix replaces just the name.
+		reportError(
+			`The matched value has no Case '#${node.caseName.content}'`,
+			node.caseName.position,
+			{
+				code: "unknown-case",
+				labels: [
+					primary(
+						node.caseName.position,
+						"no such Case in this Union",
+					),
+				],
+				notes: [
+					...(held?.notes ?? []),
+					...(memberCaseNames.length === 0
+						? []
+						: [
+								`The matched value declares ${memberCaseNames
+									.map((name) => `'#${name}'`)
+									.join(", ")}.`,
+							]),
+				],
+				...suggestion,
+				helps: [...(held?.helps ?? []), ...suggestion.helps],
+			},
+		)
+	} else {
+		reportAmbiguousCase(
+			node.caseName,
+			candidates,
+			"in the matched Union",
+			scope,
+		)
+	}
+
+	return { type: "Error" }
+}
+
+// The near miss for an unknown Case, computed once for every reporting site, so
+// the Help and the Quick Fix title agree.
+
+export function caseSuggestion(
+	name: string,
+	candidateNames: Array<string>,
+): { helps: Array<string>; data?: common.DiagnosticData } {
+	let suggestion = closestMatch(name, candidateNames)
+
+	return {
+		helps: suggestion === null ? [] : [`Did you mean '#${suggestion}'?`],
+		// The bare name, since the Quick Fix replaces only the underlined name.
+		...suggestionData(suggestion),
+	}
+}
+
+export function reportUnknownCase(
+	caseName: parser.IdentifierNode,
+	choiceDescription: string,
+	declaredCaseNames: Array<string>,
+): void {
+	reportError(
+		`${choiceDescription} has no Case '#${caseName.content}'`,
+		caseName.position,
+		{
+			code: "unknown-case",
+			labels: [primary(caseName.position, "no such Case")],
+			notes:
+				declaredCaseNames.length === 0
+					? []
+					: [
+							`${choiceDescription} declares ${declaredCaseNames
+								.map((name) => `'#${name}'`)
+								.join(", ")}.`,
+						],
+			...caseSuggestion(caseName.content, declaredCaseNames),
+		},
+	)
+}

@@ -4,7 +4,8 @@ import { primary, reportError, secondary } from "../diagnostics/index"
 import { providedMethodProtocol } from "../helpers/conformance"
 import { describeType, withArticle } from "../helpers/describe"
 import { argumentName, describeArguments } from "./argumentDispatch"
-import { type ArgumentTyper, joinedWithAnd } from "./enrichers"
+import { joinedWithAnd } from "./invocationRefusals"
+import { type ArgumentTyper } from "./invocations"
 import { compilesWithSpecifier } from "./protocolPicks"
 import {
 	describeProtocol,

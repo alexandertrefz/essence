@@ -17,7 +17,7 @@ import {
 	type ArgumentTyper,
 	probeOverload,
 	type SelectedOverload,
-} from "./enrichers"
+} from "./invocations"
 import { commitRecording, speculatively } from "./probes"
 
 // The order candidates are probed in: entries asking for a refinement first,

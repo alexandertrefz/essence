@@ -1,0 +1,597 @@
+import type { common, enricher, parser } from "@essence-lang/interfaces"
+
+import { primary, reportError } from "../diagnostics/index"
+import { booleanQuestionFor, describeType } from "../helpers/describe"
+import { reducedRationalSpelling } from "../helpers/predicateEval"
+import {
+	canonicalPredicateConjuncts,
+	typeContainsError,
+} from "../helpers/types"
+import {
+	declareVariableInScope,
+	enrichExpression,
+	weaveMethodBounds,
+} from "./enrichers"
+import { isConjunction } from "./flowNarrowing"
+import { resolvedConjunct } from "./predicateAliases"
+import {
+	impliedTargetBounds,
+	resolveAliasedType,
+	resolveDeclaredType,
+	resolveGenericDeclarations,
+	resolveMethodType,
+	resolveType,
+	resolveWrittenProtocol,
+	scopeWithGenerics,
+	silentCheckedConformances,
+} from "./resolvers"
+import { childScope } from "./scope"
+import { typeBodiedProperties } from "./staticProperties"
+import { boundNamespaceGenerics } from "./typeParameters"
+
+// What a Type Alias means, `where` clause included. The predicate is enriched
+// on every call and never kept, since an early hoisting round may read it
+// before the Namespace answering it exists.
+
+export function resolveTypeAliasStatementType(
+	node: parser.TypeAliasStatementNode,
+	scope: enricher.Scope,
+): common.Type {
+	let type = resolveTypeAliasStatementSkeleton(node, scope)
+	let refinement = pendingRefinementIn(type)
+
+	if (refinement === null || node.predicate === null) {
+		return type
+	}
+
+	let conjuncts = resolveRefinementConjuncts(
+		node.predicate,
+		refinement.base,
+		refinementPredicateScope(node, scope),
+	)
+
+	// A refused clause leaves the Alias meaning what it would without one. A
+	// generic Alias keeps its wrapper, so `NonEmptyList<String>` still takes
+	// Arguments.
+	if (conjuncts === null) {
+		return type.type === "GenericAlias"
+			? { ...type, aliasedType: refinement.base }
+			: refinement.base
+	}
+
+	refinement.conjuncts = conjuncts
+
+	return type
+}
+
+// The Refinement a skeleton hoisted with its predicate unread, or null. A
+// generic refined Alias wraps it, so this looks inside the wrapper.
+
+export function pendingRefinementIn(
+	type: common.Type,
+): common.RefinementType | null {
+	let refinement =
+		type.type === "GenericAlias" && type.aliasedType.type === "Refinement"
+			? type.aliasedType
+			: type
+
+	return refinement.type === "Refinement" && refinement.conjuncts === null
+		? refinement
+		: null
+}
+
+// The Scope a refined Alias' predicate resolves in, with a generic one's Type
+// Parameters as opaque uses. See "Reading a refined Alias" in DEVELOPMENT.md.
+
+export function refinementPredicateScope(
+	node: parser.TypeAliasStatementNode,
+	scope: enricher.Scope,
+): enricher.Scope {
+	return node.generics.length === 0
+		? scope
+		: scopeWithGenerics(node.generics, scope)
+}
+
+// The Alias' Type without its predicate, the half hoisting can always resolve.
+// See "Reading a refined Alias" in DEVELOPMENT.md.
+
+export function resolveTypeAliasStatementSkeleton(
+	node: parser.TypeAliasStatementNode,
+	scope: enricher.Scope,
+): common.Type {
+	let aliasedType = resolveAliasedType(node, scope)
+
+	if (node.predicate === null) {
+		return aliasedType
+	}
+
+	let base =
+		aliasedType.type === "GenericAlias"
+			? aliasedType.aliasedType
+			: aliasedType
+
+	if (!refinementSkeletonAdmissible(node, base)) {
+		return aliasedType
+	}
+
+	let refinement: common.RefinementType = {
+		type: "Refinement",
+		name: node.name.content,
+		base,
+		conjuncts: null,
+	}
+
+	return aliasedType.type === "GenericAlias"
+		? { ...aliasedType, aliasedType: refinement }
+		: refinement
+}
+
+// The Scope a predicate is read in: `@` bound to the base as a Constant, in a
+// child Scope.
+export function scopeWithRefinedSelf(
+	base: common.Type,
+	scope: enricher.Scope,
+): enricher.Scope {
+	return declareVariableInScope(
+		"@",
+		base,
+		childScope(scope, { isRefinementPredicate: true }),
+		"constant",
+	)
+}
+
+// The refusals that need no predicate. Each reports before it answers false.
+function refinementSkeletonAdmissible(
+	node: parser.TypeAliasStatementNode,
+	aliasedType: common.Type,
+): boolean {
+	// A poisoned base was already reported, so it is refused silently.
+	if (typeContainsError(aliasedType)) {
+		return false
+	}
+
+	if (!isRefinableBase(aliasedType)) {
+		let described = describeRefinementBase(aliasedType)
+
+		reportError(
+			`A 'where' clause can not refine ${described}`,
+			node.type.position,
+			{
+				code: "invalid-refinement-predicate",
+				labels: [primary(node.type.position, `this is ${described}`)],
+				notes: [
+					"A checked refinement is written on an Integer, a Rational, a String, an applied List or an applied Dictionary — 'List<String>', never a bare 'List'.",
+				],
+				// Dropping the clause answers a different Declaration, so the
+				// Help says what it costs. The other Help names the bases that
+				// can carry the clause.
+				helps: [
+					`Drop the 'where' clause from '${node.name.content}', which leaves the Alias naming ${described} and nothing more.`,
+					"Or write the refinement on a base one can be checked against — an Integer, a Rational, a String, an applied List or an applied Dictionary.",
+				],
+			},
+		)
+
+		return false
+	}
+
+	return true
+}
+
+// The predicate read at last, once the answering Namespace is in Scope. Null
+// when the clause is refused, and every refusal is reported.
+
+export function resolveRefinementConjuncts(
+	predicateNode: parser.ExpressionNode,
+	base: common.Type,
+	scope: enricher.Scope,
+): Array<common.PredicateConjunct> | null {
+	let predicate = enrichExpression(
+		predicateNode,
+		scopeWithRefinedSelf(base, scope),
+	)
+
+	// As `validateCondition` asks of an `if`. An Error was already reported.
+	if (predicate.type.type !== "Boolean") {
+		if (predicate.type.type !== "Error") {
+			reportError(
+				"This predicate is not a Boolean",
+				predicateNode.position,
+				{
+					code: "predicate-not-boolean",
+					labels: [
+						primary(
+							predicateNode.position,
+							`this is ${describeType(predicate.type)}`,
+						),
+					],
+					notes: [
+						"A 'where' clause is a question about the value being refined, so it has to answer 'true' or 'false'.",
+					],
+					// A predicate is one call on `@`, so the Help names a
+					// Boolean Method the base has.
+					helps: [
+						`Call a Method on '@' that answers a Boolean — '@::${booleanQuestionFor(base)}', for instance.`,
+					],
+				},
+			)
+		}
+
+		return null
+	}
+
+	let conjuncts = extractPredicateConjuncts(predicate, scope)
+
+	if (conjuncts === null) {
+		return null
+	}
+
+	return canonicalPredicateConjuncts(conjuncts)
+}
+
+// The bases a `where` clause may refine. See "Reading a refined Alias" in
+// DEVELOPMENT.md.
+function isRefinableBase(type: common.Type): boolean {
+	return (
+		type.type === "Integer" ||
+		type.type === "Rational" ||
+		type.type === "String" ||
+		type.type === "List" ||
+		type.type === "Dictionary"
+	)
+}
+
+// An anonymous Union takes the Alias' own name, so the borrowed name is dropped
+// and the members are spelled out.
+function describeRefinementBase(type: common.Type): string {
+	return type.type === "Union" && type.name !== undefined
+		? describeType({ ...type, name: undefined })
+		: describeType(type)
+}
+
+// The conjunct set a typed predicate spells, or null after a report. See
+// "Reading a refined Alias" in DEVELOPMENT.md.
+function extractPredicateConjuncts(
+	predicate: common.typed.ExpressionNode,
+	scope: enricher.Scope,
+): Array<common.PredicateConjunct> | null {
+	if (predicate.nodeType !== "MethodInvocation") {
+		reportInvalidPredicateLeaf(
+			predicate.position,
+			"this is not a Method call on '@'",
+			"Write a Method call on '@' — '@::isNot(0)' — optionally joined with '::and(…)'.",
+		)
+
+		return null
+	}
+
+	if (isConjunction(predicate)) {
+		let left = extractPredicateConjuncts(predicate.base, scope)
+		let right = extractPredicateConjuncts(
+			predicate.arguments[0].value,
+			scope,
+		)
+
+		return left === null || right === null ? null : [...left, ...right]
+	}
+
+	if (predicate.base.nodeType !== "Self") {
+		reportInvalidPredicateLeaf(
+			predicate.base.position,
+			"this is not '@'",
+			"Call the Method on '@' directly.",
+		)
+
+		return null
+	}
+
+	let args: Array<string | boolean> = []
+
+	for (let argument of predicate.arguments) {
+		let literal = literalPredicateArgument(argument.value)
+
+		if (literal === null) {
+			reportInvalidPredicateLeaf(
+				argument.value.position,
+				"this is not a literal value",
+				"Pass a written Integer, Rational, String or Boolean.",
+			)
+
+			return null
+		}
+
+		args.push(literal)
+	}
+
+	return [resolvedConjunct(predicate, args, scope)]
+}
+
+function reportInvalidPredicateLeaf(
+	position: common.Position,
+	label: string,
+	help: string,
+): void {
+	reportError(
+		"This is not a predicate a refinement can be checked by",
+		position,
+		{
+			code: "invalid-refinement-predicate",
+			labels: [primary(position, label)],
+			notes: [
+				"A predicate is one Method call on '@' with literal Arguments, or several of them joined with '::and(…)'.",
+			],
+			helps: [help],
+		},
+	)
+}
+
+// A literal Argument as the stable scalar a conjunct key is built from. An
+// Integer keeps its digits, and a Rational its lowest terms, so `0/1` and `0/2`
+// are one key. A String keeps its JSON quotes, so `@::check(1)` and
+// `@::check("1")` differ.
+
+export function literalPredicateArgument(
+	value: common.typed.ExpressionNode,
+): string | boolean | null {
+	switch (value.nodeType) {
+		case "IntegerValue":
+			return value.value
+		case "StringValue":
+			return JSON.stringify(value.value)
+		case "BooleanValue":
+			return value.value
+		case "RationalValue":
+			return reducedRationalSpelling(value.numerator, value.denominator)
+		default:
+			return null
+	}
+}
+
+// A Namespace's own name bound to the Namespace, so `Reader.readsBase` reads
+// the same inside `namespace Reader` as outside. It is a member only, so a
+// same-named Type Alias is not shadowed.
+export function scopeWithNamespaceSelf(
+	node: parser.NamespaceDefinitionStatementNode,
+	type: common.NamespaceType,
+	scope: enricher.Scope,
+): enricher.Scope {
+	return childScope(scope, {
+		members: { [node.name.content]: type },
+		declarations: { [node.name.content]: node.name.position },
+		constants: new Set([node.name.content]),
+		// Read only by `unknown-name`; see `Scope.namespace`.
+		namespace: { name: node.name.content, type },
+	})
+}
+
+export function resolveNamespaceDefinitionStatementType(
+	node: parser.NamespaceDefinitionStatementNode,
+	scope: enricher.Scope,
+	// Set only by hoisting, to the Protocols not hoisted yet. It turns on the
+	// silent bound weave, so earlier use sites see the bounds. A clause naming
+	// a pending Protocol throws, for a later round.
+	options: { deferOnPendingConformance?: ReadonlySet<string> } = {},
+): common.NamespaceType {
+	// Namespace Type Parameters are visible in the target Type and every
+	// signature, with any bound the target Type implies; see
+	// `impliedTargetBounds`.
+	let impliedBounds = impliedTargetBounds(node, scope)
+	let genericScope = scopeWithGenerics(node.generics, scope, impliedBounds)
+
+	let clauses = resolveConformanceClauses(node, scope)
+
+	// The maps the Type carries are filled in place, so the Namespace seen
+	// inside its own body has every member resolved so far.
+	let properties: Record<string, common.Type> = {}
+	let methods: Record<string, common.MethodType> = {}
+
+	let resultType: common.NamespaceType = {
+		type: "Namespace",
+		targetType:
+			node.targetType === null
+				? null
+				: resolveType(node.targetType, genericScope),
+		name: node.name.content,
+		generics: boundNamespaceGenerics(
+			resolveGenericDeclarations(node.generics, scope),
+			impliedBounds,
+		),
+		properties,
+		methods,
+		conformsTo: clauses.conformsTo,
+		conformanceConditions: clauses.conformanceConditions,
+	}
+
+	if (clauses.unsettled && options.deferOnPendingConformance !== undefined) {
+		unsettledNamespaces.add(resultType)
+	}
+
+	// Native Properties first: the runtime answers them, so any Property may
+	// read one.
+	for (let [memberKey, memberValue] of Object.entries(node.properties)) {
+		if (memberValue.value !== null) {
+			// A bodied Property is seeded as Error until its value is enriched.
+			// The validator, which knows the initialiser order, refuses a read
+			// that comes too early.
+			properties[memberKey] = { type: "Error" }
+
+			continue
+		}
+
+		// A native static Property's annotation is its Type, as in
+		// `static Pi: Transcendental`. One with neither a value nor an
+		// annotation is reported, rather than shipping a Property of no Type.
+		if (memberValue.type === null) {
+			reportError(
+				`Native Property '${memberKey}' declares no Type`,
+				memberValue.name.position,
+				{
+					code: "native-property-without-type",
+					labels: [
+						primary(
+							memberValue.name.position,
+							"no Type and no value",
+						),
+					],
+					helps: [`Annotate it: 'static ${memberKey}: Type'.`],
+				},
+			)
+		}
+
+		properties[memberKey] = resolveDeclaredType(memberValue.type, scope)
+	}
+
+	// Methods resolve before the Property values, since a Method is installed
+	// ahead of every static initialiser and a value may call one.
+	for (let [methodName, methodValue] of Object.entries(node.methods)) {
+		methods[methodName] = resolveMethodType(
+			methodValue,
+			scopeWithNamespaceSelf(node, resultType, genericScope),
+			resultType.targetType,
+			resultType.generics,
+		)
+	}
+
+	// A Property's Type is its value's.
+	typeBodiedProperties(
+		node,
+		properties,
+		scopeWithNamespaceSelf(node, resultType, scope),
+		scope,
+		options.deferOnPendingConformance !== undefined,
+	)
+
+	if (options.deferOnPendingConformance !== undefined) {
+		weaveMethodBounds(
+			node,
+			resultType,
+			silentCheckedConformances(
+				node,
+				resultType,
+				scope,
+				options.deferOnPendingConformance,
+			),
+			scope,
+			"silent",
+		)
+	}
+
+	return resultType
+}
+
+// The Namespace Types hoisted while a clause or a `where` condition named
+// nothing yet. `settleConformanceClauses` reads them again.
+let unsettledNamespaces = new WeakSet<common.NamespaceType>()
+// A Namespace's `is` clauses as identities, each expanded through every
+// Protocol it extends. A name that resolves to nothing is left out and makes
+// the answer `unsettled`; `checkProtocolConformance` is what reports it.
+function resolveConformanceClauses(
+	node: parser.NamespaceDefinitionStatementNode,
+	scope: enricher.Scope,
+): {
+	conformsTo: Array<string>
+	conformanceConditions: Record<
+		string,
+		Array<{ generic: string; protocol: string }>
+	>
+	unsettled: boolean
+} {
+	let conformanceConditions: Record<
+		string,
+		Array<{ generic: string; protocol: string }>
+	> = {}
+	// Every Protocol a clause names and each one it extends, kept flat. A
+	// clause's conditions apply to each Protocol it grants.
+	let conformsTo: Array<string> = []
+	// The Protocols some clause grants outright, which a later conditional
+	// clause can not put conditions back on.
+	let unconditional = new Set<string>()
+	let unsettled = false
+
+	for (let clause of node.conformsTo) {
+		let conditions =
+			clause.conditions.length === 0
+				? null
+				: clause.conditions.flatMap((condition) => {
+						let protocol = resolveWrittenProtocol(
+							condition.protocol,
+							scope,
+						)
+
+						if (protocol === null) {
+							unsettled = true
+
+							return []
+						}
+
+						return [
+							{
+								generic: condition.generic.content,
+								protocol: protocol.identity,
+							},
+						]
+					})
+
+		let protocol = resolveWrittenProtocol(clause.protocol, scope)
+
+		if (protocol === null) {
+			unsettled = true
+
+			continue
+		}
+
+		for (let identity of [
+			protocol.identity,
+			...(protocol.conformsTo ?? []),
+		]) {
+			if (!conformsTo.includes(identity)) {
+				conformsTo.push(identity)
+			}
+
+			// The weakest grant wins: in
+			// `is Ordered where Item is Ordered, is Ranked`, both extending
+			// `Named`, the second grants `Named` outright.
+			if (conditions === null) {
+				unconditional.add(identity)
+				delete conformanceConditions[identity]
+			} else if (
+				!unconditional.has(identity) &&
+				conformanceConditions[identity] === undefined
+			) {
+				conformanceConditions[identity] = conditions
+			}
+		}
+	}
+
+	return { conformsTo, conformanceConditions, unsettled }
+}
+
+// Reads a hoisted Namespace's clauses again once every import is bound, writing
+// into the list and record every copy of the Type shares. False where nothing
+// is unsettled.
+
+export function settleConformanceClauses(
+	type: common.NamespaceType,
+	node: parser.NamespaceDefinitionStatementNode,
+	scope: enricher.Scope,
+): boolean {
+	if (!unsettledNamespaces.has(type)) {
+		return false
+	}
+
+	unsettledNamespaces.delete(type)
+
+	let settled = resolveConformanceClauses(node, scope)
+	let conformsTo = type.conformsTo ?? []
+	let conditions = type.conformanceConditions ?? {}
+
+	conformsTo.splice(0, conformsTo.length, ...settled.conformsTo)
+
+	for (let identity of Object.keys(conditions)) {
+		delete conditions[identity]
+	}
+
+	Object.assign(conditions, settled.conformanceConditions)
+
+	return true
+}

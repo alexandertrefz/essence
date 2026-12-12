@@ -17,12 +17,11 @@ import { reportAmbiguousNamespace } from "./ambiguousNamespaces"
 import { discardingLiteralReports, needsContext } from "./contextualParameters"
 import { branchNamespaces } from "./dispatchReceivers"
 import {
-	type ArgumentTyper,
 	candidateNamespaceName,
 	joinedWithAnd,
 	reportUndecidedReceiverType,
-	typerSplittingArguments,
-} from "./enrichers"
+} from "./invocationRefusals"
+import { type ArgumentTyper, typerSplittingArguments } from "./invocations"
 import { silently } from "./probes"
 import { partitionInstanceMethodNamespaces } from "./resolvers"
 import {

@@ -7,12 +7,8 @@ import type {
 	HoistableTypeNode,
 	PendingDeclaration,
 } from "./enrich"
-import {
-	derivePredicateAliases,
-	type HoistedTypes,
-	resolveNamespaceDefinitionStatementType,
-	resolveTypeAliasStatementType,
-} from "./enrichers"
+import type { HoistedTypes } from "./enrichers"
+import { derivePredicateAliases } from "./predicateAliases"
 import {
 	invalidateNamespacesInScope,
 	referencedTypeNames,
@@ -22,6 +18,10 @@ import {
 	resolveProtocolDeclarationStatementType,
 } from "./resolvers"
 import { countTypeDeclaration, registerProtocol } from "./scope"
+import {
+	resolveNamespaceDefinitionStatementType,
+	resolveTypeAliasStatementType,
+} from "./typeDeclarations"
 
 // The Type names a Type declaration mentions. The body is read without the
 // declaration's own Type Parameters. A default is read with them, since it

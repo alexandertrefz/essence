@@ -3,8 +3,8 @@ import { describe, expect, it } from "bun:test"
 import type { common, parser } from "@essence-lang/interfaces"
 
 import { builtinNamespaces, builtinProtocols } from "../enricher/builtins"
-import { nestingLevelProbes } from "../enricher/enrichers"
 import { enrich } from "../enricher/index"
+import { nestingLevelProbes } from "../enricher/invocations"
 import {
 	derivedEquatableNamespace,
 	derivedPrintableNamespace,

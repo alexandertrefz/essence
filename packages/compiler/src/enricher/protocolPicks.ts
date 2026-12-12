@@ -9,7 +9,7 @@ import {
 } from "../diagnostics/index"
 import { providedMethodProtocol } from "../helpers/conformance"
 import { flattenUnionMembers } from "../helpers/types"
-import { type ArgumentTyper, resolveMethodInvocation } from "./enrichers"
+import { type ArgumentTyper, resolveMethodInvocation } from "./invocations"
 import { discardingRecordings } from "./probes"
 import { conformanceProvidersIn } from "./providedBodies"
 import { underRefusedCall } from "./refusedCalls"

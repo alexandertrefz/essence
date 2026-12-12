@@ -195,7 +195,8 @@ Diagnostics and helpers:
 Enricher, including `helpers/types.ts`:
 
 - Stacks and flags that the work setting them restores in `finally`. In `enricher/enrichers.ts`:
-  `captureBoundaries`, `inferReturnTypeFromBodyDepth` and `probingDeadFallback`. In `enricher/probes.ts`:
+  `captureBoundaries`. In `enricher/returnInference.ts`: `inferReturnTypeFromBodyDepth`. In
+  `enricher/invocations.ts`: `probingDeadFallback`. In `enricher/probes.ts`:
   `runningProbes`, opened by `speculatively`. In `enricher/proofErasure.ts`: `erasing`, set by `erasingProofs`.
   In `enricher/refusedCalls.ts`: `callRefused`, set by `underRefusedCall`. In `enricher/contextualParameters.ts`: `heldReports`, opened by `probingCandidates` and `enteringCall`. In
   `enricher/resolvers.ts`: `reachedNames`, opened by `collectReachedNames`. In `enricher/annotations.ts`:
@@ -203,9 +204,10 @@ Enricher, including `helpers/types.ts`:
 - `openHoists` and `pendingRefinementCopies` in `helpers/types.ts`: a hoist opens and closes them, and the
   outermost close clears the map. `activeCasePairs` is empty between top-level `matchTypes` calls.
 - Memos keyed by object identity, in `WeakMap`s and `WeakSet`s, which nothing resets. In `enrichers.ts`:
-  `instantiatedRefinementMemos`, `literalReceiverConjunctions`, `refinedReceiverAnswers`,
-  `expectedChoicesForCase`, `capturesReportedUndecided`, `literalsAnsweringNothing` and
-  `unsettledNamespaces`. In `resolvers.ts`: `declaredAncestors`, `restatementsOf`, `conformanceStates`,
+  `capturesReportedUndecided`. In `enricher/flowNarrowing.ts`: `instantiatedRefinementMemos`,
+  `literalReceiverConjunctions` and `refinedReceiverAnswers`. In `enricher/caseValues.ts`:
+  `expectedChoicesForCase`. In `enricher/invocations.ts`: `literalsAnsweringNothing`. In
+  `enricher/typeDeclarations.ts`: `unsettledNamespaces`. In `resolvers.ts`: `declaredAncestors`, `restatementsOf`, `conformanceStates`,
   `scopeVersions`, `namespacesInScopeCache`, `refusedSpecifiers`, `namespaceIndexes` and
   `namespacesTargetingMemos`. In `helpers/types.ts`: `phantomTypeArgumentsMemo`, `renamedNamespaceTargets`,
   `bindingMentionsMemo` and `impliedKeyMemos`. In `enricher/probes.ts`: the committed records of
@@ -257,7 +259,7 @@ kind is missing. A switch with a `default` stays silent, so walk the whole list.
 4. Parser: a constructor in `parser/nodeGenerators.ts` and the grammar in `parser/descent/parse.ts`. A new
    token joins the token sets there: a reserved keyword such as `define` joins `expressionStartTokenTypes`,
    and a contextual one such as `start` joins `identifierTokenTypes`.
-5. Enricher: `enricher/enrichers.ts`, and `reachOf` and `reachOfBody` in `helpers/providedReads.ts`, which
+5. Enricher: `enricher/enrichers.ts` and the modules beside it, and `reachOf` and `reachOfBody` in `helpers/providedReads.ts`, which
    read a parser body for the enricher. `refuseSnapshots` in `enricher/enrich.ts` descends through the
    visitor, as do `typedBodyNamespaceReaches` in `helpers/providedReach.ts` and the other walks of
    `helpers/providedReads.ts`.

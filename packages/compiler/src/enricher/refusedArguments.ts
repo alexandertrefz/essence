@@ -8,7 +8,7 @@ import {
 	typeContainsError,
 } from "../helpers/types"
 import { needsContext } from "./contextualParameters"
-import { type ArgumentTyper } from "./enrichers"
+import type { ArgumentTyper } from "./invocations"
 import { recordDecidedArgument } from "./probes"
 import { underRefusedCall } from "./refusedCalls"
 

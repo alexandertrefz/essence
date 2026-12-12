@@ -24,24 +24,19 @@ import { collectAnnotations } from "./annotations"
 import { builtinMembers, builtinProtocols, builtinTypes } from "./builtins"
 import { CONTRACT_SUITE, contractSuite } from "./contracts"
 import {
-	derivePredicateAliases,
-	deriveProvidedPredicateAliases,
 	enrichExpression,
 	enrichNode,
 	enrichOverloadedFunctionStatement,
 	enrichTestProperties,
 	enrichTestTable,
 	type HoistedTypes,
-	pendingRefinementIn,
-	refinementPredicateScope,
-	resolveNamespaceDefinitionStatementType,
-	resolveRefinementConjuncts,
-	resolveTypeAliasStatementSkeleton,
-	resolveTypeAliasStatementType,
-	settleConformanceClauses,
 	typedProvidedReads,
 } from "./enrichers"
 import { exampleSuite, exampleTestsOf } from "./examples"
+import {
+	derivePredicateAliases,
+	deriveProvidedPredicateAliases,
+} from "./predicateAliases"
 import { hoistRefusedDeclarations, typeNamesMentionedBy } from "./refusedHoists"
 import {
 	collectReachedNames,
@@ -74,6 +69,15 @@ import {
 	type TestModifiers,
 } from "./tests"
 import { enrichInTurns, type LateNames } from "./turns"
+import {
+	pendingRefinementIn,
+	refinementPredicateScope,
+	resolveNamespaceDefinitionStatementType,
+	resolveRefinementConjuncts,
+	resolveTypeAliasStatementSkeleton,
+	resolveTypeAliasStatementType,
+	settleConformanceClauses,
+} from "./typeDeclarations"
 
 // Names to leave out of the top level Scope, per table. A standard library
 // source edited as a document declares names the builtin tables already hold,

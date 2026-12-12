@@ -1,0 +1,2839 @@
+import type { common, enricher, parser } from "@essence-lang/interfaces"
+
+import {
+	collectDiagnostics,
+	containsErrors,
+	primary,
+	report,
+	reportError,
+	reportWarning,
+	secondary,
+} from "../diagnostics/index"
+import {
+	describeType,
+	displayGenericName,
+	withArticle,
+	writtenValueHelps,
+} from "../helpers/describe"
+import {
+	admittedMergeValue,
+	admittedTypeOf,
+	refinementInside,
+} from "../helpers/predicateEval"
+import { pairedByPlace } from "../helpers/readerPairing"
+import {
+	applyGenericBindings,
+	buildUnion,
+	createFreshenedInference,
+	filterMostSpecificByTarget,
+	flattenUnionMembers,
+	type GenericBindings,
+	type GenericInferenceContext,
+	genericNamesMentioned,
+	isReportedValue,
+	type MatchableArgument,
+	matchArguments,
+	matchesType,
+	matchesTypeWithBindings,
+	mentionsUnsolvedTypeParameter,
+	pairArguments,
+	resolveUnknownSlots,
+	typeContainsError,
+	typeContainsUnknown,
+	unfreshenBindings,
+} from "../helpers/types"
+import { isWrittenLiteral } from "../helpers/undeclaredMembers"
+import { reportAmbiguousNamespace } from "./ambiguousNamespaces"
+import {
+	splitArgumentsOf,
+	resolveArgumentDispatch,
+	type ArgumentCombination,
+} from "./argumentDispatch"
+import { wrapSingleMemberShorthand } from "./caseShorthand"
+import {
+	payloadFitsCase,
+	resolveBareCaseReference,
+	resolveCaseReference,
+	resolveCaseValueType,
+} from "./caseValues"
+import {
+	holdLiteralReports,
+	needsContext,
+	readingArgumentLiteral,
+	resolveContextualParameterTypes,
+	returnTypeHelpIn,
+	typerReadingLiteralBodies,
+} from "./contextualParameters"
+import {
+	bindsNoTypeParameter,
+	capturesReportedUndecided,
+	enrichCaseValue,
+	enrichExpression,
+	enrichRecordValue,
+	instantiateCaseFromPayload,
+	makePayloadReadings,
+	memberPathRootType,
+	memberPathSignature,
+	memberPathStepTypes,
+	PayloadReadings,
+} from "./enrichers"
+import {
+	candidateAccepts,
+	candidateNamespaceName,
+	overloadRefusalReport,
+	refusedCandidates,
+	reportNoMatchingOverload,
+	reportUndecidedReceiverType,
+	reportUnknownMethod,
+	unboundedParameterHelps,
+	unimportedNamespaceHelps,
+} from "./invocationRefusals"
+import { namespaceCallHelps } from "./namespaceValues"
+import { selectOverload } from "./overloadSelection"
+import {
+	CandidateProbes,
+	commitRecording,
+	contextualCaseValueTypes,
+	contextualFunctionTypes,
+	contextualMemberPathTypes,
+	discardingRecordings,
+	probeDepth,
+	type ProbeRecording,
+	recordDecidedArgument,
+	type RecordedCaseValueContext,
+	type RecordedContextualFunctionType,
+	silently,
+	speculatively,
+	underRecording,
+} from "./probes"
+import { erasingProofs, proofsErased } from "./proofErasure"
+import {
+	answeringNamespaces,
+	compilesWithoutPick,
+	reportPickedRequirement,
+} from "./protocolPicks"
+import { pinnedForReceiver } from "./receiverPins"
+import {
+	holdsOnlyHoles,
+	typerAroundRefusedFunctions,
+	typerRefusingErrorPlaces,
+} from "./refusedArguments"
+import { insideRefusedCall, underRefusedCall } from "./refusedCalls"
+import {
+	derivedEquatableDescriptorFor,
+	derivedEquatableNamespaceName,
+	getAllNamespacesInScope,
+	isStaticMethod,
+	namespacesDeclaringMethod,
+	namespacesTargeting,
+	partitionInstanceMethodNamespaces,
+	resolveConformances,
+	resolvedDocumentation,
+	resolveFunctionSignatureType,
+	resolveGenericDeclarations,
+	resolveMethodLookupNamespacesForReceiverType,
+	resolveType,
+	routedRecordCall,
+	scopeWithGenerics,
+} from "./resolvers"
+import { inferReturnTypeFromBody, inferringReturnType } from "./returnInference"
+import { bodyCanWait, completionBarrierIn } from "./scope"
+import { reportEmptyLookup, specifierWasRefused } from "./specifiers"
+import { reportStaticMethodOnValue } from "./staticMethods"
+import {
+	isUnwrittenTypeParameter,
+	stopsAtUndecidedStep,
+} from "./typeParameterSteps"
+import {
+	resolveUnionMethodDispatch,
+	dispatchedInvocation,
+} from "./unionDispatch"
+
+// A written List, Dictionary or Record literal's Node with the Type a call
+// decided for its Parameter, or null. A Node built from other Nodes keeps their
+// Types, and a name keeps what its Declaration decided.
+function decidedLiteralNode(
+	node: common.typed.ExpressionNode,
+	decided: common.Type,
+): common.typed.ExpressionNode | null {
+	if (node.nodeType === "ListValue" && decided.type === "List") {
+		return { ...node, type: decided }
+	}
+
+	if (node.nodeType === "DictionaryValue" && decided.type === "Dictionary") {
+		return { ...node, type: decided }
+	}
+
+	if (node.nodeType === "RecordValue" && decided.type === "Record") {
+		return { ...node, type: decided }
+	}
+
+	return null
+}
+
+// Enriches each Argument value at most once per Invocation, reusing the typed
+// Node for every overload probe and the final Node. A Function literal without
+// annotations is re-resolved per probe and built from the winner's recording.
+
+export type ArgumentTyper = {
+	getType: (
+		value: parser.ExpressionNode,
+		expectedType: common.Type,
+		bindings?: GenericBindings | null,
+		declaredType?: common.Type,
+	) => common.Type
+	enrichArgumentNode: (
+		argument: parser.ArgumentNode,
+	) => common.typed.ArgumentNode
+	// The enriched value of one Argument, from the same cache. A candidate may
+	// need to see what was written, such as a Record Literal with path keys.
+	enrichedArgumentValue: (
+		value: parser.ExpressionNode,
+	) => common.typed.ExpressionNode
+	// Whether any Argument typed as Error. An Error matches anything and leaves
+	// a Type Parameter unbound, so this is asked before reporting one as
+	// uninferable.
+	hasErrorArgument: () => boolean
+	// Runs `probe` with that answer held aside. An Argument may be an Error
+	// under one candidate only; `noteErrorArgument` hands the committed one's
+	// back.
+	probeErrorArguments: <Result>(probe: () => Result) => {
+		result: Result
+		sawErrorArgument: boolean
+	}
+	noteErrorArgument: () => void
+	// Writes the Type a finished call decided onto a written container Literal
+	// at that Parameter; see `decideWrittenArguments`.
+	decideArgument: (value: parser.ExpressionNode, decided: common.Type) => void
+	// What the position around the Invocation asks it to be, or null. Read by
+	// `decidedSeedBindings`, for a Type Parameter the Arguments left open, such
+	// as `List<Unknown>` from `startingWith []`, and by `namespaceCallHelps`.
+	expectedType: common.Type | null
+}
+
+export function makeArgumentTyper(
+	scope: enricher.Scope,
+	expectedType: common.Type | null = null,
+): ArgumentTyper {
+	let cache = new Map<parser.ExpressionNode, common.typed.ExpressionNode>()
+	let payloads = new Map<parser.CaseValueNode, Map<number, PayloadReadings>>()
+	let admissions = new Map<
+		parser.ExpressionNode,
+		Map<string, common.Type | null>
+	>()
+	let sawErrorArgument = false
+
+	// A value holding an Error anywhere counts, as `Colr | Integer` does. A
+	// Function literal counts where its body was refused, which types its
+	// return as an Error. Only the return position counts, since an Error
+	// elsewhere was not reported about this Argument.
+	function noteErrors(type: common.Type): common.Type {
+		if (
+			type.type === "Function"
+				? type.returnType.type === "Error"
+				: typeContainsError(type)
+		) {
+			sawErrorArgument = true
+		}
+
+		return type
+	}
+
+	// A Record Literal Argument merges into the Parameter's default, so it may
+	// carry path keys.
+	function enrichOnce(
+		value: parser.ExpressionNode,
+	): common.typed.ExpressionNode {
+		let cached = cache.get(value)
+
+		if (cached === undefined) {
+			cached =
+				value.nodeType === "RecordValue"
+					? enrichRecordValue(value, scope, null, true)
+					: value.nodeType === "CaseValue"
+						? enrichCaseValue(value, scope, null, payloadOf(value))
+						: enrichExpression(value, scope)
+			cache.set(value, cached)
+		}
+
+		return cached
+	}
+
+	// The Type this written value is admitted at, kept per position spelling,
+	// since each candidate asks again. The spelling includes Type Arguments,
+	// because `NonEmptyList<Integer>` and `NonEmptyList<String>` are different
+	// questions. Two refinements spelled alike, from two Modules in one
+	// Overload, would share an answer; the validator asks the committed call
+	// again.
+	function admitted(
+		value: parser.ExpressionNode,
+		expectedType: common.Type,
+	): common.Type | null {
+		if (!refinementInside(expectedType)) {
+			return null
+		}
+
+		let bySpelling = admissions.get(value)
+
+		if (bySpelling === undefined) {
+			bySpelling = new Map()
+			admissions.set(value, bySpelling)
+		}
+
+		let spelling = describeType(expectedType)
+
+		if (!bySpelling.has(spelling)) {
+			bySpelling.set(
+				spelling,
+				admittedTypeOf(expectedType, enrichOnce(value)),
+			)
+		}
+
+		return bySpelling.get(spelling) ?? null
+	}
+
+	// A construction's payload readings, shared by the probes and the
+	// enrichment that run at one depth of probe recordings. A held probe reads
+	// apart, since what it decides is committed only if its candidate wins.
+	function payloadOf(node: parser.CaseValueNode): PayloadReadings {
+		let byDepth = payloads.get(node) ?? new Map<number, PayloadReadings>()
+		let readings =
+			byDepth.get(probeDepth()) ?? makePayloadReadings(node, scope)
+
+		payloads.set(node, byDepth.set(probeDepth(), readings))
+
+		return readings
+	}
+
+	// What one candidate's Parameter Type makes of a Case construction,
+	// recording the position it decided. See "Arguments that read their
+	// position" in DEVELOPMENT.md.
+	function probedCaseValueType(
+		node: parser.CaseValueNode,
+		expectedType: common.Type,
+		bindings: GenericBindings | null,
+	): common.Type {
+		let payload = payloadOf(node)
+		let { result } = collectDiagnostics(() =>
+			resolveCaseValueType(node, scope, expectedType, payload.valueUnder),
+		)
+		let payloadDecides = node.choice === null && node.value !== null
+
+		if (result.type === "Case") {
+			// A Case still carrying `choiceGenerics` is the declared one, which
+			// the position did not decide.
+			if (
+				mentionsUnsolvedTypeParameter(result) ||
+				result.choiceGenerics !== undefined
+			) {
+				return payloadDecides
+					? payloadDecidedCaseType(node, payload)
+					: { type: "Error" }
+			}
+
+			// Read under what this candidate decided, as the real enrichment
+			// will. Arm selection may already have read it.
+			let payloadType = payload.typeUnder(result)
+			let fits =
+				payloadType === null ||
+				payloadFitsCase(result, payloadType, payload.valueUnder(result))
+
+			// A prefixed form is recorded even where its payload does not fit.
+			// A bare form is not, since the enrichment would read the recording
+			// back and let a candidate it does not fit decide it.
+			if (fits || !payloadDecides) {
+				contextualCaseValueTypes.record(node, {
+					expectedType,
+					bindings,
+				})
+			}
+
+			if (fits) {
+				return result
+			}
+		}
+
+		if (payloadDecides) {
+			return payloadDecidedCaseType(node, payload)
+		}
+
+		let { result: declared } = collectDiagnostics(() =>
+			node.choice === null
+				? resolveBareCaseReference(node.caseName, scope)
+				: resolveCaseReference(node.choice, node.caseName, scope),
+		)
+
+		return declared
+	}
+
+	// What one candidate's Parameter Type makes of a member path. See
+	// "Arguments that read their position" in DEVELOPMENT.md.
+	function probedMemberPathType(
+		node: parser.MemberPathNode,
+		expectedType: common.Type,
+		bindings: GenericBindings | null,
+	): common.Type {
+		let rootType = memberPathRootType(expectedType)
+
+		if (rootType === null) {
+			return { type: "Error" }
+		}
+
+		let { result: stepTypes } = collectDiagnostics(() =>
+			memberPathStepTypes(node, rootType, scope),
+		)
+		let returnType = stepTypes[stepTypes.length - 1] ?? { type: "Error" }
+
+		// A path stopped by a Type Parameter the call has not decided keeps
+		// that reading, which the Error answered here would otherwise bind.
+		let kept = stopsAtUndecidedStep(rootType, stepTypes) ? null : bindings
+
+		contextualMemberPathTypes.record(node, { expectedType, bindings: kept })
+
+		if (stepTypes.some((stepType) => stepType.type === "Error")) {
+			return { type: "Error" }
+		}
+
+		return memberPathSignature(rootType, returnType)
+	}
+
+	// What the payload alone makes of a bare construction, read silently and
+	// kept nowhere, so no probe enriches the committed Node early. A Type
+	// Parameter it leaves open answers an Error.
+	function payloadDecidedCaseType(
+		node: parser.CaseValueNode,
+		payload: PayloadReadings,
+	): common.Type {
+		let { result } = collectDiagnostics(() => {
+			let declared = resolveBareCaseReference(node.caseName, scope)
+
+			if (declared.type !== "Case") {
+				return declared
+			}
+
+			let value = payload.valueUnder(declared)
+
+			if (value === null) {
+				return declared
+			}
+
+			return instantiateCaseFromPayload(
+				declared,
+				wrapSingleMemberShorthand(declared, value),
+				scope,
+				node.position,
+			)
+		})
+
+		return mentionsUnsolvedTypeParameter(result)
+			? { type: "Error" }
+			: result
+	}
+
+	let typer: ArgumentTyper = {
+		expectedType,
+		getType(value, expectedType, bindings = null, declaredType) {
+			// A Function literal without annotations is resolved fresh per
+			// probe. `resolveFunctionDefinitionType` records the resolution and
+			// its position for the final Node.
+			if (
+				value.nodeType === "FunctionValue" &&
+				needsContext(value.value)
+			) {
+				return noteErrors(
+					readingArgumentLiteral(value.value, () =>
+						resolveFunctionDefinitionType(
+							value.value,
+							scope,
+							expectedType,
+							bindings,
+							declaredType,
+						),
+					),
+				)
+			}
+
+			// A Case construction reads its position too. See "Arguments that
+			// read their position" in DEVELOPMENT.md.
+			if (value.nodeType === "CaseValue") {
+				return noteErrors(
+					probedCaseValueType(value, expectedType, bindings),
+				)
+			}
+
+			// So does a member path. Asked silently; the enrichment reports
+			// under the committed candidate.
+			if (value.nodeType === "MemberPath") {
+				return noteErrors(
+					probedMemberPathType(value, expectedType, bindings),
+				)
+			}
+
+			let type = noteErrors(enrichOnce(value).type)
+
+			// A written value where a refinement stands is admitted by deciding
+			// the predicate, so `3` answers as a NonZeroInteger. The Node keeps
+			// its own Type, so a losing candidate leaves nothing behind.
+			if (proofsErased()) {
+				return withoutRefinement(type)
+			}
+
+			return admitted(value, expectedType) ?? type
+		},
+		hasErrorArgument() {
+			return sawErrorArgument
+		},
+		probeErrorArguments(probe) {
+			let outerSawErrorArgument = sawErrorArgument
+
+			sawErrorArgument = false
+
+			try {
+				return { result: probe(), sawErrorArgument }
+			} finally {
+				sawErrorArgument = outerSawErrorArgument
+			}
+		},
+		noteErrorArgument() {
+			sawErrorArgument = true
+		},
+		enrichedArgumentValue(value) {
+			return enrichOnce(value)
+		},
+		decideArgument(value, decided) {
+			let enriched = cache.get(value)
+
+			// A Parameter Type mentioning the call's own unsolved Type
+			// Parameters is no decision, and must not be written onto a Node.
+			if (
+				enriched === undefined ||
+				mentionsUnsolvedTypeParameter(decided)
+			) {
+				return
+			}
+
+			let type = resolveUnknownSlots(enriched.type, decided)
+
+			if (type === enriched.type) {
+				return
+			}
+
+			let node = decidedLiteralNode(enriched, type)
+
+			if (node === null) {
+				return
+			}
+
+			// Written through the probe recordings, so a losing candidate
+			// leaves nothing on a Node the winner reads.
+			recordDecidedArgument(() => {
+				cache.set(value, node)
+			})
+		},
+		enrichArgumentNode(argument) {
+			let value = enrichOnce(argument.value)
+
+			return {
+				nodeType: "Argument",
+				name: argument.name ? argument.name.content : null,
+				value,
+				type: value.type,
+			}
+		},
+	}
+
+	return typerRefusingErrorPlaces(typerReadingLiteralBodies(scope, typer))
+}
+
+// A Function literal's Type. A fully annotated one is a plain signature. An
+// omitted annotation is worked out from the expected Type or the body, and
+// recorded per Node for the enrichment pass to read back.
+function resolveFunctionDefinitionType(
+	node: parser.FunctionDefinitionNode,
+	scope: enricher.Scope,
+	expectedType: common.Type | null = null,
+	bindings: GenericBindings | null = null,
+	// The Parameter's Type as declared, whose return shape a `<-` is held to.
+	declaredType: common.Type | null = null,
+): common.FunctionType {
+	if (!needsContext(node)) {
+		return resolveFunctionSignatureType(node, scope)
+	}
+
+	// A reading where no Function was expected decides nothing, and what it
+	// reported may have been dropped with a probe, so it is read again.
+	if (expectedType === null) {
+		let recorded = contextualFunctionTypes.lookup(node)
+
+		if (recorded !== undefined && recorded.expectedType !== null) {
+			return decidedContextualFunctionType(node, scope, recorded)
+		}
+	}
+
+	let functionScope = scopeWithGenerics(node.generics, scope)
+	let expectedFunction =
+		expectedType !== null && expectedType.type === "Function"
+			? expectedType
+			: null
+
+	let parameterTypes = resolveContextualParameterTypes(
+		node,
+		functionScope,
+		expectedFunction,
+	)
+
+	let resolved: common.FunctionType = {
+		type: "Function",
+		generics: resolveGenericDeclarations(node.generics, scope),
+		parameterTypes,
+		returnType: resolveContextualReturnType(
+			node,
+			functionScope,
+			parameterTypes,
+			expectedFunction,
+		),
+		documentation: resolvedDocumentation(
+			node.documentation,
+			node.parameters,
+		),
+	}
+
+	contextualFunctionTypes.record(node, {
+		resolved,
+		expectedType: expectedFunction,
+		bindings,
+		declaredReturn:
+			declaredType?.type === "Function" ? declaredType.returnType : null,
+	})
+
+	return resolved
+}
+
+// One Invocation inferred against one signature. `unboundGenerics` are the Type
+// Parameters nothing bound, substituted as Error in `returnType` and reported
+// once a candidate is selected.
+
+export type InferredInvocation = {
+	returnType: common.Type
+	unboundGenerics: Array<string>
+	// What each Type Parameter was bound to, read for the winner's
+	// conformances.
+	bindings: GenericBindings
+	// The Parameters this call wrote no Argument for, indexed over the full
+	// signature, receiver included, as the simplifier emits Arguments.
+	omittedParameterIndices: Array<number>
+}
+
+// Matches the Arguments left to right against a signature, binding `infer` Type
+// Parameters on first occurrence. Undefined when they do not match. A fresh
+// context per call keeps bindings from leaking between candidates.
+function inferInvocation(
+	signature: common.BaseFunction,
+	matchableArguments: Array<MatchableArgument>,
+	typer: ArgumentTyper,
+): InferredInvocation | undefined {
+	if (signature.generics.length === 0) {
+		let matched = matchArguments(
+			signature.parameterTypes,
+			matchableArguments,
+		)
+
+		if (matched.type !== "Match") {
+			return undefined
+		}
+
+		return {
+			returnType: signature.returnType,
+			unboundGenerics: [],
+			bindings: new Map(),
+			omittedParameterIndices: matched.omittedParameterIndices,
+		}
+	}
+
+	let { parameterTypes, context, freshToOriginal } =
+		createFreshenedInference(signature)
+
+	let matched = matchArguments(parameterTypes, matchableArguments, {
+		inference: context,
+	})
+
+	// Asked even of a failed match, since an undecided seed can be why it
+	// failed. `[[]]::append([1])` must decide the item Type rather than be
+	// measured against it. See `invocationWithDecidedSeeds`.
+	let decided = invocationWithDecidedSeeds(
+		signature,
+		parameterTypes,
+		context,
+		freshToOriginal,
+		matchableArguments,
+		typer,
+	)
+
+	if (decided !== undefined) {
+		return decided
+	}
+
+	if (matched.type !== "Match") {
+		return undefined
+	}
+
+	return substituteInferredReturnType(
+		signature,
+		unfreshenBindings(context.bindings, freshToOriginal),
+		matched.omittedParameterIndices,
+	)
+}
+
+// The Type Parameters this call bound to a Type with an undecided slot, as an
+// empty seed does. See "Seeds an Invocation decides" in DEVELOPMENT.md.
+function undecidedBindingNames(
+	context: GenericInferenceContext,
+): Set<common.GenericName> {
+	let undecided = new Set<common.GenericName>()
+
+	for (let [name, type] of context.bindings) {
+		if (typeContainsUnknown(type)) {
+			undecided.add(name)
+		}
+	}
+
+	return undecided
+}
+
+// This call's bindings with the slots its Arguments left open filled from the
+// position, the checked Arguments and literal bodies, or null. See "Seeds an
+// Invocation decides" in DEVELOPMENT.md.
+function decidedSeedBindings(
+	signature: common.BaseFunction,
+	parameterTypes: common.BaseFunction["parameterTypes"],
+	context: GenericInferenceContext,
+	freshToOriginal: Map<common.GenericName, common.GenericName>,
+	matchableArguments: Array<MatchableArgument>,
+	expectedType: common.Type | null,
+): GenericBindings | null {
+	let undecided = undecidedBindingNames(context)
+
+	if (undecided.size === 0) {
+		return null
+	}
+
+	// What the Arguments did decide, under freshened names, substituted into
+	// the Types while the open Parameters stay standing.
+	let settled: GenericBindings = new Map()
+
+	for (let [name, type] of context.bindings) {
+		if (!undecided.has(name)) {
+			settled.set(name, type)
+		}
+	}
+
+	let decisions: GenericBindings = new Map()
+
+	// One unification, bindable over only the open Parameters. A failed one
+	// decides nothing.
+	let decideFrom = (declared: common.Type, answer: common.Type): void => {
+		let open = new Set(
+			[...undecided].filter((name) => !decisions.has(name)),
+		)
+
+		if (open.size === 0) {
+			return
+		}
+
+		// An anonymous Union answer is unified branch by branch, since a Union
+		// is not one Type. A branch the declared Type can not be read against
+		// is skipped.
+		let anonymous =
+			answer.type === "Union" &&
+			answer.name === undefined &&
+			answer.alias === undefined
+		let candidates = new Map<common.GenericName, Array<common.Type>>()
+
+		for (let branch of anonymous
+			? (answer as common.UnionType).types
+			: [answer]) {
+			let probe: GenericInferenceContext = {
+				bindableNames: open,
+				bindings: new Map(),
+			}
+
+			if (
+				!matchesTypeWithBindings(
+					applyGenericBindings(declared, settled),
+					branch,
+					probe,
+				)
+			) {
+				continue
+			}
+
+			for (let [name, candidate] of probe.bindings) {
+				candidates.set(name, [
+					...(candidates.get(name) ?? []),
+					candidate,
+				])
+			}
+		}
+
+		// The branches' findings join as a Union, which `resolveUnknownSlots`
+		// weighs slot by slot.
+		for (let [name, found] of candidates) {
+			let bound = context.bindings.get(name)
+
+			if (bound === undefined) {
+				continue
+			}
+
+			let filled = resolveUnknownSlots(bound, buildUnion(found))
+
+			if (filled !== bound) {
+				decisions.set(name, filled)
+			}
+		}
+	}
+
+	if (expectedType !== null) {
+		// The return Type under this call's freshened names.
+		let rename: GenericBindings = new Map()
+
+		for (let [fresh, original] of freshToOriginal) {
+			rename.set(original, { type: "GenericUse", name: fresh })
+		}
+
+		decideFrom(
+			applyGenericBindings(signature.returnType, rename),
+			expectedType,
+		)
+	}
+
+	let argumentFor = argumentsByParameter(parameterTypes, matchableArguments)
+	let waitsOnAnOpenParameter = (type: common.Type): boolean =>
+		decisions.size < undecided.size &&
+		[...genericNamesMentioned(type)].some(
+			(name) => undecided.has(name) && !decisions.has(name),
+		)
+
+	// The Arguments checked against an open Parameter rather than binding it.
+	// An undecided slot accepts every check, so what they say is read here.
+	for (let [index, parameter] of parameterTypes.entries()) {
+		let argument = argumentFor(index)
+
+		if (
+			parameter.type.type === "Function" ||
+			argument === undefined ||
+			!waitsOnAnOpenParameter(parameter.type)
+		) {
+			continue
+		}
+
+		decideFrom(
+			applyGenericBindings(parameter.type, settled),
+			argument.getType(
+				applyGenericBindings(parameter.type, context.bindings),
+				context.bindings,
+			),
+		)
+	}
+
+	// The bindings so far, so a body is read with what is already decided.
+	let bindingsSoFar = (): GenericBindings => {
+		let bindings = new Map(context.bindings)
+
+		for (let [name, type] of decisions) {
+			bindings.set(name, type)
+		}
+
+		return bindings
+	}
+
+	// Rounds, because one body may decide a second Type Parameter only once a
+	// first is decided. A round that decides nothing ends the loop.
+	let decidedBefore = -1
+
+	while (decisions.size > decidedBefore && decisions.size < undecided.size) {
+		decidedBefore = decisions.size
+
+		for (let [index, parameter] of parameterTypes.entries()) {
+			let argument = argumentFor(index)
+
+			if (
+				parameter.type.type !== "Function" ||
+				argument === undefined ||
+				!waitsOnAnOpenParameter(parameter.type.returnType)
+			) {
+				continue
+			}
+
+			// Read against the Parameter Types as the seed left them, with the
+			// return Type left unsolved, so `resolveContextualReturnType` reads
+			// the body.
+			let bindings = bindingsSoFar()
+			let substituted = applyGenericBindings(parameter.type, bindings)
+			let open = applyGenericBindings(parameter.type, settled)
+
+			if (substituted.type !== "Function" || open.type !== "Function") {
+				continue
+			}
+
+			// Silent, since the return Type is held open on purpose and no
+			// reading commits to it. The kept readings report for themselves.
+			let { result: answered } = collectDiagnostics(() =>
+				argument.getType(
+					{ ...substituted, returnType: open.returnType },
+					bindings,
+				),
+			)
+
+			if (answered.type === "Function") {
+				decideFrom(open.returnType, answered.returnType)
+			}
+		}
+	}
+
+	if (decisions.size === 0) {
+		return null
+	}
+
+	let decided = new Map(context.bindings)
+
+	for (let [name, type] of decisions) {
+		decided.set(name, type)
+	}
+
+	return unfreshenBindings(decided, freshToOriginal)
+}
+
+// The Invocation matched a second time with the open slots decided, or
+// undefined. See "Seeds an Invocation decides" in DEVELOPMENT.md.
+function invocationWithDecidedSeeds(
+	signature: common.BaseFunction,
+	parameterTypes: common.BaseFunction["parameterTypes"],
+	context: GenericInferenceContext,
+	freshToOriginal: Map<common.GenericName, common.GenericName>,
+	matchableArguments: Array<MatchableArgument>,
+	typer: ArgumentTyper,
+): InferredInvocation | undefined {
+	// An Error Argument seen here belongs to the decision, and counts only if
+	// the second match is kept.
+	let { result, sawErrorArgument } = typer.probeErrorArguments(() => {
+		// Under a recording of its own, which is dropped. The match the call
+		// keeps records its own positions.
+		let decided = discardingRecordings(() =>
+			decidedSeedBindings(
+				signature,
+				parameterTypes,
+				context,
+				freshToOriginal,
+				matchableArguments,
+				typer.expectedType,
+			),
+		)
+
+		if (decided === null) {
+			return undefined
+		}
+
+		let second = createFreshenedInference(signature)
+
+		for (let [fresh, original] of second.freshToOriginal) {
+			let type = decided.get(original)
+
+			if (type !== undefined) {
+				second.context.bindings.set(fresh, type)
+			}
+		}
+
+		let { result, recording } = speculatively(() =>
+			collectDiagnostics(() =>
+				matchArguments(second.parameterTypes, matchableArguments, {
+					inference: second.context,
+				}),
+			),
+		)
+
+		// A second match that fails leaves the first one's answer standing.
+		if (result.result.type !== "Match") {
+			return undefined
+		}
+
+		commitRecording(recording)
+
+		for (let diagnostic of result.diagnostics) {
+			report(diagnostic)
+		}
+
+		decideWrittenArguments(
+			second.parameterTypes,
+			second.context,
+			matchableArguments,
+		)
+
+		return substituteInferredReturnType(
+			signature,
+			unfreshenBindings(second.context.bindings, second.freshToOriginal),
+			result.result.omittedParameterIndices,
+		)
+	})
+
+	if (result !== undefined && sawErrorArgument) {
+		typer.noteErrorArgument()
+	}
+
+	return result
+}
+
+// The decision written onto Argument Nodes written as container literals, so
+// the validator's re-match agrees. A name keeps its Declaration's Type. See
+// "Seeds an Invocation decides" in DEVELOPMENT.md.
+function decideWrittenArguments(
+	parameterTypes: common.BaseFunction["parameterTypes"],
+	context: GenericInferenceContext,
+	matchableArguments: Array<MatchableArgument>,
+): void {
+	let argumentFor = argumentsByParameter(parameterTypes, matchableArguments)
+
+	for (let [index, parameter] of parameterTypes.entries()) {
+		argumentFor(index)?.decide?.(
+			applyGenericBindings(parameter.type, context.bindings),
+		)
+	}
+}
+
+// The Argument at each Parameter, or undefined where the call wrote none or its
+// Arguments could not be paired.
+function argumentsByParameter(
+	parameterTypes: common.BaseFunction["parameterTypes"],
+	matchableArguments: Array<MatchableArgument>,
+): (index: number) => MatchableArgument | undefined {
+	let pairing = pairArguments(parameterTypes, matchableArguments)
+
+	return (index) => {
+		let argumentIndex = pairing?.forParameter[index]
+
+		return argumentIndex === null || argumentIndex === undefined
+			? undefined
+			: matchableArguments[argumentIndex]
+	}
+}
+
+// Substitutes the bindings into the return Type. An unbound Type Parameter
+// becomes an Error, so one report does not cascade.
+function substituteInferredReturnType(
+	signature: common.BaseFunction,
+	bindings: GenericBindings,
+	omittedParameterIndices: Array<number> = [],
+): InferredInvocation {
+	let originalBindings = bindings
+	let unboundGenerics = signature.generics
+		.filter((generic) => !bindings.has(generic.name))
+		.map((generic) => generic.name)
+
+	if (unboundGenerics.length > 0) {
+		bindings = new Map(bindings)
+
+		for (let name of unboundGenerics) {
+			bindings.set(name, { type: "Error" })
+		}
+	}
+
+	return {
+		returnType: applyGenericBindings(signature.returnType, bindings),
+		unboundGenerics,
+		bindings: originalBindings,
+		omittedParameterIndices,
+	}
+}
+
+// The Overload an Invocation settled on. `diagnostics` are what probing it
+// reported, held until the candidate is committed.
+
+export type SelectedOverload = {
+	index: number
+	inferred: InferredInvocation
+	conformances: Array<common.Conformance>
+	diagnostics: Array<common.Diagnostic>
+}
+
+type ProbedOverload = {
+	inferred: InferredInvocation
+	conformances: Array<common.Conformance>
+	// What solving this candidate's bounds reported, held until it is
+	// committed.
+	diagnostics: Array<common.Diagnostic>
+	// Whether an Argument typed as Error against this candidate's Parameter
+	// Types.
+	sawErrorArgument: boolean
+}
+
+// One candidate matched and its bounds solved, with its reports and Argument
+// Errors handed back separately.
+
+export function probeOverload(
+	overload: common.BaseFunction,
+	matchableArguments: Array<MatchableArgument>,
+	scope: enricher.Scope,
+	position: common.Position,
+	typer: ArgumentTyper,
+	// Carried for `resolveConformances`, which decides one Help by it; see
+	// `printingEscapeHelps`.
+	atPrintingCall = false,
+): ProbedOverload | undefined {
+	let { result, sawErrorArgument } = typer.probeErrorArguments(() => {
+		let inferred = inferInvocation(overload, matchableArguments, typer)
+
+		if (inferred === undefined) {
+			return undefined
+		}
+
+		let { result: conformances, diagnostics } = collectDiagnostics(() =>
+			resolveConformances(
+				overload.generics,
+				inferred.bindings,
+				scope,
+				position,
+				atPrintingCall,
+			),
+		)
+
+		return { inferred, conformances, diagnostics }
+	})
+
+	if (result === undefined) {
+		return undefined
+	}
+
+	return { ...result, sawErrorArgument }
+}
+
+// The one written Argument that is a Function literal without `-> Type`. Null
+// for none or several, since a Help naming the wrong literal misleads.
+function unannotatedLiteralArgument(
+	writtenArguments: Array<parser.ArgumentNode>,
+): parser.FunctionValueNode | null {
+	let literals = writtenArguments
+		.map((argument) => argument.value)
+		.filter(
+			(value): value is parser.FunctionValueNode =>
+				value.nodeType === "FunctionValue" &&
+				value.value.returnType === null,
+		)
+
+	return literals.length === 1
+		? (literals[0] as parser.FunctionValueNode)
+		: null
+}
+
+// Silent when an Argument already typed as Error, whose own Diagnostic
+// explains the call.
+export function reportUnboundGenerics(
+	unboundGenerics: Array<string>,
+	// What the call answers, each unbound Type Parameter in it an Error.
+	answer: common.Type,
+	position: common.Position,
+	typer: ArgumentTyper,
+	receiver: parser.ExpressionNode | null = null,
+	// The call's written Arguments. A Function literal among them decides
+	// whether to report and which edit binds the Parameter.
+	writtenArguments: Array<parser.ArgumentNode> = [],
+): void {
+	if (typer.hasErrorArgument() || unboundGenerics.length === 0) {
+		return
+	}
+
+	// Silent over a receiver already refused for being read before its Type was
+	// decided.
+	if (
+		receiver?.nodeType === "Identifier" &&
+		capturesReportedUndecided.has(receiver)
+	) {
+		return
+	}
+
+	let literal = unannotatedLiteralArgument(writtenArguments)
+
+	// A literal whose return Type could not be read was already refused, and
+	// its answer Type's Parameters are unbound because of it. A literal that
+	// only left `-> Type` off still reports here.
+	if (literal !== null && literalsAnsweringNothing.has(literal.value)) {
+		return
+	}
+
+	// `[=]::length()` binds neither of a Dictionary's Type Parameters, so the
+	// empty Dictionary gets one report naming the annotation that decides it.
+	if (
+		receiver?.nodeType === "DictionaryValue" &&
+		receiver.entries.length === 0
+	) {
+		reportError(
+			`Type Parameters ${unboundGenerics
+				.map((name) => `'${name}'`)
+				.join(" and ")} could not be inferred`,
+			position,
+			{
+				code: "uninferable-type-parameter",
+				labels: [
+					primary(position, "nothing here determines what it holds"),
+				],
+				helps: [
+					"Annotate the declaration — 'constant d: Dictionary<…, …> = [=]', with the Type you mean in place of each '…'.",
+				],
+			},
+		)
+
+		return
+	}
+
+	// The return Type of the Parameter Type the literal was matched against,
+	// such as `Step<State, Answer>` for `loop`. Only the names it mentions does
+	// the literal's `-> Type` bind.
+	let literalAnswers =
+		literal === null
+			? null
+			: (contextualFunctionTypes.lookup(literal.value)?.expectedType
+					?.returnType ?? null)
+
+	// Compared by the names as shown, since inference renames a callee's Type
+	// Parameters for one call.
+	let answeredNames = new Set(
+		[...genericNamesMentioned(literalAnswers ?? { type: "Unknown" })].map(
+			displayGenericName,
+		),
+	)
+
+	for (let name of unboundGenerics) {
+		let boundByTheLiteral = answeredNames.has(displayGenericName(name))
+
+		reportError(
+			`Type Parameter '${name}' could not be inferred`,
+			position,
+			{
+				code: "uninferable-type-parameter",
+				labels: [
+					primary(
+						position,
+						"nothing here determines what it binds to",
+					),
+				],
+				// No Type Argument can be written at a call, and an annotation
+				// on the binding does not reach into it. Where the literal's
+				// `-> Type` would bind this name, that is the edit; otherwise
+				// the Helps name the signature and the value.
+				helps: boundByTheLiteral
+					? [
+							`Write the Function literal's return Type — '-> Type' after its Parameter list — which is what binds '${name}'.`,
+						]
+					: [
+							"Give the Type Parameter a place among the Parameters, so that an Argument binds it.",
+							...writtenValueHelps(answer),
+						],
+			},
+		)
+	}
+}
+
+// What every written Argument offers a match: its label, its Type under the
+// Parameter Type tried, and the typer's other answers.
+
+export function argumentMatchables(
+	args: Array<parser.ArgumentNode>,
+	typer: ArgumentTyper,
+): Array<MatchableArgument> {
+	return args.map((argument) => ({
+		name: argument.name?.content ?? null,
+		getType: (
+			expectedType: common.Type,
+			bindings: GenericBindings | null,
+			declaredType?: common.Type,
+		) =>
+			typer.getType(argument.value, expectedType, bindings, declaredType),
+		bindsNothing: bindsNoTypeParameter(argument),
+		decide: (decided: common.Type) =>
+			typer.decideArgument(argument.value, decided),
+		mergedValue: (into) =>
+			admittedMergeValue(
+				into,
+				typer.enrichedArgumentValue(argument.value),
+			),
+		spellsItsMembers: argument.value.nodeType === "RecordValue",
+		writtenLiteral: isWrittenLiteral(argument.value),
+	}))
+}
+
+// The Arguments of a `::` call with the receiver in front, as it occupies every
+// instance Method's first Parameter. Shared by selection and its failure
+// report. `receiverType` stands in per member of a Union receiver.
+
+export function methodMatchableArguments(
+	node: parser.MethodInvocationNode,
+	baseType: common.Type,
+	typer: ArgumentTyper,
+	receiverType: common.Type | null = null,
+): Array<MatchableArgument> {
+	return [
+		{ name: null, getType: () => receiverType ?? baseType },
+		...argumentMatchables(node.arguments, typer),
+	]
+}
+
+// Where each of those Arguments is written, the receiver first.
+
+export function methodArgumentPositions(
+	node: parser.MethodInvocationNode,
+): Array<common.Position> {
+	return [
+		node.base.position,
+		...node.arguments.map((argument) => argument.value.position),
+	]
+}
+
+// What each written Argument came to. It enriches, so only the fallback report
+// asks; the typer keeps the one Node per Argument. That report refuses the call,
+// so a Function literal typed here takes no Types and reports nothing.
+
+export function writtenArgumentTypes(
+	args: Array<parser.ArgumentNode>,
+	typer: ArgumentTyper,
+): Array<common.Type> {
+	let typeOf = (argument: parser.ArgumentNode) =>
+		typer.enrichedArgumentValue(argument.value).type
+
+	return underRefusedCall(true, () => args.map(typeOf))
+}
+
+export function resolveInvokedMethodInNamespace(
+	node: parser.MethodInvocationNode,
+	resolvedNamespace: common.NamespaceType,
+	baseType: common.Type,
+	scope: enricher.Scope,
+	typer: ArgumentTyper,
+	receiverType: common.Type | null = null,
+):
+	| {
+			returnType: common.Type
+			overloadedMethodIndex: number | null
+			unboundGenerics: Array<string>
+			conformances: Array<common.Conformance>
+			omittedParameterIndices: Array<number>
+			// What selecting this Overload reported, replayed once the caller
+			// commits to this Namespace.
+			selectionDiagnostics: Array<common.Diagnostic>
+	  }
+	| undefined {
+	let receiver = receiverType ?? baseType
+	let methodType = pinnedForReceiver(resolvedNamespace, node, receiver)
+
+	// A static Method has no receiver Parameter for `value::method(…)`. Static
+	// Methods are filtered out earlier, and refusing them here keeps that
+	// filter from being load-bearing.
+	if (isStaticMethod(methodType)) {
+		return
+	}
+
+	let matchableArguments = methodMatchableArguments(
+		node,
+		baseType,
+		typer,
+		receiverType,
+	)
+
+	// A SimpleMethod is a set of one candidate, so both Method shapes take the
+	// same path.
+	let overloads =
+		methodType.type === "SimpleMethod"
+			? [methodType]
+			: methodType.type === "OverloadedMethod"
+				? methodType.overloads
+				: undefined
+
+	if (overloads === undefined) {
+		return undefined
+	}
+
+	let selected = selectOverload(
+		overloads,
+		matchableArguments,
+		scope,
+		node.position,
+		typer,
+		1,
+	)
+
+	if (selected === undefined) {
+		return undefined
+	}
+
+	// Collected, since a Warning about the chosen entry is news only once the
+	// call commits to this Namespace.
+	let { diagnostics: nestingDiagnostics } = collectDiagnostics(() =>
+		reportAmbiguousNestingLevel(
+			node,
+			receiver,
+			overloads,
+			selected,
+			matchableArguments,
+			scope,
+			typer,
+		),
+	)
+
+	return {
+		returnType: selected.inferred.returnType,
+		overloadedMethodIndex:
+			methodType.type === "SimpleMethod" ? null : selected.index,
+		unboundGenerics: selected.inferred.unboundGenerics,
+		conformances: selected.conformances,
+		omittedParameterIndices: selected.inferred.omittedParameterIndices,
+		selectionDiagnostics: [...selected.diagnostics, ...nestingDiagnostics],
+	}
+}
+
+// A failed Method Invocation resolves to a placeholder Namespace and an Error
+// Type, after its Diagnostic. A dispatched one reuses the placeholder and keeps
+// its targets in `dispatch`.
+export function placeholderNamespace(): {
+	name: string
+	type: common.NamespaceType
+} {
+	return {
+		name: "",
+		type: {
+			type: "Namespace",
+			targetType: null,
+			name: "",
+			generics: [],
+			properties: {},
+			methods: {},
+		},
+	}
+}
+
+export type ResolvedMethodInvocation = {
+	namespace: { name: string; type: common.NamespaceType }
+	type: common.Type
+	overloadedMethodIndex: number | null
+	conformances: Array<common.Conformance>
+	omittedParameterIndices: Array<number>
+	// Set only for a generic Choice's derived `is` or `isNot`, the plan its
+	// runtime helper interprets.
+	derivedDescriptor?: common.DerivedEquatableDescriptor
+	// Set only for a Record receiver that routes a declared member: the names
+	// its runtime helper is curried with, in the order of the conformances.
+	derivedMembers?: Array<string>
+	dispatch: Array<common.DispatchCase> | null
+	// Set where no Method resolved, rather than one answering an Error.
+	failed?: true
+}
+
+export function resolveFailedMethodInvocation(): ResolvedMethodInvocation {
+	return {
+		failed: true,
+		namespace: placeholderNamespace(),
+		type: { type: "Error" },
+		overloadedMethodIndex: null,
+		conformances: [],
+		omittedParameterIndices: [],
+		dispatch: null,
+	}
+}
+
+export function resolveMethodInvocation(
+	node: parser.MethodInvocationNode,
+	baseType: common.Type,
+	scope: enricher.Scope,
+	typer: ArgumentTyper,
+): ResolvedMethodInvocation {
+	let namespaces = resolveMethodLookupNamespacesForReceiverType(
+		baseType,
+		node.namespaceSpecifier,
+		scope,
+	)
+
+	// A specifier that names no Namespace was already refused, and its empty
+	// lookup is no second mistake.
+	if (specifierWasRefused(node.namespaceSpecifier)) {
+		return resolveFailedMethodInvocation()
+	}
+
+	let { instanceNamespaces: matchingNamespaces, staticNamespaces } =
+		partitionInstanceMethodNamespaces(
+			node.member.content,
+			namespacesDeclaringMethod(
+				node.member.content,
+				namespaces,
+				baseType,
+				scope,
+				node.position,
+				node.namespaceSpecifier,
+			),
+		)
+
+	// A Union receiver falls back to per-member dispatch when no covering
+	// Namespace resolves the Method. A covering one, such as `Ordering`, takes
+	// precedence.
+	if (matchingNamespaces.size === 0) {
+		let helps = () => [
+			...unboundedParameterHelps(baseType, node.member.content, scope),
+			...unimportedNamespaceHelps(node.member.content, baseType, scope),
+		]
+
+		// A pick of a requirement is refused before a Union dispatches it.
+		if (reportPickedRequirement(node, baseType, scope, typer, helps)) {
+			return resolveFailedMethodInvocation()
+		}
+
+		if (baseType.type === "Union") {
+			return resolveUnionMethodDispatch(node, baseType, scope, typer)
+		}
+
+		// The name resolves, but only to a static Method, which neither "no
+		// such Method" report would say.
+		if (staticNamespaces.size > 0) {
+			reportStaticMethodOnValue(
+				node,
+				baseType,
+				null,
+				staticNamespaces,
+				scope,
+			)
+
+			return resolveFailedMethodInvocation()
+		}
+
+		// No Namespace targets the value, or one does without a Method of this
+		// name: two mistakes, two Diagnostics.
+		if (namespaces.size === 0) {
+			if (
+				!isReportedValue(baseType) &&
+				!isUnwrittenTypeParameter(baseType, scope)
+			) {
+				reportEmptyLookup(
+					node,
+					baseType,
+					scope,
+					answeringNamespaces(
+						node.member.content,
+						baseType,
+						scope,
+						node.position,
+					),
+					helps(),
+					baseType,
+					() => compilesWithoutPick(node, baseType, scope, typer),
+				)
+			}
+		} else {
+			reportUnknownMethod(node, baseType, namespaces, scope)
+		}
+
+		return resolveFailedMethodInvocation()
+	}
+
+	let resolvedMethods = []
+
+	// Every Namespace is probed, to find an ambiguity. Each probe's recordings
+	// and literal reports are held, and only the selected candidate's stand.
+	let probes = new CandidateProbes(holdLiteralReports())
+
+	for (let [namespaceName, namespaceType] of matchingNamespaces) {
+		let { result: resolvedMethod, recording } = probes.probe(() =>
+			resolveInvokedMethodInNamespace(
+				node,
+				namespaceType,
+				baseType,
+				scope,
+				typer,
+			),
+		)
+
+		if (resolvedMethod) {
+			resolvedMethods.push({
+				namespace: {
+					name: namespaceName,
+					type: namespaceType,
+				},
+				overloadedMethodIndex: resolvedMethod.overloadedMethodIndex,
+				type: resolvedMethod.returnType,
+				unboundGenerics: resolvedMethod.unboundGenerics,
+				conformances: resolvedMethod.conformances,
+				omittedParameterIndices: resolvedMethod.omittedParameterIndices,
+				selectionDiagnostics: resolvedMethod.selectionDiagnostics,
+				recording,
+			})
+		}
+	}
+
+	if (resolvedMethods.length > 1) {
+		// An undecided receiver is refused before the specificity order is
+		// asked; see `reportUndecidedReceiverType`. Completion still lists
+		// every Namespace.
+		if (typeContainsUnknown(baseType)) {
+			probes.settle(null)
+
+			reportUndecidedReceiverType(
+				node,
+				baseType,
+				null,
+				resolvedMethods.map((method) =>
+					candidateNamespaceName(
+						method.namespace.name,
+						method.namespace.type,
+					),
+				),
+			)
+
+			return resolveFailedMethodInvocation()
+		}
+
+		// The raw Namespaces, whose generic targets keep their own Type
+		// Parameters for the specificity order to compare.
+		resolvedMethods = filterMostSpecificByTarget(
+			resolvedMethods,
+			(candidate) => candidate.namespace.type,
+		)
+	}
+
+	// No candidate takes a Union-typed Argument whole, so the call may
+	// dispatch on its members. Each combination reads the literals again.
+	if (resolvedMethods.length === 0 && baseType.type !== "Union") {
+		let split = splitArgumentsOf(node, typer)
+		let dispatched = resolveArgumentDispatch(
+			node,
+			{ baseType, union: null, member: null, later: [] },
+			matchingNamespaces,
+			scope,
+			typer,
+			split,
+		)
+
+		if (dispatched.kind === "resolved") {
+			probes.dispatched()
+
+			return dispatchedInvocation(
+				node,
+				dispatched.cases,
+				null,
+				split,
+				scope,
+			)
+		}
+
+		if (dispatched.kind === "refused") {
+			probes.settle(null)
+
+			return resolveFailedMethodInvocation()
+		}
+	}
+
+	if (resolvedMethods.length === 0) {
+		// The covering Namespace rejects the Arguments, but per-member dispatch
+		// may accept them with each member's own receiver Type.
+		if (baseType.type === "Union") {
+			probes.handOff()
+
+			return resolveUnionMethodDispatch(
+				node,
+				baseType,
+				scope,
+				typer,
+				matchingNamespaces,
+			)
+		}
+
+		probes.settle(null)
+
+		reportNoMatchingOverload(
+			node,
+			matchingNamespaces,
+			baseType,
+			scope,
+			typer,
+		)
+
+		return resolveFailedMethodInvocation()
+	} else if (resolvedMethods.length === 1) {
+		let resolvedMethod = resolvedMethods[0]
+
+		probes.settle(resolvedMethod.recording)
+
+		// Reported only for the selected candidate, so losing Overloads and
+		// Namespaces leak nothing.
+		reportUnboundGenerics(
+			resolvedMethod.unboundGenerics,
+			resolvedMethod.type,
+			node.position,
+			typer,
+			node.base,
+			node.arguments,
+		)
+
+		// What selecting the Overload reported, now that this Namespace is
+		// committed.
+		for (let diagnostic of resolvedMethod.selectionDiagnostics) {
+			report(diagnostic)
+		}
+
+		// A direct `is`, `isNot` or `toString` on a Record. The builtin Record
+		// Namespace declares no `where`, so its members' conformances are
+		// solved here as the call's hidden Arguments.
+		let routedRecord = routedRecordCall(
+			resolvedMethod.namespace.name,
+			resolvedMethod.namespace.type,
+			node.member.content,
+			baseType,
+			scope,
+			node.position,
+		)
+
+		return {
+			namespace: resolvedMethod.namespace,
+			type: resolvedMethod.type,
+			overloadedMethodIndex: resolvedMethod.overloadedMethodIndex,
+			conformances:
+				routedRecord === null
+					? resolvedMethod.conformances
+					: routedRecord.conformances,
+			omittedParameterIndices: resolvedMethod.omittedParameterIndices,
+			...(routedRecord === null
+				? {}
+				: { derivedMembers: routedRecord.members }),
+			// A direct `is` or `isNot` on a generic Choice: the runtime
+			// helper's descriptor comes from the Choice's declared Alias, which
+			// the applied receiver erased.
+			derivedDescriptor:
+				resolvedMethod.namespace.name === derivedEquatableNamespaceName
+					? (derivedEquatableDescriptorFor(
+							baseType,
+							scope,
+							node.position,
+						) ?? undefined)
+					: undefined,
+			dispatch: null,
+		}
+	} else {
+		probes.settle(null)
+
+		reportAmbiguousNamespace(
+			node,
+			resolvedMethods.map(({ namespace }) => ({
+				key: namespace.name,
+				namespaceType: namespace.type,
+			})),
+			scope,
+		)
+
+		return resolveFailedMethodInvocation()
+	}
+}
+
+// The typer with each split Argument read as one member of its Union. Every
+// other answer is the call's own.
+export function typerSplittingArguments(
+	node: parser.MethodInvocationNode,
+	typer: ArgumentTyper,
+	combination: ArgumentCombination,
+): ArgumentTyper {
+	let members = new Map<parser.ExpressionNode, common.Type>(
+		combination.map(({ index, memberType }) => [
+			node.arguments[index]!.value,
+			memberType,
+		]),
+	)
+
+	return {
+		...typer,
+		getType(value, expectedType, bindings, declaredType) {
+			let member = members.get(value)
+
+			if (member === undefined) {
+				return typer.getType(
+					value,
+					expectedType,
+					bindings,
+					declaredType,
+				)
+			}
+
+			// As the typer reads a value while the caller's proof is erased.
+			return proofsErased() ? withoutRefinement(member) : member
+		},
+	}
+}
+
+// The Arguments a dispatch branch needs its own copy of: those that read their
+// position, enriched again under the branch's recording. See "Union receivers"
+// in DEVELOPMENT.md.
+export function contextualArgumentsForBranch(
+	node: parser.MethodInvocationNode,
+	scope: enricher.Scope,
+	recording: ProbeRecording,
+): common.DispatchCase["contextualArguments"] {
+	let contextualArguments: common.DispatchCase["contextualArguments"] = []
+
+	for (let [index, argument] of node.arguments.entries()) {
+		// An unannotated Function literal and a member path read their
+		// position, so each branch needs its own typed copy.
+		let readsItsPosition =
+			argument.value.nodeType === "MemberPath" ||
+			(argument.value.nodeType === "FunctionValue" &&
+				needsContext(argument.value.value))
+
+		if (!readsItsPosition) {
+			continue
+		}
+
+		let value = underRecording(recording, () =>
+			enrichExpression(argument.value, scope),
+		)
+
+		contextualArguments.push({
+			index,
+			argument: {
+				nodeType: "Argument",
+				name: argument.name ? argument.name.content : null,
+				value,
+				type: value.type,
+			},
+		})
+	}
+
+	return contextualArguments
+}
+
+// An Identifier callee names itself and a `Namespace.method` Lookup spells both
+// halves. Any other callee is "This callee"; the Position says which call.
+function describeInvocationCallee(name: parser.ExpressionNode): string {
+	if (name.nodeType === "Identifier") {
+		return `'${name.content}'`
+	}
+
+	if (name.nodeType === "Lookup" && name.base.nodeType === "Identifier") {
+		return `'${name.base.content}.${name.member.content}'`
+	}
+
+	return "This callee"
+}
+
+// Whether this is a `Terminal.print` call, which the `Terminal.inspect` Help is
+// an edit for. Read off the callee as written, so a renamed `Terminal` gets no
+// Help.
+function isPrintingCall(name: parser.ExpressionNode): boolean {
+	return (
+		name.nodeType === "Lookup" &&
+		name.base.nodeType === "Identifier" &&
+		name.base.content === "Terminal" &&
+		name.member.content === "print"
+	)
+}
+
+export function resolveFunctionInvocation(
+	node: parser.FunctionInvocationNode,
+	nameType: common.Type,
+	scope: enricher.Scope,
+	typer: ArgumentTyper,
+): {
+	type: common.Type
+	conformances: Array<common.Conformance>
+	// Which Overload the Arguments picked, or null. The simplifier mangles the
+	// callee to `__overload$N` with it.
+	overloadedMethodIndex: number | null
+	omittedParameterIndices: Array<number>
+	// Whether a candidate was selected. A lone signature that did not match
+	// still answers its return Type, so the validator reports the Argument. The
+	// dead-fallback re-probe must not read that as an answer.
+	selected: boolean
+	// Set by a lone signature, whose Arguments are read as a refused call's
+	// only where their count does not pair. Its mismatch is the validator's to
+	// report, even where a bound makes the call answer an Error.
+	refused?: boolean
+} {
+	const type = nameType
+
+	if (
+		type.type === "Function" ||
+		type.type === "SimpleMethod" ||
+		type.type === "StaticMethod"
+	) {
+		let matchableArguments = argumentMatchables(node.arguments, typer)
+
+		// A callee without an `overload` block is a set of one candidate, so
+		// both callee shapes take the same path, as a SimpleMethod does.
+		let selected = selectOverload(
+			[type],
+			matchableArguments,
+			scope,
+			node.position,
+			typer,
+			0,
+			isPrintingCall(node.name),
+		)
+
+		if (selected !== undefined) {
+			reportUnboundGenerics(
+				selected.inferred.unboundGenerics,
+				selected.inferred.returnType,
+				node.position,
+				typer,
+				null,
+				node.arguments,
+			)
+
+			// Held until the candidate was selected, and the call's to report
+			// now.
+			for (let diagnostic of selected.diagnostics) {
+				report(diagnostic)
+			}
+
+			return {
+				type: selected.inferred.returnType,
+				conformances: selected.conformances,
+				overloadedMethodIndex: null,
+				omittedParameterIndices:
+					selected.inferred.omittedParameterIndices,
+				selected: true,
+			}
+		}
+
+		// With one candidate a mismatch is a plain Argument mismatch, which the
+		// validator reports. Every Argument is still matched, so a Function
+		// literal reads the Parameter at its place rather than reporting as
+		// uninferable. A count that does not pair refuses the call.
+		// See "Matching Arguments" in packages/compiler/src/helpers/DEVELOPMENT.md.
+		let { parameterTypes, context, freshToOriginal } =
+			createFreshenedInference(type)
+		let paired = pairArguments(parameterTypes, matchableArguments) !== null
+
+		underRefusedCall(!paired, () =>
+			matchArguments(
+				...pairedByPlace(parameterTypes, matchableArguments),
+				{
+					collectAllMismatches: true,
+					inference: context,
+				},
+			),
+		)
+
+		// A bounded Type Parameter needs a witness, and a call that selected
+		// nothing has none. An Error Type says the call never resolved, so the
+		// validator reports the Argument mismatch rather than a missing
+		// witness.
+		let unresolvedBound = type.generics.some(
+			(generic) => generic.constraint != null,
+		)
+
+		return {
+			type: unresolvedBound
+				? { type: "Error" }
+				: substituteInferredReturnType(
+						type,
+						unfreshenBindings(context.bindings, freshToOriginal),
+					).returnType,
+			conformances: [],
+			overloadedMethodIndex: null,
+			omittedParameterIndices: [],
+			selected: false,
+			refused: !paired,
+		}
+	} else if (
+		type.type === "OverloadedMethod" ||
+		type.type === "OverloadedStaticMethod"
+	) {
+		const matchableArguments = argumentMatchables(node.arguments, typer)
+
+		let selected = selectOverload(
+			type.overloads,
+			matchableArguments,
+			scope,
+			node.position,
+			typer,
+			0,
+			isPrintingCall(node.name),
+		)
+
+		if (selected !== undefined) {
+			reportUnboundGenerics(
+				selected.inferred.unboundGenerics,
+				selected.inferred.returnType,
+				node.position,
+				typer,
+				null,
+				node.arguments,
+			)
+
+			// Held until the candidate was selected, and the call's to report
+			// now.
+			for (let diagnostic of selected.diagnostics) {
+				report(diagnostic)
+			}
+
+			return {
+				type: selected.inferred.returnType,
+				conformances: selected.conformances,
+				overloadedMethodIndex: selected.index,
+				omittedParameterIndices:
+					selected.inferred.omittedParameterIndices,
+				selected: true,
+			}
+		}
+
+		let failed = {
+			type: { type: "Error" } as const,
+			conformances: [],
+			overloadedMethodIndex: null,
+			omittedParameterIndices: [],
+			selected: false,
+		}
+
+		// Candidates are listed as this call writes them. A Method reached
+		// through its Namespace passes its receiver as an ordinary Argument, so
+		// nothing is dropped.
+		let callee = describeInvocationCallee(node.name)
+		let candidates = type.overloads.map((overload) => ({
+			name: callee,
+			qualifier: "",
+			signature: overload,
+			receiverParameters: 0,
+		}))
+		let measured = typerAroundRefusedFunctions(node.arguments, typer)
+		let measuredArguments =
+			measured === null
+				? matchableArguments
+				: argumentMatchables(node.arguments, measured)
+
+		// Refused only for a Function the validator reports where it stands.
+		if (
+			measured !== null &&
+			candidates.some((candidate) =>
+				candidateAccepts(candidate, measuredArguments),
+			)
+		) {
+			return failed
+		}
+
+		let { labels, notes, helps, data } = overloadRefusalReport(
+			refusedCandidates(candidates, measuredArguments),
+			measuredArguments,
+			node.arguments.map((argument) => argument.value.position),
+			{
+				position: node.position,
+				callee: node.name.position,
+				name: callee,
+				passed: () =>
+					writtenArgumentTypes(node.arguments, measured ?? typer),
+				canWait: bodyCanWait(scope),
+				barrier: completionBarrierIn(scope),
+				holesOnly: (index) =>
+					holdsOnlyHoles(node.arguments[index], typer),
+			},
+		)
+
+		reportError("No overload accepts these Arguments", node.position, {
+			code: "no-matching-overload",
+			labels,
+			notes,
+			helps,
+			...(data === undefined ? {} : { data }),
+		})
+
+		return failed
+	} else {
+		if (!isReportedValue(type)) {
+			reportError(
+				"This Expression is not a Function",
+				node.name.position,
+				{
+					code: "not-a-function",
+					labels: [
+						primary(
+							node.name.position,
+							`this is ${withArticle(describeType(type))}`,
+						),
+					],
+					// The parentheses made this a call, so they are what goes.
+					// A Method is the other reading, reached with `::`.
+					helps:
+						type.type === "Namespace"
+							? namespaceCallHelps(
+									node,
+									type,
+									writtenArgumentTypes(node.arguments, typer),
+									(receiver) =>
+										namespacesTargeting(
+											getAllNamespacesInScope(
+												scope,
+												null,
+											),
+											receiver,
+										).values(),
+									typer.expectedType,
+								)
+							: [
+									"Remove the '()' — the name already reads the value.",
+									"Or call a Method on it with '::', which is how a Method is reached.",
+								],
+				},
+			)
+		}
+
+		return {
+			type: { type: "Error" },
+			conformances: [],
+			overloadedMethodIndex: null,
+			omittedParameterIndices: [],
+			selected: false,
+		}
+	}
+}
+
+// The label the standard library gives a fallback Argument, as in
+// `firstItem(defaultingTo 0)`. Matched by name alone, so a Program's own
+// Namespace following the convention counts too.
+const fallbackArgumentLabel = "defaultingTo"
+// The Argument a dead fallback would be reported on.
+function writtenFallbackArgument(
+	args: Array<parser.ArgumentNode>,
+): parser.ArgumentNode | undefined {
+	return args.find(
+		(argument) => argument.name?.content === fallbackArgumentLabel,
+	)
+}
+
+// Whether the bare call could still come back empty: any Case of the builtin
+// `Optional` in the answer. A Module's own `choice Optional` is another Choice.
+function answersOptional(type: common.Type): boolean {
+	if (type.type === "Case") {
+		return type.choice === "Optional"
+	}
+
+	if (type.type === "Union") {
+		return flattenUnionMembers(type).some(
+			(member) => member.type === "Case" && member.choice === "Optional",
+		)
+	}
+
+	return false
+}
+
+// A Type without its outermost refinement. A nested one promises something
+// about the items, not that the answer is there.
+function withoutRefinement(type: common.Type): common.Type {
+	return type.type === "Refinement" ? type.base : type
+}
+
+// Which entry a resolution selected, as one line: Namespace and Overload
+// position, one per branch for a dispatched receiver. Two entries can answer
+// the same Type and still be different code.
+function selectedEntry(
+	entries: Array<{
+		namespaceName: string
+		overloadedMethodIndex: number | null
+	}>,
+): string {
+	return entries
+		.map((entry) => `${entry.namespaceName}#${entry.overloadedMethodIndex}`)
+		.join("|")
+}
+
+// Set while a fallback is re-probed, so a nested call's `defaultingTo` is not
+// re-probed from inside; its own enrichment reports on it.
+let probingDeadFallback = false
+// Whether a re-probe keeps the caller's proof or erases it.
+type ProofKept = "kept" | "erased"
+// What one re-probe answered, and which entry answered it.
+type ProbedBareAnswer = {
+	type: common.Type
+	selected: boolean
+	entry: string
+}
+
+// What the Invocation answers with the `defaultingTo` Argument struck out, or
+// null where that says nothing. See "Dead fallbacks" in DEVELOPMENT.md.
+function bareAnswerWithoutFallback(
+	writtenEntry: string,
+	probe: (proof: ProofKept) => ProbedBareAnswer,
+): common.Type | null {
+	if (probingDeadFallback) {
+		return null
+	}
+
+	function ask(proof: ProofKept): {
+		result: ProbedBareAnswer
+		diagnostics: Array<common.Diagnostic>
+	} {
+		let reprobe = () =>
+			discardingRecordings(() => collectDiagnostics(() => probe(proof)))
+
+		probingDeadFallback = true
+
+		try {
+			return proof === "erased" ? erasingProofs(reprobe) : reprobe()
+		} finally {
+			probingDeadFallback = false
+		}
+	}
+
+	function answersBare(probed: {
+		result: ProbedBareAnswer
+		diagnostics: Array<common.Diagnostic>
+	}): boolean {
+		return (
+			probed.result.selected &&
+			!containsErrors(probed.diagnostics) &&
+			!typeContainsError(probed.result.type) &&
+			!answersOptional(probed.result.type)
+		)
+	}
+
+	let bare = ask("kept")
+
+	if (!answersBare(bare) || bare.result.entry === writtenEntry) {
+		return null
+	}
+
+	if (answersBare(ask("erased"))) {
+		return null
+	}
+
+	return bare.result.type
+}
+
+// Warns about a `defaultingTo` Argument that can never be read. See "Dead
+// fallbacks" in DEVELOPMENT.md.
+function reportDeadFallback(
+	fallback: parser.ArgumentNode,
+	bareType: common.Type,
+): void {
+	// The label is part of the span, since the Help drops it too.
+	let position = {
+		start: (fallback.name ?? fallback.value).position.start,
+		end: fallback.value.position.end,
+	}
+	let answer = withArticle(describeType(bareType))
+
+	reportWarning(
+		`This '${fallbackArgumentLabel}' Argument can never be read`,
+		position,
+		{
+			code: "fallback-never-used",
+			labels: [primary(position, "this fallback can never be read")],
+			notes: [
+				`Without it the call answers ${answer}, which is never empty.`,
+			],
+			helps: [
+				`Drop the '${fallbackArgumentLabel}' Argument; the call already answers ${answer}.`,
+			],
+			tags: ["unnecessary"],
+		},
+	)
+}
+
+// A `::` call, including a dispatched Union receiver, and a call with its
+// Arguments in parentheses ask the same helper.
+export function reportDeadFallbackOnMethodInvocation(
+	node: parser.MethodInvocationNode,
+	baseType: common.Type,
+	scope: enricher.Scope,
+	typer: ArgumentTyper,
+	written: ResolvedMethodInvocation,
+): void {
+	let fallback = writtenFallbackArgument(node.arguments)
+
+	if (fallback === undefined || typeContainsError(written.type)) {
+		return
+	}
+
+	let bareType = bareAnswerWithoutFallback(
+		methodInvocationEntry(written),
+		(proof) => {
+			let resolved = resolveMethodInvocation(
+				{
+					...node,
+					arguments: node.arguments.filter(
+						(argument) => argument !== fallback,
+					),
+				},
+				// The receiver is the caller's other proof, so the erasing
+				// probe widens it to its base.
+				proof === "erased" ? withoutRefinement(baseType) : baseType,
+				scope,
+				typer,
+			)
+
+			// A Method Invocation that resolved to nothing answers an Error
+			// Type.
+			return {
+				type: resolved.type,
+				selected: resolved.type.type !== "Error",
+				entry: methodInvocationEntry(resolved),
+			}
+		},
+	)
+
+	if (bareType !== null) {
+		reportDeadFallback(fallback, bareType)
+	}
+}
+
+// A dispatched Invocation is named by its branches, any other by its one
+// Namespace.
+function methodInvocationEntry(resolved: ResolvedMethodInvocation): string {
+	return selectedEntry(
+		resolved.dispatch ?? [
+			{
+				namespaceName: resolved.namespace.name,
+				overloadedMethodIndex: resolved.overloadedMethodIndex,
+			},
+		],
+	)
+}
+
+export function reportDeadFallbackOnFunctionInvocation(
+	node: parser.FunctionInvocationNode,
+	nameType: common.Type,
+	scope: enricher.Scope,
+	typer: ArgumentTyper,
+	resolved: {
+		type: common.Type
+		selected: boolean
+		overloadedMethodIndex: number | null
+	},
+): void {
+	let fallback = writtenFallbackArgument(node.arguments)
+
+	// The written call must have selected something. A lone signature that did
+	// not match still answers its return Type, and the validator reports its
+	// Arguments.
+	if (
+		fallback === undefined ||
+		!resolved.selected ||
+		typeContainsError(resolved.type)
+	) {
+		return
+	}
+
+	// One callee, so the Overload position names the entry. The Arguments are
+	// the only proof to erase.
+	let bareType = bareAnswerWithoutFallback(
+		functionInvocationEntry(resolved.overloadedMethodIndex),
+		() => {
+			let probed = resolveFunctionInvocation(
+				{
+					...node,
+					arguments: node.arguments.filter(
+						(argument) => argument !== fallback,
+					),
+				},
+				nameType,
+				scope,
+				typer,
+			)
+
+			return {
+				type: probed.type,
+				selected: probed.selected,
+				entry: functionInvocationEntry(probed.overloadedMethodIndex),
+			}
+		},
+	)
+
+	if (bareType !== null) {
+		reportDeadFallback(fallback, bareType)
+	}
+}
+
+function functionInvocationEntry(overloadedMethodIndex: number | null): string {
+	return selectedEntry([{ namespaceName: "", overloadedMethodIndex }])
+}
+
+// Warns where one written Argument fits both the receiver and what it holds, as
+// `nested::is(#Empty)` does on an `Optional<Optional<Integer>>`. See "Two
+// nesting levels" in DEVELOPMENT.md.
+function reportAmbiguousNestingLevel(
+	node: parser.MethodInvocationNode,
+	receiverType: common.Type,
+	overloads: Array<common.BaseFunction>,
+	selected: SelectedOverload,
+	matchableArguments: Array<MatchableArgument>,
+	scope: enricher.Scope,
+	typer: ArgumentTyper,
+): void {
+	let argument = node.arguments[0]
+	let selectedOverload = overloads[selected.index]
+
+	// One unlabelled Argument against an Overload with another entry: the two
+	// levels are two readings of one written value.
+	if (
+		overloads.length < 2 ||
+		node.arguments.length !== 1 ||
+		argument === undefined ||
+		argument.name !== null ||
+		selectedOverload === undefined
+	) {
+		return
+	}
+
+	let wholeType = soleArgumentType(selectedOverload, selected.inferred)
+
+	if (wholeType === null) {
+		return
+	}
+
+	// Asked before any probe. It also keeps this off numeric comparisons, since
+	// an Integer holds nothing.
+	let held = payloadsByCase(wholeType)
+
+	if (held.length === 0) {
+		return
+	}
+
+	// The entry must take the receiver's own Type, compared both ways.
+	if (
+		!matchesType(wholeType, receiverType) ||
+		!matchesType(receiverType, wholeType)
+	) {
+		return
+	}
+
+	// The written value must read as some Case's payload. What the Program
+	// built is compared, since an Error inside an Argument matches anything.
+	// Asked before the loop, whose probes are the cost.
+	let writtenType = probedArgumentType(matchableArguments, wholeType)
+
+	if (
+		writtenType === null ||
+		typeContainsError(writtenType) ||
+		!held.some(([, payloadType]) => matchesType(payloadType, writtenType))
+	) {
+		return
+	}
+
+	for (let [index, other] of overloads.entries()) {
+		if (index === selected.index) {
+			continue
+		}
+
+		let heldType = probeAcceptedOverload(
+			other,
+			matchableArguments,
+			scope,
+			node.position,
+			typer,
+		)
+
+		if (heldType === null) {
+			continue
+		}
+
+		// The other entry must take a Case's payload, a second level of the
+		// value. Every matching Case is named, since each asks a different
+		// question.
+		let holding = held.filter(
+			([, payloadType]) =>
+				matchesType(payloadType, heldType) &&
+				matchesType(heldType, payloadType),
+		)
+
+		if (holding.length === 0) {
+			continue
+		}
+
+		// And this entry must take exactly the written value.
+		if (!matchesType(heldType, writtenType)) {
+			continue
+		}
+
+		let position = argument.value.position
+
+		reportWarning(
+			"This Argument fits the receiver and what it holds",
+			position,
+			{
+				code: "ambiguous-nesting-level",
+				labels: [
+					primary(
+						position,
+						`read as ${withArticle(describeType(wholeType))} here`,
+					),
+					secondary(
+						node.member.position,
+						`this takes ${withArticle(describeType(heldType))} as well`,
+					),
+				],
+				notes: [
+					"A call reaches the first entry its Arguments fit, and the entry taking the receiver's own Type is written first — so this asks whether the receiver IS the Argument, not whether it holds it.",
+					...(holding.length > 1
+						? [
+								`${holding.length} Cases of the receiver hold ${withArticle(describeType(heldType))}, and each of them is a different question.`,
+							]
+						: []),
+				],
+				helps: [
+					...holding.map(
+						([caseName]) =>
+							`Write '#${caseName}(…)' around the Argument to ask whether the receiver holds it.`,
+					),
+					`Name it in a Constant annotated '${describeType(wholeType)}' to go on asking about the receiver.`,
+				],
+				data: {
+					kind: "holding-case",
+					caseNames: holding.map(([caseName]) => caseName),
+				},
+			},
+		)
+
+		return
+	}
+}
+
+// The Type of an entry's single non-receiver Parameter, as this call bound it,
+// or null. An unsolved Type Parameter is no Type to compare.
+function soleArgumentType(
+	overload: common.BaseFunction,
+	inferred: InferredInvocation,
+): common.Type | null {
+	let parameter = overload.parameterTypes[1]
+
+	if (
+		overload.parameterTypes.length !== 2 ||
+		parameter === undefined ||
+		inferred.unboundGenerics.length > 0
+	) {
+		return null
+	}
+
+	return applyGenericBindings(parameter.type, inferred.bindings)
+}
+
+// What each single-member Case of a Choice holds. A payload-free Case holds
+// nothing, and a multi-member one holds a Record rather than a level.
+function payloadsByCase(type: common.Type): Array<[string, common.Type]> {
+	let members = type.type === "Union" ? flattenUnionMembers(type) : [type]
+
+	return members.flatMap((member) => {
+		if (member.type !== "Case") {
+			return []
+		}
+
+		let entries = Object.entries(member.members)
+		let only = entries[0]
+
+		return entries.length === 1 && only !== undefined
+			? [[member.name, only[1]] as [string, common.Type]]
+			: []
+	})
+}
+
+// How many Overload entries the two-level Warning has probed. A spec reads the
+// count to hold the check's cost without a clock.
+
+export const nestingLevelProbes = { count: 0 }
+// The Parameter Type another entry would read this call's Argument at, where it
+// accepts the call as `selectOverload` would, or null. Probed silently, its
+// recordings never committed.
+function probeAcceptedOverload(
+	overload: common.BaseFunction,
+	matchableArguments: Array<MatchableArgument>,
+	scope: enricher.Scope,
+	position: common.Position,
+	typer: ArgumentTyper,
+): common.Type | null {
+	nestingLevelProbes.count += 1
+
+	let { result: probed, diagnostics } = discardingRecordings(() =>
+		collectDiagnostics(() =>
+			probeOverload(overload, matchableArguments, scope, position, typer),
+		),
+	)
+
+	// None of these rejections can arise from the shapes that reach here: a
+	// payload-free Case's Type never matches a sibling Case's payload. They
+	// restate `selectOverload`'s contract, so an entry whose bounds refuse the
+	// call is never a second reading.
+	if (
+		probed === undefined ||
+		probed.sawErrorArgument ||
+		containsErrors(diagnostics) ||
+		containsErrors(probed.diagnostics)
+	) {
+		return null
+	}
+
+	return soleArgumentType(overload, probed.inferred)
+}
+
+// What the one written Argument comes to under the Parameter Type the call
+// settled on. Held aside, so the Invocation's own recording and reports are not
+// repeated.
+function probedArgumentType(
+	matchableArguments: Array<MatchableArgument>,
+	expectedType: common.Type,
+): common.Type | null {
+	let argument = matchableArguments[1]
+
+	if (argument === undefined) {
+		return null
+	}
+
+	return silently(() => argument.getType(expectedType, null))
+}
+
+export function resolveFunctionValueType(
+	node: parser.FunctionValueNode,
+	scope: enricher.Scope,
+	expectedType: common.Type | null = null,
+	bindings: GenericBindings | null = null,
+): common.FunctionType {
+	return resolveFunctionDefinitionType(
+		node.value,
+		scope,
+		expectedType,
+		bindings,
+	)
+}
+
+// A Function literal's typed Nodes are built after the match, so the Types its
+// omitted annotations resolved to are read back. A literal no call matched is
+// resolved here from its own body.
+export function contextualFunctionTypeOf(
+	node: parser.FunctionDefinitionNode,
+	scope: enricher.Scope,
+): common.FunctionType | undefined {
+	let recorded = contextualFunctionTypes.lookup(node)
+
+	if (recorded !== undefined && recorded.expectedType !== null) {
+		return decidedContextualFunctionType(node, scope, recorded)
+	}
+
+	if (!needsContext(node)) {
+		return undefined
+	}
+
+	return resolveFunctionDefinitionType(node, scope)
+}
+
+// The literal resolved again under the finished call's bindings, where they
+// close a position the match left open. Silent, since the match already
+// reported. See "Probe recordings" in DEVELOPMENT.md.
+function decidedContextualFunctionType(
+	node: parser.FunctionDefinitionNode,
+	scope: enricher.Scope,
+	recorded: RecordedContextualFunctionType,
+): common.FunctionType {
+	if (
+		recorded.expectedType === null ||
+		recorded.bindings === null ||
+		!mentionsUnsolvedTypeParameter(recorded.expectedType)
+	) {
+		return recorded.resolved
+	}
+
+	let expectedFunction = recorded.expectedType
+	let decided = applyGenericBindings(expectedFunction, recorded.bindings)
+
+	// Still open, so only the body can decide it, as `map`'s `Result` is
+	// decided by the literal.
+	if (mentionsUnsolvedTypeParameter(decided)) {
+		return recorded.resolved
+	}
+
+	let { result } = collectDiagnostics(() =>
+		resolveFunctionDefinitionType(
+			node,
+			scope,
+			decided,
+			recorded.bindings,
+			recorded.declaredReturn === null
+				? null
+				: { ...expectedFunction, returnType: recorded.declaredReturn },
+		),
+	)
+
+	return result
+}
+
+// The member path's recorded position with the call's bindings substituted: the
+// Function the finished call decided the path stands for. An unbound Type
+// Parameter stays, and the call reports it.
+export function recordedMemberPathType(
+	node: parser.MemberPathNode,
+): common.Type | null {
+	let recorded = contextualMemberPathTypes.lookup(node)
+
+	return recorded === undefined ? null : decidedContext(recorded)
+}
+
+// The recorded Parameter Type with the call's bindings substituted. An unbound
+// Type Parameter stays, which `mentionsUnsolvedTypeParameter` detects and the
+// call reports.
+export function recordedContextualCaseValueType(
+	node: parser.CaseValueNode,
+): common.Type | undefined {
+	let recorded = contextualCaseValueTypes.lookup(node)
+
+	return recorded === undefined ? undefined : decidedContext(recorded)
+}
+
+function decidedContext(recorded: RecordedCaseValueContext): common.Type {
+	return recorded.bindings === null
+		? recorded.expectedType
+		: applyGenericBindings(recorded.expectedType, recorded.bindings)
+}
+
+// The Function literals whose return Type could not be read off their body. The
+// call around one stays silent about the consequences, such as an unbound
+// `Other` of `Result::andThen`. Kept per parser Node in a WeakSet.
+let literalsAnsweringNothing = new WeakSet<parser.FunctionDefinitionNode>()
+// Whether the body's last line is a value rather than a `<-`, the usual cause.
+// Everything that is no Statement form is an Expression.
+function endsInAnUnreturnedValue(
+	body: Array<parser.ImplementationNode>,
+): boolean {
+	let last = body.at(-1)
+
+	if (last === undefined) {
+		return false
+	}
+
+	switch (last.nodeType) {
+		case "ConstantDeclarationStatement":
+		case "VariableDeclarationStatement":
+		case "VariableAssignmentStatement":
+		case "NamespaceDefinitionStatement":
+		case "ProtocolDeclarationStatement":
+		case "TypeAliasStatement":
+		case "ChoiceDeclarationStatement":
+		case "IfElseStatement":
+		case "IfStatement":
+		case "ReturnStatement":
+		case "FunctionStatement":
+		case "OverloadedFunctionStatement":
+		case "ExpectStatement":
+		case "RequireStatement":
+			return false
+		default:
+			return true
+	}
+}
+
+// The annotation a literal outside Argument position has to write, spelled from
+// its body where it can be. A nested Function, an Unknown or a value already
+// reported can not be typed back in, so a schematic stands there. Inside
+// another literal's inference the report is dropped, so the body is not read.
+function returnTypeHelp(
+	node: parser.FunctionDefinitionNode,
+	parameterTypes: Array<common.Parameter>,
+	scope: enricher.Scope,
+): string {
+	let inferred = inferringReturnType()
+		? null
+		: inferReturnTypeFromBody(node, parameterTypes, scope)
+	let spelling =
+		inferred === null || isReportedValue(inferred)
+			? null
+			: describeType(inferred)
+
+	return spelling === null ||
+		spelling.includes("…") ||
+		spelling.includes("Unknown")
+		? "Write the return Type after the Parameter list — '-> <Type>', naming what this body's '<-' answers with."
+		: `Write the return Type after the Parameter list — '-> ${spelling}', which is what this body answers with.`
+}
+
+function resolveContextualReturnType(
+	node: parser.FunctionDefinitionNode,
+	scope: enricher.Scope,
+	parameterTypes: Array<common.Parameter>,
+	expectedFunction: common.FunctionType | null,
+): common.Type {
+	if (node.returnType !== null) {
+		return resolveType(node.returnType, scope)
+	}
+
+	// A Parameter that could not be inferred was already reported.
+	if (parameterTypes.some((parameter) => parameter.type.type === "Error")) {
+		return { type: "Error" }
+	}
+
+	// Without an expected signature only the body could say what this returns,
+	// which is hard to follow across a Program. Only a literal in Argument
+	// position may omit `-> Type`. One passed to a refused call is silent; see
+	// `callRefused`.
+	if (expectedFunction === null) {
+		if (!insideRefusedCall()) {
+			reportError(
+				"This Function must write its return Type",
+				node.parameterListPosition,
+				{
+					code: "missing-return-type",
+					labels: [
+						primary(
+							node.parameterListPosition,
+							"no '-> Type' here",
+						),
+					],
+					notes: [
+						"Only a Function passed as an Argument takes its Types from the surrounding context.",
+					],
+					// Read once in the Scope the literal stands in.
+					helps: [
+						returnTypeHelpIn(node, scope.parent ?? scope, () =>
+							returnTypeHelp(node, parameterTypes, scope),
+						),
+					],
+				},
+			)
+		}
+
+		return { type: "Error" }
+	}
+
+	// An expected return Type the call has not solved is read off the body, as
+	// for `map`'s `Result`. A Type Parameter of an enclosing Namespace or
+	// Function is a decision. See "Return Type inference from a body" in
+	// DEVELOPMENT.md.
+	if (mentionsUnsolvedTypeParameter(expectedFunction.returnType)) {
+		let refused = { body: false }
+		let inferred = inferReturnTypeFromBody(
+			node,
+			parameterTypes,
+			scope,
+			refused,
+		)
+
+		if (inferred !== null) {
+			return inferred
+		}
+
+		// A body refused in its own right is answered where it was refused.
+		if (refused.body) {
+			return { type: "Error" }
+		}
+
+		// The first Parameter, or the empty list of a literal with none.
+		let position =
+			node.parameters[0]?.position ?? node.parameterListPosition
+		let message = "The return Type could not be inferred from the body"
+		// A missing `<-` is the usual cause, so the Help names it first. Only
+		// `-> {}` fits a body that returns nothing, and any other annotation
+		// would move the report to `missing-return`.
+		let helps = endsInAnUnreturnedValue(node.body)
+			? [
+					"Return the value with '<-' — a body whose last line is a value answers with nothing.",
+					"Or, where the body is meant to answer nothing, write '-> {}' after its Parameter list.",
+				]
+			: ["Give the Function an explicit '-> Type'."]
+
+		literalsAnsweringNothing.add(node)
+
+		reportError(message, position, {
+			code: "uninferable-return-type",
+			labels: [
+				primary(position, "the body's Type is not determined here"),
+			],
+			helps,
+		})
+
+		return { type: "Error" }
+	}
+
+	return expectedFunction.returnType
+}

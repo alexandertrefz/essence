@@ -26,7 +26,7 @@ import {
 	typeContainsRefinement,
 } from "../helpers/types"
 import { findParserChild, type ParserNode } from "../visitor/index"
-import { type ArgumentTyper, inferReturnTypeFromBody } from "./enrichers"
+import type { ArgumentTyper } from "./invocations"
 import { insideRefusedCall, underRefusedCall } from "./refusedCalls"
 import {
 	parameterDocumentation,
@@ -34,6 +34,7 @@ import {
 	resolveDeclaredType,
 	scopeWithGenerics,
 } from "./resolvers"
+import { inferReturnTypeFromBody } from "./returnInference"
 import { firstRead } from "./waitingReads"
 
 // What Function literals reported while a call's candidates were probed: per

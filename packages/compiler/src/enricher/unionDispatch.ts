@@ -30,20 +30,22 @@ import {
 	unboundToReport,
 } from "./dispatchReceivers"
 import {
-	type ArgumentTyper,
 	candidateNamespaceName,
 	closestMethodName,
-	contextualArgumentsForBranch,
 	heldValueEvidence,
 	joinedWithAnd,
-	placeholderNamespace,
 	reportNoMatchingOverload,
-	reportUnboundGenerics,
 	reportUndecidedReceiverType,
+} from "./invocationRefusals"
+import {
+	type ArgumentTyper,
+	contextualArgumentsForBranch,
+	placeholderNamespace,
+	reportUnboundGenerics,
 	resolveFailedMethodInvocation,
 	type ResolvedMethodInvocation,
 	resolveInvokedMethodInNamespace,
-} from "./enrichers"
+} from "./invocations"
 import { otherApplicationNotes } from "./otherApplications"
 import {
 	CandidateProbes,

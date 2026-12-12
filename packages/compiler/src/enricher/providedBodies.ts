@@ -6,7 +6,7 @@ import {
 	providedMethodProtocol,
 } from "../helpers/conformance"
 import { discardingLiteralReports } from "./contextualParameters"
-import { type ArgumentTyper, argumentMatchables } from "./enrichers"
+import { type ArgumentTyper, argumentMatchables } from "./invocations"
 import { selectOverload } from "./overloadSelection"
 import { discardingRecordings } from "./probes"
 import {

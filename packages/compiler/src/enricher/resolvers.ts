@@ -59,7 +59,7 @@ import {
 	parameterInternalName,
 } from "../helpers/names"
 import { admittedPartialType } from "../helpers/predicateEval"
-import { type NamespaceReach } from "../helpers/providedReach"
+import type { NamespaceReach } from "../helpers/providedReach"
 import { methodsRead, providedBodyReads } from "../helpers/providedReads"
 import { closestMatch } from "../helpers/suggest"
 import {
