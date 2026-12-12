@@ -104,7 +104,7 @@
 				"max-lines": [
 					"error",
 					{
-						"max": 12860,
+						"max": 6718,
 						"skipComments": true,
 						"skipBlankLines": true
 					}
@@ -117,7 +117,7 @@
 				"max-lines": [
 					"error",
 					{
-						"max": 7885,
+						"max": 4141,
 						"skipComments": true,
 						"skipBlankLines": true
 					}
@@ -147,7 +147,7 @@
 				"max-lines": [
 					"error",
 					{
-						"max": 5782,
+						"max": 5753,
 						"skipComments": true,
 						"skipBlankLines": true
 					}
@@ -165,25 +165,12 @@
 				"max-lines": [
 					"error",
 					{
-						"max": 6210,
+						"max": 6029,
 						"skipComments": true,
 						"skipBlankLines": true
 					}
 				],
 				"complexity": ["error", { "max": 71 }]
-			}
-		},
-		{
-			"files": ["packages/compiler/src/validator/validate.ts"],
-			"rules": {
-				"max-lines": [
-					"error",
-					{
-						"max": 2688,
-						"skipComments": true,
-						"skipBlankLines": true
-					}
-				]
 			}
 		},
 		{
@@ -214,7 +201,7 @@
 				"max-lines-per-function": [
 					"error",
 					{
-						"max": 1501,
+						"max": 1080,
 						"skipComments": true,
 						"skipBlankLines": true
 					}
@@ -226,7 +213,7 @@
 			"rules": {
 				"max-lines-per-function": [
 					"error",
-					{ "max": 550, "skipComments": true, "skipBlankLines": true }
+					{ "max": 548, "skipComments": true, "skipBlankLines": true }
 				]
 			}
 		},
