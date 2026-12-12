@@ -23,6 +23,14 @@ export const derivedEnumerableNamespaceName = "Choice_Enumerable"
 // The Protocol a composite's members are asked about.
 export const equatableProtocolName = "Equatable"
 
+// The Protocol printing is derived for.
+export const printableProtocolName = "Printable"
+
+// The Protocol a Choice's Cases are listed through, and its Method.
+export const enumerableProtocolName = "Enumerable"
+
+export const enumerableMethodName = "cases"
+
 // The standard library Namespaces whose `is` asks only what a value is. See
 // "Structural conformances" in DEVELOPMENT.md.
 export const structurallyEquatableNamespaces = new Set([

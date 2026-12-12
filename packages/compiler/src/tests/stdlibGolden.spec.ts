@@ -7,16 +7,18 @@ import { fixturePath } from "@essence-lang/fixtures"
 import type { common, enricher } from "@essence-lang/interfaces"
 
 import { containsErrors } from "../diagnostics/index"
-import { enrich } from "../enricher/index"
 import {
 	derivedEnumerableNamespaceForChoice,
-	derivedEnumerableNamespaceName,
 	derivedEquatableNamespace,
 	derivedPrintableNamespace,
+} from "../enricher/derivedConformances"
+import { enrich } from "../enricher/index"
+import { derivedEnumerableNamespaceName } from "../enricher/resolvers"
+import { loadStdlib } from "../enricher/stdlib"
+import {
 	enumerableMethodName,
 	enumerableProtocolName,
-} from "../enricher/resolvers"
-import { loadStdlib } from "../enricher/stdlib"
+} from "../helpers/conformance"
 import { applyGenericBindings } from "../helpers/types"
 import { optimise } from "../optimiser/index"
 import { parseWithDiagnostics } from "../parser/index"

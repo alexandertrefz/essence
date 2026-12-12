@@ -13,6 +13,7 @@
 		"./parser": "./src/parser/index.ts",
 		"./enricher": "./src/enricher/index.ts",
 		"./enricher/builtins": "./src/enricher/builtins.ts",
+		"./enricher/derivedConformances": "./src/enricher/derivedConformances.ts",
 		"./enricher/examples": "./src/enricher/examples.ts",
 		"./enricher/resolvers": "./src/enricher/resolvers.ts",
 		"./enricher/stdlib": "./src/enricher/stdlib.ts",

@@ -3,12 +3,12 @@ import { describe, expect, it } from "bun:test"
 import type { common, parser } from "@essence-lang/interfaces"
 
 import { builtinNamespaces, builtinProtocols } from "../enricher/builtins"
-import { enrich } from "../enricher/index"
-import { nestingLevelProbes } from "../enricher/invocations"
 import {
 	derivedEquatableNamespace,
 	derivedPrintableNamespace,
-} from "../enricher/resolvers"
+} from "../enricher/derivedConformances"
+import { enrich } from "../enricher/index"
+import { nestingLevelProbes } from "../enricher/invocations"
 import { computeConformanceMethodMap } from "../helpers/conformance"
 import { parse } from "../parser/index"
 import { printType } from "../printType"

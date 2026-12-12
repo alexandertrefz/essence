@@ -9,19 +9,21 @@ import {
 } from "../diagnostics/index"
 import { providedMethodProtocol } from "../helpers/conformance"
 import { flattenUnionMembers } from "../helpers/types"
+import {
+	type ConformanceSourceNamespace,
+	conformanceSourcesFor,
+	protocolGrants,
+	providedMethodNamespaceFor,
+} from "./conformanceSolving"
 import { type ArgumentTyper, resolveMethodInvocation } from "./invocations"
 import { discardingRecordings } from "./probes"
 import { conformanceProvidersIn } from "./providedBodies"
 import { underRefusedCall } from "./refusedCalls"
 import {
-	type ConformanceSourceNamespace,
-	conformanceSourcesFor,
 	namespacesDeclaringMethod,
 	partitionInstanceMethodNamespaces,
-	protocolGrants,
 	protocolOf,
 	protocolSpelling,
-	providedMethodNamespaceFor,
 	resolveMethodLookupNamespacesForReceiverType,
 	resolveWrittenProtocol,
 } from "./resolvers"

@@ -1,8 +1,9 @@
 import type { common, enricher } from "@essence-lang/interfaces"
 
 import { declaredCases } from "../helpers/describe"
+import { solveConformance } from "./conformanceSolving"
 import { providedNamespaceAnswers } from "./providedBodies"
-import { knownProtocol, solveConformance } from "./resolvers"
+import { knownProtocol } from "./resolvers"
 
 // The provided Methods an exported Namespace offers a JavaScript host, each
 // as `Namespace.member(…)` would call it. See "Provided Methods" in

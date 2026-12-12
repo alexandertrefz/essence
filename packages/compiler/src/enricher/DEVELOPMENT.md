@@ -19,6 +19,11 @@ code belongs to the enricher, in a module per concern beside `enrichers.ts`:
 These modules and `enrichers.ts` call each other, since an Expression holds calls and a call holds Expressions. The
 enricher imports the resolver, never the other way round.
 
+Conformance sits on the resolver's side, beside `resolvers.ts`. `conformanceSolving.ts` answers whether a Type
+conforms to a Protocol and with which witness, `conformanceChecks.ts` checks the conformances a Namespace declares
+and words their refusals, and `derivedConformances.ts` builds the Equatable, Printable and Enumerable Namespaces a
+Choice or Record derives.
+
 ## Case construction
 
 A Case construction such as `Box#Full(1)` resolves its Case before it reads its payload, in `enrichCaseValue`. The

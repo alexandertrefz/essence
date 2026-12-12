@@ -15,12 +15,12 @@ import {
 	type LateNames,
 	topLevelScope,
 } from "../enricher/index"
-import {
-	invalidateNamespacesInScope,
-	printableProtocolName,
-} from "../enricher/resolvers"
+import { invalidateNamespacesInScope } from "../enricher/resolvers"
 import { countTypeDeclaration } from "../enricher/scope"
-import { derivedPrintableNamespaceName } from "../helpers/conformance"
+import {
+	derivedPrintableNamespaceName,
+	printableProtocolName,
+} from "../helpers/conformance"
 import { isDeclaration, specifierTo } from "../helpers/describe"
 import { forEachHeldRecord } from "../helpers/nodes"
 import { patternBindings } from "../helpers/patterns"

@@ -21,6 +21,8 @@ import {
 	type SplitArgument,
 	splitArgumentsOf,
 } from "./argumentDispatch"
+import { routedRecordCall } from "./conformanceSolving"
+import { derivedEquatableDescriptorFor } from "./derivedConformances"
 import {
 	answersFor,
 	branchNamespaces,
@@ -55,12 +57,10 @@ import {
 } from "./probes"
 import { compilesWithoutPick } from "./protocolPicks"
 import {
-	derivedEquatableDescriptorFor,
 	derivedEquatableNamespaceName,
 	describeProtocol,
 	partitionInstanceMethodNamespaces,
 	resolveMethodLookupNamespacesForReceiverType,
-	routedRecordCall,
 } from "./resolvers"
 import { memberDeclarationWasAbandoned } from "./scope"
 import { reportEmptyLookup } from "./specifiers"

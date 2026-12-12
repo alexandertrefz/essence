@@ -26,7 +26,12 @@ import {
 	typeContainsError,
 } from "../helpers/types"
 import { argumentTypeRefusal } from "./argumentRefusals"
+import { protocolImport } from "./conformanceChecks"
 import { readLiteralsByPlace } from "./contextualParameters"
+import {
+	derivedEquatableNamespace,
+	derivedPrintableNamespace,
+} from "./derivedConformances"
 import {
 	ArgumentTyper,
 	methodArgumentPositions,
@@ -36,15 +41,12 @@ import {
 import { silently } from "./probes"
 import { holdsOnlyHoles, typerAroundRefusedFunctions } from "./refusedArguments"
 import {
-	derivedEquatableNamespace,
 	derivedEquatableNamespaceName,
-	derivedPrintableNamespace,
 	derivedPrintableNamespaceName,
 	describeProtocol,
 	namespacesDeclaringMethod,
 	namespacesTargeting,
 	partitionInstanceMethodNamespaces,
-	protocolImport,
 	protocolNameTaken,
 	protocolOf,
 	protocolsDeclaringMethod,

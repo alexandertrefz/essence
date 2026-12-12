@@ -2,6 +2,8 @@ import { builtinProtocols } from "@essence-lang/compiler/enricher/builtins"
 import {
 	derivedEnumerableNamespaceForChoice,
 	derivedPrintableNamespaceForChoice,
+} from "@essence-lang/compiler/enricher/derivedConformances"
+import {
 	enumerableProtocolName,
 	printableProtocolName,
 } from "@essence-lang/compiler/enricher/resolvers"

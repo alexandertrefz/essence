@@ -208,8 +208,8 @@ Enricher, including `helpers/types.ts`:
   `literalReceiverConjunctions` and `refinedReceiverAnswers`. In `enricher/caseValues.ts`:
   `expectedChoicesForCase`. In `enricher/invocations.ts`: `literalsAnsweringNothing`. In
   `enricher/typeDeclarations.ts`: `unsettledNamespaces`. In `resolvers.ts`: `declaredAncestors`, `restatementsOf`, `conformanceStates`,
-  `scopeVersions`, `namespacesInScopeCache`, `refusedSpecifiers`, `namespaceIndexes` and
-  `namespacesTargetingMemos`. In `helpers/types.ts`: `phantomTypeArgumentsMemo`, `renamedNamespaceTargets`,
+  `scopeVersions`, `namespacesInScopeCache`, `namespaceIndexes` and `namespacesTargetingMemos`. In
+  `enricher/specifiers.ts`: `refusedSpecifiers`. In `helpers/types.ts`: `phantomTypeArgumentsMemo`, `renamedNamespaceTargets`,
   `bindingMentionsMemo` and `impliedKeyMemos`. In `enricher/probes.ts`: the committed records of
   `contextualFunctionTypes`, `contextualCaseValueTypes` and `contextualMemberPathTypes`. In `enricher/tests.ts`:
   `answeredQuestions`, the questions an

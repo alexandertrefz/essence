@@ -1,7 +1,8 @@
 import type { common, enricher } from "@essence-lang/interfaces"
 
 import { collectDiagnostics } from "../diagnostics/index"
-import { collectReachedNames, solveConformance } from "./resolvers"
+import { solveConformance } from "./conformanceSolving"
+import { collectReachedNames } from "./resolvers"
 import { childScope } from "./scope"
 import { type ForeignChoice, importedChoiceTypes } from "./spelling"
 

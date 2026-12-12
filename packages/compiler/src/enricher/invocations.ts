@@ -56,6 +56,8 @@ import {
 	resolveCaseReference,
 	resolveCaseValueType,
 } from "./caseValues"
+import { resolveConformances } from "./conformanceChecks"
+import { routedRecordCall } from "./conformanceSolving"
 import {
 	holdLiteralReports,
 	needsContext,
@@ -64,6 +66,7 @@ import {
 	returnTypeHelpIn,
 	typerReadingLiteralBodies,
 } from "./contextualParameters"
+import { derivedEquatableDescriptorFor } from "./derivedConformances"
 import {
 	bindsNoTypeParameter,
 	capturesReportedUndecided,
@@ -120,20 +123,17 @@ import {
 } from "./refusedArguments"
 import { insideRefusedCall, underRefusedCall } from "./refusedCalls"
 import {
-	derivedEquatableDescriptorFor,
 	derivedEquatableNamespaceName,
 	getAllNamespacesInScope,
 	isStaticMethod,
 	namespacesDeclaringMethod,
 	namespacesTargeting,
 	partitionInstanceMethodNamespaces,
-	resolveConformances,
 	resolvedDocumentation,
 	resolveFunctionSignatureType,
 	resolveGenericDeclarations,
 	resolveMethodLookupNamespacesForReceiverType,
 	resolveType,
-	routedRecordCall,
 	scopeWithGenerics,
 } from "./resolvers"
 import { inferReturnTypeFromBody, inferringReturnType } from "./returnInference"

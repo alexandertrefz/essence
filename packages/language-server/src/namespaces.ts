@@ -8,6 +8,8 @@ import {
 	derivedEnumerableNamespaceForChoice,
 	derivedEquatableNamespaceForChoice,
 	derivedPrintableNamespaceForChoice,
+} from "@essence-lang/compiler/enricher/derivedConformances"
+import {
 	enumerableMethodName,
 	enumerableProtocolName,
 	printableProtocolName,

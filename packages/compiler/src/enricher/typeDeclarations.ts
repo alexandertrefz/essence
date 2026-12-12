@@ -7,6 +7,7 @@ import {
 	canonicalPredicateConjuncts,
 	typeContainsError,
 } from "../helpers/types"
+import { silentCheckedConformances } from "./conformanceChecks"
 import {
 	declareVariableInScope,
 	enrichExpression,
@@ -23,7 +24,6 @@ import {
 	resolveType,
 	resolveWrittenProtocol,
 	scopeWithGenerics,
-	silentCheckedConformances,
 } from "./resolvers"
 import { childScope } from "./scope"
 import { typeBodiedProperties } from "./staticProperties"

@@ -5,17 +5,16 @@ import {
 	providedBodyFulfils,
 	providedMethodProtocol,
 } from "../helpers/conformance"
-import { discardingLiteralReports } from "./contextualParameters"
-import { type ArgumentTyper, argumentMatchables } from "./invocations"
-import { selectOverload } from "./overloadSelection"
-import { discardingRecordings } from "./probes"
 import {
-	describeProtocol,
 	protocolGrants,
-	protocolOf,
 	protocolsProviding,
 	providedMethodNamespaceFor,
-} from "./resolvers"
+} from "./conformanceSolving"
+import { discardingLiteralReports } from "./contextualParameters"
+import { argumentMatchables, type ArgumentTyper } from "./invocations"
+import { selectOverload } from "./overloadSelection"
+import { discardingRecordings } from "./probes"
+import { describeProtocol, protocolOf } from "./resolvers"
 
 // The Invocation that calls a Lookup, with the typer that enriches its
 // Arguments once.

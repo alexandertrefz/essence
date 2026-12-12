@@ -9,7 +9,10 @@ import {
 	reportWarning,
 	secondary,
 } from "../diagnostics/index"
-import { providedMethodProtocol } from "../helpers/conformance"
+import {
+	enumerableMethodName,
+	providedMethodProtocol,
+} from "../helpers/conformance"
 import {
 	barredCompletion,
 	choiceIdentity,
@@ -17,11 +20,11 @@ import {
 	describeType,
 	displayChoiceName,
 	namespaceHead,
+	recordMismatchEvidence,
 	spellChoiceName,
 	spellType,
-	unnameableTarget,
-	recordMismatchEvidence,
 	undecidedSlotAnnotation,
+	unnameableTarget,
 	unwaitedWorkReport,
 	withArticle,
 } from "../helpers/describe"
@@ -32,7 +35,7 @@ import {
 	synthesizedName,
 	withoutOverloadSuffix,
 } from "../helpers/names"
-import { patternBindings, type PatternBinding } from "../helpers/patterns"
+import { type PatternBinding, patternBindings } from "../helpers/patterns"
 import { samePosition } from "../helpers/positions"
 import {
 	admittedPartialType,
@@ -46,16 +49,16 @@ import {
 	buildUnion,
 	createFreshenedChoiceInference,
 	flattenUnionMembers,
+	type GenericBindings,
 	isPartialOf,
 	isReportedValue,
 	matchesType,
 	matchesTypeWithBindings,
-	returnedTypeOf,
 	measuredValue,
 	mentionsUnsolvedTypeParameter,
 	refinableBaseTag,
 	resolveUnknownSlots,
-	type GenericBindings,
+	returnedTypeOf,
 	typeContainsError,
 	typeContainsRefinement,
 	typeContainsUnknown,
@@ -67,48 +70,59 @@ import { printSignature, printType, signaturesOf } from "../printType"
 import { askAssertionQuestions } from "./assertionQuestions"
 import { wrapSingleMemberShorthand } from "./caseShorthand"
 import {
-	resolveCaseValueType,
-	unionArmsOf,
-	PayloadReader,
-	payloadFitsCase,
-	selfPathLookup,
-	PayloadRequirements,
-	resolveCaseMatcherType,
-	resolvePayloadRequirements,
-	resolvePatternMatcherType,
-	resolveMatcherBindings,
-	scopeLendingBindings,
 	declareMatcherBindings,
-	typeAtPath,
-	MatcherBinding,
-	memberTypeOf,
-	refuseRefutablePattern,
 	irrefutablePatternBindings,
+	MatcherBinding,
 	memberPathLookup,
+	memberTypeOf,
+	payloadFitsCase,
+	PayloadReader,
+	PayloadRequirements,
+	refuseRefutablePattern,
+	resolveCaseMatcherType,
+	resolveCaseValueType,
+	resolveMatcherBindings,
+	resolvePatternMatcherType,
+	resolvePayloadRequirements,
+	scopeLendingBindings,
+	selfPathLookup,
+	typeAtPath,
+	unionArmsOf,
 } from "./caseValues"
+import {
+	type CheckedConformance,
+	checkProtocolConformance,
+	resolveConformances,
+	typeParameterBoundReport,
+} from "./conformanceChecks"
+import { solveConformance } from "./conformanceSolving"
 import { enteringCall } from "./contextualParameters"
 import {
-	writtenReceiver,
-	refinedSelfType,
+	derivedCaseTags,
+	derivedEnumerableNamespaceFor,
+} from "./derivedConformances"
+import {
+	branchScope,
+	conditionEvidence,
+	falseBranchNarrowings,
 	namedValueConjunct,
 	Narrowing,
 	narrowingsFor,
-	conditionEvidence,
+	refinedSelfType,
 	scopeShadowing,
 	trueBranchNarrowings,
-	falseBranchNarrowings,
-	branchScope,
+	writtenReceiver,
 } from "./flowNarrowing"
 import {
-	recordedContextualCaseValueType,
+	contextualFunctionTypeOf,
 	makeArgumentTyper,
-	resolveMethodInvocation,
+	recordedContextualCaseValueType,
+	recordedMemberPathType,
+	reportDeadFallbackOnFunctionInvocation,
 	reportDeadFallbackOnMethodInvocation,
 	resolveFunctionInvocation,
-	reportDeadFallbackOnFunctionInvocation,
-	contextualFunctionTypeOf,
 	resolveFunctionValueType,
-	recordedMemberPathType,
+	resolveMethodInvocation,
 } from "./invocations"
 import { valueOf } from "./namespaceValues"
 import { noteOuterRead, refuseShadowingAfterRead } from "./outerReads"
@@ -134,41 +148,34 @@ import {
 	refusePathKeys,
 } from "./refusedPathKeys"
 import {
-	checkProtocolConformance,
-	type CheckedConformance,
-	reportReservedTypeName,
-	findTypeInScope,
 	combinationTypeOf,
-	derivedCaseTags,
-	derivedEnumerableNamespaceFor,
 	derivedEnumerableNamespaceName,
 	describeProtocol,
 	enclosingNamespaceOf,
-	enumerableMethodName,
+	findTypeInScope,
 	getAllNamespacesInScope,
 	impliedTargetBounds,
 	incompatibleRestatements,
-	methodGenericSplits,
-	type MethodGenericSplit,
-	protocolMethodBody,
 	invalidateNamespacesInScope,
-	namespacesDeclaringMethod,
-	namespacesTargeting,
-	specializedNamespacesFor,
+	knownProtocol,
 	listItemTypeOf,
 	lookupTypeOf,
 	type MemberAccessContext,
+	type MethodGenericSplit,
+	methodGenericSplits,
+	type NameContext,
 	namespaceNamedByType,
-	knownProtocol,
+	namespacesDeclaringMethod,
+	namespacesTargeting,
+	protocolMethodBody,
 	protocolOf,
 	recordValueTypeOf,
 	reportDocumentationParameters,
 	reportProvidedBodyReaches,
+	reportReservedTypeName,
 	resolveChoiceDeclarationStatementType,
-	resolveConformances,
 	resolveFunctionSignatureType,
 	resolveIdentifierType,
-	type NameContext,
 	resolveMethodLookupNamespacesForReceiverType,
 	resolveOverloadedFunctionStatementType,
 	resolveProtocolDeclarationStatementType,
@@ -176,8 +183,7 @@ import {
 	resolveType,
 	resolveWrittenProtocol,
 	scopeWithGenerics,
-	solveConformance,
-	typeParameterBoundReport,
+	specializedNamespacesFor,
 } from "./resolvers"
 import { inferringReturnType, unionOfTypes } from "./returnInference"
 import {
@@ -195,11 +201,11 @@ import { spellingIn } from "./spelling"
 import { settleProperty } from "./staticProperties"
 import { reportPropertyParameters, reportRowTypeMismatch } from "./tests"
 import {
-	scopeWithNamespaceSelf,
+	refinementPredicateScope,
 	resolveNamespaceDefinitionStatementType,
 	resolveTypeAliasStatementType,
+	scopeWithNamespaceSelf,
 	scopeWithRefinedSelf,
-	refinementPredicateScope,
 } from "./typeDeclarations"
 import {
 	conformanceBoundHelps,
