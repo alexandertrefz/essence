@@ -37,14 +37,49 @@ export function layoutSlip(
 		: null
 }
 
-export function layoutDiagnostics(
+// A Statement a slip split off drops its value as often as not. The slip says
+// why, so it stands in for that report rather than giving way to it.
+const discardCodes = new Set<common.DiagnosticCode>([
+	"unused-value",
+	"unused-result",
+])
+
+function startsAt(diagnostic: common.Diagnostic, slip: parser.LayoutSlip) {
+	return (
+		diagnostic.position !== null &&
+		diagnostic.position.start.line === slip.start.start.line &&
+		diagnostic.position.start.column === slip.start.start.column
+	)
+}
+
+// The validated Diagnostics with the layout errors added, each in place of a
+// dropped-value report on the Statement it split off.
+export function withLayoutDiagnostics(
 	slips: Array<parser.LayoutSlip> | undefined,
 	earlier: Array<common.Diagnostic>,
+	validated: Array<common.Diagnostic>,
 ): Array<common.Diagnostic> {
 	if (slips === undefined) {
-		return []
+		return validated
 	}
 
+	let reported = layoutDiagnostics(slips, [
+		...earlier,
+		...validated.filter(({ code }) => !discardCodes.has(code)),
+	])
+	let kept = validated.filter(
+		(diagnostic) =>
+			!discardCodes.has(diagnostic.code) ||
+			!reported.some(({ slip }) => startsAt(diagnostic, slip)),
+	)
+
+	return [...reported.map(({ diagnostic }) => diagnostic), ...kept]
+}
+
+function layoutDiagnostics(
+	slips: Array<parser.LayoutSlip>,
+	earlier: Array<common.Diagnostic>,
+): Array<{ slip: parser.LayoutSlip; diagnostic: common.Diagnostic }> {
 	let misread = new Set<number>()
 
 	for (let diagnostic of earlier) {
@@ -61,23 +96,29 @@ export function layoutDiagnostics(
 		}
 	}
 
-	return collectDiagnostics(() => {
-		for (let slip of slips) {
-			let lines = []
+	let reported = []
 
-			for (
-				let line = slip.ended.start.line;
-				line <= slip.start.start.line;
-				line++
-			) {
-				lines.push(line)
-			}
+	for (let slip of slips) {
+		let lines = []
 
-			if (!lines.some((line) => misread.has(line))) {
-				reportSlip(slip)
-			}
+		for (
+			let line = slip.ended.start.line;
+			line <= slip.start.start.line;
+			line++
+		) {
+			lines.push(line)
 		}
-	}).diagnostics
+
+		if (!lines.some((line) => misread.has(line))) {
+			let { diagnostics } = collectDiagnostics(() => reportSlip(slip))
+
+			reported.push(
+				...diagnostics.map((diagnostic) => ({ slip, diagnostic })),
+			)
+		}
+	}
+
+	return reported
 }
 
 function reportSlip(slip: parser.LayoutSlip): void {

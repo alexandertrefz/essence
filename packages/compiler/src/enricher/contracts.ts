@@ -327,13 +327,13 @@ function bodyOf(
 	let refinement = answer.type
 
 	if (refinement.type !== "Refinement") {
-		return [answer]
+		return [discarded(answer, position)]
 	}
 
 	let conjuncts = refinement.conjuncts ?? []
 
 	if (conjuncts.length === 0) {
-		return [answer]
+		return [discarded(answer, position)]
 	}
 
 	let expects: Array<common.typed.ImplementationNode> = []
@@ -382,6 +382,31 @@ function bodyOf(
 		},
 		...expects,
 	]
+}
+
+// `constant _ = answer`: the call run for what it does. A goal that checks
+// nothing passes where the call does not trap, and a bare call would be an
+// `unused-value`.
+function discarded(
+	answer: common.typed.ExpressionNode,
+	position: common.Position,
+): common.typed.ConstantDeclarationStatementNode {
+	return {
+		nodeType: "ConstantDeclarationStatement",
+		name: {
+			nodeType: "Identifier",
+			content: "_",
+			position,
+			type: answer.type,
+		},
+		value: answer,
+		position,
+		headPosition: position,
+		declaredType: null,
+		type: answer.type,
+		documentation: null,
+		synthesized: "binding",
+	}
 }
 
 // The call as an author would write it. A Method names its Namespace, so two

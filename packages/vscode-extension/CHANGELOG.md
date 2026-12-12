@@ -37,6 +37,12 @@
   `statements-on-one-line`, and a `[` that opens the line after a statement is
   `index-on-new-line`. Both were silently read as separate statements. Neither
   is reported on a line that already has an error.
+- A statement that drops a value other than `{}` is now reported. Where
+  computing the value has no effect, as in `items::sort()`, it is the error
+  `unused-value`. Where it has one, as in a call that prints and answers a
+  `Boolean`, it is the warning `unused-result`. Write `constant _ = value` to
+  drop a value on purpose. A list of `{}`, `Terminal.inspect` and a line with a
+  `§?` value comment are not reported.
 
 ### Language
 
@@ -80,6 +86,9 @@
 
 - An editor prints a function value's type as an annotation writes it,
   `(_: Integer) -> Integer`, where it used to print `(_ Integer) -> Integer`.
+- On a dropped `Future` that answers something, the Quick Fix that waits for
+  it is now **Wait for it with 'complete' and discard its answer**, and writes
+  `constant _ = complete …`.
 
 ## [0.8.0]
 

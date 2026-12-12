@@ -11,7 +11,7 @@ import {
 } from "./diagnostics/index"
 import { enrichDocument, parseDocument } from "./documents"
 import type { LinkedModule } from "./modules/index"
-import { layoutDiagnostics } from "./parser/layout"
+import { withLayoutDiagnostics } from "./parser/layout"
 import { validate } from "./validator/index"
 
 // What every stage has to say about a source, in one list in line order. The
@@ -212,13 +212,7 @@ function validateGuarded(
 			reported: containsErrors(earlier),
 		})
 
-		return [
-			...layoutDiagnostics(parsed.layoutSlips, [
-				...earlier,
-				...validated,
-			]),
-			...validated,
-		]
+		return withLayoutDiagnostics(parsed.layoutSlips, earlier, validated)
 	} catch (error) {
 		return [internalError(error)]
 	}

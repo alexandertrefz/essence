@@ -1030,7 +1030,7 @@ const heldDispatches = `implementation {
 
 	constant tagged = either::tagged(with flip())
 
-	identity(5)::toString()
+	constant _ = identity(5)::toString()
 
 	Terminal.inspect(rendered())
 	Terminal.inspect(tagged)

@@ -205,6 +205,9 @@ export type DiagnosticData =
 	// A `complete` before a value that is neither a Future nor a Started, which
 	// dropping the word fixes wherever it stands.
 	| { kind: "not-work" }
+	// A Future a Statement drops. `answers` says whether what it answers with
+	// says anything, which a `complete` alone would then drop in turn.
+	| { kind: "dropped-future"; answers: boolean }
 	// The Namespace declaring a static Method called as `value::make(…)`, and
 	// which rewrite the signature accepts: `Namespace.make(value, …)`, or the
 	// call without `value`.
@@ -408,6 +411,8 @@ export type DiagnosticCode =
 	// Asynchrony: `start` and `complete`.
 	| "complete-outside-future"
 	| "unused-future"
+	| "unused-value"
+	| "unused-result"
 	| "unobserved-started"
 	| "needless-complete"
 	| "needless-start"

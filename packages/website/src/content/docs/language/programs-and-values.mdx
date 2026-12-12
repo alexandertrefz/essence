@@ -31,8 +31,6 @@ implementation {
 	constant width  = 3
 	constant height = 4
 
-	width::multiply(with height)
-
 	Terminal.print(width::multiply(with height)) § 12
 }
 ```
@@ -41,7 +39,7 @@ A file holds one [`implementation { … }`](/docs/reference/syntax-glossary#impl
 
 Each statement starts on a line of its own. There is no semicolon: `constant count = 1;` is refused as [`foreign-syntax`](/docs/reference/diagnostics#foreign-syntax), `A Statement does not end with ';'`. Two statements on one line are refused as [`statements-on-one-line`](/docs/reference/diagnostics#statements-on-one-line). A statement may run over several lines, and indentation carries no meaning. `essence format` rewrites every file to one layout, indented with tabs; see [Formatting](/docs/guides/formatting).
 
-Any expression may stand on its own as a statement. The first [`width::multiply(with height)`](/docs/library/integer#multiply) above is one: its result is dropped, and nothing reports it. A bare `42` on a line of its own is not reported either.
+An expression may stand on its own as a statement, and its value is then dropped. [`Terminal.print`](/docs/library/terminal#print) answers `{}`, which says nothing, so dropping it loses nothing. Dropping any other value is reported. A bare [`width::multiply(with height)`](/docs/library/integer#multiply) on a line of its own computes `12` and throws it away, which is the error [`unused-value`](/docs/reference/diagnostics#unused-value). A call that has an effect and answers something nobody reads is the warning [`unused-result`](/docs/reference/diagnostics#unused-result). `constant _ = width::multiply(with height)` drops a value on purpose and is not reported.
 
 A statement above the block is a [`syntax-error`](/docs/reference/diagnostics#syntax-error): `Expected 'implementation' but found 'constant'.` Any other code after the block, or after its `export` and `tests` blocks, is [`unexpected-token`](/docs/reference/diagnostics#unexpected-token), a second `implementation` block included.
 

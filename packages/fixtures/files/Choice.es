@@ -108,5 +108,5 @@ implementation {
 		#Held({ key = "escape", seconds = 2, silent = true }),
 	]
 
-	entries::map((entry) { <- Terminal.inspect(entry) })
+	entries::map((entry) { <- Terminal.print(Terminal.describe(entry)) })
 }

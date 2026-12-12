@@ -212,6 +212,38 @@ name is never mistaken for the captured Variable. The enricher's refusal of a ca
 `uninferable-item-type`, stays separate. Once a write after the capture is refused, a capture of `[]` with no write
 before it can never be decided at all.
 
+## Discarded values
+
+A Statement that is a bare Expression drops its value. `discardedValues.ts` reports one whose value says something,
+over every Statement list of the typed tree: a section, a suite, a test, a body, a Match arm and both halves of an `if`.
+A value of `{}` says nothing, and neither does a List of `{}`. `items::map((item) { <- Terminal.print(item) })` is how
+a Program runs an effect per item, and its answer is such a List. Two codes split the rest by what computing the
+value does:
+
+- `unused-value`, an Error: computing it has no effect, so the Statement does nothing. `items::sort()` is the usual
+  case, written as if it sorted in place.
+- `unused-result`, a Warning: computing it has an effect, which may be why the Statement was written. Its answer may
+  still say whether that effect worked.
+
+The effect judgement errs towards an effect, which only lowers an Error to a Warning. `start`, `complete`, an
+assignment to a Variable declared outside the judged span, and a call that may have an effect have one. A Function or
+Method declared in the Program is judged by its body, once, keyed by its declaration's position. A call met again
+while its own body is being judged adds nothing. A Library Method is effect-free where its Namespace is listed in
+`effectFreeNamespaces`, a list `discardedValues.spec.ts` keeps in step with the Library. Any other call has an effect:
+a Function Parameter, a call through a computed value, an imported Function. A Function passed as an Argument counts
+too, since the callee may call it.
+
+Four Statements are left alone. `Terminal.inspect` hands back what it prints, so a Statement can inspect a value in
+passing. A line ending in a `§?` value comment is read by that comment. `unused-future` and `unobserved-started`
+already speak for dropped work. The last Statement of a body that promises a value and never returns one is left to
+`missing-return` or `uninferable-return-type`, since it is most often that value written without its `<-`. A layout
+error on the line a Statement starts, such as `index-on-new-line`, says how it came to be dropped, so
+`withLayoutDiagnostics` in `parser/layout.ts` reports the layout error instead.
+
+`constant _ = value` drops a value on purpose. The parser reads the `_` as the Constant's name, the enricher declares
+nothing under it, and the simplifier emits the value as the bare Expression it stands for. A Program may write it any
+number of times. Contract goals that check nothing use it for the call they run.
+
 ## Holes
 
 An Error Type is a hole the enricher left where it reported a mistake. A check measured against a hole answers that

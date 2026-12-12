@@ -327,7 +327,7 @@ describe("Contract tests", () => {
 			)
 
 			expect(goal?.body.map((node) => node.nodeType)).toEqual([
-				"MethodInvocation",
+				"ConstantDeclarationStatement",
 			])
 		})
 	})

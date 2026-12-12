@@ -9186,14 +9186,18 @@ describe("Extract to a Constant", () => {
 	// `inspect` has one signature, no bound and no default, so it means the
 	// same as a value.
 	it("lifts a callee that is a Function value", () => {
-		let lines = ["implementation {", "\tTerminal.inspect([1, 2])", "}"]
+		let lines = [
+			"implementation {",
+			"\tTerminal.print(Terminal.inspect([1, 2]))",
+			"}",
+		]
 
 		let [action] = extractions(lines, rangeOf(lines, "Terminal.inspect"))
 		let result = applied(lines, action)
 
 		expect(result.slice(1, 3)).toEqual([
 			"\tconstant inspect = Terminal.inspect",
-			"\tinspect([1, 2])",
+			"\tTerminal.print(inspect([1, 2]))",
 		])
 		expectRefactored(lines, result)
 	})
@@ -10617,7 +10621,7 @@ describe("Quick Fixes for asynchrony", () => {
 			)
 
 			expect(titles(fixes)).toEqual([
-				"Wait for it with 'complete'",
+				"Wait for it with 'complete' and discard its answer",
 				"Put it in flight with 'start'",
 			])
 			expect(fixes.map((entry) => entry.isPreferred)).toEqual([
@@ -10633,7 +10637,7 @@ describe("Quick Fixes for asynchrony", () => {
 
 			expect(applied(LINES, fixes[0] as CodeActionEntry)).toEqual([
 				"implementation {",
-				"\tcomplete Async.deferred(() { <- 1 })",
+				"\tconstant _ = complete Async.deferred(() { <- 1 })",
 				"}",
 			])
 			expect(applied(LINES, fixes[1] as CodeActionEntry)).toEqual([
@@ -10641,6 +10645,26 @@ describe("Quick Fixes for asynchrony", () => {
 				"\tstart Async.deferred(() { <- 1 })",
 				"}",
 			])
+		})
+
+		// A Future answering `{}` leaves nothing to discard once it is waited for.
+		it("writes 'complete' alone where the Future answers nothing", () => {
+			let lines = [
+				"implementation {",
+				'\tAsync.deferred(() { <- Terminal.print("saved") })',
+				"}",
+			]
+			let [wait] = quickFixes(lines).filter(
+				(entry) => entry.diagnosticCode === "unused-future",
+			)
+
+			expect(wait?.title).toBe("Wait for it with 'complete'")
+			expect(applied(lines, wait as CodeActionEntry)).toEqual([
+				"implementation {",
+				'\tcomplete Async.deferred(() { <- Terminal.print("saved") })',
+				"}",
+			])
+			expect(codesOf(applied(lines, wait as CodeActionEntry))).toEqual([])
 		})
 
 		it("leaves a Program the Compiler is happy with", () => {

@@ -84,7 +84,7 @@ declarations {
 			§§ @param _ — the work to run once the receiver has answered
 			§§ @returns — a Future answering what the given work answers.
 			<Other>(_ next: Future<Other>) -> Future<Other> {
-				complete @
+				constant _ = complete @
 
 				<- complete next
 			}

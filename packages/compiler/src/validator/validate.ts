@@ -66,6 +66,7 @@ import { reportCapturedVariables } from "./capturedVariables"
 import { type Claim, claimedCaseReport } from "./claimedCases"
 import { reportConditionNotBoolean } from "./conditions"
 import { reportNamespaceUse, reportReachedNamespaces } from "./declarationOrder"
+import { reportDiscardedValues, saysNothing } from "./discardedValues"
 import { validateDispatchCases } from "./dispatchOverlap"
 import { reportEmptyContainerOverlap } from "./emptyOverlap"
 import { declaredReturnType, fitsExpectedType } from "./expectedTypes"
@@ -167,6 +168,7 @@ export const validate = (
 
 		reportUntypedReads(run.declarationOrder)
 		reportCapturedVariables(program)
+		reportDiscardedValues(program)
 	})
 
 	return diagnostics
@@ -428,6 +430,10 @@ function reportDiscardedWork(node: common.typed.ExpressionNode): void {
 	if (holdsWork(type, "Future")) {
 		reportError("Nothing here runs", node.position, {
 			code: "unused-future",
+			data: {
+				kind: "dropped-future",
+				answers: type.type !== "Future" || !saysNothing(type.valueType),
+			},
 			labels: [
 				primary(
 					node.position,
@@ -2590,7 +2596,7 @@ function validateReturnStatement(
 				],
 				// A top-level `<-` is a value to keep or a body without a head.
 				helps: [
-					"Drop the '<-' and write the value on its own, or as a 'constant'.",
+					"Drop the '<-' and hold the value in a 'constant'.",
 					"Or move the Statement into a Function, which is the only thing a '<-' answers for.",
 				],
 			})

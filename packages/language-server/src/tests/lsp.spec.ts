@@ -1565,7 +1565,7 @@ describe("A document that starts and completes work", () => {
 			)
 
 			expect(result.map((action) => action.title)).toEqual([
-				"Wait for it with 'complete'",
+				"Wait for it with 'complete' and discard its answer",
 				"Put it in flight with 'start'",
 			])
 		} finally {

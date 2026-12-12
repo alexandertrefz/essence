@@ -330,10 +330,13 @@ describe("A return Type nothing could read off the body", () => {
 		])
 	})
 
-	it("compiles once the body is declared to answer nothing", () => {
+	// The body then answers nothing, and the value it computes is dropped.
+	it("reaches the dropped value once the body is declared to answer nothing", () => {
 		expect(
-			compiles(source.replace("map((number) {", "map((number) -> {} {")),
-		).toBe(true)
+			codesOfSource(
+				source.replace("map((number) {", "map((number) -> {} {"),
+			),
+		).toEqual(["unused-value"])
 		expect(
 			codesOfSource(
 				source.replace("map((number) {", "map((number) -> Integer {"),
@@ -1239,12 +1242,11 @@ describe("Reports that knew the fix and said nothing", () => {
 	}`
 
 		expect(helpsOfCode(source, "top-level-return")).toEqual([
-			"Drop the '<-' and write the value on its own, or as a 'constant'.",
+			"Drop the '<-' and hold the value in a 'constant'.",
 			"Or move the Statement into a Function, which is the only thing a '<-' answers for.",
 		])
 
 		for (let followed of [
-			"42",
 			"constant answer = 42",
 			"function answer() -> Integer {\n\t\t\t<- 42\n\t\t}",
 		]) {

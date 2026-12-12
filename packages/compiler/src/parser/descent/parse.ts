@@ -2490,7 +2490,12 @@ class DescentParser {
 		keywordPosition: common.Position,
 	): parser.ConstantDeclarationStatementNode {
 		let keyword = { position: keywordPosition }
-		let name = this.parseDeclaredName()
+		// `constant _ = value` names nothing. See "Discarded values" in
+		// packages/compiler/src/validator/DEVELOPMENT.md.
+		let name =
+			this.tokens.peek()?.type === TokenType.SymbolUnderscore
+				? generators.identifier("_", this.tokens.next().position)
+				: this.parseDeclaredName()
 		let type = this.parseOptionalDeclarationType()
 
 		this.tokens.expect(TokenType.SymbolEqual)

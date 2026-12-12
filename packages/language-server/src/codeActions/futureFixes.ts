@@ -79,12 +79,27 @@ function completingDefinitionAt(
 
 // A Future whose value goes nowhere: wait for it or put it in flight. The
 // source does not say which, so neither is preferred. `complete` comes first,
-// since a dropped `start` is reported again.
+// since a dropped `start` is reported again. Where the Future answers
+// something, waiting for it also discards that, which a bare `complete` would
+// leave as an `unused-result`.
 export function discardedFutureActions(
 	diagnostic: common.Diagnostic & { position: common.Position },
 ): Array<CodeActionEntry> {
+	let answers =
+		diagnostic.data?.kind === "dropped-future" && diagnostic.data.answers
+	let wait = insertKeywordAction(diagnostic, "complete", "Wait for it with")
+
 	return [
-		insertKeywordAction(diagnostic, "complete", "Wait for it with"),
+		answers
+			? {
+					...wait,
+					title: "Wait for it with 'complete' and discard its answer",
+					edits: wait.edits.map((edit) => ({
+						...edit,
+						newText: `constant _ = ${edit.newText}`,
+					})),
+				}
+			: wait,
 		insertKeywordAction(diagnostic, "start", "Put it in flight with"),
 	].map((entry) => ({ ...entry, isPreferred: false }))
 }

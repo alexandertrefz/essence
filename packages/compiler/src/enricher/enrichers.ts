@@ -3946,15 +3946,28 @@ function enrichConstantDeclarationStatement(
 	// against it.
 	let declaredType = node.type !== null ? resolveType(node.type, scope) : null
 	let value = enrichExpression(node.value, scope, declaredType)
+	// `constant _ = value` declares nothing. See "Discarded values" in
+	// packages/compiler/src/validator/DEVELOPMENT.md.
+	let discarded = name.content === "_"
 
-	declareVariableInScope(name, declaredType ?? value.type, scope, "constant")
-
-	recordConstantValue(name.content, value, scope)
-	recordWrittenConstant(name.content, scope)
+	if (!discarded) {
+		declareVariableInScope(
+			name,
+			declaredType ?? value.type,
+			scope,
+			"constant",
+		)
+		recordConstantValue(name.content, value, scope)
+		recordWrittenConstant(name.content, scope)
+	}
 
 	return {
 		nodeType: "ConstantDeclarationStatement",
-		name: enrichIdentifier(name, scope),
+		name: enrichIdentifier(
+			name,
+			scope,
+			discarded ? (declaredType ?? value.type) : undefined,
+		),
 		value,
 		position: node.position,
 		headPosition: headPositionOf(node.position, [

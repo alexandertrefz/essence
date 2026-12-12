@@ -1149,6 +1149,60 @@ Error: This '[' starts a new line, so it opens a List
 
 Read the item with a method: `constant first = primes::item(at 0)`.
 
+### `unused-value`
+
+**Error.** A statement computes a value and drops it, and computing it has no effect. The statement does nothing. A value of `{}`, such as what [`Terminal.print`](/docs/library/terminal#print) answers, is never reported, and neither is a list of `{}`.
+
+<div class="error-output">
+
+```
+[unused-value]
+Error: This Statement computes a value and drops it
+   ╭─┤ Sorted.es:3:2 │
+   │
+ 3 │     scores::sort()
+   │     ───────┬──────  
+   │            ╰──────── this value is never read
+   │ 
+   │ Help: Bind it to a name, or discard it on purpose with 'constant _ = …'.
+   │ 
+   │ Note: Computing it has no effect, so the Statement does nothing. A Method such as 'sort' answers a new value and leaves its receiver as it was.
+───╯
+```
+
+</div>
+
+[`sort`](/docs/library/list#sort) answers a new list and leaves `scores` as it was. Bind the answer, `constant sorted = scores::sort()`, or move the name to it with a `variable`. `constant _ = scores::sort()` drops it on purpose. A line that ends in a `§?` value comment is not reported, since the comment reads the value.
+
+Taught on: [Programs and values › The shape of a file](/docs/language/programs-and-values#the-shape-of-a-file)
+
+### `unused-result`
+
+**Warning.** A statement drops what a call answered, and the call has an effect: it prints, reads input, starts or waits for work, or calls a function that does. The statement is not useless, but the answer it drops may say whether the effect worked.
+
+<div class="error-output">
+
+```
+[unused-result]
+Warning: This Statement's answer is dropped
+   ╭─┤ Saved.es:7:2 │
+   │
+ 7 │     saved("notes")
+   │     ───────┬──────  
+   │            ╰──────── its answer is never read
+   │ 
+   │ Help: Bind it to a name, or discard it on purpose with 'constant _ = …'.
+   │ 
+   │ Note: The call has an effect, so the Statement is not useless, but what it answers may say whether that effect worked.
+───╯
+```
+
+</div>
+
+`saved` prints and answers a `Boolean`. Read the answer, or write `constant _ = saved("notes")` where it is not wanted. The compiler reads the body of a function or method declared in the same file. It counts a call to a function it cannot see into, such as one passed in as an argument, as having an effect. [`Terminal.inspect`](/docs/library/terminal#inspect) hands back the value it prints, and dropping that is never reported.
+
+Taught on: [Programs and values › The shape of a file](/docs/language/programs-and-values#the-shape-of-a-file)
+
 ## Names
 
 A name that is declared twice, never declared, or used where it cannot be.
@@ -2239,14 +2293,14 @@ Error: There is nothing here to return from
    │     ──┬──  
    │       ╰──── this is outside any Function
    │ 
-   │ Help 1: Drop the '<-' and write the value on its own, or as a 'constant'.
+   │ Help 1: Drop the '<-' and hold the value in a 'constant'.
    │ Help 2: Or move the Statement into a Function, which is the only thing a '<-' answers for.
 ───╯
 ```
 
 </div>
 
-Remove the `<-`, or move the code into a function.
+Write `constant answer = 42`, or move the code into a function. Dropping only the `<-` leaves a value nothing reads, which is [`unused-value`](#unused-value).
 
 Taught on: [Functions › Returning with `<-`](/docs/language/functions#returning-with--)
 

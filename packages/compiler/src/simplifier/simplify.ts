@@ -241,7 +241,12 @@ function simplifyImplementationNode(
 		case "RefusedValue":
 		case "MemberPath":
 			return simplifyExpression(node)
+		// `constant _ = value` is the value evaluated for nothing, as a
+		// written Expression Statement is.
 		case "ConstantDeclarationStatement":
+			return node.name.content === "_"
+				? simplifyExpression(node.value)
+				: simplifyStatement(node)
 		case "VariableDeclarationStatement":
 		case "VariableAssignmentStatement":
 		case "NamespaceDefinitionStatement":

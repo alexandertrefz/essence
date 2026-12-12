@@ -378,12 +378,13 @@ describe("Code Generation", () => {
 
 	// A discarded value is bound to a name rather than dropped. See "Discarded
 	// values" in packages/compiler/src/rewriter/DEVELOPMENT.md.
+	// `constant _ = value` reaches the code generator as the bare value.
 	describe("a value written for nothing", () => {
 		it("binds a discarded value rather than dropping it", () => {
 			let generated = generate(`
 				implementation {
-					{ x = 1, y = 2 }
-					[1, 2, 3]
+					constant _ = { x = 1, y = 2 }
+					constant _ = [1, 2, 3]
 
 					Terminal.inspect("done")
 				}
@@ -401,12 +402,23 @@ describe("Code Generation", () => {
 					implementation {
 						constant $discarded = 1
 
-						{ x = $discarded }
+						constant _ = { x = $discarded }
 
 						Terminal.inspect($discarded)
 					}
 				`),
 			).toEqual(["1"])
+		})
+
+		it("runs what a discard holds, once per discard", async () => {
+			expect(
+				await run(`
+					implementation {
+						constant _ = Terminal.inspect("first")
+						constant _ = Terminal.inspect("second")
+					}
+				`),
+			).toEqual(['"first"', '"second"'])
 		})
 
 		it("leaves a call where it stands", () => {
@@ -429,10 +441,10 @@ describe("Code Generation", () => {
 
 						constant base = { x = 1 }
 
-						{ x = 1, y = 2 }
-						[1, 2, 3]
-						{ base with x = 9 }
-						Colour#Red
+						constant _ = { x = 1, y = 2 }
+						constant _ = [1, 2, 3]
+						constant _ = { base with x = 9 }
+						constant _ = Colour#Red
 
 						Terminal.inspect("done")
 					}
