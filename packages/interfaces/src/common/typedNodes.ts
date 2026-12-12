@@ -604,6 +604,9 @@ export interface ExpectStatementNode {
 	matcher: AssertionMatcherNode | null
 	snapshot: SnapshotNode | null
 	position: Position
+	// The questions `expect-not-boolean` offers that the value answers, which
+	// the enricher asks where the value is no Boolean. Absent on a Boolean.
+	answeredQuestions?: Array<string>
 }
 
 // What `matches snapshot` records: the asserted value rendered through
@@ -628,6 +631,9 @@ export interface RequireStatementNode {
 	matcher: AssertionMatcherNode | null
 	snapshot: SnapshotNode | null
 	position: Position
+	// The questions `expect-not-boolean` offers that the value answers, which
+	// the enricher asks where the value is no Boolean. Absent on a Boolean.
+	answeredQuestions?: Array<string>
 }
 
 // `synthesized` marks a Constant no source wrote: a Pattern's `base`, a

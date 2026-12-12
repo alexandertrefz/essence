@@ -8,7 +8,6 @@ import {
 	reportWarning,
 	secondary,
 } from "../diagnostics/index"
-import { expectNotBooleanHelps } from "../enricher/tests"
 import { caseDefaults, parameterDefaults } from "../helpers/defaults"
 import {
 	asynchronyData,
@@ -59,6 +58,7 @@ import {
 	reportApplicationOverlap,
 	reportNestedApplicationOverlap,
 } from "./applicationOverlap"
+import { expectNotBooleanHelps } from "./booleanAssertions"
 import { type Claim, claimedCaseReport } from "./claimedCases"
 import { reportConditionNotBoolean } from "./conditions"
 import { reportNamespaceUse, reportReachedNamespaces } from "./declarationOrder"
@@ -2705,7 +2705,7 @@ function validateAssertion(
 			notes: [
 				"Essence has no truthiness — an assertion is a Boolean Expression, and the standard library's own Methods are the vocabulary it is written in.",
 			],
-			helps: expectNotBooleanHelps(node.value),
+			helps: expectNotBooleanHelps(node.value, node.answeredQuestions),
 		})
 	}
 

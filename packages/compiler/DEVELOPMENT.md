@@ -211,9 +211,7 @@ Enricher, including `helpers/types.ts`:
   `scopeVersions`, `namespacesInScopeCache`, `namespaceIndexes` and `namespacesTargetingMemos`. In
   `enricher/specifiers.ts`: `refusedSpecifiers`. In `helpers/types.ts`: `phantomTypeArgumentsMemo`, `renamedNamespaceTargets`,
   `bindingMentionsMemo` and `impliedKeyMemos`. In `enricher/probes.ts`: the committed records of
-  `contextualFunctionTypes`, `contextualCaseValueTypes` and `contextualMemberPathTypes`. In `enricher/tests.ts`:
-  `answeredQuestions`, the questions an
-  asserted value answers, which the validator reads when it refuses the assertion. In
+  `contextualFunctionTypes`, `contextualCaseValueTypes` and `contextualMemberPathTypes`. In
   `enricher/refusedCaptures.ts`: `undecidedByRefusals`. In `enricher/contextualParameters.ts`: `returnTypeHelps`,
   keyed by the literal and by the Scope it stands in.
 - Values that only grow for the life of the process: `typeDeclarations` in `enricher/scope.ts`,

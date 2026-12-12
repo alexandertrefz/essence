@@ -6,12 +6,12 @@ import type { common } from "@essence-lang/interfaces"
 
 import { containsErrors } from "../diagnostics/index"
 import { enrich } from "../enricher/index"
-import { expectNotBooleanHelps } from "../enricher/tests"
 import { optimise } from "../optimiser/index"
 import { parseWithDiagnostics } from "../parser/index"
 import { rewrite } from "../rewriter/index"
 import { simplify } from "../simplifier/index"
 import { relativeIdentityKey, testIdentityKey } from "../testing/identity"
+import { expectNotBooleanHelps } from "../validator/booleanAssertions"
 import { validate } from "../validator/index"
 import { compiles } from "./followedHelps"
 
@@ -782,15 +782,18 @@ describe("Tests Section Semantics", () => {
 			// offered every question rather than told it answers none.
 			it("should offer every question of a value nobody asked", () => {
 				expect(
-					expectNotBooleanHelps({
-						nodeType: "IntegerValue",
-						value: "1",
-						position: {
-							start: { line: 1, column: 1 },
-							end: { line: 1, column: 2 },
+					expectNotBooleanHelps(
+						{
+							nodeType: "IntegerValue",
+							value: "1",
+							position: {
+								start: { line: 1, column: 1 },
+								end: { line: 1, column: 2 },
+							},
+							type: { type: "Integer" },
 						},
-						type: { type: "Integer" },
-					}),
+						undefined,
+					),
 				).toEqual([
 					"Ask a question of it: '::is(…)', '::isGreaterThan(…)', '::hasItems()'.",
 				])

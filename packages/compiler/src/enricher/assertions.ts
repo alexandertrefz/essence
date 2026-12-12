@@ -28,16 +28,19 @@ import { spellingIn } from "./spelling"
 
 // The two Statements have identical fields, but a `nodeType` typed as their
 // Union fits neither, so TypeScript needs the branch.
-export function assertionNode(
+function assertionNode(
 	nodeType: "ExpectStatement" | "RequireStatement",
 	value: common.typed.ExpressionNode,
 	matcher: common.typed.AssertionMatcherNode | null,
 	snapshot: common.typed.SnapshotNode | null,
 	position: common.Position,
+	answeredQuestions?: Array<string>,
 ): common.typed.ImplementationNode {
+	let answered = answeredQuestions === undefined ? {} : { answeredQuestions }
+
 	return nodeType === "ExpectStatement"
-		? { nodeType, value, matcher, snapshot, position }
-		: { nodeType, value, matcher, snapshot, position }
+		? { nodeType, value, matcher, snapshot, position, ...answered }
+		: { nodeType, value, matcher, snapshot, position, ...answered }
 }
 
 // What a snapshot records: the value rendered through `Printable`, built as the
@@ -150,10 +153,18 @@ export function enrichAssertionStatement(
 	// offering the questions noted here.
 	if (node.matcher === null) {
 		let value = enrichExpression(node.value, scope)
+		let answered = askAssertionQuestions(value, scope)
 
-		askAssertionQuestions(value, scope)
-
-		return [assertionNode(node.nodeType, value, null, null, node.position)]
+		return [
+			assertionNode(
+				node.nodeType,
+				value,
+				null,
+				null,
+				node.position,
+				answered,
+			),
+		]
 	}
 
 	// From here on this is `require MATCHER = EXPR`. The Parser refuses a
