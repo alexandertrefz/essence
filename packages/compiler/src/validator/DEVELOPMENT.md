@@ -467,6 +467,47 @@ Only Integer and String qualify, because their literal Matcher asks what their `
 compares Integers as bigints and Strings normalised, as `Integer.is` and `String.is` do. Every other scrutinee, and
 an Integer or String Match naming no value, is `match-on-non-union`.
 
+## Pattern trees
+
+A Matcher that checks a value below its top, as `case { l = #Red, e = #Tick }` or `case #Failure(#Cycle)` does, is
+judged on a tree rather than member by member. The enricher hands every Match Handler its Matcher as written
+(`MatcherPattern`). A tree is `any` for `_` or a bare member, a Type, a written value keyed by its spelling, a Record
+of member trees, or a Case with the trees of the payload members it names. A Match none of whose Matchers checks a
+value below its top keeps the judgement "Match" describes, so its reports stay as they were. The test is
+`checksBelowTop`, and the parser's `checksValueBelow` asks the same of the written Matcher.
+
+`judgeCoverage`, in `patternCoverage.ts`, is Maranget's usefulness algorithm over typed columns. The Match starts as
+one column, the matched value. A column's Type splits into heads. Each Union member is one, a Case or a Record with
+a column per declared member. A Boolean splits into its two values, and a scalar into the values its column's
+Patterns write plus `rest`, every value of it they do not name. A Pattern accepts every value of a head, some of
+them (`partial`), or none. Every is assignability (`matchesType`), and some is `overlapsAtRuntime`. A member the
+head does not declare may still be carried, since Records are open, so a Pattern constraining one accepts only
+some.
+
+The two questions resolve `partial` in opposite directions, so each errs safe. Coverage drops a row that accepts
+only some of a head, so it never counts a value a Handler may miss. Reachability counts the Handler being judged as
+accepting all of such a head, so no Handler is called dead for a value the earlier ones may miss. A guarded Handler
+covers nothing, since its Guard may decline. It is still dead where the earlier Handlers take all it accepts.
+
+Where a column has a head no row takes apart, only the rows reading `_` there reach it. That one matrix answers for
+every such head, as Maranget's default matrix does. So a member no Pattern constrains costs nothing, and a missing
+head is reported with its members left open.
+
+`missing-case` lists the values no unguarded Handler takes, each as the Matcher that would take it
+(`reportMissingCombinations`). A part any value fills is left out, so the Help asks for `case { l = #Yellow }`
+rather than one Case per Event. A Case inside another Matcher is written bare, unless another Choice in its column
+has a Case of its name. A part at the top is spelled as `reportMissingCases` spells a member. At most eight values
+are listed. Past that, and where a part needs a name the reader does not bind, the Help adds a `case _`. The search
+counts its steps and gives up past a fixed budget, so a verdict never depends on the machine. Coverage that gave up
+is reported missing, with only `case _` offered, and reachability that gave up reports nothing.
+
+A Union's members are still claimed as for any Match (`judgeUnionClaims`). A Case that overlaps no member, one
+claimed whole, and the erasure reports hold unchanged. The tree's own `unreachable-case` goes only to a Handler those
+left unreported. A Match over a Record, which `match { a, b }` builds, has no Union to claim. It is judged on the
+trees alone, and it is no `match-on-non-union` once a Matcher checks a value below its top. Erasure inside its
+members is not judged: a Type below the top is taken as its Matcher says. A tree that holds a hole stands the
+verdict down, since the hole was reported where it was left.
+
 ## Which stage reports a fit
 
 The enricher reports what only its choices can see: which Overload a call took, and what a position decided for a

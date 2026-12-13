@@ -8,6 +8,7 @@ import {
 	caseDefaults,
 	parameterInternalName,
 	patternBindings,
+	patternsHeldBy,
 } from "@essence-lang/compiler/helpers"
 import { isMergedLevel } from "@essence-lang/compiler/types"
 import {
@@ -1297,20 +1298,10 @@ function walkNode(node: ParserNode, walk: Walk) {
 					reference(scope, "types", node.matcher.choice, context)
 				}
 
-				if (node.matcher.binding?.nodeType === "Pattern") {
-					declarePattern(
+				if (node.matcher.binding !== null) {
+					declareCaseBinder(
 						node.matcher.binding,
 						walk,
-						"constant",
-						node.position.end,
-					)
-				} else if (node.matcher.binding !== null) {
-					declareInScope(
-						scope,
-						"values",
-						node.matcher.binding,
-						"constant",
-						context,
 						node.position.end,
 					)
 				}
@@ -1368,21 +1359,7 @@ function walkNode(node: ParserNode, walk: Walk) {
 					handler.matcher.nodeType === "CaseMatcher" &&
 					handler.matcher.binding !== null
 				) {
-					if (handler.matcher.binding.nodeType === "Pattern") {
-						declarePattern(
-							handler.matcher.binding,
-							handlerWalk,
-							"constant",
-						)
-					} else {
-						declareInScope(
-							handlerWalk.scope,
-							"values",
-							handler.matcher.binding,
-							"constant",
-							context,
-						)
-					}
+					declareCaseBinder(handler.matcher.binding, handlerWalk)
 				}
 
 				if (handler.guard !== null) {
@@ -2259,8 +2236,41 @@ function registerPatternSite(
 	}
 
 	for (let member of members) {
-		if (member.kind === "Type" && member.binder?.nodeType === "Pattern") {
+		if (member.kind === "Value") {
+			for (let held of patternsHeldBy(member.value)) {
+				registerPatternSite(held, context)
+			}
+		} else if (member.binder?.nodeType === "Pattern") {
 			registerPatternSite(member.binder, context)
+		}
+	}
+}
+
+// What a Case Matcher's parentheses bind, at any depth, and the Choices they
+// name. `visibleFrom` is as for `declarePattern`.
+function declareCaseBinder(
+	binding: parser.CaseBinderNode,
+	walk: Walk,
+	visibleFrom: common.Cursor | null = null,
+) {
+	if (binding.nodeType === "Pattern") {
+		declarePattern(binding, walk, "constant", visibleFrom)
+	} else if (binding.nodeType === "Identifier") {
+		declareInScope(
+			walk.scope,
+			"values",
+			binding,
+			"constant",
+			walk.context,
+			visibleFrom,
+		)
+	} else if (binding.nodeType === "CaseMatcher") {
+		if (binding.choice !== null) {
+			reference(walk.scope, "types", binding.choice, walk.context)
+		}
+
+		if (binding.binding !== null) {
+			declareCaseBinder(binding.binding, walk, visibleFrom)
 		}
 	}
 }
@@ -2360,6 +2370,14 @@ function editsForBinding(
 ): Array<RenameEdit> | null {
 	for (let member of Object.values(pattern.members)) {
 		if (member.kind !== "Type") {
+			for (let held of patternsHeldBy(member.value)) {
+				let nested = editsForBinding(held, name)
+
+				if (nested !== null) {
+					return nested
+				}
+			}
+
 			continue
 		}
 

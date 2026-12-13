@@ -505,14 +505,25 @@ export interface CaseMatcherNode {
 	nodeType: "CaseMatcher"
 	choice: IdentifierNode | null
 	caseName: IdentifierNode
-	binding: IdentifierNode | PatternNode | null
+	binding: CaseBinderNode | null
 	position: Position
 }
 
+// What a Case Matcher's parentheses hold: a name for its one value, or a
+// Pattern taking the payload apart. A value Pattern checks the one value
+// instead, as in `#Value(0)` or `#Failure(#Cycle({ at }))`.
+export type CaseBinderNode = IdentifierNode | PatternNode | ValuePatternNode
+
+// What a value is checked against below a Matcher: after `=` in a Pattern
+// member, as in `{ light = #Red }`, and in a Case Matcher's parentheses.
+export type ValuePatternNode = LiteralMatcherValueNode | CaseMatcherNode
+
 // A Pattern takes a value apart in a Matcher, a Case payload binder, a
 // Parameter or a Declaration. `name: Type` binds and constrains by Type, and
-// `{ x }` is that form with its Type elided. `name = value` constrains without
-// binding, so it may decline a value and is refused where nothing can decline.
+// `{ x }` is that form with its Type elided. `name = value` checks the member
+// against a value Pattern, so it may decline a value and is refused where
+// nothing can decline. A written value binds nothing, and a Case binds only
+// what its own parentheses name.
 export interface PatternNode {
 	nodeType: "Pattern"
 	members: Record<string, PatternMemberNode>
@@ -538,7 +549,7 @@ export type PatternMemberNode =
 	| {
 			kind: "Value"
 			name: IdentifierNode
-			value: LiteralMatcherValueNode
+			value: ValuePatternNode
 			position: Position
 	  }
 

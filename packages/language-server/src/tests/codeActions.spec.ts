@@ -259,6 +259,31 @@ describe("Code Actions", () => {
 			)
 		})
 
+		// A Match whose Matchers hold Cases is missing combinations, and each
+		// is written as the Pattern the Diagnostic spells.
+		it("should write a missing combination as its Pattern", () => {
+			let lines = [
+				"implementation {",
+				"\tchoice Light { Red, Green }",
+				"\tchoice Event { Tick, Reset }",
+				"\tconstant light: Light = #Red",
+				"\tconstant event: Event = #Tick",
+				"\tconstant next = match { light, event } -> Light {",
+				"\t\tcase { light = #Red, event = #Tick } { <- #Green }",
+				"\t\tcase { event = #Reset } { <- #Red }",
+				"\t}",
+				"}",
+			]
+
+			let [fix] = quickFixes(lines)
+			let result = applied(lines, fix)
+
+			expect(fix.title).toBe("Add missing Cases")
+			expect(result.slice(8, 9)).toEqual([
+				"\t\tcase { light = #Green, event = #Tick } {}",
+			])
+		})
+
 		// A Case Matcher takes no Type Arguments, so the Case is written as its
 		// Choice declares it.
 		it("should write an applied Choice's Case without its Type Arguments", () => {

@@ -2751,6 +2751,48 @@ describe("Rename with Patterns", () => {
 			source.replaceAll("Len", "Length"),
 		)
 	})
+
+	// A Case nested in a Matcher binds what its own parentheses name, and its
+	// shorthand expands as a top-level one does.
+	describe("through a nested Case", () => {
+		const nested = [
+			"implementation {",
+			"\tchoice Reason { Cycle { at: Integer }, Missing }",
+			"\tchoice Outcome { Done, Failure { reason: Reason } }",
+			"",
+			"\tconstant outcome: Outcome = #Failure({ reason = #Missing })",
+			"",
+			"\tTerminal.inspect(match outcome -> Integer {",
+			"\t\tcase #Failure(#Cycle({ at }))              { <- at }",
+			"\t\tcase #Failure({ reason = Reason#Missing }) { <- 0 }",
+			"\t\tcase _                                     { <- 1 }",
+			"\t})",
+			"}",
+		].join("\n")
+
+		it("expands the binder when the LOCAL is renamed", () => {
+			expect(rename(nested, { line: 8, column: 26 }, "spot")).toBe(
+				nested.replace(
+					"#Cycle({ at }))              { <- at }",
+					"#Cycle({ at as spot }))              { <- spot }",
+				),
+			)
+		})
+
+		it("expands the binder the other way when the MEMBER is renamed", () => {
+			expect(rename(nested, { line: 2, column: 26 }, "spot")).toBe(
+				nested
+					.replace("Cycle { at: Integer }", "Cycle { spot: Integer }")
+					.replace("#Cycle({ at }))", "#Cycle({ spot as at }))"),
+			)
+		})
+
+		it("renames a Choice named inside another Matcher", () => {
+			expect(rename(nested, { line: 2, column: 9 }, "Cause")).toBe(
+				nested.replaceAll("Reason", "Cause"),
+			)
+		})
+	})
 })
 
 // A Record Literal's bare member writes the member and reads a value with one

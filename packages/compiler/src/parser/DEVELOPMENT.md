@@ -506,3 +506,18 @@ the Argument is labelled exactly when the next Token begins an Expression and do
 Where the label is not decided, `parseArgumentValue` tries the Expression reading first and falls back to the label
 reading. Exactly one of them can reach the end of the Argument. A failed Expression reading fails in the words of
 the Argument list's own close: "Expected ')' but found 'X'". The furthest failure reports it where it got further.
+
+## Patterns
+
+Matchers and the Patterns inside them are read by `PatternReader`, in `descent/patterns.ts`. It borrows the Token
+stream, the nesting budget and a few readers from the parser (`PatternHost`), so both read one stream.
+
+A value Pattern (`ValuePatternNode`) is a written value or a Case Matcher. It stands after `=` in a Pattern member
+and alone in a Case Matcher's parentheses, so `{ light = #Red }` and `#Failure(#Cycle({ at }))` nest to any depth.
+What a Case's parentheses hold is told by its first Token (`parseCaseBinder`): `{` opens a Pattern, a value or a `#`
+opens a value Pattern, and anything else is one name. A Pattern after `=` is refused, since `name as { … }` already
+nests one, and one spelling is enough. Each Case Matcher and Pattern spends the nesting budget, so a deep one is
+`nesting-too-deep` rather than a stack overflow.
+
+`checksValueBelow` answers whether a written Matcher checks a value below its top. The enricher asks it before any
+Type is known (`isOneShapeMatch`), and the validator asks the same of the typed tree.

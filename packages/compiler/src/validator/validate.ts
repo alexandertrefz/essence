@@ -72,8 +72,13 @@ import { validateDispatchCases } from "./dispatchOverlap"
 import { reportEmptyContainerOverlap } from "./emptyOverlap"
 import { declaredReturnType, fitsExpectedType } from "./expectedTypes"
 import { holesShiftTheCall } from "./holes"
-import { reportMissingCases } from "./missingCases"
+import { reportMissingCases, reportMissingCombinations } from "./missingCases"
 import { reportNegativePositions } from "./negativePositions"
+import {
+	checksBelowTop,
+	judgeCoverage,
+	patternHoldsError,
+} from "./patternCoverage"
 import {
 	payloadNamesUndeclared,
 	payloadWritesTheCasesRecord,
@@ -1095,7 +1100,9 @@ function validateMatch(node: common.typed.MatchNode): common.typed.MatchNode {
 		return node
 	}
 
-	if (node.value.type.type === "Union") {
+	if (node.handlers.some((handler) => checksBelowTop(handler.pattern))) {
+		validatePatternTreeMatch(node)
+	} else if (node.value.type.type === "Union") {
 		// Flattened, so a nested Union is discharged by Handlers for its
 		// members. See "Match" in DEVELOPMENT.md.
 		let memberTypes = flattenUnionMembers(node.value.type)
@@ -1118,162 +1125,7 @@ function validateMatch(node: common.typed.MatchNode): common.typed.MatchNode {
 			)
 		}
 
-		// The index of the Handler that claimed each Union member.
-		// See "Match" in DEVELOPMENT.md.
-		let claimedBy: Array<number | null> = memberTypes.map(() => null)
-		// The members an erasure Warning was given for, one Warning each.
-		let reported = new Set<number>()
-		let runtimeMatchers = node.handlers.map(runtimeMatcherOf)
-
-		for (
-			let handlerIndex = 0;
-			handlerIndex < node.handlers.length;
-			handlerIndex++
-		) {
-			let handler = node.handlers[handlerIndex]
-			let runtimeMatcher = runtimeMatchers[handlerIndex]
-			// A member no candidate declares may still be carried, since Records
-			// are open, so the arm's reach is judged without it.
-			let reach = withoutUndeclaredMembers(runtimeMatcher, memberTypes)
-			// The members some value of which passes this Handler's test.
-			// Overlap, since a narrowing test still runs for what passes it.
-			let matchedMemberIndices: Array<number> = []
-
-			for (
-				let memberIndex = 0;
-				memberIndex < memberTypes.length;
-				memberIndex++
-			) {
-				if (overlapsAtRuntime(reach, memberTypes[memberIndex])) {
-					matchedMemberIndices.push(memberIndex)
-				}
-			}
-
-			if (matchedMemberIndices.length === 0) {
-				// Tagged `unnecessary`, so editors grey out the dead Matcher.
-				reportWarning(
-					`This Case can never match`,
-					handler.matcherPosition,
-					{
-						code: "unreachable-case",
-						tags: ["unnecessary"],
-						labels: [
-							primary(
-								handler.matcherPosition,
-								handler.memberTypes === null
-									? `${describeType(handler.matcher)} is not a member of the matched Union`
-									: `no value of the matched Union passes ${describeType(runtimeMatcher)}`,
-							),
-							secondary(
-								node.value.position,
-								`this is ${withArticle(describeType(node.value.type))}`,
-							),
-						],
-						// Removal is safe, since the Case overlaps no member. A
-						// Matcher naming something the Union lacks may be misspelt.
-						helps: [
-							handler.memberTypes === null
-								? `Remove this Case, or name a member of ${describeType(node.value.type)}.`
-								: "Remove this Case — no value this Match can be given passes it.",
-						],
-					},
-				)
-
-				continue
-			}
-
-			let claims: Array<Claim> = []
-
-			for (let memberIndex of matchedMemberIndices) {
-				let claimingHandlerIndex = claimedBy[memberIndex]
-
-				if (claimingHandlerIndex !== null) {
-					claims.push({
-						index: claimingHandlerIndex,
-						handler: node.handlers[claimingHandlerIndex],
-						matcher: runtimeMatchers[claimingHandlerIndex],
-						member: memberTypes[memberIndex],
-					})
-				}
-			}
-
-			// Every Type this Handler could match is claimed, so it never runs.
-			if (claims.length === matchedMemberIndices.length) {
-				// Covered through erasure, the Program answers with the wrong
-				// value, so the report is an Error.
-				let { erased, labels, notes, helps } = claimedCaseReport(
-					handler,
-					runtimeMatcher,
-					claims,
-					// Two Generic Cases accept the same values in either order, so
-					// the Help addresses the signature, as `undispatchable-method`
-					// does.
-					(claimer) =>
-						handler.matcher.type === "GenericUse"
-							? undispatchableHelps(
-									[claimer.matcher, handler.matcher],
-									node.value.nodeType === "Identifier"
-										? node.value.content
-										: null,
-									writtenBoundOf,
-								)
-							: [
-									`Write this Case above 'case ${spellType(claimer.matcher, run.readerSpelling)}', which can only ever be the last one.`,
-								],
-					(matcher) => spellType(matcher, run.readerSpelling),
-				)
-
-				if (erased) {
-					reportError(
-						`This Case can never match`,
-						handler.matcherPosition,
-						{
-							code: "erased-case-conflict",
-							labels,
-							notes,
-							helps,
-						},
-					)
-				} else {
-					// Tagged `unnecessary`: dead, not wrong.
-					reportWarning(
-						`This Case can never match`,
-						handler.matcherPosition,
-						{
-							code: "unreachable-case",
-							tags: ["unnecessary"],
-							labels,
-							notes,
-							helps,
-						},
-					)
-				}
-			} else {
-				reportErasedOverlap(
-					node,
-					handlerIndex,
-					matchedMemberIndices,
-					memberTypes,
-					runtimeMatchers,
-					claimedBy,
-					reported,
-				)
-
-				if (claimsWhatItsTestAccepts(handler)) {
-					for (let memberIndex of matchedMemberIndices) {
-						if (
-							claimedBy[memberIndex] === null &&
-							acceptsAllAtRuntime(
-								runtimeMatcher,
-								memberTypes[memberIndex],
-							)
-						) {
-							claimedBy[memberIndex] = handlerIndex
-						}
-					}
-				}
-			}
-		}
+		judgeUnionClaims(node, node.value.type)
 	} else if (isLiteralMatch(node)) {
 		validateLiteralMatchShape(node)
 	} else if (node.value.type.type !== "Error") {
@@ -1302,6 +1154,228 @@ function validateMatch(node: common.typed.MatchNode): common.typed.MatchNode {
 	validateMatchHandlers(node)
 
 	return node
+}
+
+// A Match some Matcher of which checks a value below its top, judged on the
+// Pattern trees. A Union's members are still claimed as for any Match, so the
+// erasure reports hold. See "Pattern trees" in DEVELOPMENT.md.
+function validatePatternTreeMatch(node: common.typed.MatchNode): void {
+	// A hole was reported where it was left, and any verdict would guess.
+	if (node.handlers.some((handler) => patternHoldsError(handler.pattern))) {
+		return
+	}
+
+	let reported =
+		node.value.type.type === "Union"
+			? judgeUnionClaims(node, node.value.type)
+			: new Set<number>()
+	let coverage = judgeCoverage(
+		node.value.type,
+		node.handlers.map((handler) => ({
+			pattern: handler.pattern,
+			guarded: handler.guard !== null,
+		})),
+	)
+
+	if (coverage.missing.length > 0 || coverage.more) {
+		reportMissingCombinations(node, coverage, run.readerSpelling)
+	}
+
+	for (let index of coverage.unreachable) {
+		let handler = node.handlers[index]!
+
+		if (reported.has(index)) {
+			continue
+		}
+
+		reportWarning(`This Case can never match`, handler.matcherPosition, {
+			code: "unreachable-case",
+			tags: ["unnecessary"],
+			labels: [
+				primary(
+					handler.matcherPosition,
+					"earlier Cases already answer for every value this one matches",
+				),
+			],
+			notes: [
+				"Cases are tried in order, and the first one that fits wins.",
+			],
+			helps: [
+				"Remove this Case — the Cases above it already take every value it matches.",
+			],
+		})
+	}
+}
+
+// Which Handlers each member of a Union reaches, reporting a Handler none
+// reaches, or one whose members earlier Handlers all claim. Answers the
+// indices of the Handlers it reported. See "Match" in DEVELOPMENT.md.
+function judgeUnionClaims(
+	node: common.typed.MatchNode,
+	subject: common.UnionType,
+): Set<number> {
+	let memberTypes = flattenUnionMembers(subject)
+	let dead = new Set<number>()
+	// The index of the Handler that claimed each Union member.
+	let claimedBy: Array<number | null> = memberTypes.map(() => null)
+	// The members an erasure Warning was given for, one Warning each.
+	let reported = new Set<number>()
+	let runtimeMatchers = node.handlers.map(runtimeMatcherOf)
+
+	for (
+		let handlerIndex = 0;
+		handlerIndex < node.handlers.length;
+		handlerIndex++
+	) {
+		let handler = node.handlers[handlerIndex]
+		let runtimeMatcher = runtimeMatchers[handlerIndex]
+		// A member no candidate declares may still be carried, since Records
+		// are open, so the arm's reach is judged without it.
+		let reach = withoutUndeclaredMembers(runtimeMatcher, memberTypes)
+		// The members some value of which passes this Handler's test.
+		// Overlap, since a narrowing test still runs for what passes it.
+		let matchedMemberIndices: Array<number> = []
+
+		for (
+			let memberIndex = 0;
+			memberIndex < memberTypes.length;
+			memberIndex++
+		) {
+			if (overlapsAtRuntime(reach, memberTypes[memberIndex])) {
+				matchedMemberIndices.push(memberIndex)
+			}
+		}
+
+		if (matchedMemberIndices.length === 0) {
+			dead.add(handlerIndex)
+			// Tagged `unnecessary`, so editors grey out the dead Matcher.
+			reportWarning(
+				`This Case can never match`,
+				handler.matcherPosition,
+				{
+					code: "unreachable-case",
+					tags: ["unnecessary"],
+					labels: [
+						primary(
+							handler.matcherPosition,
+							handler.memberTypes === null
+								? `${describeType(handler.matcher)} is not a member of the matched Union`
+								: `no value of the matched Union passes ${describeType(runtimeMatcher)}`,
+						),
+						secondary(
+							node.value.position,
+							`this is ${withArticle(describeType(node.value.type))}`,
+						),
+					],
+					// Removal is safe, since the Case overlaps no member. A
+					// Matcher naming something the Union lacks may be misspelt.
+					helps: [
+						handler.memberTypes === null
+							? `Remove this Case, or name a member of ${describeType(node.value.type)}.`
+							: "Remove this Case — no value this Match can be given passes it.",
+					],
+				},
+			)
+
+			continue
+		}
+
+		let claims: Array<Claim> = []
+
+		for (let memberIndex of matchedMemberIndices) {
+			let claimingHandlerIndex = claimedBy[memberIndex]
+
+			if (claimingHandlerIndex !== null) {
+				claims.push({
+					index: claimingHandlerIndex,
+					handler: node.handlers[claimingHandlerIndex],
+					matcher: runtimeMatchers[claimingHandlerIndex],
+					member: memberTypes[memberIndex],
+				})
+			}
+		}
+
+		// Every Type this Handler could match is claimed, so it never runs.
+		if (claims.length === matchedMemberIndices.length) {
+			dead.add(handlerIndex)
+			reportClaimedCase(node, handler, runtimeMatcher, claims)
+		} else {
+			reportErasedOverlap(
+				node,
+				handlerIndex,
+				matchedMemberIndices,
+				memberTypes,
+				runtimeMatchers,
+				claimedBy,
+				reported,
+			)
+
+			if (claimsWhatItsTestAccepts(handler)) {
+				for (let memberIndex of matchedMemberIndices) {
+					if (
+						claimedBy[memberIndex] === null &&
+						acceptsAllAtRuntime(
+							runtimeMatcher,
+							memberTypes[memberIndex],
+						)
+					) {
+						claimedBy[memberIndex] = handlerIndex
+					}
+				}
+			}
+		}
+	}
+
+	return dead
+}
+
+// A Handler every member of which earlier Handlers claimed.
+function reportClaimedCase(
+	node: common.typed.MatchNode,
+	handler: MatchHandler,
+	runtimeMatcher: common.Type,
+	claims: Array<Claim>,
+): void {
+	// Covered through erasure, the Program answers with the wrong value, so the
+	// report is an Error.
+	let { erased, labels, notes, helps } = claimedCaseReport(
+		handler,
+		runtimeMatcher,
+		claims,
+		// Two Generic Cases accept the same values in either order, so the Help
+		// addresses the signature, as `undispatchable-method` does.
+		(claimer) =>
+			handler.matcher.type === "GenericUse"
+				? undispatchableHelps(
+						[claimer.matcher, handler.matcher],
+						node.value.nodeType === "Identifier"
+							? node.value.content
+							: null,
+						writtenBoundOf,
+					)
+				: [
+						`Write this Case above 'case ${spellType(claimer.matcher, run.readerSpelling)}', which can only ever be the last one.`,
+					],
+		(matcher) => spellType(matcher, run.readerSpelling),
+	)
+
+	if (erased) {
+		reportError(`This Case can never match`, handler.matcherPosition, {
+			code: "erased-case-conflict",
+			labels,
+			notes,
+			helps,
+		})
+	} else {
+		// Tagged `unnecessary`: dead, not wrong.
+		reportWarning(`This Case can never match`, handler.matcherPosition, {
+			code: "unreachable-case",
+			tags: ["unnecessary"],
+			labels,
+			notes,
+			helps,
+		})
+	}
 }
 
 // Validates every Handler's Guard, literals and body, whatever the verdict on

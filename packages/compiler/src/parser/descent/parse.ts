@@ -45,6 +45,7 @@ import {
 	parameterLabel,
 	reportRedundantLabel,
 } from "./parameterNames"
+import { literalMatcherTokenTypes, PatternReader } from "./patterns"
 import {
 	refusedMatcherAfterValue,
 	refusedMatcherOnExpect,
@@ -174,18 +175,6 @@ const ACROSS = "across"
 const ANY = "any"
 const MATCHES = "matches"
 const SNAPSHOT = "snapshot"
-
-// The Token types that begin a literal Matcher, as in `case 0`, `case 1/2`
-// and `case "a"`. `LiteralStringStart` is here so `parseLiteralMatcherValue`
-// can say why a String with holes can not be matched.
-const literalMatcherTokenTypes = new Set([
-	TokenType.LiteralNumber,
-	TokenType.SymbolDash,
-	TokenType.LiteralString,
-	TokenType.LiteralStringStart,
-	TokenType.LiteralTrue,
-	TokenType.LiteralFalse,
-])
 
 // Every Token type a Matcher can begin with. `parseAssertionStatement` asks
 // before it tries `require MATCHER = EXPR`, so other subjects never pay for a
@@ -4685,300 +4674,39 @@ class DescentParser {
 		}
 	}
 
-	// `_` is a wildcard only in Matcher position; elsewhere it marks an
-	// unlabelled Parameter. `allowsWholeValueBinder` is false in a Match
-	// Handler, where `@` already names the narrowed value.
-	protected parseMatcher(allowsWholeValueBinder = false): parser.MatcherNode {
-		let token = this.tokens.peek()
+	// The Matcher and Pattern readers, which share this Token stream and its
+	// nesting budget. Made on first use, after the constructor set the stream.
+	private patternReader: PatternReader | null = null
 
-		if (token?.type === TokenType.SymbolUnderscore) {
-			this.tokens.next()
-
-			return generators.wildcardMatcher(token.position)
-		}
-
-		if (token !== undefined && literalMatcherTokenTypes.has(token.type)) {
-			let value = this.parseLiteralMatcherValue()
-
-			return generators.literalMatcher(value, value.position)
-		}
-
-		// A Record in Matcher position is a Pattern, which admits `name = value`
-		// and binding members as well as `name: Type`.
-		if (token?.type === TokenType.SymbolLeftBrace) {
-			return this.parsePattern(allowsWholeValueBinder)
-		}
-
-		// `case #Add` resolves against the matched value's Union, and
-		// `case CalculatorOperation#Add` names the Choice. Either may bind a
-		// payload.
-		if (token?.type === TokenType.SymbolHash) {
-			this.tokens.next()
-
-			let caseName = this.parseIdentifier()
-			let binding = this.parseCaseMatcherBinding()
-
-			return generators.caseMatcher(
-				null,
-				caseName,
-				binding?.node ?? null,
-				{
-					start: token.position.start,
-					end: binding?.end ?? caseName.position.end,
-				},
-			)
-		}
-
-		if (
-			isIdentifierToken(token) &&
-			this.tokens.peek(1)?.type === TokenType.SymbolHash
-		) {
-			let choice = this.parseIdentifier()
-
-			this.tokens.expect(TokenType.SymbolHash)
-
-			let caseName = this.parseIdentifier()
-			let binding = this.parseCaseMatcherBinding()
-
-			return generators.caseMatcher(
-				choice,
-				caseName,
-				binding?.node ?? null,
-				{
-					start: choice.position.start,
-					end: binding?.end ?? caseName.position.end,
-				},
-			)
-		}
-
-		return this.parseType()
-	}
-
-	// The payload binder of a Case Matcher: a name or a Pattern in
-	// parentheses, as in `case #Rectangle({ width, height })`. Braces would
-	// open the arm's block, so `case #Add { left = 0 }` stays a block.
-	protected parseCaseMatcherBinding(): {
-		node: parser.IdentifierNode | parser.PatternNode
-		// The closing parenthesis, which ends the Matcher's span.
-		end: common.Cursor
-	} | null {
-		if (this.tokens.peek()?.type !== TokenType.SymbolLeftParen) {
-			return null
-		}
-
-		let leftParen = this.tokens.expect(TokenType.SymbolLeftParen)
-
-		let binding =
-			this.tokens.peek()?.type === TokenType.SymbolLeftBrace
-				? this.parsePattern()
-				: this.parseIdentifier()
-
-		let closing = this.tokens.expectClosing(
-			TokenType.SymbolRightParen,
-			leftParen,
-		)
-
-		return { node: binding, end: closing.position.end }
-	}
-
-	// A Pattern names the parts of a value, in every position that takes
-	// one apart: a Matcher, a Case payload, a Parameter and a Declaration.
-	// `allowsBinder` is false only at the top level of a Matcher, where `@`
-	// already names the whole value.
-	protected parsePattern(allowsBinder = true): parser.PatternNode {
-		let leftBrace = this.tokens.expect(TokenType.SymbolLeftBrace)
-
-		let members: Array<[string, parser.PatternMemberNode]> = []
-
-		if (this.tokens.peek()?.type !== TokenType.SymbolRightBrace) {
-			members.push(this.parsePatternMember())
-
-			while (this.tokens.peek()?.type === TokenType.SymbolComma) {
-				this.tokens.next()
-
-				if (this.tokens.peek()?.type === TokenType.SymbolRightBrace) {
-					break
-				}
-
-				this.refuseListContinuation(
-					TokenType.SymbolRightBrace,
-					leftBrace,
-				)
-
-				members.push(this.parsePatternMember())
-			}
-		}
-
-		let rightBrace = this.tokens.expectClosing(
-			TokenType.SymbolRightBrace,
-			leftBrace,
-		)
-
-		this.reportDuplicateNames(
-			members.map(([, member]) => member),
-			"Member",
-			"duplicate-member",
-		)
-
-		let binder = this.parseWholeValueBinder(allowsBinder)
-
-		return generators.pattern(Object.fromEntries(members), binder, {
-			start: leftBrace.position.start,
-			end: (binder ?? rightBrace).position.end,
+	protected get patterns(): PatternReader {
+		this.patternReader ??= new PatternReader({
+			tokens: this.tokens,
+			parseIdentifier: () => this.parseIdentifier(),
+			parseMemberName: () => this.parseMemberName(),
+			parseType: () => this.parseType(),
+			parseNumberLiteral: () => this.parseNumberLiteral(),
+			refuseListContinuation: (closing, opening) =>
+				this.refuseListContinuation(closing, opening),
+			reportDuplicateNames: (entries, kind, code) =>
+				this.reportDuplicateNames(entries, kind, code),
+			recordAbandonedDeclaration: (name, position, hoistable) =>
+				this.recordAbandonedDeclaration(name, position, hoistable),
+			nested: (read) => this.nested(read),
 		})
+
+		return this.patternReader
 	}
 
-	// `name` binds the member, `name: Type` also constrains its Type, and
-	// `name = value` constrains the value and binds nothing.
-	protected parsePatternMember(): [string, parser.PatternMemberNode] {
-		let word = this.tokens.peek()
-		let name = this.parseMemberName()
-
-		if (this.tokens.peek()?.type === TokenType.SymbolEqual) {
-			this.tokens.next()
-
-			let value = this.parseLiteralMatcherValue()
-
-			return [
-				name.content,
-				generators.patternValueMember(name, value, {
-					start: name.position.start,
-					end: value.position.end,
-				}),
-			]
-		}
-
-		let type: parser.TypeDeclarationNode | null = null
-
-		if (this.tokens.peek()?.type === TokenType.SymbolColon) {
-			this.tokens.next()
-
-			type = this.parseType()
-		}
-
-		let binder = this.parseMemberBinder()
-
-		// `{ type }` would bind a reserved word as a name.
-		if (binder === null && isMemberWordToken(word)) {
-			throw reservedMemberBinding(name, `${name.content} as …`)
-		}
-
-		return [
-			name.content,
-			generators.patternTypeMember(name, type, binder, {
-				start: name.position.start,
-				end: (binder ?? type ?? name).position.end,
-			}),
-		]
+	protected parseMatcher(allowsWholeValueBinder = false): parser.MatcherNode {
+		return this.patterns.parseMatcher(allowsWholeValueBinder)
 	}
 
-	// `as` binds a member under another name or a nested Pattern. It is a
-	// binder only when a name or `{` follows, so `{ as as as }` binds a member
-	// called `as` under that name.
-	protected parseMemberBinder(): parser.PatternBinderNode | null {
-		if (!this.binderFollows()) {
-			return null
-		}
-
-		this.tokens.expect(TokenType.KeywordAs)
-
-		if (this.tokens.peek()?.type === TokenType.SymbolLeftBrace) {
-			return this.parsePattern()
-		}
-
-		return this.parseIdentifier()
+	protected parsePattern(allowsBinder = true): parser.PatternNode {
+		return this.patterns.parsePattern(allowsBinder)
 	}
 
-	// `} as name`: one name for the whole value, alongside its members' names.
-	protected parseWholeValueBinder(
-		allowsBinder: boolean,
-	): parser.IdentifierNode | null {
-		if (
-			this.tokens.peek()?.type !== TokenType.KeywordAs ||
-			!isIdentifierToken(this.tokens.peek(1))
-		) {
-			return null
-		}
-
-		let keyword = this.tokens.next()
-		let name = this.parseIdentifier()
-
-		if (allowsBinder) {
-			return name
-		}
-
-		// Reported and dropped rather than thrown, so the arm still parses.
-		let position = { start: keyword.position.start, end: name.position.end }
-
-		reportError(
-			"A Matcher's Pattern can not name the whole value",
-			position,
-			{
-				code: "redundant-pattern-binder",
-				labels: [primary(position, "'@' already names it")],
-				notes: [
-					"Inside an arm, '@' is the scrutinee narrowed to what the Matcher established — which is exactly what this would name a second time.",
-				],
-				// Both edits, since rewriting the body alone leaves the binder.
-				helps: [
-					`Drop the 'as ${name.content}' and write '@' where '${name.content}' was meant.`,
-				],
-			},
-		)
-
-		// Recorded as abandoned, so the body's reads of the name are not
-		// reported as undeclared. See "Abandoned Statements" in DEVELOPMENT.md.
-		this.recordAbandonedDeclaration(name.content, name.position, false)
-
-		return null
-	}
-
-	// Whether the `as` at the cursor opens a binder rather than being a name.
-	protected binderFollows(): boolean {
-		if (this.tokens.peek()?.type !== TokenType.KeywordAs) {
-			return false
-		}
-
-		let next = this.tokens.peek(1)
-
-		return (
-			isIdentifierToken(next) || next?.type === TokenType.SymbolLeftBrace
-		)
-	}
-
-	// A Matcher compares against a written literal only: `size = expected`
-	// does not read a Constant `expected`.
 	protected parseLiteralMatcherValue(): parser.LiteralMatcherValueNode {
-		let token = this.peekOrFail()
-
-		switch (token.type) {
-			case TokenType.SymbolDash:
-			case TokenType.LiteralNumber:
-				return this.parseNumberLiteral()
-			case TokenType.LiteralString:
-				this.tokens.next()
-				return generators.stringValueNode(token.value, token.position)
-			case TokenType.LiteralTrue:
-				this.tokens.next()
-				return generators.booleanValueNode(true, token.position)
-			case TokenType.LiteralFalse:
-				this.tokens.next()
-				return generators.booleanValueNode(false, token.position)
-			// An interpolated String's holes are evaluated, so it is no fixed
-			// value to compare against.
-			case TokenType.LiteralStringStart:
-				fail(
-					"An interpolated String can not be matched against — a Matcher compares one written literal, and a hole is evaluated.",
-					token.position,
-					"write a plain String Literal here",
-				)
-			default:
-				fail(
-					`Expected a literal value but found ${describeToken(token)}.`,
-					token.position,
-					"expected a Number, a String or a Boolean",
-				)
-		}
+		return this.patterns.parseLiteralMatcherValue()
 	}
 
 	// `where` is recognised by content, since it is also an Argument label. A

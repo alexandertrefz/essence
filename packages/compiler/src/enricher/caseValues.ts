@@ -10,9 +10,9 @@ import {
 	withArticle,
 } from "../helpers/describe"
 import {
+	caseBinderBindings,
 	type PatternBinding,
 	patternBindings,
-	type PatternStep,
 	refutablePatternMembers,
 } from "../helpers/patterns"
 import { admittedMergeValue, admittedTypeOf } from "../helpers/predicateEval"
@@ -56,6 +56,7 @@ import {
 	unboundForeignChoice,
 	unknownTypeRemedy,
 } from "./spelling"
+import { literalPredicateArgument } from "./typeDeclarations"
 import {
 	reportUndecidedBareCase,
 	reportUndecidedTypeArguments,
@@ -853,10 +854,19 @@ function provenPatternType(
 	return narrowed.length === 0 ? required : buildUnion(narrowed)
 }
 
+// What a part of a Matcher establishes, and the tree it was written as.
+export type ResolvedPattern = {
+	type: common.Type
+	tree: common.typed.MatcherPattern
+}
+
+type RecordPattern = Extract<common.typed.MatcherPattern, { kind: "record" }>
+
 // What a Pattern in Matcher position establishes: every member contributes a
-// Type, so `@.name` works in the Handler. `literals` collects the
-// value-constrained members keyed by their dotted path, which the rewriter
-// walks to build its test. A member no arm declares is refused only when bare.
+// Type, so `@.name` works in the Handler. `literals` collects the members
+// checked against a written value, keyed by their dotted path, which the
+// rewriter walks to build its test. A Case below a member stands in the Record
+// as the Case it proves. A member no arm declares is refused only when bare.
 // See "Matcher Patterns" in DEVELOPMENT.md.
 export function resolvePatternMatcherType(
 	pattern: parser.PatternNode,
@@ -865,8 +875,9 @@ export function resolvePatternMatcherType(
 	literals: Record<string, common.typed.ExpressionNode>,
 	path: Array<string> = [],
 	oneShape = false,
-): common.Type {
+): { type: common.RecordType; tree: RecordPattern } {
 	let members: Record<string, common.Type> = {}
+	let trees: Record<string, common.typed.MatcherPattern> = {}
 
 	for (let [name, member] of Object.entries(pattern.members)) {
 		let memberPath = [...path, name]
@@ -882,10 +893,16 @@ export function resolvePatternMatcherType(
 		)
 
 		if (member.kind === "Value") {
-			let enrichedValue = enrichExpression(member.value, scope)
+			let checked = resolveValuePattern(
+				member.value,
+				unknown ? { type: "Error" } : carried,
+				scope,
+				literals,
+				memberPath,
+			)
 
-			literals[memberPath.join(".")] = enrichedValue
-			members[name] = enrichedValue.type
+			members[name] = checked.type
+			trees[name] = checked.tree
 
 			continue
 		}
@@ -900,6 +917,11 @@ export function resolvePatternMatcherType(
 		let memberType: common.Type = unknown
 			? { type: "Error" }
 			: (declaredType ?? carried)
+		// A hole stands as one in the tree too, so no verdict reads it.
+		let tested: common.typed.MatcherPattern =
+			declaredType === null && !unknown
+				? { kind: "any" }
+				: { kind: "type", type: memberType }
 
 		if (member.binder?.nodeType === "Pattern") {
 			// A written annotation is what the arm narrows to. The nested
@@ -914,15 +936,97 @@ export function resolvePatternMatcherType(
 				oneShape,
 			)
 
-			members[name] = provenPatternType(memberType, nested)
+			members[name] = provenPatternType(memberType, nested.type)
+			trees[name] =
+				tested.kind === "any"
+					? nested.tree
+					: { ...nested.tree, within: memberType }
 
 			continue
 		}
 
 		members[name] = memberType
+		trees[name] = tested
 	}
 
-	return { type: "Record", members }
+	return {
+		type: { type: "Record", members },
+		tree: { kind: "record", members: trees, within: null },
+	}
+}
+
+// What a value Pattern establishes at its place: a written value's Type, or
+// the Case it proves. The value is read against `valueType`, the Type the
+// place has.
+export function resolveValuePattern(
+	node: parser.ValuePatternNode,
+	valueType: common.Type,
+	scope: enricher.Scope,
+	literals: Record<string, common.typed.ExpressionNode>,
+	path: Array<string>,
+): ResolvedPattern {
+	if (node.nodeType === "CaseMatcher") {
+		return resolveNestedCase(node, valueType, scope, literals, path)
+	}
+
+	let enrichedValue = enrichExpression(node, scope)
+
+	literals[path.join(".")] = enrichedValue
+
+	return { type: enrichedValue.type, tree: literalPattern(enrichedValue) }
+}
+
+// A Case below another Matcher, as in `{ light = #Red }` or
+// `#Failure(#Cycle)`. It resolves against the value at its place. What its own
+// parentheses require is merged into the Case it proves, and the emitted test
+// checks that one Type. See "Nested Cases" in DEVELOPMENT.md.
+function resolveNestedCase(
+	node: parser.CaseMatcherNode,
+	valueType: common.Type,
+	scope: enricher.Scope,
+	literals: Record<string, common.typed.ExpressionNode>,
+	path: Array<string>,
+): ResolvedPattern {
+	let caseType = resolveCaseMatcherType(node, valueType, scope, {
+		reported: false,
+	})
+
+	if (caseType.type !== "Case") {
+		// An earlier reading of the same text may have resolved it, as a body
+		// read twice for its return Type is.
+		payloadReadings.delete(node)
+
+		// Still a value check in the tree, so the validator stands down rather
+		// than judging the Match as one with no value below its top.
+		return {
+			type: caseType,
+			tree: { kind: "value", key: "", type: caseType },
+		}
+	}
+
+	let payload = readCasePayload(node, caseType, scope, literals, path)
+
+	return {
+		type: payload.provenCase,
+		tree: { kind: "case", type: caseType, members: payload.trees },
+	}
+}
+
+// A written value as the tree's leaf, keyed by its spelling. Strings compare
+// normalised at runtime, so their keys are normalised too.
+export function literalPattern(
+	literal: common.typed.ExpressionNode,
+): common.typed.MatcherPattern {
+	let spelled =
+		literal.nodeType === "StringValue"
+			? JSON.stringify(literal.value.normalize("NFC"))
+			: String(literalPredicateArgument(literal))
+
+	return {
+		kind: "value",
+		key: `${literal.type.type}:${spelled}`,
+		type: literal.type,
+	}
 }
 
 // A Pattern member constrained by value can decline, and only a Matcher has a
@@ -953,31 +1057,51 @@ export function refuseRefutablePattern(
 }
 
 // What a Pattern binds in a Declaration or Parameter, refused members included,
-// so a body reading them is not told again that they are undeclared.
+// so a body reading them is not told again that they are undeclared. A refused
+// value Pattern is recovered as its member written bare. A refused Case
+// recovers the names its parentheses bind instead, each with no step.
 export function irrefutablePatternBindings(
 	pattern: parser.PatternNode,
 ): Array<PatternBinding> {
 	return [
-		...patternBindings(pattern),
-		...refutablePatternMembers(pattern).map(({ member, path }) => ({
-			name: member.name,
-			path,
-			// Recovered as if written bare: the path ends at its own name, with
-			// no Type.
-			steps: path.map((step, index) => ({
-				name:
-					index === path.length - 1
-						? member.name
-						: {
-								nodeType: "Identifier" as const,
-								content: step,
-								position: member.name.position,
+		...patternBindings(pattern).filter(
+			(binding) => binding.throughCase !== true,
+		),
+		...refutablePatternMembers(pattern).flatMap<PatternBinding>(
+			({ member, path }) =>
+				member.value.nodeType === "CaseMatcher"
+					? caseBinderBindings(member.value).map((binding) => ({
+							...binding,
+							path: [],
+							steps: [],
+							type: null,
+							member: null,
+							throughCase: true as const,
+						}))
+					: [
+							{
+								name: member.name,
+								path,
+								// Recovered as if written bare: the path ends at its own
+								// name, with no Type.
+								steps: path.map((step, index) => ({
+									name:
+										index === path.length - 1
+											? member.name
+											: {
+													nodeType:
+														"Identifier" as const,
+													content: step,
+													position:
+														member.name.position,
+												},
+									type: null,
+								})),
+								type: null,
+								member: member.name,
 							},
-				type: null,
-			})),
-			type: null,
-			member: member.name,
-		})),
+						],
+		),
 	]
 }
 
@@ -992,12 +1116,15 @@ export type MatcherBinding = {
 	type: common.Type
 }
 
-// Every name a Handler's Matcher binds: a Pattern's member names, or a Case
-// Matcher's payload binder.
+// One step of a binding's path and where it stands. A step the source does
+// not write, such as the shorthand's member, stands at what implies it.
+type WrittenStep = { content: string; position: common.Position }
+
+// Every name a Handler's Matcher binds, at any depth: a Pattern's member names,
+// and what each Case Matcher's parentheses bind.
 export function resolveMatcherBindings(
 	node: parser.MatcherNode,
 	matcher: common.Type,
-	payload: PayloadRequirements | null = null,
 ): Array<MatcherBinding> {
 	if (node.nodeType === "Pattern") {
 		return bindingsOf(node, matcher, [])
@@ -1012,61 +1139,113 @@ export function resolveMatcherBindings(
 		return unresolvedCaseBindings(node.binding)
 	}
 
-	if (node.binding.nodeType === "Pattern") {
-		// Read at what the arm proved, so `case #Some({ value: Integer })`
-		// binds an Integer as the equivalent Record Matcher does.
-		let subject = payload ?? {
-			subjectType: payloadPatternSubject(node.binding, matcher).type,
-			subjectPath: payloadPatternSubject(node.binding, matcher).path,
-			memberTypes: null,
-		}
+	return caseBindingsOf(node, [])
+}
 
-		return bindingsOf(
-			node.binding,
-			subject.subjectType,
-			subject.subjectPath.map((step) => ({
-				name: {
-					nodeType: "Identifier" as const,
-					content: step,
-					position: node.position,
-				},
-				type: null,
-			})),
-		)
+// The Type of each name a Pattern binds, read at `subjectType`, which is what
+// the arm proved at the end of `prefix`.
+function bindingsOf(
+	pattern: parser.PatternNode,
+	subjectType: common.Type,
+	prefix: Array<WrittenStep>,
+): Array<MatcherBinding> {
+	let bindings: Array<MatcherBinding> = []
+	let bind = (
+		name: parser.IdentifierNode,
+		member: parser.IdentifierNode | null,
+		steps: Array<WrittenStep>,
+		type: common.Type,
+	) => {
+		bindings.push({
+			name,
+			member,
+			path: steps.map((step) => step.content),
+			stepPositions: steps.map((step) => step.position),
+			type,
+		})
 	}
 
+	if (pattern.binder !== null) {
+		bind(pattern.binder, null, prefix, subjectType)
+	}
+
+	for (let member of Object.values(pattern.members)) {
+		let steps = [
+			...prefix,
+			{ content: member.name.content, position: member.name.position },
+		]
+		let memberType = typeAtPath(subjectType, [member.name.content])
+
+		if (member.kind === "Value") {
+			if (member.value.nodeType === "CaseMatcher") {
+				bindings.push(...caseBindingsOf(member.value, steps))
+			}
+
+			continue
+		}
+
+		if (member.binder === null) {
+			bind(member.name, member.name, steps, memberType)
+		} else if (member.binder.nodeType === "Pattern") {
+			bindings.push(...bindingsOf(member.binder, memberType, steps))
+		} else {
+			bind(member.binder, member.name, steps, memberType)
+		}
+	}
+
+	return bindings
+}
+
+// What a Case Matcher's parentheses bind, read where its payload reading put
+// them. A Case that did not resolve binds each name as a hole.
+function caseBindingsOf(
+	node: parser.CaseMatcherNode,
+	prefix: Array<WrittenStep>,
+): Array<MatcherBinding> {
 	let binding = node.binding
-	let memberNames = Object.keys(matcher.members)
+	let reading = payloadReadings.get(node)
+
+	if (binding === null) {
+		return []
+	}
+
+	if (reading === undefined) {
+		return unresolvedCaseBindings(binding)
+	}
+
+	if (binding.nodeType === "Pattern") {
+		// The shorthand's step is not written, so it stands at the Matcher.
+		return bindingsOf(binding, reading.subjectType, [
+			...prefix,
+			...reading.path.map((step) => ({
+				content: step,
+				position: node.position,
+			})),
+		])
+	}
+
+	if (binding.nodeType === "CaseMatcher") {
+		let [memberName] = reading.path
+
+		return memberName === undefined
+			? unresolvedCaseBindings(binding)
+			: caseBindingsOf(binding, [
+					...prefix,
+					{ content: memberName, position: binding.position },
+				])
+	}
+
+	if (binding.nodeType !== "Identifier") {
+		return []
+	}
+
+	let caseType = reading.caseType
+	let memberNames = Object.keys(caseType.members)
 
 	// A binder that is one name names a one-member Case's value. A Case with no
 	// members or several has no single value; the Help offers the Pattern form.
 	if (memberNames.length !== 1) {
-		reportError(
-			`'${describeType(matcher)}' has no single value to bind`,
-			binding.position,
-			{
-				code: "unbindable-case-payload",
-				labels: [
-					primary(
-						binding.position,
-						memberNames.length === 0
-							? "this Case carries no value"
-							: `this Case carries ${countOf(memberNames.length, "value")}`,
-					),
-				],
-				notes: [
-					memberNames.length === 0
-						? "A binding names the value a Case carries, and this one carries none."
-						: `Its values are ${memberNames.map((name) => `'${name}'`).join(", ")}.`,
-				],
-				helps:
-					memberNames.length === 0
-						? ["Drop the binding — the Matcher alone is the test."]
-						: [
-								`Take the payload apart instead: '#${node.caseName.content}({ ${memberNames.join(", ")} })'.`,
-							],
-			},
-		)
+		reportNoSingleValue(node, caseType, binding, "bind")
 
 		return []
 	}
@@ -1077,53 +1256,167 @@ export function resolveMatcherBindings(
 		{
 			name: binding,
 			member: null,
-			path: [memberName],
+			path: [...prefix.map((step) => step.content), memberName],
 			// The shorthand's step is not written, so it stands at the binder.
-			stepPositions: [binding.position],
-			type: matcher.members[memberName]!,
+			stepPositions: [
+				...prefix.map((step) => step.position),
+				binding.position,
+			],
+			type: caseType.members[memberName]!,
 		},
 	]
 }
 
-// What a Case Matcher's payload Pattern requires, keyed by dotted path, beside
-// the Matcher rather than inside it. See "Matcher Patterns" in DEVELOPMENT.md.
-export type PayloadRequirements = {
-	// What the Handler tests, keyed by dotted path.
-	memberTypes: Record<string, common.Type> | null
-	// What the Handler proved: where the payload Pattern's bindings are read,
-	// and at which Type, so a tested `value: Integer` binds an Integer.
-	subjectPath: Array<string>
+// A Case Matcher whose parentheses read its one value, on a Case that carries
+// none or several. The Help offers the Pattern form.
+function reportNoSingleValue(
+	node: parser.CaseMatcherNode,
+	caseType: common.CaseType,
+	binding: parser.CaseBinderNode,
+	verb: "bind" | "match",
+): void {
+	let memberNames = Object.keys(caseType.members)
+
+	reportError(
+		`'${describeType(caseType)}' has no single value to ${verb}`,
+		binding.position,
+		{
+			code: "unbindable-case-payload",
+			labels: [
+				primary(
+					binding.position,
+					memberNames.length === 0
+						? "this Case carries no value"
+						: `this Case carries ${countOf(memberNames.length, "value")}`,
+				),
+			],
+			notes: [
+				memberNames.length === 0
+					? `A ${verb === "bind" ? "binding names" : "Pattern here checks"} the value a Case carries, and this one carries none.`
+					: `Its values are ${memberNames.map((name) => `'${name}'`).join(", ")}.`,
+			],
+			helps:
+				memberNames.length === 0
+					? [
+							verb === "bind"
+								? "Drop the binding — the Matcher alone is the test."
+								: "Drop the parentheses — the Case alone is the test.",
+						]
+					: [
+							verb === "bind"
+								? `Take the payload apart instead: '#${node.caseName.content}({ ${memberNames.join(", ")} })'.`
+								: `Name the member to check: '#${node.caseName.content}({ ${memberNames[0]} = … })'.`,
+						],
+		},
+	)
+}
+
+// How a Case Matcher's parentheses read its payload: the path their bindings
+// start at, and the Type the arm proved there. Recorded as each Case Matcher
+// resolves, and read back by `resolveMatcherBindings`.
+type PayloadReading = {
+	caseType: common.CaseType
+	path: Array<string>
 	subjectType: common.Type
 }
 
-export function resolvePayloadRequirements(
+const payloadReadings = new WeakMap<parser.CaseMatcherNode, PayloadReading>()
+
+// What a Case Matcher's parentheses establish about its payload.
+// See "Matcher Patterns" in DEVELOPMENT.md.
+export type CasePayload = {
+	// What the Handler tests beyond the Case, keyed by dotted path from it.
+	// It stands beside the Matcher, so the Case stays the arm.
+	memberTypes: Record<string, common.Type> | null
+	// The Case with what its parentheses require merged in, which a Case
+	// nested below another Matcher is tested as.
+	provenCase: common.CaseType
+	// What each payload member they name has to match.
+	trees: Record<string, common.typed.MatcherPattern>
+}
+
+export function readCasePayload(
 	node: parser.CaseMatcherNode,
-	caseType: common.Type,
+	caseType: common.CaseType,
 	scope: enricher.Scope,
 	literals: Record<string, common.typed.ExpressionNode>,
-): PayloadRequirements {
-	let fallback = { memberTypes: null, subjectPath: [], subjectType: caseType }
+	// The path from `@` to the Case, under which its literals are keyed.
+	prefix: Array<string> = [],
+): CasePayload {
+	let binding = node.binding
 
-	if (node.binding?.nodeType !== "Pattern" || caseType.type !== "Case") {
-		return fallback
+	payloadReadings.set(node, { caseType, path: [], subjectType: caseType })
+
+	if (binding === null || binding.nodeType === "Identifier") {
+		return { memberTypes: null, provenCase: caseType, trees: {} }
 	}
 
-	let subject = payloadPatternSubject(node.binding, caseType)
+	if (binding.nodeType === "Pattern") {
+		return readPayloadPattern(
+			node,
+			binding,
+			caseType,
+			scope,
+			literals,
+			prefix,
+		)
+	}
+
+	// A value Pattern in the parentheses checks the Case's one value.
+	let memberNames = Object.keys(caseType.members)
+
+	if (memberNames.length !== 1) {
+		reportNoSingleValue(node, caseType, binding, "match")
+
+		return { memberTypes: null, provenCase: caseType, trees: {} }
+	}
+
+	let memberName = memberNames[0]!
+	let declared = caseType.members[memberName]!
+	let checked = resolveValuePattern(binding, declared, scope, literals, [
+		...prefix,
+		memberName,
+	])
+
+	payloadReadings.set(node, {
+		caseType,
+		path: [memberName],
+		subjectType: checked.type,
+	})
+
+	return {
+		// A written value is compared through `literals`, so only a Case is
+		// a requirement, and only where the declared Type leaves it open.
+		memberTypes:
+			binding.nodeType === "CaseMatcher" &&
+			!matchesType(checked.type, declared)
+				? { [memberName]: checked.type }
+				: null,
+		provenCase: {
+			...caseType,
+			members: { ...caseType.members, [memberName]: checked.type },
+		},
+		trees: { [memberName]: checked.tree },
+	}
+}
+
+// A payload Pattern, read as the payload Record or as the one member's value.
+function readPayloadPattern(
+	node: parser.CaseMatcherNode,
+	pattern: parser.PatternNode,
+	caseType: common.CaseType,
+	scope: enricher.Scope,
+	literals: Record<string, common.typed.ExpressionNode>,
+	prefix: Array<string>,
+): CasePayload {
+	let subject = payloadPatternSubject(pattern, caseType)
 	let required = resolvePatternMatcherType(
-		node.binding,
+		pattern,
 		typeAtPath(caseType, subject.path),
 		scope,
 		literals,
-		subject.path,
+		[...prefix, ...subject.path],
 	)
-
-	if (required.type !== "Record") {
-		return {
-			...fallback,
-			subjectPath: subject.path,
-			subjectType: subject.type,
-		}
-	}
 
 	// The shorthand reading requires its one member to be the Pattern's Record;
 	// the Record reading requires each named member. A requirement the declared
@@ -1144,19 +1437,33 @@ export function resolvePayloadRequirements(
 	}
 
 	if (subject.path.length > 0) {
-		require(subject.path.join("."), required)
+		require(subject.path.join("."), required.type)
 	} else {
-		for (let [name, memberType] of Object.entries(required.members)) {
+		for (let [name, memberType] of Object.entries(required.type.members)) {
 			require(name, memberType)
 		}
 	}
 
+	// What the arm proved about the payload. The bindings read the narrowed
+	// Types, and an `as` binder keeps the members the Pattern did not name.
+	let subjectType = provenPatternType(subject.type, required.type)
+	let [memberName] = subject.path
+
+	payloadReadings.set(node, { caseType, path: subject.path, subjectType })
+
 	return {
 		memberTypes: Object.keys(requirements).length > 0 ? requirements : null,
-		subjectPath: subject.path,
-		// What the arm proved about the payload. The bindings read the narrowed
-		// Types, and an `as` binder keeps the members the Pattern did not name.
-		subjectType: provenPatternType(subject.type, required),
+		provenCase: {
+			...caseType,
+			members:
+				memberName === undefined
+					? { ...caseType.members, ...required.type.members }
+					: { ...caseType.members, [memberName]: subjectType },
+		},
+		trees:
+			memberName === undefined
+				? required.tree.members
+				: { [memberName]: required.tree },
 	}
 }
 
@@ -1183,23 +1490,6 @@ function payloadPatternSubject(
 	}
 
 	return { path: [memberName!], type: value }
-}
-
-// The Type of each name `patternBindings` brings in. `subjectType` is the Type
-// at the end of `prefix`, the unwritten shorthand step, which stands at the
-// Matcher's Position.
-function bindingsOf(
-	pattern: parser.PatternNode,
-	subjectType: common.Type,
-	prefix: Array<PatternStep>,
-): Array<MatcherBinding> {
-	return patternBindings(pattern, prefix).map((binding) => ({
-		name: binding.name,
-		member: binding.member,
-		path: binding.path,
-		stepPositions: binding.steps.map((step) => step.name.position),
-		type: typeAtPath(subjectType, binding.path.slice(prefix.length)),
-	}))
 }
 
 // The Scope a Guard is enriched in when its Handler binds anything. Each name

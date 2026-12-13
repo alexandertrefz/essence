@@ -19,8 +19,8 @@ import {
 	declareVariableInScope,
 	enrichExpression,
 	recordConstantValue,
-	resolveMatcher,
 } from "./enrichers"
+import { resolveMatcher } from "./matchers"
 import { conformanceElsewhere } from "./orphanConformances"
 import { spellingIn } from "./spelling"
 
@@ -231,11 +231,7 @@ export function enrichAssertionStatement(
 		node.position,
 	)
 
-	let bindings = resolveMatcherBindings(
-		node.matcher,
-		resolved.matcher,
-		resolved.payload,
-	)
+	let bindings = resolveMatcherBindings(node.matcher, resolved.matcher)
 
 	return [
 		base,

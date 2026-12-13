@@ -594,12 +594,41 @@ export interface MatchNode {
 		// which says only which Case the arm is. A narrowed `matcher` would tell
 		// the validator the Case is only partly covered.
 		memberTypes: Record<string, Type> | null
+		// The Matcher as the tree it was written as, which the validator
+		// decides coverage and reachability on.
+		pattern: MatcherPattern
 		guard: ExpressionNode | null
 		body: Array<ImplementationNode>
 	}>
 	position: Position
 	type: Type
 }
+
+// A Matcher as the tree it was written as, each part typed. The flat fields of
+// a Handler say what its emitted test asks, and this says how the question is
+// put together. See "Pattern trees" in
+// packages/compiler/src/validator/DEVELOPMENT.md.
+export type MatcherPattern =
+	// Takes every value at its place: `_`, or a member bound by name.
+	| { kind: "any" }
+	// A Type the value has to have: `case Integer`, or `{ x: Integer }`.
+	| { kind: "type"; type: Type }
+	// A written value, keyed by its spelling so two writings of one value
+	// compare equal.
+	| { kind: "value"; key: string; type: Type }
+	// Each named member's own Pattern. `within` is a written annotation the
+	// value has to fit first, as in `{ origin: Point as { x = 0 } }`.
+	| {
+			kind: "record"
+			members: Record<string, MatcherPattern>
+			within: Type | null
+	  }
+	// A Case, and what each payload member it names has to match.
+	| {
+			kind: "case"
+			type: CaseType
+			members: Record<string, MatcherPattern>
+	  }
 
 // `define { as … if … as … otherwise }`, typed. `type` is the declared answer
 // Type where one was written, else the Union of what the arms answer.

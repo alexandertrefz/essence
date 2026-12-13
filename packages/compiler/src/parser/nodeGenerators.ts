@@ -527,7 +527,7 @@ export function literalMatcher(
 export function caseMatcher(
 	choice: parser.IdentifierNode | null,
 	caseName: parser.IdentifierNode,
-	binding: parser.IdentifierNode | parser.PatternNode | null,
+	binding: parser.CaseBinderNode | null,
 	position: common.Position,
 ): parser.CaseMatcherNode {
 	return {
@@ -563,7 +563,7 @@ export function patternTypeMember(
 
 export function patternValueMember(
 	name: parser.IdentifierNode,
-	value: parser.LiteralMatcherValueNode,
+	value: parser.ValuePatternNode,
 	position: common.Position,
 ): parser.PatternMemberNode {
 	return { kind: "Value", name, value, position }

@@ -10,7 +10,10 @@ import {
 	spellType,
 	withArticle,
 } from "../helpers/describe"
+import { eraseRefinements } from "../helpers/eraseRefinements"
 import { matchesType } from "../types/algebra"
+import { flattenUnionMembers } from "../types/walks"
+import type { Coverage, Witness } from "./patternCoverage"
 import { crossingApplication } from "./runtimeOverlap"
 
 // One Diagnostic for every unhandled member, which share a cause and a fix.
@@ -78,6 +81,224 @@ export function reportMissingCases(
 			},
 		},
 	)
+}
+
+// The values no Handler of a Match judged on its Pattern trees takes, each
+// spelled as the Matcher that would take it. A combination can not be named
+// member by member, so one Diagnostic lists them, up to a cap. See "Pattern
+// trees" in DEVELOPMENT.md.
+export function reportMissingCombinations(
+	node: common.typed.MatchNode,
+	coverage: Coverage,
+	spell: Spelling,
+): void {
+	let topLevel = node.value.type.type === "Union"
+	let spelled = coverage.missing.map((witness) =>
+		spellWitness(witness, spell, topLevel),
+	)
+	let written = [
+		...new Set(
+			spelled.filter(
+				(matcher): matcher is string =>
+					matcher !== null && matcher !== "_",
+			),
+		),
+	]
+	// A value only `case _` can take: an unnamed Choice, a value no Pattern
+	// names, or the ones past the cap.
+	let rest =
+		coverage.more ||
+		spelled.some((matcher) => matcher === null || matcher === "_")
+	let cases = written.map((matcher) => `'case ${matcher}'`).join(", ")
+	let listed = written.map((matcher) => `'${matcher}'`)
+
+	reportError(
+		`This Match Expression does not handle every Case`,
+		node.position,
+		{
+			code: "missing-case",
+			labels: [
+				primary(
+					node.value.position,
+					`this is ${withArticle(describeType(node.value.type))}`,
+				),
+			],
+			notes: [
+				listed.length === 0
+					? "No Case takes some of its values, and they can not be listed one by one."
+					: `Unhandled: ${listed.join(", ")}${rest ? ", and more" : ""}.`,
+			],
+			helps: [
+				written.length === 0
+					? "Add a 'case _' that covers the rest."
+					: rest
+						? `Add ${cases}, and a 'case _' for the rest.`
+						: `Add ${cases}, or a 'case _' that covers the rest.`,
+			],
+			data: {
+				kind: "missing-case",
+				unhandled: rest ? [...written, "_"] : written,
+			},
+		},
+	)
+}
+
+// A Witness as a Matcher. At the top of a Union a part is spelled as its own
+// Matcher. Inside a Record or a Case, a part any value fills is left out. Null
+// where it needs a Choice the reader binds no name for.
+function spellWitness(
+	witness: Witness,
+	spell: Spelling,
+	topLevel: boolean,
+): string | null {
+	let head = witness.head
+
+	if (head === null) {
+		return "_"
+	}
+
+	switch (head.kind) {
+		case "case": {
+			let name = spellMatcher(
+				head.type,
+				spell,
+				siblingsOf(witness.column),
+			)
+			let payload = spellPayload(witness, head.names, spell)
+
+			return name === null || payload === null ? null : name + payload
+		}
+		case "record": {
+			let members = spellMembers(witness, head.names, spell)
+
+			if (members === null || members.length > 0) {
+				return members === null ? null : `{ ${members.join(", ")} }`
+			}
+
+			return topLevel ? spellMatcher(head.type, spell) : "_"
+		}
+		case "value":
+			return spellValueKey(head.key)
+		default:
+			return topLevel ? spellMatcher(head.type, spell) : "_"
+	}
+}
+
+// A Case's parentheses: its one value's Pattern where the Case carries one,
+// otherwise its payload Record's.
+function spellPayload(
+	witness: Witness,
+	names: Array<string>,
+	spell: Spelling,
+): string | null {
+	let [only] = witness.members
+	let onlyHead = only?.head ?? null
+
+	if (
+		names.length === 1 &&
+		onlyHead !== null &&
+		(onlyHead.kind === "case" || onlyHead.kind === "value")
+	) {
+		let value = spellNested(only!, spell)
+
+		return value === null ? null : `(${value})`
+	}
+
+	let members = spellMembers(witness, names, spell)
+
+	if (members === null) {
+		return null
+	}
+
+	return members.length === 0 ? "" : `({ ${members.join(", ")} })`
+}
+
+// Each member a value does not fill, as a Pattern member.
+function spellMembers(
+	witness: Witness,
+	names: Array<string>,
+	spell: Spelling,
+): Array<string> | null {
+	let spelled: Array<string> = []
+
+	for (let [index, member] of witness.members.entries()) {
+		let head = member.head
+		let name = names[index]!
+		// A member whose Type has several parts names the part it is.
+		let several = siblingsOf(member.column).length > 1
+
+		if (head === null || head.kind === "rest") {
+			continue
+		}
+
+		if (head.kind === "case" || head.kind === "value") {
+			let value = spellNested(member, spell)
+
+			if (value === null) {
+				return null
+			}
+
+			spelled.push(`${name} = ${value}`)
+		} else if (head.kind === "record") {
+			let nested = spellMembers(member, head.names, spell)
+			let typed = several
+				? `${name}: ${spellType(head.type, spell)}`
+				: name
+
+			if (nested === null) {
+				return null
+			}
+
+			if (nested.length > 0) {
+				spelled.push(`${typed} as { ${nested.join(", ")} }`)
+			} else if (several) {
+				spelled.push(typed)
+			}
+		} else if (several) {
+			spelled.push(`${name}: ${spellType(head.type, spell)}`)
+		}
+	}
+
+	return spelled
+}
+
+// A Case or a value inside another Matcher. A Case is written bare, which its
+// place resolves, unless another Choice there has a Case of its name.
+function spellNested(witness: Witness, spell: Spelling): string | null {
+	let head = witness.head!
+
+	if (head.kind === "value") {
+		return spellValueKey(head.key)
+	}
+
+	if (head.kind !== "case") {
+		return "_"
+	}
+
+	let siblings = siblingsOf(witness.column)
+	let shared = siblings.some(
+		(sibling) =>
+			sibling.type === "Case" &&
+			sibling.name === head.type.name &&
+			sibling.choice !== head.type.choice,
+	)
+	let name = shared
+		? spellMatcher(head.type, spell, siblings)
+		: `#${head.type.name}`
+	let payload = spellPayload(witness, head.names, spell)
+
+	return name === null || payload === null ? null : name + payload
+}
+
+function siblingsOf(column: common.Type): Array<common.Type> {
+	let erased = eraseRefinements(column)
+
+	return erased.type === "Union" ? flattenUnionMembers(erased) : [erased]
+}
+
+// A written value's key is its Type and its spelling.
+function spellValueKey(key: string): string {
+	return key.slice(key.indexOf(":") + 1)
 }
 
 // The Case, where its application has another Case that an unconditional

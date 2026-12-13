@@ -1513,6 +1513,26 @@ describe("Hover of a Pattern", () => {
 		)
 		expect(hover(source, { line: 4, column: 21 })).toBe("w: Integer")
 	})
+
+	// A name a nested Case binds is read where the Case's payload holds it.
+	it("answers for a binder inside a nested Case with its member's Type", () => {
+		let nested = [
+			"implementation {",
+			"\tchoice Reason { Cycle { at: Integer }, Missing }",
+			"\tchoice Outcome { Done, Failure { reason: Reason } }",
+			"",
+			"\tconstant outcome: Outcome = #Done",
+			"",
+			"\tTerminal.inspect(match outcome -> Integer {",
+			"\t\tcase #Failure(#Cycle({ at })) { <- at }",
+			"\t\tcase _ { <- 0 }",
+			"\t})",
+			"}",
+		].join("\n")
+
+		expect(hover(nested, { line: 8, column: 26 })).toBe("at: Integer")
+		expect(hover(nested, { line: 8, column: 38 })).toBe("at: Integer")
+	})
 })
 
 // A default is an Expression written where it stands. The cursor inside one

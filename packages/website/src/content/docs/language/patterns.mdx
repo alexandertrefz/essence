@@ -68,6 +68,7 @@ The same `{ width, height }` takes a `Size` apart in `area`'s parameter, in the 
 | [`name`](/docs/reference/syntax-glossary#pattern-name) | `name` | nothing | `{ key }` |
 | [`name: Type`](/docs/reference/syntax-glossary#pattern-type) | `name` | the member's type | `{ x: Integer }` |
 | [`name = value`](/docs/reference/syntax-glossary#pattern-value) | nothing | the member's value | `{ x = 0, y }` |
+| `name = #Case(…)` | what the parentheses bind | the member's case, and what the parentheses check | `{ reason = #Cycle({ at }) }` |
 | `name as other` | `other` | nothing | `{ y as row }` |
 | `name: Type as other` | `other` | the member's type | `{ x: Integer as column }` |
 | `name = value as other` | — | — | a syntax error: `Expected '}' but found 'as'.` |
@@ -76,11 +77,11 @@ The same `{ width, height }` takes a `Size` apart in `area`'s parameter, in the 
 
 A bare `name` is `name: Type` with the type left off. The two bind the same name and differ only in what they check. In a `match` arm, `name: Type` is a check: the arm runs only when the member has that type. In a declaration or a parameter it is an annotation, which the compiler checks like any other.
 
-`name = value` binds nothing, because the value is written right there. It checks whether the member holds that value. Such a check cannot be renamed either, which is why `x = 0 as zero` is a [`syntax-error`](/docs/reference/diagnostics#syntax-error).
+`name = value` binds nothing, because the value is written right there. It checks whether the member holds that value. Such a check cannot be renamed either, which is why `x = 0 as zero` is a [`syntax-error`](/docs/reference/diagnostics#syntax-error). A case after `=` checks which case the member holds, and binds what its own parentheses bind: `{ reason = #Cycle({ at }) }` binds `at`. [Cases inside patterns](#cases-inside-patterns) covers it.
 
 `as` renames. It is not TypeScript's `as` type assertion: it gives a member a new name and changes no type. After a member's name, `as { … }` nests a second pattern for that member's value. The part after `as` is a binder, the thing that receives the value. A binder is a name or another pattern. After a closing brace, `as whole` binds the whole value beside its parts.
 
-Each form is allowed in all six positions, with two exceptions. `name = value` works only in a `match` arm, case payloads included, and in a test's `require`. A `match` arm's own record pattern takes no `as whole`.
+Each form is allowed in all six positions, with two exceptions. `name = value` and `name = #Case` work only in a `match` arm, case payloads included, and in a test's `require`. A `match` arm's own record pattern takes no `as whole`.
 
 A test's `require` is written `require PATTERN = EXPR`, and [Tests](/docs/language/tests) teaches it. A failed `require` ends the test, which is why its pattern may check values.
 
@@ -111,7 +112,7 @@ implementation {
 }
 ```
 
-A record pattern is a matcher: a `case` arm runs when the subject, the value being matched, fits its pattern. The subject here is a [union](/docs/language/unions-and-type-aliases), `Click | KeyPress`. Each pattern picks out one type of the union by the members it names, without naming the type. To take a single record apart, use a declaration.
+A record pattern is a matcher: a `case` arm runs when the subject, the value being matched, fits its pattern. The subject here is a [union](/docs/language/unions-and-type-aliases), `Click | KeyPress`. Each pattern picks out one type of the union by the members it names, without naming the type. To take a single record apart, use a declaration, or a `match` whose arms check cases inside it, as [Cases inside patterns](#cases-inside-patterns) shows.
 
 A [guard](/docs/reference/syntax-glossary#where-guard), the `where` condition after a matcher, sees the bindings. `where x::is(y)` reads the `x` and `y` that the pattern bound.
 
@@ -207,7 +208,7 @@ implementation {
 }
 ```
 
-A single name binds that member's value under the name you choose. `#Value`'s one member is called `item`, so `#Value(item)` means `#Value({ item })`, and `#Value(score)` means `#Value({ item as score })`. To check the value, spell the member out: `#Value({ item = 0 })`.
+A single name binds that member's value under the name you choose. `#Value`'s one member is called `item`, so `#Value(item)` means `#Value({ item })`, and `#Value(score)` means `#Value({ item as score })`. To check the value, write it in the parentheses, `#Value(0)`, or spell the member out, `#Value({ item = 0 })`. The two mean the same.
 
 When the one member is itself a record, a payload pattern has two readings:
 
@@ -267,6 +268,110 @@ Error: 'Shape#Rectangle' has no single value to bind
 ```
 
 </div>
+
+## Cases inside patterns
+
+A case matcher may stand wherever a value check may: after `=` in a pattern, and alone in a case's parentheses. A `match` over a record of two values takes both apart in one arm:
+
+```essence
+implementation {
+	choice Light {
+		Red,
+		Yellow,
+		Green,
+	}
+
+	choice Event {
+		Tick,
+		Reset,
+	}
+
+	function next(after light: Light, on event: Event) -> String {
+		<- match { light, event } {
+			case { light = #Red, event = #Tick }    { <- "green" }
+			case { light = #Green, event = #Tick }  { <- "yellow" }
+			case { light = #Yellow, event = #Tick } { <- "red" }
+			case { event = #Reset }                 { <- "red" }
+		}
+	}
+
+	Terminal.print(next(after #Red, on #Tick)) § green
+	Terminal.print(next(after #Yellow, on #Reset)) § red
+}
+```
+
+`match { light, event }` matches the record the two values make, and each arm names the case it expects in each member. `{ event = #Reset }` leaves `light` out, so it takes a reset whatever the light shows. A bare `#Red` takes its choice from the member it checks.
+
+A case inside a pattern may carry parentheses of its own, and a case's parentheses may hold another case, to any depth:
+
+```essence
+implementation {
+	choice Reason {
+		Cycle { at: Integer },
+		Missing,
+	}
+
+	choice Outcome {
+		Success { value: Integer },
+		Failure { reason: Reason },
+	}
+
+	type Order = { item: String, discount: Optional<Integer> }
+
+	function describe(_ outcome: Outcome) -> String {
+		<- match outcome {
+			case #Success(0)              { <- "nothing to do" }
+			case #Success(count)          { <- "{count} done" }
+			case #Failure(#Cycle({ at })) { <- "a cycle at {at}" }
+			case #Failure(#Missing)       { <- "something is missing" }
+		}
+	}
+
+	function label(of order: Order) -> String {
+		<- match order {
+			case { item, discount = #Value(amount) } {
+				<- "{item}, {amount} off"
+			}
+			case { item } { <- item }
+		}
+	}
+
+	constant lamp: Order = { item = "lamp", discount = #Value(5) }
+	constant desk: Order = { item = "desk", discount = #Empty }
+
+	Terminal.print(describe(#Success({ value = 3 }))) § 3 done
+	Terminal.print(describe(#Failure({ reason = #Cycle({ at = 4 }) }))) § a cycle at 4
+	Terminal.print(label(of lamp)) § lamp, 5 off
+	Terminal.print(label(of desk)) § desk
+}
+```
+
+`#Success(0)` checks the one value the case carries, as `#Success({ value = 0 })` does. `#Failure(#Cycle({ at }))` checks that the failure's reason is a `#Cycle`, and binds the `at` it carries. Parentheses that check a value need a case that carries exactly one: `#Missing(1)` is [`unbindable-case-payload`](/docs/reference/diagnostics#unbindable-case-payload), with the help "Drop the parentheses — the Case alone is the test."
+
+The compiler checks the combinations. Drop the `#Yellow` arm from `next`, and the `match` is [`missing-case`](/docs/reference/diagnostics#missing-case), naming the combination no arm takes:
+
+<div class="error-output">
+
+```
+[missing-case]
+Error: This Match Expression does not handle every Case
+    ╭─┤ lights.es:14:6 │
+    │
+ 14 │        <- match { light, event } {
+    │                 ────────┬───────
+    │                         ╰───────── this is a { light: Light, event: Event }
+    │
+    │ Help: Add 'case { light = #Yellow, event = #Tick }', or a 'case _' that covers the rest.
+    │
+    │ Note: Unhandled: '{ light = #Yellow, event = #Tick }'.
+────╯
+```
+
+</div>
+
+A combination leaves out a member any value fills, so a missing yellow light with any event is `{ light = #Yellow }`. At most eight are listed, and past that the help adds a `case _` for the rest. An arm that the arms above it already cover is the warning [`unreachable-case`](/docs/reference/diagnostics#unreachable-case): `case { light = #Red, event = #Reset }` after `case { event = #Reset }` can never run.
+
+A `match` over a record is allowed only when some arm checks a value or a case inside it. Without one, every arm asks about a value that has a single shape, and the `match` is [`match-on-non-union`](/docs/reference/diagnostics#match-on-non-union).
 
 ## In a parameter
 
@@ -415,7 +520,7 @@ The keyword applies to every binding: `variable { index, total }` declares two v
 
 ## Patterns that cannot decline
 
-A pattern that can fail to match is refutable. A value check makes it so: `width = 0` fails on any other width. When a `match` arm's pattern fails, the next arm is tried. A declaration and a parameter have no next arm, so they take only irrefutable patterns, the kind that cannot fail. A value check in either, at any depth, is [`refutable-pattern`](/docs/reference/diagnostics#refutable-pattern):
+A pattern that can fail to match is refutable. A value check or a case makes it so: `width = 0` fails on any other width, and `light = #Red` on any other light. When a `match` arm's pattern fails, the next arm is tried. A declaration and a parameter have no next arm, so they take only irrefutable patterns, the kind that cannot fail. A value check in either, at any depth, is [`refutable-pattern`](/docs/reference/diagnostics#refutable-pattern):
 
 <div class="error-output">
 
@@ -503,43 +608,12 @@ Take a list apart with its methods, such as [`firstItem()`](/docs/library/list#f
 | `constant { x, ...others } = point` | `Expected an Identifier but found '.'.` | the members you need; the pattern ignores the rest |
 | `constant { start: { x } } = line` | `Expected ':' but found '}'.` | `constant { start as { x } } = line` |
 | `case #Value(_)` | `Expected an Identifier but found '_'.` | `case #Value`, with no binder |
-| `case #Value(0)` | `Expected an Identifier but found '0'.` | `case #Value({ item = 0 })` |
-| `case { item, discount as #Value(amount) }` | `Expected '}' but found 'as'.` | a second `match`, below |
+| `case { start = { x } }` | `Expected a value or a Case but found '{'.` | `case { start as { x } }` |
 | `case #Value(item as count)` | `Expected ')' but found 'as'.` | `case #Value(count)` |
 | `case String as text` | `Expected '{' but found 'as'.` | `case String`, reading the value as `@` |
 | `constant { width: Integer = 0, height } = size` | `Expected '}' but found '='.` | a default on a parameter |
 
 A record parameter's default may fill in only some of its members, as the Records page shows.
-
-A case matcher cannot sit inside a record pattern. Bind the member, and match it in the arm:
-
-```essence
-implementation {
-	type Order = { item: String, discount: Optional<Integer> }
-	type Note = { text: String }
-
-	function describe(_ entry: Order | Note) -> String {
-		<- match entry -> String {
-			case { item, discount } {
-				<- match discount -> String {
-					case #Value(amount) { <- "{item}, {amount} off" }
-					case #Empty         { <- item }
-				}
-			}
-			case { text } { <- text }
-		}
-	}
-
-	constant lamp: Order = { item = "lamp", discount = #Value(5) }
-	constant desk: Order = { item = "desk", discount = #Empty }
-
-	Terminal.print(describe(lamp)) § lamp, 5 off
-	Terminal.print(describe(desk)) § desk
-	Terminal.print(describe({ text = "call back" })) § call back
-}
-```
-
-The inner `match` takes `discount` apart, and still sees the `item` the outer arm bound.
 
 <SeeAlso
 	links={[

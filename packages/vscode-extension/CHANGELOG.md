@@ -166,6 +166,17 @@
 - A missing conformance that the module can't declare gets a Help naming the
   module that can. For a record shape or function type, the Help suggests a type
   alias.
+- A case matcher can stand inside another matcher, at any depth: after `=` in
+  a pattern, as in `case { light = #Red, event = #Tick }`, and in a case's
+  parentheses, as in `case #Failure(#Cycle({ at }))`. A case's parentheses
+  also take a written value: `case #Value(0)`. A declaration or a parameter
+  still refuses either as `refutable-pattern`.
+- A `match` over a record is allowed when some arm checks a value or a case
+  inside it, so `match { light, event }` takes two values apart together.
+- `missing-case` names each combination no arm takes, written as the matcher
+  that would take it: `'{ light = #Yellow, event = #Tick }'`. A member any
+  value fills is left out. `unreachable-case` also reports an arm that the
+  arms before it cover between them.
 
 ### CLI and test runner
 
@@ -195,6 +206,8 @@
 - Moving a declaration to another module no longer carries the import of a
   choice it reaches only through a derived method, or of a namespace that only
   made a choice printable.
+- **Add missing Cases** writes a missing combination as its pattern, and
+  rename, hover and colouring reach a case nested inside a pattern.
 
 ## [0.8.0]
 

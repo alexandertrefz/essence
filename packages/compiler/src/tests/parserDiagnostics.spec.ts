@@ -846,7 +846,7 @@ _ 2
 	})
 
 	describe("Record Matchers", () => {
-		it("should report a member value that is not a literal", () => {
+		it("should report a member value that is neither a literal nor a Case", () => {
 			let { diagnostics } = parseWithDiagnostics(
 				`implementation {
 					constant expected = 5
@@ -861,18 +861,35 @@ _ 2
 			expect(diagnostics[0].severity).toBe("error")
 			expect(diagnostics[0].code).toBe("syntax-error")
 			expect(diagnostics[0].message).toBe(
-				"Expected a literal value but found 'expected'.",
+				"Expected a value or a Case but found 'expected'.",
 			)
 			expect(diagnostics[0].labels[0]?.message).toBe(
-				"expected a Number, a String or a Boolean",
+				"expected a Number, a String, a Boolean or a Case",
 			)
 		})
 
-		it("should report a member value that is a Case", () => {
+		it("should parse a member value that is a Case, at any depth", () => {
 			let { diagnostics } = parseWithDiagnostics(
 				`implementation {
 					constant result = match value -> String {
 						case { state = #Open } { <- "open" }
+						case { state = Door#Shut({ lock = #Bolt(3) }) } { <- "bolted" }
+						case #Failure(#Cycle({ at })) { <- "cycle" }
+						case #Value(0) { <- "zero" }
+						case _ { <- "other" }
+					}
+				}`,
+			)
+
+			expect(diagnostics).toEqual([])
+		})
+
+		// `{` after `=` would be a second spelling of `as { … }`.
+		it("should report a Record Pattern as a member value", () => {
+			let { diagnostics } = parseWithDiagnostics(
+				`implementation {
+					constant result = match value -> String {
+						case { state = { open } } { <- "open" }
 						case _ { <- "other" }
 					}
 				}`,
@@ -881,7 +898,7 @@ _ 2
 			expect(diagnostics).toHaveLength(1)
 			expect(diagnostics[0].code).toBe("syntax-error")
 			expect(diagnostics[0].message).toBe(
-				"Expected a literal value but found '#'.",
+				"Expected a value or a Case but found '{'.",
 			)
 		})
 
@@ -901,7 +918,7 @@ _ 2
 			expect(diagnostics[0].severity).toBe("error")
 			expect(diagnostics[0].code).toBe("syntax-error")
 			expect(diagnostics[0].message).toBe(
-				"Expected a literal value but found 'nothing'.",
+				"Expected a value or a Case but found 'nothing'.",
 			)
 		})
 

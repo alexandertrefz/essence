@@ -507,7 +507,7 @@ choice changes no verdict. The payload is the likelier meaning where the value h
 `case #Circle({ radus })`, or where only the payload holds a near miss. A value that is a Record keeps the shorthand
 where it holds one: `{ xx }` against `centre: { x: Integer, y: Integer }` offers `x`.
 
-The payload's requirements stand beside the Matcher rather than inside it (`resolvePayloadRequirements`). The
+The payload's requirements stand beside the Matcher rather than inside it (`readCasePayload`). The
 Matcher says which arm this is, and the validator reads it for coverage and reachability. Narrowing it would call
 the Case partly handled and the Handler dead. A requirement the declared Type already guarantees is dropped. So
 `case #Rectangle({ width, height })` stays unconditional, and only a Pattern asking more than the Case promises
@@ -535,14 +535,34 @@ the body does with it is reported again.
 A Match over a value that is no Union, and that names no values of an Integer or a String, is the mistake itself
 (`isOneShapeMatch`). The validator reports it as `match-on-non-union` whatever holes its Pattern Matchers leave. So a
 Pattern Matcher in such a Match reports no member (`isUnknownMember` with `oneShape`), nested Patterns included. A
-literal Match and an assertion are not refused whole, so their Patterns report the member.
+literal Match and an assertion are not refused whole, so their Patterns report the member. Nor is a Match some
+Matcher of which checks a value below its top, as `match { l, e }` with `case { l = #Red }` does. The validator
+judges that one on its Pattern trees; see "Pattern trees" in `packages/compiler/src/validator/DEVELOPMENT.md`.
 
 The typed spelling is offered as a second Help only where the member is read against a Record or a Case, since
 nothing else could pass the test. Under a Case payload's Record reading that holds, and a payload may carry members
-its Case leaves out too. `resolvePayloadRequirements` always keeps the requirement for such a member, since nothing
+its Case leaves out too. `readCasePayload` always keeps the requirement for such a member, since nothing
 guarantees a payload has it. Under the one-member shorthand the member is read against that member's value, which
 may be no Record at all. A one-member Case's payload is offered no typed spelling either, since writing one would
 take the shorthand reading.
+
+### Nested Cases
+
+A Case Matcher may stand wherever a written value may (`resolveNestedCase`). That is after `=` in a Pattern member,
+`{ light = #Red }`, and alone in a Case's parentheses, `#Failure(#Cycle)`, to any depth. It resolves against the
+Type its place has, so a bare `#Red` takes its Choice from the member. What its own parentheses require is merged
+into the Case it proves (`CasePayload.provenCase`). Inside a Pattern, that Case is the member's Type in the
+Matcher's Record, so the emitted Record test checks the tag and the payload as one Type. In a Case's parentheses it
+is a payload requirement like a Pattern's, kept only where the declared member's Type leaves it open.
+
+Parentheses holding a written value or a Case check the Case's one value, so `#Value(0)` reads `value`. A Case that
+carries none or several is `unbindable-case-payload`, worded for a match rather than a binding. The names a nested
+Case binds are read where its payload reading put them (`payloadReadings`), so `#Failure(#Cycle({ at }))` binds `at`
+at `reason.at`. A nested Case that does not resolve leaves a value check of the Error Type in the tree. The validator
+then gives the Match no verdict, rather than judging it as one with nothing below its top.
+
+Every Matcher also leaves its tree (`MatcherPattern`) on the Handler, for the validator's coverage. A written value
+is keyed by its spelling (`literalPattern`), a String's normalised as the runtime compares it.
 
 ## Undecided slots
 

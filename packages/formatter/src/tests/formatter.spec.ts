@@ -274,6 +274,30 @@ describe("formatter", () => {
 				),
 			],
 			[
+				"a Matcher holding Cases",
+				block(
+					"\tTerminal.print(match { light, event } -> String {",
+					'\t\tcase { light = #Red, event = #Tick }     { <- "go" }',
+					'\t\tcase { light = Light#Green }             { <- "slow" }',
+					'\t\tcase { state as { light = #Yellow(2) } } { <- "wait" }',
+					'\t\tcase _                                   { <- "stop" }',
+					"\t})",
+				),
+			],
+			[
+				"a Case payload holding Cases and values",
+				block(
+					"\tTerminal.print(match outcome -> String {",
+					'\t\tcase #Failure(#Cycle({ at }))        { <- "cycle" }',
+					'\t\tcase #Failure(#Missing)              { <- "missing" }',
+					'\t\tcase #Failure({ reason = #Missing }) { <- "missing" }',
+					'\t\tcase #Success(0)                     { <- "zero" }',
+					'\t\tcase #Success("none")                { <- "none" }',
+					'\t\tcase _                               { <- "other" }',
+					"\t})",
+				),
+			],
+			[
 				"a Function literal Parameter",
 				block(
 					"\tconstant first = ({ first, second }) { <- first }",

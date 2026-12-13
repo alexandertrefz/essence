@@ -3778,6 +3778,8 @@ Error: 'Shape#Dot' has no single value to bind
 
 </div>
 
+Parentheses that check a value rather than bind one, as in `case #Dot(0)` or `case #Rectangle(#Wide)`, report the same code with `has no single value to match`. On a case with no payload the Help is `Drop the parentheses — the Case alone is the test.`, and on one with several members it names a member to check, as `'#Rectangle({ width = … })'`.
+
 Taught on: [Patterns › In a case payload](/docs/language/patterns#in-a-case-payload)
 
 ### `case-default-not-a-literal`
@@ -3952,6 +3954,8 @@ Error: This Match Expression does not handle every Case
 
 Add a `case` for each, or a `case _` for the rest.
 
+Where an arm checks a value or a case inside a pattern, as `case { light = #Red, event = #Tick }` does, the Note lists each combination no arm takes, written as the matcher that would take it: `Unhandled: '{ light = #Yellow, event = #Tick }'.` A member any value fills is left out, so `'{ light = #Yellow }'` stands for a yellow light with any event. At most eight are listed, and past that the Help adds a `case _` for the rest.
+
 A case of a generic choice is named without type arguments, as `case Box#Full`, which matches it in every application. On a `Box<Integer> | Box<String>` that already has `case Box<Integer>`, the Help names `case Box<String>` instead, where the file has a name for `Box`: `case Box<Integer>` also takes a `Box<String>#Empty`, and a case for that application reports it as [`type-argument-overlap`](#type-argument-overlap).
 
 Quick Fix: **Add missing Cases** writes an empty `case` for each, with a `case _` for any member that cannot be written as a matcher.
@@ -3989,6 +3993,8 @@ Delete the second `case #Red`, since the first one already handles `#Red`. Two
 matchers that ask the same question swallow each other in whichever order they
 are written, so reordering is not offered for them. Where the covered case is
 **narrower**, the Help is `Remove this Case, or write it above the one that covers it.`
+
+Where arms check cases inside patterns, several earlier arms may cover one between them, as `case { event = #Reset }` and the arms after it cover `case { light = #Red, event = #Reset }`. The label then says `earlier Cases already answer for every value this one matches`, and the Help is to remove it.
 
 Several cases can cover one together: a `case _` after `case #Red` and `case #Green`
 of a `choice Light { Red, Green }` is reached by no value. Every case that claims a
@@ -4327,6 +4333,8 @@ Error: Match Expressions require a Union Type
 
 Use `if` or `define` for a `Boolean`.
 
+A `match` over a record is judged rather than refused when some arm checks a value or a case inside it, as `match { light, event }` with `case { light = #Red }` does. See [Patterns › Cases inside patterns](/docs/language/patterns#cases-inside-patterns).
+
 Taught on: [Choices and `match` › Matching something other than a choice](/docs/language/choices-and-match#matching-something-other-than-a-choice)
 
 ### `literal-match-shape`
@@ -4532,7 +4540,7 @@ Naming the parts of a value.
 
 ### `refutable-pattern`
 
-**Error.** A pattern in a declaration or a parameter constrains a member by value, such as `{ width = 0, height }`. A declaration has nowhere to go when the value does not match.
+**Error.** A pattern in a declaration or a parameter constrains a member by value or by case, such as `{ width = 0, height }` or `{ light = #Red }`. A declaration has nowhere to go when the value does not match.
 
 <div class="error-output">
 

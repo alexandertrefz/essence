@@ -83,13 +83,9 @@ import {
 	irrefutablePatternBindings,
 	payloadFitsCase,
 	PayloadReader,
-	PayloadRequirements,
 	refuseRefutablePattern,
-	resolveCaseMatcherType,
 	resolveCaseValueType,
 	resolveMatcherBindings,
-	resolvePatternMatcherType,
-	resolvePayloadRequirements,
 	scopeLendingBindings,
 	selfPathLookup,
 	unionArmsOf,
@@ -136,6 +132,7 @@ import {
 	resolveMethodInvocation,
 } from "./invocations"
 import { matchAnswerType } from "./matchAnswer"
+import { resolveMatcher } from "./matchers"
 import { valueOf } from "./namespaceValues"
 import { reportOrphanConformances } from "./orphanConformances"
 import { noteOuterRead, refuseShadowingAfterRead } from "./outerReads"
@@ -3115,7 +3112,7 @@ function enrichSelf(
 // A wildcard Handler stands for what the earlier Handlers have not caught, so
 // `case _` after `case #Empty` types `@` as the other Case. With nothing left
 // it is Unknown, so a redundant `case _` stays harmless.
-function resolveWildcardMatcherType(
+export function resolveWildcardMatcherType(
 	valueType: common.Type,
 	handledMatchers: Array<common.Type>,
 ): common.Type {
@@ -3234,103 +3231,6 @@ function refuseDistinctMatcher(
 	)
 
 	return { type: "Error" }
-}
-
-// Everything a Matcher establishes about its value, worked out once. A `match`
-// Handler and an assertion share it, so an assertion never drifts from the arm
-// it is spelled like.
-type ResolvedMatcher = {
-	matcher: common.Type
-	literal: common.typed.ExpressionNode | null
-	memberLiterals: Record<string, common.typed.ExpressionNode> | null
-	memberTypes: Record<string, common.Type> | null
-	// What a Case Matcher's payload Pattern requires and proved, which its
-	// bindings are read at. Null for other Matchers and for a plain-name
-	// payload.
-	payload: PayloadRequirements | null
-}
-
-// `handledMatchers` is what earlier arms retired, which a wildcard stands for.
-// An assertion hands an empty list. A Match's arms share `held`, so a subject
-// holding the Choice its Cases name is reported once, by the first.
-// `oneShape` is `isOneShapeMatch`, which an assertion never is.
-export function resolveMatcher(
-	node: parser.MatcherNode,
-	valueType: common.Type,
-	handledMatchers: Array<common.Type>,
-	scope: enricher.Scope,
-	held = { reported: false },
-	oneShape = false,
-): ResolvedMatcher {
-	if (node.nodeType === "LiteralMatcher") {
-		// A literal Matcher types `@` as the literal's Type.
-		let literal = enrichExpression(node.value, scope)
-
-		return {
-			matcher: literal.type,
-			literal,
-			memberLiterals: null,
-			memberTypes: null,
-			payload: null,
-		}
-	}
-
-	if (node.nodeType === "WildcardMatcher") {
-		return {
-			matcher: resolveWildcardMatcherType(valueType, handledMatchers),
-			literal: null,
-			memberLiterals: null,
-			memberTypes: null,
-			payload: null,
-		}
-	}
-
-	if (node.nodeType === "CaseMatcher") {
-		let literals: Record<string, common.typed.ExpressionNode> = {}
-		let matcher = resolveCaseMatcherType(node, valueType, scope, held)
-		// The payload Pattern's requirements stand beside the Matcher, so the
-		// Case stays the arm and only the Handler becomes conditional.
-		let payload = resolvePayloadRequirements(node, matcher, scope, literals)
-
-		return {
-			matcher,
-			literal: null,
-			memberLiterals: Object.keys(literals).length > 0 ? literals : null,
-			memberTypes: payload.memberTypes,
-			payload,
-		}
-	}
-
-	if (node.nodeType === "Pattern") {
-		let literals: Record<string, common.typed.ExpressionNode> = {}
-		let matcher = resolvePatternMatcherType(
-			node,
-			valueType,
-			scope,
-			literals,
-			[],
-			oneShape,
-		)
-
-		return {
-			matcher,
-			literal: null,
-			memberLiterals: Object.keys(literals).length > 0 ? literals : null,
-			memberTypes: null,
-			payload: null,
-		}
-	}
-
-	return {
-		matcher: refuseRefinementMatcher(
-			resolveType(node, scope),
-			node.position,
-		),
-		literal: null,
-		memberLiterals: null,
-		memberTypes: null,
-		payload: null,
-	}
 }
 
 // What `start` and `complete` answer, member by member, as the runtime answers
@@ -3572,7 +3472,7 @@ function enrichMatch(
 				isMatchHandlerBody: true,
 			})
 
-			let { matcher, literal, memberLiterals, memberTypes, payload } =
+			let { matcher, literal, memberLiterals, memberTypes, pattern } =
 				resolveMatcher(
 					handler.matcher,
 					value.type,
@@ -3615,11 +3515,7 @@ function enrichMatch(
 
 			// Resolved before the Guard so it can name them, and reported once
 			// here.
-			let bindings = resolveMatcherBindings(
-				handler.matcher,
-				matcher,
-				payload,
-			)
+			let bindings = resolveMatcherBindings(handler.matcher, matcher)
 
 			// A Guard runs before the body, so what it proves holds throughout.
 			// It is read in the Scope it was enriched in.
@@ -3686,6 +3582,7 @@ function enrichMatch(
 				literal,
 				memberLiterals,
 				memberTypes,
+				pattern,
 				guard,
 				matcher,
 				matcherPosition: handler.matcher.position,

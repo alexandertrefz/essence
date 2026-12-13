@@ -64,6 +64,10 @@ export {
 	stripPositionFromArray,
 } from "./nodes"
 export {
+	caseBinderBindings,
+	matcherBindings,
+	nestedPatterns,
+	patternsHeldBy,
 	type PatternBinding,
 	patternBindings,
 	type PatternStep,

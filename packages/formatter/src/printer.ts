@@ -2970,9 +2970,7 @@ export class Printer {
 				return concat([
 					head,
 					text("("),
-					node.binding.nodeType === "Pattern"
-						? this.printPattern(node.binding, breakable)
-						: text(node.binding.content),
+					this.printCaseBinder(node.binding, breakable),
 					text(")"),
 				])
 			}
@@ -3026,9 +3024,36 @@ export class Printer {
 		return breakable ? doc : flattened(doc)
 	}
 
-	// `name` binds, `name: Type` also constrains the Type, `name = literal`
-	// constrains the value and binds nothing, and `as` rebinds or nests. Each
-	// prints only what the node records.
+	// What a Case Matcher's parentheses hold: a name, a Pattern, or a value
+	// Pattern such as a nested Case.
+	private printCaseBinder(
+		binding: parser.CaseBinderNode,
+		breakable: boolean,
+	): Doc {
+		if (binding.nodeType === "Pattern") {
+			return this.printPattern(binding, breakable)
+		}
+
+		if (binding.nodeType === "Identifier") {
+			return text(binding.content)
+		}
+
+		return this.printValuePattern(binding, breakable)
+	}
+
+	// A written value, or a Case that may take its own payload apart.
+	private printValuePattern(
+		value: parser.ValuePatternNode,
+		breakable: boolean,
+	): Doc {
+		return value.nodeType === "CaseMatcher"
+			? this.printMatcher(value, breakable)
+			: this.printValue(value)
+	}
+
+	// `name` binds, `name: Type` also constrains the Type, `name = …` checks
+	// it against a value Pattern, and `as` rebinds or nests. Each prints only
+	// what the node records.
 	private printPatternMember(
 		member: parser.PatternMemberNode,
 		breakable: boolean,
@@ -3036,7 +3061,7 @@ export class Printer {
 		if (member.kind === "Value") {
 			return concat([
 				text(member.name.content + " = "),
-				this.printValue(member.value),
+				this.printValuePattern(member.value, breakable),
 			])
 		}
 

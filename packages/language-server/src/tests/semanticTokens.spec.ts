@@ -519,6 +519,30 @@ describe("Semantic Tokens of a Case written in a default", () => {
 	})
 })
 
+// A Case Matcher may stand inside another Matcher, and the Case walk reaches
+// it there.
+describe("Semantic Tokens of a nested Case Matcher", () => {
+	it("should colour a Case inside a Pattern and inside parentheses", () => {
+		let source = [
+			"implementation {",
+			"\tchoice Reason { Cycle { at: Integer }, Missing }",
+			"\tchoice Outcome { Done, Failure { reason: Reason } }",
+			"",
+			"\tconstant outcome: Outcome = #Done",
+			"",
+			"\tTerminal.inspect(match outcome -> Integer {",
+			"\t\tcase #Failure(#Cycle({ at }))         { <- at }",
+			"\t\tcase #Failure({ reason = #Missing }) { <- 0 }",
+			"\t\tcase _                              { <- 1 }",
+			"\t})",
+			"}",
+		].join("\n")
+
+		expect(tokenAt(source, 8, 18)?.type).toBe("enumMember")
+		expect(tokenAt(source, 9, 29)?.type).toBe("enumMember")
+	})
+})
+
 // A bare member is two symbols at one Position, and Tokens may not overlap.
 // `sortTokens` keeps the first, and the rename index records the value before
 // the member, so it colours as a Pattern's bare binder does.

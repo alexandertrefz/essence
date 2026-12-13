@@ -24,11 +24,16 @@ export type PatternBinding = {
 	// `name` is what the binding is read under. They differ where `as` renamed
 	// it, and the Language Server rewrites one without the other.
 	member: parser.IdentifierNode | null
+	// Set where the path passes through a Case Matcher, whose parentheses may
+	// read the payload Record or its one member's value. `path` then holds
+	// only the written steps, and the Enricher reads the rest off the Case.
+	throughCase?: true
 }
 
 // Every name a Pattern brings into scope, in source order, at any depth. The
 // Enricher, the Module linker and the Language Server all read this one list.
-// A `name = literal` member constrains the value and binds nothing.
+// A `name = literal` member binds nothing, and a `name = #Case(…)` member binds
+// what the Case's parentheses name.
 export function patternBindings(
 	pattern: parser.PatternNode,
 	steps: Array<PatternStep> = [],
@@ -52,6 +57,13 @@ export function patternBindings(
 
 	for (let member of Object.values(pattern.members)) {
 		if (member.kind === "Value") {
+			bindings.push(
+				...valuePatternBindings(member.value, [
+					...steps,
+					{ name: member.name, type: null },
+				]),
+			)
+
 			continue
 		}
 
@@ -75,29 +87,132 @@ export function patternBindings(
 	return bindings
 }
 
-// Every name a Matcher introduces, in written order: a Pattern's bindings, or a
-// Case Matcher's payload binder. Names only, without Types; the Enricher's
-// `resolveMatcherBindings` knows what each stands for.
-export function matcherNames(matcher: parser.MatcherNode): Array<string> {
-	if (matcher.nodeType === "Pattern") {
-		return patternBindings(matcher).map((binding) => binding.name.content)
-	}
-
-	if (matcher.nodeType !== "CaseMatcher" || matcher.binding === null) {
+// What a value Pattern binds: nothing for a written value, and for a Case what
+// its parentheses name, each marked as read through the Case.
+function valuePatternBindings(
+	value: parser.ValuePatternNode,
+	steps: Array<PatternStep>,
+): Array<PatternBinding> {
+	if (value.nodeType !== "CaseMatcher") {
 		return []
 	}
 
-	return matcher.binding.nodeType === "Pattern"
-		? patternBindings(matcher.binding).map(
-				(binding) => binding.name.content,
-			)
-		: [matcher.binding.content]
+	return caseBinderBindings(value, steps).map((binding) => ({
+		...binding,
+		throughCase: true as const,
+	}))
 }
 
-// The members constrained by a written value, at any depth, which let a Pattern
-// decline a value. A Matcher arm may decline, but a Parameter or a Declaration
-// has nowhere to fall through to. Each comes back with its path, since the
-// position that refuses it still binds the name.
+// What a Case Matcher's parentheses bind. A single name stands for the Case's
+// one value, whose member the source does not write.
+export function caseBinderBindings(
+	matcher: parser.CaseMatcherNode,
+	steps: Array<PatternStep> = [],
+): Array<PatternBinding> {
+	let binding = matcher.binding
+
+	if (binding === null) {
+		return []
+	}
+
+	if (binding.nodeType === "Identifier") {
+		return [
+			{
+				name: binding,
+				path: steps.map((step) => step.name.content),
+				steps,
+				type: null,
+				member: null,
+			},
+		]
+	}
+
+	if (binding.nodeType === "Pattern") {
+		return patternBindings(binding, steps)
+	}
+
+	return valuePatternBindings(binding, steps)
+}
+
+// Every name a Matcher introduces, in written order: a Pattern's bindings, or
+// what a Case Matcher's parentheses bind, at any depth.
+export function matcherBindings(
+	matcher: parser.MatcherNode,
+): Array<PatternBinding> {
+	if (matcher.nodeType === "Pattern") {
+		return patternBindings(matcher)
+	}
+
+	return matcher.nodeType === "CaseMatcher" ? caseBinderBindings(matcher) : []
+}
+
+// The names alone; the Enricher's `resolveMatcherBindings` knows what each
+// stands for.
+export function matcherNames(matcher: parser.MatcherNode): Array<string> {
+	return matcherBindings(matcher).map((binding) => binding.name.content)
+}
+
+// The Patterns a value Pattern holds without another Pattern between: the one
+// in a Case's parentheses, through any Cases nested there.
+export function patternsHeldBy(
+	node: parser.CaseBinderNode,
+): Array<parser.PatternNode> {
+	if (node.nodeType === "Pattern") {
+		return [node]
+	}
+
+	return node.nodeType === "CaseMatcher" && node.binding !== null
+		? patternsHeldBy(node.binding)
+		: []
+}
+
+// Every Pattern written inside a Matcher, outermost first, at any depth: the
+// ones `as` nests and the ones a Case's parentheses hold.
+export function nestedPatterns(
+	node: parser.MatcherNode | parser.CaseBinderNode,
+): Array<parser.PatternNode> {
+	if (node.nodeType !== "Pattern" && node.nodeType !== "CaseMatcher") {
+		return []
+	}
+
+	return patternsHeldBy(node).flatMap((pattern) => [
+		pattern,
+		...Object.values(pattern.members).flatMap((member) =>
+			member.kind === "Value"
+				? nestedPatterns(member.value)
+				: member.binder?.nodeType === "Pattern"
+					? nestedPatterns(member.binder)
+					: [],
+		),
+	])
+}
+
+// Whether a Matcher checks a value below its top: a member written
+// `name = …`, or a value Pattern in a Case's parentheses, at any depth.
+export function checksValueBelow(matcher: parser.MatcherNode): boolean {
+	if (matcher.nodeType === "CaseMatcher") {
+		let binding = matcher.binding
+
+		if (
+			binding !== null &&
+			binding.nodeType !== "Identifier" &&
+			binding.nodeType !== "Pattern"
+		) {
+			return true
+		}
+	}
+
+	return nestedPatterns(matcher).some((pattern) =>
+		Object.values(pattern.members).some(
+			(member) => member.kind === "Value",
+		),
+	)
+}
+
+// The members checked against a value Pattern, at any depth, which let a
+// Pattern decline a value. A Matcher arm may decline, but a Parameter or a
+// Declaration has nowhere to fall through to. Each comes back with its path,
+// since the position that refuses it still binds the name.
 export function refutablePatternMembers(
 	pattern: parser.PatternNode,
 	path: Array<string> = [],

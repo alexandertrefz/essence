@@ -1625,7 +1625,7 @@ Taught on [Patterns](/docs/language/patterns).
 
 | What it is | Where it is legal | What it is not |
 | --- | --- | --- |
-| A member and a written value, which constrains the member to that value and binds nothing. | Where a pattern may decline a value: a match arm, a case's payload, and `require`. | A default value, which is what `{ x = 0 }` means in a JavaScript pattern. In a declaration or a parameter it is [`refutable-pattern`](/docs/reference/diagnostics#refutable-pattern), because those have no next arm to fall through to. The value is a literal, never a name. |
+| A member and a written value, which constrains the member to that value and binds nothing. The value may be a case, `{ light = #Red }`, which checks the member's case and binds what its own parentheses bind. A case's parentheses take a value or a case the same way: `#Value(0)`, `#Failure(#Cycle)`. | Where a pattern may decline a value: a match arm, a case's payload, and `require`. | A default value, which is what `{ x = 0 }` means in a JavaScript pattern. In a declaration or a parameter it is [`refutable-pattern`](/docs/reference/diagnostics#refutable-pattern), because those have no next arm to fall through to. The value is a literal or a case, never a name or a record pattern. |
 
 </div>
 

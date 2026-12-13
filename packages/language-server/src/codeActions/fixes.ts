@@ -57,7 +57,8 @@ import {
 
 // Whether a member spelled by `spellMatcher` can be written as a Matcher. An
 // Overload set prints as `Function` and cannot, so a `case _` covers it. The
-// Match scaffold shares this rule.
+// Match scaffold shares this rule. A combination the Compiler spelled as a
+// Pattern, as `{ l = #Yellow }` or `#Failure(#Cycle)`, is written as given.
 export function isWritableMatcher(spelling: string): boolean {
 	if (/\bFunction\b/.test(spelling)) {
 		return false
@@ -65,7 +66,9 @@ export function isWritableMatcher(spelling: string): boolean {
 
 	return (
 		/^[A-Z][A-Za-z0-9]*(<.+>)?$/.test(spelling) ||
-		/^([A-Z][A-Za-z0-9]*)?#[A-Z][A-Za-z0-9]*$/.test(spelling)
+		/^([A-Z][A-Za-z0-9]*)?#[A-Z][A-Za-z0-9]*$/.test(spelling) ||
+		/^([A-Z][A-Za-z0-9]*)?#[A-Z][A-Za-z0-9]*\(.+\)$/.test(spelling) ||
+		/^\{ .+ \}$/.test(spelling)
 	)
 }
 

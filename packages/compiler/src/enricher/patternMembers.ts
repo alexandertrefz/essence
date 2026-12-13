@@ -3,14 +3,21 @@ import type { common, parser } from "@essence-lang/interfaces"
 import { primary, reportError } from "../diagnostics/index"
 import { describeType } from "../helpers/describe"
 import { eraseRefinements } from "../helpers/eraseRefinements"
-import { patternBindings } from "../helpers/patterns"
+import {
+	caseBinderBindings,
+	checksValueBelow,
+	patternBindings,
+} from "../helpers/patterns"
 import { closestMatch } from "../helpers/suggest"
 import { memberView } from "../types/distinct"
 import { flattenUnionMembers, typeContainsError } from "../types/walks"
 import { suggestionData } from "./spelling"
 
 // Whether the validator refuses a Match whole, as `match-on-non-union`. Its
-// value is no Union, and it names no values of an Integer or a String.
+// value is no Union and it names no values of an Integer or a String. Nor does
+// any Matcher check a value below its top, as `{ light = #Red }` does. The
+// validator asks the same of the typed Matchers.
+// See "Pattern trees" in packages/compiler/src/validator/DEVELOPMENT.md.
 export function isOneShapeMatch(
 	node: parser.MatchNode,
 	valueType: common.Type,
@@ -22,7 +29,11 @@ export function isOneShapeMatch(
 			(handler) => handler.matcher.nodeType === "LiteralMatcher",
 		)
 
-	return valueType.type !== "Union" && !namesValues
+	return (
+		valueType.type !== "Union" &&
+		!namesValues &&
+		!node.handlers.some((handler) => checksValueBelow(handler.matcher))
+	)
 }
 
 // Whether a Matcher's bare member names nothing an arm of the value carries,
@@ -36,9 +47,15 @@ export function isUnknownMember(
 	// The members the Pattern stands under, none for a Case's payload.
 	path: Array<string>,
 ): boolean {
+	// A bare Case resolves against the member's Type, so it needs the member
+	// declared as a bare binding does.
+	let bare =
+		member.kind === "Value"
+			? member.value.nodeType === "CaseMatcher" &&
+				member.value.choice === null
+			: member.type === null
 	let unknown =
-		member.kind !== "Value" &&
-		member.type === null &&
+		bare &&
 		carried.type === "Unknown" &&
 		valueType.type !== "Unknown" &&
 		!typeContainsError(valueType)
@@ -180,9 +197,7 @@ function carries(type: common.Type, name: string): boolean {
 // Each name a Case Matcher binds where its Case is not resolved, as the Error
 // Type. The Case was reported, or the value is an Error, so reading one of
 // them in the body is no second mistake.
-export function unresolvedCaseBindings(
-	binder: parser.IdentifierNode | parser.PatternNode,
-): Array<{
+export function unresolvedCaseBindings(binder: parser.CaseBinderNode): Array<{
 	name: parser.IdentifierNode
 	member: parser.IdentifierNode | null
 	path: Array<string>
@@ -192,7 +207,11 @@ export function unresolvedCaseBindings(
 	let bindings =
 		binder.nodeType === "Pattern"
 			? patternBindings(binder)
-			: [{ name: binder, member: null, path: [], steps: [] }]
+			: binder.nodeType === "Identifier"
+				? [{ name: binder, member: null, path: [], steps: [] }]
+				: binder.nodeType === "CaseMatcher"
+					? caseBinderBindings(binder)
+					: []
 
 	return bindings.map((binding) => ({
 		name: binding.name,
