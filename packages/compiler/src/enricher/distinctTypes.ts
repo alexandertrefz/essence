@@ -12,6 +12,7 @@ import {
 	isDistinct,
 } from "../types/distinct"
 import { typeContainsError } from "../types/walks"
+import { refusedOpaqueReach } from "./opaqueTypes"
 import { describeProtocol, findTypeInScope, knownProtocol } from "./resolvers"
 import { noteResolvedName } from "./scope"
 
@@ -56,6 +57,10 @@ export function distinctConstructorOf(
 
 	noteResolvedName(scope, callee.content)
 
+	// An importer may not call an opaque Type's constructor. The call still
+	// types, answering the Type, so nothing cascades.
+	let refused = refusedOpaqueReach(built, callee.position, "build", scope)
+
 	let declaration = declarationOf(callee.content, scope)
 
 	return {
@@ -63,7 +68,7 @@ export function distinctConstructorOf(
 			nodeType: "Identifier",
 			content: callee.content,
 			position: callee.position,
-			type: constructorType(built, generics),
+			type: constructorType(built, generics, refused),
 			...(declaration === null ? {} : { declaration }),
 		},
 		construction: {
@@ -84,10 +89,16 @@ export function distinctConstructorOf(
 function constructorType(
 	built: DistinctType,
 	generics: Array<common.GenericDeclaration>,
+	refused: boolean,
 ): common.FunctionType {
 	return {
 		type: "Function",
-		parameterTypes: [{ type: takenBy(built), name: null }],
+		parameterTypes: [
+			{
+				type: refused ? { type: "Unknown" } : takenBy(built),
+				name: null,
+			},
+		],
 		generics: generics.map((generic) => ({ ...generic, infer: true })),
 		returnType: built,
 	}

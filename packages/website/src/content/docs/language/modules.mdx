@@ -174,6 +174,81 @@ The fix is the one the Help gives: keep `Money` in the `from "./Money.es"` group
 
 [`as`](/docs/reference/syntax-glossary#as) on an export entry renames the name for everyone. If `Pricing.es` exported `withVat as priced`, every importer would ask for `priced`. A forwarding group that names something the other module does not export is [`unknown-export`](/docs/reference/diagnostics#unknown-export), for example `./Money.es declares nothing named 'MoneyFormat'`.
 
+## Opaque exports
+
+A [distinct type](/docs/language/unions-and-type-aliases#a-distinct-type-is-a-new-type) is built only by its constructor, but any module that can name it can call that constructor and read its members. `opaque` in front of an export entry keeps those to the declaring module. Importers see the name, the namespaces the module exports for it, and the conformances those namespaces declare:
+
+```essence
+§ file: Coupon.es
+implementation {
+	type Coupon = distinct { code: String, percent: Integer }
+
+	namespace Coupons for Coupon is Printable {
+		static issued(code: String) -> Coupon {
+			<- Coupon({ code, percent = 10 })
+		}
+
+		percentOff() -> Integer {
+			<- @.percent
+		}
+
+		toString() -> String {
+			<- @.code
+		}
+	}
+}
+
+export {
+	opaque Coupon
+	Coupons
+}
+```
+
+```essence
+§ file: Basket.es
+import {
+	from "./Coupon.es" {
+		Coupon
+		Coupons
+	}
+}
+
+implementation {
+	function describe(_ coupon: Coupon) -> String {
+		<- "{coupon}: {coupon::percentOff()}% off"
+	}
+
+	Terminal.print(describe(Coupons.issued(code "SPRING"))) § SPRING: 10% off
+}
+```
+
+`Basket.es` can hold a `Coupon`, pass it on and call the methods of `Coupons`. It can't build one with `Coupon(…)`, read `coupon.percent`, update it with `with`, or take it apart with a pattern. Each of those is [`opaque-internals`](/docs/reference/diagnostics#opaque-internals):
+
+<div class="error-output">
+
+```
+[opaque-internals]
+Error: 'Coupon' is opaque outside Coupon.es
+    ╭─┤ Cheat.es:10:8 │
+    │
+ 10 │        <- { coupon with percent = 90 }
+    │             ───┬──  
+    │                ╰──── this updates a 'Coupon'
+    │ 
+    │ Help: Call a Function or a Method Coupon.es exports instead.
+    │ 
+    │ Note: Coupon.es exports 'Coupon' opaque, so only Coupon.es builds one or reaches inside it.
+────╯
+```
+
+</div>
+
+Outside its module, an opaque type no longer passes as its base, and the base's methods are out of reach: a `type Token = distinct String` exported opaque is no `String` to an importer, so `token::length()` finds no method. Only the declaring module, its `tests` block included, sees the base. A matcher on the whole type still works, so `case Coupon` matches in another module, since a distinct record carries its type at run time.
+
+On a [choice](/docs/language/choices-and-match), or a type alias of one, `opaque` hides the cases. Importers can hold and pass the choice's values, but `#Case`, `Choice#Case` and `case #Case` are [`cases-not-exported`](/docs/reference/diagnostics#cases-not-exported). An entry without the word shares the type: a module that also exports an alias of the choice, or of the distinct type, without `opaque` shares it through that alias.
+
+`opaque` goes only on a distinct type, a choice or an alias of one, in the module that declares it. On a structural type, a function, or an entry that forwards another module's name, it is [`misplaced-opaque`](/docs/reference/diagnostics#misplaced-opaque). A facade that forwards an opaque type forwards it opaque. A JavaScript host is no importer: an opaque type crosses the [client boundary](/docs/guides/calling-from-javascript) as its base, as a distinct type does.
+
 ## Importing names
 
 `Report.es` imports straight from `Money.es`:

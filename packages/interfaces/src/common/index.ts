@@ -475,6 +475,8 @@ export type DiagnosticCode =
 	| "duplicate-import"
 	| "export-of-unknown-name"
 	| "export-of-variable"
+	| "misplaced-opaque"
+	| "opaque-internals"
 	| "cyclic-constant-import"
 	| "cyclic-load-time-use"
 	| "cyclic-side-effects"
@@ -891,6 +893,10 @@ export type RefinementType = {
 // packages/compiler/src/enricher/DEVELOPMENT.md.
 export type DistinctMark = {
 	identity: string
+	// Set on the view of a Type its Module exports `opaque`, which every
+	// importer sees in its place. Its base is out of reach. See "Opaque
+	// exports" in packages/compiler/src/modules/DEVELOPMENT.md.
+	opaque?: true
 }
 
 // How a generic Choice's derived `is` compares each payload member, per Case

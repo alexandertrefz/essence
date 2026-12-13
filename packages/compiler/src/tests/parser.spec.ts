@@ -3793,6 +3793,37 @@ export { from "./Geometry.es" { Rectangle } }`,
 			expect(entries[0].source).toBeNull()
 		})
 
+		// `opaque` is an ordinary Identifier. It is the word only before a name
+		// on its line, so an export named `opaque` still reads as one.
+		it("should read opaque before an export entry's name", () => {
+			let entries = exportEntries(
+				`implementation { }
+				export {
+					opaque Token
+					opaque Token as Handle
+					opaque
+					opaque as Shown
+				}`,
+			)
+
+			expect(
+				entries.map((entry) => [
+					entry.opaque ?? false,
+					entry.name.content,
+					entry.alias?.content ?? null,
+				]),
+			).toEqual([
+				[true, "Token", null],
+				[true, "Token", "Handle"],
+				[false, "opaque", null],
+				[false, "opaque", "Shown"],
+			])
+			expect(entries[0].position).toEqual({
+				start: { line: 3, column: 6 },
+				end: { line: 3, column: 18 },
+			})
+		})
+
 		it("should read a re-export entry's source", () => {
 			let entries = exportEntries(
 				`implementation { }

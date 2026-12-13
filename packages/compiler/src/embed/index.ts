@@ -433,5 +433,6 @@ function emptySurface(): ExportSurface {
 		kinds: {},
 		forwarded: new Set(),
 		moduleTypes: {},
+		opaque: new Set(),
 	}
 }

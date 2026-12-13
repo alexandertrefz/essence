@@ -1425,6 +1425,306 @@ export {
 		expect(codesOf(analysed("\n\tWrapped"))).toEqual([])
 	})
 
+	// `export { opaque T }` hides a Type's insides from every importer. See
+	// "Opaque exports" in packages/compiler/src/modules/DEVELOPMENT.md.
+	describe("Opaque exports", () => {
+		const library = `implementation {
+	type Token = distinct String
+	type Meters = distinct { value: Rational }
+	type Id<Of> = distinct Integer
+
+	choice Status {
+		Active { since: Integer },
+		Closed,
+	}
+
+	namespace Tokens for Token is Printable {
+		static issue(_ text: String) -> Token {
+			<- Token(text)
+		}
+
+		toString() -> String {
+			constant raw: String = @
+
+			<- "token {raw::length()}"
+		}
+	}
+
+	namespace Statuses for Status {
+		static opened(at time: Integer) -> Status {
+			<- #Active({ since = time })
+		}
+
+		describe() -> String {
+			<- match @ -> String {
+				case #Active { <- "active since {@.since}" }
+				case #Closed { <- "closed" }
+			}
+		}
+	}
+
+	function measured(_ value: Rational) -> Meters {
+		<- Meters({ value })
+	}
+
+	function lengthOf(_ distance: Meters) -> Rational {
+		<- distance.value
+	}
+
+	function userId() -> Id<String> {
+		<- Id(7)
+	}
+}
+
+export {
+	opaque Id
+	opaque Meters
+	opaque Status
+	opaque Token
+	Statuses
+	Tokens
+	lengthOf
+	measured
+	userId
+}
+`
+		const imports = `import {
+	from "./Library.es" {
+		Id
+		Meters
+		Status
+		Statuses
+		Token
+		Tokens
+		lengthOf
+		measured
+		userId
+	}
+}
+`
+
+		function analysed(body: string): Array<common.Diagnostic> {
+			return withProject(
+				{
+					"Library.es": library,
+					"Main.es": `${imports}\nimplementation {\n${body}\n}\n`,
+				},
+				(directory) => analysedAt(directory, "Main.es", "Main.es"),
+			).filter((diagnostic) => diagnostic.severity === "error")
+		}
+
+		it("lets an importer use the name, its Namespaces and their conformances", async () => {
+			await withBuiltProject(
+				{
+					"Library.es": library,
+					"Main.es": `${imports}
+implementation {
+	constant token = Tokens.issue("abc")
+	constant kept: Token = token
+	Terminal.print("{kept}")
+	Terminal.print(lengthOf(measured(3/2)))
+	constant status: Status = Statuses.opened(at 3)
+	Terminal.print(status::describe())
+
+	function unit(_ value: Meters | String) -> String {
+		<- match value {
+			case Meters { <- "meters" }
+			case String { <- "text" }
+		}
+	}
+
+	Terminal.print(unit(measured(1)))
+	constant mine: Id<String> = userId()
+	constant tokens: List<Token> = [token, kept]
+	Terminal.print(tokens::length())
+}
+`,
+				},
+				async (directory) => {
+					expect(
+						await runBundle(
+							generateModules(linkProject(directory, "Main.es")),
+							directory,
+						),
+					).toEqual([
+						"token 3",
+						"3/2",
+						"active since 3",
+						"meters",
+						"2",
+					])
+				},
+			)
+		})
+
+		it("refuses to build one or reach inside it", () => {
+			expect(
+				reportsOf(
+					analysed(`	constant token = Token("x")
+	constant made = Meters({ value = 1 })
+	constant distance = measured(3/2)
+	constant read = distance.value
+	constant longer = { distance with value = 2 }
+	constant { value } = distance`),
+				),
+			).toEqual([
+				["opaque-internals", "'Token' is opaque outside Library.es"],
+				["opaque-internals", "'Meters' is opaque outside Library.es"],
+				["opaque-internals", "'Meters' is opaque outside Library.es"],
+				["opaque-internals", "'Meters' is opaque outside Library.es"],
+				["opaque-internals", "'Meters' is opaque outside Library.es"],
+			])
+		})
+
+		it("refuses to convert one to its base", () => {
+			let reports = analysed(`	constant token = Tokens.issue("abc")
+	constant raw: String = token
+	constant size = token::length()
+	constant written: Token = "abc"
+	constant other: Id<Integer> = userId()`)
+
+			expect(codesOf(reports)).toEqual([
+				"assignment-type-mismatch",
+				"unknown-method",
+				"assignment-type-mismatch",
+				"assignment-type-mismatch",
+			])
+			expect(reports[0]?.notes).toContain(
+				"'Token' is opaque outside Library.es, so it does not pass as its base.",
+			)
+			expect(reports[2]?.notes).toContain(
+				"'Token' is opaque outside Library.es, so only Library.es builds one.",
+			)
+		})
+
+		it("refuses to build or match an opaque Choice's Cases", () => {
+			expect(
+				reportsOf(
+					analysed(`	constant status = Statuses.opened(at 3)
+	constant closed: Status = #Closed
+	constant prefixed = Status#Closed
+	constant described = match status -> String {
+		case #Active { <- "active" }
+		case _ { <- "other" }
+	}`),
+				),
+			).toEqual([
+				[
+					"cases-not-exported",
+					"'Status' keeps its Case '#Closed' to Library.es",
+				],
+				[
+					"cases-not-exported",
+					"'Status' keeps its Case '#Closed' to Library.es",
+				],
+				[
+					"cases-not-exported",
+					"'Status' keeps its Case '#Active' to Library.es",
+				],
+			])
+		})
+
+		// An entry without the word shares the Type, as an Alias of a Choice
+		// shares its Cases. A Module that forwards an opaque Type keeps it so.
+		it("shares a Type another entry exports without the word", () => {
+			let analysedThrough = (exports: string) =>
+				withProject(
+					{
+						"Library.es": `implementation {
+	type Token = distinct String
+	type Handle = Token
+
+	choice Box {
+		Full { item: Integer },
+		Empty,
+	}
+
+	type Crate = Box
+}
+
+export {
+	opaque Box
+	opaque Token${exports}
+}
+`,
+						"Facade.es": `implementation {}
+
+export {
+	from "./Library.es" {
+		Box
+		Token
+	}
+}
+`,
+						"Main.es": `import {
+	from "./Facade.es" {
+		Box
+		Token
+	}
+}
+
+implementation {
+	constant token = Token("x")
+	constant full = Box#Full({ item = 1 })
+}
+`,
+					},
+					(directory) => analysedAt(directory, "Main.es", "Main.es"),
+				).filter((diagnostic) => diagnostic.severity === "error")
+
+			expect(codesOf(analysedThrough(""))).toEqual([
+				"opaque-internals",
+				"cases-not-exported",
+			])
+			expect(codesOf(analysedThrough("\n\tCrate\n\tHandle"))).toEqual([])
+		})
+
+		it("refuses the word where it hides nothing", () => {
+			let reports = withProject(
+				{
+					"Library.es": `implementation {
+	type Point = { x: Integer }
+
+	function made() -> Integer {
+		<- 1
+	}
+}
+
+export {
+	opaque Point
+	opaque made
+}
+`,
+					"Facade.es": `implementation {}
+
+export {
+	from "./Library.es" { opaque made }
+}
+`,
+				},
+				(directory) => {
+					let linked = linkProject(directory, "Facade.es")
+
+					return [
+						...linkedAt(directory, linked, "Library.es")
+							.diagnostics,
+						...linkedAt(directory, linked, "Facade.es").diagnostics,
+					]
+				},
+			)
+
+			expect(
+				reports
+					.filter((report) => report.code === "misplaced-opaque")
+					.map((report) => report.labels[0]?.message),
+			).toEqual([
+				"this is a structural Type",
+				"this is no Type",
+				"this forwards another Module's name",
+			])
+		})
+	})
+
 	it("refuses an import of a name the dependency keeps private", () => {
 		withProject(
 			{

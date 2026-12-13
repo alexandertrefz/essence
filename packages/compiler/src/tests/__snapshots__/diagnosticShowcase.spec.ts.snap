@@ -4061,3 +4061,65 @@ Error: 'area' is already declared here
 ─── 3 errors
 "
 `;
+
+exports[`Module Diagnostic Showcase Intruder.es should render the same report every time: Vault.es 1`] = `
+"[misplaced-opaque]
+Error: 'Point' can not be exported opaque
+    ╭─┤ Vault.es:34:9 │
+    │
+ 34 │     opaque Point
+    │            ──┬──  
+    │              ╰──── this is a structural Type
+    │ 
+    │ Help: Declare 'Point' distinct, as in 'type Point = distinct …', or remove 'opaque'.
+    │ 
+    │ Note: A structural Type is the same Type wherever it is written, so 'Point' has nothing of its own to hide.
+────╯
+
+─── 1 error
+"
+`;
+
+exports[`Module Diagnostic Showcase Intruder.es should render the same report every time: Intruder.es 1`] = `
+"[opaque-internals]
+Error: 'Badge' is opaque outside Vault.es
+    ╭─┤ Intruder.es:15:20 │
+    │
+ 15 │     constant forged = Badge("guest")
+    │                       ──┬──  
+    │                         ╰──── this builds a 'Badge'
+    │ 
+    │ Help: Call a Function or a Method Vault.es exports instead.
+    │ 
+    │ Note: Vault.es exports 'Badge' opaque, so only Vault.es builds one or reaches inside it.
+────╯
+
+[opaque-internals]
+Error: 'Pass' is opaque outside Vault.es
+    ╭─┤ Intruder.es:19:11 │
+    │
+ 19 │        <- pass.holder
+    │                ───┬──  
+    │                   ╰──── this reads a member of a 'Pass'
+    │ 
+    │ Help: Call a Function or a Method Vault.es exports instead.
+    │ 
+    │ Note: Vault.es exports 'Pass' opaque, so only Vault.es builds one or reaches inside it.
+────╯
+
+[cases-not-exported]
+Error: 'Clearance' keeps its Case '#High' to Vault.es
+    ╭─┤ Intruder.es:29:9 │
+    │
+ 29 │        case #High { <- @.level }
+    │              ──┬─  
+    │                ╰─── a Case of an opaque Choice
+    │ 
+    │ Help: Call a Function Vault.es exports to build or read the value.
+    │ 
+    │ Note: Vault.es exports 'Clearance' opaque, so only Vault.es builds and matches its Cases.
+────╯
+
+─── 3 errors
+"
+`;

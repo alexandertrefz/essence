@@ -280,6 +280,8 @@ implementation {
 
 `Port(number)` asks for the clause's proof, as any checked refinement does, so the `if` comes first. A written literal is checked while compiling: `Port(0)` is refused. `Id<User>` and `Id<Order>` are different types, so `userName(order)` is refused, although both are integers underneath. `Id(1)` takes its type argument from the annotation.
 
+Any module that can name a distinct type can call its constructor. To keep building and reading one to the module that declares it, export it [opaque](/docs/language/modules#opaque-exports).
+
 ## Using a union before a match
 
 ```essence

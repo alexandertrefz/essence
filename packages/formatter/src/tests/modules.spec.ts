@@ -232,6 +232,64 @@ describe("module sections", () => {
 			expect(formatted(text)).toBe(text)
 		})
 
+		// `opaque` is no part of the name an entry sorts by.
+		it("sorts an opaque entry by its name and keeps the word", () => {
+			expect(
+				formatted(
+					source(
+						"implementation {",
+						"\ttype Token = distinct String",
+						"\tconstant alpha = 1",
+						"}",
+						"",
+						"export {",
+						"\topaque Token as Handle",
+						"\talpha",
+						"}",
+					),
+				),
+			).toBe(
+				source(
+					"implementation {",
+					"\ttype Token = distinct String",
+					"\tconstant alpha = 1",
+					"}",
+					"",
+					"export {",
+					"\topaque Token as Handle",
+					"\talpha",
+					"}",
+				),
+			)
+			expect(
+				formatted(
+					source(
+						"implementation {",
+						"\ttype Token = distinct String",
+						"\tconstant zeta = 1",
+						"}",
+						"",
+						"export {",
+						"\tzeta",
+						"\topaque Token",
+						"}",
+					),
+				),
+			).toBe(
+				source(
+					"implementation {",
+					"\ttype Token = distinct String",
+					"\tconstant zeta = 1",
+					"}",
+					"",
+					"export {",
+					"\topaque Token",
+					"\tzeta",
+					"}",
+				),
+			)
+		})
+
 		it("keeps a blank line written between the local names and the re-exports", () => {
 			let text = source(
 				"implementation {",

@@ -121,9 +121,11 @@ function rebuild(
 		let erased = rebuild(refinement.base, bearing, seen)
 
 		// A distinct Record keeps its identities, which its values carry at run
-		// time: its own, then those its base erased with.
+		// time: its own, then those its base erased with. An opaque view stands
+		// over the Type it veils, which carries the identity already.
 		if (
 			refinement.distinct !== undefined &&
+			refinement.distinct.opaque !== true &&
 			(erased as common.Type).type === "Record"
 		) {
 			let record = erased as common.RecordType

@@ -352,7 +352,11 @@ function withDistinctIdentities(
 	described: Descriptor,
 	context: DescribeContext,
 ): Descriptor {
-	if (type.distinct === undefined || described.kind !== "record") {
+	if (
+		type.distinct === undefined ||
+		type.distinct.opaque === true ||
+		described.kind !== "record"
+	) {
 		return described
 	}
 

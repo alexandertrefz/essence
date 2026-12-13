@@ -203,13 +203,15 @@ export type ExportGroupNode = {
 }
 
 // A `source` makes the entry forward a dependency's name without binding it
-// here. Null exports something this Program declares.
+// here. Null exports something this Program declares. `opaque` hides the
+// Type's insides from every importer.
 export type ExportNode = {
 	nodeType: "Export"
 	name: IdentifierNode
 	alias: IdentifierNode | null
 	source: ModuleSpecifierNode | null
 	position: Position
+	opaque?: true
 }
 
 // The String a `from` clause carries, exactly as written. Resolution decides

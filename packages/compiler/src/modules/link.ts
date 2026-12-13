@@ -34,6 +34,12 @@ import {
 	type TypedNode,
 } from "../visitor/index"
 import type { Module, ModuleGraph } from "./graph"
+import {
+	distinctIdentityOf,
+	hiddenIdentityOf,
+	refuseMisplacedOpaque,
+	veilSurface,
+} from "./opaque"
 import { resolveSpecifier } from "./resolve"
 import {
 	constantStatementAt,
@@ -74,6 +80,9 @@ export type ExportSurface = {
 	// Every Type the Module binds at its top level, private ones included. No
 	// import reaches them. A Help about a Choice it keeps private reads them.
 	moduleTypes: Record<string, common.Type>
+	// The published names exported `opaque`, forwarded ones included. See
+	// "Opaque exports" in DEVELOPMENT.md.
+	opaque: Set<string>
 	// The provided Methods each exported Namespace offers a host, filled only
 	// in an `embed` compile once the Module's group is enriched.
 	exposed?: Record<string, Array<common.ExposedMethod>>
@@ -123,6 +132,7 @@ function emptySurface(): ExportSurface {
 		kinds: {},
 		forwarded: new Set(),
 		moduleTypes: {},
+		opaque: new Set(),
 	}
 }
 
@@ -776,6 +786,8 @@ function linkGroup(
 			)
 		state.scope.exportedTypes = (modulePath) =>
 			surfaceOf(modulePath, states, surfaces, new Set())?.types ?? null
+		state.scope.opaqueExports = (modulePath) =>
+			surfaceOf(modulePath, states, surfaces, new Set())?.opaque ?? null
 		state.scope.moduleTypes = (modulePath) =>
 			surfaceOf(modulePath, states, surfaces, new Set())?.moduleTypes ??
 			null
@@ -913,6 +925,8 @@ function linkGroup(
 
 		let surface = surfaceFor(state.module.filePath) ?? emptySurface()
 
+		veilSurface(surface, hiddenIdentities(state, surface))
+
 		return {
 			module: state.module,
 			program: {
@@ -938,6 +952,31 @@ function linkGroup(
 			imported: importedNames(state),
 		}
 	})
+}
+
+// The distinct Types a Module's own entries export only `opaque`. One that an
+// entry without the word also exports is shared. See "Opaque exports" in
+// DEVELOPMENT.md.
+function hiddenIdentities(
+	state: ModuleState,
+	surface: ExportSurface,
+): Set<string> {
+	let hidden = new Set<string>()
+	let shared = new Set<string>()
+
+	for (let [publicName, entry] of state.exports) {
+		let type = surface.types[publicName]
+		let identity =
+			entry.source === null && type !== undefined
+				? distinctIdentityOf(type)
+				: null
+
+		if (identity !== null) {
+			;(surface.opaque.has(publicName) ? hidden : shared).add(identity)
+		}
+	}
+
+	return new Set([...hidden].filter((identity) => !shared.has(identity)))
 }
 
 // The provided Methods each Namespace this Module declares and exports offers
@@ -1085,6 +1124,10 @@ function surfaceOf(
 			if (type !== undefined) {
 				surface.types[publicName] = type
 				countTypeDeclaration()
+
+				if (entry.opaque === true && hiddenIdentityOf(type) !== null) {
+					surface.opaque.add(publicName)
+				}
 			}
 
 			let protocol = state.scope.protocols[exportedName]
@@ -1127,6 +1170,10 @@ function surfaceOf(
 		if (forwardedType !== undefined) {
 			surface.types[publicName] = forwardedType
 			countTypeDeclaration()
+		}
+
+		if (dependency.opaque.has(exportedName)) {
+			surface.opaque.add(publicName)
 		}
 
 		let forwardedProtocol = dependency.protocols[exportedName]
@@ -1610,6 +1657,13 @@ function reportExportProblems(
 	surfaceFor: (filePath: string) => ExportSurface | null,
 ): void {
 	for (let entry of state.exports.values()) {
+		if (
+			entry.source !== null ||
+			state.declarations.has(entry.name.content)
+		) {
+			refuseMisplacedOpaque(entry, state.scope.types[entry.name.content])
+		}
+
 		if (entry.source !== null) {
 			let dependencyPath = state.module.resolutions.get(entry.source.path)
 

@@ -149,3 +149,51 @@ the Module writes to that Namespace counts on its own.
 The warning stays off for a Module whose parser recovery abandoned lines, since a dropped line may be the one
 that read the import. It asks for `recovery.lines` rather than for the record, because a dropped Pattern
 binder writes a record without losing any text.
+
+## Opaque exports
+
+`export { opaque Token }` keeps a Type's insides to the Module that declares it. `readOpaqueWord` reads the word
+before an entry's name, and `ExportNode.opaque` carries it. Only a distinct Type, a Choice, or an Alias of one has
+anything to hide: a structural Type is the same Type wherever it is written. `refuseMisplacedOpaque` in `opaque.ts`
+reports any other entry as `misplaced-opaque`, and an entry forwarding another Module's name too. A facade passes
+the word on, but can neither add it nor drop it.
+
+`surfaceOf` collects each published name exported opaque, forwarded ones included, in the surface's `opaque` set.
+The enricher reads it through `Scope.opaqueExports`.
+
+A distinct Type is hidden by the view an importer sees, not by a check at each use. Once a group is linked,
+`veilSurface` swaps each hidden distinct Type in the final surface's values and Types for its opaque view. That is
+a distinct Type of the same identity, marked `opaque`, standing over the original. Only objects on a path to a
+hidden Type are copied. So an exported Function or Namespace takes and answers the view, and nothing else changes.
+
+`hiddenIdentities` picks the identities to hide. An identity an own entry exports opaque is hidden, unless an own
+entry without the word exports it too, such as the Type beside an opaque Alias of it. That entry shares it
+already, so the plain entry wins.
+
+No relation looks through a view. `opaqueMatch` in `types/algebra.ts` lets a view flow only into a distinct Type
+carrying its identity, an open Type Parameter, a Union that admits it, or Unknown. An expected view accepts any
+distinct Type carrying its identity. `distinctRecordOf` answers no Record for a view, so `memberView`, `with` and
+Patterns find no members. `refusedOpaqueReach` in `enricher/opaqueTypes.ts` reports `opaque-internals` for a
+constructor call, a member read and an update. The constructor call still types, with an Unknown Parameter, so
+nothing cascades. A view passed as its base is explained by `opaqueValueEvidence` in
+`validator/refinementEvidence.ts`.
+
+At run time a view is the Type it veils. `eraseRefinements` and the embed describer skip it, so a distinct Record
+keeps one tag, and the host sees the base.
+
+A Choice is no Refinement, so it gets no view. Its Cases are gated in the enricher, as private Cases are. See
+"Private Cases" in packages/compiler/src/enricher/DEVELOPMENT.md. `exportsOf` in `enricher/spelling.ts` finds the
+published names of the defining Module that carry the Choice. Where every one is opaque, `opaqueForeignChoice`
+answers the owner. `refusePrivateCase` then reports building or matching a Case as `cases-not-exported`, prefixed
+or bare. A refused Matcher binds `@` to an Error, so its arm reads quietly. A member read on a narrowed Case is
+`opaque-internals`.
+
+The declaring Module and its tests section see the original. A `.tests.es` sibling is an importer.
+
+Known limits:
+
+- Only final surfaces are veiled, so the Modules of one cycle see each other's distinct Types unveiled. The Choice
+  gates read the Scope, so they hold in a cycle too.
+- A refinement whose predicate is still unread is kept rather than copied. Only a cycle reaches one.
+- A Protocol's requirement signatures are not veiled.
+- `with` on a Case value of an opaque Choice is not refused.

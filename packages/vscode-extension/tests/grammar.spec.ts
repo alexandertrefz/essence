@@ -269,6 +269,26 @@ describe("the distinct grammar", () => {
 	})
 })
 
+// `opaque` is the word only inside a module block, before a name other than
+// `as`, as the Parser's `readOpaqueWord` reads it.
+describe("the opaque grammar", () => {
+	let opaque = new RegExp(
+		repository
+			.moduleSection!.patterns!.map((pattern) => pattern.match)
+			.find((match) => match?.includes("(opaque)"))!,
+	)
+
+	it("lights the word in front of an exported name", () => {
+		expect(opaque.test("\topaque Token")).toBe(true)
+		expect(opaque.test("\topaque Token as Handle")).toBe(true)
+	})
+
+	it("leaves an export named opaque unlit", () => {
+		expect(opaque.test("\topaque")).toBe(false)
+		expect(opaque.test("\topaque as Shown")).toBe(false)
+	})
+})
+
 // A Guard is `where` after the Matcher it guards. A rule reading what follows
 // `where` cannot tell a lowercase Condition from an Argument label, so these
 // rules read what precedes it.

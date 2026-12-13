@@ -3377,9 +3377,11 @@ type SectionMember = {
 }
 
 function entryHead(entry: parser.ImportNode | parser.ExportNode): string {
+	let opaque = "opaque" in entry && entry.opaque === true ? "opaque " : ""
+
 	return entry.alias === null
-		? entry.name.content
-		: entry.name.content + " as " + entry.alias.content
+		? opaque + entry.name.content
+		: opaque + entry.name.content + " as " + entry.alias.content
 }
 
 // A section's bare entries and groups in written order, the order their

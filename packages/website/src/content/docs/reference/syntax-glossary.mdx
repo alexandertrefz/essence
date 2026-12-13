@@ -1087,6 +1087,34 @@ export {
 
 Taught on [Modules](/docs/language/modules).
 
+<h3 id="opaque">`opaque`</h3>
+
+<div class="table-scroll">
+
+| What it is | Where it is legal | What it is not |
+| --- | --- | --- |
+| A word on an export entry that keeps a type's insides to its module: `export { opaque Token }`. Importers see the name, its namespaces and their conformances, but can't build one, read or update its members, take it apart, match its cases or use it as its base. | Before the name of an export entry for a distinct type, a choice, or an alias of one, in the module that declares it. | A word on a declaration, and an ordinary name elsewhere. On a structural type, a function or a forwarded name it is [`misplaced-opaque`](/docs/reference/diagnostics#misplaced-opaque). |
+
+</div>
+
+```essence
+§ file: Tickets.es
+implementation {
+	type Ticket = distinct { seat: Integer }
+
+	function booked(seat: Integer) -> Ticket {
+		<- Ticket({ seat })
+	}
+}
+
+export {
+	opaque Ticket
+	booked
+}
+```
+
+Taught on [Modules › Opaque exports](/docs/language/modules#opaque-exports).
+
 <h3 id="from">`from`</h3>
 
 <div class="table-scroll">
@@ -1895,7 +1923,7 @@ Many of the words the forms above are written with are also ordinary names. Only
 | --- | --- |
 | `if`, `else`, `type`, `variable`, `constant`, `function`, `implementation`, `overload`, `match`, `define`, `namespace`, `protocol`, `for`, `true`, `false` | Reserved as a name you bind. `constant for = 1` is a syntax error, `Expected an Identifier but found 'for'`. Each may still name a record member, follow a `.`, and be a label. `match`, `define`, `true` and `false` open a value, so they can't be argument labels. |
 | `case`, `otherwise`, `with`, `choice`, `import`, `export`, `from`, `as`, `static`, `tests`, `test`, `suite`, `expect`, `require`, `where`, `start`, `complete` | Allowed. Each works as a keyword only where a form expects it. |
-| `is`, `across`, `any`, `matches`, `snapshot`, `declarations`, `distinct` | Allowed. These are ordinary names that a few forms read in position. |
+| `is`, `across`, `any`, `matches`, `snapshot`, `declarations`, `distinct`, `opaque` | Allowed. These are ordinary names that a few forms read in position. |
 
 </div>
 

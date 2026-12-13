@@ -202,16 +202,24 @@ function exportedChoiceName(
 }
 
 // Whether the declaring Module shares a Choice's Cases: it exports the Choice,
-// or an Alias that applies it, as `type Crate<W> = Box<W>` does. Without a link
-// to ask, it does.
+// or an Alias that applies it, as `type Crate<W> = Box<W>` does. An `opaque`
+// entry shares nothing. Without a link to ask, it does.
 export function choiceCasesShared(
 	foreign: ForeignChoice,
 	scope: enricher.Scope,
 ): boolean {
-	if (foreign.exportedAs !== null) {
-		return true
-	}
+	return (
+		exportsOf(foreign.modulePath, foreign.identity, scope)?.shared ?? true
+	)
+}
 
+// The names a Module exports a Type carrying `identity` under, and whether a
+// name not marked `opaque` is among them. Null where no link answers.
+function exportsOf(
+	modulePath: string,
+	identity: string,
+	scope: enricher.Scope,
+): { carriers: Array<string>; shared: boolean } | null {
 	for (
 		let current: enricher.Scope | null = scope;
 		current !== null;
@@ -221,17 +229,59 @@ export function choiceCasesShared(
 			continue
 		}
 
-		let exported = current.exportedTypes(foreign.modulePath)
+		let exported = current.exportedTypes(modulePath)
 
-		return (
-			exported === null ||
-			Object.values(exported).some(
-				(type) => choiceCarried(type) === foreign.identity,
-			)
+		if (exported === null) {
+			return null
+		}
+
+		let opaque = current.opaqueExports?.(modulePath) ?? new Set<string>()
+		let carriers = Object.keys(exported).filter(
+			(name) => choiceCarried(exported[name]) === identity,
 		)
+
+		return {
+			carriers,
+			shared: carriers.some((name) => !opaque.has(name)),
+		}
 	}
 
-	return true
+	return null
+}
+
+// The Choice a Case belongs to, where another Module declares it and exports
+// it only `opaque`. Only that Module builds, matches and reads its Cases. See
+// "Opaque exports" in packages/compiler/src/modules/DEVELOPMENT.md.
+export function opaqueForeignChoice(
+	type: common.Type,
+	scope: enricher.Scope,
+): ForeignChoice | null {
+	let identity = choiceCarried(type)
+	let separator = identity === null ? -1 : identity.lastIndexOf("#")
+
+	if (identity === null || separator < 1) {
+		return null
+	}
+
+	let modulePath = identity.slice(0, separator)
+	let exports = exportsOf(modulePath, identity, scope)
+
+	if (
+		modulePath === modulePathOf(scope) ||
+		exports === null ||
+		exports.shared ||
+		exports.carriers.length === 0
+	) {
+		return null
+	}
+
+	return {
+		identity,
+		name: displayChoiceName(identity),
+		exportedAs: exports.carriers[0] ?? null,
+		modulePath,
+		fileName: modulePath.slice(modulePath.lastIndexOf("/") + 1),
+	}
 }
 
 // The declaration of a Choice no name here binds, read off its own Module,

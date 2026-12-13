@@ -6,7 +6,12 @@
 
 import type { common } from "@essence-lang/interfaces"
 
-import { distinctChain, isDistinct, provenAlongChain } from "./distinct"
+import {
+	distinctChain,
+	isDistinct,
+	isOpaque,
+	provenAlongChain,
+} from "./distinct"
 import { trackedRefinementCopy } from "./pendingRefinements"
 import {
 	impliedConjunctKeys,
@@ -905,6 +910,38 @@ function carriesIdentityOf(
 	)
 }
 
+// An opaque view never flows into its base. Only its own Type takes it, and
+// an open Type Parameter binds it as itself. It takes whatever carries its
+// identity. Null where neither side is one. See "Opaque exports" in
+// packages/compiler/src/modules/DEVELOPMENT.md.
+function opaqueMatch(
+	expected: common.Type,
+	actual: common.Type,
+	context: GenericInferenceContext | null,
+): boolean | null {
+	if (
+		isOpaque(actual) &&
+		expected.type !== "Union" &&
+		expected.type !== "Unknown" &&
+		!(
+			expected.type === "GenericUse" &&
+			isOpenBindable(expected.name, context)
+		)
+	) {
+		return (
+			expected.type === "Refinement" &&
+			expected.distinct?.identity === actual.distinct.identity &&
+			carriesIdentityOf(expected, actual, context)
+		)
+	}
+
+	if (isOpaque(expected) && actual.type === "Refinement") {
+		return carriesIdentityOf(expected, actual, context)
+	}
+
+	return null
+}
+
 // Where the comparison stands: the whole of a position, or inside a Type. Only
 // the refinement rule reads it. See "Refinements" in DEVELOPMENT.md.
 type MatchDepth = "outermost" | "nested"
@@ -987,6 +1024,12 @@ export function matchTypes(
 	// A written Union holding a hole fits where its known members fit. A Type
 	// Parameter binds it whole. See "Unions" in DEVELOPMENT.md.
 	actual = measuredWithoutHoles(expected, actual)
+
+	let opaque = opaqueMatch(expected, actual, context)
+
+	if (opaque !== null) {
+		return opaque
+	}
 
 	// An actual refinement flows into whatever its base does, before Generic
 	// binding, so an outermost Type Parameter binds the base. Skipped nested, against

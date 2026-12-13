@@ -131,6 +131,14 @@
   it and it never equals a plain record or another distinct record. Every
   other distinct type is erased to its base, so it can't be a matcher
   (`refinement-as-matcher`).
+- `export { opaque Token }` keeps a type's insides to its module. Importers
+  can name it, pass it on and call the methods its exported namespaces
+  declare. Building one, or reading or updating its members, is the new error
+  `opaque-internals`, and it no longer passes as its base or has the base's
+  methods. Building or matching the cases of an opaque choice is
+  `cases-not-exported`. It works on a distinct type, a choice, or an alias of
+  one; anywhere else the word is the new error `misplaced-opaque`. An entry
+  exporting the same type without the word shares it.
 
 ### CLI and test runner
 
@@ -154,6 +162,7 @@
 - `distinct` is highlighted in a type declaration. Hover on a distinct type's
   constructor shows `UserId(_ Integer) -> UserId`, and renaming the type
   renames its constructor calls.
+- `opaque` is highlighted before an export entry's name.
 
 ## [0.8.0]
 

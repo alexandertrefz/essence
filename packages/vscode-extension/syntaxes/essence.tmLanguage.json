@@ -170,6 +170,15 @@
 					"include": "#string"
 				},
 				{
+					"comment": "`opaque` hides an exported Type's insides — `export { opaque Token }`. The Parser reads it as the word only before a name other than `as` on its line, so an export named `opaque` stays unlit.",
+					"match": "\\b(opaque)\\b(?=[ \\t]+(?!as\\b)[A-Za-z_])",
+					"captures": {
+						"1": {
+							"name": "keyword.other.essence"
+						}
+					}
+				},
+				{
 					"match": "\\b(from|as)\\b",
 					"name": "keyword.control.import.essence"
 				},

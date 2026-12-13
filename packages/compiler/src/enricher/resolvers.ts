@@ -38,7 +38,7 @@ import {
 	type GenericBindings,
 	withoutHoles,
 } from "../types/algebra"
-import { distinctRecordOf, memberView } from "../types/distinct"
+import { memberView } from "../types/distinct"
 import { bindNamespaceTarget, resolveUnknownSlots } from "../types/inference"
 import { refinementWithTypeArguments } from "../types/pendingRefinements"
 import {
@@ -61,6 +61,7 @@ import {
 	getAllNamespacesInScope,
 	namespacesTargeting,
 } from "./namespacesInScope"
+import { distinctCombination, refusedOpaqueReach } from "./opaqueTypes"
 import { namespacesCovering } from "./otherApplications"
 import {
 	refuseAmbiguousOverloadDefaults,
@@ -240,20 +241,12 @@ export function combinationTypeOf(
 		return { type: "Error" }
 	}
 
-	// A distinct Record updates as its Record does and stays distinct, since an
-	// update sets only members it has, to their declared Types.
-	let updated = distinctRecordOf(lhsType)
+	let distinct = distinctCombination(lhsType, lhsPosition, (record) =>
+		combinationTypeOf(record, rhsType, lhsPosition, rhsPosition, rhs),
+	)
 
-	if (updated !== null) {
-		let combined = combinationTypeOf(
-			updated,
-			rhsType,
-			lhsPosition,
-			rhsPosition,
-			rhs,
-		)
-
-		return combined.type === "Error" ? combined : lhsType
+	if (distinct !== null) {
+		return distinct
 	}
 
 	if (lhsType.type !== "Record") {
@@ -722,7 +715,11 @@ export function lookupTypeOf(
 		return baseType
 	}
 
-	// A distinct Record's members are its Record's.
+	// A distinct Record's members are its Record's. An opaque view shows none.
+	if (refusedOpaqueReach(baseType, positions.member, "read", scope)) {
+		return { type: "Error" }
+	}
+
 	baseType = memberView(baseType)
 
 	if (baseType.type === "Namespace") {

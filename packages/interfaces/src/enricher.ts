@@ -81,6 +81,10 @@ export type Scope = {
 	// Module the link has no surface for. Asked by a Help that offers an
 	// import. Absent for a Program that is no Module.
 	exportedTypes?: (modulePath: string) => Record<string, common.Type> | null
+	// The public names a Module of the graph exports `opaque`, or null for a
+	// Module the link has no surface for. Absent for a Program that is no
+	// Module.
+	opaqueExports?: (modulePath: string) => ReadonlySet<string> | null
 	// The Types a Module of the graph binds at its top level, private ones
 	// included. Null for a Module the link has no surface for. Asked by a Help
 	// about a Choice no name here binds. Absent for a Program that is no Module.

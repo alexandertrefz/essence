@@ -17,6 +17,8 @@ import {
 	constructedFrom,
 	type DistinctType,
 	isDistinct,
+	isOpaque,
+	opaqueOwnerOf,
 } from "../types/distinct"
 import { type ArgumentMismatch } from "../types/inference"
 import { genericNamesMentioned } from "../types/walks"
@@ -68,6 +70,18 @@ export function refinementEvidence(
 		}
 	}
 
+	if (
+		value !== undefined &&
+		isOpaque(value.type) &&
+		!(
+			expected !== undefined &&
+			isDistinct(expected) &&
+			sameIdentity(expected, value.type)
+		)
+	) {
+		return opaqueValueEvidence(value.type)
+	}
+
 	if (expected === undefined || expected.type !== "Refinement") {
 		return { labels: [], notes: [], helps: [] }
 	}
@@ -114,6 +128,20 @@ function distinctEvidence(
 	expected: DistinctType,
 	value: common.typed.ExpressionNode | undefined,
 ): Evidence {
+	if (isOpaque(expected)) {
+		let { name, fileName } = opaqueOwnerOf(expected)
+
+		return {
+			labels: [],
+			notes: [
+				`'${name}' is opaque outside ${fileName}, so only ${fileName} builds one.`,
+			],
+			helps: [
+				`Call a Function or a Method ${fileName} exports that answers ${withArticle(`'${name}'`)}.`,
+			],
+		}
+	}
+
 	let spelling = describeType(expected)
 	let builds =
 		value === undefined || fitsWritten(constructedFrom(expected), value)
@@ -127,6 +155,26 @@ function distinctEvidence(
 			? [`Build one with its constructor — '${spelling}(…)'.`]
 			: [],
 	}
+}
+
+// A value an importer sees opaque, which does not pass as its base. See
+// "Opaque exports" in packages/compiler/src/modules/DEVELOPMENT.md.
+function opaqueValueEvidence(type: DistinctType): Evidence {
+	let { name, fileName } = opaqueOwnerOf(type)
+
+	return {
+		labels: [],
+		notes: [
+			`'${name}' is opaque outside ${fileName}, so it does not pass as its base.`,
+		],
+		helps: [
+			`Pass it to a Function or a Method ${fileName} exports instead.`,
+		],
+	}
+}
+
+function sameIdentity(expected: DistinctType, actual: DistinctType): boolean {
+	return expected.distinct.identity === actual.distinct.identity
 }
 
 // The same for an item, a key or a value of a written container.

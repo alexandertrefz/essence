@@ -212,6 +212,7 @@ Every value is converted as it crosses. "Out" is a value Essence returns, and "i
 | [`Result<T, F>`](/docs/language/result) | `{ $case: "Result#Value", item }` or `{ $case: "Result#Failure", reason }` | the same |
 | a function | a function | a function |
 | a [refinement](/docs/language/checked-refinements) such as `NonEmptyString` | its base type | its base type |
+| a [distinct type](/docs/language/unions-and-type-aliases#a-distinct-type-is-a-new-type) such as `UserId`, [opaque](/docs/language/modules#opaque-exports) or not | its base type | its base type, which JavaScript builds without the constructor |
 | a [union](/docs/language/unions-and-type-aliases) | the member the value is | the first member, in declaration order, that fits |
 
 This module covers the rows `Pricing.es` does not:

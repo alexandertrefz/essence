@@ -39,6 +39,7 @@ import {
 	type ModuleSectionRead,
 	reportMisplacedSection,
 } from "./moduleSections"
+import { readOpaqueWord } from "./opaqueWord"
 import {
 	expressionExpected,
 	parameterLabel,
@@ -1022,13 +1023,20 @@ class DescentParser {
 	protected parseExportEntry(
 		source: parser.ModuleSpecifierNode | null,
 	): parser.ExportNode {
+		let opaque = readOpaqueWord(this.tokens)
 		let name = this.parseIdentifier()
 		let alias = this.parseOptionalAlias()
 
-		return generators.exportEntry(name, alias, source, {
-			start: name.position.start,
-			end: (alias ?? name).position.end,
-		})
+		return generators.exportEntry(
+			name,
+			alias,
+			source,
+			{
+				start: (opaque ?? name).position.start,
+				end: (alias ?? name).position.end,
+			},
+			opaque !== null,
+		)
 	}
 
 	// `as` binds the entry under a local name. It is a Keyword only here, so

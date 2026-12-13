@@ -17,6 +17,29 @@ export function isDistinct(type: common.Type): type is DistinctType {
 	return type.type === "Refinement" && type.distinct !== undefined
 }
 
+// The view of a distinct Type that every importer sees where its Module
+// exports it `opaque`. It stands over the Type it veils. See "Opaque exports"
+// in packages/compiler/src/modules/DEVELOPMENT.md.
+export function isOpaque(type: common.Type): type is DistinctType {
+	return isDistinct(type) && type.distinct.opaque === true
+}
+
+// The name an opaque view was declared under and its Module's file name, read
+// off its identity, which is the Choice rule's.
+export function opaqueOwnerOf(type: DistinctType): {
+	name: string
+	fileName: string
+} {
+	let identity = type.distinct.identity
+	let separator = identity.lastIndexOf("#")
+	let modulePath = identity.slice(0, separator)
+
+	return {
+		name: identity.slice(separator + 1),
+		fileName: modulePath.slice(modulePath.lastIndexOf("/") + 1),
+	}
+}
+
 // The distinct Types a value of `type` is, outermost first: itself, then
 // what it was declared distinct from. `type AdminId = distinct UserId` is both.
 export function distinctChain(type: common.Type): Array<DistinctType> {
@@ -54,8 +77,14 @@ export function provenAlongChain(
 }
 
 // The Record a distinct Type holds, which its members are read off, or null
-// where its base is no Record.
+// where its base is no Record. An opaque view shows none.
 export function distinctRecordOf(type: common.Type): common.RecordType | null {
+	return isOpaque(type) ? null : heldRecordOf(type)
+}
+
+// The Record behind a distinct Type, an opaque view's too. Its values carry
+// their identities at run time.
+function heldRecordOf(type: common.Type): common.RecordType | null {
 	if (!isDistinct(type)) {
 		return null
 	}
@@ -77,10 +106,15 @@ export function memberView(type: common.Type): common.Type {
 
 // What a Match sorts a value by. A distinct Type of anything but a Record
 // erases to its base, so a distinct Union is matched by the base's members.
+// An opaque view hides its base.
 export function matchedView(type: common.Type): common.Type {
 	let current = type
 
-	while (isDistinct(current) && distinctRecordOf(current) === null) {
+	while (
+		isDistinct(current) &&
+		current.distinct.opaque !== true &&
+		heldRecordOf(current) === null
+	) {
 		current = current.base
 	}
 
@@ -97,7 +131,7 @@ export function untestableRefinementIn(
 	typeWalkFinds(type, (record) => {
 		if (
 			record.type === "Refinement" &&
-			distinctRecordOf(record as common.Type) === null
+			heldRecordOf(record as common.Type) === null
 		) {
 			found = record as unknown as common.RefinementType
 		}

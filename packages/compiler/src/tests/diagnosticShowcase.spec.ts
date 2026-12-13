@@ -88,6 +88,12 @@ const MODULE_SHOWCASES: Array<{ entry: string; reports: Array<string> }> = [
 		entry: "Mirror.es",
 		reports: ["Shapes.es", "Mirror.es"],
 	},
+	// What an `opaque` export hides, reached for from another Module, and an
+	// `opaque` that hides nothing.
+	{
+		entry: "Intruder.es",
+		reports: ["Vault.es", "Intruder.es"],
+	},
 ]
 
 describe("Module Diagnostic Showcase", () => {

@@ -207,6 +207,7 @@ export function exportEntry(
 	alias: parser.IdentifierNode | null,
 	source: parser.ModuleSpecifierNode | null,
 	position: common.Position,
+	opaque = false,
 ): parser.ExportNode {
 	return {
 		nodeType: "Export",
@@ -214,6 +215,7 @@ export function exportEntry(
 		alias,
 		source,
 		position,
+		...(opaque ? { opaque: true as const } : {}),
 	}
 }
 

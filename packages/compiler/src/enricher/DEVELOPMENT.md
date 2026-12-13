@@ -70,6 +70,9 @@ Choice another Module declares and shares by no export: neither the Choice nor a
 outside its Module. The refusal keeps the Case resolved, so the call or Match around it still types and the report
 is its only one. Overload probes then read it once per candidate, like any other payload.
 
+A Choice whose every export is `opaque` keeps its Cases the same way, prefixed ones included. See "Opaque exports"
+in packages/compiler/src/modules/DEVELOPMENT.md.
+
 ### Resolving a Case
 
 A Choice's Type Parameters are applied, never inferred. `resolveCaseValueType` resolves a construction in this

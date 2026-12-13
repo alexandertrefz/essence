@@ -3601,7 +3601,7 @@ Taught on: [Choices and `match` › Building a case](/docs/language/choices-and-
 
 ### `cases-not-exported`
 
-**Error.** A bare `#Case` names a case of a choice that another module declares and does not export. Only the module that declares a private choice can build or match its cases.
+**Error.** A `#Case` names a case of a choice that another module declares and does not export, or exports only `opaque`. Only the module that declares such a choice can build or match its cases.
 
 <div class="error-output">
 
@@ -3622,7 +3622,7 @@ Error: 'Token' keeps its Case '#Sealed' to Tokens.es
 
 </div>
 
-`reveal` takes a `Token`, so the bare `#Sealed` resolves against `Token`'s cases. `Tokens.es` keeps `Token` private, though, so it is the only module that can build one. Ask `Tokens.es` for a value through a function it exports. If other modules should build and match the cases, export the choice, or a type alias of it.
+`reveal` takes a `Token`, so the bare `#Sealed` resolves against `Token`'s cases. `Tokens.es` keeps `Token` private, though, so it is the only module that can build one. Ask `Tokens.es` for a value through a function it exports. If other modules should build and match the cases, export the choice, or a type alias of it, without `opaque`. Where every export of the choice is `opaque`, the prefixed form `Token#Sealed` is refused too, with the label `a Case of an opaque Choice`.
 
 Taught on: [Modules › Exporting names](/docs/language/modules#exporting-names)
 
@@ -6174,6 +6174,60 @@ Quick Fix: **Declare 'count' as a Constant**.
 Where something in the module *assigns* to the variable, the first half is withheld and so is the fix — `Help: Export a Function that answers with its value.` Rewriting the declaration there answers [`constant-reassignment`](#constant-reassignment) at every assignment, and that diagnostic asks for the `variable` back.
 
 Taught on: [Modules › Exporting names](/docs/language/modules#exporting-names)
+
+### `misplaced-opaque`
+
+**Error.** An `export { … }` entry is marked `opaque`, but it has nothing to hide. Only a distinct type, a choice, or a type alias of one can be opaque, and only the module that declares it can export it that way.
+
+<div class="error-output">
+
+```
+[misplaced-opaque]
+Error: 'Point' can not be exported opaque
+   ╭─┤ Shapes.es:5:17 │
+   │
+ 5 │ export { opaque Point }
+   │                 ──┬──  
+   │                   ╰──── this is a structural Type
+   │ 
+   │ Help: Declare 'Point' distinct, as in 'type Point = distinct …', or remove 'opaque'.
+   │ 
+   │ Note: A structural Type is the same Type wherever it is written, so 'Point' has nothing of its own to hide.
+───╯
+```
+
+</div>
+
+`type Point = { x: Integer, y: Integer }` is structural: any record with those members is a `Point`, in any module, so there is nothing for `opaque` to hide. Write `type Point = distinct { x: Integer, y: Integer }` to give it an identity, or drop the word. The same code refuses `opaque` on a function, a constant or a namespace, and on an entry that forwards another module's name. The module that declares a type is the one that decides whether it is opaque.
+
+Taught on: [Modules › Opaque exports](/docs/language/modules#opaque-exports)
+
+### `opaque-internals`
+
+**Error.** A module reaches inside a type that another module exports `opaque`. Outside its own module, an opaque type can't be built, its members can't be read or updated, and it can't be taken apart with a pattern.
+
+<div class="error-output">
+
+```
+[opaque-internals]
+Error: 'Token' is opaque outside Tokens.es
+   ╭─┤ Main.es:6:20 │
+   │
+ 6 │     constant forged = Token("guest")
+   │                       ──┬──  
+   │                         ╰──── this builds a 'Token'
+   │ 
+   │ Help: Call a Function or a Method Tokens.es exports instead.
+   │ 
+   │ Note: Tokens.es exports 'Token' opaque, so only Tokens.es builds one or reaches inside it.
+───╯
+```
+
+</div>
+
+`Tokens.es` writes `export { opaque Token }`, so `Main.es` sees the name `Token`, its namespaces and their conformances, but not what a `Token` is made of. Ask `Tokens.es` for a token through a function or method it exports, such as `issued(to "guest")`. A value of an opaque type also doesn't pass where its base is asked for: `constant raw: String = token` is [`assignment-type-mismatch`](#assignment-type-mismatch), with a note that says why. The cases of an opaque choice are refused as [`cases-not-exported`](#cases-not-exported).
+
+Taught on: [Modules › Opaque exports](/docs/language/modules#opaque-exports)
 
 ### `cyclic-constant-import`
 

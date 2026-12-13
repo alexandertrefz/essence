@@ -48,7 +48,9 @@ import {
 import { bodyCanWait, childScope, declarationWasAbandoned } from "./scope"
 import {
 	choiceCasesShared,
+	type ForeignChoice,
 	declaredCaseOf,
+	opaqueForeignChoice,
 	reportAmbiguousCase,
 	suggestionData,
 	unboundForeignChoice,
@@ -389,17 +391,36 @@ function resolveCaseInExpectedType(
 	return candidates[0]
 }
 
-// A bare Case of a Choice another Module declares and keeps private. Only that
-// Module builds and matches its Cases, so a value of the Choice can't be forged
-// from outside it. A prefixed Case needs the Choice's name, which a private
-// Choice never binds elsewhere. See "Private Cases" in DEVELOPMENT.md.
+// A Case of a Choice another Module declares and keeps private, or exports
+// only `opaque`. Only that Module builds and matches its Cases, so a value of
+// the Choice can't be forged from outside it. A prefixed Case needs the
+// Choice's name, which a private Choice never binds elsewhere. See "Private
+// Cases" in DEVELOPMENT.md.
 function refusePrivateCase(
 	caseName: parser.IdentifierNode,
 	resolved: common.CaseType | common.ErrorType,
 	scope: enricher.Scope,
+	matched = false,
 ): common.CaseType | common.ErrorType {
-	let foreign =
-		resolved.type === "Case" ? unboundForeignChoice(resolved, scope) : null
+	if (resolved.type !== "Case") {
+		return resolved
+	}
+
+	let foreign = unboundForeignChoice(resolved, scope)
+	let opaque =
+		foreign === null
+			? opaqueForeignChoice(resolved, scope)
+			: foreign.exportedAs !== null && !choiceCasesShared(foreign, scope)
+				? foreign
+				: null
+
+	// A refused Matcher binds `@` to an Error, so the arm's reads of its
+	// payload are not refused a second time.
+	if (opaque !== null) {
+		reportOpaqueCase(caseName, opaque)
+
+		return matched ? { type: "Error" } : resolved
+	}
 
 	if (foreign === null || choiceCasesShared(foreign, scope)) {
 		return resolved
@@ -423,6 +444,28 @@ function refusePrivateCase(
 	// The Case stays resolved, so the call or Match around it still types and
 	// this is its one report.
 	return resolved
+}
+
+// A Case of a Choice its Module exports `opaque`, reached by a name this Module
+// imported. See "Opaque exports" in packages/compiler/src/modules/DEVELOPMENT.md.
+function reportOpaqueCase(
+	caseName: parser.IdentifierNode,
+	opaque: ForeignChoice,
+): void {
+	reportError(
+		`'${opaque.name}' keeps its Case '#${caseName.content}' to ${opaque.fileName}`,
+		caseName.position,
+		{
+			code: "cases-not-exported",
+			labels: [primary(caseName.position, "a Case of an opaque Choice")],
+			notes: [
+				`${opaque.fileName} exports '${opaque.exportedAs ?? opaque.name}' opaque, so only ${opaque.fileName} builds and matches its Cases.`,
+			],
+			helps: [
+				`Call a Function ${opaque.fileName} exports to build or read the value.`,
+			],
+		},
+	)
 }
 
 // The payload is read per candidate Case rather than handed over. It is kept
@@ -505,7 +548,11 @@ function resolvePrefixedCaseValueType(
 	expectedType: common.Type | null,
 	payloadUnder: PayloadReader,
 ): common.CaseType | common.ErrorType {
-	let declaredCase = resolveCaseReference(choice, node.caseName, scope)
+	let declaredCase = refusePrivateCase(
+		node.caseName,
+		resolveCaseReference(choice, node.caseName, scope),
+		scope,
+	)
 
 	if (declaredCase.type === "Error") {
 		return declaredCase
@@ -1283,10 +1330,11 @@ export function resolveCaseMatcherType(
 	heldSubject: { reported: boolean },
 ): common.Type {
 	if (node.choice !== null) {
-		let declaredCase = resolveCaseReference(
-			node.choice,
+		let declaredCase = refusePrivateCase(
 			node.caseName,
+			resolveCaseReference(node.choice, node.caseName, scope),
 			scope,
+			true,
 		)
 
 		if (declaredCase.type === "Error") {
@@ -1358,6 +1406,7 @@ export function resolveCaseMatcherType(
 			node.caseName,
 			joinCaseInstantiations(candidates) ?? { type: "Error" },
 			scope,
+			true,
 		)
 	}
 
