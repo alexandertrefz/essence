@@ -81,10 +81,12 @@ module, and a Program that never names the container pays nothing for them.
 `registry.ts` imports nothing at run time. A container's module can then register into it without any of the walks
 importing that container back.
 
-A kind answers equality in two ways. `equals` is the universal comparison, used where no conformance witness is in
-hand, and may use an index of the container's own. `equalsBy` compares with a rule for each half of what the value
-holds, a witness the Compiler named or another descriptor. Neither rule is the kind's own equality, so `equalsBy`
-can not use such an index.
+A kind hands the walks what it holds rather than walking it itself, so a deep value never deepens the engine stack.
+`entries` answers each value under its key for the printer, and `bare` is the rendering with nothing to show.
+`equalParts` serves the universal comparison: it pairs up what two values hold, flat, and `anyIs` compares the pairs
+from its own stack. It answers `null` where the two already differ, and may find a key through an index of the
+container's own. `equalsBy` compares with a rule for each half of what the value holds, a witness the Compiler named
+or another descriptor. Neither rule is the kind's own equality, so `equalsBy` can not use such an index.
 
 ### Case text
 
@@ -359,13 +361,18 @@ form keeps `5/1`, and the printable form writes `5`. A List's brackets take `lis
 form writes `[ 1, 2 ]`, and the printable form writes `[1, 2]`, as `List.toString` does. The Rational form is a
 Function rather than a flag, so a Program that never prints a Record never carries the second formatter.
 
-`boundRecordToString` also hands in `memberRenderers`, for declared members whose own Namespace prints them
-differently. A routed member renders through its own `toString`, so the renderers are not passed further down. Each
-renderer answers at indent zero, like the recursive call, so the layout rules stay the same for every member.
+A recursive Type admits values deeper than the engine stack, so the printer keeps a stack of its own. Each composite
+is a generator, `renderComposite`, that yields each part it can not spell at once and receives that part's text
+back. `getStringRepresentation` drives the generators, pushing one for every part yielded. A composite renders at its
+own level of indentation, so no text is re-indented on the way up. Past 16 levels a line indents no further, so a
+deep value's text grows with its size rather than with the square of its depth. `laidOut` joins parts with `+`
+rather than `join`, which keeps the engine's string ropes. A `join` at every level would copy the inner text again
+at each one.
 
-A child is rendered once, at indent zero, and re-indented by `indented` when its parent breaks over lines. That works
-because every arm writes newlines followed only by indentation: a String is quoted, so its own newlines are escaped.
-Rendering each child again at its own depth would double the work at every level of nesting.
+`boundRecordToString` also hands in `memberRenderers`, for declared members whose own Namespace prints them
+differently. A routed member renders through its own `toString`, so the renderers are not passed further down. A
+renderer answers at indent zero, and `indented` moves its lines in to the member's level. That works because every
+arm writes newlines followed only by indentation: a String is quoted, so its own newlines are escaped.
 
 A Case renders as `Choice#Case`, without the Module its tag carries. A Case with one member writes its payload bare
 in parentheses, as the language writes `#Value(5)` for `#Value({ item = 5 })`. A Case with more writes its payload
@@ -593,9 +600,9 @@ on what else the Program calls.
 side and looking each key up in the other is enough. The key witness finds the entry and the value witness compares
 what it holds.
 
-The kind registry's `equals` compares two Dictionaries with no witness in hand. It walks one side and looks each key
-up in the other through its canonical encoding. That is sound because the encoding is written to agree with the
-universal comparison. `equalsBy` compares each half of an entry by a rule the descriptor names, which is not the
+The kind registry's `equalParts` serves the comparison with no witness in hand. It walks one side and looks each key
+up in the other through its canonical encoding, then answers the two values under each key as a pair. That is sound
+because the encoding is written to agree with the universal comparison. `equalsBy` compares each half of an entry by a rule the descriptor names, which is not the
 equality the keys are organised by. So it holds one side and searches the other, striking out each match so one entry
 answers for one.
 
@@ -1119,6 +1126,9 @@ The text of a composite is injective. Every part is length-prefixed or terminate
 exactly when all their parts do. A Record's members are written in sorted order, since `Record::is` ignores order. A
 List's text starts with its item count. Without it `[[], []]` and `[[[]]]` would spell the same text.
 
+A composite is spelled from a stack of its own, so a deep value never deepens the engine stack. The text is gathered
+as an Array of parts and joined once at the end.
+
 A composite is only encoded under a branded witness, which compares these kinds structurally. A List is compared by
 `List::is` as a key, and by `anyIs` inside a Record or a Case payload. The two agree, since a branded item witness is
 `anyIs` for its kind. A composite whose member or item is compared through an unbranded witness, such as an `is` a
@@ -1127,11 +1137,12 @@ Program writes, takes the scan path.
 Three texts are remembered, because a lookup would otherwise spell its key again every time. A payload-free Case
 keeps its text on the shared instance under a Symbol. The head of a Case with a payload, `c<length>:<tag>`, is
 remembered per tag in `caseHeads`. A List keeps its text on the box under a Symbol. A Symbol key is invisible to
-`Object.keys`, which is all the structural comparison and the encoding read.
+`Object.keys`, which is all the structural comparison and the encoding read. Only a List outside every other List
+remembers its text. Remembering every List in a deep nest would copy the inner texts once per level.
 
 A List's text can not go stale, because a box's logical items never change. A run may grow, be trimmed or be
 combined, and none of that moves an item the box answers for. A write in place changes a cell an older box views.
-`runsOf` repairs that box to its own items before anyone reads a run of it. `listText` reads through `runsOf`
+`runsOf` repairs that box to its own items before anyone reads a run of it. `listStart` reads through `runsOf`
 rather than `viewOf`, so encoding a key never trims the List it was asked about.
 
 ### The structural brand
@@ -1169,6 +1180,12 @@ members, a Case's payload, and a List inside one of those. It has to answer what
 Otherwise a value would equal its equal on its own but not inside a Record. A Dictionary keyed by such a Record would
 then open two slots for one key.
 
+A recursive Type admits values deeper than the engine stack, so `anyIs` walks from a stack of its own,
+`pendingPairs`. Comparing two composites pushes the pairs of parts they hold, and the loop pops and compares pairs
+until none is left. A pair of Integers, Strings or Booleans is answered at once rather than pushed, so a flat List
+costs no more than it did. Each call starts from the depth it found and empties the stack back to it, even when a
+registered kind throws. A comparison of two scalars never enters the loop.
+
 It asks identity first. Equality here is reflexive: there is no NaN, and a Function compares by identity anyway. And
 identical operands are common, since Booleans, payload-free Cases and pooled literals are shared instances. A
 Function carries no tag, so it is answered before any tag is read.
@@ -1187,8 +1204,8 @@ is both, so each can equal only a value of its own kind.
   number. `a + b·√d` equals `a' + b'·√e` when the rational parts are equal, the coefficients share a sign, and
   `b²·d = b'²·e`. All three are bigint products, so no interval arithmetic is imported.
 - A Transcendental is held in canonical form and compares field by field.
-- A Record compares through `Record.is`, and a List item by item through `anyIs`.
-- Any other tag asks the kind registry. Failing that, a tag holding a `#` is a Case whose payload compares as a
+- A Record pushes its members, and a List its items. `Record.is` is `anyIs` itself.
+- Any other tag asks the kind registry's `equalParts`. Failing that, a tag holding a `#` is a Case whose payload compares as a
   Record, and anything else is unequal.
 
 ### Derived conformances

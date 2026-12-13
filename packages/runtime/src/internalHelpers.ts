@@ -9,7 +9,7 @@ import type { ListType } from "./List"
 import { createList, itemOfView, slice, viewOf, walkOf } from "./List"
 import { formatAsFraction, type RationalType } from "./Rational"
 import type { RecordType } from "./Record"
-import { is as recordIs, sameDistinctType } from "./Record"
+import { sameDistinctType } from "./Record"
 import { kindOf } from "./registry"
 import type { StringType } from "./String"
 import { createString, normalisedFormOf } from "./String"
@@ -68,7 +68,72 @@ export function stringEquals(a: StringType, b: StringType): boolean {
 	return a.value === b.value || normalisedFormOf(a) === normalisedFormOf(b)
 }
 
+// The pairs `anyIs` has still to compare, two entries a pair. Shared, since a
+// Dictionary's key lookup asks `anyIs` again, and each call pops only the pairs
+// it pushed. See "Universal equality" in DEVELOPMENT.md.
+const pendingPairs: Array<AnyType> = []
+
+// A deep value is compared from this stack rather than the engine's, so no
+// depth overflows it.
 export function anyIs(a: AnyType, b: AnyType): boolean {
+	let base = pendingPairs.length
+
+	// Most comparisons push nothing, and those skip the loop.
+	if (!sameAtTop(a, b)) {
+		pendingPairs.length = base
+
+		return false
+	}
+
+	return pendingPairs.length === base || drainPairs(base)
+}
+
+function drainPairs(base: number): boolean {
+	try {
+		while (pendingPairs.length > base) {
+			let second = pendingPairs.pop()!
+
+			if (!sameAtTop(pendingPairs.pop()!, second)) {
+				return false
+			}
+		}
+
+		return true
+	} finally {
+		pendingPairs.length = base
+	}
+}
+
+// A pair of parts: compared at once where neither holds anything, and
+// otherwise pushed for `anyIs` to compare.
+function pairUp(a: AnyType, b: AnyType): boolean {
+	if (a === b) {
+		return true
+	}
+
+	if (typeof a !== "function" && typeof b !== "function") {
+		let tag = a[typeKeySymbol]
+
+		if (tag === b[typeKeySymbol]) {
+			switch (tag) {
+				case "Integer":
+					return (a as IntegerType).value === (b as IntegerType).value
+				case "String":
+					return stringEquals(a as StringType, b as StringType)
+				case "Boolean":
+					return boolIs(a as BooleanType, b as BooleanType).value
+			}
+		}
+	}
+
+	pendingPairs.push(a, b)
+
+	return true
+}
+
+// Whether two values agree at their outermost level. The pairs of what they
+// hold are pushed for `anyIs` to compare.
+function sameAtTop(a: AnyType, b: AnyType): boolean {
 	// Equality is reflexive, and shared instances make identical operands
 	// common. See "Universal equality" in DEVELOPMENT.md.
 	if (a === b) {
@@ -77,7 +142,7 @@ export function anyIs(a: AnyType, b: AnyType): boolean {
 
 	// A Function carries no tag and compares by identity.
 	if (typeof a === "function" || typeof b === "function") {
-		return a === b
+		return false
 	}
 
 	const aTag = a[typeKeySymbol]
@@ -111,51 +176,14 @@ export function anyIs(a: AnyType, b: AnyType): boolean {
 				numeratorOf(b as IntegerType | RationalType) *
 					denominatorOf(a as IntegerType | RationalType)
 			)
-		case "Algebraic": {
-			// One number can be held over two radicands, so the fields are
-			// not compared directly. Equal rational parts, one coefficient sign
-			// and `b²·d = b'²·e`. See "Universal equality" in DEVELOPMENT.md.
-			const other = b as AlgebraicType
-
-			return (
-				a.rationalPartNumerator * other.rationalPartDenominator ===
-					other.rationalPartNumerator * a.rationalPartDenominator &&
-				a.radicalCoefficientNumerator < 0n ===
-					other.radicalCoefficientNumerator < 0n &&
-				a.radicalCoefficientNumerator ** 2n *
-					other.radicalCoefficientDenominator ** 2n *
-					a.radicand ===
-					other.radicalCoefficientNumerator ** 2n *
-						a.radicalCoefficientDenominator ** 2n *
-						other.radicand
-			)
-		}
-		case "Transcendental": {
-			// Held in canonical form, so the fields compare directly.
-			const other = b as TranscendentalType
-
-			return (
-				a.rationalPartNumerator === other.rationalPartNumerator &&
-				a.rationalPartDenominator === other.rationalPartDenominator &&
-				a.terms.length === other.terms.length &&
-				a.terms.every((term, index) => {
-					const otherTerm = other.terms[index]!
-
-					return (
-						term.base === otherTerm.base &&
-						term.coefficientNumerator ===
-							otherTerm.coefficientNumerator &&
-						term.coefficientDenominator ===
-							otherTerm.coefficientDenominator
-					)
-				})
-			)
-		}
+		case "Algebraic":
+			return algebraicEquals(a, b as AlgebraicType)
+		case "Transcendental":
+			return transcendentalEquals(a, b as TranscendentalType)
 		case "Record":
-			return recordIs(a, b as RecordType).value
+			return sameMembers(a as RecordType, b as RecordType)
 		case "List": {
-			// Item by item through `anyIs`, since no witness is in hand. No
-			// user code runs, so the views need no seal.
+			// No user code runs, so the views need no seal.
 			let first = viewOf(a)
 			let second = viewOf(b as ListType<AnyType>)
 
@@ -165,7 +193,7 @@ export function anyIs(a: AnyType, b: AnyType): boolean {
 
 			for (let index = 0; index < first.total; index++) {
 				if (
-					!anyIs(itemOfView(first, index), itemOfView(second, index))
+					!pairUp(itemOfView(first, index), itemOfView(second, index))
 				) {
 					return false
 				}
@@ -174,24 +202,101 @@ export function anyIs(a: AnyType, b: AnyType): boolean {
 			return true
 		}
 		default: {
-			// A container registers its own equality. See "The kind registry"
-			// in DEVELOPMENT.md.
+			// A container registers how it pairs up what it holds. See "The
+			// kind registry" in DEVELOPMENT.md.
 			let kind = kindOf(aTag)
 
 			if (kind !== undefined) {
-				return kind.equals(a, b, anyIs)
+				let parts = kind.equalParts(a, b, anyIs)
+
+				if (parts === null) {
+					return false
+				}
+
+				for (let part of parts) {
+					pendingPairs.push(part)
+				}
+
+				return true
 			}
 
 			// A Case: the tags already match, so the payloads compare as
 			// Records.
-			return aTag.includes("#")
-				? recordIs(
-						a as unknown as RecordType,
-						b as unknown as RecordType,
-					).value
-				: false
+			return (
+				aTag.includes("#") &&
+				sameMembers(
+					a as unknown as RecordType,
+					b as unknown as RecordType,
+				)
+			)
 		}
 	}
+}
+
+// The same keys, built as one distinct Type, with each pair of values pushed.
+// The second key Array is only counted, but a `for…in` is slower: the Symbol
+// key keeps a Record off the engine's fast enumeration path.
+function sameMembers(first: RecordType, second: RecordType): boolean {
+	if (!sameDistinctType(first, second)) {
+		return false
+	}
+
+	let firstKeys = Object.keys(first)
+
+	if (firstKeys.length !== Object.keys(second).length) {
+		return false
+	}
+
+	for (let key of firstKeys) {
+		if (!Object.hasOwn(second, key)) {
+			return false
+		}
+
+		if (!pairUp(first[key], second[key])) {
+			return false
+		}
+	}
+
+	return true
+}
+
+// One number can be held over two radicands, so the fields are not compared
+// directly. Equal rational parts, one coefficient sign and `b²·d = b'²·e`. See
+// "Universal equality" in DEVELOPMENT.md.
+function algebraicEquals(a: AlgebraicType, other: AlgebraicType): boolean {
+	return (
+		a.rationalPartNumerator * other.rationalPartDenominator ===
+			other.rationalPartNumerator * a.rationalPartDenominator &&
+		a.radicalCoefficientNumerator < 0n ===
+			other.radicalCoefficientNumerator < 0n &&
+		a.radicalCoefficientNumerator ** 2n *
+			other.radicalCoefficientDenominator ** 2n *
+			a.radicand ===
+			other.radicalCoefficientNumerator ** 2n *
+				a.radicalCoefficientDenominator ** 2n *
+				other.radicand
+	)
+}
+
+// Held in canonical form, so the fields compare directly.
+function transcendentalEquals(
+	a: TranscendentalType,
+	other: TranscendentalType,
+): boolean {
+	return (
+		a.rationalPartNumerator === other.rationalPartNumerator &&
+		a.rationalPartDenominator === other.rationalPartDenominator &&
+		a.terms.length === other.terms.length &&
+		a.terms.every((term, index) => {
+			const otherTerm = other.terms[index]!
+
+			return (
+				term.base === otherTerm.base &&
+				term.coefficientNumerator === otherTerm.coefficientNumerator &&
+				term.coefficientDenominator === otherTerm.coefficientDenominator
+			)
+		})
+	)
 }
 
 export function anyIsNot(a: AnyType, b: AnyType): boolean {

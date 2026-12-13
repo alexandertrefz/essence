@@ -1,6 +1,6 @@
 import { toString as algebraicToString } from "./Algebraic"
 import { toString__overload$1 as integerToString } from "./Integer"
-import { materialise } from "./List"
+import { type ListType, materialise, viewOf } from "./List"
 import { createEmpty, createValue, type OptionalType } from "./Optional"
 import { formatAsRational, type RationalType } from "./Rational"
 import type { RecordType } from "./Record"
@@ -13,15 +13,34 @@ import { type AnyType, typeKeySymbol } from "./type"
 // The natives of `Terminal`, and the renderer behind `inspect`. See "Terminal"
 // in DEVELOPMENT.md.
 
-// A rendering at indent zero, re-indented after each newline. Every arm writes
-// only indentation after a newline, so a child is rendered once and reused.
+// A rendering at indent zero, re-indented after each newline. Only a member's
+// own `toString` is rendered that way.
 function indented(text: string, indent: string): string {
 	return text.includes("\n") ? text.replaceAll("\n", `\n${indent}`) : text
 }
 
+// The deepest level that still indents further. A deeper value prints at this
+// indent, so its rendering grows with the value and not with its depth.
+const DEEPEST_INDENT = 16
+
+function indentOf(level: number): string {
+	return " ".repeat(4 * Math.min(level, DEEPEST_INDENT))
+}
+
+// How a rendering spells a Rational and pads a List.
+type Style = {
+	rationalForm: (rational: RationalType) => string
+	listPadding: string
+}
+
+// One composite's rendering, asking the driver for each part it holds and
+// answering its own text. See "The structural rendering" in DEVELOPMENT.md.
+type Rendering = Generator<{ value: AnyType; level: number }, string, string>
+
 // The structural rendering by default. `Record.toString` hands in the
-// printable Rational form and no List padding. See "The structural rendering"
-// in DEVELOPMENT.md.
+// printable Rational form and no List padding. Each composite renders at its
+// own level of indentation, from a stack of its own, so no depth overflows
+// it. See "The structural rendering" in DEVELOPMENT.md.
 export function getStringRepresentation(
 	obj: AnyType,
 	indentLevel = 0,
@@ -32,131 +51,212 @@ export function getStringRepresentation(
 	// an empty rendering, which is not nullish.
 	memberRenderers?: Record<string, (value: AnyType) => string>,
 ): string {
-	const baseIndent = " ".repeat(4 * indentLevel)
-	const contentIndent = " ".repeat(4 * (indentLevel + 1))
+	let style: Style = { rationalForm, listPadding }
+	let leaf = leafText(obj, style)
 
+	if (leaf !== null) {
+		return leaf
+	}
+
+	let renderings: Array<Rendering> = [
+		renderComposite(obj, indentLevel, style, memberRenderers),
+	]
+	let answer = ""
+
+	while (renderings.length > 0) {
+		let step = renderings.at(-1)!.next(answer)
+
+		if (step.done) {
+			renderings.pop()
+			answer = step.value
+		} else {
+			renderings.push(
+				renderComposite(step.value.value, step.value.level, style),
+			)
+		}
+	}
+
+	return answer
+}
+
+// The rendering of a value that holds no other, or `null` for one that does.
+function leafText(obj: AnyType, style: Style): string | null {
 	// A Function carries no Type key, so it is answered before anything reads
 	// one. It renders as one fixed word, since its source says nothing to a reader.
 	if (typeof obj === "function") {
 		return "Function"
 	}
 
-	if (obj[typeKeySymbol] === "Record") {
-		let entries = Object.entries(obj)
-
-		if (entries.length > 0) {
-			let members = entries.map(
-				([key, value]) =>
-					`${key} = ${
-						memberRenderers?.[key]?.(value) ??
-						getStringRepresentation(
-							value,
-							0,
-							rationalForm,
-							listPadding,
-						)
-					}`,
-			)
-			let singleLineString = `{ ${members.join(", ")} }`
-
-			if (singleLineString.length < singleLineMaxLength) {
-				return singleLineString
-			} else {
-				return `{\n${contentIndent}${members
-					.map((member) => indented(member, contentIndent))
-					.join(`,\n${contentIndent}`)}\n${baseIndent}}`
-			}
-		} else {
-			return "{}"
-		}
-	} else if (obj[typeKeySymbol] === "List") {
-		// `materialise` answers the logical items, not the backing Array.
-		let items = materialise(obj)
-
-		if (items.length > 0) {
-			let members = items.map((value) =>
-				getStringRepresentation(value, 0, rationalForm, listPadding),
-			)
-			let singleLineString = `[${listPadding}${members.join(", ")}${listPadding}]`
-
-			if (singleLineString.length < singleLineMaxLength) {
-				return singleLineString
-			} else {
-				return `[\n${contentIndent}${members
-					.map((member) => indented(member, contentIndent))
-					.join(`,\n${contentIndent}`)}\n${baseIndent}]`
-			}
-		} else {
-			return "[]"
-		}
-	} else if (obj[typeKeySymbol] === "Rational") {
-		return rationalForm(obj)
-	} else if (obj[typeKeySymbol] === "Algebraic") {
-		return algebraicToString(obj).value
-	} else if (obj[typeKeySymbol] === "Transcendental") {
-		return transcendentalToString(obj).value
-	} else if (obj[typeKeySymbol] === "Integer") {
-		return integerToString(obj).value
-	} else if (obj[typeKeySymbol] === "Boolean") {
+	switch (obj[typeKeySymbol]) {
+		case "Record":
+			return Object.keys(obj).length === 0 ? "{}" : null
+		case "List":
+			return viewOf(obj).total === 0 ? "[]" : null
+		case "Rational":
+			return style.rationalForm(obj)
+		case "Algebraic":
+			return algebraicToString(obj).value
+		case "Transcendental":
+			return transcendentalToString(obj).value
+		case "Integer":
+			return integerToString(obj).value
 		// `Boolean.toString` is written in Essence, so its rendering is spelled
 		// out here.
-		return obj.value ? "true" : "false"
-	} else if (obj[typeKeySymbol] === "String") {
+		case "Boolean":
+			return obj.value ? "true" : "false"
 		// A String inside a structure is quoted, as `List.toString` quotes it.
-		return quotedText(obj.value)
-	} else if (obj[typeKeySymbol] === "Randomness") {
+		case "String":
+			return quotedText(obj.value)
 		// A generator's state says nothing to a reader and differs between runs.
-		return "Randomness"
-	} else if (obj[typeKeySymbol].includes("#")) {
-		// `Choice#Case`, with `caseText` dropping the Module the tag carries.
-		let payloadEntries = Object.entries(obj)
-		let tag = caseText(obj[typeKeySymbol])
+		case "Randomness":
+			return "Randomness"
+		default:
+			break
+	}
 
-		if (payloadEntries.length === 0) {
-			return tag
+	let tag = obj[typeKeySymbol]
+
+	// `Choice#Case`, with `caseText` dropping the Module the tag carries.
+	if (tag.includes("#")) {
+		return Object.keys(obj).length === 0 ? caseText(tag) : null
+	}
+
+	// Kinds no arm names may be registered. See "The kind registry" in
+	// DEVELOPMENT.md.
+	let kind = kindOf(tag)
+
+	if (kind !== undefined) {
+		let entries = kind.entries(obj)
+
+		return entries === null || entries.length === 0 ? kind.bare : null
+	}
+
+	// Unreachable for any value the Compiler emits. Answered rather than
+	// thrown, since a printer that crashes takes the Program with it.
+	return `<unknown value: ${String(tag)}>`
+}
+
+// A part's text, from `leafText` or else rendered by the driver.
+function* partText(value: AnyType, level: number, style: Style): Rendering {
+	return leafText(value, style) ?? (yield { value, level })
+}
+
+function* renderComposite(
+	obj: AnyType,
+	level: number,
+	style: Style,
+	memberRenderers?: Record<string, (value: AnyType) => string>,
+): Rendering {
+	let tag = obj[typeKeySymbol] as string
+
+	if (tag === "Record") {
+		let members: Array<string> = []
+
+		for (let [key, value] of Object.entries(obj)) {
+			let own = memberRenderers?.[key]?.(value)
+
+			members.push(
+				`${key} = ${
+					own === undefined
+						? yield* partText(value, level + 1, style)
+						: indented(own, indentOf(level + 1))
+				}`,
+			)
 		}
+
+		return laidOut("{ ", members, " }", "{", "}", level)
+	}
+
+	if (tag === "List") {
+		let items: Array<string> = []
+
+		// `materialise` answers the logical items, not the backing Array.
+		for (let value of materialise(obj as ListType<AnyType>)) {
+			items.push(yield* partText(value, level + 1, style))
+		}
+
+		return laidOut(
+			`[${style.listPadding}`,
+			items,
+			`${style.listPadding}]`,
+			"[",
+			"]",
+			level,
+		)
+	}
+
+	if (tag.includes("#")) {
+		let payload = Object.entries(obj)
+		let head = caseText(tag)
 
 		// One member prints bare in parentheses, as the language writes
 		// `#Value(5)` for `#Value({ item = 5 })`.
-		if (payloadEntries.length === 1) {
-			return `${tag}(${getStringRepresentation(
-				payloadEntries[0]![1] as never,
-				indentLevel,
-				rationalForm,
-				listPadding,
-			)})`
+		if (payload.length === 1) {
+			return `${head}(${yield* partText(payload[0]![1] as never, level, style)})`
 		}
 
-		let payload = {
-			...Object.fromEntries(payloadEntries),
-			[typeKeySymbol]: "Record",
-		}
+		let members: Array<string> = []
 
-		return `${tag} ${getStringRepresentation(
-			payload as never,
-			indentLevel,
-			rationalForm,
-			listPadding,
-		)}`
-	} else {
-		// Kinds no arm names may be registered. See "The kind registry" in
-		// DEVELOPMENT.md.
-		let kind = kindOf(obj[typeKeySymbol])
-
-		if (kind !== undefined) {
-			return kind.render(
-				obj,
-				indentLevel,
-				rationalForm,
-				listPadding,
-				getStringRepresentation,
+		for (let [key, value] of payload) {
+			members.push(
+				`${key} = ${yield* partText(value as never, level + 1, style)}`,
 			)
 		}
 
-		// Unreachable for any value the Compiler emits. Answered rather than
-		// thrown, since a printer that crashes takes the Program with it.
-		return `<unknown value: ${String(obj[typeKeySymbol])}>`
+		return `${head} ${laidOut("{ ", members, " }", "{", "}", level)}`
 	}
+
+	// A registered kind with entries, each a key and the value it holds.
+	let kind = kindOf(tag)!
+	let entries: Array<string> = []
+
+	for (let [key, value] of kind.entries(obj)!) {
+		entries.push(
+			`${yield* partText(key, level + 1, style)} = ${yield* partText(value, level + 1, style)}`,
+		)
+	}
+
+	return laidOut(
+		`${kind.open}${style.listPadding}`,
+		entries,
+		`${style.listPadding}${kind.close}`,
+		kind.open,
+		kind.close,
+		level,
+	)
+}
+
+// One line where it fits, and otherwise one part per line, each part already
+// rendered at the level inside.
+function laidOut(
+	open: string,
+	parts: Array<string>,
+	close: string,
+	openLine: string,
+	closeLine: string,
+	level: number,
+): string {
+	let singleLine = open + joined(parts, ", ") + close
+
+	if (singleLine.length < singleLineMaxLength) {
+		return singleLine
+	}
+
+	let inner = indentOf(level + 1)
+
+	return `${openLine}\n${inner}${joined(parts, `,\n${inner}`)}\n${indentOf(level)}${closeLine}`
+}
+
+// The parts with `separator` between them. `+` keeps the engine's string
+// ropes, where `join` copies every part. So a deep value prints in linear time.
+function joined(parts: Array<string>, separator: string): string {
+	let text = parts[0] ?? ""
+
+	for (let index = 1; index < parts.length; index++) {
+		text = text + separator + parts[index]
+	}
+
+	return text
 }
 
 // The unit value every writing entry answers with. Built here, since

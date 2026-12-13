@@ -72,14 +72,14 @@ describe("Bundle Size", () => {
 	// exact. A conformance witness carries its Protocol's provided bodies, so
 	// this figure moves on Methods the file never names.
 	it("keeps Irrational.es from dragging in the whole numeric tower", async () => {
-		expect(await bundleSizeOf("Irrational.es")).toBeLessThan(48_000)
+		expect(await bundleSizeOf("Irrational.es")).toBeLessThan(50_600)
 	})
 
 	// What a Program holding a Dictionary carries. The registry being bypassed, or
 	// `Dictionary.ts` gaining a top-level side effect, would move the other
 	// figures too.
 	it("charges a Dictionary Program for the container it uses", async () => {
-		expect(await bundleSizeOf("Dictionary.es")).toBeLessThan(63_900)
+		expect(await bundleSizeOf("Dictionary.es")).toBeLessThan(66_200)
 	})
 
 	// The set-shaped List Methods rest on `keyEncoding.ts` alone, without the
@@ -103,7 +103,7 @@ describe("Bundle Size", () => {
 
 	Terminal.print(numbers::mode(defaultingTo 0)::toString())
 }`),
-		).toBeLessThan(12_450)
+		).toBeLessThan(12_800)
 	})
 
 	// What one `Http.get` carries, mostly the Dictionary of its headers. A

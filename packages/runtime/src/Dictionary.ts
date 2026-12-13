@@ -10,9 +10,8 @@ import { createList, sealedRunsOf } from "./List"
 import type { OptionalType } from "./Optional"
 import { createEmpty, createValue } from "./Optional"
 import type { OrderingType } from "./Ordering"
-import type { RationalType } from "./Rational"
 import type { RecordType } from "./Record"
-import { registerKind, type RenderPart, singleLineMaxLength } from "./registry"
+import { registerKind } from "./registry"
 import type { SortOrderType } from "./SortOrder"
 import type { StringType } from "./String"
 import { createString, itemText } from "./String"
@@ -995,75 +994,46 @@ function livePairs<Key extends AnyType, Value extends AnyType>(
 	return pairs
 }
 
-// The registered rendering, laid out as the printer lays out a List.
-function renderDictionary(
-	value: AnyType,
-	indentLevel: number,
-	rationalForm: (rational: RationalType) => string,
-	listPadding: string,
-	renderPart: RenderPart,
-): string {
-	let pairs = livePairs(value as DictionaryType<AnyType, AnyType>)
-
-	if (pairs.length === 0) {
-		return "[=]"
-	}
-
-	// Each entry is rendered once at indent zero and re-indented, as the
-	// printer does.
-	let entries = pairs.map(
-		([key, held]) =>
-			`${renderPart(key, 0, rationalForm, listPadding)} = ${renderPart(held, 0, rationalForm, listPadding)}`,
-	)
-	let singleLine = `[${listPadding}${entries.join(", ")}${listPadding}]`
-
-	if (singleLine.length < singleLineMaxLength) {
-		return singleLine
-	}
-
-	let contentIndent = " ".repeat(4 * (indentLevel + 1))
-
-	return `[\n${contentIndent}${entries
-		.map((entry) => entry.replaceAll("\n", `\n${contentIndent}`))
-		.join(`,\n${contentIndent}`)}\n${" ".repeat(4 * indentLevel)}]`
-}
-
-// The registry's `equals`: walks one side and looks each key up in the other
-// by its canonical encoding. See "Dictionary equality" in DEVELOPMENT.md.
-function equalsUniversally(
+// The registry's `equalParts`: walks one side and looks each key up in the
+// other by its canonical encoding, pairing up the values held under it. See
+// "Dictionary equality" in DEVELOPMENT.md.
+function equalParts(
 	first: AnyType,
 	second: AnyType,
-	same: (first: AnyType, second: AnyType) => boolean,
-): boolean {
+	sameKey: (first: AnyType, second: AnyType) => boolean,
+): Array<AnyType> | null {
 	let mine = first as DictionaryType<AnyType, AnyType>
 	let theirs = second as DictionaryType<AnyType, AnyType>
 
 	if (mine.length !== theirs.length) {
-		return false
+		return null
 	}
 
 	// Built once per comparison. `createBoolean` allocates nothing.
 	let witness = {
-		is: (a: AnyType, b: AnyType) => createBoolean(same(a, b)),
+		is: (a: AnyType, b: AnyType) => createBoolean(sameKey(a, b)),
 	}
 	let pairs = livePairs(mine)
+	let parts: Array<AnyType> = []
 
 	for (let index = 0; index < pairs.length; index++) {
 		let [key, value] = pairs[index]
 		let match = slotHolding(theirs, key, canonicalEncoding(key), witness)
 
 		if (match === undefined) {
-			return false
+			return null
 		}
 
 		let held = liveValueOf(match, theirs.generation)
 
-		if (held === undefined || !same(value, held)) {
-			return false
+		if (held === undefined) {
+			return null
 		}
+
+		parts.push(value, held)
 	}
 
-	return true
+	return parts
 }
 
 // The registry's `equalsBy`: no index applies, so one side is searched and
@@ -1129,13 +1099,15 @@ function registerDictionaryKind(): void {
 	registerKind("Dictionary", {
 		open: "[",
 		close: "]",
-		render: renderDictionary,
+		entries: (value) =>
+			livePairs(value as DictionaryType<AnyType, AnyType>),
+		bare: "[=]",
 		// Each entry under its key as it prints.
 		parts: (value, render) =>
 			livePairs(value as DictionaryType<AnyType, AnyType>).map(
 				([key, held]) => [render(key), held],
 			),
-		equals: equalsUniversally,
+		equalParts,
 		equalsBy: equalsByParts,
 	})
 }

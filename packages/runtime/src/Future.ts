@@ -44,9 +44,10 @@ function registerFutureKinds(): void {
 		registerKind(tag, {
 			open: `${tag}(`,
 			close: ")",
-			render: () => tag,
+			entries: () => null,
+			bare: tag,
 			parts: () => [],
-			equals: (first, second) => first === second,
+			equalParts: (first, second) => (first === second ? [] : null),
 			equalsBy: (first, second) => first === second,
 		})
 	}

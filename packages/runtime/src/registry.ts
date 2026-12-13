@@ -1,4 +1,3 @@
-import type { RationalType } from "./Rational"
 import type { AnyType } from "./type"
 
 // Where a module that owns a container says how its values render and compare.
@@ -21,39 +20,32 @@ export function caseText(tag: string): string {
 		: tag.slice(tag.lastIndexOf("#", separator - 1) + 1)
 }
 
-// The printer's own walk, handed to a registered renderer for the values its
-// container holds. Takes the first four arguments of `getStringRepresentation`.
-export type RenderPart = (
-	value: AnyType,
-	indentLevel: number,
-	rationalForm: (rational: RationalType) => string,
-	listPadding: string,
-) => string
-
 export type RegisteredKind = {
-	// The brackets the difference in `Testing.ts` writes around the parts.
+	// The brackets the printer and the difference in `Testing.ts` write around
+	// the parts.
 	open: string
 	close: string
-	render: (
-		value: AnyType,
-		indentLevel: number,
-		rationalForm: (rational: RationalType) => string,
-		listPadding: string,
-		renderPart: RenderPart,
-	) => string
+	// What the value holds, each value under its key in the kind's order. The
+	// printer renders them from its own stack. `null` for a kind that shows
+	// nothing of what it holds.
+	entries: (value: AnyType) => Array<[AnyType, AnyType]> | null
+	// The rendering where there are no entries to show.
+	bare: string
 	// The parts the difference pairs two values up by, each under the name a
 	// reader reads it by. Naming a part renders it, so the renderer comes in.
 	parts: (
 		value: AnyType,
 		render: (value: AnyType) => string,
 	) => Array<[string, AnyType]>
-	// The universal comparison, with `same` for whatever the values hold. It
-	// may use an index of the container's own.
-	equals: (
+	// The universal comparison's pairs: what the two values hold, paired up
+	// flat, for the comparison to walk from its own stack. `null` where the two
+	// already differ. `sameKey` finds a key, and the kind may use an index of
+	// its own for that.
+	equalParts: (
 		first: AnyType,
 		second: AnyType,
-		same: (first: AnyType, second: AnyType) => boolean,
-	) => boolean
+		sameKey: (first: AnyType, second: AnyType) => boolean,
+	) => Array<AnyType> | null
 	// The comparison by a rule for each half of what the value holds. Neither
 	// rule is the kind's own equality, so no index may shortcut it.
 	equalsBy: (

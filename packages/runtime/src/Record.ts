@@ -57,34 +57,12 @@ export function sameDistinctType(
 }
 
 // The same keys with equal values, in any order, built as one distinct Type.
-// The second key Array is only counted, but a `for…in` is slower: the Symbol
-// key keeps a Record off the engine's fast enumeration path.
+// `anyIs` walks a Record that way, from a stack of its own.
 export function is(
 	firstRecordInstance: RecordType,
 	secondRecordInstance: RecordType,
 ): BooleanType {
-	if (!sameDistinctType(firstRecordInstance, secondRecordInstance)) {
-		return createBoolean(false)
-	}
-
-	let firstKeys = Object.keys(firstRecordInstance)
-	let secondKeys = Object.keys(secondRecordInstance)
-
-	if (firstKeys.length !== secondKeys.length) {
-		return createBoolean(false)
-	}
-
-	for (let key of firstKeys) {
-		if (!Object.hasOwn(secondRecordInstance, key)) {
-			return createBoolean(false)
-		}
-
-		if (!anyIs(firstRecordInstance[key], secondRecordInstance[key])) {
-			return createBoolean(false)
-		}
-	}
-
-	return createBoolean(true)
+	return createBoolean(anyIs(firstRecordInstance, secondRecordInstance))
 }
 
 // The printable rendering. See "The structural rendering" in DEVELOPMENT.md.

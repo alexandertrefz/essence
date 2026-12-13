@@ -61,7 +61,7 @@ export function canonicalEncoding(key: AnyType): EncodedKey | null {
 	}
 
 	// A composite encodes as text when every part of it encodes.
-	let text = compositeText(key, tag)
+	let text = compositeText(key)
 
 	if (text !== null) {
 		return { text }
@@ -69,6 +69,149 @@ export function canonicalEncoding(key: AnyType): EncodedKey | null {
 
 	// The scan path, which asks the witness of every candidate.
 	return null
+}
+
+// A List's text, remembered on its box once spelled. It can not go stale,
+// since a box's items never change. See "Composite key texts" in
+// DEVELOPMENT.md.
+const listTextKey: unique symbol = Symbol("listText")
+
+// Where a List's text began, as a count of parts, so its box remembers the
+// text once its last item is spelled. A class, so no Record is taken for one.
+class ListMark {
+	constructor(
+		readonly list: { [listTextKey]?: string },
+		readonly start: number,
+	) {}
+}
+
+// A composite spelled from a stack of its own, so no depth overflows it. Each
+// entry is a value to spell, a text to write, or a List's mark. Members and
+// items are pushed last first, so they are spelled in order.
+//
+// Only a List outside every other List remembers its text. The remembered
+// texts never overlap, so a deep List costs time linear in its size.
+function compositeText(root: AnyType): string | null {
+	let parts: Array<string> = []
+	let pending: Array<AnyType | string | ListMark> = []
+	let next: AnyType | string | ListMark | undefined = root
+	let openLists = 0
+
+	for (; next !== undefined; next = pending.pop()) {
+		if (typeof next === "string") {
+			parts.push(next)
+
+			continue
+		}
+
+		if (next instanceof ListMark) {
+			next.list[listTextKey] = parts.slice(next.start).join("")
+			openLists--
+
+			continue
+		}
+
+		let value = next as AnyType
+
+		// A Function compares by identity, which no text can spell.
+		if (typeof value === "function") {
+			return null
+		}
+
+		let tag = value[typeKeySymbol]
+		let scalar = scalarText(value, tag)
+
+		if (scalar !== null) {
+			parts.push(scalar)
+		} else if (tag === "Record") {
+			parts.push(`${recordHead(value as RecordType)}{`)
+			pushMembers(value, pending)
+		} else if (tag === "List") {
+			let memo = value as { [listTextKey]?: string }
+			let remembered = memo[listTextKey]
+
+			if (remembered !== undefined) {
+				parts.push(remembered)
+			} else {
+				if (openLists === 0) {
+					pending.push(new ListMark(memo, parts.length))
+					openLists++
+				}
+
+				parts.push(listStart(value as ListType<AnyType>, pending))
+			}
+		} else if (typeof tag === "string" && tag.includes("#")) {
+			parts.push(caseStart(value, tag, pending))
+		} else {
+			return null
+		}
+	}
+
+	return parts.join("")
+}
+
+// A part that holds no other value, or `null` for one that does.
+function scalarText(value: AnyType, tag: unknown): string | null {
+	if (tag === "String") {
+		let form = normalisedFormOf(value as StringType)
+
+		return `s${form.length}:${form}`
+	} else if (tag === "Integer") {
+		return `i${(value as IntegerType).value};`
+	} else if (tag === "Rational") {
+		// A whole Rational spells the Integer it equals, as `anyIs` compares
+		// them.
+		let rational = value as RationalType
+		let parts =
+			rational.denominator === 1n
+				? rational
+				: reduced(rational.numerator, rational.denominator)
+
+		return parts.denominator === 1n
+			? `i${parts.numerator};`
+			: `r${parts.numerator}/${parts.denominator};`
+	} else if (tag === "Boolean") {
+		return (value as BooleanType).value ? "t;" : "f;"
+	}
+
+	return null
+}
+
+// The members by name, each after its name's length and the name itself.
+function pushMembers(
+	value: AnyType,
+	pending: Array<AnyType | string | ListMark>,
+): void {
+	let names = Object.keys(value).sort()
+
+	pending.push("};")
+
+	for (let index = names.length - 1; index >= 0; index--) {
+		let name = names[index]
+
+		pending.push(
+			(value as Record<string, AnyType>)[name],
+			`${name.length}:${name}=`,
+		)
+	}
+}
+
+// A List's item count, with its items pushed to spell next.
+function listStart(
+	value: ListType<AnyType>,
+	pending: Array<AnyType | string | ListMark>,
+): string {
+	let view = runsOf(value)
+
+	for (let index = view.backCount - 1; index >= 0; index--) {
+		pending.push(view.back[index])
+	}
+
+	for (let index = 0; index < view.frontCount; index++) {
+		pending.push(view.front[index])
+	}
+
+	return `l${view.total}:`
 }
 
 // A payload-free Case's text, remembered on its shared instance. See
@@ -79,23 +222,11 @@ const unitCaseTextKey: unique symbol = Symbol("unitCaseText")
 // Cases that carry a payload.
 const caseHeads = new Map<string, string>()
 
-function compositeText(value: AnyType, tag: unknown): string | null {
-	if (tag === "Record") {
-		return membersText(
-			recordHead(value as RecordType),
-			Object.keys(value),
-			value,
-		)
-	}
-
-	if (tag === "List") {
-		return listText(value as ListType<AnyType>)
-	}
-
-	if (typeof tag !== "string" || !tag.includes("#")) {
-		return null
-	}
-
+function caseStart(
+	value: AnyType,
+	tag: string,
+	pending: Array<AnyType | string | ListMark>,
+): string {
 	let memo = value as { [unitCaseTextKey]?: string }
 	let remembered = memo[unitCaseTextKey]
 
@@ -110,9 +241,7 @@ function compositeText(value: AnyType, tag: unknown): string | null {
 		caseHeads.set(tag, head)
 	}
 
-	let names = Object.keys(value)
-
-	if (names.length === 0) {
+	if (Object.keys(value).length === 0) {
 		let text = `${head}{};`
 
 		memo[unitCaseTextKey] = text
@@ -120,7 +249,9 @@ function compositeText(value: AnyType, tag: unknown): string | null {
 		return text
 	}
 
-	return membersText(head, names, value)
+	pushMembers(value, pending)
+
+	return `${head}{`
 }
 
 // A Record's head carries the distinct Type it was built as, since `is` tells
@@ -129,103 +260,6 @@ function recordHead(value: RecordType): string {
 	let identity = value[distinctKeySymbol]?.[0]
 
 	return identity === undefined ? "R" : `d${identity.length}:${identity}`
-}
-
-function membersText(
-	head: string,
-	names: Array<string>,
-	value: AnyType,
-): string | null {
-	let text = `${head}{`
-
-	names.sort()
-
-	for (let index = 0; index < names.length; index++) {
-		let name = names[index]
-		let member = partText((value as Record<string, AnyType>)[name])
-
-		if (member === null) {
-			return null
-		}
-
-		text += `${name.length}:${name}=${member}`
-	}
-
-	return `${text}};`
-}
-
-// A List's text, its item count and then each item's part, remembered on the
-// box. It can not go stale, since a box's items never change. See "Composite
-// key texts" in DEVELOPMENT.md.
-const listTextKey: unique symbol = Symbol("listText")
-
-function listText(value: ListType<AnyType>): string | null {
-	let memo = value as { [listTextKey]?: string }
-	let remembered = memo[listTextKey]
-
-	if (remembered !== undefined) {
-		return remembered
-	}
-
-	let view = runsOf(value)
-	let text = `l${view.total}:`
-
-	for (let index = view.frontCount - 1; index >= 0; index--) {
-		let item = partText(view.front[index])
-
-		if (item === null) {
-			return null
-		}
-
-		text += item
-	}
-
-	for (let index = 0; index < view.backCount; index++) {
-		let item = partText(view.back[index])
-
-		if (item === null) {
-			return null
-		}
-
-		text += item
-	}
-
-	memo[listTextKey] = text
-
-	return text
-}
-
-// One self-delimiting part of a composite text. A whole Rational spells the
-// Integer it equals, as `anyIs` compares them.
-function partText(value: AnyType): string | null {
-	// A Function compares by identity, which no text can spell.
-	if (typeof value === "function") {
-		return null
-	}
-
-	let tag = value[typeKeySymbol]
-
-	if (tag === "String") {
-		let form = normalisedFormOf(value as StringType)
-
-		return `s${form.length}:${form}`
-	} else if (tag === "Integer") {
-		return `i${(value as IntegerType).value};`
-	} else if (tag === "Rational") {
-		let rational = value as RationalType
-		let parts =
-			rational.denominator === 1n
-				? rational
-				: reduced(rational.numerator, rational.denominator)
-
-		return parts.denominator === 1n
-			? `i${parts.numerator};`
-			: `r${parts.numerator}/${parts.denominator};`
-	} else if (tag === "Boolean") {
-		return (value as BooleanType).value ? "t;" : "f;"
-	}
-
-	return compositeText(value, tag)
 }
 
 // The canonical encoding under a branded witness, and `null` otherwise, so a
