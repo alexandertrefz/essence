@@ -44,7 +44,8 @@ function spelled(
 	}
 }
 
-// Comparing keeps the keyword the reader wrote.
+// Comparing keeps the keyword the reader wrote. A Type binds nothing, so it
+// is asked with `KEYWORD VALUE: TYPE` instead.
 function takeApartHelps(
 	lines: Array<string>,
 	keyword: string,
@@ -52,10 +53,42 @@ function takeApartHelps(
 ): Array<string> {
 	let { matcher, value } = spelled(lines, assertion)
 
+	if (testedType(assertion.matcher) === assertion.matcher) {
+		return [`Test the Type instead: '${keyword} ${value}: ${matcher}'.`]
+	}
+
 	return [
 		`Take the value apart with 'constant': 'constant ${matcher} = ${value}'.`,
 		`Or compare instead: '${keyword} ${value}::is(…)'.`,
 	]
+}
+
+// The whole assertion respelled as a Type test, for the Quick Fix. Absent
+// where the Matcher is no Type, or a span runs over several lines.
+function typeTestData(
+	lines: Array<string>,
+	keyword: lexer.Token,
+	assertion: Assertion,
+	end: common.Position["end"],
+): { data?: common.DiagnosticData } {
+	let matcher = writtenText(lines, assertion.matcher.position)
+	let value = writtenText(lines, assertion.value.position)
+
+	if (
+		testedType(assertion.matcher) !== assertion.matcher ||
+		matcher === "" ||
+		value === ""
+	) {
+		return {}
+	}
+
+	return {
+		data: {
+			kind: "type-test",
+			range: { start: keyword.position.start, end },
+			text: `${keyword.value} ${value}: ${matcher}`,
+		},
+	}
 }
 
 // `expect MATCHER = EXPR` and `require MATCHER = EXPR`. Only `constant` binds
@@ -69,9 +102,17 @@ export function refusedMatcherOnAssertion(
 	return new ParseError(
 		`A '${keyword.value}' can not take a value apart`,
 		matcher.position,
-		"this would introduce a name",
+		testedType(matcher) === matcher
+			? "this Type stands where a name would"
+			: "this would introduce a name",
 		{
 			code: "matcher-on-assertion",
+			...typeTestData(
+				lines,
+				keyword,
+				{ matcher, value },
+				value.position.end,
+			),
 			notes: [
 				"Only a 'constant' introduces names. In a test's body, a 'constant' whose Matcher declines fails the test, so 'expect' and 'require' each ask a Boolean.",
 			],
@@ -93,6 +134,12 @@ export function refusedMatcherAfterValue(
 		"this Matcher stands after the value",
 		{
 			code: "matcher-after-value",
+			...typeTestData(
+				lines,
+				keyword,
+				assertion,
+				assertion.matcher.position.end,
+			),
 			notes: [
 				"A name is introduced left of '=', in a Parameter, or in a Handler head — never on the right of anything.",
 			],
@@ -131,13 +178,86 @@ export function refuseLiteralConstant(
 			// the Statement is dropped.
 			labels: [secondary(value.position, "the value it asks about")],
 			notes: [
-				"A Constant's Matcher takes a value apart by its shape — a Case, a Type, a Pattern. A written value is not a shape: what it asks is whether the two are equal, and that is what 'Equatable::is' answers.",
+				"A Constant's Matcher takes a value apart by its shape — a Case or a Pattern. A written value is not a shape: what it asks is whether the two are equal, and that is what 'Equatable::is' answers.",
 			],
 			// Spelled from what was written, as the Quick Fix spells its edit.
 			helps: [
 				`Compare instead: 'require ${writtenValueText(value)}::is(${
 					writtenText(lines, matcher.position) || "…"
 				})'.`,
+			],
+		},
+	)
+}
+
+// The Type a Constant's Matcher would test, at its top or as an alternative.
+export function testedType(
+	matcher: parser.MatcherNode,
+): parser.TypeDeclarationNode | null {
+	if (matcher.nodeType === "OrMatcher") {
+		return (
+			matcher.alternatives
+				.map(testedType)
+				.find((type) => type !== null) ?? null
+		)
+	}
+
+	return matcher.nodeType === "WildcardMatcher" ||
+		matcher.nodeType === "LiteralMatcher" ||
+		matcher.nodeType === "Pattern" ||
+		matcher.nodeType === "ListPattern" ||
+		matcher.nodeType === "CaseMatcher"
+		? null
+		: matcher
+}
+
+// `constant Integer = x else { … }`. The left of a Constant's `=` names a
+// value or takes it apart, and is never a Type, so no spelling decides.
+// See "Refutable constants" in DEVELOPMENT.md.
+export function refuseTypeConstant(
+	lines: Array<string>,
+	keyword: common.Position,
+	matcher: parser.MatcherNode,
+	value: parser.ExpressionNode,
+	insideTest: boolean,
+): void {
+	let type = testedType(matcher)
+
+	if (type === null) {
+		return
+	}
+
+	let typeText = writtenText(lines, type.position) || "…"
+	let valueText = writtenText(lines, value.position)
+	// The Quick Fix rewrites a lone Type in a test's body in place.
+	let rewrite =
+		insideTest && type === matcher && valueText !== ""
+			? {
+					data: {
+						kind: "type-test" as const,
+						range: {
+							start: keyword.start,
+							end: value.position.end,
+						},
+						text: `require ${valueText}: ${typeText}`,
+					},
+				}
+			: {}
+
+	throw new ParseError(
+		"A Constant can not test a Type",
+		type.position,
+		"this is a Type, not a name or a Pattern",
+		{
+			code: "type-test-in-constant",
+			...rewrite,
+			notes: [
+				"Left of a Constant's '=' stands a name or a Pattern that takes the value apart. A Type there would read the same word as a name in one line and a Type in another.",
+			],
+			helps: [
+				insideTest
+					? `Test the Type instead: 'require ${writtenValueText(value)}: ${typeText}'.`
+					: `Test the Type with a 'match' arm: 'case ${typeText} { … }'.`,
 			],
 		},
 	)

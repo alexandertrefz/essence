@@ -2221,6 +2221,22 @@ function isSimpleExpression(
 	}
 }
 
+// The span from whichever of two positions starts first to the later end.
+// `require entry: Integer` writes its Matcher after the value.
+function spanOver(
+	one: common.Position,
+	other: common.Position,
+): common.Position {
+	let [first, second] =
+		one.start.line < other.start.line ||
+		(one.start.line === other.start.line &&
+			one.start.column <= other.start.column)
+			? [one, other]
+			: [other, one]
+
+	return { start: first.start, end: second.end }
+}
+
 // One instrumented point in the Module's span table, with the source it
 // covers, so no reader has to open the file again.
 function testPoint(position: common.Position): number {
@@ -2273,14 +2289,11 @@ function simplifyAssertion(
 				: ("require" as const)
 	// Asked of the typed node, where an overloaded `is` is not yet mangled.
 	let operands = comparedOperands(node.value)
-	// What a failure underlines: the asserted Expression, or the span from
-	// the Matcher or the value to the end of the assertion.
+	// What a failure underlines: the asserted Expression, or the span over
+	// the Matcher and the value, in either order, or to the snapshot's end.
 	let point = testPoint(
 		node.matcher !== null
-			? {
-					start: node.matcher.matcherPosition.start,
-					end: node.value.position.end,
-				}
+			? spanOver(node.matcher.matcherPosition, node.value.position)
 			: node.snapshot !== null
 				? {
 						start: node.value.position.start,

@@ -137,6 +137,9 @@ export type DiagnosticData =
 	// The names a `constant MATCHER = EXPR matches snapshot` introduced, in
 	// written order. The Program holds no node for the refused Statement.
 	| { kind: "introduced-names"; names: Array<string> }
+	// `require Integer = entry` respelled `require entry: Integer`, and the
+	// span from the Keyword it replaces. The Program holds no node for it.
+	| { kind: "type-test"; range: Position; text: string }
 	// The members a Record literal lacks, in the order its Type declares them.
 	| { kind: "missing-members"; names: Array<string> }
 	// A member a Record literal writes that its Type does not declare, and the
@@ -281,6 +284,7 @@ export type DiagnosticCode =
 	| "matcher-on-assertion"
 	| "matcher-after-value"
 	| "literal-in-constant"
+	| "type-test-in-constant"
 	| "snapshot-after-matcher"
 	| "unknown-modifier"
 	| "duplicate-modifier"

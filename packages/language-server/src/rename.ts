@@ -1278,6 +1278,11 @@ function walkNode(node: ParserNode, walk: Walk) {
 		case "ExpectStatement":
 		case "RequireStatement":
 			walkNode(node.value, walk)
+
+			if (node.type !== null) {
+				walkTypeDeclaration(node.type, walk)
+			}
+
 			return
 		// `constant MATCHER = EXPR else { … }` binds into the enclosing block,
 		// visible after the Statement. Its `else` block cannot see the names.

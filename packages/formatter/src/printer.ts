@@ -946,7 +946,7 @@ export class Printer {
 		}
 	}
 
-	// `expect value` and `require value`, with a snapshot or without.
+	// `expect value` and `require value`, with a Type, a snapshot or neither.
 	private printAssertion(
 		node: parser.ExpectStatementNode | parser.RequireStatementNode,
 	): Doc {
@@ -954,6 +954,15 @@ export class Printer {
 			node.nodeType === "ExpectStatement" ? "expect " : "require "
 
 		let value = this.printExpression(node.value)
+
+		if (node.type !== null) {
+			return concat([
+				text(keyword),
+				value,
+				text(": "),
+				this.printType(node.type),
+			])
+		}
 
 		if (node.snapshot === null) {
 			return concat([text(keyword), value])

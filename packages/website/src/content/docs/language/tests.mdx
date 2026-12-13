@@ -316,7 +316,7 @@ The last row matters for the two forms below. Modifiers come before [`across`](/
 
 ## Assertions
 
-Essence has two assertions, `expect` and `require`, and both take any `Boolean` expression. Every test needs at least one, or a `constant` that [takes a value apart](#taking-a-value-apart). A test without any would pass whatever the code does, so it is refused as [`test-without-assertion`](/docs/reference/diagnostics#test-without-assertion). A `benchmark` and a `skipped` test are exempt.
+Essence has two assertions, `expect` and `require`, and both take any `Boolean` expression, or a value and a type, as in `require entry: Integer`. Every test needs at least one, or a `constant` that [takes a value apart](#taking-a-value-apart). A test without any would pass whatever the code does, so it is refused as [`test-without-assertion`](/docs/reference/diagnostics#test-without-assertion). A `benchmark` and a `skipped` test are exempt.
 
 ### `expect` and `require`
 
@@ -427,8 +427,8 @@ tests {
 		constant #Value(first) = table::firstItem()
 		constant Optional#Value(second) = table::item(at 1)
 		constant { team: String as name, points = 0 } as standing = second
-		constant Integer = entry
 
+		require entry: Integer
 		require table::item(at 9)::is(#Empty)
 		expect first.team::is("Lions")
 		expect name::is("Tigers")
@@ -442,15 +442,17 @@ A test takes a value apart with a `constant` whose pattern may not match, as [Pa
 
 - **A case with a payload.** `table::firstItem()` returns an [`Optional`](/docs/language/optional), and `#Value(first)` binds the standing inside it. `Optional#Value(second)` names the choice as well. The spelling with a type argument, `Optional<Integer>#Value(n)`, does not parse here.
 - **A record pattern.** `team: String as name` checks the member's type and binds it as `name`. `points = 0` checks the member's value and binds nothing. `as standing` after the braces names the whole record.
-- **A bare type.** `constant Integer = entry` only checks, and narrows `entry` for the rest of the test, so `entry::add(1)` reads it as an `Integer`.
+A type binds nothing, so it is asked by an assertion, written behind the value with `:` as an annotation writes it. `require entry: Integer` checks the type and narrows `entry` for the rest of the test, so `entry::add(1)` reads it as an `Integer`. `expect entry: Integer` checks it too, but a failed `expect` lets the test carry on, so it narrows nothing. The left of a constant's `=` is never a type: `constant Integer = entry` declares a constant named `Integer`.
 
 A case that carries nothing has no parts to bind, so it is asked as a question: `require table::item(at 9)::is(#Empty)`. A `match` has to cover every case, and a constant does not. The report underlines the pattern and the value, says `this constant failed`, and shows the value under the expression, such as `Optional#Empty` under `table::item(at 9)`.
 
-Only a `constant` binds names. An `expect` and a `require` each ask a `Boolean`. These forms are refused:
+Only a `constant` binds names. An `expect` and a `require` each ask a `Boolean` or a type. These forms are refused:
 
 | Written | Error | Write instead |
 |---|---|---|
 | `require #Value(first) = table::firstItem()` | [`matcher-on-assertion`](/docs/reference/diagnostics#matcher-on-assertion) | `constant #Value(first) = table::firstItem()` |
+| `require Integer = entry` | [`matcher-on-assertion`](/docs/reference/diagnostics#matcher-on-assertion) | `require entry: Integer` |
+| `constant List<Integer> = entry` | [`type-test-in-constant`](/docs/reference/diagnostics#type-test-in-constant) | `require entry: List<Integer>` |
 | `require table::firstItem() is #Value(first)` | [`matcher-after-value`](/docs/reference/diagnostics#matcher-after-value) | `constant #Value(first) = table::firstItem()` |
 | `constant 3 = first.points` | [`literal-in-constant`](/docs/reference/diagnostics#literal-in-constant) | `require first.points::is(3)` |
 | `constant #Value(first) = table::firstItem() matches snapshot` | [`snapshot-after-matcher`](/docs/reference/diagnostics#snapshot-after-matcher) | `expect first matches snapshot` on a line of its own |

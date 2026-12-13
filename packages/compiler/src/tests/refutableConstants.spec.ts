@@ -134,23 +134,6 @@ describe("Refutable constants", () => {
 
 			expect(output).toEqual(["4", "0"])
 		})
-
-		it("tests a Type, binding nothing", async () => {
-			let output = await run(`implementation {
-				function bump(_ v: Integer | String) -> Integer {
-					constant Integer = v else {
-						<- 0
-					}
-
-					<- v::add(1)
-				}
-
-				Terminal.inspect(bump(4))
-				Terminal.inspect(bump("a"))
-			}`)
-
-			expect(output).toEqual(["5", "0"])
-		})
 	})
 
 	describe("narrowing", () => {
@@ -187,6 +170,75 @@ describe("Refutable constants", () => {
 	})
 
 	describe("refusals", () => {
+		// The left of a Constant's `=` is a name or a Pattern, so no spelling
+		// decides whether a word is read as a Type.
+		it("refuses a Type left of '=', with a 'match' arm in its place", () => {
+			let diagnostics = diagnosticsOf(`implementation {
+				function bump(_ v: Integer | String) -> Integer {
+					constant Integer = v else {
+						<- 0
+					}
+
+					<- 1
+				}
+			}`)
+
+			expect(diagnostics.map((diagnostic) => diagnostic.code)).toEqual([
+				"type-test-in-constant",
+			])
+			expect(diagnostics[0]?.helps).toEqual([
+				"Test the Type with a 'match' arm: 'case Integer { … }'.",
+			])
+		})
+
+		it("refuses a Type among a Matcher's alternatives", () => {
+			expect(
+				codesOf(`implementation {
+					function bump(_ v: Optional<Integer> | String) -> Integer {
+						constant #Empty | String = v else {
+							<- 0
+						}
+
+						<- 1
+					}
+				}`),
+			).toEqual(["type-test-in-constant"])
+		})
+
+		it("refuses a Type in a test's body, testing it with 'require'", () => {
+			let diagnostics = diagnosticsOf(`implementation {
+				constant rows: List<Integer> | String = [1]
+			}
+
+			tests {
+				test "reads rows" {
+					constant List<Integer> = rows
+
+					expect true
+				}
+			}`)
+
+			expect(diagnostics.map((diagnostic) => diagnostic.code)).toEqual([
+				"type-test-in-constant",
+			])
+			expect(diagnostics[0]?.helps).toEqual([
+				"Test the Type instead: 'require rows: List<Integer>'.",
+			])
+		})
+
+		// The same words declare a Constant inside a test as outside one.
+		it("reads a capitalised name in a test's body as the Constant's name", () => {
+			expect(
+				codesOf(`tests {
+					test "declares" {
+						constant PI = 314/100
+
+						expect PI::is(314/100)
+					}
+				}`),
+			).toEqual([])
+		})
+
 		it("refuses an 'else' that can reach its end", () => {
 			let diagnostics = diagnosticsOf(`implementation {
 				function first(_ r: Result<Integer, String>) -> Integer {

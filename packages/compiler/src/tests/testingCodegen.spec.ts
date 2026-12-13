@@ -424,18 +424,33 @@ describe("Test codegen — the span table", () => {
 
 	it("spans the Matcher and the value of an assertion that takes one apart", () => {
 		let javaScript = generate(`implementation {
-			constant shipped = 2
+			constant shipped = Integer.parse("2")
 		}
 
 		tests {
 			test "one" {
-				constant Integer = shipped
+				constant #Value(count) = shipped
 			}
 		}`)
 
 		expect(registration(javaScript)).toContain(
-			'source: "Integer = shipped"',
+			'source: "#Value(count) = shipped"',
 		)
+	})
+
+	// The Type stands behind the value, so the span starts at the value.
+	it("spans the value and the Type of a Type assertion", () => {
+		let javaScript = generate(`implementation {
+			constant shipped: Integer | String = 2
+		}
+
+		tests {
+			test "one" {
+				require shipped: Integer
+			}
+		}`)
+
+		expect(registration(javaScript)).toContain('source: "shipped: Integer"')
 	})
 
 	it("has no source to carry where the Module's text was not handed over", () => {

@@ -1035,7 +1035,7 @@ describe("Tests Section Semantics", () => {
 
 				tests {
 					test "one" {
-						constant List<Integer> = rows()
+						require rows(): List<Integer>
 					}
 				}`,
 			)
@@ -1048,6 +1048,24 @@ describe("Tests Section Semantics", () => {
 
 			expect(assertion.value.nodeType).toBe("Identifier")
 			expect(assertion.matcher).not.toBeNull()
+		})
+
+		// A failed `expect` lets the test carry on, so only `require` narrows.
+		it("should narrow a Constant after a Type 'require', and not after an 'expect'", () => {
+			let source = (keyword: string) => `implementation {
+				constant entry: Integer | String = 5
+			}
+
+			tests {
+				test "one" {
+					${keyword} entry: Integer
+
+					expect entry::add(1)::is(6)
+				}
+			}`
+
+			expect(codesOf(source("require"))).toEqual([])
+			expect(codesOf(source("expect"))).toEqual(["unknown-method"])
 		})
 
 		it("should read a Boolean assertion as itself", () => {

@@ -49,10 +49,12 @@ import {
 import { literalMatcherTokenTypes, PatternReader } from "./patterns"
 import {
 	refuseLiteralConstant,
+	refuseTypeConstant,
 	refusedMatcherAfterValue,
 	refusedMatcherOnAssertion,
 	refusedSnapshotAfterMatcher,
 	refusedTestItem,
+	testedType,
 } from "./testsRefusals"
 import {
 	describeToken,
@@ -196,8 +198,13 @@ function startsMatcher(token: Token | undefined): boolean {
 }
 
 // In a test's body a mismatch fails the test, so a Constant needs no `else`
-// there unless its Pattern can not decline at all.
+// there unless its Pattern can not decline at all. A lone name is the
+// Constant's own name, never a Type.
 function failsTestWhereDeclined(matcher: parser.MatcherNode): boolean {
+	if (matcher.nodeType === "IdentifierTypeDeclaration") {
+		return false
+	}
+
 	return matcher.nodeType === "Pattern" || matcher.nodeType === "ListPattern"
 		? isRefutablePattern(matcher)
 		: true
@@ -2567,6 +2574,15 @@ class DescentParser {
 			return null
 		}
 
+		if (testedType(read.matcher) !== null) {
+			this.refuseTypeConstant(
+				keywordPosition,
+				read.matcher,
+				read.value,
+				insideTest,
+			)
+		}
+
 		if (this.tokens.peek()?.type !== TokenType.KeywordElse) {
 			return this.refutableConstantWithoutElse(
 				read.matcher,
@@ -2585,6 +2601,30 @@ class DescentParser {
 			{ start: keyword.position.start, end: block.position.end },
 			insideTest,
 			{ start: keywordPosition.start, end: block.position.end },
+		)
+	}
+
+	// `constant Integer = x else { … }`, refused after its `else` block is
+	// read, so no tail is read again as a Statement.
+	protected refuseTypeConstant(
+		keywordPosition: common.Position,
+		matcher: parser.MatcherNode,
+		value: parser.ExpressionNode,
+		insideTest: boolean,
+	): void {
+		let written = this.tokens.peek()?.type === TokenType.KeywordElse
+
+		if (written) {
+			this.tokens.next()
+			this.parseBlock()
+		}
+
+		refuseTypeConstant(
+			this.sourceLines,
+			keywordPosition,
+			matcher,
+			value,
+			insideTest && !written,
 		)
 	}
 
@@ -3436,8 +3476,9 @@ class DescentParser {
 		return null
 	}
 
-	// `expect EXPR` and `require EXPR`. `KEYWORD MATCHER = EXPR` is read
-	// whole and refused, since only `constant` binds names.
+	// `expect EXPR`, `require EXPR` and the Type test `require EXPR: TYPE`.
+	// `KEYWORD MATCHER = EXPR` is read whole and refused, since only
+	// `constant` binds names.
 	// See "Assertions" in DEVELOPMENT.md.
 	protected parseAssertionStatement():
 		| parser.ExpectStatementNode
@@ -3459,10 +3500,11 @@ class DescentParser {
 		}
 
 		let value = this.parseExpression()
+		let type = this.parseOptionalDeclarationType()
 		let snapshot: parser.SnapshotNode | null = null
-		let end = value.position.end
+		let end = type === null ? value.position.end : type.position.end
 
-		let following = this.tokens.peek()
+		let following = type === null ? this.tokens.peek() : undefined
 
 		if (
 			following?.type === TokenType.Identifier &&
@@ -3484,10 +3526,10 @@ class DescentParser {
 		this.reportAssertionOutsideTest(keyword, position)
 
 		if (keyword.type === TokenType.KeywordRequire) {
-			return generators.requireStatement(value, snapshot, position)
+			return generators.requireStatement(value, type, snapshot, position)
 		}
 
-		return generators.expectStatement(value, snapshot, position)
+		return generators.expectStatement(value, type, snapshot, position)
 	}
 
 	// The Matcher of a refused `KEYWORD MATCHER = EXPR`, kept where `=` follows.

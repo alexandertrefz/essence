@@ -85,8 +85,15 @@
   `require value::is(#Empty)`. `constant 3 = x` in a test is
   `literal-in-constant`, and `constant _ = x` discards a value as anywhere
   else. The codes `matcher-on-expect`, `wildcard-in-require` and
-  `literal-in-require` are retired. A capitalised name after `constant` in a
-  test's body is read as a type test, so `constant Integer = x` checks `x`.
+  `literal-in-require` are retired.
+- A type is tested by an assertion, written behind the value:
+  `require entry: Integer` checks the type and narrows `entry` for the rest of
+  the test, and `expect entry: Integer` checks it without narrowing. A type
+  never stands left of a constant's `=`, so the same word is never a name in
+  one line and a type in another: `constant Integer = input else { … }` and
+  `constant List<Integer> = rows` are now `type-test-in-constant`. Test a type
+  with a `match` arm outside tests. `constant Integer = x` declares a constant
+  named `Integer`.
 
 ### Language
 
@@ -261,7 +268,8 @@
   now shows that name and its type.
 - The `require-pattern` snippet is now `constant-case`, and the Quick Fixes
   for a refused assertion move the line to `constant` or rewrite it as
-  `require value::is(…)`.
+  `require value::is(…)`. A type written as a matcher, in an assertion or
+  left of a test's constant, is rewritten as `require value: Type`.
 
 ## [0.8.0]
 

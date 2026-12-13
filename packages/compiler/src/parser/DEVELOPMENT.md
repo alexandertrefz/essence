@@ -349,7 +349,8 @@ start is a `{`, or the `across` or `for` of a table or a property list.
 ## Assertions
 
 `parseAssertionStatement` reads `expect EXPR` and `require EXPR`. The two Keywords differ in what a failure does and
-in nothing else the grammar sees. Each judges a Boolean, or records a snapshot.
+in nothing else the grammar sees. Each judges a Boolean, records a snapshot, or tests a Type written behind the value,
+as `require entry: Integer` does. The Type takes the place `:` gives it in a Declaration.
 
 Only a `constant` takes a value apart in a test, as [Refutable constants](#refutable-constants) reads it. The Matcher
 stands where a Declaration's name stands. A name is introduced left of `=`, in a Parameter, or in a Handler head, and
@@ -364,7 +365,7 @@ Several shapes are read to their end and then refused. The Diagnostic covers wha
 again as a Statement:
 
 - `expect MATCHER = EXPR` and `require MATCHER = EXPR`, by `refusedMatcherOnAssertion`. Its Help moves the line to
-  `constant`.
+  `constant`, or to `KEYWORD EXPR: TYPE` where the Matcher is a Type.
 - `constant 3 = x` in a test, by `refuseLiteralConstant`. A literal binds nothing, so the Help asks `::is` instead.
 - `EXPR is MATCHER`, by `refuseMatcherAfterValue`. `is` is the Equatable Method every value has, so this would read
   as a comparison that uses the name it declares.
@@ -555,5 +556,11 @@ can start no name, so its reading is kept without `else`, and `otherwisePosition
 
 A test's body is the exception. There a Matcher that declines fails the test, so `insideTest` is set and the reading
 is kept without `else` where the Matcher could decline (`failsTestWhereDeclined`). An irrefutable Pattern still
-falls back to a Pattern Declaration. An uppercase start reads as a type test, so `constant PI = …` is no name there.
+falls back to a Pattern Declaration.
+
+The left of a Constant's `=` is never a Type, so no spelling decides between a name and a Type. Without `else`, a lone
+name is the Constant's own, in a test's body too. A Type the speculation read, with `else` or as a Matcher's
+alternative, is `type-test-in-constant` (`refuseTypeConstant`). Its Help tests the Type with `require` in a test's
+body, and with a `match` arm elsewhere.
+
 The formatter's safety gate compares `otherwisePosition` as present or absent, since that is meaning.

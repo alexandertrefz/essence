@@ -3695,11 +3695,11 @@ Error: The 'tests { … }' block belongs below the 'export { … }' block
     │
  40 │ ╭─▶ tests {
     ┆ ┆   
- 67 │ ├─▶ }
+ 72 │ ├─▶ }
     │ │       
     │ ╰─────── this block is written above what the Module hands out
     │ 
- 69 │     export {
+ 74 │     export {
     │     ───┬──  
     │        ╰──── the export block is here
     │ 
@@ -3748,14 +3748,27 @@ Error: A written value has no parts to name
     │ 
     │ Help: Compare instead: 'require lions.points::is(3)'.
     │ 
-    │ Note: A Constant's Matcher takes a value apart by its shape — a Case, a Type, a Pattern. A written value is not a shape: what it asks is whether the two are equal, and that is what 'Equatable::is' answers.
+    │ Note: A Constant's Matcher takes a value apart by its shape — a Case or a Pattern. A written value is not a shape: what it asks is whether the two are equal, and that is what 'Equatable::is' answers.
+────╯
+
+[type-test-in-constant]
+Error: A Constant can not test a Type
+    ╭─┤ TestsSyntax.es:65:12 │
+    │
+ 65 │        constant List<Integer> = lions.points
+    │                 ──────┬──────  
+    │                       ╰──────── this is a Type, not a name or a Pattern
+    │ 
+    │ Help: Test the Type instead: 'require lions.points: List<Integer>'.
+    │ 
+    │ Note: Left of a Constant's '=' stands a name or a Pattern that takes the value apart. A Type there would read the same word as a name in one line and a Type in another.
 ────╯
 
 [snapshot-after-matcher]
 Error: A snapshot records a value, and this line took one apart
-    ╭─┤ TestsSyntax.es:65:47 │
+    ╭─┤ TestsSyntax.es:70:47 │
     │
- 65 │        constant { team = "Lions", points } = lions matches snapshot
+ 70 │        constant { team = "Lions", points } = lions matches snapshot
     │                                                    ────────┬───────  
     │                                                            ╰───────── there is no value here to record
     │ 
@@ -3765,7 +3778,7 @@ Error: A snapshot records a value, and this line took one apart
     │ Note: A snapshot is of the value an assertion is written over, printed as text. 'constant MATCHER = EXPR' is written over a shape instead: it asks what the value has to be and names its parts, so what there is to record is one of those names.
 ────╯
 
-─── 9 errors
+─── 10 errors
 "
 `;
 

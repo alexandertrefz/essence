@@ -174,6 +174,10 @@ export function enrichAssertionStatement(
 		]
 	}
 
+	if (node.type !== null) {
+		return enrichTypeAssertion(node, node.type, scope)
+	}
+
 	// The Boolean form reads its Expression once and binds nothing. The
 	// validator refuses a value that is no Boolean with `expect-not-boolean`,
 	// offering the questions noted here.
@@ -190,6 +194,38 @@ export function enrichAssertionStatement(
 			answered,
 		),
 	]
+}
+
+// `require entry: Integer` tests the Type as a Matcher would, and binds
+// nothing. Only a `require` narrows a Constant for the rest of the test, since
+// a failed `expect` lets the test carry on. See "Type assertions" in
+// DEVELOPMENT.md.
+function enrichTypeAssertion(
+	node: parser.ExpectStatementNode | parser.RequireStatementNode,
+	type: parser.TypeDeclarationNode,
+	scope: enricher.Scope,
+): Array<common.typed.ImplementationNode> {
+	let taken = takeApart(type, node.value, scope, "subject")
+	let assertion = assertionNode(
+		node.nodeType,
+		taken.subject,
+		taken.matcher,
+		null,
+		node.position,
+	)
+
+	if (node.nodeType === "RequireStatement") {
+		let declined = declinedNarrowing(taken.value, taken.resolved, scope)
+
+		narrowRestOfBlock(
+			declined.length === 0
+				? []
+				: [{ name: declined[0]!.name, type: taken.resolved.matcher }],
+			scope,
+		)
+	}
+
+	return [taken.base, assertion]
 }
 
 // `constant MATCHER = EXPR else { … }`. `otherwise` is read before the names

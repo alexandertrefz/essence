@@ -873,7 +873,7 @@ implementation {
 
 Inside the block, the names are not bound yet. Where the pattern takes a whole case, the subject is narrowed there to the cases it declined, so `result.reason` reads the failure's reason. After the statement the subject is narrowed to what the pattern took.
 
-The pattern may be any pattern a `match` arm takes: a case, a list pattern, a record with value checks, or a type such as `constant Integer = input else { … }`, which binds nothing. Only `constant` takes `else`. A block that can reach its end is [`else-must-leave`](/docs/reference/diagnostics#else-must-leave):
+The pattern may be any pattern a `match` arm takes: a case, a list pattern or a record with value checks. A type is not one, since the left of a constant's `=` is a name or a pattern: `constant Integer = input else { … }` is [`type-test-in-constant`](/docs/reference/diagnostics#type-test-in-constant). Test a type with a `match` arm, `case Integer { … }`. Only `constant` takes `else`. A block that can reach its end is [`else-must-leave`](/docs/reference/diagnostics#else-must-leave):
 
 <div class="error-output">
 

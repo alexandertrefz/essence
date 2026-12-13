@@ -848,18 +848,20 @@ export function ifStatement(
 
 export function expectStatement(
 	value: parser.ExpressionNode,
+	type: parser.TypeDeclarationNode | null,
 	snapshot: parser.SnapshotNode | null,
 	position: common.Position,
 ): parser.ExpectStatementNode {
-	return { nodeType: "ExpectStatement", value, snapshot, position }
+	return { nodeType: "ExpectStatement", value, type, snapshot, position }
 }
 
 export function requireStatement(
 	value: parser.ExpressionNode,
+	type: parser.TypeDeclarationNode | null,
 	snapshot: parser.SnapshotNode | null,
 	position: common.Position,
 ): parser.RequireStatementNode {
-	return { nodeType: "RequireStatement", value, snapshot, position }
+	return { nodeType: "RequireStatement", value, type, snapshot, position }
 }
 
 export function refutableConstantStatement(

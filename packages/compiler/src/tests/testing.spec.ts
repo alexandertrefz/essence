@@ -876,20 +876,23 @@ describe("Tests Section", () => {
 					test "reads" {
 						constant #Value(second) = first
 						constant { name = "Lions" } = second
-						constant Integer = second
+						constant [head, ...] = rows
 						constant #Empty = third
 						constant { name: String } = second
+						constant Integer = second
 					}
 				}`,
 			)
 
 			let body = testAt(section, 0).body
 
+			// A lone name is the Constant's own, whatever its spelling.
 			expect(body.map((node) => node.nodeType)).toEqual([
 				"RefutableConstantStatement",
 				"RefutableConstantStatement",
 				"RefutableConstantStatement",
 				"RefutableConstantStatement",
+				"ConstantDeclarationStatement",
 				"ConstantDeclarationStatement",
 			])
 			expect(
@@ -902,8 +905,38 @@ describe("Tests Section", () => {
 			).toEqual([
 				["CaseMatcher", true],
 				["Pattern", true],
-				["IdentifierTypeDeclaration", true],
+				["ListPattern", true],
 				["CaseMatcher", true],
+			])
+		})
+
+		it("should read a Type behind the value of an assertion", () => {
+			let section = testsOf(
+				`implementation {}
+
+				tests {
+					test "reads" {
+						require entry: Integer
+						expect rows::firstItem(): Optional<String>
+						require ready
+					}
+				}`,
+			)
+
+			let body = testAt(section, 0).body as Array<
+				parser.ExpectStatementNode | parser.RequireStatementNode
+			>
+
+			expect(
+				body.map((node) => [
+					node.nodeType,
+					node.type?.nodeType ?? null,
+					node.position.end.column,
+				]),
+			).toEqual([
+				["RequireStatement", "IdentifierTypeDeclaration", 29],
+				["ExpectStatement", "GenericTypeDeclaration", 49],
+				["RequireStatement", null, 20],
 			])
 		})
 
@@ -1422,7 +1455,7 @@ line two" = body
 					test "reads" {
 						constant #Value(second) = first matches snapshot
 						constant { points, played } = row matches snapshot
-						constant Integer = count matches snapshot
+						constant #Empty = count matches snapshot
 					}
 				}`,
 			)

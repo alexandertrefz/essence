@@ -643,6 +643,13 @@ The rewriter tests the Matcher as an assertion does and runs the block where the
 compiles the Handler, so a List Pattern costs a tag and a count, not a walk of the items. A compiled test reads
 `_self`, which the rewriter binds in a block around the `if`, as a lowered `match` binds it.
 
+### Type assertions
+
+`require entry: Integer` and `expect entry: Integer` test a Type as a Matcher would (`enrichTypeAssertion`). The value
+is read once into a subject through `takeApart`, with the Type as the Matcher, and nothing is bound. Only `require`
+narrows a Constant for the rest of the block, since a failed `expect` lets the test carry on. A Type never stands left
+of a Constant's `=`; the parser refuses it as `type-test-in-constant`.
+
 ## Undecided slots
 
 An empty literal leaves a slot undecided: `variable items = []` declares a `List<Unknown>`, and `[=]` leaves both

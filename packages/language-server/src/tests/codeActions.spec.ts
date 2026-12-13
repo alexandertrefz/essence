@@ -3310,8 +3310,8 @@ describe("Code Actions", () => {
 		it("should write an assertion that takes a value apart as a 'constant'", () => {
 			for (let keyword of ["expect", "require"]) {
 				let lines = inTest(
-					"\t\tconstant value: Integer | String = 3",
-					`\t\t${keyword} Integer = value`,
+					'\t\tconstant value = Integer.parse("3")',
+					`\t\t${keyword} #Value(number) = value`,
 				)
 
 				let [fix] = quickFixes(lines)
@@ -3322,17 +3322,59 @@ describe("Code Actions", () => {
 
 				let result = applied(lines, fix)
 
-				expect(result[6]).toBe("\t\tconstant Integer = value")
+				expect(result[6]).toBe("\t\tconstant #Value(number) = value")
 				expect(testCodesOf(result)).not.toContain(
 					"matcher-on-assertion",
 				)
 			}
 		})
 
+		// A Type binds nothing, so it stays an assertion of the same keyword.
+		it("should test a Type written left of '=' in place", () => {
+			for (let keyword of ["expect", "require"]) {
+				let lines = inTest(
+					"\t\tconstant value: Integer | String = 3",
+					`\t\t${keyword} Integer = value`,
+				)
+
+				let [fix] = quickFixes(lines)
+
+				expect(fix.title).toBe(
+					`Test the Type with '${keyword} value: Integer'`,
+				)
+				expect(fix.diagnosticCode).toBe("matcher-on-assertion")
+				expect(fix.isPreferred).toBe(true)
+
+				let result = applied(lines, fix)
+
+				expect(result[6]).toBe(`\t\t${keyword} value: Integer`)
+				expect(testCodesOf(result)).toEqual([])
+			}
+		})
+
+		it("should test a Type written left of a Constant's '=' with 'require'", () => {
+			let lines = inTest(
+				"\t\tconstant value: List<Integer> | String = [1]",
+				"\t\tconstant List<Integer> = value",
+			)
+
+			let [fix] = quickFixes(lines)
+
+			expect(fix.title).toBe(
+				"Test the Type with 'require value: List<Integer>'",
+			)
+			expect(fix.diagnosticCode).toBe("type-test-in-constant")
+
+			let result = applied(lines, fix)
+
+			expect(result[6]).toBe("\t\trequire value: List<Integer>")
+			expect(testCodesOf(result)).toEqual([])
+		})
+
 		it("should write a Matcher behind the value in front of it", () => {
 			let lines = inTest(
-				"\t\tconstant value = 3",
-				"\t\texpect value is Integer",
+				'\t\tconstant value = Integer.parse("3")',
+				"\t\texpect value is #Value(number)",
 			)
 
 			let [fix] = quickFixes(lines)
@@ -3343,8 +3385,25 @@ describe("Code Actions", () => {
 
 			let result = applied(lines, fix)
 
-			expect(result[6]).toBe("\t\tconstant Integer = value")
+			expect(result[6]).toBe("\t\tconstant #Value(number) = value")
 			expect(testCodesOf(result)).not.toContain("matcher-after-value")
+		})
+
+		it("should test a Type written behind the value in place", () => {
+			let lines = inTest(
+				"\t\tconstant value: Integer | String = 3",
+				"\t\texpect value is Integer",
+			)
+
+			let [fix] = quickFixes(lines)
+
+			expect(fix.title).toBe("Test the Type with 'expect value: Integer'")
+			expect(fix.diagnosticCode).toBe("matcher-after-value")
+
+			let result = applied(lines, fix)
+
+			expect(result[6]).toBe("\t\texpect value: Integer")
+			expect(testCodesOf(result)).toEqual([])
 		})
 
 		it("should compare a written value rather than take it apart", () => {
@@ -5073,12 +5132,12 @@ describe("Code Actions", () => {
 		it("should offer nothing where the Matcher introduced no name", () => {
 			let lines = [
 				"implementation {",
-				"\tconstant value: Integer = 1",
+				'\tconstant value = Integer.parse("1")',
 				"}",
 				"",
 				"tests {",
 				'\ttest "records it" {',
-				"\t\tconstant Integer = value matches snapshot",
+				"\t\tconstant #Empty = value matches snapshot",
 				"\t}",
 				"}",
 			]

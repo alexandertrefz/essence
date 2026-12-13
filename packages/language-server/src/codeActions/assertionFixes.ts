@@ -48,6 +48,27 @@ function openingOf(
 	return null
 }
 
+// `require Integer = entry` and `require entry is Integer` become
+// `require entry: Integer`, as the compiler spelled it in the data.
+export function typeTestAction(
+	diagnostic: common.Diagnostic & { position: common.Position },
+): CodeActionEntry | null {
+	if (diagnostic.data?.kind !== "type-test") {
+		return null
+	}
+
+	return {
+		title: `Test the Type with '${diagnostic.data.text}'`,
+		kind: "quickfix",
+		diagnosticCode: diagnostic.code,
+		diagnosticPosition: diagnostic.position,
+		isPreferred: true,
+		edits: [
+			{ range: diagnostic.data.range, newText: diagnostic.data.text },
+		],
+	}
+}
+
 // `expect MATCHER = EXPR` and `require MATCHER = EXPR` become
 // `constant MATCHER = EXPR`. Only a Constant binds names, and in a test's body
 // a mismatch fails the test.
@@ -75,7 +96,7 @@ export function constantKeywordAction(
 // whatever was written between the Keyword and it.
 const trailingMatcherPattern = /^is\s+(\S[\s\S]*)$/
 
-// `expect value is Integer` becomes `constant Integer = value`. Preferred: the
+// `expect value is #Value(n)` becomes `constant #Value(n) = value`. Preferred: the
 // Diagnostic's other Help, comparing, has no value to compare with. Refused
 // for a Matcher over several lines, which the rewrite would join.
 export function matcherBeforeValueAction(

@@ -685,6 +685,8 @@ export interface RefutableConstantStatementNode {
 export interface ExpectStatementNode {
 	nodeType: "ExpectStatement"
 	value: ExpressionNode
+	// `expect entry: Integer`, which asks the value's Type.
+	type: TypeDeclarationNode | null
 	// `matches snapshot`.
 	snapshot: SnapshotNode | null
 	position: Position
@@ -709,6 +711,8 @@ export interface SnapshotNode {
 export interface RequireStatementNode {
 	nodeType: "RequireStatement"
 	value: ExpressionNode
+	// `require entry: Integer`, which narrows `entry` for the rest of the test.
+	type: TypeDeclarationNode | null
 	snapshot: SnapshotNode | null
 	position: Position
 }

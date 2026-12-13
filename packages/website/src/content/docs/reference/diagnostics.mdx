@@ -6723,9 +6723,9 @@ Error: A 'require' can not take a value apart
 
 </div>
 
-Write `constant #Value(first) = scores::firstItem()`, then assert on `first`. To check a case that carries nothing, compare: `require found::is(#Empty)`.
+Write `constant #Value(first) = scores::firstItem()`, then assert on `first`. To check a case that carries nothing, compare: `require found::is(#Empty)`. A type binds nothing, so `require Integer = entry` is tested in place instead: `require entry: Integer`.
 
-Quick Fix: **Take the value apart with 'constant'**.
+Quick Fix: **Take the value apart with 'constant'**, or for a type, **Test the Type with 'require entry: Integer'**.
 
 Taught on: [Tests › Taking a value apart](/docs/language/tests#taking-a-value-apart)
 
@@ -6778,7 +6778,7 @@ Error: A written value has no parts to name
    │
    │ Help: Compare instead: 'require points::is(3)'.
    │
-   │ Note: A Constant's Matcher takes a value apart by its shape — a Case, a Type, a Pattern. A written value is not a shape: what it asks is whether the two are equal, and that is what 'Equatable::is' answers.
+   │ Note: A Constant's Matcher takes a value apart by its shape — a Case or a Pattern. A written value is not a shape: what it asks is whether the two are equal, and that is what 'Equatable::is' answers.
 ───╯
 ```
 
@@ -6787,6 +6787,35 @@ Error: A written value has no parts to name
 Compare instead: `require points::is(3)`.
 
 Quick Fix: **Compare it instead: 'require points::is(3)'**.
+
+Taught on: [Tests › Taking a value apart](/docs/language/tests#taking-a-value-apart)
+
+### `type-test-in-constant`
+
+**Error.** A type stands left of a constant's `=`, as in `constant List<Integer> = rows`. The left of `=` is a name or a pattern, so the same word is never read as a name in one line and a type in another. A lone name such as `constant Integer = rows` declares a constant named `Integer`.
+
+<div class="error-output">
+
+```
+[type-test-in-constant]
+Error: A Constant can not test a Type
+   ╭─┤ Rows.es:7:12 │
+   │
+ 7 │        constant List<Integer> = rows
+   │                 ──────┬──────
+   │                       ╰──────── this is a Type, not a name or a Pattern
+   │
+   │ Help: Test the Type instead: 'require rows: List<Integer>'.
+   │
+   │ Note: Left of a Constant's '=' stands a name or a Pattern that takes the value apart. A Type there would read the same word as a name in one line and a Type in another.
+───╯
+```
+
+</div>
+
+In a test's body, test the type with `require rows: List<Integer>`, which narrows `rows` for the rest of the test. Elsewhere, `constant Integer = input else { … }` is refused too: test the type with a `match` arm, `case Integer { … }`.
+
+Quick Fix: **Test the Type with 'require rows: List\<Integer\>'**, in a test's body.
 
 Taught on: [Tests › Taking a value apart](/docs/language/tests#taking-a-value-apart)
 

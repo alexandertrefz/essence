@@ -9,6 +9,7 @@ import {
 	compareWrittenValueAction,
 	matcherBeforeValueAction,
 	constantKeywordAction,
+	typeTestAction,
 } from "./assertionFixes"
 import { constantActions } from "./constants"
 import { dropStaticAction, dropWhereClauseAction } from "./declarationFixes"
@@ -511,10 +512,18 @@ const fixesByCode: Partial<Record<common.DiagnosticCode, FixProvider>> = {
 		...listed(catchAllCaseAction(diagnostic, program, lines)),
 		...listed(dropGuardAction(diagnostic, program, lines)),
 	],
+	// A Type binds nothing, so it is tested in place rather than moved to a
+	// Constant.
 	"matcher-after-value": ({ diagnostic, lines }) =>
-		listed(matcherBeforeValueAction(diagnostic, lines)),
+		listed(
+			typeTestAction(diagnostic) ??
+				matcherBeforeValueAction(diagnostic, lines),
+		),
 	"matcher-on-assertion": ({ diagnostic, lines }) =>
-		listed(constantKeywordAction(diagnostic, lines)),
+		listed(
+			typeTestAction(diagnostic) ??
+				constantKeywordAction(diagnostic, lines),
+		),
 	"method-called-with-dot": ({ diagnostic, lines }) =>
 		listed(methodSeparatorAction(diagnostic, lines)),
 	"misnamed-documentation-parameter": documentationSpellingFix,
@@ -568,6 +577,8 @@ const fixesByCode: Partial<Record<common.DiagnosticCode, FixProvider>> = {
 	"table-row-type-mismatch": mismatchFixes,
 	"static-method-on-value": ({ diagnostic, program, lines }) =>
 		staticCallActions(diagnostic, program, lines),
+	"type-test-in-constant": ({ diagnostic }) =>
+		listed(typeTestAction(diagnostic)),
 	"unclosed-string": ({ diagnostic, lines }) =>
 		unclosedHoleActions(diagnostic, lines) ??
 		listed(closeStringAction(diagnostic, lines)),

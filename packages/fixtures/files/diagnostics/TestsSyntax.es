@@ -59,6 +59,11 @@ tests {
 		§ whether the two are equal, which is what `Equatable::is` answers.
 		constant 3 = lions.points
 
+		§ type-test-in-constant — the left of a Constant's `=` is a name or a
+		§ Pattern, never a Type. A Type is tested behind the value instead, as
+		§ in `require lions.points: Integer`.
+		constant List<Integer> = lions.points
+
 		§ snapshot-after-matcher — a snapshot records a value, and this line
 		§ took one apart. What there is to record is the name it introduced,
 		§ on a line of its own.
