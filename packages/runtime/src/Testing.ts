@@ -1249,8 +1249,12 @@ export function structuralDiff(
 		return []
 	}
 
-	return diffValue(left, right, "", "", "")
+	return diffValue(left, right, "", "", "", 0)
 }
+
+// The deepest level a difference is taken apart at. Past it the two sides are
+// shown whole, so a deep value's difference stays short.
+const DEEPEST_DIFF = 16
 
 function diffValue(
 	left: AnyType,
@@ -1260,11 +1264,16 @@ function diffValue(
 	// The member's comma, handed in since an unequal pair is two lines that
 	// both need it.
 	suffix: string,
+	depth: number,
 ): Array<DiffLine> {
 	if (anyIs(left, right)) {
 		return [
 			{ kind: "same", text: `${indent}${label}${render(left)}${suffix}` },
 		]
+	}
+
+	if (depth >= DEEPEST_DIFF) {
+		return wholeSides(left, right, indent, label, suffix)
 	}
 
 	if (isRecord(left) && isRecord(right)) {
@@ -1274,6 +1283,7 @@ function diffValue(
 			indent,
 			`${label}{`,
 			`}${suffix}`,
+			depth,
 		)
 	}
 
@@ -1284,6 +1294,7 @@ function diffValue(
 			indent,
 			`${label}[`,
 			`]${suffix}`,
+			depth,
 			false,
 		)
 	}
@@ -1300,6 +1311,7 @@ function diffValue(
 				indent,
 				`${label}${kind.open}`,
 				`${kind.close}${suffix}`,
+				depth,
 			)
 		}
 	}
@@ -1315,9 +1327,20 @@ function diffValue(
 			indent,
 			`${label}${tag} {`,
 			`}${suffix}`,
+			depth,
 		)
 	}
 
+	return wholeSides(left, right, indent, label, suffix)
+}
+
+function wholeSides(
+	left: AnyType,
+	right: AnyType,
+	indent: string,
+	label: string,
+	suffix: string,
+): Array<DiffLine> {
 	return [
 		{ kind: "left", text: `${indent}${label}${render(left)}${suffix}` },
 		{ kind: "right", text: `${indent}${label}${render(right)}${suffix}` },
@@ -1331,6 +1354,7 @@ function diffEntries(
 	indent: string,
 	open: string,
 	close: string,
+	depth: number,
 	// A List's indices pair its items but are not printed.
 	keyed = true,
 ): Array<DiffLine> {
@@ -1370,6 +1394,7 @@ function diffEntries(
 				inner,
 				labelled(key),
 				",",
+				depth + 1,
 			),
 		)
 	}

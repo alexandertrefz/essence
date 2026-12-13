@@ -9,7 +9,8 @@ import { createList } from "../List"
 import { createRecord } from "../Record"
 import { createString } from "../String"
 import { getStringRepresentation } from "../Terminal"
-import { type AnyType, createCase } from "../type"
+import { structuralDiff } from "../Testing"
+import { type AnyType, createCase, isValueOfType } from "../type"
 
 // A recursive Type admits values deeper than the engine stack. The derived
 // operations walk them with an explicit stack, so none of these overflow.
@@ -132,5 +133,58 @@ describe("printing a deep value", () => {
 		)
 
 		expect(widest).toBe(4 * 16)
+	})
+})
+
+describe("testing a deep value against a Type", () => {
+	// `type Deep = { inner: Deep | Integer }`, as the Compiler describes it.
+	const deep = {
+		type: "Recursion",
+		name: "Deep",
+		body: {
+			type: "Record",
+			members: {
+				inner: {
+					type: "Union",
+					types: [
+						{ type: "BackEdge", name: "Deep" },
+						{ type: "Integer" },
+					],
+				},
+			},
+		},
+	} as never
+
+	function wrapped(last: AnyType): AnyType {
+		let value = last
+
+		for (let index = 0; index < DEPTH; index++) {
+			value = createRecord({ inner: value })
+		}
+
+		return value
+	}
+
+	test("walks every level", () => {
+		expect(isValueOfType(wrapped(createInteger(0n)), deep)).toBe(true)
+	})
+
+	test("finds a part that does not fit at the bottom", () => {
+		expect(isValueOfType(wrapped(createString("x")), deep)).toBe(false)
+	})
+})
+
+describe("the difference of two deep values", () => {
+	// Past 16 levels the two sides are shown whole, rendered from the
+	// printer's own stack.
+	test("takes 16 levels apart and shows the rest whole", () => {
+		let lines = structuralDiff(
+			chain(createInteger(0n)),
+			chain(createInteger(1n)),
+		)
+
+		expect(lines.filter((line) => line.kind === "left").length).toBe(1)
+		expect(lines.filter((line) => line.kind === "right").length).toBe(1)
+		expect(lines.length).toBeLessThan(100)
 	})
 })

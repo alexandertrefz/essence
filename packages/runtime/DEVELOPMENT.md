@@ -88,6 +88,9 @@ from its own stack. It answers `null` where the two already differ, and may find
 container's own. `equalsBy` compares with a rule for each half of what the value holds, a witness the Compiler named
 or another descriptor. Neither rule is the kind's own equality, so `equalsBy` can not use such an index.
 
+The structural difference recurses, but only 16 levels deep (`DEEPEST_DIFF`). Past that it shows both sides whole,
+rendered from the printer's own stack, so a deep failing value neither overflows nor reports a line per level.
+
 ### Case text
 
 A user Choice's tag carries the Module that declares it, as in `"./lib/Shape.es#Shape#Circle"`. That keeps two
@@ -169,6 +172,12 @@ so it looks at what a value holds.
 - An absent member, `undefined`, matches nothing. A payload Pattern's test for a member its Case leaves out reads
   one where the payload does not carry it.
 - Any other descriptor is a Compiler bug, and the test throws rather than take a wrong branch.
+
+A recursive Type admits values deeper than the engine stack, so the test keeps a stack of its own, `pendingTests`.
+`fitsAt` tests a value's own kind and pushes its parts, three entries each. A part whose Type holds no parts is
+tested at once rather than pushed, so a `List<Integer>` costs no stack at all. A Union first keeps the members whose
+kind fits, with `mayFit`. Where one remains it is pushed like any part. Only members sharing a kind, such as two
+Record arms, are tried by nested tests, so only such a Union deepens the engine stack.
 
 A Match that no Handler accepts ends in `noCaseMatched`. The Validator refuses a Match that does not cover its Union,
 so reaching it also means a runtime check disagrees with an inferred Type. The error names the value's Type key

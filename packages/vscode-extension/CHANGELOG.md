@@ -138,15 +138,16 @@
   declarations: `choice Tree { Leaf, Node { left: Tree, right: Tree } }`,
   `type Json = String | Integer | List<Json> | Dictionary<String, Json>`,
   and generic choices such as `Tree<Item>`. Recursive values match, compare
-  with `is` and print like any other. Comparing, printing or hashing one as
-  a dictionary key never overflows the stack, however deep it nests, and a
-  printed line indents no further than 16 levels. A generic recursive
-  choice derives `is` too, and a member with a written `is` compares
-  through it at every depth, in a recursive choice or record alike. A recursion that is one of
-  its own union arms is `unguarded-recursive-type`, one whose type arguments
-  grow (`Tree<List<Item>>`) is `nonuniform-recursive-type`, and one with no
-  value that ends is `uninhabited-recursive-type`. `recursive-generic-choice`
-  is gone. `recursive-type-declaration` remains for a cycle through a type
+  with `is` and print like any other. Comparing, printing, hashing one as a
+  dictionary key or testing its type in a `match` never overflows the stack,
+  however deep it nests, and a printed line indents no further than 16
+  levels. A generic recursive choice derives `is` too, and a member with a
+  written `is` compares through it at every depth, in a recursive choice or
+  record alike. A recursion that is one of its own union arms is
+  `unguarded-recursive-type`, one whose type arguments grow
+  (`Tree<List<Item>>`) is `nonuniform-recursive-type`, and one with no value
+  that ends is `uninhabited-recursive-type`. `recursive-generic-choice` is
+  gone. `recursive-type-declaration` remains for a cycle through a type
   parameter's default, a refinement or a distinct type. A member with a
   written `toString` can not sit in a recursive record yet.
 

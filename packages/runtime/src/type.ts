@@ -360,10 +360,98 @@ type Recursions = ReadonlyMap<string, common.Type>
 
 const noRecursions: Recursions = new Map()
 
+// Whether a value fits a Type, tested from a stack of its own, so no depth
+// overflows it. See "Runtime type tests" in DEVELOPMENT.md.
 export function isValueOfType(
 	value: AnyType,
 	described: common.Type,
 	recursions: Recursions = noRecursions,
+): boolean {
+	let base = pendingTests.length
+
+	// Most tests push nothing, and those skip the loop.
+	if (!fitsAt(value, described, recursions, pendingTests)) {
+		pendingTests.length = base
+
+		return false
+	}
+
+	return pendingTests.length === base || drainTests(base)
+}
+
+// The parts still to test, three entries each, shared by every test. A Union
+// that nests a test leaves the stack as it found it.
+const pendingTests: Array<unknown> = []
+
+function drainTests(base: number): boolean {
+	try {
+		while (pendingTests.length > base) {
+			let entered = pendingTests.pop() as Recursions
+			let type = pendingTests.pop() as TypeDescriptor
+
+			if (
+				!fitsAt(
+					pendingTests.pop() as AnyType,
+					type,
+					entered,
+					pendingTests,
+				)
+			) {
+				return false
+			}
+		}
+
+		return true
+	} finally {
+		pendingTests.length = base
+	}
+}
+
+// A part tested at once where its Type holds no parts, and otherwise pushed.
+function partFits(
+	value: AnyType,
+	type: TypeDescriptor,
+	recursions: Recursions,
+	pending: Array<unknown>,
+): boolean {
+	if (holdsNoParts.has(type.type)) {
+		return value !== undefined && kindFits(value, type)
+	}
+
+	pending.push(value, type, recursions)
+
+	return true
+}
+
+const holdsNoParts = new Set([
+	"Randomness",
+	"Boolean",
+	"String",
+	"Integer",
+	"Rational",
+	"Algebraic",
+	"Transcendental",
+	"Future",
+	"Started",
+	"Function",
+	"GenericUse",
+	"Unknown",
+])
+
+// A Type the runtime is handed: a Type, or one of the two forms a recursive
+// Type takes in a descriptor.
+type TypeDescriptor =
+	| common.Type
+	| common.RecursionDescriptor
+	| common.BackEdgeDescriptor
+
+// Whether the value's own kind fits the Type. The parts it holds are pushed
+// onto `pending`, three entries each, for `isValueOfType` to test.
+function fitsAt(
+	value: AnyType,
+	type: TypeDescriptor,
+	recursions: Recursions,
+	pending: Array<unknown>,
 ): boolean {
 	// A payload member its Case does not declare may be absent, and a test for
 	// it reads `undefined`, which is no value of any Type.
@@ -371,62 +459,43 @@ export function isValueOfType(
 		return false
 	}
 
-	let type = described as
-		| common.Type
-		| common.RecursionDescriptor
-		| common.BackEdgeDescriptor
-
 	if (type.type === "Recursion") {
-		let entered = new Map(recursions).set(type.name, type.body)
+		pending.push(
+			value,
+			type.body,
+			new Map(recursions).set(type.name, type.body),
+		)
 
-		return isValueOfType(value, type.body, entered)
+		return true
 	} else if (type.type === "BackEdge") {
-		let body = recursions.get(type.name)
+		pending.push(value, bodyOf(type, recursions), recursions)
 
-		if (body === undefined) {
-			throw new Error(
-				`A back edge to '${type.name}' outside its recursive Type. This is a bug in the Compiler.`,
-			)
-		}
-
-		return isValueOfType(value, body, recursions)
-	} else if (type.type === "Randomness") {
-		return value[typeKeySymbol] === "Randomness"
-	} else if (type.type === "Boolean") {
-		return value[typeKeySymbol] === "Boolean"
-	} else if (type.type === "String") {
-		return value[typeKeySymbol] === "String"
-	} else if (type.type === "Integer") {
-		return value[typeKeySymbol] === "Integer"
-	} else if (type.type === "Rational") {
-		return value[typeKeySymbol] === "Rational"
-	} else if (type.type === "Algebraic") {
-		return value[typeKeySymbol] === "Algebraic"
-	} else if (type.type === "Transcendental") {
-		return value[typeKeySymbol] === "Transcendental"
+		return true
 	} else if (type.type === "Record") {
-		if (value[typeKeySymbol] !== "Record") {
-			return false
-		}
-
-		// A distinct Type's Matcher asks for its identity before its members.
-		let identity = type.distinctIdentities?.[0]
-
-		if (
-			identity !== undefined &&
-			(value as RecordType)[distinctKeySymbol]?.includes(identity) !==
-				true
-		) {
+		if (!recordHeadFits(value, type)) {
 			return false
 		}
 
 		// Open: the value carries every member the Matcher names, and may carry
 		// more. `Object.hasOwn`, since `in` finds `toString` on the prototype.
-		return Object.entries(type.members).every(
-			([name, memberType]) =>
-				Object.hasOwn(value, name) &&
-				isValueOfType(value[name], memberType, recursions),
-		)
+		for (let [name, memberType] of Object.entries(type.members)) {
+			if (!Object.hasOwn(value, name)) {
+				return false
+			}
+
+			if (
+				!partFits(
+					(value as RecordType)[name],
+					memberType,
+					recursions,
+					pending,
+				)
+			) {
+				return false
+			}
+		}
+
+		return true
 	} else if (type.type === "List" || type.type === "GenericList") {
 		if (value[typeKeySymbol] !== "List") {
 			return false
@@ -446,9 +515,14 @@ export function isValueOfType(
 			if (front !== undefined) {
 				let frontCount = list.frontLen ?? front.length
 
-				for (let index = frontCount - 1; index >= 0; index--) {
+				for (let index = 0; index < frontCount; index++) {
 					if (
-						!isValueOfType(front[index], type.itemType, recursions)
+						!partFits(
+							front[index],
+							type.itemType,
+							recursions,
+							pending,
+						)
 					) {
 						return false
 					}
@@ -458,8 +532,10 @@ export function isValueOfType(
 			let back = list.value
 			let backCount = list.length ?? back.length
 
-			for (let index = 0; index < backCount; index++) {
-				if (!isValueOfType(back[index], type.itemType, recursions)) {
+			for (let index = backCount - 1; index >= 0; index--) {
+				if (
+					!partFits(back[index], type.itemType, recursions, pending)
+				) {
 					return false
 				}
 			}
@@ -482,18 +558,19 @@ export function isValueOfType(
 		let keyType = type.keyType
 		let valueType = type.valueType
 
-		if (keyType.type === "Unknown" && valueType.type === "Unknown") {
-			return true
-		}
+		everyLiveEntry(value as AnyDictionary, (key, held) => {
+			if (keyType.type !== "Unknown") {
+				pending.push(key, keyType, recursions)
+			}
 
-		return everyLiveEntry(
-			value as AnyDictionary,
-			(key, held) =>
-				(keyType.type === "Unknown" ||
-					isValueOfType(key, keyType, recursions)) &&
-				(valueType.type === "Unknown" ||
-					isValueOfType(held, valueType, recursions)),
-		)
+			if (valueType.type !== "Unknown") {
+				pending.push(held, valueType, recursions)
+			}
+
+			return true
+		})
+
+		return true
 	} else if (type.type === "Case") {
 		// Nominal first: a plain Record with the same members is not this Case.
 		if (value[typeKeySymbol] !== `${type.choice}#${type.name}`) {
@@ -505,35 +582,144 @@ export function isValueOfType(
 		// kept out of `AnyType`.
 		let instance = value as unknown as CaseInstanceType
 
-		return Object.entries(type.members).every(
-			([name, memberType]) =>
-				Object.hasOwn(instance, name) &&
-				isValueOfType(instance[name], memberType, recursions),
+		for (let [name, memberType] of Object.entries(type.members)) {
+			if (!Object.hasOwn(instance, name)) {
+				return false
+			}
+
+			if (!partFits(instance[name], memberType, recursions, pending)) {
+				return false
+			}
+		}
+
+		return true
+	} else if (type.type === "Union") {
+		return unionFits(value, type, recursions, pending)
+	}
+
+	return kindFits(value, type)
+}
+
+// A Union narrows its members by the value's own kind first. Where one
+// remains, it is pushed like any part. Only members that share a kind are
+// tried by walks of their own, so only such a Union nests a walk.
+function unionFits(
+	value: AnyType,
+	type: common.UnionType,
+	recursions: Recursions,
+	pending: Array<unknown>,
+): boolean {
+	let candidates = type.types.filter((memberType) =>
+		mayFit(value, memberType, recursions),
+	)
+	let last = candidates.pop()
+
+	if (last === undefined) {
+		return false
+	}
+
+	for (let memberType of candidates) {
+		if (isValueOfType(value, memberType, recursions)) {
+			return true
+		}
+	}
+
+	pending.push(value, last, recursions)
+
+	return true
+}
+
+// Whether the value's own kind could fit the Type, without looking at the
+// parts it holds.
+function mayFit(
+	value: AnyType,
+	type: TypeDescriptor,
+	recursions: Recursions,
+): boolean {
+	switch (type.type) {
+		case "Recursion":
+			return mayFit(value, type.body, recursions)
+		case "BackEdge":
+			return mayFit(value, bodyOf(type, recursions), recursions)
+		case "Record":
+			return recordHeadFits(value, type)
+		case "List":
+		case "GenericList":
+			return value[typeKeySymbol] === "List"
+		case "Dictionary":
+		case "GenericDictionary":
+			return value[typeKeySymbol] === "Dictionary"
+		case "Case":
+			return value[typeKeySymbol] === `${type.choice}#${type.name}`
+		case "Union":
+			return type.types.some((memberType) =>
+				mayFit(value, memberType, recursions),
+			)
+		default:
+			return kindFits(value, type)
+	}
+}
+
+function bodyOf(
+	type: common.BackEdgeDescriptor,
+	recursions: Recursions,
+): common.Type {
+	let body = recursions.get(type.name)
+
+	if (body === undefined) {
+		throw new Error(
+			`A back edge to '${type.name}' outside its recursive Type. This is a bug in the Compiler.`,
 		)
-	} else if (type.type === "Future" || type.type === "Started") {
+	}
+
+	return body
+}
+
+// A Record's kind, and a distinct Type's identity before its members.
+function recordHeadFits(value: AnyType, type: common.RecordType): boolean {
+	if (value[typeKeySymbol] !== "Record") {
+		return false
+	}
+
+	let identity = type.distinctIdentities?.[0]
+
+	return (
+		identity === undefined ||
+		(value as RecordType)[distinctKeySymbol]?.includes(identity) === true
+	)
+}
+
+// The Types that hold no parts, answered by the value's kind alone.
+function kindFits(value: AnyType, type: TypeDescriptor): boolean {
+	switch (type.type) {
+		case "Randomness":
+		case "Boolean":
+		case "String":
+		case "Integer":
+		case "Rational":
+		case "Algebraic":
+		case "Transcendental":
+			return value[typeKeySymbol] === type.type
 		// The kind alone: what a Future answers does not exist until it runs.
 		// Widened to a String, since neither kind is in `AnyType`.
-		return String(value[typeKeySymbol]) === type.type
-	} else if (type.type === "Union") {
-		return type.types.some((memberType) =>
-			isValueOfType(value, memberType, recursions),
-		)
-	} else if (type.type === "Function") {
+		case "Future":
+		case "Started":
+			return String(value[typeKeySymbol]) === type.type
 		// A Function carries no Type key and its Signature is erased, so
 		// callability is the whole test.
-		return typeof (value as unknown) === "function"
-	} else if (type.type === "GenericUse") {
-		// A Type Parameter matches anything. Matchers are tried in order, so the
-		// concrete ones narrow first.
-		return true
-	} else if (type.type === "Unknown") {
+		case "Function":
+			return typeof (value as unknown) === "function"
+		// A Type Parameter matches anything. Matchers are tried in order, so
+		// the concrete ones narrow first.
+		case "GenericUse":
 		// The wildcard `case _` resolves to `Unknown`, and matches anything.
-		return true
-	} else {
-		// A descriptor the runtime does not know is a Compiler bug.
-		throw new Error(
-			`Type '${type.type}' can not be checked at runtime. This is a bug in the Compiler.`,
-		)
+		case "Unknown":
+			return true
+		default:
+			// A descriptor the runtime does not know is a Compiler bug.
+			throw new Error(
+				`Type '${type.type}' can not be checked at runtime. This is a bug in the Compiler.`,
+			)
 	}
 }
 
