@@ -926,6 +926,7 @@ describe("CLI", () => {
 				testDiagnostic({ severity: "error", message: "a" }),
 				testDiagnostic({ severity: "warning", message: "b" }),
 				testDiagnostic({ severity: "error", message: "c" }),
+				testDiagnostic({ severity: "information", message: "d" }),
 			])
 
 			expect(counts).toEqual({ errors: 2, warnings: 1 })

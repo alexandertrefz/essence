@@ -127,6 +127,8 @@
   settings, and the editor's Problems panel follows them too.
 - `--deny-warnings` on `build`, `run`, `check`, `watch` and `test` counts
   every warning as an Error for one run, so a warning fails CI.
+- A file whose only Diagnostics are Information no longer shows a warning
+  sign and a "1 warning" line in the run summary.
 
 ### Editor
 

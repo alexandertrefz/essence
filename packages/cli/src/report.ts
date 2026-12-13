@@ -61,9 +61,10 @@ export function countDiagnostics(diagnostics: Array<common.Diagnostic>): {
 	let warnings = 0
 
 	for (let diagnostic of diagnostics) {
+		// An Information is a remark, which neither fails nor warns.
 		if (diagnostic.severity === "error") {
 			errors += 1
-		} else {
+		} else if (diagnostic.severity === "warning") {
 			warnings += 1
 		}
 	}
