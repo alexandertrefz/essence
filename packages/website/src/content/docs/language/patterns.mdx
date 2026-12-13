@@ -609,7 +609,7 @@ implementation {
 
 `[#Circle(radius), ...]` checks the first shape's case and binds its radius. After `as`, a list pattern takes a member apart, as `lines as []` checks that the order has no lines. In a case's parentheses it takes the case's one value apart, as `#Value([first, ...])` does.
 
-A parameter or a declaration takes only `[...items]`, which every list matches, as `([...row])` does above. Any other list pattern asks for a number of items a list may not have, so it is [`refutable-pattern`](/docs/reference/diagnostics#refutable-pattern) there, as [Patterns that cannot decline](#patterns-that-cannot-decline) shows. A test's `require` takes any list pattern, since a failed `require` ends the test: `require [first, ...] = scores` binds the first score, or fails on an empty list.
+A parameter or a declaration takes only `[...items]`, which every list matches, as `([...row])` does above. Any other list pattern asks for a number of items a list may not have, so it is [`refutable-pattern`](/docs/reference/diagnostics#refutable-pattern) there, as [Patterns that cannot decline](#patterns-that-cannot-decline) shows. A constant takes one when an `else` says where to go instead, as [Patterns that may decline](#patterns-that-may-decline) shows. A test's `require` takes any list pattern, since a failed `require` ends the test: `require [first, ...] = scores` binds the first score, or fails on an empty list.
 
 A list pattern takes a list apart, and a value that is no list is [`list-pattern-on-non-list`](/docs/reference/diagnostics#list-pattern-on-non-list). Over a union such as `List<Integer> | String`, a list pattern takes the list, and the other arms take the string.
 
@@ -760,7 +760,7 @@ The keyword applies to every binding: `variable { index, total }` declares two v
 
 ## Patterns that cannot decline
 
-A pattern that can fail to match is refutable. A value check, a case, a list of alternatives or a list pattern makes it so: `width = 0` fails on any other width, `light = #Red | #Yellow` on a green light, and `[first, second]` on a list of three. When a `match` arm's pattern fails, the next arm is tried. A declaration and a parameter have no next arm, so they take only irrefutable patterns, the kind that cannot fail. A value check in either, at any depth, is [`refutable-pattern`](/docs/reference/diagnostics#refutable-pattern):
+A pattern that can fail to match is refutable. A value check, a case, a list of alternatives or a list pattern makes it so: `width = 0` fails on any other width, `light = #Red | #Yellow` on a green light, and `[first, second]` on a list of three. When a `match` arm's pattern fails, the next arm is tried. A declaration and a parameter have no next arm, so they take only irrefutable patterns, the kind that cannot fail, unless a constant adds an [`else`](#patterns-that-may-decline). A value check in either, at any depth, is [`refutable-pattern`](/docs/reference/diagnostics#refutable-pattern):
 
 <div class="error-output">
 
@@ -773,7 +773,8 @@ Error: A Declaration can not match a value against a Pattern
    │                ────┬────
    │                    ╰────── this can decline the value
    │
-   │ Help: Write only 'width' to bind it, and ask about its value with 'match'.
+   │ Help 1: Write only 'width' to bind it, and ask about its value with 'match'.
+   │ Help 2: Or add 'else { <- … }' after the value, a block that leaves where the Pattern declines.
    │
    │ Note: A Matcher may constrain a member by value, because an arm that declines falls through to the next one. A Declaration has nowhere to fall through to.
 ───╯
@@ -781,7 +782,7 @@ Error: A Declaration can not match a value against a Pattern
 
 </div>
 
-A parameter gets the same code, with `A Parameter can not match a value against a Pattern`. Ask the question in a `match`, and declare from what its arms return. If you meant `width = 0` as a JavaScript default, write `width` alone: a `Size` always holds its `width`.
+A parameter gets the same code, with `A Parameter can not match a value against a Pattern` and only the first help. Ask the question in a `match`, and declare from what its arms return. If you meant `width = 0` as a JavaScript default, write `width` alone: a `Size` always holds its `width`.
 
 A list pattern asks for a number of items, so every one but `[...items]` is refutable. The JavaScript habit `const [first, second] = scores` meets the same code, worded for a list:
 
@@ -796,7 +797,8 @@ Error: A Declaration can not match a value against a List Pattern
    │              ───────┬───────
    │                     ╰───────── this can decline the value
    │
-   │ Help: Bind the List to one name, and take it apart with 'match', which can answer for each number of items.
+   │ Help 1: Bind the List to one name, and take it apart with 'match', which can answer for each number of items.
+   │ Help 2: Or add 'else { <- … }' after the value, a block that leaves where the Pattern declines.
    │
    │ Note: A List Pattern asks for a number of items, which a List may not have. A Matcher that declines falls through to the next arm, and a Declaration has nowhere to fall through to.
 ───╯
@@ -837,6 +839,64 @@ Two more errors meet a pattern in a declaration:
 | --- | --- | --- |
 | [`duplicate-variable`](/docs/reference/diagnostics#duplicate-variable) | `constant { width as measure, height as measure } = size` | Variable 'measure' is already declared |
 | `unknown-member` | `constant { widht, height } = size` | `Size` has no member 'widht', with the Help "Did you mean 'width'?" |
+
+## Patterns that may decline
+
+A constant may take a refutable pattern when it says what happens where the pattern declines. `else` follows the value with a block, which runs where the value does not match. The names the pattern binds are read after the statement, so the block must leave with `<-`:
+
+```essence
+implementation {
+	type Count = Result<Integer, String>
+
+	function bump(_ result: Count) -> Count {
+		constant #Value(count) = result else {
+			<- #Failure("kept {result.reason}")
+		}
+
+		<- #Value(count::add(1))
+	}
+
+	function podium(of scores: List<String>) -> String {
+		constant [first, second, ...] = scores else {
+			<- "not enough players"
+		}
+
+		<- "{first}, then {second}"
+	}
+
+	Terminal.print(bump(#Value(1))) § Value(2)
+	Terminal.print(bump(#Failure("offline"))) § Failure("kept offline")
+	Terminal.print(podium(of ["Ada", "Grace", "Alan"])) § Ada, then Grace
+	Terminal.print(podium(of ["Ada"])) § not enough players
+}
+```
+
+Inside the block, the names are not bound yet. Where the pattern takes a whole case, the subject is narrowed there to the cases it declined, so `result.reason` reads the failure's reason. After the statement the subject is narrowed to what the pattern took.
+
+The pattern may be any pattern a `match` arm takes: a case, a list pattern, a record with value checks, or a type such as `constant Integer = input else { … }`, which binds nothing. Only `constant` takes `else`. A block that can reach its end is [`else-must-leave`](/docs/reference/diagnostics#else-must-leave):
+
+<div class="error-output">
+
+```
+[else-must-leave]
+Error: The 'else' of a refutable Constant must leave
+   ╭─┤ winner.es:3:34 │
+   │
+ 3 │ ╭─▶        constant [first, ...] = scores else {
+ 4 │ │            Terminal.print("nobody played")
+ 5 │ ├─▶        }
+   │ │
+   │ ╰────────────── this block can reach its end
+   │
+   │ Help: End the block with '<-', so it returns where the Matcher declines.
+   │
+   │ Note: The Statements after the Constant read the names its Matcher binds, and they have no value where the Matcher declined.
+───╯
+```
+
+</div>
+
+A case or a literal with no `else`, such as `constant #Value(port) = setting`, is [`refutable-pattern`](/docs/reference/diagnostics#refutable-pattern), and its help adds the `else`.
 
 ## What is not a pattern
 

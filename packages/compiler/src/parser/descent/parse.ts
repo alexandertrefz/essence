@@ -2463,7 +2463,9 @@ class DescentParser {
 		}
 	}
 
-	protected parseConstantDeclarationStatement(): parser.ConstantDeclarationStatementNode {
+	protected parseConstantDeclarationStatement():
+		| parser.ConstantDeclarationStatementNode
+		| parser.RefutableConstantStatementNode {
 		let keyword = this.tokens.expect(TokenType.KeywordConstant)
 
 		return this.parseDeclaredConstant(keyword.position)
@@ -2473,7 +2475,15 @@ class DescentParser {
 	// calls it after a `const`, so that recovers into the same Statement.
 	protected parseDeclaredConstant(
 		keywordPosition: common.Position,
-	): parser.ConstantDeclarationStatementNode {
+	):
+		| parser.ConstantDeclarationStatementNode
+		| parser.RefutableConstantStatementNode {
+		let refutable = this.speculateRefutableConstant(keywordPosition)
+
+		if (refutable !== null) {
+			return refutable
+		}
+
 		let keyword = { position: keywordPosition }
 		// `constant _ = value` names nothing. See "Discarded values" in
 		// packages/compiler/src/validator/DEVELOPMENT.md.
@@ -2498,6 +2508,69 @@ class DescentParser {
 			value,
 			{ start: keyword.position.start, end: value.position.end },
 			documentation,
+		)
+	}
+
+	// `constant MATCHER = EXPR else { … }`, kept where an `else` follows the
+	// value. A Case or a literal is kept without one, since no name starts so,
+	// and the Enricher refuses it. A plain name is no Matcher here.
+	// See "Refutable constants" in DEVELOPMENT.md.
+	protected speculateRefutableConstant(
+		keywordPosition: common.Position,
+	): parser.RefutableConstantStatementNode | null {
+		let first = this.tokens.peek()
+		let next = this.tokens.peek(1)
+
+		if (
+			!startsMatcher(first) ||
+			((first?.type === TokenType.SymbolUnderscore ||
+				(first?.type === TokenType.Identifier &&
+					/^[a-z_]/.test(first.value))) &&
+				(next?.type === TokenType.SymbolEqual ||
+					next?.type === TokenType.SymbolColon))
+		) {
+			return null
+		}
+
+		let namesNothing =
+			first?.type === TokenType.SymbolHash ||
+			(first !== undefined && literalMatcherTokenTypes.has(first.type))
+		let read = this.speculate(
+			() => {
+				let matcher = this.parseMatcher(true)
+
+				this.tokens.expect(TokenType.SymbolEqual)
+
+				return { matcher, value: this.parseExpression() }
+			},
+			() =>
+				namesNothing ||
+				this.tokens.peek()?.type === TokenType.KeywordElse,
+		)
+
+		if (read === null) {
+			return null
+		}
+
+		if (this.tokens.peek()?.type !== TokenType.KeywordElse) {
+			return generators.refutableConstantStatement(
+				read.matcher,
+				read.value,
+				[],
+				null,
+				{ start: keywordPosition.start, end: read.value.position.end },
+			)
+		}
+
+		let keyword = this.tokens.next()
+		let block = this.parseBlock()
+
+		return generators.refutableConstantStatement(
+			read.matcher,
+			read.value,
+			block.body,
+			{ start: keyword.position.start, end: block.position.end },
+			{ start: keywordPosition.start, end: block.position.end },
 		)
 	}
 

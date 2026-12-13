@@ -200,6 +200,16 @@
 - `missing-case` names the lengths no arm takes, as `'[_]'` or
   `'[_, _, ...]'`. A `match` over a list is allowed when some arm asks for a
   length.
+- A constant may take a pattern that can decline its value, followed by an
+  `else` block: `constant #Value(port) = setting else { <- 80 }`. The names
+  the pattern binds are declared after the statement. The block runs where
+  the pattern declines, can't read those names, and must leave with `<-`
+  (`else-must-leave`). Any pattern a `match` arm takes works, including list
+  patterns, value checks and type tests. Where the pattern takes a whole
+  case, the subject is narrowed in the block to the cases left, and to the
+  matched case after it. A case or a literal with no `else` is
+  `refutable-pattern`, and a constant's `refutable-pattern` now suggests
+  adding the `else`.
 
 ### CLI and test runner
 

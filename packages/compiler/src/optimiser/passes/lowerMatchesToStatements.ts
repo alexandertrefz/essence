@@ -68,6 +68,7 @@ class Lowering {
 			case "FunctionStatement":
 			// An assertion's Expression is tested where it stands.
 			case "TestAssertionStatement":
+			case "RefutableConstantStatement":
 			// A loop turn's Expressions answer nothing this pass could write.
 			case "TailCallStatement":
 			case "IntrinsicStatement":

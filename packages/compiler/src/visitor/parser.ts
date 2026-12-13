@@ -383,6 +383,11 @@ const parserTable: Table<ParserNode> = {
 	ListRest: { name: "node" },
 	ExpectStatement: { matcher: "node", value: "node", snapshot: "node" },
 	RequireStatement: { matcher: "node", value: "node", snapshot: "node" },
+	RefutableConstantStatement: {
+		matcher: "node",
+		value: "node",
+		otherwise: "nodes",
+	},
 	Snapshot: { name: "node", value: "node" },
 	ConstantDeclarationStatement: { name: "node", type: "node", value: "node" },
 	VariableDeclarationStatement: { name: "node", type: "node", value: "node" },

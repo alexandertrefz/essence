@@ -278,6 +278,8 @@ function simplifyImplementationNode(
 		case "ExpectStatement":
 		case "RequireStatement":
 			return simplifyAssertion(node)
+		case "RefutableConstantStatement":
+			return simplifyRefutableConstant(node)
 	}
 }
 
@@ -1119,6 +1121,7 @@ function simplifyStatement(
 		common.typed.StatementNode,
 		| common.typed.ExpectStatementNode
 		| common.typed.RequireStatementNode
+		| common.typed.RefutableConstantStatementNode
 		| common.typed.PatternDeclarationStatementNode
 	>,
 ): common.typedSimple.StatementNode {
@@ -2341,6 +2344,25 @@ function simplifyAssertion(
 
 // An assertion's Matcher as a `match` Handler, so one emission serves both.
 // `compile-type-tests` fills `typeTest` and `memberTests` later.
+// `constant MATCHER = EXPR else { … }`, whose test is a Match Handler's.
+function simplifyRefutableConstant(
+	node: common.typed.RefutableConstantStatementNode,
+): common.typedSimple.RefutableConstantStatementNode {
+	return {
+		nodeType: "RefutableConstantStatement",
+		value: simplifyExpression(node.value),
+		matcher: assertionHandler(node.matcher),
+		...(node.matcher.alternatives === undefined
+			? {}
+			: {
+					alternatives:
+						node.matcher.alternatives.map(assertionHandler),
+				}),
+		otherwise: simplifyBody(node.otherwise),
+		position: node.position,
+	}
+}
+
 function assertionHandler(
 	matcher: Omit<common.typed.AssertionMatcherNode, "alternatives">,
 ): common.typedSimple.MatchHandler {

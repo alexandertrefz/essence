@@ -214,6 +214,7 @@ const levelKindTable: Record<parser.ImplementationNode["nodeType"], true> = {
 	OverloadedFunctionStatement: true,
 	ExpectStatement: true,
 	RequireStatement: true,
+	RefutableConstantStatement: true,
 }
 
 const levelKinds: ReadonlySet<string> = new Set(Object.keys(levelKindTable))

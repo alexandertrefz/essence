@@ -2501,7 +2501,8 @@ Error: A Declaration can not match a value against a Pattern
     │                ────┬────  
     │                    ╰────── this can decline the value
     │ 
-    │ Help: Write only 'width' to bind it, and ask about its value with 'match'.
+    │ Help 1: Write only 'width' to bind it, and ask about its value with 'match'.
+    │ Help 2: Or add 'else { <- … }' after the value, a block that leaves where the Pattern declines.
     │ 
     │ Note: A Matcher may constrain a member by value, because an arm that declines falls through to the next one. A Declaration has nowhere to fall through to.
 ────╯
@@ -2514,7 +2515,8 @@ Error: A Declaration can not match a value against a Pattern
     │                            ──┬──  
     │                              ╰──── this can decline the value
     │ 
-    │ Help: Write only 'x' to bind it, and ask about its value with 'match'.
+    │ Help 1: Write only 'x' to bind it, and ask about its value with 'match'.
+    │ Help 2: Or add 'else { <- … }' after the value, a block that leaves where the Pattern declines.
     │ 
     │ Note: A Matcher may constrain a member by value, because an arm that declines falls through to the next one. A Declaration has nowhere to fall through to.
 ────╯
@@ -2532,11 +2534,39 @@ Error: A Parameter can not match a value against a Pattern
     │ Note: A Matcher may constrain a member by value, because an arm that declines falls through to the next one. A Parameter has nowhere to fall through to.
 ────╯
 
+[refutable-pattern]
+Error: A Constant without 'else' can not match a value against a Matcher
+    ╭─┤ Patterns.es:41:11 │
+    │
+ 41 │     constant #Value(item) = maybe
+    │              ──────┬─────  
+    │                    ╰─────── this can decline the value
+    │ 
+    │ Help: Add 'else { <- … }' after the value, a block that leaves where the Matcher declines.
+    │ 
+    │ Note: Where the Matcher declines, the Constant has no value to bind.
+────╯
+
+[else-must-leave]
+Error: The 'else' of a refutable Constant must leave
+    ╭─┤ Patterns.es:46:33 │
+    │
+ 46 │ ╭─▶        constant [first, ...] = items else {
+ 47 │ │            Terminal.print("no items")
+ 48 │ ├─▶        }
+    │ │              
+    │ ╰────────────── this block can reach its end
+    │ 
+    │ Help: End the block with '<-', so it returns where the Matcher declines.
+    │ 
+    │ Note: The Statements after the Constant read the names its Matcher binds, and they have no value where the Matcher declined.
+────╯
+
 [unknown-member]
 Error: { width: Integer, height: Integer } has no member 'widht'
-    ╭─┤ Patterns.es:40:13 │
+    ╭─┤ Patterns.es:56:13 │
     │
- 40 │     constant { widht } = rectangle
+ 56 │     constant { widht } = rectangle
     │                ──┬──  
     │                  ╰──── no such member
     │ 
@@ -2547,9 +2577,9 @@ Error: { width: Integer, height: Integer } has no member 'widht'
 
 [duplicate-variable]
 Error: Variable 'measure' is already declared
-    ╭─┤ Patterns.es:45:41 │
+    ╭─┤ Patterns.es:61:41 │
     │
- 45 │     constant { width as measure, height as measure } = rectangle
+ 61 │     constant { width as measure, height as measure } = rectangle
     │                         ───┬───            ───┬───  
     │                            ╰──────────────────│───── first declared here
     │                                               │     
@@ -2558,9 +2588,9 @@ Error: Variable 'measure' is already declared
 
 [unbindable-case-payload]
 Error: 'Shape#Rectangle' has no single value to bind
-    ╭─┤ Patterns.es:58:19 │
+    ╭─┤ Patterns.es:74:19 │
     │
- 58 │        case #Rectangle(box) { <- 0 }
+ 74 │        case #Rectangle(box) { <- 0 }
     │                        ─┬─  
     │                         ╰─── this Case carries 2 values
     │ 
@@ -2569,7 +2599,7 @@ Error: 'Shape#Rectangle' has no single value to bind
     │ Note: Its values are 'width', 'height'.
 ────╯
 
-─── 6 errors
+─── 8 errors
 "
 `;
 

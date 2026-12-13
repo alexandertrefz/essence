@@ -418,6 +418,7 @@ export function providedBodyReads(
 				case "OverloadedFunctionStatement":
 				case "ExpectStatement":
 				case "RequireStatement":
+				case "RefutableConstantStatement":
 					if (reachesAnything(statement) === true) {
 						whole = true
 					}

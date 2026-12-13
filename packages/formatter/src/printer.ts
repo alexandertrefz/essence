@@ -915,6 +915,31 @@ export class Printer {
 			case "RequireStatement":
 				return this.printAssertion(node)
 
+			// `constant #Success(value) = result else { … }`: the Matcher breaks
+			// as a `require` Matcher does, and the block as an `else` does.
+			case "RefutableConstantStatement": {
+				let head = concat([
+					text("constant "),
+					this.printMatcher(node.matcher, true),
+					text(" = "),
+					this.printExpression(node.value),
+				])
+
+				if (node.otherwisePosition === null) {
+					return head
+				}
+
+				return concat([
+					head,
+					text(" else "),
+					this.bodyBlock(
+						node.otherwise,
+						node.otherwisePosition.start.line,
+						node.position.end.line,
+					),
+				])
+			}
+
 			default:
 				return this.printExpression(node)
 		}

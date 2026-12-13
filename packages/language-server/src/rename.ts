@@ -1290,6 +1290,24 @@ function walkNode(node: ParserNode, walk: Walk) {
 
 			return
 		}
+		// `constant MATCHER = EXPR else { … }` binds after the Statement, as
+		// `require` does. Its `else` block cannot see the names it binds.
+		case "RefutableConstantStatement": {
+			walkNode(node.value, walk)
+
+			if (node.otherwisePosition !== null) {
+				let otherwiseWalk = childWalk(
+					walk,
+					rangeOfBody(node.otherwise, node.otherwisePosition),
+				)
+
+				walkBody(node.otherwise, otherwiseWalk, { hoist: false })
+			}
+
+			declareMatcher(node.matcher, walk, node.position.end)
+
+			return
+		}
 		case "Identifier":
 			reference(scope, "values", node, context)
 			return
@@ -1374,6 +1392,7 @@ export const walkedKinds = [
 	"IfElseStatement",
 	"ExpectStatement",
 	"RequireStatement",
+	"RefutableConstantStatement",
 	"Identifier",
 	"FunctionInvocation",
 	"Match",

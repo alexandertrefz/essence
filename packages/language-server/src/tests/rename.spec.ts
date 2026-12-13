@@ -167,6 +167,36 @@ describe("Rename", () => {
 		)
 	})
 
+	// The Matcher binds after the Statement, and the `else` block reads the
+	// subject, so both ends of each name must meet.
+	it("should rename through a refutable Constant", () => {
+		let source = [
+			"implementation {",
+			"\tfunction first(_ r: Result<Integer, String>) -> Integer {",
+			"\t\tconstant #Value(value) = r else {",
+			"\t\t\tTerminal.print(r.reason)",
+			"\t\t\t<- 0",
+			"\t\t}",
+			"\t\t<- value",
+			"\t}",
+			"}",
+		].join("\n")
+		let binderRenamed = source.replace(/value\b/g, "item")
+
+		expect(rename(source, { line: 3, column: 19 }, "item")).toBe(
+			binderRenamed,
+		)
+		expect(rename(source, { line: 7, column: 6 }, "item")).toBe(
+			binderRenamed,
+		)
+		expect(rename(source, { line: 4, column: 19 }, "result")).toBe(
+			source
+				.replace("_ r:", "_ result:")
+				.replace("= r else", "= result else")
+				.replace("(r.reason)", "(result.reason)"),
+		)
+	})
+
 	it("should respect shadowing", () => {
 		let source = [
 			"implementation {",

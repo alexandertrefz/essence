@@ -83,7 +83,7 @@ function addRange(folds: Folds, position: common.Position) {
 
 // A construct written over several lines folds, and so does each one inside
 // it. An `if … else` folds as one range, since the Parser keeps no Position
-// for `else`. A `define` arm has no closing brace to leave visible, and a
+// for `else`. A refutable Constant folds from `constant` to its block's end. A `define` arm has no closing brace to leave visible, and a
 // `start` or `complete` stands on its operand's first line, so neither folds.
 function collectFromNode(node: ParserNode, folds: Folds) {
 	switch (node.nodeType) {
@@ -95,6 +95,7 @@ function collectFromNode(node: ParserNode, folds: Folds) {
 		case "TypeAliasStatement":
 		case "IfStatement":
 		case "IfElseStatement":
+		case "RefutableConstantStatement":
 		case "Match":
 		case "Define":
 		case "FunctionValue":

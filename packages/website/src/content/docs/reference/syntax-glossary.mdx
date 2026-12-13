@@ -1657,7 +1657,7 @@ Taught on [Patterns](/docs/language/patterns).
 
 | What it is | Where it is legal | What it is not |
 | --- | --- | --- |
-| A member and a written value, which constrains the member to that value and binds nothing. The value may be a case, `{ light = #Red }`, which checks the member's case and binds what its own parentheses bind. A case's parentheses take a value or a case the same way: `#Value(0)`, `#Failure(#Cycle)`. Either takes [alternatives](/docs/reference/syntax-glossary#pipe-alternatives): `{ light = #Red \| #Yellow }`. | Where a pattern may decline a value: a match arm, a case's payload, and `require`. | A default value, which is what `{ x = 0 }` means in a JavaScript pattern. In a declaration or a parameter it is [`refutable-pattern`](/docs/reference/diagnostics#refutable-pattern), because those have no next arm to fall through to. The value is a literal or a case, never a name or a record pattern. |
+| A member and a written value, which constrains the member to that value and binds nothing. The value may be a case, `{ light = #Red }`, which checks the member's case and binds what its own parentheses bind. A case's parentheses take a value or a case the same way: `#Value(0)`, `#Failure(#Cycle)`. Either takes [alternatives](/docs/reference/syntax-glossary#pipe-alternatives): `{ light = #Red \| #Yellow }`. | Where a pattern may decline a value: a match arm, a case's payload, `require`, and a [constant with `else`](/docs/reference/syntax-glossary#constant-else). | A default value, which is what `{ x = 0 }` means in a JavaScript pattern. In a parameter, or a declaration with no `else`, it is [`refutable-pattern`](/docs/reference/diagnostics#refutable-pattern), because those have no next arm to fall through to. The value is a literal or a case, never a name or a record pattern. |
 
 </div>
 
@@ -1730,7 +1730,7 @@ Taught on [Patterns](/docs/language/patterns).
 
 | What it is | Where it is legal | What it is not |
 | --- | --- | --- |
-| A pattern for a list's items. Items before `...rest` match from the front and items after it from the back, and `rest` binds the items between as a list. Without a rest, it takes only lists of exactly as many items. An item is a pattern of its own, `_` takes one item, and a bare `...` names nothing. | A match arm, a case's payload, after `as`, and `require` take any list pattern. A declaration and a parameter take only `[...items]`, since any other asks for a number of items. | A JavaScript array destructuring: `constant [first, second] = items` is [`refutable-pattern`](/docs/reference/diagnostics#refutable-pattern). Two rests are [`second-list-rest`](/docs/reference/diagnostics#second-list-rest), and a list pattern on a value that is not a list is [`list-pattern-on-non-list`](/docs/reference/diagnostics#list-pattern-on-non-list). |
+| A pattern for a list's items. Items before `...rest` match from the front and items after it from the back, and `rest` binds the items between as a list. Without a rest, it takes only lists of exactly as many items. An item is a pattern of its own, `_` takes one item, and a bare `...` names nothing. | A match arm, a case's payload, after `as`, and `require` take any list pattern. A declaration and a parameter take only `[...items]`, since any other asks for a number of items, unless a constant adds [`else`](/docs/reference/syntax-glossary#constant-else). | A JavaScript array destructuring: `constant [first, second] = items` with no `else` is [`refutable-pattern`](/docs/reference/diagnostics#refutable-pattern). Two rests are [`second-list-rest`](/docs/reference/diagnostics#second-list-rest), and a list pattern on a value that is not a list is [`list-pattern-on-non-list`](/docs/reference/diagnostics#list-pattern-on-non-list). |
 
 </div>
 
@@ -1749,6 +1749,33 @@ implementation {
 ```
 
 Taught on [Patterns](/docs/language/patterns#list-patterns).
+
+<h3 id="constant-else">`constant … else`</h3>
+
+<div class="table-scroll">
+
+| What it is | Where it is legal | What it is not |
+| --- | --- | --- |
+| A constant whose pattern may decline its value, such as `constant #Value(port) = setting else { <- 80 }`. The block runs where the pattern declines, and the names it binds are read after the statement. | In the same blocks as a constant, with any pattern a match arm takes. The block must leave with `<-` ([`else-must-leave`](/docs/reference/diagnostics#else-must-leave)). | A `variable`, which takes no `else`. Nor is the `else` optional: a case or a literal with no `else` is [`refutable-pattern`](/docs/reference/diagnostics#refutable-pattern). Inside the block, the names the pattern binds are not declared. |
+
+</div>
+
+```essence
+implementation {
+	function portIn(_ setting: Optional<Integer>) -> Integer {
+		constant #Value(port) = setting else {
+			<- 80
+		}
+
+		<- port
+	}
+
+	Terminal.print(portIn(#Value(8080))) § 8080
+	Terminal.print(portIn(#Empty)) § 80
+}
+```
+
+Taught on [Patterns](/docs/language/patterns#patterns-that-may-decline).
 
 ## Tests
 

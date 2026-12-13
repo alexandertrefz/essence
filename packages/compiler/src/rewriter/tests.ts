@@ -815,10 +815,57 @@ export function rewriteTestAssertion(
 	}
 }
 
+// `constant MATCHER = EXPR else { … }`: the block runs where the Matcher's
+// test fails. A compiled test reads `_self`, bound in a block as a lowered
+// `match` binds it. See "Refutable constants" in
+// packages/compiler/src/enricher/DEVELOPMENT.md.
+export function rewriteRefutableConstant(
+	node: common.typedSimple.RefutableConstantStatementNode,
+): estree.Statement {
+	let value = rewriteExpression(node.value)
+	let handlers = node.alternatives ?? [node.matcher]
+	let ifDeclined = (read: estree.Identifier): estree.IfStatement => ({
+		type: "IfStatement",
+		test: {
+			type: "UnaryExpression",
+			operator: "!",
+			prefix: true,
+			argument: anyHandlerTest(handlers, read),
+		},
+		consequent: rewriteBlockStatement(node.otherwise),
+		alternate: null,
+	})
+
+	if (value.type === "Identifier" && !handlers.some(isCompiledHandler)) {
+		return ifDeclined(value)
+	}
+
+	return {
+		type: "BlockStatement",
+		body: [
+			{
+				type: "VariableDeclaration",
+				kind: "const",
+				declarations: [
+					{
+						type: "VariableDeclarator",
+						id: selfIdentifier(),
+						init: value,
+					},
+				],
+			},
+			ifDeclined(selfIdentifier()),
+		],
+	}
+}
+
 // What has to hold, as a raw JavaScript boolean: a Matcher's Handler test, or
 // a Boolean's `value`.
 function assertionTest(
-	node: common.typedSimple.TestAssertionStatementNode,
+	node: Pick<
+		common.typedSimple.TestAssertionStatementNode,
+		"value" | "matcher" | "alternatives"
+	>,
 ): estree.Expression {
 	let value = rewriteExpression(node.value)
 
@@ -826,17 +873,9 @@ function assertionTest(
 		return valueRead(value)
 	}
 
-	// Alternatives pass where any of their tests does.
 	let handlers = node.alternatives ?? [node.matcher]
 	let anyTest = (read: estree.Identifier): estree.Expression =>
-		handlers
-			.map((handler) => handlerTest(handler, read, null))
-			.reduce((left, right) => ({
-				type: "LogicalExpression",
-				operator: "||",
-				left,
-				right,
-			}))
+		anyHandlerTest(handlers, read)
 
 	// The test reads the value more than once, so it must be a name. A
 	// compiled Matcher reads `_self`, so it, or a value that is no name, is
@@ -854,6 +893,21 @@ function assertionTest(
 		},
 		[value],
 	)
+}
+
+// Alternatives pass where any of their tests does.
+function anyHandlerTest(
+	handlers: Array<common.typedSimple.MatchHandler>,
+	read: estree.Identifier,
+): estree.Expression {
+	return handlers
+		.map((handler) => handlerTest(handler, read, null))
+		.reduce((left, right) => ({
+			type: "LogicalExpression",
+			operator: "||",
+			left,
+			right,
+		}))
 }
 
 // Whether `compile-type-tests` wrote this Handler's checks, which read

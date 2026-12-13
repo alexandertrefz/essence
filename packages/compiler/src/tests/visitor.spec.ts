@@ -236,6 +236,14 @@ implementation {
 	} else {
 		Terminal.print(classify(total))
 	}
+
+	function firstOf(_ items: List<Integer>) -> Integer {
+		constant [first, ...] = items else {
+			<- 0
+		}
+
+		<- first
+	}
 }
 
 export {
@@ -361,6 +369,14 @@ implementation {
 	choice Holder<Item> {
 		Full { item: Item },
 		Vacant,
+	}
+
+	function heldItem(_ holder: Holder<Integer>) -> Integer {
+		constant #Full(item) = holder else {
+			<- 0
+		}
+
+		<- item
 	}
 
 	protocol Sized {

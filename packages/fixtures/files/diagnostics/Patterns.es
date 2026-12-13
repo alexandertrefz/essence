@@ -34,6 +34,22 @@ implementation {
 		<- width::multiply(with height)
 	}
 
+	§ refutable-pattern, for a Case — a Constant may take one only with an
+	§ `else` that says where to go when the value is another Case.
+	constant maybe: Optional<Integer> = #Value(1)
+
+	constant #Value(item) = maybe
+
+	§ else-must-leave — the names a refutable Constant binds are read after it,
+	§ so an `else` that carries on would reach them with no value.
+	function firstOf(_ items: List<Integer>) -> Integer {
+		constant [first, ...] = items else {
+			Terminal.print("no items")
+		}
+
+		<- first
+	}
+
 	§ unknown-member — a Declaration naming a member the value has not got has
 	§ bound a name to nothing. A Matcher may name one, because that merely
 	§ writes an arm nothing takes, and `unreachable-case` reports that instead.

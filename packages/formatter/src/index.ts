@@ -73,6 +73,12 @@ function stripPositions(value: unknown): unknown {
 			continue
 		}
 
+		// Whether an `else` was written is meaning; where it stood is not.
+		if (key === "otherwisePosition") {
+			result[key] = member !== null
+			continue
+		}
+
 		result[key] = stripPositions(member)
 	}
 

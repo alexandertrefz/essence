@@ -864,6 +864,23 @@ export function requireStatement(
 	return { nodeType: "RequireStatement", value, matcher, snapshot, position }
 }
 
+export function refutableConstantStatement(
+	matcher: parser.MatcherNode,
+	value: parser.ExpressionNode,
+	otherwise: Array<parser.ImplementationNode>,
+	otherwisePosition: common.Position | null,
+	position: common.Position,
+): parser.RefutableConstantStatementNode {
+	return {
+		nodeType: "RefutableConstantStatement",
+		matcher,
+		value,
+		otherwise,
+		otherwisePosition,
+		position,
+	}
+}
+
 export function snapshot(
 	name: parser.StringValueNode | null,
 	value: parser.StringValueNode | null,

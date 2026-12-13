@@ -160,6 +160,19 @@ implementation {
 		case [first, ...rest, last] { <- "{first} to {last}" }
 	}) § 1 to 4
 
+	§ A Constant may take a Pattern that can decline, when its `else` says where
+	§ to go instead. The block must leave, and the names bind after it.
+	function firstTwo(of items: List<Integer>) -> String {
+		constant [first, second, ...] = items else {
+			<- "too short"
+		}
+
+		<- "{first}, {second}"
+	}
+
+	Terminal.print(firstTwo(of numbers)) § 1, 2
+	Terminal.print(firstTwo(of [9])) § too short
+
 	§ Naming the whole value as well is what keeps `{ state with … }` writable
 	§ in a loop that threads a Record — the two halves of the body each read the
 	§ way they want to.

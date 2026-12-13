@@ -622,6 +622,24 @@ A Declaration or a Parameter takes only a lone rest, `[...items]`, which every L
 asks for a count, so it is `refutable-pattern` there (`isRefutablePattern`). A value there that may be no List is
 `list-pattern-on-non-list`, reported once per Pattern (`memberTypeInIrrefutablePosition`).
 
+### Refutable constants
+
+`constant MATCHER = EXPR else { … }` takes the value apart as `require MATCHER = EXPR` does (`takeApart` in
+`assertions.ts`). The value is bound to a base Constant, the Matcher is resolved as a Handler against it, and the names
+it binds are declared after the Statement. The `else` block is enriched before they are declared, so it can not read
+them. A whole-type test narrows a Constant subject in the block to the members it declined (`declinedNarrowing`), and
+`narrowRestOfBlock` narrows it to the Matcher's Type after the Statement.
+
+The block must leave, since the Statements after it read the bound names. `alwaysLeaves` decides it, as it does for a
+guard, and a block that can reach its end is `else-must-leave`. A Case or a literal written without `else` reaches the
+Enricher with `otherwisePosition` null. It is `refutable-pattern`, as a Declaration's refutable Pattern is, with a Help
+that adds the `else`. A Pattern written without `else` stays a Pattern Declaration, whose `refutable-pattern` offers the
+`else` too where the keyword is `constant`.
+
+The rewriter tests the Matcher as a `require` does and runs the block where the test fails. `compile-type-tests`
+compiles the Handler, so a List Pattern costs a tag and a count, not a walk of the items. A compiled test reads
+`_self`, which the rewriter binds in a block around the `if`, as a lowered `match` binds it.
+
 ## Undecided slots
 
 An empty literal leaves a slot undecided: `variable items = []` declares a `List<Unknown>`, and `[=]` leaves both

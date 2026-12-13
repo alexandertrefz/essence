@@ -14,7 +14,8 @@ import { rewriteNodes } from "../walk"
 // hoist. It also compiles scalar literal Matchers and payload requirements. See
 // "compile-type-tests" in DEVELOPMENT.md.
 
-// An assertion such as `require #Value(first) = x` is compiled as a Handler.
+// An assertion such as `require #Value(first) = x` is compiled as a Handler,
+// and so is a refutable Constant's Matcher.
 export const compileTypeTests: OptimiserPass = {
 	name: "compile-type-tests",
 	run: (program) =>
@@ -45,7 +46,11 @@ function compile(
 function compileAssertion(
 	node: common.typedSimple.ImplementationNode,
 ): common.typedSimple.ImplementationNode {
-	if (node.nodeType !== "TestAssertionStatement" || node.matcher === null) {
+	if (
+		(node.nodeType !== "TestAssertionStatement" &&
+			node.nodeType !== "RefutableConstantStatement") ||
+		node.matcher === null
+	) {
 		return node
 	}
 

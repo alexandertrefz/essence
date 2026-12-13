@@ -226,6 +226,17 @@ const positionRoles: PositionRoles = {
 		guard: "expression",
 		body: "body",
 	},
+	// Walked as the Handler it holds, then the block that runs where it fails.
+	RefutableConstantStatement: {
+		value: "expression",
+		typeTest: "expression",
+		literal: "expression",
+		memberLiterals: "expression",
+		memberTests: "expression",
+		guard: "expression",
+		body: "body",
+		otherwise: "body",
+	},
 	// The Arguments a turn evaluates, then the values it assigns. None is a
 	// Statement, which a pass could move.
 	TailCallStatement: { value: "expression" },
@@ -269,6 +280,7 @@ const statementKinds: Record<
 	ReturnStatement: true,
 	FunctionStatement: true,
 	TestAssertionStatement: true,
+	RefutableConstantStatement: true,
 	TailCallStatement: true,
 	IntrinsicStatement: true,
 }

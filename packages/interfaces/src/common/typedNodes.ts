@@ -721,6 +721,18 @@ export type StatementNode =
 	| FunctionStatementNode
 	| ExpectStatementNode
 	| RequireStatementNode
+	| RefutableConstantStatementNode
+
+// `constant MATCHER = EXPR else { … }`. `value` names the synthesized subject
+// in front of it, and the Constants the Matcher binds follow it. `otherwise`
+// runs where the Matcher declines.
+export interface RefutableConstantStatementNode {
+	nodeType: "RefutableConstantStatement"
+	value: ExpressionNode
+	matcher: AssertionMatcherNode
+	otherwise: Array<ImplementationNode>
+	position: Position
+}
 
 // The test half of a `match` Handler, without a Guard or a body, for
 // `require MATCHER = EXPR`.

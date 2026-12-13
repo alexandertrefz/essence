@@ -660,6 +660,21 @@ export type StatementNode =
 	| OverloadedFunctionStatementNode
 	| ExpectStatementNode
 	| RequireStatementNode
+	| RefutableConstantStatementNode
+
+// `constant MATCHER = EXPR else { … }`. The Matcher takes the value apart as a
+// `match` arm would, and binds its names for the rest of the block. `otherwise`
+// runs where it declines, and must leave.
+export interface RefutableConstantStatementNode {
+	nodeType: "RefutableConstantStatement"
+	matcher: MatcherNode
+	value: ExpressionNode
+	otherwise: Array<ImplementationNode>
+	// The `else` and its block, which `else-must-leave` underlines. Null where
+	// no `else` was written, and `otherwise` is then empty.
+	otherwisePosition: Position | null
+	position: Position
+}
 
 // `expect EXPR`, a Statement rather than a call, so a failure can report the
 // value of every sub-expression. `matcher` is always null on an `expect`, and

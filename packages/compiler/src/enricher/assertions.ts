@@ -20,9 +20,18 @@ import { solveConformance } from "./conformanceSolving"
 import {
 	declareVariableInScope,
 	enrichExpression,
+	enrichNode,
+	findDeclaringScope,
 	recordConstantValue,
+	resolveWildcardMatcherType,
 } from "./enrichers"
-import { resolveMatcher } from "./matchers"
+import {
+	alwaysLeaves,
+	branchScope,
+	narrowRestOfBlock,
+	type Narrowing,
+} from "./flowNarrowing"
+import { type ResolvedMatcher, resolveMatcher } from "./matchers"
 import { conformanceElsewhere } from "./orphanConformances"
 import { spellingIn } from "./spelling"
 
@@ -187,83 +196,213 @@ export function enrichAssertionStatement(
 	// From here on this is `require MATCHER = EXPR`. The Parser refuses a
 	// Matcher on an `expect`, which carries on past a miss and so can bind no
 	// names.
-	let value = enrichExpression(node.value, scope)
-	let resolved = resolveMatcher(node.matcher, value.type, [], scope)
-	let baseName = synthesizedName("assertion", node.value.position)
+	let taken = takeApart(node.matcher, node.value, scope, "subject")
+
+	return [
+		taken.base,
+		assertionNode(
+			node.nodeType,
+			taken.subject,
+			taken.matcher,
+			null,
+			node.position,
+		),
+		...taken.bind(),
+	]
+}
+
+// `constant MATCHER = EXPR else { … }`, read as `require MATCHER = EXPR` is.
+// `otherwise` is read before the names are bound, since it runs where the
+// Matcher declined. See "Refutable constants" in DEVELOPMENT.md.
+export function enrichRefutableConstant(
+	node: parser.RefutableConstantStatementNode,
+	scope: enricher.Scope,
+): Array<common.typed.ImplementationNode> {
+	let taken = takeApart(node.matcher, node.value, scope, "binding")
+	let declined = declinedNarrowing(taken.value, taken.resolved, scope)
+	let otherwiseScope = branchScope(declined, scope)
+	let otherwise = node.otherwise.flatMap((statement) =>
+		enrichNode(statement, otherwiseScope),
+	)
+
+	if (node.otherwisePosition === null) {
+		reportMissingElse(node.matcher)
+	} else if (!alwaysLeaves(otherwise)) {
+		reportElseMustLeave(node.otherwisePosition)
+	}
+
+	let statement: common.typed.RefutableConstantStatementNode = {
+		nodeType: "RefutableConstantStatement",
+		value: taken.subject,
+		matcher: taken.matcher,
+		otherwise,
+		position: node.position,
+	}
+	let bindings = taken.bind()
+
+	// The rest of the block runs only where the Matcher took the value.
+	narrowRestOfBlock(
+		declined.length === 0
+			? []
+			: [{ name: declined[0]!.name, type: taken.resolved.matcher }],
+		scope,
+	)
+
+	return [taken.base, statement, ...bindings]
+}
+
+// A value a Matcher takes apart, read once into a synthesized subject. `bind`
+// declares the names the Matcher binds, for the Statements after it. Only a
+// test's subject is instrumented, so a failure can report it.
+function takeApart(
+	matcherNode: parser.MatcherNode,
+	valueNode: parser.ExpressionNode,
+	scope: enricher.Scope,
+	synthesized: "subject" | "binding",
+): {
+	value: common.typed.ExpressionNode
+	resolved: ResolvedMatcher
+	base: common.typed.ConstantDeclarationStatementNode
+	subject: common.typed.IdentifierNode
+	matcher: common.typed.AssertionMatcherNode
+	bind: () => Array<common.typed.ConstantDeclarationStatementNode>
+} {
+	let value = enrichExpression(valueNode, scope)
+	let resolved = resolveMatcher(matcherNode, value.type, [], scope)
+	let baseName = synthesizedName("assertion", valueNode.position)
 
 	declareVariableInScope(baseName, value.type, scope, "constant")
 
+	// The name rather than the Expression, so a Method Invocation runs once
+	// however many parts the Matcher reads.
+	let subject: common.typed.IdentifierNode = {
+		nodeType: "Identifier",
+		content: baseName,
+		position: valueNode.position,
+		type: value.type,
+	}
+	// Its own Identifier, since each node stands in one place in the tree.
 	let base: common.typed.ConstantDeclarationStatementNode = {
 		nodeType: "ConstantDeclarationStatement",
-		name: {
-			nodeType: "Identifier",
-			content: baseName,
-			position: node.value.position,
-			type: value.type,
-		},
+		name: { ...subject },
 		value,
-		position: node.value.position,
-		headPosition: node.value.position,
+		position: valueNode.position,
+		headPosition: valueNode.position,
 		declaredType: null,
 		type: value.type,
 		documentation: null,
-		synthesized: "subject",
+		synthesized,
 	}
 
 	recordConstantValue(baseName, value, scope)
 
-	let assertion = assertionNode(
-		node.nodeType,
-		// The name rather than the Expression, so a Method Invocation runs once
-		// however many parts the Matcher reads.
-		{
-			nodeType: "Identifier",
-			content: baseName,
-			position: node.value.position,
-			type: value.type,
-		},
-		{
-			matcher: resolved.matcher,
-			matcherPosition: node.matcher.position,
-			literal: resolved.literal,
-			memberLiterals: resolved.memberLiterals,
-			memberTypes: resolved.memberTypes,
-			listLengths: resolved.listLengths,
-			...(resolved.alternatives === null
-				? {}
-				: {
-						alternatives: resolved.alternatives.map(
-							(alternative) => ({
-								matcher: alternative.matcher,
-								matcherPosition: alternative.position,
-								literal: alternative.literal,
-								memberLiterals: alternative.memberLiterals,
-								memberTypes: alternative.memberTypes,
-								listLengths: alternative.listLengths,
-							}),
-						),
-					}),
-		},
-		null,
-		node.position,
-	)
-
-	let bindings =
-		resolved.alternatives === null
-			? resolveMatcherBindings(node.matcher, resolved.matcher)
-			: joinAlternativeBindings(resolved.alternatives)
-
-	if (resolved.alternatives !== null) {
-		refuseReadsApart(resolved.alternatives)
+	let matcher: common.typed.AssertionMatcherNode = {
+		matcher: resolved.matcher,
+		matcherPosition: matcherNode.position,
+		literal: resolved.literal,
+		memberLiterals: resolved.memberLiterals,
+		memberTypes: resolved.memberTypes,
+		listLengths: resolved.listLengths,
+		...(resolved.alternatives === null
+			? {}
+			: {
+					alternatives: resolved.alternatives.map((alternative) => ({
+						matcher: alternative.matcher,
+						matcherPosition: alternative.position,
+						literal: alternative.literal,
+						memberLiterals: alternative.memberLiterals,
+						memberTypes: alternative.memberTypes,
+						listLengths: alternative.listLengths,
+					})),
+				}),
 	}
 
-	return [
-		base,
-		assertion,
-		...bindings.map((binding) =>
+	let bind = (): Array<common.typed.ConstantDeclarationStatementNode> => {
+		let bindings =
+			resolved.alternatives === null
+				? resolveMatcherBindings(matcherNode, resolved.matcher)
+				: joinAlternativeBindings(resolved.alternatives)
+
+		if (resolved.alternatives !== null) {
+			refuseReadsApart(resolved.alternatives)
+		}
+
+		return bindings.map((binding) =>
 			declareAssertionBinding(binding, baseName, resolved.matcher, scope),
-		),
-	]
+		)
+	}
+
+	return { value, resolved, base, subject, matcher, bind }
+}
+
+// What the declined value is, for a Constant or Parameter the Matcher tests
+// whole. A Matcher asking about a member or a count declines values of its own
+// Type too, so it proves nothing.
+function declinedNarrowing(
+	value: common.typed.ExpressionNode,
+	resolved: ResolvedMatcher,
+	scope: enricher.Scope,
+): Array<Narrowing> {
+	if (
+		value.nodeType !== "Identifier" ||
+		findDeclaringScope(value.content, scope)?.constants.has(
+			value.content,
+		) !== true ||
+		resolved.alternatives !== null ||
+		resolved.literal !== null ||
+		resolved.memberLiterals !== null ||
+		resolved.memberTypes !== null ||
+		resolved.listLengths !== null
+	) {
+		return []
+	}
+
+	// Only a Union has members left over. Nothing left is Unknown.
+	let rest = resolveWildcardMatcherType(value.type, [resolved.matcher])
+
+	return value.type.type !== "Union" || rest.type === "Unknown"
+		? []
+		: [{ name: value.content, type: rest }]
+}
+
+// An `else` block that carries on would run the Statements after it with no
+// value for the names the Matcher binds.
+function reportElseMustLeave(otherwisePosition: common.Position): void {
+	reportError(
+		"The 'else' of a refutable Constant must leave",
+		otherwisePosition,
+		{
+			code: "else-must-leave",
+			labels: [
+				primary(otherwisePosition, "this block can reach its end"),
+			],
+			notes: [
+				"The Statements after the Constant read the names its Matcher binds, and they have no value where the Matcher declined.",
+			],
+			helps: [
+				"End the block with '<-', so it returns where the Matcher declines.",
+			],
+		},
+	)
+}
+
+// `constant #Value(item) = maybe` with no `else` has nowhere to go where the
+// Matcher declines, as a refutable Pattern in a Declaration has not.
+function reportMissingElse(matcher: parser.MatcherNode): void {
+	reportError(
+		"A Constant without 'else' can not match a value against a Matcher",
+		matcher.position,
+		{
+			code: "refutable-pattern",
+			labels: [primary(matcher.position, "this can decline the value")],
+			notes: [
+				"Where the Matcher declines, the Constant has no value to bind.",
+			],
+			helps: [
+				"Add 'else { <- … }' after the value, a block that leaves where the Matcher declines.",
+			],
+		},
+	)
 }
 
 // The Constant a `require` Matcher binds, such as

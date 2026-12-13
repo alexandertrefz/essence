@@ -323,6 +323,12 @@ const simpleTable: Table<SimpleNode, ByKind> = {
 		matcher: { fields: handler },
 		alternatives: { each: handler },
 	},
+	RefutableConstantStatement: {
+		value: "node",
+		matcher: { fields: handler },
+		alternatives: { each: handler },
+		otherwise: "nodes",
+	},
 	TailCallStatement: {
 		bindings: { each: { value: "node" } },
 		assignments: { each: { value: "node" } },

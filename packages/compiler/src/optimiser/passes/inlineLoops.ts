@@ -81,6 +81,7 @@ class Inlining {
 			case "ConditionalStatement":
 			// An assertion is tested where it stands.
 			case "TestAssertionStatement":
+			case "RefutableConstantStatement":
 			// A loop turn has no answer of its own.
 			case "TailCallStatement":
 			case "IntrinsicStatement":

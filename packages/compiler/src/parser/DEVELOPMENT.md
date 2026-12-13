@@ -546,3 +546,12 @@ and its name recorded as abandoned, so the arm parses as one with a single rest 
 
 A Declaration, a Parameter and an `as` binder read a List Pattern through `parseDestructuring`, as they read a
 Pattern. A `require` speculates a Matcher after a `[` too, and keeps the List Expression where no `=` follows.
+
+### Refutable constants
+
+`constant MATCHER = EXPR else { … }` is a `RefutableConstantStatement` (`speculateRefutableConstant`). A Constant
+speculates a Matcher, the `=` and the value, and keeps the reading where `else` follows. A lowercase name or `_`
+followed by `=` or `:` is a plain Declaration and is not speculated. Without `else`, a `{` or `[` falls back to a
+Pattern Declaration, and an uppercase name to a Constant named so, as `constant PI = 314/100` is. A Case or a literal
+can start no name, so its reading is kept without `else`, and `otherwisePosition` is null. The Enricher refuses it.
+The formatter's safety gate compares `otherwisePosition` as present or absent, since that is meaning.

@@ -285,6 +285,20 @@ const typedTable: Table<TypedNode> = {
 		value: "node",
 		snapshot: "node",
 	},
+	// The Matcher stands before the value, as in `require MATCHER = EXPR`.
+	RefutableConstantStatement: {
+		matcher: {
+			fields: {
+				literal: "node",
+				memberLiterals: "values",
+				alternatives: {
+					each: { literal: "node", memberLiterals: "values" },
+				},
+			},
+		},
+		value: "node",
+		otherwise: "nodes",
+	},
 	Snapshot: {},
 	Parameter: {
 		externalName: "node",

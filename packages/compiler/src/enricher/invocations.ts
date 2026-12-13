@@ -3106,6 +3106,7 @@ function endsInAnUnreturnedValue(
 		case "OverloadedFunctionStatement":
 		case "ExpectStatement":
 		case "RequireStatement":
+		case "RefutableConstantStatement":
 			return false
 		default:
 			return true

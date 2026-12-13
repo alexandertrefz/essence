@@ -488,6 +488,7 @@ export type DiagnosticCode =
 	| "cyclic-side-effects"
 	| "unused-import"
 	| "unused-name"
+	| "else-must-leave"
 	| "negative-position"
 	| "opaque-predicate"
 	| "dependency-has-errors"

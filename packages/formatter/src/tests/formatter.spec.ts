@@ -1820,6 +1820,50 @@ describe("formatter", () => {
 			expect(result.text).toBe(source)
 		})
 
+		// The `else` block breaks as an `if`'s does, and a refused Constant
+		// with no `else` keeps none.
+		it("writes a refutable Constant with its 'else' block", () => {
+			let messy = [
+				"implementation {",
+				"\tfunction first(_ r: Result<Integer, String>) -> Integer {",
+				"\t\tconstant   #Value(value)=r else {<- 0}",
+				"",
+				"\t\tconstant [head, ...] = [value] else {",
+				"\t\t\t<- 0",
+				"\t\t}",
+				"",
+				"\t\t<- head",
+				"\t}",
+				"",
+				"\tconstant #Value(item) = #Value(1)",
+				"}",
+				"",
+			].join("\n")
+			let formatted = [
+				"implementation {",
+				"\tfunction first(_ r: Result<Integer, String>) -> Integer {",
+				"\t\tconstant #Value(value) = r else {",
+				"\t\t\t<- 0",
+				"\t\t}",
+				"",
+				"\t\tconstant [head, ...] = [value] else {",
+				"\t\t\t<- 0",
+				"\t\t}",
+				"",
+				"\t\t<- head",
+				"\t}",
+				"",
+				"\tconstant #Value(item) = #Value(1)",
+				"}",
+				"",
+			].join("\n")
+
+			let result = format(messy)
+
+			expect(result.refusal).toBeNull()
+			expect(result.text).toBe(formatted)
+		})
+
 		it("writes the three shapes a snapshot takes", () => {
 			let source = [
 				"implementation {",

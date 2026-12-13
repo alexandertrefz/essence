@@ -150,7 +150,7 @@ The brackets are what the report points at, and the whole of what it reports. Wi
 
 A `[` written a space behind a name is still a list: `append(contentsOf [4])` passes one under a [label](/docs/reference/syntax-glossary#labels), the word that names an argument, like `at` in `item(at 0)`. The space is the whole difference, as it is for `#` and `.`.
 
-A list is taken apart by position with a [list pattern](/docs/language/patterns#list-patterns) instead. In a [`match`](/docs/language/choices-and-match), `case []` takes the empty list, and `case [first, ...rest]` binds the first item and the rest as a list. A declaration takes no such pattern, since a list may hold fewer items than it names: `constant [first, second] = scores` is [`refutable-pattern`](/docs/reference/diagnostics#refutable-pattern). To keep the proof that a list has an item, check `hasItems()` in an [`if`](/docs/reference/syntax-glossary#if), as the next section shows.
+A list is taken apart by position with a [list pattern](/docs/language/patterns#list-patterns) instead. In a [`match`](/docs/language/choices-and-match), `case []` takes the empty list, and `case [first, ...rest]` binds the first item and the rest as a list. A declaration takes no such pattern, since a list may hold fewer items than it names: `constant [first, second] = scores` is [`refutable-pattern`](/docs/reference/diagnostics#refutable-pattern), unless an [`else`](/docs/language/patterns#patterns-that-may-decline) says where to go instead. To keep the proof that a list has an item, check `hasItems()` in an [`if`](/docs/reference/syntax-glossary#if), as the next section shows.
 
 ## A written list with items is never empty
 

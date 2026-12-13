@@ -393,6 +393,8 @@ function validateImplementationNode(
 		case "ExpectStatement":
 		case "RequireStatement":
 			return validateAssertion(node)
+		case "RefutableConstantStatement":
+			return validateRefutableConstant(node, currentFunctionContext)
 	}
 }
 
@@ -2158,7 +2160,9 @@ function validateCombination(
 function validateStatement(
 	node: Exclude<
 		common.typed.StatementNode,
-		common.typed.ExpectStatementNode | common.typed.RequireStatementNode
+		| common.typed.ExpectStatementNode
+		| common.typed.RequireStatementNode
+		| common.typed.RefutableConstantStatementNode
 	>,
 	currentFunctionContext: CurrentFunctionContext,
 ): common.typed.StatementNode {
@@ -2840,6 +2844,25 @@ function validateAssertion(
 		? []
 		: (node.matcher.alternatives ?? [node.matcher])) {
 		validateTestLiterals(test)
+	}
+
+	return node
+}
+
+// `constant MATCHER = EXPR else { … }`: the Matcher's literals, then the block
+// that runs where it declines.
+function validateRefutableConstant(
+	node: common.typed.RefutableConstantStatementNode,
+	currentFunctionContext: CurrentFunctionContext,
+): common.typed.RefutableConstantStatementNode {
+	validateExpression(node.value)
+
+	for (let test of node.matcher.alternatives ?? [node.matcher]) {
+		validateTestLiterals(test)
+	}
+
+	for (let statement of node.otherwise) {
+		validateImplementationNode(statement, currentFunctionContext)
 	}
 
 	return node

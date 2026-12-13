@@ -1034,6 +1034,7 @@ export type StatementNode =
 	| ReturnStatementNode
 	| FunctionStatementNode
 	| TestAssertionStatementNode
+	| RefutableConstantStatementNode
 	| TailCallStatementNode
 	| IntrinsicStatementNode
 
@@ -1061,6 +1062,17 @@ export interface TestAssertionStatementNode {
 	alternatives?: Array<MatchHandler>
 	snapshot: TestSnapshot | null
 	comparison: TestComparison | null
+	position?: Position
+}
+
+// `constant MATCHER = EXPR else { … }`: `otherwise` runs where the Handler's
+// test, or every alternative's, fails. `value` is the subject's name.
+export interface RefutableConstantStatementNode {
+	nodeType: "RefutableConstantStatement"
+	value: ExpressionNode
+	matcher: MatchHandler
+	alternatives?: Array<MatchHandler>
+	otherwise: Array<ImplementationNode>
 	position?: Position
 }
 

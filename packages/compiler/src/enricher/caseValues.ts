@@ -1130,14 +1130,21 @@ export function literalPattern(
 
 // A Pattern member constrained by value can decline, and only a Matcher has a
 // next arm to fall through to. A member constrained by Type is an annotation
-// and fails as `assignment-type-mismatch`.
+// and fails as `assignment-type-mismatch`. A Constant may add an `else`.
 export function refuseRefutablePattern(
 	pattern: parser.PatternNode | parser.ListPatternNode,
 	kind: string,
+	takesElse = false,
 ): void {
+	let elseHelp = takesElse
+		? [
+				"Or add 'else { <- … }' after the value, a block that leaves where the Pattern declines.",
+			]
+		: []
+
 	if (pattern.nodeType === "ListPattern") {
 		if (!takesEveryList(pattern)) {
-			reportRefutableListPattern(pattern, kind)
+			reportRefutableListPattern(pattern, kind, elseHelp)
 		}
 
 		return
@@ -1157,6 +1164,7 @@ export function refuseRefutablePattern(
 				],
 				helps: [
 					`Write only '${member.name.content}' to bind it, and ask about its value with 'match'.`,
+					...elseHelp,
 				],
 			},
 		)
@@ -1168,6 +1176,7 @@ export function refuseRefutablePattern(
 function reportRefutableListPattern(
 	pattern: parser.ListPatternNode,
 	kind: string,
+	elseHelp: Array<string>,
 ): void {
 	reportError(
 		`A ${kind} can not match a value against a List Pattern`,
@@ -1180,6 +1189,7 @@ function reportRefutableListPattern(
 			],
 			helps: [
 				"Bind the List to one name, and take it apart with 'match', which can answer for each number of items.",
+				...elseHelp,
 			],
 		},
 	)

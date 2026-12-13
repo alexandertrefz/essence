@@ -907,4 +907,5 @@ const implementationKinds: Record<parser.ImplementationNode["nodeType"], true> =
 		OverloadedFunctionStatement: true,
 		ExpectStatement: true,
 		RequireStatement: true,
+		RefutableConstantStatement: true,
 	}

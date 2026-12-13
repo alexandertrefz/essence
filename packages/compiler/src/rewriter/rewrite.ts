@@ -81,6 +81,7 @@ import {
 import {
 	coverageHead,
 	rewriteCoverageCounter,
+	rewriteRefutableConstant,
 	rewriteTestAssertion,
 	rewriteTestsSection,
 	rewriteTestTrace,
@@ -837,6 +838,8 @@ function rewriteStatementByKind(
 			return rewriteFunctionStatement(node)
 		case "TestAssertionStatement":
 			return rewriteTestAssertion(node)
+		case "RefutableConstantStatement":
+			return rewriteRefutableConstant(node)
 		default:
 			return rewriteExpressionStatement(node)
 	}

@@ -76,7 +76,7 @@ import {
 	typeMentionsGeneric,
 	unionMembersKeepingNames,
 } from "../types/walks"
-import { enrichAssertionStatement } from "./assertions"
+import { enrichAssertionStatement, enrichRefutableConstant } from "./assertions"
 import { wrapSingleMemberShorthand } from "./caseShorthand"
 import {
 	irrefutablePatternBindings,
@@ -322,6 +322,8 @@ export function enrichNode(
 		case "ExpectStatement":
 		case "RequireStatement":
 			return enrichAssertionStatement(node, scope)
+		case "RefutableConstantStatement":
+			return enrichRefutableConstant(node, scope)
 		case "VariableAssignmentStatement":
 		case "NamespaceDefinitionStatement":
 		case "ProtocolDeclarationStatement":
@@ -3777,6 +3779,7 @@ export function enrichStatement(
 		| parser.VariableDeclarationStatementNode
 		| parser.ExpectStatementNode
 		| parser.RequireStatementNode
+		| parser.RefutableConstantStatementNode
 	>,
 	scope: enricher.Scope,
 	hoistedTypes?: HoistedTypes,
@@ -3994,7 +3997,11 @@ function enrichPatternDeclarationStatement(
 ): common.typed.PatternDeclarationStatementNode {
 	reportUnknownDocumentationOfValue(node.documentation, node.value)
 
-	refuseRefutablePattern(pattern, "Declaration")
+	refuseRefutablePattern(
+		pattern,
+		"Declaration",
+		node.nodeType === "ConstantDeclarationStatement",
+	)
 
 	let declaredType = node.type !== null ? resolveType(node.type, scope) : null
 	let value = enrichExpression(node.value, scope, declaredType)
@@ -5744,6 +5751,7 @@ function writtenKeyLookup(
 		case "VariableAssignmentStatement":
 		case "ExpectStatement":
 		case "RequireStatement":
+		case "RefutableConstantStatement":
 			return writtenKeyLookup(node.value, check)
 		case "ReturnStatement":
 			return writtenKeyLookup(node.expression, check)

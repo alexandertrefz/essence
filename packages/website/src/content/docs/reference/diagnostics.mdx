@@ -4542,7 +4542,7 @@ Naming the parts of a value.
 
 ### `refutable-pattern`
 
-**Error.** A pattern in a declaration or a parameter constrains a member by value or by case, such as `{ width = 0, height }` or `{ light = #Red }`, or lists alternatives such as `{ light = #Red | #Yellow }`. A list pattern other than `[...items]` gets the same code, since `[first, second]` asks for a number of items a list may not have. A declaration has nowhere to go when the value does not match.
+**Error.** A pattern in a declaration or a parameter constrains a member by value or by case, such as `{ width = 0, height }` or `{ light = #Red }`, or lists alternatives such as `{ light = #Red | #Yellow }`. A list pattern other than `[...items]` gets the same code, since `[first, second]` asks for a number of items a list may not have. So does a constant whose pattern is a case or a literal, `constant #Value(port) = setting`, with no `else`. A declaration has nowhere to go when the value does not match, unless a constant adds an `else`.
 
 <div class="error-output">
 
@@ -4555,7 +4555,8 @@ Error: A Declaration can not match a value against a Pattern
    │                ────┬────  
    │                    ╰────── this can decline the value
    │ 
-   │ Help: Write only 'width' to bind it, and ask about its value with 'match'.
+   │ Help 1: Write only 'width' to bind it, and ask about its value with 'match'.
+   │ Help 2: Or add 'else { <- … }' after the value, a block that leaves where the Pattern declines.
    │ 
    │ Note: A Matcher may constrain a member by value, because an arm that declines falls through to the next one. A Declaration has nowhere to fall through to.
 ───╯
@@ -4563,9 +4564,38 @@ Error: A Declaration can not match a value against a Pattern
 
 </div>
 
-Bind the member, `constant { width, height } = rectangle`, and ask about its value with `match`.
+Bind the member, `constant { width, height } = rectangle`, and ask about its value with `match`. Or keep the pattern and say what happens where it declines: `constant { width = 0, height } = rectangle else { <- 0 }`.
 
 Taught on: [Patterns › Patterns that cannot decline](/docs/language/patterns#patterns-that-cannot-decline)
+
+### `else-must-leave`
+
+**Error.** The `else` block of a [constant whose pattern may decline](/docs/language/patterns#patterns-that-may-decline) can reach its end. The statements after the constant read the names its pattern binds, which have no value where it declined.
+
+<div class="error-output">
+
+```
+[else-must-leave]
+Error: The 'else' of a refutable Constant must leave
+   ╭─┤ winner.es:3:34 │
+   │
+ 3 │ ╭─▶        constant [first, ...] = scores else {
+ 4 │ │            Terminal.print("nobody played")
+ 5 │ ├─▶        }
+   │ │              
+   │ ╰────────────── this block can reach its end
+   │ 
+   │ Help: End the block with '<-', so it returns where the Matcher declines.
+   │ 
+   │ Note: The Statements after the Constant read the names its Matcher binds, and they have no value where the Matcher declined.
+───╯
+```
+
+</div>
+
+End every path through the block with `<-`. An `if` inside it leaves only when both of its branches do.
+
+Taught on: [Patterns › Patterns that may decline](/docs/language/patterns#patterns-that-may-decline)
 
 ### `redundant-pattern-binder`
 
