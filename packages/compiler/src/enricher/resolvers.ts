@@ -2687,6 +2687,12 @@ export function typeMentionsGenerics(
 		// Only the base can name a Type Parameter; conjuncts are literals.
 		case "Refinement":
 			return typeMentionsGenerics(type.base, generics)
+		// A back edge names a Type Parameter through its Type Arguments, as
+		// `Chain<Item>` does inside `Chain`.
+		case "Recursive":
+			return type.typeArguments.some((argument) =>
+				typeMentionsGenerics(argument, generics),
+			)
 		default:
 			return false
 	}

@@ -253,6 +253,104 @@ describe("Recursive Types", () => {
 		})
 	})
 
+	// A derived `is` compares a back edge to its own Choice by the whole
+	// descriptor again, so a witness deep inside still answers.
+	describe("derived equality", () => {
+		const folded = `
+			choice Folded {
+				Upper { text: String },
+			}
+
+			namespace FoldedEquality for Folded is Equatable {
+				is(_ other: Folded) -> Boolean {
+					<- true
+				}
+			}
+		`
+
+		it("derives equality for a generic Choice that names itself", async () => {
+			expect(
+				await run(`
+					choice Chain<Item> {
+						End,
+						Link { value: Item, next: Chain<Item> },
+					}
+
+					constant one: Chain<Integer> = #Link({ value = 1, next = #End })
+					constant two: Chain<Integer> = #Link({ value = 1, next = #Link({ value = 2, next = #End }) })
+					Terminal.inspect(one::is(#Link({ value = 1, next = #End })))
+					Terminal.inspect(one::is(two))
+				`),
+			).toEqual(["true", "false"])
+		})
+
+		it("compares a member with a written is at every depth through its witness", async () => {
+			expect(
+				await run(`
+					${folded}
+
+					choice Chain {
+						End,
+						Link { tag: Folded, next: Chain },
+					}
+
+					constant a: Chain = #Link({ tag = #Upper({ text = "a" }), next = #Link({ tag = #Upper({ text = "a" }), next = #End }) })
+					constant b: Chain = #Link({ tag = #Upper({ text = "b" }), next = #Link({ tag = #Upper({ text = "b" }), next = #End }) })
+					constant c: Chain = #Link({ tag = #Upper({ text = "b" }), next = #End })
+					Terminal.inspect(a::is(b))
+					Terminal.inspect(a::is(c))
+				`),
+			).toEqual(["true", "false"])
+		})
+
+		it("unfolds another recursive Type once and names it again inside", async () => {
+			let source = `
+				${folded}
+
+				type Rose<Item> = { value: Item, kids: List<Rose<Item>> }
+
+				choice Holder<Item> {
+					Has { tree: Rose<Item> },
+				}
+
+				constant leafA: Rose<Folded> = { value = #Upper({ text = "a" }), kids = [] }
+				constant leafB: Rose<Folded> = { value = #Upper({ text = "b" }), kids = [] }
+				constant x: Holder<Folded> = #Has({ tree = { value = #Upper({ text = "a" }), kids = [leafA] } })
+				constant y: Holder<Folded> = #Has({ tree = { value = #Upper({ text = "b" }), kids = [leafB] } })
+				constant z: Holder<Folded> = #Has({ tree = { value = #Upper({ text = "b" }), kids = [] } })
+				Terminal.inspect(x::is(y))
+				Terminal.inspect(x::is(z))
+			`
+
+			expect(generate(source)).toContain('"k": "again"')
+			expect(await run(source)).toEqual(["true", "false"])
+		})
+
+		it("compares a deep generic value through a witness without the engine stack", async () => {
+			expect(
+				await run(`
+					${folded}
+
+					choice Chain<Item> {
+						End,
+						Link { value: Item, next: Chain<Item> },
+					}
+
+					function build(_ depth: Integer, _ text: String) -> Chain<Folded> {
+						constant empty: Chain<Folded> = #End
+
+						<- loop(from 1, through depth, startingWith empty, (index, chain) {
+							<- #Link({ value = #Upper({ text }), next = chain })
+						})
+					}
+
+					Terminal.inspect(build(100000, "a")::is(build(100000, "b")))
+					Terminal.inspect(build(100000, "a")::is(build(99999, "b")))
+				`),
+			).toEqual(["true", "false"])
+		})
+	})
+
 	describe("emission", () => {
 		it("tests a recursive Choice's Case by its tag alone", () => {
 			let emitted = generate(`${chain}

@@ -1858,6 +1858,12 @@ at its slot. A composite is compared part by part. A List goes item by item, a D
 Record or Case member by member, a Union arm by arm. A refinement compares as its base does, since the predicate never
 reaches run time.
 
+A recursive Choice's back edge to itself is `self`, checked before anything else. Routing it would ask the Choice's
+own conformance in the middle of building it, and a structural `eq` would skip a witness deeper down. A back edge to
+another recursive Type that names a Type Parameter unfolds once, as `fix` under its `typeKey`. A back edge met again
+inside that unfolding is `again`. `typeMentionsGenerics` reads a back edge's Type Arguments, so `Chain<Item>` inside
+`Chain` names `Item`.
+
 The slots are hidden conformance Arguments. The Type Parameters some payload mentions take the first slots, in
 declaration order (`constrainedGenericOrder`). A payload member whose own conformance is not the structural one,
 such as `tag: Tag` with a written `is`, takes the next free slot (`choiceMemberRouting`). So does a member whose

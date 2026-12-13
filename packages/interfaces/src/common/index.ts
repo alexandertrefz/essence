@@ -959,6 +959,13 @@ export type DescriptorNode =
 	| { k: "dictionary"; key: DescriptorNode; value: DescriptorNode }
 	| { k: "record"; m: Record<string, DescriptorNode> }
 	| { k: "case"; m: Record<string, DescriptorNode> }
+	// A back edge to the Choice being described, compared by the whole
+	// descriptor again.
+	| { k: "self" }
+	// Another recursive Type, unfolded once under the name `n`. A back edge
+	// inside the unfolding is `again` with that name, read lexically.
+	| { k: "fix"; n: string; of: DescriptorNode }
+	| { k: "again"; n: string }
 	// A Union-typed member, whose arm is picked by the value's tag and, where
 	// two arms share a tag, by `shape`.
 	| {

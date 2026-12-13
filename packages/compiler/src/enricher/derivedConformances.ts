@@ -17,6 +17,7 @@ import {
 	matchesType,
 } from "../types/algebra"
 import { bindNamespaceTarget } from "../types/inference"
+import { exposed, typeKey } from "../types/recursive"
 import { borrowedGenericName, flattenUnionMembers } from "../types/walks"
 import {
 	memberConformance,
@@ -75,19 +76,42 @@ function runtimeTagOf(type: common.Type): string | null {
 // The witness slot a payload member routes through, or null where it is
 // compared structurally.
 type MemberRouter = (type: common.Type) => number | null
-// How one payload member is compared. `bindings` are the receiver's Type
-// Arguments, which decide the arms of a Union payload. See "Equality
-// descriptors" in DEVELOPMENT.md.
-function describeMember(
-	type: common.Type,
-	constrainedOrder: Array<string>,
-	generics: Set<string>,
-	bindings: GenericBindings,
-	position: common.Position | null,
+
+// What a description carries down through a Choice's payload.
+type Description = {
+	constrainedOrder: Array<string>
+	generics: Set<string>
+	// The receiver's Type Arguments, which decide the arms of a Union payload.
+	bindings: GenericBindings
+	// Null for a silent build, as a speculative solve needs.
+	position: common.Position | null
 	// The slot a member naming no Type Parameter routes through, such as
 	// `tag: Tag` with a written `is`, or null for a structural member.
-	route: MemberRouter = () => null,
+	route: MemberRouter
+	// The identity of the Choice being described, whose back edges compare by
+	// the whole descriptor again.
+	own: string | null
+	// The keys of the other recursive Types being unfolded, each named by the
+	// `fix` node around its unfolding.
+	open: Set<string>
+}
+
+// How one payload member is compared. See "Equality descriptors" in
+// DEVELOPMENT.md.
+function describeMember(
+	type: common.Type,
+	description: Description,
 ): common.DescriptorNode {
+	let { generics, route } = description
+
+	// A back edge to the Choice itself, as in `next: Chain<Item>`.
+	if (
+		type.type === "Recursive" &&
+		type.definition.identity === description.own
+	) {
+		return { k: "self" }
+	}
+
 	if (!typeMentionsGenerics(type, generics)) {
 		let slot = route(type)
 
@@ -96,85 +120,57 @@ function describeMember(
 
 	switch (type.type) {
 		case "GenericUse":
-			return { k: "w", i: constrainedOrder.indexOf(type.name) }
+			return {
+				k: "w",
+				i: description.constrainedOrder.indexOf(type.name),
+			}
 		case "List":
 			return {
 				k: "list",
-				of: describeMember(
-					type.itemType,
-					constrainedOrder,
-					generics,
-					bindings,
-					position,
-					route,
-				),
+				of: describeMember(type.itemType, description),
 			}
 		// Keys and values are described apart: a `Dictionary<T, Integer>`
 		// routes its keys through `T` and compares its values structurally.
 		case "Dictionary":
 			return {
 				k: "dictionary",
-				key: describeMember(
-					type.keyType,
-					constrainedOrder,
-					generics,
-					bindings,
-					position,
-					route,
-				),
-				value: describeMember(
-					type.valueType,
-					constrainedOrder,
-					generics,
-					bindings,
-					position,
-					route,
-				),
+				key: describeMember(type.keyType, description),
+				value: describeMember(type.valueType, description),
 			}
 		case "Record":
 			return {
 				k: "record",
-				m: describeMembers(
-					type.members,
-					constrainedOrder,
-					generics,
-					bindings,
-					position,
-					route,
-				),
+				m: describeMembers(type.members, description),
 			}
 		case "Case":
 			return {
 				k: "case",
-				m: describeMembers(
-					type.members,
-					constrainedOrder,
-					generics,
-					bindings,
-					position,
-					route,
-				),
+				m: describeMembers(type.members, description),
 			}
 		case "Union":
-			return describeUnion(
-				type,
-				constrainedOrder,
-				generics,
-				bindings,
-				position,
-				route,
-			)
+			return describeUnion(type, description)
 		// A refinement compares as its base does, here one naming a Type
 		// Parameter, as in `Full { value: NonEmptyList<Item> }`.
 		case "Refinement":
-			return describeMember(
-				type.base,
-				constrainedOrder,
-				generics,
-				bindings,
-				position,
-				route,
-			)
+			return describeMember(type.base, description)
+		// A back edge to another recursive Type unfolds once under a `fix`
+		// node, and a back edge inside the unfolding names it again.
+		case "Recursive": {
+			let key = typeKey(type)
+
+			if (description.open.has(key)) {
+				return { k: "again", n: key }
+			}
+
+			return {
+				k: "fix",
+				n: key,
+				of: describeMember(exposed(type), {
+					...description,
+					open: new Set(description.open).add(key),
+				}),
+			}
+		}
 		default:
 			return { k: "eq" }
 	}
@@ -198,12 +194,9 @@ type UnionArm = {
 // See "Union payloads" in DEVELOPMENT.md.
 function describeUnion(
 	type: common.UnionType,
-	constrainedOrder: Array<string>,
-	generics: Set<string>,
-	bindings: GenericBindings,
-	position: common.Position | null,
-	route: MemberRouter = () => null,
+	description: Description,
 ): common.DescriptorNode {
+	let { generics, bindings, position } = description
 	let arms: Array<UnionArm> = flattenUnionMembers(type).map((armType) => ({
 		type: armType,
 		applied: appliedArmType(armType, generics, bindings),
@@ -258,14 +251,7 @@ function describeUnion(
 	)
 
 	for (let arm of arms) {
-		let node = describeMember(
-			arm.type,
-			constrainedOrder,
-			generics,
-			bindings,
-			position,
-			route,
-		)
+		let node = describeMember(arm.type, description)
 
 		// A Type Parameter arm claims no tag. Where there are several, each
 		// one the receiver applies claims its Argument's shape.
@@ -448,23 +434,12 @@ function runtimeShapeOf(type: common.Type): common.Type {
 
 function describeMembers(
 	members: Record<string, common.Type>,
-	constrainedOrder: Array<string>,
-	generics: Set<string>,
-	bindings: GenericBindings,
-	position: common.Position | null,
-	route: MemberRouter = () => null,
+	description: Description,
 ): Record<string, common.DescriptorNode> {
 	let described: Record<string, common.DescriptorNode> = {}
 
 	for (let [name, memberType] of Object.entries(members)) {
-		described[name] = describeMember(
-			memberType,
-			constrainedOrder,
-			generics,
-			bindings,
-			position,
-			route,
-		)
+		described[name] = describeMember(memberType, description)
 	}
 
 	return described
@@ -535,10 +510,7 @@ function derivedEquatableDescriptor(
 	position: common.Position | null,
 	route: MemberRouter = () => null,
 ): common.DerivedEquatableDescriptor {
-	let generics = new Set(alias.generics.map((generic) => generic.name))
-	let constrainedOrder = constrainedGenericOrder(alias)
 	let bindings: GenericBindings = new Map()
-	let descriptor: common.DerivedEquatableDescriptor = {}
 
 	for (let [index, generic] of alias.generics.entries()) {
 		let typeArgument = typeArguments[index]
@@ -548,22 +520,15 @@ function derivedEquatableDescriptor(
 		}
 	}
 
-	for (let caseType of choiceAliasCases(alias)) {
-		if (caseType.type !== "Case") {
-			continue
-		}
-
-		descriptor[`${caseType.choice}#${caseType.name}`] = describeMembers(
-			caseType.members,
-			constrainedOrder,
-			generics,
-			bindings,
-			position,
-			route,
-		)
-	}
-
-	return descriptor
+	return descriptorForCases(choiceAliasCases(alias), {
+		constrainedOrder: constrainedGenericOrder(alias),
+		generics: new Set(alias.generics.map((generic) => generic.name)),
+		bindings,
+		position,
+		route,
+		own: null,
+		open: new Set(),
+	})
 }
 
 // The descriptor for a receiver's Choice, or null where it has no plan.
@@ -634,11 +599,28 @@ function choiceCasesOf(
 		: [choiceType]
 }
 
-// The same plan for a Choice without Type Parameters, so every member is `eq`
-// or a routed `w`.
+// The same plan for a Choice without Type Parameters, so every member is
+// `eq`, a routed `w` or the Choice itself.
 function derivedEquatableDescriptorForCases(
 	cases: Array<common.Type>,
 	route: MemberRouter,
+): common.DerivedEquatableDescriptor {
+	return descriptorForCases(cases, {
+		constrainedOrder: [],
+		generics: new Set(),
+		bindings: new Map(),
+		position: null,
+		route,
+		own: null,
+		open: new Set(),
+	})
+}
+
+// Each Case's members under its tag. The Cases name the Choice they belong
+// to, so its back edges become `self`.
+function descriptorForCases(
+	cases: Array<common.Type>,
+	description: Description,
 ): common.DerivedEquatableDescriptor {
 	let descriptor: common.DerivedEquatableDescriptor = {}
 
@@ -649,11 +631,7 @@ function derivedEquatableDescriptorForCases(
 
 		descriptor[`${caseType.choice}#${caseType.name}`] = describeMembers(
 			caseType.members,
-			[],
-			new Set(),
-			new Map(),
-			null,
-			route,
+			{ ...description, own: caseType.choice },
 		)
 	}
 

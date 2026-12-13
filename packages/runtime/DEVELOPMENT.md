@@ -1218,7 +1218,10 @@ does not rely on every List operation leaving a shared Array's items alone.
 
 A generic Choice's payload may hold a Type Parameter whose equality is its own. `boundChoiceIs` is curried with a
 descriptor that says, for each tag, how each payload member compares. `eq` compares through `anyIs` and `w` through
-the witness at an index, and `list`, `dictionary`, `record`, `case` and `union` recurse. A List member seals both
+the witness at an index, and `list`, `dictionary`, `record`, `case` and `union` hold others. `self` compares by the
+whole descriptor again, `fix` by its unfolding, and `again` by the `fix` that `linkDescriptor` linked it to. A
+recursive Choice admits values deeper than the engine stack, so `descriptorWalk` keeps a stack of its own, three
+entries per comparison. Only a Dictionary member starts a nested walk, one per Dictionary. A List member seals both
 runs, since a witness is user code. A Dictionary member asks the kind registry's `equalsBy`. A Union member finds the
 arm each side belongs to, by tag and, where arms share a tag, by shape. Both sides must land on one arm. The one
 untagged and unshaped arm is the fallback, and two of them is a Compiler bug.

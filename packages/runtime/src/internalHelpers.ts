@@ -373,6 +373,9 @@ type DescriptorNode =
 	| { k: "dictionary"; key: DescriptorNode; value: DescriptorNode }
 	| { k: "record"; m: Record<string, DescriptorNode> }
 	| { k: "case"; m: Record<string, DescriptorNode> }
+	| { k: "self" }
+	| { k: "fix"; n: string; of: DescriptorNode }
+	| { k: "again"; n: string }
 	// `shape` tells apart arms that share a tag, most specific first.
 	| { k: "union"; arms: Array<UnionArm> }
 
@@ -392,6 +395,8 @@ type EquatableWitness = { is: (a: AnyType, b: AnyType) => BooleanType }
 
 // A generic Choice's derived `is`, with the witnesses as trailing Arguments.
 export function boundChoiceIs(descriptor: DerivedEquatableDescriptor) {
+	linkDescriptor(descriptor)
+
 	return (
 		a: AnyType,
 		b: AnyType,
@@ -400,6 +405,8 @@ export function boundChoiceIs(descriptor: DerivedEquatableDescriptor) {
 }
 
 export function boundChoiceIsNot(descriptor: DerivedEquatableDescriptor) {
+	linkDescriptor(descriptor)
+
 	return (
 		a: AnyType,
 		b: AnyType,
@@ -489,40 +496,35 @@ function recordRoutesEqual(
 // The tag decides the Case first (nominal), then each payload member is
 // compared as the descriptor says. A tag the descriptor does not name carries
 // no generic payload, so it falls back to the universal structural comparison.
+//
+// A recursive Choice admits values deeper than the engine stack, so the walk
+// keeps its own stack of pending comparisons, three entries each.
 function casesEqual(
 	a: AnyType,
 	b: AnyType,
 	descriptor: DerivedEquatableDescriptor,
 	witnesses: Array<EquatableWitness>,
 ): boolean {
-	if (a[typeKeySymbol] !== b[typeKeySymbol]) {
-		return false
-	}
-
-	let members = descriptor[a[typeKeySymbol]]
-
-	if (members === undefined) {
-		return anyIs(a, b)
-	}
-
-	return membersEqual(a, b, members, witnesses)
+	return descriptorWalk(a, b, SELF, descriptor, witnesses)
 }
 
-function membersEqual(
+const SELF: DescriptorNode = { k: "self" }
+
+function descriptorWalk(
 	a: AnyType,
 	b: AnyType,
-	members: Record<string, DescriptorNode>,
+	node: DescriptorNode,
+	descriptor: DerivedEquatableDescriptor,
 	witnesses: Array<EquatableWitness>,
 ): boolean {
-	for (let [name, node] of Object.entries(members)) {
-		if (
-			!memberEqual(
-				(a as Record<string, AnyType>)[name],
-				(b as Record<string, AnyType>)[name],
-				node,
-				witnesses,
-			)
-		) {
+	let pending: Array<AnyType | DescriptorNode> = [a, b, node]
+
+	while (pending.length > 0) {
+		let next = pending.pop() as DescriptorNode
+		let second = pending.pop() as AnyType
+		let first = pending.pop() as AnyType
+
+		if (!comparedAt(first, second, next, descriptor, witnesses, pending)) {
 			return false
 		}
 	}
@@ -530,17 +532,44 @@ function membersEqual(
 	return true
 }
 
-function memberEqual(
+// One comparison: answered here, or split into the comparisons of its parts,
+// pushed onto `pending`.
+function comparedAt(
 	a: AnyType,
 	b: AnyType,
 	node: DescriptorNode,
+	descriptor: DerivedEquatableDescriptor,
 	witnesses: Array<EquatableWitness>,
+	pending: Array<AnyType | DescriptorNode>,
 ): boolean {
 	switch (node.k) {
 		case "eq":
 			return anyIs(a, b)
 		case "w":
 			return witnesses[node.i].is(a, b).value
+		case "self": {
+			if (a[typeKeySymbol] !== b[typeKeySymbol]) {
+				return false
+			}
+
+			let members = descriptor[a[typeKeySymbol]]
+
+			if (members === undefined) {
+				return anyIs(a, b)
+			}
+
+			pushMembers(a, b, members, pending)
+
+			return true
+		}
+		case "fix":
+			pending.push(a, b, node.of)
+
+			return true
+		case "again":
+			pending.push(a, b, fixOf.get(node)!)
+
+			return true
 		case "list": {
 			// A witness is user code, so both runs are sealed.
 			let aView = walkOf(a as ListType<AnyType>)
@@ -550,17 +579,12 @@ function memberEqual(
 				return false
 			}
 
-			for (let index = 0; index < aView.total; index++) {
-				if (
-					!memberEqual(
-						itemOfView(aView, index),
-						itemOfView(bView, index),
-						node.of,
-						witnesses,
-					)
-				) {
-					return false
-				}
+			for (let index = aView.total - 1; index >= 0; index--) {
+				pending.push(
+					itemOfView(aView, index),
+					itemOfView(bView, index),
+					node.of,
+				)
 			}
 
 			return true
@@ -568,6 +592,7 @@ function memberEqual(
 		case "dictionary": {
 			// The kind registry answers, so this walk carries no Dictionary
 			// code. A descriptor naming a Dictionary means one was built.
+			// Each Dictionary pairs its entries by a walk of its own.
 			let kind = kindOf((a as AnyType)[typeKeySymbol])
 
 			return (
@@ -576,50 +601,151 @@ function memberEqual(
 					a,
 					b,
 					(first, second) =>
-						memberEqual(first, second, node.key, witnesses),
+						descriptorWalk(
+							first,
+							second,
+							node.key,
+							descriptor,
+							witnesses,
+						),
 					(first, second) =>
-						memberEqual(first, second, node.value, witnesses),
+						descriptorWalk(
+							first,
+							second,
+							node.value,
+							descriptor,
+							witnesses,
+						),
 				)
 			)
 		}
 		case "record":
-			return membersEqual(a, b, node.m, witnesses)
+			pushMembers(a, b, node.m, pending)
+
+			return true
 		case "case":
 			if (a[typeKeySymbol] !== b[typeKeySymbol]) {
 				return false
 			}
 
-			return membersEqual(a, b, node.m, witnesses)
+			pushMembers(a, b, node.m, pending)
+
+			return true
 		case "union": {
-			// Both sides must land on one arm. A value no arm claims falls to
-			// the generic arm.
-			let aArm = node.arms.find((arm) => armClaims(arm, a))
-			let bArm = node.arms.find((arm) => armClaims(arm, b))
+			let arm = armFor(node.arms, a, b)
 
-			if (aArm !== undefined || bArm !== undefined) {
-				return aArm === bArm
-					? memberEqual(a, b, aArm!.node, witnesses)
-					: false
+			if (arm === null) {
+				return false
 			}
 
-			// INVARIANT: the Enricher leaves at most one arm with nothing to
-			// tell it apart.
-			if (
-				node.arms.filter(
-					(arm) => arm.tag === null && arm.shape === undefined,
-				).length > 1
-			) {
-				throw new Error(
-					"A Union payload descriptor leaves several arms with nothing to tell them apart. This is a bug in the Compiler.",
-				)
+			if (arm === undefined) {
+				return anyIs(a, b)
 			}
 
-			let fallback = node.arms.find((arm) => arm.tag === null)
+			pending.push(a, b, arm.node)
 
-			return fallback === undefined
-				? anyIs(a, b)
-				: memberEqual(a, b, fallback.node, witnesses)
+			return true
 		}
+	}
+}
+
+// Last first, so the members are compared in the order the descriptor names
+// them.
+function pushMembers(
+	a: AnyType,
+	b: AnyType,
+	members: Record<string, DescriptorNode>,
+	pending: Array<AnyType | DescriptorNode>,
+): void {
+	let names = Object.keys(members)
+
+	for (let index = names.length - 1; index >= 0; index--) {
+		let name = names[index]!
+
+		pending.push(
+			(a as Record<string, AnyType>)[name],
+			(b as Record<string, AnyType>)[name],
+			members[name]!,
+		)
+	}
+}
+
+// The arm both sides land on, or `null` where they land on different arms.
+// `undefined` means no arm claims either and no generic arm takes them.
+function armFor(
+	arms: Array<UnionArm>,
+	a: AnyType,
+	b: AnyType,
+): UnionArm | null | undefined {
+	// Both sides must land on one arm. A value no arm claims falls to the
+	// generic arm.
+	let aArm = arms.find((arm) => armClaims(arm, a))
+	let bArm = arms.find((arm) => armClaims(arm, b))
+
+	if (aArm !== undefined || bArm !== undefined) {
+		return aArm === bArm ? aArm : null
+	}
+
+	// INVARIANT: the Enricher leaves at most one arm with nothing to tell it
+	// apart.
+	if (
+		arms.filter((arm) => arm.tag === null && arm.shape === undefined)
+			.length > 1
+	) {
+		throw new Error(
+			"A Union payload descriptor leaves several arms with nothing to tell them apart. This is a bug in the Compiler.",
+		)
+	}
+
+	return arms.find((arm) => arm.tag === null)
+}
+
+// Each `again` node's `fix`: the nearest one around it of the same name.
+const fixOf = new WeakMap<DescriptorNode, DescriptorNode>()
+
+// Links a descriptor's `again` nodes once, when the helper is built. The
+// descriptor is a finite literal, so this walk recurses.
+function linkDescriptor(descriptor: DerivedEquatableDescriptor): void {
+	for (let members of Object.values(descriptor)) {
+		for (let node of Object.values(members)) {
+			linkNode(node, new Map())
+		}
+	}
+}
+
+function linkNode(
+	node: DescriptorNode,
+	fixes: Map<string, DescriptorNode>,
+): void {
+	switch (node.k) {
+		case "fix":
+			linkNode(node.of, new Map(fixes).set(node.n, node.of))
+			break
+		case "again":
+			fixOf.set(node, fixes.get(node.n)!)
+			break
+		case "list":
+			linkNode(node.of, fixes)
+			break
+		case "dictionary":
+			linkNode(node.key, fixes)
+			linkNode(node.value, fixes)
+			break
+		case "record":
+		case "case":
+			for (let member of Object.values(node.m)) {
+				linkNode(member, fixes)
+			}
+
+			break
+		case "union":
+			for (let arm of node.arms) {
+				linkNode(arm.node, fixes)
+			}
+
+			break
+		default:
+			break
 	}
 }
 

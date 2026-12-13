@@ -140,7 +140,9 @@
   and generic choices such as `Tree<Item>`. Recursive values match, compare
   with `is` and print like any other. Comparing, printing or hashing one as
   a dictionary key never overflows the stack, however deep it nests, and a
-  printed line indents no further than 16 levels. A recursion that is one of
+  printed line indents no further than 16 levels. A generic recursive
+  choice derives `is` too, and a member with a written `is` compares
+  through it at every depth. A recursion that is one of
   its own union arms is `unguarded-recursive-type`, one whose type arguments
   grow (`Tree<List<Item>>`) is `nonuniform-recursive-type`, and one with no
   value that ends is `uninhabited-recursive-type`. `recursive-generic-choice`

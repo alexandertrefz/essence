@@ -279,7 +279,10 @@ A generic Choice's derived `is` compares payloads by a plan the compiler writes 
 `DerivedEquatableDescriptor`. It maps each Case tag to how each payload member is compared. A member that
 names no Type Parameter compares structurally. A bare Type Parameter compares through the witness at index
 `i`. The index counts the payload's Type Parameters in declaration order, the order of the hidden conformance
-Arguments. Lists, Dictionaries, Records and Cases recurse. The rewriter emits the plan as an object literal
+Arguments. Lists, Dictionaries, Records and Cases recurse. A back edge to the Choice itself is `self`, compared
+by the whole plan again. A back edge to another recursive Type is `fix`, its unfolding under a name, and a back
+edge inside that unfolding is `again` with the name. The runtime links each `again` to the nearest `fix` around
+it of that name. The rewriter emits the plan as an object literal
 for the runtime's `boundChoiceIs`. A Choice without Type Parameters gets no descriptor and emits the plain
 `choiceIs`.
 
