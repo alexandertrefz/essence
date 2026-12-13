@@ -1,4 +1,5 @@
 import {
+	from "./Boolean.es" { Boolean }
 	from "./Ordering.es" { Ordering }
 }
 
@@ -20,12 +21,9 @@ declarations {
 	§ `#Less` needs the Choice in Scope to resolve, and the loader then
 	§ reports the import that put it there as unread.
 	§
-	§ The two `…OrEqualTo` bodies are an `if` rather than
-	§ `@::isGreaterThan(other)::negate()`. Reaching `Boolean::negate` would
-	§ need `Boolean` imported here, and `Boolean.es` imports this file for its
-	§ own conformance. That is a third cycle in a graph that has two; see
-	§ DEVELOPMENT.md, The shape of the graph is frozen. The same reason makes
-	§ `Equatable::isNot` an `if`.
+	§ The two `…OrEqualTo` bodies reach `Boolean::negate`, so this file
+	§ imports `Boolean.es`. That file imports this one back for its own
+	§ conformance; see DEVELOPMENT.md, The shape of the graph is frozen.
 	§
 	§ All four are read as well as run. Each `…OrEqualTo` is one call on `@`
 	§ negated, over the bound it was handed. So a refinement written on either
@@ -73,11 +71,7 @@ declarations {
 		§§ @param _ — the value to compare with
 		§§ @returns — `true` when the value is below the given one or equal to it.
 		isLessThanOrEqualTo(_ other: Self) -> Boolean {
-			if @::isGreaterThan(other) {
-				<- false
-			} else {
-				<- true
-			}
+			<- @::isGreaterThan(other)::negate()
 		}
 
 		§§ Answers whether the value is strictly above another.
@@ -101,11 +95,7 @@ declarations {
 		§§ @param _ — the value to compare with
 		§§ @returns — `true` when the value is above the given one or equal to it.
 		isGreaterThanOrEqualTo(_ other: Self) -> Boolean {
-			if @::isLessThan(other) {
-				<- false
-			} else {
-				<- true
-			}
+			<- @::isLessThan(other)::negate()
 		}
 	}
 }

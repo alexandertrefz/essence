@@ -47,6 +47,7 @@ const EXPECTED_CYCLES = [
 		"String.es",
 		"Transcendental.es",
 	],
+	["Boolean.es", "Comparable.es", "Ordering.es", "Protocols.es"],
 	["Optional.es", "Result.es"],
 ]
 

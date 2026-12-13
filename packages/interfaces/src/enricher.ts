@@ -121,6 +121,9 @@ export type Scope = {
 	// before the Program's own declarations join the same `members` table.
 	// Absent while the standard library itself loads, since it is the prelude.
 	preludeNames?: ReadonlySet<string>
+	// Set on the top level Scope of a standard library source compiled alone.
+	// Such a source counts as the standard library, not as a Program.
+	standardLibrarySource?: true
 	// The prelude's Protocols, which tell a standard library Protocol from one
 	// a single file declares.
 	preludeProtocols?: ReadonlySet<string>

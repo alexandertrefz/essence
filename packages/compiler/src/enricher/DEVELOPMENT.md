@@ -1338,16 +1338,13 @@ by shape first, so a Namespace without such Methods costs one walk of its names.
 reads a Protocol's provided bodies the same way, with `@` as `Self` bounded by the Protocol. Such a leaf records no
 Namespace, and the witness that reaches the Method fills its own in.
 
-The shapes read:
+One shape is read, the canonical form: `<- @::method(…)`, with an optional `::negate()` that must resolve to
+`Boolean`'s own `negate`. Nothing else proves anything. An `if` answering a written Boolean in each branch is an
+ordinary body, and so is a call written the other way round, such as `<- other::isGreaterThan(@)`. One reading per
+meaning keeps a proof from hanging on how a body happens to be spelled. The Case test of "Case tests" is the
+canonical form a Choice's question takes.
 
-- `<- @::method(…)`, with an optional `::negate()` that must resolve to `Boolean`'s own `negate`.
-- An `if` whose branches answer opposite written Booleans, as `Equatable::isNot` is written. It can not call
-  `Boolean::negate`, because `Boolean.es` would then import a third cycle.
-- A call written the other way round, `<- other::isGreaterThanOrEqualTo(@)`, read back onto `@` through
-  `CONVERSE_COMPARISONS`. That is only believed where the Namespace answering is the base's own or `Number`, the
-  guard `impliedConjunctKeys` also uses.
-
-Each Argument must be a literal, a Parameter forwarded whole, or `@` handed to a flipped call. A Method with a
+Each Argument must be a literal or a Parameter forwarded whole. A Method with a
 defaulted Parameter is not read, because a template slot is a declared position while a call site counts written
 Arguments. A body that names a Namespace not hoisted yet, or a refinement whose predicate is pending, is unresolved
 and offered again in a later round.
@@ -1363,6 +1360,21 @@ A Rational receiver spells its leaves one way (`forNumericBase`). `@::isNot(0)` 
 question, so every bare run of digits becomes `n/1`, and the covering `Number` is spelled as `Rational`. The
 receiver decides it, after any alias is substituted, and a Program's own Namespace over a Rational keeps its
 spelling.
+
+### Opaque predicates
+
+A refinement's leaf whose Method is written in Essence but in no canonical form is related to no other question.
+The refinement still works: a written value is checked by running the Method, and an `if` calling the Method itself
+proves it. But no other condition does, and no other refinement is compared with it. `isOpaquePredicate` asks that
+of the entry the leaf resolved to, and `reportOpaquePredicate` raises `opaque-predicate`, an Information, on the
+leaf in the `where` clause. The refinement is where the Method becomes a predicate, so that is where the note
+belongs, once per leaf.
+
+`derivePredicateAliases` marks the entry `opaquePredicate`, and only in a Program (`declaredInProgram`). The
+standard library's own questions of their own, such as `isOneCharacter` and `isEven`, are primitives the literal
+evaluator knows, and the loader refuses any Diagnostic. A comparison the base's ordering answers is never opaque,
+whatever its body says, because the ordering's law relates it (`ORDERING_LAW_METHODS`). That covers `Integer`'s
+entries over a Rational bound, which are written backwards.
 
 ## Contract goals
 

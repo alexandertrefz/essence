@@ -55,7 +55,12 @@ function sectionOf(parameters: string, body = "expect true"): string {
 function propertiesOf(source: string): common.typed.TestPropertiesNode {
 	let { program, diagnostics } = analyse(source)
 
-	expect(diagnostics.map((diagnostic) => diagnostic.code)).toEqual([])
+	// A Namespace answering its own way is opaque on purpose here.
+	expect(
+		diagnostics
+			.map((diagnostic) => diagnostic.code)
+			.filter((code) => code !== "opaque-predicate"),
+	).toEqual([])
 
 	let [test] = (program.tests?.nodes ?? []).filter(
 		(node) => node.nodeType === "Test",

@@ -9419,7 +9419,12 @@ ${declared}
 		function refinementOf(source: string): common.RefinementType {
 			let { program, diagnostics } = enrichSource(source)
 
-			expect(diagnostics).toEqual([])
+			// A Program's own predicate is often opaque on purpose here.
+			expect(
+				diagnostics.filter(
+					(diagnostic) => diagnostic.code !== "opaque-predicate",
+				),
+			).toEqual([])
 
 			let aliases = program.implementation.nodes.filter(
 				(node) => node.nodeType === "TypeAliasStatement",
@@ -11033,10 +11038,9 @@ ${declared}
 				).toEqual([])
 			})
 
-			// A body writing the ordering backwards, as
-			// `Integer::isLessThanOrEqualTo` does for a Rational bound, is read
-			// as its converse.
-			it("should narrow the else of a flipped call", () => {
+			// `Integer::isLessThanOrEqualTo` over a Rational bound is the strict
+			// comparison negated, written in the canonical form.
+			it("should narrow the else of a comparison over a Rational bound", () => {
 				expect(
 					narrowedTypeOf(
 						`implementation {
@@ -11057,6 +11061,60 @@ ${declared}
 
 			// A defaulted Parameter makes the caller and the body count
 			// positions differently, so such a Method is read as no alias.
+			// A body writing the ordering backwards is no canonical form, so it
+			// proves nothing.
+			it("should read nothing off a call written backwards", () => {
+				expect(
+					narrowedTypeOf(
+						`implementation {
+							namespace Stock for Integer {
+								isUnder(_ bound: Integer) -> Boolean {
+									<- bound::isGreaterThan(@)
+								}
+							}
+
+							type Small = Integer where @::isLessThan(10)
+
+							constant d = 4
+
+							if d::isUnder(10) {
+								Terminal.inspect(d)
+							}
+						}`,
+						"d",
+					),
+				).toBe("Integer")
+			})
+
+			// An `if` answering a written Boolean in each branch is no
+			// canonical form either.
+			it("should read nothing off an if spelling a call", () => {
+				expect(
+					narrowedTypeOf(
+						`implementation {
+							namespace Stock for Integer {
+								isSmall() -> Boolean {
+									if @::isLessThan(10) {
+										<- true
+									} else {
+										<- false
+									}
+								}
+							}
+
+							type Small = Integer where @::isLessThan(10)
+
+							constant d = 4
+
+							if d::isSmall() {
+								Terminal.inspect(d)
+							}
+						}`,
+						"d",
+					),
+				).toBe("Integer")
+			})
+
 			it("should read no alias off a Method with a defaulted Parameter", () => {
 				expect(
 					narrowedTypeOf(

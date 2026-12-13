@@ -147,6 +147,8 @@ The receiver of a call is the value before `::`. Three more shapes get the same 
 
 A predicate can also call a method your program declares, such as `@::isAtLeast(18)`. [Namespaces and methods](/docs/language/namespaces-and-methods) covers declaring one, and which method bodies let a written value pass.
 
+The compiler relates such a method to other questions only when its whole body is one call on `@`, optionally followed by `::negate()`: `isAdult() -> Boolean { <- @::isAtLeast(18) }` asks what `isAtLeast(18)` asks, and `isMinor()` written as `<- @::isAdult()::negate()` asks its opposite. So an `if` on either proves both refinements. Any other body, such as `<- @::length()::isLessThan(5)` or an `if` that returns `true` and `false`, makes the method a question of its own. Only an `if` that calls that very method proves its refinement, and the compiler says so with [`opaque-predicate`](/docs/reference/diagnostics#opaque-predicate) on the `where` clause.
+
 ## The ten refinements in the library
 
 Every program can use these ten without an import.

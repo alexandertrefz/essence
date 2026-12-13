@@ -1,6 +1,6 @@
 import type { common, enricher, parser } from "@essence-lang/interfaces"
 
-import { primary, reportError } from "../diagnostics/index"
+import { primary, reportError, reportInformation } from "../diagnostics/index"
 import { booleanQuestionFor, describeType } from "../helpers/describe"
 import { reducedRationalSpelling } from "../helpers/predicateEval"
 import { canonicalPredicateConjuncts } from "../types/predicates"
@@ -12,7 +12,7 @@ import {
 	weaveMethodBounds,
 } from "./enrichers"
 import { isConjunction } from "./flowNarrowing"
-import { resolvedConjunct } from "./predicateAliases"
+import { isOpaquePredicate, resolvedConjunct } from "./predicateAliases"
 import {
 	impliedTargetBounds,
 	resolveAliasedType,
@@ -301,7 +301,36 @@ function extractPredicateConjuncts(
 		args.push(literal)
 	}
 
-	return [resolvedConjunct(predicate, args, scope)]
+	let conjunct = resolvedConjunct(predicate, args, scope)
+
+	if (isOpaquePredicate(predicate, conjunct)) {
+		reportOpaquePredicate(predicate)
+	}
+
+	return [conjunct]
+}
+
+// A leaf whose Method the compiler reads nothing off. The refinement still
+// works, but only a call of that very Method proves it. See "Opaque
+// predicates" in DEVELOPMENT.md.
+function reportOpaquePredicate(
+	predicate: common.typed.MethodInvocationNode,
+): void {
+	let name = predicate.member.name
+	let position = predicate.member.position
+
+	reportInformation(`'${name}' is related to no other question`, position, {
+		code: "opaque-predicate",
+		labels: [
+			primary(position, `only a call of '${name}' itself proves this`),
+		],
+		notes: [
+			`Only a body written '<- @::other(…)', maybe ending in '::negate()', is read. '${name}' is written another way, so an 'if' asking any other question proves nothing about it.`,
+		],
+		helps: [
+			`Write '${name}' as one call on '@' where it asks what another predicate asks.`,
+		],
+	})
 }
 
 function reportInvalidPredicateLeaf(

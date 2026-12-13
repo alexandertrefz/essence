@@ -2794,6 +2794,33 @@ Call a method that returns a `Boolean`: `type Small = Integer where @::isLessTha
 
 Taught on: [Checked refinements › What the predicate may say](/docs/language/checked-refinements#what-the-predicate-may-say)
 
+### `opaque-predicate`
+
+**Information.** A refinement's `where` clause calls a method of your program whose body the compiler reads nothing off. The refinement works, but only an `if` that calls that very method proves it.
+
+<div class="error-output">
+
+```
+[opaque-predicate]
+Advice: 'isShort' is related to no other question
+   ╭─┤ words.es:8:31 │
+   │
+ 8 │     type Short = String where @::isShort()
+   │                                  ───┬───
+   │                                     ╰───── only a call of 'isShort' itself proves this
+   │
+   │ Help: Write 'isShort' as one call on '@' where it asks what another predicate asks.
+   │
+   │ Note: Only a body written '<- @::other(…)', maybe ending in '::negate()', is read. 'isShort' is written another way, so an 'if' asking any other question proves nothing about it.
+───╯
+```
+
+</div>
+
+A body written as one call on `@`, such as `<- @::isEmpty()` or `<- @::isLong()::negate()`, relates the method to the question it forwards. Leave the body as it is where the method asks something no other predicate asks.
+
+Taught on: [Checked refinements › What the predicate may say](/docs/language/checked-refinements#what-the-predicate-may-say)
+
 ## Dispatch
 
 Which method or overload a call reaches, and what its arguments ask of it.

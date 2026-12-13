@@ -52,6 +52,13 @@
   `item(at -1)`, is now `negative-position`, with a Quick Fix to
   `item(fromEnd 0)`. The new `item(fromEnd:)` and `character(fromEnd:)` count
   back from the last item, from zero.
+- Only one body shape relates a predicate to another: one call on `@`,
+  optionally ending in `::negate()`, such as `<- @::isEmpty()::negate()`. An
+  `if` that returns `true` in one branch and `false` in the other, and a call
+  written the other way round, such as `<- bound::isGreaterThan(@)`, no longer
+  prove anything. A refinement whose predicate is such a method still works,
+  but only an `if` calling that very method narrows to it; the new
+  information `opaque-predicate` says so on the `where` clause.
 
 ### Language
 

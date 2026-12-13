@@ -16,7 +16,12 @@ import {
 function diagnosticsFor(source: string): Array<common.Diagnostic> {
 	let { program, diagnostics } = enrich(parse(source))
 
-	expect(diagnostics).toEqual([])
+	// A Namespace answering its own way is opaque on purpose here.
+	expect(
+		diagnostics.filter(
+			(diagnostic) => diagnostic.code !== "opaque-predicate",
+		),
+	).toEqual([])
 
 	return validate(program)
 }

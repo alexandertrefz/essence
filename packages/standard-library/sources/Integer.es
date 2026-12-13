@@ -1080,7 +1080,7 @@ declarations {
 			§§ @param _ — the Rational to compare against
 			§§ @returns — `true` when this Integer is not above the Rational.
 			(_ other: Rational) -> Boolean {
-				<- other::isGreaterThanOrEqualTo(@)
+				<- @::isGreaterThan(other)::negate()
 			}
 		}
 
@@ -1136,7 +1136,7 @@ declarations {
 			§§ @param _ — the Rational to compare against
 			§§ @returns — `true` when this Integer is not below the Rational.
 			(_ other: Rational) -> Boolean {
-				<- other::isLessThanOrEqualTo(@)
+				<- @::isLessThan(other)::negate()
 			}
 		}
 

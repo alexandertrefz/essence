@@ -5,11 +5,7 @@ import { providedMethodProtocol } from "../helpers/conformance"
 import { parameterInternalName } from "../helpers/names"
 import { reducedRationalSpelling } from "../helpers/predicateEval"
 import { applyGenericBindings, type GenericBindings } from "../types/algebra"
-import {
-	answersForBase,
-	namespaceAnswersForBase,
-	refinableBaseTag,
-} from "../types/predicates"
+import { answersForBase, refinableBaseTag } from "../types/predicates"
 import { caseTestOf, choiceCaseNames } from "./caseTests"
 import {
 	declareVariableInScope,
@@ -233,6 +229,30 @@ function predicateAliasOf(
 	return resolvedEntryOf(invocation)?.predicateAlias
 }
 
+// The comparisons a base's own ordering relates whatever their bodies say.
+// See "Predicate conjuncts" in packages/compiler/src/types/DEVELOPMENT.md.
+const ORDERING_LAW_METHODS = new Set([
+	"is",
+	"isLessThan",
+	"isGreaterThan",
+	"isBetween",
+])
+
+// Whether a refinement's leaf is a Method whose body the compiler can not
+// relate to any other question. See "Opaque predicates" in DEVELOPMENT.md.
+export function isOpaquePredicate(
+	invocation: common.typed.MethodInvocationNode,
+	conjunct: common.PredicateConjunct,
+): boolean {
+	return (
+		resolvedEntryOf(invocation)?.opaquePredicate === true &&
+		!(
+			ORDERING_LAW_METHODS.has(conjunct.methodName) &&
+			answersForBase(conjunct, refinableBaseTag(invocation.base.type))
+		)
+	)
+}
+
 // The one signature a Method call settled on.
 function resolvedEntryOf(
 	invocation: common.typed.MethodInvocationNode,
@@ -256,20 +276,8 @@ function resolvedEntryOf(
 		: method.overloads[invocation.overloadedMethodIndex]
 }
 
-// The converse of each ordering, so `<- other::isGreaterThanOrEqualTo(@)` reads
-// as `@::isLessThanOrEqualTo(other)`. Believed only under the guard
-// `impliedConjunctKeys` uses.
-const CONVERSE_COMPARISONS: ReadonlyMap<string, string> = new Map([
-	["is", "is"],
-	["isNot", "isNot"],
-	["isLessThan", "isGreaterThan"],
-	["isGreaterThan", "isLessThan"],
-	["isLessThanOrEqualTo", "isGreaterThanOrEqualTo"],
-	["isGreaterThanOrEqualTo", "isLessThanOrEqualTo"],
-])
-// An Argument slot while a body is read. `Self` is `@` handed on, which only a
-// converse can turn back into a slot.
-type DerivedArgument = common.PredicateAliasArgument | { kind: "Self" }
+// An Argument slot while a body is read.
+type DerivedArgument = common.PredicateAliasArgument
 // One step of the reading: the call a body makes, before its target is folded
 // in.
 type AliasStep = {
@@ -280,21 +288,18 @@ type AliasStep = {
 }
 
 // One Method read as an alias. `target` is the entry the body's call resolved
-// to, and `converse` the Parameter a flipped call was made on.
+// to.
 type AliasCandidate = {
 	methodName: string
 	entry: common.BaseFunction
 	step: AliasStep
 	target: common.BaseFunction | null
-	converse: number | null
-	converseTrusted: boolean
 }
 
 // What the reading needs of the declaring Namespace or Protocol.
 // `selfNamespaceName` is null for a Protocol, whose witness fills it in.
 type AliasContainer = {
 	selfNamespaceName: string | null
-	trustsOrdering: boolean
 	// `Self` while a Protocol's provided body is read: the Type Parameter
 	// bounded by the Protocol.
 	selfType?: common.Type
@@ -325,15 +330,12 @@ export function derivePredicateAliases(
 
 	let container: AliasContainer = {
 		selfNamespaceName: namespaceType.name,
-		// The ordering is the base's promise, believed only where the Namespace
-		// is the base's own or `Number`.
-		trustsOrdering: namespaceAnswersForBase(
-			namespaceType.name,
-			refinableBaseTag(targetType),
-		),
 	}
 	let candidates: Array<AliasCandidate> = []
 	let complete = true
+	// The standard library's own questions of their own are primitives the
+	// literal evaluator knows, so only a Program's are opaque.
+	let program = declaredInProgram(scope)
 
 	for (let [methodName, method] of Object.entries(node.methods)) {
 		for (let [index, value] of methodEntries(method).entries()) {
@@ -357,6 +359,10 @@ export function derivePredicateAliases(
 			let body = aliasBodyOf(value.value)
 
 			if (body === null) {
+				if (caseTest === null && program) {
+					entry.opaquePredicate = true
+				}
+
 				continue
 			}
 
@@ -373,6 +379,8 @@ export function derivePredicateAliases(
 				candidates.push(reading.candidate)
 			} else if (reading.kind === "Unresolved") {
 				complete = false
+			} else if (program) {
+				entry.opaquePredicate = true
 			}
 		}
 	}
@@ -380,6 +388,23 @@ export function derivePredicateAliases(
 	writePredicateAliases(candidates, container)
 
 	return complete
+}
+
+// Whether a Scope belongs to a Program rather than to the standard library.
+// The loader's Scope has no `preludeNames`, and a source compiled alone is
+// marked `standardLibrarySource`.
+function declaredInProgram(scope: enricher.Scope): boolean {
+	for (
+		let current: enricher.Scope | null = scope;
+		current !== null;
+		current = current.parent
+	) {
+		if (current.preludeNames !== undefined) {
+			return current.standardLibrarySource !== true
+		}
+	}
+
+	return false
 }
 
 // Reads a Protocol's provided predicate aliases as it reaches Scope. See
@@ -398,8 +423,6 @@ export function deriveProvidedPredicateAliases(
 	let container: AliasContainer = {
 		selfNamespaceName: null,
 		selfType,
-		// A Protocol's `Self` is no base, so no ordering is trusted.
-		trustsOrdering: false,
 		canonicalTarget: (methodName) => {
 			let target = protocolType.methods[methodName]
 
@@ -497,9 +520,9 @@ function booleanEntryOf(
 		: null
 }
 
-// The call an alias body makes and whether it is negated: a `<-` of a Method
-// call, or the `if` spelling one. A chain is a leaf of its own. The receiver
-// may be a name where the ordering is written backwards.
+// The call an alias body makes and whether it is negated. Only the canonical
+// form is read: `<- @::other(…)`, maybe with `::negate()`. A chain is a leaf of
+// its own. See "Predicate aliases" in DEVELOPMENT.md.
 function aliasBodyOf(
 	definition: parser.FunctionDefinitionNode,
 ): AliasBody | null {
@@ -509,12 +532,8 @@ function aliasBodyOf(
 
 	let statement = definition.body[0]!
 
-	if (statement.nodeType === "ReturnStatement") {
-		return aliasCallOf(statement.expression)
-	}
-
-	return statement.nodeType === "IfElseStatement"
-		? aliasIfShapeOf(statement)
+	return statement.nodeType === "ReturnStatement"
+		? aliasCallOf(statement.expression)
 		: null
 }
 
@@ -541,44 +560,8 @@ function aliasCallOf(expression: parser.ExpressionNode): AliasBody | null {
 		call = call.base
 	}
 
-	return call.nodeType === "MethodInvocation" &&
-		(call.base.nodeType === "Self" || call.base.nodeType === "Identifier")
+	return call.nodeType === "MethodInvocation" && call.base.nodeType === "Self"
 		? { expression, peeled, negated: peeled }
-		: null
-}
-
-// `if @::is(other) { <- false } else { <- true }`, a call spelled as its two
-// answers, which is how `Equatable::isNot` is written. See "The shape of the
-// graph is frozen" in packages/standard-library/DEVELOPMENT.md.
-function aliasIfShapeOf(
-	statement: parser.IfElseStatementNode,
-): AliasBody | null {
-	let answered = returnedBooleanOf(statement.trueBody)
-	let otherwise = returnedBooleanOf(statement.falseBody)
-
-	if (answered === null || otherwise === null || answered === otherwise) {
-		return null
-	}
-
-	let call = aliasCallOf(statement.condition)
-
-	return call === null
-		? null
-		: { ...call, negated: call.negated !== !answered }
-}
-
-// The one written Boolean a branch answers, or null.
-function returnedBooleanOf(
-	body: Array<parser.ImplementationNode>,
-): boolean | null {
-	let statement = body.length === 1 ? body[0]! : null
-
-	if (statement === null || statement.nodeType !== "ReturnStatement") {
-		return null
-	}
-
-	return statement.expression.nodeType === "BooleanValue"
-		? statement.expression.value
 		: null
 }
 
@@ -662,9 +645,8 @@ function aliasCandidateOf(
 		args.push(slot)
 	}
 
-	let converse = converseReceiverOf(call, args, slots)
-
-	if (call.base.nodeType !== "Self" && converse === null) {
+	// The canonical form calls a Method of `@` itself.
+	if (call.base.nodeType !== "Self") {
 		return NO_ALIAS
 	}
 
@@ -686,13 +668,6 @@ function aliasCandidateOf(
 				container.canonicalTarget?.(call.member.name) ??
 				resolvedEntryOf(call) ??
 				null,
-			converse,
-			converseTrusted:
-				container.trustsOrdering &&
-				namespaceAnswersForBase(
-					call.namespace.name,
-					refinableBaseTag(call.base.type),
-				),
 		},
 	}
 }
@@ -816,10 +791,6 @@ function argumentSlotOf(
 		return { kind: "Literal", value: literal }
 	}
 
-	if (value.nodeType === "Self") {
-		return { kind: "Self" }
-	}
-
 	if (value.nodeType !== "Identifier") {
 		return null
 	}
@@ -827,22 +798,6 @@ function argumentSlotOf(
 	let index = slots.get(value.content)
 
 	return index === undefined ? null : { kind: "Parameter", index }
-}
-
-// The Parameter a body made the call on where it wrote the ordering backwards,
-// or null.
-function converseReceiverOf(
-	result: common.typed.MethodInvocationNode,
-	args: Array<DerivedArgument>,
-	slots: ReadonlyMap<string, number>,
-): number | null {
-	if (result.base.nodeType !== "Identifier" || args.length !== 1) {
-		return null
-	}
-
-	return args[0]!.kind === "Self"
-		? (slots.get(result.base.content) ?? null)
-		: null
 }
 
 // Every candidate collapsed to the leaf it names and written onto its entry,
@@ -960,24 +915,7 @@ function finishedAlias(
 		return null
 	}
 
-	if (candidate.converse !== null) {
-		step = conversedStep(step, candidate, context.container)
-
-		if (step === null) {
-			return null
-		}
-	}
-
-	let args: Array<common.PredicateAliasArgument> = []
-
-	for (let slot of step.args) {
-		// `@` reached a leaf as an Argument, which a leaf can not spell.
-		if (slot.kind === "Self") {
-			return null
-		}
-
-		args.push(slot)
-	}
+	let args = step.args
 
 	// A leaf naming the Method it was read off says nothing, so it stays
 	// primitive.
@@ -1025,31 +963,5 @@ function composedStep(
 		methodName: inner.methodName,
 		args,
 		negated: outer.negated !== inner.negated,
-	}
-}
-
-// A flipped call read back onto `@` as the converse over the Parameter it was
-// made on.
-function conversedStep(
-	step: AliasStep,
-	candidate: AliasCandidate,
-	container: AliasContainer,
-): AliasStep | null {
-	let flipped = CONVERSE_COMPARISONS.get(step.methodName)
-
-	if (
-		!candidate.converseTrusted ||
-		flipped === undefined ||
-		step.args.length !== 1 ||
-		step.args[0]!.kind !== "Self"
-	) {
-		return null
-	}
-
-	return {
-		namespaceName: container.selfNamespaceName,
-		methodName: flipped,
-		args: [{ kind: "Parameter", index: candidate.converse! }],
-		negated: step.negated,
 	}
 }

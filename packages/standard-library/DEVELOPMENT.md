@@ -78,13 +78,26 @@ it under its own name cost it all six of the registration sites below.
 
 ### The shape of the graph is frozen
 
-Two cycles are allowed — `Algebraic`, `Integer`, `List`, `Rational`, `String`,
-`Transcendental`, and the pair `Optional`, `Result` — and the loader refuses
-any other. The first group is intrinsic: cross-kind arithmetic means each
-numeric kind names the others, a String's characters ARE a `List<String>`, and
-both `parse`s consume a String. The second is elective, and only half of it is
-forced: `Result::value()` and `reason()` answer the two Cases as Optionals, so
-`Result.es` has to name `Optional.es`, but the way back is one Method.
+Three cycles are allowed — `Algebraic`, `Integer`, `List`, `Rational`, `String`,
+`Transcendental`; the core line `Boolean`, `Comparable`, `Ordering`,
+`Protocols`; and the pair `Optional`, `Result` — and the loader refuses any
+other. The first group is intrinsic: cross-kind arithmetic means each numeric
+kind names the others, a String's characters ARE a `List<String>`, and both
+`parse`s consume a String.
+
+The core line is forced by the canonical predicate form. `Equatable::isNot` is
+`<- @::is(other)::negate()`, and the two `…OrEqualTo` Methods `Comparable`
+provides are a strict comparison negated, because only that shape is read as a
+proof (see *A predicate written as one call on `@` IS that call*). Reaching
+`Boolean::negate` imports `Boolean.es`, and `Boolean.es` imports `Protocols.es`
+and `Comparable.es` back for its own conformances. Before the canonical form was
+the only reading, those bodies were an `if` answering a written Boolean in each
+branch, which reached no Namespace and kept the line a line. `Ordering.es`
+joins the group because `Comparable.es` names it and it names `Protocols.es`.
+
+The pair is elective, and only half of it is forced: `Result::value()` and
+`reason()` answer the two Cases as Optionals, so `Result.es` has to name
+`Optional.es`, but the way back is one Method.
 `Optional::toResult(failingWith:)` was taken over a static
 `Result.of(_ optional, failingWith:)`, which keeps the graph a tree and reads
 backwards in a chain — a Method belongs on its receiver's Namespace, and that
@@ -97,21 +110,9 @@ they are stated.
 narrows a List by what its items are, and declaring it in `Result.es` would
 make that file name `List.es`, which names `Optional.es`, which names it back.
 
-Two files sit on a line for the same reason `Comparable` does. `Orderable.es`
-extends `Comparable` and is written on the four inequalities `Comparable`
-provides, so it follows `Comparable.es`, which follows `Ordering.es`, which
-follows `Protocols.es`. And `Protocols.es`
-imports NOTHING, which is what keeps the frozen shape at two cycles:
-`Boolean.es` conforms to `Equatable`, so a `Boolean` import here would close a
-third circle. That is why `Equatable.isNot`'s body is an `if` rather than
-`@::is(other)::negate()` — a body that reaches no Namespace needs no import. It
-is read as that call all the same, so the workaround costs the reader nothing;
-see *A predicate written as one call on `@` IS that call*.
-`Comparable.es` is under the same rule for the same reason, and writes its two
-`…OrEqualTo` bodies as an `if` too: `Boolean.es` conforms to `Comparable`, so a
-`Boolean` import there would close the circle the other way round.
-`Orderable.es` is under no such rule and imports `Boolean` freely, because
-nothing imports it back.
+`Orderable.es` extends `Comparable` and is written on the four inequalities
+`Comparable` provides, so it follows the core line, and imports `Boolean`
+freely, because nothing imports it back.
 
 ### The rest
 
@@ -518,24 +519,17 @@ and `n::isLessThan(5)` are one question in two polarities. A slot the caller
 does not write down contributes nothing, exactly as a computed Argument always
 has.
 
-Three more shapes are read. An `if` that spells the call out —
-`if @::is(other) { <- false } else { <- true }` — is that call negated, which is
-what `Equatable::isNot` is written as and has to be. A PROTOCOL's provided
-bodies are read as the Protocol hoists, with no Namespace on the leaf: a
-provided Method belongs to whichever conformance reaches it, so the witness
+No other shape is read. That is the canonical form, and nothing else proves
+anything: an `if` answering a written Boolean in each branch is an ordinary
+body, and so is a call written the other way round,
+`<- other::isGreaterThanOrEqualTo(@)`. That is how `Integer` answers a Rational
+bound, so those entries are questions of their own. The ordering's law still
+relates them, since their leaves are the base's own comparisons. A PROTOCOL's
+provided bodies are read as the Protocol hoists, with no Namespace on the leaf:
+a provided Method belongs to whichever conformance reaches it, so the witness
 fills its own in, and the leaf is followed on through that witness where the
-Protocol saw a requirement and the conformer wrote a body. And a body that
-writes the ordering BACKWARDS — `<- other::isGreaterThanOrEqualTo(@)`, which is
-how `Integer` answers a Rational bound — is read as the converse of what it
-asks, under the same guard the ordering's law is read under: both the Namespace
-that answered and the Namespace the body is in have to be the base's own or the
-covering `Number`. A reading whose leaf names the very Method it was read off
-says nothing and is left primitive, whichever shape produced it. That is why
-Integer's flipped `isLessThan` and `isGreaterThan` entries stay questions of
-their own while its flipped `…OrEqualTo` entries do not: the leaf is taken
-AFTER the target's own reading is folded in, and `Rational::isGreaterThan` is a
-question of its own where `Rational::isGreaterThanOrEqualTo` is `isLessThan`
-negated.
+Protocol saw a requirement and the conformer wrote a body. A reading whose leaf
+names the very Method it was read off says nothing and is left primitive.
 
 A chain is followed to the end whichever order the Methods were written in, and
 a ring of Methods written as each other's contraries is left alone rather than

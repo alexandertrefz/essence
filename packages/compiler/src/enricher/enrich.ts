@@ -150,6 +150,8 @@ export function topLevelScope(
 		// Taken while `members` holds only the builtins, since the
 		// Program's declarations join the same table later.
 		preludeNames: new Set(Object.keys(members)),
+		// Only a standard library source compiled alone shadows builtins.
+		...(shadowed === undefined ? {} : { standardLibrarySource: true }),
 		abandonedDeclarations:
 			options.recovery === undefined ||
 			options.recovery.declarations.length === 0

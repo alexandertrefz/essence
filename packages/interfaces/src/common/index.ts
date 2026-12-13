@@ -480,6 +480,7 @@ export type DiagnosticCode =
 	| "unused-import"
 	| "unused-name"
 	| "negative-position"
+	| "opaque-predicate"
 	| "dependency-has-errors"
 	// Reading files and bundling the output.
 	| "file-not-found"
@@ -668,6 +669,9 @@ export type BaseFunction = {
 	// `@` with a written Boolean per Case. A condition calling it narrows the
 	// value to those Cases.
 	caseTest?: Array<string>
+	// Set on a Boolean Method written in Essence whose body is no canonical
+	// form, so no question it asks is related to another.
+	opaquePredicate?: true
 }
 
 export type FunctionType = BaseFunction & {

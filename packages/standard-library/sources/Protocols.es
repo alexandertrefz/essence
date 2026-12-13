@@ -1,3 +1,7 @@
+import {
+	from "./Boolean.es" { Boolean }
+}
+
 declarations {
 
 	§ The core Protocols every conforming builtin Namespace fulfills. `Self`
@@ -16,16 +20,11 @@ declarations {
 		is(_ other: Self) -> Boolean
 
 		§ Provided, so a conformer writes `is` alone and answers both. The
-		§ body is an `if` rather than `@::is(other)::negate()`. Reaching
-		§ `Boolean::negate` would need `Boolean` imported here, and
-		§ `Boolean.es` imports this file. That is a third cycle in a graph
-		§ that has two; see DEVELOPMENT.md, The shape of the graph is frozen.
-		§
-		§ This body is read as well as run. An `if` that answers one Boolean
-		§ in each branch spells out the call it asks. So `isNot` is `is`
-		§ negated, and the `else` of `if n::isNot(0)` proves a refinement
-		§ written on `@::is(0)`. The conformer that answered gives the leaf
-		§ its Namespace. See DEVELOPMENT.md, Why bodies look the way they do.
+		§ body is read as well as run. Written as `is` negated, `isNot` is
+		§ that leaf, so the `else` of `if n::isNot(0)` proves `@::is(0)`.
+		§ The conformer that answered gives the leaf its Namespace. Reaching `Boolean::negate` imports `Boolean.es`,
+		§ which imports this file back; see DEVELOPMENT.md, The shape of the
+		§ graph is frozen.
 
 		§§ Answers whether the values differ.
 		§§
@@ -36,11 +35,7 @@ declarations {
 		§§ @param _ — the value to compare with
 		§§ @returns — `true` when the values differ.
 		isNot(_ other: Self) -> Boolean {
-			if @::is(other) {
-				<- false
-			} else {
-				<- true
-			}
+			<- @::is(other)::negate()
 		}
 	}
 
