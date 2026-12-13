@@ -110,6 +110,8 @@
   reads the item, and inside `if r::hasFailed() { … }`, `r.reason` reads the
   reason. `isEmpty()`, written as `hasValue()` negated, narrows the other way.
   A user choice's own case tests narrow the same way.
+  A choice's derived `is` against a case without a payload, as in
+  `shape::is(#Dot)`, is a case test for that case.
 - A branch that always leaves narrows the rest of its block. After
   `if count::isZero() { <- 0 }`, `count` is a `NonZeroInteger`, and after
   `if o::isEmpty() { <- 0 }`, `o.item` reads the item. The narrowing ends

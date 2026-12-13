@@ -1,7 +1,10 @@
 import type { common, enricher, parser } from "@essence-lang/interfaces"
 
 import { collectDiagnostics, containsErrors } from "../diagnostics/index"
-import { providedMethodProtocol } from "../helpers/conformance"
+import {
+	derivedEquatableNamespaceName,
+	providedMethodProtocol,
+} from "../helpers/conformance"
 import { parameterInternalName } from "../helpers/names"
 import { reducedRationalSpelling } from "../helpers/predicateEval"
 import { applyGenericBindings, type GenericBindings } from "../types/algebra"
@@ -135,18 +138,40 @@ export function casesProvenBy(
 			: method?.type === "OverloadedMethod"
 				? method.overloads
 				: []
-	// A Case test takes nothing but `@`.
-	let caseTest = entries.find(
-		(entry) => entry.parameterTypes.length === 1,
-	)?.caseTest
+	// A Case test takes nothing but `@`. A derived `is` against a bare Case
+	// tests for that one Case.
+	let compared = derivedCaseCompared(leaf)
+	let caseTest =
+		compared === null
+			? entries.find((entry) => entry.parameterTypes.length === 1)
+					?.caseTest
+			: [compared]
 
-	if (caseNames === null || caseTest === undefined || leaf.args.length > 0) {
+	if (
+		caseNames === null ||
+		caseTest === undefined ||
+		(compared === null && leaf.args.length > 0)
+	) {
 		return null
 	}
 
 	return new Set(
 		caseNames.filter((name) => caseTest.includes(name) !== leaf.negated),
 	)
+}
+
+// The Case a derived `is` leaf compares against, written `#Red` as its
+// key, or null.
+function derivedCaseCompared(leaf: common.PredicateConjunct): string | null {
+	let [argument] = leaf.args
+
+	return leaf.namespaceName === derivedEquatableNamespaceName &&
+		leaf.methodName === "is" &&
+		leaf.args.length === 1 &&
+		typeof argument === "string" &&
+		argument.startsWith("#")
+		? argument.slice(1)
+		: null
 }
 
 // The Namespace a name stands for, or null. A Namespace is declared as a

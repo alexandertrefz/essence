@@ -554,6 +554,8 @@ implementation {
 }
 ```
 
+Comparing with a case that carries no payload narrows the same way. Where the choice's equality is the one every choice gets, `route::is(#Home)` is a case test for `#Home`, and `route::is(#Home)::negate()` leaves the other two cases. Comparing with `#Article({ slug = "choices" })` proves nothing about the case, since another article is not equal to it.
+
 Inside `if reading::isArticle() { … }`, `reading` holds the case `Route#Article`, so `reading.slug` reads its payload. The `else` branch holds the other cases, and so do the lines after a branch that always leaves, as in `slugOf`. A test that leaves one case reads that case's payload. A test that leaves several gives a union of them, which reads no payload. Only a constant or a parameter narrows, as with [checked refinements](/docs/language/checked-refinements#an-if-or-a-define-proves-its-condition).
 
 The compiler reads the method's body, so only that one shape counts. A `case _` arm, a binding, a guard or a computed answer makes the method an ordinary `Boolean` that narrows nothing. A method written as another test, such as `<- @::isArticle()::negate()`, narrows by what that test proves. Optional's [`hasValue()`](/docs/library/optional#hasValue) and Result's [`hasFailed()`](/docs/library/result#hasFailed) are case tests, so `if nickname::hasValue()` reads `nickname.item`.

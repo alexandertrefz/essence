@@ -1,5 +1,6 @@
 import type { common, enricher } from "@essence-lang/interfaces"
 
+import { derivedEquatableNamespaceName } from "../helpers/conformance"
 import { describeType } from "../helpers/describe"
 import {
 	admissionOfWrittenValue,
@@ -226,7 +227,9 @@ function collectConditionEvidence(
 	let args: Array<string | boolean> = []
 
 	for (let argument of condition.arguments) {
-		let literal = literalPredicateArgument(argument.value)
+		let literal =
+			literalPredicateArgument(argument.value) ??
+			derivedCaseArgument(condition, argument.value)
 
 		if (literal === null) {
 			return
@@ -859,6 +862,21 @@ export function isConjunction(
 		condition.member.name === "and" &&
 		condition.arguments.length === 1
 	)
+}
+
+// The key of a bare Case without a payload compared by a Choice's derived
+// `is`, as `#Red`. A String key is quoted, so the two never meet. See "Case
+// tests" in DEVELOPMENT.md.
+function derivedCaseArgument(
+	condition: common.typed.MethodInvocationNode,
+	value: common.typed.ExpressionNode,
+): string | null {
+	return condition.namespace.name === derivedEquatableNamespaceName &&
+		value.nodeType === "CaseValue" &&
+		value.value === null &&
+		value.type.type === "Case"
+		? `#${value.caseName.content}`
+		: null
 }
 
 // `::negate()` on a Boolean.

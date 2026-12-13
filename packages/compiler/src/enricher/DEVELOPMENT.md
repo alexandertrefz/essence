@@ -326,6 +326,11 @@ types the binding as the one Case left, or a Union of those left. A single Case 
 Case, or none, establishes nothing. A Case narrowing stands in place of a refinement for the same binding, since a
 refinement of a Choice reads no members.
 
+A Choice's derived `is` against a bare Case without a payload is a Case test for that Case. `derivedCaseArgument`
+keys the Argument as `#Name`, which no quoted String key can equal, and `casesProvenBy` reads the key back. Only
+the derived `is` counts, since a written one may answer anything. A Case with a payload proves nothing, because two
+values of that Case may still differ.
+
 Case values are objects at run time, so the narrowing is the Type alone. `o.item` emits the same member read a
 Match arm's `@.item` does.
 

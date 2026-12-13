@@ -233,6 +233,51 @@ describe("Case tests", () => {
 			"type-without-members: This value has no members to look up",
 		])
 	})
+
+	it("reads a derived 'is' against a bare Case as a Case test", async () => {
+		expect(
+			await outputOf(`
+	function radius(_ s: Shape) -> Integer {
+		if s::is(#Dot)::negate() {
+			<- match s -> Integer {
+				case #Circle { <- @.radius }
+				case #Square { <- @.side }
+			}
+		}
+
+		<- 0
+	}
+
+	function corner(_ s: Shape) -> Integer {
+		if s::is(#Circle({ radius = 1 })) {
+			<- 1
+		}
+
+		<- 0
+	}
+
+	Terminal.print(radius(#Circle({ radius = 3 })))
+	Terminal.print(radius(#Dot))
+	Terminal.print(corner(#Dot))`),
+		).toEqual(["3", "0", "0"])
+	})
+
+	it("leaves a Case with a payload unread, since its payload may differ", () => {
+		expect(
+			errorsOf(`
+	function radius(_ s: Shape) -> Integer {
+		if s::is(#Circle({ radius = 1 })) {
+			<- s.radius
+		}
+
+		<- 0
+	}
+
+	Terminal.inspect(radius(#Dot))`),
+		).toEqual([
+			"type-without-members: This value has no members to look up",
+		])
+	})
 })
 
 describe("Narrowing after a guard", () => {
