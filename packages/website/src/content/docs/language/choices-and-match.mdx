@@ -309,7 +309,7 @@ A `match` is the keyword, the subject, an [arrow](/docs/reference/syntax-glossar
 - `case #Article(slug)` binds what a one-member case carries to a name. On a case with two or more members there is no single value to bind, and the matcher is [`unbindable-case-payload`](/docs/reference/diagnostics#unbindable-case-payload). Its help points at the next form.
 - `case #Search({ query, page })` takes the payload apart and binds its members by name. This is the minimum of [Patterns](/docs/language/patterns), which teaches the whole pattern grammar.
 
-In a case arm, `@` has the case type, `Route#Article`, and reads the payload's members with `.`, as in `@.slug`. It is a case value, not the payload record: passing it to a function that takes `{ slug: String }` is [`argument-type-mismatch`](/docs/reference/diagnostics#argument-type-mismatch). To pass a payload on, take it apart and write the record again: `case #Search({ query, page }) { <- show({ query, page }) }`. Only `@` is narrowed. The subject's own name keeps the choice type, so `route.slug` in the `#Article` arm of `path` is [`type-without-members`](/docs/reference/diagnostics#type-without-members):
+In a case arm, `@` has the case type, `Route#Article`, and reads the payload's members with `.`, as in `@.slug`. It is a case value, not the payload record: passing it to a function that takes `{ slug: String }` is [`argument-type-mismatch`](/docs/reference/diagnostics#argument-type-mismatch). To pass a payload on, take it apart and write the record again: `case #Search({ query, page }) { <- show({ query, page }) }`. A `match` narrows only `@`. The subject's own name keeps the choice type, so `route.slug` in the `#Article` arm of `path` is [`type-without-members`](/docs/reference/diagnostics#type-without-members):
 
 <div class="error-output">
 
@@ -512,6 +512,51 @@ implementation {
 ```
 
 A record pattern never matches a case. On a `Route` subject, `case { slug }` is `unreachable-case`, and the warning says that `{ slug: String }` is not a member of the matched union.
+
+## Asking which case with a method
+
+A method that answers which case a value holds narrows the value in an `if`, as `match` narrows `@`. Write it as one `match` on `@` that names every case once and answers `true` or `false` for each. Such a method is a case test:
+
+```essence
+implementation {
+	choice Route {
+		Home,
+		Article { slug: String },
+		Search { query: String, page: Integer },
+	}
+
+	namespace Routes for Route {
+		isArticle() -> Boolean {
+			<- match @ -> Boolean {
+				case #Home    { <- false }
+				case #Article { <- true }
+				case #Search  { <- false }
+			}
+		}
+	}
+
+	function slugOf(_ route: Route) -> String {
+		if route::isArticle()::negate() {
+			<- "none"
+		}
+
+		<- route.slug
+	}
+
+	constant reading: Route = #Article({ slug = "choices" })
+
+	if reading::isArticle() {
+		Terminal.print(reading.slug) § choices
+	}
+
+	Terminal.print(slugOf(reading)) § choices
+	Terminal.print(slugOf(#Home)) § none
+}
+```
+
+Inside `if reading::isArticle() { … }`, `reading` holds the case `Route#Article`, so `reading.slug` reads its payload. The `else` branch holds the other cases, and so do the lines after a branch that always leaves, as in `slugOf`. A test that leaves one case reads that case's payload. A test that leaves several gives a union of them, which reads no payload. Only a constant or a parameter narrows, as with [checked refinements](/docs/language/checked-refinements#an-if-or-a-define-proves-its-condition).
+
+The compiler reads the method's body, so only that one shape counts. A `case _` arm, a binding, a guard or a computed answer makes the method an ordinary `Boolean` that narrows nothing. A method written as another test, such as `<- @::isArticle()::negate()`, narrows by what that test proves. Optional's [`hasValue()`](/docs/library/optional#hasValue) and Result's [`hasFailed()`](/docs/library/result#hasFailed) are case tests, so `if nickname::hasValue()` reads `nickname.item`.
 
 ## Matching something other than a choice
 

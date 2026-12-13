@@ -67,11 +67,59 @@ export function reportTypeWithoutMembers(
 			arms.length > 0
 				? [
 						`Read '@.${memberName}' in a Match arm that narrows the value — ${arms.map((arm) => `'case ${arm} { … }'`).join(" or ")}.`,
+						...caseTestHelp(baseType, memberName, namespaces),
 					]
 				: method === null
 					? []
 					: [methodHelp(memberName, method, written.access)],
 	})
+}
+
+// A Case test answering `true` for exactly the Cases that declare the member,
+// which narrows a Constant for the branch it guards. See "Case tests" in
+// packages/compiler/src/enricher/DEVELOPMENT.md.
+function caseTestHelp(
+	baseType: common.Type,
+	memberName: string,
+	namespaces: Map<string, common.NamespaceType>,
+): Array<string> {
+	if (baseType.type !== "Union") {
+		return []
+	}
+
+	let declaring = flattenUnionMembers(baseType)
+		.filter(
+			(member): member is common.CaseType =>
+				member.type === "Case" &&
+				Object.hasOwn(member.members, memberName),
+		)
+		.map((member) => member.name)
+		.toSorted()
+
+	for (let namespace of namespaces.values()) {
+		for (let [name, method] of Object.entries(namespace.methods)) {
+			let entries =
+				method.type === "SimpleMethod"
+					? [method]
+					: method.type === "OverloadedMethod"
+						? method.overloads
+						: []
+			let caseTest = entries.find(
+				(entry) => entry.parameterTypes.length === 1,
+			)?.caseTest
+
+			if (
+				caseTest !== undefined &&
+				caseTest.toSorted().join() === declaring.join()
+			) {
+				return [
+					`Or ask '::${name}()' first: inside 'if value::${name}() { … }', a Constant reads '.${memberName}' directly.`,
+				]
+			}
+		}
+	}
+
+	return []
 }
 
 function methodHelp(

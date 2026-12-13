@@ -341,26 +341,24 @@ The `else` branch narrows by the complement, the predicate that holds when the c
 
 A [`define`](/docs/reference/syntax-glossary#define) arm, one `as …` line, reads the same way. Its own condition holds for its value, and the complement of every condition above it holds too. In `shareOf`, `count` is a `NonZeroInteger` in the arm that checks `count::isNot(0)`. In `shared`, the [`otherwise`](/docs/reference/syntax-glossary#otherwise) arm is reached only when `count::isZero()` returned `false`. So `count` is a `NonZeroInteger` there, and `divide(by:)` returns a `Rational`.
 
-A constant bound to the narrowed name inside the branch keeps the proof: inside `if count::isNot(0)`, `constant proven = count` is a `NonZeroInteger`. The proof ends with the branch. An early return does not narrow the lines after it. Write a function `share` that returns `0/1` early when `guests::isZero()`, then returns `total::divide(by guests)`. The division still returns an `Optional`, so that return is refused:
+A constant bound to the narrowed name inside the branch keeps the proof: inside `if count::isNot(0)`, `constant proven = count` is a `NonZeroInteger`. The proof ends with the branch, except where the branch always leaves. Then the lines after the `if` hold the complement. `share` returns `0/1` early when `guests::isZero()`, so after the `if`, `guests` is a `NonZeroInteger` and `divide(by:)` returns a `Rational`:
 
-<div class="error-output">
+```essence
+implementation {
+	function share(of total: Integer, among guests: Integer) -> Rational {
+		if guests::isZero() {
+			<- 0/1
+		}
 
+		<- total::divide(by guests)
+	}
+
+	Terminal.print(share(of 12, among 4)) § 3
+	Terminal.print(share(of 12, among 0)) § 0
+}
 ```
-[return-type-mismatch]
-Error: This value does not fit the declared return Type
-   ╭─┤ share.es:7:6 │
-   │
- 7 │        <- total::divide(by guests)
-   │           ────────────┬───────────  
-   │                       ╰───────────── this is an Optional<Rational>
-   │ 
-   │ Note: The Function returns Rational.
-───╯
-```
 
-</div>
-
-Move the work into the branch, or write a `define` like `shared`.
+A branch leaves when its last statement is a `<-`, or an `if` and `else` that both leave. The narrowing lasts to the end of the block the `if` stands in. An `if` and `else` where only one branch leaves hands the lines after it what the other branch holds.
 
 **Compared with JavaScript.**
 
@@ -373,7 +371,7 @@ function share(total: number, guests: number): number {
 }
 ```
 
-TypeScript narrows `guests` after the early return, and it narrows a `let` the same way. Essence narrows a constant or a parameter inside the branch that checked it, and nowhere else. More on [Coming from JavaScript › Types](/docs/getting-started/coming-from-javascript#types).
+TypeScript narrows `guests` after the early return too, and it narrows a `let` the same way. Essence narrows only a constant or a parameter. More on [Coming from JavaScript › Types](/docs/getting-started/coming-from-javascript#types).
 
 A [`variable`](/docs/reference/syntax-glossary#variable) is never narrowed. `if guests::isNot(0)` compiles, and passing `guests` to `perGuest` inside it is the same `argument-type-mismatch` as above. Its Help suggests the `if` you already wrote. Bind the variable to a constant, and check the constant:
 

@@ -664,6 +664,10 @@ export type BaseFunction = {
 	// negated, such as `List::hasItems` as `@::isEmpty()::negate()`. It is read
 	// off the body, so a refinement on the alias and on its target agree.
 	predicateAlias?: PredicateAlias
+	// The Cases a Case test answers `true` for. Its whole body is one Match on
+	// `@` with a written Boolean per Case. A condition calling it narrows the
+	// value to those Cases.
+	caseTest?: Array<string>
 }
 
 export type FunctionType = BaseFunction & {

@@ -10,6 +10,7 @@ import {
 	namespaceAnswersForBase,
 	refinableBaseTag,
 } from "../types/predicates"
+import { caseTestOf, choiceCaseNames } from "./caseTests"
 import {
 	declareVariableInScope,
 	enrichExpression,
@@ -118,6 +119,38 @@ function throughWitness(
 	return resolved === null
 		? null
 		: { ...resolved, negated: resolved.negated !== leaf.negated }
+}
+
+// The Cases a leaf proves the receiver is, or null where its Method is no
+// Case test. `isEmpty` reaches here as `hasValue` negated, so it proves the
+// Cases `hasValue` answers `false` for. See "Case tests" in DEVELOPMENT.md.
+export function casesProvenBy(
+	leaf: common.PredicateConjunct,
+	receiverType: common.Type,
+	scope: enricher.Scope,
+): Set<string> | null {
+	let caseNames = choiceCaseNames(receiverType)
+	let method = namespaceNamedInScope(leaf.namespaceName, scope)?.methods[
+		leaf.methodName
+	]
+	let entries =
+		method?.type === "SimpleMethod"
+			? [method]
+			: method?.type === "OverloadedMethod"
+				? method.overloads
+				: []
+	// A Case test takes nothing but `@`.
+	let caseTest = entries.find(
+		(entry) => entry.parameterTypes.length === 1,
+	)?.caseTest
+
+	if (caseNames === null || caseTest === undefined || leaf.args.length > 0) {
+		return null
+	}
+
+	return new Set(
+		caseNames.filter((name) => caseTest.includes(name) !== leaf.negated),
+	)
 }
 
 // The Namespace a name stands for, or null. A Namespace is declared as a
@@ -310,9 +343,20 @@ export function derivePredicateAliases(
 			}
 
 			let entry = booleanEntryOf(namespaceType, methodName, index)
+
+			if (entry === null) {
+				continue
+			}
+
+			let caseTest = caseTestOf(value.value, targetType)
+
+			if (caseTest !== null) {
+				entry.caseTest = caseTest
+			}
+
 			let body = aliasBodyOf(value.value)
 
-			if (entry === null || body === null) {
+			if (body === null) {
 				continue
 			}
 

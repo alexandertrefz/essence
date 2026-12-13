@@ -21,10 +21,17 @@ import {
 } from "../types/predicates"
 import { typeContainsError } from "../types/walks"
 import { withoutWidening } from "../types/widening"
+import { narrowedToCases } from "./caseTests"
 import { declareVariableInScope, findDeclaringScope } from "./enrichers"
-import { resolvedConjunct } from "./predicateAliases"
+import { casesProvenBy, resolvedConjunct } from "./predicateAliases"
 import { proofsErased } from "./proofErasure"
-import { childScope, scopeMap, typeDeclarationCount } from "./scope"
+import {
+	bindValue,
+	childScope,
+	expectedReturnTypeIn,
+	scopeMap,
+	typeDeclarationCount,
+} from "./scope"
 import { literalPredicateArgument } from "./typeDeclarations"
 
 // What a condition proves about one binding, and the binding's Type where it
@@ -37,8 +44,9 @@ type ProvenConjuncts = {
 
 // Keyed by the name a shadow is declared under: an Identifier's, or `@`.
 type ConditionEvidence = Map<string, ProvenConjuncts>
-// A binding and the refinement a branch has established for it.
-export type Narrowing = { name: string; type: common.RefinementType }
+// A binding and the Type a branch has established for it: a refinement, or the
+// Cases of a Choice a Case test proved.
+export type Narrowing = { name: string; type: common.Type }
 // What a condition establishes for the branch it opens. The answer is also
 // recorded for coverage, which can not tell later, since refinements are erased
 // before the optimiser runs.
@@ -106,6 +114,65 @@ export function scopeShadowing(
 	return narrowScope
 }
 
+// Narrows names for the rest of the block a guard stands in, after an `if`
+// whose branch always leaves. Declared in the block's own Scope, so it ends
+// with the block. See "Narrowing after a guard" in DEVELOPMENT.md.
+export function narrowRestOfBlock(
+	narrowings: Array<Narrowing>,
+	scope: enricher.Scope,
+): void {
+	if (narrowings.length === 0 || expectedReturnTypeIn(scope) === undefined) {
+		return
+	}
+
+	for (let narrowing of narrowings) {
+		let declaring = findDeclaringScope(narrowing.name, scope)
+
+		// A name this block declared is retyped where it stands.
+		if (declaring === scope) {
+			bindValue(scope, narrowing.name, narrowing.type)
+
+			continue
+		}
+
+		let alias = declaring?.selfMemberAliases?.[narrowing.name]
+		let declaration = declaring?.declarations[narrowing.name]
+
+		if (alias !== undefined) {
+			;(scope.selfMemberAliases ??= scopeMap())[narrowing.name] = alias
+		}
+
+		bindValue(scope, narrowing.name, narrowing.type)
+		scope.constants.add(narrowing.name)
+
+		if (declaration !== undefined) {
+			scope.declarations[narrowing.name] = declaration
+		}
+	}
+}
+
+// Whether a branch never reaches its end: its last Statement is a `<-`, or an
+// `if` whose two branches both leave.
+export function alwaysLeaves(
+	body: Array<common.typed.ImplementationNode>,
+): boolean {
+	let last = body.at(-1)
+
+	if (last === undefined) {
+		return false
+	}
+
+	if (last.nodeType === "ReturnStatement") {
+		return true
+	}
+
+	return (
+		last.nodeType === "IfElseStatement" &&
+		alwaysLeaves(last.trueBody) &&
+		alwaysLeaves(last.falseBody)
+	)
+}
+
 // The evidence a condition hands its true branch, read as a flattened
 // conjunction. Nothing here reports, since an `if` asks rather than claims.
 export function conditionEvidence(
@@ -131,6 +198,21 @@ function collectConditionEvidence(
 	if (isConjunction(condition)) {
 		collectConditionEvidence(condition.base, scope, evidence)
 		collectConditionEvidence(condition.arguments[0].value, scope, evidence)
+
+		return
+	}
+
+	// `c::negate()` holds where `c` answered `false`.
+	if (isNegation(condition)) {
+		for (let [name, proven] of complementEvidence(condition.base, scope)) {
+			let earlier = evidence.get(name)
+
+			if (earlier === undefined) {
+				evidence.set(name, proven)
+			} else {
+				earlier.conjuncts.push(...proven.conjuncts)
+			}
+		}
 
 		return
 	}
@@ -253,13 +335,8 @@ export function narrowingsFor(
 		return []
 	}
 
-	let declared = refinementCandidatesInScope(scope)
-
-	if (declared.concrete.length === 0 && declared.generic.length === 0) {
-		return []
-	}
-
 	let narrowings: Array<Narrowing> = []
+	let refined = new Map<string, ProvenConjuncts>()
 
 	for (let [name, proven] of evidence) {
 		// An Error matches every Type, so a poisoned binding establishes
@@ -268,6 +345,22 @@ export function narrowingsFor(
 			continue
 		}
 
+		let cases = caseNarrowing(proven, scope)
+
+		if (cases === null) {
+			refined.set(name, proven)
+		} else {
+			narrowings.push({ name, type: cases })
+		}
+	}
+
+	let declared = refinementCandidatesInScope(scope)
+
+	if (declared.concrete.length === 0 && declared.generic.length === 0) {
+		return narrowings
+	}
+
+	for (let [name, proven] of refined) {
 		// Evidence the binding's Type already carries counts, closed over what
 		// all the leaves imply together.
 		let keys = impliedConjunctKeys(
@@ -316,6 +409,33 @@ export function narrowingsFor(
 	}
 
 	return narrowings
+}
+
+// The Cases every Case test among the conjuncts leaves the binding, as its
+// Type. Null where no conjunct is a Case test, or where they leave every Case
+// or none. See "Case tests" in DEVELOPMENT.md.
+function caseNarrowing(
+	proven: ProvenConjuncts,
+	scope: enricher.Scope,
+): common.Type | null {
+	let kept: Set<string> | null = null
+
+	for (let conjunct of proven.conjuncts) {
+		let cases = casesProvenBy(conjunct, proven.receiverType, scope)
+
+		if (cases !== null) {
+			kept = kept === null ? cases : intersection(kept, cases)
+		}
+	}
+
+	return kept === null ? null : narrowedToCases(proven.receiverType, kept)
+}
+
+function intersection(
+	left: ReadonlySet<string>,
+	right: ReadonlySet<string>,
+): Set<string> {
+	return new Set([...left].filter((name) => right.has(name)))
 }
 
 // The refinements declared in scope. A `generic` one stands for nothing until a
@@ -741,6 +861,15 @@ export function isConjunction(
 	)
 }
 
+// `::negate()` on a Boolean.
+function isNegation(condition: common.typed.MethodInvocationNode): boolean {
+	return (
+		condition.namespace.name === "Boolean" &&
+		condition.member.name === "negate" &&
+		condition.arguments.length === 0
+	)
+}
+
 // What a condition answering `false` proves, readable only for a single
 // question. A conjunction is refused here, since `collectConditionEvidence`
 // drops leaves it can not read and `d::isNot(0)::and(flag)` would look like one
@@ -753,6 +882,11 @@ function complementEvidence(
 
 	if (condition.nodeType !== "MethodInvocation" || isConjunction(condition)) {
 		return complemented
+	}
+
+	// `c::negate()` answering `false` is `c` answering `true`.
+	if (isNegation(condition)) {
+		return conditionEvidence(condition.base, scope)
 	}
 
 	let evidence: ConditionEvidence = new Map()

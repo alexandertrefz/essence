@@ -97,6 +97,19 @@
   `Integer`, and a list of records that differ only in a bare case, such as
   `[{ status = #Open }, { status = #Done }]`, fits the `List<Task>` written
   for it. A list or dictionary literal checked against a type is that type.
+- A case test narrows a value to the cases it proves. A case test is a Boolean
+  method whose whole body is one `match` on `@` answering `true` or `false`
+  per case, such as `hasValue()`. Inside `if o::hasValue() { … }`, `o.item`
+  reads the item, and inside `if r::hasFailed() { … }`, `r.reason` reads the
+  reason. `isEmpty()`, written as `hasValue()` negated, narrows the other way.
+  A user choice's own case tests narrow the same way.
+- A branch that always leaves narrows the rest of its block. After
+  `if count::isZero() { <- 0 }`, `count` is a `NonZeroInteger`, and after
+  `if o::isEmpty() { <- 0 }`, `o.item` reads the item. The narrowing ends
+  with the block, and only a constant or a parameter narrows.
+- `c::negate()` in a condition proves what `c` answering `false` proves.
+- A member read off an unnarrowed Optional or Result now also suggests the
+  case test that narrows it.
 
 ### CLI and test runner
 

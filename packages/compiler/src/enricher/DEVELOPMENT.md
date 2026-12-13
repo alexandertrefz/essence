@@ -309,6 +309,39 @@ is a declaration, and the duplicate check is per Scope. Without the extra level,
 a name's value is, not where it is read from, so `scopeShadowing` carries a lent name's `selfMemberAliases` onto
 the shadow. It carries the name's declaration Position too, since the shadow is the same value.
 
+### Case tests
+
+A Case test is a Boolean Method of a Choice that answers by Case alone. Its whole body is one Match on `@` that
+names every Case of the Choice once, with no binding and no Guard, each answering a written Boolean.
+`Optional::hasValue` is one. `caseTestOf` reads the body as `derivePredicateAliases` reaches the Namespace, and
+records the Cases answering `true` on the entry as `caseTest`. The reading is the canonical form a Case test takes,
+as `<- @::other()` is the canonical form of an alias. A body that computes the same answer another way proves
+nothing.
+
+A condition reaches a Case test through the predicate leaves `resolvedConjunct` already builds, so an alias is
+followed: `isEmpty` arrives as `hasValue` negated, and proves the Cases `hasValue` answers `false` for
+(`casesProvenBy`). `caseNarrowing` intersects what every Case test of a conjunction proves, and `narrowedToCases`
+types the binding as the one Case left, or a Union of those left. A single Case reads its payload members, so
+`o.item` holds where `o` is narrowed to `#Value`, as `@.item` does in a Match arm. A narrowing that leaves every
+Case, or none, establishes nothing. A Case narrowing stands in place of a refinement for the same binding, since a
+refinement of a Choice reads no members.
+
+Case values are objects at run time, so the narrowing is the Type alone. `o.item` emits the same member read a
+Match arm's `@.item` does.
+
+### Narrowing after a guard
+
+An `if` whose body always leaves proves the complement of its condition for the rest of the block. A body leaves
+when its last Statement is a `<-`, or an `if` whose two branches both leave (`alwaysLeaves`). An `if … else` with
+exactly one leaving branch hands the rest of the block what the other branch holds. `narrowRestOfBlock` declares
+the narrowings in the block's own Scope, since the Statements after the guard are enriched in it, and the shadow
+ends with the block. A name the block declared itself is retyped where it stands.
+
+Only a body narrows this way (`expectedReturnTypeIn`), since a `<-` at the top level is refused and leaves
+nothing. Hoisted Functions are enriched apart from the top level, so they never see a narrowing made there. A
+Constant cannot be reassigned, so the narrowing holds until the block ends. A later `constant` of the same name is
+already refused, because the guard read the name first.
+
 ### Choosing a refinement
 
 `narrowingsFor` establishes a declared refinement for a binding when its base accepts the binding's Type and every

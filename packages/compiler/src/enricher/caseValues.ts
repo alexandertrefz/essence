@@ -1195,7 +1195,7 @@ export function declareMatcherBindings(
 	bindings: Array<MatcherBinding>,
 	matcher: common.Type,
 	bodyScope: enricher.Scope,
-	narrowings: Map<string, common.RefinementType>,
+	narrowings: Map<string, common.Type>,
 ): Array<common.typed.ImplementationNode> {
 	return bindings.map((binding) => {
 		declareVariableInScope(

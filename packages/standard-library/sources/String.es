@@ -1166,11 +1166,11 @@ declarations {
 			§ alternative, `needed` copies, overshoots by a factor of the
 			§ padding's length, and the slice then segments all of it. Measured
 			§ as a Program making 200 pads to 10,000 with a ten-character
-			§ non-ASCII padding: 937 ms on `needed` copies, 176 ms here. The
-			§ divisor is never zero past the guard above, and the fallback is
-			§ the `needed` copies, so the filler is long enough either way.
+			§ non-ASCII padding: 937 ms on `needed` copies, 176 ms here. Past
+			§ the guard above `padding` is not empty, so the divisor is never
+			§ zero and the quotient needs no fallback.
 			constant copies = needed
-				::quotient(dividingBy padding::length(), defaultingTo needed)
+				::quotient(dividingBy padding::length())
 				::add(1)
 			constant filler = padding::repeat(times copies)
 

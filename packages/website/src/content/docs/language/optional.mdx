@@ -272,20 +272,43 @@ implementation {
 
 `isLong` is a declared function passed by its name, with no parentheses. Every method on this page that takes a function accepts one this way. [Functions as values](/docs/language/functions-as-values) covers function types and the literal spelling, `(name) { <- … }`.
 
-`hasValue()` returns a `Boolean` and nothing more. TypeScript narrows `nickname` to `string` inside `if (nickname !== undefined)`. Here only a `match` arm narrows: inside `if nickname::hasValue() { … }`, `nickname` is still an `Optional<String>`, so a `String` method on it is refused:
+An `if` on `hasValue()` narrows. Inside `if nickname::hasValue() { … }`, `nickname` holds the case `#Value`, so `nickname.item` reads the `String` it holds, as `@.item` does in a [`match` arm](/docs/language/choices-and-match#taking-a-choice-apart-with-match). TypeScript narrows `nickname` to `string` inside `if (nickname !== undefined)` the same way. `isEmpty()` narrows the other way, and a branch that returns early narrows the lines after it:
+
+```essence
+implementation {
+	function greeting(for nickname: Optional<String>) -> String {
+		if nickname::isEmpty() {
+			<- "Hello!"
+		}
+
+		<- "Hello, {nickname.item}!"
+	}
+
+	constant nickname: Optional<String> = #Value("Sandy")
+
+	if nickname::hasValue() {
+		Terminal.print(nickname.item::uppercase()) § SANDY
+	}
+
+	Terminal.print(greeting(for #Empty)) § Hello!
+	Terminal.print(greeting(for nickname)) § Hello, Sandy!
+}
+```
+
+Only a constant or a parameter narrows, as with [checked refinements](/docs/language/checked-refinements#an-if-or-a-define-proves-its-condition). Outside such a branch, `nickname` is the whole Optional, and a `String` method on it is refused:
 
 <div class="error-output">
 
 ```
 [unknown-method]
 Error: No Method named 'uppercase' for Optional<String>#Value
-   ╭─┤ nickname.es:5:28 │
+   ╭─┤ nickname.es:8:27 │
    │
- 5 │        Terminal.print(nickname::uppercase())
-   │                       ────┬───  ────┬────
-   │                           ╰─────────│────── this is an Optional<String>
-   │                                     │
-   │                                     ╰────── Optional<String>#Value has no Method of this name
+ 8 │     Terminal.print(nickname::uppercase())
+   │                    ────┬───  ────┬────
+   │                        ╰─────────│────── this is an Optional<String>
+   │                                  │
+   │                                  ╰────── Optional<String>#Value has no Method of this name
    │
    │ Help 1: Read the value out with '::value(defaultingTo …)' and call '::uppercase()' on it, or reach through it with '::map((value) { <- value::uppercase() })'.
    │ Help 2: Or take it apart with a 'match', and call '::uppercase()' on the payload.
@@ -297,7 +320,7 @@ Error: No Method named 'uppercase' for Optional<String>#Value
 
 </div>
 
-A method called on an Optional has to exist for every case, `#Value` and `#Empty` alike, because which case you hold is known only when the program runs. The note calls the cases the members of a union. `uppercase` exists for neither. Reaching through a chain fails the same way: `word::character(at 0)::uppercase()` is the same error. To use the item, take it out with `match`, `value(defaultingTo:)` or [`map`](/docs/library/optional#map).
+A method called on an Optional has to exist for every case, `#Value` and `#Empty` alike, because which case you hold is known only when the program runs. The note calls the cases the members of a union. `uppercase` exists for neither. Reaching through a chain fails the same way: `word::character(at 0)::uppercase()` is the same error. To use the item, take it out with `match`, `value(defaultingTo:)` or [`map`](/docs/library/optional#map), or narrow the Optional with `hasValue()` first.
 
 ## Transforming an Optional
 

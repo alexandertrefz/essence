@@ -103,12 +103,14 @@ import {
 import {
 	branchScope,
 	conditionEvidence,
+	alwaysLeaves,
 	falseBranchNarrowings,
 	namedValueConjunct,
 	Narrowing,
 	narrowingsFor,
 	refinedSelfType,
 	scopeShadowing,
+	narrowRestOfBlock,
 	trueBranchNarrowings,
 	writtenReceiver,
 } from "./flowNarrowing"
@@ -5564,15 +5566,23 @@ function enrichIfElseStatementNode(
 
 	reportRedundantKeyCheck(condition, trueBody)
 
+	let falseBody = node.falseBody.flatMap((node) =>
+		enrichNode(node, falseScope),
+	)
+	let trueLeaves = alwaysLeaves(trueBody)
+
+	// The branch that falls through decides what the rest of the block knows.
+	if (trueLeaves !== alwaysLeaves(falseBody)) {
+		narrowRestOfBlock(trueLeaves ? complements : narrowings, scope)
+	}
+
 	return {
 		nodeType: "IfElseStatement",
 		condition,
 		narrows: narrowings.length > 0,
 		narrowsFalse: complements.length > 0,
 		trueBody,
-		falseBody: node.falseBody.flatMap((node) =>
-			enrichNode(node, falseScope),
-		),
+		falseBody,
 		position: node.position,
 	}
 }
@@ -5587,6 +5597,11 @@ function enrichIfStatement(
 	let body = node.body.flatMap((node) => enrichNode(node, bodyScope))
 
 	reportRedundantKeyCheck(condition, body)
+
+	// Past a guard that leaves, the rest of the block holds its complement.
+	if (alwaysLeaves(body)) {
+		narrowRestOfBlock(falseBranchNarrowings(condition, scope), scope)
+	}
 
 	return {
 		nodeType: "IfStatement",
