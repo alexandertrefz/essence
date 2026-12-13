@@ -1,5 +1,7 @@
 import type { common } from "@essence-lang/interfaces"
 
+import { exposed, matchRecursive } from "../types/recursive"
+
 // What a Matcher's run-time Type check reduces to, given the Type of the value
 // it tests. Where the compiler can not prove a cheaper check agrees, it answers
 // `descriptor`. See "Matcher residuals" in DEVELOPMENT.md.
@@ -383,6 +385,10 @@ export function declaredMemberOf(
 
 // A Union's members, flattened. Any other Type is its own one member.
 export function unionMembersOf(type: common.Type): Array<common.Type> {
+	if (type.type === "Recursive") {
+		return unionMembersOf(exposed(type))
+	}
+
 	if (type.type !== "Union") {
 		return [type]
 	}
@@ -390,12 +396,24 @@ export function unionMembersOf(type: common.Type): Array<common.Type> {
 	return type.types.flatMap((member) => unionMembersOf(member))
 }
 
+// The comparisons under way through back edges, assumed to hold.
+let impliedAssumptions = new Set<string>()
+
 // Whether the check passes every value of `valueType`, following
 // `isValueOfType` clause for clause.
 function checkIsImplied(matcher: common.Type, valueType: common.Type): boolean {
 	// The runtime passes any value for these without reading it.
 	if (matcher.type === "Unknown" || matcher.type === "GenericUse") {
 		return true
+	}
+
+	if (matcher.type === "Recursive" || valueType.type === "Recursive") {
+		return matchRecursive(
+			matcher,
+			valueType,
+			checkIsImplied,
+			impliedAssumptions,
+		)
 	}
 
 	// Every member of the value's Union, but one arm of the Matcher's.

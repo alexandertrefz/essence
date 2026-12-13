@@ -18,6 +18,7 @@ import {
 	predicateConjunctKey,
 	provenConjuncts,
 } from "./predicates"
+import { installSubstitution, matchRecursive } from "./recursive"
 import {
 	decidesAnUndecidedSlot,
 	genericNamesMentioned,
@@ -76,6 +77,19 @@ export function applyGenericBindings(
 	switch (type.type) {
 		case "GenericUse":
 			return bindings.get(type.name) ?? type
+		// A back edge keeps its definition, and its Type Arguments substitute.
+		case "Recursive": {
+			let typeArguments = type.typeArguments.map((typeArgument) =>
+				applyGenericBindings(typeArgument, bindings),
+			)
+
+			return typeArguments.every(
+				(typeArgument, index) =>
+					typeArgument === type.typeArguments[index],
+			)
+				? type
+				: { ...type, typeArguments }
+		}
 		case "List": {
 			let itemType = applyGenericBindings(type.itemType, bindings)
 
@@ -1025,6 +1039,13 @@ export function matchTypes(
 		return true
 	}
 
+	// A back edge of a recursive Type. See "Recursive Types" in DEVELOPMENT.md.
+	if (expected.type === "Recursive" || actual.type === "Recursive") {
+		return matchRecursive(expected, actual, (inner, outer) =>
+			matchTypes(inner, outer, context, depth),
+		)
+	}
+
 	// A written Union holding a hole fits where its known members fit. A Type
 	// Parameter binds it whole. See "Unions" in DEVELOPMENT.md.
 	actual = measuredWithoutHoles(expected, actual)
@@ -1385,3 +1406,5 @@ export function matchTypes(
 
 	return false
 }
+
+installSubstitution(applyGenericBindings)

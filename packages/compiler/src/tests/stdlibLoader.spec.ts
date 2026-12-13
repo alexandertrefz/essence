@@ -418,7 +418,8 @@ describe("Standard Library Loader", () => {
 	// first compile, and its errors must not land on a user's Program.
 	it("reports a cycle spanning two files into each file's own Diagnostics", () => {
 		let left = parseWithDiagnostics(`implementation {
-			type Left = { right: Right, nope: Nope }
+			type Left = { right: Right }
+			type Other = { nope: Nope }
 		}`)
 		let right = parseWithDiagnostics(`implementation {
 			type Right = { left: Left }
@@ -442,27 +443,15 @@ describe("Standard Library Loader", () => {
 		// Nothing reaches the surrounding collection, which would be the user's.
 		expect(diagnostics).toEqual([])
 
-		// The `unknown-type` comes from the re-resolve after the hoist rounds,
-		// which is routed the same way.
-		expect(
-			result.map((enriched) =>
-				enriched.diagnostics.map((diagnostic) => diagnostic.code),
-			),
-		).toEqual([
-			["recursive-type-declaration", "unknown-type"],
-			["recursive-type-declaration"],
-		])
-
+		// The refusals come after the hoist rounds, and are routed as the
+		// rounds' own `unknown-type` is, each to its file in source order.
 		expect(
 			result.map((enriched) =>
 				enriched.diagnostics.map((diagnostic) => diagnostic.message),
 			),
 		).toEqual([
-			[
-				"Type 'Left' names itself through 'Right'",
-				"Type 'Nope' is not declared",
-			],
-			["Type 'Right' names itself through 'Left'"],
+			["Type 'Left' has no values", "Type 'Nope' is not declared"],
+			["Type 'Right' has no values"],
 		])
 	})
 

@@ -21,6 +21,33 @@ Arguments a Type was spelled with, and they already stand wherever they were sub
 find a refinement, an `Error` or a Type Parameter that the Type's members do not hold. `type Box<Held> = { value:
 Integer }` applied as `Box<NonZeroInteger>` holds a refinement in its spelling and none in its members.
 
+Nor does it follow a back edge's `definition`, only its Type Arguments. The definition is the body the walk is
+already inside, and its own Type Parameters would make `Tree<String>` look generic.
+
+## Recursive Types
+
+A declaration that names itself, directly or through others, resolves to its body. Each place inside the body that
+names a declaration of the cycle again is a back edge: a `Recursive` Type holding a reference to the shared
+`RecursiveDefinition` and the Type Arguments of that use. A use site holds the body once unfolded, so only back
+edges carry `Recursive`, and only a value one level down meets one. The Enricher builds the definitions; see
+"Recursive declarations" in packages/compiler/src/enricher/DEVELOPMENT.md.
+
+`exposed` unfolds a Type's outer back edges, which is what a value of it holds. It answers a back edge whose
+declaration is still resolving unchanged, since that body is `Unknown` until it settles. The places that take a
+Type apart call it: an expected Type entering an Expression, `flattenUnionMembers`, conformance solving and the
+optimiser's member lists. `unfoldRecursive` substitutes an edge's Type Arguments into the body, cached per
+definition, so one use unfolds to one object.
+
+Matching is coinductive. `matchRecursive` compares two edges to one definition by their Type Arguments. Otherwise it
+unfolds the edge and assumes the comparison under way holds, so two cyclic Types compare in finitely many steps.
+Each relation keeps its own assumptions: `matchTypes` and the optimiser's `checkIsImplied` never share one. An edge
+whose declaration is still resolving matches only an edge to the same definition, so a Union built during
+resolution keeps `Pair | Integer` as two arms.
+
+A runtime descriptor must be finite. `finiteDescriptor` writes the first back edge on a path as `Recursion`, holding
+the unfolded body under a name, and a back edge inside that body as `BackEdge`, naming it. `isValueOfType` threads
+the bodies it has entered.
+
 ## Freshened Type Parameters
 
 Generic identity is by name across the compiler, and a caller may declare a Generic under the same name as its

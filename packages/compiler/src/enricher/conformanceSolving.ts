@@ -41,6 +41,7 @@ import {
 	filterMostSpecificByTarget,
 	type NamespaceTarget,
 } from "../types/inference"
+import { exposed } from "../types/recursive"
 import {
 	borrowedGenericName,
 	isReportedValue,
@@ -1008,6 +1009,17 @@ export function solveConformance(
 	// The one Namespace to ask, which the memo does not key.
 	only?: string,
 ): ConformanceSolveResult {
+	// A recursive Type's back edge conforms as the Type it names.
+	if (binding.type === "Recursive") {
+		return solveConformance(
+			exposed(binding),
+			protocolName,
+			scope,
+			position,
+			only,
+		)
+	}
+
 	if (binding.type === "GenericUse") {
 		// A bound answers for every Protocol it extends too, since a
 		// descendant's witness holds its ancestors' requirements.
@@ -1061,14 +1073,24 @@ export function solveConformance(
 		return cached
 	}
 
+	let dependsOnItself: ConformanceSolveResult = {
+		ok: false,
+		cycle: true,
+		chain: [
+			`${describeType(binding)} conforming to '${describeProtocol(protocolName, scope)}' depends on itself.`,
+		],
+	}
+
+	// A recursive Type compares and prints by the structural walk where every
+	// member does, so a cycle assumes that, and the solve it reached checks.
 	if (state.inProgress.has(key)) {
-		return {
-			ok: false,
-			cycle: true,
-			chain: [
-				`${describeType(binding)} conforming to '${describeProtocol(protocolName, scope)}' depends on itself.`,
-			],
+		if (!structurallyAnswered.has(protocolName)) {
+			return dependsOnItself
 		}
+
+		state.assumed.add(key)
+
+		return { ok: true, source: assumedStructural }
 	}
 
 	state.inProgress.add(key)
@@ -1082,9 +1104,18 @@ export function solveConformance(
 			position,
 		)
 
+		if (
+			state.assumed.delete(key) &&
+			result.ok &&
+			!structuralIn(scope, result.source, protocolName)
+		) {
+			return dependsOnItself
+		}
+
 		// Only successes are memoised, since a failure reached through a
-		// cycle depends on what else was in progress.
-		if (result.ok) {
+		// cycle depends on what else was in progress. A success that leans on
+		// an assumption still open waits for its check.
+		if (result.ok && state.assumed.size === 0) {
 			state.memo.set(key, result)
 		}
 
@@ -1092,6 +1123,20 @@ export function solveConformance(
 	} finally {
 		state.inProgress.delete(key)
 	}
+}
+
+// The Protocols the structural walk answers, and the witness a cycle assumes
+// for them. It is never emitted: the check drops every structural witness.
+const structurallyAnswered = new Set([
+	equatableProtocolName,
+	printableProtocolName,
+])
+
+const assumedStructural: common.ConformanceSource = {
+	kind: "namespace",
+	name: "Record",
+	methodMap: {},
+	conditions: [],
 }
 
 export type ConformanceCandidate = {

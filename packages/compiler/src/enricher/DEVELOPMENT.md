@@ -1776,11 +1776,24 @@ import binding or a predicate filling. `hoistGeneration` counts those arrivals.
 ### Recursive declarations
 
 Before the rounds, `reportRecursiveTypeDeclarations` finds the Type declarations that name themselves, directly or
-through others. A Type declaration is substituted wherever it is named, so a cycle never finishes resolving. Each
-member of a cycle is reported once, and its name is seeded as an Error. The declarations that name it then still
-hoist, and nothing reports it as undeclared. After the rounds each member is resolved once against the seeded
-Errors, which gives a real Type whose recursive members are Error. A generic Choice that names itself in a payload
-is left to `resolveGenericCaseMembers`, which reports `recursive-generic-choice`.
+through others. Most cycles are recursive Types (see "Recursive Types" in packages/compiler/src/types/DEVELOPMENT.md).
+A cycle through a Type Parameter's default is refused, since a default resolves before its declaration. So is one
+holding a refinement or a distinct Type. Each member of a refused cycle is reported once, as
+`recursive-type-declaration`, and its name is seeded as an Error. The declarations that name it then still hoist,
+and nothing reports it as undeclared. After the rounds each member is resolved once against the seeded Errors.
+
+Any other cycle becomes a `RecursiveGroup` (`recursiveTypes.ts`). Each member resolves in the rounds like any
+declaration, but in `backEdgeScope`, where every name of the cycle is a back edge to its definition. A member that
+resolves writes its body into the definition (`settleMember`). It binds only once every member has settled and the
+group is checked, so nothing outside the group reads a member that a refusal is about to poison. A declaration
+naming one waits a round. Where the rounds stall on a member that never settles, the others bind unchecked
+(`releaseHeldMembers`), and `finishGroup` checks them after the rounds.
+
+The check refuses three shapes, deciding every refusal before poisoning any member. A member that reaches itself
+through `|` alone is `unguarded-recursive-type`. A back edge whose Type Arguments build on the declaration's own, as
+`Tree<List<Item>>` does, is `nonuniform-recursive-type`, since every level would be a new Type. A member no finite
+value fits is `uninhabited-recursive-type`, found as a least fixed point over the group. A refused member binds as
+an Error, and its back edges unfold to one.
 
 The search runs Tarjan's algorithm over the declarations of one Scope, since two Modules each declaring `type Foo`
 declare two Types. A name the Scope already holds is no node, because the hoist never overwrites an occupied slot.

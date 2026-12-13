@@ -2315,30 +2315,30 @@ Give it a path that returns without calling itself, such as `if @::isLessThanOrE
 
 ### `recursive-type-declaration`
 
-**Error.** A type alias or a choice names itself, directly or through other declarations, or a refinement's predicate depends on itself. Recursive type declarations are refused.
+**Error.** A cycle of type declarations that cannot be a recursive type: a type parameter's default leads back to its own declaration, a refinement or a distinct type is part of the cycle, or a refinement's predicate depends on itself.
 
 <div class="error-output">
 
 ```
 [recursive-type-declaration]
-Error: Type 'Node' names itself
-   ╭─┤ Node.es:2:38 │
+Error: Type 'Boxed' names itself
+   ╭─┤ Boxed.es:2:20 │
    │
- 2 │     type Node = { value: Integer, next: Node }
-   │                                         ──┬─  
-   │                                           ╰─── this names the declaration being made
+ 2 │     type Boxed<Item = Boxed<Integer>> = { value: Item }
+   │                       ──┬──  
+   │                         ╰──── this names the declaration being made
    │ 
-   │ Help: Recursive Type declarations are not part of the language yet — break the cycle.
+   │ Help: Break the cycle in the default, where a Type Parameter's default names the declaration.
    │ 
-   │ Note: A Type declaration is substituted wherever it is named, so a declaration that names itself would never finish resolving.
+   │ Note: A Type Parameter's default is resolved before the declaration it belongs to, so a default that leads back to it would never finish resolving.
 ───╯
 ```
 
 </div>
 
-A choice that names itself reports the same code, with `Choice 'Tree' names itself` and the same note.
+A default is resolved before the declaration it belongs to, so it cannot name that declaration. Write the default out, as in `type Boxed<Item = Integer> = { value: Item }`. Any other type may name itself; [Choices and `match`](/docs/language/choices-and-match#a-choice-can-name-itself) shows how.
 
-Break the cycle. A `List` does not break it: a member typed `List<Node>` still names `Node`, and reports this code too. To hold a tree, keep its nodes in a list and give each node the positions of its children in that list, as in `type Node = { value: Integer, children: List<Integer> }`. Or key the nodes in a dictionary.
+A refinement or a distinct type in a cycle reports the same code, with a note naming it: `type Nested = List<Nested> where @::hasItems()` reads `'Nested' is a refinement, and a refinement can not be part of a recursive Type yet.` Refine a type declared outside the cycle instead.
 
 A refinement's predicate reports the same code when reading it would check a value against that same refinement, directly or through others. Here `isBelow` takes a `High` and `isAbove` takes a `Low`, so neither predicate can be read before the other:
 
@@ -2347,9 +2347,9 @@ A refinement's predicate reports the same code when reading it would check a val
 ```
 [recursive-type-declaration]
 Error: The predicate of 'Low' depends on itself through 'High'
-    ╭─┤ RecursiveTypes.es:46:27 │
+    ╭─┤ RecursiveTypes.es:63:27 │
     │
- 46 │     type Low = Integer where @::isBelow(5)
+ 63 │     type Low = Integer where @::isBelow(5)
     │                              ──────┬──────  
     │                                    ╰──────── reading this checks a value against 'High'
     │ 
@@ -2364,7 +2364,89 @@ Error: The predicate of 'Low' depends on itself through 'High'
 
 `High` reports the same, through `Low`. Had `isBelow` taken a `Low`, the report would read `The predicate of 'Low' depends on itself`, with only the second note. Give the methods parameters of the base type, `isBelow(_ limit: Integer)` and `isAbove(_ limit: Integer)`, and both predicates can be read.
 
-Taught on: [Unions and type aliases › An alias is not a new type](/docs/language/unions-and-type-aliases#an-alias-is-not-a-new-type)
+Taught on: [Choices and `match` › A choice can name itself](/docs/language/choices-and-match#a-choice-can-name-itself)
+
+### `unguarded-recursive-type`
+
+**Error.** A type alias reaches itself through `|` alone, directly or through other aliases, so it is one of its own members.
+
+<div class="error-output">
+
+```
+[unguarded-recursive-type]
+Error: Type 'Json' stands for itself
+   ╭─┤ Json.es:2:7 │
+   │
+ 2 │     type Json = Integer | Json
+   │          ──┬─  
+   │            ╰─── this declaration is one of its own members
+   │ 
+   │ Help: Put the recursive use inside a Record member, a List or a Case payload, such as 'List<Json>'.
+   │ 
+   │ Note 1: 'Json' names itself through '|' alone.
+   │ Note 2: Only a member, an item or a payload can hold a value of the Type it is declared in, so 'Json' never says what a value is.
+───╯
+```
+
+</div>
+
+Only a member, a list item, a dictionary entry or a case payload can hold a value of the type it is declared in. Put the recursion in one of those, as in `type Json = Integer | List<Json>`. A longer cycle, such as `type A = B` with `type B = A | String`, reports each alias on it, and the first note spells the whole way round.
+
+Taught on: [Unions and type aliases › An alias can name itself](/docs/language/unions-and-type-aliases#an-alias-can-name-itself)
+
+### `nonuniform-recursive-type`
+
+**Error.** A generic type names itself with type arguments built from its own type parameters, such as `Tree<List<Item>>` inside `Tree<Item>`.
+
+<div class="error-output">
+
+```
+[nonuniform-recursive-type]
+Error: Choice 'Tree' names itself with growing Type Arguments
+   ╭─┤ Tree.es:2:9 │
+   │
+ 2 │     choice Tree<Item> {
+   │            ──┬─  
+   │              ╰─── this declaration names itself as 'Tree<List<Item>>'
+   │ 
+   │ Help: Pass the Type Parameters on as they are, as in 'Tree<Item>'.
+   │ 
+   │ Note: Each level of 'Tree<List<Item>>' builds on the Type Arguments of the level that holds it, so every level is a new Type and the declaration never closes.
+───╯
+```
+
+</div>
+
+Each type argument of a self-reference is one of the declaration's own type parameters, or a type that mentions none of them, such as `Tree<Integer>`. Pass the type parameters on as they are: `Branch { left: Tree<Item>, right: Tree<Item> }`.
+
+Taught on: [Generics › A generic choice can name itself](/docs/language/generics#a-generic-choice-can-name-itself)
+
+### `uninhabited-recursive-type`
+
+**Error.** Every value of a recursive type would hold another value of it, so no value can ever be built.
+
+<div class="error-output">
+
+```
+[uninhabited-recursive-type]
+Error: Type 'Node' has no values
+   ╭─┤ Node.es:2:7 │
+   │
+ 2 │     type Node = { value: Integer, next: Node }
+   │          ──┬─  
+   │            ╰─── no value of this declaration can be built
+   │ 
+   │ Help: Give the recursion an end: a Case without it, an Optional member, or a List of the Type.
+   │ 
+   │ Note: Every value of 'Node' would hold another one, and no Case or member ends the chain, so building one never finishes.
+───╯
+```
+
+</div>
+
+A choice reports the same, as `Choice 'Loop' has no values`, when every case leads back to it. Give the recursion an end: `next: Optional<Node>`, `children: List<Node>`, or a case such as `Leaf` that holds no tree.
+
+Taught on: [Choices and `match` › A choice can name itself](/docs/language/choices-and-match#a-choice-can-name-itself)
 
 ### `top-level-return`
 
@@ -3876,23 +3958,6 @@ parameters — `choice Holder { Full { item: Integer, count: Integer } = { count
 checked against.
 
 Taught on: [Choices and `match` › Defaults for a payload](/docs/language/choices-and-match#defaults-for-a-payload)
-
-### `recursive-generic-choice`
-
-**Error.** A generic choice names itself in one of its payloads. Recursive type declarations are refused.
-
-<div class="error-output">
-
-```
-[recursive-generic-choice]
-Error: A generic Choice can not name itself in a payload
-```
-
-</div>
-
-Break the cycle. A `List` does not break it: a payload member typed `List<Tree<Item>>` reports this code too. To hold a tree, keep its nodes in a list and give each node the positions of its children in that list, or key the nodes in a dictionary.
-
-Taught on: [Generics › A choice applies its type arguments](/docs/language/generics#a-choice-applies-its-type-arguments)
 
 ### `indistinguishable-union-arms`
 

@@ -1860,25 +1860,25 @@ Error: Type 'Step' was given the wrong number of Type Arguments
     │ Note: 'Step' takes 2 Type Parameters.
 ────╯
 
-[recursive-generic-choice]
-Error: A generic Choice can not name itself in a payload
-    ╭─┤ GenericChoice.es:24:17 │
+[nonuniform-recursive-type]
+Error: Choice 'Nested' names itself with growing Type Arguments
+    ╭─┤ GenericChoice.es:24:9 │
     │
- 24 │        Wrap { inner: Nested<Item> },
-    │                      ───┬──  
-    │                         ╰──── this names the Choice being declared
+ 24 │     choice Nested<Item> {
+    │            ───┬──  
+    │               ╰──── this declaration names itself as 'Nested<List<Item>>'
     │ 
-    │ Help: Recursive Type declarations are not part of the language yet — break the cycle.
+    │ Help: Pass the Type Parameters on as they are, as in 'Nested<Item>'.
     │ 
-    │ Note: A generic Choice's payloads are substituted eagerly at each use, so a self-reference would never finish substituting.
+    │ Note: Each level of 'Nested<List<Item>>' builds on the Type Arguments of the level that holds it, so every level is a new Type and the declaration never closes.
 ────╯
 
 [uninferable-type-parameter]
 Error: Type Parameter 'Answer' could not be inferred
-    ╭─┤ GenericChoice.es:30:19 │
+    ╭─┤ GenericChoice.es:32:19 │
     │
- 30 │ ╭─▶     constant never = loop(startingWith 0,
- 31 │ ├─▶        step (state) { <- #Continue(state::add(1)) })
+ 32 │ ╭─▶     constant never = loop(startingWith 0,
+ 33 │ ├─▶        step (state) { <- #Continue(state::add(1)) })
     │ │                                                          
     │ ╰────────────────────────────────────────────────────────── nothing here determines what it binds to
     │ 
@@ -1887,9 +1887,9 @@ Error: Type Parameter 'Answer' could not be inferred
 
 [unsatisfied-bound]
 Error: (_: Integer) -> Integer does not conform to 'Equatable'
-    ╭─┤ GenericChoice.es:39:18 │
+    ╭─┤ GenericChoice.es:41:18 │
     │
- 39 │     constant same = boxed::is(boxed)
+ 41 │     constant same = boxed::is(boxed)
     │                     ────────┬───────  
     │                             ╰───────── this binds a Type Parameter bound to 'Equatable'
     │ 
@@ -3124,93 +3124,145 @@ Error: A bare member name is not a key in an update
 `;
 
 exports[`Diagnostic Showcase RecursiveTypes.es should render the same report every time 1`] = `
-"[recursive-type-declaration]
-Error: Type 'Node' names itself
-    ╭─┤ RecursiveTypes.es:20:38 │
+"[uninhabited-recursive-type]
+Error: Type 'Node' has no values
+    ╭─┤ RecursiveTypes.es:27:7 │
     │
- 20 │     type Node = { value: Integer, next: Node }
-    │                                         ──┬─  
-    │                                           ╰─── this names the declaration being made
+ 27 │     type Node = { value: Integer, next: Node }
+    │          ──┬─  
+    │            ╰─── no value of this declaration can be built
     │ 
-    │ Help: Recursive Type declarations are not part of the language yet — break the cycle.
+    │ Help: Give the recursion an end: a Case without it, an Optional member, or a List of the Type.
     │ 
-    │ Note: A Type declaration is substituted wherever it is named, so a declaration that names itself would never finish resolving.
+    │ Note: Every value of 'Node' would hold another one, and no Case or member ends the chain, so building one never finishes.
 ────╯
 
-[recursive-type-declaration]
-Error: Choice 'Signal' names itself through 'Command'
-    ╭─┤ RecursiveTypes.es:25:22 │
+[uninhabited-recursive-type]
+Error: Choice 'Signal' has no values
+    ╭─┤ RecursiveTypes.es:31:9 │
     │
- 25 │        Wrapped { command: Command },
-    │                           ───┬───  
-    │                              ╰───── this names 'Command'
+ 31 │     choice Signal {
+    │            ───┬──  
+    │               ╰──── no value of this declaration can be built
     │ 
-    │ Help: Recursive Type declarations are not part of the language yet — break the cycle.
+    │ Help: Give the recursion an end: a Case without it, an Optional member, or a List of the Type.
     │ 
-    │ Note 1: 'Signal' names 'Command', which names 'Signal' again.
-    │ Note 2: A Type declaration is substituted wherever it is named, so a declaration that names itself would never finish resolving.
+    │ Note: Every value of 'Signal' would hold another one, and no Case or member ends the chain, so building one never finishes.
 ────╯
 
-[recursive-type-declaration]
-Error: Choice 'Command' names itself through 'Signal'
-    ╭─┤ RecursiveTypes.es:29:22 │
+[uninhabited-recursive-type]
+Error: Choice 'Command' has no values
+    ╭─┤ RecursiveTypes.es:35:9 │
     │
- 29 │        Wrapping { signal: Signal },
-    │                           ───┬──  
-    │                              ╰──── this names 'Signal'
+ 35 │     choice Command {
+    │            ───┬───  
+    │               ╰───── no value of this declaration can be built
     │ 
-    │ Help: Recursive Type declarations are not part of the language yet — break the cycle.
+    │ Help: Give the recursion an end: a Case without it, an Optional member, or a List of the Type.
     │ 
-    │ Note 1: 'Command' names 'Signal', which names 'Command' again.
-    │ Note 2: A Type declaration is substituted wherever it is named, so a declaration that names itself would never finish resolving.
+    │ Note: Every value of 'Command' would hold another one, and no Case or member ends the chain, so building one never finishes.
 ────╯
 
-[recursive-type-declaration]
-Error: Type 'Wrapper' names itself through 'Wrapped'
-    ╭─┤ RecursiveTypes.es:34:17 │
+[unguarded-recursive-type]
+Error: Type 'Json' stands for itself
+    ╭─┤ RecursiveTypes.es:40:7 │
     │
- 34 │     type Wrapper = Wrapped
-    │                    ───┬───  
-    │                       ╰───── this names 'Wrapped'
+ 40 │     type Json = Integer | Json
+    │          ──┬─  
+    │            ╰─── this declaration is one of its own members
     │ 
-    │ Help: Recursive Type declarations are not part of the language yet — break the cycle.
+    │ Help: Put the recursive use inside a Record member, a List or a Case payload, such as 'List<Json>'.
     │ 
-    │ Note 1: 'Wrapper' names 'Wrapped', which names 'Wrapper' again.
-    │ Note 2: A Type declaration is substituted wherever it is named, so a declaration that names itself would never finish resolving.
+    │ Note 1: 'Json' names itself through '|' alone.
+    │ Note 2: Only a member, an item or a payload can hold a value of the Type it is declared in, so 'Json' never says what a value is.
 ────╯
 
-[recursive-type-declaration]
-Error: Choice 'Wrapped' names itself through 'Wrapper'
-    ╭─┤ RecursiveTypes.es:37:20 │
+[unguarded-recursive-type]
+Error: Type 'First' stands for itself
+    ╭─┤ RecursiveTypes.es:44:7 │
     │
- 37 │        Inner { wrapper: Wrapper },
-    │                         ───┬───  
-    │                            ╰───── this names 'Wrapper'
+ 44 │     type First = Second
+    │          ──┬──  
+    │            ╰──── this declaration is one of its own members
     │ 
-    │ Help: Recursive Type declarations are not part of the language yet — break the cycle.
+    │ Help: Put the recursive use inside a Record member, a List or a Case payload, such as 'List<First>'.
     │ 
-    │ Note 1: 'Wrapped' names 'Wrapper', which names 'Wrapped' again.
-    │ Note 2: A Type declaration is substituted wherever it is named, so a declaration that names itself would never finish resolving.
+    │ Note 1: 'First' names 'Second', which names 'Third', which names 'First' again, through '|' alone.
+    │ Note 2: Only a member, an item or a payload can hold a value of the Type it is declared in, so 'First' never says what a value is.
+────╯
+
+[unguarded-recursive-type]
+Error: Type 'Second' stands for itself
+    ╭─┤ RecursiveTypes.es:46:7 │
+    │
+ 46 │     type Second = Third | String
+    │          ───┬──  
+    │             ╰──── this declaration is one of its own members
+    │ 
+    │ Help: Put the recursive use inside a Record member, a List or a Case payload, such as 'List<Second>'.
+    │ 
+    │ Note 1: 'Second' names 'Third', which names 'First', which names 'Second' again, through '|' alone.
+    │ Note 2: Only a member, an item or a payload can hold a value of the Type it is declared in, so 'Second' never says what a value is.
+────╯
+
+[unguarded-recursive-type]
+Error: Type 'Third' stands for itself
+    ╭─┤ RecursiveTypes.es:48:7 │
+    │
+ 48 │     type Third = First
+    │          ──┬──  
+    │            ╰──── this declaration is one of its own members
+    │ 
+    │ Help: Put the recursive use inside a Record member, a List or a Case payload, such as 'List<Third>'.
+    │ 
+    │ Note 1: 'Third' names 'First', which names 'Second', which names 'Third' again, through '|' alone.
+    │ Note 2: Only a member, an item or a payload can hold a value of the Type it is declared in, so 'Third' never says what a value is.
+────╯
+
+[nonuniform-recursive-type]
+Error: Type 'Deeper' names itself with growing Type Arguments
+    ╭─┤ RecursiveTypes.es:52:7 │
+    │
+ 52 │     type Deeper<Item> = { item: Item, next: Optional<Deeper<List<Item>>> }
+    │          ───┬──  
+    │             ╰──── this declaration names itself as 'Deeper<List<Item>>'
+    │ 
+    │ Help: Pass the Type Parameters on as they are, as in 'Deeper<Item>'.
+    │ 
+    │ Note: Each level of 'Deeper<List<Item>>' builds on the Type Arguments of the level that holds it, so every level is a new Type and the declaration never closes.
 ────╯
 
 [recursive-type-declaration]
 Error: Type 'Boxed' names itself
-    ╭─┤ RecursiveTypes.es:42:20 │
+    ╭─┤ RecursiveTypes.es:56:20 │
     │
- 42 │     type Boxed<Item = Boxed<Integer>> = { value: Item }
+ 56 │     type Boxed<Item = Boxed<Integer>> = { value: Item }
     │                       ──┬──  
     │                         ╰──── this names the declaration being made
     │ 
-    │ Help: Recursive Type declarations are not part of the language yet — break the cycle.
+    │ Help: Break the cycle in the default, where a Type Parameter's default names the declaration.
     │ 
-    │ Note: A Type declaration is substituted wherever it is named, so a declaration that names itself would never finish resolving.
+    │ Note: A Type Parameter's default is resolved before the declaration it belongs to, so a default that leads back to it would never finish resolving.
+────╯
+
+[recursive-type-declaration]
+Error: Type 'Nested' names itself
+    ╭─┤ RecursiveTypes.es:59:21 │
+    │
+ 59 │     type Nested = List<Nested> where @::hasItems()
+    │                        ───┬──  
+    │                           ╰──── this names the declaration being made
+    │ 
+    │ Help: Declare 'Nested' outside the cycle, or break the cycle.
+    │ 
+    │ Note: 'Nested' is a refinement, and a refinement can not be part of a recursive Type yet.
 ────╯
 
 [recursive-type-declaration]
 Error: The predicate of 'Low' depends on itself through 'High'
-    ╭─┤ RecursiveTypes.es:46:27 │
+    ╭─┤ RecursiveTypes.es:63:27 │
     │
- 46 │     type Low = Integer where @::isBelow(5)
+ 63 │     type Low = Integer where @::isBelow(5)
     │                              ──────┬──────  
     │                                    ╰──────── reading this checks a value against 'High'
     │ 
@@ -3222,9 +3274,9 @@ Error: The predicate of 'Low' depends on itself through 'High'
 
 [recursive-type-declaration]
 Error: The predicate of 'High' depends on itself through 'Low'
-    ╭─┤ RecursiveTypes.es:48:28 │
+    ╭─┤ RecursiveTypes.es:65:28 │
     │
- 48 │     type High = Integer where @::isAbove(5)
+ 65 │     type High = Integer where @::isAbove(5)
     │                               ──────┬──────  
     │                                     ╰──────── reading this checks a value against 'Low'
     │ 
@@ -3234,7 +3286,7 @@ Error: The predicate of 'High' depends on itself through 'Low'
     │ Note 2: Reading a predicate typechecks it, so one that checks a value against its own refinement, directly or through others, can never be read.
 ────╯
 
-─── 8 errors
+─── 12 errors
 "
 `;
 

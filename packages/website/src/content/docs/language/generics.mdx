@@ -327,18 +327,35 @@ The Help names both ways out, with `…` where a type argument goes. Write the t
 
 The payload decides only in the bare spelling. `Box#Full("a letter")` on a constant with no annotation is `undecided-type-arguments` as well. The block's second Note holds for that spelling with the choice's name: the payload is checked against the type arguments, and it decides nothing. A payload also decides only the type parameters its members mention. In a `choice Either<First, Second>`, a bare `#Left(1)` decides `First`, and the error says that nothing decides `Second`.
 
-No choice can name itself, generic or not; Choices and match shows the plain case. TypeScript's `type Tree<Item> = { value: Item } | { left: Tree<Item>, right: Tree<Item> }` has no twin here. A generic choice that tries, as `choice Tree<Item> { Leaf { value: Item }, Branch { left: Tree<Item>, right: Tree<Item> } }` does, is [`recursive-generic-choice`](/docs/reference/diagnostics#recursive-generic-choice):
+### A generic choice can name itself
+
+A generic choice may name itself in a payload, as [Choices and `match`](/docs/language/choices-and-match#a-choice-can-name-itself) shows for a plain one. This is TypeScript's `type Tree<Item> = { value: Item } | { left: Tree<Item>, right: Tree<Item> }`:
+
+```essence
+implementation {
+	choice Tree<Item> {
+		Leaf { value: Item },
+		Branch { left: Tree<Item>, right: Tree<Item> },
+	}
+
+	constant tree: Tree<String> = #Branch({
+		left = #Leaf("a"),
+		right = #Leaf("b"),
+	})
+	Terminal.inspect(tree) // Tree#Branch { left = Tree#Leaf("a"), right = Tree#Leaf("b") }
+}
+```
+
+Each self-reference passes the type parameters on as they are. `Branch { inner: Tree<List<Item>> }` would make every level a new type, so the declaration would never close, and is [`nonuniform-recursive-type`](/docs/reference/diagnostics#nonuniform-recursive-type):
 
 <div class="error-output">
 
 ```
-[recursive-generic-choice]
-Error: A generic Choice can not name itself in a payload
+[nonuniform-recursive-type]
+Error: Choice 'Tree' names itself with growing Type Arguments
 ```
 
 </div>
-
-A generic choice's payloads are substituted at each use, so a self-reference would never finish. Choices and match describes how to keep a tree's nodes in a list instead.
 
 ## A type alias applies its type arguments too
 

@@ -5,6 +5,7 @@
 import type { common } from "@essence-lang/interfaces"
 
 import { hasLazyParameter } from "../helpers/lazyParameters"
+import { exposed } from "./recursive"
 
 // The unit Type, the empty Record `{}`: nothing can be read off it. The
 // Validator lets a body that promises it fall off its end.
@@ -54,6 +55,12 @@ export function typeWalkFinds(
 
 		if (found(record)) {
 			return true
+		}
+
+		// A back edge is walked through its Type Arguments. Its definition is
+		// the body the walk is already inside.
+		if (record.type === "Recursive") {
+			return walk(record.typeArguments)
 		}
 
 		// Only a Type with an `alias` takes the slower walk over its entries.
@@ -623,7 +630,10 @@ export function flattenUnionMembers(
 ): Array<common.Type> {
 	let members: Array<common.Type> = []
 
-	for (let member of type.types) {
+	for (let union of type.types) {
+		// A back edge among the members stands for the members of its body.
+		let member = exposed(union)
+
 		if (member.type === "Union") {
 			members.push(...flattenUnionMembers(member))
 		} else {

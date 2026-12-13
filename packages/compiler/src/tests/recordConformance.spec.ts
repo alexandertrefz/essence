@@ -1115,9 +1115,9 @@ describe("A Case payload asks its members", () => {
 		])
 	})
 
-	// A Choice that names itself is refused before any conformance is asked,
-	// so routing never meets a recursive payload.
-	it("has no recursive Choice to route, because the language has none", () => {
+	// A payload that leads back to its Choice compares by the structural
+	// walk, so the cycle routes nothing.
+	it("compares a recursive Choice structurally", () => {
 		expect(
 			codesOf(`implementation {
 				choice Tree {
@@ -1127,7 +1127,29 @@ describe("A Case payload asks its members", () => {
 
 				Terminal.print(Tree#Leaf::is(Tree#Leaf))
 			}`),
-		).toContain("recursive-type-declaration")
+		).toEqual([])
+	})
+
+	// A member with a written witness would have to route through itself,
+	// which no witness value can do yet.
+	it("refuses a recursive Record that routes a member", () => {
+		let source = `implementation {
+				type Id = { raw: Integer }
+
+				namespace Ids for Id is Equatable {
+					is(_ other: Id) -> Boolean { <- @.raw::is(other.raw) }
+				}
+
+				type Node = { id: Id, children: List<Node> }
+
+				constant node: Node = { id = { raw = 1 }, children = [] }
+				Terminal.inspect(node::is(node))
+			}`
+
+		expect(codesOf(source)).toEqual(["unsatisfied-conformance-condition"])
+		expect(notesOf(source)).toContain(
+			"Node conforming to 'Equatable' depends on itself.",
+		)
 	})
 
 	// An ambiguous payload member is reported without a Note naming it, since

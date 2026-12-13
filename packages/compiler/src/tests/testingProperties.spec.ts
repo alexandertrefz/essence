@@ -985,9 +985,9 @@ implementation {
 			).toBe(true)
 		})
 
-		// The language refuses a Type that names itself before any generator
-		// is derived. The derivation still guards against one.
-		it("leaves a Choice that names itself to the language", () => {
+		// No generator is derived for a recursive Type yet, since drawing one
+		// needs a bound on its depth.
+		it("refuses to generate a Choice that names itself", () => {
 			expect(
 				codesOf(
 					`implementation {
@@ -999,7 +999,7 @@ implementation {
 
 					${sectionOf("tree: Tree")}`,
 				),
-			).toEqual(["recursive-type-declaration"])
+			).toEqual(["ungeneratable-type"])
 		})
 
 		// A predicate is rebuilt as a call in the test's Scope. Where that Scope

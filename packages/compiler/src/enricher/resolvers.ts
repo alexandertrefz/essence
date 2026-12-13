@@ -210,6 +210,8 @@ function describeTypesForCombination(type: common.Type): string {
 		// refinement is described under its own name.
 		case "Refinement":
 			return `'${type.name}' values`
+		case "Recursive":
+			return `'${type.name}' values`
 	}
 }
 
@@ -380,70 +382,21 @@ export function referencedTypeNames(
 	}
 }
 
-// The first mention of `choiceName` in a payload's Type declaration, or null.
-// By name, since the Choice is not in scope yet while it hoists.
-function typeDeclarationNamesChoice(
-	node: parser.TypeDeclarationNode,
-	choiceName: string,
-): parser.IdentifierNode | null {
-	return (
-		referencedTypeNames(node).find(
-			(reference) => reference.content === choiceName,
-		) ?? null
-	)
-}
-
 // A generic Choice's Case payload, resolved with the Choice's Type Parameters
-// in scope. A member naming the Choice itself would never finish substituting,
-// so it is reported and resolved to Error. See "Recursive declarations" in
-// DEVELOPMENT.md.
+// in scope. A member naming the Choice itself reads a back edge. See
+// "Recursive declarations" in DEVELOPMENT.md.
 function resolveGenericCaseMembers(
 	payload: parser.RecordTypeDeclarationNode | null,
-	choice: parser.ChoiceDeclarationStatementNode,
 	genericScope: enricher.Scope,
 ): Record<string, common.Type> {
 	if (payload === null) {
 		return {}
 	}
 
-	// In `choice Bad<Bad> { A { next: Bad } }` the payload names the Type
-	// Parameter, so there is no recursion.
-	let shadowsOwnName = choice.generics.some(
-		(generic) => generic.name.content === choice.name.content,
-	)
-
 	let members: Record<string, common.Type> = {}
 
 	for (let [name, member] of Object.entries(payload.members)) {
-		let selfReference = shadowsOwnName
-			? null
-			: typeDeclarationNamesChoice(member.type, choice.name.content)
-
-		if (selfReference !== null) {
-			reportError(
-				"A generic Choice can not name itself in a payload",
-				selfReference.position,
-				{
-					code: "recursive-generic-choice",
-					labels: [
-						primary(
-							selfReference.position,
-							"this names the Choice being declared",
-						),
-					],
-					notes: [
-						"A generic Choice's payloads are substituted eagerly at each use, so a self-reference would never finish substituting.",
-					],
-					helps: [
-						"Recursive Type declarations are not part of the language yet — break the cycle.",
-					],
-				},
-			)
-
-			members[name] = { type: "Error" }
-		} else {
-			members[name] = resolveType(member.type, genericScope)
-		}
+		members[name] = resolveType(member.type, genericScope)
 	}
 
 	return members
@@ -544,7 +497,6 @@ export function resolveChoiceDeclarationStatementType(
 				name: choiceCase.name.content,
 				members: resolveGenericCaseMembers(
 					choiceCase.type,
-					node,
 					genericScope,
 				),
 				choiceGenerics: generics,
@@ -2458,6 +2410,9 @@ export type ConformanceSolveResult =
 type ScopeConformanceState = {
 	memo: Map<string, ConformanceSolveResult>
 	inProgress: Set<string>
+	// The keys a cycle assumed structural, until the solve that opened them
+	// checks the assumption.
+	assumed: Set<string>
 	// The Scope versions the memo was filled under, as
 	// `getAllNamespacesInScope` keeps them.
 	versions: ScopeVersions
@@ -2478,6 +2433,7 @@ export function conformanceStateFor(
 		state = {
 			memo: new Map(),
 			inProgress: new Set(),
+			assumed: new Set(),
 			versions: scopeVersionSnapshot(scope),
 		}
 

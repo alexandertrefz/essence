@@ -2891,7 +2891,7 @@ describe("Protocol-provided Methods", () => {
 			).toEqual(["true", "false", "false", "true"])
 		})
 
-		it("should report nothing more of a Choice that names itself", () => {
+		it("should let a provided body answer for a Choice that names itself", () => {
 			expect(
 				codesOf(
 					[
@@ -2916,7 +2916,7 @@ describe("Protocol-provided Methods", () => {
 						"}",
 					].join("\n"),
 				),
-			).toEqual(["recursive-type-declaration", "nonconforming-namespace"])
+			).toEqual([])
 		})
 
 		// A body that hands `@` on reads its witness whole.

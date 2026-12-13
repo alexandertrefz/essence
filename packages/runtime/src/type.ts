@@ -355,14 +355,42 @@ export function liveEntriesOf(
 	return entries
 }
 
-export function isValueOfType(value: AnyType, type: common.Type): boolean {
+// The bodies of the recursive Types a descriptor has entered, by name.
+type Recursions = ReadonlyMap<string, common.Type>
+
+const noRecursions: Recursions = new Map()
+
+export function isValueOfType(
+	value: AnyType,
+	described: common.Type,
+	recursions: Recursions = noRecursions,
+): boolean {
 	// A payload member its Case does not declare may be absent, and a test for
 	// it reads `undefined`, which is no value of any Type.
 	if (value === undefined) {
 		return false
 	}
 
-	if (type.type === "Randomness") {
+	let type = described as
+		| common.Type
+		| common.RecursionDescriptor
+		| common.BackEdgeDescriptor
+
+	if (type.type === "Recursion") {
+		let entered = new Map(recursions).set(type.name, type.body)
+
+		return isValueOfType(value, type.body, entered)
+	} else if (type.type === "BackEdge") {
+		let body = recursions.get(type.name)
+
+		if (body === undefined) {
+			throw new Error(
+				`A back edge to '${type.name}' outside its recursive Type. This is a bug in the Compiler.`,
+			)
+		}
+
+		return isValueOfType(value, body, recursions)
+	} else if (type.type === "Randomness") {
 		return value[typeKeySymbol] === "Randomness"
 	} else if (type.type === "Boolean") {
 		return value[typeKeySymbol] === "Boolean"
@@ -397,7 +425,7 @@ export function isValueOfType(value: AnyType, type: common.Type): boolean {
 		return Object.entries(type.members).every(
 			([name, memberType]) =>
 				Object.hasOwn(value, name) &&
-				isValueOfType(value[name], memberType),
+				isValueOfType(value[name], memberType, recursions),
 		)
 	} else if (type.type === "List" || type.type === "GenericList") {
 		if (value[typeKeySymbol] !== "List") {
@@ -419,7 +447,9 @@ export function isValueOfType(value: AnyType, type: common.Type): boolean {
 				let frontCount = list.frontLen ?? front.length
 
 				for (let index = frontCount - 1; index >= 0; index--) {
-					if (!isValueOfType(front[index], type.itemType)) {
+					if (
+						!isValueOfType(front[index], type.itemType, recursions)
+					) {
 						return false
 					}
 				}
@@ -429,7 +459,7 @@ export function isValueOfType(value: AnyType, type: common.Type): boolean {
 			let backCount = list.length ?? back.length
 
 			for (let index = 0; index < backCount; index++) {
-				if (!isValueOfType(back[index], type.itemType)) {
+				if (!isValueOfType(back[index], type.itemType, recursions)) {
 					return false
 				}
 			}
@@ -459,9 +489,10 @@ export function isValueOfType(value: AnyType, type: common.Type): boolean {
 		return everyLiveEntry(
 			value as AnyDictionary,
 			(key, held) =>
-				(keyType.type === "Unknown" || isValueOfType(key, keyType)) &&
+				(keyType.type === "Unknown" ||
+					isValueOfType(key, keyType, recursions)) &&
 				(valueType.type === "Unknown" ||
-					isValueOfType(held, valueType)),
+					isValueOfType(held, valueType, recursions)),
 		)
 	} else if (type.type === "Case") {
 		// Nominal first: a plain Record with the same members is not this Case.
@@ -477,14 +508,16 @@ export function isValueOfType(value: AnyType, type: common.Type): boolean {
 		return Object.entries(type.members).every(
 			([name, memberType]) =>
 				Object.hasOwn(instance, name) &&
-				isValueOfType(instance[name], memberType),
+				isValueOfType(instance[name], memberType, recursions),
 		)
 	} else if (type.type === "Future" || type.type === "Started") {
 		// The kind alone: what a Future answers does not exist until it runs.
 		// Widened to a String, since neither kind is in `AnyType`.
 		return String(value[typeKeySymbol]) === type.type
 	} else if (type.type === "Union") {
-		return type.types.some((memberType) => isValueOfType(value, memberType))
+		return type.types.some((memberType) =>
+			isValueOfType(value, memberType, recursions),
+		)
 	} else if (type.type === "Function") {
 		// A Function carries no Type key and its Signature is erased, so
 		// callability is the whole test.

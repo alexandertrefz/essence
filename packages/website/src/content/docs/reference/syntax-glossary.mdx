@@ -820,7 +820,7 @@ Taught on [Programs and values](/docs/language/programs-and-values).
 
 | What it is | Where it is legal | What it is not |
 | --- | --- | --- |
-| A name for a type: a record shape, a union, an applied generic such as `List<String>`, or a function type. With `where` it declares a checked refinement, a type whose values have passed a check: `type Digit = Integer where @::isBetween(0, and 9)`, which calls [`isBetween`](/docs/library/integer#isBetween). With [`distinct`](#distinct) it declares a new type. | In any block of statements. | A new, separate type without `distinct`. An alias is structural, so two aliases of one record shape are interchangeable. A type can not name itself ([`recursive-type-declaration`](/docs/reference/diagnostics#recursive-type-declaration)). |
+| A name for a type: a record shape, a union, an applied generic such as `List<String>`, or a function type. With `where` it declares a checked refinement, a type whose values have passed a check: `type Digit = Integer where @::isBetween(0, and 9)`, which calls [`isBetween`](/docs/library/integer#isBetween). With [`distinct`](#distinct) it declares a new type. | In any block of statements. | A new, separate type without `distinct`. An alias is structural, so two aliases of one record shape are interchangeable. A type may name itself inside a member, an item or a payload, as in `type Node = { value: Integer, children: List<Node> }`. |
 
 </div>
 

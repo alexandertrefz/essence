@@ -162,18 +162,33 @@ implementation {
 
 `Meters` and `Seconds` are two spellings of [`Integer`](/docs/library/integer). A `Seconds` passes where a `Meters` is asked for, and the compiler has nothing to object to. [Records](/docs/language/records) work the same way: a record alias names a shape, and every value of that shape fits it.
 
-When two things must not mix, where TypeScript would brand a `number`, declare a distinct type, as the next section shows.
+## An alias can name itself
 
-An alias cannot name itself, directly or through another alias, and neither can a choice, as Choices and `match` shows. `type Node = { value: Integer, next: Node }` is [`recursive-type-declaration`](/docs/reference/diagnostics#recursive-type-declaration):
+An alias may name itself, directly or through other declarations, which is how a JSON value or a tree is declared:
+
+```essence
+implementation {
+	type Json = String | Integer | List<Json> | Dictionary<String, Json>
+
+	constant document: Json = ["a", 1, ["nested" = [2]]]
+	Terminal.inspect(document) // [ "a", 1, [ "nested" = [ 2 ] ] ]
+}
+```
+
+The name has to sit inside a member, a list item, a dictionary entry or a case payload. `type Json = Integer | Json` says nothing about what a value is, and is [`unguarded-recursive-type`](/docs/reference/diagnostics#unguarded-recursive-type). A record that always holds another one, `type Node = { value: Integer, next: Node }`, has no value that ends, and is [`uninhabited-recursive-type`](/docs/reference/diagnostics#uninhabited-recursive-type):
 
 <div class="error-output">
 
 ```
-[recursive-type-declaration]
-Error: Type 'Node' names itself
+[uninhabited-recursive-type]
+Error: Type 'Node' has no values
 ```
 
 </div>
+
+`next: Optional<Node>` gives it an end.
+
+When two things must not mix, where TypeScript would brand a `number`, declare a distinct type, as the next section shows.
 
 ## A distinct type is a new type
 

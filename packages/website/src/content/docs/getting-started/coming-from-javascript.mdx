@@ -241,7 +241,7 @@ A `type` names a shape and is structural, unless it is declared `distinct`. A `c
 | `class` | a `type` for the shape and a [namespace](/docs/language/namespaces-and-methods) for its methods | [`foreign-syntax`](/docs/reference/diagnostics#foreign-syntax) |
 | `value as Point` | [`constant point: Point = value`](/docs/reference/syntax-glossary#colon); there is no cast | [`unknown-name`](/docs/reference/diagnostics#unknown-name) |
 | `readonly`, `Readonly<T>` | nothing to write; records, lists and dictionaries are [immutable](/docs/language/programs-and-values) | — |
-| `type Tree = { children: Tree[] }` | none; a `type` or `choice` cannot [name itself](/docs/language/unions-and-type-aliases) | [`recursive-type-declaration`](/docs/reference/diagnostics#recursive-type-declaration) |
+| `type Tree = { children: Tree[] }` | `type Tree = { children: List<Tree> }`; a `type` or `choice` may [name itself](/docs/language/choices-and-match#a-choice-can-name-itself) | — |
 | `T extends Comparable` | [`<T is Comparable>`](/docs/language/generics) | [`syntax-error`](/docs/reference/diagnostics#syntax-error) |
 | a branded type checked by a type guard | a [checked refinement](/docs/language/checked-refinements): `type Positive = Integer where @::isPositive()`, proven by an `if` | — |
 | `type UserId = number & { __brand: "UserId" }` | a [distinct type](/docs/language/unions-and-type-aliases#a-distinct-type-is-a-new-type): `type UserId = distinct Integer`, built as `UserId(42)` | [`argument-type-mismatch`](/docs/reference/diagnostics#argument-type-mismatch) for a plain integer |
@@ -386,7 +386,6 @@ Each entry names what stands in its place, where anything does.
 - **Mutation of data.** Records, lists and dictionaries are immutable; `with` builds a new record and `append` a new list.
 - **Loop statements.** There is no `for`, `while`, `break` or `continue`; iteration is `map`, `reduce` and the `loop` family.
 - **Classes and `new`.** A `type` names a shape, a namespace holds its methods, and a literal builds the value.
-- **Recursive type declarations.** A `type` or `choice` cannot name itself, so a tree is not a type you can declare.
 - **Tuples.** A pair is a record with two named members.
 - **File or JSON in the standard library.** [`Terminal`](/docs/library/terminal) prints, writes, inspects and reads the program's input, and [`Http`](/docs/library/http) sends a request.
 - **`async`, `await` and `Promise`.** Work that has not run is a [`Future`](/docs/library/future), a value: `complete` waits for what one answers with and `start` puts one in flight. See [Asynchrony](/docs/language/asynchrony).

@@ -2871,13 +2871,12 @@ export {
 		for (let [k, code] of [
 			["constant k: Nope = 2", "unknown-type"],
 			[
-				`choice Tree {
-		Leaf,
-		Node { child: Tree },
+				`choice Loop {
+		More { next: Loop },
 	}
 
-	constant k: Tree = #Leaf`,
-				"recursive-type-declaration",
+	constant k: Loop = 2`,
+				"uninhabited-recursive-type",
 			],
 		] as const) {
 			withProject(mutualCycle("constant a = 1", k), (directory) => {

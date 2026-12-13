@@ -730,29 +730,31 @@ describe("Choices", () => {
 			).toEqual([])
 		})
 
-		it("rejects a generic Choice that names itself directly in a payload", () => {
+		it("accepts a generic Choice that names itself in a payload", () => {
 			expect(
-				codesOf(`implementation {
-					choice Bad<T> { A { next: Bad<T> } }
+				messagesOf(`implementation {
+					choice Chain<T> { Link { value: T, next: Chain<T> }, End }
+					constant chain: Chain<Integer> = #Link({ value = 1, next = #End })
 				}`),
-			).toContain("recursive-generic-choice")
+			).toEqual([])
 		})
 
-		it("rejects a generic Choice that names itself in a nested payload position", () => {
+		it("accepts a generic Choice that names itself in a nested payload position", () => {
 			expect(
-				codesOf(`implementation {
-					choice Bad<T> { A { items: List<Bad<T>> } }
+				messagesOf(`implementation {
+					choice Tree<T> { Node { value: T, children: List<Tree<T>> } }
+					constant tree: Tree<String> = #Node({ value = "a", children = [] })
 				}`),
-			).toContain("recursive-generic-choice")
+			).toEqual([])
 		})
 
-		it("points a self-naming generic Choice at breaking the cycle", () => {
+		it("refuses a generic Choice whose payload grows its Type Arguments", () => {
 			expect(
-				helpsOf(`implementation {
-					choice Bad<T> { A { next: Bad<T> } }
+				messagesOf(`implementation {
+					choice Nested<T> { Link { value: T, next: Nested<List<T>> }, End }
 				}`),
 			).toEqual([
-				"Recursive Type declarations are not part of the language yet — break the cycle.",
+				"Choice 'Nested' names itself with growing Type Arguments",
 			])
 		})
 
@@ -797,62 +799,69 @@ describe("Choices", () => {
 		})
 	})
 
-	// The cycle pre-pass before the hoist rounds catches a mutual pair, a
-	// non-generic Choice and a Type Alias. The specs use `toEqual`, since it
-	// must also report no `unknown-type` about names the Program declares.
+	// A cycle of declarations is a recursive Type, refused only where it has no
+	// finite reading. A cycle through a Type Parameter's default is refused
+	// before the hoist rounds. The specs use `toEqual`, since it must also
+	// report no `unknown-type` about names the Program declares.
 	describe("Recursive Type Declarations", () => {
-		it("names the cycle of a mutually recursive Choice pair", () => {
-			let source = `implementation {
-				choice Signal { Wrapped { command: Command } }
-				choice Command { Wrapping { signal: Signal } }
-			}`
-
-			expect(codesOf(source)).toEqual([
-				"recursive-type-declaration",
-				"recursive-type-declaration",
-			])
-
-			expect(messagesOf(source)).toEqual([
-				"Choice 'Signal' names itself through 'Command'",
-				"Choice 'Command' names itself through 'Signal'",
-			])
+		it("accepts a mutually recursive Choice pair", () => {
+			expect(
+				messagesOf(`implementation {
+					choice Signal { Wrapped { command: Command }, Quiet }
+					choice Command { Wrapping { signal: Signal } }
+					constant signal: Signal = #Wrapped({ command = #Wrapping({ signal = #Quiet }) })
+				}`),
+			).toEqual([])
 		})
 
-		it("names a non-generic Choice that names itself", () => {
-			let source = `implementation {
-				choice Tree { Leaf, Node { child: Tree } }
-			}`
-
-			expect(codesOf(source)).toEqual(["recursive-type-declaration"])
-			expect(messagesOf(source)).toEqual(["Choice 'Tree' names itself"])
+		it("accepts a non-generic Choice that names itself", () => {
+			expect(
+				messagesOf(`implementation {
+					choice Tree { Leaf, Node { child: Tree } }
+					constant tree: Tree = #Node({ child = #Leaf })
+				}`),
+			).toEqual([])
 		})
 
-		it("names a Type Alias that names itself", () => {
+		it("refuses a Type Alias whose every value holds another", () => {
 			let source = `implementation {
 				type Node = { next: Node }
 			}`
 
-			expect(codesOf(source)).toEqual(["recursive-type-declaration"])
-			expect(messagesOf(source)).toEqual(["Type 'Node' names itself"])
+			expect(codesOf(source)).toEqual(["uninhabited-recursive-type"])
+			expect(messagesOf(source)).toEqual(["Type 'Node' has no values"])
 		})
 
-		it("names a Type Alias that names itself through a Union arm", () => {
-			expect(
-				messagesOf(`implementation {
-					type Node = Integer | Node
-				}`),
-			).toEqual(["Type 'Node' names itself"])
-		})
-
-		it("names a cycle that runs through both an Alias and a Choice", () => {
+		it("refuses a Type Alias that is one of its own Union arms", () => {
 			let source = `implementation {
-				type Wrapper = Wrapped
-				choice Wrapped { Inner { wrapper: Wrapper } }
+				type Node = Integer | Node
 			}`
 
+			expect(codesOf(source)).toEqual(["unguarded-recursive-type"])
 			expect(messagesOf(source)).toEqual([
-				"Type 'Wrapper' names itself through 'Wrapped'",
-				"Choice 'Wrapped' names itself through 'Wrapper'",
+				"Type 'Node' stands for itself",
+			])
+		})
+
+		it("accepts an Alias of a Choice that names the Alias", () => {
+			expect(
+				messagesOf(`implementation {
+					type Expr = Term
+					choice Term { Paren { inner: Expr }, Literal { value: Integer } }
+					constant expr: Expr = #Paren({ inner = #Literal({ value = 1 }) })
+				}`),
+			).toEqual([])
+		})
+
+		it("names both an Alias and a Choice that never end", () => {
+			expect(
+				messagesOf(`implementation {
+					type Wrapper = Wrapped
+					choice Wrapped { Inner { wrapper: Wrapper } }
+				}`),
+			).toEqual([
+				"Type 'Wrapper' has no values",
+				"Choice 'Wrapped' has no values",
 			])
 		})
 
@@ -917,21 +926,13 @@ describe("Choices", () => {
 					type C = A
 				}`).filter((note) => note.startsWith("'A'")),
 			).toEqual([
-				"'A' names 'B', which names 'C', which names 'A' again.",
+				"'A' names 'B', which names 'C', which names 'A' again, through '|' alone.",
 			])
 		})
 
-		it("leaves a generic Choice naming itself in a payload to its own code", () => {
-			expect(
-				codesOf(`implementation {
-					choice Bad<T> { A { next: Bad<T> } }
-				}`),
-			).toEqual(["recursive-generic-choice"])
-		})
-
-		// Every name in a cycle stays declared as an Error, so a declaration
-		// naming one is not reported.
-		it("leaves declarations that merely name a cycle member alone", () => {
+		// A refused member stays declared as an Error, so a declaration naming
+		// one is not reported.
+		it("leaves declarations that merely name a refused member alone", () => {
 			expect(
 				codesOf(`implementation {
 					type Head = Body
@@ -940,35 +941,29 @@ describe("Choices", () => {
 					type Alongside = { body: Body }
 				}`),
 			).toEqual([
-				"recursive-type-declaration",
-				"recursive-type-declaration",
+				"uninhabited-recursive-type",
+				"uninhabited-recursive-type",
 			])
 		})
 
 		it("still reports a genuine unknown Type inside a cycle", () => {
 			expect(
 				codesOf(`implementation {
-					type Left = { right: Right, nope: Nope }
+					type Left = { right: Optional<Right>, nope: Nope }
 					type Right = { left: Left }
 				}`),
-			).toEqual([
-				"recursive-type-declaration",
-				"recursive-type-declaration",
-				"unknown-type",
-			])
+			).toEqual(["unknown-type"])
 		})
 
 		it("resolves a name a cycle member only reaches after the rounds", () => {
 			expect(
-				codesOf(`implementation {
-					type Left = { right: Right, count: Counter }
+				messagesOf(`implementation {
+					type Left = { right: Optional<Right>, count: Counter }
 					type Right = { left: Left }
 					type Counter = Integer
+					constant left: Left = { right = #Empty, count = 1 }
 				}`),
-			).toEqual([
-				"recursive-type-declaration",
-				"recursive-type-declaration",
-			])
+			).toEqual([])
 		})
 
 		// The graph resolves a Type Parameter's shadowing, so this is no cycle.

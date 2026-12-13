@@ -139,6 +139,13 @@ function stableSerialize(value: unknown): string {
 			return `<cycle:${visiting.length - backEdge}>`
 		}
 
+		// A back edge is keyed by its definition, whose body holds the edge.
+		if ((value as { type?: unknown }).type === "Recursive") {
+			let recursive = value as common.RecursiveType
+
+			return `<recursive:${JSON.stringify(recursive.definition.identity)}${serialize(recursive.typeArguments)}>`
+		}
+
 		visiting.push(value)
 
 		try {

@@ -354,6 +354,9 @@ export type DiagnosticCode =
 	| "missing-return"
 	| "infinite-recursion"
 	| "recursive-type-declaration"
+	| "unguarded-recursive-type"
+	| "nonuniform-recursive-type"
+	| "uninhabited-recursive-type"
 	| "top-level-return"
 	| "not-a-function"
 	| "record-annotation-not-record"
@@ -401,7 +404,6 @@ export type DiagnosticCode =
 	| "unbindable-case-payload"
 	| "case-default-not-a-literal"
 	| "case-default-on-generic-choice"
-	| "recursive-generic-choice"
 	| "indistinguishable-union-arms"
 	| "undecided-type-arguments"
 	// Patterns.
@@ -1104,5 +1106,30 @@ export type Type =
 	| GenericAliasType
 	| GenericUse
 	| RefinementType
+	| RecursiveType
+
+export type RecursiveType = {
+	type: "Recursive"
+	name: string
+	typeArguments: Array<Type | GenericUse>
+	definition: RecursiveDefinition
+}
+
+export type RecursiveDefinition = {
+	name: string
+	identity: string
+	generics: Array<GenericDeclaration>
+	body: Type
+}
+
+// A recursive Type in a runtime descriptor, which has to be finite. The first
+// back edge on a path carries the body under a name, and a back edge inside
+// that body names it again.
+export type RecursionDescriptor = {
+	type: "Recursion"
+	name: string
+	body: Type
+}
+export type BackEdgeDescriptor = { type: "BackEdge"; name: string }
 
 export { typed, typedSimple }

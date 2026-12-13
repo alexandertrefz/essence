@@ -45,6 +45,17 @@ import {
 	deriveProvidedPredicateAliases,
 } from "./predicateAliases"
 import { enrichTestProperties } from "./propertyTests"
+import {
+	addGroups,
+	bindHoistedType,
+	finishGroups,
+	type RecursiveGroup,
+	recursiveGroup,
+	type RecursiveGroups,
+	recursiveGroups,
+	releaseStalledGroups,
+	resolvingScope,
+} from "./recursiveTypes"
 import { hoistRefusedDeclarations, typeNamesMentionedBy } from "./refusedHoists"
 import {
 	referencedTypeNames,
@@ -856,23 +867,6 @@ const reportOnwards: HoistDiagnosticSink = (_node, diagnostics) => {
 	}
 }
 
-// A generic Choice naming itself in a payload, which `resolveGenericCaseMembers`
-// reports as `recursive-generic-choice`. The test mirrors that one, so the
-// two never both fire.
-function namesItselfInAPayload(node: HoistableTypeNode): boolean {
-	return (
-		node.nodeType === "ChoiceDeclarationStatement" &&
-		node.generics.length > 0 &&
-		node.cases.some(
-			(choiceCase) =>
-				choiceCase.type !== null &&
-				referencedTypeNames(choiceCase.type).some(
-					(reference) => reference.content === node.name.content,
-				),
-		)
-	)
-}
-
 // The graph the cycle search runs on: each declared Type name and the names
 // it mentions. A name the Scope already holds is no node, and of two
 // declarations of one name only the first. Each edge keeps the first
@@ -1044,25 +1038,27 @@ function recursiveTypeDeclarationGroups(
 		)
 }
 
-// Every recursive Type declaration, reported once per cycle member and handed
-// back for the hoist to seed as an Error. See "Recursive declarations" in
-// DEVELOPMENT.md.
+// Every cycle of Type declarations. A cycle through a Type Parameter's default
+// is reported once per member and handed back for the hoist to seed as an
+// Error. Any other cycle is a recursive Type, resolved as a group. See
+// "Recursive declarations" in DEVELOPMENT.md.
 function reportRecursiveTypeDeclarations(
 	nodes: Array<HoistableTypeNode>,
 	scope: enricher.Scope,
 	sink: HoistDiagnosticSink,
-): Array<HoistableTypeNode> {
+): { refused: Array<HoistableTypeNode>; groups: Array<RecursiveGroup> } {
 	let recursiveNodes: Array<HoistableTypeNode> = []
+	let groups: Array<RecursiveGroup> = []
 
 	for (let group of recursiveTypeDeclarationGroups(nodes, scope)) {
-		if (
-			group.members.length === 1 &&
-			namesItselfInAPayload(group.members[0])
-		) {
+		let members = new Set(group.members.map((node) => node.name.content))
+		let refusal = cycleRefusal(group.members, members)
+
+		if (refusal === null) {
+			groups.push(recursiveGroup(group.members, scope))
+
 			continue
 		}
-
-		let members = new Set(group.members.map((node) => node.name.content))
 
 		for (let node of group.members) {
 			let name = node.name.content
@@ -1076,9 +1072,7 @@ function reportRecursiveTypeDeclarations(
 				node.nodeType === "ChoiceDeclarationStatement"
 					? "Choice"
 					: "Type"
-			let notes = [
-				"A Type declaration is substituted wherever it is named, so a declaration that names itself would never finish resolving.",
-			]
+			let notes = [refusal.note]
 
 			if (through.length > 0) {
 				let path = [name, ...through, name]
@@ -1108,9 +1102,7 @@ function reportRecursiveTypeDeclarations(
 							),
 						],
 						notes,
-						helps: [
-							"Recursive Type declarations are not part of the language yet — break the cycle.",
-						],
+						helps: [refusal.help],
 					},
 				)
 			})
@@ -1118,6 +1110,97 @@ function reportRecursiveTypeDeclarations(
 			sink(node, diagnostics)
 			recursiveNodes.push(node)
 		}
+	}
+
+	return { refused: recursiveNodes, groups }
+}
+
+// Why a cycle of declarations can not be a recursive Type, or null where it
+// can. A default resolves before its declaration, and a refinement or a
+// distinct Type is no member of a recursive Type yet.
+function cycleRefusal(
+	nodes: Array<HoistableTypeNode>,
+	names: Set<string>,
+): { note: string; help: string } | null {
+	if (nodes.some((node) => defaultNamesAny(node, names))) {
+		return {
+			note: "A Type Parameter's default is resolved before the declaration it belongs to, so a default that leads back to it would never finish resolving.",
+			help: "Break the cycle in the default, where a Type Parameter's default names the declaration.",
+		}
+	}
+
+	let special = nodes.find(
+		(node) =>
+			node.nodeType === "TypeAliasStatement" &&
+			(node.predicate !== null || node.distinct === true),
+	)
+
+	if (special === undefined) {
+		return null
+	}
+
+	let what =
+		special.nodeType === "TypeAliasStatement" && special.predicate !== null
+			? "a refinement"
+			: "a distinct Type"
+
+	return {
+		note: `'${special.name.content}' is ${what}, and ${what} can not be part of a recursive Type yet.`,
+		help: `Declare '${special.name.content}' outside the cycle, or break the cycle.`,
+	}
+}
+
+// Whether a Type Parameter's default of the declaration names one of `names`.
+function defaultNamesAny(node: HoistableTypeNode, names: Set<string>): boolean {
+	return node.generics.some(
+		(generic) =>
+			generic.defaultType !== null &&
+			referencedTypeNames(generic.defaultType).some((reference) =>
+				names.has(reference.content),
+			),
+	)
+}
+
+// A cycle through a Type Parameter's default leaves the rounds, each member
+// seeded as an Error, once per Scope. The seed bypasses `declareTypeInScope`,
+// which would report a duplicate. Any other cycle joins `groups`, each member
+// resolved against back edges.
+function findRecursiveDeclarations(
+	units: Array<{ scope: enricher.Scope }>,
+	pendingNodes: Array<{
+		node: parser.ImplementationNode
+		scope: enricher.Scope
+	}>,
+	groups: RecursiveGroups,
+	sink: HoistDiagnosticSink,
+): Array<{ node: HoistableTypeNode; scope: enricher.Scope }> {
+	let recursiveNodes: Array<{
+		node: HoistableTypeNode
+		scope: enricher.Scope
+	}> = []
+
+	for (let scope of new Set(units.map((unit) => unit.scope))) {
+		let scopedTypeNodes = pendingNodes
+			.filter((pending) => pending.scope === scope)
+			.map((pending) => pending.node)
+			.filter(
+				(node): node is HoistableTypeNode =>
+					node.nodeType === "TypeAliasStatement" ||
+					node.nodeType === "ChoiceDeclarationStatement",
+			)
+
+		let found = reportRecursiveTypeDeclarations(
+			scopedTypeNodes,
+			scope,
+			sink,
+		)
+
+		for (let node of found.refused) {
+			recursiveNodes.push({ node, scope })
+			bindType(scope, node.name.content, { type: "Error" })
+		}
+
+		addGroups(groups, found.groups)
 	}
 
 	return recursiveNodes
@@ -1295,33 +1378,15 @@ function hoistDeclarationsInner(
 			.map((node) => ({ node, scope: unit.scope })),
 	)
 
-	// Recursive Type declarations leave the rounds, each seeded as an Error,
-	// once per Scope. The seed bypasses `declareTypeInScope`, which would
-	// report a duplicate.
-	let recursiveNodes: Array<{
-		node: HoistableTypeNode
-		scope: enricher.Scope
-	}> = []
-
-	for (let scope of new Set(units.map((unit) => unit.scope))) {
-		let scopedTypeNodes = pendingNodes
-			.filter((pending) => pending.scope === scope)
-			.map((pending) => pending.node)
-			.filter(
-				(node): node is HoistableTypeNode =>
-					node.nodeType === "TypeAliasStatement" ||
-					node.nodeType === "ChoiceDeclarationStatement",
-			)
-
-		for (let node of reportRecursiveTypeDeclarations(
-			scopedTypeNodes,
-			scope,
-			sink,
-		)) {
-			recursiveNodes.push({ node, scope })
-			bindType(scope, node.name.content, { type: "Error" })
-		}
-	}
+	// A refused cycle leaves the rounds, and any other is resolved against
+	// back edges. See `findRecursiveDeclarations`.
+	let groups = recursiveGroups()
+	let recursiveNodes = findRecursiveDeclarations(
+		units,
+		pendingNodes,
+		groups,
+		sink,
+	)
 
 	if (recursiveNodes.length > 0) {
 		let recursive = new Set<parser.ImplementationNode>(
@@ -1418,6 +1483,9 @@ function hoistDeclarationsInner(
 
 		for (let pending of pendingNodes) {
 			let { node, scope } = pending
+			// Only the resolution reads the back edges. The result binds in
+			// the declaration's own Scope.
+			let resolving = resolvingScope(groups, node, scope)
 			let speculation: {
 				result: common.Type | common.ProtocolType
 				diagnostics: Array<common.Diagnostic>
@@ -1431,14 +1499,14 @@ function hoistDeclarationsInner(
 						if (node.nodeType === "TypeAliasStatement") {
 							return resolveTypeAliasStatementSkeleton(
 								node,
-								scope,
+								resolving,
 							)
 						} else if (
 							node.nodeType === "ChoiceDeclarationStatement"
 						) {
 							return resolveChoiceDeclarationStatementType(
 								node,
-								scope,
+								resolving,
 							)
 						} else if (node.nodeType === "FunctionStatement") {
 							return resolveFunctionSignatureType(
@@ -1522,7 +1590,13 @@ function hoistDeclarationsInner(
 					bindProtocol(scope, name, protocol)
 					registerProtocol(scope, protocol)
 				} else if (kind === "type") {
-					bindType(scope, name, speculation.result as common.Type)
+					bindHoistedType(
+						groups,
+						node as HoistableTypeNode,
+						scope,
+						speculation.result as common.Type,
+						sink,
+					)
 				} else {
 					// A bodied static Property is enriched during the rounds,
 					// so a hoisted value is counted as a Type is.
@@ -1605,8 +1679,12 @@ function hoistDeclarationsInner(
 			}
 		}
 
+		// A stall may only wait on a group that a member never settles.
 		let stuck =
-			remainingNodes.length === pendingNodes.length && !seeded && !filled
+			remainingNodes.length === pendingNodes.length &&
+			!seeded &&
+			!filled &&
+			!releaseStalledGroups(groups)
 
 		if (hoistStalls(units, stuck)) {
 			break
@@ -1653,6 +1731,8 @@ function hoistDeclarationsInner(
 	// Each recursive declaration is resolved once against the seeded Errors,
 	// after the rounds so what else it names has hoisted. Its Diagnostics are
 	// reported, so a typo inside a cycle still surfaces.
+	finishGroups(groups, sink)
+
 	for (let { node, scope } of recursiveNodes) {
 		let { result, diagnostics } = collectDiagnostics((): common.Type => {
 			// A throw here is a compiler bug, reported as one. The seeded

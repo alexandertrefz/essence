@@ -838,7 +838,11 @@ and no written Argument follows an omitted one.
 Matcher's check, a Union dispatch case or a pooled descriptor. Every string in it goes through
 `renderIdentity`, and every key through `memberKey`.
 
-It first strips a Record's display name with `withoutRecordNames`. A name such as `Standing` tells
+A recursive Type is a cyclic graph, so `finiteDescriptor` first writes each back edge in a finite form. See
+"Recursive Types" in packages/compiler/src/types/DEVELOPMENT.md. It strips each body it unfolds as it strips the
+rest.
+
+It strips a Record's display name with `withoutRecordNames`. A name such as `Standing` tells
 `isValueOfType` nothing, and keeping it would ship dead bytes and pool two spellings of one shape as two
 constants. The stripping comes before the refinement check. A refinement left only in a display name, as
 in `Box<NonZeroInteger>`, is then not held against the erased members.

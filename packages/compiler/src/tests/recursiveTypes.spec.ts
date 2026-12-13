@@ -1,0 +1,346 @@
+import { describe, expect, it } from "bun:test"
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+
+import { analyseSource } from "../analysis"
+import { containsErrors } from "../diagnostics/index"
+import { enrich } from "../enricher/index"
+import { optimise } from "../optimiser/index"
+import { parseWithDiagnostics } from "../parser/index"
+import { simplify } from "../simplifier/index"
+import { rewrite } from "../stdlib/rewrite"
+import { validate } from "../validator/index"
+
+// A declaration that names itself is a recursive Type. See "Recursive Types"
+// in packages/compiler/src/types/DEVELOPMENT.md.
+
+function program(body: string): string {
+	return `implementation {\n${body}\n}\n`
+}
+
+function diagnosticsOf(body: string) {
+	return analyseSource(program(body)).diagnostics.filter(
+		(diagnostic) => diagnostic.severity === "error",
+	)
+}
+
+function codesOf(body: string): Array<string> {
+	return diagnosticsOf(body).map((diagnostic) => diagnostic.code)
+}
+
+function messagesOf(body: string): Array<string> {
+	return diagnosticsOf(body).map((diagnostic) => diagnostic.message)
+}
+
+function generate(body: string): string {
+	let parsed = parseWithDiagnostics(program(body))
+
+	expect(containsErrors(parsed.diagnostics)).toBe(false)
+
+	let enriched = enrich(parsed.program)
+
+	expect(
+		enriched.diagnostics.map((diagnostic) => diagnostic.message),
+	).toEqual([])
+	expect(containsErrors(validate(enriched.program))).toBe(false)
+
+	return rewrite(optimise(simplify(enriched.program)))
+}
+
+async function run(body: string): Promise<Array<string>> {
+	let directory = mkdtempSync(join(tmpdir(), "essence-recursive-"))
+	let file = join(directory, "program.ts")
+
+	writeFileSync(file, generate(body))
+
+	let written: Array<string> = []
+	let originalLog = console.log
+
+	console.log = (...args: Array<unknown>) => {
+		written.push(args.map((argument) => String(argument)).join(" "))
+	}
+
+	try {
+		await import(file)
+	} finally {
+		console.log = originalLog
+		rmSync(directory, { recursive: true, force: true })
+	}
+
+	return written
+}
+
+const chain = `
+	choice Chain {
+		Link { value: Integer, next: Chain },
+		End,
+	}
+
+	function total(of chain: Chain) -> Integer {
+		<- match chain -> Integer {
+			case #Link({ value, next }) { <- value::add(total(of next)) }
+			case #End { <- 0 }
+		}
+	}
+`
+
+const json = `
+	type Json = String | Integer | List<Json> | Dictionary<String, Json>
+
+	function count(_ json: Json) -> Integer {
+		<- match json -> Integer {
+			case List<Json> {
+				<- @::map((item) { <- count(item) })::sum()::add(1)
+			}
+			case Dictionary<String, Json> {
+				<- @::values()::map((item) { <- count(item) })::sum()::add(1)
+			}
+			case _ { <- 1 }
+		}
+	}
+`
+
+describe("Recursive Types", () => {
+	describe("values", () => {
+		it("matches, compares and prints a recursive Choice", async () => {
+			expect(
+				await run(`${chain}
+					constant chain: Chain = #Link({ value = 1, next = #Link({ value = 2, next = #End }) })
+					Terminal.inspect(total(of chain))
+					Terminal.inspect(chain::is(chain))
+					Terminal.inspect(chain::is(#End))
+					Terminal.inspect(chain)
+				`),
+			).toEqual([
+				"3",
+				"true",
+				"false",
+				[
+					"Chain#Link {",
+					"    value = 1,",
+					"    next = Chain#Link { value = 2, next = Chain#End }",
+					"}",
+				].join("\n"),
+			])
+		})
+
+		it("counts a structural recursive Union through its Matchers", async () => {
+			expect(
+				await run(`${json}
+					constant document: Json = ["a", 1, ["b" = [2, 3]]]
+					Terminal.inspect(count(document))
+					Terminal.inspect(document)
+				`),
+			).toEqual(["7", `[ "a", 1, [ "b" = [ 2, 3 ] ] ]`])
+		})
+
+		it("reads, updates and destructures a recursive Record", async () => {
+			expect(
+				await run(`
+					type Node = { value: Integer, children: List<Node> }
+
+					constant root: Node = { value = 1, children = [{ value = 2, children = [] }] }
+					constant child = root.children::item(at 0)::value(defaultingTo root)
+					constant moved = { child with value = 5 }
+					constant { value } = moved
+					Terminal.inspect(child.value)
+					Terminal.inspect(value)
+					Terminal.inspect(root::is(root))
+					Terminal.inspect(root::is(moved))
+				`),
+			).toEqual(["2", "5", "true", "false"])
+		})
+
+		it("decides a bare Case inside a payload whose Type is a back edge", async () => {
+			expect(
+				await run(`
+					type Countdown = { at: Integer, rest: Optional<Countdown> }
+
+					constant countdown: Countdown = { at = 2, rest = #Value({ at = 1, rest = #Empty }) }
+					Terminal.inspect(countdown)
+				`),
+			).toEqual([
+				[
+					"{",
+					"    at = 2,",
+					"    rest = Optional#Value({ at = 1, rest = Optional#Empty })",
+					"}",
+				].join("\n"),
+			])
+		})
+
+		it("applies a generic Choice that names itself", async () => {
+			expect(
+				await run(`
+					choice Tree<Item> {
+						Node { item: Item, children: List<Tree<Item>> },
+					}
+
+					function size<Item>(of tree: Tree<Item>) -> Integer {
+						<- match tree -> Integer {
+							case #Node({ children }) {
+								<- children::map((child) { <- size(of child) })::sum()::add(1)
+							}
+						}
+					}
+
+					constant tree: Tree<String> = #Node({ item = "a", children = [#Node({ item = "b", children = [] })] })
+					Terminal.inspect(size(of tree))
+				`),
+			).toEqual(["2"])
+		})
+
+		it("resolves a cycle through an Alias of a Choice", async () => {
+			expect(
+				await run(`
+					type Expr = Term
+
+					choice Term {
+						Paren { inner: Expr },
+						Literal { value: Integer },
+					}
+
+					constant expr: Expr = #Paren({ inner = #Literal({ value = 1 }) })
+					Terminal.inspect(expr)
+				`),
+			).toEqual(["Term#Paren(Term#Literal(1))"])
+		})
+
+		it("keeps a Union arm beside a back edge", async () => {
+			expect(
+				await run(`
+					type Pair = { left: Integer, right: Pair | Integer }
+
+					constant pair: Pair = { left = 1, right = { left = 2, right = 3 } }
+					Terminal.inspect(pair)
+				`),
+			).toEqual(["{ left = 1, right = { left = 2, right = 3 } }"])
+		})
+	})
+
+	describe("emission", () => {
+		it("tests a recursive Choice's Case by its tag alone", () => {
+			let emitted = generate(`${chain}
+				Terminal.inspect(total(of #End))
+			`)
+
+			expect(emitted).toContain(`typeKeySymbol] === "Chain#Link"`)
+			expect(emitted).not.toContain("isValueOfType(_self")
+		})
+
+		it("writes a back edge in a descriptor in its finite form", () => {
+			let emitted = generate(`
+				type Json = String | List<Json>
+
+				function first(_ held: List<Json> | List<Integer>) -> Integer {
+					<- match held -> Integer {
+						case List<Json> { <- 1 }
+						case _ { <- 0 }
+					}
+				}
+
+				Terminal.inspect(first(["a"]))
+			`)
+
+			expect(emitted).toContain(`"Recursion"`)
+			expect(emitted).toContain(`"BackEdge"`)
+		})
+	})
+
+	describe("refusals", () => {
+		it("refuses an Alias that is one of its own Union arms", () => {
+			expect(messagesOf("type Json = Integer | Json")).toEqual([
+				"Type 'Json' stands for itself",
+			])
+		})
+
+		it("refuses every Alias on a cycle of Union arms", () => {
+			expect(
+				codesOf(`
+					type First = Second
+					type Second = Third | String
+					type Third = First
+				`),
+			).toEqual([
+				"unguarded-recursive-type",
+				"unguarded-recursive-type",
+				"unguarded-recursive-type",
+			])
+		})
+
+		it("refuses a recursion whose Type Arguments grow", () => {
+			expect(
+				messagesOf(`
+					type Deeper<Item> = { item: Item, next: Optional<Deeper<List<Item>>> }
+				`),
+			).toEqual([
+				"Type 'Deeper' names itself with growing Type Arguments",
+			])
+		})
+
+		it("accepts a recursion whose Type Argument mentions no Type Parameter", () => {
+			expect(
+				codesOf(`
+					type Labelled<Item> = { item: Item, labels: Optional<Labelled<String>> }
+				`),
+			).toEqual([])
+		})
+
+		it("refuses a Choice with no Case that ends the recursion", () => {
+			expect(
+				messagesOf(`
+					choice Loop {
+						More { next: Loop },
+					}
+				`),
+			).toEqual(["Choice 'Loop' has no values"])
+		})
+
+		it("binds a refused member as an Error before anything names it", () => {
+			expect(
+				codesOf(`
+					type Node = { next: Node }
+					type Holder = { node: Node }
+
+					function unwrap(_ holder: Holder) -> Node {
+						<- holder.node
+					}
+				`),
+			).toEqual(["uninhabited-recursive-type"])
+		})
+
+		it("refuses a refinement that names itself", () => {
+			expect(
+				codesOf("type Nested = List<Nested> where @::hasItems()"),
+			).toEqual(["recursive-type-declaration"])
+		})
+
+		it("refuses a distinct Type that names itself", () => {
+			expect(
+				codesOf("type Node = distinct { children: List<Node> }"),
+			).toEqual(["recursive-type-declaration"])
+		})
+
+		it("prints a back edge as the declaration it names", () => {
+			expect(
+				messagesOf(`
+					type Node = { value: Integer, children: List<Node> }
+
+					constant root: Node = { value = 1, children = [] }
+					constant wrong: Integer = root.children::item(at 0)
+				`),
+			).toEqual([
+				"This value does not fit the declared Type of Constant 'wrong'",
+			])
+			expect(
+				diagnosticsOf(`
+					type Node = { value: Integer, children: List<Node> }
+
+					constant root: Node = { value = 1, children = [] }
+					constant wrong: Integer = root.children
+				`)[0]?.labels?.[0]?.message,
+			).toBe("this is a List<Node>")
+		})
+	})
+})

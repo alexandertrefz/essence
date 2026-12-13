@@ -15,6 +15,7 @@ import {
 } from "../helpers/conformance"
 import { openArgumentHoles } from "../helpers/defaults"
 import { displayProtocolName } from "../helpers/describe"
+import { finiteDescriptor } from "../types/recursive"
 import { typeContainsRefinement, withoutRecordNames } from "../types/walks"
 import {
 	collectingConstantPool,
@@ -4326,7 +4327,7 @@ function typeDescriptorExpression(
 	type: common.Type,
 	where: string,
 ): estree.ObjectExpression {
-	let descriptor = withoutRecordNames(type)
+	let descriptor = finiteDescriptor(type, withoutRecordNames)
 
 	if (typeContainsRefinement(descriptor)) {
 		throw new Error(

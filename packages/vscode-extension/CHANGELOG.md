@@ -134,6 +134,19 @@
 
 ### Language
 
+- A `type` or a `choice` may name itself, directly or through other
+  declarations: `choice Tree { Leaf, Node { left: Tree, right: Tree } }`,
+  `type Json = String | Integer | List<Json> | Dictionary<String, Json>`,
+  and generic choices such as `Tree<Item>`. Recursive values match, compare
+  with `is` and print like any other. A recursion that is one of its own
+  union arms is `unguarded-recursive-type`, one whose type arguments grow
+  (`Tree<List<Item>>`) is `nonuniform-recursive-type`, and one with no value
+  that ends is `uninhabited-recursive-type`. `recursive-generic-choice` is
+  gone. `recursive-type-declaration` remains for a cycle through a type
+  parameter's default, a refinement or a distinct type. A property test can
+  not generate a recursive type yet, and a member with a written `is` can not
+  sit in a recursive record.
+
 - `lazy` before a parameter's type holds its argument back:
   `_ other: lazy Boolean`. The argument is evaluated only when the body reads
   the parameter, and at most once. Only a declared function or method takes

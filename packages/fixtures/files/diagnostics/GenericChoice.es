@@ -18,10 +18,12 @@ implementation {
 	// `Answer`; one is not enough.
 	type OneArgument = Step<Integer>
 
-	// recursive-generic-choice — a generic Choice may not name itself in a
-	// payload, because its payloads are substituted eagerly at each use.
+	// nonuniform-recursive-type — a generic Choice may name itself in a
+	// payload, but only passing its Type Parameters on as they are. Each level
+	// of `Nested<List<Item>>` would be a new Type.
 	choice Nested<Item> {
-		Wrap { inner: Nested<Item> },
+		Wrap { inner: Nested<List<Item>> },
+		Bare,
 	}
 
 	// uninferable-type-parameter — the general loop's `Answer` is inferred from

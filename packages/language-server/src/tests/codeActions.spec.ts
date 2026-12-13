@@ -6359,8 +6359,8 @@ describe("Code Actions", () => {
 			)
 		})
 
-		// The Compiler refuses a Type naming itself, and a buffer being typed
-		// may hold one. Drawing `Tree` inside `Tree` would never end.
+		// Drawing `Tree` inside `Tree` written out would never end, so a
+		// recursive Type gets no drawn conformance.
 		it("should not draw a Type inside itself", () => {
 			let lines = [
 				"implementation {",
@@ -6369,9 +6369,7 @@ describe("Code Actions", () => {
 				"}",
 			]
 
-			expect(refactoredCodesOf(lines)).toContain(
-				"recursive-type-declaration",
-			)
+			expect(refactoredCodesOf(lines)).toEqual([])
 			expect(generatableActions(lines, 2, 8)).toEqual([])
 			expect(generatableActions(lines, 3, 10)).toEqual([])
 		})

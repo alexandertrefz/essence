@@ -61,19 +61,6 @@ function path(route: Route): string {
 
 If you know TypeScript's discriminated unions, a choice is one with the tag built in. There is no `kind` field to spell, and two choices with the same cases never mix. TypeScript reports a missing case only in a `switch` that returns from a function with a declared return type, or through a `never` check. Essence checks every `match`. More on [Coming from JavaScript › Types](/docs/getting-started/coming-from-javascript#types).
 
-Unlike a TypeScript union, a choice cannot name itself, directly or through another type. `choice Tree { Leaf, Node { left: Tree, right: Tree } }` is refused as [`recursive-type-declaration`](/docs/reference/diagnostics#recursive-type-declaration):
-
-<div class="error-output">
-
-```
-[recursive-type-declaration]
-Error: Choice 'Tree' names itself
-```
-
-</div>
-
-A [generic](/docs/language/generics) choice that names itself in a payload is [`recursive-generic-choice`](/docs/reference/diagnostics#recursive-generic-choice). To hold a tree, keep its nodes in a [list](/docs/language/lists). Give each node the indexes of its children, or key the nodes in a [dictionary](/docs/language/dictionaries).
-
 ## Building a case
 
 ```essence
@@ -627,6 +614,44 @@ case { x = 0, y } { <- "on the y axis at {y}" }
 ```
 
 Their full programs are on Unions and type aliases, and on Patterns.
+
+## A choice can name itself
+
+A case's payload may name its own choice, directly or through another type, which is how a tree or a linked list is declared:
+
+```essence
+implementation {
+	choice Tree {
+		Leaf,
+		Node { left: Tree, right: Tree },
+	}
+
+	function size(of tree: Tree) -> Integer {
+		<- match tree -> Integer {
+			case #Leaf { <- 0 }
+			case #Node({ left, right }) {
+				<- size(of left)::add(size(of right))::add(1)
+			}
+		}
+	}
+
+	constant small: Tree = #Node({ left = #Leaf, right = #Leaf })
+	Terminal.inspect(size(of #Node({ left = #Leaf, right = small }))) // 2
+}
+```
+
+Some case has to end the recursion, as `Leaf` does here. Without it every tree would hold another, so none could be built, and the choice is [`uninhabited-recursive-type`](/docs/reference/diagnostics#uninhabited-recursive-type):
+
+<div class="error-output">
+
+```
+[uninhabited-recursive-type]
+Error: Choice 'Tree' has no values
+```
+
+</div>
+
+A recursive value compares with `is` and prints like any other. A [generic](/docs/language/generics#a-generic-choice-can-name-itself) choice can name itself too.
 
 ## What every choice gets
 

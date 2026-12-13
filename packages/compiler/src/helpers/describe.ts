@@ -5,6 +5,7 @@ import type { common, enricher } from "@essence-lang/interfaces"
 import { primary, secondary } from "../diagnostics/index"
 import { matchesType } from "../types/algebra"
 import { asynchronyMismatch, type AsynchronyMismatch } from "../types/inference"
+import { exposed } from "../types/recursive"
 import {
 	choiceArgumentBounds,
 	decidesAnUndecidedSlot,
@@ -429,6 +430,14 @@ export function spellType(
 				: "Function"
 		case "Namespace":
 			return editor ? type.name : `Namespace '${type.name}'`
+		// A back edge inside a recursive Type prints as the declaration it names.
+		case "Recursive": {
+			let name = written(spell, type.name, exposed(type))
+
+			return type.typeArguments.length === 0
+				? name
+				: `${name}<${type.typeArguments.map(described).join(", ")}>`
+		}
 		// The written name, never a freshened one. See `displayGenericName`.
 		case "GenericUse":
 		case "GenericAlias":

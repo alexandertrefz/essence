@@ -66,6 +66,7 @@ import {
 	resolveUnknownSlots,
 } from "../types/inference"
 import { refinableBaseTag } from "../types/predicates"
+import { exposed } from "../types/recursive"
 import {
 	flattenUnionMembers,
 	isReportedValue,
@@ -365,6 +366,11 @@ function enrichCalleeExpression(
 	// to tell `names.length()` from `names.length` when the member is missing.
 	call: InvokingCall | null = null,
 ): common.typed.ExpressionNode {
+	// A back edge expects what a value of it holds.
+	if (expectedType?.type === "Recursive") {
+		expectedType = exposed(expectedType)
+	}
+
 	switch (node.nodeType) {
 		// A call reads its own Arguments' positions; see `enteringCall`.
 		case "MethodInvocation":
@@ -645,7 +651,7 @@ function expectedPayloadType(caseType: common.Type): common.Type | null {
 
 	return {
 		type: "Union",
-		types: [recordShape, caseType.members[memberNames[0]]],
+		types: [recordShape, exposed(caseType.members[memberNames[0]])],
 	}
 }
 
