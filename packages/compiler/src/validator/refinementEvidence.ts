@@ -5,6 +5,7 @@ import { describeType, withArticle } from "../helpers/describe"
 import {
 	describePredicate,
 	fitsRefinementBase,
+	fitsWritten,
 	unadmittedWrittenItem,
 } from "../helpers/predicateEval"
 import {
@@ -12,6 +13,11 @@ import {
 	matchesType,
 	matchesTypeWithBindings,
 } from "../types/algebra"
+import {
+	constructedFrom,
+	type DistinctType,
+	isDistinct,
+} from "../types/distinct"
 import { type ArgumentMismatch } from "../types/inference"
 import { genericNamesMentioned } from "../types/walks"
 
@@ -33,6 +39,10 @@ export function refinementEvidence(
 ): Evidence {
 	if (expected !== undefined && value !== undefined) {
 		let refused = unadmittedWrittenItem(expected, value)
+
+		if (refused !== null && isDistinct(refused.refinement)) {
+			return distinctPartEvidence(refused)
+		}
 
 		if (refused !== null) {
 			let predicate = describePredicate(refused.refinement)
@@ -60,6 +70,10 @@ export function refinementEvidence(
 
 	if (expected === undefined || expected.type !== "Refinement") {
 		return { labels: [], notes: [], helps: [] }
+	}
+
+	if (isDistinct(expected)) {
+		return distinctEvidence(expected, value)
 	}
 
 	let predicate = describePredicate(expected)
@@ -90,6 +104,48 @@ export function refinementEvidence(
 				? `Check '${predicate}' on the value in an 'if' or a 'match', or pass a value that already has Type '${spelling}'.`
 				: `Pass a value that already has Type '${spelling}'.`,
 		],
+	}
+}
+
+// What a mismatch against a distinct Type adds: only its constructor builds
+// one. The constructor is offered where it would take the value. See
+// "Distinct Types" in packages/compiler/src/enricher/DEVELOPMENT.md.
+function distinctEvidence(
+	expected: DistinctType,
+	value: common.typed.ExpressionNode | undefined,
+): Evidence {
+	let spelling = describeType(expected)
+	let builds =
+		value === undefined || fitsWritten(constructedFrom(expected), value)
+
+	return {
+		labels: [],
+		notes: [
+			`'${spelling}' is distinct, so only its constructor builds one. A literal or a value of its base is no '${spelling}'.`,
+		],
+		helps: builds
+			? [`Build one with its constructor — '${spelling}(…)'.`]
+			: [],
+	}
+}
+
+// The same for an item, a key or a value of a written container.
+function distinctPartEvidence(
+	refused: NonNullable<ReturnType<typeof unadmittedWrittenItem>>,
+): Evidence {
+	let spelling = describeType(refused.refinement)
+
+	return {
+		labels: [
+			secondary(
+				refused.value.position,
+				`this ${refused.part} is ${withArticle(describeType(refused.value.type))}`,
+			),
+		],
+		notes: [
+			`Every ${refused.part} has to be ${withArticle(spelling)}. '${spelling}' is distinct, so only its constructor builds one.`,
+		],
+		helps: [`Build each with its constructor — '${spelling}(…)'.`],
 	}
 }
 

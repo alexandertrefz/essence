@@ -905,12 +905,14 @@ export function typeAliasStatement(
 	predicate: parser.ExpressionNode | null,
 	position: common.Position,
 	documentation: common.Documentation | null = null,
+	distinct: boolean = false,
 ): parser.TypeAliasStatementNode {
 	return {
 		nodeType: "TypeAliasStatement",
 		name,
 		generics,
 		type,
+		...(distinct ? { distinct: true as const } : {}),
 		predicate,
 		position,
 		documentation,

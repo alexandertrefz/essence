@@ -1383,6 +1383,23 @@ describe("formatter", () => {
 			expect(twice.text).toBe(once.text)
 		})
 
+		// `distinct` stays in front of the base, a clause after it.
+		it("round-trips a distinct Type", () => {
+			let source = [
+				"implementation {",
+				"\ttype UserId = distinct Integer",
+				"\ttype Port = distinct Integer where @::isBetween(1, and 65535)",
+				"\ttype Meters = distinct { value: Rational }",
+				"}",
+				"",
+			].join("\n")
+
+			let result = format(source)
+
+			expect(result.refusal).toBeNull()
+			expect(result.text).toBe(source)
+		})
+
 		// An Alias without a clause round-trips unchanged.
 		it("leaves an unrefined Alias alone", () => {
 			let source = [

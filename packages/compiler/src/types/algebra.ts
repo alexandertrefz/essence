@@ -6,6 +6,7 @@
 
 import type { common } from "@essence-lang/interfaces"
 
+import { distinctChain, isDistinct, provenAlongChain } from "./distinct"
 import { trackedRefinementCopy } from "./pendingRefinements"
 import {
 	impliedConjunctKeys,
@@ -875,6 +876,35 @@ function refinementBoundTo(
 	return context?.bindings.get(type.name)?.type === "Refinement"
 }
 
+// Whether a refinement accepts what it is handed as one of its own: always,
+// unless it is distinct. A distinct Type takes only a value carrying its
+// identity, with the same Type Arguments, so `Id<User>` is no `Id<Order>`.
+function carriesIdentityOf(
+	expected: common.RefinementType,
+	actual: common.RefinementType,
+	context: GenericInferenceContext | null,
+): boolean {
+	if (expected.distinct === undefined || expected === actual) {
+		return true
+	}
+
+	let identity = expected.distinct.identity
+
+	return distinctChain(actual).some(
+		(carried) =>
+			carried.distinct.identity === identity &&
+			(expected.typeArguments ?? []).every((typeArgument, index) => {
+				let other = carried.typeArguments?.[index]
+
+				return (
+					other !== undefined &&
+					matchTypes(typeArgument, other, context, NESTED) &&
+					matchTypes(other, typeArgument, context, NESTED)
+				)
+			}),
+	)
+}
+
 // Where the comparison stands: the whole of a position, or inside a Type. Only
 // the refinement rule reads it. See "Refinements" in DEVELOPMENT.md.
 type MatchDepth = "outermost" | "nested"
@@ -967,7 +997,7 @@ export function matchTypes(
 		expected.type !== "Refinement" &&
 		expected.type !== "Union" &&
 		!(
-			depth === NESTED &&
+			(depth === NESTED || isDistinct(actual)) &&
 			expected.type === "GenericUse" &&
 			isOpenBindable(expected.name, context)
 		) &&
@@ -990,13 +1020,14 @@ export function matchTypes(
 			return false
 		}
 
-		let proven = impliedConjunctKeys(provenConjuncts(actual), actual.base)
+		let proven = impliedConjunctKeys(provenAlongChain(actual), actual.base)
 
 		return (
 			matchTypes(expected.base, actual.base, context, depth) &&
 			provenConjuncts(expected).every((conjunct) =>
 				proven.has(predicateConjunctKey(conjunct)),
-			)
+			) &&
+			carriesIdentityOf(expected, actual, context)
 		)
 	}
 

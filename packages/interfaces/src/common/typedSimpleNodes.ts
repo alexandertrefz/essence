@@ -289,6 +289,7 @@ export type ExpressionNode =
 	| DefineNode
 	| ConformanceValueNode
 	| CaseValueNode
+	| DistinctRecordNode
 	| TestTraceNode
 	| CoverageCounterNode
 	| IntrinsicNode
@@ -348,6 +349,19 @@ export interface CaseValueNode {
 	tag: string
 	value: ExpressionNode | null
 	type: CaseType | ErrorType
+	position?: Position
+}
+
+// A distinct Type's construction from a Record. The value carries the Type's
+// identity at run time, so a Matcher tells it from another Record of its
+// shape. A distinct Type over anything else is its base at run time. See
+// "Distinct Types" in packages/compiler/src/enricher/DEVELOPMENT.md.
+export interface DistinctRecordNode {
+	nodeType: "DistinctRecord"
+	// The identities the value carries, outermost first.
+	tags: Array<string>
+	value: ExpressionNode
+	type: Type
 	position?: Position
 }
 

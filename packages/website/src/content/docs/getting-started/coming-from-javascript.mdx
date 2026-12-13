@@ -227,7 +227,7 @@ A function declaration writes the type of every parameter and its return type. A
 
 ## Types
 
-A `type` names a shape and is structural. A `choice` is a closed set of cases and is nominal. There are no classes.
+A `type` names a shape and is structural, unless it is declared `distinct`. A `choice` is a closed set of cases and is nominal. There are no classes.
 
 | JavaScript or TypeScript | Essence | If you forget |
 |---|---|---|
@@ -245,6 +245,7 @@ A `type` names a shape and is structural. A `choice` is a closed set of cases an
 | `type Tree = { children: Tree[] }` | none; a `type` or `choice` cannot [name itself](/docs/language/unions-and-type-aliases) | [`recursive-type-declaration`](/docs/reference/diagnostics#recursive-type-declaration) |
 | `T extends Comparable` | [`<T is Comparable>`](/docs/language/generics) | [`syntax-error`](/docs/reference/diagnostics#syntax-error) |
 | a branded type checked by a type guard | a [checked refinement](/docs/language/checked-refinements): `type Positive = Integer where @::isPositive()`, proven by an `if` | — |
+| `type UserId = number & { __brand: "UserId" }` | a [distinct type](/docs/language/unions-and-type-aliases#a-distinct-type-is-a-new-type): `type UserId = distinct Integer`, built as `UserId(42)` | [`argument-type-mismatch`](/docs/reference/diagnostics#argument-type-mismatch) for a plain integer |
 
 ## Namespaces and protocols
 

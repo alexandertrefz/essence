@@ -6114,6 +6114,35 @@ describe("Code Actions", () => {
 			expect(refusalOf(result)).toBeNull()
 		})
 
+		// Only its constructor builds a distinct Type, so a distinct Record is
+		// drawn through it. A distinct scalar member has no draw written.
+		it("should build a distinct Record through its constructor", () => {
+			let lines = [
+				"implementation {",
+				"\ttype UserId = distinct Integer",
+				"\ttype Leg = { length: Meters, rider: UserId }",
+				"\ttype Meters = distinct { value: Rational }",
+				"}",
+			]
+
+			let [refactor] = generatableActions(lines, 4, 8)
+			let result = applied(lines, refactor)
+
+			expect(result.slice(4, 10)).toEqual([
+				"",
+				"\tnamespace MetersGeneratable for Meters is Generatable {",
+				"\t\tstatic generate(from source: Randomness) -> Meters {",
+				"\t\t\t<- Meters({ value = source::drawRational(between 0/1, and 1/1) })",
+				"\t\t}",
+				"\t}",
+			])
+			expect(codesOf(result)).toEqual([])
+			expect(format(result.join("\n")).text).toBe(
+				`${result.join("\n")}\n`,
+			)
+			expect(generatableActions(lines, 3, 8)).toEqual([])
+		})
+
 		// A value without those members would not fit the Type, and a
 		// refactoring writes no hole. The Quick Fix does.
 		it("should offer no refactoring for a Type with a member it can not draw", () => {

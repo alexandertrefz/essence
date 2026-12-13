@@ -1381,6 +1381,40 @@ evaluator knows, and the loader refuses any Diagnostic. A comparison the base's 
 whatever its body says, because the ordering's law relates it (`ORDERING_LAW_METHODS`). That covers `Integer`'s
 entries over a Rational bound, which are written backwards.
 
+## Distinct Types
+
+`type UserId = distinct Integer` declares a new Type rather than another name for `Integer`. It is a Refinement
+carrying `distinct: { identity }`, so it reuses every rule a refinement already has. A `UserId` flows into
+`Integer`, keeps every Method and erases at run time. Nothing flows into a `UserId` but a value carrying its
+identity (`carriesIdentityOf` in `types/algebra.ts`), and the identity follows the Choice rule: the declaring Module
+and the name. A `where` clause composes as on any refinement, on a base that takes one.
+
+The constructor is the only door. A call whose callee names a distinct Type, `UserId(42)`, is typed as a call of a
+Function from the base to the Type (`distinctConstructorOf` in `distinctTypes.ts`), so every Argument rule applies.
+It takes the base, plus the `where` clause as a plain refinement nobody declared (`constructedFrom`). A generic
+Type's Type Parameters infer from the Argument, from the expected Type, or from Type Arguments the call writes. A
+value of the name wins over the constructor, as anywhere a name is read, but a Namespace does not. A literal at an
+annotation builds nothing: `admittedTypeOf` refuses a distinct Type, and `distinctEvidence` offers the
+constructor.
+
+A distinct Type binds an open Type Parameter as itself at any depth, where a plain refinement unwraps to its base
+at the outermost level. So `id(userId)` answers a `UserId`, and `pair(userId, orderId)` over one `T` is refused. A
+generic one stamps its own Type Parameters as `typeArguments`, so `Id<User>` and `Id<Order>` differ even though
+neither names `Of` anywhere in the base.
+
+`Self` is the receiver's own Type. `userId::is(orderId)` reaches `Integer`'s `is`, which takes any Integer. The
+requirement it answers takes `Self`, and for a distinct receiver that is the distinct Type
+(`refuseForeignSelfArguments`). A literal is refused too, as `userId::is(42)`, since a literal builds nothing. A
+Namespace written for the Type itself is more specific than its base's, so it wins dispatch and its Parameters say
+what it takes.
+
+A distinct Record, `type Meters = distinct { value: Rational }`, keeps its members (`memberView`), updates with
+`with` into itself, and still passes where its plain shape is asked for. Unlike every other distinct Type it is
+tested at run time. Erasure turns it into a Record carrying `distinctIdentities`, outermost first, and the
+constructor tags the value with the same list (`DistinctRecord` in the Simplifier). So `case Meters` is a Matcher,
+while `case UserId` is refused by `refinement-as-matcher`: every `Integer` would pass. A Match on a distinct Type
+of a Union sorts the value by the base's members (`matchedView`), since that is what reaches run time.
+
 ## Contract goals
 
 `essence test --contracts` turns each Method a Module's Namespaces declare into a property test, a goal.

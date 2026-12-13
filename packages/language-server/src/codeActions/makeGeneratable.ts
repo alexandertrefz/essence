@@ -265,6 +265,17 @@ function recordOf(entries: Array<Entry>, before = "", after = ""): Layout {
 	}
 }
 
+// A Record Alias's value, which a distinct one's constructor wraps as a Case
+// wraps its payload.
+function aliasRecordOf(
+	node: parser.TypeAliasStatementNode,
+	entries: Array<Entry>,
+): Layout {
+	return node.distinct === true
+		? recordOf(entries, `${node.name.content}(`, ")")
+		: recordOf(entries)
+}
+
 // A Case is chosen by `pick` over a List of every Case built, which needs no
 // Match over a drawn number.
 function pickOf(items: Array<Layout>): Layout {
@@ -375,7 +386,7 @@ function builtFor(buildable: Buildable, drawing: Drawing): Built {
 			drawing,
 		)
 
-		built = { layout: recordOf(written), undrawable }
+		built = { layout: aliasRecordOf(node, written), undrawable }
 	}
 
 	drawing.drawing.delete(name)
@@ -485,8 +496,20 @@ function drawOf(
 function declaredDraw(declared: Buildable, drawing: Drawing): Layout | null {
 	let { name, node } = declared
 
-	if (node.nodeType === "TypeAliasStatement") {
+	if (node.nodeType === "TypeAliasStatement" && node.distinct !== true) {
 		return drawOf(node.type, drawing)
+	}
+
+	// A distinct Type is built only by its constructor, which a drawn base
+	// value goes through. Only a distinct Record's is written here.
+	if (node.nodeType === "TypeAliasStatement") {
+		if (node.type.nodeType !== "RecordTypeDeclaration") {
+			return null
+		}
+
+		let { written, undrawable } = drawnMembers(node.type, drawing)
+
+		return undrawable.length > 0 ? null : aliasRecordOf(node, written)
 	}
 
 	let { written, undrawable } = builtCases(name, node, drawing)

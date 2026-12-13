@@ -1078,8 +1078,14 @@ function walkFunctionInvocation(
 	let { scope, context } = walk
 	let callee: Declaration | null = null
 
+	// A callee no value binds may name a distinct Type, as `UserId(42)` does,
+	// whose constructor the call is.
 	if (node.name.nodeType === "Identifier") {
 		callee = reference(scope, "values", node.name, context)
+
+		if (callee === null) {
+			reference(scope, "types", node.name, context)
+		}
 	} else {
 		walkNode(node.name, walk)
 	}

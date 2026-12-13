@@ -38,6 +38,7 @@ import {
 	type GenericBindings,
 	withoutHoles,
 } from "../types/algebra"
+import { distinctRecordOf, memberView } from "../types/distinct"
 import { bindNamespaceTarget, resolveUnknownSlots } from "../types/inference"
 import { refinementWithTypeArguments } from "../types/pendingRefinements"
 import {
@@ -237,6 +238,22 @@ export function combinationTypeOf(
 ): common.Type {
 	if (lhsType.type === "Error" || rhsType.type === "Error") {
 		return { type: "Error" }
+	}
+
+	// A distinct Record updates as its Record does and stays distinct, since an
+	// update sets only members it has, to their declared Types.
+	let updated = distinctRecordOf(lhsType)
+
+	if (updated !== null) {
+		let combined = combinationTypeOf(
+			updated,
+			rhsType,
+			lhsPosition,
+			rhsPosition,
+			rhs,
+		)
+
+		return combined.type === "Error" ? combined : lhsType
 	}
 
 	if (lhsType.type !== "Record") {
@@ -704,6 +721,9 @@ export function lookupTypeOf(
 	if (baseType.type === "Error") {
 		return baseType
 	}
+
+	// A distinct Record's members are its Record's.
+	baseType = memberView(baseType)
 
 	if (baseType.type === "Namespace") {
 		let member = namespaceMemberType(baseType, memberName, positions, scope)

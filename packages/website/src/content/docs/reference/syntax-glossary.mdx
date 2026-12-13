@@ -741,7 +741,7 @@ Taught on [Programs and values](/docs/language/programs-and-values).
 
 | What it is | Where it is legal | What it is not |
 | --- | --- | --- |
-| A name for a type: a record shape, a union, an applied generic such as `List<String>`, or a function type. With `where` it declares a checked refinement, a type whose values have passed a check: `type Digit = Integer where @::isBetween(0, and 9)`, which calls [`isBetween`](/docs/library/integer#isBetween). | In any block of statements. | A new, separate type. An alias is structural, so two aliases of one record shape are interchangeable; a `choice` is the nominal kind. A type can not name itself ([`recursive-type-declaration`](/docs/reference/diagnostics#recursive-type-declaration)). |
+| A name for a type: a record shape, a union, an applied generic such as `List<String>`, or a function type. With `where` it declares a checked refinement, a type whose values have passed a check: `type Digit = Integer where @::isBetween(0, and 9)`, which calls [`isBetween`](/docs/library/integer#isBetween). With [`distinct`](#distinct) it declares a new type. | In any block of statements. | A new, separate type without `distinct`. An alias is structural, so two aliases of one record shape are interchangeable. A type can not name itself ([`recursive-type-declaration`](/docs/reference/diagnostics#recursive-type-declaration)). |
 
 </div>
 
@@ -761,6 +761,31 @@ implementation {
 ```
 
 Taught on [Unions and type aliases](/docs/language/unions-and-type-aliases) and [Checked refinements](/docs/language/checked-refinements).
+
+<h3 id="distinct">`distinct`</h3>
+
+<div class="table-scroll">
+
+| What it is | Where it is legal | What it is not |
+| --- | --- | --- |
+| A new type over a base: `type UserId = distinct Integer`. Only its constructor, `UserId(42)`, builds one. A value passes where its base is asked for and keeps the base's methods. A distinct record can be tested for in a `match`. | Right after the `=` of a `type`, before the base. A `where` clause and type parameters work as on any `type`. | A keyword elsewhere: `constant distinct = 1` is an ordinary name. A literal never builds one, so `constant id: UserId = 42` is [`assignment-type-mismatch`](/docs/reference/diagnostics#assignment-type-mismatch). |
+
+</div>
+
+```essence
+implementation {
+	type UserId = distinct Integer
+	type Meters = distinct { value: Rational }
+
+	constant user   = UserId(42)
+	constant height = Meters({ value = 3/2 })
+
+	Terminal.print(user::add(1)) § 43
+	Terminal.print(height.value) § 3/2
+}
+```
+
+Taught on [Unions and type aliases › A distinct type is a new type](/docs/language/unions-and-type-aliases#a-distinct-type-is-a-new-type).
 
 <h3 id="choice">`choice`</h3>
 
@@ -1870,7 +1895,7 @@ Many of the words the forms above are written with are also ordinary names. Only
 | --- | --- |
 | `if`, `else`, `type`, `variable`, `constant`, `function`, `implementation`, `overload`, `match`, `define`, `namespace`, `protocol`, `for`, `true`, `false` | Reserved as a name you bind. `constant for = 1` is a syntax error, `Expected an Identifier but found 'for'`. Each may still name a record member, follow a `.`, and be a label. `match`, `define`, `true` and `false` open a value, so they can't be argument labels. |
 | `case`, `otherwise`, `with`, `choice`, `import`, `export`, `from`, `as`, `static`, `tests`, `test`, `suite`, `expect`, `require`, `where`, `start`, `complete` | Allowed. Each works as a keyword only where a form expects it. |
-| `is`, `across`, `any`, `matches`, `snapshot`, `declarations` | Allowed. These are ordinary names that a few forms read in position. |
+| `is`, `across`, `any`, `matches`, `snapshot`, `declarations`, `distinct` | Allowed. These are ordinary names that a few forms read in position. |
 
 </div>
 

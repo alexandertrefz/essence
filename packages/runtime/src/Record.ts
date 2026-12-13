@@ -8,10 +8,12 @@ import type { StringType } from "./String"
 import { createString } from "./String"
 import { getStringRepresentation } from "./Terminal"
 import type { AnyType } from "./type"
-import { typeKeySymbol } from "./type"
+import { distinctKeySymbol, typeKeySymbol } from "./type"
 
 export type RecordType = {
 	[typeKeySymbol]: "Record"
+	// Set on a Record a distinct Type's constructor built.
+	[distinctKeySymbol]?: Array<string>
 	[key: string]: AnyType
 }
 
@@ -45,13 +47,26 @@ export function values(recordInstance: RecordType): ListType<AnyType> {
 	)
 }
 
-// The same keys with equal values, in any order. The second key Array is only
-// counted, but a `for…in` is slower: the Symbol key keeps a Record off the
-// engine's fast enumeration path.
+// Whether two Records were built as one distinct Type, or both as none. The
+// outermost identity settles it, since a declaration fixes the rest.
+export function sameDistinctType(
+	first: RecordType,
+	second: RecordType,
+): boolean {
+	return first[distinctKeySymbol]?.[0] === second[distinctKeySymbol]?.[0]
+}
+
+// The same keys with equal values, in any order, built as one distinct Type.
+// The second key Array is only counted, but a `for…in` is slower: the Symbol
+// key keeps a Record off the engine's fast enumeration path.
 export function is(
 	firstRecordInstance: RecordType,
 	secondRecordInstance: RecordType,
 ): BooleanType {
+	if (!sameDistinctType(firstRecordInstance, secondRecordInstance)) {
+		return createBoolean(false)
+	}
+
 	let firstKeys = Object.keys(firstRecordInstance)
 	let secondKeys = Object.keys(secondRecordInstance)
 

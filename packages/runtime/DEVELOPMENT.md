@@ -151,7 +151,8 @@ its first witness, so that a later group can take a condition from it by positio
 so it looks at what a value holds.
 
 - A Record Matcher is open. The value has to carry each member the Matcher names, and may carry more. The test uses
-  `Object.hasOwn`, so that a member named `toString` is not found on `Object.prototype`.
+  `Object.hasOwn`, so that a member named `toString` is not found on `Object.prototype`. A distinct Record's Matcher
+  asks for its identity first; see "Distinct Records".
 - A List or Dictionary fits when every item or entry does, so an empty one fits any Matcher. A Dictionary's key and
   value are each checked only where the Matcher names a Type for it, and a bare `Dictionary` checks the tag alone.
 - A Case is nominal first: the tag has to match. Every instantiation of a generic Case carries the same tag, so the
@@ -170,6 +171,24 @@ so it looks at what a value holds.
 A Match that no Handler accepts ends in `noCaseMatched`. The Validator refuses a Match that does not cover its Union,
 so reaching it also means a runtime check disagrees with an inferred Type. The error names the value's Type key
 only, since `type.ts` is in every Program's bundle and does not import the printer.
+
+### Distinct Records
+
+A distinct Type erases to its base, except over a Record. There the constructor's `distinctRecord` copies the
+Record and sets `distinctKeySymbol` to the identities of the Type and of each distinct Type it was declared from,
+outermost first. The value stays a Record under `typeKeySymbol`, so every structural reader still takes it. A
+spread copies Symbol keys too, so a `with` keeps the identities.
+
+A Matcher's descriptor carries `distinctIdentities`, and `isValueOfType` asks the value for the first of them. So
+`case Meters` passes a value built as a distinct Type of `Meters` too. Equality and the key encoding compare the
+outermost identity (`sameDistinctType`), since a declaration fixes the rest. Two Records of one shape built as
+different distinct Types are never equal, so a Dictionary keyed by `Meters | Feet` holds both. A distinct Record
+prints as its members, as a plain Record does.
+
+At the embedding boundary a distinct Type crosses as its base, as a refinement does, and a `.d.ts` names no brand.
+A Record a host passes where a distinct Record is declared is tagged on the way in: the descriptor carries the
+identities, and the bridge hands out `distinctKeySymbol`. A Record handed back out loses them, since the host reads
+members only.
 
 ### Why `type.ts` reads containers itself
 

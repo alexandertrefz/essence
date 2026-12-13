@@ -2728,6 +2728,40 @@ describe("Parser", () => {
 				expect(node.generics).toHaveLength(1)
 				expect(node.predicate).not.toBeNull()
 			})
+
+			// `distinct` is an ordinary Identifier too. It opens a distinct Type
+			// only right after the `=`, with the base on the same line.
+			it("should read distinct before a base on the same line", () => {
+				for (let base of [
+					"Integer",
+					"{ value: Rational }",
+					"(_ price: Integer) -> Integer",
+				]) {
+					let node = alias(
+						`implementation { type Fresh = distinct ${base} }`,
+					)
+
+					expect(node.distinct).toBe(true)
+				}
+
+				let refined = alias(
+					"implementation { type Port<Of> = distinct Integer where @::isPositive() }",
+				)
+
+				expect(refined.distinct).toBe(true)
+				expect(refined.generics).toHaveLength(1)
+				expect(refined.predicate).not.toBeNull()
+			})
+
+			it("should read a base named distinct as an ordinary Alias", () => {
+				let node = alias("implementation { type Plain = distinct }")
+
+				expect(node.distinct).toBeUndefined()
+				expect(node.type).toMatchObject({
+					nodeType: "IdentifierTypeDeclaration",
+					type: { content: "distinct" },
+				})
+			})
 		})
 
 		describe("FunctionStatements", () => {

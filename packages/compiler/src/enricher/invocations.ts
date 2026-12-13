@@ -78,6 +78,7 @@ import {
 	typerReadingLiteralBodies,
 } from "./contextualParameters"
 import { derivedEquatableDescriptorFor } from "./derivedConformances"
+import { refuseForeignSelfArguments } from "./distinctTypes"
 import {
 	bindsNoTypeParameter,
 	capturesReportedUndecided,
@@ -1971,6 +1972,18 @@ export function resolveMethodInvocation(
 		// committed.
 		for (let diagnostic of resolvedMethod.selectionDiagnostics) {
 			report(diagnostic)
+		}
+
+		if (
+			refuseForeignSelfArguments(
+				node,
+				baseType,
+				resolvedMethod.namespace.type,
+				() => writtenArgumentTypes(node.arguments, typer),
+				scope,
+			)
+		) {
+			return resolveFailedMethodInvocation()
 		}
 
 		// A direct `is`, `isNot` or `toString` on a Record. The builtin Record

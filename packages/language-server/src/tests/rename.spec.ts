@@ -68,6 +68,26 @@ function rename(source: string, cursor: common.Cursor, newName: string) {
 }
 
 describe("Rename", () => {
+	// `UserId(42)` calls the constructor of the Type, so its callee is the
+	// Type's name and renames with it.
+	it("should rename a distinct Type's constructor with the Type", () => {
+		let source = [
+			"implementation {",
+			"\ttype UserId = distinct Integer",
+			"\tconstant user: UserId = UserId(42)",
+			"}",
+		].join("\n")
+
+		expect(rename(source, { line: 3, column: 27 }, "AccountId")).toBe(
+			[
+				"implementation {",
+				"\ttype AccountId = distinct Integer",
+				"\tconstant user: AccountId = AccountId(42)",
+				"}",
+			].join("\n"),
+		)
+	})
+
 	// A file being edited holds refusals. The name in front of a refused index
 	// is an occurrence a reader can see. Skipped, it would name a second thing.
 	it("should reach the name a refused index was written on", () => {

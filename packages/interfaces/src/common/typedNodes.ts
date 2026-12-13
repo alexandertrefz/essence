@@ -378,6 +378,19 @@ export interface FunctionInvocationNode {
 	// Why a lone signature refused the Arguments, which the validator reports.
 	// Null where the call selected a candidate or holds an Overload set.
 	refusal: ArgumentRefusal | null
+	// Set where the callee names a distinct Type, as `UserId(42)` does. The
+	// callee is typed as the constructor, and the Simplifier writes the
+	// construction out. See "Distinct Types" in
+	// packages/compiler/src/enricher/DEVELOPMENT.md.
+	construction?: DistinctConstruction
+}
+
+// The distinct Type a construction builds, by identity. `tags` holds what the
+// value carries at run time where its base is a Record. That is its identity,
+// then each distinct Type's it was declared from. It is empty for other bases.
+export type DistinctConstruction = {
+	identity: string
+	tags: Array<string>
 }
 
 // What matching a lone signature's Arguments found, recorded by the enricher.

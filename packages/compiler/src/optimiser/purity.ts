@@ -31,6 +31,7 @@ export function isPureExpression(
 		// nothing.
 		case "DictionaryValue":
 		case "CaseValue":
+		case "DistinctRecord":
 		case "Combination":
 		// A witness is a method map of references, never calls.
 		case "ConformanceValue":

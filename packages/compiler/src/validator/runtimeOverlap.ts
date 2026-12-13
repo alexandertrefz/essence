@@ -34,6 +34,15 @@ export function acceptsAllAtRuntime(
 		return true
 	}
 
+	// A distinct Record's identity is asked before its members.
+	if (
+		matcher.type === "Record" &&
+		memberType.type === "Record" &&
+		!carriesIdentityOf(matcher, memberType, "every")
+	) {
+		return false
+	}
+
 	if (matchesType(matcher, memberType)) {
 		return true
 	}
@@ -105,6 +114,27 @@ export function acceptsAllAtRuntime(
 	return false
 }
 
+// Whether every value, or some value, of `memberType` carries the identity a
+// distinct Record's Matcher asks for. A plain Record Type holds values of any
+// distinct Record of its shape, so some of them may carry it.
+function carriesIdentityOf(
+	matcher: common.RecordType,
+	memberType: common.RecordType,
+	quantifier: "every" | "some",
+): boolean {
+	let asked = matcher.distinctIdentities?.[0]
+
+	if (asked === undefined) {
+		return true
+	}
+
+	if (memberType.distinctIdentities === undefined) {
+		return quantifier === "some"
+	}
+
+	return memberType.distinctIdentities.includes(asked)
+}
+
 // Whether the check emitted for `matcher` accepts some value of
 // `memberType`, empty containers included. See "Runtime overlap" in
 // DEVELOPMENT.md.
@@ -143,7 +173,10 @@ export function overlapsAtRuntime(
 	}
 
 	if (matcher.type === "Record" && memberType.type === "Record") {
-		return membersOverlapAtRuntime(matcher.members, memberType.members)
+		return (
+			carriesIdentityOf(matcher, memberType, "some") &&
+			membersOverlapAtRuntime(matcher.members, memberType.members)
+		)
 	}
 
 	if (matcher.type === "Case" && memberType.type === "Case") {

@@ -342,6 +342,7 @@ implementation {
 	type Small = Integer where @::isLessThan(10)
 	type Even = Integer where @::isEven()
 	type Team = { name: String }
+	type Meters = distinct { value: Integer }
 
 	choice Holder<Item> {
 		Full { item: Item },
@@ -395,6 +396,10 @@ implementation {
 	}
 
 	variable either: Box | Boolean = { size = 3 }
+
+	constant measured = Meters({ value = 3 })
+
+	Terminal.print(measured.value)
 
 	function identityOf(_ value: Integer | Boolean) -> Integer | Boolean {
 		<- value

@@ -24,6 +24,7 @@ import {
 	matchesType,
 	mergedRecordType,
 } from "../types/algebra"
+import { memberView } from "../types/distinct"
 import { flattenUnionMembers, typeContainsError } from "../types/walks"
 import { aliasTypeParameters, offeredCases, payloadCase } from "./aliasCases"
 import {
@@ -743,7 +744,7 @@ function joinCaseInstantiations(
 export function memberTypeOf(type: common.Type, name: string): common.Type {
 	let found: Array<common.Type> = []
 
-	for (let arm of unionArmsOf(type)) {
+	for (let arm of unionArmsOf(type).map(memberView)) {
 		// `Object.hasOwn`, so a member named like a prototype property is not
 		// read off the prototype.
 		if (

@@ -43,6 +43,21 @@ function testsHover(source: string, cursor: common.Cursor): string | null {
 }
 
 describe("Hover", () => {
+	// The callee of `UserId(42)` is the Type's constructor, a Function from the
+	// base to the Type.
+	it("should answer a distinct Type's constructor with its signature", () => {
+		let source = [
+			"implementation {",
+			"\ttype UserId = distinct Integer",
+			"\tconstant user = UserId(42)",
+			"}",
+		].join("\n")
+
+		expect(hover(source, { line: 3, column: 18 })).toBe(
+			"UserId(_ Integer) -> UserId",
+		)
+	})
+
 	// A step a dotted key reaches through answers as the member it names, since
 	// the synthesized Lookup's member stands where the step was written.
 	it("should answer a path key's step with the member it names", () => {

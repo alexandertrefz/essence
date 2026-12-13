@@ -53,6 +53,14 @@ import {
 	matchesTypeWithBindings,
 } from "../types/algebra"
 import {
+	distinctRecordOf,
+	type DistinctType,
+	isDistinct,
+	matchedView,
+	memberView,
+	untestableRefinementIn,
+} from "../types/distinct"
+import {
 	createFreshenedChoiceInference,
 	mentionsUnsolvedTypeParameter,
 	resolveUnknownSlots,
@@ -64,7 +72,6 @@ import {
 	measuredValue,
 	returnedTypeOf,
 	typeContainsError,
-	typeContainsRefinement,
 	typeContainsUnknown,
 	typeMentionsGeneric,
 	unionMembersKeepingNames,
@@ -100,6 +107,7 @@ import {
 	derivedCaseTags,
 	derivedEnumerableNamespaceFor,
 } from "./derivedConformances"
+import { distinctConstructorOf } from "./distinctTypes"
 import {
 	branchScope,
 	conditionEvidence,
@@ -903,7 +911,10 @@ function enrichFunctionInvocation(
 	// The callee and every Argument are enriched once and reused for the final
 	// Node.
 	let typer = makeArgumentTyper(scope, expectedType)
-	let callee = enrichCalleeExpression(node.name, scope, null, { node, typer })
+	let constructor = distinctConstructorOf(node.name, scope)
+	let callee =
+		constructor?.callee ??
+		enrichCalleeExpression(node.name, scope, null, { node, typer })
 	let calleeType = withWrittenTypeArguments(callee.type, node, scope)
 	let name =
 		calleeType === callee.type
@@ -943,6 +954,9 @@ function enrichFunctionInvocation(
 		conformances,
 		omittedParameterIndices,
 		refusal,
+		...(constructor === null
+			? {}
+			: { construction: constructor.construction }),
 	}
 }
 
@@ -954,7 +968,10 @@ export function enrichCombination(
 	// A refined base updates as its base does and answers a Dictionary, because
 	// a set key proves nothing the refinement asked. An update proves only that
 	// it holds an entry; see `literalValueOf` in `helpers/predicateEval.ts`.
-	let baseType = lhs.type.type === "Refinement" ? lhs.type.base : lhs.type
+	// A distinct Record updates as its Record does.
+	let baseType =
+		distinctRecordOf(lhs.type) ??
+		(lhs.type.type === "Refinement" ? lhs.type.base : lhs.type)
 
 	if (baseType.type === "Dictionary") {
 		return enrichDictionaryCombination(node, lhs, baseType, scope)
@@ -984,7 +1001,7 @@ export function enrichCombination(
 		// raise a second Diagnostic. Their values are still read.
 		readDroppedPathValues(
 			keys.members,
-			expectedRecordMembers(lhs.type),
+			expectedRecordMembers(baseType),
 			scope,
 		)
 		keys = { ...keys, members: withoutPathKeys(keys.members) }
@@ -993,7 +1010,7 @@ export function enrichCombination(
 	// The update is read against the updated value's Type. A bare Case
 	// resolves, and one arm of a Union-typed member is enough, as at the
 	// Declaration.
-	let rhs = enrichExpression(keys, scope, lhs.type)
+	let rhs = enrichExpression(keys, scope, memberView(lhs.type))
 
 	return {
 		nodeType: "Combination",
@@ -1305,7 +1322,7 @@ function updatableThroughPaths(
 	node: parser.ExpressionNode,
 	lhs: common.typed.ExpressionNode,
 ): boolean {
-	if (lhs.type.type !== "Record") {
+	if (memberView(lhs.type).type !== "Record") {
 		return false
 	}
 
@@ -1350,7 +1367,7 @@ function enrichPathCombination(
 ): common.typed.CombinationNode {
 	let rhs = pathUpdate(
 		lhs,
-		lhs.type as common.RecordType,
+		memberView(lhs.type) as common.RecordType,
 		pathKeyEntries(keys),
 		keys.position,
 		scope,
@@ -3143,17 +3160,24 @@ function resolveWildcardMatcherType(
 
 // A checked refinement can not be tested at runtime, since its predicate
 // erases. A Matcher or a Pattern member annotation carrying one at any depth,
-// such as `List<NonZero>`, is refused and answers an Error.
+// such as `List<NonZero>`, is refused and answers an Error. A distinct Record
+// is tested, by the identity its values carry.
 export function refuseRefinementMatcher(
 	type: common.Type,
 	position: common.Position,
 ): common.Type {
-	if (!typeContainsRefinement(type)) {
+	let refinement = untestableRefinementIn(type)
+
+	if (refinement === null) {
 		return type
 	}
 
 	let described = describeType(type)
 	let base = describeType(eraseRefinements(type))
+
+	if (isDistinct(refinement)) {
+		return refuseDistinctMatcher(type, refinement, position)
+	}
 
 	reportError(`A Matcher can not test for '${described}'`, position, {
 		code: "refinement-as-matcher",
@@ -3172,6 +3196,41 @@ export function refuseRefinementMatcher(
 			`Match on '${base}' and prove the predicate inside the arm, the way every '${described}' is proven: an 'if' condition, a Case naming a written value, or a written value.`,
 		],
 	})
+
+	return { type: "Error" }
+}
+
+// A distinct Type of a base other than a Record erases to its base, so no
+// Matcher can tell its values from the base's.
+function refuseDistinctMatcher(
+	type: common.Type,
+	distinct: DistinctType,
+	position: common.Position,
+): common.Type {
+	let name = describeType(distinct)
+	let base = describeType(eraseRefinements(distinct))
+
+	reportError(
+		`A Matcher can not test for '${describeType(type)}'`,
+		position,
+		{
+			code: "refinement-as-matcher",
+			labels: [
+				primary(
+					position,
+					type === distinct
+						? `this is a distinct Type of '${base}'`
+						: `this carries '${name}', a distinct Type of '${base}'`,
+				),
+			],
+			notes: [
+				`A distinct Type erases to its base before the Program runs, unless its base is a Record. The emitted check could only ask about '${base}', and every '${base}' would pass.`,
+			],
+			helps: [
+				`Match on a Choice whose Cases hold the values, or declare '${name}' as a distinct Record, such as 'distinct { value: ${base} }'.`,
+			],
+		},
+	)
 
 	return { type: "Error" }
 }
@@ -3474,12 +3533,23 @@ function reportMisplacedComplete(
 const completionContextOf = completionContextIn
 const findExpectedReturnType = expectedReturnTypeIn
 
+// A distinct Union's value is matched as its base. See `matchedView`.
+function matchedValue(
+	value: common.typed.ExpressionNode,
+): common.typed.ExpressionNode {
+	let type = matchedView(value.type)
+
+	return type === value.type
+		? value
+		: ({ ...value, type } as common.typed.ExpressionNode)
+}
+
 function enrichMatch(
 	node: parser.MatchNode,
 	scope: enricher.Scope,
 	expectedType: common.Type | null,
 ): common.typed.MatchNode {
-	let value = enrichExpression(node.value, scope)
+	let value = matchedValue(enrichExpression(node.value, scope))
 	let returnType = matchAnswerType(node, scope, expectedType)
 	let handledMatchers: Array<common.Type> = []
 	// The values earlier Handlers named, as the questions they asked: after

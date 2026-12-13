@@ -20,6 +20,8 @@ export type EssenceValue = object
 // value with that bundle's Type key.
 export type RuntimeBridge = {
 	typeKey: symbol
+	// What a Record built as a distinct Type carries its identities under.
+	distinctKey: symbol
 	case: (tag: string, payload?: Record<string, EssenceValue>) => EssenceValue
 	integer: (value: number | bigint) => EssenceValue
 	rational: (numerator: bigint, denominator: bigint) => EssenceValue
@@ -70,6 +72,7 @@ export const RUNTIME_BRIDGE_MODULES: Array<BridgeModule> = [
 		"type",
 		[
 			["typeKey", "typeKeySymbol"],
+			["distinctKey", "distinctKeySymbol"],
 			["case", "createCase"],
 		],
 	],

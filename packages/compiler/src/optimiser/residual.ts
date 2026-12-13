@@ -65,7 +65,8 @@ export function recordMatcherTests(
 	matcher: common.Type,
 	valueType: common.Type,
 ): Array<MatcherMemberTest> | null {
-	if (matcher.type !== "Record") {
+	// A distinct Record's identity is no member, so its walk stays.
+	if (matcher.type !== "Record" || matcher.distinctIdentities !== undefined) {
 		return null
 	}
 
@@ -329,8 +330,12 @@ function checkIsTagAlone(matcher: common.Type): boolean {
 				matcher.valueType.type === "Unknown"
 			)
 		// The unit Type `{}` and a payload-less Case have nothing under the
-		// tag.
+		// tag. A distinct Record has its identity.
 		case "Record":
+			return (
+				Object.keys(matcher.members).length === 0 &&
+				matcher.distinctIdentities === undefined
+			)
 		case "Case":
 			return Object.keys(matcher.members).length === 0
 		default:
@@ -461,10 +466,11 @@ function checkIsImplied(matcher: common.Type, valueType: common.Type): boolean {
 			)
 		}
 		// Structural and open: the value must declare every member the Matcher
-		// names.
+		// names. A distinct Record's identity is asked first.
 		case "Record":
 			return (
 				valueType.type === "Record" &&
+				identityIsImplied(matcher, valueType) &&
 				membersAreImplied(matcher.members, valueType.members)
 			)
 		// Nominal first, then structural over the closed payload.
@@ -478,6 +484,20 @@ function checkIsImplied(matcher: common.Type, valueType: common.Type): boolean {
 		default:
 			return false
 	}
+}
+
+// Whether every value of `valueType` carries the identity the Matcher asks
+// for. A plain Record Type promises none.
+function identityIsImplied(
+	matcher: common.RecordType,
+	valueType: common.RecordType,
+): boolean {
+	let asked = matcher.distinctIdentities?.[0]
+
+	return (
+		asked === undefined ||
+		valueType.distinctIdentities?.includes(asked) === true
+	)
 }
 
 function membersAreImplied(

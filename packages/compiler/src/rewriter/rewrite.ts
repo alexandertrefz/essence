@@ -23,6 +23,7 @@ import {
 	pooledReference,
 	withoutConstantPool,
 } from "./constantPool"
+import { rewriteDistinctRecord } from "./distinctRecords"
 import {
 	BUNDLE_TARGET,
 	type EmitTarget,
@@ -1246,6 +1247,8 @@ function rewriteExpressionByKind(
 			return rewriteConformanceValue(node)
 		case "CaseValue":
 			return rewriteCaseValue(node)
+		case "DistinctRecord":
+			return rewriteDistinctRecord(node)
 		case "TestTrace":
 			return rewriteTestTrace(node)
 		case "CoverageCounter":

@@ -119,6 +119,18 @@
 - `c::negate()` in a condition proves what `c` answering `false` proves.
 - A member read off an unnarrowed Optional or Result now also suggests the
   case test that narrows it.
+- `type UserId = distinct Integer` declares a new type over any base. Only its
+  constructor builds one, `UserId(42)`: a literal or a value of the base is
+  not a `UserId`. A `UserId` still passes where an `Integer` is asked for and
+  keeps the base's methods, but `userId::is(orderId)` is the new error
+  `distinct-self-mismatch`. A namespace for the distinct type wins over the
+  base's. It composes with `where` and with type parameters, as in
+  `type Id<Of> = distinct Integer`.
+- A distinct record, `type Meters = distinct { value: Rational }`, keeps its
+  members and its `with`, and is tagged at runtime, so `case Meters` matches
+  it and it never equals a plain record or another distinct record. Every
+  other distinct type is erased to its base, so it can't be a matcher
+  (`refinement-as-matcher`).
 
 ### CLI and test runner
 
@@ -139,6 +151,9 @@
 - On a dropped `Future` that answers something, the Quick Fix that waits for
   it is now **Wait for it with 'complete' and discard its answer**, and writes
   `constant _ = complete …`.
+- `distinct` is highlighted in a type declaration. Hover on a distinct type's
+  constructor shows `UserId(_ Integer) -> UserId`, and renaming the type
+  renames its constructor calls.
 
 ## [0.8.0]
 

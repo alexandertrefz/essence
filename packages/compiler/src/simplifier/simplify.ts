@@ -625,7 +625,11 @@ function simplifyUnionMethodInvocation(
 
 function simplifyFunctionInvocation(
 	node: common.typed.FunctionInvocationNode,
-): common.typedSimple.FunctionInvocationNode {
+): common.typedSimple.ExpressionNode {
+	if (node.construction !== undefined) {
+		return simplifyConstruction(node, node.construction)
+	}
+
 	// Mangled on the simplified callee, a fresh node, because the typed
 	// Program is simplified again elsewhere.
 	let name = simplifyExpression(node.name)
@@ -659,6 +663,26 @@ function simplifyFunctionInvocation(
 		type: node.type,
 		position: node.position,
 	}
+}
+
+// A distinct Type's construction, written out. Over a Record it tags the
+// value with the Type's identity, and over anything else it is the value.
+// See "Distinct Types" in packages/compiler/src/enricher/DEVELOPMENT.md.
+function simplifyConstruction(
+	node: common.typed.FunctionInvocationNode,
+	construction: common.typed.DistinctConstruction,
+): common.typedSimple.ExpressionNode {
+	let value = simplifyExpression(node.arguments[0].value)
+
+	return construction.tags.length > 0
+		? {
+				nodeType: "DistinctRecord",
+				tags: construction.tags,
+				value,
+				type: node.type,
+				position: node.position,
+			}
+		: value
 }
 
 // The hidden trailing Arguments that match a bounded signature's hidden
@@ -2473,6 +2497,8 @@ function instrumentChildren(
 			return node.value === null
 				? node
 				: { ...node, value: walk(node.value) }
+		case "DistinctRecord":
+			return { ...node, value: walk(node.value) }
 		// A `define` is Expressions throughout, so each Condition and answer
 		// is traced. An arm that was not taken records nothing.
 		case "Define":

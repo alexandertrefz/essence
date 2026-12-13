@@ -866,7 +866,7 @@ export class Printer {
 				])
 				let parts: Array<Doc> = [
 					head,
-					text(" = "),
+					text(node.distinct === true ? " = distinct " : " = "),
 					this.printAliasedType(node.type, head),
 				]
 

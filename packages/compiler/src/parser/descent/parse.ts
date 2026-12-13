@@ -27,6 +27,7 @@ import {
 	abandonedRunOpensBody,
 	hoistableKeywordTokenTypes,
 } from "./abandonedStatements"
+import { readDistinctWord, readWhereWord } from "./aliasWords"
 import { callTypeArgumentsAhead } from "./callTypeArguments"
 import { readGroup, wrapsAValue } from "./groupingParentheses"
 import { refuseInferWord } from "./inferWord"
@@ -2578,8 +2579,11 @@ class DescentParser {
 
 		this.tokens.expect(TokenType.SymbolEqual)
 
+		let distinct = readDistinctWord(this.tokens)
 		let type = this.parseType()
-		let predicate = this.parseOptionalRefinementPredicate(type)
+		let predicate = readWhereWord(this.tokens, type)
+			? this.parseExpression()
+			: null
 
 		return generators.typeAliasStatement(
 			name,
@@ -2593,31 +2597,8 @@ class DescentParser {
 				end: predicate?.position.end ?? type.position.end,
 			},
 			this.tokens.documentationAbove(keyword.position.start.line),
+			distinct,
 		)
-	}
-
-	// The `where` clause of a checked refinement, recognised by content as in
-	// `parseOptionalGuard`. On the next line, `where` opens the clause only if
-	// it does not begin a Statement of its own.
-	protected parseOptionalRefinementPredicate(
-		type: parser.TypeDeclarationNode,
-	): parser.ExpressionNode | null {
-		let token = this.tokens.peek()
-
-		if (token?.type !== TokenType.Identifier || token.value !== "where") {
-			return null
-		}
-
-		if (
-			token.position.start.line !== type.position.end.line &&
-			this.tokens.beginsOwnStatement()
-		) {
-			return null
-		}
-
-		this.tokens.next()
-
-		return this.parseExpression()
 	}
 
 	protected parseChoiceDeclarationStatement(): parser.ChoiceDeclarationStatementNode {

@@ -5,9 +5,10 @@ import { canonical } from "./Integer"
 import type { ListType } from "./List"
 import { runsOf } from "./List"
 import type { RationalType } from "./Rational"
+import type { RecordType } from "./Record"
 import type { StringType } from "./String"
 import { normalisedFormOf } from "./String"
-import { type AnyType, typeKeySymbol } from "./type"
+import { type AnyType, distinctKeySymbol, typeKeySymbol } from "./type"
 
 // The canonical key encoding, which Dictionaries and the set-shaped List
 // natives find keys by. See "The key encoding" in DEVELOPMENT.md.
@@ -80,7 +81,11 @@ const caseHeads = new Map<string, string>()
 
 function compositeText(value: AnyType, tag: unknown): string | null {
 	if (tag === "Record") {
-		return membersText("R", Object.keys(value), value)
+		return membersText(
+			recordHead(value as RecordType),
+			Object.keys(value),
+			value,
+		)
 	}
 
 	if (tag === "List") {
@@ -116,6 +121,14 @@ function compositeText(value: AnyType, tag: unknown): string | null {
 	}
 
 	return membersText(head, names, value)
+}
+
+// A Record's head carries the distinct Type it was built as, since `is` tells
+// two such Records apart. The outermost identity settles it.
+function recordHead(value: RecordType): string {
+	let identity = value[distinctKeySymbol]?.[0]
+
+	return identity === undefined ? "R" : `d${identity.length}:${identity}`
 }
 
 function membersText(

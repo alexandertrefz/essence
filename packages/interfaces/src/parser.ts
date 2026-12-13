@@ -857,6 +857,9 @@ export interface TypeAliasStatementNode {
 	name: IdentifierNode
 	generics: Array<GenericDeclarationNode>
 	type: TypeDeclarationNode
+	// `type UserId = distinct Integer`: a new Type, built only by
+	// `UserId(42)`, rather than another name for its base.
+	distinct?: true
 	// The `where` of a refinement, as in
 	// `type NonZeroInteger = Integer where @::isNot(0)`, where `@` is the
 	// value refined. Any Expression parses here, and the enricher decides.

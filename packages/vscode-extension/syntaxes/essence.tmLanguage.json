@@ -307,6 +307,15 @@
 					}
 				},
 				{
+					"comment": "`distinct` makes an Alias a new Type — `type UserId = distinct Integer`. It is an ordinary Identifier everywhere else, and the Parser reads it as the word only straight after an Alias's `=` and before a Type on the same line. So the `=` must stand in front of it and a Type's first character behind it, and `constant distinct = 1` and `constant x = distinct` stay unlit.",
+					"match": "(?<==)[ \\t]+(distinct)\\b(?=[ \\t]+[A-Z{(])",
+					"captures": {
+						"1": {
+							"name": "keyword.other.essence"
+						}
+					}
+				},
+				{
 					"comment": "The `tests { … }` section. `tests` is an ordinary Identifier everywhere else, and the Parser tells the two apart exactly the way this does: by the `{` that must follow it.",
 					"match": "\\b(tests)\\b(?=[ \\t]*\\{)",
 					"name": "storage.type.essence"

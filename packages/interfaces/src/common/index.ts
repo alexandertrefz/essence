@@ -380,6 +380,7 @@ export type DiagnosticCode =
 	| "fallback-never-used"
 	| "redundant-key-check"
 	| "ambiguous-nesting-level"
+	| "distinct-self-mismatch"
 	// Choices and their Cases.
 	| "empty-choice"
 	| "unknown-case"
@@ -570,6 +571,11 @@ export type RecordType = {
 	// them. A Literal may name a member any of them declares. See "Undeclared
 	// members" in packages/compiler/src/helpers/DEVELOPMENT.md.
 	writtenArms?: Array<RecordType>
+	// The identities of the distinct Type this Record was erased from and of
+	// those it was declared from, outermost first. A Matcher asks a value for
+	// the first. Set only once refinements are erased. See "Distinct Types" in
+	// packages/compiler/src/enricher/DEVELOPMENT.md.
+	distinctIdentities?: Array<string>
 }
 
 // The `= { … }` a Case's payload shape carries: the members a construction
@@ -875,6 +881,16 @@ export type RefinementType = {
 	// Set on the conjunction a written receiver proves where no declared
 	// refinement covers it. No reader declared it, so a report names its base.
 	receiverConjunction?: true
+	// Set on a `distinct` Type, which only its constructor builds. See
+	// "Distinct Types" in packages/compiler/src/enricher/DEVELOPMENT.md.
+	distinct?: DistinctMark
+}
+
+// What makes a `distinct` Type its own: the declaring Module and its name,
+// by the Choice rule. See "Distinct Types" in
+// packages/compiler/src/enricher/DEVELOPMENT.md.
+export type DistinctMark = {
+	identity: string
 }
 
 // How a generic Choice's derived `is` compares each payload member, per Case

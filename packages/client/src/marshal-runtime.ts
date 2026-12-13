@@ -200,6 +200,26 @@ export function backRunSeenBy(list: ListBox): Array<unknown> {
 	return own
 }
 
+// Tags an object this reader built in place, rather than copying it through
+// the bridge. See "Values from the bundle" in DEVELOPMENT.md. A Record declared
+// as a distinct Type carries its identities, as the constructor's would. See
+// "Distinct Records" in packages/runtime/DEVELOPMENT.md.
+function ownRecord(
+	bridge: RuntimeBridge,
+	fields: Record<string, EssenceValue>,
+	distinct?: Array<string>,
+): EssenceValue {
+	let tagged = fields as Record<symbol, unknown>
+
+	tagged[bridge.typeKey] = "Record"
+
+	if (distinct !== undefined) {
+		tagged[bridge.distinctKey] = distinct
+	}
+
+	return fields
+}
+
 export type InterpreterOptions = {
 	// The host's stop, the root context of every run this binding starts.
 	// Aborting it stops them as `::within` and `::race` stop their losers.
@@ -217,14 +237,6 @@ export function createInterpreter(
 	let makeCase = bridge.case
 
 	mintedTypeKeys.add(typeKey)
-
-	// Tags an object this reader built in place, rather than copying it through
-	// the bridge. See "Values from the bundle" in DEVELOPMENT.md.
-	function ownRecord(fields: Record<string, EssenceValue>): EssenceValue {
-		;(fields as Record<symbol, unknown>)[typeKey] = "Record"
-
-		return fields
-	}
 
 	function ownCase(
 		tag: string,
@@ -253,7 +265,7 @@ export function createInterpreter(
 			case "list":
 				return makeList(fill.items.map(buildFill))
 			case "record":
-				return ownRecord(buildFillMembers(fill.members))
+				return ownRecord(bridge, buildFillMembers(fill.members))
 			case "case":
 				return fill.payload === null
 					? makeCase(fill.tag)
@@ -678,7 +690,7 @@ export function createInterpreter(
 							)
 						}
 
-						return ownRecord(fields)
+						return ownRecord(bridge, fields, expected.distinct)
 					}
 
 					// Otherwise each member is read from its own key, an absent
@@ -710,7 +722,7 @@ export function createInterpreter(
 						throw undeclaredMembers(shown, undeclared, at, step)
 					}
 
-					return ownRecord(fields)
+					return ownRecord(bridge, fields, expected.distinct)
 				}
 			}
 			case "optional": {

@@ -162,46 +162,7 @@ implementation {
 
 `Meters` and `Seconds` are two spellings of [`Integer`](/docs/library/integer). A `Seconds` passes where a `Meters` is asked for, and the compiler has nothing to object to. [Records](/docs/language/records) work the same way: a record alias names a shape, and every value of that shape fits it.
 
-When two things must not mix, where TypeScript would brand a `number`, declare each as a `choice`, even one with a single case. A choice is nominal: two choices are different types even when their cases have the same shape.
-
-```essence
-implementation {
-	choice Meters {
-		Amount { value: Integer },
-	}
-
-	choice Seconds {
-		Amount { value: Integer },
-	}
-
-	function walk(_ distance: Meters) -> String {
-		<- match distance -> String {
-			case #Amount { <- "{@.value} m" }
-		}
-	}
-
-	Terminal.print(walk(#Amount(30))) § 30 m
-}
-```
-
-Declare `constant wait: Seconds = #Amount(30)` and pass `wait` to `walk`, and the call is [`argument-type-mismatch`](/docs/reference/diagnostics#argument-type-mismatch):
-
-<div class="error-output">
-
-```
-[argument-type-mismatch]
-Error: This Argument does not fit Parameter 1
-    ╭─┤ walk.es:18:22 │
-    │
- 18 │     Terminal.print(walk(wait))
-    │                         ──┬─  
-    │                           ╰─── this is a Seconds
-    │ 
-    │ Note: Parameter 1 is Meters.
-────╯
-```
-
-</div>
+When two things must not mix, where TypeScript would brand a `number`, declare a distinct type, as the next section shows.
 
 An alias cannot name itself, directly or through another alias, and neither can a choice, as Choices and `match` shows. `type Node = { value: Integer, next: Node }` is [`recursive-type-declaration`](/docs/reference/diagnostics#recursive-type-declaration):
 
@@ -213,6 +174,111 @@ Error: Type 'Node' names itself
 ```
 
 </div>
+
+## A distinct type is a new type
+
+```essence
+implementation {
+	type Meters = distinct Integer
+	type Seconds = distinct Integer
+
+	function walk(_ distance: Meters) -> String {
+		<- "{distance} m"
+	}
+
+	constant far  = Meters(30)
+	constant wait = Seconds(30)
+
+	Terminal.print(walk(far)) § 30 m
+	Terminal.print(far::add(5)) § 35
+	Terminal.print(far::is(Meters(30))) § true
+}
+```
+
+`distinct` makes `Meters` a type of its own rather than a second name for [`Integer`](/docs/library/integer). Its constructor, `Meters(30)`, is the only way to build one. A `Meters` is still an integer: it passes where an `Integer` is asked for, it answers every `Integer` method, and at run time it is the integer itself. `far::add(5)` answers a plain `Integer`.
+
+Nothing else turns into a `Meters`. Pass `wait` to `walk` and the call is [`argument-type-mismatch`](/docs/reference/diagnostics#argument-type-mismatch):
+
+<div class="error-output">
+
+```
+[argument-type-mismatch]
+Error: This Argument does not fit Parameter 1
+    ╭─┤ walk.es:15:22 │
+    │
+ 15 │     Terminal.print(walk(wait))
+    │                         ──┬─  
+    │                           ╰─── this is a Seconds
+    │ 
+    │ Help: Build one with its constructor — 'Meters(…)'.
+    │ 
+    │ Note 1: Parameter 1 is Meters.
+    │ Note 2: 'Meters' is distinct, so only its constructor builds one. A literal or a value of its base is no 'Meters'.
+────╯
+```
+
+</div>
+
+A literal builds nothing either: `constant far: Meters = 30` is refused the same way, and so is returning a plain integer from a function declared to return `Meters`. Comparing follows suit. `far::is(wait)` and `far::is(30)` are [`distinct-self-mismatch`](/docs/reference/diagnostics#distinct-self-mismatch), since `Equatable` compares a `Meters` only with another `Meters`.
+
+A [namespace](/docs/language/namespaces-and-methods) written for the distinct type adds methods of its own, and wins over `Integer`'s where both declare a name. A generic function keeps the type: an identity function handed a `Meters` answers a `Meters`.
+
+A distinct record keeps its members and is told apart at run time, so a `match` can test for it:
+
+```essence
+implementation {
+	type Celsius = distinct { degrees: Rational }
+	type Fahrenheit = distinct { degrees: Rational }
+
+	function describe(_ reading: Celsius | Fahrenheit) -> String {
+		<- match reading -> String {
+			case Celsius    { <- "{@.degrees} °C" }
+			case Fahrenheit { <- "{@.degrees} °F" }
+		}
+	}
+
+	constant room   = Celsius({ degrees = 21 })
+	constant warmer = { room with degrees = 23 }
+
+	Terminal.print(warmer.degrees) § 23
+	Terminal.print(describe(warmer)) § 23 °C
+	Terminal.print(describe(Fahrenheit({ degrees = 70 }))) § 70 °F
+}
+```
+
+A `Celsius` reads its members and updates with `with` like any record, and the update is still a `Celsius`. It passes where a plain `{ degrees: Rational }` is asked for. A distinct integer cannot be matched this way: it is the integer at run time, so `case Meters` is [`refinement-as-matcher`](/docs/reference/diagnostics#refinement-as-matcher). To tell such values apart in a `match`, use a choice.
+
+A distinct type takes a [`where` clause](/docs/language/checked-refinements), and it can have type parameters that nothing in the base uses:
+
+```essence
+implementation {
+	type Port = distinct Integer where @::isBetween(1, and 65535)
+	type Id<Of> = distinct Integer
+	type User = { name: String }
+	type Order = { total: Rational }
+
+	function userName(_ id: Id<User>) -> String {
+		<- "user {id}"
+	}
+
+	function portOf(_ number: Integer) -> Optional<Port> {
+		if number::isBetween(1, and 65535) {
+			<- #Value(Port(number))
+		}
+
+		<- #Empty
+	}
+
+	constant ada: Id<User>    = Id(1)
+	constant order: Id<Order> = Id(1)
+
+	Terminal.print(userName(ada)) § user 1
+	Terminal.print(Port(8080)) § 8080
+	Terminal.print(portOf(70000)) § Empty
+}
+```
+
+`Port(number)` asks for the clause's proof, as any checked refinement does, so the `if` comes first. A written literal is checked while compiling: `Port(0)` is refused. `Id<User>` and `Id<Order>` are different types, so `userName(order)` is refused, although both are integers underneath. `Id(1)` takes its type argument from the annotation.
 
 ## Using a union before a match
 

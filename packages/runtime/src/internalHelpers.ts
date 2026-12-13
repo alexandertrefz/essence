@@ -8,7 +8,7 @@ import type { ListType } from "./List"
 import { createList, itemOfView, viewOf, walkOf } from "./List"
 import { formatAsFraction, type RationalType } from "./Rational"
 import type { RecordType } from "./Record"
-import { is as recordIs } from "./Record"
+import { is as recordIs, sameDistinctType } from "./Record"
 import { kindOf } from "./registry"
 import type { StringType } from "./String"
 import { createString, normalisedFormOf } from "./String"
@@ -307,7 +307,7 @@ function recordRoutesEqual(
 ): boolean {
 	let aKeys = Object.keys(a)
 
-	if (aKeys.length !== Object.keys(b).length) {
+	if (aKeys.length !== Object.keys(b).length || !sameDistinctType(a, b)) {
 		return false
 	}
 

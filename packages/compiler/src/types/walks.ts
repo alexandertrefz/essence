@@ -440,10 +440,20 @@ export function withoutRecordNames(type: common.Type): common.Type {
 							: type
 					}
 
+					// A distinct Record's identity is no spelling: the runtime tests it.
 					return changed ||
 						type.name !== undefined ||
 						type.alias !== undefined
-						? { type: "Record", members }
+						? {
+								type: "Record",
+								members,
+								...(type.distinctIdentities === undefined
+									? {}
+									: {
+											distinctIdentities:
+												type.distinctIdentities,
+										}),
+							}
 						: type
 				}
 				case "List": {

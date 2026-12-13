@@ -117,8 +117,25 @@ function rebuild(
 	// A refinement becomes its erased base, and `seen` records that base, so
 	// every holder of the refinement reads the same one.
 	if (record.type === "Refinement") {
-		let base = (record as unknown as common.RefinementType).base
-		let erased = rebuild(base, bearing, seen)
+		let refinement = record as unknown as common.RefinementType
+		let erased = rebuild(refinement.base, bearing, seen)
+
+		// A distinct Record keeps its identities, which its values carry at run
+		// time: its own, then those its base erased with.
+		if (
+			refinement.distinct !== undefined &&
+			(erased as common.Type).type === "Record"
+		) {
+			let record = erased as common.RecordType
+
+			erased = {
+				...record,
+				distinctIdentities: [
+					refinement.distinct.identity,
+					...(record.distinctIdentities ?? []),
+				],
+			}
+		}
 
 		seen.set(value, erased)
 

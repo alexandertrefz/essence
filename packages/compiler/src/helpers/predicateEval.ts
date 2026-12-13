@@ -51,6 +51,11 @@ export function admittedTypeOf(
 		return widened
 	}
 
+	// A literal never builds a distinct Type: only its constructor does.
+	if (expected.type === "Refinement" && expected.distinct !== undefined) {
+		return null
+	}
+
 	if (expected.type === "Refinement") {
 		let asked = binds ? refinementDecidedBy(expected, value.type) : expected
 
@@ -409,6 +414,7 @@ export function admissionOfWrittenValue(
 	// The base is asked too, as a written value: `["a"]::hasItems()` says nothing
 	// about a `List<Integer>` base.
 	return (refinement) =>
+		refinement.distinct === undefined &&
 		fitsWritten(refinement.base, value) &&
 		provenConjuncts(refinement).every(
 			(conjunct) => evaluateConjunct(conjunct, literal) === true,

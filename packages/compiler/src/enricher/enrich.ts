@@ -657,6 +657,12 @@ function readPendingPredicates(
 		}
 
 		if (result === null) {
+			// A distinct Type keeps its hoisted Type, so no in-order reading
+			// reports the clause. Its reasons are reported here instead.
+			if (refinement.distinct !== undefined) {
+				sink(node, diagnostics)
+			}
+
 			abandonPendingPredicate(entry, hoistedTypes)
 		} else {
 			sink(node, diagnostics)
@@ -684,6 +690,16 @@ function abandonPendingPredicate(
 	hoistedTypes: HoistedTypes,
 ): void {
 	let copies = pendingRefinementCopiesOf(refinement)
+
+	// A distinct Type is still its own without the clause, so its values are
+	// still built only by its constructor.
+	if (refinement.distinct !== undefined) {
+		for (let held of [refinement, ...copies]) {
+			held.conjuncts = []
+		}
+
+		return
+	}
 
 	poisonRefinementToBase(refinement)
 

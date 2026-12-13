@@ -249,6 +249,26 @@ describe("the asynchrony grammar", () => {
 	})
 })
 
+// `distinct` is the word only between an Alias's `=` and its Type, as the
+// Parser's `readDistinctWord` reads it.
+describe("the distinct grammar", () => {
+	let distinct = contextualKeyword("(distinct)")
+
+	it("lights the word in front of an Alias's Type", () => {
+		expect(distinct.test("\ttype UserId = distinct Integer")).toBe(true)
+		expect(
+			distinct.test("\ttype Meters = distinct { value: Rational }"),
+		).toBe(true)
+		expect(distinct.test("\ttype Id<Of> = distinct Integer")).toBe(true)
+	})
+
+	it("leaves a value named distinct unlit", () => {
+		expect(distinct.test("\tconstant distinct = 1")).toBe(false)
+		expect(distinct.test("\tconstant held = distinct")).toBe(false)
+		expect(distinct.test("\t\t<- distinct::length()")).toBe(false)
+	})
+})
+
 // A Guard is `where` after the Matcher it guards. A rule reading what follows
 // `where` cannot tell a lowercase Condition from an Argument label, so these
 // rules read what precedes it.

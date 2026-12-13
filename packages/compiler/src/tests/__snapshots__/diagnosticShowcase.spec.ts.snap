@@ -1128,6 +1128,112 @@ Error: 'spread' would be dispatched over 256 combinations of member Types
 "
 `;
 
+exports[`Diagnostic Showcase DistinctTypes.es should render the same report every time 1`] = `
+"[assignment-type-mismatch]
+Error: This value does not fit the declared Type of Constant 'written'
+    ╭─┤ DistinctTypes.es:23:29 │
+    │
+ 23 │     constant written: UserId = 42
+    │                                ─┐  
+    │                                 ╰── this is an Integer
+    │ 
+    │ Help: Build one with its constructor — 'UserId(…)'.
+    │ 
+    │ Note 1: 'written' is declared as UserId.
+    │ Note 2: 'UserId' is distinct, so only its constructor builds one. A literal or a value of its base is no 'UserId'.
+────╯
+
+[argument-type-mismatch]
+Error: This Argument does not fit Parameter 1
+    ╭─┤ DistinctTypes.es:27:26 │
+    │
+ 27 │     constant found = lookUp(order)
+    │                             ──┬──  
+    │                               ╰──── this is an OrderId
+    │ 
+    │ Help: Build one with its constructor — 'UserId(…)'.
+    │ 
+    │ Note 1: Parameter 1 is UserId.
+    │ Note 2: 'UserId' is distinct, so only its constructor builds one. A literal or a value of its base is no 'UserId'.
+────╯
+
+[distinct-self-mismatch]
+Error: 'is' takes another 'UserId' here
+    ╭─┤ DistinctTypes.es:31:27 │
+    │
+ 31 │     constant same = user::is(order)
+    │                     ──┬─     ──┬──  
+    │                       ╰────────│──── this is a UserId
+    │                                │    
+    │                                ╰──── this is an OrderId
+    │ 
+    │ Help 1: Build one with its constructor, 'UserId(…)'.
+    │ Help 2: Or bind the receiver to a Constant declared 'Integer' first, to compare the two as 'Integer'.
+    │ 
+    │ Note: 'UserId' is distinct, so it is its own 'Self'. 'Equatable' asks 'is' for another 'UserId', though 'Integer' answers it.
+────╯
+
+[distinct-self-mismatch]
+Error: 'is' takes another 'UserId' here
+    ╭─┤ DistinctTypes.es:34:29 │
+    │
+ 34 │     constant answer = user::is(42)
+    │                       ──┬─     ─┐  
+    │                         ╰───────│── this is a UserId
+    │                                 │  
+    │                                 ╰── this is an Integer
+    │ 
+    │ Help 1: Build one with its constructor, 'UserId(…)'.
+    │ Help 2: Or bind the receiver to a Constant declared 'Integer' first, to compare the two as 'Integer'.
+    │ 
+    │ Note: 'UserId' is distinct, so it is its own 'Self'. 'Equatable' asks 'is' for another 'UserId', though 'Integer' answers it.
+────╯
+
+[distinct-self-mismatch]
+Error: 'is' takes another 'Meters' here
+    ╭─┤ DistinctTypes.es:37:45 │
+    │
+ 37 │     constant level = Meters({ value = 0 })::is({ value = 0 })
+    │                      ──────────┬──────────     ──────┬──────  
+    │                                ╰─────────────────────│──────── this is a Meters
+    │                                                      │        
+    │                                                      ╰──────── this is a { value: Integer }
+    │ 
+    │ Help: Build one with its constructor, 'Meters(…)'.
+    │ 
+    │ Note: 'Meters' is distinct, so it is its own 'Self'. 'Equatable' asks 'is' for another 'Meters', though 'Record' answers it.
+────╯
+
+[refinement-as-matcher]
+Error: A Matcher can not test for 'UserId'
+    ╭─┤ DistinctTypes.es:43:9 │
+    │
+ 43 │          case UserId  { <- "user" }
+    │               ───┬──  
+    │                  ╰──── this is a distinct Type of 'Integer'
+    │ 
+    │ Help: Match on a Choice whose Cases hold the values, or declare 'UserId' as a distinct Record, such as 'distinct { value: Integer }'.
+    │ 
+    │ Note: A distinct Type erases to its base before the Program runs, unless its base is a Record. The emitted check could only ask about 'Integer', and every 'Integer' would pass.
+────╯
+
+[refinement-as-matcher]
+Error: A Matcher can not test for 'OrderId'
+    ╭─┤ DistinctTypes.es:44:9 │
+    │
+ 44 │          case OrderId { <- "order" }
+    │               ───┬───  
+    │                  ╰───── this is a distinct Type of 'Integer'
+    │ 
+    │ Help: Match on a Choice whose Cases hold the values, or declare 'OrderId' as a distinct Record, such as 'distinct { value: Integer }'.
+    │ 
+    │ Note: A distinct Type erases to its base before the Program runs, unless its base is a Record. The emitted check could only ask about 'Integer', and every 'Integer' would pass.
+────╯
+
+─── 7 errors
+"
+`;
+
 exports[`Diagnostic Showcase Documentation.es should render the same report every time 1`] = `
 "[missing-documentation-separator]
 Warning: This '@param' tag is not separated from its text

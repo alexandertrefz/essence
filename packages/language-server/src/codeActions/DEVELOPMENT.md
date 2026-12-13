@@ -77,6 +77,8 @@ first answer of these:
 - A Type a Namespace of this file declares `Generatable` is drawn through that Namespace's `generate`.
 - An Alias or a Choice this file declares is built in place, so a Record holding a Record is drawn whole. A Type
   being drawn is not drawn again inside itself. The Compiler refuses such a Type, but a buffer may hold one.
+- A distinct Record is built through its constructor, as `Meters({ value = … })`, since only that builds one. A
+  distinct Type over anything else has no draw.
 - A Boolean, an Integer, a Rational or a String takes the standard library's draw.
 
 Anything else has no draw, such as a List, an Optional, or a Type another Module declares. A generic or refined Type

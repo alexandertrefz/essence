@@ -5,6 +5,7 @@ import { describeType } from "../helpers/describe"
 import { eraseRefinements } from "../helpers/eraseRefinements"
 import { patternBindings } from "../helpers/patterns"
 import { closestMatch } from "../helpers/suggest"
+import { memberView } from "../types/distinct"
 import { flattenUnionMembers, typeContainsError } from "../types/walks"
 import { suggestionData } from "./spelling"
 
@@ -108,8 +109,11 @@ function reportUnknownPatternMember(
 	)
 }
 
+// A distinct Record's arm is its Record, whose members a Pattern names.
 function armsOf(type: common.Type): Array<common.Type> {
-	return type.type === "Union" ? flattenUnionMembers(type) : [type]
+	return (type.type === "Union" ? flattenUnionMembers(type) : [type]).map(
+		memberView,
+	)
 }
 
 // Whether a one-member Case's payload Pattern misspells a payload member, as

@@ -115,6 +115,7 @@ const positionRoles: PositionRoles = {
 	TestTrace: { value: "expression" },
 	CoverageCounter: { value: "expression" },
 	CaseValue: { value: "expression" },
+	DistinctRecord: { value: "expression" },
 	// A witness of the group is no value of its own, and its conditions stand
 	// in the group's.
 	ConformanceValue: {

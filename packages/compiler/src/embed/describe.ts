@@ -31,7 +31,14 @@ export type Descriptor =
 	| { kind: "list"; of: Descriptor; shown: string }
 	// A `Map`'s two slots, described independently.
 	| { kind: "dictionary"; key: Descriptor; value: Descriptor; shown: string }
-	| { kind: "record"; members: Members; shown: string }
+	// `distinct` holds a distinct Record's identities as the emitted JavaScript
+	// spells them, which a Record built at the boundary carries.
+	| {
+			kind: "record"
+			members: Members
+			distinct?: Array<string>
+			shown: string
+	  }
 	// `Optional`'s two Cases, which JavaScript spells `T | undefined`.
 	| { kind: "optional"; of: Descriptor; shown: string }
 	| { kind: "union"; arms: Array<Descriptor>; shown: string }
@@ -242,9 +249,13 @@ function describeBody(
 		case "Union":
 			return describeUnion(type, context, printing, shown)
 		// Unwrapped: a refined value is built against its base, and an unapplied Alias
-		// ends at a `GenericUse`.
+		// ends at a `GenericUse`. A distinct Record keeps its identities.
 		case "Refinement":
-			return describeWith(type.base, context, printing)
+			return withDistinctIdentities(
+				type,
+				describeWith(type.base, context, printing),
+				context,
+			)
 		case "GenericAlias":
 			return describeWith(type.aliasedType, context, printing)
 		case "GenericUse":
@@ -330,6 +341,31 @@ function describeUnion(
 		kind: "union",
 		arms: arms.map((arm) => describeWith(arm, context, printing)),
 		shown,
+	}
+}
+
+// A distinct Record's identities, outermost first, which the marshaller tags a
+// Record built at the boundary with. See "Distinct Records" in
+// packages/runtime/DEVELOPMENT.md.
+function withDistinctIdentities(
+	type: common.RefinementType,
+	described: Descriptor,
+	context: DescribeContext,
+): Descriptor {
+	if (type.distinct === undefined || described.kind !== "record") {
+		return described
+	}
+
+	return {
+		...described,
+		distinct: [
+			emittedIdentity(
+				context.entryPath,
+				type.distinct.identity,
+				context.emit,
+			),
+			...(described.distinct ?? []),
+		],
 	}
 }
 

@@ -216,6 +216,7 @@ const simpleTable: Table<SimpleNode, ByKind> = {
 	TestTrace: { value: "node" },
 	CoverageCounter: { value: "node" },
 	CaseValue: { value: "node" },
+	DistinctRecord: { value: "node" },
 	// A witness of the group stands beside the group's own conditions.
 	ConformanceValue: {
 		conditions: "nodes",

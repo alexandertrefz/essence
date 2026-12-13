@@ -201,12 +201,18 @@ This unwrapping runs before Generic binding, so a Type Parameter at the outermos
   member with the proof intact.
 - Where the Type Parameter is bound to a refinement already, as when `groups::append(proven)` hands a
   `NonEmptyList<Integer>` to an `ItemType` bound to one.
+- Where the refinement is a distinct Type, which is a Type of its own rather than a proof about its base. So
+  `id(userId)` answers a `UserId`.
 
 A refinement on the expected side needs evidence. Only a refinement over a matching base whose proven keys,
 `impliedConjunctKeys` included, contain every expected conjunct satisfies it. A bound Type Parameter on the actual
 side is compared through its binding instead. That is how a lambda Parameter typed from `ItemType`'s binding meets
 `ItemType` again with the sides swapped. An unbound one gets nothing, since a refinement never binds a Type
 Parameter from the actual side.
+
+A distinct Type on the expected side asks for its identity as well (`carriesIdentityOf`). The actual side must be
+that distinct Type, or one declared distinct from it, with Type Arguments that match both ways. That is what tells
+`Id<User>` from `Id<Order>`. See "Distinct Types" in packages/compiler/src/enricher/DEVELOPMENT.md.
 
 ### Type Parameters
 

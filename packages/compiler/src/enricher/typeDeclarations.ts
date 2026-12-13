@@ -1,7 +1,11 @@
 import type { common, enricher, parser } from "@essence-lang/interfaces"
 
 import { primary, reportError, reportInformation } from "../diagnostics/index"
-import { booleanQuestionFor, describeType } from "../helpers/describe"
+import {
+	booleanQuestionFor,
+	choiceIdentity,
+	describeType,
+} from "../helpers/describe"
 import { reducedRationalSpelling } from "../helpers/predicateEval"
 import { canonicalPredicateConjuncts } from "../types/predicates"
 import { typeContainsError } from "../types/walks"
@@ -23,7 +27,7 @@ import {
 	resolveWrittenProtocol,
 	scopeWithGenerics,
 } from "./resolvers"
-import { childScope } from "./scope"
+import { childScope, modulePathOf } from "./scope"
 import { typeBodiedProperties } from "./staticProperties"
 import { boundNamespaceGenerics } from "./typeParameters"
 
@@ -50,7 +54,13 @@ export function resolveTypeAliasStatementType(
 
 	// A refused clause leaves the Alias meaning what it would without one. A
 	// generic Alias keeps its wrapper, so `NonEmptyList<String>` still takes
-	// Arguments.
+	// Arguments. A distinct Type stays distinct.
+	if (conjuncts === null && refinement.distinct !== undefined) {
+		refinement.conjuncts = []
+
+		return type
+	}
+
 	if (conjuncts === null) {
 		return type.type === "GenericAlias"
 			? { ...type, aliasedType: refinement.base }
@@ -99,7 +109,7 @@ export function resolveTypeAliasStatementSkeleton(
 ): common.Type {
 	let aliasedType = resolveAliasedType(node, scope)
 
-	if (node.predicate === null) {
+	if (node.predicate === null && node.distinct !== true) {
 		return aliasedType
 	}
 
@@ -108,20 +118,76 @@ export function resolveTypeAliasStatementSkeleton(
 			? aliasedType.aliasedType
 			: aliasedType
 
-	if (!refinementSkeletonAdmissible(node, base)) {
+	let refined =
+		node.predicate !== null && refinementSkeletonAdmissible(node, base)
+
+	if (node.distinct !== true && !refined) {
 		return aliasedType
 	}
 
 	let refinement: common.RefinementType = {
 		type: "Refinement",
 		name: node.name.content,
-		base,
-		conjuncts: null,
+		base: node.distinct === true ? withoutAliasName(base, node) : base,
+		conjuncts: refined ? null : [],
+		...(node.distinct === true
+			? distinctFields(node, scope, aliasedType)
+			: {}),
 	}
 
 	return aliasedType.type === "GenericAlias"
 		? { ...aliasedType, aliasedType: refinement }
 		: refinement
+}
+
+// A distinct Type's identity, by the Choice rule. A generic one stamps its
+// own Type Parameters as Type Arguments, so an application substitutes them
+// even where no member names one. See "Distinct Types" in DEVELOPMENT.md.
+function distinctFields(
+	node: parser.TypeAliasStatementNode,
+	scope: enricher.Scope,
+	aliasedType: common.Type,
+): Pick<common.RefinementType, "distinct" | "typeArguments"> {
+	let distinct = {
+		identity: choiceIdentity(modulePathOf(scope), node.name.content),
+	}
+
+	if (aliasedType.type !== "GenericAlias") {
+		return { distinct }
+	}
+
+	return {
+		distinct,
+		typeArguments: aliasedType.generics.map(
+			(generic): common.GenericUse => ({
+				type: "GenericUse",
+				name: generic.name,
+				...(generic.constraint == null
+					? {}
+					: { constraint: generic.constraint }),
+			}),
+		),
+	}
+}
+
+// The base of a distinct Type without the name `resolveAliasedType` lends an
+// anonymous Record or Union. The name is the distinct Type's, not its base's.
+function withoutAliasName(
+	base: common.Type,
+	node: parser.TypeAliasStatementNode,
+): common.Type {
+	if (
+		(base.type === "Record" || base.type === "Union") &&
+		base.name === node.name.content
+	) {
+		let unnamed = { ...base }
+
+		delete unnamed.name
+
+		return unnamed
+	}
+
+	return base
 }
 
 // The Scope a predicate is read in: `@` bound to the base as a Constant, in a

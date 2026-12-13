@@ -17,6 +17,11 @@ import type { TranscendentalType } from "./Transcendental"
 
 export const typeKeySymbol = Symbol("$type")
 
+// The identity of the distinct Type a Record was built as. The value stays a
+// Record under `typeKeySymbol`, so a structural Matcher still takes it. See
+// "Distinct Records" in DEVELOPMENT.md.
+export const distinctKeySymbol = Symbol("$distinct")
+
 // The runtime half of Union Method dispatch. Each case holds the receiver's
 // member Type, the Method chosen for it and its conformance Arguments. Then
 // come the Arguments only this case is given, its defaulted Parameters, and
@@ -260,6 +265,16 @@ export function createCase(
 	return { ...payload, [typeKeySymbol]: tag }
 }
 
+// A Record built by a distinct Type's constructor, carrying the identities of
+// the Type and of each it was declared from. A copy, since the Record handed
+// over may be shared. A spread keeps them across a `with`.
+export function distinctRecord(
+	tags: Array<string>,
+	record: RecordType,
+): RecordType {
+	return { ...record, [distinctKeySymbol]: tags }
+}
+
 // `CaseInstanceType` stays out of `AnyType`: its `[typeKeySymbol]: string`
 // would defeat the tag narrowing every runtime helper relies on.
 export type AnyType =
@@ -363,6 +378,17 @@ export function isValueOfType(value: AnyType, type: common.Type): boolean {
 		return value[typeKeySymbol] === "Transcendental"
 	} else if (type.type === "Record") {
 		if (value[typeKeySymbol] !== "Record") {
+			return false
+		}
+
+		// A distinct Type's Matcher asks for its identity before its members.
+		let identity = type.distinctIdentities?.[0]
+
+		if (
+			identity !== undefined &&
+			(value as RecordType)[distinctKeySymbol]?.includes(identity) !==
+				true
+		) {
 			return false
 		}
 

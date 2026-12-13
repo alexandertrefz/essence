@@ -3447,6 +3447,36 @@ Refactor: **Wrap the Argument in '#Value(…)'**. It is a refactoring rather tha
 
 Taught on: [Optional › Nested Optionals](/docs/language/optional#nested-optionals)
 
+### `distinct-self-mismatch`
+
+**Error.** A method a protocol requires to take `Self` is called on a distinct type with something else. `Integer`'s `is` takes any integer, but `Equatable` asks a `UserId` about another `UserId`, so `userId::is(orderId)` and `userId::is(42)` are refused.
+
+<div class="error-output">
+
+```
+[distinct-self-mismatch]
+Error: 'is' takes another 'UserId' here
+    ╭─┤ DistinctTypes.es:31:27 │
+    │
+ 31 │     constant same = user::is(order)
+    │                     ──┬─     ──┬──  
+    │                       ╰────────│──── this is a UserId
+    │                                │    
+    │                                ╰──── this is an OrderId
+    │ 
+    │ Help 1: Build one with its constructor, 'UserId(…)'.
+    │ Help 2: Or bind the receiver to a Constant declared 'Integer' first, to compare the two as 'Integer'.
+    │ 
+    │ Note: 'UserId' is distinct, so it is its own 'Self'. 'Equatable' asks 'is' for another 'UserId', though 'Integer' answers it.
+────╯
+```
+
+</div>
+
+Compare two values of the same distinct type: `user::is(UserId(42))`. To compare a distinct integer with any integer, read it as its base first: `constant raw: Integer = user`, then `raw::is(order)`. A distinct record never equals a record of another type, so it is offered only the constructor.
+
+Taught on: [Unions and type aliases › A distinct type is a new type](/docs/language/unions-and-type-aliases#a-distinct-type-is-a-new-type)
+
 ## Choices
 
 Declaring a choice and building its cases.
@@ -4267,6 +4297,8 @@ Error: A Matcher can not test for 'NonZeroInteger'
 </div>
 
 Match the base type and prove the predicate inside the arm: `case Integer { if @::isNot(0) { … } else { … } }`.
+
+A distinct type erases to its base the same way, unless its base is a record. `case UserId` over `type UserId = distinct Integer` is refused, since every integer would pass. Match on a choice whose cases hold the values, or declare a distinct record, whose values carry their type.
 
 Taught on: [Checked refinements › A `match` proves its cases](/docs/language/checked-refinements#a-match-proves-its-cases)
 

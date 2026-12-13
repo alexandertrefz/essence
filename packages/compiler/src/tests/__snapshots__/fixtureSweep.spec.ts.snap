@@ -561,3 +561,15 @@ first
 second
 1/1"
 `;
+
+exports[`Fixture Sweep DistinctTypes.es should print what it printed before 1`] = `
+"user #42
+84
+true
+user 7
+Value(8080)
+Empty
+1524/5
+800
+2"
+`;
