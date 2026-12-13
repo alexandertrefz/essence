@@ -1050,6 +1050,9 @@ export interface TestAssertionStatementNode {
 	value: ExpressionNode
 	// A `match` Handler's test, with no `guard` and an empty `body`.
 	matcher: MatchHandler | null
+	// Set where the Matcher lists alternatives: the value passes where any
+	// of their tests does, and `matcher` only says one was written.
+	alternatives?: Array<MatchHandler>
 	snapshot: TestSnapshot | null
 	comparison: TestComparison | null
 	position?: Position

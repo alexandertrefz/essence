@@ -38,28 +38,48 @@ export function caseTestOf(
 	let answeringTrue: Array<string> = []
 
 	for (let handler of statement.expression.handlers) {
-		let matcher = handler.matcher
+		let names = namedCasesOf(handler.matcher)
 		let answer = writtenAnswerOf(handler.body)
 
-		if (
-			matcher.nodeType !== "CaseMatcher" ||
-			matcher.binding !== null ||
-			handler.guard !== null ||
-			answer === null ||
-			named.has(matcher.caseName.content) ||
-			!caseNames.includes(matcher.caseName.content)
-		) {
+		if (names === null || handler.guard !== null || answer === null) {
 			return null
 		}
 
-		named.add(matcher.caseName.content)
+		for (let name of names) {
+			if (named.has(name) || !caseNames.includes(name)) {
+				return null
+			}
 
-		if (answer) {
-			answeringTrue.push(matcher.caseName.content)
+			named.add(name)
+
+			if (answer) {
+				answeringTrue.push(name)
+			}
 		}
 	}
 
 	return named.size === caseNames.length ? answeringTrue : null
+}
+
+// The Cases a Matcher names, each bare of a binder, as `#Value` or
+// `#Red | #Yellow`. Null for any other Matcher.
+function namedCasesOf(matcher: parser.MatcherNode): Array<string> | null {
+	let alternatives =
+		matcher.nodeType === "OrMatcher" ? matcher.alternatives : [matcher]
+	let names: Array<string> = []
+
+	for (let alternative of alternatives) {
+		if (
+			alternative.nodeType !== "CaseMatcher" ||
+			alternative.binding !== null
+		) {
+			return null
+		}
+
+		names.push(alternative.caseName.content)
+	}
+
+	return names
 }
 
 // The one written Boolean a Handler answers, or null.

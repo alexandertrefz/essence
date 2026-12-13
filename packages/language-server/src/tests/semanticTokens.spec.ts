@@ -541,6 +541,26 @@ describe("Semantic Tokens of a nested Case Matcher", () => {
 		expect(tokenAt(source, 8, 18)?.type).toBe("enumMember")
 		expect(tokenAt(source, 9, 29)?.type).toBe("enumMember")
 	})
+
+	it("should colour every Case among alternatives, and every binder", () => {
+		let source = [
+			"implementation {",
+			"\tchoice Reason { Cycle { at: Integer }, Missing { at: Integer }, Other }",
+			"",
+			"\tconstant reason: Reason = #Other",
+			"",
+			"\tTerminal.inspect(match { reason } -> Integer {",
+			"\t\tcase { reason = #Cycle(at) | #Missing(at) } { <- at }",
+			"\t\tcase { reason = #Other }                    { <- 0 }",
+			"\t})",
+			"}",
+		].join("\n")
+
+		expect(tokenAt(source, 7, 20)?.type).toBe("enumMember")
+		expect(tokenAt(source, 7, 33)?.type).toBe("enumMember")
+		expect(tokenAt(source, 7, 26)?.type).toBe("variable")
+		expect(tokenAt(source, 7, 41)?.type).toBe("variable")
+	})
 })
 
 // A bare member is two symbols at one Position, and Tokens may not overlap.

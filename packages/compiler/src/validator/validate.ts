@@ -37,7 +37,12 @@ import {
 import { admittedMergeValue, admittedTypeOf } from "../helpers/predicateEval"
 import { bodyDefinitelyReturns } from "../helpers/returns"
 import { isWrittenLiteral } from "../helpers/undeclaredMembers"
-import { isPartialOf, matchesType, mergedRecordType } from "../types/algebra"
+import {
+	buildUnion,
+	isPartialOf,
+	matchesType,
+	mergedRecordType,
+} from "../types/algebra"
 import {
 	type ArgumentMatchResult,
 	type ArgumentMismatch,
@@ -71,6 +76,14 @@ import { reportDiscardedValues, saysNothing } from "./discardedValues"
 import { validateDispatchCases } from "./dispatchOverlap"
 import { reportEmptyContainerOverlap } from "./emptyOverlap"
 import { declaredReturnType, fitsExpectedType } from "./expectedTypes"
+import {
+	claimsWhatItsTestAccepts,
+	type HandlerTest,
+	isUnconditionalHandler,
+	type MatchHandler,
+	namesOnlyValues,
+	testsOf,
+} from "./handlerTests"
 import { holesShiftTheCall } from "./holes"
 import { reportMissingCases, reportMissingCombinations } from "./missingCases"
 import { reportNegativePositions } from "./negativePositions"
@@ -99,8 +112,6 @@ import { reportUntypedReads } from "./untypedReads"
 import { reportUnusedNames } from "./unusedNames"
 
 type CurrentFunctionContext = common.typed.FunctionDefinitionNode | null
-
-type MatchHandler = common.typed.MatchNode["handlers"][number]
 
 let run: ValidationRun = freshRun(null, {})
 
@@ -1388,14 +1399,8 @@ function validateMatchHandlers(node: common.typed.MatchNode): void {
 		}
 
 		// A Matcher's literals are Expressions too, such as `case 1/0`.
-		if (handler.literal !== null) {
-			validateExpression(handler.literal)
-		}
-
-		if (handler.memberLiterals !== null) {
-			for (let memberLiteral of Object.values(handler.memberLiterals)) {
-				validateExpression(memberLiteral)
-			}
+		for (let test of testsOf(handler)) {
+			validateTestLiterals(test)
 		}
 
 		// A Handler is validated as a Function body, so its `<-` Statements
@@ -1617,7 +1622,9 @@ function isLiteralMatch(node: common.typed.MatchNode): boolean {
 
 	return (
 		(scrutinee.type === "Integer" || scrutinee.type === "String") &&
-		node.handlers.some((handler) => handler.literal !== null)
+		node.handlers.some((handler) =>
+			testsOf(handler).some((test) => test.literal !== null),
+		)
 	)
 }
 
@@ -1641,7 +1648,7 @@ function validateLiteralMatchShape(node: common.typed.MatchNode): void {
 	for (let index = 0; index < lastIndex; index++) {
 		let handler = node.handlers[index]
 
-		if (handler.literal === null) {
+		if (!namesOnlyValues(handler)) {
 			reportError(
 				"This Case does not name a value",
 				handler.matcherPosition,
@@ -1698,16 +1705,20 @@ function validateLiteralMatchShape(node: common.typed.MatchNode): void {
 
 		// A Case naming a value of another Type is a comparison that is never
 		// true.
-		if (!matchesType(scrutinee, handler.literal.type)) {
+		for (let { literal, matcherPosition } of testsOf(handler)) {
+			if (literal === null || matchesType(scrutinee, literal.type)) {
+				continue
+			}
+
 			reportError(
 				"This Case names a value the Match can never be given",
-				handler.matcherPosition,
+				matcherPosition,
 				{
 					code: "literal-match-shape",
 					labels: [
 						primary(
-							handler.matcherPosition,
-							`this is ${withArticle(describeType(handler.literal.type))}`,
+							matcherPosition,
+							`this is ${withArticle(describeType(literal.type))}`,
 						),
 						matchedValue(),
 					],
@@ -1748,14 +1759,20 @@ function validateLiteralMatchShape(node: common.typed.MatchNode): void {
 // Why the last Handler does not end a Match on values, underlining the part
 // that decides.
 function finalHandlerLabel(handler: MatchHandler): common.DiagnosticLabel {
-	if (handler.literal !== null || handler.memberLiterals !== null) {
+	let tests = testsOf(handler)
+
+	if (
+		tests.some(
+			(test) => test.literal !== null || test.memberLiterals !== null,
+		)
+	) {
 		return primary(
 			handler.matcherPosition,
 			"this Case names a value, not the rest of them",
 		)
 	}
 
-	if (handler.memberTypes !== null) {
+	if (tests.some((test) => test.memberTypes !== null)) {
 		return primary(
 			handler.matcherPosition,
 			"this Case asks something of the payload, so it can decline one",
@@ -1775,37 +1792,24 @@ function finalHandlerLabel(handler: MatchHandler): common.DiagnosticLabel {
 	)
 }
 
-// Whether a Handler covers its Matcher's whole Type: no literal, member
-// literal, payload requirement or Guard.
-function isUnconditionalHandler(handler: MatchHandler): boolean {
-	return (
-		handler.literal === null &&
-		handler.memberLiterals === null &&
-		handler.memberTypes === null &&
-		handler.guard === null
-	)
-}
-
-// Whether the Handler's emitted test is its whole question. A payload
-// requirement is part of the test; a literal or a Guard decides after it.
-function claimsWhatItsTestAccepts(handler: MatchHandler): boolean {
-	return (
-		handler.literal === null &&
-		handler.memberLiterals === null &&
-		handler.guard === null
-	)
-}
-
 // The question a Handler's emitted test asks, as one Type: the Matcher with
-// its payload requirements grafted on.
+// its payload requirements grafted on, joined across its alternatives.
 function runtimeMatcherOf(handler: MatchHandler): common.Type {
-	if (handler.memberTypes === null) {
-		return handler.matcher
+	if (handler.alternatives !== undefined) {
+		return buildUnion(handler.alternatives.map(runtimeMatcherOfTest))
 	}
 
-	let matcher = handler.matcher
+	return runtimeMatcherOfTest(handler)
+}
 
-	for (let [path, requiredType] of Object.entries(handler.memberTypes)) {
+function runtimeMatcherOfTest(test: HandlerTest): common.Type {
+	if (test.memberTypes === null) {
+		return test.matcher
+	}
+
+	let matcher = test.matcher
+
+	for (let [path, requiredType] of Object.entries(test.memberTypes)) {
 		matcher = graftRequirement(matcher, path.split("."), requiredType)
 	}
 
@@ -2825,17 +2829,26 @@ function validateAssertion(
 
 	validateExpression(node.value)
 
-	if (node.matcher !== null) {
-		if (node.matcher.literal !== null) {
-			validateExpression(node.matcher.literal)
-		}
-
-		for (let literal of Object.values(node.matcher.memberLiterals ?? {})) {
-			validateExpression(literal)
-		}
+	for (let test of node.matcher === null
+		? []
+		: (node.matcher.alternatives ?? [node.matcher])) {
+		validateTestLiterals(test)
 	}
 
 	return node
+}
+
+// The literals a Matcher compares against, each an Expression of its own.
+function validateTestLiterals(
+	test: Pick<HandlerTest, "literal" | "memberLiterals">,
+): void {
+	if (test.literal !== null) {
+		validateExpression(test.literal)
+	}
+
+	for (let literal of Object.values(test.memberLiterals ?? {})) {
+		validateExpression(literal)
+	}
 }
 
 // `description` names the Condition in the message.

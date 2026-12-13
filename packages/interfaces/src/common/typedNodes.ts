@@ -599,9 +599,30 @@ export interface MatchNode {
 		pattern: MatcherPattern
 		guard: ExpressionNode | null
 		body: Array<ImplementationNode>
+		// Set where the Matcher lists alternatives, as `case #Red | #Yellow`
+		// does. `matcher` is then their Union, the flat test fields are null,
+		// and the bindings stand in each alternative rather than in `body`.
+		// See "Alternatives" in packages/compiler/src/enricher/DEVELOPMENT.md.
+		alternatives?: Array<MatchAlternative>
 	}>
 	position: Position
 	type: Type
+}
+
+// One alternative of a Handler's Matcher, with its own test. The Simplifier
+// writes each out as a Handler of its own, sharing the body.
+export interface MatchAlternative {
+	matcher: Type
+	matcherPosition: Position
+	literal: ExpressionNode | null
+	memberLiterals: Record<string, ExpressionNode> | null
+	memberTypes: Record<string, Type> | null
+	pattern: MatcherPattern
+	// The Constants this alternative binds, read off its own paths.
+	bindings: Array<ImplementationNode>
+	// The Guard read with this alternative's bindings. The Handler's own
+	// `guard` is the first alternative's, which the validator walks.
+	guard: ExpressionNode | null
 }
 
 // A Matcher as the tree it was written as, each part typed. The flat fields of
@@ -629,6 +650,9 @@ export type MatcherPattern =
 			type: CaseType
 			members: Record<string, MatcherPattern>
 	  }
+	// A Handler's alternatives, at its top only: the Enricher writes nested
+	// alternatives out as alternatives of the whole Matcher.
+	| { kind: "or"; alternatives: Array<MatcherPattern> }
 
 // `define { as … if … as … otherwise }`, typed. `type` is the declared answer
 // Type where one was written, else the Union of what the arms answer.
@@ -688,6 +712,9 @@ export interface AssertionMatcherNode {
 	literal: ExpressionNode | null
 	memberLiterals: Record<string, ExpressionNode> | null
 	memberTypes: Record<string, Type> | null
+	// Set where the Matcher lists alternatives. `matcher` is then their Union
+	// and the flat test fields are null, as on a Match Handler.
+	alternatives?: Array<Omit<AssertionMatcherNode, "alternatives">>
 }
 
 // `expect EXPR`. A failure is recorded and the test carries on. `matcher` is

@@ -1,9 +1,23 @@
 import type { common, enricher, parser } from "@essence-lang/interfaces"
 
 import {
+	collectDiagnostics,
+	primary,
+	report,
+	reportError,
+} from "../diagnostics/index"
+import {
+	alternativeLimit,
+	expandAlternatives,
+	type SingleMatcher,
+} from "../helpers/alternatives"
+import { buildUnion } from "../types/algebra"
+import {
 	literalPattern,
+	type MatcherBinding,
 	readCasePayload,
 	resolveCaseMatcherType,
+	resolveMatcherBindings,
 	resolvePatternMatcherType,
 } from "./caseValues"
 import {
@@ -13,16 +27,28 @@ import {
 } from "./enrichers"
 import { resolveType } from "./resolvers"
 
-// Everything a Matcher establishes about its value, worked out once. A `match`
-// Handler and an assertion share it, so an assertion never drifts from the arm
-// it is spelled like.
-export type ResolvedMatcher = {
+// What one Matcher, or one alternative of it, establishes about its value.
+export type ResolvedTest = {
 	matcher: common.Type
 	literal: common.typed.ExpressionNode | null
 	memberLiterals: Record<string, common.typed.ExpressionNode> | null
 	memberTypes: Record<string, common.Type> | null
 	// The Matcher as it was written, for the validator's verdicts.
 	pattern: common.typed.MatcherPattern
+}
+
+// One alternative, resolved apart from the others, with the names it binds.
+export type ResolvedAlternative = ResolvedTest & {
+	position: common.Position
+	bindings: Array<MatcherBinding>
+}
+
+// Everything a Matcher establishes about its value, worked out once. A `match`
+// Handler and an assertion share it, so an assertion never drifts from the arm
+// it is spelled like. Where the Matcher lists alternatives, `matcher` is their
+// Union and the flat fields are null. See "Alternatives" in DEVELOPMENT.md.
+export type ResolvedMatcher = ResolvedTest & {
+	alternatives: Array<ResolvedAlternative> | null
 }
 
 // `handledMatchers` is what earlier arms retired, which a wildcard stands for.
@@ -37,6 +63,84 @@ export function resolveMatcher(
 	held = { reported: false },
 	oneShape = false,
 ): ResolvedMatcher {
+	let expanded = expandAlternatives(node)
+
+	if (expanded.alternatives.length === 1) {
+		return {
+			...resolveTest(
+				expanded.alternatives[0]!,
+				valueType,
+				handledMatchers,
+				scope,
+				held,
+				oneShape,
+			),
+			alternatives: null,
+		}
+	}
+
+	if (expanded.truncated) {
+		reportTooManyAlternatives(node.position)
+	}
+
+	// Each alternative reads the parts it shares with the others again, so a
+	// Diagnostic about a shared part is passed on once.
+	let reported = new Set<string>()
+	let alternatives = expanded.alternatives.map((alternative) => {
+		let resolved = collectDiagnostics(() => {
+			let test = resolveTest(
+				alternative,
+				valueType,
+				handledMatchers,
+				scope,
+				held,
+				oneShape,
+			)
+
+			return {
+				...test,
+				position: alternative.position,
+				bindings: resolveMatcherBindings(alternative, test.matcher),
+			}
+		})
+
+		for (let diagnostic of resolved.diagnostics) {
+			let key = JSON.stringify([
+				diagnostic.code,
+				diagnostic.message,
+				diagnostic.position,
+			])
+
+			if (!reported.has(key)) {
+				reported.add(key)
+				report(diagnostic)
+			}
+		}
+
+		return resolved.result
+	})
+
+	return {
+		matcher: buildUnion(alternatives.map(({ matcher }) => matcher)),
+		literal: null,
+		memberLiterals: null,
+		memberTypes: null,
+		pattern: {
+			kind: "or",
+			alternatives: alternatives.map(({ pattern }) => pattern),
+		},
+		alternatives,
+	}
+}
+
+function resolveTest(
+	node: SingleMatcher,
+	valueType: common.Type,
+	handledMatchers: Array<common.Type>,
+	scope: enricher.Scope,
+	held: { reported: boolean },
+	oneShape: boolean,
+): ResolvedTest {
 	let plain = { literal: null, memberLiterals: null, memberTypes: null }
 
 	if (node.nodeType === "LiteralMatcher") {
@@ -110,4 +214,24 @@ export function resolveMatcher(
 	)
 
 	return { ...plain, matcher, pattern: { kind: "type", type: matcher } }
+}
+
+// Each alternative is emitted as a Handler of its own, so the nested ones
+// multiplying out past the limit would multiply the body as well.
+function reportTooManyAlternatives(position: common.Position): void {
+	reportError("This Matcher stands for too many alternatives", position, {
+		code: "too-many-alternatives",
+		labels: [
+			primary(
+				position,
+				`these alternatives multiply out to more than ${alternativeLimit}`,
+			),
+		],
+		notes: [
+			"Alternatives below the top multiply: '{ a = 1 | 2, b = 3 | 4 }' stands for four Matchers, and each is tested apart.",
+		],
+		helps: [
+			"Split the Case into several, or match the members one at a time with a nested 'match'.",
+		],
+	})
 }

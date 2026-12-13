@@ -398,6 +398,9 @@ export type DiagnosticCode =
 	// Patterns.
 	| "refutable-pattern"
 	| "redundant-pattern-binder"
+	| "alternative-binding-mismatch"
+	| "too-many-alternatives"
+	| "wildcard-alternative"
 	| "pattern-without-body"
 	// Match Expressions.
 	| "missing-case"

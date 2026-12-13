@@ -123,6 +123,22 @@ implementation {
 		case _                                         { <- "later" }
 	}) § first, 7
 
+	§ `|` lists alternatives, and the arm runs when any of them matches. Every
+	§ alternative binds the same names at the same Types, because the body reads
+	§ them whichever one matched. Below the top, alternatives stand wherever a
+	§ value check may, and the arm stands for every combination of them.
+	Terminal.print(match shape -> Integer {
+		case #Rectangle({ width as size }) | #Circle({ radius as size }) {
+			<- size
+		}
+		case #Empty { <- 0 }
+	}) § 3
+
+	Terminal.print(match started -> String {
+		case #Going({ state as { index = 0 | 1 } }) { <- "early" }
+		case _                                      { <- "later" }
+	}) § early
+
 	§ A Function literal takes its Parameter apart, which is what the Methods
 	§ answering a Record are for: `pair(with:)` gives a List of
 	§ `{ first, second }` because Essence has no tuple, and a Pattern is how a

@@ -10,10 +10,10 @@ import {
 	withArticle,
 } from "../helpers/describe"
 import {
-	caseBinderBindings,
 	type PatternBinding,
 	patternBindings,
 	refutablePatternMembers,
+	valuePatternBindings,
 } from "../helpers/patterns"
 import { admittedMergeValue, admittedTypeOf } from "../helpers/predicateEval"
 import { closestMatch } from "../helpers/suggest"
@@ -969,6 +969,15 @@ export function resolveValuePattern(
 		return resolveNestedCase(node, valueType, scope, literals, path)
 	}
 
+	// `resolveMatcher` writes alternatives out before anything resolves, so
+	// one left here is a hole.
+	if (node.nodeType === "OrPattern") {
+		return {
+			type: { type: "Error" },
+			tree: { kind: "value", key: "", type: { type: "Error" } },
+		}
+	}
+
 	let enrichedValue = enrichExpression(node, scope)
 
 	literals[path.join(".")] = enrichedValue
@@ -1059,7 +1068,8 @@ export function refuseRefutablePattern(
 // What a Pattern binds in a Declaration or Parameter, refused members included,
 // so a body reading them is not told again that they are undeclared. A refused
 // value Pattern is recovered as its member written bare. A refused Case
-// recovers the names its parentheses bind instead, each with no step.
+// recovers the names its parentheses bind instead, each with no step. Refused
+// alternatives after `as` already bind their names through the member.
 export function irrefutablePatternBindings(
 	pattern: parser.PatternNode,
 ): Array<PatternBinding> {
@@ -1069,40 +1079,52 @@ export function irrefutablePatternBindings(
 		),
 		...refutablePatternMembers(pattern).flatMap<PatternBinding>(
 			({ member, path }) =>
-				member.value.nodeType === "CaseMatcher"
-					? caseBinderBindings(member.value).map((binding) => ({
-							...binding,
-							path: [],
-							steps: [],
-							type: null,
-							member: null,
-							throughCase: true as const,
-						}))
-					: [
-							{
-								name: member.name,
-								path,
-								// Recovered as if written bare: the path ends at its own
-								// name, with no Type.
-								steps: path.map((step, index) => ({
-									name:
-										index === path.length - 1
-											? member.name
-											: {
-													nodeType:
-														"Identifier" as const,
-													content: step,
-													position:
-														member.name.position,
-												},
-									type: null,
-								})),
+				member.kind !== "Value"
+					? []
+					: holdsCase(member.value)
+						? valuePatternBindings(member.value).map((binding) => ({
+								...binding,
+								path: [],
+								steps: [],
 								type: null,
-								member: member.name,
-							},
-						],
+								member: null,
+								throughCase: true as const,
+							}))
+						: [
+								{
+									name: member.name,
+									path,
+									// Recovered as if written bare: the path ends at its own
+									// name, with no Type.
+									steps: path.map((step, index) => ({
+										name:
+											index === path.length - 1
+												? member.name
+												: {
+														nodeType:
+															"Identifier" as const,
+														content: step,
+														position:
+															member.name
+																.position,
+													},
+										type: null,
+									})),
+									type: null,
+									member: member.name,
+								},
+							],
 		),
 	]
+}
+
+// Whether a value Pattern is a Case, or alternatives one of which is.
+function holdsCase(node: parser.ValuePatternNode): boolean {
+	return node.nodeType === "OrPattern"
+		? node.alternatives.some(
+				(alternative) => alternative.nodeType === "CaseMatcher",
+			)
+		: node.nodeType === "CaseMatcher"
 }
 
 // One name a Matcher brings into scope, with the path from `@` and the Type at
@@ -1188,9 +1210,10 @@ function bindingsOf(
 			bind(member.name, member.name, steps, memberType)
 		} else if (member.binder.nodeType === "Pattern") {
 			bindings.push(...bindingsOf(member.binder, memberType, steps))
-		} else {
+		} else if (member.binder.nodeType === "Identifier") {
 			bind(member.binder, member.name, steps, memberType)
 		}
+		// Alternatives are written out before a Matcher's bindings are read.
 	}
 
 	return bindings
@@ -1535,14 +1558,34 @@ export function declareMatcherBindings(
 	bodyScope: enricher.Scope,
 	narrowings: Map<string, common.Type>,
 ): Array<common.typed.ImplementationNode> {
-	return bindings.map((binding) => {
+	declareBindingNames(bindings, bodyScope, narrowings)
+
+	return matcherBindingStatements(bindings, matcher)
+}
+
+// Each name in the body's Scope, at the Type the Guard narrowed it to.
+export function declareBindingNames(
+	bindings: Array<MatcherBinding>,
+	bodyScope: enricher.Scope,
+	narrowings: Map<string, common.Type>,
+): void {
+	for (let binding of bindings) {
 		declareVariableInScope(
 			binding.name,
 			narrowings.get(binding.name.content) ?? binding.type,
 			bodyScope,
 			"constant",
 		)
+	}
+}
 
+// The Constants a Matcher's bindings desugar into, declared in no Scope. The
+// later alternatives of a Handler bind names the first already declared.
+export function matcherBindingStatements(
+	bindings: Array<MatcherBinding>,
+	matcher: common.Type,
+): Array<common.typed.ImplementationNode> {
+	return bindings.map((binding) => {
 		return {
 			nodeType: "ConstantDeclarationStatement",
 			name: {

@@ -51,7 +51,7 @@ import {
 	refusedMatcherOnExpect,
 	refusedSnapshotAfterMatcher,
 	refusedTestItem,
-	writtenText,
+	refuseUnusableMatcher,
 } from "./testsRefusals"
 import {
 	describeToken,
@@ -515,22 +515,6 @@ function indexWriteRefusal(
 	}
 }
 
-// The value a `require` line was written over, spelled back where it is a
-// name or a member path, and `…` otherwise.
-function writtenValueText(value: parser.ExpressionNode): string {
-	if (value.nodeType === "Identifier") {
-		return value.content
-	}
-
-	if (value.nodeType === "Lookup") {
-		let base = writtenValueText(value.base)
-
-		return base === "…" ? "…" : `${base}.${value.member.content}`
-	}
-
-	return "…"
-}
-
 // An Expression that can only be a value, which tells a Dictionary's key
 // from a Record's member name. A name may be either. See
 // `parseRecordLiteralOrCombination`.
@@ -649,7 +633,7 @@ class DescentParser {
 	private abandonedHeadLines = new Set<number>()
 
 	// The source lines, for Helps that spell the reader's text back. See
-	// `writtenText`.
+	// `writtenText` in `testsRefusals.ts`.
 	private sourceLines: Array<string>
 
 	constructor(source: string, options: ParserOptions = {}) {
@@ -3349,7 +3333,7 @@ class DescentParser {
 			}
 
 			this.refuseMatcherOnExpect(keyword, matcher, value)
-			this.refuseUnusableMatcher(matcher, value)
+			refuseUnusableMatcher(this.sourceLines, matcher, value)
 
 			let matches = this.tokens.peek()
 
@@ -3421,57 +3405,6 @@ class DescentParser {
 		}
 
 		throw refusedMatcherOnExpect(this.sourceLines, matcher, value)
-	}
-
-	// A wildcard or a literal means nothing left of `=`. A shape that binds
-	// nothing, as in `require #Empty = x`, is fine.
-	protected refuseUnusableMatcher(
-		matcher: parser.MatcherNode,
-		value: parser.ExpressionNode,
-	): void {
-		if (matcher.nodeType === "WildcardMatcher") {
-			throw new ParseError(
-				"This 'require' asks nothing of the value",
-				matcher.position,
-				"'_' holds for every value",
-				{
-					code: "wildcard-in-require",
-					notes: [
-						"A Matcher left of '=' both asks what the value has to be and names its parts, and '_' does neither: every value answers it, and it binds nothing.",
-					],
-					helps: [
-						"Name the shape the value has to have — a Case, a Type, a Pattern — or drop the line.",
-					],
-				},
-			)
-		}
-
-		if (matcher.nodeType === "LiteralMatcher") {
-			throw new ParseError(
-				"A written value has no parts to name",
-				matcher.position,
-				"this is a value, not a shape",
-				{
-					code: "literal-in-require",
-					// The Quick Fix reads where the value ends off this Label,
-					// since the Statement is dropped.
-					labels: [
-						secondary(value.position, "the value it asks about"),
-					],
-					notes: [
-						"'require MATCHER = EXPR' takes a value apart by its shape — a Case, a Type, a Pattern. A written value is not a shape: what it asks is whether the two are equal, and that is what 'Equatable::is' answers.",
-					],
-					// Spelled from what was written, as the Quick Fix spells
-					// its edit.
-					helps: [
-						`Compare instead: '${writtenValueText(value)}::is(${
-							writtenText(this.sourceLines, matcher.position) ||
-							"…"
-						})'.`,
-					],
-				},
-			)
-		}
 	}
 
 	// `EXPR is MATCHER`, a form this language does not have, refused after the
@@ -4446,7 +4379,7 @@ class DescentParser {
 		let handlers = this.parseStatementList(() => {
 			this.tokens.expect(TokenType.KeywordCase)
 
-			let matcher = this.parseMatcher()
+			let matcher = this.patterns.parseHandlerMatcher()
 			let guard = this.parseOptionalGuard()
 			let block = this.parseBlock()
 
@@ -4684,6 +4617,7 @@ class DescentParser {
 			parseIdentifier: () => this.parseIdentifier(),
 			parseMemberName: () => this.parseMemberName(),
 			parseType: () => this.parseType(),
+			parseGenericType: () => this.parseGenericType(),
 			parseNumberLiteral: () => this.parseNumberLiteral(),
 			refuseListContinuation: (closing, opening) =>
 				this.refuseListContinuation(closing, opening),

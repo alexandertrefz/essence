@@ -199,6 +199,15 @@ const typedTable: Table<TypedNode> = {
 			each: {
 				literal: "node",
 				memberLiterals: "values",
+				alternatives: {
+					each: {
+						literal: "node",
+						memberLiterals: "values",
+						bindings: "nodes",
+						// Per-alternative typed copies of the Guard the Handler holds.
+						guard: "skip",
+					},
+				},
 				guard: "node",
 				body: "nodes",
 			},
@@ -251,12 +260,28 @@ const typedTable: Table<TypedNode> = {
 	FunctionStatement: { name: "node", value: "node" },
 	// `require MATCHER = EXPR` writes the Matcher first.
 	ExpectStatement: {
-		matcher: { fields: { literal: "node", memberLiterals: "values" } },
+		matcher: {
+			fields: {
+				literal: "node",
+				memberLiterals: "values",
+				alternatives: {
+					each: { literal: "node", memberLiterals: "values" },
+				},
+			},
+		},
 		value: "node",
 		snapshot: "node",
 	},
 	RequireStatement: {
-		matcher: { fields: { literal: "node", memberLiterals: "values" } },
+		matcher: {
+			fields: {
+				literal: "node",
+				memberLiterals: "values",
+				alternatives: {
+					each: { literal: "node", memberLiterals: "values" },
+				},
+			},
+		},
 		value: "node",
 		snapshot: "node",
 	},

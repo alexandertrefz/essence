@@ -1024,45 +1024,59 @@ function simplifyMatch(
 		// A Handler is a Function taking the matched value as `_self`, so
 		// `@` inside it is bound even within a static Method. The Enricher's
 		// Scope lifts the barrier the same way.
+		// Each alternative is a Handler of its own, with its own bindings
+		// ahead of a fresh copy of the shared body.
+		// See "Alternatives" in packages/compiler/src/enricher/DEVELOPMENT.md.
 		handlers: withoutStaticMethodBarrier(() =>
-			node.handlers.map((handler) => {
-				return {
-					matcher: handler.matcher,
-					// The Matcher's own descriptor check, until an Optimiser
-					// pass finds a cheaper test.
-					typeTest: null,
-					literal:
-						handler.literal === null
-							? null
-							: simplifyExpression(handler.literal),
-					memberLiterals:
-						handler.memberLiterals === null
-							? null
-							: Object.fromEntries(
-									Object.entries(handler.memberLiterals).map(
-										([name, literal]) => [
-											name,
-											simplifyExpression(literal),
-										],
-									),
-								),
-					// Types, so nothing to simplify.
-					memberTypes: handler.memberTypes,
-					// Filled by `compile-type-tests`, like `typeTest`.
-					memberTests: null,
+			node.handlers.flatMap((handler) =>
+				(handler.alternatives ?? [handler]).map((test) => ({
+					...simplifyTest(test),
 					guard:
-						handler.guard === null
+						test.guard === null
 							? null
-							: simplifyExpression(handler.guard),
-					body: simplifyBody(handler.body),
-				}
-			}),
+							: simplifyExpression(test.guard),
+					body: simplifyBody(
+						"bindings" in test
+							? [...test.bindings, ...handler.body]
+							: handler.body,
+					),
+				})),
+			),
 		),
 		// Every Handler is tested, and the chain ends in a fall-through that
 		// reports a compiler bug, until `elide-final-match-test` proves the last.
 		finalHandlerIsElse: false,
 		type: node.type,
 		position: node.position,
+	}
+}
+
+// The test half of a Handler or an assertion's Matcher: no Guard, no body.
+function simplifyTest(
+	test: Omit<common.typed.AssertionMatcherNode, "alternatives">,
+): Omit<common.typedSimple.MatchHandler, "guard" | "body"> {
+	return {
+		matcher: test.matcher,
+		// The Matcher's own descriptor check, until an Optimiser pass finds a
+		// cheaper test.
+		typeTest: null,
+		literal:
+			test.literal === null ? null : simplifyExpression(test.literal),
+		memberLiterals:
+			test.memberLiterals === null
+				? null
+				: Object.fromEntries(
+						Object.entries(test.memberLiterals).map(
+							([name, literal]) => [
+								name,
+								simplifyExpression(literal),
+							],
+						),
+					),
+		// Types, so nothing to simplify.
+		memberTypes: test.memberTypes,
+		// Filled by `compile-type-tests`, like `typeTest`.
+		memberTests: null,
 	}
 }
 
@@ -2294,6 +2308,12 @@ function simplifyAssertion(
 			point,
 			value: simplifyExpression(node.value),
 			matcher: assertionHandler(node.matcher),
+			...(node.matcher.alternatives === undefined
+				? {}
+				: {
+						alternatives:
+							node.matcher.alternatives.map(assertionHandler),
+					}),
 			snapshot: null,
 			comparison: null,
 			position: node.position,
@@ -2320,31 +2340,9 @@ function simplifyAssertion(
 // An assertion's Matcher as a `match` Handler, so one emission serves both.
 // `compile-type-tests` fills `typeTest` and `memberTests` later.
 function assertionHandler(
-	matcher: common.typed.AssertionMatcherNode,
+	matcher: Omit<common.typed.AssertionMatcherNode, "alternatives">,
 ): common.typedSimple.MatchHandler {
-	return {
-		matcher: matcher.matcher,
-		typeTest: null,
-		literal:
-			matcher.literal === null
-				? null
-				: simplifyExpression(matcher.literal),
-		memberLiterals:
-			matcher.memberLiterals === null
-				? null
-				: Object.fromEntries(
-						Object.entries(matcher.memberLiterals).map(
-							([name, literal]) => [
-								name,
-								simplifyExpression(literal),
-							],
-						),
-					),
-		memberTypes: matcher.memberTypes,
-		memberTests: null,
-		guard: null,
-		body: [],
-	}
+	return { ...simplifyTest(matcher), guard: null, body: [] }
 }
 
 // Where the two operands of an asserted comparison were written. Any

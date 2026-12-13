@@ -521,3 +521,17 @@ nests one, and one spelling is enough. Each Case Matcher and Pattern spends the 
 
 `checksValueBelow` answers whether a written Matcher checks a value below its top. The enricher asks it before any
 Type is known (`isOneShapeMatch`), and the validator asks the same of the typed tree.
+
+### Alternatives
+
+`|` separates alternatives. At a Matcher's top they are an `OrMatcher`, and below it an `OrPattern`: after `=` of
+value Patterns, in a Case's parentheses of Patterns or value Patterns, and after `as` of Patterns. A Case's
+parentheses holding one name take no alternatives, since a name already takes every value. A Type at the top is read
+without its own `|` (`parseGenericType`), and Types written next to each other are joined back into one Union
+(`joinAdjacentTypes`). So `case Integer | String` is still one Type Matcher, and only `0 | String` is an
+`OrMatcher`.
+
+A `_` among a Match Handler's alternatives is `wildcard-alternative`, since it takes every value and leaves the
+others nothing to decide (`parseHandlerMatcher`). It is reported and kept alone, so the arm parses as `case _`. A
+`require` refuses a `_` or a written value among its alternatives as it refuses one alone
+(`refuseUnusableMatcher`).

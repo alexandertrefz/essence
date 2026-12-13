@@ -981,6 +981,28 @@ describe("Tests Section", () => {
 			expect(diagnostics[0].code).toBe("wildcard-in-require")
 		})
 
+		// `#Empty | _` asks nothing either, and is refused once.
+		it("should refuse a wildcard or a literal among alternatives", () => {
+			let { diagnostics } = parse(
+				`implementation {}
+
+				tests {
+					test "reads" {
+						require #Empty | _ = first
+					}
+
+					test "compares" {
+						require #Value(0 | 1) | 2 = first
+					}
+				}`,
+			)
+
+			expect(diagnostics.map((diagnostic) => diagnostic.code)).toEqual([
+				"wildcard-in-require",
+				"literal-in-require",
+			])
+		})
+
 		it("should refuse a literal Matcher", () => {
 			let { diagnostics } = parse(
 				`implementation {}

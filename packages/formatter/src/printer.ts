@@ -2978,9 +2978,28 @@ export class Printer {
 			case "Pattern":
 				return this.printPattern(node, breakable)
 
+			case "OrMatcher":
+				return this.printAlternatives(
+					node.alternatives.map((alternative) =>
+						this.printMatcher(alternative, breakable),
+					),
+					breakable,
+				)
+
 			default:
 				return this.printType(node)
 		}
+	}
+
+	// Alternatives stay on one line unless `breakable`, which breaks before
+	// each `|` as a Union Type does.
+	private printAlternatives(
+		alternatives: Array<Doc>,
+		breakable: boolean,
+	): Doc {
+		let doc = group(indent(join(concat([line, text("| ")]), alternatives)))
+
+		return breakable ? doc : flattened(doc)
 	}
 
 	// #endregion
@@ -3041,14 +3060,27 @@ export class Printer {
 		return this.printValuePattern(binding, breakable)
 	}
 
-	// A written value, or a Case that may take its own payload apart.
+	// A written value, or a Case that may take its own payload apart, or
+	// alternatives of them and of Patterns.
 	private printValuePattern(
-		value: parser.ValuePatternNode,
+		value: parser.ValuePatternNode | parser.PatternNode,
 		breakable: boolean,
 	): Doc {
-		return value.nodeType === "CaseMatcher"
-			? this.printMatcher(value, breakable)
-			: this.printValue(value)
+		switch (value.nodeType) {
+			case "OrPattern":
+				return this.printAlternatives(
+					value.alternatives.map((alternative) =>
+						this.printValuePattern(alternative, breakable),
+					),
+					breakable,
+				)
+			case "Pattern":
+				return this.printPattern(value, breakable)
+			case "CaseMatcher":
+				return this.printMatcher(value, breakable)
+			default:
+				return this.printValue(value)
+		}
 	}
 
 	// `name` binds, `name: Type` also constrains the Type, `name = …` checks
@@ -3074,9 +3106,9 @@ export class Printer {
 		if (member.binder !== null) {
 			parts.push(
 				text(" as "),
-				member.binder.nodeType === "Pattern"
-					? this.printPattern(member.binder, breakable)
-					: text(member.binder.content),
+				member.binder.nodeType === "Identifier"
+					? text(member.binder.content)
+					: this.printValuePattern(member.binder, breakable),
 			)
 		}
 

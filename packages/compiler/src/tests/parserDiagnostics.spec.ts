@@ -938,6 +938,88 @@ _ 2
 		})
 	})
 
+	describe("Alternatives", () => {
+		it("should parse alternatives at every depth", () => {
+			let { diagnostics } = parseWithDiagnostics(
+				`implementation {
+					constant result = match value -> String {
+						case #Red | Light#Yellow { <- "stop" }
+						case 0 | 1 | -1/2 { <- "small" }
+						case { state = #Open | #Ajar, size = 1 | 2 } { <- "open" }
+						case #Failure(#Cycle({ at }) | #Missing({ at })) { <- "at" }
+						case #Value(0 | 1) | #Empty { <- "few" }
+						case { point as { x = 0 } | { y = 0 } } { <- "axis" }
+						case Integer | String { <- "scalar" }
+						case _ { <- "other" }
+					}
+				}`,
+			)
+
+			expect(diagnostics).toEqual([])
+		})
+
+		it("should keep adjacent Types one Union Type among other alternatives", () => {
+			let { program } = parseWithDiagnostics(
+				`implementation {
+					constant result = match value -> String {
+						case 0 | Integer | String { <- "scalar" }
+						case _ { <- "other" }
+					}
+				}`,
+			)
+			let [statement] = program.implementation.nodes
+			let matcher =
+				statement?.nodeType === "ConstantDeclarationStatement" &&
+				statement.value.nodeType === "Match"
+					? statement.value.handlers[0]?.matcher
+					: null
+
+			expect(
+				matcher?.nodeType === "OrMatcher"
+					? matcher.alternatives.map(
+							(alternative) => alternative.nodeType,
+						)
+					: matcher?.nodeType,
+			).toEqual(["LiteralMatcher", "UnionTypeDeclaration"])
+		})
+
+		it("should report a '_' among a Match Handler's alternatives", () => {
+			let { diagnostics } = parseWithDiagnostics(
+				`implementation {
+					constant result = match value -> String {
+						case #Red | _ { <- "any" }
+					}
+				}`,
+			)
+
+			expect(diagnostics).toHaveLength(1)
+			expect(diagnostics[0].code).toBe("wildcard-alternative")
+			expect(diagnostics[0].message).toBe(
+				"A '_' can not stand among alternatives",
+			)
+			expect(diagnostics[0].position?.start).toEqual({
+				line: 3,
+				column: 19,
+			})
+		})
+
+		it("should report an alternative missing after '|'", () => {
+			let { diagnostics } = parseWithDiagnostics(
+				`implementation {
+					constant result = match value -> String {
+						case { state = #Open | } { <- "open" }
+						case _ { <- "other" }
+					}
+				}`,
+			)
+
+			expect(diagnostics).toHaveLength(1)
+			expect(diagnostics[0].message).toBe(
+				"Expected a value or a Case but found '}'.",
+			)
+		})
+	})
+
 	describe("Error Recovery", () => {
 		it("should resynchronise on a protocol declaration", () => {
 			let { program, diagnostics } = parseWithDiagnostics(

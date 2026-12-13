@@ -318,7 +318,11 @@ const simpleTable: Table<SimpleNode, ByKind> = {
 	ReturnStatement: { expression: "node" },
 	FunctionStatement: { name: "node", value: "node" },
 	// The asserted value runs before the Matcher tests it.
-	TestAssertionStatement: { value: "node", matcher: { fields: handler } },
+	TestAssertionStatement: {
+		value: "node",
+		matcher: { fields: handler },
+		alternatives: { each: handler },
+	},
 	TailCallStatement: {
 		bindings: { each: { value: "node" } },
 		assignments: { each: { value: "node" } },

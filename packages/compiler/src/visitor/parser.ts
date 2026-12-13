@@ -38,6 +38,8 @@ export type ParserNode =
 	| parser.PatternNode
 	| parser.WildcardMatcherNode
 	| parser.LiteralMatcherNode
+	| parser.OrMatcherNode
+	| parser.OrPatternNode
 	| parser.SnapshotNode
 	| parser.SimpleMethod
 	| parser.StaticMethod
@@ -369,6 +371,8 @@ const parserTable: Table<ParserNode> = {
 	},
 	WildcardMatcher: {},
 	LiteralMatcher: { value: "node" },
+	OrMatcher: { alternatives: "nodes" },
+	OrPattern: { alternatives: "nodes" },
 	ExpectStatement: { matcher: "node", value: "node", snapshot: "node" },
 	RequireStatement: { matcher: "node", value: "node", snapshot: "node" },
 	Snapshot: { name: "node", value: "node" },

@@ -13,6 +13,7 @@ import {
 import { eraseRefinements } from "../helpers/eraseRefinements"
 import { matchesType } from "../types/algebra"
 import { flattenUnionMembers } from "../types/walks"
+import { isUnconditionalHandler } from "./handlerTests"
 import type { Coverage, Witness } from "./patternCoverage"
 import { crossingApplication } from "./runtimeOverlap"
 
@@ -327,10 +328,7 @@ function crossedApplication(
 
 		let answering = node.handlers.find(
 			(handler) =>
-				handler.literal === null &&
-				handler.memberLiterals === null &&
-				handler.memberTypes === null &&
-				handler.guard === null &&
+				isUnconditionalHandler(handler) &&
 				matchesType(handler.matcher, sibling),
 		)
 

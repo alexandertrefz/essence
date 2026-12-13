@@ -8,6 +8,7 @@ import {
 	unnameableTarget,
 } from "../helpers/describe"
 import { synthesizedName } from "../helpers/names"
+import { joinAlternativeBindings, refuseReadsApart } from "./alternatives"
 import { askAssertionQuestions } from "./assertionQuestions"
 import {
 	MatcherBinding,
@@ -226,12 +227,32 @@ export function enrichAssertionStatement(
 			literal: resolved.literal,
 			memberLiterals: resolved.memberLiterals,
 			memberTypes: resolved.memberTypes,
+			...(resolved.alternatives === null
+				? {}
+				: {
+						alternatives: resolved.alternatives.map(
+							(alternative) => ({
+								matcher: alternative.matcher,
+								matcherPosition: alternative.position,
+								literal: alternative.literal,
+								memberLiterals: alternative.memberLiterals,
+								memberTypes: alternative.memberTypes,
+							}),
+						),
+					}),
 		},
 		null,
 		node.position,
 	)
 
-	let bindings = resolveMatcherBindings(node.matcher, resolved.matcher)
+	let bindings =
+		resolved.alternatives === null
+			? resolveMatcherBindings(node.matcher, resolved.matcher)
+			: joinAlternativeBindings(resolved.alternatives)
+
+	if (resolved.alternatives !== null) {
+		refuseReadsApart(resolved.alternatives)
+	}
 
 	return [
 		base,

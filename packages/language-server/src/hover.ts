@@ -575,22 +575,7 @@ function visitNode(node: TypedNode, state: State): void {
 			break
 		case "Match":
 			consider(state, node.position, node.type, null)
-
-			// A Case Matcher's payload reads as a constructed Case does, instantiated
-			// for an applied generic Choice by the scrutinee.
-			for (let handler of node.handlers) {
-				if (
-					handler.matcher.type === "Case" &&
-					wins(state, handler.matcherPosition)
-				) {
-					state.best = {
-						position: handler.matcherPosition,
-						content: printCaseWithPayload(handler.matcher),
-						documentation: null,
-					}
-				}
-			}
-
+			visitCaseMatchers(node, state)
 			break
 		case "FunctionValue":
 			consider(state, node.value.headPosition, node.type, null)
@@ -619,6 +604,26 @@ function visitNode(node: TypedNode, state: State): void {
 
 // Descends into a declaration whose own name answers as `label`, with what
 // the declaration documents. A null `label` leaves the name out.
+// A Case Matcher's payload reads as a constructed Case does, instantiated for
+// an applied generic Choice by the scrutinee. Each alternative answers at its
+// own span.
+function visitCaseMatchers(node: common.typed.MatchNode, state: State) {
+	for (let handler of node.handlers) {
+		for (let test of handler.alternatives ?? [handler]) {
+			if (
+				test.matcher.type === "Case" &&
+				wins(state, test.matcherPosition)
+			) {
+				state.best = {
+					position: test.matcherPosition,
+					content: printCaseWithPayload(test.matcher),
+					documentation: null,
+				}
+			}
+		}
+	}
+}
+
 function visitDeclaration(
 	node: TypedNode,
 	state: State,

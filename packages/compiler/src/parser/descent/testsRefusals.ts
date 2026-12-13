@@ -1,5 +1,6 @@
 import type { common, lexer, parser } from "@essence-lang/interfaces"
 
+import { secondary } from "../../diagnostics/index"
 import { matcherNames } from "../../helpers/patterns"
 import { ParseError } from "./tokenStream"
 
@@ -96,6 +97,80 @@ export function refusedMatcherAfterValue(
 			helps: takeApartHelps(lines, keyword.value, assertion),
 		},
 	)
+}
+
+// A wildcard or a literal means nothing left of `=`. A shape that binds
+// nothing, as in `require #Empty = x`, is fine. Each alternative is held to
+// the same, since `require #Empty | _` asks nothing either.
+export function refuseUnusableMatcher(
+	lines: Array<string>,
+	matcher: parser.MatcherNode,
+	value: parser.ExpressionNode,
+): void {
+	if (matcher.nodeType === "OrMatcher") {
+		for (let alternative of matcher.alternatives) {
+			refuseUnusableMatcher(lines, alternative, value)
+		}
+
+		return
+	}
+
+	if (matcher.nodeType === "WildcardMatcher") {
+		throw new ParseError(
+			"This 'require' asks nothing of the value",
+			matcher.position,
+			"'_' holds for every value",
+			{
+				code: "wildcard-in-require",
+				notes: [
+					"A Matcher left of '=' both asks what the value has to be and names its parts, and '_' does neither: every value answers it, and it binds nothing.",
+				],
+				helps: [
+					"Name the shape the value has to have — a Case, a Type, a Pattern — or drop the line.",
+				],
+			},
+		)
+	}
+
+	if (matcher.nodeType === "LiteralMatcher") {
+		throw new ParseError(
+			"A written value has no parts to name",
+			matcher.position,
+			"this is a value, not a shape",
+			{
+				code: "literal-in-require",
+				// The Quick Fix reads where the value ends off this Label,
+				// since the Statement is dropped.
+				labels: [secondary(value.position, "the value it asks about")],
+				notes: [
+					"'require MATCHER = EXPR' takes a value apart by its shape — a Case, a Type, a Pattern. A written value is not a shape: what it asks is whether the two are equal, and that is what 'Equatable::is' answers.",
+				],
+				// Spelled from what was written, as the Quick Fix spells its
+				// edit.
+				helps: [
+					`Compare instead: '${writtenValueText(value)}::is(${
+						writtenText(lines, matcher.position) || "…"
+					})'.`,
+				],
+			},
+		)
+	}
+}
+
+// The value a `require` line was written over, spelled back where it is a
+// name or a member path, and `…` otherwise.
+function writtenValueText(value: parser.ExpressionNode): string {
+	if (value.nodeType === "Identifier") {
+		return value.content
+	}
+
+	if (value.nodeType === "Lookup") {
+		let base = writtenValueText(value.base)
+
+		return base === "…" ? "…" : `${base}.${value.member.content}`
+	}
+
+	return "…"
 }
 
 // `require MATCHER = EXPR matches snapshot`. A Matcher that names nothing,

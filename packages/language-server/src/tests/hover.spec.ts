@@ -1533,6 +1533,45 @@ describe("Hover of a Pattern", () => {
 		expect(hover(nested, { line: 8, column: 26 })).toBe("at: Integer")
 		expect(hover(nested, { line: 8, column: 38 })).toBe("at: Integer")
 	})
+
+	// Each alternative is a Matcher of its own, and answers at its own span.
+	describe("of alternatives", () => {
+		const alternatives = [
+			"implementation {",
+			"\tchoice Shape { Circle { radius: Integer }, Square { side: Integer }, Point }",
+			"",
+			"\tconstant shape: Shape = #Point",
+			"",
+			"\tTerminal.inspect(match shape -> Integer {",
+			"\t\tcase #Circle(n) | #Square(n) { <- n }",
+			"\t\tcase #Point { <- 0 }",
+			"\t})",
+			"}",
+		].join("\n")
+
+		it("answers for each Case alternative with its own payload", () => {
+			expect(hover(alternatives, { line: 7, column: 9 })).toBe(
+				"Shape#Circle { radius: Integer }",
+			)
+			expect(hover(alternatives, { line: 7, column: 21 })).toBe(
+				"Shape#Square { side: Integer }",
+			)
+		})
+
+		// A payload binder answers as the member it reads, as outside
+		// alternatives.
+		it("answers for each binder with its own member, and for a read with the name", () => {
+			expect(hover(alternatives, { line: 7, column: 16 })).toBe(
+				"radius: Integer",
+			)
+			expect(hover(alternatives, { line: 7, column: 29 })).toBe(
+				"side: Integer",
+			)
+			expect(hover(alternatives, { line: 7, column: 37 })).toBe(
+				"n: Integer",
+			)
+		})
+	})
 })
 
 // A default is an Expression written where it stands. The cursor inside one

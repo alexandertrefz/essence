@@ -278,6 +278,32 @@ describe("Case tests", () => {
 			"type-without-members: This value has no members to look up",
 		])
 	})
+
+	// An arm of alternatives names each of its Cases.
+	it("reads an arm of Case alternatives as naming each", async () => {
+		expect(
+			await outputOf(`
+	namespace Corners for Shape {
+		hasCorners() -> Boolean {
+			<- match @ -> Boolean {
+				case #Square       { <- true }
+				case #Circle | #Dot { <- false }
+			}
+		}
+	}
+
+	function side(_ s: Shape) -> Integer {
+		if s::hasCorners() {
+			<- s.side
+		}
+
+		<- 0
+	}
+
+	Terminal.inspect(side(#Square(5)))
+	Terminal.inspect(side(#Dot))`),
+		).toEqual(["5", "0"])
+	})
 })
 
 describe("Narrowing after a guard", () => {

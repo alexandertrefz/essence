@@ -50,17 +50,36 @@ const ANY: Pattern = { kind: "any" }
 // Whether a Matcher checks a value below its top: a written value or a Case
 // anywhere inside a Record or a Case. The parser's `checksValueBelow` asks the
 // same of the written Matcher, and a Case that did not resolve still counts.
+// Alternatives mixing written values with other Matchers count too, since no
+// flat verdict covers part of a Type.
 export function checksBelowTop(pattern: Pattern): boolean {
+	if (pattern.kind === "or") {
+		let values = pattern.alternatives.filter(
+			(alternative) => alternative.kind === "value",
+		)
+
+		return (
+			pattern.alternatives.some(checksBelowTop) ||
+			(values.length > 0 && values.length < pattern.alternatives.length)
+		)
+	}
+
 	return (
 		(pattern.kind === "record" || pattern.kind === "case") &&
 		Object.values(pattern.members).some(constrainsValue)
 	)
 }
 
+// A Handler's alternatives, or its one Pattern.
+export function alternativesOf(pattern: Pattern): Array<Pattern> {
+	return pattern.kind === "or" ? pattern.alternatives : [pattern]
+}
+
 function constrainsValue(pattern: Pattern): boolean {
 	switch (pattern.kind) {
 		case "value":
 		case "case":
+		case "or":
 			return true
 		case "record":
 			return Object.values(pattern.members).some(constrainsValue)
@@ -88,12 +107,15 @@ export function patternHoldsError(pattern: Pattern): boolean {
 					typeContainsError(pattern.within)) ||
 				Object.values(pattern.members).some(patternHoldsError)
 			)
+		case "or":
+			return pattern.alternatives.some(patternHoldsError)
 	}
 }
 
 // Judges the Handlers in order. A guarded Handler covers nothing, since its
 // Guard may decline, but it is still dead where the earlier Handlers take all
-// it accepts.
+// it accepts. Each alternative is a row of its own, and a Handler is dead only
+// where every alternative is.
 export function judgeCoverage(
 	subject: common.Type,
 	handlers: Array<{ pattern: Pattern; guarded: boolean }>,
@@ -103,13 +125,18 @@ export function judgeCoverage(
 
 	for (let [index, handler] of handlers.entries()) {
 		let search = { steps: 0, exhausted: false }
+		let alternatives = alternativesOf(handler.pattern)
 
-		if (!isUseful(earlier, [handler.pattern], [subject], search)) {
+		if (
+			!alternatives.some((alternative) =>
+				isUseful(earlier, [alternative], [subject], search),
+			)
+		) {
 			unreachable.push(index)
 		}
 
 		if (!handler.guarded) {
-			earlier.push([handler.pattern])
+			earlier.push(...alternatives.map((alternative) => [alternative]))
 		}
 	}
 
@@ -378,6 +405,14 @@ function specialize(
 			return byCase(pattern, head)
 		case "record":
 			return byRecord(pattern, head)
+		// Alternatives stand only at a Handler's top, where `judgeCoverage`
+		// makes each a row. Anywhere else one is only ever partial.
+		case "or":
+			return pattern.alternatives.some(
+				(alternative) => specialize(alternative, head) !== null,
+			)
+				? "partial"
+				: null
 	}
 }
 

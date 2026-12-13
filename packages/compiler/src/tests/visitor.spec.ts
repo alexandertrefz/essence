@@ -149,6 +149,9 @@ implementation {
 			case Figure#Square(square) {
 				<- square.side::toString()
 			}
+			case #Circle({ radius = 0 | 1 }) {
+				<- "tiny"
+			}
 			case _ {
 				<- "dot"
 			}
@@ -164,7 +167,7 @@ implementation {
 
 	function classify(_ value: Integer | String) -> Integer {
 		<- match value -> Integer {
-			case 0 {
+			case 0 | 1 {
 				<- 1
 			}
 			case Integer {

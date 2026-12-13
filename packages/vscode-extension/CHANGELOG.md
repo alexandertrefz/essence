@@ -177,6 +177,15 @@
   that would take it: `'{ light = #Yellow, event = #Tick }'`. A member any
   value fills is left out. `unreachable-case` also reports an arm that the
   arms before it cover between them.
+- A matcher can list alternatives with `|`: `case #Red | #Yellow`,
+  `case 0 | 1`. They also stand below the top, after `=`, in a case's
+  parentheses and after `as`: `case { light = #Red | #Yellow }`,
+  `case #Failure(#Cycle({ at }) | #Missing({ at }))`. Every alternative binds
+  the same names at the same types, or it is `alternative-binding-mismatch`.
+  `require` takes alternatives too, and refuses a name they read from
+  different members. More than 64 combinations in one arm is
+  `too-many-alternatives`, and `_` among alternatives is
+  `wildcard-alternative`. `case Integer | String` is still one type matcher.
 
 ### CLI and test runner
 
@@ -208,6 +217,8 @@
   made a choice printable.
 - **Add missing Cases** writes a missing combination as its pattern, and
   rename, hover and colouring reach a case nested inside a pattern.
+- Renaming a name an arm's alternatives bind renames it in every
+  alternative, and hover answers for each alternative's case.
 
 ## [0.8.0]
 

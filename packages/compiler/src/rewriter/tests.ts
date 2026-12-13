@@ -826,11 +826,23 @@ function assertionTest(
 		return valueRead(value)
 	}
 
+	// Alternatives pass where any of their tests does.
+	let handlers = node.alternatives ?? [node.matcher]
+	let anyTest = (read: estree.Identifier): estree.Expression =>
+		handlers
+			.map((handler) => handlerTest(handler, read, null))
+			.reduce((left, right) => ({
+				type: "LogicalExpression",
+				operator: "||",
+				left,
+				right,
+			}))
+
 	// The test reads the value more than once, so it must be a name. A
 	// compiled Matcher reads `_self`, so it, or a value that is no name, is
 	// bound by an arrow.
-	if (value.type === "Identifier" && !isCompiledHandler(node.matcher)) {
-		return handlerTest(node.matcher, value, null)
+	if (value.type === "Identifier" && !handlers.some(isCompiledHandler)) {
+		return anyTest(value)
 	}
 
 	return calledWrapper(
@@ -838,7 +850,7 @@ function assertionTest(
 			type: "ArrowFunctionExpression",
 			expression: true,
 			params: [selfIdentifier()],
-			body: handlerTest(node.matcher, selfIdentifier(), null),
+			body: anyTest(selfIdentifier()),
 		},
 		[value],
 	)

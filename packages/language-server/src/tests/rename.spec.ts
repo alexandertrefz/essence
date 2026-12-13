@@ -2793,6 +2793,89 @@ describe("Rename with Patterns", () => {
 			)
 		})
 	})
+
+	// A name every alternative binds is one Local, written once per
+	// alternative, so a rename from any writing or read reaches them all.
+	describe("through alternatives", () => {
+		const alternatives = [
+			"implementation {",
+			"\tchoice Shape { Circle { radius: Integer }, Square { side: Integer }, Point }",
+			"",
+			"\tconstant shape: Shape = #Point",
+			"",
+			"\tTerminal.inspect(match shape -> Integer {",
+			"\t\tcase #Circle(n) | #Square(n) where n::isGreaterThan(1) { <- n }",
+			"\t\tcase _                                                 { <- 0 }",
+			"\t})",
+			"}",
+		].join("\n")
+		const renamed = alternatives.replace(
+			"#Circle(n) | #Square(n) where n::isGreaterThan(1) { <- n }",
+			"#Circle(size) | #Square(size) where size::isGreaterThan(1) { <- size }",
+		)
+
+		it("renames every binder and read from the first binder", () => {
+			expect(rename(alternatives, { line: 7, column: 16 }, "size")).toBe(
+				renamed,
+			)
+		})
+
+		it("renames every binder and read from the second binder", () => {
+			expect(rename(alternatives, { line: 7, column: 29 }, "size")).toBe(
+				renamed,
+			)
+		})
+
+		it("renames every binder from a read", () => {
+			expect(rename(alternatives, { line: 7, column: 63 }, "size")).toBe(
+				renamed,
+			)
+		})
+
+		const shorthand = [
+			"implementation {",
+			"\tchoice Reason { Cycle { at: Integer }, Missing { at: Integer }, Other }",
+			"",
+			"\tconstant reason: Reason = #Other",
+			"",
+			"\tTerminal.inspect(match reason -> Integer {",
+			"\t\tcase #Cycle({ at }) | #Missing({ at }) { <- at }",
+			"\t\tcase #Other                            { <- 0 }",
+			"\t})",
+			"}",
+		].join("\n")
+
+		it("expands each alternative's shorthand when the LOCAL is renamed", () => {
+			expect(rename(shorthand, { line: 7, column: 47 }, "spot")).toBe(
+				shorthand.replace(
+					"#Cycle({ at }) | #Missing({ at }) { <- at }",
+					"#Cycle({ at as spot }) | #Missing({ at as spot }) { <- spot }",
+				),
+			)
+		})
+
+		// Only the alternative that reads the renamed member changes. Payloads
+		// of one shape share their members, so these two differ.
+		it("expands one alternative's shorthand when its MEMBER is renamed", () => {
+			let apart = [
+				"implementation {",
+				"\tchoice Reason { Cycle { at: Integer }, Missing { line: Integer } }",
+				"",
+				"\tconstant reason: Reason = #Missing({ line = 1 })",
+				"",
+				"\tTerminal.inspect(match reason -> Integer {",
+				"\t\tcase #Cycle({ at }) | #Missing({ line as at }) { <- at }",
+				"\t})",
+				"}",
+			].join("\n")
+
+			expect(rename(apart, { line: 2, column: 26 }, "spot")).toBe(
+				apart
+					.replace("Cycle { at: Integer }", "Cycle { spot: Integer }")
+					.replace("#Cycle({ at })", "#Cycle({ spot as at })"),
+			)
+		})
+	})
 })
 
 // A Record Literal's bare member writes the member and reads a value with one

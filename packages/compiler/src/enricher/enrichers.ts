@@ -79,14 +79,11 @@ import {
 import { enrichAssertionStatement } from "./assertions"
 import { wrapSingleMemberShorthand } from "./caseShorthand"
 import {
-	declareMatcherBindings,
 	irrefutablePatternBindings,
 	payloadFitsCase,
 	PayloadReader,
 	refuseRefutablePattern,
 	resolveCaseValueType,
-	resolveMatcherBindings,
-	scopeLendingBindings,
 	selfPathLookup,
 	unionArmsOf,
 } from "./caseValues"
@@ -109,10 +106,8 @@ import {
 	conditionEvidence,
 	alwaysLeaves,
 	falseBranchNarrowings,
-	namedValueConjunct,
 	Narrowing,
 	narrowingsFor,
-	refinedSelfType,
 	scopeShadowing,
 	narrowRestOfBlock,
 	trueBranchNarrowings,
@@ -133,6 +128,16 @@ import {
 } from "./invocations"
 import { matchAnswerType } from "./matchAnswer"
 import { resolveMatcher } from "./matchers"
+import {
+	alternativeGuards,
+	declareHandlerBindings,
+	handlerBindings,
+	guardScopeOf,
+	handlerSelfType,
+	namedValuesOf,
+	retiredTypes,
+	typedAlternatives,
+} from "./matchHandlers"
 import { valueOf } from "./namespaceValues"
 import { reportOrphanConformances } from "./orphanConformances"
 import { noteOuterRead, refuseShadowingAfterRead } from "./outerReads"
@@ -3472,66 +3477,51 @@ function enrichMatch(
 				isMatchHandlerBody: true,
 			})
 
-			let { matcher, literal, memberLiterals, memberTypes, pattern } =
-				resolveMatcher(
-					handler.matcher,
-					value.type,
-					handledMatchers,
-					scope,
-					held,
-					oneShape,
-				)
+			let resolved = resolveMatcher(
+				handler.matcher,
+				value.type,
+				handledMatchers,
+				scope,
+				held,
+				oneShape,
+			)
+			let { matcher } = resolved
+			let guarded = handler.guard !== null
 
-			// Only an unconditional Handler retires a Type for a later
-			// wildcard. See "Match Handlers and Guards" in DEVELOPMENT.md.
-			if (
-				literal === null &&
-				memberLiterals === null &&
-				memberTypes === null &&
-				handler.guard === null
-			) {
-				handledMatchers.push(matcher)
-			}
+			// See "Match Handlers and Guards" in DEVELOPMENT.md.
+			handledMatchers.push(...retiredTypes(resolved, guarded))
 
 			// Read from the values earlier Handlers named, so this Handler's
-			// own joins the list afterwards.
+			// own join the list afterwards.
 			declareVariableInScope(
 				"@",
-				refinedSelfType(matcher, namedValues, literal, scope),
+				handlerSelfType(resolved, namedValues, scope),
 				bodyScope,
 				"constant",
 			)
+			namedValues.push(...namedValuesOf(resolved, guarded))
 
-			// What this Handler leaves to later ones: nothing where a Guard
-			// could decline the value it named.
-			let namedValue =
-				literal === null || handler.guard !== null
-					? null
-					: namedValueConjunct(literal)
-
-			if (namedValue !== null) {
-				namedValues.push(namedValue)
-			}
-
-			// Resolved before the Guard so it can name them, and reported once
-			// here.
-			let bindings = resolveMatcherBindings(handler.matcher, matcher)
+			let bindings = handlerBindings(handler.matcher, resolved)
 
 			// A Guard runs before the body, so what it proves holds throughout.
 			// It is read in the Scope it was enriched in.
 			let guard: common.typed.ExpressionNode | null = null
+			let guards: Array<common.typed.ExpressionNode | null> = []
 			let guardNarrowings: Array<Narrowing> = []
 
 			if (handler.guard !== null) {
 				// The Guard is enriched in the body Scope so it can use `@`. A
 				// Matcher's bindings are lent to it through an alias Scope; see
 				// `selfMemberAliases`.
-				let guardScope =
-					bindings.length === 0
-						? bodyScope
-						: scopeLendingBindings(bindings, matcher, bodyScope)
+				let guardScope = guardScopeOf(bindings, resolved, bodyScope)
 
 				guard = enrichExpression(handler.guard, guardScope)
+				guards = alternativeGuards(
+					handler.guard,
+					guard,
+					resolved,
+					bodyScope,
+				)
 
 				// Only that Scope knows the names the Handler bound.
 				guardNarrowings = narrowingsFor(
@@ -3562,12 +3552,11 @@ function enrichMatch(
 					: scopeShadowing(shadowedNarrowings, bodyScope),
 			)
 
-			// Bindings desugar into Constants at the head of the body. `@`
-			// still means the narrowed value, so an arm can bind parts and pass
-			// the whole value on.
-			let bindingStatements = declareMatcherBindings(
+			// `@` still means the narrowed value, so an arm can bind parts and
+			// pass the whole value on.
+			let bindingStatements = declareHandlerBindings(
 				bindings,
-				matcher,
+				resolved,
 				handlerScope,
 				bindingNarrowings,
 			)
@@ -3579,13 +3568,14 @@ function enrichMatch(
 						enrichNode(node, handlerScope),
 					),
 				],
-				literal,
-				memberLiterals,
-				memberTypes,
-				pattern,
+				literal: resolved.literal,
+				memberLiterals: resolved.memberLiterals,
+				memberTypes: resolved.memberTypes,
+				pattern: resolved.pattern,
 				guard,
 				matcher,
 				matcherPosition: handler.matcher.position,
+				...typedAlternatives(resolved, guards),
 			}
 		}),
 		position: node.position,

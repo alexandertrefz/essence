@@ -81,6 +81,12 @@ export function patternBindings(
 			continue
 		}
 
+		if (member.binder.nodeType === "OrPattern") {
+			bindings.push(...alternativeBindings(member.binder, spine))
+
+			continue
+		}
+
 		bind(member.binder, spine)
 	}
 
@@ -89,10 +95,14 @@ export function patternBindings(
 
 // What a value Pattern binds: nothing for a written value, and for a Case what
 // its parentheses name, each marked as read through the Case.
-function valuePatternBindings(
+export function valuePatternBindings(
 	value: parser.ValuePatternNode,
-	steps: Array<PatternStep>,
+	steps: Array<PatternStep> = [],
 ): Array<PatternBinding> {
+	if (value.nodeType === "OrPattern") {
+		return alternativeBindings(value, steps)
+	}
+
 	if (value.nodeType !== "CaseMatcher") {
 		return []
 	}
@@ -101,6 +111,58 @@ function valuePatternBindings(
 		...binding,
 		throughCase: true as const,
 	}))
+}
+
+// The names alternatives bind, each at its first writing. Every alternative
+// binds the same names, which the Enricher checks, so a name one alternative
+// lacks is listed rather than reported again as undeclared.
+function alternativeBindings(
+	node: parser.OrPatternNode,
+	steps: Array<PatternStep>,
+): Array<PatternBinding> {
+	return joinAlternatives(
+		node.alternatives.map((alternative) =>
+			alternative.nodeType === "Pattern"
+				? patternBindings(alternative, steps)
+				: valuePatternBindings(alternative, steps),
+		),
+	)
+}
+
+// How the names of alternatives join: each once, or each writing of each,
+// which `everyBinding` asks for while it reads.
+let joinAlternatives = firstOfEachName
+
+// As `patternBindings`, but a name alternatives share comes once per writing.
+// The Language Server ties every writing to one Declaration.
+export function everyBinding(
+	pattern: parser.PatternNode,
+): Array<PatternBinding> {
+	let previous = joinAlternatives
+
+	joinAlternatives = (lists) => lists.flat()
+
+	try {
+		return patternBindings(pattern)
+	} finally {
+		joinAlternatives = previous
+	}
+}
+
+function firstOfEachName(
+	lists: Array<Array<PatternBinding>>,
+): Array<PatternBinding> {
+	let seen = new Set<string>()
+
+	return lists.flat().filter((binding) => {
+		if (seen.has(binding.name.content)) {
+			return false
+		}
+
+		seen.add(binding.name.content)
+
+		return true
+	})
 }
 
 // What a Case Matcher's parentheses bind. A single name stands for the Case's
@@ -139,6 +201,10 @@ export function caseBinderBindings(
 export function matcherBindings(
 	matcher: parser.MatcherNode,
 ): Array<PatternBinding> {
+	if (matcher.nodeType === "OrMatcher") {
+		return joinAlternatives(matcher.alternatives.map(matcherBindings))
+	}
+
 	if (matcher.nodeType === "Pattern") {
 		return patternBindings(matcher)
 	}
@@ -155,10 +221,14 @@ export function matcherNames(matcher: parser.MatcherNode): Array<string> {
 // The Patterns a value Pattern holds without another Pattern between: the one
 // in a Case's parentheses, through any Cases nested there.
 export function patternsHeldBy(
-	node: parser.CaseBinderNode,
+	node: parser.CaseBinderNode | parser.PatternBinderNode,
 ): Array<parser.PatternNode> {
 	if (node.nodeType === "Pattern") {
 		return [node]
+	}
+
+	if (node.nodeType === "OrPattern") {
+		return node.alternatives.flatMap(patternsHeldBy)
 	}
 
 	return node.nodeType === "CaseMatcher" && node.binding !== null
@@ -166,12 +236,21 @@ export function patternsHeldBy(
 		: []
 }
 
-// Every Pattern written inside a Matcher, outermost first, at any depth: the
-// ones `as` nests and the ones a Case's parentheses hold.
+// Every Pattern written inside a Matcher, outermost first, at any depth. That
+// is the ones `as` nests, the ones a Case's parentheses hold, and every
+// alternative's.
 export function nestedPatterns(
-	node: parser.MatcherNode | parser.CaseBinderNode,
+	node: parser.MatcherNode | parser.CaseBinderNode | parser.PatternBinderNode,
 ): Array<parser.PatternNode> {
-	if (node.nodeType !== "Pattern" && node.nodeType !== "CaseMatcher") {
+	if (node.nodeType === "OrMatcher") {
+		return node.alternatives.flatMap(nestedPatterns)
+	}
+
+	if (
+		node.nodeType !== "Pattern" &&
+		node.nodeType !== "CaseMatcher" &&
+		node.nodeType !== "OrPattern"
+	) {
 		return []
 	}
 
@@ -180,16 +259,21 @@ export function nestedPatterns(
 		...Object.values(pattern.members).flatMap((member) =>
 			member.kind === "Value"
 				? nestedPatterns(member.value)
-				: member.binder?.nodeType === "Pattern"
-					? nestedPatterns(member.binder)
-					: [],
+				: member.binder === null
+					? []
+					: nestedPatterns(member.binder),
 		),
 	])
 }
 
-// Whether a Matcher checks a value below its top: a member written
-// `name = …`, or a value Pattern in a Case's parentheses, at any depth.
+// Whether a Matcher checks a value below its top, at any depth. A member
+// written `name = …` does, as do a value Pattern in a Case's parentheses and
+// alternatives below the top.
 export function checksValueBelow(matcher: parser.MatcherNode): boolean {
+	if (matcher.nodeType === "OrMatcher") {
+		return matcher.alternatives.some(checksValueBelow)
+	}
+
 	if (matcher.nodeType === "CaseMatcher") {
 		let binding = matcher.binding
 
@@ -204,31 +288,34 @@ export function checksValueBelow(matcher: parser.MatcherNode): boolean {
 
 	return nestedPatterns(matcher).some((pattern) =>
 		Object.values(pattern.members).some(
-			(member) => member.kind === "Value",
+			(member) =>
+				member.kind === "Value" ||
+				member.binder?.nodeType === "OrPattern",
 		),
 	)
 }
 
-// The members checked against a value Pattern, at any depth, which let a
-// Pattern decline a value. A Matcher arm may decline, but a Parameter or a
-// Declaration has nowhere to fall through to. Each comes back with its path,
-// since the position that refuses it still binds the name.
+// The members checked against a value Pattern or choosing between
+// alternatives, at any depth, which let a Pattern decline a value. A Matcher
+// arm may decline, but a Parameter or a Declaration has nowhere to fall
+// through to. Each comes back with its path, since the position that refuses
+// it still binds the name.
 export function refutablePatternMembers(
 	pattern: parser.PatternNode,
 	path: Array<string> = [],
-): Array<{
-	member: Extract<parser.PatternMemberNode, { kind: "Value" }>
-	path: Array<string>
-}> {
+): Array<{ member: parser.PatternMemberNode; path: Array<string> }> {
 	let members: Array<{
-		member: Extract<parser.PatternMemberNode, { kind: "Value" }>
+		member: parser.PatternMemberNode
 		path: Array<string>
 	}> = []
 
 	for (let member of Object.values(pattern.members)) {
 		let memberPath = [...path, member.name.content]
 
-		if (member.kind === "Value") {
+		if (
+			member.kind === "Value" ||
+			member.binder?.nodeType === "OrPattern"
+		) {
 			members.push({ member, path: memberPath })
 
 			continue

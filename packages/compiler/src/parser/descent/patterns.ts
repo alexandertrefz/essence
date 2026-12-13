@@ -31,6 +31,8 @@ export type PatternHost = {
 	parseIdentifier: () => parser.IdentifierNode
 	parseMemberName: () => parser.IdentifierNode
 	parseType: () => parser.TypeDeclarationNode
+	// One Type without the Union `|`, which a Matcher reads as its own.
+	parseGenericType: () => parser.TypeDeclarationNode
 	parseNumberLiteral: () => parser.IntegerValueNode | parser.RationalValueNode
 	refuseListContinuation: (closing: lexer.TokenType, opening: Token) => void
 	reportDuplicateNames: (
@@ -54,10 +56,53 @@ export class PatternReader {
 		return this.host.tokens
 	}
 
-	// `_` is a wildcard only in Matcher position; elsewhere it marks an
-	// unlabelled Parameter. `allowsWholeValueBinder` is false in a Match
-	// Handler, where `@` already names the narrowed value.
+	// `allowsWholeValueBinder` is false in a Match Handler, where `@` already
+	// names the narrowed value. Alternatives are separated by `|`, and Types
+	// written next to each other stay one Union Type.
 	parseMatcher(allowsWholeValueBinder = false): parser.MatcherNode {
+		let alternatives = [
+			this.parseMatcherAlternative(allowsWholeValueBinder),
+		]
+
+		while (this.tokens.peek()?.type === TokenType.SymbolPipe) {
+			this.tokens.next()
+			alternatives.push(
+				this.parseMatcherAlternative(allowsWholeValueBinder),
+			)
+		}
+
+		let joined = joinAdjacentTypes(alternatives)
+
+		if (joined.length === 1) {
+			return joined[0]!
+		}
+
+		return generators.orMatcher(joined, spanOf(joined))
+	}
+
+	// A Match Handler's Matcher, where `_` stands alone. A `require` refuses
+	// `_` anywhere in its Matcher on its own.
+	parseHandlerMatcher(): parser.MatcherNode {
+		let matcher = this.parseMatcher()
+		let wildcard =
+			matcher.nodeType === "OrMatcher"
+				? matcher.alternatives.find(
+						(alternative) =>
+							alternative.nodeType === "WildcardMatcher",
+					)
+				: undefined
+
+		return wildcard === undefined
+			? matcher
+			: refuseWildcardAlternative(wildcard)
+	}
+
+	// `_` is a wildcard only in Matcher position; elsewhere it marks an
+	// unlabelled Parameter. A Type is read without its `|`, which
+	// `parseMatcher` reads.
+	private parseMatcherAlternative(
+		allowsWholeValueBinder: boolean,
+	): SingleMatcher {
 		let token = this.tokens.peek()
 
 		if (token?.type === TokenType.SymbolUnderscore) {
@@ -82,7 +127,7 @@ export class PatternReader {
 			return this.parseCaseMatcher()
 		}
 
-		return this.host.parseType()
+		return this.host.nested(() => this.host.parseGenericType())
 	}
 
 	// `#Add`, or `CalculatorOperation#Add` naming the Choice.
@@ -127,7 +172,7 @@ export class PatternReader {
 	// The payload binder of a Case Matcher, in parentheses: a name, a Pattern
 	// as in `#Rectangle({ width, height })`, or a value Pattern as in
 	// `#Failure(#Cycle)`. Braces would open the arm's block, so
-	// `case #Add { left = 0 }` stays a block.
+	// `case #Add { left = 0 }` stays a block. A name has no alternatives.
 	private parseCaseBinder(): {
 		node: parser.CaseBinderNode
 		// The closing parenthesis, which ends the Matcher's span.
@@ -141,11 +186,10 @@ export class PatternReader {
 		let token = this.tokens.peek()
 
 		let binding: parser.CaseBinderNode =
-			token?.type === TokenType.SymbolLeftBrace
-				? this.parsePattern()
-				: this.valuePatternFollows()
-					? this.parseValuePattern()
-					: this.host.parseIdentifier()
+			token?.type === TokenType.SymbolLeftBrace ||
+			this.valuePatternFollows()
+				? this.alternativesOf(() => this.parseBinderAlternative())
+				: this.host.parseIdentifier()
 
 		let closing = this.tokens.expectClosing(
 			TokenType.SymbolRightParen,
@@ -153,6 +197,39 @@ export class PatternReader {
 		)
 
 		return { node: binding, end: closing.position.end }
+	}
+
+	// One alternative in a Case's parentheses: a Pattern, a written value or a
+	// Case.
+	private parseBinderAlternative():
+		| parser.PatternNode
+		| parser.LiteralMatcherValueNode
+		| parser.CaseMatcherNode {
+		if (this.tokens.peek()?.type === TokenType.SymbolLeftBrace) {
+			return this.parsePattern()
+		}
+
+		return this.parseValueAlternative()
+	}
+
+	// One alternative, or several separated by `|` as an `OrPattern`.
+	private alternativesOf<
+		Alternative extends parser.OrPatternNode["alternatives"][number],
+	>(read: () => Alternative): Alternative | parser.OrPatternNode {
+		let first = read()
+
+		if (this.tokens.peek()?.type !== TokenType.SymbolPipe) {
+			return first
+		}
+
+		let alternatives: Array<Alternative> = [first]
+
+		while (this.tokens.peek()?.type === TokenType.SymbolPipe) {
+			this.tokens.next()
+			alternatives.push(read())
+		}
+
+		return generators.orPattern(alternatives, spanOf(alternatives))
 	}
 
 	// A written value or a Case.
@@ -166,8 +243,14 @@ export class PatternReader {
 	}
 
 	// What a member written `name = …` is checked against: a written value,
-	// or a Case that may take its own payload apart.
+	// or a Case that may take its own payload apart, or alternatives of them.
 	private parseValuePattern(): parser.ValuePatternNode {
+		return this.alternativesOf(() => this.parseValueAlternative())
+	}
+
+	private parseValueAlternative():
+		| parser.LiteralMatcherValueNode
+		| parser.CaseMatcherNode {
 		if (this.caseMatcherFollows()) {
 			return this.parseCaseMatcher()
 		}
@@ -282,7 +365,7 @@ export class PatternReader {
 
 	// `as` binds a member under another name or a nested Pattern. It is a
 	// binder only when a name or `{` follows, so `{ as as as }` binds a member
-	// called `as` under that name.
+	// called `as` under that name. Nested Patterns may be alternatives.
 	private parseMemberBinder(): parser.PatternBinderNode | null {
 		if (!this.binderFollows()) {
 			return null
@@ -291,7 +374,7 @@ export class PatternReader {
 		this.tokens.expect(TokenType.KeywordAs)
 
 		if (this.tokens.peek()?.type === TokenType.SymbolLeftBrace) {
-			return this.parsePattern()
+			return this.alternativesOf(() => this.parsePattern())
 		}
 
 		return this.host.parseIdentifier()
@@ -392,4 +475,75 @@ export class PatternReader {
 				)
 		}
 	}
+}
+
+// From the first node's start to the last one's end.
+function spanOf(nodes: Array<{ position: common.Position }>): common.Position {
+	return {
+		start: nodes[0]!.position.start,
+		end: nodes[nodes.length - 1]!.position.end,
+	}
+}
+
+type SingleMatcher = Exclude<parser.MatcherNode, parser.OrMatcherNode>
+
+// `_` takes every value, so its fellow alternatives add nothing. Reported and
+// kept alone, so the arm still parses as `case _`.
+function refuseWildcardAlternative(
+	wildcard: SingleMatcher,
+): parser.WildcardMatcherNode {
+	reportError("A '_' can not stand among alternatives", wildcard.position, {
+		code: "wildcard-alternative",
+		labels: [primary(wildcard.position, "this already takes every value")],
+		notes: [
+			"An arm matches when any of its alternatives does, and '_' always does, so the others never decide anything.",
+		],
+		helps: ["Write 'case _' on its own, or drop the '_'."],
+	})
+
+	return generators.wildcardMatcher(wildcard.position)
+}
+
+function isTypeMatcher(
+	matcher: SingleMatcher,
+): matcher is parser.TypeDeclarationNode {
+	return (
+		matcher.nodeType !== "WildcardMatcher" &&
+		matcher.nodeType !== "LiteralMatcher" &&
+		matcher.nodeType !== "Pattern" &&
+		matcher.nodeType !== "CaseMatcher"
+	)
+}
+
+// Types written next to each other become one Union Type, as outside a
+// Matcher, so `case Integer | String` is still one Matcher.
+function joinAdjacentTypes(
+	alternatives: Array<SingleMatcher>,
+): Array<SingleMatcher> {
+	let joined: Array<SingleMatcher> = []
+	let run: Array<parser.TypeDeclarationNode> = []
+	let closeRun = () => {
+		if (run.length === 1) {
+			joined.push(run[0]!)
+		} else if (run.length > 1) {
+			joined.push(generators.unionTypeDeclaration(run, spanOf(run)))
+		}
+
+		run = []
+	}
+
+	for (let alternative of alternatives) {
+		if (isTypeMatcher(alternative)) {
+			run.push(alternative)
+
+			continue
+		}
+
+		closeRun()
+		joined.push(alternative)
+	}
+
+	closeRun()
+
+	return joined
 }

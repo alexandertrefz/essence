@@ -335,7 +335,7 @@ Taught on [Choices and match](/docs/language/choices-and-match).
 
 | What it is | Where it is legal | What it is not |
 | --- | --- | --- |
-| A type that holds a value of either type: `Integer \| String`. | Wherever a type is written, including `type Amount = Integer \| Rational`. | An operator; there is no `\|\|`. A union's members are types, never values: `type Bit = 0 \| 1` is a syntax error. |
+| A type that holds a value of either type: `Integer \| String`. | Wherever a type is written, including `type Amount = Integer \| Rational`. | An operator; there is no `\|\|`. A union's members are types, never values: `type Bit = 0 \| 1` is a syntax error. Between values or cases in a matcher, `\|` lists [alternatives](/docs/reference/syntax-glossary#pipe-alternatives). |
 
 </div>
 
@@ -354,6 +354,38 @@ implementation {
 ```
 
 Taught on [Unions and type aliases](/docs/language/unions-and-type-aliases).
+
+<h3 id="pipe-alternatives">`|` alternatives</h3>
+
+<div class="table-scroll">
+
+| What it is | Where it is legal | What it is not |
+| --- | --- | --- |
+| A matcher that takes any of several: `case #Red \| #Yellow` runs for either case. Every alternative binds the same names, at the same types. | In a `match` arm and a test's `require`, at the top of the matcher and below it: after `=` in a pattern, in a case's parentheses, and after `as`. | A `switch` fall-through; the arm still runs once. Types side by side stay one union, so `case Integer \| String` is one type matcher. `_` stands alone, never among alternatives. A declaration and a parameter refuse alternatives. |
+
+</div>
+
+```essence
+implementation {
+	choice Light {
+		Red,
+		Yellow,
+		Green,
+	}
+
+	function canGo(_ light: Light) -> Boolean {
+		<- match light {
+			case #Red | #Yellow { <- false }
+			case #Green         { <- true }
+		}
+	}
+
+	Terminal.print(canGo(#Yellow)) § false
+	Terminal.print(canGo(#Green)) § true
+}
+```
+
+Taught on [Patterns](/docs/language/patterns#alternatives).
 
 <h3 id="fraction">`/` fraction</h3>
 
@@ -1625,7 +1657,7 @@ Taught on [Patterns](/docs/language/patterns).
 
 | What it is | Where it is legal | What it is not |
 | --- | --- | --- |
-| A member and a written value, which constrains the member to that value and binds nothing. The value may be a case, `{ light = #Red }`, which checks the member's case and binds what its own parentheses bind. A case's parentheses take a value or a case the same way: `#Value(0)`, `#Failure(#Cycle)`. | Where a pattern may decline a value: a match arm, a case's payload, and `require`. | A default value, which is what `{ x = 0 }` means in a JavaScript pattern. In a declaration or a parameter it is [`refutable-pattern`](/docs/reference/diagnostics#refutable-pattern), because those have no next arm to fall through to. The value is a literal or a case, never a name or a record pattern. |
+| A member and a written value, which constrains the member to that value and binds nothing. The value may be a case, `{ light = #Red }`, which checks the member's case and binds what its own parentheses bind. A case's parentheses take a value or a case the same way: `#Value(0)`, `#Failure(#Cycle)`. Either takes [alternatives](/docs/reference/syntax-glossary#pipe-alternatives): `{ light = #Red \| #Yellow }`. | Where a pattern may decline a value: a match arm, a case's payload, and `require`. | A default value, which is what `{ x = 0 }` means in a JavaScript pattern. In a declaration or a parameter it is [`refutable-pattern`](/docs/reference/diagnostics#refutable-pattern), because those have no next arm to fall through to. The value is a literal or a case, never a name or a record pattern. |
 
 </div>
 

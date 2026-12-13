@@ -944,10 +944,12 @@ function visitMatch(node: common.typed.MatchNode, walk: Walk): void {
 	for (let handler of node.handlers) {
 		let inner = nested(walk)
 
-		for (let literal of [
-			handler.literal,
-			...Object.values(handler.memberLiterals ?? {}),
-		]) {
+		for (let literal of (handler.alternatives ?? [handler]).flatMap(
+			(test) => [
+				test.literal,
+				...Object.values(test.memberLiterals ?? {}),
+			],
+		)) {
 			if (literal !== null) {
 				visitExpression(literal, inner, "value")
 			}

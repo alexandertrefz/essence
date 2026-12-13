@@ -65,6 +65,7 @@ export {
 } from "./nodes"
 export {
 	caseBinderBindings,
+	everyBinding,
 	matcherBindings,
 	nestedPatterns,
 	patternsHeldBy,

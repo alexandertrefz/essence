@@ -6,6 +6,7 @@ import {
 } from "@essence-lang/compiler/enricher/builtins"
 import {
 	caseDefaults,
+	everyBinding,
 	parameterInternalName,
 	patternBindings,
 	patternsHeldBy,
@@ -1284,33 +1285,8 @@ function walkNode(node: ParserNode, walk: Walk) {
 				return
 			}
 
-			// Read as a Match Handler's Matcher: only a prefixed Choice name is
-			// a Type reference.
-			if (node.matcher.nodeType === "Pattern") {
-				declarePattern(
-					node.matcher,
-					walk,
-					"constant",
-					node.position.end,
-				)
-			} else if (node.matcher.nodeType === "CaseMatcher") {
-				if (node.matcher.choice !== null) {
-					reference(scope, "types", node.matcher.choice, context)
-				}
-
-				if (node.matcher.binding !== null) {
-					declareCaseBinder(
-						node.matcher.binding,
-						walk,
-						node.position.end,
-					)
-				}
-			} else if (
-				node.matcher.nodeType !== "WildcardMatcher" &&
-				node.matcher.nodeType !== "LiteralMatcher"
-			) {
-				walkTypeDeclaration(node.matcher, walk)
-			}
+			// Read as a Match Handler's Matcher.
+			declareMatcher(node.matcher, walk, node.position.end)
 
 			return
 		}
@@ -1325,42 +1301,15 @@ function walkNode(node: ParserNode, walk: Walk) {
 			walkTypeDeclaration(node.returnType, walk)
 
 			for (let handler of node.handlers) {
-				if (handler.matcher.nodeType === "Pattern") {
-					// Declared in the Handler's Scope, which does not exist yet.
-				} else if (handler.matcher.nodeType === "CaseMatcher") {
-					// The Case resolves through the matched value's Type; only a
-					// prefixed Choice name is a Type reference.
-					if (handler.matcher.choice !== null) {
-						reference(
-							scope,
-							"types",
-							handler.matcher.choice,
-							context,
-						)
-					}
-				} else if (
-					handler.matcher.nodeType !== "WildcardMatcher" &&
-					handler.matcher.nodeType !== "LiteralMatcher"
-				) {
-					walkTypeDeclaration(handler.matcher, walk)
-				}
-
 				// One Scope from the Matcher on, since a binding written in the
-				// Matcher is read in the Guard and the body alike.
+				// Matcher is read in the Guard and the body alike. Declared
+				// before the Guard and the body are walked.
 				let handlerWalk = childWalk(walk, {
 					start: handler.matcher.position.start,
 					end: rangeOfBody(handler.body, node.position).end,
 				})
 
-				// Declared before the Guard and the body are walked.
-				if (handler.matcher.nodeType === "Pattern") {
-					declarePattern(handler.matcher, handlerWalk, "constant")
-				} else if (
-					handler.matcher.nodeType === "CaseMatcher" &&
-					handler.matcher.binding !== null
-				) {
-					declareCaseBinder(handler.matcher.binding, handlerWalk)
-				}
+				declareMatcher(handler.matcher, handlerWalk)
 
 				if (handler.guard !== null) {
 					walkNode(handler.guard, handlerWalk)
@@ -2236,13 +2185,46 @@ function registerPatternSite(
 	}
 
 	for (let member of members) {
-		if (member.kind === "Value") {
-			for (let held of patternsHeldBy(member.value)) {
-				registerPatternSite(held, context)
-			}
-		} else if (member.binder?.nodeType === "Pattern") {
-			registerPatternSite(member.binder, context)
+		let held =
+			member.kind === "Value"
+				? member.value
+				: member.binder?.nodeType === "Identifier"
+					? null
+					: member.binder
+
+		for (let pattern of held === null ? [] : patternsHeldBy(held)) {
+			registerPatternSite(pattern, context)
 		}
+	}
+}
+
+// What a Matcher binds and the Types and Choices it names. A bare Case resolves
+// through the matched value's Type, so only a prefixed Choice name is a Type
+// reference. Alternatives binding one name share its Declaration.
+// `visibleFrom` is as for `declarePattern`.
+function declareMatcher(
+	matcher: parser.MatcherNode,
+	walk: Walk,
+	visibleFrom: common.Cursor | null = null,
+) {
+	switch (matcher.nodeType) {
+		case "OrMatcher":
+			for (let alternative of matcher.alternatives) {
+				declareMatcher(alternative, walk, visibleFrom)
+			}
+
+			return
+		case "Pattern":
+			declarePattern(matcher, walk, "constant", visibleFrom)
+			return
+		case "CaseMatcher":
+			declareCaseBinder(matcher, walk, visibleFrom)
+			return
+		case "WildcardMatcher":
+		case "LiteralMatcher":
+			return
+		default:
+			walkTypeDeclaration(matcher, walk)
 	}
 }
 
@@ -2253,7 +2235,11 @@ function declareCaseBinder(
 	walk: Walk,
 	visibleFrom: common.Cursor | null = null,
 ) {
-	if (binding.nodeType === "Pattern") {
+	if (binding.nodeType === "OrPattern") {
+		for (let alternative of binding.alternatives) {
+			declareCaseBinder(alternative, walk, visibleFrom)
+		}
+	} else if (binding.nodeType === "Pattern") {
 		declarePattern(binding, walk, "constant", visibleFrom)
 	} else if (binding.nodeType === "Identifier") {
 		declareInScope(
@@ -2349,7 +2335,8 @@ function declarePattern(
 	// Reaches only the Types the Pattern names, since its names are binders.
 	walkNode(pattern, walk)
 
-	for (let binding of patternBindings(pattern)) {
+	// Every writing, since alternatives write a name once each.
+	for (let binding of everyBinding(pattern)) {
 		declareInScope(
 			walk.scope,
 			"values",
@@ -2385,8 +2372,12 @@ function editsForBinding(
 			return binderRenameEdits(member)
 		}
 
-		if (member.binder?.nodeType === "Pattern") {
-			let nested = editsForBinding(member.binder, name)
+		if (member.binder === null || member.binder.nodeType === "Identifier") {
+			continue
+		}
+
+		for (let held of patternsHeldBy(member.binder)) {
+			let nested = editsForBinding(held, name)
 
 			if (nested !== null) {
 				return nested

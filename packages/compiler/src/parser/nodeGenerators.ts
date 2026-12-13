@@ -539,6 +539,20 @@ export function caseMatcher(
 	}
 }
 
+export function orMatcher(
+	alternatives: parser.OrMatcherNode["alternatives"],
+	position: common.Position,
+): parser.OrMatcherNode {
+	return { nodeType: "OrMatcher", alternatives, position }
+}
+
+export function orPattern(
+	alternatives: parser.OrPatternNode["alternatives"],
+	position: common.Position,
+): parser.OrPatternNode {
+	return { nodeType: "OrPattern", alternatives, position }
+}
+
 export function pattern(
 	members: Record<string, parser.PatternMemberNode>,
 	binder: parser.IdentifierNode | null,

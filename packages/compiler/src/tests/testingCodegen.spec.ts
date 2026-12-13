@@ -604,6 +604,44 @@ describe("Test codegen — running what was emitted", () => {
 		])
 	})
 
+	// Each alternative is its own test, and the assertion holds when one does.
+	it("passes a 'require' when any of its alternatives matches", async () => {
+		let { events, summary } = await run(`implementation {
+			choice Reason { Cycle { at: Integer }, Missing { at: Integer }, Other }
+		}
+
+		tests {
+			test "a cycle" {
+				constant reason: Reason = #Cycle({ at = 3 })
+
+				require #Cycle({ at }) | #Missing({ at }) = reason
+
+				expect at::is(3)
+			}
+
+			test "a missing one" {
+				constant reason: Reason = #Missing({ at = 4 })
+
+				require #Cycle({ at }) | #Missing({ at }) = reason
+
+				expect at::is(4)
+			}
+
+			test "another" {
+				constant reason: Reason = #Other
+
+				require #Cycle | #Missing = reason
+			}
+		}`)
+
+		expect(summary).toMatchObject({ passed: 2, failed: 1 })
+		expect(
+			eventsOf(events, "test-fail").map((event) =>
+				event.kind === "test-fail" ? event.name : "",
+			),
+		).toEqual(["another"])
+	})
+
 	// `require MATCHER = EXPR` has no expression tree at the assertion to take
 	// apart, so the subject Expression is instrumented instead.
 	it("explains a failed Matcher out of what its subject held", async () => {

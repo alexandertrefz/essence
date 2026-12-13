@@ -69,6 +69,7 @@ The same `{ width, height }` takes a `Size` apart in `area`'s parameter, in the 
 | [`name: Type`](/docs/reference/syntax-glossary#pattern-type) | `name` | the member's type | `{ x: Integer }` |
 | [`name = value`](/docs/reference/syntax-glossary#pattern-value) | nothing | the member's value | `{ x = 0, y }` |
 | `name = #Case(…)` | what the parentheses bind | the member's case, and what the parentheses check | `{ reason = #Cycle({ at }) }` |
+| [`name = a \| b`](/docs/reference/syntax-glossary#pipe-alternatives) | what every alternative binds | that the member matches one of them | `{ light = #Red \| #Yellow }` |
 | `name as other` | `other` | nothing | `{ y as row }` |
 | `name: Type as other` | `other` | the member's type | `{ x: Integer as column }` |
 | `name = value as other` | — | — | a syntax error: `Expected '}' but found 'as'.` |
@@ -81,7 +82,7 @@ A bare `name` is `name: Type` with the type left off. The two bind the same name
 
 `as` renames. It is not TypeScript's `as` type assertion: it gives a member a new name and changes no type. After a member's name, `as { … }` nests a second pattern for that member's value. The part after `as` is a binder, the thing that receives the value. A binder is a name or another pattern. After a closing brace, `as whole` binds the whole value beside its parts.
 
-Each form is allowed in all six positions, with two exceptions. `name = value` and `name = #Case` work only in a `match` arm, case payloads included, and in a test's `require`. A `match` arm's own record pattern takes no `as whole`.
+Each form is allowed in all six positions, with two exceptions. `name = value`, `name = #Case` and [alternatives](#alternatives) work only in a `match` arm, case payloads included, and in a test's `require`. A `match` arm's own record pattern takes no `as whole`.
 
 A test's `require` is written `require PATTERN = EXPR`, and [Tests](/docs/language/tests) teaches it. A failed `require` ends the test, which is why its pattern may check values.
 
@@ -373,6 +374,133 @@ A combination leaves out a member any value fills, so a missing yellow light wit
 
 A `match` over a record is allowed only when some arm checks a value or a case inside it. Without one, every arm asks about a value that has a single shape, and the `match` is [`match-on-non-union`](/docs/reference/diagnostics#match-on-non-union).
 
+## Alternatives
+
+A matcher may list alternatives, separated by [`|`](/docs/reference/syntax-glossary#pipe-alternatives). The arm runs when any of them matches:
+
+```essence
+implementation {
+	choice Light {
+		Red,
+		Yellow,
+		Green,
+	}
+
+	choice Shape {
+		Circle { radius: Integer },
+		Square { side: Integer },
+		Point,
+	}
+
+	function canGo(_ light: Light) -> Boolean {
+		<- match light {
+			case #Red | #Yellow { <- false }
+			case #Green         { <- true }
+		}
+	}
+
+	function size(of shape: Shape) -> Integer {
+		<- match shape {
+			case #Circle(length) | #Square(length) { <- length }
+			case #Point                            { <- 0 }
+		}
+	}
+
+	function describe(_ count: Integer) -> String {
+		<- match count {
+			case 0 | 1 { <- "a few" }
+			case _     { <- "many" }
+		}
+	}
+
+	Terminal.print(canGo(#Yellow)) § false
+	Terminal.print(size(of #Square({ side = 3 }))) § 3
+	Terminal.print(describe(1)) § a few
+}
+```
+
+`#Red | #Yellow` answers for both lights, so `canGo` needs no third arm, and the compiler counts both cases as handled. Alternatives may be cases, values, record patterns or types, and may mix them: `case 0 | String` takes a zero or any string. Types side by side stay one [union](/docs/language/unions-and-type-aliases), so `case Integer | String` is the type matcher it always was.
+
+The arm's guard and body read a binding whichever alternative matched, so every alternative binds the same names, each at the same type. `#Circle(length) | #Square(length)` binds `length` from the radius of a circle or from the side of a square. An alternative that leaves a name out, or binds it at another type, is [`alternative-binding-mismatch`](/docs/reference/diagnostics#alternative-binding-mismatch):
+
+<div class="error-output">
+
+```
+[alternative-binding-mismatch]
+Error: This alternative does not bind 'length'
+    ╭─┤ shapes.es:10:27 │
+    │
+ 10 │          case #Circle(length) | #Point { <- length }
+    │                       ───┬──    ───┬──
+    │                          ╰─────────│──── 'length' is bound here
+    │                                    │
+    │                                    ╰──── this binds no 'length'
+    │
+    │ Help: Bind 'length' in this alternative too, or in none of them.
+    │
+    │ Note: The arm's Guard and body read a name whichever alternative matched, so every alternative binds it, at one Type.
+────╯
+```
+
+</div>
+
+Alternatives may also stand below the top, wherever a value check may: after `=` in a pattern, in a case's parentheses, and after `as`.
+
+```essence
+implementation {
+	choice Reason {
+		Cycle { at: Integer },
+		Missing { at: Integer },
+		Unknown,
+	}
+
+	choice Outcome {
+		Success { value: Integer },
+		Failure { reason: Reason },
+	}
+
+	choice Light {
+		Red,
+		Yellow,
+		Green,
+	}
+
+	choice Event {
+		Tick,
+		Reset,
+	}
+
+	function describe(_ outcome: Outcome) -> String {
+		<- match outcome {
+			case #Success(0 | 1) { <- "barely" }
+			case #Success(count) { <- "{count} done" }
+			case #Failure(#Cycle({ at }) | #Missing({ at })) { <- "at {at}" }
+			case #Failure(#Unknown)                          { <- "failed" }
+		}
+	}
+
+	function next(after light: Light, on event: Event) -> String {
+		<- match { light, event } {
+			case { light = #Red | #Yellow, event = #Tick } { <- "turning" }
+			case { light = #Green, event = #Tick }         { <- "yellow" }
+			case { event = #Reset }                        { <- "red" }
+		}
+	}
+
+	Terminal.print(describe(#Success({ value = 1 }))) § barely
+	Terminal.print(describe(#Failure({ reason = #Missing({ at = 7 }) }))) § at 7
+	Terminal.print(next(after #Yellow, on #Tick)) § turning
+}
+```
+
+`#Success(0 | 1)` checks the one value for either number. `#Cycle({ at }) | #Missing({ at })` binds the `at` that either reason carries. A record pattern after `as` takes alternatives too: `case { point as { x = 0 } | { y = 0 } }` matches a point on either axis.
+
+An arm with alternatives below the top stands for every combination of them. `{ light = #Red | #Yellow, event = #Tick | #Reset }` is four matchers, and the compiler judges each, so [`missing-case`](/docs/reference/diagnostics#missing-case) and [`unreachable-case`](/docs/reference/diagnostics#unreachable-case) work as they do for arms written out one by one. An arm is unreachable only when the arms above take every one of its alternatives. Combinations past 64 in one arm are [`too-many-alternatives`](/docs/reference/diagnostics#too-many-alternatives). Split the arm, or match the members one at a time with a nested `match`.
+
+`_` stands alone. It takes every value, so `case #Red | _` is [`wildcard-alternative`](/docs/reference/diagnostics#wildcard-alternative), and `case _` says the same.
+
+A test's `require` takes alternatives as an arm does: `require #Cycle({ at }) | #Missing({ at }) = reason` binds `at` from either reason. Its names stay bound for the rest of the test, so each one must be read from the same member in every alternative. `require #Circle(size) | #Square(size) = shape` reads `size` from `radius` in one and `side` in the other, and is `alternative-binding-mismatch`. Take such a value apart with a `match`, whose arm reads each alternative's own member.
+
 ## In a parameter
 
 ```essence
@@ -520,7 +648,7 @@ The keyword applies to every binding: `variable { index, total }` declares two v
 
 ## Patterns that cannot decline
 
-A pattern that can fail to match is refutable. A value check or a case makes it so: `width = 0` fails on any other width, and `light = #Red` on any other light. When a `match` arm's pattern fails, the next arm is tried. A declaration and a parameter have no next arm, so they take only irrefutable patterns, the kind that cannot fail. A value check in either, at any depth, is [`refutable-pattern`](/docs/reference/diagnostics#refutable-pattern):
+A pattern that can fail to match is refutable. A value check, a case or a list of alternatives makes it so: `width = 0` fails on any other width, and `light = #Red | #Yellow` on a green light. When a `match` arm's pattern fails, the next arm is tried. A declaration and a parameter have no next arm, so they take only irrefutable patterns, the kind that cannot fail. A value check in either, at any depth, is [`refutable-pattern`](/docs/reference/diagnostics#refutable-pattern):
 
 <div class="error-output">
 

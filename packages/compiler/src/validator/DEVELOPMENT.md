@@ -461,7 +461,8 @@ each pair of one place's members meets in two branches apart there alone.
 A Match on an Integer or a String whose Cases name values, `match n { case 0 { … } case _ { … } }`, takes the value
 apart rather than its Type. Its rule is a shape. Every Case but the last names a value of the matched Type without a
 Guard, and the last answers for every other value. The last Case is also evidence. Reaching it proves the value is
-none of the values named, which is the `isNot` a refinement is declared by, and the enricher reads that.
+none of the values named, which is the `isNot` a refinement is declared by, and the enricher reads that. A Case of
+alternatives names each of its values, so `case 0 | 1` names both (`namesOnlyValues`).
 
 Only Integer and String qualify, because their literal Matcher asks what their `is` asks. The runtime's `anyIs`
 compares Integers as bigints and Strings normalised, as `Integer.is` and `String.is` do. Every other scrutinee, and
@@ -507,6 +508,13 @@ left unreported. A Match over a Record, which `match { a, b }` builds, has no Un
 trees alone, and it is no `match-on-non-union` once a Matcher checks a value below its top. Erasure inside its
 members is not judged: a Type below the top is taken as its Matcher says. A tree that holds a hole stands the
 verdict down, since the hole was reported where it was left.
+
+Alternatives stand only at a tree's top, as an `or` node, since the enricher multiplies nested ones out. Each
+alternative is a row of its own (`alternativesOf`), and a Handler is dead only where every alternative is. An
+alternative the earlier Handlers already take is not reported while another one is new. An `or` is judged on its
+trees where an alternative checks a value below its top. So is one mixing written values with other Matchers, since
+no flat verdict takes part of a Type. Alternatives that are all unconditional, or all written values, keep the flat
+judgement, where each alternative is one more test of its Handler (`testsOf` in `handlerTests.ts`).
 
 ## Which stage reports a fit
 

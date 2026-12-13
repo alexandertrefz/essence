@@ -7,6 +7,7 @@ import {
 	caseBinderBindings,
 	checksValueBelow,
 	patternBindings,
+	valuePatternBindings,
 } from "../helpers/patterns"
 import { closestMatch } from "../helpers/suggest"
 import { memberView } from "../types/distinct"
@@ -25,8 +26,11 @@ export function isOneShapeMatch(
 	let erased = eraseRefinements(valueType)
 	let namesValues =
 		(erased.type === "Integer" || erased.type === "String") &&
-		node.handlers.some(
-			(handler) => handler.matcher.nodeType === "LiteralMatcher",
+		node.handlers.some(({ matcher }) =>
+			(matcher.nodeType === "OrMatcher"
+				? matcher.alternatives
+				: [matcher]
+			).some((alternative) => alternative.nodeType === "LiteralMatcher"),
 		)
 
 	return (
@@ -51,8 +55,14 @@ export function isUnknownMember(
 	// declared as a bare binding does.
 	let bare =
 		member.kind === "Value"
-			? member.value.nodeType === "CaseMatcher" &&
-				member.value.choice === null
+			? (member.value.nodeType === "OrPattern"
+					? member.value.alternatives
+					: [member.value]
+				).some(
+					(value) =>
+						value.nodeType === "CaseMatcher" &&
+						value.choice === null,
+				)
 			: member.type === null
 	let unknown =
 		bare &&
@@ -211,7 +221,9 @@ export function unresolvedCaseBindings(binder: parser.CaseBinderNode): Array<{
 				? [{ name: binder, member: null, path: [], steps: [] }]
 				: binder.nodeType === "CaseMatcher"
 					? caseBinderBindings(binder)
-					: []
+					: binder.nodeType === "OrPattern"
+						? valuePatternBindings(binder)
+						: []
 
 	return bindings.map((binding) => ({
 		name: binding.name,

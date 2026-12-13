@@ -298,6 +298,30 @@ describe("formatter", () => {
 				),
 			],
 			[
+				"a Matcher of alternatives",
+				block(
+					"\tTerminal.print(match value -> String {",
+					'\t\tcase #Red | Light#Yellow     { <- "stop" }',
+					'\t\tcase 0 | 1 | -1/2            { <- "small" }',
+					'\t\tcase 2 | Integer | String    { <- "scalar" }',
+					'\t\tcase #Circle(n) | #Square(n) { <- "shape" }',
+					'\t\tcase _                       { <- "other" }',
+					"\t})",
+				),
+			],
+			[
+				"alternatives below the top",
+				block(
+					"\tTerminal.print(match value -> String {",
+					'\t\tcase { state = #Open | #Ajar, size = 1 | 2 }     { <- "open" }',
+					'\t\tcase #Failure(#Cycle({ at }) | #Missing({ at })) { <- "at" }',
+					'\t\tcase #Success(0 | 1)                             { <- "few" }',
+					'\t\tcase { point as { x = 0 } | { y = 0 } }          { <- "axis" }',
+					'\t\tcase _                                           { <- "other" }',
+					"\t})",
+				),
+			],
+			[
 				"a Function literal Parameter",
 				block(
 					"\tconstant first = ({ first, second }) { <- first }",
@@ -476,6 +500,42 @@ describe("formatter", () => {
 				expect(result.refusal).toBeNull()
 				expect(result.text).toContain(
 					"\t\tcase { value: Integer | Rational | String | Boolean, other: Integer } {\n",
+				)
+			})
+
+			it("spaces each '|' between alternatives", () => {
+				let result = format(
+					block(
+						"\tTerminal.print(match value -> String {",
+						'\t\tcase #Red|#Yellow { <- "stop" }',
+						'\t\tcase { state = #Open|#Ajar } { <- "open" }',
+						'\t\tcase _ { <- "other" }',
+						"\t})",
+					),
+				)
+
+				expect(result.refusal).toBeNull()
+				expect(result.text).toContain(
+					'\t\tcase #Red | #Yellow            { <- "stop" }',
+				)
+				expect(result.text).toContain(
+					'\t\tcase { state = #Open | #Ajar } { <- "open" }',
+				)
+			})
+
+			// Alternatives stay on the Matcher's one line, as a Pattern does.
+			it("keeps wide alternatives on one line", () => {
+				let text = format(
+					block(
+						"\tTerminal.print(match shape -> Integer {",
+						"\t\tcase #Circle({ radius as size }) | #Square({ side as size }) | #Rectangle({ width as size }) { <- size }",
+						"\t\tcase _ { <- 0 }",
+						"\t})",
+					),
+				).text
+
+				expect(text).toContain(
+					"\t\tcase #Circle({ radius as size }) | #Square({ side as size }) | #Rectangle({ width as size }) {\n",
 				)
 			})
 

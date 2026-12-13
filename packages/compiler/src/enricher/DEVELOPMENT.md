@@ -316,10 +316,10 @@ the shadow. It carries the name's declaration Position too, since the shadow is 
 
 A Case test is a Boolean Method of a Choice that answers by Case alone. Its whole body is one Match on `@` that
 names every Case of the Choice once, with no binding and no Guard, each answering a written Boolean.
-`Optional::hasValue` is one. `caseTestOf` reads the body as `derivePredicateAliases` reaches the Namespace, and
-records the Cases answering `true` on the entry as `caseTest`. The reading is the canonical form a Case test takes,
-as `<- @::other()` is the canonical form of an alias. A body that computes the same answer another way proves
-nothing.
+`Optional::hasValue` is one. An arm of alternatives, `case #Circle | #Dot`, names each of its Cases. `caseTestOf`
+reads the body as `derivePredicateAliases` reaches the Namespace, and records the Cases answering `true` on the
+entry as `caseTest`. The reading is the canonical form a Case test takes, as `<- @::other()` is the canonical form
+of an alias. A body that computes the same answer another way proves nothing.
 
 A condition reaches a Case test through the predicate leaves `resolvedConjunct` already builds, so an alias is
 followed: `isEmpty` arrives as `hasValue` negated, and proves the Cases `hasValue` answers `false` for
@@ -563,6 +563,41 @@ then gives the Match no verdict, rather than judging it as one with nothing belo
 
 Every Matcher also leaves its tree (`MatcherPattern`) on the Handler, for the validator's coverage. A written value
 is keyed by its spelling (`literalPattern`), a String's normalised as the runtime compares it.
+
+### Alternatives
+
+A Matcher may list alternatives separated by `|`. At its top that is `case #Red | #Yellow`. Below it, the same
+stands after `=`, in a Case's parentheses and after `as`: `{ light = #Red | #Yellow }`, `#Success(0 | 1)`,
+`{ point as { x = 0 } | { y = 0 } }`. Nested alternatives multiply out into alternatives at the top
+(`expandAlternatives` in `helpers/alternatives.ts`), so every later stage meets only those. A part that holds no
+alternative is shared between them rather than copied. More than 64 is `too-many-alternatives`, an Error.
+
+Each alternative resolves as a Matcher of its own (`resolveTest`): its own literals, Record, payload requirements
+and bindings. A Diagnostic about a part they share is reported once. The Handler's `matcher` is their Union, so
+`@` holds whichever matched, and its flat test fields are null. The typed Handler keeps the alternatives in
+`alternatives` (`typedAlternatives`), each with the binding Constants it reads and its own copy of the Guard. Its
+tree is an `or` node, whose alternatives the validator judges as rows of their own.
+
+The Guard and the body read a name whichever alternative matched. So every alternative binds the same names, each
+at one Type both ways (`joinAlternativeBindings`). A name one alternative leaves out, or binds at another Type, is
+`alternative-binding-mismatch`. The name is then declared with the Error Type, so its reads report nothing more.
+The names are declared once, in the body Scope (`declareBindingNames`), and the body holds no binding Constants.
+
+A name may stand at another place in each alternative, as `#Circle(size) | #Square(size)` reads `radius` and
+`side`. The Guard's emitted reads then differ, so it is enriched once per alternative (`alternativeGuards`). Only
+the first copy's Diagnostics are kept, since the copies read alike. Where every name stands at one place, one
+Guard serves all (`readsAlike`).
+
+The simplifier splits the Handler into one simple Handler per alternative. Each holds its own binding Constants,
+its Guard and a fresh copy of the body, so the body is written out once per alternative. The rewriter, the optimiser
+and the debugger see ordinary Handlers. A Handler retires a Type for a later wildcard only when it has no Guard and
+every alternative is unconditional. Without a Guard, each written value among the alternatives is named for the
+Handlers after it.
+
+A `require` has no body to copy, since its names stay bound for the rest of the test. Its alternatives are tested
+together (`assertionTest` ors them), so every name must stand at one place in every alternative. One that does
+not is `alternative-binding-mismatch` too (`refuseReadsApart`). A Declaration or a Parameter refuses any
+alternative, since some alternative could decline the value (`refutablePatternMembers`).
 
 ## Undecided slots
 

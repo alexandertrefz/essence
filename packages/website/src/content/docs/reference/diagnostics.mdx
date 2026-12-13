@@ -4540,7 +4540,7 @@ Naming the parts of a value.
 
 ### `refutable-pattern`
 
-**Error.** A pattern in a declaration or a parameter constrains a member by value or by case, such as `{ width = 0, height }` or `{ light = #Red }`. A declaration has nowhere to go when the value does not match.
+**Error.** A pattern in a declaration or a parameter constrains a member by value or by case, such as `{ width = 0, height }` or `{ light = #Red }`, or lists alternatives such as `{ light = #Red | #Yellow }`. A declaration has nowhere to go when the value does not match.
 
 <div class="error-output">
 
@@ -4593,6 +4593,89 @@ Write `@` where the name was used: `case { x, y } { <- @.x::add(y) }`. A case pa
 Quick Fix: **Use '@' instead of 'whole'**.
 
 Taught on: [Patterns › In a match arm](/docs/language/patterns#in-a-match-arm)
+
+### `alternative-binding-mismatch`
+
+**Error.** A matcher's alternatives do not bind the same names at the same types. Here one `value` is an Integer and the other a String, and the arm's body reads `value` whichever alternative matched. An alternative that leaves a name out gets the same code.
+
+<div class="error-output">
+
+```
+[alternative-binding-mismatch]
+Error: 'value' has another Type in this alternative
+   ╭─┤ Shown.es:9:32 │
+   │
+ 9 │          case #Count(value) | #Label(value) { <- "{value}" }
+   │                      ──┬──           ──┬──  
+   │                        ╰───────────────│──── this is an Integer
+   │                                        │    
+   │                                        ╰──── this is a String
+   │ 
+   │ Help: Give 'value' one Type in every alternative, or write the alternatives as Cases of their own.
+   │ 
+   │ Note: The arm's Guard and body read a name whichever alternative matched, so every alternative binds it, at one Type.
+───╯
+```
+
+</div>
+
+Bind every name in every alternative, each at one type, or write the alternatives as arms of their own. A test's `require` also refuses a name its alternatives read from different members, as `require #Circle(size) | #Square(size) = shape` does, since the name stays bound for the rest of the test. Take such a value apart with a `match`.
+
+Taught on: [Patterns › Alternatives](/docs/language/patterns#alternatives)
+
+### `too-many-alternatives`
+
+**Error.** Alternatives below a matcher's top multiply, and one arm stands for more than 64 matchers. `{ a = 1 | 2, b = 3 | 4 }` is four already.
+
+<div class="error-output">
+
+```
+[too-many-alternatives]
+Error: This Matcher stands for too many alternatives
+   ╭─┤ Digits.es:6:9 │
+   │
+ 6 │          case { a = 1 | 2 | 3, b = 1 | 2 | 3, c = 1 | 2 | 3, d = 1 | 2 | 3 } {
+   │               ───────────────────────────────┬──────────────────────────────  
+   │                                              ╰──────────────────────────────── these alternatives multiply out to more than 64
+   │ 
+   │ Help: Split the Case into several, or match the members one at a time with a nested 'match'.
+   │ 
+   │ Note: Alternatives below the top multiply: '{ a = 1 | 2, b = 3 | 4 }' stands for four Matchers, and each is tested apart.
+───╯
+```
+
+</div>
+
+Split the arm into several, or match the members one at a time with a nested `match`.
+
+Taught on: [Patterns › Alternatives](/docs/language/patterns#alternatives)
+
+### `wildcard-alternative`
+
+**Error.** A `match` arm lists `_` among its alternatives. `_` takes every value, so the other alternatives decide nothing.
+
+<div class="error-output">
+
+```
+[wildcard-alternative]
+Error: A '_' can not stand among alternatives
+    ╭─┤ Signal.es:10:18 │
+    │
+ 10 │          case #Green | _ { <- true }
+    │                        ▲  
+    │                        ╰── this already takes every value
+    │ 
+    │ Help: Write 'case _' on its own, or drop the '_'.
+    │ 
+    │ Note: An arm matches when any of its alternatives does, and '_' always does, so the others never decide anything.
+────╯
+```
+
+</div>
+
+Write `case _` on its own. In a test's `require`, a `_` anywhere in the matcher is [`wildcard-in-require`](/docs/reference/diagnostics#wildcard-in-require).
+
+Taught on: [Patterns › Alternatives](/docs/language/patterns#alternatives)
 
 ### `pattern-without-body`
 

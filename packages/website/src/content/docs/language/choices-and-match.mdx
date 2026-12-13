@@ -345,7 +345,7 @@ function title(route: Route): string {
 }
 ```
 
-A `match` is an expression, where a `switch` is a statement. An arm never falls through to the next, so there is no `break`, and a matcher binds names where a `switch` reads them off `route`. `@` is the subject, narrowed, without you naming it. `<-` in an arm returns from the match, where `return` in a `case` leaves the function. The `<-` in front of `match` is the one that returns from `title`. An arm takes one matcher: `case #Home | #Search` is a `syntax-error`, so two cases that share a result take two arms or a [`case _`](/docs/reference/syntax-glossary#underscore). More on [Coming from JavaScript › Control flow](/docs/getting-started/coming-from-javascript#control-flow).
+A `match` is an expression, where a `switch` is a statement. An arm never falls through to the next, so there is no `break`, and a matcher binds names where a `switch` reads them off `route`. `@` is the subject, narrowed, without you naming it. `<-` in an arm returns from the match, where `return` in a `case` leaves the function. The `<-` in front of `match` is the one that returns from `title`. Where a `switch` stacks two `case` labels over one body, an arm lists two matchers: `case #Home | #Search` runs for either. [Alternatives](/docs/language/patterns#alternatives) covers the form. More on [Coming from JavaScript › Control flow](/docs/getting-started/coming-from-javascript#control-flow).
 
 ## Where a `match` can stand
 

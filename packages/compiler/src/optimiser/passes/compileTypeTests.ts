@@ -50,8 +50,24 @@ function compileAssertion(
 	}
 
 	let matcher = compileHandler(node.matcher, node.value.type)
+	let alternatives = node.alternatives?.map((alternative) =>
+		compileHandler(alternative, node.value.type),
+	)
 
-	return matcher === node.matcher ? node : { ...node, matcher }
+	if (
+		matcher === node.matcher &&
+		(alternatives ?? []).every(
+			(alternative, index) => alternative === node.alternatives![index],
+		)
+	) {
+		return node
+	}
+
+	return {
+		...node,
+		matcher,
+		...(alternatives === undefined ? {} : { alternatives }),
+	}
 }
 
 function compileHandler(

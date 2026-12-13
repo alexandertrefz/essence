@@ -495,6 +495,25 @@ export type MatcherNode =
 	| LiteralMatcherNode
 	| PatternNode
 	| CaseMatcherNode
+	| OrMatcherNode
+
+// `case #Red | #Yellow`: the arm runs where any alternative matches. Each
+// alternative binds the same names at the same Types. None is itself an
+// `OrMatcher`, and `case Integer | String` stays one Type.
+export interface OrMatcherNode {
+	nodeType: "OrMatcher"
+	alternatives: Array<Exclude<MatcherNode, OrMatcherNode>>
+	position: Position
+}
+
+// Alternatives below the top of a Matcher, as in `{ light = #Red | #Yellow }`.
+// After `=` each is a value Pattern, after `as` each is a Pattern, and in a
+// Case's parentheses each may be either.
+export interface OrPatternNode {
+	nodeType: "OrPattern"
+	alternatives: Array<PatternNode | LiteralMatcherValueNode | CaseMatcherNode>
+	position: Position
+}
 
 // `case #Add` resolves against the matched value's own Union. The prefixed
 // `case Calculator#Add` tells apart two Choices that share a Case name.
@@ -516,7 +535,10 @@ export type CaseBinderNode = IdentifierNode | PatternNode | ValuePatternNode
 
 // What a value is checked against below a Matcher: after `=` in a Pattern
 // member, as in `{ light = #Red }`, and in a Case Matcher's parentheses.
-export type ValuePatternNode = LiteralMatcherValueNode | CaseMatcherNode
+export type ValuePatternNode =
+	| LiteralMatcherValueNode
+	| CaseMatcherNode
+	| OrPatternNode
 
 // A Pattern takes a value apart in a Matcher, a Case payload binder, a
 // Parameter or a Declaration. `name: Type` binds and constrains by Type, and
@@ -554,8 +576,8 @@ export type PatternMemberNode =
 	  }
 
 // A nested Pattern, as in `{ origin as { x, y } }`, needs no syntax of its
-// own.
-export type PatternBinderNode = IdentifierNode | PatternNode
+// own. Alternatives of nested Patterns are an `OrPattern`.
+export type PatternBinderNode = IdentifierNode | PatternNode | OrPatternNode
 
 // `case _`, which the enricher types as whatever the Handlers before it have
 // not caught.
