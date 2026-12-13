@@ -450,6 +450,14 @@ A Dictionary draws its keys and values entry by entry. A key drawn twice overwri
 decides which keys are one key. The Compiler carries it as `keyConformance`, since a Namespace may write an `is` of
 its own. Where a plan carries none, `drawnKeyEquatable` stands in with the universal comparison.
 
+A recursive Type is a `recursive` binder, and each back edge inside it is a `recurse` that names the binder. A
+`recurse` finds its binder through `bodyOf`, which links the body the first time a walk opens it. The outermost
+binder sets `depthLeft` from the size, at most `DEEPEST_DRAW`, and each `recurse` spends one. `height` is the fewest
+unfoldings a generator needs to finish a value. A Union draws only the arms whose height fits the depth left, so
+every draw ends. A List or Dictionary that holds the recursive Type takes no more items than the depth left, so a
+tree of Lists stays small as well as shallow. A refinement can leave a recursive Type with no finite value, such as
+a non-empty List of itself, and that fails the run as an unsatisfiable predicate does.
+
 A refinement draws from its base under the narrowing the Compiler derived from its predicate: integer bounds,
 excluded values and length bounds. Each candidate is then admitted only if every check holds and the value is inside
 the narrowing. The narrowing is checked rather than trusted, because a draw or a shrink may answer a bound it could
@@ -487,6 +495,10 @@ A Union also shrinks towards the smallest value of a simpler arm. `complexity` r
 Case ranks lowest, since `#Empty` is the shortest true thing a report can say. `minimal` builds that smallest
 value. For a Dictionary it needs as many distinct keys as the narrowing demands. The first is the smallest key. The
 rest are drawn from a fixed seed, and each is kept when it makes the Dictionary grow.
+
+A recursive value first offers its own parts of the same Type, one level down, so a failing tree can drop a whole
+level at once. `minimal` builds the shallowest arm under the same depth rule as `generate`, since a simpler arm can
+be the deeper one.
 
 A Namespace with its own `Generatable` conformance shrinks through its `shrink` Method, which answers no candidates
 unless the Namespace writes one. A candidate equal to the failing value is dropped, so it can not spend the shrink

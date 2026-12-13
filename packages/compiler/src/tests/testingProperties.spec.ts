@@ -317,6 +317,48 @@ describe("Property tests", () => {
 			})
 		})
 
+		// A Parameter of a recursive Type is its own back edge. Every edge inside
+		// draws through it again, and a part of it can stand in for it.
+		it("derives a recursive Type as a binder its back edges point to", () => {
+			expect(
+				shapeOf(
+					generatorOf(
+						"chain: Chain<Integer>",
+						`choice Chain<Item> {
+							End,
+							Link { item: Item, rest: Chain<Item> },
+						}`,
+					),
+				),
+			).toEqual({
+				kind: "recursive",
+				name: "Chain/0",
+				body: {
+					kind: "union",
+					members: [
+						{ kind: "case", tag: "Chain#End", members: [] },
+						{
+							kind: "case",
+							tag: "Chain#Link",
+							members: [
+								{
+									name: "item",
+									generator: { kind: "integer" },
+								},
+								{
+									name: "rest",
+									generator: {
+										kind: "recurse",
+										name: "Chain/0",
+									},
+								},
+							],
+						},
+					],
+				},
+			})
+		})
+
 		// An unapplied Type Parameter draws a scalar, a String or a Record,
 		// standing for what a use site could instantiate it with.
 		it("instantiates an unapplied generic over Integer, String and a Record", () => {
@@ -985,23 +1027,6 @@ implementation {
 			).toBe(true)
 		})
 
-		// No generator is derived for a recursive Type yet, since drawing one
-		// needs a bound on its depth.
-		it("refuses to generate a Choice that names itself", () => {
-			expect(
-				codesOf(
-					`implementation {
-						choice Tree {
-							Leaf,
-							Node { left: Tree, right: Tree },
-						}
-					}
-
-					${sectionOf("tree: Tree")}`,
-				),
-			).toEqual(["ungeneratable-type"])
-		})
-
 		// A predicate is rebuilt as a call in the test's Scope. Where that Scope
 		// does not name the Namespace, nothing can check a drawn value.
 		it("refuses a refinement whose Namespace the test does not name", () => {
@@ -1196,6 +1221,37 @@ implementation {
 	})
 
 	describe("What a run reports", () => {
+		// Each draw is a finite tree, and a failing one shrinks to the smallest
+		// tree that still fails.
+		it("draws and shrinks a recursive Choice", async () => {
+			let { events } = await run(`implementation {
+				choice Tree {
+					Leaf,
+					Node { left: Tree, right: Tree },
+				}
+
+				function size(of tree: Tree) -> Integer {
+					<- match tree -> Integer {
+						case #Leaf { <- 1 }
+						case #Node({ left, right }) {
+							<- size(of left)::add(size(of right))::add(1)
+						}
+					}
+				}
+			}
+
+			tests {
+				test "a tree is small" for any (tree: Tree) {
+					expect size(of tree)::isLessThan(4)
+				}
+			}`)
+
+			expect(counterexampleOf(events).tree).toMatch(/^Tree#Node \{/)
+			expect(
+				counterexampleOf(events).tree?.match(/Tree#Node/g),
+			).toHaveLength(2)
+		})
+
 		const doubling = `implementation {
 			function double(_ n: Integer) -> Integer { <- n::add(n) }
 		}

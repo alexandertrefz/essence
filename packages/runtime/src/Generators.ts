@@ -56,6 +56,10 @@ export type Generator =
 	| { kind: "record"; members: Array<GeneratorMember> }
 	| { kind: "case"; tag: string; members: Array<GeneratorMember> }
 	| { kind: "union"; members: Array<Generator> }
+	// A recursive Type. Each `recurse` inside `body` with the same `name` draws
+	// another unfolding, to a depth the size bounds.
+	| { kind: "recursive"; name: string; body: Generator }
+	| { kind: "recurse"; name: string }
 	| {
 			kind: "refined"
 			name: string
@@ -123,6 +127,224 @@ const ADDITION_ATTEMPTS = 16
 
 // #endregion
 
+// #region Recursion
+
+type Binder = Extract<Generator, { kind: "recursive" }>
+
+// Each `recurse` generator's binder, linked the first time a walk opens it.
+const binders = new WeakMap<Generator, Binder>()
+const linked = new WeakSet<Binder>()
+
+function bodyOf(binder: Binder): Generator {
+	if (!linked.has(binder)) {
+		linked.add(binder)
+		link(binder, binder.body)
+	}
+
+	return binder.body
+}
+
+function link(binder: Binder, generator: Generator): void {
+	for (let part of partsOf(generator)) {
+		if (part.kind === "recurse" && part.name === binder.name) {
+			binders.set(part, binder)
+		} else {
+			link(binder, part)
+		}
+	}
+}
+
+function binderOf(generator: Generator): Binder {
+	let binder = binders.get(generator)
+
+	if (binder === undefined) {
+		throw new Error("A recursive generator was reached outside its binder.")
+	}
+
+	return binder
+}
+
+// The generators one level inside another.
+function partsOf(generator: Generator): Array<Generator> {
+	switch (generator.kind) {
+		case "list":
+			return [generator.item]
+		case "dictionary":
+			return [generator.key, generator.value]
+		case "record":
+		case "case":
+			return generator.members.map((member) => member.generator)
+		case "union":
+			return generator.members
+		case "recursive":
+			return [generator.body]
+		case "refined":
+			return [generator.base]
+		default:
+			return []
+	}
+}
+
+// The fewest unfoldings a value of the generator needs. A Union arm deeper
+// than the depth left is never drawn, so every draw ends. `open` holds the
+// binders being measured, whose own unfoldings never make a value smaller.
+const heights = new WeakMap<Generator, number>()
+
+function height(generator: Generator, open: Array<Binder> = []): number {
+	let cached = heights.get(generator)
+
+	if (cached !== undefined) {
+		return cached
+	}
+
+	let measured = measure(generator, open)
+
+	// A height measured inside an open binder leaves that binder out, so only
+	// an outermost one is kept.
+	if (open.length === 0) {
+		heights.set(generator, measured)
+	}
+
+	return measured
+}
+
+function measure(generator: Generator, open: Array<Binder>): number {
+	switch (generator.kind) {
+		case "record":
+		case "case":
+			return Math.max(
+				0,
+				...generator.members.map((member) =>
+					height(member.generator, open),
+				),
+			)
+		case "union":
+			return Math.min(
+				...generator.members.map((member) => height(member, open)),
+			)
+		case "recursive":
+			return open.includes(generator)
+				? Infinity
+				: height(bodyOf(generator), [...open, generator])
+		case "recurse": {
+			let binder = binderOf(generator)
+
+			return open.includes(binder)
+				? Infinity
+				: 1 + height(bodyOf(binder), [...open, binder])
+		}
+		// A List or Dictionary the refinement keeps from being empty needs
+		// one item.
+		case "refined": {
+			let { base } = generator
+			let filled = (generator.narrowing.minimumLength ?? 0) > 0
+
+			if (filled && base.kind === "list") {
+				return height(base.item, open)
+			}
+
+			if (filled && base.kind === "dictionary") {
+				return Math.max(
+					height(base.key, open),
+					height(base.value, open),
+				)
+			}
+
+			return height(base, open)
+		}
+		default:
+			return 0
+	}
+}
+
+// Whether a generator draws through a recursive Type anywhere inside.
+const recursions = new WeakMap<Generator, boolean>()
+
+function recursesWithin(generator: Generator): boolean {
+	let cached = recursions.get(generator)
+
+	if (cached === undefined) {
+		cached =
+			generator.kind === "recursive" ||
+			generator.kind === "recurse" ||
+			partsOf(generator).some(recursesWithin)
+		recursions.set(generator, cached)
+	}
+
+	return cached
+}
+
+// The unfoldings left on the path being built, or `null` outside any
+// recursive Type.
+let depthLeft: number | null = null
+
+// The deepest a drawn value nests, growing slowly with the size.
+const DEEPEST_DRAW = 5
+
+function depthFor(size: number): number {
+	return Math.min(DEEPEST_DRAW, 1 + Math.floor(Math.log2(1 + size)))
+}
+
+// Runs `build` one unfolding deeper. The outermost binder sets the depth to
+// `start`, or to the binder's own height where that is deeper.
+function unfolded<Result>(
+	binder: Binder,
+	cost: number,
+	start: number,
+	build: () => Result,
+): Result {
+	let outer = depthLeft
+	let deepest = height(binder)
+
+	// A refinement can leave a recursive Type with no finite value.
+	if (deepest === Infinity) {
+		throw new GenerationFailure(binder.name.split("/")[0]!, 0)
+	}
+
+	depthLeft = outer === null ? Math.max(start, deepest) : outer - cost
+
+	try {
+		return build()
+	} finally {
+		depthLeft = outer
+	}
+}
+
+// The Union arms a value can still be built from at the depth left. The
+// shallowest arms answer where none fits.
+function reachable(members: Array<Generator>): Array<Generator> {
+	if (depthLeft === null) {
+		return members
+	}
+
+	let left = depthLeft
+	let fitting = members.filter((member) => height(member) <= left)
+
+	if (fitting.length > 0) {
+		return fitting
+	}
+
+	let lowest = Math.min(...members.map((member) => height(member)))
+
+	return members.filter((member) => height(member) === lowest)
+}
+
+// How many items a List or Dictionary holding a recursive Type is drawn
+// with, so its width shrinks with the depth left.
+function widthLeft(items: Array<Generator>, length: number): number {
+	if (depthLeft === null || !items.some(recursesWithin)) {
+		return length
+	}
+
+	let left = depthLeft
+
+	return items.some((item) => height(item) > left)
+		? 0
+		: Math.min(length, Math.max(0, left))
+}
+
+// #endregion
+
 // #region Building a value
 
 // `size` grows with the case number. See "Drawing generated values" in
@@ -143,7 +365,13 @@ export function generate(
 		case "string":
 			return createString(drawCharacters(source, size, narrowing))
 		case "list": {
-			let length = drawLength(source, size, narrowing)
+			let length = Math.max(
+				narrowing.minimumLength ?? 0,
+				widthLeft(
+					[generator.item],
+					drawLength(source, size, narrowing),
+				),
+			)
 			let items: Array<AnyType> = []
 
 			for (let index = 0; index < length; index++) {
@@ -155,7 +383,13 @@ export function generate(
 		// A key drawn twice overwrites, so the Dictionary may be shorter than its
 		// draw. The admission check holds a minimum length.
 		case "dictionary": {
-			let length = drawLength(source, size, narrowing)
+			let length = Math.max(
+				narrowing.minimumLength ?? 0,
+				widthLeft(
+					[generator.key, generator.value],
+					drawLength(source, size, narrowing),
+				),
+			)
 			let entries: Array<[AnyType, AnyType]> = []
 
 			for (let index = 0; index < length; index++) {
@@ -176,14 +410,27 @@ export function generate(
 					? undefined
 					: drawMembers(generator.members, source, size),
 			)
-		case "union":
+		case "union": {
+			let members = reachable(generator.members)
+
 			return generate(
-				generator.members[below(source, generator.members.length)] ??
-					generator.members[0]!,
+				members[below(source, members.length)] ?? members[0]!,
 				source,
 				size,
 				narrowing,
 			)
+		}
+		case "recursive":
+			return unfolded(generator, 0, depthFor(size), () =>
+				generate(bodyOf(generator), source, size, narrowing),
+			)
+		case "recurse": {
+			let binder = binderOf(generator)
+
+			return unfolded(binder, 1, depthFor(size), () =>
+				generate(bodyOf(binder), source, size, narrowing),
+			)
+		}
 		case "refined": {
 			let merged = mergeNarrowing(narrowing, generator.narrowing)
 
@@ -491,6 +738,15 @@ export function mutate(
 				size,
 				narrowing,
 			)
+		case "recursive":
+		case "recurse":
+			return mutate(
+				bodyOf(binderFor(generator)),
+				value,
+				source,
+				size,
+				narrowing,
+			)
 		case "refined": {
 			let merged = mergeNarrowing(narrowing, generator.narrowing)
 
@@ -769,6 +1025,16 @@ export function shrink(
 			)
 		case "union":
 			return shrinkUnion(generator.members, value)
+		// A part of the same recursive Type first, which drops whole levels.
+		case "recursive":
+		case "recurse": {
+			let binder = binderFor(generator)
+			let parts: Array<AnyType> = []
+
+			ownParts(binder, bodyOf(binder), value, parts)
+
+			return [...parts, ...shrink(bodyOf(binder), value, narrowing)]
+		}
 		case "refined": {
 			let merged = mergeNarrowing(narrowing, generator.narrowing)
 
@@ -854,7 +1120,7 @@ export function minimal(
 			return members === null ? null : caseValue(generator.tag, members)
 		}
 		case "union": {
-			let ranked = [...generator.members].sort(
+			let ranked = [...reachable(generator.members)].sort(
 				(left, right) => complexity(left) - complexity(right),
 			)
 
@@ -875,6 +1141,17 @@ export function minimal(
 			return value !== null && admitted(generator, merged, value)
 				? value
 				: null
+		}
+		case "recursive":
+			return unfolded(generator, 0, 0, () =>
+				minimal(bodyOf(generator), narrowing),
+			)
+		case "recurse": {
+			let binder = binderOf(generator)
+
+			return unfolded(binder, 1, 0, () =>
+				minimal(bodyOf(binder), narrowing),
+			)
 		}
 		case "generated":
 			return null
@@ -1219,6 +1496,75 @@ function shrinkUnion(
 		: [...candidates, ...shrink(own, value)]
 }
 
+function binderFor(
+	generator: Extract<Generator, { kind: "recursive" | "recurse" }>,
+): Binder {
+	return generator.kind === "recursive" ? generator : binderOf(generator)
+}
+
+// The parts of a value that are values of `binder` again, one level down.
+function ownParts(
+	binder: Binder,
+	generator: Generator,
+	value: AnyType,
+	parts: Array<AnyType>,
+): void {
+	switch (generator.kind) {
+		case "recurse":
+			if (binderOf(generator) === binder) {
+				parts.push(value)
+			}
+
+			return
+		case "record":
+		case "case": {
+			let holder = value as unknown as Record<string, AnyType>
+
+			for (let member of generator.members) {
+				let held = holder[member.name]
+
+				if (held !== undefined) {
+					ownParts(binder, member.generator, held, parts)
+				}
+			}
+
+			return
+		}
+		case "union": {
+			let own = generator.members.find((member) => claims(member, value))
+
+			if (own !== undefined) {
+				ownParts(binder, own, value, parts)
+			}
+
+			return
+		}
+		case "list":
+			for (let item of itemsOf(value)) {
+				ownParts(binder, generator.item, item, parts)
+			}
+
+			return
+		case "dictionary":
+			for (let [key, held] of entriesOf(value)) {
+				ownParts(binder, generator.key, key, parts)
+				ownParts(binder, generator.value, held, parts)
+			}
+
+			return
+		case "refined":
+			ownParts(binder, generator.base, value, parts)
+
+			return
+		case "recursive":
+			ownParts(binder, bodyOf(generator), value, parts)
+
+			return
+		default:
+			return
+	}
+}
+
 // Whether a value belongs to this arm. Arms that share a Type key look one
 // level down. See "Shrinking a failing value" in DEVELOPMENT.md.
 function claims(generator: Generator, value: AnyType): boolean {
@@ -1274,6 +1620,9 @@ function claims(generator: Generator, value: AnyType): boolean {
 			return key === generator.tag
 		case "union":
 			return generator.members.some((member) => claims(member, value))
+		case "recursive":
+		case "recurse":
+			return claims(bodyOf(binderFor(generator)), value)
 		case "refined": {
 			if (!claims(generator.base, value)) {
 				return false
@@ -1322,6 +1671,11 @@ function complexity(generator: Generator): number {
 			return complexity(generator.base)
 		case "generated":
 			return 7
+		case "recursive":
+			return complexity(generator.body)
+		// Another unfolding ranks above any Record a payload holds.
+		case "recurse":
+			return 9
 	}
 }
 
@@ -1470,6 +1824,10 @@ export function encode(
 
 			return encoded === null ? null : { kind: "refined", value: encoded }
 		}
+		// An unfolding is written down as what it unfolds to.
+		case "recursive":
+		case "recurse":
+			return encode(bodyOf(binderFor(generator)), value)
 		// A Namespace's own generator does not say what a value is made of, so a
 		// test with such a Parameter keeps no corpus.
 		case "generated":
@@ -1640,6 +1998,9 @@ export function decode(
 				? value
 				: null
 		}
+		case "recursive":
+		case "recurse":
+			return decode(bodyOf(binderFor(generator)), data, narrowing)
 		case "generated":
 			return null
 	}

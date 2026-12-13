@@ -2179,6 +2179,12 @@ function simplifyTestGenerator(
 					simplifyTestGenerator(member),
 				),
 			}
+		case "recursive":
+			return {
+				kind: "recursive",
+				name: generator.name,
+				body: simplifyTestGenerator(generator.body),
+			}
 		case "refined":
 			return {
 				kind: "refined",

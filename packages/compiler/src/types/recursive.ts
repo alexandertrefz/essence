@@ -120,6 +120,16 @@ export function exposed(type: common.Type): common.Type {
 
 const unfoldingBound = 64
 
+// A typed node with its back edge exposed. Cast, since a node Type narrower
+// than `Type` is never a back edge.
+export function exposedNode<Node extends { type: common.Type }>(
+	node: Node,
+): Node {
+	return node.type.type === "Recursive"
+		? ({ ...node, type: exposed(node.type) } as Node)
+		: node
+}
+
 // A definition's body is `Unknown` until its declaration resolves.
 export function isSettled(definition: common.RecursiveDefinition): boolean {
 	return definition.body.type !== "Unknown"

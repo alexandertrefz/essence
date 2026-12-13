@@ -1584,4 +1584,200 @@ describe("Generators", () => {
 			expect(decode(integers, "12" as unknown as EncodedValue)).toBeNull()
 		})
 	})
+
+	describe("what a recursive Type draws", () => {
+		const back: Generator = { kind: "recurse", name: "Tree/0" }
+
+		// `choice Tree { Leaf, Node { left: Tree, right: Tree } }`, derived as
+		// its own back edge.
+		const trees: Generator = {
+			kind: "recursive",
+			name: "Tree/0",
+			body: {
+				kind: "union",
+				members: [
+					{ kind: "case", tag: "Tree#Leaf", members: [] },
+					{
+						kind: "case",
+						tag: "Tree#Node",
+						members: [
+							{ name: "left", generator: back },
+							{ name: "right", generator: back },
+						],
+					},
+				],
+			},
+		}
+
+		// `type Rose = { label: Integer, children: List<Rose> }`.
+		const roses: Generator = {
+			kind: "recursive",
+			name: "Rose/0",
+			body: {
+				kind: "record",
+				members: [
+					{ name: "label", generator: integers },
+					{
+						name: "children",
+						generator: {
+							kind: "list",
+							item: { kind: "recurse", name: "Rose/0" },
+						},
+					},
+				],
+			},
+		}
+
+		const leaf = createCase("Tree#Leaf") as unknown as AnyType
+
+		function node(left: AnyType, right: AnyType): AnyType {
+			return createCase("Tree#Node", {
+				left,
+				right,
+			}) as unknown as AnyType
+		}
+
+		function payloadOf(value: AnyType): Record<string, AnyType> {
+			return value as unknown as Record<string, AnyType>
+		}
+
+		function depthOf(tree: AnyType): number {
+			if (tagOf(tree) === "Tree#Leaf") {
+				return 0
+			}
+
+			let { left, right } = payloadOf(tree)
+
+			return 1 + Math.max(depthOf(left!), depthOf(right!))
+		}
+
+		// Each Rose's children, no more of them than the depth left.
+		function widestBelow(rose: AnyType, left: number): boolean {
+			let children = itemsOf(payloadOf(rose).children!)
+
+			return (
+				children.length <= left &&
+				children.every((child) => widestBelow(child, left - 1))
+			)
+		}
+
+		test("draws every depth up to its bound, and none deeper", () => {
+			let depths = draw(trees, 300, { size: 100 }).map(depthOf)
+
+			expect(Math.max(...depths)).toBe(5)
+			expect(Math.min(...depths)).toBe(0)
+		})
+
+		test("draws shallower at a small size", () => {
+			let depths = draw(trees, 100, { size: 0 }).map(depthOf)
+
+			expect(Math.max(...depths)).toBe(1)
+		})
+
+		test("draws a List of it narrower the deeper it nests", () => {
+			let drawn = draw(roses, 100, { size: 100 })
+
+			expect(drawn.every((rose) => widestBelow(rose, 5))).toBe(true)
+			expect(
+				drawn.some(
+					(rose) => itemsOf(payloadOf(rose).children!).length > 1,
+				),
+			).toBe(true)
+		})
+
+		test("builds the shallowest arm as its smallest value", () => {
+			expect(anyIs(minimal(trees)!, leaf)).toBe(true)
+
+			// The deep arm is the simpler to read, and still never chosen.
+			let deep: Generator = {
+				kind: "recursive",
+				name: "Deep/0",
+				body: {
+					kind: "union",
+					members: [
+						{
+							kind: "case",
+							tag: "Deep#More",
+							members: [
+								{
+									name: "next",
+									generator: {
+										kind: "recurse",
+										name: "Deep/0",
+									},
+								},
+							],
+						},
+						{
+							kind: "case",
+							tag: "Deep#Stop",
+							members: [
+								{ name: "a", generator: strings },
+								{ name: "b", generator: strings },
+								{ name: "c", generator: strings },
+							],
+						},
+					],
+				},
+			}
+
+			expect(tagOf(minimal(deep)!)).toBe("Deep#Stop")
+		})
+
+		test("shrinks to a part of the same Type first", () => {
+			let inner = node(leaf, leaf)
+			let [first, second] = shrink(trees, node(inner, leaf))
+
+			expect(anyIs(first!, inner)).toBe(true)
+			expect(anyIs(second!, leaf)).toBe(true)
+		})
+
+		test("moves a drawn value to another of the same Type", () => {
+			let source = sourceOf()
+
+			for (let tree of draw(trees, 50, { size: 100 })) {
+				let moved = mutate(trees, tree, source, 100)
+
+				expect(["Tree#Leaf", "Tree#Node"]).toContain(tagOf(moved))
+			}
+		})
+
+		test("writes a drawn value down and reads it back", () => {
+			for (let tree of draw(trees, 50, { size: 100 })) {
+				let written = encode(trees, tree)
+
+				expect(written).not.toBeNull()
+				expect(anyIs(decode(trees, written!)!, tree)).toBe(true)
+			}
+		})
+
+		// A non-empty List of itself has no finite value.
+		test("fails a recursive Type a refinement leaves without a value", () => {
+			let endless: Generator = {
+				kind: "recursive",
+				name: "Endless/0",
+				body: {
+					kind: "record",
+					members: [
+						{
+							name: "children",
+							generator: refined(
+								"NonEmptyList",
+								{
+									kind: "list",
+									item: {
+										kind: "recurse",
+										name: "Endless/0",
+									},
+								},
+								{ minimumLength: 1 },
+							),
+						},
+					],
+				},
+			}
+
+			expect(() => draw(endless, 1)).toThrow(GenerationFailure)
+		})
+	})
 })

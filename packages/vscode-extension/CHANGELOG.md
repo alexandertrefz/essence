@@ -143,9 +143,8 @@
   (`Tree<List<Item>>`) is `nonuniform-recursive-type`, and one with no value
   that ends is `uninhabited-recursive-type`. `recursive-generic-choice` is
   gone. `recursive-type-declaration` remains for a cycle through a type
-  parameter's default, a refinement or a distinct type. A property test can
-  not generate a recursive type yet, and a member with a written `is` can not
-  sit in a recursive record.
+  parameter's default, a refinement or a distinct type. A member with a
+  written `is` can not sit in a recursive record yet.
 
 - `lazy` before a parameter's type holds its argument back:
   `_ other: lazy Boolean`. The argument is evaluated only when the body reads
@@ -314,6 +313,9 @@
 - A file whose only Diagnostics are Information no longer shows a warning
   sign and a "1 warning" line in the run summary.
 - Coverage names a list pattern arm by its items, as `case [0, _]`.
+- A property test generates a recursive type. Its values nest deeper as the
+  cases grow, up to five levels, and a failing value shrinks to one of its own
+  parts first.
 
 ### Editor
 

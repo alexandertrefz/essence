@@ -328,6 +328,10 @@ function validateGenerator(generator: common.typed.TestGenerator): void {
 			}
 
 			return
+		case "recursive":
+			validateGenerator(generator.body)
+
+			return
 		case "refined":
 			validateGenerator(generator.base)
 

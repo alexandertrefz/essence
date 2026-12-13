@@ -304,6 +304,11 @@ an author could have written. A `generated` leaf calls a Namespace's own `Genera
 `Team.generate(from …)` and `…::<Team>shrink()`. Both are enriched where the test was written, so they reach
 whatever that Scope reaches. Each is emitted as a closure of the one name it binds.
 
+A recursive Type is derived as a `recursive` binder the first time the walk meets one of its back edges. Every
+edge to it inside the binder becomes a `recurse` that names it, so the generator stays finite. A Parameter whose
+Type is the unfolding of a back edge is derived as that edge, which lets a counterexample shrink to one of its
+parts. The runtime bounds the depth.
+
 A `refined` leaf's `narrowing` holds what a recognised conjunct says about the values worth drawing, such as a
 lower bound. The generator then builds such values rather than drawing and discarding them. The checks still
 decide every value.

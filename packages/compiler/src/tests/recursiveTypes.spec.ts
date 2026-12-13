@@ -217,6 +217,40 @@ describe("Recursive Types", () => {
 				`),
 			).toEqual(["{ left = 1, right = { left = 2, right = 3 } }"])
 		})
+
+		// A member, a payload or an item read out of a recursive Type has a back
+		// edge as its Type. It reads as the value it unfolds to.
+		it("reads, matches and updates a value whose Type is a back edge", async () => {
+			expect(
+				await run(`
+					choice Expr {
+						Number { value: Integer },
+						Let { binding: Binding, body: Expr },
+					}
+
+					type Binding = { name: String, value: Expr }
+
+					constant expr: Expr = #Let({
+						binding = { name = "x", value = #Number({ value = 1 }) },
+						body = #Number({ value = 2 }),
+					})
+
+					match expr -> {} {
+						case #Let({ binding }) {
+							Terminal.inspect(binding.name)
+							Terminal.inspect({ binding with name = "y" }.name)
+							match binding.value -> {} {
+								case #Number({ value }) { Terminal.inspect(value) }
+								case #Let { Terminal.inspect("let") }
+							}
+							constant { name } = binding
+							Terminal.inspect(name)
+						}
+						case #Number { Terminal.inspect("number") }
+					}
+				`),
+			).toEqual([`"x"`, `"y"`, "1", `"x"`])
+		})
 	})
 
 	describe("emission", () => {

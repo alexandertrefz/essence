@@ -208,6 +208,8 @@ export type TestGenerator =
 	| { kind: "record"; members: Array<TestGeneratorMember> }
 	| { kind: "case"; tag: string; members: Array<TestGeneratorMember> }
 	| { kind: "union"; members: Array<TestGenerator> }
+	| { kind: "recursive"; name: string; body: TestGenerator }
+	| { kind: "recurse"; name: string }
 	| {
 			kind: "refined"
 			name: string

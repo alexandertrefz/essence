@@ -324,6 +324,19 @@ function testGenerator(
 			)
 
 			break
+		case "recursive":
+			properties.push(
+				property("name", { type: "Literal", value: generator.name }),
+				property("body", testGenerator(generator.body)),
+			)
+
+			break
+		case "recurse":
+			properties.push(
+				property("name", { type: "Literal", value: generator.name }),
+			)
+
+			break
 		case "refined":
 			properties.push(
 				property("name", { type: "Literal", value: generator.name }),

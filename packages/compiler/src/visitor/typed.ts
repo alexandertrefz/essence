@@ -102,6 +102,8 @@ const generatorEntries: {
 	record: { members: { each: { generator } } },
 	case: { members: { each: { generator } } },
 	union: { members: generators },
+	recursive: { body: generator },
+	recurse: {},
 	refined: { base: generator, checks: "nodes" },
 	generated: { call: "node", shrink: "node" },
 }

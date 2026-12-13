@@ -66,7 +66,7 @@ import {
 	resolveUnknownSlots,
 } from "../types/inference"
 import { refinableBaseTag } from "../types/predicates"
-import { exposed } from "../types/recursive"
+import { exposed, exposedNode } from "../types/recursive"
 import {
 	flattenUnionMembers,
 	isReportedValue,
@@ -366,11 +366,24 @@ function enrichCalleeExpression(
 	// to tell `names.length()` from `names.length` when the member is missing.
 	call: InvokingCall | null = null,
 ): common.typed.ExpressionNode {
-	// A back edge expects what a value of it holds.
-	if (expectedType?.type === "Recursive") {
-		expectedType = exposed(expectedType)
-	}
+	// A back edge expects, and holds, what a value of it holds. A member, a
+	// payload or an item read out of a recursive Type is such a value.
+	return exposedNode(
+		enrichExpressionShape(
+			node,
+			scope,
+			expectedType && exposed(expectedType),
+			call,
+		),
+	)
+}
 
+function enrichExpressionShape(
+	node: parser.ExpressionNode,
+	scope: enricher.Scope,
+	expectedType: common.Type | null,
+	call: InvokingCall | null,
+): common.typed.ExpressionNode {
 	switch (node.nodeType) {
 		// A call reads its own Arguments' positions; see `enteringCall`.
 		case "MethodInvocation":

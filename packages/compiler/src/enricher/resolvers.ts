@@ -41,6 +41,7 @@ import {
 import { memberView } from "../types/distinct"
 import { bindNamespaceTarget, resolveUnknownSlots } from "../types/inference"
 import { refinementWithTypeArguments } from "../types/pendingRefinements"
+import { exposed } from "../types/recursive"
 import {
 	choiceArgumentBounds,
 	flattenUnionMembers,
@@ -673,7 +674,7 @@ export function lookupTypeOf(
 		return { type: "Error" }
 	}
 
-	baseType = memberView(baseType)
+	baseType = memberView(exposed(baseType))
 
 	if (baseType.type === "Namespace") {
 		let member = namespaceMemberType(baseType, memberName, positions, scope)

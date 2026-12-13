@@ -6,17 +6,13 @@ import {
 	primary,
 	reportError,
 } from "../diagnostics/index"
-import {
-	displayChoiceName,
-	shownNamespaceName,
-	spellType,
-	withArticle,
-} from "../helpers/describe"
+import { shownNamespaceName, spellType, withArticle } from "../helpers/describe"
 import { synthesizedName } from "../helpers/names"
 import { patternBindings } from "../helpers/patterns"
 import { printType } from "../printType"
 import { matchesType } from "../types/algebra"
-import { flattenUnionMembers } from "../types/walks"
+import { exposed, typeKey } from "../types/recursive"
+import { flattenUnionMembers, typeWalkFinds } from "../types/walks"
 import { typeAtPath } from "./caseValues"
 import {
 	declareVariableInScope,
@@ -246,15 +242,19 @@ function binding(
 	return { nodeType: "Identifier", content: name, position }
 }
 
+// The recursive Types being derived, by `typeKey`, each with the name its
+// `recurse` generators point back to.
+type OpenRecursions = Array<{ key: string; name: string }>
+
 // What to draw a value of one Type from. A Namespace's own `Generatable`
-// conformance comes first, for invariants no structure states. `enclosing`
-// holds the Choices being derived, refusing a Choice that contains itself.
+// conformance comes first, for invariants no structure states. A recursive
+// Type already in `enclosing` draws through a `recurse` generator.
 
 export function deriveGenerator(
 	type: common.Type,
 	scope: enricher.Scope,
 	position: common.Position,
-	enclosing: Array<string>,
+	enclosing: OpenRecursions,
 	// The Parameter's own Type as written, which a `Generatable` conformance
 	// would be declared for, rather than a nested member the walk refused.
 	declared: string | null = null,
@@ -263,6 +263,14 @@ export function deriveGenerator(
 
 	if (conformance !== null) {
 		return conformance
+	}
+
+	// A Parameter of a recursive Type holds its unfolding. Deriving it as its
+	// own back edge lets a counterexample shrink to one of its parts.
+	let folded = enclosing.length === 0 ? foldedEdge(type) : null
+
+	if (folded !== null) {
+		return recursiveGenerator(folded, scope, position, enclosing, declared)
 	}
 
 	switch (type.type) {
@@ -358,22 +366,20 @@ export function deriveGenerator(
 
 			return members === null ? null : { kind: "record", members }
 		}
+		case "Recursive":
+			return recursiveGenerator(
+				type,
+				scope,
+				position,
+				enclosing,
+				declared,
+			)
 		case "Case": {
-			if (enclosing.includes(type.choice)) {
-				return refuseUngeneratableType(
-					type,
-					position,
-					`'${displayChoiceName(type.choice)}' names itself in a payload`,
-					declared,
-					"A generator is finite, and a Type that contains itself has no smallest value to build.",
-				)
-			}
-
 			let members = deriveMembers(
 				type.members,
 				scope,
 				position,
-				[...enclosing, type.choice],
+				enclosing,
 				declared,
 			)
 
@@ -421,6 +427,60 @@ export function deriveGenerator(
 	}
 }
 
+// A recursive Type opens a binder the first time the walk meets it, and
+// every edge back to it inside draws through that binder again.
+function recursiveGenerator(
+	type: common.RecursiveType,
+	scope: enricher.Scope,
+	position: common.Position,
+	enclosing: OpenRecursions,
+	declared: string | null,
+): common.typed.TestGenerator | null {
+	let key = typeKey(type)
+	let open = enclosing.find((one) => one.key === key)
+
+	if (open !== undefined) {
+		return { kind: "recurse", name: open.name }
+	}
+
+	// The depth tells nested binders apart, so a `recurse` names one binder.
+	let name = `${type.name}/${enclosing.length}`
+	let body = deriveGenerator(
+		exposed(type),
+		scope,
+		position,
+		[...enclosing, { key, name }],
+		declared,
+	)
+
+	return body === null ? null : { kind: "recursive", name, body }
+}
+
+// The back edge inside a Type that unfolds to that Type itself, if any.
+function foldedEdge(type: common.Type): common.RecursiveType | null {
+	let found: common.RecursiveType | null = null
+
+	typeWalkFinds(type, (record) => {
+		if (record.type !== "Recursive") {
+			return false
+		}
+
+		let edge = record as unknown as common.RecursiveType
+		let unfolded = exposed(edge)
+
+		if (
+			unfolded === type ||
+			(matchesType(unfolded, type) && matchesType(type, unfolded))
+		) {
+			found = edge
+		}
+
+		return found !== null
+	})
+
+	return found
+}
+
 // What a Type Parameter admits: an Integer, a String, and a Record small enough
 // to read in a counterexample.
 function anyValueGenerator(): common.typed.TestGenerator {
@@ -444,7 +504,7 @@ function deriveMembers(
 	members: Record<string, common.Type>,
 	scope: enricher.Scope,
 	position: common.Position,
-	enclosing: Array<string>,
+	enclosing: OpenRecursions,
 	declared: string | null,
 ): Array<common.typed.TestGeneratorMember> | null {
 	let derived: Array<common.typed.TestGeneratorMember> = []
@@ -474,7 +534,7 @@ function refinedGenerator(
 	type: common.RefinementType,
 	scope: enricher.Scope,
 	position: common.Position,
-	enclosing: Array<string>,
+	enclosing: OpenRecursions,
 	declared: string | null,
 ): common.typed.TestGenerator | null {
 	let base = deriveGenerator(type.base, scope, position, enclosing, declared)

@@ -176,6 +176,10 @@ export type TestGenerator =
 	// `tag` is the `Choice#Case` spelling a Case value carries at run time.
 	| { kind: "case"; tag: string; members: Array<TestGeneratorMember> }
 	| { kind: "union"; members: Array<TestGenerator> }
+	// A recursive Type: `body` builds one unfolding, and each `recurse` with
+	// the same `name` inside it builds another. The runtime bounds the depth.
+	| { kind: "recursive"; name: string; body: TestGenerator }
+	| { kind: "recurse"; name: string }
 	// A refinement. `checks` are its conjuncts as Boolean Expressions of
 	// `binding`, and they always decide. `narrowing` only lets the generator
 	// build common values rather than draw and discard them.
