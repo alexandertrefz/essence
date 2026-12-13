@@ -11,8 +11,9 @@ import { synthesizedName } from "../helpers/names"
 import { patternBindings } from "../helpers/patterns"
 import { printType } from "../printType"
 import { matchesType } from "../types/algebra"
+import { foldedEdge } from "../types/folding"
 import { exposed, typeKey } from "../types/recursive"
-import { flattenUnionMembers, typeWalkFinds } from "../types/walks"
+import { flattenUnionMembers } from "../types/walks"
 import { typeAtPath } from "./caseValues"
 import {
 	declareVariableInScope,
@@ -454,31 +455,6 @@ function recursiveGenerator(
 	)
 
 	return body === null ? null : { kind: "recursive", name, body }
-}
-
-// The back edge inside a Type that unfolds to that Type itself, if any.
-function foldedEdge(type: common.Type): common.RecursiveType | null {
-	let found: common.RecursiveType | null = null
-
-	typeWalkFinds(type, (record) => {
-		if (record.type !== "Recursive") {
-			return false
-		}
-
-		let edge = record as unknown as common.RecursiveType
-		let unfolded = exposed(edge)
-
-		if (
-			unfolded === type ||
-			(matchesType(unfolded, type) && matchesType(type, unfolded))
-		) {
-			found = edge
-		}
-
-		return found !== null
-	})
-
-	return found
 }
 
 // What a Type Parameter admits: an Integer, a String, and a Record small enough

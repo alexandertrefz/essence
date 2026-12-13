@@ -29,6 +29,7 @@ const FIXTURES = [
 	"Escaped.es",
 	"Refused.es",
 	"Async.es",
+	"Recursive.es",
 ]
 
 // Linked rather than compiled, since a Descriptor is decided before anything is
@@ -375,7 +376,12 @@ describe("A Descriptor", () => {
 // The interpreter must not reach a toolchain. A test run has the compiler on
 // disk, so this reads the imports as text, as a bundler would follow them.
 describe("The runtime half", () => {
-	const RUNTIME_SAFE = ["./bare-cases", "./errors", "./rational"]
+	const RUNTIME_SAFE = [
+		"./bare-cases",
+		"./errors",
+		"./rational",
+		"./recursion",
+	]
 	const REPOSITORY_ROOT = path.resolve(import.meta.dirname, "../../../..")
 
 	function sourceOf(fileName: string): string {
@@ -436,6 +442,7 @@ describe("The runtime half", () => {
 
 	const MARSHALLER = sourceOf("marshal-runtime.ts")
 	const SHARED_RULE = sourceOf("bare-cases.ts")
+	const RECURSION = sourceOf("recursion.ts")
 	const BUNDLED = bundledFrom(
 		path.join(import.meta.dirname, "..", "marshal-runtime.ts"),
 	)
@@ -479,11 +486,17 @@ describe("The runtime half", () => {
 		).toEqual(RUNTIME_SAFE)
 	})
 
-	// `bare-cases.ts` imports no value at all.
-	it("leaves the shared rule with no value imports of its own", () => {
+	// `bare-cases.ts` imports one value, the link from a recursive Type's
+	// `back` node to its body, and `recursion.ts` imports none.
+	it("leaves the shared rules with no value imports but each other", () => {
 		expect(
-			importsOf(SHARED_RULE).filter((entry) => !entry.typeOnly),
-		).toEqual([])
+			importsOf(SHARED_RULE)
+				.filter((entry) => !entry.typeOnly)
+				.map((entry) => entry.specifier),
+		).toEqual(["./recursion"])
+		expect(importsOf(RECURSION).filter((entry) => !entry.typeOnly)).toEqual(
+			[],
+		)
 	})
 
 	// No dynamic import or `require` reaches around the import list.

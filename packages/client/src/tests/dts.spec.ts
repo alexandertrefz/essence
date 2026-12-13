@@ -458,6 +458,40 @@ export declare const Rectangle: {
 			'declare const $export_ok_3f_: (p0: boolean) => boolean\nexport { $export_ok_3f_ as "ok?" }',
 		)
 	})
+
+	// TypeScript spells a recursive Type only through an alias. An exported one
+	// names itself, and any other is declared under a local alias.
+	it("declares a recursive Type through an alias that names itself", async () => {
+		let text = await declarationsOf(clientFixture("Recursive.es"))
+
+		expect(text).toContain(
+			[
+				"export type Tree =",
+				'\t| { $case: "Tree#Leaf" }',
+				'\t| { $case: "Tree#Node"; left: Tree; right: Tree }',
+			].join("\n"),
+		)
+		expect(text).toContain(
+			"export type Json = string | bigint | Array<Json> | Map<string, Json>",
+		)
+		expect(text).toContain(
+			"export type Rose = { label: string; children: Array<Rose> }",
+		)
+		expect(text).toContain(
+			[
+				"type Chain_Integer =",
+				'\t| { $case: "Chain#End" }',
+				'\t| { $case: "Chain#Link"; item: bigint; rest: Chain_Integer }',
+			].join("\n"),
+		)
+		expect(text).toContain("export declare function size(of: Tree): bigint")
+		expect(text).toContain(
+			"export declare function weight(p0: Input<Json>): bigint",
+		)
+		expect(text).toContain(
+			"export declare function chain(upTo: bigint | number): Chain_Integer",
+		)
+	})
 })
 
 describe("The bundle view", () => {
@@ -638,6 +672,31 @@ export let many: Array<Box> = boxes([one])
 export let some: bigint | undefined = maybe(present)
 export let label: Label = greeting
 export let ratio: string = third.toString()
+`,
+		})
+
+		expect(run.output).toBe("")
+		expect(run.code).toBe(0)
+	})
+
+	// A recursive value is built and read back as one TypeScript checks.
+	it("builds and reads a recursive value", async () => {
+		let declarations = await declarationsFor(clientFixture("Recursive.es"))
+		let run = await typecheck({
+			"Recursive.d.es.ts": declarations,
+			"consumer.ts": `import { chain, mirror, size, weight } from "./Recursive.es"
+import type { Tree } from "./Recursive.es"
+
+let leaf: Tree = { $case: "Tree#Leaf" }
+
+export let tree: Tree = { $case: "Tree#Node", left: leaf, right: leaf }
+export let counted: bigint = size(mirror(tree))
+export let weighed: bigint = weight(["a", 1, new Map([["b", [2n]]])])
+
+let rest = chain(3)
+
+export let next: bigint | undefined =
+	rest.$case === "Chain#Link" ? rest.item : undefined
 `,
 		})
 

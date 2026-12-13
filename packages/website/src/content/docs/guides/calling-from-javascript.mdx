@@ -211,6 +211,7 @@ Every value is converted as it crosses. "Out" is a value Essence returns, and "i
 | a case of a choice whose cases carry no payload | `"Europe"` | `"Europe"` or `Zone.Europe` |
 | [`Result<T, F>`](/docs/language/result) | `{ $case: "Result#Value", item }` or `{ $case: "Result#Failure", reason }` | the same |
 | a function | a function | a function |
+| a [type that names itself](/docs/language/choices-and-match#a-choice-can-name-itself), such as a tree | the same shapes, nested as deep as the value | the same; the declaration file names the type inside itself, as in `left: Tree` |
 | a [refinement](/docs/language/checked-refinements) such as `NonEmptyString` | its base type | its base type |
 | a [distinct type](/docs/language/unions-and-type-aliases#a-distinct-type-is-a-new-type) such as `UserId`, [opaque](/docs/language/modules#opaque-exports) or not | its base type | its base type, which JavaScript builds without the constructor |
 | a [union](/docs/language/unions-and-type-aliases) | the member the value is | the first member, in declaration order, that fits |

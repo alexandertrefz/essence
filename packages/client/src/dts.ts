@@ -11,6 +11,7 @@ import type {
 } from "./descriptor"
 import { labelsOf, lastRequiredIndex } from "./marshal-runtime"
 import { isTypeName, isValueName, mangled, memberName } from "./names"
+import { unfolded } from "./recursion"
 
 // A Module as TypeScript, printed from the Descriptor the interpreter marshals
 // by. See "Declaration files" in DEVELOPMENT.md.
@@ -41,7 +42,7 @@ export function generateDeclarations(
 	let view = options.view ?? "javascript"
 	let types = options.types ?? []
 	let borrowed = createBorrower(declaredNames(descriptor, types))
-	let walker = createWalker(types, borrowed.borrow)
+	let walker = createWalker(types, borrowed)
 	let blocks =
 		view === "javascript"
 			? javascriptBlocks(descriptor, types, walker)
@@ -89,14 +90,29 @@ function declaredNames(
 }
 
 // A borrowed name is spelled as itself, or prefixed with `$` until it is free.
-function createBorrower(declared: ReadonlySet<string>): {
+type Borrower = {
 	borrow: (name: string) => string
+	// A name of the file's own, free of every other.
+	fresh: (name: string) => string
 	imports: () => Array<string>
-} {
+}
+
+function createBorrower(declared: ReadonlySet<string>): Borrower {
 	let taken = new Set(declared)
 	let spellings = new Map<string, string>()
 
 	return {
+		fresh(name) {
+			let spelling = name
+
+			while (taken.has(spelling)) {
+				spelling = `$${spelling}`
+			}
+
+			taken.add(spelling)
+
+			return spelling
+		},
 		borrow(name) {
 			let spelling = spellings.get(name)
 
@@ -176,15 +192,16 @@ function javascriptBlocks(
 		blocks.push(walker.aliasDeclaration(declared.name, declared.of))
 	}
 
-	blocks.push(
-		grouped(
-			Object.entries(descriptor.exports).map(([name, entry]) =>
-				walker.valueDeclaration(name, entry),
-			),
+	let values = grouped(
+		Object.entries(descriptor.exports).map(([name, entry]) =>
+			walker.valueDeclaration(name, entry),
 		),
 	)
 
-	return blocks.filter((block) => block !== "")
+	// Last to be printed, since every other declaration can name one.
+	return [...blocks, ...walker.recursionDeclarations(), values].filter(
+		(block) => block !== "",
+	)
 }
 
 // #endregion
@@ -304,6 +321,9 @@ function crossesDifferently(node: Descriptor): boolean {
 					crossesDifferently(parameter.of),
 				) || crossesDifferently(node.returns)
 			)
+		// A `back` is inside the body its recursive Type already asked about.
+		case "recursive":
+			return crossesDifferently(node.body)
 		default:
 			return false
 	}
@@ -333,6 +353,8 @@ function widensOnInput(node: Descriptor): boolean {
 			)
 		case "union":
 			return node.arms.some(widensOnInput)
+		case "recursive":
+			return widensOnInput(node.body)
 		default:
 			return false
 	}
@@ -341,6 +363,8 @@ function widensOnInput(node: Descriptor): boolean {
 // What an `Optional` holds, or `null`. A lone `#Value` appears where a constant
 // was inferred as the Case rather than the Union.
 function optionalItem(node: Descriptor): Descriptor | null {
+	node = unfolded(node)
+
 	switch (node.kind) {
 		case "optional":
 			return node.of
@@ -366,6 +390,8 @@ function optionalItem(node: Descriptor): Descriptor | null {
 
 // Whether an `Optional`'s `#Empty`, and so `undefined`, is reachable here.
 function admitsAbsence(node: Descriptor): boolean {
+	node = unfolded(node)
+
 	switch (node.kind) {
 		case "optional":
 			return true
@@ -395,12 +421,15 @@ type Walker = {
 		emitted: string,
 		signature: FunctionDescriptor,
 	) => string
+	// The local aliases the declarations so far named a recursive Type by.
+	recursionDeclarations: () => Array<string>
 }
 
 function createWalker(
 	types: ReadonlyArray<DeclaredType>,
-	borrow: (name: string) => string,
+	borrower: Borrower,
 ): Walker {
+	let borrow = borrower.borrow
 	// The Types the Module exports by name, keyed by `shown`. See "Naming" in
 	// DEVELOPMENT.md.
 	let named = new Map<string, string>()
@@ -411,6 +440,8 @@ function createWalker(
 		}
 	}
 
+	let recursions = createRecursionNames(named, borrower, borrow)
+
 	function print(node: Descriptor, direction: Direction): string {
 		// Before the names, so an alias for a callback is refused where it is
 		// passed in.
@@ -420,6 +451,10 @@ function createWalker(
 			if (refusal !== null) {
 				return refusal
 			}
+		}
+
+		if (node.kind === "recursive" || node.kind === "back") {
+			return recursions.nameOf(node, direction)
 		}
 
 		// By name only where the name is true in this direction.
@@ -480,6 +515,9 @@ function createWalker(
 			// the compiler's sentence.
 			case "refused":
 				return `unknown /* ${node.why} */`
+			case "recursive":
+			case "back":
+				return print(node, direction)
 		}
 	}
 
@@ -641,20 +679,33 @@ function createWalker(
 
 	// #region Declarations
 
-	// Declared in its out-form. See "Naming" in DEVELOPMENT.md.
+	// Declared in its out-form. See "Naming" in DEVELOPMENT.md. A recursive
+	// Type is declared as its body, which names the alias again.
 	function aliasDeclaration(name: string, node: Descriptor): string {
-		let head = `export type ${name} =`
+		if (node.kind === "recursive") {
+			recursions.nameOf(node, "out")
 
+			return aliasBody(`export type ${name} =`, node.body, "out")
+		}
+
+		return aliasBody(`export type ${name} =`, node, "out")
+	}
+
+	function aliasBody(
+		head: string,
+		node: Descriptor,
+		direction: Direction,
+	): string {
 		if (node.kind === "union" || node.kind === "optional") {
-			return unioned(head, unionParts(node, "out"))
+			return unioned(head, unionParts(node, direction))
 		}
 
 		if (node.kind === "record") {
-			return braced(head, recordEntries(node.members, "out"))
+			return braced(head, recordEntries(node.members, direction))
 		}
 
 		// The body, since the naming table would declare the alias as itself.
-		return `${head} ${printBody(node, "out")}`
+		return `${head} ${printBody(node, direction)}`
 	}
 
 	function valueDeclaration(name: string, entry: ExportDescriptor): string {
@@ -839,7 +890,100 @@ function createWalker(
 		valueDeclaration,
 		emittedDeclaration,
 		emittedFunction,
+		recursionDeclarations: () => recursions.declarations(aliasBody),
 	}
+}
+
+// The recursive Types met so far, by name. TypeScript spells a recursive Type
+// only through an alias. See "Recursive Types" in DEVELOPMENT.md.
+function createRecursionNames(
+	named: ReadonlyMap<string, string>,
+	borrower: Borrower,
+	borrow: (name: string) => string,
+): {
+	nameOf: (
+		node: Extract<Descriptor, { kind: "recursive" | "back" }>,
+		direction: Direction,
+	) => string
+	declarations: (
+		declare: (
+			head: string,
+			body: Descriptor,
+			direction: Direction,
+		) => string,
+	) => Array<string>
+} {
+	let recursions = new Map<string, { body: Descriptor; shown: string }>()
+	let locals = new Map<string, string>()
+	let pending: Array<{ alias: string; name: string; direction: Direction }> =
+		[]
+
+	// The exported alias where it is true in this direction, as `print` names
+	// one, and otherwise a local alias, declared once per direction.
+	function nameOf(
+		node: Extract<Descriptor, { kind: "recursive" | "back" }>,
+		direction: Direction,
+	): string {
+		if (node.kind === "recursive") {
+			recursions.set(node.name, { body: node.body, shown: node.shown })
+		}
+
+		let { body, shown } = recursions.get(node.name)!
+		let alias = named.get(shown)
+
+		if (
+			alias !== undefined &&
+			(direction === "out" || !crossesDifferently(body))
+		) {
+			return direction === "in" && widensOnInput(body)
+				? `${borrow("Input")}<${alias}>`
+				: alias
+		}
+
+		let key = `${direction} ${node.name}`
+		let local = locals.get(key)
+
+		if (local === undefined) {
+			let spelled = shown.replace(/[^\w$]+/g, "_").replace(/_+$/, "")
+
+			local = borrower.fresh(
+				`${spelled}${direction === "in" ? "Input" : ""}`,
+			)
+			locals.set(key, local)
+			pending.push({ alias: local, name: node.name, direction })
+		}
+
+		return local
+	}
+
+	// Declaring one alias can name another.
+	function declarations(
+		declare: (
+			head: string,
+			body: Descriptor,
+			direction: Direction,
+		) => string,
+	): Array<string> {
+		let declared: Array<string> = []
+
+		for (
+			let next = pending.shift();
+			next !== undefined;
+			next = pending.shift()
+		) {
+			declared.push(
+				declare(
+					`type ${next.alias} =`,
+					recursions.get(next.name)!.body,
+					next.direction,
+				),
+			)
+		}
+
+		return declared.length === 0 ? [] : [grouped(declared)]
+	}
+
+	return { nameOf, declarations }
 }
 
 const OVERLOADED_NOTICE =

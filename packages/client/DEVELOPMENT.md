@@ -289,6 +289,20 @@ work anywhere else as `never` with the reason. A `Started<T>` comes out as a pro
 callback has nothing to start the Module's work with. A callback that answers a Future is declared to answer
 `Promise<T>`, not `Promise<T> | T`, although the boundary takes either.
 
+### Recursive Types
+
+A recursive Type's Descriptor is a `recursive` node, and each place it names itself again is a `back` node. TypeScript
+spells such a Type only through an alias. An exported Type declares its body under its own name, and the body names it
+again. Any other recursive Type, such as `Chain<Integer>`, gets a local alias, declared after the exported Types.
+`recursionName` picks between them as `print` picks a name, and gives a local alias an `Input` twin where the two
+directions differ.
+
+`recursion.ts` links each `back` node to the nearest `recursive` node of its name, the one it stands inside. The link is
+kept by node, so a Module described again never meets an old body. The interpreter compiles a `recursive` node as its
+body, and a `back` node on the first value it meets, since its body holds it again. A one-level question such as
+`caseFor` asks the body in place of either node. A question that walks deeper, such as `familiesOf`, treats a `back`
+node as unknown, since its body is the shape the walk already met.
+
 ### Parameters
 
 TypeScript allows `?` only on a trailing run of Parameters. Essence lets a Parameter with a default stand before a

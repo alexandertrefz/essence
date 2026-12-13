@@ -521,6 +521,8 @@ function nodeWithoutShown(node: Descriptor): Descriptor {
 			return caseWithoutShown(node)
 		case "function":
 			return signatureWithoutShown(node)
+		case "recursive":
+			return { ...node, body: nodeWithoutShown(node.body), shown: "" }
 		default:
 			return { ...node, shown: "" }
 	}

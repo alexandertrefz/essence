@@ -316,6 +316,10 @@
 - A property test generates a recursive type. Its values nest deeper as the
   cases grow, up to five levels, and a failing value shrinks to one of its own
   parts first.
+- A recursive type crosses to and from JavaScript (`loadModule`, the bundler
+  plugins and `--embed`). A generated declaration file declares it as a type
+  alias that names itself, and gives one with type arguments, such as
+  `Chain<Integer>`, a local alias.
 
 ### Editor
 

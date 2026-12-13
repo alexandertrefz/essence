@@ -10,6 +10,8 @@ import {
 	escapeName,
 	namespaceMemberName,
 } from "../rewriter/index"
+import { foldedEdge } from "../types/folding"
+import { exposed, typeKey } from "../types/recursive"
 import {
 	withoutRecordNames,
 	withoutRecordNamesInSignature,
@@ -48,6 +50,11 @@ export type Descriptor =
 	| { kind: "started"; of: Descriptor; shown: string }
 	| CaseDescriptor
 	| FunctionDescriptor
+	// A recursive Type. Each `back` inside `body` with the same `name` stands
+	// for the whole of it again. A name is one Type across a Module, so any
+	// `recursive` node of that name answers a `back`.
+	| { kind: "recursive"; name: string; body: Descriptor; shown: string }
+	| { kind: "back"; name: string; shown: string }
 	// A Type with no mapping, carrying the sentence that says why.
 	| { kind: "refused"; why: string; shown: string }
 
@@ -171,7 +178,7 @@ export function describe(
 	type: common.Type,
 	context: DescribeContext,
 ): Descriptor {
-	return describeWith(type, context, new Set())
+	return describeWith(type, context, new Map())
 }
 
 // One Function's signature, as a Namespace carries its Methods.
@@ -179,41 +186,71 @@ export function describeSignature(
 	signature: common.BaseFunction,
 	context: DescribeContext,
 ): FunctionDescriptor {
-	return signatureWith(signature, context, new Set())
+	return signatureWith(signature, context, new Map())
 }
 
-// `printing` holds the Types being walked, so one reaching itself is refused
-// rather than followed.
+// The recursive Types being described, by `typeKey`, each with its name.
+type OpenRecursions = Map<string, string>
+
 function describeWith(
 	type: common.Type,
 	context: DescribeContext,
-	printing: Set<common.Type>,
+	open: OpenRecursions,
 ): Descriptor {
 	// Without Record Alias names at every depth, since a JavaScript author reads
 	// `shown`. See "Descriptors" in DEVELOPMENT.md.
 	let shown = printType(withoutRecordNames(type))
+	// Outside any recursive Type, an unfolding is described as its edge.
+	let folded = open.size === 0 ? foldedEdge(type) : null
 
-	if (printing.has(type)) {
-		return {
-			kind: "refused",
-			why: `${shown} is defined in terms of itself — there is no shape to build a value against.`,
-			shown,
-		}
+	return folded === null
+		? describeBody(type, context, open, shown)
+		: describeRecursive(folded, context, open)
+}
+
+// A recursive Type opens a `recursive` node the first time the walk meets it.
+// Each edge back to it inside is a `back` node of the same name. Both are
+// shown by the declaration's name, since the shape never ends.
+function describeRecursive(
+	type: common.RecursiveType,
+	context: DescribeContext,
+	open: OpenRecursions,
+): Descriptor {
+	let shown = printType(type)
+	let key = typeKey(type)
+	let opened = open.get(key)
+
+	if (opened !== undefined) {
+		return { kind: "back", name: opened, shown }
 	}
 
-	printing.add(type)
+	// The declaration's identity and its Type Arguments, which name one Type
+	// however the walk reached it.
+	let typeArguments = type.typeArguments.map((argument) =>
+		printType(withoutRecordNames(argument as common.Type)),
+	)
+	let name = `${emittedIdentity(
+		context.entryPath,
+		type.definition.identity,
+		context.emit,
+	)}${typeArguments.length === 0 ? "" : `<${typeArguments.join(", ")}>`}`
 
-	try {
-		return describeBody(type, context, printing, shown)
-	} finally {
-		printing.delete(type)
+	return {
+		kind: "recursive",
+		name,
+		body: describeWith(
+			exposed(type),
+			context,
+			new Map(open).set(key, name),
+		),
+		shown,
 	}
 }
 
 function describeBody(
 	type: common.Type,
 	context: DescribeContext,
-	printing: Set<common.Type>,
+	open: OpenRecursions,
 	shown: string,
 ): Descriptor {
 	switch (type.type) {
@@ -228,7 +265,7 @@ function describeBody(
 		case "List":
 			return {
 				kind: "list",
-				of: describeWith(type.itemType, context, printing),
+				of: describeWith(type.itemType, context, open),
 				shown,
 			}
 		// A `Map`, whatever the key Type. The runtime builds and reads it through the
@@ -236,30 +273,32 @@ function describeBody(
 		case "Dictionary":
 			return {
 				kind: "dictionary",
-				key: describeWith(type.keyType, context, printing),
-				value: describeWith(type.valueType, context, printing),
+				key: describeWith(type.keyType, context, open),
+				value: describeWith(type.valueType, context, open),
 				shown,
 			}
 		case "Record":
 			return {
 				kind: "record",
-				members: describeMembers(type.members, context, printing),
+				members: describeMembers(type.members, context, open),
 				shown,
 			}
 		case "Case":
-			return describeCase(type, context, printing, shown)
+			return describeCase(type, context, open, shown)
+		case "Recursive":
+			return describeRecursive(type, context, open)
 		case "Union":
-			return describeUnion(type, context, printing, shown)
+			return describeUnion(type, context, open, shown)
 		// Unwrapped: a refined value is built against its base, and an unapplied Alias
 		// ends at a `GenericUse`. A distinct Record keeps its identities.
 		case "Refinement":
 			return withDistinctIdentities(
 				type,
-				describeWith(type.base, context, printing),
+				describeWith(type.base, context, open),
 				context,
 			)
 		case "GenericAlias":
-			return describeWith(type.aliasedType, context, printing)
+			return describeWith(type.aliasedType, context, open)
 		case "GenericUse":
 			return {
 				kind: "refused",
@@ -269,7 +308,7 @@ function describeBody(
 		case "Function":
 		case "SimpleMethod":
 		case "StaticMethod":
-			return signatureWith(type, context, printing)
+			return signatureWith(type, context, open)
 		// Refused, since neither has one signature to marshal a call against.
 		case "OverloadedMethod":
 		case "OverloadedStaticMethod":
@@ -289,13 +328,13 @@ function describeBody(
 		case "Future":
 			return {
 				kind: "future",
-				of: describeWith(type.valueType, context, printing),
+				of: describeWith(type.valueType, context, open),
 				shown,
 			}
 		case "Started":
 			return {
 				kind: "started",
-				of: describeWith(type.valueType, context, printing),
+				of: describeWith(type.valueType, context, open),
 				shown,
 			}
 		// Algebraic, Transcendental, and anything else without a mapping.
@@ -313,7 +352,7 @@ function describeBody(
 function describeUnion(
 	type: common.UnionType,
 	context: DescribeContext,
-	printing: Set<common.Type>,
+	open: OpenRecursions,
 	shown: string,
 ): Descriptor {
 	let arms = type.types as Array<common.Type>
@@ -329,11 +368,7 @@ function describeUnion(
 
 			return {
 				kind: "optional",
-				of: describeWith(
-					item ?? { type: "Unknown" },
-					context,
-					printing,
-				),
+				of: describeWith(item ?? { type: "Unknown" }, context, open),
 				shown,
 			}
 		}
@@ -341,7 +376,7 @@ function describeUnion(
 
 	return {
 		kind: "union",
-		arms: arms.map((arm) => describeWith(arm, context, printing)),
+		arms: arms.map((arm) => describeWith(arm, context, open)),
 		shown,
 	}
 }
@@ -378,7 +413,7 @@ function withDistinctIdentities(
 function describeCase(
 	type: common.CaseType,
 	context: DescribeContext,
-	printing: Set<common.Type>,
+	open: OpenRecursions,
 	shown: string,
 ): CaseDescriptor {
 	return {
@@ -396,7 +431,7 @@ function describeCase(
 		// Stamped by the Enricher, since it is about the Case's siblings.
 		unitChoice: type.unitChoice === true && type.choice !== "Optional",
 		payload: withPayloadDefault(
-			describeMembers(type.members, context, printing),
+			describeMembers(type.members, context, open),
 			type.payloadDefault,
 			context,
 		),
@@ -511,12 +546,12 @@ function fillMembers(
 function describeMembers(
 	members: Record<string, common.Type>,
 	context: DescribeContext,
-	printing: Set<common.Type>,
+	open: OpenRecursions,
 ): Members {
 	let described: Members = {}
 
 	for (let [name, member] of Object.entries(members)) {
-		described[name] = { of: describeWith(member, context, printing) }
+		described[name] = { of: describeWith(member, context, open) }
 	}
 
 	return described
@@ -527,20 +562,20 @@ function describeMembers(
 function signatureWith(
 	signature: common.BaseFunction,
 	context: DescribeContext,
-	printing: Set<common.Type>,
+	open: OpenRecursions,
 ): FunctionDescriptor {
 	return {
 		kind: "function",
 		parameters: signature.parameterTypes.map((parameter) => ({
 			label: parameter.name,
 			of: withOmittableMembers(
-				describeWith(parameter.type, context, printing),
+				describeWith(parameter.type, context, open),
 				parameter.defaultMembers,
 			),
 			...(parameter.hasDefault ? { optional: true as const } : {}),
 			...(parameter.lazy === true ? { lazy: true as const } : {}),
 		})),
-		returns: describeWith(signature.returnType, context, printing),
+		returns: describeWith(signature.returnType, context, open),
 		// Spelled by shape, as in `describeWith`.
 		shown: printSignature(withoutRecordNamesInSignature(signature)),
 	}
@@ -831,12 +866,16 @@ function reaches(
 					reaches(parameter.of, wanted),
 				) || reaches(descriptor.returns, wanted)
 			)
-		// Every kind is named, so a new one must be answered here.
+		case "recursive":
+			return reaches(descriptor.body, wanted)
+		// Every kind is named, so a new one must be answered here. A `back`
+		// stands inside the body its `recursive` node already walked.
 		case "integer":
 		case "rational":
 		case "string":
 		case "boolean":
 		case "refused":
+		case "back":
 			return false
 	}
 }

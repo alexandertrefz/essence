@@ -17,6 +17,7 @@ import type {
 } from "./descriptor"
 import { EssenceCallError, EssenceMarshalError } from "./errors"
 import { EssenceRational } from "./rational"
+import { unfolded } from "./recursion"
 
 // The tags of the runtime's own `Optional`, which no Module path qualifies, so
 // they are the same in every bundle. A Descriptor carries every other tag.
@@ -112,6 +113,17 @@ function heldIn(read: Inbound): Inbound {
 
 // Releases a link that was never made, so a release needs no `null` test.
 function nothing(): void {}
+
+// A reader compiled on the first value it meets. A recursive Type's body holds
+// a `back` node of it again, which compiling at once would never finish.
+function compiledOnUse<Reader extends Inbound | Outbound>(
+	compile: () => Reader,
+): Reader {
+	let reader: Reader | null = null
+
+	return ((value: unknown, at: Path | null, step: Step) =>
+		(reader ??= compile())(value, at, step)) as Reader
+}
 
 // The compiled readers of a Record's or payload's members, by name and in
 // declared order. See `compiledMembers`.
@@ -884,6 +896,10 @@ export function createInterpreter(
 				return (_value, at, step) => {
 					throw asynchronyFromHost(shown, at, step)
 				}
+			// A recursive Type reads as its body.
+			case "recursive":
+			case "back":
+				return compiledOnUse(() => compileIn(unfolded(expected)))
 			// What has no mapping, refused in the compiler's words.
 			case "refused": {
 				let why = expected.why
@@ -1335,6 +1351,9 @@ export function createInterpreter(
 			// A Type the way in can not build still comes out by its tag.
 			case "refused":
 				return (value, at, step) => toJS(value, at, step, expected)
+			case "recursive":
+			case "back":
+				return compiledOnUse(() => compileOut(unfolded(expected)))
 		}
 	}
 
@@ -1427,6 +1446,8 @@ export function createInterpreter(
 		descriptor: Descriptor,
 		found: Map<string, Outbound>,
 	): void {
+		descriptor = unfolded(descriptor)
+
 		switch (descriptor.kind) {
 			case "case":
 				if (!descriptor.optional && !found.has(descriptor.tag)) {
@@ -2636,6 +2657,8 @@ function caseName(tag: string): string {
 // agree with `optionalItem` in `dts.ts`, and with `describeUnion` in the
 // compiler, which collapses the pair of Cases.
 function optionalItemOf(descriptor: Descriptor): Descriptor | null {
+	descriptor = unfolded(descriptor)
+
 	switch (descriptor.kind) {
 		case "optional":
 			return descriptor.of
@@ -2661,6 +2684,8 @@ function optionalItemOf(descriptor: Descriptor): Descriptor | null {
 
 // Whether an `Optional`'s `#Empty`, and so `undefined`, is reachable here.
 function admitsAbsence(descriptor: Descriptor): boolean {
+	descriptor = unfolded(descriptor)
+
 	switch (descriptor.kind) {
 		case "optional":
 			return true
@@ -2680,6 +2705,9 @@ function admitsRecord(descriptor: Descriptor): boolean {
 	switch (descriptor.kind) {
 		case "record":
 			return true
+		// A `back` stands inside a shape this walk already met.
+		case "recursive":
+			return admitsRecord(unfolded(descriptor))
 		case "optional":
 			return admitsRecord(descriptor.of)
 		case "case":
@@ -2705,6 +2733,8 @@ function callableSignatures(
 		return []
 	}
 
+	descriptor = unfolded(descriptor)
+
 	switch (descriptor.kind) {
 		case "function":
 			return [descriptor]
@@ -2721,6 +2751,8 @@ function listItemOf(descriptor: Descriptor | null): Descriptor | null {
 	if (descriptor === null) {
 		return null
 	}
+
+	descriptor = unfolded(descriptor)
 
 	switch (descriptor.kind) {
 		case "list":
@@ -2744,6 +2776,8 @@ function dictionaryPartsOf(
 	if (descriptor === null) {
 		return null
 	}
+
+	descriptor = unfolded(descriptor)
 
 	switch (descriptor.kind) {
 		case "dictionary":
@@ -2769,6 +2803,8 @@ function recordMembersOf(
 	if (descriptor === null) {
 		return null
 	}
+
+	descriptor = unfolded(descriptor)
 
 	switch (descriptor.kind) {
 		case "record":
@@ -2797,6 +2833,8 @@ function caseFor(
 	if (descriptor === null) {
 		return null
 	}
+
+	descriptor = unfolded(descriptor)
 
 	switch (descriptor.kind) {
 		case "case":
@@ -2868,10 +2906,14 @@ function familiesOf(descriptor: Descriptor): Set<string> | null {
 		}
 		case "function":
 			return new Set(["function"])
+		case "recursive":
+			return familiesOf(unfolded(descriptor))
 		// These take no value, but are tried, so their own refusal is reported.
+		// A `back` is tried too, since its body can hold it again.
 		case "future":
 		case "started":
 		case "refused":
+		case "back":
 			return null
 	}
 }
@@ -2888,6 +2930,8 @@ function collectBareCaseTable(
 	descriptor: Descriptor,
 	table: Map<string, string>,
 ): boolean {
+	descriptor = unfolded(descriptor)
+
 	switch (descriptor.kind) {
 		case "case":
 			if (!descriptor.unitChoice) {
@@ -2915,7 +2959,9 @@ function caseArmTable(descriptor: {
 }): Map<string, number> | null {
 	let table = new Map<string, number>()
 
-	for (let [position, arm] of descriptor.arms.entries()) {
+	for (let [position, given] of descriptor.arms.entries()) {
+		let arm = given.kind === "back" ? given : unfolded(given)
+
 		if (arm.kind !== "case" || arm.optional) {
 			return null
 		}
@@ -3034,6 +3080,11 @@ function collectBareCases(
 			}
 
 			collectBareCases(descriptor.returns, found)
+
+			return
+		// A `back` stands inside the body already walked.
+		case "recursive":
+			collectBareCases(descriptor.body, found)
 
 			return
 		default:

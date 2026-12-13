@@ -73,6 +73,12 @@ one, since its naming table is keyed by this spelling.
 
 ### Shapes
 
+A recursive Type is a `recursive` node, and each back edge inside it is a `back` node of the same name. The name is
+the declaration's emitted identity with its Type Arguments, so one name is one Type across the Module. Outside any
+recursive Type, an unfolding is folded back to its edge first, so a Parameter of type `Tree` is described as the
+`recursive` node rather than one level spelled out. Both nodes are shown by the declaration's name, since the shape
+never ends.
+
 There is no node for a refinement or an Alias. A refined value is built against its base, and the predicate is not
 run at the boundary. An applied Alias is already substituted on an Export Surface, so an unapplied one ends at a
 `GenericUse`, which describes as a refusal. Exactly the pair of `Optional`'s two Cases collapses to an `optional`

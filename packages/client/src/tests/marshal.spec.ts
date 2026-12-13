@@ -2113,3 +2113,66 @@ describe("A host's signal", () => {
 		).toBe(42n)
 	})
 })
+
+describe("A recursive Type", () => {
+	let recursive: EssenceModule
+
+	beforeAll(async () => {
+		recursive = await loadModule(
+			path.join(import.meta.dirname, "files", "Recursive.es"),
+			{ cacheDirectory },
+		)
+	})
+
+	function call(name: string, ...args: Array<unknown>): unknown {
+		return (
+			recursive.exports[name] as (...args: Array<unknown>) => unknown
+		)(...args)
+	}
+
+	const leaf = { $case: "Tree#Leaf" }
+
+	function node(left: unknown, right: unknown): unknown {
+		return { $case: "Tree#Node", left, right }
+	}
+
+	it("carries a value in and out at every depth", () => {
+		let tree = node(leaf, node(node(leaf, leaf), leaf))
+
+		expect(call("size", tree)).toBe(7n)
+		expect(call("mirror", tree)).toEqual(
+			node(node(leaf, node(leaf, leaf)), leaf),
+		)
+	})
+
+	it("carries a recursive alias of Lists, Dictionaries and a Record", () => {
+		expect(call("weight", ["a", 1n, new Map([["b", [2n, 3n]]])])).toBe(7n)
+		expect(
+			call("count", {
+				label: "a",
+				children: [
+					{ label: "b", children: [{ label: "c", children: [] }] },
+				],
+			}),
+		).toBe(3n)
+	})
+
+	it("carries a recursive generic Choice applied to its Type Argument", () => {
+		expect(call("chain", 2n)).toEqual({
+			$case: "Chain#Link",
+			item: 2n,
+			rest: {
+				$case: "Chain#Link",
+				item: 1n,
+				rest: { $case: "Chain#End" },
+			},
+		})
+	})
+
+	// The refusal names the whole path down to the part that does not fit.
+	it("refuses a part deep inside by its path", () => {
+		expect(() => call("size", node(leaf, node(3, leaf)))).toThrow(
+			"argument 1 → .right.left: expected Tree, got the number 3.",
+		)
+	})
+})

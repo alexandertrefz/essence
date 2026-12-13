@@ -5895,3 +5895,343 @@ exports[`A Module described describes Async.es 1`] = `
   },
 }
 `;
+
+exports[`A Module described describes Recursive.es 1`] = `
+{
+  "exports": {
+    "chain": {
+      "emitted": "chain",
+      "kind": "function",
+      "of": {
+        "kind": "function",
+        "parameters": [
+          {
+            "label": "upTo",
+            "of": {
+              "kind": "integer",
+              "shown": "Integer",
+            },
+          },
+        ],
+        "returns": {
+          "body": {
+            "arms": [
+              {
+                "choice": "Chain",
+                "kind": "case",
+                "name": "End",
+                "optional": false,
+                "payload": {},
+                "shown": "Chain<Integer>#End",
+                "tag": "./Recursive.es#Chain#End",
+                "unitChoice": false,
+              },
+              {
+                "choice": "Chain",
+                "kind": "case",
+                "name": "Link",
+                "optional": false,
+                "payload": {
+                  "item": {
+                    "of": {
+                      "kind": "integer",
+                      "shown": "Integer",
+                    },
+                  },
+                  "rest": {
+                    "of": {
+                      "kind": "back",
+                      "name": "./Recursive.es#Chain<Integer>",
+                      "shown": "Chain<Integer>",
+                    },
+                  },
+                },
+                "shown": "Chain<Integer>#Link",
+                "tag": "./Recursive.es#Chain#Link",
+                "unitChoice": false,
+              },
+            ],
+            "kind": "union",
+            "shown": "Chain<Integer>#End | Chain<Integer>#Link",
+          },
+          "kind": "recursive",
+          "name": "./Recursive.es#Chain<Integer>",
+          "shown": "Chain<Integer>",
+        },
+        "shown": "(upTo: Integer) -> Chain<Integer>",
+      },
+    },
+    "count": {
+      "emitted": "count",
+      "kind": "function",
+      "of": {
+        "kind": "function",
+        "parameters": [
+          {
+            "label": "of",
+            "of": {
+              "body": {
+                "kind": "record",
+                "members": {
+                  "children": {
+                    "of": {
+                      "kind": "list",
+                      "of": {
+                        "kind": "back",
+                        "name": "./Recursive.es#Rose",
+                        "shown": "Rose",
+                      },
+                      "shown": "List<Rose>",
+                    },
+                  },
+                  "label": {
+                    "of": {
+                      "kind": "string",
+                      "shown": "String",
+                    },
+                  },
+                },
+                "shown": "{ label: String, children: List<Rose> }",
+              },
+              "kind": "recursive",
+              "name": "./Recursive.es#Rose",
+              "shown": "Rose",
+            },
+          },
+        ],
+        "returns": {
+          "kind": "integer",
+          "shown": "Integer",
+        },
+        "shown": "(of: { label: String, children: List<Rose> }) -> Integer",
+      },
+    },
+    "mirror": {
+      "emitted": "mirror",
+      "kind": "function",
+      "of": {
+        "kind": "function",
+        "parameters": [
+          {
+            "label": null,
+            "of": {
+              "body": {
+                "arms": [
+                  {
+                    "choice": "Tree",
+                    "kind": "case",
+                    "name": "Leaf",
+                    "optional": false,
+                    "payload": {},
+                    "shown": "Tree#Leaf",
+                    "tag": "./Recursive.es#Tree#Leaf",
+                    "unitChoice": false,
+                  },
+                  {
+                    "choice": "Tree",
+                    "kind": "case",
+                    "name": "Node",
+                    "optional": false,
+                    "payload": {
+                      "left": {
+                        "of": {
+                          "kind": "back",
+                          "name": "./Recursive.es#Tree",
+                          "shown": "Tree",
+                        },
+                      },
+                      "right": {
+                        "of": {
+                          "kind": "back",
+                          "name": "./Recursive.es#Tree",
+                          "shown": "Tree",
+                        },
+                      },
+                    },
+                    "shown": "Tree#Node",
+                    "tag": "./Recursive.es#Tree#Node",
+                    "unitChoice": false,
+                  },
+                ],
+                "kind": "union",
+                "shown": "Tree",
+              },
+              "kind": "recursive",
+              "name": "./Recursive.es#Tree",
+              "shown": "Tree",
+            },
+          },
+        ],
+        "returns": {
+          "body": {
+            "arms": [
+              {
+                "choice": "Tree",
+                "kind": "case",
+                "name": "Leaf",
+                "optional": false,
+                "payload": {},
+                "shown": "Tree#Leaf",
+                "tag": "./Recursive.es#Tree#Leaf",
+                "unitChoice": false,
+              },
+              {
+                "choice": "Tree",
+                "kind": "case",
+                "name": "Node",
+                "optional": false,
+                "payload": {
+                  "left": {
+                    "of": {
+                      "kind": "back",
+                      "name": "./Recursive.es#Tree",
+                      "shown": "Tree",
+                    },
+                  },
+                  "right": {
+                    "of": {
+                      "kind": "back",
+                      "name": "./Recursive.es#Tree",
+                      "shown": "Tree",
+                    },
+                  },
+                },
+                "shown": "Tree#Node",
+                "tag": "./Recursive.es#Tree#Node",
+                "unitChoice": false,
+              },
+            ],
+            "kind": "union",
+            "shown": "Tree",
+          },
+          "kind": "recursive",
+          "name": "./Recursive.es#Tree",
+          "shown": "Tree",
+        },
+        "shown": "(_ Tree) -> Tree",
+      },
+    },
+    "size": {
+      "emitted": "size",
+      "kind": "function",
+      "of": {
+        "kind": "function",
+        "parameters": [
+          {
+            "label": "of",
+            "of": {
+              "body": {
+                "arms": [
+                  {
+                    "choice": "Tree",
+                    "kind": "case",
+                    "name": "Leaf",
+                    "optional": false,
+                    "payload": {},
+                    "shown": "Tree#Leaf",
+                    "tag": "./Recursive.es#Tree#Leaf",
+                    "unitChoice": false,
+                  },
+                  {
+                    "choice": "Tree",
+                    "kind": "case",
+                    "name": "Node",
+                    "optional": false,
+                    "payload": {
+                      "left": {
+                        "of": {
+                          "kind": "back",
+                          "name": "./Recursive.es#Tree",
+                          "shown": "Tree",
+                        },
+                      },
+                      "right": {
+                        "of": {
+                          "kind": "back",
+                          "name": "./Recursive.es#Tree",
+                          "shown": "Tree",
+                        },
+                      },
+                    },
+                    "shown": "Tree#Node",
+                    "tag": "./Recursive.es#Tree#Node",
+                    "unitChoice": false,
+                  },
+                ],
+                "kind": "union",
+                "shown": "Tree",
+              },
+              "kind": "recursive",
+              "name": "./Recursive.es#Tree",
+              "shown": "Tree",
+            },
+          },
+        ],
+        "returns": {
+          "kind": "integer",
+          "shown": "Integer",
+        },
+        "shown": "(of: Tree) -> Integer",
+      },
+    },
+    "weight": {
+      "emitted": "weight",
+      "kind": "function",
+      "of": {
+        "kind": "function",
+        "parameters": [
+          {
+            "label": null,
+            "of": {
+              "body": {
+                "arms": [
+                  {
+                    "kind": "string",
+                    "shown": "String",
+                  },
+                  {
+                    "kind": "integer",
+                    "shown": "Integer",
+                  },
+                  {
+                    "kind": "list",
+                    "of": {
+                      "kind": "back",
+                      "name": "./Recursive.es#Json",
+                      "shown": "Json",
+                    },
+                    "shown": "List<Json>",
+                  },
+                  {
+                    "key": {
+                      "kind": "string",
+                      "shown": "String",
+                    },
+                    "kind": "dictionary",
+                    "shown": "Dictionary<String, Json>",
+                    "value": {
+                      "kind": "back",
+                      "name": "./Recursive.es#Json",
+                      "shown": "Json",
+                    },
+                  },
+                ],
+                "kind": "union",
+                "shown": "Json",
+              },
+              "kind": "recursive",
+              "name": "./Recursive.es#Json",
+              "shown": "Json",
+            },
+          },
+        ],
+        "returns": {
+          "kind": "integer",
+          "shown": "Integer",
+        },
+        "shown": "(_ Json) -> Integer",
+      },
+    },
+  },
+}
+`;

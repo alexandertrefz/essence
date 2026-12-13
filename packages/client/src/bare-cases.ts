@@ -1,4 +1,5 @@
 import type { CaseDescriptor, Descriptor } from "./descriptor"
+import { unfolded } from "./recursion"
 
 // Describes how a Union puts two bare Cases, or a bare Case and a String, in
 // one position with no JavaScript spelling, or answers `null`. The marshaller
@@ -64,6 +65,13 @@ function flatten(descriptor: Descriptor, into: Array<Descriptor>): void {
 		case "optional":
 			flatten(descriptor.of, into)
 
+			return
+		// A `back` arm offers the arms its recursive Type already offered.
+		case "recursive":
+			flatten(unfolded(descriptor), into)
+
+			return
+		case "back":
 			return
 		case "case": {
 			if (!descriptor.optional) {
