@@ -394,7 +394,7 @@ implementation {
 
 [`recover(with:)`](/docs/library/result#recover) returns a plain value: the value, or what the function makes of the reason. So `fallbackFor` can pick a different fallback for each problem. Where the fallback does not depend on the reason, `value(defaultingTo:)` is shorter.
 
-[`or`](/docs/library/result#or) returns this `Result` if it holds a value, and the `Result` it is given otherwise, as `missing::or(found)` does. Like [`and`](/docs/library/boolean#and) and `or` on a `Boolean`, it evaluates its argument either way: in `found::or(parse("7"))`, the parse runs even though `found` holds a value.
+[`or`](/docs/library/result#or) returns this `Result` if it holds a value, and the `Result` it is given otherwise, as `missing::or(found)` does. It evaluates its argument either way: in `found::or(parse("7"))`, the parse runs even though `found` holds a value. [`and`](/docs/library/boolean#and) and `or` on a `Boolean` are lazy, but this `or` is not.
 
 ## Chaining steps that can fail
 

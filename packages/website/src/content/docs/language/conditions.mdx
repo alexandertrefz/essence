@@ -263,27 +263,27 @@ Error: This arm stands below the 'otherwise' arm
 
 An arm is reached only when every condition above it was `false`. The compiler checks each arm knowing this, the same way it checks an `else if` branch. In the first grade example, the `"pass"` arm sees only scores below 90, and the `otherwise` arm only scores below 50. That holds for a constant such as `score`, not for a `variable`. What that proves about a value, and which methods it makes available, is on [Checked refinements](/docs/language/checked-refinements).
 
-Evaluation follows the same order. The conditions are evaluated one at a time until one holds, and then only the chosen arm's value is evaluated. In JavaScript, `isOpen && check()` never calls `check()` when `isOpen` is false. `and` always evaluates its argument, so that guard is written as a `define`:
+Evaluation follows the same order. The conditions are evaluated one at a time until one holds, and then only the chosen arm's value is evaluated. In JavaScript, `isOpen && check()` never calls `check()` when `isOpen` is false. `and` behaves the same way, because its argument is a [lazy parameter](/docs/language/functions#lazy-parameters):
 
 ```essence
 implementation {
 	constant isOpen = false
 
-	// `and` is a call, so its argument is evaluated first, and `inspect` prints
-	constant eager = isOpen::and(Terminal.inspect(true)) // true
+	// `and` reads its argument only when the receiver is `true`
+	constant guarded = isOpen::and(Terminal.inspect(true))
 
-	// a `define` evaluates only the arm it picks, so nothing is printed here
-	constant lazy = define {
+	// a `define` evaluates only the arm it picks
+	constant picked = define {
 		as false if isOpen::negate()
 		as Terminal.inspect(true) otherwise
 	}
 
-	Terminal.print(eager) // false
-	Terminal.print(lazy) // false
+	Terminal.print(guarded) // false
+	Terminal.print(picked) // false
 }
 ```
 
-[`Terminal.inspect`](/docs/library/terminal#inspect) prints the value it is given and returns it, so it shows what runs. `and` is a method call, and a call evaluates its argument first, so the first `inspect` prints although `isOpen` is `false`. In the `define`, the first condition holds, and the second arm's value is never evaluated.
+[`Terminal.inspect`](/docs/library/terminal#inspect) prints the value it is given and returns it, so it shows what runs. Neither `inspect` prints. `isOpen` is `false`, so `and` never reads its argument. In the `define`, the first condition holds, and the second arm's value is never evaluated.
 
 ## `otherwise` is mandatory
 

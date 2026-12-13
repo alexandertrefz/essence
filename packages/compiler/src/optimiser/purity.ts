@@ -20,8 +20,10 @@ export function isPureExpression(
 		case "BooleanValue":
 		case "Identifier":
 			return true
-		// Building a closure runs none of its body.
+		// Building a closure runs none of its body, and a held-back Argument
+		// is one.
 		case "FunctionValue":
+		case "LazyArgument":
 			return true
 		// Every member the Type names is there, so a read can not fail.
 		case "Lookup":

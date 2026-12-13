@@ -187,9 +187,7 @@ implementation {
 		compare(to other: Version) -> Ordering {
 			<- @::core()
 				::compare(to other::core())
-				::then(computedBy () -> Ordering {
-					<- precedence(of @.prerelease, against other.prerelease)
-				})
+				::then(precedence(of @.prerelease, against other.prerelease))
 		}
 
 		/// The next version of the kind asked for. The parts below the one

@@ -308,6 +308,18 @@ export type ExpressionNode =
 	| IntrinsicNode
 	| StartNode
 	| CompleteNode
+	| LazyArgumentNode
+
+// The Argument a call passes for a lazy Parameter. The rewriter emits a
+// Function that evaluates `expression` the first time it is called and answers
+// the same value after. The callee reads the Parameter by calling it. See "Lazy
+// Parameters" in packages/compiler/src/parser/DEVELOPMENT.md.
+export interface LazyArgumentNode {
+	nodeType: "LazyArgument"
+	expression: ExpressionNode
+	type: Type
+	position?: Position
+}
 
 // `start expr` and `complete expr` stay nodes until the rewriter, which
 // knows the context a run belongs to: the enclosing completing body's, or a

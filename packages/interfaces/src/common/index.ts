@@ -261,6 +261,7 @@ export type DiagnosticCode =
 	| "unclosed-comment"
 	| "malformed-allow"
 	| "misplaced-allow"
+	| "misplaced-lazy"
 	| "unallowable-code"
 	| "unused-allow"
 	| "nesting-too-deep"
@@ -454,6 +455,8 @@ export type DiagnosticCode =
 	| "default-on-protocol-method"
 	| "protocol-bound-function-value"
 	| "overloaded-function-value"
+	| "lazy-function-value"
+	| "lazy-dispatch"
 	| "protocol-bound-namespace-generic"
 	| "shadowed-type-parameter"
 	| "unknown-where-generic"
@@ -660,6 +663,10 @@ export type Parameter = {
 	// What the Declaration's `///` block says about this Parameter, for
 	// Signature Help.
 	documentation?: string
+	// Whether a call holds the Argument back until the body reads it, and
+	// evaluates it at most once. See "Lazy Parameters" in
+	// packages/compiler/src/parser/DEVELOPMENT.md.
+	lazy?: true
 	// Whether a call may leave this Argument out. The default itself stays on
 	// the Parameter node, since a Type is compared, cached and serialized.
 	hasDefault?: true

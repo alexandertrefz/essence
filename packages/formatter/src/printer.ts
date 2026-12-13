@@ -1786,6 +1786,11 @@ export class Printer {
 		return { interior: concat(parts), commented }
 	}
 
+	// The `lazy` before a Parameter's Type, where one was written.
+	private lazyWord(parameter: parser.ParameterNode): Doc {
+		return text(parameter.lazyPosition === undefined ? "" : "lazy ")
+	}
+
 	private printParameter(parameter: parser.ParameterNode): Doc {
 		let { externalName, internalName, type } = parameter
 
@@ -1814,7 +1819,11 @@ export class Printer {
 			parts.push(this.printDestructuring(internalName, true))
 
 			if (type !== null) {
-				parts.push(text(": "), this.printType(type))
+				parts.push(
+					text(": "),
+					this.lazyWord(parameter),
+					this.printType(type),
+				)
 			}
 
 			this.printDefaultValueInto(parts, parameter)
@@ -1856,7 +1865,11 @@ export class Printer {
 					: external + " " + (internalName?.content ?? "_")
 		}
 
-		let parts: Array<Doc> = [text(name + ": "), this.printType(type)]
+		let parts: Array<Doc> = [
+			text(name + ": "),
+			this.lazyWord(parameter),
+			this.printType(type),
+		]
 
 		this.printDefaultValueInto(parts, parameter)
 

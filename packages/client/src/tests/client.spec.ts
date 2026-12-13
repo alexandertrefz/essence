@@ -128,6 +128,45 @@ describe("Loading a Module", () => {
 		expect(fieldOf(squared, "value")).toBe(144)
 	})
 
+	// The host's value is already evaluated, and the boundary hands it to the
+	// Module behind the Function a lazy Parameter is read through.
+	it("calls an export with a lazy Parameter", async () => {
+		await withProject(
+			{
+				"Main.es": `implementation {
+	/// Picks one.
+	///
+	/// @param _ — whether to take the first
+	/// @param otherwise — the fallback
+	/// @returns — 1, or the fallback.
+	function pick(_ first: Boolean, otherwise fallback: lazy Integer = 7) -> Integer {
+		<- define {
+			as 1 if first
+			as fallback otherwise
+		}
+	}
+}
+
+export {
+	pick
+}
+`,
+			},
+			async (directory) => {
+				let main = await loadModule(path.join(directory, "Main.es"), {
+					cacheDirectory,
+				})
+				let pick = main.exports.pick as (
+					...args: Array<unknown>
+				) => unknown
+
+				expect(pick(true, 2)).toBe(1n)
+				expect(pick(false, 2)).toBe(2n)
+				expect(pick(false)).toBe(7n)
+			},
+		)
+	})
+
 	it("hands back the Module's own values, not JavaScript ones", async () => {
 		let math = await loadModule(fixturePath("modules", "math", "Math.es"), {
 			cacheDirectory,

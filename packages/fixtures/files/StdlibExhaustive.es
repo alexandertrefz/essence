@@ -731,10 +731,10 @@ c"::quote())
 		"Boolean.isGreaterThanOrEqualTo(_ Boolean)",
 		false::isGreaterThanOrEqualTo(true),
 	)
-	show("Boolean.and(_ Boolean)", true::and(true))
-	show("Boolean.and(_ Boolean) [false]", true::and(false))
-	show("Boolean.or(_ Boolean)", false::or(true))
-	show("Boolean.or(_ Boolean) [both false]", false::or(false))
+	show("Boolean.and(_ lazy Boolean)", true::and(true))
+	show("Boolean.and(_ lazy Boolean) [false]", true::and(false))
+	show("Boolean.or(_ lazy Boolean)", false::or(true))
+	show("Boolean.or(_ lazy Boolean) [both false]", false::or(false))
 	show("Boolean.exclusiveOr(_ Boolean)", true::exclusiveOr(false))
 	show("Boolean.exclusiveOr(_ Boolean) [both true]", true::exclusiveOr(true))
 	show("Boolean.toString()", true::toString())
@@ -3095,11 +3095,11 @@ c"::quote())
 		greeting::characters()::firstItem()::toString(),
 	)
 	show(
-		"Optional.value<ItemType>(defaultingTo: ItemType) [present]",
+		"Optional.value<ItemType>(defaultingTo: lazy ItemType) [present]",
 		numbers::firstItem()::value(defaultingTo 0),
 	)
 	show(
-		"Optional.value<ItemType>(defaultingTo: ItemType) [empty]",
+		"Optional.value<ItemType>(defaultingTo: lazy ItemType) [empty]",
 		noNumbers::firstItem()::value(defaultingTo 42),
 	)
 	show("Optional.hasValue<ItemType>()", numbers::firstItem()::hasValue())
@@ -3302,11 +3302,11 @@ c"::quote())
 	show("Result.value<ValueType, FailureType>()", fine::value())
 	show("Result.value<ValueType, FailureType>() [failed]", wrong::value())
 	show(
-		"Result.value<ValueType, FailureType>(defaultingTo: ValueType)",
+		"Result.value<ValueType, FailureType>(defaultingTo: lazy ValueType)",
 		fine::value(defaultingTo 0),
 	)
 	show(
-		"Result.value<ValueType, FailureType>(defaultingTo: ValueType) [failed]",
+		"Result.value<ValueType, FailureType>(defaultingTo: lazy ValueType) [failed]",
 		wrong::value(defaultingTo 42),
 	)
 	show("Result.reason<ValueType, FailureType>()", wrong::reason())
@@ -3459,16 +3459,9 @@ c"::quote())
 	show("Choice_Printable.toString() [Ordering#Equal]", equal::toString())
 	show("Choice_Printable.toString() [Ordering#Greater]", greater::toString())
 	show("Choice_Enumerable.cases() [Ordering]", Ordering.cases())
-	show("Ordering.then(_ Ordering)", equal::then(#Greater))
-	show("Ordering.then(_ Ordering) [decided]", less::then(#Greater))
-	show(
-		"Ordering.then(computedBy: () -> Ordering)",
-		equal::then(computedBy () -> Ordering { <- #Greater }),
-	)
-	show(
-		"Ordering.then(computedBy: () -> Ordering) [decided]",
-		greater::then(computedBy () -> Ordering { <- #Less }),
-	)
+	show("Ordering.then(_ lazy Ordering)", equal::then(#Greater))
+	show("Ordering.then(_ lazy Ordering) [decided]", less::then(#Greater))
+	show("Ordering.then(_ lazy Ordering) [Greater]", greater::then(#Less))
 
 	// ——— Side —————————————————————————————————————————————————————————————
 	constant atStart: Side    = #Start

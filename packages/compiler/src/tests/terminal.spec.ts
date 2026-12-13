@@ -320,9 +320,9 @@ describe("Terminal", () => {
 	// print leaves no Diagnostic. So a Program puts a print where a pass would
 	// drop it.
 	describe("purity", () => {
-		// `&&` short-circuits and Essence's `and` does not, so
-		// `lower-scalar-operations` uses `&&` only when the right operand is pure.
-		it("keeps a print standing as the Argument of a short-circuiting call", async () => {
+		// The Argument of `and` is lazy, so a `false` receiver leaves the print
+		// unread, lowered to `&&` or not.
+		it("reads a print in a lazy Argument only where the receiver asks", async () => {
 			let written = await write(`implementation {
 				function noisy () -> Boolean {
 					Terminal.print("the Argument ran")
@@ -330,12 +330,11 @@ describe("Terminal", () => {
 					<- true
 				}
 
-				constant decided = false::and(noisy())
-
-				Terminal.print(decided)
+				Terminal.print(false::and(noisy()))
+				Terminal.print(true::and(noisy()))
 			}`)
 
-			expect(written.output).toBe("the Argument ran\nfalse\n")
+			expect(written.output).toBe("false\nthe Argument ran\ntrue\n")
 		})
 
 		// A read takes no Argument, so two reads look alike to a pass that

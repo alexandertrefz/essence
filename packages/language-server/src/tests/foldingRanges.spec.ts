@@ -419,7 +419,7 @@ describe("Folding Ranges across the fixtures", () => {
 		"Protocols.es": 18,
 		"Refinements.es": 41,
 		"Result.es": 7,
-		"StdlibExhaustive.es": 1384,
+		"StdlibExhaustive.es": 1382,
 		"String.es": 3,
 		"Tests.es": 46,
 		"Tree.es": 10,

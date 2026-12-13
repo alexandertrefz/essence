@@ -65,14 +65,14 @@ declarations {
 
 		/// Answers the logical conjunction: `true` only when both Booleans are `true`.
 		///
-		/// Both sides are evaluated. A call reads its Argument before the Method runs, so a `false` receiver does not stop the other side. Where the other side is expensive, write `define { as other if flag as false otherwise }`.
+		/// The other side is lazy. It is evaluated only when the receiver is `true`, so a `false` receiver never pays for the second question.
 		///
 		/// @example
 		///   expect true::and(true)
 		///   expect true::and(false)::negate()
 		///
-		/// @param _ — the other Boolean
-		and(_ other: Boolean) -> Boolean
+		/// @param _ — the other Boolean, evaluated only when the receiver is `true`
+		and(_ other: lazy Boolean) -> Boolean
 
 		// `or` stays native. De Morgan expresses it as
 		// `@::negate()::and(other::negate())::negate()`, four Method calls
@@ -80,14 +80,14 @@ declarations {
 		// `and` stay native for the same reason.
 		/// Answers the logical disjunction: `true` when either Boolean is `true`.
 		///
-		/// Both sides are evaluated, as they are for `and`. Where the other side is expensive, write `define { as true if flag as other otherwise }`.
+		/// The other side is lazy, as it is for `and`: it is evaluated only when the receiver is `false`.
 		///
 		/// @example
 		///   expect false::or(true)
 		///   expect false::or(false)::negate()
 		///
-		/// @param _ — the other Boolean
-		or(_ other: Boolean) -> Boolean
+		/// @param _ — the other Boolean, evaluated only when the receiver is `false`
+		or(_ other: lazy Boolean) -> Boolean
 
 		/// Answers the exclusive disjunction: `true` when exactly one Boolean is `true`.
 		///

@@ -6512,6 +6512,7 @@ function enrichParameter(
 		type,
 		inferredType: node.type === null ? type : null,
 		defaultValue,
+		...(node.lazyPosition === undefined ? {} : { lazy: true as const }),
 	}
 }
 

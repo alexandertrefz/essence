@@ -34,6 +34,11 @@ import { callTypeArgumentsAhead } from "./callTypeArguments"
 import { readGroup, wrapsAValue } from "./groupingParentheses"
 import { refuseInferWord } from "./inferWord"
 import {
+	attachLazyWord,
+	readLazyWord,
+	refuseFunctionTypeLazy,
+} from "./lazyWord"
+import {
 	type MisplacedDefault,
 	reportMisplacedDefault,
 } from "./misplacedDefaults"
@@ -603,6 +608,8 @@ class DescentParser {
 	private speculationDepth = 0
 	// See `parser/layout.ts`. A reading thrown away takes its slips with it.
 	private layoutSlips: Array<parser.LayoutSlip> = []
+	// The `lazy` word the Parameter being read wrote before its Type.
+	private lazyWord: lexer.Token | null = null
 	// The failure that reached furthest among the readings a speculation
 	// threw away, the level it was recorded at and its Token offset.
 	// See "The furthest failure" in DEVELOPMENT.md.
@@ -6179,7 +6186,16 @@ class DescentParser {
 	protected parseParameter(
 		allowsInferredTypes = false,
 	): parser.ParameterNode {
+		this.lazyWord = null
+
 		let parameter = this.parseParameterHead(allowsInferredTypes)
+
+		// Set by `parseParameterType`, out of sight of TypeScript's narrowing.
+		attachLazyWord(
+			parameter,
+			this.lazyWord as lexer.Token | null,
+			allowsInferredTypes,
+		)
 
 		if (this.tokens.peek()?.type === TokenType.SymbolEqual) {
 			this.tokens.next()
@@ -6233,7 +6249,7 @@ class DescentParser {
 			if (this.tokens.peek()?.type === TokenType.SymbolColon) {
 				this.tokens.next()
 
-				let type = this.parseType()
+				let type = this.parseParameterType()
 
 				return generators.parameter(
 					null,
@@ -6277,7 +6293,7 @@ class DescentParser {
 
 			this.tokens.expect(TokenType.SymbolColon)
 
-			let type = this.parseType()
+			let type = this.parseParameterType()
 
 			return generators.parameter(
 				null,
@@ -6352,7 +6368,7 @@ class DescentParser {
 
 			this.tokens.expect(TokenType.SymbolColon)
 
-			let type = this.parseType()
+			let type = this.parseParameterType()
 
 			return generators.parameter(
 				parameterLabel(name),
@@ -6377,7 +6393,7 @@ class DescentParser {
 
 		this.tokens.expect(TokenType.SymbolColon)
 
-		let type = this.parseType()
+		let type = this.parseParameterType()
 
 		return generators.parameter(
 			parameterLabel(name),
@@ -6386,6 +6402,15 @@ class DescentParser {
 			{ start: name.position.start, end: type.position.end },
 			documentation,
 		)
+	}
+
+	// A Parameter's Type, after a `lazy` word where one is written. The word
+	// is kept for `parseParameter` to attach. See "Lazy Parameters" in
+	// DEVELOPMENT.md.
+	protected parseParameterType(): parser.TypeDeclarationNode {
+		this.lazyWord = readLazyWord(this.tokens)
+
+		return this.parseType()
 	}
 
 	// The tail of a Pattern Parameter: `({ … })`, `(_ { … }: Type)` or
@@ -6399,7 +6424,7 @@ class DescentParser {
 
 		let type =
 			this.tokens.peek()?.type === TokenType.SymbolColon
-				? (this.tokens.next(), this.parseType())
+				? (this.tokens.next(), this.parseParameterType())
 				: null
 
 		return generators.parameter(
@@ -6752,7 +6777,7 @@ class DescentParser {
 
 			this.tokens.expect(TokenType.SymbolColon)
 
-			let type = this.parseType()
+			let type = this.parseFunctionTypeParameterType()
 
 			return generators.functionTypeParameter(null, type, {
 				start: underscore.position.start,
@@ -6768,12 +6793,20 @@ class DescentParser {
 
 		this.tokens.expect(TokenType.SymbolColon)
 
-		let type = this.parseType()
+		let type = this.parseFunctionTypeParameterType()
 
 		return generators.functionTypeParameter(name, type, {
 			start: name.position.start,
 			end: type.position.end,
 		})
+	}
+
+	// A Function Type's Parameter can not be lazy, since a value of the Type
+	// is called like any other. A written `lazy` is refused and read past.
+	protected parseFunctionTypeParameterType(): parser.TypeDeclarationNode {
+		refuseFunctionTypeLazy(this.tokens)
+
+		return this.parseType()
 	}
 
 	protected parseRecordType(): parser.RecordTypeDeclarationNode {

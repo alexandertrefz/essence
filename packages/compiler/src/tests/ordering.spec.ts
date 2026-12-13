@@ -145,8 +145,26 @@ describe("Comparable's provided inequalities", () => {
 })
 
 // `Ordering::then` answers the first ordering where it decides, and the second
-// where the first is `#Equal`. Its `computedBy` twin runs its Function only
+// where the first is `#Equal`. The second is lazy, so it is computed only
 // there.
+// A Program whose tie-breaker prints, behind a first ordering of `first`.
+function tieBreaker(first: string): string {
+	return [
+		"implementation {",
+		"\t/// Prints as it answers.",
+		"\t///",
+		"\t/// @returns — the tie-breaker.",
+		"\tfunction computed() -> Ordering {",
+		'\t\tTerminal.inspect("computed")',
+		"",
+		"\t\t<- #Greater",
+		"\t}",
+		"",
+		`\tTerminal.inspect(Ordering#${first}::then(computed()))`,
+		"}",
+	].join("\n")
+}
+
 describe("Ordering::then", () => {
 	it("answers the first ordering where it decides", async () => {
 		expect(
@@ -168,59 +186,17 @@ describe("Ordering::then", () => {
 		])
 	})
 
-	it("answers the same way through the lazy entry", async () => {
-		expect(
-			await run(
-				[
-					"implementation {",
-					"\tTerminal.inspect(",
-					"\t\tOrdering#Less::then(computedBy () -> Ordering { <- #Greater }),",
-					"\t)",
-					"\tTerminal.inspect(",
-					"\t\tOrdering#Equal::then(computedBy () -> Ordering { <- #Greater }),",
-					"\t)",
-					"}",
-				].join("\n"),
-			),
-		).toEqual(["Ordering#Less", "Ordering#Greater"])
-	})
-
-	// The Function prints, so a run that never reaches it leaves nothing on
+	// The tie-breaker prints, so a run that never reaches it leaves nothing on
 	// the stream.
-	it("leaves the lazy tie-breaker unrun where the first decides", async () => {
-		expect(
-			await run(
-				[
-					"implementation {",
-					"\tTerminal.inspect(",
-					"\t\tOrdering#Less::then(computedBy () -> Ordering {",
-					'\t\t\tTerminal.inspect("computed")',
-					"",
-					"\t\t\t<- #Greater",
-					"\t\t}),",
-					"\t)",
-					"}",
-				].join("\n"),
-			),
-		).toEqual(["Ordering#Less"])
+	it("leaves the lazy tie-breaker unread where the first decides", async () => {
+		expect(await run(tieBreaker("Less"))).toEqual(["Ordering#Less"])
 	})
 
-	it("runs the lazy tie-breaker where the first is equal", async () => {
-		expect(
-			await run(
-				[
-					"implementation {",
-					"\tTerminal.inspect(",
-					"\t\tOrdering#Equal::then(computedBy () -> Ordering {",
-					'\t\t\tTerminal.inspect("computed")',
-					"",
-					"\t\t\t<- #Greater",
-					"\t\t}),",
-					"\t)",
-					"}",
-				].join("\n"),
-			),
-		).toEqual(['"computed"', "Ordering#Greater"])
+	it("reads the lazy tie-breaker once where the first is equal", async () => {
+		expect(await run(tieBreaker("Equal"))).toEqual([
+			'"computed"',
+			"Ordering#Greater",
+		])
 	})
 
 	// The shape the Method exists for: a ranking rule over several keys.

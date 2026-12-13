@@ -99,6 +99,7 @@ const REFUSED = new Set([
 	"diagnostics/TestsSyntax.es",
 	"diagnostics/DefineSyntax.es",
 	"diagnostics/ForeignSyntax.es",
+	"diagnostics/LazyParametersSyntax.es",
 ])
 
 // Showcase files that stay as written, since the rendered report shows their

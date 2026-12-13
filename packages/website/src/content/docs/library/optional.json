@@ -229,14 +229,14 @@
 					"examples": [],
 					"entries": [
 						{
-							"signature": "value(defaultingTo fallback: ItemType) -> ItemType",
+							"signature": "value(defaultingTo fallback: lazy ItemType) -> ItemType",
 							"summary": "Answers the value, or the given fallback when there is none.\n\nThe call collapses an Optional back to a bare value: `list::firstItem()::value(defaultingTo 0)`.",
 							"parameters": [
 								{
 									"name": "defaultingTo",
 									"type": "ItemType",
 									"default": null,
-									"description": "the value to answer with when there is none",
+									"description": "the value to answer with when there is none, evaluated only then",
 									"href": null
 								}
 							],

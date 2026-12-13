@@ -3768,7 +3768,7 @@ function resolveParameterTypes(
 	])
 	refuseIndistinguishableDefaults(definition.parameters)
 
-	// Every `common.Parameter` is built here, so `hasDefault` and
+	// Every `common.Parameter` is built here, so `lazy`, `hasDefault` and
 	// `defaultMembers` are set here alone. The default itself stays on the Node.
 	return definition.parameters.map((parameter, index) => {
 		let type = resolveDeclaredType(parameter.type, scope)
@@ -3790,6 +3790,9 @@ function resolveParameterTypes(
 				definition.documentation,
 				index,
 			),
+			...(parameter.lazyPosition === undefined
+				? {}
+				: { lazy: true as const }),
 			...(parameter.defaultValue === null || isPartial
 				? {}
 				: { hasDefault: true as const }),

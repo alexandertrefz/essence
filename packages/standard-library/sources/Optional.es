@@ -214,9 +214,9 @@ declarations {
 		///   expect found::value(defaultingTo 0)::is(3)
 		///   expect missing::value(defaultingTo 0)::is(0)
 		///
-		/// @param defaultingTo — the value to answer with when there is none
+		/// @param defaultingTo — the value to answer with when there is none, evaluated only then
 		/// @returns — the value, or the fallback in its place.
-		value(defaultingTo fallback: ItemType) -> ItemType {
+		value(defaultingTo fallback: lazy ItemType) -> ItemType {
 			<- match @ -> ItemType {
 				case #Value(item) { <- item }
 				case #Empty       { <- fallback }

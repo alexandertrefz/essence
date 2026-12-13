@@ -127,8 +127,23 @@
   `constant List<Integer> = rows` are now `type-test-in-constant`. Test a type
   with a `match` arm outside tests. `constant Integer = x` declares a constant
   named `Integer`.
+- `and` and `or` read their argument only where the receiver leaves the
+  answer open, as `&&` and `||` do. `Ordering::then(computedBy:)` is gone:
+  `then` holds its argument back. `value(defaultingTo:)` on an `Optional` or a
+  `Result` computes the fallback only where it is needed.
 
 ### Language
+
+- `lazy` before a parameter's type holds its argument back:
+  `_ other: lazy Boolean`. The argument is evaluated only when the body reads
+  the parameter, and at most once. Only a declared function or method takes
+  one. It is refused on a function literal, in a function type, on a pattern,
+  with a record default and in a function that writes `complete`
+  (`misplaced-lazy`). A function in the body can not capture one
+  (`misplaced-lazy`), the function can not be a value
+  (`lazy-function-value`), a union can not dispatch to it (`lazy-dispatch`),
+  and its argument can not `complete`. A protocol's fulfilment matches its
+  requirement's laziness.
 
 - A `//! code[, code]: reason` line takes the warnings it names off the
   element that starts on the next line: a statement, a declaration, a
@@ -298,6 +313,8 @@
   constructor shows `UserId(_ Integer) -> UserId`, and renaming the type
   renames its constructor calls.
 - `opaque` is highlighted before an export entry's name.
+- `lazy` is highlighted before a parameter's type, and hover and signature
+  help show it.
 - The quick fixes that imported a choice or a namespace for a conformance were
   removed, since the conformance needs no import.
 - Moving a declaration to another module no longer carries the import of a

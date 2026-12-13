@@ -238,14 +238,14 @@
 							]
 						},
 						{
-							"signature": "value(defaultingTo fallback: ValueType) -> ValueType",
+							"signature": "value(defaultingTo fallback: lazy ValueType) -> ValueType",
 							"summary": "Answers the value, or the given fallback where the Result failed.\n\nThe call collapses a Result back to a bare value: `parse(text)::value(defaultingTo 0)`.",
 							"parameters": [
 								{
 									"name": "defaultingTo",
 									"type": "ValueType",
 									"default": null,
-									"description": "the value to answer with where the Result failed",
+									"description": "the value to answer with where the Result failed, evaluated only then",
 									"href": null
 								}
 							],

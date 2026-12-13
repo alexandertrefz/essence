@@ -110,6 +110,9 @@ const positionRoles: PositionRoles = {
 	},
 	Start: { expression: "expression" },
 	Complete: { expression: "expression" },
+	// Evaluated when the callee reads it, never before. No pass lifts an
+	// Expression out of it, since only Statement positions are lifted from.
+	LazyArgument: { expression: "expression" },
 	// An instrumented point is offered as the Expression it wraps, and a
 	// coverage counter likewise.
 	TestTrace: { value: "expression" },

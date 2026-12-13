@@ -1513,7 +1513,7 @@ declarations {
 		}
 
 		expect(stdlib.libraryNamespaces).toHaveLength(64)
-		expect(entries).toBe(751)
+		expect(entries).toBe(750)
 	})
 
 	// `builtinMemberOrder` is the only source of order. A listed name that no

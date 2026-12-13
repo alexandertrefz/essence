@@ -154,8 +154,7 @@ drop a test, or part a row's bindings from the row. Each test's own body is.
 ## Purity
 
 `isPureExpression` in `purity.ts` answers whether an Expression can be left unevaluated without the Program noticing.
-A lowering asks it before it moves an Expression out of the order Essence evaluates it in. `a::and(b)` evaluates `b`
-before the call, and JavaScript's `&&` does not. A wrong answer is silent, since an effect that stops happening leaves
+A lowering asks it before it moves an Expression out of the order Essence evaluates it in. A wrong answer is silent, since an effect that stops happening leaves
 no Diagnostic and no crash. So the answer is conservative: `true` means the compiler can name every reason the
 Expression could matter and none applies. A missing rule costs an optimisation, and a wrong one costs a
 `Terminal.print`.
@@ -569,9 +568,9 @@ of Integer lower only their `add` and `multiply`, which are Integer's own operat
 is lowered only for `Equatable`'s `isNot`, whose trailing witness is dropped, since a method map is built rather
 than run.
 
-Essence evaluates every Argument before the call, while `&&` and `||` may skip their right operand. So `and` and
-`or` lower only where `isPureExpression` holds for the whole right operand. Otherwise the call stays, since
-keeping both operands would need temporaries, which are Statements this pass does not write.
+The Argument of `and` and `or` is lazy, so it reaches the pass as a `LazyArgument`. `&&` and `||` skip their right
+operand exactly where the Method would leave it unread, so `withHeldArgument` unwraps it and every call lowers. See
+"Lazy Parameters" in packages/compiler/src/parser/DEVELOPMENT.md.
 
 The walk is bottom-up, so `negate` meets an operand that is already a raw test. `rawBooleanOf` unwraps it, and
 `negated` asks the opposite test rather than adding `!`. The opposite of `<` is `>=`, of `===` is `!==`, and of

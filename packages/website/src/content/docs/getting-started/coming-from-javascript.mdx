@@ -81,8 +81,8 @@ Every row of this table reports [`operator-not-supported`](/docs/reference/diagn
 | `a !== b` | [`a::isNot(b)`](/docs/library/integer#isNot) | `Essence has no '!==' operator` |
 | `a < b`, `a <= b` | [`a::isLessThan(b)`](/docs/library/integer#isLessThan), [`a::isLessThanOrEqualTo(b)`](/docs/library/integer#isLessThanOrEqualTo) | `Essence has no '<' operator` |
 | `a > b`, `a >= b` | [`a::isGreaterThan(b)`](/docs/library/integer#isGreaterThan), [`a::isGreaterThanOrEqualTo(b)`](/docs/library/integer#isGreaterThanOrEqualTo) | `Essence has no '>' operator` |
-| `a && b` | [`a::and(b)`](/docs/library/boolean#and); both sides are evaluated, so nest an `if` when the right side must not run | `Essence has no '&&' operator` |
-| `a \|\| b` | [`a::or(b)`](/docs/library/boolean#or); both sides are evaluated | `Essence has no '\|\|' operator` |
+| `a && b` | [`a::and(b)`](/docs/library/boolean#and); `b` is evaluated only when `a` is `true` | `Essence has no '&&' operator` |
+| `a \|\| b` | [`a::or(b)`](/docs/library/boolean#or); `b` is evaluated only when `a` is `false` | `Essence has no '\|\|' operator` |
 | `!a` | [`a::negate()`](/docs/library/boolean#negate) | `Essence has no '!' operator`, and the help names `a` |
 | `-x` | [`x::negate()`](/docs/library/integer#negate); `-` only signs a number literal | `Essence has no '-' operator` |
 | `(a + b) * c` | [`a::add(b)::multiply(with c)`](/docs/language/method-calls); there are no grouping parentheses | `Essence has no '+' operator`, at the `+` inside the parentheses |

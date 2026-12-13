@@ -33,6 +33,7 @@ import {
 } from "./emitTarget"
 import { walkEstree } from "./estreeWalk"
 import { listStepRead, requirementChecks, spineRead } from "./handlerChecks"
+import { heldBack } from "./lazyArguments"
 import {
 	createdInteger,
 	inlineLoopExpression,
@@ -1233,6 +1234,8 @@ function rewriteExpressionByKind(
 			return rewriteBooleanValue(node)
 		case "FunctionValue":
 			return rewriteFunctionValue(node)
+		case "LazyArgument":
+			return heldBack(rewriteExpression(node.expression))
 		case "ListValue":
 			return rewriteListValue(node)
 		case "DictionaryValue":

@@ -188,14 +188,14 @@
 					"examples": [],
 					"entries": [
 						{
-							"signature": "and(_ other: Boolean) -> Boolean",
-							"summary": "Answers the logical conjunction: `true` only when both Booleans are `true`.\n\nBoth sides are evaluated. A call reads its Argument before the Method runs, so a `false` receiver does not stop the other side. Where the other side is expensive, write `define { as other if flag as false otherwise }`.",
+							"signature": "and(_ other: lazy Boolean) -> Boolean",
+							"summary": "Answers the logical conjunction: `true` only when both Booleans are `true`.\n\nThe other side is lazy. It is evaluated only when the receiver is `true`, so a `false` receiver never pays for the second question.",
 							"parameters": [
 								{
 									"name": "_",
 									"type": "Boolean",
 									"default": null,
-									"description": "the other Boolean",
+									"description": "the other Boolean, evaluated only when the receiver is `true`",
 									"href": null
 								}
 							],
@@ -220,14 +220,14 @@
 					"examples": [],
 					"entries": [
 						{
-							"signature": "or(_ other: Boolean) -> Boolean",
-							"summary": "Answers the logical disjunction: `true` when either Boolean is `true`.\n\nBoth sides are evaluated, as they are for `and`. Where the other side is expensive, write `define { as true if flag as other otherwise }`.",
+							"signature": "or(_ other: lazy Boolean) -> Boolean",
+							"summary": "Answers the logical disjunction: `true` when either Boolean is `true`.\n\nThe other side is lazy, as it is for `and`: it is evaluated only when the receiver is `false`.",
 							"parameters": [
 								{
 									"name": "_",
 									"type": "Boolean",
 									"default": null,
-									"description": "the other Boolean",
+									"description": "the other Boolean, evaluated only when the receiver is `false`",
 									"href": null
 								}
 							],

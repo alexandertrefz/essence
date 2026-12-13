@@ -452,7 +452,8 @@ function defaultMembersCover(
 // Whether `actual` can stand where `expected` is wanted: Parameter Types are
 // contravariant and the return Type covariant. Labels are no part of a value's
 // Type, so only a Method fulfilling a Protocol's requirement, which a call
-// reaches by name, compares them.
+// reaches by name, compares them. That call holds back the Arguments the
+// requirement does, so it compares laziness too.
 export function signatureMatches(
 	expected: common.BaseFunction,
 	actual: common.BaseFunction,
@@ -466,7 +467,10 @@ export function signatureMatches(
 	for (let i = 0; i < expected.parameterTypes.length; i++) {
 		if (
 			compareLabels &&
-			expected.parameterTypes[i].name !== actual.parameterTypes[i].name
+			(expected.parameterTypes[i].name !==
+				actual.parameterTypes[i].name ||
+				expected.parameterTypes[i].lazy !==
+					actual.parameterTypes[i].lazy)
 		) {
 			return false
 		}

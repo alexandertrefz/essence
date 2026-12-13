@@ -180,6 +180,26 @@ describe("the testing grammar", () => {
 // The Keywords of asynchrony, which are also ordinary Identifiers. The Parser
 // reads a Keyword only where an Expression follows on the same line, so the
 // rule is scoped by what follows the word. Each case matches `opensAsynchrony`.
+describe("the lazy grammar", () => {
+	let lazy = contextualKeyword("(lazy)")
+
+	it("lights the word between a Parameter's colon and its Type", () => {
+		expect(lazy.test("\tand(_ other: lazy Boolean) -> Boolean")).toBe(true)
+		expect(
+			lazy.test("\tfunction f(by order: lazy (_: Integer) -> Integer)"),
+		).toBe(true)
+		expect(
+			lazy.test("\tfunction f(options: lazy { count: Integer })"),
+		).toBe(true)
+	})
+
+	it("leaves a value named lazy unlit", () => {
+		expect(lazy.test("\tconstant lazy = true")).toBe(false)
+		expect(lazy.test("\t\tf(when: lazy)")).toBe(false)
+		expect(lazy.test("\t\t<- lazy::negate()")).toBe(false)
+	})
+})
+
 describe("the asynchrony grammar", () => {
 	let asynchrony = contextualKeyword("(start|complete)")
 

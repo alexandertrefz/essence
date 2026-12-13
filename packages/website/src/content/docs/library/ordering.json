@@ -145,15 +145,13 @@
 					"origin": "declared",
 					"protocol": null,
 					"condition": null,
-					"summary": "Answers the ordering, or a second one where the first decides nothing.\n\nChaining the calls is how a sort orders on a second key, and then on a third. Each ordering after the first decides only what the ones before it left equal.",
+					"summary": null,
 					"returns": null,
-					"examples": [
-						"constant people = [\n  { last = \"Ott\", first = \"Zoe\" },\n  { last = \"Ali\", first = \"Bo\" },\n  { last = \"Ott\", first = \"Al\" },\n]\n\nconstant ranked = people::sort(by (a, b) {\n  <- a.last::compare(to b.last)::then(a.first::compare(to b.first))\n})\n\nexpect ranked::map((person) { <- person.first })::join(with \", \")::is(\"Bo, Al, Zoe\")"
-					],
+					"examples": [],
 					"entries": [
 						{
-							"signature": "then(_ next: Ordering) -> Ordering",
-							"summary": "The next ordering is computed before the call, whether or not it is reached.",
+							"signature": "then(_ next: lazy Ordering) -> Ordering",
+							"summary": "Answers the ordering, or a second one where the first decides nothing.\n\nChaining the calls is how a sort orders on a second key, and then on a third. Each ordering after the first decides only what the ones before it left equal.\n\nThe next ordering is lazy, so it is computed only where this one is `Ordering#Equal`.",
 							"parameters": [
 								{
 									"name": "_",
@@ -165,24 +163,7 @@
 							],
 							"returns": "the ordering itself, or the given one in its place.",
 							"examples": [
-								"expect Ordering#Less::then(#Greater)::is(#Less)\nexpect Ordering#Equal::then(#Greater)::is(#Greater)"
-							]
-						},
-						{
-							"signature": "then(computedBy next: () -> Ordering) -> Ordering",
-							"summary": "The Function runs only where the first ordering is `Ordering#Equal`.",
-							"parameters": [
-								{
-									"name": "computedBy",
-									"type": "() -> Ordering",
-									"default": null,
-									"description": "answers the ordering to use when this one is `Ordering#Equal`",
-									"href": null
-								}
-							],
-							"returns": "the ordering itself, or the one the Function answers.",
-							"examples": [
-								"expect Ordering#Less::then(computedBy () -> Ordering { <- #Greater })::is(#Less)"
+								"expect Ordering#Less::then(#Greater)::is(#Less)\nexpect Ordering#Equal::then(#Greater)::is(#Greater)\n\nconstant people = [\n  { last = \"Ott\", first = \"Zoe\" },\n  { last = \"Ali\", first = \"Bo\" },\n  { last = \"Ott\", first = \"Al\" },\n]\n\nconstant ranked = people::sort(by (a, b) {\n  <- a.last::compare(to b.last)::then(a.first::compare(to b.first))\n})\n\nexpect ranked::map((person) { <- person.first })::join(with \", \")::is(\"Bo, Al, Zoe\")"
 							]
 						}
 					]

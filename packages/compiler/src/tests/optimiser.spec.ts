@@ -386,9 +386,9 @@ const unitCaseEquality = `implementation {
 }`
 
 // Every operation `lower-scalar-operations` writes out, beside those it must
-// refuse: mixed-kind operations, the three-Argument `is`, and an `and` whose
-// Argument prints, which must still run. `NonZeroInteger.multiply` is Integer's
-// product.
+// refuse: mixed-kind operations and the three-Argument `is`. Two `and`s take
+// an Argument that prints, so the output shows when it runs.
+// `NonZeroInteger.multiply` is Integer's product.
 const scalarOperations = `implementation {
 	/// Prints as it answers, so that skipping it is visible.
 	///
@@ -427,13 +427,14 @@ const scalarOperations = `implementation {
 	Terminal.inspect(yes::and(no))
 	Terminal.inspect(yes::or(no))
 	Terminal.inspect(no::and(noisy()))
+	Terminal.inspect(yes::and(noisy()))
 
 	Terminal.inspect(a::isLessThan(1/2))
 	Terminal.inspect(a::add(1/2))
 }`
 
-// The shadowed `Integer` call is the Argument of an `and` whose receiver is
-// false, which `&&` would skip. It must still print.
+// The shadowed `Integer` call is the lazy Argument of an `and` whose receiver
+// is false, so it never prints.
 const shadowedArgument = `implementation {
 	/// Answers false, having run a Method the Program wrote.
 	///
@@ -1746,6 +1747,7 @@ const expressionKinds = new Set([
 	"RationalValue",
 	"BooleanValue",
 	"FunctionValue",
+	"LazyArgument",
 	"ListValue",
 	"Lookup",
 	"Combination",
@@ -2651,11 +2653,11 @@ describe("Optimiser", () => {
 			expect(generated).toContain("yes.value || no.value")
 		})
 
-		// `a::and(b)` evaluates `b`, and `a && b` may not. Here `b` prints, so the
-		// output shows which was emitted.
-		it("keeps the call where the Argument can be observed", () => {
+		// The Argument of `and` is lazy, so `&&` reads it exactly as the Method
+		// does, even where it prints.
+		it("writes an Argument that prints behind the operator", () => {
 			expect(generate(scalarOperations)).toContain(
-				"Boolean.and(no, noisy())",
+				"no.value && noisy().value",
 			)
 		})
 
@@ -2696,14 +2698,12 @@ describe("Optimiser", () => {
 			expect(generated).not.toContain(".value < ")
 		})
 
-		it("keeps the call where the Argument reaches a Namespace the Program declares", () => {
-			// The shadowed Method is the Argument of an `and`, so lowering the `and` would
-			// skip it behind `&&`. Only `Integer` is shadowed, not `Boolean`.
+		it("writes an Argument that reaches a Namespace the Program declares behind the operator", () => {
+			// Only `Integer` is shadowed, not `Boolean`, so the `and` is still lowered.
 			let generated = generate(shadowedArgument)
 
-			expect(generated).toContain("Boolean.and(")
-			expect(generated).toContain("$user_Integer.is(")
-			expect(generated).not.toContain(".value && ")
+			expect(generated).not.toContain("Boolean.and(")
+			expect(generated).toContain(".value && $user_Integer.is(")
 		})
 
 		it("prints the same thing with the pass off where the Argument is shadowed", async () => {
@@ -2712,20 +2712,7 @@ describe("Optimiser", () => {
 					"lower-scalar-operations",
 					shadowedArgument,
 				),
-			).toEqual(['"the shadow ran"', "false"])
-		})
-
-		it("keeps the call where the Argument is a mixed-kind comparison", () => {
-			// Given a Rational, `isLessThan` is the covering `Number` entry, not the
-			// bigint one the purity enumeration names, so the `and` stays a call.
-			let generated = generate(`implementation {
-				constant a = 3
-
-				Terminal.inspect(false::and(a::isLessThan(1/2)))
-			}`)
-
-			expect(generated).toContain("Boolean.and(")
-			expect(generated).not.toContain(".value && ")
+			).toEqual(["false"])
 		})
 
 		// The standard library's bodies use the Methods this pass lowers. The step
@@ -2799,8 +2786,7 @@ describe("Optimiser", () => {
 		})
 
 		it("prints the same thing with the pass off", async () => {
-			// `"evaluated"` prints once: an `and` lowered to `&&` would print it zero
-			// times.
+			// `"evaluated"` prints once, for the `true` receiver only.
 			expect(
 				await expectSamePrintedOutput(
 					"lower-scalar-operations",
@@ -2825,8 +2811,9 @@ describe("Optimiser", () => {
 				"false",
 				"false",
 				"true",
-				'"evaluated"',
 				"false",
+				'"evaluated"',
+				"true",
 				"false",
 				"7/2",
 			])

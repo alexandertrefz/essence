@@ -5545,6 +5545,60 @@ Wrap the overload you mean in a function literal, and store that: `constant sumT
 
 Taught on: [Functions as values › Methods and generic functions as values](/docs/language/functions-as-values#methods-and-generic-functions-as-values)
 
+### `lazy-function-value`
+
+**Error.** A function with a [lazy parameter](/docs/language/functions#lazy-parameters), such as [`and`](/docs/library/boolean#and), is used as a value. A call through a value evaluates its arguments first, so it could not hold one back.
+
+<div class="error-output">
+
+```
+[lazy-function-value]
+Error: A Function with a lazy Parameter can not be used as a value
+    ╭─┤ LazyParameters.es:32:20 │
+    │
+ 32 │     constant stored = pick
+    │                       ──┬─  
+    │                         ╰─── this Function is stored, not called
+    │ 
+    │ Help: Invoke it, or wrap the call in a Function literal, which reads its own Arguments first.
+    │ 
+    │ Note: A lazy Parameter holds its Argument back until the body reads it, and only a direct call knows to hold it back.
+────╯
+```
+
+</div>
+
+Call it, or wrap the call in a function literal and store that: `constant both = (_ a: Boolean, _ b: Boolean) -> Boolean { <- a::and(b) }`. The literal's own parameters are evaluated before it runs.
+
+Taught on: [Functions › Lazy parameters](/docs/language/functions#lazy-parameters)
+
+### `lazy-dispatch`
+
+**Error.** A value of a [union](/docs/language/unions-and-type-aliases) type calls a method that has a lazy parameter. Each member of the union calls a method of its own, and the arguments are read once for all of them, so none can be held back.
+
+<div class="error-output">
+
+```
+[lazy-dispatch]
+Error: This call dispatches over a Union, and 'choose' has a lazy Parameter
+    ╭─┤ LazyParameters.es:53:28 │
+    │
+ 53 │     constant chosen = either::choose(2)
+    │                               ───┬──  
+    │                                  ╰──── each member of the Union calls a Method of its own
+    │ 
+    │ Help: Match the value first, so each arm calls one Method.
+    │ 
+    │ Note: A dispatched call reads its Arguments once, before it knows which Method answers, so none of them can be held back.
+────╯
+```
+
+</div>
+
+Take the value apart with a `match` first, so each arm calls one method: `match either -> Integer { case Integer { <- @::choose(2) } case Boolean { <- @::choose(2) } }`.
+
+Taught on: [Functions › Lazy parameters](/docs/language/functions#lazy-parameters)
+
 ### `protocol-bound-namespace-generic`
 
 **Error.** A namespace's type parameter carries a protocol bound, as in `namespace Boxes<Item is Comparable>`.
@@ -6200,6 +6254,55 @@ Error: This '//!' line covers nothing
 </div>
 
 Move the line so it stands on its own, directly above the element whose warning it allows.
+
+### `misplaced-lazy`
+
+**Error.** `lazy` is written where an argument can not be held back, or a lazy parameter could outlive its call. Only a declared function's or method's parameter can be lazy. It is refused on a function literal's parameter, in a function type, on a pattern, on a parameter whose record default is merged into the argument, and in a function that writes `complete`. A function literal or a nested function in the body can not read a lazy parameter either.
+
+<div class="error-output">
+
+```
+[misplaced-lazy]
+Error: This Parameter can not be lazy
+   ╭─┤ LazyParametersSyntax.es:9:31 │
+   │
+ 9 │     constant doubled = (_ value: lazy Integer) -> Integer { <- value::add(value) }
+   │                                  ──┬─  
+   │                                    ╰─── a Function literal's Parameter can not be lazy
+   │ 
+   │ Help: Remove 'lazy'.
+   │ 
+   │ Note: Only a declared Function's or Method's Parameter can be lazy. A call to it holds the Argument back until the body reads it.
+───╯
+```
+
+</div>
+
+<div class="error-output">
+
+```
+[misplaced-lazy]
+Error: A Function can not capture 'value', which is lazy
+   ╭─┤ LazyParameters.es:8:14 │
+   │
+ 7 │     function later(_ value: lazy Integer) -> () -> Integer {
+   │                      ──┬──  
+   │                        ╰──── declared lazy here
+ 8 │        <- () { <- value }
+   │                   ──┬──  
+   │                     ╰──── read inside a Function
+   │ 
+   │ Help: Read it first, into 'constant current = value', and capture 'current'.
+   │ 
+   │ Note: A lazy Argument is evaluated inside the call that passed it, and a Function can outlive that call.
+───╯
+```
+
+</div>
+
+Remove `lazy`. Where a function in the body needs the value, read it into a constant first and capture the constant: `constant current = value`.
+
+Taught on: [Functions › Lazy parameters](/docs/language/functions#lazy-parameters)
 
 ### `unused-allow`
 
@@ -7803,7 +7906,7 @@ Error: 'complete' waits, and nothing here can wait
 
 </div>
 
-Declare the return type a future of what the body answers with. The positions that can not suspend are a parameter's default, a test's name, a `benchmark` body and a property body, `test … for any (…)`; each reports the same code, under one label that says the position can not suspend, and the Note names all four. There the fix is to complete the work above the position, into a constant it reads.
+Declare the return type a future of what the body answers with. The positions that can not suspend are a parameter's default, a test's name, a `benchmark` body, a property body, `test … for any (…)`, and an argument to a [lazy parameter](/docs/language/functions#lazy-parameters); each reports the same code, under one label that says the position can not suspend, and a Note that says why. There the fix is to complete the work above the position, into a constant it reads.
 
 Where the value after `complete` is no work at all, as in `<- complete x` with `x` an `Integer`, the word itself is the mistake. The help is then `Drop the 'complete'.`, in either shape, and [`needless-complete`](#needless-complete) is not reported as well.
 

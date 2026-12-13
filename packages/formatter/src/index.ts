@@ -81,8 +81,9 @@ function stripPositions(value: unknown): unknown {
 			continue
 		}
 
-		// Whether an `else` was written is meaning; where it stood is not.
-		if (key === "otherwisePosition") {
+		// Whether an `else` or a `lazy` was written is meaning; where it
+		// stood is not.
+		if (key === "otherwisePosition" || key === "lazyPosition") {
 			result[key] = member !== null
 			continue
 		}

@@ -172,7 +172,7 @@ const same = a === b
 const ready = !done && (count > 0 || force)
 ```
 
-In Essence the three lines are `price::add(shipping)::multiply(with quantity)`, `a::is(b)` and `done::negate()::and(count::isGreaterThan(0)::or(force))`. One difference in meaning: `&&` and `||` stop at the first operand that decides them, while `and` and [`or`](/docs/library/boolean#or) are calls and evaluate both sides. More on [Coming from JavaScript › Operators](/docs/getting-started/coming-from-javascript#operators).
+In Essence the three lines are `price::add(shipping)::multiply(with quantity)`, `a::is(b)` and `done::negate()::and(count::isGreaterThan(0)::or(force))`. `and` and [`or`](/docs/library/boolean#or) stop at the first operand that decides them, as `&&` and `||` do. More on [Coming from JavaScript › Operators](/docs/getting-started/coming-from-javascript#operators).
 
 Write `constant total = 1 + 2` and the compiler names the operator you wrote:
 
@@ -294,13 +294,12 @@ implementation {
 	Terminal.print(hasStock::negate()) // true
 	Terminal.print(isOpen::exclusiveOr(hasStock)) // true
 
-	// `and` evaluates its argument even when the receiver is false
-	Terminal.print(hasStock::and(Terminal.inspect(isOpen))) // true
-	// false
+	// `and` leaves its argument unevaluated when the receiver is false
+	Terminal.print(hasStock::and(Terminal.inspect(isOpen))) // false
 }
 ```
 
-`and` and `or` are ordinary calls, and a call evaluates its argument before the method runs. So `and` evaluates its argument even when the receiver is `false`, unlike `&&`. The last line shows it: `inspect` prints `true` before `and` returns `false`. When the right side must run only if the left side allows it, write a `define` expression instead, Essence's replacement for the ternary, which [Conditions](/docs/language/conditions) covers.
+The argument of `and` and `or` is a [lazy parameter](/docs/language/functions#lazy-parameters). `and` evaluates it only when the receiver is `true`, and `or` only when the receiver is `false`, as `&&` and `||` do. The last line shows it: `inspect` never prints, and `and` returns `false`.
 
 ## When a call fails
 

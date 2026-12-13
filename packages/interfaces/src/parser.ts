@@ -1123,6 +1123,10 @@ export interface ParameterNode {
 	defaultValue: ExpressionNode | null
 	position: Position
 	documentation: Documentation | null
+	// Where `lazy` was written before the Type. Absent for an eager
+	// Parameter. See "Lazy Parameters" in
+	// packages/compiler/src/parser/DEVELOPMENT.md.
+	lazyPosition?: Position
 }
 
 export interface ArgumentNode {

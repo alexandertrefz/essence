@@ -1730,7 +1730,7 @@ Error: Essence has no '&&' operator
     │                            ─┐  
     │                             ╰── this is not a Method call
     │ 
-    │ Help: Write 'a::and(b)' — both sides are worked out, so nest an 'if' where the right one must not run.
+    │ Help: Write 'a::and(b)' — the right side is worked out only where the left one is true.
     │ 
     │ Note: Arithmetic, comparison and logic are Method calls in Essence, read left to right — there are no operators, and so no precedence to remember.
 ────╯
@@ -2056,6 +2056,121 @@ Error: 'width' is not declared
 ────╯
 
 ─── 7 errors
+"
+`;
+
+exports[`Diagnostic Showcase LazyParameters.es should render the same report every time 1`] = `
+"[misplaced-lazy]
+Error: A Function can not capture 'value', which is lazy
+   ╭─┤ LazyParameters.es:8:14 │
+   │
+ 7 │     function later(_ value: lazy Integer) -> () -> Integer {
+   │                      ──┬──  
+   │                        ╰──── declared lazy here
+ 8 │        <- () { <- value }
+   │                   ──┬──  
+   │                     ╰──── read inside a Function
+   │ 
+   │ Help: Read it first, into 'constant current = value', and capture 'current'.
+   │ 
+   │ Note: A lazy Argument is evaluated inside the call that passed it, and a Function can outlive that call.
+───╯
+
+[misplaced-lazy]
+Error: This Parameter can not be lazy
+    ╭─┤ LazyParameters.es:14:5 │
+    │
+ 14 │        _ value: lazy Integer,
+    │          ──┬──  
+    │            ╰──── this Function suspends, and its caller moves on before the body reads the Argument
+    │ 
+    │ Help: Remove 'lazy'.
+────╯
+
+[lazy-function-value]
+Error: A Function with a lazy Parameter can not be used as a value
+    ╭─┤ LazyParameters.es:32:20 │
+    │
+ 32 │     constant stored = pick
+    │                       ──┬─  
+    │                         ╰─── this Function is stored, not called
+    │ 
+    │ Help: Invoke it, or wrap the call in a Function literal, which reads its own Arguments first.
+    │ 
+    │ Note: A lazy Parameter holds its Argument back until the body reads it, and only a direct call knows to hold it back.
+────╯
+
+[complete-outside-future]
+Error: 'complete' waits, and nothing here can wait
+    ╭─┤ LazyParameters.es:36:28 │
+    │
+ 36 │        <- pick(false, otherwise complete work)
+    │                                 ──────┬──────  
+    │                                       ╰──────── this suspends, and a lazy Argument can not
+    │ 
+    │ Help: Complete the work before the call, into a Constant the Argument reads.
+    │ 
+    │ Note: A lazy Argument is evaluated inside the call, whenever its body reads it, and the call can not wait there.
+────╯
+
+[lazy-dispatch]
+Error: This call dispatches over a Union, and 'choose' has a lazy Parameter
+    ╭─┤ LazyParameters.es:53:28 │
+    │
+ 53 │     constant chosen = either::choose(2)
+    │                               ───┬──  
+    │                                  ╰──── each member of the Union calls a Method of its own
+    │ 
+    │ Help: Match the value first, so each arm calls one Method.
+    │ 
+    │ Note: A dispatched call reads its Arguments once, before it knows which Method answers, so none of them can be held back.
+────╯
+
+─── 5 errors
+"
+`;
+
+exports[`Diagnostic Showcase LazyParametersSyntax.es should render the same report every time 1`] = `
+"[misplaced-lazy]
+Error: This Parameter can not be lazy
+   ╭─┤ LazyParametersSyntax.es:9:31 │
+   │
+ 9 │     constant doubled = (_ value: lazy Integer) -> Integer { <- value::add(value) }
+   │                                  ──┬─  
+   │                                    ╰─── a Function literal's Parameter can not be lazy
+   │ 
+   │ Help: Remove 'lazy'.
+   │ 
+   │ Note: Only a declared Function's or Method's Parameter can be lazy. A call to it holds the Argument back until the body reads it.
+───╯
+
+[misplaced-lazy]
+Error: This Parameter can not be lazy
+    ╭─┤ LazyParametersSyntax.es:12:28 │
+    │
+ 12 │     function applied(_ f: (_: lazy Integer) -> Integer) -> Integer {
+    │                               ──┬─  
+    │                                 ╰─── a Function Type's Parameter can not be lazy
+    │ 
+    │ Help: Remove 'lazy'.
+    │ 
+    │ Note: Only a declared Function's or Method's Parameter can be lazy. A call to it holds the Argument back until the body reads it.
+────╯
+
+[misplaced-lazy]
+Error: This Parameter can not be lazy
+    ╭─┤ LazyParametersSyntax.es:17:30 │
+    │
+ 17 │     function summed(_ { a, b }: lazy { a: Integer, b: Integer }) -> Integer {
+    │                                 ──┬─  
+    │                                   ╰─── a Pattern takes the value apart before the body reads it
+    │ 
+    │ Help: Remove 'lazy'.
+    │ 
+    │ Note: Only a declared Function's or Method's Parameter can be lazy. A call to it holds the Argument back until the body reads it.
+────╯
+
+─── 3 errors
 "
 `;
 

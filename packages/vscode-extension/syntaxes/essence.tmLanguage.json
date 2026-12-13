@@ -400,6 +400,15 @@
 					}
 				},
 				{
+					"comment": "`lazy` marks a Parameter whose Argument is held back, and stands between the Parameter's colon and its Type — `_ other: lazy Boolean`. It is no reserved Keyword, so the colon in front and a Type behind are what scope it, which is the Parser's own rule. A value named `lazy` is never written there.",
+					"match": "(?<=:)[ \\t]+(lazy)\\b(?=[ \\t]+[A-Za-z_({])",
+					"captures": {
+						"1": {
+							"name": "storage.modifier.essence"
+						}
+					}
+				},
+				{
 					"comment": "`expect` and `require` open an assertion where an Expression follows them. The excluded characters are what a name called `expect` is followed by instead — `constant expect = 6`, `expect::is(6)`, `f(expect)`.",
 					"match": "\\b(expect|require)\\b(?=[ \\t]+[^\\s=,:)\\]}])",
 					"name": "keyword.control.essence"

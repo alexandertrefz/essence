@@ -44,18 +44,20 @@ export function compare(
 	return originalBoolean.value ? greater : less
 }
 
+// The other side is a lazy Parameter, so it arrives as the Function that
+// evaluates it, called only when the receiver leaves the answer open.
 export function and(
 	originalBoolean: BooleanType,
-	other: BooleanType,
+	other: () => BooleanType,
 ): BooleanType {
-	return createBoolean(originalBoolean.value && other.value)
+	return originalBoolean.value ? other() : falseInstance
 }
 
 export function or(
 	originalBoolean: BooleanType,
-	other: BooleanType,
+	other: () => BooleanType,
 ): BooleanType {
-	return createBoolean(originalBoolean.value || other.value)
+	return originalBoolean.value ? trueInstance : other()
 }
 
 // `exclusiveOr` and `toString` are written in Essence in `Boolean.es`, and

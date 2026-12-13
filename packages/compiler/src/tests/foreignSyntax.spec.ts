@@ -843,7 +843,7 @@ describe("Foreign syntax", () => {
 				"Write 'a::is(b)', which compares Records and Lists by their content.",
 			])
 			expect(helpsOf(program("constant both = true && false"))).toEqual([
-				"Write 'a::and(b)' — both sides are worked out, so nest an 'if' where the right one must not run.",
+				"Write 'a::and(b)' — the right side is worked out only where the left one is true.",
 			])
 		})
 

@@ -7,6 +7,11 @@ import {
 } from "../helpers/defaults"
 import { eraseRefinements } from "../helpers/eraseRefinements"
 import {
+	lazyIndices,
+	methodSignature,
+	selectedSignature,
+} from "../helpers/lazyParameters"
+import {
 	conformanceParameterName,
 	overloadName,
 	writtenName,
@@ -320,7 +325,7 @@ function simplifyExpression(
 		case "Lookup":
 			return simplifyLookup(node)
 		case "Identifier":
-			return simplifyIdentifier(node)
+			return lazyRead(node) ?? simplifyIdentifier(node)
 		case "Self":
 			return simplifySelf(node)
 		case "Match":
@@ -566,17 +571,24 @@ function simplifyMethodInvocation(
 		...(node.omittedParameterIndices.length === 0
 			? {}
 			: { omitsArguments: true as const }),
-		arguments: expandOmittedArguments(
-			[
-				{
-					nodeType: "Argument",
-					name: "@",
-					value: simplifyExpression(node.base),
-				},
-			],
-			node.arguments.map((arg) => simplifyArgument(arg)),
-			node.omittedParameterIndices,
-			simplifyConformanceArguments(node.conformances),
+		arguments: withLazyArguments(
+			methodSignature(
+				node.namespace.type,
+				node.member.name,
+				node.overloadedMethodIndex,
+			),
+			expandOmittedArguments(
+				[
+					{
+						nodeType: "Argument",
+						name: "@",
+						value: simplifyExpression(node.base),
+					},
+				],
+				node.arguments.map((arg) => simplifyArgument(arg)),
+				node.omittedParameterIndices,
+				simplifyConformanceArguments(node.conformances),
+			),
 		),
 		derivedDescriptor: node.derivedDescriptor,
 		// The routed member names of a Record receiver. They tell the Rewriter
@@ -667,11 +679,14 @@ function simplifyFunctionInvocation(
 		...(node.omittedParameterIndices.length === 0
 			? {}
 			: { omitsArguments: true as const }),
-		arguments: expandOmittedArguments(
-			[],
-			node.arguments.map((arg) => simplifyArgument(arg)),
-			node.omittedParameterIndices,
-			simplifyConformanceArguments(node.conformances),
+		arguments: withLazyArguments(
+			selectedSignature(node.name.type, node.overloadedMethodIndex),
+			expandOmittedArguments(
+				[],
+				node.arguments.map((arg) => simplifyArgument(arg)),
+				node.omittedParameterIndices,
+				simplifyConformanceArguments(node.conformances),
+			),
 		),
 		type: node.type,
 		position: node.position,
@@ -1514,7 +1529,9 @@ function simplifyParameter(
 			? simplifyIdentifier(node.externalName)
 			: null,
 		internalName: base
-			? simplifyIdentifier(base)
+			? node.lazy === true
+				? { ...simplifyIdentifier(base), type: thunkType(node.type) }
+				: simplifyIdentifier(base)
 			: {
 					nodeType: "Identifier",
 					name: `_${index}`,
@@ -1526,7 +1543,9 @@ function simplifyParameter(
 		defaultValue:
 			node.defaultValue === null || hasRecordDefault(node)
 				? null
-				: simplifyExpression(node.defaultValue),
+				: node.lazy === true
+					? heldBack(simplifyExpression(node.defaultValue))
+					: simplifyExpression(node.defaultValue),
 	}
 }
 
@@ -1800,6 +1819,29 @@ function simplifyFunctionDefinition(
 				defaultValue: null,
 			}))
 
+	let lazyNames = node.parameters.flatMap((parameter) =>
+		parameter.lazy === true && parameter.internalName !== null
+			? [positionKey(parameter.internalName.position)]
+			: [],
+	)
+
+	if (lazyNames.length > 0) {
+		lazyParameters.push(new Set(lazyNames))
+
+		try {
+			return simplifyFunctionDefinitionBody(node, conformanceParameters)
+		} finally {
+			lazyParameters.pop()
+		}
+	}
+
+	return simplifyFunctionDefinitionBody(node, conformanceParameters)
+}
+
+function simplifyFunctionDefinitionBody(
+	node: common.typed.FunctionDefinitionNode,
+	conformanceParameters: Array<common.typedSimple.ParameterNode>,
+): common.typedSimple.FunctionDefinitionNode {
 	let parameters = node.parameters.map((param, index) =>
 		simplifyParameter(param, index),
 	)
@@ -1822,6 +1864,87 @@ function simplifyFunctionDefinition(
 		...(node.completing === true ? { completing: true as const } : {}),
 	}
 }
+
+// #region Lazy Parameters
+
+// The lazy Parameters in scope, one Set per Function that declares any, keyed
+// by where each name was declared. A read of one calls it. See "Lazy
+// Parameters" in packages/compiler/src/parser/DEVELOPMENT.md.
+let lazyParameters: Array<Set<string>> = []
+
+function positionKey(position: common.Position): string {
+	return `${position.start.line}:${position.start.column}`
+}
+
+// A read of a lazy Parameter, as the call that evaluates it, or null for any
+// other name.
+function lazyRead(
+	node: common.typed.IdentifierNode,
+): common.typedSimple.FunctionInvocationNode | null {
+	let declaration = node.declaration
+
+	if (
+		declaration === undefined ||
+		!lazyParameters.some((names) => names.has(positionKey(declaration)))
+	) {
+		return null
+	}
+
+	return {
+		nodeType: "FunctionInvocation",
+		name: { ...simplifyIdentifier(node), type: thunkType(node.type) },
+		arguments: [],
+		type: node.type,
+		position: node.position,
+	}
+}
+
+// What a lazy Parameter holds: a Function of no Parameters answering its Type.
+function thunkType(type: common.Type): common.FunctionType {
+	return {
+		type: "Function",
+		parameterTypes: [],
+		generics: [],
+		returnType: type,
+	}
+}
+
+function heldBack(
+	expression: common.typedSimple.ExpressionNode,
+): common.typedSimple.LazyArgumentNode {
+	return {
+		nodeType: "LazyArgument",
+		expression,
+		type: thunkType(expression.type),
+		position: expression.position,
+	}
+}
+
+// The Arguments with each one at a lazy position held back. A left-out
+// Argument stays out, so the callee's default answers.
+function withLazyArguments(
+	signature: { parameterTypes: Array<common.Parameter> } | null,
+	arguments_: Array<common.typedSimple.ArgumentNode>,
+	offset = 0,
+): Array<common.typedSimple.ArgumentNode> {
+	let lazy = lazyIndices(signature)
+
+	if (lazy.size === 0) {
+		return arguments_
+	}
+
+	return arguments_.map((argument, index) =>
+		lazy.has(index + offset) && !isOmitted(argument.value)
+			? { ...argument, value: heldBack(argument.value) }
+			: argument,
+	)
+}
+
+function isOmitted(value: common.typedSimple.ExpressionNode): boolean {
+	return value.nodeType === "Intrinsic" && value.kind === "omitted-argument"
+}
+
+// #endregion
 
 function simplifyArgument(
 	node: common.typed.ArgumentNode,

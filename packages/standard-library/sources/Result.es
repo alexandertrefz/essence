@@ -249,9 +249,9 @@ declarations {
 			///   expect parsed::value(defaultingTo 0)::is(3)
 			///   expect failed::value(defaultingTo 0)::is(0)
 			///
-			/// @param defaultingTo — the value to answer with where the Result failed
+			/// @param defaultingTo — the value to answer with where the Result failed, evaluated only then
 			/// @returns — the value, or the fallback in its place.
-			(defaultingTo fallback: ValueType) -> ValueType {
+			(defaultingTo fallback: lazy ValueType) -> ValueType {
 				<- match @ -> ValueType {
 					case #Value(item) { <- item }
 					case #Failure     { <- fallback }

@@ -213,6 +213,7 @@ const simpleTable: Table<SimpleNode, ByKind> = {
 	CoverageSection: {},
 	Start: { expression: "node" },
 	Complete: { expression: "node" },
+	LazyArgument: { expression: "node" },
 	TestTrace: { value: "node" },
 	CoverageCounter: { value: "node" },
 	CaseValue: { value: "node" },

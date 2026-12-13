@@ -47,6 +47,7 @@ export type CompletionBarrier =
 	| "test-name"
 	| "benchmark-body"
 	| "property-body"
+	| "lazy-argument"
 
 export type Scope = {
 	parent: Scope | null

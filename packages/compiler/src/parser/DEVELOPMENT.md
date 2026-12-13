@@ -545,6 +545,37 @@ Where the label is not decided, `parseArgumentValue` tries the Expression readin
 reading. Exactly one of them can reach the end of the Argument. A failed Expression reading fails in the words of
 the Argument list's own close: "Expected ')' but found 'X'". The furthest failure reports it where it got further.
 
+## Lazy Parameters
+
+`lazy` before a Parameter's Type makes it call-by-need: `_ other: lazy Boolean`. The Argument is evaluated at most
+once, and only where the body reads it. The word is no Keyword. `readLazyWord` takes it only where an Identifier, a
+`(` or a `{` follows on the same line, so `constant lazy = 1` and a Parameter named `lazy` still read as names.
+
+Only a declared Function or Method takes one. `refuseMisplacedLazy` reports `misplaced-lazy` on a Function literal's
+Parameter, in a Function Type and on a Pattern Parameter. The parser sets `lazyPosition`, and the enricher carries it
+as `lazy: true` on the typed Parameter and on the signature's `common.Parameter`.
+
+The simplifier lowers it. The Parameter's Type becomes `() -> T`, and each read of the name calls it. A read is told
+by its `declaration` key. Each Argument at a lazy position, as the resolved signature says, becomes a `LazyArgument`
+node. The rewriter emits that as `$helpers.lazy(() => …)`, which memoises. A lazy default is held back the same way.
+`lower-scalar-operations` unwraps the `LazyArgument` of an `and` or `or` into `&&` or `||`. `loop-self-tail-calls`
+counts a `LazyArgument` as a closure, so each turn's Argument reads its own slots.
+
+The thunk must never outlive its call, or it would read the caller's names after they changed. So the validator
+(`validator/lazyParameters.ts`) refuses:
+
+- a lazy Parameter read inside a Function the body creates, as `misplaced-lazy`;
+- a lazy Parameter of a Function that suspends, since its caller moves on before the body reads it;
+- a lazy Parameter whose Record default is merged into the Argument at the callee's entry;
+- a `complete` inside a held-back Argument, as `complete-outside-future` with the `lazy-argument` barrier;
+- a call that dispatches over a Union to a lazy Method, as `lazy-dispatch`, since its Arguments are read once for
+  every branch.
+
+A Function with a lazy Parameter is refused as a value (`lazy-function-value`), as an overloaded one is. A call
+through a Function Type could not hold the Argument back. A Protocol's fulfilment must match its requirement's
+laziness, which `signatureMatches` compares beside the labels. The client boundary wraps a host's value for a lazy
+Parameter in a Function that hands it back.
+
 ## Patterns
 
 Matchers and the Patterns inside them are read by `PatternReader`, in `descent/patterns.ts`. It borrows the Token

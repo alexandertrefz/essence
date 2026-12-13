@@ -987,12 +987,14 @@ function capturedNames(nodes: ReadonlyArray<SimpleNode>): ReadonlySet<string> {
 	return names
 }
 
-// Outside every Function literal, where a name is no capture.
+// Outside every Function literal, where a name is no capture. A held-back
+// Argument is a closure too, evaluated after the turn rebinds.
 function collectCaptured(node: SimpleNode, names: Set<string>): void {
 	forEachSimpleChild(
 		node,
 		node.nodeType === "FunctionValue" ||
-			node.nodeType === "FunctionStatement"
+			node.nodeType === "FunctionStatement" ||
+			node.nodeType === "LazyArgument"
 			? collectInside
 			: collectCaptured,
 		names,

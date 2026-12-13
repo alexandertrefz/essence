@@ -2,7 +2,6 @@ import type { common } from "@essence-lang/interfaces"
 
 import { withoutOverloadSuffix } from "../../helpers/names"
 import type { OptimiserPass } from "../index"
-import { isPureExpression } from "../purity"
 import { rewriteExpressions } from "../walk"
 
 // Writes the primitive operations on exact `Integer`, `String` and `Boolean`
@@ -59,7 +58,7 @@ function lower(
 				? lowerInteger(node, member)
 				: node
 		case "Boolean":
-			return lowerBoolean(node, member, shadowed)
+			return lowerBoolean(node, member)
 		case "String":
 			return lowerString(node, member)
 		default:
@@ -155,7 +154,6 @@ function lowerString(
 function lowerBoolean(
 	node: common.typedSimple.MethodInvocationNode,
 	member: string,
-	shadowed: ReadonlySet<string>,
 ): common.typedSimple.ExpressionNode {
 	if (node.type.type !== "Boolean") {
 		return node
@@ -186,19 +184,16 @@ function lowerBoolean(
 		return node
 	}
 
-	let operands = scalarOperands(node, "Boolean")
+	// The other side is a lazy Parameter, held back as a `LazyArgument`. `&&`
+	// and `||` skip their right operand exactly where the Method would not
+	// read it, so the held Expression is the operand, whatever it does.
+	let operands = scalarOperands(withHeldArgument(node), "Boolean")
 
 	if (operands === null) {
 		return node
 	}
 
 	let [left, right] = operands
-
-	// `a::and(b)` evaluates `b`, while `a && b` may skip it. So the whole right
-	// operand has to be pure, or the call stays.
-	if (!isPureExpression(right, shadowed)) {
-		return node
-	}
 
 	return essenceBoolean(
 		{
@@ -213,6 +208,26 @@ function lowerBoolean(
 		booleanType,
 		node.position,
 	)
+}
+
+// The call with a held-back second Argument replaced by what it holds.
+function withHeldArgument(
+	node: common.typedSimple.MethodInvocationNode,
+): common.typedSimple.MethodInvocationNode {
+	let [receiver, other, ...rest] = node.arguments
+
+	if (receiver === undefined || other?.value.nodeType !== "LazyArgument") {
+		return node
+	}
+
+	return {
+		...node,
+		arguments: [
+			receiver,
+			{ ...other, value: other.value.expression },
+			...rest,
+		],
+	}
 }
 
 // The receiver and the one declared Parameter, both exactly of `kind`, or null.

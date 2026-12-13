@@ -587,7 +587,7 @@ function editorType(type: common.Type): string {
 }
 
 // A Parameter with a default reads `at?: Side`, since a Type carries no
-// Expression to print. The `?` sits inside the Parameter's range, so Signature
+// Expression to print. A lazy one reads `_ lazy Boolean`. The `?` sits inside the Parameter's range, so Signature
 // Help highlights it too.
 function printParameter(
 	parameter: common.BaseFunction["parameterTypes"][number],
@@ -595,10 +595,11 @@ function printParameter(
 ): string {
 	let optional =
 		parameter.hasDefault && printing.marksOmittable !== false ? "?" : ""
+	let type = `${parameter.lazy === true ? "lazy " : ""}${editorType(parameter.type)}`
 
 	return parameter.name === null
-		? `_${optional} ${editorType(parameter.type)}`
-		: `${parameter.name}${optional}: ${editorType(parameter.type)}`
+		? `_${optional} ${type}`
+		: `${parameter.name}${optional}: ${type}`
 }
 
 // What a report calls a Type that no Type Annotation can spell and nothing
@@ -1980,6 +1981,13 @@ export function barredCompletion(barrier: enricher.CompletionBarrier | null): {
 				note: "A property body runs once per generated value, and nothing in a 'for any' run can wait — the value this would complete does not exist until the run that made it.",
 				helps: [
 					"Assert on the answer in a 'test' of its own, which is run once and awaited.",
+				],
+			}
+		case "lazy-argument":
+			return {
+				note: "A lazy Argument is evaluated inside the call, whenever its body reads it, and the call can not wait there.",
+				helps: [
+					"Complete the work before the call, into a Constant the Argument reads.",
 				],
 			}
 		default:

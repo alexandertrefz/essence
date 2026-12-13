@@ -389,7 +389,10 @@ function renderArrow(
 				? "self"
 				: parameterName(parameter.name, index)
 
-		return `${name}: ${mapType(parameter.type, ctx, where)}`
+		let type = mapType(parameter.type, ctx, where)
+
+		// A lazy Parameter arrives as the Function that evaluates it.
+		return `${name}: ${parameter.lazy === true ? `() => ${type}` : type}`
 	})
 
 	for (let generic of generics) {
@@ -469,7 +472,7 @@ function describeEssenceType(type: common.Type | common.GenericUse): string {
 			let params = type.parameterTypes
 				.map(
 					(parameter) =>
-						`${parameter.name ?? "_"}: ${describeEssenceType(parameter.type)}`,
+						`${parameter.name ?? "_"}: ${parameter.lazy === true ? "lazy " : ""}${describeEssenceType(parameter.type)}`,
 				)
 				.join(", ")
 
@@ -504,7 +507,7 @@ function describeSignature(
 	let params = declared
 		.map(
 			(parameter) =>
-				`${parameter.name ?? "_"}: ${describeEssenceType(parameter.type)}`,
+				`${parameter.name ?? "_"}: ${parameter.lazy === true ? "lazy " : ""}${describeEssenceType(parameter.type)}`,
 		)
 		.join(", ")
 

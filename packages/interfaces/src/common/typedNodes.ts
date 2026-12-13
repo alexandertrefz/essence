@@ -1055,6 +1055,9 @@ export interface ParameterNode {
 	// reach every binding.
 	bindings?: Array<PatternBinding>
 	patternPosition?: Position
+	// Set where `lazy` was written before the Type. The Simplifier turns the
+	// Parameter into a Function the body calls.
+	lazy?: true
 }
 
 export interface GenericDeclarationNode {

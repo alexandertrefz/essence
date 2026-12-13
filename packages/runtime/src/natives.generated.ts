@@ -194,10 +194,10 @@ export type BooleanNatives = {
 	compare: (self: BooleanType, to: BooleanType) => OrderingType
 	// `negate() -> Boolean`
 	negate: (self: BooleanType) => BooleanType
-	// `and(_: Boolean) -> Boolean`
-	and: (self: BooleanType, argument1: BooleanType) => BooleanType
-	// `or(_: Boolean) -> Boolean`
-	or: (self: BooleanType, argument1: BooleanType) => BooleanType
+	// `and(_: lazy Boolean) -> Boolean`
+	and: (self: BooleanType, argument1: () => BooleanType) => BooleanType
+	// `or(_: lazy Boolean) -> Boolean`
+	or: (self: BooleanType, argument1: () => BooleanType) => BooleanType
 }
 
 export type IntegerNatives = {
@@ -1192,7 +1192,7 @@ export const $NestedResultAbsent: AssertNoEssenceExports<typeof import("./Nested
 
 declare const OrderingModule: typeof import("./Ordering")
 export const $Ordering: OrderingNatives = OrderingModule
-export const $OrderingAbsent: AssertNoEssenceExports<typeof import("./Ordering"), "then__overload$1" | "then__overload$2"> = true
+export const $OrderingAbsent: AssertNoEssenceExports<typeof import("./Ordering"), "then"> = true
 
 declare const SideModule: typeof import("./Side")
 export const $Side: SideNatives = SideModule

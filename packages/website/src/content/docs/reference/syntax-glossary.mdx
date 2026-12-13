@@ -1000,6 +1000,28 @@ implementation {
 
 Taught on [Functions](/docs/language/functions).
 
+<h3 id="lazy">`lazy`</h3>
+
+<div class="table-scroll">
+
+| What it is | Where it is legal | What it is not |
+| --- | --- | --- |
+| A parameter whose argument is held back: `_ other: lazy Boolean`. The argument is evaluated only when the body reads the parameter, and at most once. | Between a parameter's `:` and its type, in a declared `function` or method. | A keyword elsewhere: `constant lazy = 1` is an ordinary name. On a function literal's parameter, in a function type or on a pattern it is [`misplaced-lazy`](/docs/reference/diagnostics#misplaced-lazy). |
+
+</div>
+
+```essence
+implementation {
+	function either(_ first: Boolean, or second: lazy Boolean) -> Boolean {
+		<- first::or(second)
+	}
+
+	Terminal.print(either(true, or Terminal.inspect(false))) // true
+}
+```
+
+Taught on [Functions › Lazy parameters](/docs/language/functions#lazy-parameters).
+
 <h3 id="static">`static`</h3>
 
 <div class="table-scroll">
@@ -2063,7 +2085,7 @@ Many of the words the forms above are written with are also ordinary names. Only
 | --- | --- |
 | `if`, `else`, `type`, `variable`, `constant`, `function`, `implementation`, `overload`, `match`, `define`, `namespace`, `protocol`, `for`, `true`, `false` | Reserved as a name you bind. `constant for = 1` is a syntax error, `Expected an Identifier but found 'for'`. Each may still name a record member, follow a `.`, and be a label. `match`, `define`, `true` and `false` open a value, so they can't be argument labels. |
 | `case`, `otherwise`, `with`, `choice`, `import`, `export`, `from`, `as`, `static`, `tests`, `test`, `suite`, `expect`, `require`, `where`, `start`, `complete` | Allowed. Each works as a keyword only where a form expects it. |
-| `is`, `across`, `any`, `matches`, `snapshot`, `declarations`, `distinct`, `opaque` | Allowed. These are ordinary names that a few forms read in position. |
+| `is`, `across`, `any`, `matches`, `snapshot`, `declarations`, `distinct`, `opaque`, `lazy` | Allowed. These are ordinary names that a few forms read in position. |
 
 </div>
 

@@ -580,45 +580,60 @@ describe("Rewriter", () => {
 
 			describe("and", () => {
 				it("returns true if both sides are true", () => {
-					expect(boolean.and(booleanTrue(), booleanTrue())).toEqual(
-						booleanTrue(),
-					)
+					expect(
+						boolean.and(booleanTrue(), () => booleanTrue()),
+					).toEqual(booleanTrue())
 				})
 
 				it("returns false if both sides are not true", () => {
-					expect(boolean.and(booleanTrue(), booleanFalse())).toEqual(
+					expect(
+						boolean.and(booleanTrue(), () => booleanFalse()),
+					).toEqual(booleanFalse())
+
+					expect(
+						boolean.and(booleanFalse(), () => booleanTrue()),
+					).toEqual(booleanFalse())
+
+					expect(
+						boolean.and(booleanFalse(), () => booleanFalse()),
+					).toEqual(booleanFalse())
+				})
+			})
+
+			describe("the other side", () => {
+				it("is read only where the receiver leaves the answer open", () => {
+					let unread = (): never => {
+						throw new Error("read")
+					}
+
+					expect(boolean.and(booleanFalse(), unread)).toEqual(
 						booleanFalse(),
 					)
-
-					expect(boolean.and(booleanFalse(), booleanTrue())).toEqual(
-						booleanFalse(),
-					)
-
-					expect(boolean.and(booleanFalse(), booleanFalse())).toEqual(
-						booleanFalse(),
+					expect(boolean.or(booleanTrue(), unread)).toEqual(
+						booleanTrue(),
 					)
 				})
 			})
 
 			describe("or", () => {
 				it("returns true if either side is true", () => {
-					expect(boolean.or(booleanTrue(), booleanTrue())).toEqual(
-						booleanTrue(),
-					)
+					expect(
+						boolean.or(booleanTrue(), () => booleanTrue()),
+					).toEqual(booleanTrue())
 
-					expect(boolean.or(booleanTrue(), booleanFalse())).toEqual(
-						booleanTrue(),
-					)
+					expect(
+						boolean.or(booleanTrue(), () => booleanFalse()),
+					).toEqual(booleanTrue())
 
-					expect(boolean.or(booleanFalse(), booleanTrue())).toEqual(
-						booleanTrue(),
-					)
+					expect(
+						boolean.or(booleanFalse(), () => booleanTrue()),
+					).toEqual(booleanTrue())
 				})
 
 				it("returns false if both sides are not true", () => {
-					expect(boolean.or(booleanFalse(), booleanFalse())).toEqual(
-						booleanFalse(),
-					)
+					expect(
+						boolean.or(booleanFalse(), () => booleanFalse()),
+					).toEqual(booleanFalse())
 				})
 			})
 		})

@@ -1,6 +1,7 @@
 import type { common } from "@essence-lang/interfaces"
 
 import { primary, reportError } from "../diagnostics/index"
+import { hasLazyParameter } from "../helpers/lazyParameters"
 import {
 	holdsFunctionRefusedAsValue,
 	isBoundFunctionType,
@@ -145,6 +146,30 @@ export function validateNoBoundFunctionValue(
 				// inside it is direct.
 				helps: [
 					"Invoke it, or wrap the call in a Function literal written for the Types you mean.",
+				],
+			},
+		)
+
+		return
+	}
+
+	if (hasLazyParameter(node.type)) {
+		reportError(
+			"A Function with a lazy Parameter can not be used as a value",
+			node.position,
+			{
+				code: "lazy-function-value",
+				labels: [
+					primary(
+						node.position,
+						"this Function is stored, not called",
+					),
+				],
+				notes: [
+					"A lazy Parameter holds its Argument back until the body reads it, and only a direct call knows to hold it back.",
+				],
+				helps: [
+					"Invoke it, or wrap the call in a Function literal, which reads its own Arguments first.",
 				],
 			},
 		)

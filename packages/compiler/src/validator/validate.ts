@@ -85,6 +85,7 @@ import {
 	testsOf,
 } from "./handlerTests"
 import { holesShiftTheCall } from "./holes"
+import { reportLazyParameters } from "./lazyParameters"
 import { reportMissingCases, reportMissingCombinations } from "./missingCases"
 import { reportNegativePositions } from "./negativePositions"
 import {
@@ -191,6 +192,7 @@ export const validate = (
 
 		reportUntypedReads(run.declarationOrder)
 		reportCapturedVariables(program)
+		reportLazyParameters(program)
 		reportDiscardedValues(program)
 		reportUnassertedTests(program, partiallyRead)
 		reportNegativePositions(program)

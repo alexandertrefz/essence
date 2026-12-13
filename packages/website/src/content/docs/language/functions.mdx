@@ -388,6 +388,50 @@ Every place a default is refused, and what the compiler says:
 
 A default may also be a record, and a record default fills in the members a written argument leaves out; Records explains that form.
 
+## Lazy parameters
+
+```essence
+implementation {
+	function loud(_ value: Integer) -> Integer {
+		Terminal.print("computing {value}")
+
+		<- value
+	}
+
+	function pick(
+		_ first: Boolean,
+		otherwise fallback: lazy Integer,
+	) -> Integer {
+		<- define {
+			as 1 if first
+			as fallback::add(fallback) otherwise
+		}
+	}
+
+	Terminal.print(pick(true, otherwise loud(5))) // 1
+	Terminal.print(pick(false, otherwise loud(5))) // computing 5
+	// 10
+}
+```
+
+The word `lazy` before a parameter's type holds its argument back. The argument is evaluated only when the body reads the parameter, and at most once. The first call never reads `fallback`, so `loud` never runs. The second reads it twice and computes it once. A lazy parameter may carry a default, which is held back the same way.
+
+The standard library uses it where an argument is often not needed. [`and`](/docs/library/boolean#and) and [`or`](/docs/library/boolean#or) read their argument only when the receiver leaves the answer open, as `&&` and `||` do. [`then`](/docs/library/ordering#then) computes a tie-breaker only for a tie, and [`value(defaultingTo:)`](/docs/library/optional#value) computes the fallback only for an empty `Optional`.
+
+Every other parameter is evaluated before the call, so a call's effects run in the order they are written. A parameter is lazy only where its function says so.
+
+A lazy argument is evaluated inside the call, so it must never outlive it. Every place `lazy` is refused, and what the compiler says:
+
+| Code | When | The compiler says |
+| --- | --- | --- |
+| [`misplaced-lazy`](/docs/reference/diagnostics#misplaced-lazy) | `lazy` on a function literal's parameter, in a function type, on a [pattern](/docs/language/patterns), on a record default, or in a function that writes `complete` | This Parameter can not be lazy |
+| [`misplaced-lazy`](/docs/reference/diagnostics#misplaced-lazy) | a function literal in the body reads a lazy parameter | A Function can not capture 'fallback', which is lazy |
+| [`lazy-function-value`](/docs/reference/diagnostics#lazy-function-value) | a function with a lazy parameter is stored or passed, `constant both = Boolean.and` | A Function with a lazy Parameter can not be used as a value |
+| [`lazy-dispatch`](/docs/reference/diagnostics#lazy-dispatch) | a value of a [union](/docs/language/unions-and-type-aliases) type calls a method with a lazy parameter | This call dispatches over a Union, and 'pick' has a lazy Parameter |
+| [`complete-outside-future`](/docs/reference/diagnostics#complete-outside-future) | a lazy argument writes [`complete`](/docs/language/asynchrony) | 'complete' waits, and nothing here can wait |
+
+A [protocol](/docs/language/protocols) requirement and the method that fulfils it agree on which parameters are lazy.
+
 ## Scope and hoisting
 
 ```essence

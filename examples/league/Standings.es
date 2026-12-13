@@ -70,17 +70,13 @@ implementation {
 			// left, and it reads the other way — A before B — because it is
 			// the one order that is not "more is better".
 			//
-			// The goal difference is a subtraction per row and the two after
-			// it are member reads, so that one is written `computedBy:` — the
-			// entry that runs its body only where it is reached — and the
-			// cheap ones are written plainly. A List of every ordering,
-			// searched for the first decisive one, says the same thing and
-			// computes all four of them however the points came out.
+			// The Argument of `then` is lazy, so each key is computed only
+			// where the ones before it tie. A List of every ordering, searched
+			// for the first decisive one, says the same thing and computes all
+			// four of them however the points came out.
 			<- other.points
 				::compare(to @.points)
-				::then(computedBy () -> Ordering {
-					<- other::goalDifference()::compare(to @::goalDifference())
-				})
+				::then(other::goalDifference()::compare(to @::goalDifference()))
 				::then(other.goalsFor::compare(to @.goalsFor))
 				::then(@.team.name::compare(to other.team.name))
 		}

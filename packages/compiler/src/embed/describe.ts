@@ -92,10 +92,12 @@ export type Fill =
 export type FunctionDescriptor = {
 	kind: "function"
 	// `optional` marks a Parameter with a default. Absent means required.
+	// `lazy` marks one the Module reads through a Function of no Arguments.
 	parameters: Array<{
 		label: string | null
 		of: Descriptor
 		optional?: true
+		lazy?: true
 	}>
 	returns: Descriptor
 	shown: string
@@ -536,6 +538,7 @@ function signatureWith(
 				parameter.defaultMembers,
 			),
 			...(parameter.hasDefault ? { optional: true as const } : {}),
+			...(parameter.lazy === true ? { lazy: true as const } : {}),
 		})),
 		returns: describeWith(signature.returnType, context, printing),
 		// Spelled by shape, as in `describeWith`.

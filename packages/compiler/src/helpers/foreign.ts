@@ -58,10 +58,15 @@ const operatorHelps: ReadonlyMap<string, ReadonlyArray<string>> = new Map([
 	[
 		"&&",
 		[
-			"Write 'a::and(b)' — both sides are worked out, so nest an 'if' where the right one must not run.",
+			"Write 'a::and(b)' — the right side is worked out only where the left one is true.",
 		],
 	],
-	["||", ["Write 'a::or(b)' — both sides are worked out."]],
+	[
+		"||",
+		[
+			"Write 'a::or(b)' — the right side is worked out only where the left one is false.",
+		],
+	],
 	["!", ["Write 'x::negate()'."]],
 	// A compound assignment names its binding twice, so a site with the
 	// operands builds its Help with `compoundAssignmentHelps`. These entries,

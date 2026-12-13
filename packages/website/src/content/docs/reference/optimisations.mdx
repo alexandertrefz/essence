@@ -195,18 +195,15 @@ Mixed kinds stay calls. An Integer beside a [Rational](/docs/library/rational) i
 
 This is safe because the types are exact and the values are what the runtime built. Integer arithmetic in Essence is exact at any size and totally ordered. No Integer is unequal to itself the way `NaN` is, so `!(a < b)` can be asked as `a >= b`.
 
-**`and` and `or` keep eager evaluation.** Essence evaluates every argument before the call. JavaScript's `&&` and `||` skip the right side when the left decides. The two agree only when the right side has no effect. So the pass lowers `and` and `or` only when nothing in the whole argument can print, assign, or call a function the compiler cannot name:
+**`and` and `or` become `&&` and `||` whatever their argument.** The argument of each is a [lazy parameter](/docs/language/functions#lazy-parameters), evaluated only when the receiver leaves the answer open. JavaScript's `&&` and `||` skip the right side on the same condition, so the two agree even where the right side prints:
 
 ```js
 function both(a, b) {
-	return Boolean.and(a, isSmall(b));
-}
-function plain(a, b) {
-	return a.value && b.value < $pool_1.value ? Boolean.trueInstance : Boolean.falseInstance;
+	return a.value && isSmall(b).value ? trueInstance : falseInstance;
 }
 ```
 
-`both` is `a::and(isSmall(b))`, where `isSmall` is a function the program wrote that prints, so the call stays. `plain` is `a::and(b::isLessThan(10))`. Names, member reads, literals, values built from those, and a short list of Integer and Boolean methods qualify. A call to a function the program wrote, an interpolated string or a `match` does not. A namespace a program declares inside a block under the name `Integer`, `Boolean` or `String` replaces the built-in one there, so calls on it are never lowered.
+`both` is `a::and(isSmall(b))`, where `isSmall` is a function the program wrote that prints. A namespace a program declares inside a block under the name `Integer` or `String` replaces the built-in one there, so calls on it are never lowered.
 
 The pass also runs inside the standard library, so Integer's `isLessThanOrEqualTo` compiles to `_self.value <= other.value` there. A [protocol](/docs/language/protocols)'s provided bodies stay calls, because their receiver is `Self`, which is no kind in particular until a conformance says so.
 

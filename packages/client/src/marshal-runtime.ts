@@ -100,6 +100,16 @@ type Inbound = (value: unknown, at: Path | null, step: Step) => EssenceValue
 
 type Outbound = (value: unknown, at: Path | null, step: Step) => unknown
 
+// A lazy Parameter's reader. The host's value is already evaluated, so the
+// Function the Module reads it through only hands it back.
+function heldIn(read: Inbound): Inbound {
+	return (value, at, step) => {
+		let held = read(value, at, step)
+
+		return (() => held) as unknown as EssenceValue
+	}
+}
+
 // Releases a link that was never made, so a release needs no `null` test.
 function nothing(): void {}
 
@@ -403,7 +413,11 @@ export function createInterpreter(
 			compiled = {
 				arity: parameters.length,
 				labels,
-				readers: parameters.map((parameter) => compileIn(parameter.of)),
+				readers: parameters.map((parameter) =>
+					parameter.lazy === true
+						? heldIn(compileIn(parameter.of))
+						: compileIn(parameter.of),
+				),
 				answer: compileAnswerOut(signature.returns),
 				positional,
 				// The same Array where no labels may be written, so `readCall`

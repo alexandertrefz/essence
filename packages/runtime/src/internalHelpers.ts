@@ -18,6 +18,21 @@ import type { TranscendentalType } from "./Transcendental"
 import type { AnyType } from "./type"
 import { createCase, isValueOfType, typeKeySymbol } from "./type"
 
+// The Argument a call passes for a lazy Parameter. It evaluates `compute` the
+// first time the callee reads it and answers the same value after, so the
+// Argument runs at most once.
+export function lazy<Value>(compute: () => Value): () => Value {
+	let held: { value: Value } | null = null
+
+	return () => {
+		if (held === null) {
+			held = { value: compute() }
+		}
+
+		return held.value
+	}
+}
+
 export function getInt32(number: IntegerType): number {
 	let value = number.value
 

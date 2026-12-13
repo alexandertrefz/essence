@@ -4,6 +4,8 @@
 
 import type { common } from "@essence-lang/interfaces"
 
+import { hasLazyParameter } from "../helpers/lazyParameters"
+
 // The unit Type, the empty Record `{}`: nothing can be read off it. The
 // Validator lets a body that promises it fall off its end.
 export function isUnitType(type: common.Type): boolean {
@@ -186,12 +188,14 @@ export function isBoundFunctionType(type: common.Type): boolean {
 
 // A Function the validator refuses wherever a value is written. An
 // overloaded one names every overload at once, and a bounded one needs the
-// witnesses only a direct call passes.
+// witnesses only a direct call passes. A lazy one holds back an Argument,
+// which a call through a Function Type can not.
 export function isFunctionRefusedAsValue(type: common.Type): boolean {
 	return (
 		type.type === "OverloadedMethod" ||
 		type.type === "OverloadedStaticMethod" ||
-		isBoundFunctionType(type)
+		isBoundFunctionType(type) ||
+		hasLazyParameter(type)
 	)
 }
 
