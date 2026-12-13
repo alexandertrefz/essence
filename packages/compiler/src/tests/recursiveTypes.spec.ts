@@ -326,6 +326,46 @@ describe("Recursive Types", () => {
 			expect(await run(source)).toEqual(["true", "false"])
 		})
 
+		it("compares a recursive Record whose member writes its own is", async () => {
+			expect(
+				await run(`
+					${folded}
+
+					type Node = { tag: Folded, kids: List<Node> }
+
+					constant a: Node = { tag = #Upper({ text = "a" }), kids = [{ tag = #Upper({ text = "a" }), kids = [] }] }
+					constant b: Node = { tag = #Upper({ text = "b" }), kids = [{ tag = #Upper({ text = "b" }), kids = [] }] }
+					constant c: Node = { tag = #Upper({ text = "b" }), kids = [] }
+					Terminal.inspect(a::is(b))
+					Terminal.inspect(a::is(c))
+					Terminal.inspect([a]::is([b]))
+				`),
+			).toEqual(["true", "false", "true"])
+		})
+
+		// The inner Tree is reached through Forest, and still compares its tag
+		// through the witness.
+		it("walks a Choice that reaches itself through another", async () => {
+			expect(
+				await run(`
+					${folded}
+
+					choice Tree {
+						Node { tag: Folded, kids: Forest },
+					}
+
+					choice Forest {
+						Cons { head: Tree, tail: Forest },
+						Nil,
+					}
+
+					constant a: Tree = #Node({ tag = #Upper({ text = "a" }), kids = #Cons({ head = #Node({ tag = #Upper({ text = "a" }), kids = #Nil }), tail = #Nil }) })
+					constant b: Tree = #Node({ tag = #Upper({ text = "b" }), kids = #Cons({ head = #Node({ tag = #Upper({ text = "b" }), kids = #Nil }), tail = #Nil }) })
+					Terminal.inspect(a::is(b))
+				`),
+			).toEqual(["true"])
+		})
+
 		it("compares a deep generic value through a witness without the engine stack", async () => {
 			expect(
 				await run(`

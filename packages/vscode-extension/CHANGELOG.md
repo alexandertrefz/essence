@@ -142,13 +142,13 @@
   a dictionary key never overflows the stack, however deep it nests, and a
   printed line indents no further than 16 levels. A generic recursive
   choice derives `is` too, and a member with a written `is` compares
-  through it at every depth. A recursion that is one of
+  through it at every depth, in a recursive choice or record alike. A recursion that is one of
   its own union arms is `unguarded-recursive-type`, one whose type arguments
   grow (`Tree<List<Item>>`) is `nonuniform-recursive-type`, and one with no
   value that ends is `uninhabited-recursive-type`. `recursive-generic-choice`
   is gone. `recursive-type-declaration` remains for a cycle through a type
   parameter's default, a refinement or a distinct type. A member with a
-  written `is` can not sit in a recursive record yet.
+  written `toString` can not sit in a recursive record yet.
 
 - `lazy` before a parameter's type holds its argument back:
   `_ other: lazy Boolean`. The argument is evaluated only when the body reads

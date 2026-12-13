@@ -16,9 +16,14 @@ import {
 	type GenericBindings,
 	matchesType,
 } from "../types/algebra"
+import { foldedEdge } from "../types/folding"
 import { bindNamespaceTarget } from "../types/inference"
 import { exposed, typeKey } from "../types/recursive"
-import { borrowedGenericName, flattenUnionMembers } from "../types/walks"
+import {
+	borrowedGenericName,
+	flattenUnionMembers,
+	typeWalkFinds,
+} from "../types/walks"
 import {
 	memberConformance,
 	providerConformanceHolds,
@@ -112,7 +117,12 @@ function describeMember(
 		return { k: "self" }
 	}
 
-	if (!typeMentionsGenerics(type, generics)) {
+	// A part that reaches the Choice again is walked, not routed. Routing it
+	// would ask the Choice's own conformance while it is being built.
+	if (
+		!typeMentionsGenerics(type, generics) &&
+		!reachesRecursion(type, description.own)
+	) {
 		let slot = route(type)
 
 		return slot === null ? { k: "eq" } : { k: "w", i: slot }
@@ -173,6 +183,67 @@ function describeMember(
 		}
 		default:
 			return { k: "eq" }
+	}
+}
+
+// Whether a Type holds a back edge to the recursive Type `own`, directly or
+// through another recursive Type it unfolds.
+function reachesRecursion(
+	type: common.Type,
+	own: string | null,
+	unfolded: Set<string> = new Set(),
+): boolean {
+	if (own === null) {
+		return false
+	}
+
+	return typeWalkFinds(type, (record) => {
+		if (record.type !== "Recursive") {
+			return false
+		}
+
+		let edge = record as unknown as common.RecursiveType
+		let key = typeKey(edge)
+
+		if (edge.definition.identity === own) {
+			return true
+		}
+
+		return (
+			!unfolded.has(key) &&
+			reachesRecursion(exposed(edge), own, new Set(unfolded).add(key))
+		)
+	})
+}
+
+// The descriptor of a recursive Record whose members reach it again, or null
+// for any other Record. Its one tag is `Record`, so a back edge to it is
+// `self`. See "Records that route their members" in DEVELOPMENT.md.
+export function recursiveRecordDescriptor(
+	binding: common.RecordType,
+	route: MemberRouter,
+): common.DerivedEquatableDescriptor | null {
+	let own = foldedEdge(binding)?.definition.identity ?? null
+
+	if (
+		own === null ||
+		!Object.values(binding.members).some((member) =>
+			reachesRecursion(member, own),
+		)
+	) {
+		return null
+	}
+
+	return {
+		Record: describeMembers(binding.members, {
+			constrainedOrder: [],
+			generics: new Set(),
+			bindings: new Map(),
+			position: null,
+			route,
+			own,
+			open: new Set(),
+		}),
 	}
 }
 

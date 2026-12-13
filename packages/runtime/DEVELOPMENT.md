@@ -1226,6 +1226,9 @@ runs, since a witness is user code. A Dictionary member asks the kind registry's
 arm each side belongs to, by tag and, where arms share a tag, by shape. Both sides must land on one arm. The one
 untagged and unshaped arm is the fallback, and two of them is a Compiler bug.
 
+`boundRecordDescribed` compares a recursive Record by a descriptor whose one tag is `Record`. Its `self` also checks
+both member sets, since a Record value may hold more members than its Type declares.
+
 `boundRecordIs` compares a Record some of whose declared members have a Namespace that writes its own `is`. Those
 members compare through their witnesses, and every other member through `anyIs`. The member sets must still match,
 since a Record may carry members its static Type does not show. The routed names stay an Array searched with

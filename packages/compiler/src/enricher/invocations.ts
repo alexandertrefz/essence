@@ -2018,13 +2018,14 @@ export function resolveMethodInvocation(
 			// helper's descriptor comes from the Choice's declared Alias, which
 			// the applied receiver erased.
 			derivedDescriptor:
-				resolvedMethod.namespace.name === derivedEquatableNamespaceName
+				routedRecord?.descriptor ??
+				(resolvedMethod.namespace.name === derivedEquatableNamespaceName
 					? (derivedEquatableDescriptorFor(
 							baseType,
 							scope,
 							node.position,
 						) ?? undefined)
-					: undefined,
+					: undefined),
 			dispatch: null,
 		}
 	} else {

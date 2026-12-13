@@ -1910,6 +1910,16 @@ of its own falls to its base's. Erasing the member first would also erase the pa
 is the Type its declaration names, so no derive and no written Namespace targets that erased copy, and the Record
 would be refused.
 
+A recursive Record whose members reach it again can not ask them: the answer would depend on itself. For `is`,
+`describedRecordRouting` writes a descriptor instead, with the one tag `Record`, as a generic Choice's plan is
+written. A part that reaches the Record is walked, and a back edge to it is `self`. Every other part asks for its
+conformance and takes a slot, and `members` only labels the slots. The rewriter curries the descriptor onto
+`boundRecordDescribed`. Printing has no descriptor, so such a Record with a member that prints itself is still
+refused.
+
+The same rule walks a Choice's part that reaches the Choice through another recursive Type, as `Forest` does inside
+`Tree`. Routing it asked the cycle, which answered structurally and skipped a witness deeper down.
+
 The members are asked silently. A refusal the solve reported comes back with an empty chain, and the member stays
 structural. The mistake keeps its Diagnostic where it was made. An `ambiguous-conformance` is forwarded with a
 Note naming the member, because nothing else would report it. A refusal travels up as a dotted member path, such as

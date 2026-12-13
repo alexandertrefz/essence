@@ -510,13 +510,14 @@ export function settledCase(
 			// A branch resolving to a generic Choice's derived `is` or `isNot`
 			// widens as a direct call does.
 			derivedDescriptor:
-				resolvedMethod.namespaceName === derivedEquatableNamespaceName
+				routedRecord?.descriptor ??
+				(resolvedMethod.namespaceName === derivedEquatableNamespaceName
 					? (derivedEquatableDescriptorFor(
 							branch.receiverType,
 							scope,
 							node.position,
 						) ?? undefined)
-					: undefined,
+					: undefined),
 		},
 		returnType: resolvedMethod.returnType,
 		unbound: unboundGenericsOf(resolvedMethod, node),

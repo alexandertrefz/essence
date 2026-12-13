@@ -56,6 +56,7 @@ import {
 	derivedEquatableNamespaceForChoice,
 	derivedPrintableNamespaceForChoice,
 	derivesPrinting,
+	recursiveRecordDescriptor,
 } from "./derivedConformances"
 import { getAllNamespacesInScope } from "./namespacesInScope"
 import { narrowedBodyReport, narrowedMethodReport } from "./narrowedMethods"
@@ -302,6 +303,8 @@ type RecordMemberRouting =
 			kind: "routed"
 			members: Array<string>
 			conditions: Array<common.Conformance>
+			// Set for a recursive Record, whose slots `members` only labels.
+			descriptor?: common.DerivedEquatableDescriptor
 	  }
 	| {
 			kind: "refused"
@@ -362,6 +365,15 @@ function recordMemberRouting(
 
 	if (members === null) {
 		return { kind: "structural" }
+	}
+
+	let described =
+		protocolName === equatableProtocolName && binding.type === "Record"
+			? describedRecordRouting(binding, scope, position)
+			: null
+
+	if (described !== null) {
+		return described
 	}
 
 	let routed: Array<string> = []
@@ -426,6 +438,74 @@ function recordMemberRouting(
 		: { kind: "routed", members: routed, conditions }
 }
 
+// A recursive Record compares through a descriptor. A member that reaches it
+// again is walked, since asking it would depend on itself. Every other part
+// takes a slot as a member would. Null for a Record that does not reach itself.
+function describedRecordRouting(
+	binding: common.RecordType,
+	scope: enricher.Scope,
+	position: common.Position,
+): RecordMemberRouting | null {
+	let conditions: Array<common.Conformance> = []
+	let refusal: RecordMemberRouting | null = null
+
+	let descriptor = recursiveRecordDescriptor(binding, (memberType) => {
+		let asked = memberConformance(
+			memberType,
+			equatableProtocolName,
+			scope,
+			position,
+		)
+
+		for (let ambiguity of asked.ambiguities) {
+			report(ambiguity)
+		}
+
+		let solved = asked.result
+
+		if (!solved.ok) {
+			if (solved.chain.length > 0 && refusal === null) {
+				refusal = {
+					kind: "refused",
+					memberPath: describeType(memberType),
+					chain: solved.chain,
+				}
+			}
+
+			return null
+		}
+
+		if (structuralIn(scope, solved.source, equatableProtocolName)) {
+			return null
+		}
+
+		conditions.push({
+			genericName: `slot${conditions.length}`,
+			protocolName: equatableProtocolName,
+			source: solved.source,
+		})
+
+		return conditions.length - 1
+	})
+
+	if (descriptor === null) {
+		return null
+	}
+
+	if (refusal !== null) {
+		return refusal
+	}
+
+	return conditions.length === 0
+		? { kind: "structural" }
+		: {
+				kind: "routed",
+				members: conditions.map((condition) => condition.genericName),
+				conditions,
+				descriptor,
+			}
+}
+
 // Whether a candidate is the standard library's Record Namespace, the one
 // targeting the top Record. A Program's `namespace Record for { x: Integer }`
 // shares the name.
@@ -486,6 +566,9 @@ function routedRecordSource(
 			...provided,
 			conditions: routing.conditions,
 			derivedMembers: routing.members,
+			...(routing.descriptor === undefined
+				? {}
+				: { derivedDescriptor: routing.descriptor }),
 		},
 	}
 }
@@ -504,6 +587,7 @@ export function routedRecordCall(
 ): {
 	members: Array<string>
 	conformances: Array<common.Conformance>
+	descriptor?: common.DerivedEquatableDescriptor
 } | null {
 	// Neither Method is overloaded, so the written name is the name.
 	let protocolName = recordRoutedMethods[methodName]
@@ -573,6 +657,9 @@ export function routedRecordCall(
 	return {
 		members: solved.source.derivedMembers,
 		conformances: solved.source.conditions,
+		...(solved.source.derivedDescriptor === undefined
+			? {}
+			: { descriptor: solved.source.derivedDescriptor }),
 	}
 }
 

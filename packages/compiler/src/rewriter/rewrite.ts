@@ -2308,6 +2308,23 @@ const recordRoutingHelperNames: Record<string, string> = {
 	toString: "boundRecordToString",
 }
 
+// A runtime helper curried with the plan it follows, as in
+// `$helpers.boundChoiceIs({ … })`.
+function curriedHelper(name: string, plan: unknown): estree.CallExpression {
+	return {
+		type: "CallExpression",
+		optional: false,
+		callee: {
+			type: "MemberExpression",
+			optional: false,
+			computed: false,
+			object: { type: "Identifier", name: "$helpers" },
+			property: { type: "Identifier", name },
+		},
+		arguments: [jsonExpression(plan)],
+	}
+}
+
 // One reference to a Namespace member, for every emission site. See "Naming
 // a Namespace member" in DEVELOPMENT.md.
 function namespaceMember(
@@ -2341,21 +2358,16 @@ function namespaceMember(
 		namespaceName === "Record" &&
 		!isShadowingUserNamespace(namespaceName)
 	) {
-		return {
-			type: "CallExpression",
-			optional: false,
-			callee: {
-				type: "MemberExpression",
-				optional: false,
-				computed: false,
-				object: { type: "Identifier", name: "$helpers" },
-				property: {
-					type: "Identifier",
-					name: recordRoutingHelperNames[memberName] ?? memberName,
-				},
-			},
-			arguments: [jsonExpression(derivedMembers)],
+		// A recursive Record's `is` follows a descriptor, curried on as a
+		// generic Choice's is.
+		if (derivedDescriptor !== undefined && memberName === "is") {
+			return curriedHelper("boundRecordDescribed", derivedDescriptor)
 		}
+
+		return curriedHelper(
+			recordRoutingHelperNames[memberName] ?? memberName,
+			derivedMembers,
+		)
 	}
 
 	// A Choice's derived equality names a Namespace that exists nowhere.
@@ -2363,24 +2375,10 @@ function namespaceMember(
 		// A generic Choice's helper is curried with the descriptor its
 		// payloads follow; the witnesses arrive as trailing Parameters.
 		if (derivedDescriptor !== undefined) {
-			return {
-				type: "CallExpression",
-				optional: false,
-				callee: {
-					type: "MemberExpression",
-					optional: false,
-					computed: false,
-					object: { type: "Identifier", name: "$helpers" },
-					property: {
-						type: "Identifier",
-						name:
-							memberName === "isNot"
-								? "boundChoiceIsNot"
-								: "boundChoiceIs",
-					},
-				},
-				arguments: [jsonExpression(derivedDescriptor)],
-			}
+			return curriedHelper(
+				memberName === "isNot" ? "boundChoiceIsNot" : "boundChoiceIs",
+				derivedDescriptor,
+			)
 		}
 
 		return {
@@ -2397,18 +2395,7 @@ function namespaceMember(
 
 	// Curried with the tags, since a static Method has no receiver.
 	if (namespaceName === derivedEnumerableNamespaceName) {
-		return {
-			type: "CallExpression",
-			optional: false,
-			callee: {
-				type: "MemberExpression",
-				optional: false,
-				computed: false,
-				object: { type: "Identifier", name: "$helpers" },
-				property: { type: "Identifier", name: "choiceCases" },
-			},
-			arguments: [jsonExpression(derivedCases ?? [])],
-		}
+		return curriedHelper("choiceCases", derivedCases ?? [])
 	}
 
 	// Every Case of such a Choice is payload-free, so the tag answers.

@@ -424,6 +424,18 @@ export function boundRecordIs(members: Array<string>) {
 	): BooleanType => createBoolean(recordRoutesEqual(a, b, members, witnesses))
 }
 
+// A recursive Record whose members reach it again, compared by a descriptor
+// with the one tag `Record`. See "Derived conformances" in DEVELOPMENT.md.
+export function boundRecordDescribed(descriptor: DerivedEquatableDescriptor) {
+	linkDescriptor(descriptor)
+
+	return (
+		a: RecordType,
+		b: RecordType,
+		...witnesses: Array<EquatableWitness>
+	): BooleanType => createBoolean(casesEqual(a, b, descriptor, witnesses))
+}
+
 // The printing half, with `Record.toString`'s own Arguments and a renderer per
 // routed member.
 export function boundRecordToString(members: Array<string>) {
@@ -558,6 +570,15 @@ function comparedAt(
 				return anyIs(a, b)
 			}
 
+			// A Record value may hold more members than its Type declares, so
+			// both member sets are compared as `anyIs` compares them.
+			if (
+				a[typeKeySymbol] === "Record" &&
+				!sameMemberNames(a as RecordType, b as RecordType)
+			) {
+				return false
+			}
+
 			pushMembers(a, b, members, pending)
 
 			return true
@@ -647,6 +668,16 @@ function comparedAt(
 			return true
 		}
 	}
+}
+
+function sameMemberNames(first: RecordType, second: RecordType): boolean {
+	let names = Object.keys(first)
+
+	return (
+		sameDistinctType(first, second) &&
+		names.length === Object.keys(second).length &&
+		names.every((name) => Object.hasOwn(second, name))
+	)
 }
 
 // Last first, so the members are compared in the order the descriptor names

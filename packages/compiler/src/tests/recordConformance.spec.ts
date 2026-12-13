@@ -1130,25 +1130,28 @@ describe("A Case payload asks its members", () => {
 		).toEqual([])
 	})
 
-	// A member with a written witness would have to route through itself,
-	// which no witness value can do yet.
-	it("refuses a recursive Record that routes a member", () => {
+	// Equality follows a descriptor, so a recursive Record routes a member.
+	// Printing has none, so a member that prints itself would have to route
+	// through the Record, which no witness value can do yet.
+	it("refuses to print a recursive Record that routes a member", () => {
 		let source = `implementation {
 				type Id = { raw: Integer }
 
-				namespace Ids for Id is Equatable {
+				namespace Ids for Id is Equatable, is Printable {
 					is(_ other: Id) -> Boolean { <- @.raw::is(other.raw) }
+					toString() -> String { <- "id" }
 				}
 
 				type Node = { id: Id, children: List<Node> }
 
 				constant node: Node = { id = { raw = 1 }, children = [] }
 				Terminal.inspect(node::is(node))
+				Terminal.print(node::toString())
 			}`
 
 		expect(codesOf(source)).toEqual(["unsatisfied-conformance-condition"])
 		expect(notesOf(source)).toContain(
-			"Node conforming to 'Equatable' depends on itself.",
+			"Node conforming to 'Printable' depends on itself.",
 		)
 	})
 
