@@ -463,7 +463,7 @@ becomes a test of the member read, decided by the same rules against the Type th
 member the Case does not declare may be absent, so its test is always the runtime's check, which answers false for
 the `undefined` the read gives.
 Member literals and Guards are ANDed onto the Matcher's test, so they stay as they are. An assertion such as
-`require #Value(first) = x` is a Handler too, and is compiled the same way.
+a test's `constant #Value(first) = x` is a Handler too, and is compiled the same way.
 
 The tests carry no Position, since nobody wrote them. A debugger steps over them.
 

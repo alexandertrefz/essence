@@ -184,8 +184,8 @@ tests {
 			within 1_000,
 		)
 
-		require #Value(report) = survey.reports::firstItem()
-		require #Answered({ status, title }) = report.outcome
+		constant #Value(report) = survey.reports::firstItem()
+		constant #Answered({ status, title }) = report.outcome
 
 		expect status::is(200)
 		expect title::is("Page at https://example.test/beans")
@@ -200,8 +200,8 @@ tests {
 			within 1_000,
 		)
 
-		require #Value(report) = survey.reports::firstItem()
-		require #Answered({ status, title }) = report.outcome
+		constant #Value(report) = survey.reports::firstItem()
+		constant #Answered({ status, title }) = report.outcome
 
 		expect status::is(404)
 		expect title::isEmpty()
@@ -216,8 +216,8 @@ tests {
 			within 1_000,
 		)
 
-		require #Value(report) = survey.reports::firstItem()
-		require #Unreachable(reason) = report.outcome
+		constant #Value(report) = survey.reports::firstItem()
+		constant #Unreachable(reason) = report.outcome
 
 		expect reason::contains("connection refused")
 		expect survey.successful::isZero()
@@ -231,8 +231,8 @@ tests {
 			within 1,
 		)
 
-		require #Value(report) = survey.reports::firstItem()
-		require #TooSlow = report.outcome
+		constant #Value(report) = survey.reports::firstItem()
+		require report.outcome::is(#TooSlow)
 
 		expect survey.successful::isZero()
 	}

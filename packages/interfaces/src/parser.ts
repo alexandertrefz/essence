@@ -673,18 +673,19 @@ export interface RefutableConstantStatementNode {
 	// The `else` and its block, which `else-must-leave` underlines. Null where
 	// no `else` was written, and `otherwise` is then empty.
 	otherwisePosition: Position | null
+	// In a test's body, a Matcher that declines fails the test, so no `else`
+	// is needed there.
+	insideTest: boolean
 	position: Position
 }
 
 // `expect EXPR`, a Statement rather than a call, so a failure can report the
-// value of every sub-expression. `matcher` is always null on an `expect`, and
-// only `require` writes one. Both stand only in a test's body.
+// value of every sub-expression. It stands only in a test's body, as `require`
+// does.
 export interface ExpectStatementNode {
 	nodeType: "ExpectStatement"
 	value: ExpressionNode
-	matcher: MatcherNode | null
-	// `matches snapshot`. An assertion carries at most one of `matcher` and
-	// `snapshot`.
+	// `matches snapshot`.
 	snapshot: SnapshotNode | null
 	position: Position
 }
@@ -703,13 +704,11 @@ export interface SnapshotNode {
 	position: Position
 }
 
-// `require EXPR` or `require MATCHER = EXPR`. A failing `require` ends the
-// test, so a test may take an Optional or a Choice apart with it. The Matcher
-// is the one `match` uses, written where a Declaration's name stands.
+// `require EXPR`, which ends the test where its Boolean is false. A test
+// takes a value apart with a refutable `constant` instead.
 export interface RequireStatementNode {
 	nodeType: "RequireStatement"
 	value: ExpressionNode
-	matcher: MatcherNode | null
 	snapshot: SnapshotNode | null
 	position: Position
 }

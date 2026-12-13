@@ -279,10 +279,13 @@ export function beginCoverageRun(): void {
 // One recorded value: the point it was recorded at, and what stood there.
 export type Trace = { point: number; value: AnyType }
 
+// Which statement asserted: a test's `constant` asserts its Matcher matches.
+export type AssertionForm = "expect" | "require" | "constant"
+
 // What an `expect` or `require` recorded: whether it held, the values traced
 // on the way, and the operands of an `is` to diff.
 export type Expectation = {
-	form: "expect" | "require"
+	form: AssertionForm
 	point: number
 	passed: boolean
 	traces: Array<Trace>
@@ -1117,13 +1120,27 @@ export function required(
 	}
 }
 
+// A test's `constant` whose Matcher declined fails as a `require` does.
+export function taken(
+	context: TestContext,
+	point: number,
+	passed: boolean,
+	comparison: Comparison | null,
+): void {
+	record(context, "constant", point, passed, comparison)
+
+	if (!passed) {
+		throw requirementFailed
+	}
+}
+
 // `matches snapshot`, comparing the rendered text. A snapshot with nothing
 // recorded passes and is written down, and so is a difference in an updating
 // run.
 export function snapshotted(
 	context: TestContext,
 	point: number,
-	form: "expect" | "require",
+	form: AssertionForm,
 	snapshot: SnapshotSlot,
 	text: StringType,
 ): void {
@@ -1173,7 +1190,7 @@ function storedName(name: string | null, row: number | null): string | null {
 
 function record(
 	context: TestContext,
-	form: "expect" | "require",
+	form: AssertionForm,
 	point: number,
 	passed: boolean,
 	comparison: Comparison | null,
@@ -1506,7 +1523,7 @@ export type TestEvent =
 			schema: 1
 			kind: "expect"
 			id: string
-			form: "expect" | "require"
+			form: AssertionForm
 			passed: boolean
 			span: Span | null
 			values: Array<TracedValue>
@@ -1641,7 +1658,7 @@ export type ComparisonEvent = {
 }
 
 export type FailureEvent = {
-	form: "expect" | "require"
+	form: AssertionForm
 	span: Span | null
 	values: Array<TracedValue>
 	comparison: ComparisonEvent | null

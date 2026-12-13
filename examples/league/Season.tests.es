@@ -42,19 +42,19 @@ tests {
 		}
 
 		test "puts the leader one point clear of the second row" {
-			require #Value(second) = table::item(at 1)
+			constant #Value(second) = table::item(at 1)
 
 			expect leader.points::subtract(second.points)::is(1)
 		}
 
 		test "counts a postponed fixture for nobody" {
-			require #Value(kestrel) = byCode::value(at "KES")
+			constant #Value(kestrel) = byCode::value(at "KES")
 
 			expect kestrel.played::is(6)
 		}
 
 		test "gives the forfeit to Ashgrove and takes it off Old Quarry" {
-			require #Value(quarry) = byCode::value(at "OLD")
+			constant #Value(quarry) = byCode::value(at "OLD")
 
 			expect quarry.lost::is(6)
 			expect quarry.points::is(1)
@@ -139,8 +139,8 @@ tests {
 			constant rendered = Table.render(table, titled "After round 7")
 			constant lines    = rendered::split(on "\n")
 
-			require #Value(header) = lines::item(at 2)
-			require #Value(first) = lines::item(at 3)
+			constant #Value(header) = lines::item(at 2)
+			constant #Value(first) = lines::item(at 3)
 
 			expect header::is(
 				"#  Team               P  W  D  L   F:A   GD  Pts  Form",
@@ -154,8 +154,8 @@ tests {
 			constant lines = Table.render(table, titled "After round 7")
 				::split(on "\n")
 
-			require #Value(rule) = lines::item(at 1)
-			require #Value(header) = lines::item(at 2)
+			constant #Value(rule) = lines::item(at 1)
+			constant #Value(header) = lines::item(at 2)
 
 			expect rule::is("-"::repeat(times header::length()))
 		}

@@ -161,7 +161,7 @@ const source = [
 	"",
 	'\tsuite "scoring" {',
 	'\t\ttest "reads a row" {',
-	"\t\t\trequire #Value(row) = rows::item(at 0)",
+	"\t\t\tconstant #Value(row) = rows::item(at 0)",
 	"",
 	"\t\t\texpect pointsFor(row.scored)::is(row.points)",
 	"\t\t}",
@@ -253,7 +253,7 @@ describe("The tests section", () => {
 		// stands at the binder's span.
 		it("should rename a require-bound name from either end", () => {
 			let expected = [
-				"\t\t\trequire #Value(scored) = rows::item(at 0)",
+				"\t\t\tconstant #Value(scored) = rows::item(at 0)",
 				"",
 				"\t\t\texpect pointsFor(scored.scored)::is(scored.points)",
 			].join("\n")
@@ -286,7 +286,7 @@ describe("The tests section", () => {
 			)
 			// The other test's `row` is a different Declaration, since a test's
 			// body is a Scope of its own.
-			expect(renamed).toContain("require #Value(row) = rows::item(at 0)")
+			expect(renamed).toContain("constant #Value(row) = rows::item(at 0)")
 		})
 
 		it("should rename a generated Parameter of a property test", () => {
@@ -321,7 +321,9 @@ describe("The tests section", () => {
 			let renamed = rename(source, cursorAt(source, "rows", 1), "table")
 
 			expect(renamed).toContain("constant table: List<Row> =")
-			expect(renamed).toContain("require #Value(row) = table::item(at 0)")
+			expect(renamed).toContain(
+				"constant #Value(row) = table::item(at 0)",
+			)
 		})
 	})
 
@@ -420,7 +422,7 @@ describe("The tests section", () => {
 				"tests {",
 				'\ttest "reads a row" {',
 				"\t\tconstant early = r",
-				"\t\trequire #Value(row) = [1]::item(at 0)",
+				"\t\tconstant #Value(row) = [1]::item(at 0)",
 				"\t}",
 				"}",
 			].join("\n")
@@ -431,7 +433,7 @@ describe("The tests section", () => {
 				"implementation {}",
 				"tests {",
 				'\ttest "reads a row" {',
-				"\t\trequire #Value(row) = [1]::item(at 0)",
+				"\t\tconstant #Value(row) = [1]::item(at 0)",
 				"\t\tconstant late = r",
 				"\t}",
 				"}",

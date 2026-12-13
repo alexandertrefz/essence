@@ -232,26 +232,26 @@ describe("Test codegen — the emitted shape", () => {
 		)
 	})
 
-	it("ends the test at a failed require and binds after it", () => {
+	it("ends the test at a failed constant and binds after it", () => {
 		let javaScript = generate(`implementation {
 			constant rows = [1, 2]
 		}
 
 		tests {
 			test "one" {
-				require #Value(first) = rows::firstItem()
+				constant #Value(first) = rows::firstItem()
 
 				expect first::is(1)
 			}
 		}`)
 
 		// One call rather than a guarded early return. The runtime unwinds a
-		// failed `require`, so the Constants the Matcher binds after it are
+		// failed `constant`, so the Constants the Matcher binds after it are
 		// never reached.
 		expect(javaScript).toMatch(
-			/\$testing\.required\(\$context, \d+, [\s\S]*?\);\n\s*const first =/,
+			/\$testing\.taken\(\$context, \d+, [\s\S]*?\);\n\s*const first =/,
 		)
-		expect(javaScript).not.toContain("!$testing.required")
+		expect(javaScript).not.toContain("!$testing.taken")
 	})
 
 	// An assertion's Matcher is a Match Handler standing on its own, so
@@ -263,7 +263,7 @@ describe("Test codegen — the emitted shape", () => {
 
 		tests {
 			test "one" {
-				require #Value(first) = rows::firstItem()
+				constant #Value(first) = rows::firstItem()
 
 				expect first::is(1)
 			}
@@ -271,7 +271,7 @@ describe("Test codegen — the emitted shape", () => {
 
 		expect(javaScript).toContain(
 			'(_self => _self[$type.typeKeySymbol] === "Optional#Value")' +
-				"($assertion_7_29)",
+				"($assertion_7_30)",
 		)
 		expect(javaScript).not.toContain("$type.isValueOfType($assertion")
 	})
@@ -429,7 +429,7 @@ describe("Test codegen — the span table", () => {
 
 		tests {
 			test "one" {
-				require Integer = shipped
+				constant Integer = shipped
 			}
 		}`)
 
@@ -614,7 +614,7 @@ describe("Test codegen — running what was emitted", () => {
 			test "a cycle" {
 				constant reason: Reason = #Cycle({ at = 3 })
 
-				require #Cycle({ at }) | #Missing({ at }) = reason
+				constant #Cycle({ at }) | #Missing({ at }) = reason
 
 				expect at::is(3)
 			}
@@ -622,7 +622,7 @@ describe("Test codegen — running what was emitted", () => {
 			test "a missing one" {
 				constant reason: Reason = #Missing({ at = 4 })
 
-				require #Cycle({ at }) | #Missing({ at }) = reason
+				constant #Cycle({ at }) | #Missing({ at }) = reason
 
 				expect at::is(4)
 			}
@@ -630,7 +630,7 @@ describe("Test codegen — running what was emitted", () => {
 			test "another" {
 				constant reason: Reason = #Other
 
-				require #Cycle | #Missing = reason
+				constant #Cycle | #Missing = reason
 			}
 		}`)
 
@@ -651,7 +651,7 @@ describe("Test codegen — running what was emitted", () => {
 			test "long enough" {
 				constant items = [1, 2, 3]
 
-				require [first, ...middle, last] = items
+				constant [first, ...middle, last] = items
 
 				expect first::is(1)
 				expect middle::is([2])
@@ -661,7 +661,7 @@ describe("Test codegen — running what was emitted", () => {
 			test "too short" {
 				constant items: List<Integer> = [1]
 
-				require [first, _, ...] = items
+				constant [first, _, ...] = items
 			}
 		}`)
 
@@ -673,7 +673,7 @@ describe("Test codegen — running what was emitted", () => {
 		).toEqual(["too short"])
 	})
 
-	// `require MATCHER = EXPR` has no expression tree at the assertion to take
+	// `constant MATCHER = EXPR` has no expression tree at the assertion to take
 	// apart, so the subject Expression is instrumented instead.
 	it("explains a failed Matcher out of what its subject held", async () => {
 		let { events } = await run(`implementation {
@@ -684,7 +684,7 @@ describe("Test codegen — running what was emitted", () => {
 
 		tests {
 			test "the first row" {
-				require #Value(first) = rows()::firstItem()
+				constant #Value(first) = rows()::firstItem()
 			}
 		}`)
 		let failure = eventsOf(events, "test-fail")[0]
@@ -692,7 +692,7 @@ describe("Test codegen — running what was emitted", () => {
 		expect(failure).toMatchObject({
 			failures: [
 				{
-					form: "require",
+					form: "constant",
 					values: [
 						{ span: { source: "rows()" }, value: "[]" },
 						{
@@ -759,7 +759,7 @@ describe("Test codegen — running what was emitted", () => {
 
 		tests {
 			test "one" {
-				require #Value(first) = rows::firstItem()
+				constant #Value(first) = rows::firstItem()
 
 				expect first::is(1)
 			}
@@ -776,7 +776,7 @@ describe("Test codegen — running what was emitted", () => {
 
 		tests {
 			test "one" {
-				require #Value(first) = rows::firstItem()
+				constant #Value(first) = rows::firstItem()
 
 				expect first::is(1)
 			}
@@ -1531,7 +1531,7 @@ tests {
 
 tests {
 	test "answers a matched line" {
-		require { points = 19 } = lions §?
+		constant { points = 19 } = lions §?
 
 		expect true
 	}
@@ -1834,7 +1834,7 @@ tests {
 
 tests {
 	test "matches" {
-		require { points = 19 } = lions
+		constant { points = 19 } = lions
 	}
 }`)
 

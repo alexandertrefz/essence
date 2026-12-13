@@ -84,7 +84,7 @@ A bare `name` is `name: Type` with the type left off. The two bind the same name
 
 Each form is allowed in all six positions, with two exceptions. `name = value`, `name = #Case` and [alternatives](#alternatives) work only in a `match` arm, case payloads included, and in a test's `require`. A `match` arm's own record pattern takes no `as whole`.
 
-A test's `require` is written `require PATTERN = EXPR`, and [Tests](/docs/language/tests) teaches it. A failed `require` ends the test, which is why its pattern may check values.
+In a test's body, a `constant` needs no `else`: a value its pattern does not match fails the test, and [Tests](/docs/language/tests) teaches it. That is why its pattern may check values there.
 
 ## In a match arm
 
@@ -499,7 +499,7 @@ An arm with alternatives below the top stands for every combination of them. `{ 
 
 `_` stands alone. It takes every value, so `case #Red | _` is [`wildcard-alternative`](/docs/reference/diagnostics#wildcard-alternative), and `case _` says the same.
 
-A test's `require` takes alternatives as an arm does: `require #Cycle({ at }) | #Missing({ at }) = reason` binds `at` from either reason. Its names stay bound for the rest of the test, so each one must be read from the same member in every alternative. `require #Circle(size) | #Square(size) = shape` reads `size` from `radius` in one and `side` in the other, and is `alternative-binding-mismatch`. Take such a value apart with a `match`, whose arm reads each alternative's own member.
+A `constant` takes alternatives as an arm does: `constant #Cycle({ at }) | #Missing({ at }) = reason` binds `at` from either reason. Its names stay bound for the rest of the block, so each one must be read from the same member in every alternative. `constant #Circle(size) | #Square(size) = shape` reads `size` from `radius` in one and `side` in the other, and is `alternative-binding-mismatch`. Take such a value apart with a `match`, whose arm reads each alternative's own member.
 
 ## List patterns
 
@@ -609,7 +609,7 @@ implementation {
 
 `[#Circle(radius), ...]` checks the first shape's case and binds its radius. After `as`, a list pattern takes a member apart, as `lines as []` checks that the order has no lines. In a case's parentheses it takes the case's one value apart, as `#Value([first, ...])` does.
 
-A parameter or a declaration takes only `[...items]`, which every list matches, as `([...row])` does above. Any other list pattern asks for a number of items a list may not have, so it is [`refutable-pattern`](/docs/reference/diagnostics#refutable-pattern) there, as [Patterns that cannot decline](#patterns-that-cannot-decline) shows. A constant takes one when an `else` says where to go instead, as [Patterns that may decline](#patterns-that-may-decline) shows. A test's `require` takes any list pattern, since a failed `require` ends the test: `require [first, ...] = scores` binds the first score, or fails on an empty list.
+A parameter or a declaration takes only `[...items]`, which every list matches, as `([...row])` does above. Any other list pattern asks for a number of items a list may not have, so it is [`refutable-pattern`](/docs/reference/diagnostics#refutable-pattern) there, as [Patterns that cannot decline](#patterns-that-cannot-decline) shows. A constant takes one when an `else` says where to go instead, as [Patterns that may decline](#patterns-that-may-decline) shows. In a test's body, a `constant` takes any list pattern without an `else`, since a value that does not match fails the test: `constant [first, ...] = scores` binds the first score, or fails on an empty list.
 
 A list pattern takes a list apart, and a value that is no list is [`list-pattern-on-non-list`](/docs/reference/diagnostics#list-pattern-on-non-list). Over a union such as `List<Integer> | String`, a list pattern takes the list, and the other arms take the string.
 
@@ -896,7 +896,7 @@ Error: The 'else' of a refutable Constant must leave
 
 </div>
 
-A case or a literal with no `else`, such as `constant #Value(port) = setting`, is [`refutable-pattern`](/docs/reference/diagnostics#refutable-pattern), and its help adds the `else`.
+A case or a literal with no `else`, such as `constant #Value(port) = setting`, is [`refutable-pattern`](/docs/reference/diagnostics#refutable-pattern), and its help adds the `else`. A test's body is the exception: there a pattern that declines fails the test, so the `else` may be left out, as [Tests](/docs/language/tests#taking-a-value-apart) shows.
 
 ## What is not a pattern
 

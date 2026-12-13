@@ -134,8 +134,8 @@ tests {
 			constant lines = Table.render([longNamed], titled "One row")
 				::split(on "\n")
 
-			require #Value(header) = lines::item(at 2)
-			require #Value(row) = lines::item(at 3)
+			constant #Value(header) = lines::item(at 2)
+			constant #Value(row) = lines::item(at 3)
 
 			expect header::starts(with "#  Team                  P")
 			expect row::starts(with "1  Association Sportive  0")

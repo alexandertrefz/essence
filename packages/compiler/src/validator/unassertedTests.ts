@@ -7,10 +7,13 @@ import { forEachTypedChild, type TypedNode } from "../visitor/typed"
 // whatever the code under it does, so it is refused. See "Tests that assert
 // nothing" in DEVELOPMENT.md.
 
+// A refutable Constant asserts too: without `else` its mismatch fails the
+// test, and an `else` is a branch the test chose to take.
 function asserts(node: TypedNode): boolean {
 	if (
 		node.nodeType === "ExpectStatement" ||
-		node.nodeType === "RequireStatement"
+		node.nodeType === "RequireStatement" ||
+		node.nodeType === "RefutableConstantStatement"
 	) {
 		return true
 	}

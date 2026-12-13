@@ -8,7 +8,7 @@ import type { Workspace } from "../workspace"
 import {
 	compareWrittenValueAction,
 	matcherBeforeValueAction,
-	requireKeywordAction,
+	constantKeywordAction,
 } from "./assertionFixes"
 import { constantActions } from "./constants"
 import { dropStaticAction, dropWhereClauseAction } from "./declarationFixes"
@@ -503,7 +503,7 @@ const fixesByCode: Partial<Record<common.DiagnosticCode, FixProvider>> = {
 		unicodeEscapeActions(diagnostic),
 	"invalid-module-specifier": ({ diagnostic, lines }) =>
 		moduleSpecifierActions(diagnostic, lines),
-	"literal-in-require": ({ diagnostic, lines }) =>
+	"literal-in-constant": ({ diagnostic, lines }) =>
 		listed(compareWrittenValueAction(diagnostic, lines)),
 	// Each fix recognises its own report site. A Case naming no value, or a
 	// value of another Type, gets nothing.
@@ -513,8 +513,8 @@ const fixesByCode: Partial<Record<common.DiagnosticCode, FixProvider>> = {
 	],
 	"matcher-after-value": ({ diagnostic, lines }) =>
 		listed(matcherBeforeValueAction(diagnostic, lines)),
-	"matcher-on-expect": ({ diagnostic, lines }) =>
-		listed(requireKeywordAction(diagnostic, lines)),
+	"matcher-on-assertion": ({ diagnostic, lines }) =>
+		listed(constantKeywordAction(diagnostic, lines)),
 	"method-called-with-dot": ({ diagnostic, lines }) =>
 		listed(methodSeparatorAction(diagnostic, lines)),
 	"misnamed-documentation-parameter": documentationSpellingFix,

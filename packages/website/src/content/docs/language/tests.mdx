@@ -92,7 +92,7 @@ A Vitest test file imports a runner and reaches only what `league.ts` exports, s
 | `expect(x).toBe(y)`, `expect(x).toEqual(y)` | `expect x::is(y)`, which compares records and lists by content |
 | `expect(x).toBeGreaterThan(y)` | `expect x::isGreaterThan(y)` |
 | an `assert()` that throws | `require x::is(y)` |
-| `expect(first).toBeDefined()`, then `first!` | `require #Value(first) = list::firstItem()` |
+| `expect(first).toBeDefined()`, then `first!` | `constant #Value(first) = list::firstItem()` |
 | a helper function that calls `expect` | a helper that returns a `Boolean`, with the `expect` in the test |
 | `test.each(rows)` | `across [rows] (row: Type)` |
 | `fc.property(fc.integer(), …)` | `for any (n: Integer)` |
@@ -316,7 +316,7 @@ The last row matters for the two forms below. Modifiers come before [`across`](/
 
 ## Assertions
 
-Essence has two assertions, `expect` and `require`, and both take any `Boolean` expression. Every test needs at least one. A test without either would pass whatever the code does, so it is refused as [`test-without-assertion`](/docs/reference/diagnostics#test-without-assertion). A `benchmark` and a `skipped` test are exempt.
+Essence has two assertions, `expect` and `require`, and both take any `Boolean` expression. Every test needs at least one, or a `constant` that [takes a value apart](#taking-a-value-apart). A test without any would pass whatever the code does, so it is refused as [`test-without-assertion`](/docs/reference/diagnostics#test-without-assertion). A `benchmark` and a `skipped` test are exempt.
 
 ### `expect` and `require`
 
@@ -424,36 +424,36 @@ implementation {
 
 tests {
 	test "takes values apart" {
-		require #Value(first) = table::firstItem()
-		require Optional#Value(second) = table::item(at 1)
-		require { team: String as name, points = 0 } as standing = second
-		require #Empty = table::item(at 9)
-		require Integer = entry
+		constant #Value(first) = table::firstItem()
+		constant Optional#Value(second) = table::item(at 1)
+		constant { team: String as name, points = 0 } as standing = second
+		constant Integer = entry
 
+		require table::item(at 9)::is(#Empty)
 		expect first.team::is("Lions")
 		expect name::is("Tigers")
 		expect standing.points::is(0)
+		expect entry::add(1)::is(6)
 	}
 }
 ```
 
-`require MATCHER = EXPR` checks the shape of a value and binds names from it. The matcher, the shape the value has to fit, stands left of the `=`, where a `constant` puts its name. It is written like the matcher of a [`match`](/docs/language/choices-and-match) arm, and it is the sixth position a [pattern](/docs/language/patterns) can stand in. The names it binds are visible from that line to the end of the test.
+A test takes a value apart with a `constant` whose pattern may not match, as [Patterns that may decline](/docs/language/patterns#patterns-that-may-decline) shows. In a test's body it needs no `else`: a value that does not fit fails the test there, as a failed `require` does. The matcher stands left of the `=`, where a `constant` puts its name, and is written like the matcher of a [`match`](/docs/language/choices-and-match) arm. The names it binds are visible from that line to the end of the test.
 
-- **A case with a payload.** `table::firstItem()` returns an [`Optional`](/docs/language/optional), and `#Value(first)` binds the standing inside it. `Optional#Value(second)` names the choice as well. The spelling with a type argument, `Optional<Integer>#Value(n)`, does not parse in a `require`.
+- **A case with a payload.** `table::firstItem()` returns an [`Optional`](/docs/language/optional), and `#Value(first)` binds the standing inside it. `Optional#Value(second)` names the choice as well. The spelling with a type argument, `Optional<Integer>#Value(n)`, does not parse here.
 - **A record pattern.** `team: String as name` checks the member's type and binds it as `name`. `points = 0` checks the member's value and binds nothing. `as standing` after the braces names the whole record.
-- **A bare case or a bare type.** `#Empty` and [`Integer`](/docs/library/integer) only check. A bare type does not narrow the value: after `require Integer = entry`, `entry` is still an `Entry`, and `entry::add(1)` is [`unknown-method`](/docs/reference/diagnostics#unknown-method). To read it as an `Integer`, take it apart with a `match` in the test.
+- **A bare type.** `constant Integer = entry` only checks, and narrows `entry` for the rest of the test, so `entry::add(1)` reads it as an `Integer`.
 
-A `match` has to cover every case, and a `require` does not. A value that does not fit ends the test. The report underlines the whole `require` and shows the value under the expression, such as `Optional#Empty` under `table::item(at 9)`.
+A case that carries nothing has no parts to bind, so it is asked as a question: `require table::item(at 9)::is(#Empty)`. A `match` has to cover every case, and a constant does not. The report underlines the pattern and the value, says `this constant failed`, and shows the value under the expression, such as `Optional#Empty` under `table::item(at 9)`.
 
-Only `require` binds names. A failed `expect` lets the test carry on, so the lines below it could read a name that was never bound. These forms are refused:
+Only a `constant` binds names. An `expect` and a `require` each ask a `Boolean`. These forms are refused:
 
 | Written | Error | Write instead |
 |---|---|---|
-| `expect #Value(first) = table::firstItem()` | [`matcher-on-expect`](/docs/reference/diagnostics#matcher-on-expect) | `require #Value(first) = table::firstItem()` |
-| `require table::firstItem() is #Value(first)` | [`matcher-after-value`](/docs/reference/diagnostics#matcher-after-value) | the matcher on the left of `=` |
-| `require _ = table::firstItem()` | [`wildcard-in-require`](/docs/reference/diagnostics#wildcard-in-require) | a case, a type or a pattern |
-| `require 3 = first.points` | [`literal-in-require`](/docs/reference/diagnostics#literal-in-require) | `require first.points::is(3)` |
-| `require #Value(first) = table::firstItem() matches snapshot` | [`snapshot-after-matcher`](/docs/reference/diagnostics#snapshot-after-matcher) | `expect first matches snapshot` on a line of its own |
+| `require #Value(first) = table::firstItem()` | [`matcher-on-assertion`](/docs/reference/diagnostics#matcher-on-assertion) | `constant #Value(first) = table::firstItem()` |
+| `require table::firstItem() is #Value(first)` | [`matcher-after-value`](/docs/reference/diagnostics#matcher-after-value) | `constant #Value(first) = table::firstItem()` |
+| `constant 3 = first.points` | [`literal-in-constant`](/docs/reference/diagnostics#literal-in-constant) | `require first.points::is(3)` |
+| `constant #Value(first) = table::firstItem() matches snapshot` | [`snapshot-after-matcher`](/docs/reference/diagnostics#snapshot-after-matcher) | `expect first matches snapshot` on a line of its own |
 
 ## Table tests
 

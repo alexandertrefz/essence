@@ -201,10 +201,10 @@ describe("examples/semver/broken", () => {
 		expect(code).toBe(1)
 	})
 
-	it("ends a test at a require that does not fit", async () => {
+	it("ends a test at a constant that does not fit", async () => {
 		let { code, err } = await broken("Parse.es")
 
-		expect(err).toContain("this require failed")
+		expect(err).toContain("this constant failed")
 		expect(err).toContain("Optional#Empty")
 		expect(err).not.toContain("version.minor")
 		expect(code).toBe(1)

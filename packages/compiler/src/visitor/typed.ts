@@ -258,7 +258,7 @@ const typedTable: Table<TypedNode> = {
 	IfStatement: { condition: "node", body: "nodes" },
 	ReturnStatement: { expression: "node" },
 	FunctionStatement: { name: "node", value: "node" },
-	// `require MATCHER = EXPR` writes the Matcher first.
+	// A test's `constant MATCHER = EXPR` lowers to a Require, Matcher first.
 	ExpectStatement: {
 		matcher: {
 			fields: {
@@ -285,7 +285,7 @@ const typedTable: Table<TypedNode> = {
 		value: "node",
 		snapshot: "node",
 	},
-	// The Matcher stands before the value, as in `require MATCHER = EXPR`.
+	// The Matcher stands before the value, as in `constant MATCHER = EXPR`.
 	RefutableConstantStatement: {
 		matcher: {
 			fields: {

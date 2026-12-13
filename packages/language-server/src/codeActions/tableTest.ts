@@ -167,14 +167,13 @@ function testsOf(nodes: Array<parser.TestsNode>): Array<parser.TestNode> {
 	return tests
 }
 
-// Exactly `expect CALL::is(VALUE)`: no Matcher, snapshot, Namespace specifier
-// or labelled `is` Argument, and a plain callee name.
+// Exactly `expect CALL::is(VALUE)`: no snapshot, Namespace specifier or
+// labelled `is` Argument, and a plain callee name.
 function readExpectation(
 	statement: parser.ImplementationNode,
 ): Expectation | null {
 	if (
 		statement.nodeType !== "ExpectStatement" ||
-		statement.matcher !== null ||
 		statement.snapshot !== null
 	) {
 		return null

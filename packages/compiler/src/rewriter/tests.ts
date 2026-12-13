@@ -804,7 +804,9 @@ export function rewriteTestAssertion(
 	return {
 		type: "ExpressionStatement",
 		expression: testingCall(
-			node.form === "expect" ? "expected" : "required",
+			{ expect: "expected", require: "required", constant: "taken" }[
+				node.form
+			],
 			[
 				testContext(),
 				numberLiteral(node.point),

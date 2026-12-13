@@ -375,7 +375,7 @@ describe("Undecided Seeds", () => {
 							}
 						})
 
-						require [2, 3] = kept
+						constant [2, 3] = kept
 					}
 				}`),
 			).toEqual([])

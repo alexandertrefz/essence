@@ -624,8 +624,7 @@ asks for a count, so it is `refutable-pattern` there (`isRefutablePattern`). A v
 
 ### Refutable constants
 
-`constant MATCHER = EXPR else { … }` takes the value apart as `require MATCHER = EXPR` does (`takeApart` in
-`assertions.ts`). The value is bound to a base Constant, the Matcher is resolved as a Handler against it, and the names
+`constant MATCHER = EXPR else { … }` takes the value apart with `takeApart` in `assertions.ts`. The value is bound to a base Constant, the Matcher is resolved as a Handler against it, and the names
 it binds are declared after the Statement. The `else` block is enriched before they are declared, so it can not read
 them. A whole-type test narrows a Constant subject in the block to the members it declined (`declinedNarrowing`), and
 `narrowRestOfBlock` narrows it to the Matcher's Type after the Statement.
@@ -636,7 +635,11 @@ Enricher with `otherwisePosition` null. It is `refutable-pattern`, as a Declarat
 that adds the `else`. A Pattern written without `else` stays a Pattern Declaration, whose `refutable-pattern` offers the
 `else` too where the keyword is `constant`.
 
-The rewriter tests the Matcher as a `require` does and runs the block where the test fails. `compile-type-tests`
+In a test's body the parser sets `insideTest`, and a Constant without `else` is no refusal. `enrichFailingConstant`
+lowers it to a typed `RequireStatement` with the Matcher, marked `fromConstant` so a failure says `this constant
+failed`. The subject is instrumented for the report, and the rest of the test reads it narrowed.
+
+The rewriter tests the Matcher as an assertion does and runs the block where the test fails. `compile-type-tests`
 compiles the Handler, so a List Pattern costs a tag and a count, not a walk of the items. A compiled test reads
 `_self`, which the rewriter binds in a block around the `if`, as a lowered `match` binds it.
 

@@ -246,8 +246,8 @@ number of times. Contract goals that check nothing use it for the call they run.
 
 ## Tests that assert nothing
 
-A test passes unless an assertion in it fails, so a test with no `expect` and no `require` passes whatever the code
-under it does. `unassertedTests.ts` refuses one as `test-without-assertion`. An assertion counts anywhere in the body,
+A test passes unless an assertion in it fails, so a test with no `expect`, no `require` and no refutable `constant`
+passes whatever the code under it does. `unassertedTests.ts` refuses one as `test-without-assertion`. An assertion counts anywhere in the body,
 in an `if` or a Match arm too: the check is that the test can fail at all, not that every path asserts. Four tests are
 exempt. A benchmark measures. A skipped test does not run, so a placeholder may be empty. A contract goal checks that
 the call it makes does not trap, and carries `contract`. A test the parser abandoned text in may have

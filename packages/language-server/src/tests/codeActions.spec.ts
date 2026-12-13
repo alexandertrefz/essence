@@ -10,8 +10,8 @@ import { analyse, analyseDocument } from "../analyse"
 import { type CodeActionEntry, findCodeActions } from "../codeActions"
 import {
 	compareWrittenValueAction,
+	constantKeywordAction,
 	matcherBeforeValueAction,
-	requireKeywordAction,
 } from "../codeActions/assertionFixes"
 import { removeDefaultAction } from "../codeActions/defaultFixes"
 import {
@@ -3307,22 +3307,26 @@ describe("Code Actions", () => {
 			]
 		}
 
-		it("should write an 'expect' that takes a value apart as a 'require'", () => {
-			let lines = inTest(
-				"\t\tconstant value = 3",
-				"\t\texpect Integer = value",
-			)
+		it("should write an assertion that takes a value apart as a 'constant'", () => {
+			for (let keyword of ["expect", "require"]) {
+				let lines = inTest(
+					"\t\tconstant value: Integer | String = 3",
+					`\t\t${keyword} Integer = value`,
+				)
 
-			let [fix] = quickFixes(lines)
+				let [fix] = quickFixes(lines)
 
-			expect(fix.title).toBe("Take the value apart with 'require'")
-			expect(fix.diagnosticCode).toBe("matcher-on-expect")
-			expect(fix.isPreferred).toBe(true)
+				expect(fix.title).toBe("Take the value apart with 'constant'")
+				expect(fix.diagnosticCode).toBe("matcher-on-assertion")
+				expect(fix.isPreferred).toBe(true)
 
-			let result = applied(lines, fix)
+				let result = applied(lines, fix)
 
-			expect(result[6]).toBe("\t\trequire Integer = value")
-			expect(testCodesOf(result)).not.toContain("matcher-on-expect")
+				expect(result[6]).toBe("\t\tconstant Integer = value")
+				expect(testCodesOf(result)).not.toContain(
+					"matcher-on-assertion",
+				)
+			}
 		})
 
 		it("should write a Matcher behind the value in front of it", () => {
@@ -3333,32 +3337,32 @@ describe("Code Actions", () => {
 
 			let [fix] = quickFixes(lines)
 
-			expect(fix.title).toBe("Take the value apart with 'require'")
+			expect(fix.title).toBe("Take the value apart with 'constant'")
 			expect(fix.diagnosticCode).toBe("matcher-after-value")
 			expect(fix.isPreferred).toBe(true)
 
 			let result = applied(lines, fix)
 
-			expect(result[6]).toBe("\t\trequire Integer = value")
+			expect(result[6]).toBe("\t\tconstant Integer = value")
 			expect(testCodesOf(result)).not.toContain("matcher-after-value")
 		})
 
 		it("should compare a written value rather than take it apart", () => {
 			let lines = inTest(
 				"\t\tconstant value = 3",
-				"\t\trequire 3 = value",
+				"\t\tconstant 3 = value",
 			)
 
 			let [fix] = quickFixes(lines)
 
-			expect(fix.title).toBe("Compare it instead: 'value::is(3)'")
-			expect(fix.diagnosticCode).toBe("literal-in-require")
+			expect(fix.title).toBe("Compare it instead: 'require value::is(3)'")
+			expect(fix.diagnosticCode).toBe("literal-in-constant")
 			expect(fix.isPreferred).toBe(true)
 
 			let result = applied(lines, fix)
 
 			expect(result[6]).toBe("\t\trequire value::is(3)")
-			expect(testCodesOf(result)).not.toContain("literal-in-require")
+			expect(testCodesOf(result)).not.toContain("literal-in-constant")
 		})
 
 		// A backwards search finds the last keyword before the cursor, and only
@@ -3367,8 +3371,11 @@ describe("Code Actions", () => {
 			let lines = ["implementation {", "\tconstant value = 3", "}"]
 
 			expect(
-				requireKeywordAction(
-					staleDiagnostic("matcher-on-expect", spanOf(lines, 2, "3")),
+				constantKeywordAction(
+					staleDiagnostic(
+						"matcher-on-assertion",
+						spanOf(lines, 2, "3"),
+					),
 					lines,
 				),
 			).toBeNull()
@@ -3390,7 +3397,7 @@ describe("Code Actions", () => {
 			expect(
 				compareWrittenValueAction(
 					staleDiagnostic(
-						"literal-in-require",
+						"literal-in-constant",
 						spanOf(lines, 2, "constant"),
 						[
 							{
@@ -4986,7 +4993,7 @@ describe("Code Actions", () => {
 				"",
 				"tests {",
 				'\ttest "records the item" {',
-				"\t\trequire #Value(item) = found matches snapshot",
+				"\t\tconstant #Value(item) = found matches snapshot",
 				"\t}",
 				"}",
 			]
@@ -5005,7 +5012,7 @@ describe("Code Actions", () => {
 				"",
 				"tests {",
 				'\ttest "records the item" {',
-				"\t\trequire #Value(item) = found",
+				"\t\tconstant #Value(item) = found",
 				"\t\texpect item matches snapshot",
 				"\t}",
 				"}",
@@ -5024,7 +5031,7 @@ describe("Code Actions", () => {
 				"",
 				"tests {",
 				'\ttest "records the item" {',
-				'\t\trequire #Value(item) = found matches snapshot from "the item"',
+				'\t\tconstant #Value(item) = found matches snapshot from "the item"',
 				"\t}",
 				"}",
 			]
@@ -5046,7 +5053,7 @@ describe("Code Actions", () => {
 				"",
 				"tests {",
 				'\ttest "records the row" {',
-				"\t\trequire { points, played } = standing matches snapshot",
+				"\t\tconstant { points, played } = standing matches snapshot",
 				"\t}",
 				"}",
 			]
@@ -5071,7 +5078,7 @@ describe("Code Actions", () => {
 				"",
 				"tests {",
 				'\ttest "records it" {',
-				"\t\trequire Integer = value matches snapshot",
+				"\t\tconstant Integer = value matches snapshot",
 				"\t}",
 				"}",
 			]
@@ -6790,7 +6797,7 @@ describe("Code Actions", () => {
 				"tests {",
 				'\ttest "unwraps" {',
 				"\t\tconstant nested: Optional<Optional<Integer>> = #Value(#Empty)",
-				"\t\trequire #Value(inner) = nested",
+				"\t\tconstant #Value(inner) = nested",
 				"\t}",
 				"}",
 			]

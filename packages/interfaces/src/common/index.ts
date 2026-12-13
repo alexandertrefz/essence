@@ -134,8 +134,8 @@ export type DiagnosticData =
 	// The label a Parameter declares and the one the call wrote, each null
 	// where there is none. The language server picks the edit.
 	| { kind: "expected-label"; label: string | null; written: string | null }
-	// The names a refused `require MATCHER = EXPR` introduced, in written
-	// order. The Program holds no node for the refused Statement.
+	// The names a `constant MATCHER = EXPR matches snapshot` introduced, in
+	// written order. The Program holds no node for the refused Statement.
 	| { kind: "introduced-names"; names: Array<string> }
 	// The members a Record literal lacks, in the order its Type declares them.
 	| { kind: "missing-members"; names: Array<string> }
@@ -278,10 +278,9 @@ export type DiagnosticCode =
 	| "test-outside-tests"
 	| "expect-outside-test"
 	| "expect-not-boolean"
-	| "matcher-on-expect"
+	| "matcher-on-assertion"
 	| "matcher-after-value"
-	| "wildcard-in-require"
-	| "literal-in-require"
+	| "literal-in-constant"
 	| "snapshot-after-matcher"
 	| "unknown-modifier"
 	| "duplicate-modifier"

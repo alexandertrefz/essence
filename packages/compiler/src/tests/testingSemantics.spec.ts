@@ -669,13 +669,13 @@ describe("Tests Section Semantics", () => {
 				helps("constant result = play()\n\t\t\t\t\t\t\texpect result"),
 			).toEqual([
 				"Ask a question of it: '::is(…)'.",
-				"Or take it apart instead: 'require #Won = result'.",
+				"Or ask for the Case instead: 'require result::is(#Won)'.",
 			])
 
 			// No name was written, so the value is a schematic `…`.
 			expect(helps("expect play()")).toEqual([
 				"Ask a question of it: '::is(…)'.",
-				"Or take it apart instead: 'require #Won = …'.",
+				"Or ask for the Case instead: 'require …::is(#Won)'.",
 			])
 		})
 
@@ -703,7 +703,7 @@ describe("Tests Section Semantics", () => {
 				compiles(played("expect result::is(#Won)"), { tests: true }),
 			).toBe(true)
 			expect(
-				compiles(played("require #Won = result"), { tests: true }),
+				compiles(played("constant #Won = result"), { tests: true }),
 			).toBe(true)
 			expect(
 				compiles(
@@ -837,7 +837,7 @@ describe("Tests Section Semantics", () => {
 
 					tests {
 						test "one" {
-							require #Value(first) = rows::firstItem()
+							constant #Value(first) = rows::firstItem()
 						}
 					}`,
 				),
@@ -869,7 +869,7 @@ describe("Tests Section Semantics", () => {
 
 					tests {
 						test "one" {
-							require #Value(first) = rows::firstItem()
+							constant #Value(first) = rows::firstItem()
 
 							expect first::is(1)
 						}
@@ -888,7 +888,7 @@ describe("Tests Section Semantics", () => {
 
 				tests {
 					test "one" {
-						require #Value(first) = rows::firstItem()
+						constant #Value(first) = rows::firstItem()
 					}
 				}`,
 			)
@@ -918,7 +918,7 @@ describe("Tests Section Semantics", () => {
 
 					tests {
 						test "one" {
-							require #Empty = rows::item(at 9)
+							constant #Empty = rows::item(at 9)
 						}
 					}`,
 				),
@@ -934,7 +934,7 @@ describe("Tests Section Semantics", () => {
 
 					tests {
 						test "one" {
-							require #Nope(first) = rows::firstItem()
+							constant #Nope(first) = rows::firstItem()
 						}
 					}`,
 				),
@@ -950,7 +950,7 @@ describe("Tests Section Semantics", () => {
 
 					tests {
 						test "one" {
-							require { team, points } = standing
+							constant { team, points } = standing
 
 							expect team::is("Lions")
 							expect points::is(3)
@@ -971,8 +971,8 @@ describe("Tests Section Semantics", () => {
 
 					tests {
 						test "one" {
-							require { team, points: Integer } = standing
-							require { points = 3 } = standing
+							constant { team, points: Integer } = standing
+							constant { points = 3 } = standing
 
 							expect team::is("Lions")
 							expect points::is(3)
@@ -991,10 +991,10 @@ describe("Tests Section Semantics", () => {
 
 					tests {
 						test "one" {
-							require { team, points } as whole = standing
+							constant { team, points } as whole = standing
 
 							expect team::is("Lions")
-							expect whole.points::is(3)
+							expect points::is(whole.points)
 						}
 					}`,
 				),
@@ -1014,8 +1014,8 @@ describe("Tests Section Semantics", () => {
 
 					tests {
 						test "one" {
-							require { z } = point
-							require { z as kept } = narrowed
+							constant { z } = point
+							constant { z as kept } = narrowed
 
 							expect z::is(1)
 							expect kept::is(5)
@@ -1035,7 +1035,7 @@ describe("Tests Section Semantics", () => {
 
 				tests {
 					test "one" {
-						require List<Integer> = rows()
+						constant List<Integer> = rows()
 					}
 				}`,
 			)
@@ -1191,7 +1191,7 @@ describe("Tests Section Semantics", () => {
 							[1],
 							[2],
 						] (row: List<Integer>) {
-							require #Value(first) = row::firstItem()
+							constant #Value(first) = row::firstItem()
 
 							expect first::isGreaterThan(0)
 						}

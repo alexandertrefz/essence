@@ -16,8 +16,8 @@ tests {
 		{ range = "^0.2.3", version = "0.2.9" },
 		{ range = "^0.2.3", version = "0.3.0" },
 	] ({ range, version }: { range: String, version: String }) {
-		require #Value(parsed) = Range.parse(range)
-		require #Value(candidate) = Version.parse(version)
+		constant #Value(parsed) = Range.parse(range)
+		constant #Value(candidate) = Version.parse(version)
 
 		expect parsed::admits(candidate)
 	}

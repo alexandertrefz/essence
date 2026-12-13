@@ -915,8 +915,9 @@ export class Printer {
 			case "RequireStatement":
 				return this.printAssertion(node)
 
-			// `constant #Success(value) = result else { … }`: the Matcher breaks
-			// as a `require` Matcher does, and the block as an `else` does.
+			// `constant #Value(item) = result else { … }`: the Matcher stands
+			// where a Declaration's name does and breaks as one does, and the
+			// block breaks as an `else` does.
 			case "RefutableConstantStatement": {
 				let head = concat([
 					text("constant "),
@@ -945,23 +946,12 @@ export class Printer {
 		}
 	}
 
-	// `expect value` and `require #Value(item) = value`. A `require` Matcher
-	// stands where a Declaration's name does, and breaks as one does. Unlike a
-	// Handler's Matcher, it has no column to stay flat for.
+	// `expect value` and `require value`, with a snapshot or without.
 	private printAssertion(
 		node: parser.ExpectStatementNode | parser.RequireStatementNode,
 	): Doc {
 		let keyword =
 			node.nodeType === "ExpectStatement" ? "expect " : "require "
-
-		if (node.matcher !== null) {
-			return concat([
-				text(keyword),
-				this.printMatcher(node.matcher, true),
-				text(" = "),
-				this.printExpression(node.value),
-			])
-		}
 
 		let value = this.printExpression(node.value)
 

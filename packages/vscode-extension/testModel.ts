@@ -32,7 +32,7 @@ export type Comparison = {
 }
 
 export type Failure = {
-	form: "expect" | "require"
+	form: "expect" | "require" | "constant"
 	span: Span | null
 	values: Array<TracedValue>
 	comparison: Comparison | null

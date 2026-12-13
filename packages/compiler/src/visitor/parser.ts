@@ -381,8 +381,8 @@ const parserTable: Table<ParserNode> = {
 	OrPattern: { alternatives: "nodes" },
 	ListPattern: { items: "nodes" },
 	ListRest: { name: "node" },
-	ExpectStatement: { matcher: "node", value: "node", snapshot: "node" },
-	RequireStatement: { matcher: "node", value: "node", snapshot: "node" },
+	ExpectStatement: { value: "node", snapshot: "node" },
+	RequireStatement: { value: "node", snapshot: "node" },
 	RefutableConstantStatement: {
 		matcher: "node",
 		value: "node",

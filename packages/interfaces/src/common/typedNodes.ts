@@ -734,8 +734,8 @@ export interface RefutableConstantStatementNode {
 	position: Position
 }
 
-// The test half of a `match` Handler, without a Guard or a body, for
-// `require MATCHER = EXPR`.
+// The test half of a `match` Handler, without a Guard or a body, for a
+// test's `constant MATCHER = EXPR`.
 export interface AssertionMatcherNode {
 	matcher: Type
 	// Where the Matcher, such as `#Value(row)`, was written.
@@ -784,6 +784,9 @@ export interface RequireStatementNode {
 	matcher: AssertionMatcherNode | null
 	snapshot: SnapshotNode | null
 	position: Position
+	// Set where a test's `constant` without `else` lowered to this, so a
+	// failure names the `constant`.
+	fromConstant?: true
 	// The questions `expect-not-boolean` offers that the value answers, which
 	// the enricher asks where the value is no Boolean. Absent on a Boolean.
 	answeredQuestions?: Array<string>
@@ -791,7 +794,7 @@ export interface RequireStatementNode {
 
 // `synthesized` marks a Constant no source wrote. A `binding` is one that a
 // Pattern in a Parameter, a table row or a Matcher desugars into. The
-// `subject` of `require MATCHER = EXPR` holds the value a failure reports.
+// `subject` of a test's `constant MATCHER = EXPR` holds what a failure reports.
 // Either borrows its Position from what the author wrote, so the debugger can
 // still step over it.
 export interface ConstantDeclarationStatementNode {

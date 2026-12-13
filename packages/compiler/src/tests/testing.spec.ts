@@ -866,35 +866,49 @@ describe("Tests Section", () => {
 			).toEqual(["ExpectStatement", "RequireStatement"])
 		})
 
-		it("should read a Matcher left of '='", () => {
+		// In a test's body a Constant needs no `else`, since a mismatch fails
+		// the test. A Pattern that can not decline stays a Declaration.
+		it("should read a Matcher left of '=' in a Constant", () => {
 			let section = testsOf(
 				`implementation {}
 
 				tests {
 					test "reads" {
-						require #Value(second) = first
-						require { name = "Lions" } = second
-						require { name: String } = second
-						require Integer = second
-						require #Empty = third
+						constant #Value(second) = first
+						constant { name = "Lions" } = second
+						constant Integer = second
+						constant #Empty = third
+						constant { name: String } = second
 					}
 				}`,
 			)
 
-			let body = testAt(section, 0)
-				.body as Array<parser.RequireStatementNode>
+			let body = testAt(section, 0).body
 
-			expect(body.map((node) => node.matcher?.nodeType)).toEqual([
-				"CaseMatcher",
-				"Pattern",
-				"Pattern",
-				"IdentifierTypeDeclaration",
-				"CaseMatcher",
+			expect(body.map((node) => node.nodeType)).toEqual([
+				"RefutableConstantStatement",
+				"RefutableConstantStatement",
+				"RefutableConstantStatement",
+				"RefutableConstantStatement",
+				"ConstantDeclarationStatement",
+			])
+			expect(
+				(
+					body.slice(
+						0,
+						4,
+					) as Array<parser.RefutableConstantStatementNode>
+				).map((node) => [node.matcher.nodeType, node.insideTest]),
+			).toEqual([
+				["CaseMatcher", true],
+				["Pattern", true],
+				["IdentifierTypeDeclaration", true],
+				["CaseMatcher", true],
 			])
 		})
 
 		// A Match Handler refuses `} as name` because `@` names the whole value.
-		// An assertion has no `@` and often takes apart a computed value, so the
+		// A Constant has no `@` and often takes apart a computed value, so the
 		// binder is allowed here.
 		it("should let a Pattern name the whole value", () => {
 			let section = testsOf(
@@ -902,14 +916,14 @@ describe("Tests Section", () => {
 
 				tests {
 					test "reads" {
-						require { name } as row = rows::item(at 1)
-						expect name::is("Lions")
+						constant { name = "Lions" } as row = rows::item(at 1)
 						expect row.name::is("Lions")
 					}
 				}`,
 			)
 
-			let node = testAt(section, 0).body[0] as parser.RequireStatementNode
+			let node = testAt(section, 0)
+				.body[0] as parser.RefutableConstantStatementNode
 			let matcher = node.matcher as parser.PatternNode
 
 			expect(matcher.nodeType).toBe("Pattern")
@@ -938,7 +952,6 @@ describe("Tests Section", () => {
 				"ExpectStatement",
 				"ExpectStatement",
 			])
-			expect(body.map((node) => node.matcher)).toEqual([null, null])
 			expect(body.map((node) => node.value.nodeType)).toEqual([
 				"MethodInvocation",
 				"MethodInvocation",
@@ -951,55 +964,54 @@ describe("Tests Section", () => {
 
 				tests {
 					test "reads" {
-						require #Value(second) = first
+						constant #Value(second) = first
 					}
 				}`,
 			)
 
-			let node = testAt(section, 0).body[0] as parser.RequireStatementNode
+			let node = testAt(section, 0)
+				.body[0] as parser.RefutableConstantStatementNode
 
-			// A failed assertion is underlined through the value, not only
-			// the Matcher.
+			// A failed Constant is underlined through the value, not only the
+			// Matcher.
 			expect(node.position).toEqual({
 				start: { line: 5, column: 7 },
-				end: { line: 5, column: 37 },
+				end: { line: 5, column: 38 },
 			})
 		})
 
-		it("should refuse a wildcard Matcher", () => {
-			let { diagnostics } = parse(
+		// `constant _ = first` discards the value, as it does anywhere.
+		it("should read 'constant _' in a test as a discard", () => {
+			let section = testsOf(
 				`implementation {}
 
 				tests {
 					test "reads" {
-						require _ = first
+						constant _ = first
 					}
 				}`,
 			)
 
-			expect(diagnostics).toHaveLength(1)
-			expect(diagnostics[0].code).toBe("wildcard-in-require")
+			expect(
+				testAt(section, 0).body.map((node) => node.nodeType),
+			).toEqual(["ConstantDeclarationStatement"])
 		})
 
-		// `#Empty | _` asks nothing either, and is refused once.
-		it("should refuse a wildcard or a literal among alternatives", () => {
+		// A literal alternative at the top asks for equality, and is refused
+		// once. One inside a Case's parentheses takes the payload apart.
+		it("should refuse a literal among alternatives", () => {
 			let { diagnostics } = parse(
 				`implementation {}
 
 				tests {
-					test "reads" {
-						require #Empty | _ = first
-					}
-
 					test "compares" {
-						require #Value(0 | 1) | 2 = first
+						constant #Value(0 | 1) | 2 = first
 					}
 				}`,
 			)
 
 			expect(diagnostics.map((diagnostic) => diagnostic.code)).toEqual([
-				"wildcard-in-require",
-				"literal-in-require",
+				"literal-in-constant",
 			])
 		})
 
@@ -1009,17 +1021,17 @@ describe("Tests Section", () => {
 
 				tests {
 					test "reads" {
-						require 3 = first
+						constant 3 = first
 					}
 				}`,
 			)
 
 			expect(diagnostics).toHaveLength(1)
-			expect(diagnostics[0].code).toBe("literal-in-require")
+			expect(diagnostics[0].code).toBe("literal-in-constant")
 			// Built from the name and the literal as written, as the Quick Fix
 			// builds its edit.
 			expect(diagnostics[0].helps).toEqual([
-				"Compare instead: 'first::is(3)'.",
+				"Compare instead: 'require first::is(3)'.",
 			])
 		})
 
@@ -1029,13 +1041,13 @@ describe("Tests Section", () => {
 
 				tests {
 					test "reads" {
-						require "Lions" = name
+						constant "Lions" = name
 					}
 				}`,
 			)
 
 			expect(diagnostics[0].helps).toEqual([
-				`Compare instead: 'name::is("Lions")'.`,
+				`Compare instead: 'require name::is("Lions")'.`,
 			])
 		})
 
@@ -1049,12 +1061,12 @@ describe("Tests Section", () => {
 
 			tests {
 				test "reads" {
-					require "\\{\\"a\\": 1\\}" = body
+					constant "\\{\\"a\\": 1\\}" = body
 				}
 			}`
 
 			expect(parse(source).diagnostics[0]?.helps).toEqual([
-				`Compare instead: 'body::is("\\{\\"a\\": 1\\}")'.`,
+				`Compare instead: 'require body::is("\\{\\"a\\": 1\\}")'.`,
 			])
 			expect(
 				compiles(
@@ -1079,12 +1091,12 @@ describe("Tests Section", () => {
 
 			tests {
 				test "reads" {
-					require "a\\\\b" = path
+					constant "a\\\\b" = path
 				}
 			}`
 
 			expect(parse(source).diagnostics[0]?.helps).toEqual([
-				`Compare instead: 'path::is("a\\\\b")'.`,
+				`Compare instead: 'require path::is("a\\\\b")'.`,
 			])
 			expect(
 				compiles(
@@ -1111,12 +1123,12 @@ describe("Tests Section", () => {
 
 			tests {
 				test "reads" {
-					require 0.75 = ratio
+					constant 0.75 = ratio
 				}
 			}`
 
 			expect(parse(source).diagnostics[0]?.helps).toEqual([
-				"Compare instead: 'ratio::is(0.75)'.",
+				"Compare instead: 'require ratio::is(0.75)'.",
 			])
 			expect(
 				compiles(
@@ -1159,14 +1171,14 @@ describe("Tests Section", () => {
 
 				tests {
 					test "reads" {
-						require "line one
+						constant "line one
 line two" = body
 					}
 				}`,
 			)
 
 			expect(diagnostics[0]?.helps).toEqual([
-				"Compare instead: 'body::is(…)'.",
+				"Compare instead: 'require body::is(…)'.",
 			])
 		})
 
@@ -1178,19 +1190,18 @@ line two" = body
 
 				tests {
 					test "reads" {
-						require 3 = scores::first()
+						constant 3 = scores::first()
 					}
 				}`,
 			)
 
 			expect(diagnostics[0].helps).toEqual([
-				"Compare instead: '…::is(3)'.",
+				"Compare instead: 'require …::is(3)'.",
 			])
 		})
 
-		// The test carries on past a failed `expect`, so a name its Matcher
-		// bound would not be true on the lines after it.
-		it("should refuse a Matcher on an expect", () => {
+		// Only a Constant binds names, so neither assertion takes a Matcher.
+		it("should refuse a Matcher on an expect or a require", () => {
 			let { diagnostics } = parse(
 				`implementation {}
 
@@ -1198,11 +1209,22 @@ line two" = body
 					test "reads" {
 						expect #Value(second) = first
 					}
+
+					test "requires" {
+						require #Value(second) = first
+					}
+
+					test "discards" {
+						require _ = first
+					}
 				}`,
 			)
 
-			expect(diagnostics).toHaveLength(1)
-			expect(diagnostics[0].code).toBe("matcher-on-expect")
+			expect(diagnostics.map((diagnostic) => diagnostic.code)).toEqual([
+				"matcher-on-assertion",
+				"matcher-on-assertion",
+				"matcher-on-assertion",
+			])
 		})
 
 		it("should report the Matcher written after the value", () => {
@@ -1254,18 +1276,18 @@ line two" = body
 					helpsOf("expect #Value(first) = scores::firstItem()"),
 				).toEqual([
 					[
-						"matcher-on-expect",
+						"matcher-on-assertion",
 						[
-							"Take the value apart with 'require': 'require #Value(first) = scores::firstItem()'.",
+							"Take the value apart with 'constant': 'constant #Value(first) = scores::firstItem()'.",
 							"Or compare instead: 'expect scores::firstItem()::is(…)'.",
 						],
 					],
 				])
 				expect(helpsOf("expect { a, b } = pair")).toEqual([
 					[
-						"matcher-on-expect",
+						"matcher-on-assertion",
 						[
-							"Take the value apart with 'require': 'require { a, b } = pair'.",
+							"Take the value apart with 'constant': 'constant { a, b } = pair'.",
 							"Or compare instead: 'expect pair::is(…)'.",
 						],
 					],
@@ -1279,7 +1301,7 @@ line two" = body
 					[
 						"matcher-after-value",
 						[
-							"Take the value apart with 'require': 'require #Value(first) = scores::firstItem()'.",
+							"Take the value apart with 'constant': 'constant #Value(first) = scores::firstItem()'.",
 							"Or compare instead: 'require scores::firstItem()::is(…)'.",
 						],
 					],
@@ -1288,17 +1310,19 @@ line two" = body
 					[
 						"matcher-after-value",
 						[
-							"Take the value apart with 'require': 'require { a, b } = pair'.",
+							"Take the value apart with 'constant': 'constant { a, b } = pair'.",
 							"Or compare instead: 'expect pair::is(…)'.",
 						],
 					],
 				])
 			})
 
+			// A Pattern that can not decline asserts nothing, so its test asks
+			// a question of what it bound.
 			it("should compile each line it spells", () => {
 				for (let line of [
-					"require #Value(first) = scores::firstItem()",
-					"require { a, b } = pair",
+					"constant #Value(first) = scores::firstItem()",
+					"constant { a, b } = pair\n\t\t\t\t\texpect a::is(b::subtract(1))",
 					"expect scores::firstItem()::is(#Value(3))",
 					"require scores::firstItem()::is(#Value(3))",
 					"expect pair::is({ a = 1, b = 2 })",
@@ -1310,24 +1334,24 @@ line two" = body
 			it("should spell the line a snapshot was taken off", () => {
 				expect(
 					helpsOf(
-						"require #Value(first) = scores::firstItem() matches snapshot",
+						"constant #Value(first) = scores::firstItem() matches snapshot",
 					),
 				).toEqual([
 					[
 						"snapshot-after-matcher",
 						[
-							"Record the name on a line of its own: 'require #Value(first) = scores::firstItem()' then 'expect first matches snapshot'.",
+							"Record the name on a line of its own: 'constant #Value(first) = scores::firstItem()' then 'expect first matches snapshot'.",
 							"Or snapshot the value whole, where it is one that prints: 'expect scores::firstItem() matches snapshot'.",
 						],
 					],
 				])
 				expect(
-					helpsOf("require { a, b } = pair matches snapshot"),
+					helpsOf("constant { a, b } = pair matches snapshot"),
 				).toEqual([
 					[
 						"snapshot-after-matcher",
 						[
-							"Record a name on a line of its own: 'require { a, b } = pair' then 'expect a matches snapshot'.",
+							"Record a name on a line of its own: 'constant { a, b } = pair' then 'expect a matches snapshot'.",
 							"Or snapshot the value whole, where it is one that prints: 'expect pair matches snapshot'.",
 						],
 					],
@@ -1339,13 +1363,13 @@ line two" = body
 			it("should drop a snapshot whose Matcher names nothing", () => {
 				expect(
 					helpsOf(
-						"require #Empty = scores::firstItem() matches snapshot",
+						"constant #Empty = scores::firstItem() matches snapshot",
 					),
 				).toEqual([
 					[
 						"snapshot-after-matcher",
 						[
-							"Drop 'matches snapshot' — 'require #Empty = scores::firstItem()' names nothing to record.",
+							"Drop 'matches snapshot' — 'constant #Empty = scores::firstItem()' names nothing to record.",
 							"Or snapshot the value whole, where it is one that prints: 'expect scores::firstItem() matches snapshot'.",
 						],
 					],
@@ -1354,9 +1378,9 @@ line two" = body
 
 			it("should compile the lines a snapshot is split into", () => {
 				for (let line of [
-					"require #Value(first) = scores::firstItem()\n\t\t\t\t\texpect first matches snapshot",
-					"require { a, b } = pair\n\t\t\t\t\texpect a matches snapshot",
-					"require #Empty = scores::firstItem()",
+					"constant #Value(first) = scores::firstItem()\n\t\t\t\t\texpect first matches snapshot",
+					"constant { a, b } = pair\n\t\t\t\t\texpect a matches snapshot",
+					"constant #Empty = scores::firstItem()",
 					"expect pair matches snapshot",
 				]) {
 					expect(compiles(reading(line), { tests: true })).toBe(true)
@@ -1372,7 +1396,7 @@ line two" = body
 
 				tests {
 					test "reads" {
-						require #Value(second) = first matches snapshot "one"
+						constant #Value(second) = first matches snapshot "one"
 					}
 				}`,
 			)
@@ -1383,8 +1407,8 @@ line two" = body
 			// From `matches` through the end of the recorded text, so no tail
 			// is read as a Statement of its own.
 			expect(diagnostics[0].position).toEqual({
-				start: { line: 5, column: 38 },
-				end: { line: 5, column: 60 },
+				start: { line: 5, column: 39 },
+				end: { line: 5, column: 61 },
 			})
 		})
 
@@ -1396,9 +1420,9 @@ line two" = body
 
 				tests {
 					test "reads" {
-						require #Value(second) = first matches snapshot
-						require { points, played } = row matches snapshot
-						require Integer = count matches snapshot
+						constant #Value(second) = first matches snapshot
+						constant { points, played } = row matches snapshot
+						constant Integer = count matches snapshot
 					}
 				}`,
 			)
@@ -1416,7 +1440,7 @@ line two" = body
 
 				tests {
 					test "reads" {
-						require #Value(second) = first matches snapshot
+						constant #Value(second) = first matches snapshot
 					}
 
 					test "reads again" {
@@ -1915,7 +1939,6 @@ line two" = body
 
 			expect(snapshot.name).toBeNull()
 			expect(snapshot.value).toBeNull()
-			expect(node.matcher).toBeNull()
 		})
 
 		it("should read a recorded inline snapshot", () => {

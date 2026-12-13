@@ -5,9 +5,10 @@ import type { CodeActionEntry } from "./index"
 
 // Fixes for assertion shapes the Parser refuses, each rewritten to the
 // spelling it reached for. The Statement is dropped, so they read the
-// Diagnostic's span, its Labels and the keyword's line.
+// Diagnostic's span, its Labels and the keyword's line. A refused Constant in
+// a test's body opens with `constant`.
 
-const assertionKeywords = ["expect", "require"] as const
+const assertionKeywords = ["expect", "require", "constant"] as const
 
 type AssertionKeyword = (typeof assertionKeywords)[number]
 
@@ -47,26 +48,26 @@ function openingOf(
 	return null
 }
 
-// `expect MATCHER = EXPR` becomes `require MATCHER = EXPR`. An `expect` lets
-// the test go on after a failure, so it cannot bind names; a `require` ends
-// the test.
-export function requireKeywordAction(
+// `expect MATCHER = EXPR` and `require MATCHER = EXPR` become
+// `constant MATCHER = EXPR`. Only a Constant binds names, and in a test's body
+// a mismatch fails the test.
+export function constantKeywordAction(
 	diagnostic: common.Diagnostic & { position: common.Position },
 	lines: Array<string>,
 ): CodeActionEntry | null {
 	let opening = openingOf(lines, diagnostic.position.start)
 
-	if (opening === null || opening.keyword !== "expect") {
+	if (opening === null || opening.keyword === "constant") {
 		return null
 	}
 
 	return {
-		title: "Take the value apart with 'require'",
+		title: "Take the value apart with 'constant'",
 		kind: "quickfix",
 		diagnosticCode: diagnostic.code,
 		diagnosticPosition: diagnostic.position,
 		isPreferred: true,
-		edits: [{ range: opening.position, newText: "require" }],
+		edits: [{ range: opening.position, newText: "constant" }],
 	}
 }
 
@@ -74,7 +75,7 @@ export function requireKeywordAction(
 // whatever was written between the Keyword and it.
 const trailingMatcherPattern = /^is\s+(\S[\s\S]*)$/
 
-// `expect value is Integer` becomes `require Integer = value`. Preferred: the
+// `expect value is Integer` becomes `constant Integer = value`. Preferred: the
 // Diagnostic's other Help, comparing, has no value to compare with. Refused
 // for a Matcher over several lines, which the rewrite would join.
 export function matcherBeforeValueAction(
@@ -86,7 +87,11 @@ export function matcherBeforeValueAction(
 		sliceOf(lines, diagnostic.position),
 	)
 
-	if (opening === null || written === null) {
+	if (
+		opening === null ||
+		opening.keyword === "constant" ||
+		written === null
+	) {
 		return null
 	}
 
@@ -101,7 +106,7 @@ export function matcherBeforeValueAction(
 	}
 
 	return {
-		title: "Take the value apart with 'require'",
+		title: "Take the value apart with 'constant'",
 		kind: "quickfix",
 		diagnosticCode: diagnostic.code,
 		diagnosticPosition: diagnostic.position,
@@ -112,7 +117,7 @@ export function matcherBeforeValueAction(
 					start: opening.position.start,
 					end: diagnostic.position.end,
 				},
-				newText: `require ${matcher} = ${value}`,
+				newText: `constant ${matcher} = ${value}`,
 			},
 		],
 	}
@@ -122,18 +127,23 @@ export function matcherBeforeValueAction(
 // between a Matcher and the value it was written over.
 const assignmentPattern = /^\s*=\s*$/
 
-// `require 3 = value` becomes `require value::is(3)`, as the Diagnostic's Help
-// spells it; the keyword stays. The value's span comes from the secondary
-// Label, since no Node records it.
+// `constant 3 = value` becomes `require value::is(3)`, as the Diagnostic's
+// Help spells it. The value's span comes from the secondary Label, since no
+// Node records it.
 export function compareWrittenValueAction(
 	diagnostic: common.Diagnostic & { position: common.Position },
 	lines: Array<string>,
 ): CodeActionEntry | null {
+	let opening = openingOf(lines, diagnostic.position.start)
 	let valuePosition = diagnostic.labels.find(
 		(label) => label.kind === "secondary",
 	)?.position
 
-	if (valuePosition === undefined) {
+	if (
+		opening === null ||
+		opening.keyword !== "constant" ||
+		valuePosition === undefined
+	) {
 		return null
 	}
 
@@ -153,7 +163,7 @@ export function compareWrittenValueAction(
 		return null
 	}
 
-	let comparison = `${value}::is(${literal})`
+	let comparison = `require ${value}::is(${literal})`
 
 	return {
 		title: `Compare it instead: '${comparison}'`,
@@ -164,7 +174,7 @@ export function compareWrittenValueAction(
 		edits: [
 			{
 				range: {
-					start: diagnostic.position.start,
+					start: opening.position.start,
 					end: valuePosition.end,
 				},
 				newText: comparison,

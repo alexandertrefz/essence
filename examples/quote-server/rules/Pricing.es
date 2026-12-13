@@ -254,7 +254,7 @@ tests {
 
 	suite "quote" {
 		test "prices an order exactly, cent by cent" {
-			require #Priced({
+			constant #Priced({
 				subtotal,
 				discount,
 				shipping,
@@ -272,7 +272,7 @@ tests {
 		}
 
 		test "keeps a line for every line it was given" {
-			require #Priced({ lines }) = quote(order)
+			constant #Priced({ lines }) = quote(order)
 
 			expect lines::map(.sku)::is(["BEAN-1KG", "MUG-01"])
 			expect lines::sum(on .quantity)::is(3)
@@ -281,7 +281,7 @@ tests {
 		§ Never a price with a warning attached: an order with anything wrong
 		§ with it comes back as every reason at once.
 		test "names every problem an order has, in the order they were found" {
-			require #Rejected({ problems }) = quote({
+			constant #Rejected({ problems }) = quote({
 				lines = [
 					{ sku = "SCALE-01", quantity = 1 },
 					{ sku = "NOPE", quantity = 1 },
@@ -298,7 +298,7 @@ tests {
 		}
 
 		test "refuses an order with no lines in it" {
-			require #Rejected({ problems }) = quote({
+			constant #Rejected({ problems }) = quote({
 				lines = [],
 				zone = #Domestic,
 				coupon = Optional<String>#Empty,
@@ -308,7 +308,7 @@ tests {
 		}
 
 		test "refuses a quantity that is not positive" {
-			require #Rejected({ problems }) = quote({
+			constant #Rejected({ problems }) = quote({
 				lines = [{ sku = "BEAN-250", quantity = 0 }],
 				zone = #Domestic,
 				coupon = Optional<String>#Empty,
@@ -371,7 +371,7 @@ tests {
 
 	suite "a checked line" {
 		test "prices a line the shop can fill, with its shipping weight" {
-			require #Value({ line, weightGrams }) = checked({
+			constant #Value({ line, weightGrams }) = checked({
 				sku = "BEAN-250",
 				quantity = 2,
 			})
@@ -383,7 +383,7 @@ tests {
 		§ The failing Case carries the reason, which is the whole of what a
 		§ Result says over an Optional.
 		test "refuses more than the shop has" {
-			require #Failure(problem) = checked({
+			constant #Failure(problem) = checked({
 				sku = "GRND-01",
 				quantity = 4,
 			})

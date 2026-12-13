@@ -1051,7 +1051,8 @@ export type TestSnapshot = {
 // `value` is a raw boolean where a Matcher was written, else an Essence one.
 export interface TestAssertionStatementNode {
 	nodeType: "TestAssertionStatement"
-	form: "expect" | "require"
+	// A test's `constant` fails as a `require` does, under its own name.
+	form: "expect" | "require" | "constant"
 	// The point of the whole asserted Expression, which a failure underlines.
 	point: number
 	value: ExpressionNode

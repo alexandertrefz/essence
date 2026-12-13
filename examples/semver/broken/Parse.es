@@ -2,7 +2,7 @@
 §
 §   essence test broken/Parse.es
 §
-§ The first test stops at its `require`. The second compares two Lists,
+§ The first test stops at its `constant`. The second compares two Lists,
 § and the report shows both.
 
 import {
@@ -14,13 +14,13 @@ import {
 
 tests {
 	test "reads a part with a leading zero" {
-		require #Value(version) = Version.parse("1.02.3")
+		constant #Value(version) = Version.parse("1.02.3")
 
 		expect version.minor::is(2)
 	}
 
 	test "reads rc.1 as two words" {
-		require #Value(version) = Version.parse("1.0.0-rc.1")
+		constant #Value(version) = Version.parse("1.0.0-rc.1")
 
 		constant words: List<Identifier> = [
 			Identifier#Word("rc"),

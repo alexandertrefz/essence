@@ -39,11 +39,10 @@ tests {
 		require lions.team
 	}
 
-	§ A Matcher is the other question an assertion can ask, and it is not this
-	§ one — `require MATCHER = EXPR` takes the value apart instead of judging
-	§ it, so nothing here has to be a Boolean.
+	§ Taking a value apart is not an assertion's question at all — a
+	§ `constant` takes it apart, and its parts are judged as Booleans.
 	test "takes it apart instead" {
-		require { team, points } = lions
+		constant { team, points } = lions
 
 		expect team::is("Lions")
 		expect points::is(0)

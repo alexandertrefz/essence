@@ -147,44 +147,44 @@ tests {
 		}
 	}
 
-	§ `require MATCHER = EXPR` is how a test takes a value apart, with the
+	§ `constant MATCHER = EXPR` is how a test takes a value apart, with the
 	§ Matchers `match` already has. The Matcher stands where a Declaration's
-	§ name stands, because that is where a name is introduced — and a failed
-	§ one ends the test where it stands rather than letting the rest run
-	§ against a value that was never there.
+	§ name stands, because that is where a name is introduced — and one that
+	§ declines ends the test where it stands rather than letting the rest run
+	§ against a value that was never there. No `else` is needed in a test.
 	§
-	§ `expect` has no such form: it records its result and carries on, so one
-	§ test can report several failures at once, and a name it introduced would
-	§ stand below a line that may never have run.
+	§ `expect` and `require` only ask a Boolean: an `expect` records its
+	§ result and carries on, so a name it introduced would stand below a line
+	§ that may never have run.
 	suite "taking a value apart" {
 		test "reads the first row" {
-			require #Value(first) = table::firstItem()
+			constant #Value(first) = table::firstItem()
 
 			expect first.team::is("Lions")
 		}
 
 		§ A Match Handler refuses `} as name` because `@` already names the
-		§ whole value. An assertion has no `@`, so here the binder is how a
+		§ whole value. A Constant has no `@`, so here the binder is how a
 		§ test holds onto the whole of what it took apart — which is what the
 		§ Pattern PROVED, the members it named and no others, exactly as `@` is
 		§ inside a Handler.
 		test "names the whole of what it takes apart" {
-			require { team, points } as standing = lions
+			constant { team, points } as standing = lions
 
 			expect team::is("Lions")
 			expect points::is(0)
 			expect standing.points::is(0)
 		}
 
-		§ Every kind of Matcher a `require` takes a value apart with, and what
+		§ The Matchers a test's `constant` takes a value apart with, and what
 		§ each one names: a Case's payload; the members a Pattern names, under
-		§ their own name or at a Type; a member constrained by a written value,
-		§ which names nothing; and a bare Case, which proves a shape and names
-		§ nothing at all.
+		§ their own name or at a Type; and a member constrained by a written
+		§ value, which names nothing. A Case that carries nothing is asked with
+		§ `::is`, since it has nothing to name.
 		test "takes a value apart with a Matcher of every kind" {
-			require #Value(first) = table::firstItem()
-			require { team: String, points = 0 } = first
-			require #Empty = table::item(at 9)
+			constant #Value(first) = table::firstItem()
+			constant { team: String, points = 0 } = first
+			require table::item(at 9)::is(#Empty)
 
 			expect team::is("Lions")
 		}
@@ -235,7 +235,7 @@ tests {
 		table::item(at 0),
 		table::item(at 1),
 	] (row: Optional<Standing>) {
-		require #Value(standing) = row
+		constant #Value(standing) = row
 
 		expect standing.played::is(0)
 	}

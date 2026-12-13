@@ -76,6 +76,17 @@
   `Generatable`. Generate a record of your own that holds it.
 - An import that only brought a conformance into scope is now `unused-import`,
   unless it is the file's only link to the module that declares it.
+- A test takes a value apart with `constant`, not `require`: write
+  `constant #Value(first) = list::firstItem()`. In a test's body a constant
+  needs no `else`, and a value its pattern does not match fails the test as
+  a failed `require` does, reported as `this constant failed`. `expect` and
+  `require` take only a `Boolean` or a snapshot, and `require MATCHER = EXPR`
+  is now `matcher-on-assertion`. Ask a case that carries nothing with
+  `require value::is(#Empty)`. `constant 3 = x` in a test is
+  `literal-in-constant`, and `constant _ = x` discards a value as anywhere
+  else. The codes `matcher-on-expect`, `wildcard-in-require` and
+  `literal-in-require` are retired. A capitalised name after `constant` in a
+  test's body is read as a type test, so `constant Integer = x` checks `x`.
 
 ### Language
 
@@ -248,6 +259,9 @@
   binds. The outline titles `constant [...items] = …` as `[items]`.
 - Hover on a name bound with `as` in a matcher, as in `case { x as across }`,
   now shows that name and its type.
+- The `require-pattern` snippet is now `constant-case`, and the Quick Fixes
+  for a refused assertion move the line to `constant` or rewrite it as
+  `require value::is(…)`.
 
 ## [0.8.0]
 

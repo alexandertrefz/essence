@@ -4651,7 +4651,7 @@ Error: 'value' has another Type in this alternative
 
 </div>
 
-Bind every name in every alternative, each at one type, or write the alternatives as arms of their own. A test's `require` also refuses a name its alternatives read from different members, as `require #Circle(size) | #Square(size) = shape` does, since the name stays bound for the rest of the test. Take such a value apart with a `match`.
+Bind every name in every alternative, each at one type, or write the alternatives as arms of their own. A `constant` also refuses a name its alternatives read from different members, as `constant #Circle(size) | #Square(size) = shape` does, since the name stays bound for the rest of the block. Take such a value apart with a `match`.
 
 Taught on: [Patterns › Alternatives](/docs/language/patterns#alternatives)
 
@@ -4705,7 +4705,7 @@ Error: A '_' can not stand among alternatives
 
 </div>
 
-Write `case _` on its own. In a test's `require`, a `_` anywhere in the matcher is [`wildcard-in-require`](/docs/reference/diagnostics#wildcard-in-require).
+Write `case _` on its own.
 
 Taught on: [Patterns › Alternatives](/docs/language/patterns#alternatives)
 
@@ -6695,37 +6695,37 @@ Error: An assertion has to be a Boolean
 
 </div>
 
-Ask a question of the value, `expect double(2)::is(4)`, or take it apart with `require #Value(item) = value`. The help names only the questions the value's own type answers, among `::is`, `::isGreaterThan` and `::hasItems`, so an `Integer` is not offered `::hasItems()`. A value that answers none of them, such as a function, is asked for a Boolean expression in its place.
+Ask a question of the value, `expect double(2)::is(4)`, or take it apart with `constant #Value(item) = value`. The help names only the questions the value's own type answers, among `::is`, `::isGreaterThan` and `::hasItems`, so an `Integer` is not offered `::hasItems()`. A value that answers none of them, such as a function, is asked for a Boolean expression in its place.
 
 Taught on: [Tests › `expect` and `require`](/docs/language/tests#expect-and-require)
 
-### `matcher-on-expect`
+### `matcher-on-assertion`
 
-**Error.** An `expect` takes a value apart, as in `expect #Value(first) = …`. Only `require` introduces names, because a failed `require` ends the test.
+**Error.** An `expect` or a `require` takes a value apart, as in `require #Value(first) = …`. Only a `constant` introduces names. In a test's body, a constant whose pattern does not match fails the test, so each assertion asks a Boolean.
 
 <div class="error-output">
 
 ```
-[matcher-on-expect]
-Error: An 'expect' can not take a value apart
-   ╭─┤ Scores.es:7:10 │
+[matcher-on-assertion]
+Error: A 'require' can not take a value apart
+   ╭─┤ Scores.es:8:11 │
    │
- 7 │        expect #Value(first) = scores::firstItem()
-   │               ──────┬──────  
-   │                     ╰──────── this would introduce a name
-   │ 
-   │ Help 1: Take the value apart with 'require': 'require #Value(first) = scores::firstItem()'.
-   │ Help 2: Or compare instead: 'expect scores::firstItem()::is(…)'.
-   │ 
-   │ Note: An 'expect' records its result and the test carries on, so a name it introduced would stand below a line that may never have run. A 'require' ends the test where it stands, which is what makes the names it introduces safe to read.
+ 8 │        require #Value(first) = scores::firstItem()
+   │                ──────┬──────
+   │                      ╰──────── this would introduce a name
+   │
+   │ Help 1: Take the value apart with 'constant': 'constant #Value(first) = scores::firstItem()'.
+   │ Help 2: Or compare instead: 'require scores::firstItem()::is(…)'.
+   │
+   │ Note: Only a 'constant' introduces names. In a test's body, a 'constant' whose Matcher declines fails the test, so 'expect' and 'require' each ask a Boolean.
 ───╯
 ```
 
 </div>
 
-Write `require #Value(first) = scores::firstItem()`, then assert on `first`.
+Write `constant #Value(first) = scores::firstItem()`, then assert on `first`. To check a case that carries nothing, compare: `require found::is(#Empty)`.
 
-Quick Fix: **Take the value apart with 'require'**.
+Quick Fix: **Take the value apart with 'constant'**.
 
 Taught on: [Tests › Taking a value apart](/docs/language/tests#taking-a-value-apart)
 
@@ -6738,74 +6738,47 @@ Taught on: [Tests › Taking a value apart](/docs/language/tests#taking-a-value-
 ```
 [matcher-after-value]
 Error: An assertion has no 'is' form
-   ╭─┤ Scores.es:7:31 │
+   ╭─┤ Scores.es:8:31 │
    │
- 7 │        require scores::firstItem() is #Value(first)
-   │                                    ────────┬───────  
+ 8 │        require scores::firstItem() is #Value(first)
+   │                                    ────────┬───────
    │                                            ╰───────── this Matcher stands after the value
-   │ 
-   │ Help 1: Take the value apart with 'require': 'require #Value(first) = scores::firstItem()'.
+   │
+   │ Help 1: Take the value apart with 'constant': 'constant #Value(first) = scores::firstItem()'.
    │ Help 2: Or compare instead: 'require scores::firstItem()::is(…)'.
-   │ 
+   │
    │ Note: A name is introduced left of '=', in a Parameter, or in a Handler head — never on the right of anything.
 ───╯
 ```
 
 </div>
 
-Write `require #Value(first) = scores::firstItem()`.
+Write `constant #Value(first) = scores::firstItem()`.
 
-Quick Fix: **Take the value apart with 'require'**.
+Quick Fix: **Take the value apart with 'constant'**.
 
 Taught on: [Tests › Taking a value apart](/docs/language/tests#taking-a-value-apart)
 
-### `wildcard-in-require`
+### `literal-in-constant`
 
-**Error.** A `require` matches `_`, which every value matches and which binds nothing.
+**Error.** A constant in a test's body matches a written value, as in `constant 3 = points`. A matcher names a shape. Comparing with a value is `is`.
 
 <div class="error-output">
 
 ```
-[wildcard-in-require]
-Error: This 'require' asks nothing of the value
-   ╭─┤ Scores.es:7:11 │
-   │
- 7 │        require _ = scores::firstItem()
-   │                ▲  
-   │                ╰── '_' holds for every value
-   │ 
-   │ Help: Name the shape the value has to have — a Case, a Type, a Pattern — or drop the line.
-   │ 
-   │ Note: A Matcher left of '=' both asks what the value has to be and names its parts, and '_' does neither: every value answers it, and it binds nothing.
-───╯
-```
-
-</div>
-
-Name the shape the value must have, such as `#Value(first)`, or delete the line.
-
-Taught on: [Tests › Taking a value apart](/docs/language/tests#taking-a-value-apart)
-
-### `literal-in-require`
-
-**Error.** A `require` matches a written value, as in `require 3 = points`. A matcher names a shape. Comparing with a value is `is`.
-
-<div class="error-output">
-
-```
-[literal-in-require]
+[literal-in-constant]
 Error: A written value has no parts to name
-   ╭─┤ Points.es:7:11 │
+   ╭─┤ Points.es:8:12 │
    │
- 7 │        require 3 = points
-   │                ▲   ───┬──  
-   │                ╰──────│──── this is a value, not a shape
-   │                       │    
-   │                       ╰──── the value it asks about
-   │ 
-   │ Help: Compare instead: 'points::is(3)'.
-   │ 
-   │ Note: 'require MATCHER = EXPR' takes a value apart by its shape — a Case, a Type, a Pattern. A written value is not a shape: what it asks is whether the two are equal, and that is what 'Equatable::is' answers.
+ 8 │        constant 3 = points
+   │                 ▲   ───┬──
+   │                 ╰──────│──── this is a value, not a shape
+   │                        │
+   │                        ╰──── the value it asks about
+   │
+   │ Help: Compare instead: 'require points::is(3)'.
+   │
+   │ Note: A Constant's Matcher takes a value apart by its shape — a Case, a Type, a Pattern. A written value is not a shape: what it asks is whether the two are equal, and that is what 'Equatable::is' answers.
 ───╯
 ```
 
@@ -6813,35 +6786,35 @@ Error: A written value has no parts to name
 
 Compare instead: `require points::is(3)`.
 
-Quick Fix: **Compare it instead: 'points::is(3)'**.
+Quick Fix: **Compare it instead: 'require points::is(3)'**.
 
 Taught on: [Tests › Taking a value apart](/docs/language/tests#taking-a-value-apart)
 
 ### `snapshot-after-matcher`
 
-**Error.** `matches snapshot` is written on a line that takes a value apart.
+**Error.** `matches snapshot` is written on a constant that takes a value apart in a test's body.
 
 <div class="error-output">
 
 ```
 [snapshot-after-matcher]
 Error: A snapshot records a value, and this line took one apart
-   ╭─┤ Scores.es:7:47 │
+   ╭─┤ Scores.es:8:48 │
    │
- 7 │        require #Value(first) = scores::firstItem() matches snapshot
-   │                                                    ────────┬───────  
-   │                                                            ╰───────── there is no value here to record
-   │ 
-   │ Help 1: Record the name on a line of its own: 'require #Value(first) = scores::firstItem()' then 'expect first matches snapshot'.
+ 8 │        constant #Value(first) = scores::firstItem() matches snapshot
+   │                                                     ────────┬───────
+   │                                                             ╰───────── there is no value here to record
+   │
+   │ Help 1: Record the name on a line of its own: 'constant #Value(first) = scores::firstItem()' then 'expect first matches snapshot'.
    │ Help 2: Or snapshot the value whole, where it is one that prints: 'expect scores::firstItem() matches snapshot'.
-   │ 
-   │ Note: A snapshot is of the value an assertion is written over, printed as text. 'require MATCHER = EXPR' is written over a shape instead: it asks what the value has to be and names its parts, so what there is to record is one of those names.
+   │
+   │ Note: A snapshot is of the value an assertion is written over, printed as text. 'constant MATCHER = EXPR' is written over a shape instead: it asks what the value has to be and names its parts, so what there is to record is one of those names.
 ───╯
 ```
 
 </div>
 
-Record the name on a line of its own: `require #Value(first) = scores::firstItem()`, then `expect first matches snapshot`. A matcher that names nothing, such as `#Empty`, leaves nothing to record but the value, so the first help asks for `matches snapshot` to go instead.
+Record the name on a line of its own: `constant #Value(first) = scores::firstItem()`, then `expect first matches snapshot`. A matcher that names nothing, such as `#Empty`, leaves nothing to record but the value, so the first help asks for `matches snapshot` to go instead.
 
 Quick Fix: **Record 'first' on a line of its own**.
 

@@ -6,7 +6,7 @@ import { flattenUnionMembers } from "../types/walks"
 // The Helps of `expect-not-boolean`, from the questions the enricher found the
 // value answers.
 
-// The questions the value answers, and the `require` line that takes it apart
+// The questions the value answers, and the `constant` line that takes it apart
 // by its first Case where it holds one. A value the enricher never asked is
 // offered every question.
 export function expectNotBooleanHelps(
@@ -42,11 +42,10 @@ function takingItApart(value: common.typed.ExpressionNode): string | null {
 		return null
 	}
 
-	let matcher =
-		Object.keys(first.members).length === 0
-			? `#${first.name}`
-			: `#${first.name}(…)`
 	let named = value.nodeType === "Identifier" ? value.content : "…"
 
-	return `Or take it apart instead: 'require ${matcher} = ${named}'.`
+	// A Case that carries nothing has no parts, so it is compared.
+	return Object.keys(first.members).length === 0
+		? `Or ask for the Case instead: 'require ${named}::is(#${first.name})'.`
+		: `Or take it apart instead: 'constant #${first.name}(…) = ${named}'.`
 }

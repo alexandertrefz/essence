@@ -244,7 +244,7 @@ if (sixth) {
 
 On a list written straight into the call, as in `[70, 85, 90]::firstItem(defaultingTo 0)`, the fallback can never be used, and the compiler warns with [`fallback-never-used`](/docs/reference/diagnostics#fallback-never-used). [Checked refinements](/docs/language/checked-refinements) explains why, and why the constant `scores` above draws no warning.
 
-In a test, `require #Value(age) = Integer.parse("42")` takes an Optional apart and fails the test when it is `#Empty`. [Tests](/docs/language/tests) covers `require`.
+In a test, `constant #Value(age) = Integer.parse("42")` takes an Optional apart and fails the test when it is `#Empty`. [Tests](/docs/language/tests) covers it.
 
 ## Asking about an Optional
 

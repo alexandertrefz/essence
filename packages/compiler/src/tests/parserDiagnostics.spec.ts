@@ -1045,7 +1045,7 @@ _ 2
 
 				tests {
 					test "takes a List apart" {
-						require [first, ...] = items
+						constant [first, ...] = items
 					}
 				}`,
 			)
@@ -1442,14 +1442,14 @@ greet() -> String { <- @ }
 			}
 		})
 
-		// `require MATCHER = EXPR` reads its Matcher speculatively, so a Record
+		// `constant MATCHER = EXPR` reads its Matcher speculatively, so a Record
 		// Matcher's member values stand behind a speculation too.
 		it("should refuse a half-written decimal in a Record Matcher", () => {
 			let { diagnostics } = parseWithDiagnostics(
 				`implementation { }
 				tests {
 					test "prices" {
-						require { price = 1. } = order
+						constant { price = 1. } = order
 					}
 				}`,
 			)

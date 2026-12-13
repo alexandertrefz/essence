@@ -30,7 +30,7 @@ implementation {
 	§ that is running, and here there is none.
 	expect lions.team::is("Lions")
 
-	require { team } as standing = lions
+	require lions.points::isGreaterThan(0)
 }
 
 § misplaced-tests-section — a Module reads top to bottom: what it imports,
@@ -42,12 +42,12 @@ tests {
 		expect lions.points::is(3)
 	}
 
-	§ The five assertion forms the language does not have.
+	§ The assertion forms the language does not have.
 	test "writes a Matcher where none belongs" {
-		§ matcher-on-expect — an `expect` records its result and the test
-		§ carries on, so a name it introduced would stand below a line that may
-		§ never have run. Taking a value apart is `require`'s alone.
-		expect { team } = lions
+		§ matcher-on-assertion — only a `constant` introduces names, so
+		§ `expect` and `require` each ask a Boolean. In a test's body, a
+		§ `constant` whose Matcher declines fails the test.
+		require { team = "Lions" } = lions
 
 		§ matcher-after-value — a Matcher written behind an `is`. A name is
 		§ introduced left of `=`, in a Parameter, or in a Handler head, and
@@ -55,18 +55,14 @@ tests {
 		§ behind it reads as a comparison that USES the name it is declaring.
 		require lions is { team, points }
 
-		§ wildcard-in-require — a Matcher left of `=` both asks what the value
-		§ has to be and names its parts, and `_` does neither.
-		require _ = lions
-
-		§ literal-in-require — a written value is not a shape: what it asks is
+		§ literal-in-constant — a written value is not a shape: what it asks is
 		§ whether the two are equal, which is what `Equatable::is` answers.
-		require 3 = lions.points
+		constant 3 = lions.points
 
 		§ snapshot-after-matcher — a snapshot records a value, and this line
 		§ took one apart. What there is to record is the name it introduced,
 		§ on a line of its own.
-		require { team } = lions matches snapshot
+		constant { team = "Lions", points } = lions matches snapshot
 	}
 }
 

@@ -376,16 +376,16 @@
 	"require": {
 		"prefix": "require",
 		"body": [
-			"require #${1:Value}(${2:binding}) = $0"
+			"require ${0:condition}"
 		],
-		"description": "A Case taken apart — a failed require ends the test where it stands."
+		"description": "A requirement — a failed require ends the test where it stands."
 	},
-	"require-pattern": {
-		"prefix": "require-pattern",
+	"constant-case": {
+		"prefix": "constant-case",
 		"body": [
-			"require { ${1:member} } as ${2:whole} = $0"
+			"constant #${1:Value}(${2:binding}) = $0"
 		],
-		"description": "A Pattern taken apart, with the whole of what it proved named beside its members."
+		"description": "A Case taken apart — in a test, a mismatch fails the test where it stands."
 	},
 	"snapshot": {
 		"prefix": "snapshot",

@@ -123,7 +123,7 @@ implementation {
 		§§ Reads `1.2.3` or `1.2.3-rc.1`. Anything else is nothing.
 		§§
 		§§ @example
-		§§   require #Value(version) = Version.parse("1.2.3-rc.1")
+		§§   constant #Value(version) = Version.parse("1.2.3-rc.1")
 		§§   expect version.minor::is(2)
 		§§   expect version::isPrerelease()
 		§§   expect Version.parse("1.2")::isEmpty()
@@ -174,8 +174,8 @@ implementation {
 		§§ `isLessThan` both come from this.
 		§§
 		§§ @example
-		§§   require #Value(candidate) = Version.parse("2.0.0-rc.1")
-		§§   require #Value(release) = Version.parse("2.0.0")
+		§§   constant #Value(candidate) = Version.parse("2.0.0-rc.1")
+		§§   constant #Value(release) = Version.parse("2.0.0")
 		§§   expect candidate::isLessThan(release)
 		compare(to other: Version) -> Ordering {
 			<- @::core()
@@ -189,7 +189,7 @@ implementation {
 		§§ moved go back to zero, and the result is a release.
 		§§
 		§§ @example
-		§§   require #Value(version) = Version.parse("1.2.3")
+		§§   constant #Value(version) = Version.parse("1.2.3")
 		§§   expect version::bumped(#Minor)::toString()::is("1.3.0")
 		bumped(_ bump: Bump) -> Version {
 			constant version = @
@@ -285,14 +285,14 @@ tests {
 			expect numeral("042")::isEmpty()
 		}
 
-		§ A `require` takes a value apart, and what it binds is in scope
+		§ A `constant` takes a value apart, and what it binds is in scope
 		§ below it. One that does not fit ends the test.
 		test "takes a parsed version apart" {
-			require #Value(version) = Version.parse("1.2.3-rc.1")
-			require { major = 1, prerelease } = version
-			require #Value(first) = prerelease::firstItem()
-			require #Word(text) = first
-			require #Empty = Version.parse("1.2")
+			constant #Value(version) = Version.parse("1.2.3-rc.1")
+			constant { major = 1, prerelease } = version
+			constant #Value(first) = prerelease::firstItem()
+			constant #Word(text) = first
+			require Version.parse("1.2")::is(#Empty)
 
 			expect text::is("rc")
 		}
@@ -325,7 +325,7 @@ tests {
 				result: String,
 			},
 		) {
-			require #Value(version) = Version.parse(start)
+			constant #Value(version) = Version.parse(start)
 
 			expect version::bumped(bump)::toString()::is(result)
 		}

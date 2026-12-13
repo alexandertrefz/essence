@@ -53,27 +53,29 @@ function takeApartHelps(
 	let { matcher, value } = spelled(lines, assertion)
 
 	return [
-		`Take the value apart with 'require': 'require ${matcher} = ${value}'.`,
+		`Take the value apart with 'constant': 'constant ${matcher} = ${value}'.`,
 		`Or compare instead: '${keyword} ${value}::is(…)'.`,
 	]
 }
 
-// `expect MATCHER = EXPR`.
-export function refusedMatcherOnExpect(
+// `expect MATCHER = EXPR` and `require MATCHER = EXPR`. Only `constant` binds
+// names. See "Assertions" in DEVELOPMENT.md.
+export function refusedMatcherOnAssertion(
 	lines: Array<string>,
+	keyword: lexer.Token,
 	matcher: parser.MatcherNode,
 	value: parser.ExpressionNode,
 ): ParseError {
 	return new ParseError(
-		"An 'expect' can not take a value apart",
+		`A '${keyword.value}' can not take a value apart`,
 		matcher.position,
 		"this would introduce a name",
 		{
-			code: "matcher-on-expect",
+			code: "matcher-on-assertion",
 			notes: [
-				"An 'expect' records its result and the test carries on, so a name it introduced would stand below a line that may never have run. A 'require' ends the test where it stands, which is what makes the names it introduces safe to read.",
+				"Only a 'constant' introduces names. In a test's body, a 'constant' whose Matcher declines fails the test, so 'expect' and 'require' each ask a Boolean.",
 			],
-			helps: takeApartHelps(lines, "expect", { matcher, value }),
+			helps: takeApartHelps(lines, keyword.value, { matcher, value }),
 		},
 	)
 }
@@ -99,66 +101,50 @@ export function refusedMatcherAfterValue(
 	)
 }
 
-// A wildcard or a literal means nothing left of `=`. A shape that binds
-// nothing, as in `require #Empty = x`, is fine. Each alternative is held to
-// the same, since `require #Empty | _` asks nothing either.
-export function refuseUnusableMatcher(
+// `constant 3 = x` in a test's body, where no `else` follows. A written value
+// is no shape, so the line asks whether two values are equal. Each
+// alternative is held to the same.
+export function refuseLiteralConstant(
 	lines: Array<string>,
 	matcher: parser.MatcherNode,
 	value: parser.ExpressionNode,
 ): void {
 	if (matcher.nodeType === "OrMatcher") {
 		for (let alternative of matcher.alternatives) {
-			refuseUnusableMatcher(lines, alternative, value)
+			refuseLiteralConstant(lines, alternative, value)
 		}
 
 		return
 	}
 
-	if (matcher.nodeType === "WildcardMatcher") {
-		throw new ParseError(
-			"This 'require' asks nothing of the value",
-			matcher.position,
-			"'_' holds for every value",
-			{
-				code: "wildcard-in-require",
-				notes: [
-					"A Matcher left of '=' both asks what the value has to be and names its parts, and '_' does neither: every value answers it, and it binds nothing.",
-				],
-				helps: [
-					"Name the shape the value has to have — a Case, a Type, a Pattern — or drop the line.",
-				],
-			},
-		)
+	if (matcher.nodeType !== "LiteralMatcher") {
+		return
 	}
 
-	if (matcher.nodeType === "LiteralMatcher") {
-		throw new ParseError(
-			"A written value has no parts to name",
-			matcher.position,
-			"this is a value, not a shape",
-			{
-				code: "literal-in-require",
-				// The Quick Fix reads where the value ends off this Label,
-				// since the Statement is dropped.
-				labels: [secondary(value.position, "the value it asks about")],
-				notes: [
-					"'require MATCHER = EXPR' takes a value apart by its shape — a Case, a Type, a Pattern. A written value is not a shape: what it asks is whether the two are equal, and that is what 'Equatable::is' answers.",
-				],
-				// Spelled from what was written, as the Quick Fix spells its
-				// edit.
-				helps: [
-					`Compare instead: '${writtenValueText(value)}::is(${
-						writtenText(lines, matcher.position) || "…"
-					})'.`,
-				],
-			},
-		)
-	}
+	throw new ParseError(
+		"A written value has no parts to name",
+		matcher.position,
+		"this is a value, not a shape",
+		{
+			code: "literal-in-constant",
+			// The Quick Fix reads where the value ends off this Label, since
+			// the Statement is dropped.
+			labels: [secondary(value.position, "the value it asks about")],
+			notes: [
+				"A Constant's Matcher takes a value apart by its shape — a Case, a Type, a Pattern. A written value is not a shape: what it asks is whether the two are equal, and that is what 'Equatable::is' answers.",
+			],
+			// Spelled from what was written, as the Quick Fix spells its edit.
+			helps: [
+				`Compare instead: 'require ${writtenValueText(value)}::is(${
+					writtenText(lines, matcher.position) || "…"
+				})'.`,
+			],
+		},
+	)
 }
 
-// The value a `require` line was written over, spelled back where it is a
-// name or a member path, and `…` otherwise.
+// The value a Constant was written over, spelled back where it is a name or
+// a member path, and `…` otherwise.
 function writtenValueText(value: parser.ExpressionNode): string {
 	if (value.nodeType === "Identifier") {
 		return value.content
@@ -173,8 +159,8 @@ function writtenValueText(value: parser.ExpressionNode): string {
 	return "…"
 }
 
-// `require MATCHER = EXPR matches snapshot`. A Matcher that names nothing,
-// such as `#Empty`, leaves nothing to record but the value.
+// `constant MATCHER = EXPR matches snapshot` in a test's body. A Matcher that
+// names nothing, such as `#Empty`, leaves nothing to record but the value.
 export function refusedSnapshotAfterMatcher(
 	lines: Array<string>,
 	snapshot: parser.SnapshotNode,
@@ -182,7 +168,7 @@ export function refusedSnapshotAfterMatcher(
 ): ParseError {
 	let names = matcherNames(assertion.matcher)
 	let { matcher, value } = spelled(lines, assertion)
-	let taken = `require ${matcher} = ${value}`
+	let taken = `constant ${matcher} = ${value}`
 	let whole = `Or snapshot the value whole, where it is one that prints: 'expect ${value} matches snapshot'.`
 
 	return new ParseError(
@@ -195,7 +181,7 @@ export function refusedSnapshotAfterMatcher(
 			// a line of its own.
 			data: { kind: "introduced-names", names },
 			notes: [
-				"A snapshot is of the value an assertion is written over, printed as text. 'require MATCHER = EXPR' is written over a shape instead: it asks what the value has to be and names its parts, so what there is to record is one of those names.",
+				"A snapshot is of the value an assertion is written over, printed as text. 'constant MATCHER = EXPR' is written over a shape instead: it asks what the value has to be and names its parts, so what there is to record is one of those names.",
 			],
 			helps:
 				names.length === 0

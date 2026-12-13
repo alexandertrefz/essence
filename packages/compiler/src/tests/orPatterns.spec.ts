@@ -411,7 +411,7 @@ describe("Alternatives", () => {
 				test "size" {
 					constant shape: Shape = #Circle({ radius = 1 })
 
-					require #Circle(size) | #Square(size) = shape
+					constant #Circle(size) | #Square(size) = shape
 
 					expect size::is(1)
 				}

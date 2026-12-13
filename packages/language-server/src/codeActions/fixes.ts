@@ -1797,8 +1797,8 @@ function strandedSeparatorAbove(lines: Array<string>, tagLine: number): number {
 	return above?.trim() === "" && below === null ? tagLine - 1 : tagLine
 }
 
-// Splits `require MATCHER = EXPR matches snapshot`: the require stays, and an
-// `expect NAME matches snapshot` line records a name the Matcher introduced.
+// Splits `constant MATCHER = EXPR matches snapshot`: the Constant stays, and
+// an `expect NAME matches snapshot` line records a name the Matcher introduced.
 // One action per name; a Matcher introducing none gets nothing.
 export function splitSnapshotActions(
 	diagnostic: common.Diagnostic & { position: common.Position },
@@ -1812,10 +1812,10 @@ export function splitSnapshotActions(
 	let start = diagnostic.position.start
 	let indentation = indentationOf(lines, start.line)
 
-	// The Statement was dropped, so the buffer is read: the `require` must
+	// The Statement was dropped, so the buffer is read: the `constant` must
 	// open the underlined line.
 	if (
-		keywordBefore(lines, start, "require") !== indentation.length + 1 ||
+		keywordBefore(lines, start, "constant") !== indentation.length + 1 ||
 		!/^matches\b/.test(sliceOf(lines, diagnostic.position))
 	) {
 		return []

@@ -1158,7 +1158,7 @@ function simplifyConstantDeclarationStatement(
 		nodeType: "VariableDeclarationStatement",
 		name: simplifyIdentifier(node.name),
 		// A Matcher's subject is instrumented whole, so a failing
-		// `require MATCHER = EXPR` can report what each step of it answered.
+		// test `constant MATCHER = EXPR` can report what each step answered.
 		value:
 			node.synthesized === "subject"
 				? instrumentAssertion(
@@ -1846,7 +1846,7 @@ type TestLowering = {
 	// Position, as the tests section carries them.
 	valueComments: Map<number, common.Position>
 	// The lines already probed, so a Statement the Enricher desugared into
-	// several, such as `require MATCHER = EXPR`, answers its comment once.
+	// several, such as a test's `constant MATCHER = EXPR`, answers once.
 	probed: Set<number>
 }
 
@@ -2268,7 +2268,9 @@ function simplifyAssertion(
 	let form =
 		node.nodeType === "ExpectStatement"
 			? ("expect" as const)
-			: ("require" as const)
+			: node.fromConstant === true
+				? ("constant" as const)
+				: ("require" as const)
 	// Asked of the typed node, where an overloaded `is` is not yet mangled.
 	let operands = comparedOperands(node.value)
 	// What a failure underlines: the asserted Expression, or the span from

@@ -217,7 +217,7 @@ tests {
 		}
 
 		test "has nothing to undo" {
-			require #Empty = undo(empty)
+			require undo(empty)::is(#Empty)
 		}
 	}
 
@@ -281,20 +281,20 @@ tests {
 
 	suite "move" {
 		test "answers a game the push has changed" {
-			require #Value(next) = move(started, toward #Left)
+			constant #Value(next) = move(started, toward #Left)
 
 			expect next.board::firstItem()::is([4, 0, 0, 0])
 			expect next.board::isNot(started.board)
 		}
 
 		test "adds what the merge was worth to the score" {
-			require #Value(next) = move(started, toward #Left)
+			constant #Value(next) = move(started, toward #Left)
 
 			expect next.score::is(4)
 		}
 
 		test "puts the board it left behind onto the history" {
-			require #Value(next) = move(started, toward #Left)
+			constant #Value(next) = move(started, toward #Left)
 
 			expect moves(next)::is(1)
 			expect next.history::is([{ board = twoTiles, score = 0 }])
@@ -303,11 +303,11 @@ tests {
 		§ Nothing is `undefined` on this side: a push that moves nothing
 		§ answers the empty case, and the host simply places no tile.
 		test "answers nothing at all when the push moves nothing" {
-			require #Empty = move(finished, toward #Left)
+			require move(finished, toward #Left)::is(#Empty)
 		}
 
 		test "leaves the game it was handed alone" {
-			require #Value(next) = move(started, toward #Left)
+			constant #Value(next) = move(started, toward #Left)
 
 			expect next.board::isNot(started.board)
 			expect started.score::is(0)
@@ -325,7 +325,7 @@ tests {
 					],
 			}
 
-			require #Value(won) = move(nearly, toward #Left)
+			constant #Value(won) = move(nearly, toward #Left)
 
 			expect highest(won)::is(2_048)
 			expect status(won)::is(#Won)
@@ -334,8 +334,8 @@ tests {
 
 	suite "undo" {
 		test "goes back to the board and the score the move began with" {
-			require #Value(next) = move(started, toward #Left)
-			require #Value(back) = undo(next)
+			constant #Value(next) = move(started, toward #Left)
+			constant #Value(back) = undo(next)
 
 			expect back.board::is(twoTiles)
 			expect back.score::is(0)
@@ -345,8 +345,8 @@ tests {
 		§ A move and its undo compose into nothing, which is only true because
 		§ the game before the move is still a value.
 		test "answers the very game the move was made from" {
-			require #Value(next) = move(started, toward #Left)
-			require #Value(back) = undo(next)
+			constant #Value(next) = move(started, toward #Left)
+			constant #Value(back) = undo(next)
 
 			expect back::is(started)
 		}

@@ -59,7 +59,7 @@ implementation {
 
 tests {
 	test "prices an order with its shipping" {
-		require #Value(cents) = total(of beans, price 1_290)
+		constant #Value(cents) = total(of beans, price 1_290)
 
 		expect cents::is(5_070)
 	}
@@ -122,7 +122,7 @@ Three things in it do not exist in Essence. `Pricing.es` uses an exact [`Integer
 - [Choices and `match`](/docs/language/choices-and-match): `choice Zone` is a type with a fixed set of named cases. If you know TypeScript's discriminated unions, a choice is one with the tag built in. `#Overseas` builds a case (`#` marks a case, not a private field), and `match zone -> Integer` takes one apart. Inside a `case` block, `<-` gives the `match` its value.
 - [Optional](/docs/language/optional): `discount: Optional<Integer>` holds `#Empty` or a value, and [`value(defaultingTo 0)`](/docs/library/optional#value) reads it with `0` for an empty one.
 - [Result](/docs/language/result): `#Value(…)` and `#Failure(…)`, the two cases of the `Result<Integer, String>` that a function which can fail returns.
-- [Tests](/docs/language/tests): the `tests` block and its `test`. `require #Value(cents) = …` takes the `Result` apart and fails the test if it is a failure. `expect` fails the test when its [`Boolean`](/docs/library/boolean) is `false`.
+- [Tests](/docs/language/tests): the `tests` block and its `test`. `constant #Value(cents) = …` takes the `Result` apart and fails the test if it is a failure. `expect` fails the test when its [`Boolean`](/docs/library/boolean) is `false`.
 
 ## What Essence does not have
 

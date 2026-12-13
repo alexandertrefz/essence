@@ -13,7 +13,7 @@ import {
 
 tests {
 	test "a minor bump keeps the patch" {
-		require #Value(version) = Version.parse("1.2.3")
+		constant #Value(version) = Version.parse("1.2.3")
 
 		expect version::bumped(Bump#Minor).patch::is(version.patch)
 	}

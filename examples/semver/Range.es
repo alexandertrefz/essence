@@ -16,7 +16,7 @@ implementation {
 		§§ Reads `1.2.3`, `^1.2.3`, `~1.2.3` or `*`.
 		§§
 		§§ @example
-		§§   require #Value(range) = Range.parse("^1.2.3")
+		§§   constant #Value(range) = Range.parse("^1.2.3")
 		§§   expect range::toString()::is("^1.2.3")
 		static parse(_ text: String) -> Optional<Range> {
 			if text::is("*") {
@@ -48,9 +48,9 @@ implementation {
 		§§ the major and the minor alone.
 		§§
 		§§ @example
-		§§   require #Value(range) = Range.parse("^1.2.3")
-		§§   require #Value(minor) = Version.parse("1.4.0")
-		§§   require #Value(major) = Version.parse("2.0.0")
+		§§   constant #Value(range) = Range.parse("^1.2.3")
+		§§   constant #Value(minor) = Version.parse("1.4.0")
+		§§   constant #Value(major) = Version.parse("2.0.0")
 		§§   expect range::admits(minor)
 		§§   expect range::admits(major)::negate()
 		admits(_ version: Version) -> Boolean {
@@ -114,8 +114,8 @@ tests {
 		{ range = "^0.1.2", version = "0.2.0", admitted = false },
 		{ range = "^0.0.3", version = "0.0.3", admitted = true },
 	] ({ range, version, admitted }: Row) {
-		require #Value(parsed) = Range.parse(range)
-		require #Value(candidate) = Version.parse(version)
+		constant #Value(parsed) = Range.parse(range)
+		constant #Value(candidate) = Version.parse(version)
 
 		expect parsed::admits(candidate)::is(admitted)
 	}
@@ -125,19 +125,19 @@ tests {
 		"^1.2.3",
 		"~1.2.3-rc.1",
 	] (text: String) {
-		require #Value(range) = Range.parse(text)
+		constant #Value(range) = Range.parse(text)
 
 		expect range::toString()::is(text)
 	}
 
 	test "picks the highest version a range accepts" {
-		require #Value(range) = Range.parse("^1.2.0")
+		constant #Value(range) = Range.parse("^1.2.0")
 
 		constant published = ["1.1.9", "1.2.0", "1.4.2", "1.10.0", "2.0.0"]
 			::map((text) { <- Version.parse(text) })
 			::values()
 
-		require #Value(picked) = range::highest(among published)
+		constant #Value(picked) = range::highest(among published)
 
 		expect picked::toString()::is("1.10.0")
 	}
@@ -146,8 +146,8 @@ tests {
 	test "leaves a prerelease out unless the range names one"
 		skipped "npm's prerelease rule is not modelled here"
 	{
-		require #Value(range) = Range.parse("^1.2.3")
-		require #Value(candidate) = Version.parse("1.3.0-rc.1")
+		constant #Value(range) = Range.parse("^1.2.3")
+		constant #Value(candidate) = Version.parse("1.3.0-rc.1")
 
 		expect range::admits(candidate)::negate()
 	}

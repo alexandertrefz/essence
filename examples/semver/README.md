@@ -67,7 +67,7 @@ example has no dependencies at all.
 |---|---|---|
 | a sibling `version.test.ts` that imports a runner | a `tests { … }` block in the file | [1](#1-tests-live-in-the-file-they-test) |
 | `expect(x).toBe(y)` and forty other matchers | `expect` over any `Boolean`, and a report of every value in it | [2](#2-no-matchers-and-a-report-that-shows-its-working) |
-| `expect(v).toBeDefined()`, then `v!` | `require #Value(v) = …` | [3](#3-require-takes-a-value-apart) |
+| `expect(v).toBeDefined()`, then `v!` | `constant #Value(v) = …` | [3](#3-a-constant-takes-a-value-apart) |
 | `beforeEach`, `test.skip`, `test.only` | values; `skipped "why"`; `focused`, which fails the run | [4](#4-setup-is-values-and-modifiers-are-honest) |
 | `test.each(rows)("%s …")` | `across [rows]`, named by the row's own members | [5](#5-tables) |
 | `fc.property(fc.nat(), fc.nat(), …)` | `for any (a: NonNegativeInteger, b: NonNegativeInteger)` | [6](#6-properties-generated-from-types) |
@@ -148,18 +148,18 @@ Every call and every member read is labelled with what it held: the bumped
 version, its patch, and the patch it was compared with. `expect(a).toBe(b)`
 reports the two ends. This reports the path between them.
 
-## 3. `require` takes a value apart
+## 3. A `constant` takes a value apart
 
 `Version.parse` answers an `Optional<Version>`. A test that wants the version
 has to get it out first.
 
 ```essence
 test "takes a parsed version apart" {
-	require #Value(version) = Version.parse("1.2.3-rc.1")
-	require { major = 1, prerelease } = version
-	require #Value(first) = prerelease::firstItem()
-	require #Word(text) = first
-	require #Empty = Version.parse("1.2")
+	constant #Value(version) = Version.parse("1.2.3-rc.1")
+	constant { major = 1, prerelease } = version
+	constant #Value(first) = prerelease::firstItem()
+	constant #Word(text) = first
+	require Version.parse("1.2")::is(#Empty)
 
 	expect text::is("rc")
 }
@@ -173,12 +173,13 @@ const first = version!.prerelease[0]
 expect(typeof first).toBe("string")
 ```
 
-A `require` checks a shape and binds what is inside it, in one line, and the
-names are in scope from there down. There is no `!`, because nothing is assumed:
-a value that does not fit ends the test at that line. `expect` cannot bind, since
-a failed `expect` lets the test carry on.
+In a test, a `constant` checks a shape and binds what is inside it, in one line,
+and the names are in scope from there down. There is no `!`, because nothing is
+assumed: a value that does not fit ends the test at that line, as a failed
+`require` does. `expect` and `require` only ask a `Boolean`, so a Case that
+carries nothing is asked with `::is(#Empty)`.
 
-`essence test broken/Parse.es` shows a `require` that did not fit, with
+`essence test broken/Parse.es` shows a `constant` that did not fit, with
 `Optional#Empty` under the call that answered it.
 
 ## 4. Setup is values, and modifiers are honest
@@ -230,7 +231,7 @@ test "{bump} takes {start} to {result}" across [
 		result: String,
 	},
 ) {
-	require #Value(version) = Version.parse(start)
+	constant #Value(version) = Version.parse(start)
 
 	expect version::bumped(bump)::toString()::is(result)
 }
@@ -440,7 +441,7 @@ of section 6 was live. `essence test broken/Ladder.es`:
 §§ moved go back to zero, and the result is a release.
 §§
 §§ @example
-§§   require #Value(version) = Version.parse("1.2.3")
+§§   constant #Value(version) = Version.parse("1.2.3")
 §§   expect version::bumped(#Minor)::toString()::is("1.3.0")
 bumped(_ bump: Bump) -> Version {
 ```
@@ -590,7 +591,7 @@ its own: the directory is ignored, and your first `--bench` run records yours.
 | Run | What it believes | What the report shows |
 |---|---|---|
 | `essence test broken/Bump.es` | a minor bump keeps the patch | every value in the failed `expect` |
-| `essence test broken/Parse.es` | `1.02.3` parses, and `rc.1` is two words | a `require` that ends its test, and two Lists compared line by line |
+| `essence test broken/Parse.es` | `1.02.3` parses, and `rc.1` is two words | a `constant` that ends its test, and two Lists compared line by line |
 | `essence test broken/Sorting.es` | versions rank the way their text does | a shrunk counterexample; run it twice |
 | `essence test broken/Caret.es` | `^0.2.3` accepts `0.3.0` | the one failing row of a table |
 | `essence test broken/Ladder.es` | a snapshot from before a fix | the lines that moved |

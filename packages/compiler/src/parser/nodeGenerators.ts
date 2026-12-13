@@ -848,20 +848,18 @@ export function ifStatement(
 
 export function expectStatement(
 	value: parser.ExpressionNode,
-	matcher: parser.MatcherNode | null,
 	snapshot: parser.SnapshotNode | null,
 	position: common.Position,
 ): parser.ExpectStatementNode {
-	return { nodeType: "ExpectStatement", value, matcher, snapshot, position }
+	return { nodeType: "ExpectStatement", value, snapshot, position }
 }
 
 export function requireStatement(
 	value: parser.ExpressionNode,
-	matcher: parser.MatcherNode | null,
 	snapshot: parser.SnapshotNode | null,
 	position: common.Position,
 ): parser.RequireStatementNode {
-	return { nodeType: "RequireStatement", value, matcher, snapshot, position }
+	return { nodeType: "RequireStatement", value, snapshot, position }
 }
 
 export function refutableConstantStatement(
@@ -869,6 +867,7 @@ export function refutableConstantStatement(
 	value: parser.ExpressionNode,
 	otherwise: Array<parser.ImplementationNode>,
 	otherwisePosition: common.Position | null,
+	insideTest: boolean,
 	position: common.Position,
 ): parser.RefutableConstantStatementNode {
 	return {
@@ -877,6 +876,7 @@ export function refutableConstantStatement(
 		value,
 		otherwise,
 		otherwisePosition,
+		insideTest,
 		position,
 	}
 }

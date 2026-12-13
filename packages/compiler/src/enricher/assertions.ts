@@ -142,9 +142,9 @@ function enrichSnapshotValue(
 	}
 }
 
-// `expect` and `require` differ only in what a failure does and in whether a
-// Matcher may take the value apart. `require MATCHER = EXPR` becomes three
-// Statements: the asserted value's Constant, the assertion, and its bindings.
+// `expect` and `require` differ only in what a failure does. Each asks a
+// Boolean or records a snapshot. A test takes a value apart with a refutable
+// `constant` instead.
 export function enrichAssertionStatement(
 	node: parser.ExpectStatementNode | parser.RequireStatementNode,
 	scope: enricher.Scope,
@@ -177,47 +177,33 @@ export function enrichAssertionStatement(
 	// The Boolean form reads its Expression once and binds nothing. The
 	// validator refuses a value that is no Boolean with `expect-not-boolean`,
 	// offering the questions noted here.
-	if (node.matcher === null) {
-		let value = enrichExpression(node.value, scope)
-		let answered = askAssertionQuestions(value, scope)
-
-		return [
-			assertionNode(
-				node.nodeType,
-				value,
-				null,
-				null,
-				node.position,
-				answered,
-			),
-		]
-	}
-
-	// From here on this is `require MATCHER = EXPR`. The Parser refuses a
-	// Matcher on an `expect`, which carries on past a miss and so can bind no
-	// names.
-	let taken = takeApart(node.matcher, node.value, scope, "subject")
+	let value = enrichExpression(node.value, scope)
+	let answered = askAssertionQuestions(value, scope)
 
 	return [
-		taken.base,
 		assertionNode(
 			node.nodeType,
-			taken.subject,
-			taken.matcher,
+			value,
+			null,
 			null,
 			node.position,
+			answered,
 		),
-		...taken.bind(),
 	]
 }
 
-// `constant MATCHER = EXPR else { … }`, read as `require MATCHER = EXPR` is.
-// `otherwise` is read before the names are bound, since it runs where the
-// Matcher declined. See "Refutable constants" in DEVELOPMENT.md.
+// `constant MATCHER = EXPR else { … }`. `otherwise` is read before the names
+// are bound, since it runs where the Matcher declined. In a test's body with
+// no `else`, a mismatch fails the test, as a failed `require` does.
+// See "Refutable constants" in DEVELOPMENT.md.
 export function enrichRefutableConstant(
 	node: parser.RefutableConstantStatementNode,
 	scope: enricher.Scope,
 ): Array<common.typed.ImplementationNode> {
+	if (node.otherwisePosition === null && node.insideTest) {
+		return enrichFailingConstant(node, scope)
+	}
+
 	let taken = takeApart(node.matcher, node.value, scope, "binding")
 	let declined = declinedNarrowing(taken.value, taken.resolved, scope)
 	let otherwiseScope = branchScope(declined, scope)
@@ -249,6 +235,35 @@ export function enrichRefutableConstant(
 	)
 
 	return [taken.base, statement, ...bindings]
+}
+
+// The test's own failure stands where the `else` would: the assertion
+// reports the subject, which is instrumented for it. The rest of the test
+// reads the value narrowed to the Matcher's Type.
+function enrichFailingConstant(
+	node: parser.RefutableConstantStatementNode,
+	scope: enricher.Scope,
+): Array<common.typed.ImplementationNode> {
+	let taken = takeApart(node.matcher, node.value, scope, "subject")
+	let declined = declinedNarrowing(taken.value, taken.resolved, scope)
+	let assertion: common.typed.RequireStatementNode = {
+		nodeType: "RequireStatement",
+		value: taken.subject,
+		matcher: taken.matcher,
+		snapshot: null,
+		position: node.position,
+		fromConstant: true,
+	}
+	let bindings = taken.bind()
+
+	narrowRestOfBlock(
+		declined.length === 0
+			? []
+			: [{ name: declined[0]!.name, type: taken.resolved.matcher }],
+		scope,
+	)
+
+	return [taken.base, assertion, ...bindings]
 }
 
 // A value a Matcher takes apart, read once into a synthesized subject. `bind`

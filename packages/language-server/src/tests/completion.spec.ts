@@ -4005,7 +4005,7 @@ describe("Completion inside each kind of node", () => {
 				"a require's asserted value",
 				tests([
 					'\ttest "picks" {',
-					"\t\trequire { x = 1 } = point.‸",
+					"\t\tconstant { x = 1 } = point.‸",
 					"\t}",
 				]),
 			],

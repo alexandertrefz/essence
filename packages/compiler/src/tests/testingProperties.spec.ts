@@ -712,7 +712,7 @@ describe("Property tests", () => {
 		it("binds what a Matcher named and shrinks on the miss", async () => {
 			let { events } = await run(`tests {
 				test "every list has a first" for any (items: List<Integer>) {
-					require #Value(first) = items::firstItem()
+					constant #Value(first) = items::firstItem()
 
 					expect first::isGreaterThan(-1)
 				}

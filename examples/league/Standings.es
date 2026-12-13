@@ -451,8 +451,8 @@ tests {
 				among [lions, tigers],
 			)
 
-			require #Value(conceder) = table::item(at 0)
-			require #Value(awarded) = table::item(at 1)
+			constant #Value(conceder) = table::item(at 0)
+			constant #Value(awarded) = table::item(at 1)
 
 			expect conceder.goalsAgainst::is(3)
 			expect conceder.points::is(0)

@@ -496,15 +496,15 @@ export const snippets: Array<Snippet> = [
 	{
 		prefix: "require",
 		description:
-			"A Case taken apart — a failed require ends the test where it stands.",
-		body: ["require #${1:Value}(${2:binding}) = $0"],
+			"A requirement — a failed require ends the test where it stands.",
+		body: ["require ${0:condition}"],
 		contexts: ["test"],
 	},
 	{
-		prefix: "require-pattern",
+		prefix: "constant-case",
 		description:
-			"A Pattern taken apart, with the whole of what it proved named beside its members.",
-		body: ["require { ${1:member} } as ${2:whole} = $0"],
+			"A Case taken apart — in a test, a mismatch fails the test where it stands.",
+		body: ["constant #${1:Value}(${2:binding}) = $0"],
 		contexts: ["test"],
 	},
 	{

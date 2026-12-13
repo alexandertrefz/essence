@@ -259,8 +259,9 @@ tests {
 
 	test "adds" tagged fast {
 		expect base::add(1)::is(3)
-		require #Full(content) = held
-		require { x = 1 } = Points.origin
+		constant #Full(content) = held
+		constant { x = 1 } = Points.origin
+		require content::isGreaterThan(0)
 		expect base matches snapshot "2"
 	}
 
@@ -619,10 +620,10 @@ tests {
 
 	test "adds {base}" {
 		expect base::add(1)::is(3)
-		require #Full(content) = held
+		constant #Full(content) = held
 		expect base matches snapshot "2"
-		require { x = 0 } = Points.origin
-		require #Value({ value: Integer }) = mixed
+		constant { x = 0 } = Points.origin
+		constant #Value({ value: Integer }) = mixed
 	}
 
 	suite "tables" {

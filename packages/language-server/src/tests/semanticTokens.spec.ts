@@ -363,7 +363,7 @@ describe("Semantic Tokens for Cases", () => {
 	})
 })
 
-describe("Semantic Tokens of a Case written in a require Matcher", () => {
+describe("Semantic Tokens of a Case written in a refutable Constant", () => {
 	let source = [
 		"implementation {",
 		"\tchoice Holder {",
@@ -374,16 +374,16 @@ describe("Semantic Tokens of a Case written in a require Matcher", () => {
 		"tests {",
 		'\ttest "reads the holder" {',
 		"\t\tconstant holder: Holder = #Full({ amount = 3 })",
-		"\t\trequire #Full(content) = holder",
+		"\t\tconstant #Full(content) = holder",
 		"\t\texpect content.amount::is(3)",
 		"\t}",
 		"}",
 	].join("\n")
 
 	it("should colour the Case as an enum member", () => {
-		expect(tokenAt(source, 10, 12)).toEqual({
+		expect(tokenAt(source, 10, 13)).toEqual({
 			line: 10,
-			column: 12,
+			column: 13,
 			length: 4,
 			type: "enumMember",
 			modifiers: [],
@@ -391,7 +391,7 @@ describe("Semantic Tokens of a Case written in a require Matcher", () => {
 	})
 
 	it("should colour the binding as a readonly variable declaration", () => {
-		expect(tokenAt(source, 10, 17)?.modifiers).toEqual([
+		expect(tokenAt(source, 10, 18)?.modifiers).toEqual([
 			"declaration",
 			"readonly",
 		])

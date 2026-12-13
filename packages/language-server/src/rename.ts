@@ -1275,23 +1275,12 @@ function walkNode(node: ParserNode, walk: Walk) {
 			walkBody(node.falseBody, falseWalk, { hoist: false })
 			return
 		}
-		// `require MATCHER = EXPR` binds into the enclosing block, visible
-		// after the Statement, since a failed `require` ends the test.
 		case "ExpectStatement":
-		case "RequireStatement": {
+		case "RequireStatement":
 			walkNode(node.value, walk)
-
-			if (node.matcher === null) {
-				return
-			}
-
-			// Read as a Match Handler's Matcher.
-			declareMatcher(node.matcher, walk, node.position.end)
-
 			return
-		}
-		// `constant MATCHER = EXPR else { … }` binds after the Statement, as
-		// `require` does. Its `else` block cannot see the names it binds.
+		// `constant MATCHER = EXPR else { … }` binds into the enclosing block,
+		// visible after the Statement. Its `else` block cannot see the names.
 		case "RefutableConstantStatement": {
 			walkNode(node.value, walk)
 

@@ -60,7 +60,7 @@ A reading that is thrown away leaves nothing behind. `speculate` restores:
 - `completesSeen`, so a discarded reading can not mark the body around it as completing.
 
 `keeps` judges a reading that succeeded, asked with the stream standing after it. Only the `=` after it tells the
-Matcher of `require MATCHER = EXPR` from an Expression. Text that read as a Matcher was not necessarily written as
+Matcher of `expect MATCHER = EXPR`, which is refused, from an Expression. Text that read as a Matcher was not necessarily written as
 one.
 
 ### Refusals of the text
@@ -348,13 +348,12 @@ start is a `{`, or the `across` or `for` of a table or a property list.
 
 ## Assertions
 
-`parseAssertionStatement` reads `expect EXPR`, `require EXPR` and `require MATCHER = EXPR`. The two Keywords differ
-in what a failure does and in nothing else the grammar sees. `expect` judges a Boolean. `require` judges a Boolean
-or takes a value apart.
+`parseAssertionStatement` reads `expect EXPR` and `require EXPR`. The two Keywords differ in what a failure does and
+in nothing else the grammar sees. Each judges a Boolean, or records a snapshot.
 
-The Matcher stands where a Declaration's name stands. A name is introduced left of `=`, in a Parameter, or in a
-Handler head, and never on the right of anything. `expect` has no Matcher form, because it records its result and
-the test carries on. A name it introduced would stand after a line that may not have run.
+Only a `constant` takes a value apart in a test, as [Refutable constants](#refutable-constants) reads it. The Matcher
+stands where a Declaration's name stands. A name is introduced left of `=`, in a Parameter, or in a Handler head, and
+never on the right of anything.
 
 A Matcher and an Expression begin alike, as `{ team, points }` and `#Value(second)` do. A Matcher also holds what no
 Expression can, such as `points: Integer` or `} as whole`. So `speculateAssertionMatcher` reads a Matcher first and
@@ -364,12 +363,12 @@ keeps it only where an `=` follows. Otherwise the reading is given back and the 
 Several shapes are read to their end and then refused. The Diagnostic covers what was written, and no tail is read
 again as a Statement:
 
-- `expect MATCHER = EXPR`, by `refuseMatcherOnExpect`.
-- `require _ = x` and `require 3 = x`, by `refuseUnusableMatcher`. Every other Matcher may stand left of `=`, even
-  one that binds nothing, such as `require #Empty = x`.
+- `expect MATCHER = EXPR` and `require MATCHER = EXPR`, by `refusedMatcherOnAssertion`. Its Help moves the line to
+  `constant`.
+- `constant 3 = x` in a test, by `refuseLiteralConstant`. A literal binds nothing, so the Help asks `::is` instead.
 - `EXPR is MATCHER`, by `refuseMatcherAfterValue`. `is` is the Equatable Method every value has, so this would read
   as a comparison that uses the name it declares.
-- `require MATCHER = EXPR matches snapshot`, by `refuseSnapshotAfterMatcher`. A snapshot records a value, and this
+- `constant MATCHER = EXPR matches snapshot`, by `refuseSnapshotAfterMatcher`. A snapshot records a value, and this
   line took one apart.
 
 `descent/testsRefusals.ts` builds these refusals. Their Helps spell the Matcher and the value back as they were
@@ -533,8 +532,7 @@ without its own `|` (`parseGenericType`), and Types written next to each other a
 
 A `_` among a Match Handler's alternatives is `wildcard-alternative`, since it takes every value and leaves the
 others nothing to decide (`parseHandlerMatcher`). It is reported and kept alone, so the arm parses as `case _`. A
-`require` refuses a `_` or a written value among its alternatives as it refuses one alone
-(`refuseUnusableMatcher`).
+test's `constant` refuses a written value among its alternatives as it refuses one alone (`refuseLiteralConstant`).
 
 ### List Patterns
 
@@ -554,4 +552,8 @@ speculates a Matcher, the `=` and the value, and keeps the reading where `else` 
 followed by `=` or `:` is a plain Declaration and is not speculated. Without `else`, a `{` or `[` falls back to a
 Pattern Declaration, and an uppercase name to a Constant named so, as `constant PI = 314/100` is. A Case or a literal
 can start no name, so its reading is kept without `else`, and `otherwisePosition` is null. The Enricher refuses it.
+
+A test's body is the exception. There a Matcher that declines fails the test, so `insideTest` is set and the reading
+is kept without `else` where the Matcher could decline (`failsTestWhereDeclined`). An irrefutable Pattern still
+falls back to a Pattern Declaration. An uppercase start reads as a type test, so `constant PI = …` is no name there.
 The formatter's safety gate compares `otherwisePosition` as present or absent, since that is meaning.

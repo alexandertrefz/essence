@@ -89,7 +89,7 @@ tests {
 
 	suite "Catalog" {
 		test "finds a product under its SKU" {
-			require #Value(product) = Catalog.find("MUG-01")
+			constant #Value(product) = Catalog.find("MUG-01")
 
 			expect product.name::is("Stoneware mug")
 			expect product.unitPrice::is(1800)

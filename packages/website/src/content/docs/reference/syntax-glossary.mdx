@@ -1756,7 +1756,7 @@ Taught on [Patterns](/docs/language/patterns#list-patterns).
 
 | What it is | Where it is legal | What it is not |
 | --- | --- | --- |
-| A constant whose pattern may decline its value, such as `constant #Value(port) = setting else { <- 80 }`. The block runs where the pattern declines, and the names it binds are read after the statement. | In the same blocks as a constant, with any pattern a match arm takes. The block must leave with `<-` ([`else-must-leave`](/docs/reference/diagnostics#else-must-leave)). | A `variable`, which takes no `else`. Nor is the `else` optional: a case or a literal with no `else` is [`refutable-pattern`](/docs/reference/diagnostics#refutable-pattern). Inside the block, the names the pattern binds are not declared. |
+| A constant whose pattern may decline its value, such as `constant #Value(port) = setting else { <- 80 }`. The block runs where the pattern declines, and the names it binds are read after the statement. | In the same blocks as a constant, with any pattern a match arm takes. The block must leave with `<-` ([`else-must-leave`](/docs/reference/diagnostics#else-must-leave)). | A `variable`, which takes no `else`. Nor is the `else` optional outside a test: a case or a literal with no `else` is [`refutable-pattern`](/docs/reference/diagnostics#refutable-pattern). In a test's body, a pattern that declines fails the test, so no `else` is needed there. Inside the block, the names the pattern binds are not declared. |
 
 </div>
 
@@ -1845,7 +1845,7 @@ Taught on [Tests](/docs/language/tests).
 
 | What it is | Where it is legal | What it is not |
 | --- | --- | --- |
-| An assertion: a Boolean expression. A failing one is recorded and the test carries on, so one test can report several failures. | In a test's body, including its `if` blocks and match arms. | A matcher library. It never binds a name ([`matcher-on-expect`](/docs/reference/diagnostics#matcher-on-expect)), a value that is not a Boolean is [`expect-not-boolean`](/docs/reference/diagnostics#expect-not-boolean), and inside a function literal it is `expect-outside-test`. |
+| An assertion: a Boolean expression. A failing one is recorded and the test carries on, so one test can report several failures. | In a test's body, including its `if` blocks and match arms. | A matcher library. It never binds a name ([`matcher-on-assertion`](/docs/reference/diagnostics#matcher-on-assertion)), a value that is not a Boolean is [`expect-not-boolean`](/docs/reference/diagnostics#expect-not-boolean), and inside a function literal it is `expect-outside-test`. |
 
 </div>
 
@@ -1870,7 +1870,7 @@ Taught on [Tests](/docs/language/tests).
 
 | What it is | Where it is legal | What it is not |
 | --- | --- | --- |
-| An assertion that ends the test when it fails. `require MATCHER = EXPR` takes a value apart, and the names it binds stay in scope to the end of the test. | In a test's body. | A match on anything: `require _ = …` is [`wildcard-in-require`](/docs/reference/diagnostics#wildcard-in-require) and `require 3 = …` is [`literal-in-require`](/docs/reference/diagnostics#literal-in-require). |
+| An assertion on a `Boolean` that ends the test when it is `false`. | In a test's body. | A way to take a value apart: `require #Value(x) = …` is [`matcher-on-assertion`](/docs/reference/diagnostics#matcher-on-assertion), and a test's `constant #Value(x) = …` is the form. |
 
 </div>
 
@@ -1882,7 +1882,7 @@ implementation {
 tests {
 	test "reads the first score" {
 		require scores::hasItems()
-		require #Value(first) = scores::firstItem()
+		constant #Value(first) = scores::firstItem()
 
 		expect first::is(3)
 	}

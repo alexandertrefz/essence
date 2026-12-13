@@ -960,8 +960,9 @@ describe("Hover inside a Match Handler", () => {
 	})
 })
 
-// A `require` Matcher's by-value members answer as a Match Handler's do.
-describe("Hover inside a require Matcher", () => {
+// A test's refutable Constant's by-value members answer as a Match Handler's
+// do.
+describe("Hover inside a refutable Constant's Matcher", () => {
 	it("should describe a Record Matcher's member literal", () => {
 		let source = [
 			"implementation {",
@@ -972,17 +973,17 @@ describe("Hover inside a require Matcher", () => {
 			'\ttest "a new team has no points" {',
 			'\t\tconstant standing: Standing = { team = "Lions", points = 0 }',
 			"",
-			"\t\trequire { team: String, points = 0 } = standing",
+			"\t\tconstant { team: String, points = 0 } = standing",
 			"\t}",
 			"}",
 		].join("\n")
 
-		expect(testsHover(source, { line: 9, column: 36 })).toBe("Integer")
+		expect(testsHover(source, { line: 9, column: 37 })).toBe("Integer")
 	})
 })
 
-// A `require` reads its subject through a Constant the Compiler named at the
-// subject's span. A table test's row Pattern takes apart a row the Compiler
+// A refutable Constant reads its subject through a Constant the Compiler
+// named at the subject's span. A table test's row Pattern takes apart a row the Compiler
 // named at the Pattern's span. Neither name answers.
 describe("Hover over a value the Compiler named in a test", () => {
 	let source = [
@@ -994,7 +995,7 @@ describe("Hover over a value the Compiler named in a test", () => {
 		'\ttest "a team is found" {',
 		'\t\tconstant found: Optional<Standing> = #Value({ team = "Lions", points = 0 })',
 		"",
-		"\t\trequire #Value(standing) = found",
+		"\t\tconstant #Value(standing) = found",
 		"\t}",
 		"",
 		'\ttest "{team} starts at {points}" across [',
@@ -1005,8 +1006,8 @@ describe("Hover over a value the Compiler named in a test", () => {
 		"}",
 	].join("\n")
 
-	it("answers for a require subject with the subject", () => {
-		expect(testsHover(source, { line: 9, column: 30 })).toBe(
+	it("answers for a refutable Constant's subject with the subject", () => {
+		expect(testsHover(source, { line: 9, column: 31 })).toBe(
 			"found: Optional<Standing>",
 		)
 	})

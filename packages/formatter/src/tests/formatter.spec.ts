@@ -1804,11 +1804,11 @@ describe("formatter", () => {
 				"",
 				"tests {",
 				'\ttest "takes it apart" {',
-				"\t\trequire #Value(first) = rows::firstItem()",
-				"\t\trequire { team: String, points = 0 } = first",
-				"\t\trequire { team } as whole = first",
-				"\t\trequire Integer = first.points",
-				"\t\trequire #Empty = rows::item(at 9)",
+				"\t\tconstant #Value(first) = rows::firstItem()",
+				"\t\tconstant { team: String, points = 0 } = first",
+				"\t\tconstant { team } as whole = first",
+				"\t\tconstant Integer = first.points",
+				"\t\tconstant #Empty = rows::item(at 9)",
 				"\t}",
 				"}",
 				"",
@@ -2021,7 +2021,7 @@ describe("formatter", () => {
 				"",
 				'\t\tsuite "nested" {',
 				'\t\t\ttest "still reads" skipped "waiting on the redesign" {',
-				"\t\t\t\trequire { name } as team = lions",
+				"\t\t\t\tconstant { name } as team = lions",
 				'\t\t\t\texpect name::is("Lions")',
 				'\t\t\t\texpect team.name::is("Lions")',
 				"\t\t\t}",
@@ -2417,13 +2417,13 @@ describe("formatter", () => {
 			)
 		})
 
-		it("breaks a require's pattern one member per line when it is too wide", () => {
+		it("breaks a refutable Constant's pattern one member per line when it is too wide", () => {
 			expect(
 				formatted(
-					'tests {\n\ttest "prices" {\n\t\trequire #Priced({ subtotal, discount, shipping, tax, total, display }) = quote(order)\n\t\trequire #Value(item) = table::item(at 0)\n\t}\n}\n',
+					'tests {\n\ttest "prices" {\n\t\tconstant #Priced({ subtotal, discount, shipping, tax, total, display }) = quote(order)\n\t\tconstant #Value(item) = table::item(at 0)\n\t}\n}\n',
 				),
 			).toBe(
-				'tests {\n\ttest "prices" {\n\t\trequire #Priced({\n\t\t\tsubtotal,\n\t\t\tdiscount,\n\t\t\tshipping,\n\t\t\ttax,\n\t\t\ttotal,\n\t\t\tdisplay,\n\t\t}) = quote(order)\n\t\trequire #Value(item) = table::item(at 0)\n\t}\n}\n',
+				'tests {\n\ttest "prices" {\n\t\tconstant #Priced({\n\t\t\tsubtotal,\n\t\t\tdiscount,\n\t\t\tshipping,\n\t\t\ttax,\n\t\t\ttotal,\n\t\t\tdisplay,\n\t\t}) = quote(order)\n\t\tconstant #Value(item) = table::item(at 0)\n\t}\n}\n',
 			)
 		})
 

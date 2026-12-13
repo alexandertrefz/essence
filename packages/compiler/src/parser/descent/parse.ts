@@ -20,6 +20,7 @@ import {
 	semicolonAccount,
 } from "../../helpers/foreign"
 import { mixedRationalSpellings } from "../../helpers/mixedRational"
+import { isRefutablePattern } from "../../helpers/patterns"
 import { layoutSlip } from "../layout"
 import * as generators from "../nodeGenerators"
 import {
@@ -47,11 +48,11 @@ import {
 } from "./parameterNames"
 import { literalMatcherTokenTypes, PatternReader } from "./patterns"
 import {
+	refuseLiteralConstant,
 	refusedMatcherAfterValue,
-	refusedMatcherOnExpect,
+	refusedMatcherOnAssertion,
 	refusedSnapshotAfterMatcher,
 	refusedTestItem,
-	refuseUnusableMatcher,
 } from "./testsRefusals"
 import {
 	describeToken,
@@ -177,8 +178,8 @@ const MATCHES = "matches"
 const SNAPSHOT = "snapshot"
 
 // Every Token type a Matcher can begin with. `parseAssertionStatement` asks
-// before it tries `require MATCHER = EXPR`, so other subjects never pay for a
-// Matcher reading. A `(` is absent: `require (` is a call. A `[` may open a
+// before it tries `KEYWORD MATCHER = EXPR`, to refuse it, so other subjects
+// never pay for a Matcher reading. A `(` is absent: `require (` is a call. A `[` may open a
 // List Pattern or a List, and the speculation keeps the List where no `=`
 // follows.
 const matcherStartTokenTypes = new Set([
@@ -192,6 +193,14 @@ const matcherStartTokenTypes = new Set([
 
 function startsMatcher(token: Token | undefined): boolean {
 	return token !== undefined && matcherStartTokenTypes.has(token.type)
+}
+
+// In a test's body a mismatch fails the test, so a Constant needs no `else`
+// there unless its Pattern can not decline at all.
+function failsTestWhereDeclined(matcher: parser.MatcherNode): boolean {
+	return matcher.nodeType === "Pattern" || matcher.nodeType === "ListPattern"
+		? isRefutablePattern(matcher)
+		: true
 }
 
 // The Keywords that open a Statement, where recovery resynchronises.
@@ -1988,7 +1997,7 @@ class DescentParser {
 
 		// An assertion opens only where an Expression or a Matcher's `_` follows
 		// and nothing continues the word as a value. `_` is let through so
-		// `require _ = x` is refused where it is read.
+		// `require _ = x` is refused as a Matcher where it is read.
 		// See "Contextual keywords" in DEVELOPMENT.md.
 		if (
 			(token.type === TokenType.KeywordExpect ||
@@ -2512,8 +2521,9 @@ class DescentParser {
 	}
 
 	// `constant MATCHER = EXPR else { … }`, kept where an `else` follows the
-	// value. A Case or a literal is kept without one, since no name starts so,
-	// and the Enricher refuses it. A plain name is no Matcher here.
+	// value. A Case or a literal is kept without one, since no name starts so.
+	// In a test's body a Type and a refutable Pattern are kept too, since a
+	// mismatch there fails the test. A plain name is no Matcher here.
 	// See "Refutable constants" in DEVELOPMENT.md.
 	protected speculateRefutableConstant(
 		keywordPosition: common.Position,
@@ -2532,12 +2542,14 @@ class DescentParser {
 			return null
 		}
 
+		let insideTest = this.context.insideTestBody
 		let namesNothing =
 			first?.type === TokenType.SymbolHash ||
 			(first !== undefined && literalMatcherTokenTypes.has(first.type))
+		let matcher: parser.MatcherNode | null = null
 		let read = this.speculate(
 			() => {
-				let matcher = this.parseMatcher(true)
+				matcher = this.parseMatcher(true)
 
 				this.tokens.expect(TokenType.SymbolEqual)
 
@@ -2545,7 +2557,10 @@ class DescentParser {
 			},
 			() =>
 				namesNothing ||
-				this.tokens.peek()?.type === TokenType.KeywordElse,
+				this.tokens.peek()?.type === TokenType.KeywordElse ||
+				(insideTest &&
+					((matcher !== null && failsTestWhereDeclined(matcher)) ||
+						this.startsSnapshot())),
 		)
 
 		if (read === null) {
@@ -2553,12 +2568,10 @@ class DescentParser {
 		}
 
 		if (this.tokens.peek()?.type !== TokenType.KeywordElse) {
-			return generators.refutableConstantStatement(
+			return this.refutableConstantWithoutElse(
 				read.matcher,
 				read.value,
-				[],
-				null,
-				{ start: keywordPosition.start, end: read.value.position.end },
+				keywordPosition,
 			)
 		}
 
@@ -2570,7 +2583,36 @@ class DescentParser {
 			read.value,
 			block.body,
 			{ start: keyword.position.start, end: block.position.end },
+			insideTest,
 			{ start: keywordPosition.start, end: block.position.end },
+		)
+	}
+
+	// A test's body asks a written value with `require x::is(3)`, and a
+	// snapshot records a value rather than a Matcher. Elsewhere the Enricher
+	// refuses the missing `else`.
+	protected refutableConstantWithoutElse(
+		matcher: parser.MatcherNode,
+		value: parser.ExpressionNode,
+		keywordPosition: common.Position,
+	): parser.RefutableConstantStatementNode {
+		let insideTest = this.context.insideTestBody
+
+		if (insideTest) {
+			refuseLiteralConstant(this.sourceLines, matcher, value)
+
+			if (this.startsSnapshot()) {
+				this.refuseSnapshotAfterMatcher(matcher, value)
+			}
+		}
+
+		return generators.refutableConstantStatement(
+			matcher,
+			value,
+			[],
+			null,
+			insideTest,
+			{ start: keywordPosition.start, end: value.position.end },
 		)
 	}
 
@@ -3394,7 +3436,8 @@ class DescentParser {
 		return null
 	}
 
-	// `expect EXPR`, `require EXPR` and `require MATCHER = EXPR`.
+	// `expect EXPR` and `require EXPR`. `KEYWORD MATCHER = EXPR` is read
+	// whole and refused, since only `constant` binds names.
 	// See "Assertions" in DEVELOPMENT.md.
 	protected parseAssertionStatement():
 		| parser.ExpectStatementNode
@@ -3406,26 +3449,13 @@ class DescentParser {
 			this.tokens.expect(TokenType.SymbolEqual)
 
 			let value = this.parseExpression()
-			let position = {
-				start: keyword.position.start,
-				end: value.position.end,
-			}
 
-			this.refuseMatcherOnExpect(keyword, matcher, value)
-			refuseUnusableMatcher(this.sourceLines, matcher, value)
-
-			let matches = this.tokens.peek()
-
-			if (
-				matches?.type === TokenType.Identifier &&
-				matches.value === MATCHES
-			) {
-				this.refuseSnapshotAfterMatcher(matcher, value)
-			}
-
-			this.reportAssertionOutsideTest(keyword, position)
-
-			return generators.requireStatement(value, matcher, null, position)
+			throw refusedMatcherOnAssertion(
+				this.sourceLines,
+				keyword,
+				matcher,
+				value,
+			)
 		}
 
 		let value = this.parseExpression()
@@ -3454,13 +3484,13 @@ class DescentParser {
 		this.reportAssertionOutsideTest(keyword, position)
 
 		if (keyword.type === TokenType.KeywordRequire) {
-			return generators.requireStatement(value, null, snapshot, position)
+			return generators.requireStatement(value, snapshot, position)
 		}
 
-		return generators.expectStatement(value, null, snapshot, position)
+		return generators.expectStatement(value, snapshot, position)
 	}
 
-	// The Matcher of `require MATCHER = EXPR`, kept only where an `=` follows.
+	// The Matcher of a refused `KEYWORD MATCHER = EXPR`, kept where `=` follows.
 	// See "Assertions" in DEVELOPMENT.md.
 	protected speculateAssertionMatcher(): parser.MatcherNode | null {
 		if (!startsMatcher(this.tokens.peek())) {
@@ -3471,19 +3501,6 @@ class DescentParser {
 			() => this.parseMatcher(true),
 			() => this.tokens.peek()?.type === TokenType.SymbolEqual,
 		)
-	}
-
-	// `expect MATCHER = EXPR`, refused after the whole Statement is read.
-	protected refuseMatcherOnExpect(
-		keyword: Token,
-		matcher: parser.MatcherNode,
-		value: parser.ExpressionNode,
-	): void {
-		if (keyword.type !== TokenType.KeywordExpect) {
-			return
-		}
-
-		throw refusedMatcherOnExpect(this.sourceLines, matcher, value)
 	}
 
 	// `EXPR is MATCHER`, a form this language does not have, refused after the
@@ -3503,7 +3520,7 @@ class DescentParser {
 		})
 	}
 
-	// `require MATCHER = EXPR matches snapshot`, refused after the snapshot is
+	// `constant MATCHER = EXPR matches snapshot`, refused after the snapshot is
 	// read: this line took a value apart rather than holding one.
 	protected refuseSnapshotAfterMatcher(
 		matcher: parser.MatcherNode,
@@ -3515,6 +3532,15 @@ class DescentParser {
 			matcher,
 			value,
 		})
+	}
+
+	// Whether `matches snapshot` follows.
+	protected startsSnapshot(): boolean {
+		let matches = this.tokens.peek()
+
+		return (
+			matches?.type === TokenType.Identifier && matches.value === MATCHES
+		)
 	}
 
 	// `matches snapshot`, inline or stored with `from`.
