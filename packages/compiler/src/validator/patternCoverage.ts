@@ -4,7 +4,7 @@ import { eraseRefinements } from "../helpers/eraseRefinements"
 import { listItemType } from "../helpers/listSteps"
 import { matchesType } from "../types/algebra"
 import { flattenUnionMembers, typeContainsError } from "../types/walks"
-import { overlapsAtRuntime } from "./runtimeOverlap"
+import { acceptsAllAtRuntime, overlapsAtRuntime } from "./runtimeOverlap"
 
 // The coverage of a Match whose Matchers check values below their top, judged
 // on the Handlers' Pattern trees. See "Pattern trees" in DEVELOPMENT.md.
@@ -62,11 +62,11 @@ const STEP_BUDGET = 20_000
 const WITNESS_CAP = 8
 const ANY: Pattern = { kind: "any" }
 
-// Whether a Matcher checks a value below its top: a written value or a Case
-// anywhere inside a Record or a Case. The parser's `checksValueBelow` asks the
-// same of the written Matcher, and a Case that did not resolve still counts.
-// Alternatives mixing written values with other Matchers count too, since no
-// flat verdict covers part of a Type.
+// Whether a Matcher checks a value below its top. That is a written value, a
+// Case or a distinct Record's tag inside a Record or a Case. The parser's
+// `checksValueBelow` asks the same of the written Matcher, Types aside, and a
+// Case that did not resolve still counts. Alternatives mixing written values with other
+// Matchers count too, since no flat verdict covers part of a Type.
 export function checksBelowTop(pattern: Pattern): boolean {
 	if (pattern.kind === "or") {
 		let values = pattern.alternatives.filter(
@@ -100,6 +100,10 @@ function constrainsValue(pattern: Pattern): boolean {
 		case "case":
 		case "or":
 			return true
+		// `{ item: Meters }` asks a distinct Record's tag below the top, which
+		// only the tree judges, since the flat check compares whole Cases.
+		case "type":
+			return asksTag(pattern.type)
 		case "record":
 			return Object.values(pattern.members).some(constrainsValue)
 		// Any List Pattern but a lone rest asks for a number of items.
@@ -110,6 +114,15 @@ function constrainsValue(pattern: Pattern): boolean {
 		default:
 			return false
 	}
+}
+
+// Whether a Type's runtime check asks a distinct Record's tag.
+function asksTag(type: common.Type): boolean {
+	let erased = eraseRefinements(type)
+
+	return erased.type === "Union"
+		? flattenUnionMembers(erased).some(asksTag)
+		: erased.type === "Record" && erased.distinctIdentities !== undefined
 }
 
 // Whether a tree holds a hole, which an earlier report already explained.
@@ -495,7 +508,7 @@ function byType(
 	type: common.Type,
 	head: Head,
 ): Array<Pattern> | "partial" | null {
-	if (matchesType(type, head.type)) {
+	if (acceptsAllAtRuntime(type, head.type)) {
 		return columnTypes(head).map(() => ANY)
 	}
 
@@ -533,7 +546,7 @@ function byCase(
 	}
 
 	// Another application of the Case, which only its payload tells apart.
-	if (!matchesType(pattern.type, head.type)) {
+	if (!acceptsAllAtRuntime(pattern.type, head.type)) {
 		return overlapsAtRuntime(pattern.type, head.type) ? "partial" : null
 	}
 
@@ -555,7 +568,10 @@ function byRecord(
 	}
 
 	// `name: Type as { … }` asks the Type before the members.
-	if (pattern.within !== null && !matchesType(pattern.within, head.type)) {
+	if (
+		pattern.within !== null &&
+		!acceptsAllAtRuntime(pattern.within, head.type)
+	) {
 		return overlapsAtRuntime(pattern.within, head.type) ? "partial" : null
 	}
 
@@ -580,7 +596,10 @@ function byList(
 		return null
 	}
 
-	if (pattern.within !== null && !matchesType(pattern.within, head.type)) {
+	if (
+		pattern.within !== null &&
+		!acceptsAllAtRuntime(pattern.within, head.type)
+	) {
 		return overlapsAtRuntime(pattern.within, head.type) ? "partial" : null
 	}
 

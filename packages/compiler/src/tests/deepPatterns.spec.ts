@@ -491,5 +491,36 @@ describe("Deep patterns", () => {
 				}`),
 			).toEqual(["match-on-non-union"])
 		})
+
+		// A distinct Record is told apart by its tag, so a nested Matcher for
+		// one never covers another of the same shape.
+		it("tells distinct Records of one shape apart below the top", async () => {
+			let source = (arms: string) => `implementation {
+					type Meters = distinct { value: Rational }
+					type Feet = distinct { value: Rational }
+
+					function unit(_ held: Optional<Meters | Feet>) -> String {
+						<- match held -> String {
+							${arms}
+						}
+					}
+
+					Terminal.inspect(unit(#Value(Feet({ value = 1 }))))
+				}`
+
+			expect(
+				codesOf(
+					source(`case #Value({ item: Meters }) { <- "m" }
+							case #Empty { <- "none" }`),
+				),
+			).toEqual(["missing-case"])
+			expect(
+				await run(
+					source(`case #Value({ item: Meters }) { <- "m" }
+							case #Value({ item: Feet }) { <- "ft" }
+							case #Empty { <- "none" }`),
+				),
+			).toEqual([`"ft"`])
+		})
 	})
 })

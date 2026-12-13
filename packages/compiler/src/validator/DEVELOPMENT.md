@@ -477,11 +477,17 @@ of member trees, or a Case with the trees of the payload members it names. A Mat
 value below its top keeps the judgement "Match" describes, so its reports stay as they were. The test is
 `checksBelowTop`, and the parser's `checksValueBelow` asks the same of the written Matcher.
 
+A Type below the top counts only where its check asks a distinct Record's tag (`asksTag`), as `case #Value({ item:
+Meters })` does. The member-by-member judgement compares whole Cases, so it can not split `Meters | Feet` inside a
+payload. Any other Type below the top keeps that judgement, whose reports about erased Type Arguments are worded for
+it. So `case #Value({ item: A })` over plain Records `A | B` still reads as one member.
+
 `judgeCoverage`, in `patternCoverage.ts`, is Maranget's usefulness algorithm over typed columns. The Match starts as
 one column, the matched value. A column's Type splits into heads. Each Union member is one, a Case or a Record with
 a column per declared member. A Boolean splits into its two values, and a scalar into the values its column's
 Patterns write plus `rest`, every value of it they do not name. A Pattern accepts every value of a head, some of
-them (`partial`), or none. Every is assignability (`matchesType`), and some is `overlapsAtRuntime`. A member the
+them (`partial`), or none. Both ask what the emitted check does: every is `acceptsAllAtRuntime`, and some is
+`overlapsAtRuntime`. So a distinct Record's head is taken by its tag, and `Meters` never takes a `Feet`. A member the
 head does not declare may still be carried, since Records are open, so a Pattern constraining one accepts only
 some.
 

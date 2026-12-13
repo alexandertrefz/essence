@@ -11,7 +11,7 @@ import {
 	valuePatternBindings,
 } from "../helpers/patterns"
 import { closestMatch } from "../helpers/suggest"
-import { memberView } from "../types/distinct"
+import { isOpaque, memberView } from "../types/distinct"
 import { flattenUnionMembers, typeContainsError } from "../types/walks"
 import { suggestionData } from "./spelling"
 
@@ -154,6 +154,12 @@ export function misspellsPayloadMember(
 	payload: common.CaseType,
 	value: common.Type,
 ): boolean {
+	// An opaque value hides its members, so the Pattern reads it and is refused
+	// for reaching inside rather than for a misspelling.
+	if (armsOf(value).some(isOpaque)) {
+		return false
+	}
+
 	let members = Object.entries(pattern.members)
 	let misspelt = members
 		.filter(

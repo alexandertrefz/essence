@@ -32,7 +32,7 @@ import {
 	matchesType,
 	mergedRecordType,
 } from "../types/algebra"
-import { memberView } from "../types/distinct"
+import { isOpaque, memberView } from "../types/distinct"
 import { flattenUnionMembers, typeContainsError } from "../types/walks"
 import { aliasTypeParameters, offeredCases, payloadCase } from "./aliasCases"
 import {
@@ -43,6 +43,7 @@ import {
 } from "./enrichers"
 import { heldValuesOf } from "./invocationRefusals"
 import { listBindingsOf, resolveListPattern } from "./listPatterns"
+import { refusedOpaqueReach } from "./opaqueTypes"
 import {
 	isUnknownMember,
 	misspellsPayloadMember,
@@ -920,6 +921,18 @@ export function resolvePatternMatcherType(
 	let members: Record<string, common.Type> = {}
 	let trees: Record<string, common.typed.MatcherPattern> = {}
 
+	if (refusedOpaqueArm(valueType, pattern.position, scope)) {
+		for (let name of Object.keys(pattern.members)) {
+			members[name] = { type: "Error" }
+			trees[name] = { kind: "type", type: { type: "Error" } }
+		}
+
+		return {
+			type: { type: "Record", members },
+			tree: { kind: "record", members: trees, within: null },
+		}
+	}
+
 	for (let [name, member] of Object.entries(pattern.members)) {
 		let memberPath = [...path, name]
 		let carried = memberTypeOf(valueType, name)
@@ -1013,6 +1026,23 @@ export function resolvePatternMatcherType(
 		type: { type: "Record", members },
 		tree: { kind: "record", members: trees, within: null },
 	}
+}
+
+// Whether a Pattern would take apart an opaque arm of the value. Its Module
+// keeps the members, and even a test of one would read inside, so the Pattern
+// is refused at any depth.
+// See "Opaque exports" in packages/compiler/src/modules/DEVELOPMENT.md.
+function refusedOpaqueArm(
+	valueType: common.Type,
+	position: common.Position,
+	scope: enricher.Scope,
+): boolean {
+	let hidden = unionArmsOf(valueType).find(isOpaque)
+
+	return (
+		hidden !== undefined &&
+		refusedOpaqueReach(hidden, position, "take apart", scope)
+	)
 }
 
 // What a value Pattern establishes at its place: a written value's Type, or

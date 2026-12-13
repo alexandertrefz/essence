@@ -1624,6 +1624,42 @@ implementation {
 			])
 		})
 
+		// A Case nested in another Matcher, or among alternatives, is still a
+		// Case of the opaque Choice, and a nested Record Pattern reads inside.
+		it("refuses an opaque Type's insides at any depth of a Pattern", () => {
+			expect(
+				reportsOf(
+					analysed(`	constant held: Optional<Status> = #Value(Statuses.opened(at 3))
+	constant length: Optional<Meters> = #Value(measured(1))
+	constant nested = match held -> Integer {
+		case #Value(#Closed) { <- 1 }
+		case _ { <- 0 }
+	}
+	constant either = match Statuses.opened(at 3) -> Integer {
+		case #Active | #Closed { <- 1 }
+	}
+	constant inside = match length -> Rational {
+		case #Value({ value }) { <- value }
+		case #Empty { <- 0 }
+	}`),
+				),
+			).toEqual([
+				[
+					"cases-not-exported",
+					"'Status' keeps its Case '#Closed' to Library.es",
+				],
+				[
+					"cases-not-exported",
+					"'Status' keeps its Case '#Active' to Library.es",
+				],
+				[
+					"cases-not-exported",
+					"'Status' keeps its Case '#Closed' to Library.es",
+				],
+				["opaque-internals", "'Meters' is opaque outside Library.es"],
+			])
+		})
+
 		// An entry without the word shares the Type, as an Alias of a Choice
 		// shares its Cases. A Module that forwards an opaque Type keeps it so.
 		it("shares a Type another entry exports without the word", () => {

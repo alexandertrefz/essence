@@ -43,16 +43,17 @@ export function acceptsAllAtRuntime(
 		return false
 	}
 
-	if (matchesType(matcher, memberType)) {
-		return true
-	}
-
 	// Every arm of a matched Union has to pass. A Union Matcher passes a value
-	// as soon as one of its arms does.
+	// as soon as one of its arms does. The arms go first, since `matchesType`
+	// does not ask a distinct Record's tag.
 	if (memberType.type === "Union") {
 		return flattenUnionMembers(memberType).every((armType) =>
 			acceptsAllAtRuntime(matcher, armType),
 		)
+	}
+
+	if (matchesType(matcher, memberType)) {
+		return true
 	}
 
 	if (matcher.type === "Union") {
