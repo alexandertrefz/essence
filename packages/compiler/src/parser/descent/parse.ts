@@ -21,6 +21,7 @@ import {
 } from "../../helpers/foreign"
 import { mixedRationalSpellings } from "../../helpers/mixedRational"
 import { isRefutablePattern } from "../../helpers/patterns"
+import { coveredTags } from "../allowances"
 import { layoutSlip } from "../layout"
 import * as generators from "../nodeGenerators"
 import {
@@ -639,15 +640,18 @@ class DescentParser {
 
 	// #region Program & Sections
 
-	// The Program, carrying where its value comments stand. See
-	// `parser/valueComments.ts`.
+	// The Program, carrying where its value comments stand and what its
+	// `//!` lines cover. See `parser/valueComments.ts` and
+	// `parser/allowances.ts`.
 	parseProgram(): parser.Program {
 		let program = this.readProgram()
 		let valueComments = this.tokens.valueComments
+		let allowTags = coveredTags(program, this.tokens.allowTags)
 
 		return {
 			...program,
 			...(valueComments.length === 0 ? {} : { valueComments }),
+			...(allowTags.length === 0 ? {} : { allowTags }),
 			...(this.layoutSlips.length === 0
 				? {}
 				: { layoutSlips: this.layoutSlips }),

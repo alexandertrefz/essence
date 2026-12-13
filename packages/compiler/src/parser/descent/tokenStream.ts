@@ -1,4 +1,4 @@
-import { type common, lexer } from "@essence-lang/interfaces"
+import { type common, lexer, type parser } from "@essence-lang/interfaces"
 
 import {
 	primary,
@@ -18,6 +18,7 @@ import {
 	type StringHole,
 	UnterminatedStringError,
 } from "../../lexer/index"
+import { ALLOW_COMMENT } from "../allowances"
 import {
 	type DocumentationLine,
 	type DocumentationProblem,
@@ -311,6 +312,11 @@ export class TokenStream {
 	// Where each value comment stands. Other Comments are dropped. See
 	// `parser/valueComments.ts`.
 	public valueComments: Array<common.Position>
+	// Every `//!` line, in source order.
+	public allowTags: Array<parser.AllowTag>
+	// The own-line `//!` Comments by line. A `///` block reaches over them to
+	// its declaration.
+	protected allowLines: Map<number, Token>
 	protected source: string
 	// Split on the first recovery that compares indentation.
 	protected sourceLines: Array<string> | null = null
@@ -329,6 +335,44 @@ export class TokenStream {
 		this.hadLexerError = false
 		this.documentationLines = new Map()
 		this.valueComments = []
+		this.allowTags = []
+		this.allowLines = new Map()
+
+		// The lines still waiting for the first code Token after them.
+		let waiting: Array<parser.AllowTag> = []
+		let lastCodeLine = 0
+		let collect = (token: Token) => {
+			let line = token.position.start.line
+			let afterCode = lastCodeLine === line
+			let tag: parser.AllowTag = {
+				text: token.value,
+				position: token.position,
+				afterCode,
+				next: null,
+				blockStart: token.position.start,
+				covers: null,
+			}
+
+			// The run of `///` and `//!` lines holding it starts the span.
+			while (
+				!afterCode &&
+				(this.documentationLines.has(line - 1) ||
+					this.allowLines.has(line - 1))
+			) {
+				line--
+				tag.blockStart = (
+					this.documentationLines.get(line) ??
+					this.allowLines.get(line)!
+				).position.start
+			}
+
+			if (!afterCode) {
+				this.allowLines.set(token.position.start.line, token)
+			}
+
+			this.allowTags.push(tag)
+			waiting.push(tag)
+		}
 
 		// An unterminated String Literal is the one mistake the Lexer throws
 		// on. Lexing stops there, and the parser reads the Tokens so far with
@@ -344,8 +388,19 @@ export class TokenStream {
 				} else if (token.type === TokenType.Comment) {
 					if (token.value.startsWith(VALUE_COMMENT)) {
 						this.valueComments.push(token.position)
+					} else if (token.value.startsWith(ALLOW_COMMENT)) {
+						collect(token)
 					}
 				} else {
+					for (let tag of waiting) {
+						tag.next = {
+							value: token.value,
+							position: token.position,
+						}
+					}
+
+					waiting = []
+					lastCodeLine = token.position.end.line
 					this.tokens.push(token)
 				}
 
@@ -673,14 +728,20 @@ export class TokenStream {
 
 	// The run of `///` Comments on the lines just before `line`. A blank line
 	// or an ordinary `//` Comment ends the run, since the block beyond it
-	// documents something else.
+	// documents something else. A `//!` line between the run and `line` is
+	// passed over.
 	documentationAbove(line: number): common.Documentation | null {
 		let lines: Array<DocumentationLine> = []
 		let start: common.Cursor | null = null
 		let end: common.Cursor | null = null
+		let below = line - 1
+
+		while (this.allowLines.has(below)) {
+			below--
+		}
 
 		for (
-			let current = line - 1;
+			let current = below;
 			this.documentationLines.has(current);
 			current--
 		) {

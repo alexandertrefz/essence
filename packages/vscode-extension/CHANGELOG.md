@@ -130,6 +130,15 @@
 
 ### Language
 
+- A `//! code[, code]: reason` line takes the warnings it names off the
+  element that starts on the next line: a statement, a declaration, a
+  parameter, a match arm or a record member. It may stand above a `///`
+  block or between the block and its declaration. Where two lines cover a
+  warning, the inner one takes it. A line written wrong is
+  `malformed-allow`, a code that names no warning is `unallowable-code` (an
+  Error can not be allowed), a line that covers nothing is
+  `misplaced-allow`, and a code that took no warning off is the warning
+  `unused-allow`. The Quick Fix **Change to '…'** corrects a misspelt code.
 - A name the program declares and never reads is the warning `unused-name`:
   a constant, a variable, a pattern binding, a function nothing calls, or a
   function's parameter. A name may now start with `_`, as in `_draft`, to say

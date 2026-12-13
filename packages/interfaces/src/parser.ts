@@ -1,4 +1,4 @@
-import type { Documentation, Position } from "./common/index"
+import type { Cursor, Documentation, Position } from "./common/index"
 
 // A name an abandoned Statement declared, and where it stood. A read the
 // Declaration could not have answered is still reported.
@@ -53,7 +53,27 @@ export type Program = {
 	// Statements written against the layout, reported once the Program has
 	// been read through. Absent where there are none.
 	layoutSlips?: Array<LayoutSlip>
+	// The `//!` lines, in source order, which the analysis reads. Absent where
+	// the file writes none.
+	allowTags?: Array<AllowTag>
 	position: Position
+}
+
+// One `//! code[, code]: reason` line as written. The analysis reads it. See
+// "Allowing a warning" in packages/compiler/src/parser/DEVELOPMENT.md.
+export type AllowTag = {
+	// The whole Comment.
+	text: string
+	position: Position
+	// Whether code stands before the Comment on its line.
+	afterCode: boolean
+	// The first code Token after the Comment, or null at the end of the input.
+	next: { value: string; position: Position } | null
+	// Where the run of `///` and `//!` lines holding it starts.
+	blockStart: Cursor
+	// The element and everything inside it, from `blockStart`, or null where
+	// the line covers nothing.
+	covers: Position | null
 }
 
 // A Statement that starts where the one before it left off. It may start on

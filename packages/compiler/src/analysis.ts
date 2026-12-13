@@ -11,6 +11,7 @@ import {
 } from "./diagnostics/index"
 import { enrichDocument, parseDocument } from "./documents"
 import type { LinkedModule } from "./modules/index"
+import { withAllowances } from "./parser/allowances"
 import { withLayoutDiagnostics } from "./parser/layout"
 import { validate } from "./validator/index"
 
@@ -69,10 +70,16 @@ export function analyseEnriched(
 
 	return {
 		program: enriched.program,
-		diagnostics: inSourceOrder([
-			...earlier,
-			...validateGuarded(enriched.program, parsed, earlier),
-		]),
+		diagnostics: inSourceOrder(
+			withAllowances(
+				parsed,
+				[
+					...earlier,
+					...validateGuarded(enriched.program, parsed, earlier),
+				],
+				enriched.program.tests !== null,
+			),
+		),
 		annotations: enriched.annotations,
 	}
 }
@@ -120,21 +127,27 @@ export function analyseLinkedModules(
 
 		analyses.set(
 			filePath,
-			inSourceOrder([
-				...analyses.get(filePath)!,
-				...brokenDependencyDiagnostics(
+			inSourceOrder(
+				withAllowances(
 					module.module.program,
-					(specifier) => {
-						let dependency =
-							module.module.resolutions.get(specifier)
+					[
+						...analyses.get(filePath)!,
+						...brokenDependencyDiagnostics(
+							module.module.program,
+							(specifier) => {
+								let dependency =
+									module.module.resolutions.get(specifier)
 
-						return (
-							dependency !== undefined &&
-							reachesFailure(filePath, dependency)
-						)
-					},
+								return (
+									dependency !== undefined &&
+									reachesFailure(filePath, dependency)
+								)
+							},
+						),
+					],
+					module.program.tests !== null,
 				),
-			]),
+			),
 		)
 	}
 

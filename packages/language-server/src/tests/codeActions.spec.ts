@@ -535,6 +535,29 @@ describe("Code Actions", () => {
 			expect(applied(lines, fix)[2]).toBe("\tconstant other = name")
 		})
 
+		it("should offer the suggested code on a '//!' line", () => {
+			let lines = [
+				"implementation {",
+				"\tfunction run() -> Integer {",
+				"\t\t//! unused-nam: the next version reads it",
+				"\t\tconstant draft = 1",
+				"",
+				"\t\t<- 0",
+				"\t}",
+				"",
+				"\tTerminal.inspect(run())",
+				"}",
+			]
+
+			let [fix] = quickFixes(lines)
+
+			expect(fix.title).toBe("Change to 'unused-name'")
+			expect(fix.diagnosticCode).toBe("unallowable-code")
+			expect(applied(lines, fix)[2]).toBe(
+				"\t\t//! unused-name: the next version reads it",
+			)
+		})
+
 		it("should offer the suggested name for an unknown Type", () => {
 			let lines = [
 				"implementation {",

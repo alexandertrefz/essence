@@ -45,6 +45,44 @@ parse of parsed text, so it lives here, though only a test compile asks for it: 
 Every string the parse works with is a suffix of the written line. `spanIn` computes a column from two lengths, so a
 Diagnostic can underline one tag's name or text without threading offsets through the loop.
 
+## Allowing a warning
+
+A `//! code[, code]: reason` line takes the warnings it names off the element that starts next: a Statement, a
+Declaration, a Parameter, a match arm or a Record member. It holds nothing else, since a note for a reader is a `//`
+Comment. The sigil is one of the family `///` and `//?`, each a `//` Comment with one job.
+
+The token stream collects each `//!` Comment as an `AllowTag`, with the first code Token after it. A `//!` line may
+stand between a `///` block and its Declaration, so `documentationAbove` passes over own-line `//!` lines. Its span
+starts at the top of the run of `///` and `//!` lines holding it, so a Documentation warning about the block is
+covered from either side of it.
+
+`coveredTags` in `allowances.ts` works out what each line covers once the Program is parsed, and the Program carries
+the lines as `allowTags`. A line covers the outermost element that starts first on the line of that Token. An element
+is a Node, or a match arm or Record member, which has no Position and spans what it holds. A closing bracket next
+means the block ends, so such a line covers nothing. The walk is generic over the tree, so a new kind of Node is
+coverable without a change here. It reads the tree before the enricher adds to it.
+
+The parse reports nothing about a `//!` line, so one written wrong never stops the formatter. `withAllowances` judges
+the lines at the two chokepoints of `analysis.ts`, which the CLI and the Language Server share. Each mistake is
+reported then:
+
+- `malformed-allow`: a line holding a note, no code, or no reason, or a code not spelled as one.
+- `unallowable-code`: a code that is not a configurable warning. An Error keeps its level, and a misspelt code would
+  allow nothing, so both are refused, with the closest warning's code as a suggestion.
+- `misplaced-allow`: a line that covers nothing, written after code on its line, before a closing bracket, or with no
+  code after it.
+
+The reason is required. A line hides a warning for good, and the reason tells the next reader why.
+
+A warning is covered when its start lies in what a line covers and the line names its code. Covered spans nest, and
+the innermost line naming the code takes the warning, so a line inside a Function is not left unused by one above
+the Function. A code that covered nothing draws an `unused-allow` warning, so a line does not outlive the warning it
+was written for. Some warnings, such as `unused-name`, wait until a Program has no Errors, so lines are only judged
+unused when it has none. A line inside the `tests` section is not judged unless the tests were analysed.
+
+An allowance changes no level and is not a policy: the project's `diagnostics.severity` and `--deny-warnings` see only
+the warnings left. `unused-allow` is configurable like any other warning.
+
 ## Speculation
 
 The parser reads some text more than one way. `speculate` tries one reading from a saved point, and `backtrack` is

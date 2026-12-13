@@ -50,7 +50,7 @@ The severity says what happens next:
 - **Warning**: the program is valid and runs. `essence check` exits with status 0, unless the project raises the warning to an Error.
 - **Information**: advice that never fails anything. [`lonely-tag`](/docs/reference/diagnostics#lonely-tag) is one.
 
-A project can change a warning's severity in `essence.json`. [`diagnostics.severity`](/docs/reference/project-file#diagnostics-severity) turns a warning code off or raises it to an Error, and [`diagnostics.denyWarnings`](/docs/reference/project-file#diagnostics-denyWarnings) or the flag `--deny-warnings` counts every warning as an Error. An Error can never be lowered. There is no comment like `// @ts-expect-error` or `// eslint-disable-next-line` that silences one line.
+A project can change a warning's severity in `essence.json`. [`diagnostics.severity`](/docs/reference/project-file#diagnostics-severity) turns a warning code off or raises it to an Error, and [`diagnostics.denyWarnings`](/docs/reference/project-file#diagnostics-denyWarnings) or the flag `--deny-warnings` counts every warning as an Error. An Error can never be lowered. A `//!` line allows a warning in one place, naming it and saying why: [Allowing a warning](/docs/reference/diagnostics#allowing-a-warning).
 
 Where a code has a Quick Fix, its entry gives the title your editor shows. Two entries name a Refactor or a Source Action: the same kind of edit, listed in your editor's Refactor or Source Action menu rather than on the error. The reports below were printed by `essence check`, or by `essence test` for the codes `essence check` does not report. Nine codes have no printed report. The editor alone reports three of them, three come from the bundler or a failure inside the compiler, and ordinary programs do not reach the other three.
 
@@ -6083,6 +6083,148 @@ Warning: This '@example' of 'counted' never runs
 Show the behaviour through an example on `total`, or remove the `@example` line so the code stays in the block as prose. Inside a suite or a test, write the example as a test there.
 
 Taught on: [Documentation comments › Examples that run](/docs/language/documentation-comments#examples-that-run)
+
+## Allowing a warning
+
+A [`//!`](/docs/reference/syntax-glossary#allow-comment) line takes the warnings it names off the element that starts on the next line: a statement, a declaration, a parameter, a match arm or a record member. It names each warning by its code, and it gives a reason after a `:`, since a warning allowed for good needs one for the next reader.
+
+```essence
+implementation {
+	/// Answers what shipping costs.
+	//! unused-name: weight is priced from next quarter
+	function shipping(for weight: Integer) -> Integer {
+		//! unused-name: the surcharge returns in March
+		constant surcharge = 2
+
+		<- 5
+	}
+
+	Terminal.print(shipping(for 3)) // 5
+}
+```
+
+`essence check` reports nothing here. The first `//!` line allows the unread parameter `weight`, and the second the unread constant `surcharge`. Where two lines cover a warning, the inner one takes it. A `//!` line may stand above a `///` block or between the block and its declaration, and the block still documents the declaration. Either way it covers warnings about the block too.
+
+Only a warning can be allowed. Separate several codes with commas, as in `//! unused-name, unused-result: …`. A `//!` line changes no severity, so the project's [`diagnostics.severity`](/docs/reference/project-file#diagnostics-severity) and `--deny-warnings` see only the warnings that are left.
+
+### `malformed-allow`
+
+**Error.** A `//!` line is not written as one. It holds nothing but its codes and a reason, and it needs at least one code and the reason.
+
+<div class="error-output">
+
+```
+[malformed-allow]
+Error: A '//!' line holds only the warnings it allows
+    ╭─┤ Allowances.es:16:7 │
+    │
+ 16 │        //! the sum starts at nothing
+    │            ────────────┬────────────  
+    │                        ╰────────────── not a list of warning codes
+    │ 
+    │ Help: Write '//' for a Comment, or '//! code: reason'.
+    │ 
+    │ Note: A '//!' line takes warnings off the element below it, and says nothing else. A note for a reader is a '//' Comment.
+────╯
+```
+
+</div>
+
+<div class="error-output">
+
+```
+[malformed-allow]
+Error: This '//!' line gives no reason
+    ╭─┤ Allowances.es:20:7 │
+    │
+ 20 │        //! unused-name
+    │            ─────┬─────  
+    │                 ╰─────── the reason belongs after a ':'
+    │ 
+    │ Help: Write '//! unused-name: ' and the reason.
+    │ 
+    │ Note: A warning is allowed for a reason, and the line keeps it beside the code for the next reader.
+────╯
+```
+
+</div>
+
+Write a note for a reader as a `//` comment. Give every `//!` line its codes and a reason: `//! unused-name: the next version reads it`.
+
+### `unallowable-code`
+
+**Error.** A code on a `//!` line names no warning. A misspelt code would allow nothing, and an Error keeps its level, so both are refused.
+
+<div class="error-output">
+
+```
+[unallowable-code]
+Error: 'unused-nam' is not a warning a source can draw
+    ╭─┤ Allowances.es:25:7 │
+    │
+ 25 │        //! unused-nam: the next version reads it
+    │            ─────┬────  
+    │                 ╰────── no warning by this code
+    │ 
+    │ Help: Did you mean 'unused-name'?
+    │ 
+    │ Note: An Error keeps its level, so only a warning can be allowed.
+────╯
+```
+
+</div>
+
+Write the code as the warning prints it, between the square brackets. The Quick Fix **Change to 'unused-name'** applies the suggestion.
+
+### `misplaced-allow`
+
+**Error.** A `//!` line covers nothing: code stands before it on its line, or its block closes after it.
+
+<div class="error-output">
+
+```
+[misplaced-allow]
+Error: This '//!' line covers nothing
+    ╭─┤ Allowances.es:32:7 │
+    │
+ 32 │        //! unused-name: kept for later
+    │            ─────────────┬─────────────  
+    │                         ╰─────────────── nothing follows it in its block
+    │ 
+    │ Help: Write it on a line of its own, directly above what it allows the warning on.
+    │ 
+    │ Note: A '//!' line covers the element written directly below it.
+────╯
+```
+
+</div>
+
+Move the line so it stands on its own, directly above the element whose warning it allows.
+
+### `unused-allow`
+
+**Warning.** A code on a `//!` line takes no warning off what the line covers. Left in place, it would hide that warning if it came back. It is reported only once the program has no Error, since some warnings wait for that.
+
+<div class="error-output">
+
+```
+[unused-allow]
+Warning: This '//!' line takes no 'unused-name' off
+    ╭─┤ UnusedAllowance.es:17:7 │
+    │
+ 17 │        //! unused-name: the next version reads it
+    │            ─────┬─────  
+    │                 ╰─────── no such warning in what it covers
+    │ 
+    │ Help: Remove the code, or the whole line.
+    │ 
+    │ Note: A code that allows nothing would hide the warning if it came back elsewhere in what the line covers.
+────╯
+```
+
+</div>
+
+Remove the code, or the whole line. A name at the top of `implementation` is judged only in a file with tests, so a `//!` line above one allows nothing in a file without them.
 
 ## Modules
 

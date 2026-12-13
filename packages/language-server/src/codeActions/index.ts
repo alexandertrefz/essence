@@ -24,6 +24,7 @@ import { documentFunctionActions } from "./documentFunction"
 import { extractConstantActions } from "./extractConstant"
 import { extractFunctionActions } from "./extractFunction"
 import {
+	allowedCodeAction,
 	argumentLabelAction,
 	binderToScrutineeAction,
 	boundParameterAction,
@@ -579,6 +580,8 @@ const fixesByCode: Partial<Record<common.DiagnosticCode, FixProvider>> = {
 		staticCallActions(diagnostic, program, lines),
 	"type-test-in-constant": ({ diagnostic }) =>
 		listed(typeTestAction(diagnostic)),
+	"unallowable-code": ({ diagnostic, lines }) =>
+		listed(allowedCodeAction(diagnostic, lines)),
 	"unclosed-string": ({ diagnostic, lines }) =>
 		unclosedHoleActions(diagnostic, lines) ??
 		listed(closeStringAction(diagnostic, lines)),

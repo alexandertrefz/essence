@@ -74,7 +74,9 @@ function stripPositions(value: unknown): unknown {
 			key === "declarationPosition" ||
 			key === "keywordPosition" ||
 			key === "valuePosition" ||
-			key === "valueComments"
+			key === "valueComments" ||
+			// Comments, which the comment-anchor gate holds in place.
+			key === "allowTags"
 		) {
 			continue
 		}

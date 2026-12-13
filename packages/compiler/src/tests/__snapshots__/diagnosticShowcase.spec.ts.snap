@@ -1,5 +1,62 @@
 // Bun Snapshot v1, https://bun.sh/docs/test/snapshots
 
+exports[`Diagnostic Showcase Allowances.es should render the same report every time 1`] = `
+"[malformed-allow]
+Error: A '//!' line holds only the warnings it allows
+    ╭─┤ Allowances.es:16:7 │
+    │
+ 16 │        //! the sum starts at nothing
+    │            ────────────┬────────────  
+    │                        ╰────────────── not a list of warning codes
+    │ 
+    │ Help: Write '//' for a Comment, or '//! code: reason'.
+    │ 
+    │ Note: A '//!' line takes warnings off the element below it, and says nothing else. A note for a reader is a '//' Comment.
+────╯
+
+[malformed-allow]
+Error: This '//!' line gives no reason
+    ╭─┤ Allowances.es:20:7 │
+    │
+ 20 │        //! unused-name
+    │            ─────┬─────  
+    │                 ╰─────── the reason belongs after a ':'
+    │ 
+    │ Help: Write '//! unused-name: ' and the reason.
+    │ 
+    │ Note: A warning is allowed for a reason, and the line keeps it beside the code for the next reader.
+────╯
+
+[unallowable-code]
+Error: 'unused-nam' is not a warning a source can draw
+    ╭─┤ Allowances.es:25:7 │
+    │
+ 25 │        //! unused-nam: the next version reads it
+    │            ─────┬────  
+    │                 ╰────── no warning by this code
+    │ 
+    │ Help: Did you mean 'unused-name'?
+    │ 
+    │ Note: An Error keeps its level, so only a warning can be allowed.
+────╯
+
+[misplaced-allow]
+Error: This '//!' line covers nothing
+    ╭─┤ Allowances.es:32:7 │
+    │
+ 32 │        //! unused-name: kept for later
+    │            ─────────────┬─────────────  
+    │                         ╰─────────────── nothing follows it in its block
+    │ 
+    │ Help: Write it on a line of its own, directly above what it allows the warning on.
+    │ 
+    │ Note: A '//!' line covers the element written directly below it.
+────╯
+
+─── 4 errors
+"
+`;
+
 exports[`Diagnostic Showcase AmbiguousCase.es should render the same report every time 1`] = `
 "[ambiguous-case]
 Error: Case '#Red' is declared by more than one Choice
@@ -3841,6 +3898,24 @@ Error: This Argument does not fit Parameter 'times'
 "
 `;
 
+exports[`Diagnostic Showcase UnclosedComment.es should render the same report every time 1`] = `
+"[unclosed-comment]
+Error: This block Comment is never closed
+    ╭─┤ UnclosedComment.es:15:2 │
+    │
+ 15 │     /* the greeting, /* kept short */
+    │     ─┐  
+    │      ╰── opened here, and never closed
+    │ 
+    │ Help: Close the Comment with '*/'.
+    │ 
+    │ Note: A block Comment runs to its matching '*/', and block Comments nest, so every '/*' inside it needs a '*/' of its own.
+────╯
+
+─── 1 error
+"
+`;
+
 exports[`Diagnostic Showcase UnclosedString.es should render the same report every time 1`] = `
 "[unclosed-string]
 Error: This String Literal is never closed
@@ -3857,6 +3932,24 @@ Error: This String Literal is never closed
 ────╯
 
 ─── 1 error
+"
+`;
+
+exports[`Diagnostic Showcase UnusedAllowance.es should render the same report every time 1`] = `
+"[unused-allow]
+Warning: This '//!' line takes no 'unused-name' off
+    ╭─┤ UnusedAllowance.es:17:7 │
+    │
+ 17 │        //! unused-name: the next version reads it
+    │            ─────┬─────  
+    │                 ╰─────── no such warning in what it covers
+    │ 
+    │ Help: Remove the code, or the whole line.
+    │ 
+    │ Note: A code that allows nothing would hide the warning if it came back elsewhere in what the line covers.
+────╯
+
+─── 1 warning
 "
 `;
 
@@ -4186,24 +4279,6 @@ Error: A conformance may only be declared beside its Type or its Protocol
     │ Help 2: Or wrap Point in a Record or Choice of this Module, or drop 'is Printable' and keep its Methods as plain Methods.
     │ 
     │ Note: A conformance travels with its Type to every Module that uses it, so a Type has at most one for each Protocol.
-────╯
-
-─── 1 error
-"
-`;
-
-exports[`Diagnostic Showcase UnclosedComment.es should render the same report every time 1`] = `
-"[unclosed-comment]
-Error: This block Comment is never closed
-    ╭─┤ UnclosedComment.es:15:2 │
-    │
- 15 │     /* the greeting, /* kept short */
-    │     ─┐  
-    │      ╰── opened here, and never closed
-    │ 
-    │ Help: Close the Comment with '*/'.
-    │ 
-    │ Note: A block Comment runs to its matching '*/', and block Comments nest, so every '/*' inside it needs a '*/' of its own.
 ────╯
 
 ─── 1 error

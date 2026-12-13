@@ -41,6 +41,7 @@ export const configurableWarnings: ReadonlyArray<common.DiagnosticCode> = [
 	"undocumented-parameter",
 	"unknown-documentation-parameter",
 	"unreachable-case",
+	"unused-allow",
 	"unused-import",
 	"unused-name",
 	"unused-result",

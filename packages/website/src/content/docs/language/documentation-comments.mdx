@@ -130,7 +130,7 @@ Once a block has one `@param` line, it needs one for every parameter, in order. 
 
 The text follows the name after an em-dash, `—`, not a hyphen. `@returns —` documents the value the function returns, and names nothing. Your editor can type the dash for you. On a function or method that has no block, the refactoring **Document 'total'** writes the tag lines with their dashes. The Quick Fix **Insert the '—' separator** adds a missing one. [Editor setup](/docs/guides/editor-setup) covers Quick Fixes and refactorings.
 
-Only `@param`, `@returns` and `@example` are tags. Every other line belongs to what stands above it: the description before the first tag, or the text of the tag it follows. So write the description first. JSDoc's `@return`, without the `s`, is not a tag. Written below the `@param` lines, it becomes part of the last parameter's text, and no warning says so.
+Only `@param`, `@returns` and `@example` are tags. A [`//!`](/docs/reference/syntax-glossary#allow-comment) line that allows a warning may stand between a block and its declaration, and the block still documents the declaration. Every other line belongs to what stands above it: the description before the first tag, or the text of the tag it follows. So write the description first. JSDoc's `@return`, without the `s`, is not a tag. Written below the `@param` lines, it becomes part of the last parameter's text, and no warning says so.
 
 **Compared with JavaScript.**
 

@@ -205,6 +205,33 @@ export function suggestionAction(
 	}
 }
 
+// Writes a warning's code over a misspelt one on a `//!` line. A code is
+// words joined by `-`, which `writtenName` refuses.
+const writtenCode = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/
+
+export function allowedCodeAction(
+	diagnostic: common.Diagnostic & { position: common.Position },
+	lines: Array<string>,
+): CodeActionEntry | null {
+	if (
+		diagnostic.data?.kind !== "suggestion" ||
+		!writtenCode.test(sliceOf(lines, diagnostic.position))
+	) {
+		return null
+	}
+
+	return {
+		title: `Change to '${diagnostic.data.suggestion}'`,
+		kind: "quickfix",
+		diagnosticCode: diagnostic.code,
+		diagnosticPosition: diagnostic.position,
+		isPreferred: true,
+		edits: [
+			{ range: diagnostic.position, newText: diagnostic.data.suggestion },
+		],
+	}
+}
+
 // The near miss for a Record Literal member the Type does not declare. The
 // Diagnostic spans the value, so the name is found in the Parser AST, and must
 // read as a whole name.

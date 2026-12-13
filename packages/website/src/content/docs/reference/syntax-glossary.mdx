@@ -102,6 +102,31 @@ implementation {
 
 Taught on [Documentation comments](/docs/language/documentation-comments).
 
+<h3 id="allow-comment">`//!` allowance</h3>
+
+<div class="table-scroll">
+
+| What it is | Where it is legal | What it is not |
+| --- | --- | --- |
+| A line that takes the warnings it names off the element on the next line, with the reason after a `:`. | On a line of its own, directly above a statement, declaration, parameter, match arm or record member, or between a `///` block and its declaration. | A way to allow an Error, which keeps its level ([`unallowable-code`](/docs/reference/diagnostics#unallowable-code)). A `//!` line holds nothing else ([`malformed-allow`](/docs/reference/diagnostics#malformed-allow)). |
+
+</div>
+
+```essence
+implementation {
+	function shipping(for weight: Integer) -> Integer {
+		//! unused-name: the surcharge returns in March
+		constant surcharge = 2
+
+		<- weight::multiply(with 5)
+	}
+
+	Terminal.print(shipping(for 3)) // 15
+}
+```
+
+Taught on [Diagnostics › Allowing a warning](/docs/reference/diagnostics#allowing-a-warning).
+
 <h3 id="value-comment">`//?` value comment</h3>
 
 <div class="table-scroll">
