@@ -84,7 +84,7 @@ first answer of these:
 Anything else has no draw, such as a List, an Optional, or a Type another Module declares. A generic or refined Type
 has none either: nothing infers a Type Parameter for `generate`, and a draw cannot satisfy a predicate. A refactoring
 promises code that compiles, so it is not offered where a member has no draw. The Quick Fix for
-`ungeneratable-type` answers a Diagnostic and may leave a hole. It leaves the member out and names it in a `§` line,
+`ungeneratable-type` answers a Diagnostic and may leave a hole. It leaves the member out and names it in a `//` line,
 and the value it answers is reported as incomplete.
 
 The Namespace is written as the Formatter would lay it out, so formatting leaves the scaffold as written. A head too
@@ -278,7 +278,7 @@ too, but may be assigned between the declaration and a read. So `readsVariable` 
   does something.
 
 A read inside a Function literal is refused for the same reason, since it runs once per call of the literal. An
-exported Constant, one with a `§§` block, and one written over several lines are left alone too.
+exported Constant, one with a `///` block, and one written over several lines are left alone too.
 
 A Constant that writes its Type is not inlined either. The written Type decides the value's, as `List<Number>` does
 for `[1, 2]`, and a copy would take the Type its own text gives it.
@@ -311,7 +311,7 @@ and `#Loss` make one column of `Outcome`.
 
 `moveActions` in `moveModule.ts` moves a top-level Declaration to another Module. It edits files the reader may
 never have opened. These are the Module the Declaration lands in, and every Module that named it in an entry. The
-Statement travels as written, its `§§` block included, rather than printed back from its Node.
+Statement travels as written, its `///` block included, rather than printed back from its Node.
 
 `readsMovableNames` decides whether the move is safe. Every name the Statement reads must mean the same thing in the
 Module it lands in. It does so if it is a builtin, declared in the Statement, or published by this file, which the

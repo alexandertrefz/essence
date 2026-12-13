@@ -71,7 +71,7 @@ describe("The snapshot companion file", () => {
 
 	it("answers with nothing for a file that says nothing", () => {
 		expect(parseSnapshotFile("")).toEqual({})
-		expect(parseSnapshotFile("§ just a comment\n")).toEqual({})
+		expect(parseSnapshotFile("// just a comment\n")).toEqual({})
 	})
 })
 

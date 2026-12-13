@@ -91,7 +91,7 @@ export function moduleSectionCursor(
 				continue
 			}
 
-			if (character === "§") {
+			if (character === "/" && text[column + 1] === "/") {
 				break
 			}
 

@@ -200,7 +200,7 @@ describe("Completion in the Module sections", () => {
 		it("reads past a comment holding a brace", () => {
 			let text = source(
 				"import {",
-				'\tfrom "./Geometry.es" { § the shapes {',
+				'\tfrom "./Geometry.es" { // the shapes {',
 				"\t\t",
 				"\t}",
 				"}",

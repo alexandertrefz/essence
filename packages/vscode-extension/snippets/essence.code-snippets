@@ -661,25 +661,25 @@
 	"doc": {
 		"prefix": "doc",
 		"body": [
-			"§§ ${1:What it does.}",
-			"§§",
-			"§§ @param ${2:name} — ${3:what it carries}",
-			"§§ @returns — ${0:what it answers with}"
+			"/// ${1:What it does.}",
+			"///",
+			"/// @param ${2:name} — ${3:what it carries}",
+			"/// @returns — ${0:what it answers with}"
 		],
-		"description": "A §§ documentation block."
+		"description": "A /// documentation block."
 	},
 	"doc-example": {
 		"prefix": "doc-example",
 		"body": [
-			"§§ @example",
-			"§§   expect ${1:value}::is(${0:expected})"
+			"/// @example",
+			"///   expect ${1:value}::is(${0:expected})"
 		],
 		"description": "An @example block — its assertions are compiled and run as tests of their own."
 	},
 	"doc-param": {
 		"prefix": "doc-param",
 		"body": [
-			"§§ @param ${1:name} — ${0:what it carries}"
+			"/// @param ${1:name} — ${0:what it carries}"
 		],
 		"description": "An @param tag — the em-dash is what separates the name from its description."
 	}

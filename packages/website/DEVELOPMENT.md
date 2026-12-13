@@ -7,14 +7,14 @@ together.
 
 `scripts/stdlibSurface.ts` reads the standard library's documented surface off the parsed sources. That is the
 Namespaces and their members, the Choices, the Type Aliases, the Protocols and the free Function family `loop`. Each
-declaration carries its `§§` block, already split into a description, one line per `@param`, a `@returns` and the
+declaration carries its `///` block, already split into a description, one line per `@param`, a `@returns` and the
 `@example` blocks. The Compiler splits those blocks for the Language Server, and this script asks the same AST. So
 what the editor shows on hover and what the site publishes are the same text.
 
 Signatures are sliced from the source rather than printed back from the AST. A printer would decide every spacing
 question again and drift from the sources, while a slice is what was written, generic bounds and labels included.
 
-Documentation is read per entry. An `overload` block carries one `§§` block for the set and one for each entry, and
+Documentation is read per entry. An `overload` block carries one `///` block for the set and one for each entry, and
 the `@param` lines sit on the entries.
 
 Beyond what is written, the script computes what a Namespace gets without a line in its file. That is the Methods a

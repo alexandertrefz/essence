@@ -14,13 +14,13 @@ implementation {
 	constant total = List.of(integersFrom 1, through 10)
 		::reduce(startingWith 0, (sum, n) { <- sum::add(n) })
 
-	Terminal.print(total) § 55
+	Terminal.print(total) // 55
 
 	constant counted = loop(from 1, through 10, startingWith 0, (index, sum) {
 		<- sum::add(index)
 	})
 
-	Terminal.print(counted) § 55
+	Terminal.print(counted) // 55
 }
 ```
 
@@ -69,19 +69,19 @@ implementation {
 
 	constant doubled = prices::map((price) { <- price::multiply(with 2) })
 
-	Terminal.print(doubled) § [24, 60, 16]
+	Terminal.print(doubled) // [24, 60, 16]
 
 	constant total = prices::reduce(startingWith 0, (sum, price) {
 		<- sum::add(price)
 	})
 
-	Terminal.print(total) § 50
+	Terminal.print(total) // 50
 
 	constant receipt = prices::reduce(startingWith "Prices:", (text, price) {
 		<- "{text} {price}"
 	})
 
-	Terminal.print(receipt) § Prices: 12 30 8
+	Terminal.print(receipt) // Prices: 12 30 8
 }
 ```
 
@@ -99,7 +99,7 @@ implementation {
 		<- n::multiply(with n)
 	})
 
-	Terminal.print(squares) § [1, 4, 9, 16, 25]
+	Terminal.print(squares) // [1, 4, 9, 16, 25]
 }
 ```
 
@@ -121,9 +121,9 @@ The callback takes the accumulator first and the item second, the same as JavaSc
 implementation {
 	constant names = ["Ada", "Grace", "Linus"]
 
-	Terminal.print(names::join(with "\n")) § Ada
-	§ Grace
-	§ Linus
+	Terminal.print(names::join(with "\n")) // Ada
+	// Grace
+	// Linus
 }
 ```
 
@@ -150,7 +150,7 @@ implementation {
 		(n) { <- n::multiply(with 2) },
 	)
 
-	Terminal.print(doubled) § 128
+	Terminal.print(doubled) // 128
 
 	constant tripled = loop(
 		startingWith 1,
@@ -158,7 +158,7 @@ implementation {
 		(n) { <- n::multiply(with 3) },
 	)
 
-	Terminal.print(tripled) § 243
+	Terminal.print(tripled) // 243
 
 	constant unchanged = loop(
 		startingWith 500,
@@ -166,7 +166,7 @@ implementation {
 		(n) { <- n::multiply(with 2) },
 	)
 
-	Terminal.print(unchanged) § 500
+	Terminal.print(unchanged) // 500
 }
 ```
 
@@ -201,19 +201,19 @@ implementation {
 		(index, text) { <- "{text}{index}" },
 	)
 
-	Terminal.print(throughFour) § 1234
+	Terminal.print(throughFour) // 1234
 
 	constant upToFour = loop(from 1, upTo 4, startingWith "", (index, text) {
 		<- "{text}{index}"
 	})
 
-	Terminal.print(upToFour) § 123
+	Terminal.print(upToFour) // 123
 
 	constant downToOne = loop(from 3, downTo 1, startingWith "", (index, text) {
 		<- "{text}{index}"
 	})
 
-	Terminal.print(downToOne) § 321
+	Terminal.print(downToOne) // 321
 }
 ```
 
@@ -236,13 +236,13 @@ implementation {
 		(index, text) { <- "{text}{index}" },
 	)
 
-	Terminal.print(backwards) § none
+	Terminal.print(backwards) // none
 
 	constant once = loop(from 1, downTo 3, startingWith "", (index, text) {
 		<- "{text}{index}"
 	})
 
-	Terminal.print(once) § 1
+	Terminal.print(once) // 1
 }
 ```
 
@@ -258,7 +258,7 @@ implementation {
 		<- #Continue(n::multiply(with 2))
 	})
 
-	Terminal.print(answer) § the first power of two over 50 is 64
+	Terminal.print(answer) // the first power of two over 50 is 64
 }
 ```
 
@@ -272,11 +272,11 @@ Each case carries a record. `#Continue` has a `state` member and `#Done` a `valu
 implementation {
 	constant finished: Step<Integer, String> = #Done("found")
 
-	Terminal.inspect(finished) § Step#Done("found")
+	Terminal.inspect(finished) // Step#Done("found")
 
 	constant going: Step<Integer, String> = #Continue(3)
 
-	Terminal.inspect(going) § Step#Continue(3)
+	Terminal.inspect(going) // Step#Continue(3)
 }
 ```
 
@@ -294,7 +294,7 @@ implementation {
 		<- #Continue({ state with index = state.index::add(1), total = next })
 	})
 
-	Terminal.print(answer) § 1 to 14 adds up to 105
+	Terminal.print(answer) // 1 to 14 adds up to 105
 }
 ```
 
@@ -321,7 +321,7 @@ implementation {
 		},
 	)
 
-	Terminal.print(firstOver) § 15
+	Terminal.print(firstOver) // 15
 }
 ```
 
@@ -366,7 +366,7 @@ implementation {
 		<- "spent {spent} of {limit}"
 	}
 
-	Terminal.print(describeBudget([12, 30, 8, 50], limit 45)) § spent 42 of 45
+	Terminal.print(describeBudget([12, 30, 8, 50], limit 45)) // spent 42 of 45
 }
 ```
 
@@ -419,13 +419,13 @@ implementation {
 		<- "{start} {countdown(from start::subtract(1))}"
 	}
 
-	Terminal.print(countdown(from 3)) § 3 2 1 liftoff
+	Terminal.print(countdown(from 3)) // 3 2 1 liftoff
 
 	constant counted = loop(from 3, downTo 1, startingWith "", (index, text) {
 		<- "{text}{index} "
 	})
 
-	Terminal.print("{counted}liftoff") § 3 2 1 liftoff
+	Terminal.print("{counted}liftoff") // 3 2 1 liftoff
 }
 ```
 
@@ -446,7 +446,7 @@ implementation {
 		}
 	}
 
-	Terminal.print(total(List.of(integersFrom 1, through 100000), 0)) § 5000050000
+	Terminal.print(total(List.of(integersFrom 1, through 100000), 0)) // 5000050000
 }
 ```
 

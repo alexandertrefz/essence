@@ -8945,9 +8945,9 @@ describe("a provided Method in the standard library", () => {
 	const printable = [
 		"\t\ttoString() -> String",
 		"",
-		"\t\t§§ Answers the value as a String, for a reader.",
-		"\t\t§§",
-		"\t\t§§ @returns — the String representation of the value.",
+		"\t\t/// Answers the value as a String, for a reader.",
+		"\t\t///",
+		"\t\t/// @returns — the String representation of the value.",
 		"\t\tdescribe() -> String {",
 		"\t\t\t<- @::toString()",
 		"\t\t}",

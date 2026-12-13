@@ -226,8 +226,9 @@ function displayPath(file: string): string {
 	return relative.startsWith("..") ? file : relative
 }
 
-// A syntax error is reported where the parser found it. Any other refusal is a
-// formatter bug, and says so.
+// A syntax error is reported where the parser found it. A form the formatter
+// does not lay out yet is named. Any other refusal is a formatter bug, and
+// says so.
 function reportRefusal(
 	file: string,
 	refusal: NonNullable<ReturnType<typeof format>["refusal"]>,
@@ -246,6 +247,14 @@ function reportRefusal(
 
 			process.stderr.write(`${where}: ${diagnostic.message}\n`)
 		}
+
+		return
+	}
+
+	if (refusal.kind === "unsupported") {
+		process.stderr.write(
+			`${displayPath(file)}: ${refusal.message} The file was left unchanged.\n`,
+		)
 
 		return
 	}

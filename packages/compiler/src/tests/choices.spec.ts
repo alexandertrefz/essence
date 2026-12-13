@@ -3474,9 +3474,9 @@ describe("Choices", () => {
 			expect(
 				await run(`implementation { ${colourChoice}
 					namespace Colour for Colour is Printable {
-						§§ The Colour's initial.
-						§§
-						§§ @returns — one character.
+						/// The Colour's initial.
+						///
+						/// @returns — one character.
 						toString() -> String {
 							<- match @ -> String {
 								case #Red   { <- "R" }
@@ -3506,7 +3506,7 @@ describe("Choices", () => {
 			}
 		`
 
-		// The Cases come in declaration order, as the `§§` promises.
+		// The Cases come in declaration order, as the `///` promises.
 		it("answers every Case of a builtin Choice in declaration order", async () => {
 			expect(
 				await run(`import {
@@ -3561,9 +3561,9 @@ implementation {
 					}
 
 					namespace Shape for Shape is Printable {
-						§§ The Shape's name.
-						§§
-						§§ @returns — a name.
+						/// The Shape's name.
+						///
+						/// @returns — a name.
 						toString() -> String {
 							<- "shape"
 						}
@@ -3580,9 +3580,9 @@ implementation {
 			expect(
 				await run(`implementation { ${colourChoice}
 					namespace Colour for Colour is Enumerable {
-						§§ The Colours worth offering.
-						§§
-						§§ @returns — one Colour.
+						/// The Colours worth offering.
+						///
+						/// @returns — one Colour.
 						static cases() -> NonEmptyList<Colour> {
 							<- [#Red]
 						}
@@ -3599,9 +3599,9 @@ implementation {
 			namespaceName: string,
 		) => `implementation { ${colourChoice}
 			namespace ${namespaceName} for Colour is Enumerable {
-				§§ The Colours worth offering.
-				§§
-				§§ @returns — one Colour.
+				/// The Colours worth offering.
+				///
+				/// @returns — one Colour.
 				static cases() -> NonEmptyList<Colour> {
 					<- [#Red]
 				}
@@ -3627,9 +3627,9 @@ implementation {
 			expect(
 				generate(`implementation { ${colourChoice}
 					namespace Colours for Colour is Enumerable {
-						§§ The Colours worth offering.
-						§§
-						§§ @returns — one Colour.
+						/// The Colours worth offering.
+						///
+						/// @returns — one Colour.
 						static cases() -> NonEmptyList<Colour> {
 							<- [#Red]
 						}
@@ -3645,9 +3645,9 @@ implementation {
 		it("refuses a written 'cases' the Namespace does not declare", () => {
 			let source = `implementation { ${colourChoice}
 				namespace Colours for Colour {
-					§§ The Colours worth offering.
-					§§
-					§§ @returns — one Colour.
+					/// The Colours worth offering.
+					///
+					/// @returns — one Colour.
 					static cases() -> NonEmptyList<Colour> {
 						<- [#Red]
 					}
@@ -3668,9 +3668,9 @@ implementation {
 			expect(
 				diagnosticsOf(`implementation { ${colourChoice}
 					namespace Colours for Colour {
-						§§ The Colours worth offering.
-						§§
-						§§ @returns — one Colour.
+						/// The Colours worth offering.
+						///
+						/// @returns — one Colour.
 						static cases() -> NonEmptyList<Colour> {
 							<- [#Red]
 						}
@@ -3691,9 +3691,9 @@ implementation {
 			expect(
 				codesOf(`implementation { ${colourChoice}
 					namespace Colours for Colour {
-						§§ How many Colours there are.
-						§§
-						§§ @returns — a count.
+						/// How many Colours there are.
+						///
+						/// @returns — a count.
 						cases() -> Integer {
 							<- 3
 						}
@@ -3709,10 +3709,10 @@ implementation {
 		it("refuses a written 'is' the Namespace does not declare", () => {
 			let source = `implementation { ${colourChoice}
 				namespace Colours for Colour {
-					§§ Compares two Colours.
-					§§
-					§§ @param _ — the Colour to compare with
-					§§ @returns — always true.
+					/// Compares two Colours.
+					///
+					/// @param _ — the Colour to compare with
+					/// @returns — always true.
 					is(_ other: Colour) -> Boolean {
 						<- true
 					}
@@ -3731,10 +3731,10 @@ implementation {
 			expect(
 				codesOf(`implementation { ${colourChoice}
 					namespace Colours for Colour {
-						§§ Spells the difference.
-						§§
-						§§ @param _ — the tag
-						§§ @returns — the tag.
+						/// Spells the difference.
+						///
+						/// @param _ — the tag
+						/// @returns — the tag.
 						isNot(_ tag: String) -> String {
 							<- tag
 						}
@@ -3751,9 +3751,9 @@ implementation {
 			expect(
 				codesOf(`implementation { ${colourChoice}
 					namespace Colours for Colour {
-						§§ The Colour as a String.
-						§§
-						§§ @returns — a name.
+						/// The Colour as a String.
+						///
+						/// @returns — a name.
 						toString() -> String {
 							<- "colour"
 						}
@@ -3774,9 +3774,9 @@ implementation {
 					}
 
 					namespace Shapes for Shape {
-						§§ The Shapes worth drawing.
-						§§
-						§§ @returns — one Shape.
+						/// The Shapes worth drawing.
+						///
+						/// @returns — one Shape.
 						static cases() -> NonEmptyList<Shape> {
 							<- [#Circle(1)]
 						}
@@ -3859,9 +3859,9 @@ implementation { ${colourChoice}
 					}
 
 					namespace Shape for Shape is Enumerable {
-						§§ The Shapes worth drawing.
-						§§
-						§§ @returns — the Shapes.
+						/// The Shapes worth drawing.
+						///
+						/// @returns — the Shapes.
 						static cases() -> NonEmptyList<Shape> {
 							<- [#Circle(1), #Square(1)]
 						}
@@ -4209,18 +4209,18 @@ implementation { ${colourChoice}
 			expect(
 				await run(`implementation { ${maybe}
 					namespace Maybe<T> for Maybe<T> is Equatable {
-						§§ Every Maybe is the same Maybe.
-						§§
-						§§ @param _ — the Maybe to compare with
-						§§ @returns — always true.
+						/// Every Maybe is the same Maybe.
+						///
+						/// @param _ — the Maybe to compare with
+						/// @returns — always true.
 						is(_ other: Maybe<T>) -> Boolean {
 							<- true
 						}
 
-						§§ The negation.
-						§§
-						§§ @param _ — the Maybe to compare with
-						§§ @returns — always false.
+						/// The negation.
+						///
+						/// @param _ — the Maybe to compare with
+						/// @returns — always false.
 						isNot(_ other: Maybe<T>) -> Boolean {
 							<- @::is(other)::negate()
 						}
@@ -4328,18 +4328,18 @@ implementation { ${colourChoice}
 			expect(
 				codesOf(`implementation { ${maybe}
 					namespace Maybe<T> for Maybe<T> is Equatable {
-						§§ Every Maybe is the same Maybe.
-						§§
-						§§ @param _ — the Maybe to compare with
-						§§ @returns — always true.
+						/// Every Maybe is the same Maybe.
+						///
+						/// @param _ — the Maybe to compare with
+						/// @returns — always true.
 						is(_ other: Maybe<T>) -> Boolean {
 							<- true
 						}
 
-						§§ The negation.
-						§§
-						§§ @param _ — the Maybe to compare with
-						§§ @returns — always false.
+						/// The negation.
+						///
+						/// @param _ — the Maybe to compare with
+						/// @returns — always false.
 						isNot(_ other: Maybe<T>) -> Boolean {
 							<- false
 						}
@@ -4487,18 +4487,18 @@ implementation { ${colourChoice}
 				choice Colour { Red, Green }
 
 				namespace Colour for Colour is Equatable {
-					§§ Every Colour is the same Colour.
-					§§
-					§§ @param _ — the Colour to compare with
-					§§ @returns — always true.
+					/// Every Colour is the same Colour.
+					///
+					/// @param _ — the Colour to compare with
+					/// @returns — always true.
 					is(_ other: Colour) -> Boolean {
 						<- true
 					}
 
-					§§ The negation.
-					§§
-					§§ @param _ — the Colour to compare with
-					§§ @returns — always false.
+					/// The negation.
+					///
+					/// @param _ — the Colour to compare with
+					/// @returns — always false.
 					isNot(_ other: Colour) -> Boolean {
 						<- @::is(other)::negate()
 					}

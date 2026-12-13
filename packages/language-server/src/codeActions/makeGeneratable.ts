@@ -11,7 +11,7 @@ import { walk } from "./lookups"
 // Choice by picking a Case.
 //
 // Never preferred. The Quick Fix leaves a member with no known draw out, with
-// a `§` line saying why. The refactoring is not offered then.
+// a `//` line saying why. The refactoring is not offered then.
 
 const GENERATABLE = "Generatable"
 const SOURCE = "source"
@@ -178,7 +178,7 @@ function namespaceFor(name: string, built: Built, indentation: string): string {
 	let notes = built.undrawable
 		.map(
 			(member) =>
-				`${body}§ No draw for '${member}' — write one, or the value below is incomplete.\n`,
+				`${body}// No draw for '${member}' — write one, or the value below is incomplete.\n`,
 		)
 		.join("")
 
@@ -228,7 +228,7 @@ function signatureLines(name: string, indentation: string): Array<string> {
 	]
 }
 
-// What a body answers with, and the members it could not draw, which the `§`
+// What a body answers with, and the members it could not draw, which the `//`
 // lines name.
 type Built = { layout: Layout; undrawable: Array<string> }
 

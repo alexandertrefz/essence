@@ -4,7 +4,7 @@ import type { TestEvent } from "@essence-lang/runtime/Testing"
 import type { InlayHint } from "./inlayHints"
 
 // The values a live session's test run recorded, drawn where they were
-// recorded. A `probe` comes from a `§?` line or a Constant a test body wrote.
+// recorded. A `probe` comes from a `//?` line or a Constant a test body wrote.
 // A failed `expect` shows its values; a passing one draws nothing.
 
 // How much of a value is drawn inline. The rest is read on hover.
@@ -18,7 +18,7 @@ function clipped(value: string): string {
 		: `${single.slice(0, MAXIMUM_LENGTH - 1)}…`
 }
 
-// A value Hint has no edit. It sits at the end of its line, after any `§?`
+// A value Hint has no edit. It sits at the end of its line, after any `//?`
 // comment, so it never reads as part of the comment.
 function valueHint(
 	line: number,

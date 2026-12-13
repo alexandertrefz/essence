@@ -4,21 +4,21 @@
  *
  * A sample may open with one marker line, for the gate rather than the reader:
  *
- *   § fragment       the block is shown and never compiled, such as a
+ *   // fragment       the block is shown and never compiled, such as a
  *                    signature;
- *   § file: Name.es  the block is one file of several, which the blocks beside
+ *   // file: Name.es  the block is one file of several, which the blocks beside
  *                    it import by that name.
  *
- * The published page hides the line and captions a named file. A `§ …` comment
+ * The published page hides the line and captions a named file. A `// …` comment
  * ending a `Terminal.print` line stays, since it shows the output.
  *
  * Nothing here imports Astro or Shiki, so the root `tsc` program can check it
  * on a fresh clone.
  */
 
-export const FRAGMENT_MARKER = "§ fragment"
+export const FRAGMENT_MARKER = "// fragment"
 
-const FILE_MARKER = /^§ file: (\S+\.es)$/
+const FILE_MARKER = /^\/\/ file: (\S+\.es)$/
 
 /** What a block's first line says about it, and the block without that line. */
 export interface SampleMarker {
@@ -34,7 +34,7 @@ export interface Sample extends SampleMarker {
 	line: number
 	/**
 	 * What the program prints, one entry per `Terminal.print(…)` or
-	 * `Terminal.inspect(…)` line that ends in a `§ …` comment, in source order.
+	 * `Terminal.inspect(…)` line that ends in a `// …` comment, in source order.
 	 */
 	expected: Array<string>
 }
@@ -60,7 +60,7 @@ export function readSampleMarker(code: string): SampleMarker {
 // The pages open every Essence fence at a line's start with no meta string.
 const ESSENCE_FENCE = /```essence[^\n]*\n([\s\S]*?)```/g
 
-const EXPECTED_OUTPUT = /Terminal\.(?:print|inspect)\(.*\)\s*§ (.*)$/
+const EXPECTED_OUTPUT = /Terminal\.(?:print|inspect)\(.*\)\s*\/\/ (.*)$/
 
 export function essenceSamples(page: string): Array<Sample> {
 	return [...page.matchAll(ESSENCE_FENCE)].map((match) => {

@@ -427,14 +427,14 @@ describe("Dispatch and Resolution", () => {
 
 			namespace Ratios for Integer {
 				overload describe {
-					§ The base entry, written first, and the one that takes any
-					§ Integer at all.
+					// The base entry, written first, and the one that takes any
+					// Integer at all.
 					(by other: Integer) -> String {
 						<- "checked"
 					}
 
-					§ The entry asking for evidence, appended after it the way the
-					§ Standard Library has to append its own.
+					// The entry asking for evidence, appended after it the way the
+					// Standard Library has to append its own.
 					(by other: NonZero) -> String {
 						<- "total"
 					}
@@ -555,13 +555,13 @@ describe("Dispatch and Resolution", () => {
 
 			namespace Firsts for {} {
 				overload static describe {
-					§ The base entry, written first, and the one that takes any List
-					§ of Strings at all.
+					// The base entry, written first, and the one that takes any List
+					// of Strings at all.
 					(_ items: List<String>) -> String {
 						<- "checked"
 					}
 
-					§ The entry asking for evidence, appended after it.
+					// The entry asking for evidence, appended after it.
 					(_ items: Filled<String>) -> String {
 						<- "total"
 					}
@@ -610,35 +610,35 @@ describe("Dispatch and Resolution", () => {
 			// bounds name different Protocols, so the Diagnostic shows which entry
 			// the report is about.
 			let bounds = (refined: string) => `protocol Showable {
-					§§ Shows it.
-					§§
-					§§ @returns — the text
+					/// Shows it.
+					///
+					/// @returns — the text
 					show() -> String
 				}
 
 				protocol Renderable {
-					§§ Renders it.
-					§§
-					§§ @returns — the text
+					/// Renders it.
+					///
+					/// @returns — the text
 					render() -> String
 				}
 
 				namespace Ratios for Integer {
 					overload describe {
-						§§ The base entry, written first.
-						§§
-						§§ @param by — any Integer
-						§§ @param with — a Showable
-						§§ @returns — the text
+						/// The base entry, written first.
+						///
+						/// @param by — any Integer
+						/// @param with — a Showable
+						/// @returns — the text
 						<Value is Showable>(by other: Integer, with extra: Value) -> String {
 							<- extra::show()
 						}
 
-						§§ The entry appended after it.
-						§§
-						§§ @param by — ${refined}
-						§§ @param with — a Renderable
-						§§ @returns — the text
+						/// The entry appended after it.
+						///
+						/// @param by — ${refined}
+						/// @param with — a Renderable
+						/// @returns — the text
 						<Value is Renderable>(by other: ${refined}, with extra: Value) -> String {
 							<- extra::render()
 						}
@@ -697,20 +697,20 @@ describe("Dispatch and Resolution", () => {
 				refined: string,
 			) => `namespace Appliers for Integer {
 					overload apply {
-						§§ The base entry, written first.
-						§§
-						§§ @param _ — over Integers
-						§§ @param with — any Integer
-						§§ @returns — the text
+						/// The base entry, written first.
+						///
+						/// @param _ — over Integers
+						/// @param with — any Integer
+						/// @returns — the text
 						(_ transform: (_ item: Integer) -> String, with n: Integer) -> String {
 							<- transform(@)
 						}
 
-						§§ The entry appended after it.
-						§§
-						§§ @param _ — over Strings
-						§§ @param with — ${refined}
-						§§ @returns — the text
+						/// The entry appended after it.
+						///
+						/// @param _ — over Strings
+						/// @param with — ${refined}
+						/// @returns — the text
 						(_ transform: (_ item: String) -> String, with n: ${refined}) -> String {
 							<- transform("x")
 						}

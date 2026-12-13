@@ -22,7 +22,7 @@ import { looksLikeGlob } from "./inputs"
 // named after. It is kept by name, so one that does not parse still reports.
 const TESTS_SUFFIX = ".tests.es"
 
-// A file without a `tests` block holds tests if a `§§` block has an `@example`.
+// A file without a `tests` block holds tests if a `///` block has an `@example`.
 // Finding the text only rules a file in for parsing.
 const EXAMPLE_TAG = "@example"
 
@@ -101,7 +101,7 @@ async function keepsFile(
 
 	return (
 		parsed.program.tests !== null ||
-		// An `@example` in a `§§` block is a test of the file it is written in.
+		// An `@example` in a `///` block is a test of the file it is written in.
 		hasDocumentationExamples(parsed.program) ||
 		(named && containsErrors(parsed.diagnostics))
 	)

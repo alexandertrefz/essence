@@ -108,7 +108,7 @@ it is not part of.
 A table test is one manifest entry per row and one emitted body that reads the running row. A property test
 is one entry and one body, which the runtime runs once per generated case.
 
-Probes answer `§?` value comments. A comment stands behind a Statement's last line. Each line gets one
+Probes answer `//?` value comments. A comment stands behind a Statement's last line. Each line gets one
 probe, because a test's `constant MATCHER = EXPR` desugars into a Constant and an assertion on the same line. A test
 body probes every Constant it wrote even without a comment, so an editor can show each named step's value.
 

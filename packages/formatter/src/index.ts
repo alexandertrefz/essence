@@ -5,14 +5,20 @@ import { printDoc, WIDTH } from "./doc"
 import { Printer } from "./printer"
 import { canonicalSections, sectionSpans } from "./sections"
 import { SourceText } from "./source"
-import { collectComments, commentAnchors, TriviaCursor } from "./trivia"
+import {
+	collectComments,
+	commentAnchors,
+	inlineBlockComment,
+	TriviaCursor,
+} from "./trivia"
 
 export { WIDTH }
 
 export type Refusal = {
 	// `syntax`: the source does not parse, which is the file's own fault.
+	// `unsupported`: the source holds a form the Printer does not lay out yet.
 	// `unsafe`: the result failed a check or the Printer threw, a formatter bug.
-	kind: "syntax" | "unsafe"
+	kind: "syntax" | "unsupported" | "unsafe"
 	message: string
 	diagnostics: Array<common.Diagnostic>
 }
@@ -46,7 +52,7 @@ function printProgram(program: parser.Program, source: string): string {
 }
 
 // Strips every Position, the one thing formatting may change. `documentation`
-// stays, since a blank line printed after a `§§` block detaches it.
+// stays, since a blank line printed after a `///` block detaches it.
 // See "The safety gate" in DEVELOPMENT.md.
 function stripPositions(value: unknown): unknown {
 	if (Array.isArray(value)) {
@@ -152,6 +158,22 @@ function formatUnguarded(
 				kind: "syntax",
 				message: "This file has syntax errors, so it was left alone.",
 				diagnostics,
+			},
+		}
+	}
+
+	// The Printer places a Comment by its line. A block Comment with code
+	// behind it on its last line has no place it could keep.
+	let inline = inlineBlockComment(source)
+
+	if (inline !== null) {
+		return {
+			text: original,
+			changed: false,
+			refusal: {
+				kind: "unsupported",
+				message: `A block Comment at ${inline.line}:${inline.column} has code behind it on its line, which the formatter can not lay out yet.`,
+				diagnostics: [],
 			},
 		}
 	}

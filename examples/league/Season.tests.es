@@ -1,7 +1,7 @@
-§ A file that is nothing but imports and a `tests { … }` block. It is the same
-§ construct `Standings.es` writes at the bottom of itself; what it is for is the
-§ questions that cross Modules — the season as data, the rules that read it, and
-§ the table both of them produce together.
+// A file that is nothing but imports and a `tests { … }` block. It is the same
+// construct `Standings.es` writes at the bottom of itself; what it is for is the
+// questions that cross Modules — the season as data, the rules that read it, and
+// the table both of them produce together.
 
 import {
 	from "./Season.es" {
@@ -22,11 +22,11 @@ tests {
 	)
 	constant leader = Standings.leader(of table)
 
-	§ A table is read by hand by team, and a row is found by asking the whole
-	§ List for the one whose code matches. `index(on:)` keys it by the code
-	§ once, so every test that wants a row asks for it by name — and a lookup
-	§ answers an Optional, because a code the table has no row for holds
-	§ nothing.
+	// A table is read by hand by team, and a row is found by asking the whole
+	// List for the one whose code matches. `index(on:)` keys it by the code
+	// once, so every test that wants a row asks for it by name — and a lookup
+	// answers an Optional, because a code the table has no row for holds
+	// nothing.
 	constant byCode = table::index(on (standing) { <- standing.team.code })
 
 	suite "the season as it stands" {
@@ -66,8 +66,8 @@ tests {
 			})
 		}
 
-		§ The longest unbeaten run of the season — a question each row answers
-		§ about itself, asked of every row at once.
+		// The longest unbeaten run of the season — a question each row answers
+		// about itself, asked of every row at once.
 		test "has Riverside unbeaten all season" {
 			constant longest = table::highestItem(on (standing) {
 				<- standing::unbeatenRun()
@@ -77,8 +77,8 @@ tests {
 			expect longest::unbeatenRun()::is(7)
 		}
 
-		§ An exact aggregate over exact rates — the whole league's mean points
-		§ per game, which stays a fraction because nothing has rounded it.
+		// An exact aggregate over exact rates — the whole league's mean points
+		// per game, which stays a fraction because nothing has rounded it.
 		test "averages the league's rates without rounding any of them" {
 			expect table
 				::map((standing) { <- standing::pointsPerGame() })
@@ -88,9 +88,9 @@ tests {
 	}
 
 	suite "a supposed season" {
-		§ One fixture is still to be played. The supposed season is a NEW List
-		§ and the real one is untouched, which is what lets both tables exist
-		§ at once and be compared.
+		// One fixture is still to be played. The supposed season is a NEW List
+		// and the real one is untouched, which is what lets both tables exist
+		// at once and be compared.
 		constant supposed: List<Fixture> = fixtures::map((fixture) {
 			<- match fixture -> Fixture {
 				case #Postponed({ home, away }) {
@@ -125,16 +125,16 @@ tests {
 	}
 
 	suite "the table as text" {
-		§ A row is its cells; how wide each of them sits is the table's
-		§ business, and `render` is where that is decided.
+		// A row is its cells; how wide each of them sits is the table's
+		// business, and `render` is where that is decided.
 		test "writes the leader into the first row" {
 			expect Table.cells(leader, at 1)::contains("Riverside")
 			expect Table.cells(leader, at 1)::contains("WDWWW")
 		}
 
-		§ Every column of a row, to the character. What a table IS is its
-		§ alignment, and a test that only asks whether a name appears would
-		§ pass on a table nobody could read.
+		// Every column of a row, to the character. What a table IS is its
+		// alignment, and a test that only asks whether a name appears would
+		// pass on a table nobody could read.
 		test "lines every column of a row up under its heading" {
 			constant rendered = Table.render(table, titled "After round 7")
 			constant lines    = rendered::split(on "\n")
@@ -172,9 +172,9 @@ tests {
 				::is(table::length()::add(3))
 		}
 
-		§ Every rate stays exact until it is written down, and writing it down
-		§ is the only place a number is rounded. A count below one place writes
-		§ the whole number, with no point after it.
+		// Every rate stays exact until it is written down, and writing it down
+		// is the only place a number is rounded. A count below one place writes
+		// the whole number, with no point after it.
 		test "rounds a rate once, at the very end" {
 			expect leader
 				::pointsPerGame()

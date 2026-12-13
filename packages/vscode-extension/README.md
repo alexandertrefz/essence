@@ -71,7 +71,7 @@ Writing out an inferred Type is offered as a refactoring wherever an inlay hint
 sits, and an inlay hint can be double-clicked to the same end.
 
 Moving a top-level Declaration to another Module is offered on its name under
-the same lightbulb (`Ctrl+.`): the Declaration travels with its `§§` block into
+the same lightbulb (`Ctrl+.`): the Declaration travels with its `///` block into
 a sibling file or into a new one named after it, the Module it left imports it
 back where it still reads it, and every entry in the workspace that named it is
 retargeted. It is refused where the Declaration reads something its Module keeps
@@ -145,7 +145,7 @@ The workspace's tests run as you type. Saving — or simply typing — re-runs t
 test files the change reached and nothing else: a failed `expect` appears in
 Problems with the same labels `essence test` prints, and the values a run
 recorded appear beside the lines that produced them, including every `constant`
-a test body writes and every line ending in a `§?` value comment. Run and Debug
+a test body writes and every line ending in a `//?` value comment. Run and Debug
 lenses sit above each `test` and `suite`.
 
 The Testing view lists every test the workspace holds — files, then suites,
@@ -221,10 +221,10 @@ through one bundle.
 
 ### Editing
 
-`§§` documentation is highlighted as documentation rather than as a comment:
+`///` documentation is highlighted as documentation rather than as a comment:
 `@param` and `@returns` read as tags, the Parameter they name reads as a
-Parameter, and backtick spans read as code. Pressing Enter inside a `§§` block
-continues it; a `§` note is left alone, since most of them are one line.
+Parameter, and backtick spans read as code. Pressing Enter inside a `///` block
+continues it; a `//` note is left alone, since most of them are one line.
 
 Format Document runs the same formatter as `essence format`, in the Language
 Server rather than as a second process. Essence files default to tabs and this

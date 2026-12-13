@@ -1,5 +1,5 @@
-§ A Protocol whose conformer lives in a Module that imports this one, and is
-§ exported again from here. Its provided Method crosses with it.
+// A Protocol whose conformer lives in a Module that imports this one, and is
+// exported again from here. Its provided Method crosses with it.
 
 implementation {
 	protocol Walking {

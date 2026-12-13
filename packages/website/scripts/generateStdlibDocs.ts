@@ -77,7 +77,7 @@ function main(): void {
 
 	if (surface.undocumented.length > 0) {
 		console.log(
-			`  ${surface.undocumented.length} members carry no §§ block and will be published without a word about them:`,
+			`  ${surface.undocumented.length} members carry no /// block and will be published without a word about them:`,
 		)
 
 		for (let hole of surface.undocumented.slice(0, 10)) {

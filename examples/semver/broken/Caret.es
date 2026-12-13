@@ -1,9 +1,9 @@
-§ Wrong on purpose. A walk leaves this directory out, so run it by name:
-§
-§   essence test broken/Caret.es
-§
-§ One row of three is wrong, and the report names it by what filled the
-§ holes of the test's name.
+// Wrong on purpose. A walk leaves this directory out, so run it by name:
+//
+//   essence test broken/Caret.es
+//
+// One row of three is wrong, and the report names it by what filled the
+// holes of the test's name.
 
 import {
 	from "../Range.es" { Range }

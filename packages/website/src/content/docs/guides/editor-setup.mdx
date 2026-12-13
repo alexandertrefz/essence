@@ -49,9 +49,9 @@ implementation {
 		Green,
 	}
 
-	§§ Whether a driver arriving at this Light has to stop.
-	§§ @param _ — the Light as it is showing now.
-	§§ @returns — true for every Light that is not Green.
+	/// Whether a driver arriving at this Light has to stop.
+	/// @param _ — the Light as it is showing now.
+	/// @returns — true for every Light that is not Green.
 	function waiting(_ light: Light) -> Boolean {
 		<- match light -> Boolean {
 			case #Red   { <- true }
@@ -62,7 +62,7 @@ implementation {
 
 	constant crossing = waiting(#Red)
 
-	Terminal.print(crossing) § true
+	Terminal.print(crossing) // true
 }
 ```
 
@@ -125,9 +125,9 @@ implementation {
 		Green,
 	}
 
-	§§ Whether a driver arriving at this Light has to stop.
-	§§ @param _ — the Light as it is showing now.
-	§§ @returns — true for every Light that is not Green.
+	/// Whether a driver arriving at this Light has to stop.
+	/// @param _ — the Light as it is showing now.
+	/// @returns — true for every Light that is not Green.
 	function waiting(_ light: Light) -> Boolean {
 		<- match light -> Boolean {
 			case #Red        { <- true }
@@ -138,11 +138,11 @@ implementation {
 
 	constant crossing = waiting(#Red)
 
-	Terminal.print(crossing) § true
+	Terminal.print(crossing) // true
 }
 ```
 
-Hover `waiting` where it is declared. The hover shows the signature, then renders the [`§§` documentation block](/docs/language/documentation-comments) above the function:
+Hover `waiting` where it is declared. The hover shows the signature, then renders the [`///` documentation block](/docs/language/documentation-comments) above the function:
 
 ```
 function waiting(_ Light) -> Boolean
@@ -200,7 +200,7 @@ For `.es` files the extension sets tabs, four columns wide, turns indentation de
 
 VS Code opens `essence.json`, the project file covered on [Projects and essence.json](/docs/guides/projects), the way it opens `tsconfig.json`: as JSON with comments. A schema that ships with the extension completes its keys and describes each one on hover. A mistake shows in Problems on the line that holds it, while you type. A misspelled key such as `"exclusions"` is an [`unknown-setting`](/docs/reference/diagnostics#unknown-setting) warning, and its note lists the settings that exist at that level.
 
-Snippets come from the server, not from a file in the extension. The server offers a snippet only where the code it inserts would parse. At a statement inside `implementation`, the list holds `constant`, `function`, `choice`, `namespace`, `if` and `doc` (a `§§` block), among others, but no `test` or `case`.
+Snippets come from the server, not from a file in the extension. The server offers a snippet only where the code it inserts would parse. At a statement inside `implementation`, the list holds `constant`, `function`, `choice`, `namespace`, `if` and `doc` (a `///` block), among others, but no `test` or `case`.
 
 </StepItem>
 
@@ -244,7 +244,7 @@ The server announces these capabilities when it starts. Diagnostics need none, b
 | Code lenses | `textDocument/codeLens` | Run and Debug above every `test` and `suite`. |
 | Completion | `textDocument/completion` | Names, members, methods, cases and snippets for the place you are typing. Typing `.`, `:`, `<` or `#` opens the list. |
 | Signature help | `textDocument/signatureHelp` | The signature being called and the parameter you are on. Typing `(` or `,` opens it. |
-| Hover | `textDocument/hover` | The type of an expression, or a function's signature with its rendered `§§` block. |
+| Hover | `textDocument/hover` | The type of an expression, or a function's signature with its rendered `///` block. |
 | Inlay hints | `textDocument/inlayHint` | Types the source leaves out, and the values a test run recorded. |
 | Go to definition | `textDocument/definition` | The declaration of a name, in whichever module declares it. |
 | Find references | `textDocument/references` | Every use of a name, across the workspace. |

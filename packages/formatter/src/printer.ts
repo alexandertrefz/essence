@@ -27,7 +27,7 @@ import {
 	verbatim,
 } from "./doc"
 import { compareEntries, compareGroups } from "./sections"
-import type { SourceText } from "./source"
+import { codeOf, type SourceText } from "./source"
 import type { Comment, TriviaCursor } from "./trivia"
 
 // One thing to write, with the source lines it was written on. They decide
@@ -1740,8 +1740,7 @@ export class Printer {
 
 	private endsItsLine(end: common.Cursor): boolean {
 		let rest = this.source.lineAt(end.line).slice(end.column - 1)
-		let comment = rest.indexOf("§")
-		let code = comment === -1 ? rest : rest.slice(0, comment)
+		let code = codeOf(rest)
 
 		return code.trim() === "" || code.trim() === ","
 	}

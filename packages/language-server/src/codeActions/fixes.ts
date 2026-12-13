@@ -699,7 +699,7 @@ export function constantToVariableAction(
 		},
 	}
 
-	// A `§§` block or a recovered Declaration could move the keyword, so the
+	// A `///` block or a recovered Declaration could move the keyword, so the
 	// span must read `constant`.
 	if (sliceOf(lines, keyword) !== constantKeyword) {
 		return null
@@ -1442,7 +1442,7 @@ export function reDeclaredParameterAction(
 					}
 
 	// Nothing is offered where the deletion would take a Comment.
-	if (range === null || sliceOf(lines, range).includes("§")) {
+	if (range === null || /\/\/|\/\*/.test(sliceOf(lines, range))) {
 		return null
 	}
 
@@ -1672,11 +1672,11 @@ function reboundRegionsOf(
 	}
 }
 
-// A `§§` block read as lines, since a tag's continuation lines belong to no
+// A `///` block read as lines, since a tag's continuation lines belong to no
 // Node.
-const documentationPrefix = "§§"
+const documentationPrefix = "///"
 
-// What a `§§` line says, or null. The one space after the sigil is not
+// What a `///` line says, or null. The one space after the sigil is not
 // content.
 function documentationBody(line: string): string | null {
 	let text = line.trimStart()
@@ -1786,7 +1786,7 @@ export function removeDocumentationTagAction(
 	}
 }
 
-// An empty `§§` line separates a block's prose from its tags. Removing the
+// An empty `///` line separates a block's prose from its tags. Removing the
 // last tag also removes that separator, so the block does not end on one.
 function strandedSeparatorAbove(lines: Array<string>, tagLine: number): number {
 	let above = documentationBody(lineAt(lines, tagLine - 1))

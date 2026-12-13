@@ -1,5 +1,5 @@
 // What the prose specs call a sentence and a word, and the checks that read a
-// single sentence. The standard library's `§§` blocks and the TypeScript
+// single sentence. The standard library's `///` blocks and the TypeScript
 // comments are held to the same rules, so both specs read them from here.
 
 export function hasEmDash(sentence: string): boolean {

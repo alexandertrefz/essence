@@ -236,13 +236,13 @@ describe("doc", () => {
 		it("is written at the end of the line and never measured", () => {
 			let doc = concat([
 				bracketed(["a", "b"]),
-				lineSuffix(" § a comment far longer than the width"),
+				lineSuffix(" // a comment far longer than the width"),
 				hardline,
 				text("next"),
 			])
 
 			expect(printDoc(doc, 10)).toBe(
-				"(a, b) § a comment far longer than the width\nnext",
+				"(a, b) // a comment far longer than the width\nnext",
 			)
 		})
 
@@ -255,7 +255,7 @@ describe("doc", () => {
 							softline,
 							text("first"),
 							text(","),
-							lineSuffix(" § one"),
+							lineSuffix(" // one"),
 							line,
 							text("second"),
 							ifBreak(text(","), text("")),
@@ -267,7 +267,7 @@ describe("doc", () => {
 				]),
 			)
 
-			expect(printDoc(doc, 80)).toBe("[\n\tfirst, § one\n\tsecond,\n]")
+			expect(printDoc(doc, 80)).toBe("[\n\tfirst, // one\n\tsecond,\n]")
 		})
 	})
 

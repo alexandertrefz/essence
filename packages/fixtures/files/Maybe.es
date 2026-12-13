@@ -1,17 +1,17 @@
 implementation {
 
-	§ A Program's own Optional-shaped Choice. The standard library's `Optional`
-	§ is exactly this shape, and this file is what shows nothing about it is
-	§ privileged: a generic `choice`, a Namespace targeting it, Overloads
-	§ dispatching by label, and a Case Matcher naming the payload it binds.
+	// A Program's own Optional-shaped Choice. The standard library's `Optional`
+	// is exactly this shape, and this file is what shows nothing about it is
+	// privileged: a generic `choice`, a Namespace targeting it, Overloads
+	// dispatching by label, and a Case Matcher naming the payload it binds.
 	choice Maybe<Value> {
 		Some { value: Value },
 		None,
 	}
 
 	namespace Maybe<Value> for Maybe<Value> {
-		§ Overloads dispatch by their labels — `to` hands over a ready value,
-		§ `computedBy` a Function that only runs when the value is absent.
+		// Overloads dispatch by their labels — `to` hands over a ready value,
+		// `computedBy` a Function that only runs when the value is absent.
 		overload default {
 			(to defaultValue: Value) -> Value {
 				<- match @ -> Value {
@@ -38,9 +38,9 @@ implementation {
 		}
 	}
 
-	§ Crossing from the standard library's `Optional` into this Choice is
-	§ written out, because the two are different Types — which is the whole
-	§ point of both being nominal.
+	// Crossing from the standard library's `Optional` into this Choice is
+	// written out, because the two are different Types — which is the whole
+	// point of both being nominal.
 	function asMaybe<Value>(_ optional: Optional<Value>) -> Maybe<Value> {
 		<- match optional -> Maybe<Value> {
 			case #Value(item) { <- #Some(item) }
@@ -55,12 +55,12 @@ implementation {
 			<- #Some(item::multiply(with 1/5))
 		})
 
-	Terminal.inspect(maybeRational) § Maybe#Some(1/5)
-	Terminal.inspect(asMaybe(list::firstItem())::default(to 0)) § 1
+	Terminal.inspect(maybeRational) // Maybe#Some(1/5)
+	Terminal.inspect(asMaybe(list::firstItem())::default(to 0)) // 1
 
 	constant empty: List<Integer> = []
 
-	Terminal.inspect(asMaybe(empty::firstItem())::default(to 42)) § 42
+	Terminal.inspect(asMaybe(empty::firstItem())::default(to 42)) // 42
 
 	constant missing: Maybe<Integer> = #None
 
@@ -68,8 +68,8 @@ implementation {
 		missing::andThen((_ item: Integer) -> Maybe<Rational> {
 			<- #Some(item::multiply(with 1/5))
 		}),
-	) § Maybe#None
+	) // Maybe#None
 	Terminal.inspect(
 		maybeRational::default(computedBy () -> Rational { <- 0/1 }),
-	) § 1/5
+	) // 1/5
 }

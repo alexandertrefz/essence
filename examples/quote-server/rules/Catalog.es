@@ -1,7 +1,7 @@
 implementation {
 
-	§ What the shop sells. A price is cents (see `Money.es`); a weight is
-	§ grams, and it is what shipping is charged on.
+	// What the shop sells. A price is cents (see `Money.es`); a weight is
+	// grams, and it is what shipping is charged on.
 	type Product = {
 		sku: String,
 		name: String,
@@ -10,8 +10,8 @@ implementation {
 		stock: Integer,
 	}
 
-	§ The catalog is a List a JavaScript host reads as an Array of plain
-	§ objects — `GET /catalog` in the server is exactly this constant.
+	// The catalog is a List a JavaScript host reads as an Array of plain
+	// objects — `GET /catalog` in the server is exactly this constant.
 	constant catalog: List<Product> = [
 		{
 			sku = "BEAN-250",
@@ -64,16 +64,16 @@ implementation {
 		},
 	]
 
-	§ The catalog keyed by the SKU, worked out once. `index(on:)` is the
-	§ one-to-one crossing from a List to a Dictionary — `group(on:)` is the
-	§ one that keeps every item under its key, and a SKU names one product.
+	// The catalog keyed by the SKU, worked out once. `index(on:)` is the
+	// one-to-one crossing from a List to a Dictionary — `group(on:)` is the
+	// one that keeps every item under its key, and a SKU names one product.
 	constant bySku = catalog::index(on .sku)
 
 	namespace Catalog {
-		§§ The product under a SKU, if the shop sells one.
+		/// The product under a SKU, if the shop sells one.
 		static find(_ sku: String) -> Optional<Product> {
-			§ One question of the Dictionary, where a walk of the whole List
-			§ asked every product whether it was the one.
+			// One question of the Dictionary, where a walk of the whole List
+			// asked every product whether it was the one.
 			<- bySku::value(at sku)
 		}
 	}
@@ -99,8 +99,8 @@ tests {
 			expect Catalog.find("NOPE")::is(#Empty)
 		}
 
-		§ One walk, holding the SKUs it has met — where counting the catalog's
-		§ own SKU for every product in it asked the whole List once per row.
+		// One walk, holding the SKUs it has met — where counting the catalog's
+		// own SKU for every product in it asked the whole List once per row.
 		test "sells every product under a SKU of its own" {
 			expect catalog::hasDuplicates(on .sku)::negate()
 		}

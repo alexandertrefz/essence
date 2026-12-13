@@ -371,35 +371,6 @@ function foreignSyntaxRefusal(
 	text: string,
 	position: common.Position,
 ): ForeignRefusal | null {
-	if (text === "//") {
-		return {
-			code: "foreign-syntax",
-			message: "A Comment is written with '§'",
-			label: "Essence writes '§' here",
-			position,
-			notes: [
-				"A '§' Comment runs to the end of its line, and a '§§' block above a Declaration documents it.",
-			],
-			helps: ["Write '§' in place of '//'."],
-			data: { kind: "essence-spelling", position, spelling: "§" },
-		}
-	}
-
-	if (text.startsWith("/*")) {
-		return {
-			code: "foreign-syntax",
-			message: "A Comment is written with '§'",
-			label: "Essence writes '§' here",
-			position,
-			// No `essence-spelling`: a `§` over the `/*` would leave its `*/`
-			// standing.
-			notes: [
-				"There is no block Comment: a '§' runs to the end of its line, and a block is written one line at a time.",
-			],
-			helps: ["Write '§' at the head of each line."],
-		}
-	}
-
 	if (text === "=>") {
 		return {
 			code: "foreign-syntax",
@@ -1674,18 +1645,18 @@ class DescentParser {
 		}
 
 		if (!this.suppressDiagnostics) {
-			reportError("A Comment is written with '§'", hash.position, {
+			reportError("A Comment is written with '//'", hash.position, {
 				code: "foreign-syntax",
-				labels: [primary(hash.position, "Essence writes '§' here")],
+				labels: [primary(hash.position, "Essence writes '//' here")],
 				notes: [
-					"A '§' Comment runs to the end of its line, and a '§§' block above a Declaration documents it.",
+					"A '//' Comment runs to the end of its line, and a '///' block above a Declaration documents it.",
 					"A '#' opens a Case, so '#count' is a value and each word behind it is read as a Statement of its own.",
 				],
-				helps: ["Write '§' in place of '#'."],
+				helps: ["Write '//' in place of '#'."],
 				data: {
 					kind: "essence-spelling",
 					position: hash.position,
-					spelling: "§",
+					spelling: "//",
 				},
 			})
 		}
@@ -2469,7 +2440,7 @@ class DescentParser {
 	}
 
 	// A Function literal written as a Declaration's value gets the
-	// Declaration's `§§` block, since a literal in Expression position owns none.
+	// Declaration's `///` block, since a literal in Expression position owns none.
 	protected handDocumentationDown(
 		value: parser.ExpressionNode,
 		documentation: common.Documentation | null,
@@ -6187,7 +6158,7 @@ class DescentParser {
 		}
 	}
 
-	// The `§§` block on the lines just before the next Token.
+	// The `///` block on the lines just before the next Token.
 	protected documentationHere(): common.Documentation | null {
 		let token = this.tokens.peek()
 

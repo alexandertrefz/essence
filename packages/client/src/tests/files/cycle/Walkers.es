@@ -1,4 +1,4 @@
-§ The conformer of a Protocol the importing Module declares.
+// The conformer of a Protocol the importing Module declares.
 
 import {
 	from "./Walking.es" { Walking }

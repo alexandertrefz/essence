@@ -294,11 +294,11 @@ export function documentationSeparatorAction(
 	}
 }
 
-// A value comment is `§?` at a Statement's end; the Diagnostic spans all of
+// A value comment is `//?` at a Statement's end; the Diagnostic spans all of
 // it.
-const valueComment = "§?"
+const valueComment = "//?"
 
-// Replaces only the `§?`. Preferred, since the Help's other answer, moving
+// Replaces only the `//?`. Preferred, since the Help's other answer, moving
 // the Statement into `tests { … }`, is no edit.
 export function ordinaryCommentAction(
 	diagnostic: common.Diagnostic & { position: common.Position },
@@ -317,11 +317,11 @@ export function ordinaryCommentAction(
 	}
 
 	return {
-		title: "Write an ordinary '§' Comment",
+		title: "Write an ordinary '//' Comment",
 		kind: "quickfix",
 		diagnosticCode: diagnostic.code,
 		diagnosticPosition: diagnostic.position,
 		isPreferred: true,
-		edits: [{ range: sigil, newText: "§" }],
+		edits: [{ range: sigil, newText: "//" }],
 	}
 }

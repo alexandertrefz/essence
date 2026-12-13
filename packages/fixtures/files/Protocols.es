@@ -1,16 +1,16 @@
 implementation {
 
-	§§ Anything with an area to measure.
+	/// Anything with an area to measure.
 	protocol Measurable {
 		area() -> Number
 
-		§ A Method written with a BODY is provided rather than required: every
-		§ conforming Type answers it without writing anything, and the body is
-		§ emitted once for all of them. It is written on `@` and may call what
-		§ this Protocol declares and nothing else.
-		§§ Answers whether the area is nothing at all.
-		§§
-		§§ @returns — `true` when the area is zero.
+		// A Method written with a BODY is provided rather than required: every
+		// conforming Type answers it without writing anything, and the body is
+		// emitted once for all of them. It is written on `@` and may call what
+		// this Protocol declares and nothing else.
+		/// Answers whether the area is nothing at all.
+		///
+		/// @returns — `true` when the area is zero.
 		isEmpty() -> Boolean {
 			<- @::area()::is(0)
 		}
@@ -27,12 +27,12 @@ implementation {
 
 	namespace CircleMeasurable for Circle is Measurable {
 		area() -> Number {
-			§ Close enough to π for a demonstration.
+			// Close enough to π for a demonstration.
 			<- @.radius::multiply(with @.radius)::multiply(with 355/113)
 		}
 	}
 
-	§§ Works for any Type with a Measurable conformance in scope.
+	/// Works for any Type with a Measurable conformance in scope.
 	function describeArea<Shape is Measurable>(_ shape: Shape) -> String {
 		<- match shape::area() -> String {
 			case Integer  { <- @::toString() }
@@ -43,19 +43,19 @@ implementation {
 	Terminal.print(describeArea({ width = 3, height = 4 }))
 	Terminal.print(describeArea({ radius = 2 }))
 
-	§ `isEmpty` is nobody's Method and everybody's — neither Namespace above
-	§ writes it, and both answer it.
+	// `isEmpty` is nobody's Method and everybody's — neither Namespace above
+	// writes it, and both answer it.
 	Terminal.print({ width = 0, height = 4 }::isEmpty())
 	Terminal.print({ radius = 2 }::isEmpty())
 
-	§ A Protocol may EXTEND others. Conforming to `Ordered` owes every
-	§ requirement of `Comparable` too, and grants conformance to it — so a
-	§ Namespace declaring only `is Ordered` answers an `is Comparable` bound.
+	// A Protocol may EXTEND others. Conforming to `Ordered` owes every
+	// requirement of `Comparable` too, and grants conformance to it — so a
+	// Namespace declaring only `is Ordered` answers an `is Comparable` bound.
 	protocol Ordered is Comparable {
-		§§ Answers whether this value sorts before another.
-		§§
-		§§ @param _ — the value to compare with
-		§§ @returns — `true` when this value sorts first.
+		/// Answers whether this value sorts before another.
+		///
+		/// @param _ — the value to compare with
+		/// @returns — `true` when this value sorts first.
 		isBefore(_ other: Self) -> Boolean {
 			<- @::compare(to other)::is(Ordering#Less)
 		}
@@ -69,8 +69,8 @@ implementation {
 		}
 	}
 
-	§ `sort` asks for `Comparable`; the bound below names only `Ordered`. The
-	§ one conformance answers both.
+	// `sort` asks for `Comparable`; the bound below names only `Ordered`. The
+	// one conformance answers both.
 	function lightestOf<Item is Ordered>(
 		_ items: List<Item>,
 	) -> Optional<Item> {
@@ -83,13 +83,13 @@ implementation {
 			::value(defaultingTo { grams = 0 }).grams,
 	)
 
-	§ The builtin Types conform to the core Protocols — Equatable and
-	§ Printable for all of them, and Comparable for the ordered ones:
-	§ Integer, Rational, String, Boolean and a List of items that are
-	§ themselves Comparable. Comparable provides the four inequalities, and
-	§ the numeric ones say `is Orderable`, which extends it and adds
-	§ `isBetween` and `clamp` — so the bound below is satisfied by a
-	§ conformance that never names it.
+	// The builtin Types conform to the core Protocols — Equatable and
+	// Printable for all of them, and Comparable for the ordered ones:
+	// Integer, Rational, String, Boolean and a List of items that are
+	// themselves Comparable. Comparable provides the four inequalities, and
+	// the numeric ones say `is Orderable`, which extends it and adds
+	// `isBetween` and `clamp` — so the bound below is satisfied by a
+	// conformance that never names it.
 
 	function smallerOf<Item is Comparable>(_ a: Item, _ b: Item) -> Item {
 		<- match a::compare(to b) -> Item {

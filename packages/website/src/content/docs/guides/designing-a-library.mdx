@@ -11,7 +11,7 @@ minutes: 12
 A library is a [module](/docs/language/modules) that other people import. They see its `export` block, the list of names other files may import, and its methods' names and signatures. Those are the parts of a library that are hardest to change later. This guide designs them for `Till`, a small library for amounts of money, and then checks what a JavaScript caller can reach. This is a caller's side of the finished library:
 
 ```essence
-§ file: Main.es
+// file: Main.es
 import {
 	from "./Till.es" {
 		Money
@@ -23,10 +23,10 @@ implementation {
 	constant lunch  = Money.of(euros 12, cents 50)
 	constant coffee = Money.of(euros 2, cents 80)
 
-	Terminal.print(itemise([lunch, coffee])) § 12.50 + 2.80 = 15.30
-	Terminal.print(lunch::split(into 3)) § [4.17, 4.17, 4.16]
-	Terminal.print([lunch, coffee]::sort()) § [2.80, 12.50]
-	Terminal.print(Money.parse("7.5", defaultingTo Money.Zero)) § 7.50
+	Terminal.print(itemise([lunch, coffee])) // 12.50 + 2.80 = 15.30
+	Terminal.print(lunch::split(into 3)) // [4.17, 4.17, 4.16]
+	Terminal.print([lunch, coffee]::sort()) // [2.80, 12.50]
+	Terminal.print(Money.parse("7.5", defaultingTo Money.Zero)) // 7.50
 }
 ```
 
@@ -39,16 +39,16 @@ implementation {
 `Money.es` holds the core of `Till`. It declares a [record](/docs/language/records) type for an amount, a [choice](/docs/language/choices-and-match) for the ways reading one can fail, and a [namespace](/docs/language/namespaces-and-methods) that holds the methods for the type:
 
 ```essence
-§ file: Money.es
+// file: Money.es
 import {
 	from "essence:rational" { Rounding }
 }
 
 implementation {
-	§§ An amount of money, held in whole cents, the smallest amount a till counts.
+	/// An amount of money, held in whole cents, the smallest amount a till counts.
 	type Money = { cents: Integer }
 
-	§§ Why a text did not read as an amount of money.
+	/// Why a text did not read as an amount of money.
 	choice ParseFailure {
 		Blank,
 		NotANumber,
@@ -58,26 +58,26 @@ implementation {
 	namespace ParseFailure for ParseFailure is Printable {}
 
 	namespace Money for Money is Printable, is Comparable {
-		§§ No money at all.
-		§§
-		§§ @example
-		§§   expect Money.Zero.cents::is(0)
+		/// No money at all.
+		///
+		/// @example
+		///   expect Money.Zero.cents::is(0)
 		static Zero: Money = { cents = 0 }
 
-		§§ Builds an amount from whole euros and the cents beside them.
-		§§
-		§§ @example
-		§§   expect Money.of(euros 12, cents 50).cents::is(1250)
+		/// Builds an amount from whole euros and the cents beside them.
+		///
+		/// @example
+		///   expect Money.of(euros 12, cents 50).cents::is(1250)
 		static of(euros: Integer, cents: Integer) -> Money {
 			<- { cents = euros::multiply(with 100)::add(cents) }
 		}
 
-		§§ Reads an amount written in euros, such as "12.50".
-		§§
-		§§ @example
-		§§   expect Money.parse("12.5")::is(Money.of(euros 12, cents 50))
-		§§   expect Money.parse("12.505")::reason()::is(#TooPrecise)
-		§§   expect Money.parse("twelve", defaultingTo Money.Zero)::is(Money.Zero)
+		/// Reads an amount written in euros, such as "12.50".
+		///
+		/// @example
+		///   expect Money.parse("12.5")::is(Money.of(euros 12, cents 50))
+		///   expect Money.parse("12.505")::reason()::is(#TooPrecise)
+		///   expect Money.parse("twelve", defaultingTo Money.Zero)::is(Money.Zero)
 		overload static parse {
 			(_ text: String) -> Result<Money, ParseFailure> {
 				constant trimmed = text::trim()
@@ -99,55 +99,55 @@ implementation {
 			}
 		}
 
-		§§ Adds up a list of amounts. An empty list adds up to `Money.Zero`.
-		§§
-		§§ @example
-		§§   constant coins = [Money.of(euros 1, cents 20), Money.of(euros 0, cents 80)]
-		§§   expect Money.sum(coins)::is(Money.of(euros 2, cents 0))
+		/// Adds up a list of amounts. An empty list adds up to `Money.Zero`.
+		///
+		/// @example
+		///   constant coins = [Money.of(euros 1, cents 20), Money.of(euros 0, cents 80)]
+		///   expect Money.sum(coins)::is(Money.of(euros 2, cents 0))
 		static sum(_ amounts: List<Money>) -> Money {
 			<- { cents = amounts::map(.cents)::sum() }
 		}
 
-		§§ Orders two amounts by their value.
-		§§
-		§§ @example
-		§§   expect Money.of(euros 1, cents 0)::isLessThan(Money.of(euros 2, cents 0))
+		/// Orders two amounts by their value.
+		///
+		/// @example
+		///   expect Money.of(euros 1, cents 0)::isLessThan(Money.of(euros 2, cents 0))
 		compare(to other: Money) -> Ordering {
 			<- @.cents::compare(to other.cents)
 		}
 
-		§§ Writes the amount in euros, with two decimal places.
-		§§
-		§§ @example
-		§§   expect Money.of(euros 7, cents 5)::toString()::is("7.05")
+		/// Writes the amount in euros, with two decimal places.
+		///
+		/// @example
+		///   expect Money.of(euros 7, cents 5)::toString()::is("7.05")
 		toString() -> String {
 			<- @.cents::toString(scaledBy 2)
 		}
 
-		§§ Adds another amount to this one.
-		§§
-		§§ @example
-		§§   constant total = Money.of(euros 1, cents 50)::add(Money.of(euros 0, cents 75))
-		§§   expect total::is(Money.of(euros 2, cents 25))
+		/// Adds another amount to this one.
+		///
+		/// @example
+		///   constant total = Money.of(euros 1, cents 50)::add(Money.of(euros 0, cents 75))
+		///   expect total::is(Money.of(euros 2, cents 25))
 		add(_ other: Money) -> Money {
 			<- { cents = @.cents::add(other.cents) }
 		}
 
-		§§ Rounds the amount to whole euros, to the nearest one unless told otherwise.
-		§§
-		§§ @example
-		§§   expect Money.of(euros 4, cents 50)::round()::toString()::is("5.00")
-		§§   expect Money.of(euros 4, cents 50)::round(toward #Down)::toString()::is("4.00")
+		/// Rounds the amount to whole euros, to the nearest one unless told otherwise.
+		///
+		/// @example
+		///   expect Money.of(euros 4, cents 50)::round()::toString()::is("5.00")
+		///   expect Money.of(euros 4, cents 50)::round(toward #Down)::toString()::is("4.00")
 		round(toward direction: Rounding = #Nearest) -> Money {
 			constant euros = @.cents::divide(by 100)::round(toward direction)
 
 			<- { cents = euros::multiply(with 100) }
 		}
 
-		§§ Splits the amount into equal parts. The cents left over go to the first parts.
-		§§
-		§§ @example
-		§§   expect Money.of(euros 10, cents 0)::split(into 3)::toString()::is("[3.34, 3.33, 3.33]")
+		/// Splits the amount into equal parts. The cents left over go to the first parts.
+		///
+		/// @example
+		///   expect Money.of(euros 10, cents 0)::split(into 3)::toString()::is("[3.34, 3.33, 3.33]")
 		split(into parts: PositiveInteger) -> NonEmptyList<Money> {
 			constant share = @.cents::quotient(dividingBy parts)
 			constant extra = @.cents::remainder(dividingBy parts)
@@ -164,7 +164,7 @@ implementation {
 		}
 	}
 
-	§ Private: the export block does not list it.
+	// Private: the export block does not list it.
 	function wholeCents(_ euros: Rational) -> Result<Money, ParseFailure> {
 		constant cents = euros::multiply(with 100)
 
@@ -182,7 +182,7 @@ export {
 }
 ```
 
-Each [`§§`](/docs/reference/syntax-glossary#doc-comment) block documents the member under it, and its `@example` lines run as tests. Steps 3 and 4 come back to them. For now, read the `export` block at the bottom.
+Each [`///`](/docs/reference/syntax-glossary#doc-comment) block documents the member under it, and its `@example` lines run as tests. Steps 3 and 4 come back to them. For now, read the `export` block at the bottom.
 
 The export block lists what other files may import, and here it lists two names. Each brings a type together with the namespace of the same name. A namespace travels by name: a file reaches a namespace's methods only through a name it imported. Keep a type's methods in one namespace named like the type, and one name in the import block brings all of them.
 
@@ -218,17 +218,17 @@ A record type is structural: any record with an [`Integer`](/docs/library/intege
 A library that grows past one file keeps one file for callers to import. `Receipt.es` adds a function that writes a list of amounts as one line:
 
 ```essence
-§ file: Receipt.es
+// file: Receipt.es
 import {
 	from "./Money.es" { Money }
 }
 
 implementation {
-	§§ Writes the amounts one after another, then their total.
-	§§
-	§§ @example
-	§§   constant amounts = [Money.of(euros 2, cents 80), Money.of(euros 12, cents 50)]
-	§§   expect itemise(amounts)::is("2.80 + 12.50 = 15.30")
+	/// Writes the amounts one after another, then their total.
+	///
+	/// @example
+	///   constant amounts = [Money.of(euros 2, cents 80), Money.of(euros 12, cents 50)]
+	///   expect itemise(amounts)::is("2.80 + 12.50 = 15.30")
 	function itemise(_ amounts: List<Money>) -> String {
 		constant written = amounts::map((amount) { <- amount::toString() })
 
@@ -244,7 +244,7 @@ export {
 `Till.es` is a facade: a module that declares nothing and forwards names from other modules.
 
 ```essence
-§ file: Till.es
+// file: Till.es
 implementation {}
 
 export {
@@ -304,7 +304,7 @@ Make it a static function instead, `static joiner() -> String { <- Separator }`,
 A caller who knows the standard library should be able to guess your methods. This is `Money` from a caller's side:
 
 ```essence
-§ file: Checkout.es
+// file: Checkout.es
 import {
 	from "./Till.es" { Money }
 }
@@ -313,11 +313,11 @@ implementation {
 	constant bill   = Money.of(euros 45, cents 10)
 	constant shares = bill::split(into 4)
 
-	Terminal.print(shares) § [11.28, 11.28, 11.27, 11.27]
-	Terminal.print(shares::firstItem()) § 11.28
-	Terminal.print(bill::round()) § 45.00
-	Terminal.print(bill::round(toward #Up)) § 46.00
-	Terminal.print(Money.parse("45,10", defaultingTo Money.Zero)) § 0.00
+	Terminal.print(shares) // [11.28, 11.28, 11.27, 11.27]
+	Terminal.print(shares::firstItem()) // 11.28
+	Terminal.print(bill::round()) // 45.00
+	Terminal.print(bill::round(toward #Up)) // 46.00
+	Terminal.print(Money.parse("45,10", defaultingTo Money.Zero)) // 0.00
 }
 ```
 
@@ -409,7 +409,7 @@ Error: No overload of 'split' accepts these Arguments
 An `if` that asks the refinement's question proves it inside its block:
 
 ```essence
-§ file: Guests.es
+// file: Guests.es
 import {
 	from "./Till.es" { Money }
 }
@@ -419,7 +419,7 @@ implementation {
 	constant guests = Integer.parse("3", defaultingTo 0)
 
 	if guests::isPositive() {
-		Terminal.print(bill::split(into guests)) § [15.04, 15.03, 15.03]
+		Terminal.print(bill::split(into guests)) // [15.04, 15.03, 15.03]
 	}
 }
 ```
@@ -429,7 +429,7 @@ The standard library has ten refinements. `PositiveInteger` is one, and [`NonEmp
 ### Failures with a reason
 
 ```essence
-§ file: Import.es
+// file: Import.es
 import {
 	from "./Till.es" {
 		Money
@@ -453,10 +453,10 @@ implementation {
 		}
 	}
 
-	Terminal.print(read("12.5")) § read 12.50
-	Terminal.print(read(" ")) § nothing was written
-	Terminal.print(read("12,50")) § that is not a number
-	Terminal.print(read("12.505")) § a cent is the smallest amount
+	Terminal.print(read("12.5")) // read 12.50
+	Terminal.print(read(" ")) // nothing was written
+	Terminal.print(read("12,50")) // that is not a number
+	Terminal.print(read("12.505")) // a cent is the smallest amount
 }
 ```
 
@@ -507,15 +507,15 @@ implementation {
 	constant sale: Tag  = { name = "Sale" }
 	constant lower: Tag = { name = "sale" }
 
-	Terminal.print(sale::is(lower)) § true
-	Terminal.print([sale]::contains(lower)) § true
-	Terminal.print([sale, lower]::tally()) § [tag Sale = 2]
+	Terminal.print(sale::is(lower)) // true
+	Terminal.print([sale]::contains(lower)) // true
+	Terminal.print([sale, lower]::tally()) // [tag Sale = 2]
 }
 ```
 
 ### Documentation that runs
 
-Every public member of `Money` carries a `§§` block with an `@example`. The block is the member's documentation, and an editor shows it on hover, as it does JSDoc. Unlike JSDoc, the lines under `@example` run, as Rust's doctests do, and the next step runs them as a test. [Documentation comments](/docs/language/documentation-comments) has the other two tags, `@param` and `@returns`.
+Every public member of `Money` carries a `///` block with an `@example`. The block is the member's documentation, and an editor shows it on hover, as it does JSDoc. Unlike JSDoc, the lines under `@example` run, as Rust's doctests do, and the next step runs them as a test. [Documentation comments](/docs/language/documentation-comments) has the other two tags, `@param` and `@returns`.
 
 </StepItem>
 
@@ -524,7 +524,7 @@ Every public member of `Money` carries a `§§` block with an `@example`. The bl
 `Money.tests.es` sits beside `Money.es`:
 
 ```essence
-§ file: Money.tests.es
+// file: Money.tests.es
 import {
 	from "./Money.es" {
 		Money

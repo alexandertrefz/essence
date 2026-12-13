@@ -119,7 +119,7 @@ describe("Number theory on Integer", () => {
 		).toEqual(["12", "12", "42", "0", "0", "0"])
 	})
 
-	// The laws the §§ blocks promise, over pairs in both representations. The
+	// The laws the /// blocks promise, over pairs in both representations. The
 	// divisor divides both, and the product of the two answers is the product
 	// of the two Integers without its sign.
 	it("keeps both laws of the divisor and the multiple, for any pair", () => {
@@ -221,7 +221,7 @@ describe("Number theory on Integer", () => {
 		])
 	})
 
-	// The §§ block promises exactness below the witnesses' bound, so the spec
+	// The /// block promises exactness below the witnesses' bound, so the spec
 	// checks against a sieve rather than a written table.
 	it("agrees with a sieve below a hundred thousand", () => {
 		let limit = 100000
@@ -362,7 +362,7 @@ describe("Reading and writing an Integer in another base", () => {
 		])
 	})
 
-	// The round trip the §§ blocks promise, over every base and both
+	// The round trip the /// blocks promise, over every base and both
 	// representations of an Integer.
 	it("reads back what it wrote, at every base and either sign", () => {
 		let numbers = deterministicNumbers(20260910)
@@ -409,7 +409,7 @@ describe("Division modes", () => {
 	})
 
 	// A negative divisor is where the direction and the Euclidean pairing
-	// differ, as the entry's §§ block says.
+	// differ, as the entry's /// block says.
 	it("answers the Euclidean quotient for a positive divisor alone", async () => {
 		expect(
 			await run(
@@ -441,7 +441,7 @@ describe("Division modes", () => {
 		).toEqual(["2", "-1", "1", "-1", "1", "0", "0"])
 	})
 
-	// The laws the §§ blocks promise. The Euclidean remainder is never negative
+	// The laws the /// blocks promise. The Euclidean remainder is never negative
 	// and is below the divisor's magnitude. The truncating one takes the
 	// dividend's sign, and either pairing rebuilds the dividend.
 	it("keeps the laws of both pairings, for any pair", () => {
@@ -798,7 +798,7 @@ describe("The statistics a List of Numbers answers", () => {
 		).not.toThrow()
 	})
 
-	// The laws the §§ blocks promise, checked in Essence over a spread of
+	// The laws the /// blocks promise, checked in Essence over a spread of
 	// Lists so that one compile covers every case. Each line answers `true`,
 	// and a failure names the case by its position in this List.
 	it("keeps the laws of the statistics, for any List", async () => {

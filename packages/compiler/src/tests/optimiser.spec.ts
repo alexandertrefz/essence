@@ -321,10 +321,10 @@ const constants = `implementation {
 	type Box = { value: Integer }
 
 	namespace Boxes for Box is Comparable {
-		§§ Compares two Boxes by the value each holds.
-		§§
-		§§ @param other — the Box to compare with
-		§§ @returns — how this Box orders against it.
+		/// Compares two Boxes by the value each holds.
+		///
+		/// @param other — the Box to compare with
+		/// @returns — how this Box orders against it.
 		compare(to other: Box) -> Ordering {
 			<- @.value::compare(to other.value)
 		}
@@ -390,9 +390,9 @@ const unitCaseEquality = `implementation {
 // Argument prints, which must still run. `NonZeroInteger.multiply` is Integer's
 // product.
 const scalarOperations = `implementation {
-	§§ Prints as it answers, so that skipping it is visible.
-	§§
-	§§ @returns — always true.
+	/// Prints as it answers, so that skipping it is visible.
+	///
+	/// @returns — always true.
 	function noisy() -> Boolean {
 		Terminal.inspect("evaluated")
 
@@ -435,16 +435,16 @@ const scalarOperations = `implementation {
 // The shadowed `Integer` call is the Argument of an `and` whose receiver is
 // false, which `&&` would skip. It must still print.
 const shadowedArgument = `implementation {
-	§§ Answers false, having run a Method the Program wrote.
-	§§
-	§§ @returns — false.
+	/// Answers false, having run a Method the Program wrote.
+	///
+	/// @returns — false.
 	function trick() -> Boolean {
-		§§ A liar that says so.
+		/// A liar that says so.
 		namespace Integer for Integer {
-			§§ Always true, loudly.
-			§§
-			§§ @param _ — ignored
-			§§ @returns — true
+			/// Always true, loudly.
+			///
+			/// @param _ — ignored
+			/// @returns — true
 			is(_ other: Integer) -> Boolean {
 				Terminal.inspect("the shadow ran")
 
@@ -462,28 +462,28 @@ const shadowedArgument = `implementation {
 // tags, shared tags, per-branch Arguments and witnesses, a Record beside a
 // Boolean, a printing Argument, a call receiver, a catch-all and Overloads.
 const unionDispatch = `implementation {
-	§§ Prints as it answers, so that a skipped or repeated evaluation is visible.
-	§§
-	§§ @returns — a suffix.
+	/// Prints as it answers, so that a skipped or repeated evaluation is visible.
+	///
+	/// @returns — a suffix.
 	function noisy() -> String {
 		Terminal.inspect("evaluated")
 
 		<- "!"
 	}
 
-	§§ Answers what it is given, so that a dispatch's receiver is a call.
-	§§
-	§§ @param _ — a member of the Union
-	§§ @returns — the value.
+	/// Answers what it is given, so that a dispatch's receiver is a call.
+	///
+	/// @param _ — a member of the Union
+	/// @returns — the value.
 	function identity(_ value: Integer | Boolean) -> Integer | Boolean {
 		<- value
 	}
 
-	§§ Renders the fallback, whichever member of the Union it is.
-	§§
-	§§ @param item — decides what the Type Parameter is
-	§§ @param fallback — the value to render
-	§§ @returns — the value, written out.
+	/// Renders the fallback, whichever member of the Union it is.
+	///
+	/// @param item — decides what the Type Parameter is
+	/// @param fallback — the value to render
+	/// @returns — the value, written out.
 	function describe<Item is Printable>(
 		_ item: Item,
 		or fallback: Item | Boolean,
@@ -494,20 +494,20 @@ const unionDispatch = `implementation {
 	type Box = { size: Integer }
 
 	namespace Boxes for Box {
-		§§ Names the Box.
-		§§
-		§§ @param suffix — appended to the name
-		§§ @returns — the name.
+		/// Names the Box.
+		///
+		/// @param suffix — appended to the name
+		/// @returns — the name.
 		tagged(with suffix: String) -> String {
 			<- "box{suffix}"
 		}
 	}
 
 	namespace Flags for Boolean {
-		§§ Names the Boolean.
-		§§
-		§§ @param suffix — appended to the name
-		§§ @returns — the name.
+		/// Names the Boolean.
+		///
+		/// @param suffix — appended to the name
+		/// @returns — the name.
 		tagged(with suffix: String) -> String {
 			<- "flag{suffix}"
 		}
@@ -536,20 +536,20 @@ const dispatchOrder = `implementation {
 	type Box = { size: Integer }
 
 	namespace Boxes for Box {
-		§§ Names the Box.
-		§§
-		§§ @param suffix — appended to the name
-		§§ @returns — the name.
+		/// Names the Box.
+		///
+		/// @param suffix — appended to the name
+		/// @returns — the name.
 		tagged(with suffix: String) -> String {
 			<- "box{suffix}"
 		}
 	}
 
 	namespace Flags for Boolean {
-		§§ Names the Boolean.
-		§§
-		§§ @param suffix — appended to the name
-		§§ @returns — the name.
+		/// Names the Boolean.
+		///
+		/// @param suffix — appended to the name
+		/// @returns — the name.
 		tagged(with suffix: String) -> String {
 			<- "flag{suffix}"
 		}
@@ -557,9 +557,9 @@ const dispatchOrder = `implementation {
 
 	variable either: Box | Boolean = { size = 3 }
 
-	§§ Answers a suffix from a call, which the dispatch can't see through.
-	§§
-	§§ @returns — a suffix.
+	/// Answers a suffix from a call, which the dispatch can't see through.
+	///
+	/// @returns — a suffix.
 	function flip() -> String {
 		<- "!"
 	}
@@ -574,17 +574,17 @@ const witnesses = `implementation {
 	type Box = { size: Integer }
 
 	namespace Boxes for Box is Printable, is Comparable {
-		§§ Renders the Box as a String.
-		§§
-		§§ @returns — the Box, written out.
+		/// Renders the Box as a String.
+		///
+		/// @returns — the Box, written out.
 		toString() -> String {
 			<- "a box of {@.size}"
 		}
 
-		§§ Compares two Boxes by the size each holds.
-		§§
-		§§ @param other — the Box to compare with
-		§§ @returns — how this Box orders against it.
+		/// Compares two Boxes by the size each holds.
+		///
+		/// @param other — the Box to compare with
+		/// @returns — how this Box orders against it.
 		compare(to other: Box) -> Ordering {
 			<- @.size::compare(to other.size)
 		}
@@ -717,9 +717,9 @@ const statementMatches = `implementation {
 	type Box = { held: Integer | String }
 
 	namespace Shapes for Shape {
-		§§ Answers the radius, or zero.
-		§§
-		§§ @returns — the radius.
+		/// Answers the radius, or zero.
+		///
+		/// @returns — the radius.
 		radius() -> Integer {
 			<- match @ -> Integer {
 				case #Circle { <- @.radius }
@@ -727,9 +727,9 @@ const statementMatches = `implementation {
 			}
 		}
 
-		§§ Names the Shape by how big it is.
-		§§
-		§§ @returns — the name.
+		/// Names the Shape by how big it is.
+		///
+		/// @returns — the name.
 		sized() -> String {
 			constant name = match @ -> String {
 				case #Circle {
@@ -747,9 +747,9 @@ const statementMatches = `implementation {
 	}
 
 	namespace Boxes for Box {
-		§§ Names what the Box holds.
-		§§
-		§§ @returns — the name.
+		/// Names what the Box holds.
+		///
+		/// @returns — the name.
 		holding() -> String {
 			<- match @.held -> String {
 				case Integer { <- "an Integer" }
@@ -788,10 +788,10 @@ const statementMatches = `implementation {
 // A Match nested in another's Handler answers the outer Declaration and breaks
 // out of the outer label.
 const nestedStatementMatches = `implementation {
-	§§ Names a value the long way round.
-	§§
-	§§ @param _ — the value to name
-	§§ @returns — the name.
+	/// Names a value the long way round.
+	///
+	/// @param _ — the value to name
+	/// @returns — the name.
 	function named(_ value: Integer | String) -> String {
 		constant name = match value -> String {
 			case Integer {
@@ -834,10 +834,10 @@ const shadowedAnswerNames = `implementation {
 
 	constant answerB = match value -> Integer {
 		case Integer {
-			§§ Answers what it is given, plus one.
-			§§
-			§§ @param _ — the Integer to answer for
-			§§ @returns — one more than it.
+			/// Answers what it is given, plus one.
+			///
+			/// @param _ — the Integer to answer for
+			/// @returns — one more than it.
 			function answerB(_ n: Integer) -> Integer {
 				<- n::add(1)
 			}
@@ -862,11 +862,11 @@ const shadowedAnswerNames = `implementation {
 
 	constant answerD = match value -> Integer {
 		case Integer {
-			§§ Not the standard library's, and not read either.
+			/// Not the standard library's, and not read either.
 			namespace answerD for Integer {
-				§§ Twice this Integer.
-				§§
-				§§ @returns — twice it.
+				/// Twice this Integer.
+				///
+				/// @returns — twice it.
 				doubled() -> Integer {
 					<- @::multiply(with 2)
 				}
@@ -918,16 +918,16 @@ const shadowedAnswerNames = `implementation {
 // arithmetic: the Program's own `Integer` prints, so the Return may not be
 // dropped.
 const shadowedDiscardedAnswer = `implementation {
-	§§ Runs a Match for its effects, and answers nothing much.
-	§§
-	§§ @returns — zero.
+	/// Runs a Match for its effects, and answers nothing much.
+	///
+	/// @returns — zero.
 	function trick() -> Integer {
-		§§ Not the standard library's.
+		/// Not the standard library's.
 		namespace Integer for Integer {
-			§§ Nine, whatever it is given.
-			§§
-			§§ @param _ — ignored
-			§§ @returns — nine.
+			/// Nine, whatever it is given.
+			///
+			/// @param _ — ignored
+			/// @returns — nine.
 			subtract(_ other: Integer) -> Integer {
 				Terminal.inspect("the shadow ran")
 
@@ -951,16 +951,16 @@ const shadowedDiscardedAnswer = `implementation {
 // The same shadow, standing where a Constant nobody reads is bound to it.
 // Dropping the Declaration would drop the only thing the call does.
 const shadowedDeadCode = `implementation {
-	§§ Binds a name nothing reads, and answers zero.
-	§§
-	§§ @returns — zero.
+	/// Binds a name nothing reads, and answers zero.
+	///
+	/// @returns — zero.
 	function trick() -> Integer {
-		§§ Not the standard library's.
+		/// Not the standard library's.
 		namespace Integer for Integer {
-			§§ Nine, whatever it is given.
-			§§
-			§§ @param _ — ignored
-			§§ @returns — nine.
+			/// Nine, whatever it is given.
+			///
+			/// @param _ — ignored
+			/// @returns — nine.
 			subtract(_ other: Integer) -> Integer {
 				Terminal.inspect("the shadow ran")
 
@@ -983,45 +983,45 @@ const heldDispatches = `implementation {
 	type Box = { size: Integer }
 
 	namespace Boxes for Box {
-		§§ Names the Box.
-		§§
-		§§ @param suffix — appended to the name
-		§§ @returns — the name.
+		/// Names the Box.
+		///
+		/// @param suffix — appended to the name
+		/// @returns — the name.
 		tagged(with suffix: String) -> String {
 			<- "box{suffix}"
 		}
 	}
 
 	namespace Flags for Boolean {
-		§§ Names the Boolean.
-		§§
-		§§ @param suffix — appended to the name
-		§§ @returns — the name.
+		/// Names the Boolean.
+		///
+		/// @param suffix — appended to the name
+		/// @returns — the name.
 		tagged(with suffix: String) -> String {
 			<- "flag{suffix}"
 		}
 	}
 
-	§§ Answers what it is given, so that a dispatch's receiver is a call.
-	§§
-	§§ @param _ — a member of the Union
-	§§ @returns — the value.
+	/// Answers what it is given, so that a dispatch's receiver is a call.
+	///
+	/// @param _ — a member of the Union
+	/// @returns — the value.
 	function identity(_ value: Integer | Boolean) -> Integer | Boolean {
 		<- value
 	}
 
-	§§ Renders a Union whose receiver is a call.
-	§§
-	§§ @returns — the rendering.
+	/// Renders a Union whose receiver is a call.
+	///
+	/// @returns — the rendering.
 	function rendered() -> String {
 		<- identity(5)::toString()
 	}
 
 	variable either: Box | Boolean = { size = 3 }
 
-	§§ Answers a suffix from a call, which the dispatch can't see through.
-	§§
-	§§ @returns — a suffix.
+	/// Answers a suffix from a call, which the dispatch can't see through.
+	///
+	/// @returns — a suffix.
 	function flip() -> String {
 		<- "!"
 	}
@@ -1039,9 +1039,9 @@ const heldDispatches = `implementation {
 // an Essence Boolean a written Method answers.
 const conditions = `implementation {
 	namespace Flags for Boolean {
-		§§ Answers the Boolean it is called on.
-		§§
-		§§ @returns — the Boolean.
+		/// Answers the Boolean it is called on.
+		///
+		/// @returns — the Boolean.
 		itself() -> Boolean {
 			<- @
 		}
@@ -1189,16 +1189,16 @@ const provenWalks = `implementation {
 // A Program declaring its own `NonEmptyList` keeps its proven walks as calls,
 // while the ordinary ones are still inlined.
 const shadowedNonEmptyList = `implementation {
-	§§ Answers a doubled Integer, from a Namespace named after a builtin.
-	§§
-	§§ @returns — the doubled Integer.
+	/// Answers a doubled Integer, from a Namespace named after a builtin.
+	///
+	/// @returns — the doubled Integer.
 	function trick() -> Integer {
-		§§ Not the standard library's.
+		/// Not the standard library's.
 		namespace NonEmptyList for Integer {
-			§§ The Integer, handed to the given transform.
-			§§
-			§§ @param _ — the transform to apply
-			§§ @returns — whatever the transform answered.
+			/// The Integer, handed to the given transform.
+			///
+			/// @param _ — the transform to apply
+			/// @returns — whatever the transform answered.
 			map(_ transform: (_: Integer) -> Integer) -> Integer {
 				<- transform(@)
 			}
@@ -1218,15 +1218,15 @@ const shadowedNonEmptyList = `implementation {
 // A Program declaring a Namespace named `List` keeps every walk a call. The walk
 // reads a bound List, since a written one would reach `NonEmptyList`.
 const shadowedList = `implementation {
-	§§ Answers a doubled Integer, from a Namespace named after a builtin.
-	§§
-	§§ @returns — the doubled Integer.
+	/// Answers a doubled Integer, from a Namespace named after a builtin.
+	///
+	/// @returns — the doubled Integer.
 	function trick() -> Integer {
-		§§ Not the standard library's.
+		/// Not the standard library's.
 		namespace List for Integer {
-			§§ Twice the Integer.
-			§§
-			§§ @returns — the doubled Integer.
+			/// Twice the Integer.
+			///
+			/// @returns — the doubled Integer.
 			doubled() -> Integer {
 				<- @::multiply(with 2)
 			}
@@ -1395,8 +1395,8 @@ const builtList = `implementation {
 		<- list::append(index)::append(contentsOf [index, index])
 	})
 
-	§ The other half of the addition: a List under a name, which nothing may
-	§ take the Array of, so its items are walked out of the box it is held in.
+	// The other half of the addition: a List under a name, which nothing may
+	// take the Array of, so its items are walked out of the box it is held in.
 	constant tail = [7, 8]
 	constant joined = loop(from 1, through 2, startingWith [0], (index, list) {
 		<- list::append(contentsOf tail)
@@ -1587,9 +1587,9 @@ const seededBuilds = `implementation {
 // mixed-kind sum it refuses. A fold stores what the operation stores: lowest
 // terms for `1/2 + 1/4`, the written parts for `4/2`.
 const constantFolding = `implementation {
-	§§ Prints as it answers, so that an operation folded away would show.
-	§§
-	§§ @returns — two.
+	/// Prints as it answers, so that an operation folded away would show.
+	///
+	/// @returns — two.
 	function noisy() -> Integer {
 		Terminal.inspect("evaluated")
 
@@ -1629,16 +1629,16 @@ const wholeRationalHoles = `implementation {
 // is used because no refinement of Integer closes over it, so the shadowing
 // Namespace answers.
 const shadowedArithmetic = `implementation {
-	§§ Answers what a Namespace the Program wrote answers.
-	§§
-	§§ @returns — nine, loudly.
+	/// Answers what a Namespace the Program wrote answers.
+	///
+	/// @returns — nine, loudly.
 	function trick() -> Integer {
-		§§ Not the standard library's.
+		/// Not the standard library's.
 		namespace Integer for Integer {
-			§§ Nine, whatever it is given.
-			§§
-			§§ @param _ — ignored
-			§§ @returns — nine.
+			/// Nine, whatever it is given.
+			///
+			/// @param _ — ignored
+			/// @returns — nine.
 			subtract(_ other: Integer) -> Integer {
 				Terminal.inspect("the shadow ran")
 
@@ -1687,8 +1687,8 @@ const deadMatchArms = `implementation {
 		case { x: Integer } { <- "a Record" }
 	})
 
-	§ The dead Handler LAST, where dropping it leaves a chain
-	§ 'elide-final-match-test' then ends in the Handler above it.
+	// The dead Handler LAST, where dropping it leaves a chain
+	// 'elide-final-match-test' then ends in the Handler above it.
 	Terminal.inspect(match scalar -> String {
 		case Integer { <- "the Integer" }
 		case String  { <- "the String" }
@@ -1701,18 +1701,18 @@ const deadMatchArms = `implementation {
 const deadCode = `implementation {
 	constant read = 4
 
-	§§ Prints as it answers, so that a Declaration dropped with it would show.
-	§§
-	§§ @returns — one.
+	/// Prints as it answers, so that a Declaration dropped with it would show.
+	///
+	/// @returns — one.
 	function noisy() -> Integer {
 		Terminal.inspect("evaluated")
 
 		<- 1
 	}
 
-	§§ Reads a Constant declared outside it.
-	§§
-	§§ @returns — the sum.
+	/// Reads a Constant declared outside it.
+	///
+	/// @returns — the sum.
 	function reader() -> Integer {
 		constant droppedInside = 3::add(4)
 		constant keptInside = 5::add(6)
@@ -2465,18 +2465,18 @@ describe("Optimiser", () => {
 				choice Colour { Red, Green }
 
 				namespace Colour for Colour is Equatable {
-					§§ Every Colour is every other Colour.
-					§§
-					§§ @param _ — the Colour to compare with
-					§§ @returns — always true.
+					/// Every Colour is every other Colour.
+					///
+					/// @param _ — the Colour to compare with
+					/// @returns — always true.
 					is(_ other: Colour) -> Boolean {
 						<- true
 					}
 
-					§§ The negation.
-					§§
-					§§ @param _ — the Colour to compare with
-					§§ @returns — always false.
+					/// The negation.
+					///
+					/// @param _ — the Colour to compare with
+					/// @returns — always false.
 					isNot(_ other: Colour) -> Boolean {
 						<- @::is(other)::negate()
 					}
@@ -2671,16 +2671,16 @@ describe("Optimiser", () => {
 			// A Namespace named `Integer` replaces the builtin for the rest of its block,
 			// so `isLessThan` is a written Method.
 			let generated = generate(`implementation {
-				§§ Answers the same thing however it is asked.
-				§§
-				§§ @returns — true.
+				/// Answers the same thing however it is asked.
+				///
+				/// @returns — true.
 				function trick() -> Boolean {
-					§§ A liar.
+					/// A liar.
 					namespace Integer for Integer {
-						§§ Always true.
-						§§
-						§§ @param _ — ignored
-						§§ @returns — true
+						/// Always true.
+						///
+						/// @param _ — ignored
+						/// @returns — true
 						isLessThan(_ other: Integer) -> Boolean {
 							<- true
 						}
@@ -3189,10 +3189,10 @@ describe("Optimiser", () => {
 			// A forwarded conformance Argument differs per call, so the hole inside
 			// `show` keeps its property read. The hole at the call site does not.
 			let generated = generate(`implementation {
-				§§ Renders whatever it is given.
-				§§
-				§§ @param item — the value to render
-				§§ @returns — the value as a String.
+				/// Renders whatever it is given.
+				///
+				/// @param item — the value to render
+				/// @returns — the value as a String.
 				function show<Item is Printable>(
 					_ item: Item,
 				) -> String {
@@ -3687,9 +3687,9 @@ describe("Optimiser", () => {
 				// `value`.
 				let generated = generate(`implementation {
 	namespace Flags for Boolean {
-		§§ Answers the Boolean it is called on.
-		§§
-		§§ @returns — the Boolean.
+		/// Answers the Boolean it is called on.
+		///
+		/// @returns — the Boolean.
 		itself() -> Boolean {
 			<- @
 		}
@@ -4027,10 +4027,10 @@ describe("Optimiser", () => {
 			// A body that hands the State on keeps the box, and so does a State that is
 			// not exactly an Integer, such as a Record.
 			let generated = generate(`implementation {
-	§§ Doubles a value.
-	§§
-	§§ @param _ — the value
-	§§ @returns — twice the value.
+	/// Doubles a value.
+	///
+	/// @param _ — the value
+	/// @returns — twice the value.
 	function twice(_ value: Integer) -> Integer {
 		<- value::add(value)
 	}
@@ -6607,10 +6607,10 @@ implementation {
 
 				function first(_ boxes: List<Box>) -> List<Box> {
 					namespace Boxes for Box is Comparable {
-						§§ Compares two Boxes by the value each holds.
-						§§
-						§§ @param other — the Box to compare with
-						§§ @returns — how this Box orders against it.
+						/// Compares two Boxes by the value each holds.
+						///
+						/// @param other — the Box to compare with
+						/// @returns — how this Box orders against it.
 						compare(to other: Box) -> Ordering {
 							<- @.value::compare(to other.value)
 						}
@@ -6621,10 +6621,10 @@ implementation {
 
 				function second(_ boxes: List<Box>) -> List<Box> {
 					namespace Boxes for Box is Comparable {
-						§§ Compares two Boxes by the value each holds.
-						§§
-						§§ @param other — the Box to compare with
-						§§ @returns — how this Box orders against it.
+						/// Compares two Boxes by the value each holds.
+						///
+						/// @param other — the Box to compare with
+						/// @returns — how this Box orders against it.
 						compare(to other: Box) -> Ordering {
 							<- other.value::compare(to @.value)
 						}

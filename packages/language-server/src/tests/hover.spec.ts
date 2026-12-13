@@ -88,10 +88,10 @@ describe("Hover", () => {
 			"\ttype Server = { host: String, port: Integer, tls: Tls }",
 			"\ttype Config = { name: String, server: Server }",
 			"",
-			"\t§§ Answers the host.",
-			"\t§§",
-			"\t§§ @param using — how to connect.",
-			"\t§§ @returns — the host.",
+			"\t/// Answers the host.",
+			"\t///",
+			"\t/// @param using — how to connect.",
+			"\t/// @returns — the host.",
 			"\tfunction connect(",
 			"\t\tusing config: Config = {",
 			'\t\t\tname = "api",',
@@ -470,7 +470,7 @@ describe("Hover", () => {
 		)
 	})
 
-	// A derived Method has no declaration to read a `§§` off, so the
+	// A derived Method has no declaration to read a `///` off, so the
 	// Protocol's requirement, which the derive is built from, documents it.
 	it("should describe a Choice's derived Case listing", () => {
 		let source = [
@@ -1383,7 +1383,7 @@ describe("Hover of conformance clauses", () => {
 })
 
 // Boolean stands in for the standard library. What an Editor shows for a
-// builtin comes from the `§§` block in `Boolean.es`, which must reach Hover
+// builtin comes from the `///` block in `Boolean.es`, which must reach Hover
 // intact.
 describe("Hover of a standard library Method", () => {
 	let source = [
@@ -1668,7 +1668,7 @@ describe("Default Parameter Values", () => {
 	})
 })
 
-// The Compiler writes a derived Method's Namespace and its `§§` text, and
+// The Compiler writes a derived Method's Namespace and its `///` text, and
 // Hover is where that text arrives.
 describe("Hover of a Choice's derived 'toString'", () => {
 	let source = [
@@ -1707,9 +1707,9 @@ describe("Hover of a Protocol-provided Method", () => {
 		"\tprotocol Shape {",
 		"\t\tarea() -> Rational",
 		"",
-		"\t\t§§ Answers a sentence about the Shape.",
-		"\t\t§§",
-		"\t\t§§ @returns — the sentence.",
+		"\t\t/// Answers a sentence about the Shape.",
+		"\t\t///",
+		"\t\t/// @returns — the sentence.",
 		"\t\tdescribe() -> String {",
 		'\t\t\t<- "area {@::area()}"',
 		"\t\t}",

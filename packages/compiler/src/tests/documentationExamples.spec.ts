@@ -58,23 +58,23 @@ function namesOf(section: common.typed.TestsSectionNode | null): Array<string> {
 }
 
 const documented = `implementation {
-	§§ Doubles a number.
-	§§
-	§§ @example
-	§§   constant doubled = double(21)
-	§§
-	§§   expect doubled::is(42)
-	§§
-	§§ @returns — twice what it was given.
+	/// Doubles a number.
+	///
+	/// @example
+	///   constant doubled = double(21)
+	///
+	///   expect doubled::is(42)
+	///
+	/// @returns — twice what it was given.
 	function double(_ value: Integer) -> Integer {
 		<- value::multiply(with 2)
 	}
 
 	namespace Greeting for String {
-		§§ Greets by name.
-		§§
-		§§ @example
-		§§   expect "Lions"::greet()::is("Hello, Lions")
+		/// Greets by name.
+		///
+		/// @example
+		///   expect "Lions"::greet()::is("Hello, Lions")
 		greet() -> String {
 			<- "Hello, {@}"
 		}
@@ -102,7 +102,7 @@ describe("The @example grammar", () => {
 		expect(
 			hasDocumentationExamples(
 				parse(`implementation {
-					§§ Doubles a number.
+					/// Doubles a number.
 					function double(_ value: Integer) -> Integer {
 						<- value::multiply(with 2)
 					}
@@ -116,11 +116,11 @@ describe("The @example grammar", () => {
 		expect(
 			hasDocumentationExamples(
 				parse(`implementation {
-					§§ Doubles a number.
-					§§
-					§§ @example
-					§§
-					§§ @returns — twice what it was given.
+					/// Doubles a number.
+					///
+					/// @example
+					///
+					/// @returns — twice what it was given.
 					function double(_ value: Integer) -> Integer {
 						<- value::multiply(with 2)
 					}
@@ -140,48 +140,48 @@ describe("What an @example becomes", () => {
 
 	it("names a test after every declaration it documents", () => {
 		let source = `implementation {
-	§§ @example
-	§§   expect 1::is(1)
+	/// @example
+	///   expect 1::is(1)
 	type Cents = Integer
 
-	§§ @example
-	§§   expect shipping::is(495)
+	/// @example
+	///   expect shipping::is(495)
 	constant shipping: Cents = 495
 
-	§§ @example
-	§§   expect count::is(2)
+	/// @example
+	///   expect count::is(2)
 	variable count = 0
 
-	§§ @example
-	§§   expect low::is(1)
+	/// @example
+	///   expect low::is(1)
 	constant { low, high } = { low = 1, high = 2 }
 
-	§§ @example
-	§§   expect Size#Small::is(Size#Small)
+	/// @example
+	///   expect Size#Small::is(Size#Small)
 	choice Size {
 		Small,
 		Large,
 	}
 
-	§§ @example
-	§§   expect Size#Large::describe()::is("big")
+	/// @example
+	///   expect Size#Large::describe()::is("big")
 	protocol Describable {
-		§§ @example
-		§§   expect Size#Small::describe()::is("small")
+		/// @example
+		///   expect Size#Small::describe()::is("small")
 		describe() -> String
 
-		§§ @example
-		§§   expect Size#Large::announce()::is("big!")
+		/// @example
+		///   expect Size#Large::announce()::is("big!")
 		announce() -> String {
 			<- @::describe()::append("!")
 		}
 	}
 
-	§§ @example
-	§§   expect Size.initial::is(Size#Small)
+	/// @example
+	///   expect Size.initial::is(Size#Small)
 	namespace Size for Size is Describable {
-		§§ @example
-		§§   expect Size.initial::describe()::is("small")
+		/// @example
+		///   expect Size.initial::describe()::is("small")
 		static initial = Size#Small
 
 		describe() -> String {
@@ -193,8 +193,8 @@ describe("What an @example becomes", () => {
 	}
 
 	function greet(
-		§§ @example
-		§§   expect greet("Ada")::is("Hello, Ada")
+		/// @example
+		///   expect greet("Ada")::is("Hello, Ada")
 		_ subject: String,
 	) -> String {
 		<- "Hello, {subject}"
@@ -230,13 +230,13 @@ describe("What an @example becomes", () => {
 		expect(
 			namesOf(
 				sectionOf(`implementation {
-					§§ Doubles a number.
-					§§
-					§§ @example
-					§§   expect double(1)::is(2)
-					§§
-					§§ @example
-					§§   expect double(2)::is(4)
+					/// Doubles a number.
+					///
+					/// @example
+					///   expect double(1)::is(2)
+					///
+					/// @example
+					///   expect double(2)::is(4)
 					function double(_ value: Integer) -> Integer {
 						<- value::multiply(with 2)
 					}
@@ -246,7 +246,7 @@ describe("What an @example becomes", () => {
 	})
 
 	// An example is compiled from the file's own lines, so everything a run
-	// says about it points at the `§§` line it was written on.
+	// says about it points at the `///` line it was written on.
 	it("stands where it was written", () => {
 		let section = sectionOf(documented)
 		let suite = section?.nodes[0] as common.typed.SuiteNode
@@ -265,10 +265,10 @@ describe("What an @example becomes", () => {
 		expect(
 			namesOf(
 				sectionOf(`implementation {
-					§§ Doubles a number.
-					§§
-					§§ @example
-					§§   expect double(1)::is(2)
+					/// Doubles a number.
+					///
+					/// @example
+					///   expect double(1)::is(2)
 					function double(_ value: Integer) -> Integer {
 						<- value::multiply(with 2)
 					}
@@ -289,10 +289,10 @@ describe("What an @example becomes", () => {
 
 	it("reports what an example says that does not hold up", () => {
 		let source = `implementation {
-			§§ Doubles a number.
-			§§
-			§§ @example
-			§§   expect double(2)
+			/// Doubles a number.
+			///
+			/// @example
+			///   expect double(2)
 			function double(_ value: Integer) -> Integer {
 				<- value::multiply(with 2)
 			}
@@ -321,8 +321,8 @@ describe("Where an @example runs", () => {
 				tests {
 					constant base = 1
 
-					§§ @example
-					§§   expect plusBase(1)::is(2)
+					/// @example
+					///   expect plusBase(1)::is(2)
 					function plusBase(_ value: Integer) -> Integer {
 						<- value::add(base)
 					}
@@ -340,8 +340,8 @@ describe("Where an @example runs", () => {
 	it("reports an example on a nested declaration rather than running it", () => {
 		let source = `implementation {
 			function outer(_ n: Integer) -> Integer {
-				§§ @example
-				§§   expect inner(1)::is(2)
+				/// @example
+				///   expect inner(1)::is(2)
 				function inner(_ m: Integer) -> Integer {
 					<- m::add(n)
 				}
@@ -354,8 +354,8 @@ describe("Where an @example runs", () => {
 			suite "grouped" {
 				constant offset = 3
 
-				§§ @example
-				§§   expect shifted(1)::is(4)
+				/// @example
+				///   expect shifted(1)::is(4)
 				function shifted(_ m: Integer) -> Integer {
 					<- m::add(offset)
 				}
@@ -397,7 +397,7 @@ describe("Where an @example runs", () => {
 		expect(namesOf(enriched.program.tests)).toEqual(["shifts"])
 
 		// Each Help's second half, followed: the lines stay as prose.
-		let followed = source.replaceAll(/\t*§§ @example\n/g, "")
+		let followed = source.replaceAll(/\t*\/\/\/ @example\n/g, "")
 
 		expect(
 			enrich(parse(followed), { tests: true, source: followed })
@@ -409,8 +409,8 @@ describe("Where an @example runs", () => {
 	it("says nothing about a nested example to a compile without the tests", () => {
 		let source = `implementation {
 			function outer(_ n: Integer) -> Integer {
-				§§ @example
-				§§   expect inner(1)::is(2)
+				/// @example
+				///   expect inner(1)::is(2)
 				function inner(_ m: Integer) -> Integer {
 					<- m::add(n)
 				}

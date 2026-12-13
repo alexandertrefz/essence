@@ -113,7 +113,7 @@ describe("isSingleWord", () => {
 			"2x",
 			"12",
 			"#Case",
-			"name§",
+			"name//",
 			'"text"',
 			"a_b",
 			"_unused",

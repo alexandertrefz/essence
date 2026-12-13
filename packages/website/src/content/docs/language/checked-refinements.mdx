@@ -25,9 +25,9 @@ implementation {
 		<- 0/1
 	}
 
-	Terminal.print(perGuest(12, 4)) § 3
-	Terminal.print(split(12, among 5)) § 12/5
-	Terminal.print(split(12, among 0)) § 0
+	Terminal.print(perGuest(12, 4)) // 3
+	Terminal.print(split(12, among 5)) // 12/5
+	Terminal.print(split(12, among 0)) // 0
 }
 ```
 
@@ -76,10 +76,10 @@ implementation {
 	constant answer: Answer     = "yes"
 	constant guests: GuestList  = ["Ada", "Grace"]
 
-	Terminal.print(digit) § 7
-	Terminal.print(discount) § 1/4
-	Terminal.print(answer) § yes
-	Terminal.print(guests::firstItem()) § Ada
+	Terminal.print(digit) // 7
+	Terminal.print(discount) // 1/4
+	Terminal.print(answer) // yes
+	Terminal.print(guests::firstItem()) // Ada
 }
 ```
 
@@ -187,10 +187,10 @@ implementation {
 	constant seven: OddAndSmall = 7
 	constant odd: Odd           = seven
 
-	Terminal.print(12::quotient(dividingBy four)) § 3
-	Terminal.print(fromLibrary) § 4
-	Terminal.print(tripled(seven)) § 21
-	Terminal.print(odd) § 7
+	Terminal.print(12::quotient(dividingBy four)) // 3
+	Terminal.print(fromLibrary) // 4
+	Terminal.print(tripled(seven)) // 21
+	Terminal.print(odd) // 7
 }
 ```
 
@@ -216,10 +216,10 @@ implementation {
 
 	constant tableSize: PositiveInteger = 6
 
-	Terminal.print(perGuest(60, tableSize)) § 10
-	Terminal.print(seatsLeft(tableSize)) § 6 seats left
-	Terminal.print(doubled(tableSize)) § 12
-	Terminal.print(tableSize::isEven()) § true
+	Terminal.print(perGuest(60, tableSize)) // 10
+	Terminal.print(seatsLeft(tableSize)) // 6 seats left
+	Terminal.print(doubled(tableSize)) // 12
+	Terminal.print(tableSize::isEven()) // true
 }
 ```
 
@@ -261,10 +261,10 @@ implementation {
 	constant initial: Character = "essence"::firstCharacter()
 	constant first: String      = ["a", "b"]::firstItem()
 
-	Terminal.print(share) § 3
-	Terminal.print(initial) § e
-	Terminal.print(first) § a
-	Terminal.print(9::squareRoot()) § 3
+	Terminal.print(share) // 3
+	Terminal.print(initial) // e
+	Terminal.print(first) // a
+	Terminal.print(9::squareRoot()) // 3
 }
 ```
 
@@ -278,9 +278,9 @@ implementation {
 	constant scores = [1, 2]
 	constant proven: NonEmptyList<Integer> = [1, 2]
 
-	Terminal.print(nine::squareRoot()) § Value(3)
-	Terminal.print(scores::firstItem()) § Value(1)
-	Terminal.print(proven::firstItem()) § 1
+	Terminal.print(nine::squareRoot()) // Value(3)
+	Terminal.print(scores::firstItem()) // Value(1)
+	Terminal.print(proven::firstItem()) // 1
 }
 ```
 
@@ -329,11 +329,11 @@ implementation {
 		}
 	}
 
-	Terminal.print(shout("essence")) § essence!
-	Terminal.print(shout("")) § …
-	Terminal.print(shareOf(12, over 4)) § 3
-	Terminal.print(shared(12, over 5)) § 12/5
-	Terminal.print(shared(12, over 0)) § 0
+	Terminal.print(shout("essence")) // essence!
+	Terminal.print(shout("")) // …
+	Terminal.print(shareOf(12, over 4)) // 3
+	Terminal.print(shared(12, over 5)) // 12/5
+	Terminal.print(shared(12, over 0)) // 0
 }
 ```
 
@@ -355,8 +355,8 @@ implementation {
 		<- total::divide(by guests)
 	}
 
-	Terminal.print(share(of 12, among 4)) § 3
-	Terminal.print(share(of 12, among 0)) § 0
+	Terminal.print(share(of 12, among 4)) // 3
+	Terminal.print(share(of 12, among 0)) // 0
 }
 ```
 
@@ -390,7 +390,7 @@ implementation {
 	constant current = guests
 
 	if current::isNot(0) {
-		Terminal.print(perGuest(12, current)) § 3
+		Terminal.print(perGuest(12, current)) // 3
 	}
 }
 ```
@@ -417,11 +417,11 @@ implementation {
 		}
 	}
 
-	Terminal.print(inverse(4)) § 1/4
-	Terminal.print(inverse(0)) § 0
-	Terminal.print(perHead(12, #Value(4))) § 3
-	Terminal.print(perHead(12, #Value(0))) § 12
-	Terminal.print(perHead(12, #Empty)) § 12
+	Terminal.print(inverse(4)) // 1/4
+	Terminal.print(inverse(0)) // 0
+	Terminal.print(perHead(12, #Value(4))) // 3
+	Terminal.print(perHead(12, #Value(0))) // 12
+	Terminal.print(perHead(12, #Empty)) // 12
 }
 ```
 
@@ -457,7 +457,7 @@ implementation {
 	constant guests: NonZeroInteger = 4
 	constant seats: NonZeroInteger  = guests::multiply(with 3)
 
-	Terminal.print(seats) § 12
+	Terminal.print(seats) // 12
 }
 ```
 

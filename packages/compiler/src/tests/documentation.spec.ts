@@ -40,8 +40,8 @@ function tagsOf(lines: Array<string>) {
 describe("Documentation", () => {
 	it("should join prose lines into a description", () => {
 		let documentation = parse([
-			"§§ Appends another String to this one.",
-			"§§ The receiver is left untouched.",
+			"/// Appends another String to this one.",
+			"/// The receiver is left untouched.",
 		])
 
 		expect(documentation.description).toBe(
@@ -53,10 +53,10 @@ describe("Documentation", () => {
 
 	it("should keep indentation past the separating space", () => {
 		let documentation = parse([
-			"§§ Steps:",
-			"§§",
-			"§§ - first",
-			"§§   - nested",
+			"/// Steps:",
+			"///",
+			"/// - first",
+			"///   - nested",
 		])
 
 		expect(documentation.description).toBe("Steps:\n\n- first\n  - nested")
@@ -66,10 +66,10 @@ describe("Documentation", () => {
 	// description while its source is being corrected.
 	it("should lift a tag written without a separator all the same", () => {
 		let lines = [
-			"§§ Appends another String to this one.",
-			"§§",
-			"§§ @param other what to append",
-			"§§ @returns the joined String",
+			"/// Appends another String to this one.",
+			"///",
+			"/// @param other what to append",
+			"/// @returns the joined String",
 		]
 		let documentation = parse(lines)
 
@@ -84,10 +84,10 @@ describe("Documentation", () => {
 
 	it("should continue a tag across the lines below it", () => {
 		let lines = [
-			"§§ @param other",
-			"§§ what to append —",
-			"§§ any String will do",
-			"§§ @returns the joined String",
+			"/// @param other",
+			"/// what to append —",
+			"/// any String will do",
+			"/// @returns the joined String",
 		]
 
 		expect(tagsOf(lines)).toEqual([
@@ -100,7 +100,7 @@ describe("Documentation", () => {
 		// A `_` is written once per positional Parameter, so a repeated name is
 		// the ordinary case rather than a section continued.
 		expect(
-			tagsOf(["§§ @param _ — the first", "§§ @param _ — the second"]),
+			tagsOf(["/// @param _ — the first", "/// @param _ — the second"]),
 		).toEqual([
 			{ name: "_", text: "the first" },
 			{ name: "_", text: "the second" },
@@ -109,8 +109,8 @@ describe("Documentation", () => {
 
 	it("should leave an unknown tag in the prose", () => {
 		let documentation = parse([
-			"§§ Sends to an @address, which is not a tag.",
-			"§§ @notATag neither is this",
+			"/// Sends to an @address, which is not a tag.",
+			"/// @notATag neither is this",
 		])
 
 		expect(documentation.description).toBe(
@@ -120,7 +120,7 @@ describe("Documentation", () => {
 	})
 
 	it("should leave a @param naming nothing in the prose", () => {
-		let documentation = parse(["§§ @param"])
+		let documentation = parse(["/// @param"])
 
 		expect(documentation.description).toBe("@param")
 		expect(documentation.parameters).toEqual([])
@@ -128,8 +128,8 @@ describe("Documentation", () => {
 
 	it("should separate a tag from its text with an em-dash", () => {
 		let lines = [
-			"§§ @param other — what to append",
-			"§§ @returns — the joined String",
+			"/// @param other — what to append",
+			"/// @returns — the joined String",
 		]
 
 		expect(tagsOf(lines)).toEqual([
@@ -139,15 +139,15 @@ describe("Documentation", () => {
 	})
 
 	it("should keep only the first em-dash as the separator", () => {
-		expect(tagsOf(["§§ @param other — a String — any String"])).toEqual([
+		expect(tagsOf(["/// @param other — a String — any String"])).toEqual([
 			{ name: "other", text: "a String — any String" },
 		])
 	})
 
 	it("should end a Parameter name at the separator that follows it", () => {
 		let lines = [
-			"§§ @param other—what to append",
-			"§§ @returns—the joined String",
+			"/// @param other—what to append",
+			"/// @returns—the joined String",
 		]
 
 		expect(tagsOf(lines)).toEqual([
@@ -158,8 +158,8 @@ describe("Documentation", () => {
 
 	it("should report a tag whose text is not separated from it", () => {
 		let problems = problemsOf([
-			"§§ @param other what to append",
-			"§§ @returns the joined String",
+			"/// @param other what to append",
+			"/// @returns the joined String",
 		])
 
 		expect(problems).toEqual([
@@ -170,8 +170,8 @@ describe("Documentation", () => {
 				// The text alone, where the missing separator belongs: column 17
 				// is the 'w' of 'what'.
 				position: {
-					start: { line: 1, column: 17 },
-					end: { line: 1, column: 31 },
+					start: { line: 1, column: 18 },
+					end: { line: 1, column: 32 },
 				},
 			},
 			{
@@ -179,8 +179,8 @@ describe("Documentation", () => {
 				tag: "returns",
 				name: null,
 				position: {
-					start: { line: 2, column: 13 },
-					end: { line: 2, column: 30 },
+					start: { line: 2, column: 14 },
+					end: { line: 2, column: 31 },
 				},
 			},
 		])
@@ -189,8 +189,8 @@ describe("Documentation", () => {
 	it("should report nothing for a separated or a bare tag", () => {
 		expect(
 			problemsOf([
-				"§§ @param other — what to append",
-				"§§ @returns — the joined String",
+				"/// @param other — what to append",
+				"/// @returns — the joined String",
 			]),
 		).toEqual([])
 
@@ -198,18 +198,18 @@ describe("Documentation", () => {
 		// below it are its text.
 		expect(
 			problemsOf([
-				"§§ @param other",
-				"§§ what to append",
-				"§§ @returns",
-				"§§ the joined String",
+				"/// @param other",
+				"/// what to append",
+				"/// @returns",
+				"/// the joined String",
 			]),
 		).toEqual([])
 	})
 
 	it("should record where each Parameter tag was written", () => {
 		let documentation = parse([
-			"§§ Appends another String to this one.",
-			"§§ @param other — what to append",
+			"/// Appends another String to this one.",
+			"/// @param other — what to append",
 		])
 
 		// The name alone, which a Diagnostic about it underlines.
@@ -219,8 +219,8 @@ describe("Documentation", () => {
 				text: "what to append",
 				tag: {
 					position: {
-						start: { line: 2, column: 11 },
-						end: { line: 2, column: 16 },
+						start: { line: 2, column: 12 },
+						end: { line: 2, column: 17 },
 					},
 				},
 			},
@@ -232,9 +232,9 @@ describe("Documentation", () => {
 		// member such as `toString` is a name like any other.
 		expect(
 			tagsOf([
-				"§§ @param toString — what to append",
-				"§§ @param constructor — and this",
-				"§§ @param __proto__ — and this too",
+				"/// @param toString — what to append",
+				"/// @param constructor — and this",
+				"/// @param __proto__ — and this too",
 			]),
 		).toEqual([
 			{ name: "toString", text: "what to append" },
@@ -247,13 +247,13 @@ describe("Documentation", () => {
 		// A fence is where a tag is shown rather than written. Lifting it would
 		// invent a Parameter and leave the fence unclosed.
 		let documentation = parse([
-			"§§ Shows how to document:",
-			"§§",
-			"§§ ```",
-			"§§ @param x — the thing",
-			"§§ ```",
-			"§§",
-			"§§ @returns — the greeting",
+			"/// Shows how to document:",
+			"///",
+			"/// ```",
+			"/// @param x — the thing",
+			"/// ```",
+			"///",
+			"/// @returns — the greeting",
 		])
 
 		expect(documentation.parameters).toEqual([])
@@ -262,12 +262,18 @@ describe("Documentation", () => {
 			"Shows how to document:\n\n```\n@param x — the thing\n```",
 		)
 		expect(
-			problemsOf(["§§ ```", "§§ @param x the thing", "§§ ```"]),
+			problemsOf(["/// ```", "/// @param x the thing", "/// ```"]),
 		).toEqual([])
 	})
 
 	it("should trim the blank lines around a section but not inside it", () => {
-		let documentation = parse(["§§", "§§ First.", "§§", "§§ Second.", "§§"])
+		let documentation = parse([
+			"///",
+			"/// First.",
+			"///",
+			"/// Second.",
+			"///",
+		])
 
 		expect(documentation.description).toBe("First.\n\nSecond.")
 	})

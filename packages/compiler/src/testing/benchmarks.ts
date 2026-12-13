@@ -22,9 +22,9 @@ export function benchmarkFileOf(modulePath: string): string {
 export type BenchmarkStore = Record<string, number>
 
 const HEADER = [
-	"§ Baselines recorded by `essence test --bench`. They are read back on every",
-	"§ measuring run, so a change here is a change to what the benchmarks are",
-	"§ held to. Rewrite them with `essence test --bench --update`.",
+	"// Baselines recorded by `essence test --bench`. They are read back on every",
+	"// measuring run, so a change here is a change to what the benchmarks are",
+	"// held to. Rewrite them with `essence test --bench --update`.",
 ]
 
 const ENTRY = /^benchmark "((?:[^"\\]|\\.)*)"$/

@@ -1698,18 +1698,18 @@ describe("Workspace", () => {
 				"}",
 				"",
 				"implementation {",
-				"\t§§ Answers the port.",
-				"\t§§",
-				"\t§§ @param using — where to connect.",
-				"\t§§ @returns — the port.",
+				"\t/// Answers the port.",
+				"\t///",
+				"\t/// @param using — where to connect.",
+				"\t/// @returns — the port.",
 				'\tfunction connect(using server: Server = { host = "h", port = 80 }) -> Integer {',
 				"\t\t<- server.port",
 				"\t}",
 				"",
-				"\t§§ Answers the port.",
-				"\t§§",
-				"\t§§ @param _ — what to read.",
-				"\t§§ @returns — the port.",
+				"\t/// Answers the port.",
+				"\t///",
+				"\t/// @param _ — what to read.",
+				"\t/// @returns — the port.",
 				"\tfunction portOf(_ server: Server) -> Integer {",
 				"\t\tconstant { port } = server",
 				"\t\t<- port",
@@ -1907,10 +1907,10 @@ describe("Workspace", () => {
 			it("should keep a member no named Type declares where it is first written", () => {
 				let shaped = [
 					"implementation {",
-					"\t§§ Answers the name.",
-					"\t§§",
-					"\t§§ @param _ — what to read.",
-					"\t§§ @returns — the name.",
+					"\t/// Answers the name.",
+					"\t///",
+					"\t/// @param _ — what to read.",
+					"\t/// @returns — the name.",
 					"\tfunction describe(_ subject: { name: String }) -> String {",
 					"\t\t<- subject.name",
 					"\t}",
@@ -2086,10 +2086,10 @@ describe("Workspace", () => {
 					"implementation {",
 					"\ttype Server = { host: String, port: Integer }",
 					"",
-					"\t§§ Answers the port.",
-					"\t§§",
-					"\t§§ @param using — where to connect.",
-					"\t§§ @returns — the port.",
+					"\t/// Answers the port.",
+					"\t///",
+					"\t/// @param using — where to connect.",
+					"\t/// @returns — the port.",
 					'\tfunction connect(using server: Server = { host = "h", port = 80 }) -> Integer {',
 					"\t\t<- server.port",
 					"\t}",
@@ -2471,7 +2471,7 @@ describe("Workspace", () => {
 			let source = [
 				"import {",
 				'\tfrom "./A.es" { Amount }',
-				'\tfrom "./Geometry.es" { Rectangle } § the shape',
+				'\tfrom "./Geometry.es" { Rectangle } // the shape',
 				"}",
 				"",
 				"implementation {",
@@ -2507,7 +2507,7 @@ describe("Workspace", () => {
 					'\tfrom "./Geometry.es" {',
 					"\t\tCircle",
 					"\t\tRectangle",
-					"\t} § the shape",
+					"\t} // the shape",
 					"}",
 					"",
 					"implementation {",
@@ -2521,7 +2521,7 @@ describe("Workspace", () => {
 			let source = [
 				"import {",
 				'\tfrom "./Geometry.es" {',
-				"\t\t§ the shape",
+				"\t\t// the shape",
 				"\t\tRectangle",
 				"\t\tarea",
 				"\t}",
@@ -2840,7 +2840,7 @@ describe("Workspace", () => {
 				"Main.es": [
 					"import {",
 					'\tfrom "./Geometry.es" {',
-					"\t\t§ the witness",
+					"\t\t// the witness",
 					"\t\tRectangleMeasurable",
 					"\t}",
 					"}",
@@ -5432,7 +5432,7 @@ describe("Workspace", () => {
 					"Main.es": [
 						"import {",
 						'\tfrom "./A.es" {',
-						"\t\t§ keep this note",
+						"\t\t// keep this note",
 						"\t\tdouble",
 						"\t}",
 						'\tfrom "./B.es" { one }',
@@ -5445,7 +5445,7 @@ describe("Workspace", () => {
 					].join("\n"),
 					"Trailing.es": [
 						"import {",
-						'\tfrom "./A.es" { double } § trailing',
+						'\tfrom "./A.es" { double } // trailing',
 						'\tfrom "./B.es" { one }',
 						"}",
 						"",
@@ -5459,7 +5459,7 @@ describe("Workspace", () => {
 						"}",
 						"",
 						"export {",
-						'\tfrom "./A.es" { double § forwarded',
+						'\tfrom "./A.es" { double // forwarded',
 						"\t}",
 						'\tfrom "./B.es" {',
 						"\t\tone",
@@ -5483,7 +5483,7 @@ describe("Workspace", () => {
 					[
 						"import {",
 						'\tfrom "./B.es" {',
-						"\t\t§ keep this note",
+						"\t\t// keep this note",
 						"\t\tdouble",
 						"\t\tone",
 						"\t}",
@@ -5498,7 +5498,7 @@ describe("Workspace", () => {
 				expect(texts[pathOf("Trailing.es")]).toBe(
 					[
 						"import {",
-						"\t§ trailing",
+						"\t// trailing",
 						'\tfrom "./B.es" {',
 						"\t\tdouble",
 						"\t\tone",
@@ -5518,7 +5518,7 @@ describe("Workspace", () => {
 						"",
 						"export {",
 						'\tfrom "./B.es" {',
-						"\t\t§ forwarded",
+						"\t\t// forwarded",
 						"\t\tdouble",
 						"\t\tone",
 						"\t}",
@@ -7591,14 +7591,14 @@ describe("Workspace", () => {
 				expect(moves(workspace, pathOf("A.es"), 5, "value")).toEqual([])
 			})
 
-			// The `§§` block documents the Declaration and travels with
+			// The `///` block documents the Declaration and travels with
 			// it, and the Comment that documented the Statement beside it stays
 			// exactly where it was.
 			it("should carry the documentation block with the Declaration", () => {
 				let { workspace, pathOf } = makeWorkspace({
 					"A.es": [
 						"implementation {",
-						"\t§§ Twice what it is given.",
+						"\t/// Twice what it is given.",
 						"\tfunction double(_ value: Integer) -> Integer {",
 						"\t\t<- value::multiply(with 2)",
 						"\t}",
@@ -7624,7 +7624,7 @@ describe("Workspace", () => {
 				expect(texts[pathOf("B.es")]).toBe(
 					[
 						"implementation {",
-						"\t§§ Twice what it is given.",
+						"\t/// Twice what it is given.",
 						"\tfunction double(_ value: Integer) -> Integer {",
 						"\t\t<- value::multiply(with 2)",
 						"\t}",

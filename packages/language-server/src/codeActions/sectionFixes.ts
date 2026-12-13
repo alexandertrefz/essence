@@ -215,7 +215,7 @@ export function variableToConstantAction(
 		},
 	}
 
-	// A `§§` block or a recovered Declaration could move the keyword, so the
+	// A `///` block or a recovered Declaration could move the keyword, so the
 	// span must read `variable`.
 	if (sliceOf(lines, keyword) !== variableKeyword) {
 		return null

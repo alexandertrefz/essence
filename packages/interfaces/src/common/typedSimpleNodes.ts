@@ -327,7 +327,7 @@ export interface CompleteNode {
 }
 
 // An instrumented point: it records its value on the per-test context and
-// answers with it unchanged. Assertions and `§?` value comments use it.
+// answers with it unchanged. Assertions and `//?` value comments use it.
 export interface TestTraceNode {
 	nodeType: "TestTrace"
 	// A `trace` belongs to the assertion that drains it. A `probe` belongs to

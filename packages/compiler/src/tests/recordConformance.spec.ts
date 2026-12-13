@@ -241,8 +241,8 @@ describe("A Record asks its declared members", () => {
 					<- value
 				}
 
-				§ A literal Argument names only declared members, so the extra
-				§ ones ride in on values.
+				// A literal Argument names only declared members, so the extra
+				// ones ride in on values.
 				constant newsOne = { tag = news, extra = 1 }
 				constant lowerOne = { tag = lower, extra = 1 }
 				constant lowerTwo = { tag = lower, extra = 2 }
@@ -704,11 +704,11 @@ describe("A dispatch branch on a Record", () => {
 		constant receiver: Holder | Tag = { tag = news }
 		constant bill: { cost: Money } | Integer = { cost = price }
 
-		§ Directly, then on a split Argument.
+		// Directly, then on a split Argument.
 		Terminal.inspect(held::is({ tag = lower }))
 		Terminal.inspect(held::is(either))
 
-		§ Directly, then on a Union receiver.
+		// Directly, then on a Union receiver.
 		Terminal.inspect({ cost = price }::toString())
 		Terminal.inspect(receiver::is({ tag = lower }))
 		Terminal.inspect(bill::toString())

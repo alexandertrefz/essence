@@ -43,9 +43,9 @@ implementation {
 		}
 	}
 
-	Terminal.print(report("42")) § got 42
-	Terminal.print(report("x")) § x: not a number
-	Terminal.print(report("500")) § 500: more than 100
+	Terminal.print(report("42")) // got 42
+	Terminal.print(report("x")) // x: not a number
+	Terminal.print(report("500")) // 500: more than 100
 }
 ```
 
@@ -82,7 +82,7 @@ If you know TypeScript's discriminated unions, a `Result` is `{ ok: true; value:
 ## Returning a failure
 
 ```essence
-§ fragment
+// fragment
 choice Result<ValueType, FailureType> {
 	Value { item: ValueType },
 	Failure { reason: FailureType },
@@ -101,8 +101,8 @@ implementation {
 		<- #Value(age)
 	}
 
-	Terminal.print(checkAge(36)) § Value(36)
-	Terminal.print(checkAge(-1)) § Failure("an age can not be negative")
+	Terminal.print(checkAge(36)) // Value(36)
+	Terminal.print(checkAge(-1)) // Failure("an age can not be negative")
 }
 ```
 
@@ -113,7 +113,7 @@ There is no `throw` and no `try`. Both are [`foreign-syntax`](/docs/reference/di
 A `match` cannot skip the failure. One that handles `#Value` and not `#Failure` is [`missing-case`](/docs/reference/diagnostics#missing-case):
 
 ```essence
-§ fragment
+// fragment
 function report(_ age: Integer) -> String {
 	<- match checkAge(age) -> String {
 		case #Value(checked) { <- "{checked} years" }
@@ -163,13 +163,13 @@ implementation {
 	constant qualified = Result<Integer, String>#Value(5)
 	constant nickname  = Optional<String>#Value("Sandy")
 
-	Terminal.inspect(first()) § Result#Value(1)
-	Terminal.inspect(annotated) § Result#Value(2)
-	Terminal.inspect(reading.value) § Result#Value(3)
-	Terminal.inspect(results) § [ Result#Value(4), Result#Failure("gone") ]
-	Terminal.inspect(qualified) § Result#Value(5)
-	Terminal.inspect(nickname) § Optional#Value("Sandy")
-	Terminal.print(show(#Value(6))) § Value(6)
+	Terminal.inspect(first()) // Result#Value(1)
+	Terminal.inspect(annotated) // Result#Value(2)
+	Terminal.inspect(reading.value) // Result#Value(3)
+	Terminal.inspect(results) // [ Result#Value(4), Result#Failure("gone") ]
+	Terminal.inspect(qualified) // Result#Value(5)
+	Terminal.inspect(nickname) // Optional#Value("Sandy")
+	Terminal.print(show(#Value(6))) // Value(6)
 }
 ```
 
@@ -178,7 +178,7 @@ implementation {
 Where nothing decides, the case is [`ambiguous-case`](/docs/reference/diagnostics#ambiguous-case):
 
 ```essence
-§ fragment
+// fragment
 constant answer = #Value(42)
 ```
 
@@ -227,10 +227,10 @@ implementation {
 	constant fromResult: Result<Integer, String> = #Value(1)
 	constant fromOptional: Optional<Integer>     = #Value(1)
 
-	Terminal.print(fromResult) § Value(1)
-	Terminal.print(fromOptional) § Value(1)
-	Terminal.inspect(fromResult) § Result#Value(1)
-	Terminal.inspect(fromOptional) § Optional#Value(1)
+	Terminal.print(fromResult) // Value(1)
+	Terminal.print(fromOptional) // Value(1)
+	Terminal.inspect(fromResult) // Result#Value(1)
+	Terminal.inspect(fromOptional) // Optional#Value(1)
 }
 ```
 
@@ -249,19 +249,19 @@ implementation {
 	constant found: Result<Integer, String>  = #Value(42)
 	constant failed: Result<Integer, String> = #Failure("not a number")
 
-	Terminal.inspect(found::is(42)) § true
-	Terminal.inspect(failed::is(42)) § false
-	Terminal.inspect(failed::is(#Failure("not a number"))) § true
-	Terminal.inspect(failed::reason()::is("not a number")) § true
-	Terminal.inspect(found::hasValue()) § true
-	Terminal.inspect(found::hasValue(where isSmall)) § true
-	Terminal.inspect(failed::hasFailed()) § true
-	Terminal.inspect(found::value()) § Optional#Value(42)
-	Terminal.inspect(failed::value()) § Optional#Empty
-	Terminal.inspect(failed::value(defaultingTo 0)) § 0
-	Terminal.inspect(failed::reason()) § Optional#Value("not a number")
-	Terminal.inspect(found::toList()) § [ 42 ]
-	Terminal.inspect(failed::toList()) § []
+	Terminal.inspect(found::is(42)) // true
+	Terminal.inspect(failed::is(42)) // false
+	Terminal.inspect(failed::is(#Failure("not a number"))) // true
+	Terminal.inspect(failed::reason()::is("not a number")) // true
+	Terminal.inspect(found::hasValue()) // true
+	Terminal.inspect(found::hasValue(where isSmall)) // true
+	Terminal.inspect(failed::hasFailed()) // true
+	Terminal.inspect(found::value()) // Optional#Value(42)
+	Terminal.inspect(failed::value()) // Optional#Empty
+	Terminal.inspect(failed::value(defaultingTo 0)) // 0
+	Terminal.inspect(failed::reason()) // Optional#Value("not a number")
+	Terminal.inspect(found::toList()) // [ 42 ]
+	Terminal.inspect(failed::toList()) // []
 }
 ```
 
@@ -281,7 +281,7 @@ implementation {
 		#Failure("b"),
 	]
 
-	Terminal.inspect(results::allValues()) § Result#Failure([ "a", "b" ])
+	Terminal.inspect(results::allValues()) // Result#Failure([ "a", "b" ])
 }
 ```
 
@@ -308,10 +308,10 @@ implementation {
 		<- readNumber(text)::keep(where isSmall, failingWith #TooBig)
 	}
 
-	Terminal.inspect(readNumber("42")) § Result#Value(42)
-	Terminal.inspect(readNumber("x")::reason()::is(#NotANumber)) § true
-	Terminal.inspect(parse("42")) § Result#Value(42)
-	Terminal.inspect(parse("500")::reason()::is(#TooBig)) § true
+	Terminal.inspect(readNumber("42")) // Result#Value(42)
+	Terminal.inspect(readNumber("x")::reason()::is(#NotANumber)) // true
+	Terminal.inspect(parse("42")) // Result#Value(42)
+	Terminal.inspect(parse("500")::reason()::is(#TooBig)) // true
 }
 ```
 
@@ -322,7 +322,7 @@ implementation {
 The type of the reason comes from the argument of `toResult`. A case written on its own has the type of that case, not of its choice. So `Integer.parse("42")::toResult(failingWith #NotANumber)`, with nothing around it, is a `Result` whose failure type is `Problem#NotANumber`, and a later `#TooBig` does not fit. The call is [`no-matching-overload`](/docs/reference/diagnostics#no-matching-overload):
 
 ```essence
-§ fragment
+// fragment
 constant parsed = Integer.parse("42")::toResult(failingWith #NotANumber)
 
 Terminal.inspect(parsed::keep(where isSmall, failingWith #TooBig))
@@ -380,13 +380,13 @@ implementation {
 	constant missing: Result<Integer, Problem> = #Failure(#NotANumber)
 	constant tooBig: Result<Integer, Problem>  = #Failure(#TooBig)
 
-	Terminal.inspect(found::map(double)) § Result#Value(84)
-	Terminal.inspect(missing::mapFailure(describe)) § Result#Failure("not a number")
-	Terminal.print(missing::map(double)::mapFailure(describe)) § Failure("not a number")
-	Terminal.inspect(found::recover(with fallbackFor)) § 42
-	Terminal.inspect(missing::recover(with fallbackFor)) § 0
-	Terminal.inspect(tooBig::recover(with fallbackFor)) § 100
-	Terminal.inspect(missing::or(found)) § Result#Value(42)
+	Terminal.inspect(found::map(double)) // Result#Value(84)
+	Terminal.inspect(missing::mapFailure(describe)) // Result#Failure("not a number")
+	Terminal.print(missing::map(double)::mapFailure(describe)) // Failure("not a number")
+	Terminal.inspect(found::recover(with fallbackFor)) // 42
+	Terminal.inspect(missing::recover(with fallbackFor)) // 0
+	Terminal.inspect(tooBig::recover(with fallbackFor)) // 100
+	Terminal.inspect(missing::or(found)) // Result#Value(42)
 }
 ```
 
@@ -426,11 +426,11 @@ implementation {
 		}
 	}
 
-	Terminal.inspect(pickSeat("1")) § Result#Value("1B")
-	Terminal.inspect(pickSeat("x")::mapFailure(describe)) § Result#Failure("not a number")
-	Terminal.inspect(pickSeat("9")::mapFailure(describe)) § Result#Failure("no such seat")
-	Terminal.inspect(readNumber("1")::map(seat)) § Result#Value(Result#Value("1B"))
-	Terminal.inspect(readNumber("1")::map(seat)::flatten()) § Result#Value("1B")
+	Terminal.inspect(pickSeat("1")) // Result#Value("1B")
+	Terminal.inspect(pickSeat("x")::mapFailure(describe)) // Result#Failure("not a number")
+	Terminal.inspect(pickSeat("9")::mapFailure(describe)) // Result#Failure("no such seat")
+	Terminal.inspect(readNumber("1")::map(seat)) // Result#Value(Result#Value("1B"))
+	Terminal.inspect(readNumber("1")::map(seat)::flatten()) // Result#Value("1B")
 }
 ```
 
@@ -441,7 +441,7 @@ implementation {
 Every step in a chain fails with the same type. `andThen` takes a step that fails with the same failure type as the `Result` it is called on, so a `seat` that fails with a `String` is refused as [`no-matching-overload`](/docs/reference/diagnostics#no-matching-overload):
 
 ```essence
-§ fragment
+// fragment
 function seat(_ index: Integer) -> Result<String, String> {
 	<- seats::item(at index)::toResult(failingWith "no such seat")
 }
@@ -485,9 +485,9 @@ implementation {
 	constant found: Result<Integer, String>  = #Value(42)
 	constant failed: Result<Integer, String> = #Failure("gone")
 
-	Terminal.print(found) § Value(42)
-	Terminal.print(failed) § Failure("gone")
-	Terminal.inspect(failed) § Result#Failure("gone")
+	Terminal.print(found) // Value(42)
+	Terminal.print(failed) // Failure("gone")
+	Terminal.inspect(failed) // Result#Failure("gone")
 }
 ```
 
@@ -496,7 +496,7 @@ implementation {
 `print` needs both payloads to be printable. A choice you declare is not printable until it conforms to the [`Printable`](/docs/library/protocols#Printable) protocol, so printing a `Result<Integer, Problem>` is [`unsatisfied-conformance-condition`](/docs/reference/diagnostics#unsatisfied-conformance-condition):
 
 ```essence
-§ fragment
+// fragment
 Terminal.print(readNumber("42"))
 ```
 

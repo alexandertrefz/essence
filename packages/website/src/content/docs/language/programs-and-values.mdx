@@ -17,8 +17,8 @@ implementation {
 	count = count::add(1)
 	count = count::add(1)
 
-	Terminal.print(greeting) § Hello
-	Terminal.print("{greeting}, you have {count} messages.") § Hello, you have 2 messages.
+	Terminal.print(greeting) // Hello
+	Terminal.print("{greeting}, you have {count} messages.") // Hello, you have 2 messages.
 }
 ```
 
@@ -31,7 +31,7 @@ implementation {
 	constant width  = 3
 	constant height = 4
 
-	Terminal.print(width::multiply(with height)) § 12
+	Terminal.print(width::multiply(with height)) // 12
 }
 ```
 
@@ -46,19 +46,19 @@ A statement above the block is a [`syntax-error`](/docs/reference/diagnostics#sy
 ## Comments
 
 ```essence
-§ A comment runs from the sign to the end of its line.
+// A comment runs from the sign to the end of its line.
 
 implementation {
-	§§ Documents the declaration below it.
+	/// Documents the declaration below it.
 	constant greeting = "Hello"
 
-	Terminal.print(greeting) § Hello
+	Terminal.print(greeting) // Hello
 }
 ```
 
-[`§`](/docs/reference/syntax-glossary#comment) starts a comment that runs to the end of the line. It may stand on a line of its own, above the program or inside it, or after code. The character is U+00A7, the section sign. Every code sample on this site writes a program's output after `§`, on the line that prints it. [`§§`](/docs/reference/syntax-glossary#doc-comment) starts a documentation comment for the declaration below it; [Documentation comments](/docs/language/documentation-comments) covers what goes in one.
+[`//`](/docs/reference/syntax-glossary#comment) starts a comment that runs to the end of the line, as in JavaScript. It may stand on a line of its own, above the program or inside it, or after code. Every code sample on this site writes a program's output after `//`, on the line that prints it. [`/* … */`](/docs/reference/syntax-glossary#block-comment) is a comment that can span lines. Block comments nest, so one can wrap code that already holds one. [`///`](/docs/reference/syntax-glossary#doc-comment) starts a documentation comment for the declaration below it; [Documentation comments](/docs/language/documentation-comments) covers what goes in one.
 
-There is no `//` and no `/* … */`. Both are a `syntax-error` at the first `/`. Write `§` where JavaScript writes `//`. A comment cannot stand inside a hole either, because it would run to the end of the line and take the closing quote with it. That is [`comment-in-hole`](/docs/reference/diagnostics#comment-in-hole).
+A comment cannot stand inside a hole, because a `//` comment would run to the end of the line and take the closing quote with it. That is [`comment-in-hole`](/docs/reference/diagnostics#comment-in-hole). A `/*` with no matching `*/` is [`unclosed-comment`](/docs/reference/diagnostics#unclosed-comment).
 
 ## Names
 
@@ -69,14 +69,14 @@ implementation {
 	constant ready?     = true
 	constant case       = "a contextual word is a fine name"
 
-	Terminal.print(orderTotal) § 12
-	Terminal.print(größe) § 3
-	Terminal.print(ready?) § true
-	Terminal.print(case) § a contextual word is a fine name
+	Terminal.print(orderTotal) // 12
+	Terminal.print(größe) // 3
+	Terminal.print(ready?) // true
+	Terminal.print(case) // a contextual word is a fine name
 }
 ```
 
-A name is any run of characters except whitespace, `"`, `§` and the symbols the language uses. Those symbols are `( ) { } [ ] | / , . : = - > < _ # ~ @`. A name may use letters outside ASCII, and `$`, `+`, `!` and `?` too. A name cannot start with a digit: `2nd` is an `invalid-number`.
+A name is any run of characters except whitespace, `"` and the symbols the language uses. Those symbols are `( ) { } [ ] | / , . : = - > < _ # ~ @`. A name may use letters outside ASCII, and `$`, `+`, `!` and `?` too. A name cannot start with a digit: `2nd` is an `invalid-number`.
 
 `_` is not a name character. It is a symbol of its own, which later pages use for a parameter without a label and for a pattern that matches any value. So `order_total` and `MAX_RETRIES` do not parse; write `orderTotal` and `maxRetries`:
 
@@ -105,13 +105,13 @@ Fifteen words are reserved and cannot be names: `if`, `else`, `type`, `variable`
 implementation {
 	constant names = ["Ada", "Grace"]
 
-	Terminal.print("Ada") § Ada
-	Terminal.inspect("Ada") § "Ada"
-	Terminal.print(names) § ["Ada", "Grace"]
-	Terminal.inspect(names) § [ "Ada", "Grace" ]
-	Terminal.print(4/2) § 2
-	Terminal.inspect(4/2) § 2/1
-	Terminal.print(Terminal.describe(names)) § [ "Ada", "Grace" ]
+	Terminal.print("Ada") // Ada
+	Terminal.inspect("Ada") // "Ada"
+	Terminal.print(names) // ["Ada", "Grace"]
+	Terminal.inspect(names) // [ "Ada", "Grace" ]
+	Terminal.print(4/2) // 2
+	Terminal.inspect(4/2) // 2/1
+	Terminal.print(Terminal.describe(names)) // [ "Ada", "Grace" ]
 }
 ```
 
@@ -170,8 +170,8 @@ implementation {
 	constant ready: Boolean        = true
 	constant primes: List<Integer> = [2, 3, 5, 7]
 
-	Terminal.print(primes) § [2, 3, 5, 7]
-	Terminal.print(name) § essence
+	Terminal.print(primes) // [2, 3, 5, 7]
+	Terminal.print(name) // essence
 }
 ```
 
@@ -270,10 +270,10 @@ implementation {
 	constant debt         = -42
 	constant beyondDouble = 9_007_199_254_740_993
 
-	Terminal.print(population) § 1000000
-	Terminal.print(debt) § -42
-	Terminal.print(beyondDouble::add(1)) § 9007199254740994
-	Terminal.print(-2::raise(to 2)) § 4
+	Terminal.print(population) // 1000000
+	Terminal.print(debt) // -42
+	Terminal.print(beyondDouble::add(1)) // 9007199254740994
+	Terminal.print(-2::raise(to 2)) // 4
 }
 ```
 
@@ -310,13 +310,13 @@ implementation {
 	constant price         = 19.99
 	constant sum           = 0.1::add(0.2)
 
-	Terminal.print(threeQuarters) § 3/4
-	Terminal.print(sixEighths) § 3/4
-	Terminal.print(whole) § 2
-	Terminal.inspect(whole) § 2/1
-	Terminal.print(price) § 1999/100
-	Terminal.print(0.75::is(3/4)) § true
-	Terminal.print(sum::is(0.3)) § true
+	Terminal.print(threeQuarters) // 3/4
+	Terminal.print(sixEighths) // 3/4
+	Terminal.print(whole) // 2
+	Terminal.inspect(whole) // 2/1
+	Terminal.print(price) // 1999/100
+	Terminal.print(0.75::is(3/4)) // true
+	Terminal.print(sum::is(0.3)) // true
 }
 ```
 
@@ -345,16 +345,16 @@ implementation {
 	constant poem  = "Roses are red,
 Violets are blue."
 
-	Terminal.print("Hello, {name}! You have {count} messages.") § Hello, Ada! You have 3 messages.
-	Terminal.print("Two more makes {count::add(2)}.") § Two more makes 5.
-	Terminal.print("A list in a hole: {[1, 2]}") § A list in a hole: [1, 2]
-	Terminal.print("A string in a hole: {"Hi, {name}"}") § A string in a hole: Hi, Ada
-	Terminal.print("She said \"hi\" and wrote \{braces\} and a backslash \\") § She said "hi" and wrote {braces} and a backslash \
-	Terminal.print("An umlaut ä and an emoji 😀 are written as themselves") § An umlaut ä and an emoji 😀 are written as themselves
-	Terminal.inspect("quoted when inspected") § "quoted when inspected"
-	Terminal.inspect(poem) § "Roses are red,\nViolets are blue."
-	Terminal.print(poem) § Roses are red,
-	§ Violets are blue.
+	Terminal.print("Hello, {name}! You have {count} messages.") // Hello, Ada! You have 3 messages.
+	Terminal.print("Two more makes {count::add(2)}.") // Two more makes 5.
+	Terminal.print("A list in a hole: {[1, 2]}") // A list in a hole: [1, 2]
+	Terminal.print("A string in a hole: {"Hi, {name}"}") // A string in a hole: Hi, Ada
+	Terminal.print("She said \"hi\" and wrote \{braces\} and a backslash \\") // She said "hi" and wrote {braces} and a backslash \
+	Terminal.print("An umlaut ä and an emoji 😀 are written as themselves") // An umlaut ä and an emoji 😀 are written as themselves
+	Terminal.inspect("quoted when inspected") // "quoted when inspected"
+	Terminal.inspect(poem) // "Roses are red,\nViolets are blue."
+	Terminal.print(poem) // Roses are red,
+	// Violets are blue.
 }
 ```
 
@@ -391,9 +391,9 @@ Error: '\d' is not a valid escape
 
 ```essence
 implementation {
-	Terminal.print("\u{1F600}") § 😀
-	Terminal.print("\u{1B}"::length()) § 1
-	Terminal.print("caf\u{e9}") § café
+	Terminal.print("\u{1F600}") // 😀
+	Terminal.print("\u{1B}"::length()) // 1
+	Terminal.print("caf\u{e9}") // café
 }
 ```
 
@@ -422,8 +422,8 @@ implementation {
 	constant ready = true
 	constant done  = false
 
-	Terminal.print(ready) § true
-	Terminal.print(done) § false
+	Terminal.print(ready) // true
+	Terminal.print(done) // false
 }
 ```
 
@@ -447,12 +447,12 @@ implementation {
 		"Sunday",
 	]
 
-	Terminal.print(primes) § [2, 3, 5, 7]
-	Terminal.inspect(primes) § [ 2, 3, 5, 7 ]
-	Terminal.print(grid) § [[1, 2], [3, 4]]
-	Terminal.print(nothingYet) § []
-	Terminal.print(weekdays) § ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
-	Terminal.print("The primes are {primes}.") § The primes are [2, 3, 5, 7].
+	Terminal.print(primes) // [2, 3, 5, 7]
+	Terminal.inspect(primes) // [ 2, 3, 5, 7 ]
+	Terminal.print(grid) // [[1, 2], [3, 4]]
+	Terminal.print(nothingYet) // []
+	Terminal.print(weekdays) // ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+	Terminal.print("The primes are {primes}.") // The primes are [2, 3, 5, 7].
 }
 ```
 
@@ -473,8 +473,8 @@ implementation {
 
 	scores = scores::append(4)
 
-	Terminal.print(original) § [1, 2, 3]
-	Terminal.print(scores) § [1, 2, 3, 4]
+	Terminal.print(original) // [1, 2, 3]
+	Terminal.print(scores) // [1, 2, 3, 4]
 }
 ```
 

@@ -369,7 +369,7 @@ export type TestContext = {
 	names: Map<number, string>
 	// The traces since the last assertion took them.
 	traces: Array<Trace>
-	// What the `§?` value comments recorded, kept for the whole test.
+	// What the `//?` value comments recorded, kept for the whole test.
 	probes: Array<Trace>
 	expectations: Array<Expectation>
 	// Every snapshot assertion, held or not, since a run may write one down.
@@ -1077,7 +1077,7 @@ export function trace<Value extends AnyType>(
 	return value
 }
 
-// The `§?` value comment, recorded where no assertion takes it. In a loop the
+// The `//?` value comment, recorded where no assertion takes it. In a loop the
 // last turn is reported.
 export function probe<Value extends AnyType>(
 	context: TestContext,
@@ -1529,7 +1529,7 @@ export type TestEvent =
 			values: Array<TracedValue>
 			comparison: ComparisonEvent | null
 	  }
-	// What a `§?` value comment recorded, which is no assertion.
+	// What a `//?` value comment recorded, which is no assertion.
 	| ({ schema: 1; kind: "probe"; id: string } & ProbedValue)
 	// What one `matches snapshot` did, held or not. See "The event stream" in
 	// DEVELOPMENT.md.
@@ -1645,7 +1645,7 @@ export type DeselectionReason = "not-focused" | "tag" | "filter" | "bench"
 
 export type TracedValue = { point: number; span: Span | null; value: string }
 
-// What one `§?` line answered. It has a traced value's fields, and a separate
+// What one `//?` line answered. It has a traced value's fields, and a separate
 // name since a consumer keeps the two apart.
 export type ProbedValue = { point: number; span: Span | null; value: string }
 

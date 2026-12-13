@@ -445,7 +445,7 @@ describe("Parser Diagnostics", () => {
 		it("should refuse a Comment inside a hole without swallowing the String", () => {
 			let { program, diagnostics } = parseWithDiagnostics(
 				`implementation {
-	constant s = "a{ 1 § note }"
+	constant s = "a{ 1 // note }"
 	constant t = 2
 }`,
 			)
@@ -455,7 +455,7 @@ describe("Parser Diagnostics", () => {
 			expect(diagnostics[0].code).toBe("comment-in-hole")
 			expect(diagnostics[0].position).toEqual({
 				start: { line: 2, column: 21 },
-				end: { line: 2, column: 28 },
+				end: { line: 2, column: 29 },
 			})
 
 			// The Comment ends at the hole's '}', so the String closes where it
@@ -1301,7 +1301,7 @@ _ 2
 		it("should report a tag that runs into its text", () => {
 			let { diagnostics } = parseWithDiagnostics(
 				`implementation {
-§§ @param subject who to greet
+/// @param subject who to greet
 function greet(subject: String) -> String { <- subject }
 }`,
 			)
@@ -1318,17 +1318,17 @@ function greet(subject: String) -> String { <- subject }
 			// The text alone is underlined, since the separator is missing where
 			// 'who' begins.
 			expect(diagnostics[0].position).toEqual({
-				start: { line: 2, column: 19 },
-				end: { line: 2, column: 31 },
+				start: { line: 2, column: 20 },
+				end: { line: 2, column: 32 },
 			})
 		})
 
 		it("should report nothing for a separated or a bare tag", () => {
 			let { diagnostics } = parseWithDiagnostics(
 				`implementation {
-§§ @param subject — who to greet
-§§ @returns
-§§ the greeting
+/// @param subject — who to greet
+/// @returns
+/// the greeting
 function greet(subject: String) -> String { <- subject }
 }`,
 			)
@@ -1342,7 +1342,7 @@ function greet(subject: String) -> String { <- subject }
 			let { diagnostics } = parseWithDiagnostics(
 				`implementation {
 namespace Greeting for String {
-§§ @returns the greeting
+/// @returns the greeting
 greet() -> String { <- @ }
 }
 }`,

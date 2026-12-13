@@ -282,7 +282,7 @@ describe("Snippet completion", () => {
 	// Parser recovers it into a Program whose implementation spans nothing, which
 	// must not read as a cursor inside a body.
 	it("offers the sections in a file with nothing in it", () => {
-		for (let lines of [[""], ["\n"], ["i"], ["§ only a comment", ""]]) {
+		for (let lines of [[""], ["\n"], ["i"], ["// only a comment", ""]]) {
 			let offered = snippetsAt(lines, { line: 1, column: 1 })
 
 			expect([lines, offered]).toEqual([

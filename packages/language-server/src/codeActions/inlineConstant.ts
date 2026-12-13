@@ -52,7 +52,7 @@ export function inlineConstantActions(
 		return []
 	}
 
-	// A `§§` block documents the name, and would be left documenting the next
+	// A `///` block documents the name, and would be left documenting the next
 	// Statement. A written Type decides the value's Type, which no copy keeps.
 	if (statement.documentation !== null || statement.type !== null) {
 		return []

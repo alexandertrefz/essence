@@ -29,7 +29,7 @@ my-app/
 Each file is a [module](/docs/language/modules), as in ES modules. Its `import` block lists what it takes from other files, its `implementation` block holds its code, and its `export` block lists what it hands out. `Report.es` declares one function and exports it:
 
 ```essence
-§ file: Report.es
+// file: Report.es
 implementation {
 	function summary(of scores: List<Integer>) -> String {
 		<- "{scores::length()} games, {scores::sum()} points"
@@ -44,13 +44,13 @@ export {
 `Main.es` imports the function and prints a summary:
 
 ```essence
-§ file: Main.es
+// file: Main.es
 import {
 	from "./Report.es" { summary }
 }
 
 implementation {
-	Terminal.print(summary(of [3, 1, 0])) § 3 games, 4 points
+	Terminal.print(summary(of [3, 1, 0])) // 3 games, 4 points
 }
 ```
 
@@ -168,7 +168,7 @@ Settings sit at the top of the file or under `test` and `build`. This project le
 The slow test lives in `src/Report.tests.es`, a file that holds nothing but tests for `Report.es`:
 
 ```essence
-§ file: Report.tests.es
+// file: Report.tests.es
 import {
 	from "./Report.es" { summary }
 }
@@ -334,9 +334,9 @@ A file whose name ends in `.tests.es` holds tests for other files, like `Report.
 A stored snapshot, `expect … matches snapshot from "name"`, records a value the first time it runs, and later runs compare against the record. The runner keeps those records in `__snapshots__/<File>.es.snap`, in the directory of the file that holds the test, as Jest does. An inline `matches snapshot` is written into the test's source instead. Each `.snap` file opens with the same comment:
 
 ```
-§ Snapshots recorded by `essence test`. They are read back on every run,
-§ so a change here is a change to what the tests assert. Rewrite them with
-§ `essence test --update`.
+// Snapshots recorded by `essence test`. They are read back on every run,
+// so a change here is a change to what the tests assert. Rewrite them with
+// `essence test --update`.
 ```
 
 When a property test fails, the runner stores the value that broke it in `__counterexamples__/<File>.es.json`, in the same directory. Every later run tries that value first, and it stays after the test passes again.

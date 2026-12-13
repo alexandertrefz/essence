@@ -346,10 +346,10 @@ describe("Signature Help for a Protocol-provided Method", () => {
 		"\tprotocol Shape {",
 		"\t\tarea() -> Rational",
 		"",
-		"\t\t§§ Answers a sentence about the Shape.",
-		"\t\t§§",
-		"\t\t§§ @param _ — what to say first",
-		"\t\t§§ @returns — the sentence.",
+		"\t\t/// Answers a sentence about the Shape.",
+		"\t\t///",
+		"\t\t/// @param _ — what to say first",
+		"\t\t/// @returns — the sentence.",
 		"\t\tdescribe(_ prefix: String) -> String {",
 		'\t\t\t<- "{prefix} {@::area()}"',
 		"\t\t}",
@@ -386,7 +386,7 @@ describe("Signature Help for a Protocol-provided Method", () => {
 
 // Boolean stands in for the standard library. Signature Help reads a
 // Parameter's text off the Parameter. The `@param` tag in `Boolean.es` must move
-// from the `§§` block's description to the Parameter it names.
+// from the `///` block's description to the Parameter it names.
 describe("Signature Help for a standard library Method", () => {
 	it("should describe the Parameter of a Method declared in Essence", () => {
 		let source = ["implementation {", "\ttrue::is(", "}"].join("\n")

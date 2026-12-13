@@ -365,6 +365,33 @@ export class TokenStream {
 		// `hadLexerError` unset: every later Diagnostic is about a Statement that
 		// was read in full.
 		for (let error of sourceLexer.errors) {
+			if (error.code === "former-comment") {
+				this.reportFormerComment(error.position, source)
+
+				continue
+			}
+
+			// An unclosed block Comment takes the rest of the input, so it
+			// truncates the stream as an unclosed String does.
+			if (error.code === "unclosed-comment") {
+				this.hadLexerError = true
+				reportError(error.message, error.position, {
+					code: "unclosed-comment",
+					labels: [
+						primary(
+							error.position,
+							"opened here, and never closed",
+						),
+					],
+					notes: [
+						"A block Comment runs to its matching '*/', and block Comments nest, so every '/*' inside it needs a '*/' of its own.",
+					],
+					helps: ["Close the Comment with '*/'."],
+				})
+
+				continue
+			}
+
 			if (error.code === "comment-in-hole") {
 				reportError(error.message, error.position, {
 					code: "comment-in-hole",
@@ -375,7 +402,7 @@ export class TokenStream {
 						),
 					],
 					notes: [
-						"A Comment runs to the end of its line — inside a hole it would take the hole's '}' and the String's closing '\"' with it.",
+						"A '//' Comment runs to the end of its line — inside a hole it would take the hole's '}' and the String's closing '\"' with it, so no Comment is written in a hole.",
 					],
 					helps: [
 						"Move the Comment out of the String — behind the closing '\"' works.",
@@ -438,6 +465,30 @@ export class TokenStream {
 					? index
 					: this.nextTilde[index + 1]!
 		}
+	}
+
+	// A Comment written with the former `§` sigil. The Quick Fix rewrites the
+	// sigil alone: `§§` is Documentation and `§?` a value comment.
+	protected reportFormerComment(
+		position: common.Position,
+		source: string,
+	): void {
+		let line = source.split("\n")[position.start.line - 1] ?? ""
+		let sigil = line.slice(
+			position.start.column - 1,
+			position.end.column - 1,
+		)
+		let spelling = sigil === "§§" ? "///" : sigil === "§?" ? "//?" : "//"
+
+		reportError("A Comment is written with '//'", position, {
+			code: "foreign-syntax",
+			labels: [primary(position, `Essence writes '${spelling}' here`)],
+			notes: [
+				"A '//' Comment runs to the end of its line, a '///' block above a Declaration documents it, and '/* … */' wraps any span.",
+			],
+			helps: [`Write '${spelling}' in place of '${sigil}'.`],
+			data: { kind: "essence-spelling", position, spelling },
+		})
 	}
 
 	// The one fatal Lexer error, which stops the Token stream. See "Which
@@ -620,8 +671,8 @@ export class TokenStream {
 		)
 	}
 
-	// The run of `§§` Comments on the lines just before `line`. A blank line
-	// or an ordinary `§` Comment ends the run, since the block beyond it
+	// The run of `///` Comments on the lines just before `line`. A blank line
+	// or an ordinary `//` Comment ends the run, since the block beyond it
 	// documents something else.
 	documentationAbove(line: number): common.Documentation | null {
 		let lines: Array<DocumentationLine> = []

@@ -43,7 +43,7 @@ implementation {
     }
 
     constant report = parts::map((part) { <- describe(part) })::sort()::join(with " / ")
-    Terminal.print(report) § bolt: only 4 left / nut: none left / washer: 30 on hand
+    Terminal.print(report) // bolt: only 4 left / nut: none left / washer: 30 on hand
 }
 ```
 
@@ -131,7 +131,7 @@ implementation {
 		::map((part) { <- describe(part) })
 		::sort()
 		::join(with " / ")
-	Terminal.print(report) § bolt: only 4 left / nut: none left / washer: 30 on hand
+	Terminal.print(report) // bolt: only 4 left / nut: none left / washer: 30 on hand
 }
 ```
 
@@ -207,7 +207,7 @@ implementation {
 		as "on hand"     otherwise
 	}
 
-	Terminal.print(label) § on hand
+	Terminal.print(label) // on hand
 }
 ```
 
@@ -225,14 +225,14 @@ Prettier never lines up `=` signs, so renaming one `const` changes one line of a
 The formatter also orders the [`import`](/docs/reference/syntax-glossary#import) and [`export`](/docs/reference/syntax-glossary#export) blocks of a [module](/docs/language/modules), so sorting imports needs no separate tool. Here `src/Main.es` imports from two files, with the groups and the names in no particular order:
 
 ```essence
-§ fragment
+// fragment
 import {
 	from "./Units.es" {
 		centimetres
 	}
 	from "./Shapes.es" {
 		perimeter
-		§ The type comes along for the annotation below.
+		// The type comes along for the annotation below.
 		Rectangle
 		area
 	}
@@ -242,10 +242,10 @@ import {
 After `essence format src`, `Main.es` and the two files it imports read:
 
 ```essence
-§ file: Main.es
+// file: Main.es
 import {
 	from "./Shapes.es" {
-		§ The type comes along for the annotation below.
+		// The type comes along for the annotation below.
 		Rectangle
 		area
 		perimeter
@@ -256,13 +256,13 @@ import {
 implementation {
 	constant box: Rectangle = { width = 3, height = 4 }
 
-	Terminal.print(centimetres(perimeter(box))) § 14 cm
-	Terminal.inspect(area(box)) § 12
+	Terminal.print(centimetres(perimeter(box))) // 14 cm
+	Terminal.inspect(area(box)) // 12
 }
 ```
 
 ```essence
-§ file: Shapes.es
+// file: Shapes.es
 implementation {
 	type Rectangle = { width: Integer, height: Integer }
 
@@ -283,7 +283,7 @@ export {
 ```
 
 ```essence
-§ file: Units.es
+// file: Units.es
 implementation {
 	function centimetres(_ amount: Integer) -> String {
 		<- "{amount} cm"
@@ -307,9 +307,9 @@ Some spellings mean the same as another spelling. The formatter keeps the one yo
 
 ```essence
 implementation {
-	§ This comment runs well past the eightieth column, and the formatter copies it as written.
-	§ A comment wrapped by hand
-	§     keeps its own line breaks and indentation.
+	// This comment runs well past the eightieth column, and the formatter copies it as written.
+	// A comment wrapped by hand
+	//     keeps its own line breaks and indentation.
 	constant million = 1_000_000
 	constant third   = 1/3
 	constant share   = 0.75
@@ -321,13 +321,13 @@ implementation {
 	constant doubled  = [1, 2]::map((n) { <- n::multiply(with 2) })
 	constant tripled  = [1, 2]::map((_ n) { <- n::multiply(with 3) })
 
-	Terminal.inspect(million) § 1000000
-	Terminal.inspect(third) § 1/3
-	Terminal.inspect(share) § 3/4
-	Terminal.inspect(tabbed) § "a\tb"
-	Terminal.inspect(shifted::is(rebraced)) § true
-	Terminal.inspect(doubled) § [ 2, 4 ]
-	Terminal.inspect(tripled) § [ 3, 6 ]
+	Terminal.inspect(million) // 1000000
+	Terminal.inspect(third) // 1/3
+	Terminal.inspect(share) // 3/4
+	Terminal.inspect(tabbed) // "a\tb"
+	Terminal.inspect(shifted::is(rebraced)) // true
+	Terminal.inspect(doubled) // [ 2, 4 ]
+	Terminal.inspect(tripled) // [ 3, 6 ]
 }
 ```
 

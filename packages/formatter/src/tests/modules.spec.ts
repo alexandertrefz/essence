@@ -218,11 +218,11 @@ describe("module sections", () => {
 				'\tfrom "./Shapes.es" {',
 				"\t\tRectangle",
 				"",
-				"\t\t§ the near miss",
+				"\t\t// the near miss",
 				"\t\taera",
 				"\t\tarea",
 				"",
-				"\t\t§ below the last name",
+				"\t\t// below the last name",
 				"\t}",
 				"}",
 				"",
@@ -311,7 +311,7 @@ describe("module sections", () => {
 				"import {",
 				'\tfrom "./Geometry.es" {',
 				"\t\tCircle",
-				"\t\t§ the shapes with corners",
+				"\t\t// the shapes with corners",
 				"",
 				"\t\tRectangle",
 				"\t}",
@@ -498,7 +498,7 @@ describe("module sections", () => {
 				formatted(
 					source(
 						"import {",
-						"\t§ the shapes",
+						"\t// the shapes",
 						'\tfrom "./Geometry.es" { Rectangle }',
 						'\tfrom "./Bounds.es" { Box }',
 						"}",
@@ -510,7 +510,7 @@ describe("module sections", () => {
 				source(
 					"import {",
 					'\tfrom "./Bounds.es" { Box }',
-					"\t§ the shapes",
+					"\t// the shapes",
 					'\tfrom "./Geometry.es" { Rectangle }',
 					"}",
 					"",
@@ -525,7 +525,7 @@ describe("module sections", () => {
 					source(
 						"import {",
 						'\tfrom "./Geometry.es" {',
-						"\t\t§ the witness",
+						"\t\t// the witness",
 						"\t\tRectangleMeasurable",
 						"\t\tCircle",
 						"\t}",
@@ -539,7 +539,7 @@ describe("module sections", () => {
 					"import {",
 					'\tfrom "./Geometry.es" {',
 					"\t\tCircle",
-					"\t\t§ the witness",
+					"\t\t// the witness",
 					"\t\tRectangleMeasurable",
 					"\t}",
 					"}",
@@ -555,7 +555,7 @@ describe("module sections", () => {
 			let text = source(
 				"import {",
 				'\tfrom "./Geometry.es" {',
-				"\t\t§ the witness",
+				"\t\t// the witness",
 				"\t\tRectangleMeasurable",
 				"\t}",
 				"}",
@@ -574,7 +574,7 @@ describe("module sections", () => {
 						"",
 						"export {",
 						'\tfrom "./Geometry.es" {',
-						"\t\tRectangle § never bound locally",
+						"\t\tRectangle // never bound locally",
 						"\t\tCircle",
 						"\t}",
 						"}",
@@ -587,7 +587,7 @@ describe("module sections", () => {
 					"export {",
 					'\tfrom "./Geometry.es" {',
 					"\t\tCircle",
-					"\t\tRectangle § never bound locally",
+					"\t\tRectangle // never bound locally",
 					"\t}",
 					"}",
 				),
@@ -601,8 +601,8 @@ describe("module sections", () => {
 				formatted(
 					source(
 						"import {",
-						"\t§ above",
-						'\tfrom "./Geometry.es" { Rectangle } § the note',
+						"\t// above",
+						'\tfrom "./Geometry.es" { Rectangle } // the note',
 						"}",
 						"",
 						"implementation {}",
@@ -611,8 +611,8 @@ describe("module sections", () => {
 			).toBe(
 				source(
 					"import {",
-					"\t§ above",
-					'\tfrom "./Geometry.es" { Rectangle } § the note',
+					"\t// above",
+					'\tfrom "./Geometry.es" { Rectangle } // the note',
 					"}",
 					"",
 					"implementation {}",
@@ -624,8 +624,8 @@ describe("module sections", () => {
 					source(
 						"import {",
 						'\tfrom "./Geometry.es" {',
-						"\t\t§ about the name",
-						"\t\tRectangle } § the note",
+						"\t\t// about the name",
+						"\t\tRectangle } // the note",
 						"}",
 						"",
 						"implementation {}",
@@ -635,8 +635,8 @@ describe("module sections", () => {
 				source(
 					"import {",
 					'\tfrom "./Geometry.es" {',
-					"\t\t§ about the name",
-					"\t\tRectangle § the note",
+					"\t\t// about the name",
+					"\t\tRectangle // the note",
 					"\t}",
 					"}",
 					"",
@@ -648,7 +648,7 @@ describe("module sections", () => {
 		it("keeps a comment that trails a group's opening brace", () => {
 			let text = source(
 				"import {",
-				'\tfrom "./Geometry.es" { § the shapes',
+				'\tfrom "./Geometry.es" { // the shapes',
 				"\t\tRectangle",
 				"\t}",
 				"}",
@@ -664,7 +664,7 @@ describe("module sections", () => {
 				"import {",
 				'\tfrom "./Geometry.es" {',
 				"\t\tRectangle",
-				"\t\t§ nothing else from here",
+				"\t\t// nothing else from here",
 				"\t}",
 				"}",
 				"",
@@ -680,7 +680,7 @@ describe("module sections", () => {
 				'\tfrom "./Geometry.es" {',
 				"\t\tCircle",
 				"\t\tRectangle",
-				"\t} § the shapes",
+				"\t} // the shapes",
 				"}",
 				"",
 				"implementation {}",
@@ -691,7 +691,7 @@ describe("module sections", () => {
 
 		it("keeps a comment that trails the block's opening brace", () => {
 			let text = source(
-				"import { § everything this Module reaches for",
+				"import { // everything this Module reaches for",
 				'\tfrom "./A.es" { A }',
 				"}",
 				"",
@@ -705,7 +705,7 @@ describe("module sections", () => {
 			let text = source(
 				"import {",
 				'\tfrom "./A.es" { A }',
-				"\t§ nothing else, on purpose",
+				"\t// nothing else, on purpose",
 				"}",
 				"",
 				"implementation {}",
@@ -716,7 +716,7 @@ describe("module sections", () => {
 
 		it("keeps a comment written above the import block", () => {
 			let text = source(
-				"§ about the file",
+				"// about the file",
 				"",
 				"import {",
 				'\tfrom "./A.es" { A }',
@@ -734,7 +734,7 @@ describe("module sections", () => {
 				"\tconstant a = 1",
 				"}",
 				"",
-				"§ what this Module offers",
+				"// what this Module offers",
 				"export {",
 				"\ta",
 				"}",
@@ -773,7 +773,7 @@ describe("module sections", () => {
 				"export {",
 				"\tdescribe",
 				"\tDescribed as RectangleDescribed",
-				'\tfrom "./Geometry.es" { Rectangle } § re-export, never bound locally',
+				'\tfrom "./Geometry.es" { Rectangle } // re-export, never bound locally',
 				"}",
 			)
 			let result = format(text)
@@ -805,7 +805,7 @@ describe("module sections", () => {
 					"export {",
 					"\tDescribed as RectangleDescribed",
 					"\tdescribe",
-					'\tfrom "./Geometry.es" { Rectangle } § re-export, never bound locally',
+					'\tfrom "./Geometry.es" { Rectangle } // re-export, never bound locally',
 					"}",
 				),
 			)
@@ -817,9 +817,9 @@ describe("module sections", () => {
 		it("reads a re-sorted block with its comments intact as unchanged", () => {
 			let written = source(
 				"import {",
-				"\t§ note",
+				"\t// note",
 				'\tfrom "./B.es" {',
-				"\t\t§ second",
+				"\t\t// second",
 				"\t\tZ",
 				"\t\tA",
 				"\t}",
@@ -831,10 +831,10 @@ describe("module sections", () => {
 			let sorted = source(
 				"import {",
 				'\tfrom "./A.es" { A }',
-				"\t§ note",
+				"\t// note",
 				'\tfrom "./B.es" {',
 				"\t\tA",
-				"\t\t§ second",
+				"\t\t// second",
 				"\t\tZ",
 				"\t}",
 				"}",
@@ -850,7 +850,7 @@ describe("module sections", () => {
 		it("still notices a comment that changed which group it rides with", () => {
 			let riding = source(
 				"import {",
-				"\t§ note",
+				"\t// note",
 				'\tfrom "./A.es" { A }',
 				'\tfrom "./B.es" { B }',
 				"}",
@@ -860,7 +860,7 @@ describe("module sections", () => {
 			let moved = source(
 				"import {",
 				'\tfrom "./A.es" { A }',
-				"\t§ note",
+				"\t// note",
 				'\tfrom "./B.es" { B }',
 				"}",
 				"",
@@ -874,7 +874,7 @@ describe("module sections", () => {
 			let riding = source(
 				"import {",
 				'\tfrom "./A.es" {',
-				"\t\t§ note",
+				"\t\t// note",
 				"\t\tA",
 				"\t\tB",
 				"\t}",
@@ -886,7 +886,7 @@ describe("module sections", () => {
 				"import {",
 				'\tfrom "./A.es" {',
 				"\t\tA",
-				"\t\t§ note",
+				"\t\t// note",
 				"\t\tB",
 				"\t}",
 				"}",
@@ -903,7 +903,7 @@ describe("module sections", () => {
 			let riding = source(
 				"import {",
 				'\tfrom "./A.es" {',
-				"\t\t§ note",
+				"\t\t// note",
 				"\t\tSame",
 				"\t}",
 				'\tfrom "./B.es" { Same }',
@@ -915,7 +915,7 @@ describe("module sections", () => {
 				"import {",
 				'\tfrom "./A.es" { Same }',
 				'\tfrom "./B.es" {',
-				"\t\t§ note",
+				"\t\t// note",
 				"\t\tSame",
 				"\t}",
 				"}",
@@ -929,7 +929,7 @@ describe("module sections", () => {
 		it("still notices a comment that moved from a group to its first name", () => {
 			let onGroup = source(
 				"import {",
-				'\tfrom "./A.es" { § note',
+				'\tfrom "./A.es" { // note',
 				"\t\tA",
 				"\t}",
 				"}",
@@ -939,7 +939,7 @@ describe("module sections", () => {
 			let onName = source(
 				"import {",
 				'\tfrom "./A.es" {',
-				"\t\t§ note",
+				"\t\t// note",
 				"\t\tA",
 				"\t}",
 				"}",
@@ -953,7 +953,7 @@ describe("module sections", () => {
 		it("still notices a comment dropped from a block", () => {
 			let written = source(
 				"import {",
-				"\t§ note",
+				"\t// note",
 				'\tfrom "./A.es" { A }',
 				"}",
 				"",
@@ -975,14 +975,14 @@ describe("module sections", () => {
 		it("still notices a comment carried out of a block", () => {
 			let inside = source(
 				"import {",
-				"\t§ note",
+				"\t// note",
 				'\tfrom "./A.es" { A }',
 				"}",
 				"",
 				"implementation {}",
 			)
 			let above = source(
-				"§ note",
+				"// note",
 				"import {",
 				'\tfrom "./A.es" { A }',
 				"}",
@@ -999,7 +999,7 @@ describe("module sections", () => {
 			let text = source(
 				"import {",
 				'\tfrom "./Geometry.es" {',
-				"\t\tRectangle § why",
+				"\t\tRectangle // why",
 				"\t\tas Rect",
 				"\t\tCircle",
 				"\t}",

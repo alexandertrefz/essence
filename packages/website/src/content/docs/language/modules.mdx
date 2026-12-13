@@ -10,7 +10,7 @@ template: article
 A module is one `.es` file. It takes names from other modules in an [`import`](/docs/reference/syntax-glossary#import) block above its [`implementation`](/docs/reference/syntax-glossary#implementation), and offers names in an [`export`](/docs/reference/syntax-glossary#export) block below it. The shape is that of ES modules with named exports. A module names another by the relative path to its file, so there is no package lookup and no search path. A build joins the modules a program uses into one JavaScript file.
 
 ```essence
-§ file: Pricing.es
+// file: Pricing.es
 implementation {
 	constant vatPercent = 19
 
@@ -18,7 +18,7 @@ implementation {
 		<- percentOf(cents, 100::add(vatPercent))
 	}
 
-	§ Not listed in the export block, so no other file can name it.
+	// Not listed in the export block, so no other file can name it.
 	function percentOf(_ cents: Integer, _ percent: Integer) -> Integer {
 		<- cents::multiply(with percent)::quotient(dividingBy 100)
 	}
@@ -31,7 +31,7 @@ export {
 ```
 
 ```essence
-§ file: Checkout.es
+// file: Checkout.es
 import {
 	from "./Pricing.es" {
 		vatPercent
@@ -40,8 +40,8 @@ import {
 }
 
 implementation {
-	Terminal.print(withVat(1000)) § 1190
-	Terminal.print("VAT is {vatPercent}%") § VAT is 19%
+	Terminal.print(withVat(1000)) // 1190
+	Terminal.print("VAT is {vatPercent}%") // VAT is 19%
 }
 ```
 
@@ -84,7 +84,7 @@ A module has up to four blocks, always in this order: `import`, `implementation`
 The rest of this page follows a small shop program across several files. `Money.es` declares a type and two [namespaces](/docs/language/namespaces-and-methods) for it:
 
 ```essence
-§ file: Money.es
+// file: Money.es
 implementation {
 	type Money = { cents: Integer }
 
@@ -103,7 +103,7 @@ implementation {
 		}
 	}
 
-	§ Private: the export block does not list it.
+	// Private: the export block does not list it.
 	function padded(_ value: Integer) -> String {
 		<- value::toString()::pad(to 2, with "0", at #Start)
 	}
@@ -122,7 +122,7 @@ An entry can name a function, a constant, a [type alias](/docs/language/unions-a
 A private choice keeps its cases private too. Another module can hold a value of the choice, say one that an exported function returned, but it cannot build one with `#Case` or match one with `case #Case`. Writing either is [`cases-not-exported`](/docs/reference/diagnostics#cases-not-exported). So a module can make sure that every value of its choice was built by its own functions. Exporting the choice, or a type alias of it, shares the cases.
 
 ```essence
-§ file: Catalogue.es
+// file: Catalogue.es
 import {
 	from "./Money.es" { Money }
 }
@@ -179,7 +179,7 @@ The fix is the one the Help gives: keep `Money` in the `from "./Money.es"` group
 A [distinct type](/docs/language/unions-and-type-aliases#a-distinct-type-is-a-new-type) is built only by its constructor, but any module that can name it can call that constructor and read its members. `opaque` in front of an export entry keeps those to the declaring module. Importers see the name, the namespaces the module exports for it, and every conformance the module declares for it, since [conformances travel](#conformances-travel-with-their-type):
 
 ```essence
-§ file: Coupon.es
+// file: Coupon.es
 implementation {
 	type Coupon = distinct { code: String, percent: Integer }
 
@@ -205,7 +205,7 @@ export {
 ```
 
 ```essence
-§ file: Basket.es
+// file: Basket.es
 import {
 	from "./Coupon.es" {
 		Coupon
@@ -218,7 +218,7 @@ implementation {
 		<- "{coupon}: {coupon::percentOff()}% off"
 	}
 
-	Terminal.print(describe(Coupons.issued(code "SPRING"))) § SPRING: 10% off
+	Terminal.print(describe(Coupons.issued(code "SPRING"))) // SPRING: 10% off
 }
 ```
 
@@ -254,7 +254,7 @@ On a [choice](/docs/language/choices-and-match), or a type alias of one, `opaque
 `Report.es` imports straight from `Money.es`:
 
 ```essence
-§ file: Report.es
+// file: Report.es
 import {
 	from "./Money.es" {
 		Money
@@ -278,7 +278,7 @@ export {
 `Shop.es` is the program's entry file, the file you run. It imports from two modules:
 
 ```essence
-§ file: Shop.es
+// file: Shop.es
 import {
 	from "./Catalogue.es" {
 		Money
@@ -292,8 +292,8 @@ implementation {
 	constant basket = [Money.of(euros 4, cents 50), Money.of(euros 12, cents 5)]
 	constant sale   = discounted(Money.of(euros 20, cents 0), byPercent 15)
 
-	Terminal.print(sale::format()) § 17.00
-	Terminal.print(basketSummary(of basket)) § 2 items, 16.55
+	Terminal.print(sale::format()) // 17.00
+	Terminal.print(basketSummary(of basket)) // 2 items, 16.55
 }
 ```
 
@@ -319,7 +319,7 @@ Error: Expected an Identifier but found ','.
 A few more things the block accepts:
 
 - The same path may head more than one group.
-- A `§` comment may sit between the entries of a group.
+- A `//` comment may sit between the entries of a group.
 - An empty group, `from "./Pricing.es" {}`, compiles and binds no names. Essence has no side-effect import: `import "./Pricing.es"` is a `syntax-error`.
 
 Asking for a name the other module does not export is [`not-exported`](/docs/reference/diagnostics#not-exported). The message says the name exists and is private, rather than that it is missing:
@@ -405,7 +405,7 @@ A protocol that a function you call is bounded by does not have to be imported, 
 Two imported namespaces can offer the same method for one value. `MoneyPlain.es` declares a second `format` for `Money`:
 
 ```essence
-§ file: MoneyPlain.es
+// file: MoneyPlain.es
 import {
 	from "./Money.es" { Money }
 }
@@ -426,7 +426,7 @@ export {
 A file that imports both namespaces and calls `price::format()` gets [`ambiguous-namespace`](/docs/reference/diagnostics#ambiguous-namespace), the error Namespaces and methods showed within one file. The compiler does not pick one by the order of the imports. Until the call names a namespace, both entries are also reported as `unused-import`, because the refused call runs neither. Name the namespace at the call with `::<Name>`, the [namespace pick](/docs/reference/syntax-glossary#namespace-pick):
 
 ```essence
-§ file: Receipt.es
+// file: Receipt.es
 import {
 	from "./Money.es" {
 		Money
@@ -438,8 +438,8 @@ import {
 implementation {
 	constant price = Money.of(euros 1, cents 5)
 
-	Terminal.print(price::<MoneyFormatting>format()) § 1.05
-	Terminal.print(price::<MoneyPlain>format()) § 105 cents
+	Terminal.print(price::<MoneyFormatting>format()) // 1.05
+	Terminal.print(price::<MoneyPlain>format()) // 105 cents
 }
 ```
 
@@ -448,7 +448,7 @@ implementation {
 A namespace that declares a conformance with `is` is the exception to importing by name. Its conformance travels with its type: every module that holds a value of the type can use it, with no import. A choice's derived conformances travel the same way. `Coins.es` makes a purse printable in a namespace it does not even export:
 
 ```essence
-§ file: Coins.es
+// file: Coins.es
 implementation {
 	choice Coin {
 		Cent,
@@ -484,14 +484,14 @@ export {
 `Till.es` imports only `purse`. Printing a purse uses the conformance `Purses` declares, and comparing the coins uses the `Equatable` the choice `Coin` derives:
 
 ```essence
-§ file: Till.es
+// file: Till.es
 import {
 	from "./Coins.es" { purse }
 }
 
 implementation {
-	Terminal.print(purse()) § 2 coins
-	Terminal.print(purse().coins::is(purse().coins)) § true
+	Terminal.print(purse()) // 2 coins
+	Terminal.print(purse().coins::is(purse().coins)) // true
 }
 ```
 
@@ -587,8 +587,8 @@ import {
 }
 
 implementation {
-	Terminal.print("  padded"::trim(at #Start)) § padded
-	Terminal.print(Side.cases()::length()) § 3
+	Terminal.print("  padded"::trim(at #Start)) // padded
+	Terminal.print(Side.cases()::length()) // 3
 }
 ```
 
@@ -617,7 +617,7 @@ An unused library import is [`unused-import`](/docs/reference/diagnostics#unused
 The core of the language reaches every file through one file, `Prelude.es`, without an import. Its names play the part of JavaScript's global names such as `Math`, `JSON` and `console`. Below its header comment, the file begins:
 
 ```essence
-§ fragment
+// fragment
 declarations {}
 
 export {
@@ -659,7 +659,7 @@ Here is the whole export block, one row per group, with each name linked to its 
 A module's body is the statements in its `implementation`. It runs at most once, however many files import it. A module runs before the files that use its names, and the entry file runs last.
 
 ```essence
-§ file: Settings.es
+// file: Settings.es
 implementation {
 	constant shopName = "Corner Shop"
 
@@ -672,7 +672,7 @@ export {
 ```
 
 ```essence
-§ file: Banner.es
+// file: Banner.es
 import {
 	from "./Settings.es" { shopName }
 }
@@ -691,7 +691,7 @@ export {
 ```
 
 ```essence
-§ file: Storefront.es
+// file: Storefront.es
 import {
 	from "./Banner.es" { banner }
 	from "./Settings.es" { shopName }
@@ -719,7 +719,7 @@ Corner Shop is open
 Two modules may import each other, directly or through others; that is a cycle. Functions, type aliases, choices, protocols and namespaces are hoisted, so either module may name them anywhere. A cycle that names only those compiles and runs:
 
 ```essence
-§ file: Totals.es
+// file: Totals.es
 import {
 	from "./Rounding.es" { rounded }
 }
@@ -739,7 +739,7 @@ export {
 ```
 
 ```essence
-§ file: Rounding.es
+// file: Rounding.es
 import {
 	from "./Totals.es" { Amount }
 }
@@ -756,13 +756,13 @@ export {
 ```
 
 ```essence
-§ file: Invoice.es
+// file: Invoice.es
 import {
 	from "./Totals.es" { withTax }
 }
 
 implementation {
-	Terminal.print(withTax({ cents = 1000 }).cents) § 1190
+	Terminal.print(withTax({ cents = 1000 }).cents) // 1190
 }
 ```
 

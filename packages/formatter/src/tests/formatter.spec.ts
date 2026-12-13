@@ -89,6 +89,7 @@ const CORPUS = corpus()
 const REFUSED = new Set([
 	"diagnostics/Syntax.es",
 	"diagnostics/UnclosedString.es",
+	"diagnostics/UnclosedComment.es",
 	"diagnostics/SwallowedString.es",
 	"diagnostics/Escapes.es",
 	"diagnostics/DefaultsSyntax.es",
@@ -1098,8 +1099,8 @@ describe("formatter", () => {
 			roundTrips(
 				block(
 					"\tconstant grade = define {",
-					'\t\tas "A"       if one § the top',
-					'\t\tas "unrated" otherwise § the rest',
+					'\t\tas "A"       if one // the top',
+					'\t\tas "unrated" otherwise // the rest',
 					"\t}",
 				),
 			)
@@ -1111,12 +1112,12 @@ describe("formatter", () => {
 		it("keeps the Comments written around its arms", () => {
 			roundTrips(
 				block(
-					"\tconstant grade = define { § the bands",
-					"\t\t§ the top one",
-					'\t\tas "A"       if score::isGreaterThanOrEqualTo(90) § and no higher',
+					"\tconstant grade = define { // the bands",
+					"\t\t// the top one",
+					'\t\tas "A"       if score::isGreaterThanOrEqualTo(90) // and no higher',
 					"",
 					'\t\tas "unrated" otherwise',
-					"\t\t§ nothing below it",
+					"\t\t// nothing below it",
 					"\t}",
 				),
 			)
@@ -1630,7 +1631,7 @@ describe("formatter", () => {
 				"		area() -> Rational",
 				"",
 				"		describe() -> String {",
-				"			§ The area is the whole of what there is to say.",
+				"			// The area is the whole of what there is to say.",
 				"			<- @::area()::toString()",
 				"		}",
 				"	}",
@@ -1918,7 +1919,7 @@ describe("formatter", () => {
 				"",
 				"tests {",
 				'\ttest "reads" {',
-				"\t\tconstant doubled = x::add(with x) §? what came out",
+				"\t\tconstant doubled = x::add(with x) //? what came out",
 				"",
 				"\t\texpect doubled::is(2)",
 				"\t}",
@@ -1937,7 +1938,7 @@ describe("formatter", () => {
 				[
 					"tests {",
 					'\ttest "reads"    {',
-					'\t\t   constant name    =   "Lions"     §?',
+					'\t\t   constant name    =   "Lions"     //?',
 					"",
 					'\t\texpect name::is("Lions")',
 					"\t}",
@@ -1951,7 +1952,7 @@ describe("formatter", () => {
 				[
 					"tests {",
 					'\ttest "reads" {',
-					'\t\tconstant name = "Lions" §?',
+					'\t\tconstant name = "Lions" //?',
 					"",
 					'\t\texpect name::is("Lions")',
 					"\t}",
@@ -2072,16 +2073,16 @@ describe("formatter", () => {
 			let source = [
 				"implementation {}",
 				"",
-				"§ what this file proves",
-				"tests { § the setup follows",
-				"\t§ above the test",
-				'\ttest "reads" { § the body follows',
-				"\t\t§ inside",
+				"// what this file proves",
+				"tests { // the setup follows",
+				"\t// above the test",
+				'\ttest "reads" { // the body follows',
+				"\t\t// inside",
 				"\t\texpect true",
 				"\t}",
 				"}",
 				"",
-				"§ trailing",
+				"// trailing",
 				"",
 			].join("\n")
 
@@ -2153,10 +2154,10 @@ describe("formatter", () => {
 		// the keyword, so a header is not written double-spaced.
 		it("keeps a run of heading Comments together", () => {
 			let source = [
-				"§ A header above the Program.",
-				"§",
-				"§ A second paragraph, and",
-				"§ a third line under it.",
+				"// A header above the Program.",
+				"//",
+				"// A second paragraph, and",
+				"// a third line under it.",
 				"",
 				"implementation {",
 				'\tTerminal.inspect("hi")',
@@ -2172,8 +2173,8 @@ describe("formatter", () => {
 
 		it("keeps a heading Comment sitting straight on the keyword", () => {
 			let source = [
-				"§ One.",
-				"§ Two.",
+				"// One.",
+				"// Two.",
 				"implementation {",
 				'\tTerminal.inspect("hi")',
 				"}",
@@ -2636,10 +2637,10 @@ describe("formatter", () => {
 			it("writes one after a bodied member, before the next sibling", () => {
 				expect(
 					formatted(
-						"implementation {\n\tnamespace Board for Board {\n\t\ttranspose() -> Board {\n\t\t\t<- @\n\t\t}\n\t\t§§ Docs.\n\t\thighest() -> Integer {\n\t\t\t<- 0\n\t\t}\n\t}\n\tfunction a() -> Integer {\n\t\t<- 1\n\t}\n\tconstant x = 1\n}\n",
+						"implementation {\n\tnamespace Board for Board {\n\t\ttranspose() -> Board {\n\t\t\t<- @\n\t\t}\n\t\t/// Docs.\n\t\thighest() -> Integer {\n\t\t\t<- 0\n\t\t}\n\t}\n\tfunction a() -> Integer {\n\t\t<- 1\n\t}\n\tconstant x = 1\n}\n",
 					),
 				).toBe(
-					"implementation {\n\tnamespace Board for Board {\n\t\ttranspose() -> Board {\n\t\t\t<- @\n\t\t}\n\n\t\t§§ Docs.\n\t\thighest() -> Integer {\n\t\t\t<- 0\n\t\t}\n\t}\n\n\tfunction a() -> Integer {\n\t\t<- 1\n\t}\n\n\tconstant x = 1\n}\n",
+					"implementation {\n\tnamespace Board for Board {\n\t\ttranspose() -> Board {\n\t\t\t<- @\n\t\t}\n\n\t\t/// Docs.\n\t\thighest() -> Integer {\n\t\t\t<- 0\n\t\t}\n\t}\n\n\tfunction a() -> Integer {\n\t\t<- 1\n\t}\n\n\tconstant x = 1\n}\n",
 				)
 			})
 
@@ -3031,7 +3032,7 @@ describe("formatter", () => {
 
 		it("does not let a long trailing comment break the code before it", () => {
 			let source =
-				"implementation {\n\tTerminal.inspect(2::raise(to 0::subtract(2))) § Optional#Value(1/4) — negative powers stay exact, and this comment is long\n}\n"
+				"implementation {\n\tTerminal.inspect(2::raise(to 0::subtract(2))) // Optional#Value(1/4) — negative powers stay exact, and this comment is long\n}\n"
 
 			expect(formatted(source)).toBe(source)
 		})
@@ -3207,7 +3208,8 @@ describe("formatter", () => {
 		})
 
 		it("never reflows a comment", () => {
-			let divider = "§ ——— String ———————————————————————————————————————"
+			let divider =
+				"// ——— String ———————————————————————————————————————"
 			let result = format(
 				`implementation {\n\t${divider}\n\tconstant a = 1\n}\n`,
 			)
@@ -3219,30 +3221,67 @@ describe("formatter", () => {
 		// detach it. The safety gate compares the parsed Documentation.
 		it("never separates a documentation block from what it documents", () => {
 			let source =
-				"implementation {\n\t§§ Doc.\n\tfunction f() -> Nothing {\n\t\t<- nothing\n\t}\n}\n"
+				"implementation {\n\t/// Doc.\n\tfunction f() -> Nothing {\n\t\t<- nothing\n\t}\n}\n"
 			let result = format(source)
 
 			expect(result.refusal).toBeNull()
-			expect(result.text).toContain("§§ Doc.\n\tfunction f()")
+			expect(result.text).toContain("/// Doc.\n\tfunction f()")
 		})
 	})
 
 	describe("comments", () => {
+		it("keeps a block comment above a statement, its inner lines as written", () => {
+			let source =
+				"implementation {\n\t/* a block\n\t   /* nested */ over lines */\n\tconstant a = 1\n}\n"
+			let result = format(source)
+
+			expect(result.refusal).toBeNull()
+			expect(result.text).toBe(source)
+		})
+
+		it("keeps a block comment that trails a statement", () => {
+			let source = "implementation {\n\tconstant a = 1 /* why */\n}\n"
+
+			expect(format(source).text).toBe(source)
+		})
+
+		it("moves a block comment's first line to the new indentation and keeps the rest", () => {
+			expect(
+				format(
+					"implementation {\n  /* a block\n     over lines */\n  constant a = 1\n}\n",
+				).text,
+			).toBe(
+				"implementation {\n\t/* a block\n     over lines */\n\tconstant a = 1\n}\n",
+			)
+		})
+
+		// The Printer places Comments by line, so one between the parts of a
+		// line has no place it could keep.
+		it("refuses a block comment with code behind it on its line, naming it", () => {
+			let source = "implementation {\n\tconstant a = /* cents */ 1\n}\n"
+			let result = format(source)
+
+			expect(result.refusal?.kind).toBe("unsupported")
+			expect(result.refusal?.message).toContain("2:15")
+			expect(result.text).toBe(source)
+		})
+
 		it("keeps a comment above the statement it was written above", () => {
 			expect(
-				format("implementation {\n\t§ note\n\tconstant a = 1\n}\n")
+				format("implementation {\n\t// note\n\tconstant a = 1\n}\n")
 					.text,
-			).toBe("implementation {\n\t§ note\n\tconstant a = 1\n}\n")
+			).toBe("implementation {\n\t// note\n\tconstant a = 1\n}\n")
 		})
 
 		it("keeps a trailing comment on its own line", () => {
 			expect(
-				format("implementation {\n\tconstant a = 1 § why\n}\n").text,
-			).toBe("implementation {\n\tconstant a = 1 § why\n}\n")
+				format("implementation {\n\tconstant a = 1 // why\n}\n").text,
+			).toBe("implementation {\n\tconstant a = 1 // why\n}\n")
 		})
 
 		it("keeps a comment that trails the last statement of a block", () => {
-			let source = "implementation {\n\tconstant a = 1\n\t§ dangling\n}\n"
+			let source =
+				"implementation {\n\tconstant a = 1\n\t// dangling\n}\n"
 
 			expect(format(source).text).toBe(source)
 		})
@@ -3251,39 +3290,39 @@ describe("formatter", () => {
 		// Comments at the top of the `else` stay there.
 		it("does not pull an else block's comments into the if", () => {
 			let source =
-				"implementation {\n\tfunction f(_ a: Boolean) -> Integer {\n\t\tif a {\n\t\t\t<- 1\n\t\t} else {\n\t\t\t§ about the else\n\t\t\t<- 2\n\t\t}\n\t}\n}\n"
+				"implementation {\n\tfunction f(_ a: Boolean) -> Integer {\n\t\tif a {\n\t\t\t<- 1\n\t\t} else {\n\t\t\t// about the else\n\t\t\t<- 2\n\t\t}\n\t}\n}\n"
 			let result = format(source)
 
 			expect(result.refusal).toBeNull()
-			expect(result.text).toContain("} else {\n\t\t\t§ about the else")
+			expect(result.text).toContain("} else {\n\t\t\t// about the else")
 		})
 
 		// The inner `<- box` ends on the same line as the Statement, and the
 		// outermost node claims the trailing Comment first.
 		it("gives a trailing comment to the outermost node on its line", () => {
 			let source =
-				"implementation {\n\tconstant list = [1]\n\n\tTerminal.inspect(list::map((box) { <- box }))  § note\n}\n"
+				"implementation {\n\tconstant list = [1]\n\n\tTerminal.inspect(list::map((box) { <- box }))  // note\n}\n"
 			let result = format(source)
 
 			expect(result.refusal).toBeNull()
-			expect(result.text).toContain("})) § note")
+			expect(result.text).toContain("})) // note")
 		})
 
 		// A Comment after a `{` belongs to no Statement, so the block claims
 		// it. Unclaimed, it would stall `takeBefore` for every later Comment.
 		it("keeps a comment that trails an opening brace", () => {
 			let source =
-				"implementation {\n\tconstant list = [1]\n\n\tTerminal.inspect(list::map((n) { § why\n\t\t<- n\n\t}))\n\n\t§ still here\n\tconstant after = 2\n}\n"
+				"implementation {\n\tconstant list = [1]\n\n\tTerminal.inspect(list::map((n) { // why\n\t\t<- n\n\t}))\n\n\t// still here\n\tconstant after = 2\n}\n"
 			let result = format(source)
 
 			expect(result.refusal).toBeNull()
-			expect(result.text).toContain("{ § why")
-			expect(result.text).toContain("§ still here")
+			expect(result.text).toContain("{ // why")
+			expect(result.text).toContain("// still here")
 		})
 
 		it("keeps a comment written below the program's closing brace", () => {
 			let source =
-				"implementation {\n\tconstant a = 1\n} § on the brace\n\n§ after everything\n§ and more\n"
+				"implementation {\n\tconstant a = 1\n} // on the brace\n\n// after everything\n// and more\n"
 			let result = format(source)
 
 			expect(result.refusal).toBeNull()
@@ -3292,7 +3331,7 @@ describe("formatter", () => {
 
 		it("keeps comments written above the program's own keyword", () => {
 			let source =
-				"§ about the file\n\nimplementation {\n\tconstant a = 1\n}\n"
+				"// about the file\n\nimplementation {\n\tconstant a = 1\n}\n"
 
 			expect(format(source).text).toBe(source)
 		})
@@ -3301,11 +3340,11 @@ describe("formatter", () => {
 		// the source. The Comment trailing it stays with the Handler.
 		it("keeps a comment that trails a broken handler's closing brace", () => {
 			let source =
-				"implementation {\n\tconstant x = match 1 -> Integer {\n\t\tcase Integer {\n\t\t\t<- 1\n\t\t} § one\n\t\tcase _ { <- 2 }\n\t}\n}\n"
+				"implementation {\n\tconstant x = match 1 -> Integer {\n\t\tcase Integer {\n\t\t\t<- 1\n\t\t} // one\n\t\tcase _ { <- 2 }\n\t}\n}\n"
 			let once = format(source)
 
 			expect(once.refusal).toBeNull()
-			expect(once.text).toContain("{ <- 1 } § one")
+			expect(once.text).toContain("{ <- 1 } // one")
 			expect(format(once.text).text).toBe(once.text)
 		})
 
@@ -3313,11 +3352,11 @@ describe("formatter", () => {
 		// and holds the body open.
 		it("keeps a comment that trails the last statement of a handler", () => {
 			let source =
-				"implementation {\n\tconstant x = match 1 -> Integer {\n\t\tcase Integer {\n\t\t\tconstant y = 3\n\t\t\t<- y § note\n\t\t}\n\t\tcase _ { <- 2 }\n\t}\n}\n"
+				"implementation {\n\tconstant x = match 1 -> Integer {\n\t\tcase Integer {\n\t\t\tconstant y = 3\n\t\t\t<- y // note\n\t\t}\n\t\tcase _ { <- 2 }\n\t}\n}\n"
 			let once = format(source)
 
 			expect(once.refusal).toBeNull()
-			expect(once.text).toContain("<- y § note\n\t\t}")
+			expect(once.text).toContain("<- y // note\n\t\t}")
 			expect(format(once.text).text).toBe(once.text)
 		})
 
@@ -3325,21 +3364,21 @@ describe("formatter", () => {
 		// collapses onto one line.
 		it("holds a body open around a trailing comment", () => {
 			let source =
-				"implementation {\n\tconstant doubled = [1, 2]::map((n) {\n\t\t<- n::multiplyWith(2) § note\n\t})\n}\n"
+				"implementation {\n\tconstant doubled = [1, 2]::map((n) {\n\t\t<- n::multiplyWith(2) // note\n\t})\n}\n"
 			let once = format(source)
 
 			expect(once.refusal).toBeNull()
-			expect(once.text).toContain("<- n::multiplyWith(2) § note\n\t})")
+			expect(once.text).toContain("<- n::multiplyWith(2) // note\n\t})")
 			expect(format(once.text).text).toBe(once.text)
 		})
 
 		it("trims a comment's trailing spaces", () => {
-			let source = "implementation {\n\t§ note   \n\tconstant a = 1\n}\n"
+			let source = "implementation {\n\t// note   \n\tconstant a = 1\n}\n"
 			let result = format(source)
 
 			expect(result.refusal).toBeNull()
 			expect(result.text).toBe(
-				"implementation {\n\t§ note\n\tconstant a = 1\n}\n",
+				"implementation {\n\t// note\n\tconstant a = 1\n}\n",
 			)
 		})
 	})
@@ -3533,7 +3572,7 @@ describe("formatter", () => {
 		// the Comment before its item.
 		it("keeps a Comment written inside a default", () => {
 			let source =
-				"implementation {\n\tfunction f(_ items: List<Integer> = [\n\t\t§ the first one\n\t\t1,\n\t\t2,\n\t]) -> List<Integer> {\n\t\t<- items\n\t}\n}\n"
+				"implementation {\n\tfunction f(_ items: List<Integer> = [\n\t\t// the first one\n\t\t1,\n\t\t2,\n\t]) -> List<Integer> {\n\t\t<- items\n\t}\n}\n"
 			let result = format(source)
 
 			expect(result.refusal).toBeNull()
@@ -3546,16 +3585,18 @@ describe("formatter", () => {
 	describe("the line a block opens on", () => {
 		it("keeps a comment trailing the brace of a broken header", () => {
 			let source =
-				"implementation {\n\tfunction foo(_ alpha: Integer, _ beta: Integer, _ gamma: Integer, _ delta: Integer) -> Integer { § note\n\t\t<- alpha\n\t}\n}\n"
+				"implementation {\n\tfunction foo(_ alpha: Integer, _ beta: Integer, _ gamma: Integer, _ delta: Integer) -> Integer { // note\n\t\t<- alpha\n\t}\n}\n"
 			let result = format(source)
 
 			expect(result.refusal).toBeNull()
-			expect(result.text).toContain(") -> Integer { § note\n\t\t<- alpha")
+			expect(result.text).toContain(
+				") -> Integer { // note\n\t\t<- alpha",
+			)
 		})
 
 		it("keeps a comment trailing a namespace's brace", () => {
 			let source =
-				"implementation {\n\ttype Box = { value: Integer }\n\tnamespace BoxOps for Box { § ops\n\t\tdouble() -> Box {\n\t\t\t<- { value = @.value::multiply(with 2) }\n\t\t}\n\t}\n}\n"
+				"implementation {\n\ttype Box = { value: Integer }\n\tnamespace BoxOps for Box { // ops\n\t\tdouble() -> Box {\n\t\t\t<- { value = @.value::multiply(with 2) }\n\t\t}\n\t}\n}\n"
 			let result = format(source)
 
 			expect(result.refusal).toBeNull()
@@ -3564,7 +3605,7 @@ describe("formatter", () => {
 
 		it("leaves a comment trailing the first member's brace where it is", () => {
 			let source =
-				"implementation {\n\ttype Box = { value: Integer }\n\tnamespace BoxOps for Box {\n\t\tdouble() -> Box {\n\t\t\t<- { value = @.value::multiply(with 2) }\n\t\t} § trailing on method close\n\n\t\ttriple() -> Box {\n\t\t\t<- { value = @.value::multiply(with 3) }\n\t\t}\n\t}\n}\n"
+				"implementation {\n\ttype Box = { value: Integer }\n\tnamespace BoxOps for Box {\n\t\tdouble() -> Box {\n\t\t\t<- { value = @.value::multiply(with 2) }\n\t\t} // trailing on method close\n\n\t\ttriple() -> Box {\n\t\t\t<- { value = @.value::multiply(with 3) }\n\t\t}\n\t}\n}\n"
 			let result = format(source)
 
 			expect(result.refusal).toBeNull()
@@ -3573,7 +3614,7 @@ describe("formatter", () => {
 
 		it("keeps a comment trailing a match's brace", () => {
 			let source =
-				"implementation {\n\tconstant x: Optional<Integer> = #Value(1)\n\tTerminal.inspect(match x -> Integer { § note on the header\n\t\tcase #Value(item) { <- item }\n\t\tcase #Empty       { <- 0 }\n\t})\n}\n"
+				"implementation {\n\tconstant x: Optional<Integer> = #Value(1)\n\tTerminal.inspect(match x -> Integer { // note on the header\n\t\tcase #Value(item) { <- item }\n\t\tcase #Empty       { <- 0 }\n\t})\n}\n"
 			let result = format(source)
 
 			expect(result.refusal).toBeNull()
@@ -3609,53 +3650,53 @@ describe("formatter", () => {
 
 		it("keeps a comment above and one trailing a List item", () => {
 			stable(
-				"implementation {\n\tconstant xs = [\n\t\t§ the first\n\t\t1, § first\n\t\t2,\n\t\t§ done\n\t]\n}\n",
+				"implementation {\n\tconstant xs = [\n\t\t// the first\n\t\t1, // first\n\t\t2,\n\t\t// done\n\t]\n}\n",
 			)
 		})
 
 		it("keeps a comment among Record members", () => {
 			stable(
-				"implementation {\n\tconstant r = {\n\t\t§ the x\n\t\tx = 1,\n\t\ty = 2, § the y\n\t}\n}\n",
+				"implementation {\n\tconstant r = {\n\t\t// the x\n\t\tx = 1,\n\t\ty = 2, // the y\n\t}\n}\n",
 			)
 		})
 
 		it("keeps a comment among the members of a Record Type", () => {
 			stable(
-				"implementation {\n\ttype P = {\n\t\t§ horizontal\n\t\tx: Integer,\n\t\ty: Integer,\n\t}\n}\n",
+				"implementation {\n\ttype P = {\n\t\t// horizontal\n\t\tx: Integer,\n\t\ty: Integer,\n\t}\n}\n",
 			)
 		})
 
 		it("keeps a comment among Arguments", () => {
 			stable(
-				"implementation {\n\tTerminal.inspect(\n\t\t1::add(2), § one\n\t)\n}\n",
+				"implementation {\n\tTerminal.inspect(\n\t\t1::add(2), // one\n\t)\n}\n",
 			)
 		})
 
 		it("keeps a comment trailing a Parameter", () => {
 			stable(
-				"implementation {\n\tfunction area(\n\t\t_ width: Integer, § trailing\n\t\t_ height: Integer,\n\t) -> Integer {\n\t\t<- width::multiply(with height)\n\t}\n}\n",
+				"implementation {\n\tfunction area(\n\t\t_ width: Integer, // trailing\n\t\t_ height: Integer,\n\t) -> Integer {\n\t\t<- width::multiply(with height)\n\t}\n}\n",
 			)
 		})
 
 		it("moves a comment written after the opening paren above the first Parameter", () => {
 			expect(
 				format(
-					"implementation {\n\tfunction short(§§ w\n\t\t_ w: Integer) -> Integer { <- w }\n}\n",
+					"implementation {\n\tfunction short(/// w\n\t\t_ w: Integer) -> Integer { <- w }\n}\n",
 				).text,
 			).toBe(
-				"implementation {\n\tfunction short(\n\t\t§§ w\n\t\t_ w: Integer,\n\t) -> Integer {\n\t\t<- w\n\t}\n}\n",
+				"implementation {\n\tfunction short(\n\t\t/// w\n\t\t_ w: Integer,\n\t) -> Integer {\n\t\t<- w\n\t}\n}\n",
 			)
 		})
 
 		it("keeps a comment above and one trailing a chain link", () => {
 			stable(
-				"implementation {\n\tconstant xs = [1, 2, 3]\n\tconstant ys = xs\n\t\t§ double\n\t\t::map((n) { <- n::multiply(with 2) })\n\t\t::sort() § then sort\n}\n",
+				"implementation {\n\tconstant xs = [1, 2, 3]\n\tconstant ys = xs\n\t\t// double\n\t\t::map((n) { <- n::multiply(with 2) })\n\t\t::sort() // then sort\n}\n",
 			)
 		})
 
 		it("still leaves the trailing comment of a brace to the brace", () => {
 			stable(
-				"implementation {\n\tconstant list = [1]\n\tTerminal.inspect(\n\t\tlist::map((n) { § why\n\t\t\t<- n\n\t\t}),\n\t)\n}\n",
+				"implementation {\n\tconstant list = [1]\n\tTerminal.inspect(\n\t\tlist::map((n) { // why\n\t\t\t<- n\n\t\t}),\n\t)\n}\n",
 			)
 		})
 	})
@@ -3782,7 +3823,7 @@ describe("formatter", () => {
 	describe("the safety gate", () => {
 		it("holds every comment in place among the tokens around it", () => {
 			let source =
-				"implementation {\n\tfunction f(_ a: Boolean) -> Integer {\n\t\tif a {\n\t\t\t<- 1\n\t\t} else {\n\t\t\t§ about the else\n\t\t\t<- 2\n\t\t}\n\t}\n}\n"
+				"implementation {\n\tfunction f(_ a: Boolean) -> Integer {\n\t\tif a {\n\t\t\t<- 1\n\t\t} else {\n\t\t\t// about the else\n\t\t\t<- 2\n\t\t}\n\t}\n}\n"
 			let result = format(source)
 
 			expect(result.refusal).toBeNull()

@@ -27,10 +27,28 @@ function scanNoise(text: string): Noise {
 	let stripped = ""
 	let strings: Array<OpenString> = []
 	let inComment = false
+	// How many `/*` are open. Block Comments nest, as the Lexer reads them.
+	let blockDepth = 0
 
 	for (let index = 0; index < text.length; index++) {
 		let character = text[index]!
 		let innermost = strings.at(-1)
+
+		if (blockDepth > 0) {
+			if (character === "/" && text[index + 1] === "*") {
+				blockDepth++
+				stripped += "  "
+				index++
+			} else if (character === "*" && text[index + 1] === "/") {
+				blockDepth--
+				stripped += "  "
+				index++
+			} else {
+				stripped += character === "\n" ? character : " "
+			}
+
+			continue
+		}
 
 		if (character === "\n") {
 			inComment = false
@@ -70,9 +88,13 @@ function scanNoise(text: string): Noise {
 		if (character === '"') {
 			strings.push({ hole: -1, depth: 0 })
 			stripped += " "
-		} else if (character === "§") {
+		} else if (character === "/" && text[index + 1] === "/") {
 			inComment = true
 			stripped += " "
+		} else if (character === "/" && text[index + 1] === "*") {
+			blockDepth = 1
+			stripped += "  "
+			index++
 		} else if (innermost !== undefined && character === "{") {
 			innermost.depth++
 			stripped += character

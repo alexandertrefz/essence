@@ -83,7 +83,7 @@ export interface LibraryPage {
 	definition: PageDefinition
 	/** Everything but the heading ids, which the writer settles as it lays the headings out. */
 	manifest: Omit<PageManifest, "anchors">
-	/** The `§§` block of the declaration the page is named after, when it has one. */
+	/** The `///` block of the declaration the page is named after, when it has one. */
 	lede: string | null
 }
 
@@ -798,7 +798,7 @@ export function buildLibrary(surface: Surface): LibraryPage[] {
 			.map((alias) => ({
 				name: alias.name,
 				declaration: alias.declaration,
-				// The page's own alias has its `§§` as the page's lede already.
+				// The page's own alias has its `///` as the page's lede already.
 				description:
 					alias.name === head.alias?.name
 						? ""

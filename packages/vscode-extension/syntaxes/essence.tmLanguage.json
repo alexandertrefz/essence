@@ -13,6 +13,9 @@
 			"include": "#comment"
 		},
 		{
+			"include": "#blockComment"
+		},
+		{
 			"include": "#string"
 		},
 		{
@@ -81,8 +84,8 @@
 	],
 	"repository": {
 		"docComment": {
-			"comment": "A `§§` block documents whatever is declared below it, where a `§` block stays a private note. The tags, Parameter names and code spans are what make the two read differently even in a theme that colours every comment alike. `\\G` anchors a tag to the head of the line, exactly as the Compiler's own grammar does, so an `@param` written in prose stays prose.",
-			"begin": "§§",
+			"comment": "A `///` block documents whatever is declared below it, where a `//` block stays a private note. A fourth slash makes it a private note again. The tags, Parameter names and code spans are what make the two read differently even in a theme that colours every comment alike. `\\G` anchors a tag to the head of the line, exactly as the Compiler's own grammar does, so an `@param` written in prose stays prose.",
+			"begin": "///(?!/)",
 			"end": "$",
 			"name": "comment.block.documentation.essence",
 			"beginCaptures": {
@@ -133,14 +136,35 @@
 			]
 		},
 		"comment": {
-			"comment": "The `(?!§)` keeps a Documentation block out of here on its own, so that the order of the two rules is not what tells them apart.",
-			"match": "(§)(?!§).*$",
+			"comment": "The `(?<!/)` and `(?!/(?!/))` keep a Documentation block out of here on their own, so that the order of the two rules is not what tells them apart. `////` is a plain Comment again.",
+			"match": "(?<!/)(//)(?!/(?!/)).*$",
 			"name": "comment.line.essence",
 			"captures": {
 				"1": {
 					"name": "punctuation.definition.comment.essence"
 				}
 			}
+		},
+		"blockComment": {
+			"comment": "A `/* … */` Comment, which may span lines. Block Comments nest, as the Lexer reads them, so the rule includes itself.",
+			"begin": "/\\*",
+			"end": "\\*/",
+			"name": "comment.block.essence",
+			"beginCaptures": {
+				"0": {
+					"name": "punctuation.definition.comment.begin.essence"
+				}
+			},
+			"endCaptures": {
+				"0": {
+					"name": "punctuation.definition.comment.end.essence"
+				}
+			},
+			"patterns": [
+				{
+					"include": "#blockComment"
+				}
+			]
 		},
 		"moduleSection": {
 			"comment": "All four of `import`, `export`, `from` and `as` stay valid Identifiers everywhere else — `from` is an Argument label in the standard library — so none of them can be lit on the word alone. The block is what scopes them: it opens at the very start of a line with a brace and holds nothing but groups and names, so `from` and `as` inside it are always the Keywords. The block ends at a brace written at the very start of a line, because the groups inside it close on indented braces of their own. Semantic Tokens correct whatever is left.",
@@ -165,6 +189,9 @@
 				},
 				{
 					"include": "#comment"
+				},
+				{
+					"include": "#blockComment"
 				},
 				{
 					"include": "#string"
@@ -378,8 +405,8 @@
 					"name": "keyword.control.essence"
 				},
 				{
-					"comment": "`start` and `complete` are Keywords where an Expression follows them ON THE SAME LINE and ordinary Identifiers everywhere else — the Parser's own rule, and the one `expect` and `require` above are scoped by. The `[ \\t]+` is that line: a word with a line break behind it is a name, which is what the Parser reads too. The excluded characters and words are what a value called `start` is followed by instead — `constant start = 1`, `start::isAbove(0)`, `{ start = 1 }`, `{ start }`, `f(start, other)`, `start (1)` and `1::complete (2)` (a call), `complete .price` (a member off a name), `start § note` (a Comment), `if start {` (a block), `match start -> Integer {` (an answer Type), `{ start with x = 3 }` and `as complete otherwise`. An Argument written `f(start value)` IS a `start` of `value` to the Parser, so lighting it is right.",
-					"match": "\\b(start|complete)\\b(?=[ \\t]+(?!(?:with|otherwise)\\b)[^\\s=,:().§{}\\]-])",
+					"comment": "`start` and `complete` are Keywords where an Expression follows them ON THE SAME LINE and ordinary Identifiers everywhere else — the Parser's own rule, and the one `expect` and `require` above are scoped by. The `[ \\t]+` is that line: a word with a line break behind it is a name, which is what the Parser reads too. The excluded characters and words are what a value called `start` is followed by instead — `constant start = 1`, `start::isAbove(0)`, `{ start = 1 }`, `{ start }`, `f(start, other)`, `start (1)` and `1::complete (2)` (a call), `complete .price` (a member off a name), `start // note` (a Comment), `if start {` (a block), `match start -> Integer {` (an answer Type), `{ start with x = 3 }` and `as complete otherwise`. An Argument written `f(start value)` IS a `start` of `value` to the Parser, so lighting it is right.",
+					"match": "\\b(start|complete)\\b(?=[ \\t]+(?!(?:with|otherwise)\\b)[^\\s=,:().§/{}\\]-])",
 					"name": "keyword.control.essence"
 				},
 				{

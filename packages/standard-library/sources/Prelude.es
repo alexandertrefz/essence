@@ -1,8 +1,8 @@
-§ The core of the language. Every name a Program can use without asking for
-§ it is re-exported here, and only those names. Every other file is a library
-§ Module too, which a Program imports by name, as `from "essence:http"`. Its
-§ export block is what that import offers. Adding a name here adds it to the
-§ language, and removing one leaves it to an import.
+// The core of the language. Every name a Program can use without asking for
+// it is re-exported here, and only those names. Every other file is a library
+// Module too, which a Program imports by name, as `from "essence:http"`. Its
+// export block is what that import offers. Adding a name here adds it to the
+// language, and removing one leaves it to an import.
 
 declarations {}
 

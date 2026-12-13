@@ -73,7 +73,7 @@ EUR 19/100 27531/100
 `Pricing.es` prices an order. It holds most of the shapes a value can take at the boundary. There is a record, a list, a [choice](/docs/language/choices-and-match), an [`Optional`](/docs/language/optional), a [`Rational`](/docs/library/rational), an `Integer`, and a [namespace](/docs/language/namespaces-and-methods) with a static and three instance methods.
 
 ```essence
-§ file: Pricing.es
+// file: Pricing.es
 implementation {
 
 	type LineItem = { name: String, cents: Integer }
@@ -218,7 +218,7 @@ Every value is converted as it crosses. "Out" is a value Essence returns, and "i
 This module covers the rows `Pricing.es` does not:
 
 ```essence
-§ file: Shipping.es
+// file: Shipping.es
 implementation {
 
 	choice Zone {
@@ -354,7 +354,7 @@ Every `Integer` arrives as a `bigint`, which `JSON.stringify` refuses, so give i
 A function whose Essence signature answers a [`Future<T>`](/docs/library/future) answers a `Promise<T>` here, and calling it is what puts the work in flight. A future is a *description* — building one runs nothing at all — so the boundary starts one run per call and hands back the promise of that run.
 
 ```essence
-§ file: Reports.es
+// file: Reports.es
 import {
 	from "essence:async" { Async }
 }
@@ -522,7 +522,7 @@ After it, the script prints `[ 'no-matching-overload' ]`. The error's `.diagnost
 **An overloaded method cannot be called through `exports`.** Essence picks an [overload](/docs/reference/syntax-glossary#overload) by the argument types, and a JavaScript value carries no Essence type:
 
 ```essence
-§ file: Tags.es
+// file: Tags.es
 implementation {
 
 	type Tag = { name: String }
@@ -914,7 +914,7 @@ Without `--embed`, `essence build` writes a program. Its exports are Essence's o
 Some Essence values have no JavaScript form. The boundary refuses them instead of guessing, and the declaration file declares an argument that cannot cross `never`.
 
 ```essence
-§ file: Limits.es
+// file: Limits.es
 import {
 	from "essence:irrational" { Exact }
 }

@@ -30,41 +30,41 @@ import {
 
 implementation {
 
-	§ Every declared Method of every standard library Namespace, called at
-	§ least once and printed with a label that names it. This file exists to
-	§ be a behaviour net: `packages/compiler/src/tests/stdlibGolden.spec.ts`
-	§ runs it and diffs its output against a golden capture, so a Method whose
-	§ result changes says so by name.
-	§
-	§ The label is the Method's signature — Namespace, name, Type Parameters
-	§ and Parameters, minus the return Type — because a Method with an
-	§ `overload` block has several entries that share a name and bind to
-	§ different runtime Functions. It is spelled EXACTLY as `printSignature`
-	§ spells it, so the coverage test in `stdlibGolden.spec.ts` can compare
-	§ the labels this file uses against the declared Methods as two sets: a
-	§ Method added to `packages/standard-library/sources` and not called here
-	§ fails that test by name. A `[note]` suffix separates the extra calls that
-	§ exercise an edge case from the everyday one, and is ignored by the
-	§ comparison.
-	§
-	§ The label and the value are separated by ` => ` rather than ` -> `,
-	§ because a signature spells a Function Parameter with an arrow of its
-	§ own — `(where: (_ ItemType) -> Boolean)` — and the reader of a line has
-	§ to be able to find where the label ends.
+	// Every declared Method of every standard library Namespace, called at
+	// least once and printed with a label that names it. This file exists to
+	// be a behaviour net: `packages/compiler/src/tests/stdlibGolden.spec.ts`
+	// runs it and diffs its output against a golden capture, so a Method whose
+	// result changes says so by name.
+	//
+	// The label is the Method's signature — Namespace, name, Type Parameters
+	// and Parameters, minus the return Type — because a Method with an
+	// `overload` block has several entries that share a name and bind to
+	// different runtime Functions. It is spelled EXACTLY as `printSignature`
+	// spells it, so the coverage test in `stdlibGolden.spec.ts` can compare
+	// the labels this file uses against the declared Methods as two sets: a
+	// Method added to `packages/standard-library/sources` and not called here
+	// fails that test by name. A `[note]` suffix separates the extra calls that
+	// exercise an edge case from the everyday one, and is ignored by the
+	// comparison.
+	//
+	// The label and the value are separated by ` => ` rather than ` -> `,
+	// because a signature spells a Function Parameter with an arrow of its
+	// own — `(where: (_ ItemType) -> Boolean)` — and the reader of a line has
+	// to be able to find where the label ends.
 
-	§ `show` takes anything Printable, which is every Type a standard library
-	§ Method returns — an `Optional` included, since it is a Choice with a
-	§ Namespace of its own and conforms whenever its payload does. It used to
-	§ need a `showMaybe` beside it that matched the Optional apart first.
+	// `show` takes anything Printable, which is every Type a standard library
+	// Method returns — an `Optional` included, since it is a Choice with a
+	// Namespace of its own and conforms whenever its payload does. It used to
+	// need a `showMaybe` beside it that matched the Optional apart first.
 	function show<Value is Printable>(_ label: String, _ value: Value) -> {} {
 		Terminal.inspect("{label} => {value}")
 		<- {}
 	}
 
-	§ An Algebraic can not be written as a literal — it is only ever reached
-	§ through `exactSquareRoot`, whose answer is a Number or an Algebraic and
-	§ has to be matched apart. These two hand one to a body so that the
-	§ Methods needing an Algebraic receiver or Argument read as ordinary calls.
+	// An Algebraic can not be written as a literal — it is only ever reached
+	// through `exactSquareRoot`, whose answer is a Number or an Algebraic and
+	// has to be matched apart. These two hand one to a body so that the
+	// Methods needing an Algebraic receiver or Argument read as ordinary calls.
 	function withRootTwo(_ body: (_ rootTwo: Algebraic) -> {}) -> {} {
 		<- match 2::exactSquareRoot(defaultingTo 0) -> {} {
 			case Algebraic { <- body(@) }
@@ -85,32 +85,32 @@ implementation {
 		})
 	}
 
-	§ Which rung of the ladder answers is the receiver's Type to decide, and
-	§ the labels below name it. A bare `5::isBetween(1, and 10)` is Integer's
-	§ rung, and `asNumber(5)::isBetween(1, and 10)` is the covering
-	§ `Number`'s. Both resolve. The coverage gate counts a provided Method
-	§ once per conformer, so reaching `Number`'s rung takes a receiver of the
-	§ covering Type. This widens one and hands it straight back.
+	// Which rung of the ladder answers is the receiver's Type to decide, and
+	// the labels below name it. A bare `5::isBetween(1, and 10)` is Integer's
+	// rung, and `asNumber(5)::isBetween(1, and 10)` is the covering
+	// `Number`'s. Both resolve. The coverage gate counts a provided Method
+	// once per conformer, so reaching `Number`'s rung takes a receiver of the
+	// covering Type. This widens one and hands it straight back.
 	function asNumber(_ value: Number) -> Number {
 		<- value
 	}
 
-	§ The same widening to the whole tower, for `Real`'s rung.
+	// The same widening to the whole tower, for `Real`'s rung.
 	function asReal(_ value: Real) -> Real {
 		<- value
 	}
 
-	§ And the narrowing this one is: a Record's DECLARED members decide its
-	§ equality, so passing a wider Record through a Parameter that names one
-	§ member is how a Program says "compare the rest structurally". The Record
-	§ section reads it for a Function member, which is the one value no
-	§ conformance can be declared for.
+	// And the narrowing this one is: a Record's DECLARED members decide its
+	// equality, so passing a wider Record through a Parameter that names one
+	// member is how a Program says "compare the rest structurally". The Record
+	// section reads it for a Function member, which is the one value no
+	// conformance can be declared for.
 	function identified(_ value: { id: Integer }) -> { id: Integer } {
 		<- value
 	}
 
-	§ The two transforms `everyValue` is shown with. Each is declared rather
-	§ than written at the call, for the reason given there.
+	// The two transforms `everyValue` is shown with. Each is declared rather
+	// than written at the call, for the reason given there.
 	function evenAsText(_ item: Integer) -> Optional<String> {
 		if item::isEven() {
 			<- #Value(item::toString())
@@ -134,7 +134,7 @@ implementation {
 	constant noFutures: List<Future<Integer>>         = []
 	constant noAnswers: List<Future<Result<Integer, String>>> = []
 
-	§ ——— String ———————————————————————————————————————————————————————————
+	// ——— String ———————————————————————————————————————————————————————————
 	show("String.isEmpty()", greeting::isEmpty())
 	show("String.isEmpty() [empty]", emptyText::isEmpty())
 	show("String.hasCharacters()", greeting::hasCharacters())
@@ -160,12 +160,12 @@ implementation {
 	show("String.prepend(_ String) [empty]", greeting::prepend(emptyText))
 	show("String.append(_ String)", greeting::append("!"))
 	show("String.append(_ String) [empty]", greeting::append(emptyText))
-	§ The two entries of `split` are told apart by what is known about the
-	§ SEPARATOR, so the calls have to be told apart the same way. A separator
-	§ the Program COMPUTES might be the empty one, which is the only separator
-	§ that answers no pieces at all; one written where it stands is its own
-	§ proof that it has a character, and reaches the entry answering a
-	§ NonEmptyList.
+	// The two entries of `split` are told apart by what is known about the
+	// SEPARATOR, so the calls have to be told apart the same way. A separator
+	// the Program COMPUTES might be the empty one, which is the only separator
+	// that answers no pieces at all; one written where it stands is its own
+	// proof that it has a character, and reaches the entry answering a
+	// NonEmptyList.
 	constant computedComma     = ","::append(emptyText)
 	constant computedSemicolon = ";"::append(emptyText)
 
@@ -201,10 +201,10 @@ third"::lines())
 	show("String.count(of: String)", "banana"::count(of "a"))
 	show("String.count(of: String) [empty part]", "banana"::count(of ""))
 	show("String.count(of: String) [absent]", "banana"::count(of "zz"))
-	§ A RECEIVER written down proves it has a character in it, and reaches
-	§ the Namespace that spends the proof. So the calls that have to stay on
-	§ `String`'s own entries are given a computed receiver, and
-	§ `namespace NonEmptyString` is called under labels of its own below.
+	// A RECEIVER written down proves it has a character in it, and reaches
+	// the Namespace that spends the proof. So the calls that have to stay on
+	// `String`'s own entries are given a computed receiver, and
+	// `namespace NonEmptyString` is called under labels of its own below.
 	constant astralText = "a😀b"::append(emptyText)
 	constant abText     = "ab"::append(emptyText)
 
@@ -353,8 +353,8 @@ third"::lines())
 		"String.slice(from?: Integer, to?: Integer) [negative past the start]",
 		greeting::slice(from 0::subtract(99), to 5),
 	)
-	§ The three short spellings the defaults are for — a tail, a head, and the
-	§ whole String. `to` defaults to `@::length()`, which reads the receiver.
+	// The three short spellings the defaults are for — a tail, a head, and the
+	// whole String. `to` defaults to `@::length()`, which reads the receiver.
 	show(
 		"String.slice(from?: Integer, to?: Integer) [no to]",
 		greeting::slice(from 7),
@@ -440,8 +440,8 @@ third"::lines())
 		"String.compare(to: String, comparing: CaseSensitivity) [insensitive, less]",
 		"abc"::compare(to "ABD", comparing CaseSensitivity#Insensitive),
 	)
-	§ The four inequalities are `Comparable`'s provided Methods, and a String
-	§ answers them on its own rung, off the `compare` above.
+	// The four inequalities are `Comparable`'s provided Methods, and a String
+	// answers them on its own rung, off the `compare` above.
 	show("String.isLessThan(_ String)", "app"::isLessThan("apple"))
 	show("String.isLessThan(_ String) [greater]", "b"::isLessThan("a"))
 	show(
@@ -456,9 +456,9 @@ third"::lines())
 	show("String.toString()", greeting::toString())
 	show("String.toString() [empty]", emptyText::toString())
 
-	§ Grapheme & normalization. The decomposed forms are derived with
-	§ `normalize(as:)` rather than typed as literal combining marks, so the
-	§ test does not depend on how the source file was saved.
+	// Grapheme & normalization. The decomposed forms are derived with
+	// `normalize(as:)` rather than typed as literal combining marks, so the
+	// test does not depend on how the source file was saved.
 	constant accented   = "café"
 	constant flag       = "🇩🇪"
 	constant decomposed = accented::normalize(
@@ -482,9 +482,9 @@ third"::lines())
 		"ﬁle"::normalize(as NormalizationForm#ComposedCompatibility),
 	)
 
-	§ Code points, the level below a character. The astral text is three
-	§ characters and four points, which is the difference the two Methods
-	§ are told apart by.
+	// Code points, the level below a character. The astral text is three
+	// characters and four points, which is the difference the two Methods
+	// are told apart by.
 	show("String.of(codePoint: NonNegativeInteger)", String.of(codePoint 97))
 	show(
 		"String.of(codePoint: NonNegativeInteger) [surrogate]",
@@ -510,8 +510,8 @@ third"::lines())
 	show("String.codePoints() [astral]", astralText::codePoints())
 	show("String.codePoints() [empty]", emptyText::codePoints())
 
-	§ The character questions. Each is asked of a String that answers and
-	§ one that does not, and of the empty String, which every one accepts.
+	// The character questions. Each is asked of a String that answers and
+	// one that does not, and of the empty String, which every one accepts.
 	show("String.isOneCharacter()", "x"::isOneCharacter())
 	show("String.isOneCharacter() [two]", abText::isOneCharacter())
 	show("String.isOneCharacter() [empty]", emptyText::isOneCharacter())
@@ -529,8 +529,8 @@ third"::lines())
 	show("String.hasOnlyWhitespace()", "  "::hasOnlyWhitespace())
 	show("String.hasOnlyWhitespace() [text]", " x "::hasOnlyWhitespace())
 
-	§ The folding entries. Each is asked under both Cases over the same
-	§ two Strings, so the two answers stand beside each other.
+	// The folding entries. Each is asked under both Cases over the same
+	// two Strings, so the two answers stand beside each other.
 	show(
 		"String.contains(_ String, comparing: CaseSensitivity)",
 		greeting::contains("WORLD", comparing CaseSensitivity#Insensitive),
@@ -604,7 +604,7 @@ third"::lines())
 			),
 	)
 
-	§ The cuts and the rest of the vocabulary.
+	// The cuts and the rest of the vocabulary.
 	show("String.everyIndex(of: String)", "banana"::everyIndex(of "an"))
 	show(
 		"String.everyIndex(of: String) [empty part]",
@@ -694,11 +694,11 @@ b"::indent(by 1),
 	show("String.quote() [escapes]", "a\"b
 c"::quote())
 
-	§ ——— NonEmptyString ———————————————————————————————————————————————————
-	§ What a String proven to have a character answers, and the sister of the
-	§ NonEmptyList block further down. A String written where it stands is
-	§ its own proof, so every call here is written. The count of the repeat
-	§ is written for the same reason: the entry asks for a count above zero.
+	// ——— NonEmptyString ———————————————————————————————————————————————————
+	// What a String proven to have a character answers, and the sister of the
+	// NonEmptyList block further down. A String written where it stands is
+	// its own proof, so every call here is written. The count of the repeat
+	// is written for the same reason: the entry asks for a count above zero.
 	show("NonEmptyString.length()", "a😀b"::length())
 	show("NonEmptyString.characters()", "a😀b"::characters())
 	show("NonEmptyString.firstCharacter()", "a😀b"::firstCharacter())
@@ -708,15 +708,15 @@ c"::quote())
 	show("NonEmptyString.reverse()", "a😀b"::reverse())
 	show("NonEmptyString.repeat(times: PositiveInteger)", "ab"::repeat(times 3))
 
-	§ ——— Boolean ——————————————————————————————————————————————————————————
+	// ——— Boolean ——————————————————————————————————————————————————————————
 	show("Boolean.negate()", true::negate())
 	show("Boolean.negate() [false]", false::negate())
 	show("Boolean.is(_ Boolean)", true::is(true))
 	show("Boolean.is(_ Boolean) [differing]", true::is(false))
 	show("Boolean.isNot(_ Boolean)", true::isNot(false))
 	show("Boolean.isNot(_ Boolean) [equal]", false::isNot(false))
-	§ `false` before `true`, and the four inequalities `Comparable` provides
-	§ over the ordering.
+	// `false` before `true`, and the four inequalities `Comparable` provides
+	// over the ordering.
 	show("Boolean.compare(to: Boolean)", false::compare(to true))
 	show("Boolean.compare(to: Boolean) [greater]", true::compare(to false))
 	show("Boolean.compare(to: Boolean) [equal]", true::compare(to true))
@@ -740,25 +740,25 @@ c"::quote())
 	show("Boolean.toString()", true::toString())
 	show("Boolean.toString() [false]", false::toString())
 
-	§ ——— Integer ——————————————————————————————————————————————————————————
-	§ The division family tells its entries apart by what is known about the
-	§ DIVISOR, so the calls have to be told apart the same way. A divisor the
-	§ Program COMPUTES might be anything, so it reaches the entry answering an
-	§ Optional; one written where it stands is its own proof that it is not
-	§ zero, and reaches the total entry.
-	§
-	§ `raise` splits the same way on the sign of its EXPONENT, so the two
-	§ computed exponents below keep those calls on the entry answering an
-	§ Optional. A written non-negative exponent is its own proof and reaches
-	§ the total entry.
-	§
-	§ A RECEIVER written down proves the same things about itself, and reaches
-	§ the refined Namespace that spends the proof. So a computed receiver is
-	§ what keeps a call on the entry `Integer` declares, and each refined
-	§ Namespace is called under a label of its own further down. Each is
-	§ computed with `subtract`, the one operation no refined Namespace closes
-	§ over: a sum of two written Integers is `PositiveInteger`'s own now, and
-	§ would carry its proof into every call below.
+	// ——— Integer ——————————————————————————————————————————————————————————
+	// The division family tells its entries apart by what is known about the
+	// DIVISOR, so the calls have to be told apart the same way. A divisor the
+	// Program COMPUTES might be anything, so it reaches the entry answering an
+	// Optional; one written where it stands is its own proof that it is not
+	// zero, and reaches the total entry.
+	//
+	// `raise` splits the same way on the sign of its EXPONENT, so the two
+	// computed exponents below keep those calls on the entry answering an
+	// Optional. A written non-negative exponent is its own proof and reaches
+	// the total entry.
+	//
+	// A RECEIVER written down proves the same things about itself, and reaches
+	// the refined Namespace that spends the proof. So a computed receiver is
+	// what keeps a call on the entry `Integer` declares, and each refined
+	// Namespace is called under a label of its own further down. Each is
+	// computed with `subtract`, the one operation no refined Namespace closes
+	// over: a sum of two written Integers is `PositiveInteger`'s own now, and
+	// would carry its proof into every call below.
 	constant computedTwo   = 3::subtract(1)
 	constant computedThree = 4::subtract(1)
 	constant computedFive  = 6::subtract(1)
@@ -773,20 +773,20 @@ c"::quote())
 	constant computedNegativeThree = 0::subtract(3)
 	constant computedNegativeFive  = 0::subtract(5)
 
-	§ A written Rational proves its sign and that it is not zero, exactly as a
-	§ written Integer does, so these keep the calls below on the entries taking
-	§ a Rational nothing is known about. Each is a DIFFERENCE, which is the one
-	§ operation no refinement of Rational closes over: a sum and a product of
-	§ two written Rationals carry a proof of their own. The exact arithmetic
-	§ answers in lowest terms, so each still holds the parts the written form
-	§ holds.
+	// A written Rational proves its sign and that it is not zero, exactly as a
+	// written Integer does, so these keep the calls below on the entries taking
+	// a Rational nothing is known about. Each is a DIFFERENCE, which is the one
+	// operation no refinement of Rational closes over: a sum and a product of
+	// two written Rationals carry a proof of their own. The exact arithmetic
+	// answers in lowest terms, so each still holds the parts the written form
+	// holds.
 	constant computedHalf          = 3/4::subtract(1/4)
 	constant computedSixth         = 1/4::subtract(1/12)
 	constant computedThreeQuarters = 1/1::subtract(1/4)
 	constant computedNegativeThreeQuarters = 0/1::subtract(3/4)
 
-	§ One over the range a JavaScript number holds exactly, computed so that
-	§ the multiplication below is Integer's own.
+	// One over the range a JavaScript number holds exactly, computed so that
+	// the multiplication below is Integer's own.
 	constant computedHugeInteger = 9_007_199_254_740_992::subtract(1)
 
 	show("Integer.is(_ Integer)", 7::is(7))
@@ -1169,8 +1169,8 @@ c"::quote())
 	show("Integer.parse(_ String) [double sign]", Integer.parse("--42"))
 	show("Integer.parse(_ String) [sign alone]", Integer.parse("-"))
 	show("Integer.parse(_ String) [inner sign]", Integer.parse("4-2"))
-	§ An underscore stands between two digits and nowhere else, which is the
-	§ rule the Lexer reads a written Integer by.
+	// An underscore stands between two digits and nowhere else, which is the
+	// rule the Lexer reads a written Integer by.
 	show(
 		"Integer.parse(_ String) [separators]",
 		Integer.parse("9_007_199_254_740_991"),
@@ -1323,15 +1323,15 @@ c"::quote())
 		<- {}
 	})
 
-	§ ——— NonZeroInteger ———————————————————————————————————————————————————
-	§ The Methods a proven Integer has that a bare one does not. The closing
-	§ `multiply` entry needs both operands proven, and a value written down is
-	§ its own proof — as a receiver as much as as an Argument. The receivers are
-	§ declared all the same, so that the Integer entries above keep their
-	§ calls. The two irrational entries spend the receiver's proof alone, and
-	§ so does `raise`: a base that is not zero has a power at every exponent,
-	§ negative ones included. Its second entry takes the exponent's proof as
-	§ well, so the base entry is reached with a computed one.
+	// ——— NonZeroInteger ———————————————————————————————————————————————————
+	// The Methods a proven Integer has that a bare one does not. The closing
+	// `multiply` entry needs both operands proven, and a value written down is
+	// its own proof — as a receiver as much as as an Argument. The receivers are
+	// declared all the same, so that the Integer entries above keep their
+	// calls. The two irrational entries spend the receiver's proof alone, and
+	// so does `raise`: a base that is not zero has a power at every exponent,
+	// negative ones included. Its second entry takes the exponent's proof as
+	// well, so the base entry is reached with a computed one.
 	constant provenSix: NonZeroInteger         = 6
 	constant provenNegativeSix: NonZeroInteger = -6
 
@@ -1363,12 +1363,12 @@ c"::quote())
 	show("NonZeroInteger.negate()", provenSix::negate())
 	show("NonZeroInteger.negate() [negative]", provenNegativeSix::negate())
 
-	§ ——— NonNegativeInteger ————————————————————————————————————————————————
-	§ The Methods a sign proves. The receivers are declared rather than
-	§ written, so that the calls above keep reaching Integer's own entry: a
-	§ written `4` proves its sign for itself and comes here instead. The
-	§ `add` entries are told apart by what is known about the SUMMAND, and a
-	§ written `0` proves only that it is not negative.
+	// ——— NonNegativeInteger ————————————————————————————————————————————————
+	// The Methods a sign proves. The receivers are declared rather than
+	// written, so that the calls above keep reaching Integer's own entry: a
+	// written `4` proves its sign for itself and comes here instead. The
+	// `add` entries are told apart by what is known about the SUMMAND, and a
+	// written `0` proves only that it is not negative.
 	constant provenFour: NonNegativeInteger  = 4
 	constant provenThree: NonNegativeInteger = 3
 	constant provenZero: NonNegativeInteger  = 0
@@ -1406,11 +1406,11 @@ c"::quote())
 	show("NonNegativeInteger.factorial()", provenFour::factorial())
 	show("NonNegativeInteger.factorial() [zero]", provenZero::factorial())
 
-	§ ——— PositiveInteger ——————————————————————————————————————————————————
-	§ Both proofs at once, and a written Integer above zero is one of these
-	§ for itself: `4::squareRoot()` comes here rather than to the Namespace
-	§ above. The receivers are declared all the same, for the reason the two
-	§ blocks above declare theirs.
+	// ——— PositiveInteger ——————————————————————————————————————————————————
+	// Both proofs at once, and a written Integer above zero is one of these
+	// for itself: `4::squareRoot()` comes here rather than to the Namespace
+	// above. The receivers are declared all the same, for the reason the two
+	// blocks above declare theirs.
 	constant provenPositiveFour: PositiveInteger = 4
 
 	show(
@@ -1442,10 +1442,10 @@ c"::quote())
 		3::squareRoot(),
 	)
 
-	§ ——— Rational —————————————————————————————————————————————————————————
-	§ The two entries of `of` are told apart by what is known about the
-	§ DENOMINATOR — the same split the Integer division family above makes, and
-	§ the same computed Constants keep these calls on the possibly-zero entry.
+	// ——— Rational —————————————————————————————————————————————————————————
+	// The two entries of `of` are told apart by what is known about the
+	// DENOMINATOR — the same split the Integer division family above makes, and
+	// the same computed Constants keep these calls on the possibly-zero entry.
 	show(
 		"Rational.of(_ Integer, over: Integer)",
 		Rational.of(1, over computedTwo),
@@ -1592,9 +1592,9 @@ c"::quote())
 		"Rational.clamp(between: Rational, and: Rational) [inverted bounds]",
 		1/2::clamp(between 2/3, and 1/3),
 	)
-	§ The receivers are computed, so that the calls stay on `Rational`'s own
-	§ entry: a written Rational above zero proves its sign and comes to
-	§ `PositiveRational` instead.
+	// The receivers are computed, so that the calls stay on `Rational`'s own
+	// entry: a written Rational above zero proves its sign and comes to
+	// `PositiveRational` instead.
 	constant computedQuarter = 1/2::subtract(1/4)
 
 	show(
@@ -1732,9 +1732,9 @@ c"::quote())
 		"Rational.approximate(toPlaces: NonNegativeInteger, toward?: Rounding) [no places]",
 		5/3::approximate(toPlaces 0),
 	)
-	§ The Euclidean pairing of two Rationals. A written divisor proves it is
-	§ not zero, so the calls reaching the entry that answers an Optional need a
-	§ computed one.
+	// The Euclidean pairing of two Rationals. A written divisor proves it is
+	// not zero, so the calls reaching the entry that answers an Optional need a
+	// computed one.
 	constant computedZeroRational = 1/2::subtract(1/2)
 
 	show(
@@ -1785,8 +1785,8 @@ c"::quote())
 		"Rational.quotient(dividingBy: Rational, defaultingTo: Integer) [by zero]",
 		7/2::quotient(dividingBy computedZeroRational, defaultingTo 0),
 	)
-	§ The same split `Integer::raise` makes, and the same computed exponents
-	§ keep these calls on the entry answering an Optional.
+	// The same split `Integer::raise` makes, and the same computed exponents
+	// keep these calls on the entry answering an Optional.
 	show("Rational.raise(to: Integer)", 2/3::raise(to computedTwo))
 	show(
 		"Rational.raise(to: Integer) [zero exponent]",
@@ -1838,8 +1838,8 @@ c"::quote())
 		"Rational.parse(_ String) [separator in the fraction]",
 		Rational.parse("0.1_0"),
 	)
-	§ The two halves are read apart, so a separator against the dot is refused
-	§ where joining them would have read it as one between two digits.
+	// The two halves are read apart, so a separator against the dot is refused
+	// where joining them would have read it as one between two digits.
 	show(
 		"Rational.parse(_ String) [separator against the dot]",
 		Rational.parse("1_.5"),
@@ -2003,13 +2003,13 @@ c"::quote())
 		<- {}
 	})
 
-	§ ——— NonZeroRational ——————————————————————————————————————————————————
-	§ The Methods a proven Rational has that a bare one does not, and the
-	§ sister of the NonZeroInteger block above. `multiply` needs both operands
-	§ proven, and a value written down is its own proof — as a receiver as much
-	§ as as an Argument. So every call here is written where it stands. Its
-	§ receiver is NEGATIVE: a written Rational above zero proves its sign too,
-	§ and `PositiveRational` declares `multiply` on a narrower target.
+	// ——— NonZeroRational ——————————————————————————————————————————————————
+	// The Methods a proven Rational has that a bare one does not, and the
+	// sister of the NonZeroInteger block above. `multiply` needs both operands
+	// proven, and a value written down is its own proof — as a receiver as much
+	// as as an Argument. So every call here is written where it stands. Its
+	// receiver is NEGATIVE: a written Rational above zero proves its sign too,
+	// and `PositiveRational` declares `multiply` on a narrower target.
 	show(
 		"NonZeroRational.multiply(with: NonZeroRational)",
 		-1/2::multiply(with 2/3),
@@ -2023,13 +2023,13 @@ c"::quote())
 	show("NonZeroRational.negate() [negative]", -3/4::negate())
 	show("NonZeroRational.negate() [not reduced]", 2/4::negate())
 
-	§ ——— NonNegativeRational ———————————————————————————————————————————————
-	§ The Methods a sign proves, and the sister of the NonNegativeInteger block
-	§ above. The receivers are declared rather than written, so that the calls
-	§ above keep reaching Rational's own entry: a written `3/4` proves its sign
-	§ for itself and comes here instead. The `add` entries are told apart by
-	§ what is known about the SUMMAND, and a declared zero proves only that it
-	§ is not negative.
+	// ——— NonNegativeRational ———————————————————————————————————————————————
+	// The Methods a sign proves, and the sister of the NonNegativeInteger block
+	// above. The receivers are declared rather than written, so that the calls
+	// above keep reaching Rational's own entry: a written `3/4` proves its sign
+	// for itself and comes here instead. The `add` entries are told apart by
+	// what is known about the SUMMAND, and a declared zero proves only that it
+	// is not negative.
 	constant provenThreeQuarters: NonNegativeRational = 3/4
 	constant provenTwoThirds: NonNegativeRational     = 2/3
 	constant provenZeroRational: NonNegativeRational  = 0/1
@@ -2063,11 +2063,11 @@ c"::quote())
 		provenZeroRational::squareRoot(),
 	)
 
-	§ ——— PositiveRational ——————————————————————————————————————————————————
-	§ Both proofs at once, and a written Rational above zero is one of these
-	§ for itself: `1/4::multiply(with 2/3)` comes here rather than to the
-	§ Namespace above. The receivers are declared all the same, for the reason the two
-	§ blocks above declare theirs.
+	// ——— PositiveRational ——————————————————————————————————————————————————
+	// Both proofs at once, and a written Rational above zero is one of these
+	// for itself: `1/4::multiply(with 2/3)` comes here rather than to the
+	// Namespace above. The receivers are declared all the same, for the reason the two
+	// blocks above declare theirs.
 	constant provenPositiveHalf: PositiveRational = 1/2
 
 	show(
@@ -2079,12 +2079,12 @@ c"::quote())
 		provenPositiveHalf::multiply(with 2/3),
 	)
 
-	§ ——— Number ———————————————————————————————————————————————————————————
-	§ The two Methods of the Union `Integer | Rational`, which take an
-	§ Argument of that Union — the one shape no member Namespace's own
-	§ arithmetic accepts. A receiver annotated as the Union reaches them; a
-	§ written Integer or Rational is its own kind and reaches that kind's
-	§ rung, so both operands here carry the annotation.
+	// ——— Number ———————————————————————————————————————————————————————————
+	// The two Methods of the Union `Integer | Rational`, which take an
+	// Argument of that Union — the one shape no member Namespace's own
+	// arithmetic accepts. A receiver annotated as the Union reaches them; a
+	// written Integer or Rational is its own kind and reaches that kind's
+	// rung, so both operands here carry the annotation.
 	constant scalarReceiver: Number = 3
 	constant scalarArgument: Number = 1/2
 
@@ -2094,7 +2094,7 @@ c"::quote())
 		scalarReceiver::multiply(with scalarArgument),
 	)
 
-	§ ——— Algebraic ————————————————————————————————————————————————————————
+	// ——— Algebraic ————————————————————————————————————————————————————————
 	withTwoRoots((_ rootTwo: Algebraic, _ rootThree: Algebraic) -> {} {
 		show("Algebraic.is(_ Algebraic)", rootTwo::is(rootTwo))
 		show(
@@ -2181,10 +2181,10 @@ c"::quote())
 			"Algebraic.subtract(_ Algebraic) [differing radicals]",
 			rootTwo::subtract(rootThree),
 		)
-		§ The irrational arithmetic tells its entries apart by what is known
-		§ about the OTHER operand, exactly as the Integer division family
-		§ above does, so the computed Constants keep these calls on the
-		§ entries answering a Union or an Optional.
+		// The irrational arithmetic tells its entries apart by what is known
+		// about the OTHER operand, exactly as the Integer division family
+		// above does, so the computed Constants keep these calls on the
+		// entries answering a Union or an Optional.
 		show(
 			"Algebraic.multiply(with: Integer)",
 			rootTwo::multiply(with computedThree),
@@ -2230,9 +2230,9 @@ c"::quote())
 		)
 		show("Algebraic.divide(by: NonZeroInteger)", rootTwo::divide(by 2))
 		show("Algebraic.divide(by: NonZeroRational)", rootTwo::divide(by 1/2))
-		§ The fallback entries. A sum over differing radicals leaves the
-		§ quadratic slice, and so does a product of two values that are not
-		§ pure radicals — those are the two shapes the fallback answers for.
+		// The fallback entries. A sum over differing radicals leaves the
+		// quadratic slice, and so does a product of two values that are not
+		// pure radicals — those are the two shapes the fallback answers for.
 		show(
 			"Algebraic.add(_ Algebraic, defaultingTo: Rational | Algebraic)",
 			rootTwo::add(rootTwo, defaultingTo 0/1),
@@ -2402,7 +2402,7 @@ c"::quote())
 		<- {}
 	})
 
-	§ ——— Transcendental ———————————————————————————————————————————————————
+	// ——— Transcendental ———————————————————————————————————————————————————
 	show(
 		"Transcendental.is(_ Transcendental)",
 		Irrational.Pi::is(Irrational.Pi),
@@ -2450,9 +2450,9 @@ c"::quote())
 		"Transcendental.subtract(_ Transcendental) [stays Transcendental]",
 		Irrational.Tau::subtract(Irrational.Pi),
 	)
-	§ The same split as the Algebraic block above: a computed factor or
-	§ divisor reaches the entry answering a Union or an Optional, and one
-	§ written where it stands proves itself and reaches the total entry.
+	// The same split as the Algebraic block above: a computed factor or
+	// divisor reaches the entry answering a Union or an Optional, and one
+	// written where it stands proves itself and reaches the total entry.
 	show(
 		"Transcendental.multiply(with: Integer)",
 		Irrational.Pi::multiply(with computedTwo),
@@ -2619,8 +2619,8 @@ c"::quote())
 		"Transcendental.approximate(toPlaces: NonNegativeInteger, toward?: Rounding) [up]",
 		Irrational.Pi::approximate(toPlaces 3, toward #Up),
 	)
-	§ A value over both bases is a Union, since the π and e parts can cancel.
-	§ The match is what hands the Transcendental arm to `approximate`.
+	// A value over both bases is a Union, since the π and e parts can cancel.
+	// The match is what hands the Transcendental arm to `approximate`.
 	show(
 		"Transcendental.approximate(toPlaces: NonNegativeInteger, toward?: Rounding) [both bases]",
 		match Irrational.Pi::add(Irrational.E) -> Rational {
@@ -2651,9 +2651,9 @@ c"::quote())
 		Irrational.Pi::divide(by 1000)::decimalExponent(),
 	)
 
-	§ ——— Number ———————————————————————————————————————————————————————————
-	§ Reached through the Namespace spelling or `asNumber`, because the `::`
-	§ spelling only lands here when no narrower Namespace matches.
+	// ——— Number ———————————————————————————————————————————————————————————
+	// Reached through the Namespace spelling or `asNumber`, because the `::`
+	// spelling only lands here when no narrower Namespace matches.
 	show("Number.pi(toPlaces?: NonNegativeInteger)", Number.pi())
 	show(
 		"Number.pi(toPlaces?: NonNegativeInteger) [five places]",
@@ -2743,17 +2743,17 @@ c"::quote())
 		asNumber(22/7)::clamp(between 4, and 3),
 	)
 
-	§ ——— Irrational ———————————————————————————————————————————————————————
+	// ——— Irrational ———————————————————————————————————————————————————————
 	show("Irrational.Pi", Irrational.Pi)
 	show("Irrational.Tau", Irrational.Tau)
 	show("Irrational.E", Irrational.E)
 	show("Irrational.GoldenRatio", Irrational.GoldenRatio)
 
-	§ ——— Real —————————————————————————————————————————————————————————————
-	§ Reached through the Namespace spelling throughout, because the `::`
-	§ spelling only lands here when no narrower Namespace matches — every
-	§ Method below shares its name with one on Integer or Rational.
-	§ `Real` covers the whole tower, so each Method is shown on every kind.
+	// ——— Real —————————————————————————————————————————————————————————————
+	// Reached through the Namespace spelling throughout, because the `::`
+	// spelling only lands here when no narrower Namespace matches — every
+	// Method below shares its name with one on Integer or Rational.
+	// `Real` covers the whole tower, so each Method is shown on every kind.
 
 	withRootTwo((_ rootTwo: Algebraic) -> {} {
 		show("Real.is(_ Real) [Integer]", Real.is(2, 2/1))
@@ -2790,11 +2790,11 @@ c"::quote())
 			"Real.compare(to: Real) [Transcendental]",
 			Real.compare(Irrational.Pi, to Irrational.Tau),
 		)
-		§ The four inequalities are `Comparable`'s provided Methods, and
-		§ `isBetween` and `clamp` are `Orderable`'s. Every conformer has a rung
-		§ of its own. These
-		§ lines exercise the covering `Real`'s rung. That is what `asReal`
-		§ reaches: a bare receiver would be asked of its own kind's rung first.
+		// The four inequalities are `Comparable`'s provided Methods, and
+		// `isBetween` and `clamp` are `Orderable`'s. Every conformer has a rung
+		// of its own. These
+		// lines exercise the covering `Real`'s rung. That is what `asReal`
+		// reaches: a bare receiver would be asked of its own kind's rung first.
 		show(
 			"Real.isLessThan(_ Real) [Integer]",
 			asReal(3)::isLessThan(Irrational.Pi),
@@ -2906,11 +2906,11 @@ c"::quote())
 		<- {}
 	})
 
-	§ The Lists the three aggregates below fold, each bound to a `List` Type.
-	§ A written List is its own proof of having an item, as an Argument and as
-	§ a RECEIVER both, so a literal reaches the entry taking a `NonEmptyList` —
-	§ which is what the calls naming that Type do, with a literal each. These
-	§ bound names are what keeps the `List` entries called.
+	// The Lists the three aggregates below fold, each bound to a `List` Type.
+	// A written List is its own proof of having an item, as an Argument and as
+	// a RECEIVER both, so a literal reaches the entry taking a `NonEmptyList` —
+	// which is what the calls naming that Type do, with a literal each. These
+	// bound names are what keeps the `List` entries called.
 	constant twoFruits: List<String>      = ["banana", "apple"]
 	constant twoNumbers: List<Integer>    = [1, 2]
 	constant threeNumbers: List<Integer>  = [3, 1, 2]
@@ -2971,9 +2971,9 @@ c"::quote())
 		"Number.average(_ List<Number>, defaultingTo: Rational) [empty]",
 		Number.average(noMixedNumbers, defaultingTo 0/1),
 	)
-	§ The same Lists written where they stand, which is the proof these entries
-	§ ask for. Each answers the mean itself where the twin above it answers an
-	§ Optional.
+	// The same Lists written where they stand, which is the proof these entries
+	// ask for. Each answers the mean itself where the twin above it answers an
+	// Optional.
 	show("Number.average(_ NonEmptyList<Integer>)", Number.average([1, 2]))
 	show("Number.average(_ NonEmptyList<Rational>)", Number.average([1/2, 1/3]))
 	show("Number.average(_ NonEmptyList<Number>)", Number.average([1, 1/2]))
@@ -3012,8 +3012,8 @@ c"::quote())
 		Number.lowest(noMixedNumbers, defaultingTo 0),
 	)
 	show("Number.lowest(_ NonEmptyList<Integer>)", Number.lowest([3, 1, 2]))
-	§ One item, which is the seed the fold starts from and the answer it ends
-	§ with.
+	// One item, which is the seed the fold starts from and the answer it ends
+	// with.
 	show("Number.lowest(_ NonEmptyList<Integer>) [single]", Number.lowest([7]))
 	show("Number.lowest(_ NonEmptyList<Rational>)", Number.lowest([1/2, 1/3]))
 	show("Number.lowest(_ NonEmptyList<Number>)", Number.lowest([1, 1/2]))
@@ -3061,9 +3061,9 @@ c"::quote())
 	show("Number.highest(_ NonEmptyList<Rational>)", Number.highest([1/2, 1/3]))
 	show("Number.highest(_ NonEmptyList<Number>)", Number.highest([1, 1/2]))
 
-	§ Reading a number back. The Integer form is tried first, so a whole
-	§ number answers an Integer rather than the Rational over one that
-	§ `Rational.parse` answers alone.
+	// Reading a number back. The Integer form is tried first, so a whole
+	// number answers an Integer rather than the Rational over one that
+	// `Rational.parse` answers alone.
 	show("Number.parse(_ String)", Number.parse("5"))
 	show("Number.parse(_ String) [fraction]", Number.parse("3/4"))
 	show("Number.parse(_ String) [decimal]", Number.parse("0.75"))
@@ -3077,7 +3077,7 @@ c"::quote())
 		Number.parse("nope", defaultingTo 0),
 	)
 
-	§ ——— Optional —————————————————————————————————————————————————————————
+	// ——— Optional —————————————————————————————————————————————————————————
 	show(
 		"Optional.toString<ItemType is Printable>()",
 		numbers::firstItem()::toString(),
@@ -3086,10 +3086,10 @@ c"::quote())
 		"Optional.toString<ItemType is Printable>() [empty]",
 		noNumbers::firstItem()::toString(),
 	)
-	§ A String payload is QUOTED, because a rendering inside a structure has
-	§ to be told from the text around it: without the quotes `#Value("Empty")`
-	§ and `#Empty` read alike, and `#Value("")` reads as a pair of empty
-	§ parentheses.
+	// A String payload is QUOTED, because a rendering inside a structure has
+	// to be told from the text around it: without the quotes `#Value("Empty")`
+	// and `#Empty` read alike, and `#Value("")` reads as a pair of empty
+	// parentheses.
 	show(
 		"Optional.toString<ItemType is Printable>() [String payload]",
 		greeting::characters()::firstItem()::toString(),
@@ -3107,8 +3107,8 @@ c"::quote())
 		"Optional.hasValue<ItemType>() [empty]",
 		noNumbers::firstItem()::hasValue(),
 	)
-	§ The quantified entry, beside the bare one: an empty Optional answers
-	§ `false` without the check running.
+	// The quantified entry, beside the bare one: an empty Optional answers
+	// `false` without the check running.
 	show(
 		"Optional.hasValue<ItemType>(where: (_: ItemType) -> Boolean)",
 		numbers::firstItem()::hasValue(where (item) { <- item::isOdd() }),
@@ -3179,8 +3179,8 @@ c"::quote())
 		"Optional.toList<ItemType>() [empty]",
 		noNumbers::firstItem()::toList(),
 	)
-	§ The bridge to the carrier that carries a reason. The reason is read
-	§ whether or not the Optional needed one.
+	// The bridge to the carrier that carries a reason. The reason is read
+	// whether or not the Optional needed one.
 	show(
 		"Optional.toResult<ItemType, FailureType>(failingWith: FailureType)",
 		numbers::firstItem()::toResult(failingWith "no items"),
@@ -3190,9 +3190,9 @@ c"::quote())
 		noNumbers::firstItem()::toResult(failingWith "no items"),
 	)
 
-	§ Equality is written, in two shapes: against a whole Optional — same
-	§ Case, then the payloads through their own `is` — and against a bare
-	§ item, which an empty Optional never is.
+	// Equality is written, in two shapes: against a whole Optional — same
+	// Case, then the payloads through their own `is` — and against a bare
+	// item, which an empty Optional never is.
 	show(
 		"Optional.is<ItemType is Equatable>(_ Optional<ItemType>)",
 		numbers::firstItem()::is(#Value(3)),
@@ -3234,8 +3234,8 @@ c"::quote())
 		noNumbers::firstItem()::isNot(3),
 	)
 
-	§ The nesting a Union-shaped Optional could not represent: the outer
-	§ Optional says whether an item was found, the inner one what it holds.
+	// The nesting a Union-shaped Optional could not represent: the outer
+	// Optional says whether an item was found, the inner one what it holds.
 	constant nestedOptionals: List<Optional<Integer>> = [#Empty, #Value(7)]
 
 	show(
@@ -3251,11 +3251,11 @@ c"::quote())
 		nestedOptionals::firstItem()::flatten(),
 	)
 
-	§ ——— Result ———————————————————————————————————————————————————————————
-	§ The sister of the Optional block above: the same carrier, with a reason
-	§ where the Optional has nothing. Every receiver is declared, because a
-	§ Case written where it stands says nothing about the Type of the other
-	§ one.
+	// ——— Result ———————————————————————————————————————————————————————————
+	// The sister of the Optional block above: the same carrier, with a reason
+	// where the Optional has nothing. Every receiver is declared, because a
+	// Case written where it stands says nothing about the Type of the other
+	// one.
 	constant fine: Result<Integer, String>    = #Value(3)
 	constant wrong: Result<Integer, String>   = #Failure("gone")
 	constant fineText: Result<String, String> = #Value("a")
@@ -3268,9 +3268,9 @@ c"::quote())
 		"Result.toString<ValueType is Printable, FailureType is Printable>() [failed]",
 		wrong::toString(),
 	)
-	§ A String payload is QUOTED, for the reason an Optional's is: without the
-	§ quotes a rendering inside a structure can not be told from the text
-	§ around it.
+	// A String payload is QUOTED, for the reason an Optional's is: without the
+	// quotes a rendering inside a structure can not be told from the text
+	// around it.
 	show(
 		"Result.toString<ValueType is Printable, FailureType is Printable>() [String payload]",
 		fineText::toString(),
@@ -3280,8 +3280,8 @@ c"::quote())
 		"Result.hasValue<ValueType, FailureType>() [failed]",
 		wrong::hasValue(),
 	)
-	§ The quantified entry, beside the bare one: a failed Result answers
-	§ `false` without the check running.
+	// The quantified entry, beside the bare one: a failed Result answers
+	// `false` without the check running.
 	show(
 		"Result.hasValue<ValueType, FailureType>(where: (_: ValueType) -> Boolean)",
 		fine::hasValue(where (item) { <- item::isOdd() }),
@@ -3374,9 +3374,9 @@ c"::quote())
 	show("Result.toList<ValueType, FailureType>()", fine::toList())
 	show("Result.toList<ValueType, FailureType>() [failed]", wrong::toList())
 
-	§ Equality is written, in two shapes: against a whole Result — same Case,
-	§ then the payloads through their own `is` — and against a bare value,
-	§ which a failed Result never is.
+	// Equality is written, in two shapes: against a whole Result — same Case,
+	// then the payloads through their own `is` — and against a bare value,
+	// which a failed Result never is.
 	show(
 		"Result.is<ValueType is Equatable, FailureType is Equatable>(_ Result<ValueType, FailureType>)",
 		fine::is(#Value(3)),
@@ -3418,8 +3418,8 @@ c"::quote())
 		wrong::isNot(3),
 	)
 
-	§ The two levels a Result of Results carries: the outer one says whether
-	§ the step ran, and the inner one what it answered.
+	// The two levels a Result of Results carries: the outer one says whether
+	// the step ran, and the inner one what it answered.
 	constant nestedValue: Result<Result<Integer, String>, String>   = #Value(
 		#Value(7)
 	)
@@ -3443,7 +3443,7 @@ c"::quote())
 		outerFailure::flatten(),
 	)
 
-	§ ——— Ordering —————————————————————————————————————————————————————————
+	// ——— Ordering —————————————————————————————————————————————————————————
 	constant less: Ordering    = #Less
 	constant equal: Ordering   = #Equal
 	constant greater: Ordering = #Greater
@@ -3470,7 +3470,7 @@ c"::quote())
 		greater::then(computedBy () -> Ordering { <- #Less }),
 	)
 
-	§ ——— Side —————————————————————————————————————————————————————————————
+	// ——— Side —————————————————————————————————————————————————————————————
 	constant atStart: Side    = #Start
 	constant atEnd: Side      = #End
 	constant atBothEnds: Side = #BothEnds
@@ -3486,7 +3486,7 @@ c"::quote())
 	show("Choice_Printable.toString() [Side#BothEnds]", atBothEnds::toString())
 	show("Choice_Enumerable.cases() [Side]", Side.cases())
 
-	§ ——— CaseSensitivity ——————————————————————————————————————————————————
+	// ——— CaseSensitivity ——————————————————————————————————————————————————
 	constant sensitive: CaseSensitivity   = #Sensitive
 	constant insensitive: CaseSensitivity = #Insensitive
 
@@ -3520,7 +3520,7 @@ c"::quote())
 	)
 	show("Choice_Enumerable.cases() [CaseSensitivity]", CaseSensitivity.cases())
 
-	§ ——— NormalizationForm ————————————————————————————————————————————————
+	// ——— NormalizationForm ————————————————————————————————————————————————
 	constant composedCanonical: NormalizationForm   = #ComposedCanonical
 	constant decomposedCanonical: NormalizationForm = #DecomposedCanonical
 
@@ -3553,7 +3553,7 @@ c"::quote())
 		NormalizationForm.cases(),
 	)
 
-	§ ——— NumberFormat ———————————————————————————————————————————————————————
+	// ——— NumberFormat ———————————————————————————————————————————————————————
 	constant asFraction: NumberFormat   = #Fraction
 	constant asDecimal: NumberFormat    = #Decimal
 	constant asPercent: NumberFormat    = #Percent
@@ -3587,7 +3587,7 @@ c"::quote())
 	)
 	show("Choice_Enumerable.cases() [NumberFormat]", NumberFormat.cases())
 
-	§ ——— Rounding —————————————————————————————————————————————————————————
+	// ——— Rounding —————————————————————————————————————————————————————————
 	constant toNearest: Rounding     = #Nearest
 	constant toNearestEven: Rounding = #NearestEven
 	constant toDown: Rounding        = #Down
@@ -3614,7 +3614,7 @@ c"::quote())
 	)
 	show("Choice_Enumerable.cases() [Rounding]", Rounding.cases())
 
-	§ ——— SignStyle ————————————————————————————————————————————————————————
+	// ——— SignStyle ————————————————————————————————————————————————————————
 	constant onlyNegative: SignStyle = #Negative
 	constant alwaysSigned: SignStyle = #Always
 
@@ -3638,7 +3638,7 @@ c"::quote())
 	)
 	show("Choice_Enumerable.cases() [SignStyle]", SignStyle.cases())
 
-	§ ——— Division —————————————————————————————————————————————————————————
+	// ——— Division —————————————————————————————————————————————————————————
 	constant euclidean: Division  = #Euclidean
 	constant truncating: Division = #Truncating
 
@@ -3662,7 +3662,7 @@ c"::quote())
 	)
 	show("Choice_Enumerable.cases() [Division]", Division.cases())
 
-	§ ——— SortOrder ————————————————————————————————————————————————————————
+	// ——— SortOrder ————————————————————————————————————————————————————————
 	constant ascending: SortOrder  = #Ascending
 	constant descending: SortOrder = #Descending
 
@@ -3686,7 +3686,7 @@ c"::quote())
 	)
 	show("Choice_Enumerable.cases() [SortOrder]", SortOrder.cases())
 
-	§ ——— Stream ———————————————————————————————————————————————————————————
+	// ——— Stream ———————————————————————————————————————————————————————————
 	constant toOutput: Stream = #Output
 	constant toError: Stream  = #Error
 
@@ -3698,11 +3698,11 @@ c"::quote())
 	show("Choice_Printable.toString() [Stream#Error]", toError::toString())
 	show("Choice_Enumerable.cases() [Stream]", Stream.cases())
 
-	§ ——— Http —————————————————————————————————————————————————————————————
-	§ The `Http` Namespace itself is exempt from this harness, because every
-	§ entry of it sends a request and a line here would record what a host
-	§ answered on the day the capture was taken. See `COVERED_ELSEWHERE` in
-	§ `stdlibGolden.spec.ts`. What is left is read off values written down.
+	// ——— Http —————————————————————————————————————————————————————————————
+	// The `Http` Namespace itself is exempt from this harness, because every
+	// entry of it sends a request and a line here would record what a host
+	// answered on the day the capture was taken. See `COVERED_ELSEWHERE` in
+	// `stdlibGolden.spec.ts`. What is left is read off values written down.
 	constant asGet: HttpMethod       = #Get
 	constant asPost: HttpMethod      = #Post
 	constant following: Redirects    = #Follow
@@ -3762,7 +3762,7 @@ c"::quote())
 		answered::header(named "accept"),
 	)
 
-	§ ——— Record ———————————————————————————————————————————————————————————
+	// ——— Record ———————————————————————————————————————————————————————————
 	constant point = { x = 1, y = 2 }
 
 	show("Record.is(_ \{\})", point::is({ x = 1, y = 2 }))
@@ -3770,17 +3770,17 @@ c"::quote())
 	show("Record.isNot(_ \{\})", point::isNot({ x = 1, y = 3 }))
 	show("Record.isNot(_ \{\}) [equal]", point::isNot({ x = 1, y = 2 }))
 
-	§ A Function is the one value with no Type tag on it, and reading that
-	§ missing tag used to THROW rather than answer. Equality of Functions is
-	§ identity: the same Function is equal to itself, two separately written
-	§ ones are not, which is the most that is decidable.
-	§
-	§ A Record whose Type DECLARES a Function member is not Equatable at all —
-	§ `{ fn: (_ Integer) -> Integer }::is(…)` is refused, naming `fn` — so the
-	§ one way left to reach this comparison is the WIDTH rule: a member the
-	§ static Type can not see is compared structurally, and structurally a
-	§ Function is its identity. These two lines are what is left of the four
-	§ that used to stand here.
+	// A Function is the one value with no Type tag on it, and reading that
+	// missing tag used to THROW rather than answer. Equality of Functions is
+	// identity: the same Function is equal to itself, two separately written
+	// ones are not, which is the most that is decidable.
+	//
+	// A Record whose Type DECLARES a Function member is not Equatable at all —
+	// `{ fn: (_ Integer) -> Integer }::is(…)` is refused, naming `fn` — so the
+	// one way left to reach this comparison is the WIDTH rule: a member the
+	// static Type can not see is compared structurally, and structurally a
+	// Function is its identity. These two lines are what is left of the four
+	// that used to stand here.
 	constant double      = (_ value: Integer) -> Integer {
 		<- value::multiply(with 2)
 	}
@@ -3801,20 +3801,20 @@ c"::quote())
 	show("Record.keys()", point::keys())
 	show("Record.toString()", point::toString())
 
-	§ A Record renders each member for a reader, so a whole Rational member
-	§ prints its numerator alone. `Terminal.inspect` keeps the structural
-	§ `1/1`, and this line is what holds the two apart.
+	// A Record renders each member for a reader, so a whole Rational member
+	// prints its numerator alone. `Terminal.inspect` keeps the structural
+	// `1/1`, and this line is what holds the two apart.
 	show(
 		"Record.toString() [whole Rational member]",
 		{ ratio = 1/2::add(1/2) }::toString(),
 	)
 
-	§ A List member is the second piece the two renderings disagree about.
-	§ `List::toString` answers `[1, 2]`, so a Record holding that List says the
-	§ same about it, where `Terminal.inspect` keeps the structural `[ 1, 2 ]`.
+	// A List member is the second piece the two renderings disagree about.
+	// `List::toString` answers `[1, 2]`, so a Record holding that List says the
+	// same about it, where `Terminal.inspect` keeps the structural `[ 1, 2 ]`.
 	show("Record.toString() [List member]", { items = [1, 2] }::toString())
 
-	§ ——— List —————————————————————————————————————————————————————————————
+	// ——— List —————————————————————————————————————————————————————————————
 	show(
 		"List.is<ItemType is Equatable>(_ List<ItemType>)",
 		numbers::is([3, 1, 2, 1, 4]),
@@ -3841,9 +3841,9 @@ c"::quote())
 		"List.toString<ItemType is Printable>() [single]",
 		singleNumber::toString(),
 	)
-	§ The rendering is the form the List was WRITTEN in, and a String item is
-	§ quoted inside it: `[ a, , b ]` said nothing about how many items there
-	§ were. `join(with:)` is the entry that answers the raw text.
+	// The rendering is the form the List was WRITTEN in, and a String item is
+	// quoted inside it: `[ a, , b ]` said nothing about how many items there
+	// were. `join(with:)` is the entry that answers the raw text.
 	constant words: List<String>           = ["a", "b", "", "c"]
 	constant nested: List<List<Integer>>   = [[1, 2], []]
 	constant named: List<{ name: String }> = [{ name = "x" }]
@@ -3875,9 +3875,9 @@ c"::quote())
 		"List.contains<ItemType is Equatable>(_ ItemType) [absent]",
 		numbers::contains(9),
 	)
-	§ The subset question, and the first of the set-shaped entries. How
-	§ many times an item occurs is not asked, so a receiver holding one `1`
-	§ contains every item of a List holding two.
+	// The subset question, and the first of the set-shaped entries. How
+	// many times an item occurs is not asked, so a receiver holding one `1`
+	// contains every item of a List holding two.
 	show(
 		"List.contains<ItemType is Equatable>(everyItemOf: List<ItemType>)",
 		numbers::contains(everyItemOf [4, 3]),
@@ -4110,8 +4110,8 @@ c"::quote())
 		"List.removeEvery<ItemType>(where: (_: ItemType) -> Boolean) [no match]",
 		numbers::removeEvery(where (item) { <- item::isGreaterThan(9) }),
 	)
-	§ The difference. Every occurrence of an item the other List holds goes,
-	§ and an item it holds that this one does not changes nothing.
+	// The difference. Every occurrence of an item the other List holds goes,
+	// and an item it holds that this one does not changes nothing.
 	show(
 		"List.removeEvery<ItemType is Equatable>(contentsOf: List<ItemType>)",
 		numbers::removeEvery(contentsOf [1, 9]),
@@ -4234,9 +4234,9 @@ c"::quote())
 		"List.everyItem<ItemType>(where: (_: ItemType) -> Boolean) [no match]",
 		numbers::everyItem(where (item) { <- item::isGreaterThan(9) }),
 	)
-	§ The intersection, which is a filter rather than a set operation: an item
-	§ the other List holds is kept every time it occurs, so the repeated `1`
-	§ comes back twice.
+	// The intersection, which is a filter rather than a set operation: an item
+	// the other List holds is kept every time it occurs, so the repeated `1`
+	// comes back twice.
 	show(
 		"List.everyItem<ItemType is Equatable>(alsoIn: List<ItemType>)",
 		numbers::everyItem(alsoIn [1, 4, 9]),
@@ -4246,9 +4246,9 @@ c"::quote())
 		numbers::everyItem(alsoIn noNumbers),
 	)
 
-	§ The transform is a declared Function rather than a literal written at
-	§ the call. A Method Generic that stands only in a callback's answer is
-	§ solved from a named Function value and not from an annotated literal.
+	// The transform is a declared Function rather than a literal written at
+	// the call. A Method Generic that stands only in a callback's answer is
+	// solved from a named Function value and not from an annotated literal.
 	show(
 		"List.everyValue<ItemType, Other>(from: (_: ItemType) -> Optional<Other>)",
 		numbers::everyValue(from evenAsText),
@@ -4426,13 +4426,13 @@ c"::quote())
 		noNumbers::sort(by (first, second) { <- first::compare(to second) }),
 	)
 
-	§ The keyed entries, which is what a member path was built for. Every one
-	§ of them reads its key with one, so the calls below are also what says the
-	§ desugar reaches an Argument position.
-	§ Each `m` is annotated where it is bound rather than inside the literal:
-	§ a List literal takes its item Type from the items, so three Records
-	§ holding an Integer, a Rational and an Integer answer three shapes rather
-	§ than one holding the Union.
+	// The keyed entries, which is what a member path was built for. Every one
+	// of them reads its key with one, so the calls below are also what says the
+	// desugar reaches an Argument position.
+	// Each `m` is annotated where it is bound rather than inside the literal:
+	// a List literal takes its item Type from the items, so three Records
+	// holding an Integer, a Rational and an Integer answer three shapes rather
+	// than one holding the Union.
 	constant mixedTwo: Integer | Rational   = 2
 	constant mixedHalf: Integer | Rational  = 1/2
 	constant mixedThree: Integer | Rational = 3
@@ -4455,10 +4455,10 @@ c"::quote())
 	}> = []
 	constant fallbackRow = { tag = "z", n = 0, r = 0/1, m = 0 }
 
-	§ A tie at each end of the order, which no other List here has: two rows
-	§ share the lowest key and two share the highest. The four `[tie]` labels
-	§ below pin the rule all four blocks promise, that the earlier item is the
-	§ one kept.
+	// A tie at each end of the order, which no other List here has: two rows
+	// share the lowest key and two share the highest. The four `[tie]` labels
+	// below pin the rule all four blocks promise, that the earlier item is the
+	// one kept.
 	constant tiedRows: List<{ tag: String, n: Integer }> = [
 		{ tag = "a", n = 1 },
 		{ tag = "b", n = 2 },
@@ -4478,9 +4478,9 @@ c"::quote())
 		"List.sort<ItemType, Key is Comparable>(on: (_: ItemType) -> Key, in?: SortOrder) [descending]",
 		rows::sort(on .tag, in #Descending)::map(.n),
 	)
-	§ The two lines the stability promise rests on: `a` and `c` share the
-	§ lowest key and `b` and `d` the highest, so an unstable sort would put
-	§ either pair the other way round in one of the two directions.
+	// The two lines the stability promise rests on: `a` and `c` share the
+	// lowest key and `b` and `d` the highest, so an unstable sort would put
+	// either pair the other way round in one of the two directions.
 	show(
 		"List.sort<ItemType, Key is Comparable>(on: (_: ItemType) -> Key, in?: SortOrder) [tie]",
 		tiedRows::sort(on .n)::map(.tag),
@@ -4529,8 +4529,8 @@ c"::quote())
 		"List.highestItem<ItemType, Key is Comparable>(on: (_: ItemType) -> Key) [tie]",
 		tiedRows::highestItem(on .n),
 	)
-	§ The keyless pair, on receivers nothing proved anything about: a written
-	§ List reaches `NonEmptyList`'s own entries, which answer bare.
+	// The keyless pair, on receivers nothing proved anything about: a written
+	// List reaches `NonEmptyList`'s own entries, which answer bare.
 	show("List.lowestItem<ItemType is Comparable>()", words::lowestItem())
 	show(
 		"List.lowestItem<ItemType is Comparable>() [empty]",
@@ -4573,8 +4573,8 @@ c"::quote())
 		"List.compare<ItemType is Comparable>(to: List<ItemType>) [both empty]",
 		noNumbers::compare(to []),
 	)
-	§ And the four inequalities `Comparable` provides over that `compare`,
-	§ which a List answers through its conditional conformance.
+	// And the four inequalities `Comparable` provides over that `compare`,
+	// which a List answers through its conditional conformance.
 	show("List.isLessThan(_ List<ItemType>)", [1, 2]::isLessThan([1, 3]))
 	show("List.isLessThan(_ List<ItemType>) [prefix]", [1]::isLessThan([1, 2]))
 	show(
@@ -4698,9 +4698,9 @@ c"::quote())
 		"List.replace<ItemType>(_ ItemType, at: Integer) [before the start]",
 		numbers::replace(99, at 0::subtract(99)),
 	)
-	§ The transform entry, over the same five positions. It is written on the
-	§ entry above, so the two answer the same position the same way — and the
-	§ transform is never run where no item stands.
+	// The transform entry, over the same five positions. It is written on the
+	// entry above, so the two answer the same position the same way — and the
+	// transform is never run where no item stands.
 	show(
 		"List.replace<ItemType>(at: Integer, _ (_: ItemType) -> ItemType)",
 		numbers::replace(at 0, (item) { <- item::multiply(with 10) }),
@@ -4839,11 +4839,11 @@ c"::quote())
 		"List.partition<ItemType>(at: Integer) [past the end]",
 		numbers::partition(at 99),
 	)
-	§ A receiver written down proves it has something in it, and both Methods
-	§ below have an entry that spends the proof. So the two receivers that
-	§ carry it are declared as plain Lists, which is what keeps these calls on
-	§ the entries `List` itself declares. `pair` asks the ARGUMENT for a proof
-	§ too, so the empty case reaches `List` through what is paired with it.
+	// A receiver written down proves it has something in it, and both Methods
+	// below have an entry that spends the proof. So the two receivers that
+	// carry it are declared as plain Lists, which is what keeps these calls on
+	// the entries `List` itself declares. `pair` asks the ARGUMENT for a proof
+	// too, so the empty case reaches `List` through what is paired with it.
 	constant oneWord: List<String>      = ["a"]
 	constant fiveNumbers: List<Integer> = [1, 2, 3, 4, 5]
 
@@ -4875,10 +4875,10 @@ c"::quote())
 		"List.split<ItemType>(intoGroupsOf: Integer) [empty, zero]",
 		noNumbers::split(intoGroupsOf 0),
 	)
-	§ The two entries that cut at a separator. A separator cuts BETWEEN
-	§ pieces, so a piece stands before the first cut and after the last one —
-	§ which is what makes the answer a NonEmptyList whatever it was handed,
-	§ and the empty List answer one empty piece.
+	// The two entries that cut at a separator. A separator cuts BETWEEN
+	// pieces, so a piece stands before the first cut and after the last one —
+	// which is what makes the answer a NonEmptyList whatever it was handed,
+	// and the empty List answer one empty piece.
 	constant separated: List<Integer> = [0, 1, 2, 0, 0, 3]
 
 	show(
@@ -4901,11 +4901,11 @@ c"::quote())
 		"List.split<ItemType>(where: (_: ItemType) -> Boolean) [proof carried]",
 		noNumbers::split(where (item) { <- item::isEven() })::firstItem(),
 	)
-	§ `repeat` tells its two entries apart by what is known about the COUNT, so
-	§ the computed Constant from the Integer section keeps this call on the
-	§ entry answering a plain List. A written count above zero is its own proof
-	§ and reaches the entry that answers a NonEmptyList; the two written below
-	§ it can not, since neither is above zero.
+	// `repeat` tells its two entries apart by what is known about the COUNT, so
+	// the computed Constant from the Integer section keeps this call on the
+	// entry answering a plain List. A written count above zero is its own proof
+	// and reaches the entry that answers a NonEmptyList; the two written below
+	// it can not, since neither is above zero.
 	show(
 		"List.repeat<ItemType>(_ ItemType, times: Integer)",
 		List.repeat("x", times computedThree),
@@ -5056,10 +5056,10 @@ c"::quote())
 		noNumbers::lastItems(while (item) { <- item::isEven() }),
 	)
 
-	§ The set-shaped transform, which keeps the FIRST occurrence of each item
-	§ and the order the kept items stood in. The `on:` entry asks the same of
-	§ a key read off each item, so the row a key was first met at is the row
-	§ that survives.
+	// The set-shaped transform, which keeps the FIRST occurrence of each item
+	// and the order the kept items stood in. The `on:` entry asks the same of
+	// a key read off each item, so the row a key was first met at is the row
+	// that survives.
 	show(
 		"List.removeDuplicates<ItemType is Equatable>()",
 		numbers::removeDuplicates(),
@@ -5068,9 +5068,9 @@ c"::quote())
 		"List.removeDuplicates<ItemType is Equatable>() [empty]",
 		noNumbers::removeDuplicates(),
 	)
-	§ A Rational key and the whole Integer it equals are one item, which is
-	§ what the covering `Number`'s own `is` says and what the encoding behind
-	§ this walk has to agree with.
+	// A Rational key and the whole Integer it equals are one item, which is
+	// what the covering `Number`'s own `is` says and what the encoding behind
+	// this walk has to agree with.
 	constant twoSpellings: List<Number> = [3, 3/1, 1/2]
 
 	show(
@@ -5085,9 +5085,9 @@ c"::quote())
 		"List.removeDuplicates<ItemType, Key is Equatable>(on: (_: ItemType) -> Key) [empty]",
 		noNumbers::removeDuplicates(on (item) { <- item }),
 	)
-	§ Filling up to a length, which is `String::pad` over items — with the
-	§ other end as its default, since a List keeps the items it holds where
-	§ they stand.
+	// Filling up to a length, which is `String::pad` over items — with the
+	// other end as its default, since a List keeps the items it holds where
+	// they stand.
 	show(
 		"List.pad<ItemType>(to: Integer, with: ItemType, at?: Side)",
 		singleNumber::pad(to 3, with 0),
@@ -5108,8 +5108,8 @@ c"::quote())
 		"List.pad<ItemType>(to: Integer, with: ItemType, at?: Side) [empty]",
 		noNumbers::pad(to 2, with 0),
 	)
-	§ The overlapping stretches, and the maximal ones. Each holds an item, so
-	§ a total `firstItem` reads off one.
+	// The overlapping stretches, and the maximal ones. Each holds an item, so
+	// a total `firstItem` reads off one.
 	show("List.windows<ItemType>(of: PositiveInteger)", numbers::windows(of 2))
 	show(
 		"List.windows<ItemType>(of: PositiveInteger) [whole length]",
@@ -5144,11 +5144,11 @@ c"::quote())
 		noNumbers::runs(where (item) { <- item::isLessThan(9) }),
 	)
 
-	§ ——— NestedList ———————————————————————————————————————————————————————
+	// ——— NestedList ———————————————————————————————————————————————————————
 	show("NestedList.flatten<ItemType>()", [[1, 2], [3]]::flatten())
 	show("NestedList.flatten<ItemType>() [empty]", noNestedNumbers::flatten())
-	§ The shortest inner List decides how many columns there are, as
-	§ `pair(with:)` decides how many pairs.
+	// The shortest inner List decides how many columns there are, as
+	// `pair(with:)` decides how many pairs.
 	show(
 		"NestedList.transpose<ItemType>()",
 		[[1, 2, 3], [4, 5, 6]]::transpose(),
@@ -5170,10 +5170,10 @@ c"::quote())
 		noNestedNumbers::transpose(),
 	)
 
-	§ ——— OptionalList —————————————————————————————————————————————————————
-	§ The Namespace a List of Optionals reaches, as `NestedList` is the one a
-	§ List of Lists reaches. Each receiver is declared, because the item Type
-	§ is what puts the Namespace in reach.
+	// ——— OptionalList —————————————————————————————————————————————————————
+	// The Namespace a List of Optionals reaches, as `NestedList` is the one a
+	// List of Lists reaches. Each receiver is declared, because the item Type
+	// is what puts the Namespace in reach.
 	constant someMaybes: List<Optional<Integer>> = [
 		#Value(1),
 		#Empty,
@@ -5187,7 +5187,7 @@ c"::quote())
 	show("OptionalList.values<ItemType>()", someMaybes::values())
 	show("OptionalList.values<ItemType>() [all empty]", allEmpty::values())
 	show("OptionalList.values<ItemType>() [empty]", noMaybes::values())
-	§ Where `values` drops an item, `allValues` answers nothing at all.
+	// Where `values` drops an item, `allValues` answers nothing at all.
 	show("OptionalList.allValues<ItemType>()", everyMaybe::allValues())
 	show(
 		"OptionalList.allValues<ItemType>() [one empty]",
@@ -5201,10 +5201,10 @@ c"::quote())
 	)
 	show("OptionalList.firstValue<ItemType>() [empty]", noMaybes::firstValue())
 
-	§ ——— ResultList ———————————————————————————————————————————————————————
-	§ The Namespace a List of Results reaches, beside the one a List of
-	§ Optionals reaches. Each receiver is declared, because the item Type is
-	§ what puts the Namespace in reach.
+	// ——— ResultList ———————————————————————————————————————————————————————
+	// The Namespace a List of Results reaches, beside the one a List of
+	// Optionals reaches. Each receiver is declared, because the item Type is
+	// what puts the Namespace in reach.
 	constant someChecks: List<Result<Integer, String>> = [
 		#Value(1),
 		#Failure("first"),
@@ -5240,8 +5240,8 @@ c"::quote())
 		"ResultList.partition<ValueType, FailureType>() [empty]",
 		noChecks::partition(),
 	)
-	§ Where `values` drops a failed Result, `allValues` keeps every reason it
-	§ found and answers no values at all.
+	// Where `values` drops a failed Result, `allValues` keeps every reason it
+	// found and answers no values at all.
 	show(
 		"ResultList.allValues<ValueType, FailureType>()",
 		everyCheck::allValues(),
@@ -5255,13 +5255,13 @@ c"::quote())
 		noChecks::allValues(),
 	)
 
-	§ ——— NonEmptyList —————————————————————————————————————————————————————————
-	§ The Methods a List has to have been PROVEN to answer. A List written down
-	§ with something in it is its own proof, so each receiver is declared and
-	§ nothing stands in front of these calls asking anything.
-	§
-	§ Both item Types are here because the Alias is generic: one predicate over
-	§ every List, and the Type Argument told apart by the base.
+	// ——— NonEmptyList —————————————————————————————————————————————————————————
+	// The Methods a List has to have been PROVEN to answer. A List written down
+	// with something in it is its own proof, so each receiver is declared and
+	// nothing stands in front of these calls asking anything.
+	//
+	// Both item Types are here because the Alias is generic: one predicate over
+	// every List, and the Type Argument told apart by the base.
 	constant provenWords: NonEmptyList<String>    = ["first", "middle", "last"]
 	constant provenOne: NonEmptyList<Integer>     = [7]
 	constant provenNumbers: NonEmptyList<Integer> = [3, 1, 2, 1, 4]
@@ -5299,19 +5299,19 @@ c"::quote())
 		provenNumbers::indices()::lastItem(),
 	)
 
-	§ The transforms that CARRY the proof rather than spending it. Each is shown
-	§ twice: once for the value, which has to be the one `List`'s own entry gives
-	§ for the same input, and once chained into a Method only a NonEmptyList
-	§ answers. That second call is what pins the RETURN Type — an entry weakened
-	§ back to `List` would send the chained `firstItem` to `List`'s own and print
-	§ an Optional here.
+	// The transforms that CARRY the proof rather than spending it. Each is shown
+	// twice: once for the value, which has to be the one `List`'s own entry gives
+	// for the same input, and once chained into a Method only a NonEmptyList
+	// answers. That second call is what pins the RETURN Type — an entry weakened
+	// back to `List` would send the chained `firstItem` to `List`'s own and print
+	// an Optional here.
 	show(
 		"NonEmptyList.prepend<ItemType>(contentsOf: List<ItemType>)",
 		provenOne::prepend(contentsOf [8, 9]),
 	)
-	§ The List added is the EMPTY one, which is what `List`'s own entry can not
-	§ get past and what this one never had to: nothing was added and the
-	§ receiver was proof enough on its own.
+	// The List added is the EMPTY one, which is what `List`'s own entry can not
+	// get past and what this one never had to: nothing was added and the
+	// receiver was proof enough on its own.
 	show(
 		"NonEmptyList.prepend<ItemType>(contentsOf: List<ItemType>) [empty]",
 		provenOne::prepend(contentsOf noNumbers),
@@ -5332,9 +5332,9 @@ c"::quote())
 		"NonEmptyList.append<ItemType>(contentsOf: List<ItemType>) [empty, proof carried]",
 		provenOne::append(contentsOf noNumbers)::firstItem(),
 	)
-	§ The item Type CHANGES here and the promise does not, because the promise
-	§ is about the length: Strings go in, their lengths come out, and there are
-	§ as many of one as of the other.
+	// The item Type CHANGES here and the promise does not, because the promise
+	// is about the length: Strings go in, their lengths come out, and there are
+	// as many of one as of the other.
 	show(
 		"NonEmptyList.map<ItemType, Other>(_ (_: ItemType) -> Other)",
 		provenWords::map((word) { <- word::length() }),
@@ -5377,9 +5377,9 @@ c"::quote())
 			::firstItem(),
 	)
 
-	§ The keyed entries here spend the proof twice over: the sorted List is
-	§ still proven, and the lowest and highest answer an item rather than an
-	§ Optional.
+	// The keyed entries here spend the proof twice over: the sorted List is
+	// still proven, and the lowest and highest answer an item rather than an
+	// Optional.
 	constant provenRows: NonEmptyList<{ tag: String, n: Integer }>     = [
 		{ tag = "b", n = 2 },
 		{ tag = "a", n = 1 },
@@ -5432,8 +5432,8 @@ c"::quote())
 		"NonEmptyList.replace<ItemType>(_ ItemType, at: Integer) [negative]",
 		provenNumbers::replace(99, at 0::subtract(1)),
 	)
-	§ The three positions that name no item at all. Each answers with the
-	§ receiver untouched, which keeps the length as surely as a swap does.
+	// The three positions that name no item at all. Each answers with the
+	// receiver untouched, which keeps the length as surely as a swap does.
 	show(
 		"NonEmptyList.replace<ItemType>(_ ItemType, at: Integer) [at length]",
 		provenNumbers::replace(99, at provenNumbers::length()),
@@ -5450,8 +5450,8 @@ c"::quote())
 		"NonEmptyList.replace<ItemType>(_ ItemType, at: Integer) [proof carried]",
 		provenNumbers::replace(99, at 0::subtract(99))::lastItem(),
 	)
-	§ The transform entry, which carries the proof by handing
-	§ `replace(_:at:)` an item and answering what that answers.
+	// The transform entry, which carries the proof by handing
+	// `replace(_:at:)` an item and answering what that answers.
 	show(
 		"NonEmptyList.replace<ItemType>(at: Integer, _ (_: ItemType) -> ItemType)",
 		provenNumbers::replace(at 0, (item) { <- item::multiply(with 10) }),
@@ -5472,8 +5472,8 @@ c"::quote())
 			::replace(at 0::subtract(99), (item) { <- item::multiply(with 10) })
 			::lastItem(),
 	)
-	§ Pairing asks the Argument for the proof the receiver carries, since the
-	§ pairing stops with the shorter of the two.
+	// Pairing asks the Argument for the proof the receiver carries, since the
+	// pairing stops with the shorter of the two.
 	show(
 		"NonEmptyList.pair<ItemType, Other>(with: NonEmptyList)",
 		provenOne::pair(with provenWords),
@@ -5482,10 +5482,10 @@ c"::quote())
 		"NonEmptyList.pair<ItemType, Other>(with: NonEmptyList) [proof carried]",
 		provenOne::pair(with provenWords)::firstItem(),
 	)
-	§ Splitting carries the proof twice over: a group is opened for the first
-	§ item, and every group it opens holds one. The chained call reads both
-	§ back — the outer List has a first group and the group has a first item,
-	§ with no Optional between them.
+	// Splitting carries the proof twice over: a group is opened for the first
+	// item, and every group it opens holds one. The chained call reads both
+	// back — the outer List has a first group and the group has a first item,
+	// with no Optional between them.
 	show(
 		"NonEmptyList.split<ItemType>(intoGroupsOf: Integer)",
 		provenNumbers::split(intoGroupsOf 2),
@@ -5498,11 +5498,11 @@ c"::quote())
 		"NonEmptyList.split<ItemType>(intoGroupsOf: Integer) [proof carried]",
 		provenNumbers::split(intoGroupsOf 2)::firstItem()::firstItem(),
 	)
-	§ Deduplicating keeps the first item whatever else it drops, so a List
-	§ with something in it comes out with something in it. Both entries are
-	§ shown twice, as the transforms that carry the proof are: once for the
-	§ value, which has to be the one `List`'s own entry gives, and once
-	§ chained into a Method only a NonEmptyList answers.
+	// Deduplicating keeps the first item whatever else it drops, so a List
+	// with something in it comes out with something in it. Both entries are
+	// shown twice, as the transforms that carry the proof are: once for the
+	// value, which has to be the one `List`'s own entry gives, and once
+	// chained into a Method only a NonEmptyList answers.
 	show(
 		"NonEmptyList.removeDuplicates<ItemType is Equatable>()",
 		provenNumbers::removeDuplicates(),
@@ -5520,19 +5520,19 @@ c"::quote())
 		tiedProvenRows::removeDuplicates(on .n)::lastItem(),
 	)
 
-	§ The proofs a Method HANDS OVER rather than ones a literal carries. Each
-	§ receiver below is a call to a `List` Method that says what it builds is
-	§ not empty, written where a Constant of the Type would otherwise stand —
-	§ so what resolves these to `NonEmptyList` is the return Type alone, with
-	§ no annotation and no doorway anywhere in front of them. The label test
-	§ in `stdlibGolden.spec.ts` asks which Namespace each call landed in, so
-	§ a promise quietly weakened back to `List` fails here by name.
+	// The proofs a Method HANDS OVER rather than ones a literal carries. Each
+	// receiver below is a call to a `List` Method that says what it builds is
+	// not empty, written where a Constant of the Type would otherwise stand —
+	// so what resolves these to `NonEmptyList` is the return Type alone, with
+	// no annotation and no doorway anywhere in front of them. The label test
+	// in `stdlibGolden.spec.ts` asks which Namespace each call landed in, so
+	// a promise quietly weakened back to `List` fails here by name.
 	show(
 		"NonEmptyList.firstItem<ItemType>() [from List.of]",
 		List.of(integersFrom 7, downTo 3)::firstItem(),
 	)
-	§ The receiver here is EMPTY, which is the whole of what adding an item
-	§ proves: the answer has something in it however little the receiver had.
+	// The receiver here is EMPTY, which is the whole of what adding an item
+	// proves: the answer has something in it however little the receiver had.
 	show(
 		"NonEmptyList.lastItem<ItemType>() [from List.append]",
 		noNumbers::append(5)::lastItem(),
@@ -5541,19 +5541,19 @@ c"::quote())
 		"NonEmptyList.firstItem<ItemType>() [from List.prepend]",
 		noNumbers::prepend(5)::firstItem(),
 	)
-	§ The position is far outside the empty receiver, which is the input the
-	§ promise turns on: it clamps rather than dropping the item, so there is
-	§ still something in there to ask for.
+	// The position is far outside the empty receiver, which is the input the
+	// promise turns on: it clamps rather than dropping the item, so there is
+	// still something in there to ask for.
 	show(
 		"NonEmptyList.firstItem<ItemType>() [from List.insert]",
 		noNumbers::insert(5, at 0::subtract(99))::firstItem(),
 	)
 
-	§ ——— NonEmptyNestedList ———————————————————————————————————————————————
-	§ The Namespace both proofs together reach. `NestedList::flatten` can
-	§ promise nothing, because an outer List with something in it can hold
-	§ nothing but empty Lists. With the inner Lists proven as well, the first
-	§ group's first item is in the answer, so the answer is not empty.
+	// ——— NonEmptyNestedList ———————————————————————————————————————————————
+	// The Namespace both proofs together reach. `NestedList::flatten` can
+	// promise nothing, because an outer List with something in it can hold
+	// nothing but empty Lists. With the inner Lists proven as well, the first
+	// group's first item is in the answer, so the answer is not empty.
 	constant provenNested: NonEmptyList<NonEmptyList<Integer>> = [[1, 2], [3]]
 
 	show("NonEmptyNestedList.flatten<ItemType>()", provenNested::flatten())
@@ -5561,21 +5561,21 @@ c"::quote())
 		"NonEmptyNestedList.flatten<ItemType>() [proof carried]",
 		provenNested::flatten()::lastItem(),
 	)
-	§ The receiver a Method HANDS OVER rather than one written down, which is
-	§ the same shape the proven `firstItem` lines use further up: `split` is
-	§ what builds a proven List of proven Lists out of a proven List.
+	// The receiver a Method HANDS OVER rather than one written down, which is
+	// the same shape the proven `firstItem` lines use further up: `split` is
+	// what builds a proven List of proven Lists out of a proven List.
 	show(
 		"NonEmptyNestedList.flatten<ItemType>() [from NonEmptyList.split]",
 		provenNumbers::split(intoGroupsOf 2)::flatten(),
 	)
 
-	§ ——— IntegerList, RationalList, NumberList ———————————————————————————
-	§ The aggregates reached from the List itself. Each item Type has a
-	§ Namespace of its own, so the receiver decides which one answers: a written
-	§ List of Integers reaches `IntegerList`, one of Rationals `RationalList`,
-	§ and a mixed one `NumberList`. Every entry delegates to the `Number` static
-	§ of the same name, and the labels below are what says which Namespace the
-	§ call landed in.
+	// ——— IntegerList, RationalList, NumberList ———————————————————————————
+	// The aggregates reached from the List itself. Each item Type has a
+	// Namespace of its own, so the receiver decides which one answers: a written
+	// List of Integers reaches `IntegerList`, one of Rationals `RationalList`,
+	// and a mixed one `NumberList`. Every entry delegates to the `Number` static
+	// of the same name, and the labels below are what says which Namespace the
+	// call landed in.
 	constant rationals    = [3/2, 1/2, 5/2]
 	constant mixedNumbers = [3, 1/2, 2]
 
@@ -5740,9 +5740,9 @@ c"::quote())
 	show("NumberList.sum()", mixedNumbers::sum())
 	show("NumberList.sum() [empty]", noMixedNumbers::sum())
 
-	§ Both members of the Union answer `round` and `isWholeNumber`, so a
-	§ total of mixed Numbers reaches each through Union dispatch rather
-	§ than through a `match` written here.
+	// Both members of the Union answer `round` and `isWholeNumber`, so a
+	// total of mixed Numbers reaches each through Union dispatch rather
+	// than through a `match` written here.
 	show(
 		"Integer.round(toward?: Rounding) [union receiver]",
 		twoMixedNumbers::sum()::round(),
@@ -5827,11 +5827,11 @@ c"::quote())
 		noMixedNumbers::standardDeviation(defaultingTo 0/1),
 	)
 
-	§ ——— NonEmptyIntegerList, NonEmptyRationalList, NonEmptyNumberList ————
-	§ The same questions answered bare, which is what the proof buys.
-	§ Most receivers here are built by `append` or `List.of`, which say that
-	§ what they build is not empty, and the label is what says the call landed
-	§ in the proven Namespace rather than the general one.
+	// ——— NonEmptyIntegerList, NonEmptyRationalList, NonEmptyNumberList ————
+	// The same questions answered bare, which is what the proof buys.
+	// Most receivers here are built by `append` or `List.of`, which say that
+	// what they build is not empty, and the label is what says the call landed
+	// in the proven Namespace rather than the general one.
 	show(
 		"NonEmptyIntegerList.lowestNumber()",
 		noNumbers::append(5)::append(2)::lowestNumber(),
@@ -5899,8 +5899,8 @@ c"::quote())
 		"NonEmptyNumberList.highestNumber()",
 		noMixedNumbers::append(3)::append(1/2)::highestNumber(),
 	)
-	§ The total is an Integer here and a Rational in the call below it, so both
-	§ arms of the match are walked.
+	// The total is an Integer here and a Rational in the call below it, so both
+	// arms of the match are walked.
 	show(
 		"NonEmptyNumberList.average()",
 		noMixedNumbers::append(3)::append(1)::average(),
@@ -5930,10 +5930,10 @@ c"::quote())
 		noMixedNumbers::append(3)::append(1/2)::append(2)::standardDeviation(),
 	)
 
-	§ ——— KeyedNumberList —————————————————————————————————————————————————
-	§ The same aggregates over a List of anything, reached through a key. What
-	§ has to be a number is what the key answers, so the receiver here is a
-	§ List of Records and the label says which entry the key picked.
+	// ——— KeyedNumberList —————————————————————————————————————————————————
+	// The same aggregates over a List of anything, reached through a key. What
+	// has to be a number is what the key answers, so the receiver here is a
+	// List of Records and the label says which entry the key picked.
 	show(
 		"KeyedNumberList.sum<ItemType>(on: (_: ItemType) -> Integer)",
 		rows::sum(on .n),
@@ -5983,10 +5983,10 @@ c"::quote())
 		noRows::average(on .r, defaultingTo 0/1),
 	)
 
-	§ ——— NonEmptyKeyedNumberList —————————————————————————————————————————
-	§ The one keyed aggregate the proof changes: `map` carries it to the List
-	§ of numbers, whose mean is bare. `sum(on:)` is total already, so a proven
-	§ receiver keeps reaching `KeyedNumberList` for it.
+	// ——— NonEmptyKeyedNumberList —————————————————————————————————————————
+	// The one keyed aggregate the proof changes: `map` carries it to the List
+	// of numbers, whose mean is bare. `sum(on:)` is total already, so a proven
+	// receiver keeps reaching `KeyedNumberList` for it.
 	show(
 		"NonEmptyKeyedNumberList.average<ItemType>(on: (_: ItemType) -> Number)",
 		provenRows::average(on .n),
@@ -5996,16 +5996,16 @@ c"::quote())
 		provenRows::sum(on .n),
 	)
 
-	§ ——— Dictionary ———————————————————————————————————————————————————————
-	§ The second container, and the first Type with two Type Parameters. Every
-	§ Dictionary printed here reads the way one is written — `["a" = 1]`, and
-	§ `[=]` for the empty one — because `show` renders through the Printable
-	§ conformance, which a Dictionary has whenever its keys and its values do.
-	§
-	§ `Dictionary.of` reads both of its Type Arguments off the entries it is
-	§ handed, and an empty List of entries carries neither — so the receiver
-	§ this section builds its `[empty]` answers from is a List annotated where
-	§ it stands. Written down, the empty Dictionary is `[=]`.
+	// ——— Dictionary ———————————————————————————————————————————————————————
+	// The second container, and the first Type with two Type Parameters. Every
+	// Dictionary printed here reads the way one is written — `["a" = 1]`, and
+	// `[=]` for the empty one — because `show` renders through the Printable
+	// conformance, which a Dictionary has whenever its keys and its values do.
+	//
+	// `Dictionary.of` reads both of its Type Arguments off the entries it is
+	// handed, and an empty List of entries carries neither — so the receiver
+	// this section builds its `[empty]` answers from is a List annotated where
+	// it stands. Written down, the empty Dictionary is `[=]`.
 	constant noPairs: List<{ key: String, value: Integer }> = []
 	constant noKeys: List<String> = []
 	constant ages          = Dictionary.of([
@@ -6017,8 +6017,8 @@ c"::quote())
 		{ key = "sam", value = 1 },
 		{ key = "kim", value = 2 },
 	])
-	§ The same entries in the other order. Equality is order-insensitive, so
-	§ this is the receiver that says so.
+	// The same entries in the other order. Equality is order-insensitive, so
+	// this is the receiver that says so.
 	constant agesReordered = Dictionary.of([
 		{ key = "sam", value = 25 },
 		{ key = "alex", value = 39 },
@@ -6032,8 +6032,8 @@ c"::quote())
 			{ key = "sam", value = 25 },
 		]),
 	)
-	§ A later entry with a key already there wins, and the key keeps the place
-	§ its first occurrence gave it.
+	// A later entry with a key already there wins, and the key keeps the place
+	// its first occurrence gave it.
 	show(
 		"Dictionary.of<KeyType is Equatable, ValueType>(_ List<\{ key: KeyType, value: ValueType \}>) [duplicate key]",
 		Dictionary.of([
@@ -6046,9 +6046,9 @@ c"::quote())
 		"Dictionary.of<KeyType is Equatable, ValueType>(_ List<\{ key: KeyType, value: ValueType \}>) [empty]",
 		Dictionary.of(noPairs),
 	)
-	§ The second entry is handed the keys alone and asks a Function for each
-	§ value. A key written down twice keeps its first place and the second
-	§ answer, exactly as a duplicate entry does above.
+	// The second entry is handed the keys alone and asks a Function for each
+	// value. A key written down twice keeps its first place and the second
+	// answer, exactly as a duplicate entry does above.
 	show(
 		"Dictionary.of<KeyType is Equatable, ValueType>(_ List<KeyType>, valuedBy: (_: KeyType) -> ValueType)",
 		Dictionary.of(["alex", "sam"], valuedBy (name) { <- name::length() }),
@@ -6091,8 +6091,8 @@ c"::quote())
 		"Dictionary.toString<KeyType is Printable, ValueType is Printable>()",
 		ages::toString(),
 	)
-	§ The empty Dictionary reads `[=]`, which is what tells it from the empty
-	§ List, and a String is quoted on either side of the `=`.
+	// The empty Dictionary reads `[=]`, which is what tells it from the empty
+	// List, and a String is quoted on either side of the `=`.
 	show(
 		"Dictionary.toString<KeyType is Printable, ValueType is Printable>() [empty]",
 		noAges::toString(),
@@ -6108,8 +6108,8 @@ c"::quote())
 		"Dictionary.hasEntries<KeyType, ValueType>() [empty]",
 		noAges::hasEntries(),
 	)
-	§ The quantified entry stops at the entry that decides the answer, and the
-	§ empty Dictionary has none to offer the check.
+	// The quantified entry stops at the entry that decides the answer, and the
+	// empty Dictionary has none to offer the check.
 	show(
 		"Dictionary.hasEntries<KeyType, ValueType>(where: (_: \{ key: KeyType, value: ValueType \}) -> Boolean)",
 		ages::hasEntries(where ({ key, value }) {
@@ -6136,8 +6136,8 @@ c"::quote())
 		"Dictionary.hasKey<KeyType is Equatable, ValueType>(_ KeyType) [absent]",
 		ages::hasKey("kim"),
 	)
-	§ The same question about the other half of an entry, which walks the
-	§ values where a key is found through the store.
+	// The same question about the other half of an entry, which walks the
+	// values where a key is found through the store.
 	show(
 		"Dictionary.hasValue<KeyType, ValueType is Equatable>(_ ValueType)",
 		ages::hasValue(25),
@@ -6146,8 +6146,8 @@ c"::quote())
 		"Dictionary.hasValue<KeyType, ValueType is Equatable>(_ ValueType) [absent]",
 		ages::hasValue(1),
 	)
-	§ The universal quantifier answers `true` for the empty Dictionary, which
-	§ has no entry to fail the check, and so does the empty one.
+	// The universal quantifier answers `true` for the empty Dictionary, which
+	// has no entry to fail the check, and so does the empty one.
 	show(
 		"Dictionary.hasOnlyEntries<KeyType, ValueType>(where: (_: \{ key: KeyType, value: ValueType \}) -> Boolean)",
 		ages::hasOnlyEntries(where ({ key, value }) {
@@ -6206,15 +6206,15 @@ c"::quote())
 	show("Dictionary.keys<KeyType, ValueType>() [empty]", noAges::keys())
 	show("Dictionary.values<KeyType, ValueType>()", ages::values())
 	show("Dictionary.entries<KeyType, ValueType>()", ages::entries())
-	§ The one reading that answers a position. The empty Dictionary has no
-	§ first entry, and the `defaultingTo:` entry answers the caller's instead.
+	// The one reading that answers a position. The empty Dictionary has no
+	// first entry, and the `defaultingTo:` entry answers the caller's instead.
 	show("Dictionary.firstEntry<KeyType, ValueType>()", ages::firstEntry())
 	show(
 		"Dictionary.firstEntry<KeyType, ValueType>() [empty]",
 		noAges::firstEntry(),
 	)
-	§ A removed key leaves a tombstoned slot standing where it was, and the
-	§ first entry is the first LIVE one rather than the first slot.
+	// A removed key leaves a tombstoned slot standing where it was, and the
+	// first entry is the first LIVE one rather than the first slot.
 	show(
 		"Dictionary.firstEntry<KeyType, ValueType>() [after a removal]",
 		ages::remove(at "alex")::firstEntry(),
@@ -6231,14 +6231,14 @@ c"::quote())
 		"Dictionary.set<KeyType is Equatable, ValueType>(_ KeyType, to: ValueType)",
 		ages::set("kim", to 7),
 	)
-	§ A key that is already there keeps the place it had, wherever the new
-	§ value came from.
+	// A key that is already there keeps the place it had, wherever the new
+	// value came from.
 	show(
 		"Dictionary.set<KeyType is Equatable, ValueType>(_ KeyType, to: ValueType) [overwrite keeps its place]",
 		ages::set("alex", to 40),
 	)
-	§ And a key that was REMOVED lands at the end when it comes back, which is
-	§ the other half of the same rule.
+	// And a key that was REMOVED lands at the end when it comes back, which is
+	// the other half of the same rule.
 	show(
 		"Dictionary.set<KeyType is Equatable, ValueType>(_ KeyType, to: ValueType) [set again after a removal]",
 		ages::remove(at "alex")::set("alex", to 40),
@@ -6267,8 +6267,8 @@ c"::quote())
 		"Dictionary.remove<KeyType is Equatable, ValueType>(at: KeyType) [absent]",
 		ages::remove(at "kim"),
 	)
-	§ The plural entry removes a key it is handed twice once, and leaves a key
-	§ nothing holds alone. The empty List is the receiver back.
+	// The plural entry removes a key it is handed twice once, and leaves a key
+	// nothing holds alone. The empty List is the receiver back.
 	show(
 		"Dictionary.remove<KeyType is Equatable, ValueType>(atEvery: List<KeyType>)",
 		ages::remove(atEvery ["alex", "kim"]),
@@ -6285,8 +6285,8 @@ c"::quote())
 		"Dictionary.remove<KeyType is Equatable, ValueType>(atEvery: List<KeyType>) [every key]",
 		ages::remove(atEvery ages::keys()),
 	)
-	§ Every callback here is handed the entry Record, so a Pattern takes it
-	§ apart where it stands.
+	// Every callback here is handed the entry Record, so a Pattern takes it
+	// apart where it stands.
 	show(
 		"Dictionary.removeEvery<KeyType, ValueType>(where: (_: \{ key: KeyType, value: ValueType \}) -> Boolean)",
 		ages::removeEvery(where ({ key, value }) {
@@ -6315,8 +6315,8 @@ c"::quote())
 		"Dictionary.map<KeyType, ValueType, Other>(_ (_: \{ key: KeyType, value: ValueType \}) -> Other) [empty]",
 		noAges::map(({ key, value }) { <- "{key}:{value}" }),
 	)
-	§ The Argument wins on a key both hold, and a key only the Argument holds
-	§ is added at the end.
+	// The Argument wins on a key both hold, and a key only the Argument holds
+	// is added at the end.
 	show(
 		"Dictionary.merge<KeyType is Equatable, ValueType>(with: Dictionary<KeyType, ValueType>)",
 		ages::merge(with raises),
@@ -6325,23 +6325,23 @@ c"::quote())
 		"Dictionary.merge<KeyType is Equatable, ValueType>(with: Dictionary<KeyType, ValueType>) [empty argument]",
 		ages::merge(with noAges),
 	)
-	§ Unless the caller says otherwise. The Function is handed the receiver's
-	§ value first and the Argument's second.
+	// Unless the caller says otherwise. The Function is handed the receiver's
+	// value first and the Argument's second.
 	show(
 		"Dictionary.merge<KeyType is Equatable, ValueType>(with: Dictionary<KeyType, ValueType>, choosing: (_: ValueType, _: ValueType) -> ValueType)",
 		ages::merge(with raises, choosing (mine, theirs) {
 			<- mine::add(theirs)
 		}),
 	)
-	§ Merging INTO the empty Dictionary is the Argument, entry for entry: the
-	§ receiver holds no key for the Argument to lose one to.
+	// Merging INTO the empty Dictionary is the Argument, entry for entry: the
+	// receiver holds no key for the Argument to lose one to.
 	show(
 		"Dictionary.merge<KeyType is Equatable, ValueType>(with: Dictionary<KeyType, ValueType>) [empty receiver]",
 		noAges::merge(with ages),
 	)
-	§ A Dictionary is ordered, so ordering it is a question it can answer. The
-	§ receiver is written out of order here, and `scrambled` holds two entries
-	§ under one value so the stability of both directions is visible.
+	// A Dictionary is ordered, so ordering it is a question it can answer. The
+	// receiver is written out of order here, and `scrambled` holds two entries
+	// under one value so the stability of both directions is visible.
 	constant scrambled = Dictionary.of([
 		{ key = "sam", value = 25 },
 		{ key = "alex", value = 39 },
@@ -6360,9 +6360,9 @@ c"::quote())
 		"Dictionary.sort<KeyType is Comparable, ValueType>(in?: SortOrder) [empty]",
 		noAges::sort(),
 	)
-	§ Two entries whose keys compare equal keep the order they had, whichever
-	§ way the sort runs — `sam` stands before `kim` in the receiver and in both
-	§ answers.
+	// Two entries whose keys compare equal keep the order they had, whichever
+	// way the sort runs — `sam` stands before `kim` in the receiver and in both
+	// answers.
 	show(
 		"Dictionary.sort<KeyType, ValueType, Key is Comparable>(on: (_: \{ key: KeyType, value: ValueType \}) -> Key, in?: SortOrder)",
 		scrambled::sort(on .value),
@@ -6372,8 +6372,8 @@ c"::quote())
 		scrambled::sort(on .value, in #Descending),
 	)
 
-	§ Counting sees every entry whatever it answers, so the empty Dictionary
-	§ and a check nothing passes both answer none.
+	// Counting sees every entry whatever it answers, so the empty Dictionary
+	// and a check nothing passes both answer none.
 	show(
 		"Dictionary.count<KeyType, ValueType>(where: (_: \{ key: KeyType, value: ValueType \}) -> Boolean)",
 		ages::count(where ({ key, value }) { <- value::isGreaterThan(30) }),
@@ -6387,9 +6387,9 @@ c"::quote())
 		noAges::count(where ({ key, value }) { <- value::isGreaterThan(0) }),
 	)
 
-	§ The edges the pairs above stop one short of. A check that accepts EVERY
-	§ entry answers the empty Dictionary, and the empty Dictionary has parts to
-	§ answer with as much as any other.
+	// The edges the pairs above stop one short of. A check that accepts EVERY
+	// entry answers the empty Dictionary, and the empty Dictionary has parts to
+	// answer with as much as any other.
 	show(
 		"Dictionary.removeEvery<KeyType, ValueType>(where: (_: \{ key: KeyType, value: ValueType \}) -> Boolean) [everything accepted]",
 		ages::removeEvery(where ({ key, value }) {
@@ -6399,9 +6399,9 @@ c"::quote())
 	show("Dictionary.values<KeyType, ValueType>() [empty]", noAges::values())
 	show("Dictionary.entries<KeyType, ValueType>() [empty]", noAges::entries())
 
-	§ A Dictionary is Printable whenever its keys and its values are, and a
-	§ Dictionary is one of the values that can be — so a Dictionary of
-	§ Dictionaries prints as the brackets it is written in, all the way down.
+	// A Dictionary is Printable whenever its keys and its values are, and a
+	// Dictionary is one of the values that can be — so a Dictionary of
+	// Dictionaries prints as the brackets it is written in, all the way down.
 	constant nestedAges = ["held" = ages, "none" = noAges]
 
 	show(
@@ -6409,9 +6409,9 @@ c"::quote())
 		nestedAges::toString(),
 	)
 
-	§ Two keys are ONE key when the keys' own `is` says so, and under a
-	§ covering `Number` that crosses the kinds: `3/1` is the Integer `3`, so
-	§ setting it overwrites rather than adds.
+	// Two keys are ONE key when the keys' own `is` says so, and under a
+	// covering `Number` that crosses the kinds: `3/1` is the Integer `3`, so
+	// setting it overwrites rather than adds.
 	constant threes: Dictionary<Number, String> = [3 = "integer"]
 
 	show(
@@ -6419,9 +6419,9 @@ c"::quote())
 		threes::set(3/1, to "rational"),
 	)
 
-	§ A Record key whose members all encode is found under a text spelled
-	§ from them, in one step, as a String key is. Nothing about that is
-	§ visible from here.
+	// A Record key whose members all encode is found under a text spelled
+	// from them, in one step, as a String key is. Nothing about that is
+	// visible from here.
 	constant seats: Dictionary<{ row: Integer, seat: Integer }, String> = [
 		{ row = 1, seat = 2 } = "alex",
 		{ row = 4, seat = 1 } = "sam",
@@ -6432,10 +6432,10 @@ c"::quote())
 		seats::value(at { row = 4, seat = 1 }),
 	)
 
-	§ ——— NonEmptyDictionary ———————————————————————————————————————————————
-	§ The Methods a Dictionary has to have been PROVEN to answer. A Dictionary
-	§ written down with an entry in it is its own proof, so the receiver is
-	§ declared and nothing stands in front of these calls asking anything.
+	// ——— NonEmptyDictionary ———————————————————————————————————————————————
+	// The Methods a Dictionary has to have been PROVEN to answer. A Dictionary
+	// written down with an entry in it is its own proof, so the receiver is
+	// declared and nothing stands in front of these calls asking anything.
 	constant provenAges: NonEmptyDictionary<String, Integer> = [
 		"alex" = 39,
 		"sam" = 25,
@@ -6454,8 +6454,8 @@ c"::quote())
 		"NonEmptyDictionary.entries<KeyType, ValueType>()",
 		provenAges::entries(),
 	)
-	§ The proof spends the Optional `Dictionary`'s own entry answers, so the
-	§ entry itself is what a proven receiver reads.
+	// The proof spends the Optional `Dictionary`'s own entry answers, so the
+	// entry itself is what a proven receiver reads.
 	show(
 		"NonEmptyDictionary.firstEntry<KeyType, ValueType>()",
 		provenAges::firstEntry(),
@@ -6464,8 +6464,8 @@ c"::quote())
 		"NonEmptyDictionary.firstEntry<KeyType, ValueType>() [proof spent]",
 		provenAges::firstEntry().value,
 	)
-	§ Each of the three halves carries its own proof into the answer, which is
-	§ what a total `firstItem` reads off it.
+	// Each of the three halves carries its own proof into the answer, which is
+	// what a total `firstItem` reads off it.
 	show(
 		"NonEmptyDictionary.keys<KeyType, ValueType>() [proof carried]",
 		provenAges::keys()::firstItem(),
@@ -6486,8 +6486,8 @@ c"::quote())
 		"NonEmptyDictionary.map<KeyType, ValueType, Other>(_ (_: \{ key: KeyType, value: ValueType \}) -> Other) [proof carried]",
 		provenAges::map(({ key, value }) { <- value::add(1) })::length(),
 	)
-	§ A reordering answers the entries it was handed, so a proven receiver
-	§ comes out proven and its `length` is above zero without an `if`.
+	// A reordering answers the entries it was handed, so a proven receiver
+	// comes out proven and its `length` is above zero without an `if`.
 	show(
 		"NonEmptyDictionary.sort<KeyType is Comparable, ValueType>(in?: SortOrder)",
 		provenAges::sort(in #Descending),
@@ -6504,19 +6504,19 @@ c"::quote())
 		"NonEmptyDictionary.sort<KeyType, ValueType, Key is Comparable>(on: (_: \{ key: KeyType, value: ValueType \}) -> Key, in?: SortOrder) [proof carried]",
 		provenAges::sort(on .value)::keys()::firstItem(),
 	)
-	§ Setting a key answers this Type on `Dictionary` itself, whatever it was
-	§ handed, so even the empty Dictionary answers a proven one.
+	// Setting a key answers this Type on `Dictionary` itself, whatever it was
+	// handed, so even the empty Dictionary answers a proven one.
 	show(
 		"Dictionary.set<KeyType is Equatable, ValueType>(_ KeyType, to: ValueType) [the answer is proven]",
 		noAges::set("kim", to 7)::length(),
 	)
 
-	§ ——— GroupedList ——————————————————————————————————————————————————————
-	§ The bridge from the first container to the second: the receiver is a
-	§ List and the answer is a Dictionary. Each group holds an item and each
-	§ count is above zero, which only the native that built them can promise.
-	§ The receivers here are computed, because a List written where it stands
-	§ proves its own count and would reach the proven Namespace below instead.
+	// ——— GroupedList ——————————————————————————————————————————————————————
+	// The bridge from the first container to the second: the receiver is a
+	// List and the answer is a Dictionary. Each group holds an item and each
+	// count is above zero, which only the native that built them can promise.
+	// The receivers here are computed, because a List written where it stands
+	// proves its own count and would reach the proven Namespace below instead.
 	constant seatedGuests = [
 		{ name = "alex", home = "north" },
 		{ name = "sam", home = "south" },
@@ -6541,17 +6541,17 @@ c"::quote())
 		"GroupedList.group<ItemType, Key is Equatable>(on: (_: ItemType) -> Key) [empty]",
 		noVotes::group(on (vote) { <- vote }),
 	)
-	§ Every group holds at least one item, which is what a total `firstItem`
-	§ read off a group says.
+	// Every group holds at least one item, which is what a total `firstItem`
+	// read off a group says.
 	show(
 		"GroupedList.group<ItemType, Key is Equatable>(on: (_: ItemType) -> Key) [proven groups]",
 		votes
 			::group(on (vote) { <- vote })
 			::map(({ key, value }) { <- value::firstItem() }),
 	)
-	§ The groups as a List of Records, which is what `entries` recovers. The
-	§ key is read with a member path, as `sort(on:)` reads its key, and the
-	§ items are read down to their tags, as the `[tie]` lines are.
+	// The groups as a List of Records, which is what `entries` recovers. The
+	// key is read with a member path, as `sort(on:)` reads its key, and the
+	// items are read down to their tags, as the `[tie]` lines are.
 	show(
 		"GroupedList.group<ItemType, Key is Equatable>(on: (_: ItemType) -> Key) [entries]",
 		tiedRows
@@ -6561,9 +6561,9 @@ c"::quote())
 	)
 	show("GroupedList.tally<ItemType is Equatable>()", votes::tally())
 	show("GroupedList.tally<ItemType is Equatable>() [empty]", noVotes::tally())
-	§ One item per key. A later item with the same key replaces the earlier
-	§ one as the value, and the key keeps the place it was first met at, which
-	§ is what the order of the keys pins.
+	// One item per key. A later item with the same key replaces the earlier
+	// one as the value, and the key keeps the place it was first met at, which
+	// is what the order of the keys pins.
 	show(
 		"GroupedList.index<ItemType, Key is Equatable>(on: (_: ItemType) -> Key)",
 		seatedGuests::index(on .home)::map(({ key, value }) { <- value.name }),
@@ -6577,11 +6577,11 @@ c"::quote())
 		noVotes::index(on (vote) { <- vote }),
 	)
 
-	§ ——— GroupedNonEmptyList ——————————————————————————————————————————————
-	§ The same crossings with the receiver's proof in hand. A List with an
-	§ item in it puts that item in a group, under a count, or at a key, so the
-	§ Dictionary each answers holds an entry — which is what the total `length`
-	§ reads off it.
+	// ——— GroupedNonEmptyList ——————————————————————————————————————————————
+	// The same crossings with the receiver's proof in hand. A List with an
+	// item in it puts that item in a group, under a count, or at a key, so the
+	// Dictionary each answers holds an entry — which is what the total `length`
+	// reads off it.
 	constant provenVotes: NonEmptyList<String> = ["a", "b", "a"]
 
 	show(
@@ -6597,12 +6597,12 @@ c"::quote())
 		provenVotes::index(on (vote) { <- vote })::length(),
 	)
 
-	§ ——— loop ————————————————————————————————————————————————————————————
-	§ The free-Function loop family. `loop` belongs to no Namespace, so its
-	§ labels carry no prefix — the coverage net learns them from the member
-	§ table just as it learns a Namespace's Methods. The body is positional
-	§ where it runs the walk to its end, and labelled `step` where it answers
-	§ with a `Step` and can leave early.
+	// ——— loop ————————————————————————————————————————————————————————————
+	// The free-Function loop family. `loop` belongs to no Namespace, so its
+	// labels carry no prefix — the coverage net learns them from the member
+	// table just as it learns a Namespace's Methods. The body is positional
+	// where it runs the walk to its end, and labelled `step` where it answers
+	// with a `Step` and can leave early.
 	show(
 		"loop<State>(from: Integer, through: Integer, startingWith: State, _ (_: Integer, _: State) -> State)",
 		loop(from 1, through 5, startingWith 0, (index, total) {
@@ -6685,9 +6685,9 @@ c"::quote())
 		),
 	)
 
-	§ The counted entries whose body answers a `Step`. Each is shown twice:
-	§ once where the body leaves early, and once where the count runs out and
-	§ the State it carried is the answer.
+	// The counted entries whose body answers a `Step`. Each is shown twice:
+	// once where the body leaves early, and once where the count runs out and
+	// the State it carried is the answer.
 	show(
 		"loop<State>(from: Integer, through: Integer, startingWith: State, step: (_: Integer, _: State) -> Step<State, State>)",
 		loop(from 1, through 100, startingWith 0, step (index, total) {
@@ -6748,11 +6748,11 @@ c"::quote())
 			<- #Continue(acc::append(index::toString()))
 		}),
 	)
-	§ Asynchrony. Every line here is deterministic by construction: a value
-	§ that is ready answers in a turn of the microtask queue, and a value that
-	§ is not is a `sleep` of ten seconds, which no scheduler reorders before
-	§ it. The long sleeps are all stopped by the Method that outruns them, so
-	§ nothing here holds the process open.
+	// Asynchrony. Every line here is deterministic by construction: a value
+	// that is ready answers in a turn of the microtask queue, and a value that
+	// is not is a `sleep` of ten seconds, which no scheduler reorders before
+	// it. The long sleeps are all stopped by the Method that outruns them, so
+	// nothing here holds the process open.
 
 	constant one  = Async.deferred(() { <- 1 })
 	constant two  = Async.deferred(() { <- 2 })

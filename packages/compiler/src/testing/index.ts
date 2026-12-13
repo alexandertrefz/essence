@@ -44,7 +44,7 @@ export type TestRecord = {
 	// A test body that threw, which is a compiler or runtime bug, not a failure.
 	error: string | null
 	output: Array<{ stream: OutputStream; text: string }>
-	// What the test's `§?` value comments answered, in written order, for an
+	// What the test's `//?` value comments answered, in written order, for an
 	// editor to draw beside the lines.
 	probes: Array<ProbedValue>
 	// What the test's `matches snapshot` assertions recorded: new, matching or

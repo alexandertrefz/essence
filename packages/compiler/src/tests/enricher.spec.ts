@@ -1009,10 +1009,10 @@ describe("Enricher", () => {
 						${config}
 
 						namespace Configs for Config {
-							§§ Answers this Config listening on a port.
-							§§
-							§§ @param _ — the port to listen on.
-							§§ @returns — the moved Config.
+							/// Answers this Config listening on a port.
+							///
+							/// @param _ — the port to listen on.
+							/// @returns — the moved Config.
 							movedTo(_ port: Integer) -> Config {
 								<- { @ with server.port = port }
 							}
@@ -1144,10 +1144,10 @@ describe("Enricher", () => {
 			const options = `type Server = { host: String, port: Integer }
 				type Options = { retries: Integer, server: Server }
 
-				§§ Answers the address.
-				§§
-				§§ @param using — how to connect.
-				§§ @returns — the address.
+				/// Answers the address.
+				///
+				/// @param using — how to connect.
+				/// @returns — the address.
 				function connect(
 					using options: Options = {
 						retries = 3,
@@ -3013,11 +3013,11 @@ implementation {
 						}
 
 						constant doubledOrLabel = [1]::transformFirst((value) {
-							§ isEven is asked rather than isGreaterThan(0),
-							§ which the standard library declares
-							§ PositiveInteger by. The return would be that
-							§ refinement rather than a bare Integer, and the
-							§ Union is what this is about.
+							// isEven is asked rather than isGreaterThan(0),
+							// which the standard library declares
+							// PositiveInteger by. The return would be that
+							// refinement rather than a bare Integer, and the
+							// Union is what this is about.
 							if value::isEven() {
 								<- value::multiply(with 2)
 							}
@@ -7822,8 +7822,8 @@ ${declared}
 	describe("Documentation", () => {
 		it("should report a '@param' naming the wrong Parameter", () => {
 			let diagnostics = diagnosticsFor(`implementation {
-				§§ Greets.
-				§§ @param subjekt — who to greet
+				/// Greets.
+				/// @param subjekt — who to greet
 				function greet(subject: String) -> String { <- subject }
 			}`)
 
@@ -7837,8 +7837,8 @@ ${declared}
 			// The name alone is underlined, rather than the whole block
 			// or the whole Comment.
 			expect(diagnostics[0].position).toEqual({
-				start: { line: 3, column: 15 },
-				end: { line: 3, column: 22 },
+				start: { line: 3, column: 16 },
+				end: { line: 3, column: 23 },
 			})
 		})
 
@@ -7846,8 +7846,8 @@ ${declared}
 		// to leave nothing to report.
 		it("should report nothing once the line names the Parameter", () => {
 			let greet = (tag: string) => `implementation {
-				§§ Greets.
-				§§ @param ${tag} — who to greet
+				/// Greets.
+				/// @param ${tag} — who to greet
 				function greet(subject: String) -> String { <- subject }
 			}`
 
@@ -7857,9 +7857,9 @@ ${declared}
 
 		it("should report nothing once an unlabelled Parameter's line is '_'", () => {
 			let double = (tag: string) => `implementation {
-				§§ Doubles a number.
-				§§
-				§§ @param ${tag} — the number to double
+				/// Doubles a number.
+				///
+				/// @param ${tag} — the number to double
 				function double(_ number: Integer) -> Integer {
 					<- number::multiply(with 2)
 				}
@@ -7876,9 +7876,9 @@ ${declared}
 			// Both lines name real Parameters, but the first names the second,
 			// as when a line is left out.
 			let diagnostics = diagnosticsFor(`implementation {
-				§§ Joins.
-				§§ @param right — the text to put after
-				§§ @param left — the text to put first
+				/// Joins.
+				/// @param right — the text to put after
+				/// @param left — the text to put first
 				function join(left: String, right: String) -> String {
 					<- left::append(right)
 				}
@@ -7898,9 +7898,9 @@ ${declared}
 
 		it("should report a '@param' past the end of the Parameters", () => {
 			let diagnostics = diagnosticsFor(`implementation {
-				§§ Greets.
-				§§ @param subject — who to greet
-				§§ @param loudly — and how
+				/// Greets.
+				/// @param subject — who to greet
+				/// @param loudly — and how
 				function greet(subject: String) -> String { <- subject }
 			}`)
 
@@ -7921,16 +7921,16 @@ ${declared}
 			// body reads a labelled Parameter under is not a second spelling.
 			expect(
 				diagnosticsFor(`implementation {
-					§§ Greets.
-					§§ @param _ — who to greet
+					/// Greets.
+					/// @param _ — who to greet
 					function greet(_ subject: String) -> String { <- subject }
 				}`),
 			).toEqual([])
 
 			expect(
 				diagnosticsFor(`implementation {
-					§§ Greets.
-					§§ @param to — who to greet
+					/// Greets.
+					/// @param to — who to greet
 					function greet(to subject: String) -> String { <- subject }
 				}`),
 			).toEqual([])
@@ -7939,13 +7939,13 @@ ${declared}
 		it("should report the internal name of a labelled Parameter", () => {
 			for (let source of [
 				`implementation {
-					§§ Greets.
-					§§ @param subject — who to greet
+					/// Greets.
+					/// @param subject — who to greet
 					function greet(_ subject: String) -> String { <- subject }
 				}`,
 				`implementation {
-					§§ Greets.
-					§§ @param subject — who to greet
+					/// Greets.
+					/// @param subject — who to greet
 					function greet(to subject: String) -> String { <- subject }
 				}`,
 			]) {
@@ -7962,8 +7962,8 @@ ${declared}
 			// One line per Parameter, so the Parameter no line reached
 			// is reported where it is declared rather than where the run ends.
 			let diagnostics = diagnosticsFor(`implementation {
-				§§ Joins.
-				§§ @param left — the text to put first
+				/// Joins.
+				/// @param left — the text to put first
 				function join(left: String, right: String) -> String {
 					<- left::append(right)
 				}
@@ -7982,9 +7982,9 @@ ${declared}
 
 		it("should report nothing once the missing line is written", () => {
 			let followed = `implementation {
-				§§ Joins.
-				§§ @param left — the text to put first
-				§§ @param right — the text to put after
+				/// Joins.
+				/// @param left — the text to put first
+				/// @param right — the text to put after
 				function join(left: String, right: String) -> String {
 					<- left::append(right)
 				}
@@ -7998,10 +7998,10 @@ ${declared}
 		// seen from both ends, so the report says which to put right first.
 		it("should say which line to put right first", () => {
 			let diagnostics = diagnosticsFor(`implementation {
-				§§ Scales a number.
-				§§
-				§§ @returns — the scaled number
-				§§ @param by — the factor
+				/// Scales a number.
+				///
+				/// @returns — the scaled number
+				/// @param by — the factor
 				function scale(_ number: Integer, by factor: Integer) -> Integer {
 					<- number::multiply(with factor)
 				}
@@ -8020,11 +8020,11 @@ ${declared}
 			])
 
 			let followed = `implementation {
-				§§ Scales a number.
-				§§
-				§§ @returns — the scaled number
-				§§ @param _ — the number to scale
-				§§ @param by — the factor
+				/// Scales a number.
+				///
+				/// @returns — the scaled number
+				/// @param _ — the number to scale
+				/// @param by — the factor
 				function scale(_ number: Integer, by factor: Integer) -> Integer {
 					<- number::multiply(with factor)
 				}
@@ -8038,8 +8038,8 @@ ${declared}
 		// tag the missing line goes under.
 		it("should carry the tag a missing '@param' is written under", () => {
 			let diagnostics = diagnosticsFor(`implementation {
-				§§ Joins.
-				§§ @param left — the text to put first
+				/// Joins.
+				/// @param left — the text to put first
 				function join(left: String, right: String) -> String {
 					<- left::append(right)
 				}
@@ -8049,8 +8049,8 @@ ${declared}
 				kind: "documentation-line",
 				parameter: "right",
 				after: {
-					start: { line: 3, column: 15 },
-					end: { line: 3, column: 19 },
+					start: { line: 3, column: 16 },
+					end: { line: 3, column: 20 },
 				},
 			})
 		})
@@ -8059,8 +8059,8 @@ ${declared}
 		// for the first missing Parameter only.
 		it("should carry no line for a Parameter the run cannot reach yet", () => {
 			let diagnostics = diagnosticsFor(`implementation {
-				§§ Joins.
-				§§ @param left — the text to put first
+				/// Joins.
+				/// @param left — the text to put first
 				function join(left: String, middle: String, right: String) -> String {
 					<- left::append(middle)::append(right)
 				}
@@ -8075,8 +8075,8 @@ ${declared}
 		// the fix rewrites the tag.
 		it("should carry the written name of a misnamed Parameter", () => {
 			let diagnostics = diagnosticsFor(`implementation {
-				§§ Greets.
-				§§ @param subject — who to greet
+				/// Greets.
+				/// @param subject — who to greet
 				function greet(_ subject: String) -> String { <- subject }
 			}`)
 
@@ -8091,8 +8091,8 @@ ${declared}
 			expect(
 				diagnosticsFor(`implementation {
 					namespace Ladder for Integer {
-						§§ Climbs.
-						§§ @param count — how far
+						/// Climbs.
+						/// @param count — how far
 						overload climb {
 							(_ count: Integer) -> Integer { <- @ }
 							() -> Integer { <- @ }
@@ -8105,8 +8105,8 @@ ${declared}
 		it("should report an overload block naming no Overload's Parameter", () => {
 			let diagnostics = diagnosticsFor(`implementation {
 				namespace Ladder for Integer {
-					§§ Climbs.
-					§§ @param hight — how far
+					/// Climbs.
+					/// @param hight — how far
 					overload climb {
 						(_ height: Integer) -> Integer { <- @ }
 						() -> Integer { <- @ }
@@ -8128,9 +8128,9 @@ ${declared}
 		// drop the line.
 		it("should carry no suggestion for a tag past the last Parameter", () => {
 			let diagnostics = diagnosticsFor(`implementation {
-				§§ Greets.
-				§§ @param subject — who to greet
-				§§ @param loudly — and how
+				/// Greets.
+				/// @param subject — who to greet
+				/// @param loudly — and how
 				function greet(subject: String) -> String { <- subject }
 			}`)
 
@@ -8140,8 +8140,8 @@ ${declared}
 
 		it("should report a '@param' on a Declaration that holds no Function", () => {
 			let diagnostics = diagnosticsFor(`implementation {
-				§§ The default.
-				§§ @param subject — who to greet
+				/// The default.
+				/// @param subject — who to greet
 				constant fallback = "Hello"
 			}`)
 
@@ -8160,29 +8160,29 @@ ${declared}
 			// can be describing are the held Function's.
 			expect(
 				diagnosticsFor(`implementation {
-					§§ Greets.
-					§§ @param subject — who to greet
+					/// Greets.
+					/// @param subject — who to greet
 					constant greet = (subject: String) -> String { <- subject }
 				}`),
 			).toEqual([])
 
 			expect(
 				diagnosticsFor(`implementation {
-					§§ Greets.
-					§§ @param subjekt — who to greet
+					/// Greets.
+					/// @param subjekt — who to greet
 					constant greet = (subject: String) -> String { <- subject }
 				}`),
 			).toHaveLength(1)
 		})
 
 		it("should not keep a Function it warns about out of Scope", () => {
-			// A Warning about a `§§` block must not keep its Function from being
+			// A Warning about a `///` block must not keep its Function from being
 			// hoisted, or earlier calls would report `unknown-name`.
 			let diagnostics = diagnosticsFor(`implementation {
 				constant greeting = greet(subject "World")
 
-				§§ Greets.
-				§§ @param subjekt — who to greet
+				/// Greets.
+				/// @param subjekt — who to greet
 				function greet(subject: String) -> String { <- subject }
 			}`)
 
@@ -8197,22 +8197,22 @@ ${declared}
 				diagnosticsFor(`implementation {
 					function greet(_ subject: String) -> String { <- subject }
 
-					§§ The greeting to use.
-					§§ @param subject — who to greet
+					/// The greeting to use.
+					/// @param subject — who to greet
 					constant alias = greet
 				}`),
 			).toEqual([])
 		})
 
 		it("should leave a Function literal in expression position undocumented", () => {
-			// An anonymous literal declares nothing, so the `§§` block on its line
+			// An anonymous literal declares nothing, so the `///` block on its line
 			// belongs to the enclosing Declaration, not the literal. A Parameter's
 			// default shares its signature's line.
 			expect(
 				diagnosticsFor(`implementation {
 					namespace Walker for List<Integer> {
-						§§ Answers a new List of every item the check accepts.
-						§§ @param where — the check each item is offered to
+						/// Answers a new List of every item the check accepts.
+						/// @param where — the check each item is offered to
 						keep(where check: (_: Integer) -> Boolean = (_ item: Integer) -> Boolean { <- true }) -> List<Integer> { <- @ }
 					}
 				}`),
@@ -8220,8 +8220,8 @@ ${declared}
 
 			expect(
 				diagnosticsFor(`implementation {
-					§§ Counts.
-					§§ @param where — the check each item is offered to
+					/// Counts.
+					/// @param where — the check each item is offered to
 					function count (where check: (_: Integer) -> Boolean = (_ item: Integer) -> Boolean { <- true }) -> Integer { <- 1 }
 				}`),
 			).toEqual([])
@@ -8230,8 +8230,8 @@ ${declared}
 			// in sight.
 			expect(
 				diagnosticsFor(`implementation {
-					§§ The kept items.
-					§§ @param where — the check each item is offered to
+					/// The kept items.
+					/// @param where — the check each item is offered to
 					constant kept = [1, 2]::everyItem(where (_ item: Integer) -> Boolean { <- true })
 				}`),
 			).toEqual([])
@@ -8241,8 +8241,8 @@ ${declared}
 			// The block is still checked, against the Method whose Parameter
 			// carries the default.
 			let diagnostics = diagnosticsFor(`implementation {
-				§§ Counts.
-				§§ @param wehre — the check each item is offered to
+				/// Counts.
+				/// @param wehre — the check each item is offered to
 				function count (where check: (_: Integer) -> Boolean = (_ item: Integer) -> Boolean { <- true }) -> Integer { <- 1 }
 			}`)
 
@@ -8257,13 +8257,13 @@ ${declared}
 			// The literal is handed the Declaration's block rather than reading
 			// its line, so both layouts give Signature Help the description.
 			let sameLine = `implementation {
-				§§ Greets.
-				§§ @param subject — who to greet
+				/// Greets.
+				/// @param subject — who to greet
 				constant greet = (subject: String) -> String { <- subject }
 			}`
 			let ownLine = `implementation {
-				§§ Greets.
-				§§ @param subject — who to greet
+				/// Greets.
+				/// @param subject — who to greet
 				constant greet =
 					(subject: String) -> String { <- subject }
 			}`
@@ -8282,7 +8282,7 @@ ${declared}
 
 		it("should report nothing for the Documentation of a builtin", () => {
 			// The standard library's Positions are stripped as it loads, so it
-			// has no `§§` line to check.
+			// has no `///` line to check.
 			expect(
 				diagnosticsFor(`implementation {
 					constant length = "abc"::length()

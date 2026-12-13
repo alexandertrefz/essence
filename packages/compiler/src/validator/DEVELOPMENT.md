@@ -234,7 +234,7 @@ a Function Parameter, a call through a computed value, an imported Function. A F
 too, since the callee may call it.
 
 Four Statements are left alone. `Terminal.inspect` hands back what it prints, so a Statement can inspect a value in
-passing. A line ending in a `§?` value comment is read by that comment. `unused-future` and `unobserved-started`
+passing. A line ending in a `//?` value comment is read by that comment. `unused-future` and `unobserved-started`
 already speak for dropped work. The last Statement of a body that promises a value and never returns one is left to
 `missing-return` or `uninferable-return-type`, since it is most often that value written without its `<-`. A layout
 error on the line a Statement starts, such as `index-on-new-line`, says how it came to be dropped, so
@@ -280,7 +280,7 @@ Some declarations are left alone:
 
 - A Method's Parameters, since a Protocol or the rest of an Overload set fixes how many there are. A Function value
   written as an Argument is the same, since the callee fixes its Parameters.
-- A top-level name the `export` block publishes, and a Statement a `§?` value comment asks about.
+- A top-level name the `export` block publishes, and a Statement a `//?` value comment asks about.
 - A top-level name where `program.tests` is null. Then the tests are not compiled in, and a test or an `@example` may
   be the only reader. In a tests compile of a file with neither, the top level goes unjudged too.
 - A synthesized Constant, such as a Match payload's binder. Judging those is a follow-up.

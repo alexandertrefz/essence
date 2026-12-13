@@ -1,7 +1,7 @@
 implementation {
 
-	§ A Module's names are private unless its `export { … }` block lists them:
-	§ `centimetres` below is an implementation detail nobody else can reach.
+	// A Module's names are private unless its `export { … }` block lists them:
+	// `centimetres` below is an implementation detail nobody else can reach.
 	type Rectangle = { width: Integer, height: Integer }
 
 	namespace Rectangle for Rectangle {
@@ -10,8 +10,8 @@ implementation {
 		}
 	}
 
-	§ Importing `Rectangle` does not bring this along — a Namespace has to be
-	§ imported by name before `rect::area()` resolves through it.
+	// Importing `Rectangle` does not bring this along — a Namespace has to be
+	// imported by name before `rect::area()` resolves through it.
 	namespace RectangleMeasurable for Rectangle {
 		area() -> Integer {
 			<- @.width::multiply(with @.height)

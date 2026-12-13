@@ -45,7 +45,7 @@ export function builtinProtocols(): Array<common.ProtocolType> {
 
 // The derived Case listing of a Namespace over a Choice, for a `.` on the
 // Namespace. `cases` is static, so receiver listings leave it out. Its signature
-// and `§§` come from the Protocol, as the Enricher's derived Method does.
+// and `///` come from the Protocol, as the Enricher's derived Method does.
 export function derivedEnumerableNamespace(
 	namespace: common.NamespaceType,
 ): common.NamespaceType | null {

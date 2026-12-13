@@ -21,11 +21,11 @@ import { essenceSamples, type Sample } from "../src/lib/samples.ts"
  * Every Essence sample on the site, held to the toolchain the site documents.
  * Each block is checked as `essence check` checks a file, tests included, and
  * must be byte-identical to what `essence format` makes of it. A line printing
- * with its output in a `§ …` comment is run and compared.
+ * with its output in a `// …` comment is run and compared.
  *
  * Blocks are read through `src/lib/samples.ts`, as the site's Shiki
- * transformer reads them. `§ fragment` is never compiled, and
- * `§ file: Name.es` writes the block under that name for others to import.
+ * transformer reads them. `// fragment` is never compiled, and
+ * `// file: Name.es` writes the block under that name for others to import.
  *
  * Compiles run in process through `compileFile` over a `CompileSession`, as
  * the CLI's commands do, since a process per block would take minutes.
@@ -155,7 +155,7 @@ async function run(bundle: string): Promise<Array<string>> {
 	return lines
 }
 
-// A `§ "quoted"` comment is the printed text in quotes, which a page
+// A `// "quoted"` comment is the printed text in quotes, which a page
 // writes where the text has a meaningful space at either end. Either spelling
 // matches.
 function printedAsExpected(printed: string | undefined, expected: string) {

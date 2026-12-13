@@ -574,18 +574,18 @@ to the empty Case alone.
 
 ## Writing the docs and notes
 
-A `§§` block is what a reader of the LANGUAGE sees, in a Hover and in a
-Completion list. A `§` note is what the next person editing this file sees.
+A `///` block is what a reader of the LANGUAGE sees, in a Hover and in a
+Completion list. A `//` note is what the next person editing this file sees.
 They answer different questions and are held to different rules.
 
-### `§§` blocks
+### `///` blocks
 
 The writing rules are ASD-STE100's — the writing rules, not the dictionary,
 since the language's own terms are technical names:
 
 - The first sentence says what the Method answers, in 25 words or fewer.
 - Edge cases are their own sentences, in a SECOND paragraph, separated by a
-  blank `§§` line. The first paragraph is the answer; everything after it is a
+  blank `///` line. The first paragraph is the answer; everything after it is a
   case.
 - One topic per sentence. No sentence over 25 words.
 - No em-dash aside inside a sentence. A colon that introduces an example is
@@ -618,14 +618,14 @@ stops before the last Parameter — survives only as the alternative
 **Every `choice` and every `type` alias carries a block too.** A Type is as much
 of the library's surface as a Method is — a Program writes `Step`, `SortOrder`
 and `NonEmptyList` down — so the first sentence says what the Type IS, and a
-second paragraph says what its Cases mean or what its proof unlocks. A `§` note
+second paragraph says what its Cases mean or what its proof unlocks. A `//` note
 above one of them reaches the next editor of this file and nobody else, which is
 why the two are not interchangeable there. The block goes directly above the
 declaration, under whatever note explains the decision behind it.
 
 `packages/compiler/src/tests/stdlibProse.spec.ts` enforces the four writing
 rules over these sources, and every one of them is live: a sentence over 25
-words, an em-dash aside inside a `§§` sentence, a ` may ` or a ` should `, and
+words, an em-dash aside inside a `///` sentence, a ` may ` or a ` should `, and
 an ALL-CAPS word that is not an acronym each fail it. A fifth check is about
 where the prose stands rather than how it reads, and holds every `choice` and
 `type` alias to the rule above.
@@ -638,7 +638,7 @@ masked to a lowercase word first. So a sentence that BEGINS with a code span
 joins the one before it and is counted as one long sentence. Open the paragraph
 with the span, or start the sentence with a word.
 
-### `§` notes
+### `//` notes
 
 A note says why the code is what it is. It holds three things: the decision,
 the alternative it was taken over, and the number that decided it — a measured
@@ -666,7 +666,7 @@ rule stated there.
   the same Type under different names. So a Union alias is worth adding for the
   reading and is never worth adding for the checking.
 - **Wrap Documentation lines only where the text should wrap.** The lines of a
-  `§§` block are joined with a newline, so re-flowing a description to fit the
+  `///` block are joined with a newline, so re-flowing a description to fit the
   margin changes the string an Editor renders.
 - **A tag carrying its text on its own line separates the two with an
   em-dash.** `@param other — the String to add`, `@returns — the joined

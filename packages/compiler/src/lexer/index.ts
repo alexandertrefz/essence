@@ -22,6 +22,8 @@ export type LexingError = {
 		| "invalid-number"
 		| "invalid-escape"
 		| "comment-in-hole"
+		| "unclosed-comment"
+		| "former-comment"
 		| "unbraced-unicode-escape"
 		| "malformed-unicode-escape"
 		| "unicode-escape-out-of-range"
@@ -86,8 +88,16 @@ export class UnterminatedStringError extends Error {
 
 const linebreak = "\n"
 const stringLiteral = '"'
-const commentLiteral = "§"
-const documentationLiteral = "§§"
+const commentLiteral = "//"
+// A third slash makes a Comment Documentation. A fourth makes it plain again,
+// so a rule of slashes documents nothing.
+const documentationLiteral = "///"
+const blockCommentOpen = "/*"
+const blockCommentClose = "*/"
+// The sigil Comments were written with before `//`. It still lexes as a
+// Comment to the end of its line, so the line is not read as code, and is
+// refused.
+const formerCommentLiteral = "§"
 const booleans = ["true", "false"]
 const keywords = [
 	"if",
@@ -153,7 +163,10 @@ const whitespaces = [" ", "\t", "\r", "﻿"]
 const linebreakCode = linebreak.charCodeAt(0)
 const stringLiteralCode = stringLiteral.charCodeAt(0)
 const underscoreCode = "_".charCodeAt(0)
-const commentLiteralCode = commentLiteral.charCodeAt(0)
+const slashCode = commentLiteral.charCodeAt(0)
+const starCode = blockCommentOpen.charCodeAt(1)
+const formerCommentCode = formerCommentLiteral.charCodeAt(0)
+const questionCode = "?".charCodeAt(0)
 const carriageReturnCode = "\r".charCodeAt(0)
 const backslashCode = "\\".charCodeAt(0)
 
@@ -187,7 +200,7 @@ for (let character of [
 	...whitespaces,
 	linebreak,
 	...symbols,
-	commentLiteral,
+	formerCommentLiteral,
 	stringLiteral,
 ]) {
 	addClass(character, endsWord)
@@ -588,12 +601,36 @@ export class Lexer {
 				}
 
 				token = this.lexLinebreak()
-			} else if (code === commentLiteralCode) {
+			} else if (
+				code === slashCode &&
+				data.charCodeAt(this.index + 1) === starCode
+			) {
+				// Built even when ignored, so an unclosed one keeps its error.
+				token = this.lexBlockComment()
+
+				if (this.ignoreList.has(token.type)) {
+					continue
+				}
+
+				return token
+			} else if (
+				code === slashCode &&
+				data.charCodeAt(this.index + 1) === slashCode
+			) {
 				if (this.skipIgnoredComment()) {
 					continue
 				}
 
 				token = this.lexComment()
+			} else if (code === formerCommentCode) {
+				// Built even when ignored, so the refusal is kept.
+				token = this.lexFormerComment()
+
+				if (this.ignoreList.has(token.type)) {
+					continue
+				}
+
+				return token
 			} else if (this.startsUnderscoreName(code)) {
 				token = this.lexIdentifier(1)
 			} else if (symbolTypes[code] !== undefined) {
@@ -618,15 +655,13 @@ export class Lexer {
 		}
 	}
 
-	// Steps over a Comment whose type is ignored, and answers whether it did.
-	// The type depends on the second sigil, which makes it a `DocComment`.
+	// Steps over a line Comment whose type is ignored, and answers whether it
+	// did. The third slash makes it a `DocComment`.
 	protected skipIgnoredComment(): boolean {
 		let end = this.commentEnd()
-		let isDocumentation = this.data.startsWith(
-			documentationLiteral,
-			this.index,
-		)
-		let type = isDocumentation ? TokenType.DocComment : TokenType.Comment
+		let type = this.isDocumentationAt(this.index)
+			? TokenType.DocComment
+			: TokenType.Comment
 
 		if (!this.ignoreList.has(type)) {
 			return false
@@ -690,23 +725,127 @@ export class Lexer {
 		}
 	}
 
+	// Whether the line Comment at `index` is Documentation: `///`, but not
+	// `////`.
+	protected isDocumentationAt(index: number): boolean {
+		return (
+			this.data.startsWith(documentationLiteral, index) &&
+			this.data.charCodeAt(index + documentationLiteral.length) !==
+				slashCode
+		)
+	}
+
 	protected lexComment(): Token {
 		let start = this.index
 		let startCursor = this.cursor()
 		let end = this.commentEnd()
 		let value = this.data.slice(start, end)
+		// Taken before the cursor moves past the Comment.
+		let type = this.isDocumentationAt(start)
+			? TokenType.DocComment
+			: TokenType.Comment
 
-		// A Comment holds no line break, so its whole span is columns.
+		// A line Comment holds no line break, so its whole span is columns.
 		this.column += end - start
 		this.index = end
 
 		return {
 			value,
-			// Doubling the sigil turns a private note into Documentation.
-			// The two lex identically, and only the Token type differs.
-			type: value.startsWith(documentationLiteral)
-				? TokenType.DocComment
-				: TokenType.Comment,
+			type,
+			position: { start: startCursor, end: this.cursor() },
+			start,
+			end,
+		}
+	}
+
+	// A `/* … */` Comment, which may span lines. Block Comments nest, so one
+	// can wrap code that holds another. An unclosed one runs to the end of
+	// the input and is reported at its opening. See "Comments" in
+	// DEVELOPMENT.md.
+	protected lexBlockComment(): Token {
+		let data = this.data
+		let start = this.index
+		let startCursor = this.cursor()
+		let depth = 0
+
+		while (this.index < data.length) {
+			if (data.startsWith(blockCommentOpen, this.index)) {
+				depth++
+				this.index += 2
+				this.column += 2
+			} else if (data.startsWith(blockCommentClose, this.index)) {
+				depth--
+				this.index += 2
+				this.column += 2
+
+				if (depth === 0) {
+					break
+				}
+			} else if (data.charCodeAt(this.index) === linebreakCode) {
+				this.index++
+				this.line++
+				this.column = 1
+			} else {
+				this.index++
+				this.column++
+			}
+		}
+
+		if (depth > 0) {
+			this.errors.push({
+				message: "This block Comment is never closed",
+				position: {
+					start: startCursor,
+					end: {
+						line: startCursor.line,
+						column: startCursor.column + blockCommentOpen.length,
+					},
+				},
+				code: "unclosed-comment",
+			})
+		}
+
+		return {
+			value: data.slice(start, this.index),
+			type: TokenType.Comment,
+			position: { start: startCursor, end: this.cursor() },
+			start,
+			end: this.index,
+		}
+	}
+
+	// A Comment written with the former `§` sigil. It reads to the end of
+	// its line like `//`, and its sigil is reported with the spelling that
+	// replaces it.
+	protected lexFormerComment(): Token {
+		let data = this.data
+		let start = this.index
+		let startCursor = this.cursor()
+		let end = this.commentEnd()
+		let following = data.charCodeAt(start + 1)
+		let sigilLength =
+			following === formerCommentCode || following === questionCode
+				? 2
+				: 1
+
+		this.column += end - start
+		this.index = end
+
+		this.errors.push({
+			message: "A Comment is written with '//'",
+			position: {
+				start: startCursor,
+				end: {
+					line: startCursor.line,
+					column: startCursor.column + sigilLength,
+				},
+			},
+			code: "former-comment",
+		})
+
+		return {
+			value: data.slice(start, end),
+			type: TokenType.Comment,
 			position: { start: startCursor, end: this.cursor() },
 			start,
 			end,
@@ -903,10 +1042,7 @@ export class Lexer {
 				// ending at the first `}`, so the String still lexes.
 				this.skipHoleWhitespace()
 
-				if (
-					this.index < this.data.length &&
-					this.data.charCodeAt(this.index) === commentLiteralCode
-				) {
+				if (this.startsCommentAt(this.index)) {
 					this.reportCommentInHole()
 
 					continue
@@ -1007,6 +1143,18 @@ export class Lexer {
 			this.index++
 			this.column++
 		}
+	}
+
+	// Whether a Comment of any spelling starts at `index`.
+	protected startsCommentAt(index: number): boolean {
+		let code = this.data.charCodeAt(index)
+		let following = this.data.charCodeAt(index + 1)
+
+		return (
+			code === formerCommentCode ||
+			(code === slashCode &&
+				(following === slashCode || following === starCode))
+		)
 	}
 
 	protected reportCommentInHole(): void {

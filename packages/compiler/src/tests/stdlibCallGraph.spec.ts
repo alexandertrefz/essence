@@ -848,31 +848,31 @@ describe("Stdlib Call Graph", () => {
 	it("records the Methods a body calls, native ones aside", () => {
 		let graph = graphOf(`declarations {
 	namespace Boolean for Boolean {
-		§§ Whether the Boolean is not the other one.
-		§§
-		§§ @param _ — the Boolean to compare with
-		§§ @returns — whether they differ.
+		/// Whether the Boolean is not the other one.
+		///
+		/// @param _ — the Boolean to compare with
+		/// @returns — whether they differ.
 		isNot(_ other: Boolean) -> Boolean {
 			<- @::is(other)::negate()
 		}
 
-		§§ Whether both Booleans are the same.
-		§§
-		§§ @param _ — the Boolean to compare with
-		§§ @returns — whether they match.
+		/// Whether both Booleans are the same.
+		///
+		/// @param _ — the Boolean to compare with
+		/// @returns — whether they match.
 		is(_ other: Boolean) -> Boolean {
 			<- @::and(other)
 		}
 
-		§§ Both Booleans at once.
-		§§
-		§§ @param _ — the Boolean to combine with
-		§§ @returns — the conjunction.
+		/// Both Booleans at once.
+		///
+		/// @param _ — the Boolean to combine with
+		/// @returns — the conjunction.
 		and(_ other: Boolean) -> Boolean
 
-		§§ The other Boolean.
-		§§
-		§§ @returns — the negation.
+		/// The other Boolean.
+		///
+		/// @returns — the negation.
 		negate() -> Boolean
 	}
 }`)
@@ -887,27 +887,27 @@ describe("Stdlib Call Graph", () => {
 	it("records an edge to a static Method a body calls", () => {
 		let graph = graphOf(`declarations {
 	namespace Boolean for Boolean {
-		§§ Whether the Boolean matches, the long way around.
-		§§
-		§§ @param _ — the Boolean to compare with
-		§§ @returns — whether they match.
+		/// Whether the Boolean matches, the long way around.
+		///
+		/// @param _ — the Boolean to compare with
+		/// @returns — whether they match.
 		alpha(_ other: Boolean) -> Boolean {
 			<- Boolean.beta(other)
 		}
 
-		§§ A static helper that defers to another static.
-		§§
-		§§ @param _ — the Boolean.
-		§§ @returns — the Boolean unchanged.
+		/// A static helper that defers to another static.
+		///
+		/// @param _ — the Boolean.
+		/// @returns — the Boolean unchanged.
 		static beta(_ value: Boolean) -> Boolean {
 			<- Boolean.gamma(value)
 		}
 
-		§§ A static helper that reads a Record field — a Lookup that is NOT
-		§§ a Method call and must not become an edge.
-		§§
-		§§ @param _ — the Boolean.
-		§§ @returns — the Boolean unchanged.
+		/// A static helper that reads a Record field — a Lookup that is NOT
+		/// a Method call and must not become an edge.
+		///
+		/// @param _ — the Boolean.
+		/// @returns — the Boolean unchanged.
 		static gamma(_ value: Boolean) -> Boolean {
 			constant boxed = { field = value }
 			<- boxed.field
@@ -927,18 +927,18 @@ describe("Stdlib Call Graph", () => {
 		let cycle = findCycle(
 			graphOf(`declarations {
 	namespace Boolean for Boolean {
-		§§ Whether the Boolean is not the other one.
-		§§
-		§§ @param _ — the Boolean to compare with
-		§§ @returns — whether they differ.
+		/// Whether the Boolean is not the other one.
+		///
+		/// @param _ — the Boolean to compare with
+		/// @returns — whether they differ.
 		isNot(_ other: Boolean) -> Boolean {
 			<- @::is(other)
 		}
 
-		§§ Whether both Booleans are the same.
-		§§
-		§§ @param _ — the Boolean to compare with
-		§§ @returns — whether they match.
+		/// Whether both Booleans are the same.
+		///
+		/// @param _ — the Boolean to compare with
+		/// @returns — whether they match.
 		is(_ other: Boolean) -> Boolean {
 			<- @::isNot(other)
 		}
@@ -955,18 +955,18 @@ describe("Stdlib Call Graph", () => {
 		let cycle = findCycle(
 			graphOf(`declarations {
 	namespace Boolean for Boolean {
-		§§ Beta defers to gamma.
-		§§
-		§§ @param _ — the Boolean.
-		§§ @returns — the Boolean.
+		/// Beta defers to gamma.
+		///
+		/// @param _ — the Boolean.
+		/// @returns — the Boolean.
 		static beta(_ value: Boolean) -> Boolean {
 			<- Boolean.gamma(value)
 		}
 
-		§§ Gamma defers back to beta.
-		§§
-		§§ @param _ — the Boolean.
-		§§ @returns — the Boolean.
+		/// Gamma defers back to beta.
+		///
+		/// @param _ — the Boolean.
+		/// @returns — the Boolean.
 		static gamma(_ value: Boolean) -> Boolean {
 			<- Boolean.beta(value)
 		}
@@ -983,18 +983,18 @@ describe("Stdlib Call Graph", () => {
 		let cycle = findCycle(
 			graphOf(`declarations {
 	namespace Boolean for Boolean {
-		§§ Alpha defers to the static beta.
-		§§
-		§§ @param _ — the Boolean.
-		§§ @returns — the Boolean.
+		/// Alpha defers to the static beta.
+		///
+		/// @param _ — the Boolean.
+		/// @returns — the Boolean.
 		alpha(_ other: Boolean) -> Boolean {
 			<- Boolean.beta(other)
 		}
 
-		§§ Beta calls alpha back on its argument.
-		§§
-		§§ @param _ — the Boolean.
-		§§ @returns — the Boolean.
+		/// Beta calls alpha back on its argument.
+		///
+		/// @param _ — the Boolean.
+		/// @returns — the Boolean.
 		static beta(_ value: Boolean) -> Boolean {
 			<- value::alpha(value)
 		}
@@ -1016,25 +1016,25 @@ describe("Stdlib Call Graph", () => {
 		// Function.
 		it("records an edge in either direction across the boundary", () => {
 			let graph = graphOf(`declarations {
-	§§ Doubles the value.
-	§§
-	§§ @param _ — the Integer to double.
-	§§ @returns — twice the value.
+	/// Doubles the value.
+	///
+	/// @param _ — the Integer to double.
+	/// @returns — twice the value.
 	function double(_ value: Integer) -> Integer {
 		<- value::twice()
 	}
 
 	namespace Inner for Integer {
-		§§ Four times the value, by way of the free Function.
-		§§
-		§§ @returns — four times the value.
+		/// Four times the value, by way of the free Function.
+		///
+		/// @returns — four times the value.
 		fourTimes() -> Integer {
 			<- double(double(@))
 		}
 
-		§§ Twice the value.
-		§§
-		§§ @returns — twice the value.
+		/// Twice the value.
+		///
+		/// @returns — twice the value.
 		twice() -> Integer {
 			<- @
 		}
@@ -1050,23 +1050,23 @@ describe("Stdlib Call Graph", () => {
 		// `loop`'s bodied entries are.
 		it("records an edge between two entries of one overload block", () => {
 			let graph = graphOf(`declarations {
-	§§ Combines a value with itself.
-	§§
-	§§ @param value — the Integer.
-	§§ @returns — the Integer.
+	/// Combines a value with itself.
+	///
+	/// @param value — the Integer.
+	/// @returns — the Integer.
 	overload function combine {
-		§§ The plain entry.
-		§§
-		§§ @param first — the Integer.
-		§§ @returns — the Integer.
+		/// The plain entry.
+		///
+		/// @param first — the Integer.
+		/// @returns — the Integer.
 		(first value: Integer) -> Integer {
 			<- value
 		}
 
-		§§ The entry written on the first.
-		§§
-		§§ @param second — the Integer.
-		§§ @returns — the Integer.
+		/// The entry written on the first.
+		///
+		/// @param second — the Integer.
+		/// @returns — the Integer.
 		(second value: Integer) -> Integer {
 			<- combine(first value)
 		}
@@ -1082,18 +1082,18 @@ describe("Stdlib Call Graph", () => {
 		it("reports a cycle between two free Functions", () => {
 			let cycle = findCycle(
 				graphOf(`declarations {
-	§§ Alpha defers to beta.
-	§§
-	§§ @param _ — the Integer.
-	§§ @returns — the Integer.
+	/// Alpha defers to beta.
+	///
+	/// @param _ — the Integer.
+	/// @returns — the Integer.
 	function alpha(_ value: Integer) -> Integer {
 		<- beta(value)
 	}
 
-	§§ Beta defers back to alpha.
-	§§
-	§§ @param _ — the Integer.
-	§§ @returns — the Integer.
+	/// Beta defers back to alpha.
+	///
+	/// @param _ — the Integer.
+	/// @returns — the Integer.
 	function beta(_ value: Integer) -> Integer {
 		<- alpha(value)
 	}
@@ -1107,18 +1107,18 @@ describe("Stdlib Call Graph", () => {
 		it("reports a cycle across the Method boundary", () => {
 			let cycle = findCycle(
 				graphOf(`declarations {
-	§§ Alpha calls the Method back on its argument.
-	§§
-	§§ @param _ — the Integer.
-	§§ @returns — the Integer.
+	/// Alpha calls the Method back on its argument.
+	///
+	/// @param _ — the Integer.
+	/// @returns — the Integer.
 	function alpha(_ value: Integer) -> Integer {
 		<- value::beta()
 	}
 
 	namespace Inner for Integer {
-		§§ Beta defers to the free Function.
-		§§
-		§§ @returns — the Integer.
+		/// Beta defers to the free Function.
+		///
+		/// @returns — the Integer.
 		beta() -> Integer {
 			<- alpha(@)
 		}
@@ -1159,19 +1159,19 @@ describe("Stdlib Call Graph", () => {
 		it("records a read of one static Property by another", () => {
 			let graph = propertyGraphOf(`declarations {
 	namespace Other for Integer {
-		§§ The base value.
+		/// The base value.
 		static BASE: Integer = 2
 
-		§§ Twice the value.
-		§§
-		§§ @returns — twice the value.
+		/// Twice the value.
+		///
+		/// @returns — twice the value.
 		doubled() -> Integer {
 			<- @
 		}
 	}
 
 	namespace Constants for Integer {
-		§§ Twice the base.
+		/// Twice the base.
 		static DOUBLE: Integer = Other.BASE::doubled()
 	}
 }`)
@@ -1188,10 +1188,10 @@ describe("Stdlib Call Graph", () => {
 		it("records a read of one static Property by another in the same Namespace", () => {
 			let graph = propertyGraphOf(`declarations {
 	namespace Constants for Integer {
-		§§ The base value.
+		/// The base value.
 		static BASE: Integer = 2
 
-		§§ The base value, read through the Namespace's own name.
+		/// The base value, read through the Namespace's own name.
 		static ECHO: Integer = Constants.BASE
 	}
 }`)
@@ -1207,21 +1207,21 @@ describe("Stdlib Call Graph", () => {
 		it("records a read of a static Property through a Method it calls", () => {
 			let graph = propertyGraphOf(`declarations {
 	namespace Other for Integer {
-		§§ The base value.
+		/// The base value.
 		static BASE: Integer = 2
 	}
 
 	namespace Reader for Integer {
-		§§ The base value, read the long way around.
-		§§
-		§§ @returns — the base value.
+		/// The base value, read the long way around.
+		///
+		/// @returns — the base value.
 		readsBase() -> Integer {
 			<- Other.BASE
 		}
 	}
 
 	namespace Constants for Integer {
-		§§ The base value, once removed.
+		/// The base value, once removed.
 		static DOUBLE: Integer = 3::readsBase()
 	}
 }`)
@@ -1235,19 +1235,19 @@ describe("Stdlib Call Graph", () => {
 		it("records a read of a static Property through a free Function it calls", () => {
 			let graph = propertyGraphOf(`declarations {
 	namespace Other for Integer {
-		§§ The base value.
+		/// The base value.
 		static BASE: Integer = 2
 	}
 
-	§§ The base value, read the long way around.
-	§§
-	§§ @returns — the base value.
+	/// The base value, read the long way around.
+	///
+	/// @returns — the base value.
 	function readsBase() -> Integer {
 		<- Other.BASE
 	}
 
 	namespace Constants for Integer {
-		§§ The base value, once removed.
+		/// The base value, once removed.
 		static DOUBLE: Integer = readsBase()
 	}
 }`)
@@ -1284,10 +1284,10 @@ describe("Stdlib Call Graph", () => {
 		let cycle = findCycle(
 			graphOf(`declarations {
 	namespace Boolean for Boolean {
-		§§ Whether both Booleans are the same, the long way around.
-		§§
-		§§ @param _ — the Boolean to compare with
-		§§ @returns — whether they match.
+		/// Whether both Booleans are the same, the long way around.
+		///
+		/// @param _ — the Boolean to compare with
+		/// @returns — whether they match.
 		is(_ other: Boolean) -> Boolean {
 			if @ {
 				<- other

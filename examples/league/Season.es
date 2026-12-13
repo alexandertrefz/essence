@@ -1,22 +1,22 @@
-§ A season is data: the teams that played it and everything that happened
-§ on the pitch, written down. Nothing here computes — `Standings.es` reads
-§ this and works the table out, and `Main.es` asks the questions.
+// A season is data: the teams that played it and everything that happened
+// on the pitch, written down. Nothing here computes — `Standings.es` reads
+// this and works the table out, and `Main.es` asks the questions.
 
 implementation {
 
-	§ A team is a Record. Records compare structurally, so two mentions of the
-	§ same team — in a fixture and in the team list — are `is` each other with
-	§ nothing declared to make them so.
+	// A team is a Record. Records compare structurally, so two mentions of the
+	// same team — in a fixture and in the team list — are `is` each other with
+	// nothing declared to make them so.
 	type Team = { name: String, code: String }
 
-	§ What can happen to a fixture. A match that was played carries its score;
-	§ a forfeit names who conceded it; a postponement is a fixture without a
-	§ result yet — and it is a Case of its own rather than an `Optional` score,
-	§ because it is a different thing that happened, not a missing number.
-	§
-	§ A played fixture is nil-nil until somebody scores, which is what the
-	§ payload default says: the goals may be left out of a construction, and a
-	§ scoreline that writes one side's goals writes only that side's.
+	// What can happen to a fixture. A match that was played carries its score;
+	// a forfeit names who conceded it; a postponement is a fixture without a
+	// result yet — and it is a Case of its own rather than an `Optional` score,
+	// because it is a different thing that happened, not a missing number.
+	//
+	// A played fixture is nil-nil until somebody scores, which is what the
+	// payload default says: the goals may be left out of a construction, and a
+	// scoreline that writes one side's goals writes only that side's.
 	choice Fixture {
 		Played {
 			home: Team,
@@ -28,8 +28,8 @@ implementation {
 		Postponed { home: Team, away: Team },
 	}
 
-	§ A fixture prints itself the way a results page would, so a List of them
-	§ joins into a page and a hole in a String takes one directly.
+	// A fixture prints itself the way a results page would, so a List of them
+	// joins into a page and a hole in a String takes one directly.
 	namespace Fixture for Fixture is Printable {
 		toString() -> String {
 			<- match @ -> String {
@@ -45,7 +45,7 @@ implementation {
 			}
 		}
 
-		§§ Both teams the fixture is between, home side first.
+		/// Both teams the fixture is between, home side first.
 		teams() -> List<Team> {
 			<- match @ -> List<Team> {
 				case #Played({ home, away })     { <- [home, away] }
@@ -54,7 +54,7 @@ implementation {
 			}
 		}
 
-		§§ Whether the fixture involves the given team, on either side.
+		/// Whether the fixture involves the given team, on either side.
 		involves(_ team: Team) -> Boolean {
 			<- @::teams()::contains(team)
 		}
@@ -67,10 +67,10 @@ implementation {
 	constant kestrel    = { name = "Kestrel Town", code = "KES" }
 	constant quarry     = { name = "Old Quarry", code = "OLD" }
 
-	§ `NonEmptyList` is a refinement of `List` — a List proven to have items.
-	§ Writing the items down IS the proof, so the annotation holds without a
-	§ check, and every consumer that needs "at least one team" can ask for
-	§ this Type and never handle the empty case.
+	// `NonEmptyList` is a refinement of `List` — a List proven to have items.
+	// Writing the items down IS the proof, so the annotation holds without a
+	// check, and every consumer that needs "at least one team" can ask for
+	// this Type and never handle the empty case.
 	constant teams: NonEmptyList<Team> = [
 		harbour,
 		northfield,
@@ -80,8 +80,8 @@ implementation {
 		quarry,
 	]
 
-	§ A scoreline the way it is read out — home side, home goals, away goals,
-	§ away side — so the season below reads like a results page.
+	// A scoreline the way it is read out — home side, home goals, away goals,
+	// away side — so the season below reads like a results page.
 	function result(
 		_ home: Team,
 		_ homeGoals: Integer,
@@ -91,35 +91,35 @@ implementation {
 		<- #Played({ home, away, homeGoals, awayGoals })
 	}
 
-	§ The season so far, in the order it was played. The annotation on the
-	§ List is what lets an entry write a bare `#Case` — the Choice is known
-	§ from the Type, so no entry has to spell `Fixture#Forfeited`.
+	// The season so far, in the order it was played. The annotation on the
+	// List is what lets an entry write a bare `#Case` — the Choice is known
+	// from the Type, so no entry has to spell `Fixture#Forfeited`.
 	constant fixtures: List<Fixture> = [
-		§ Round 1
+		// Round 1
 		result(harbour, 2, 1, northfield),
 		result(ashgrove, 0, 0, riverside),
 		result(kestrel, 3, 1, quarry),
-		§ Round 2
+		// Round 2
 		result(northfield, 1, 1, ashgrove),
 		result(riverside, 2, 2, kestrel),
 		result(quarry, 0, 4, harbour),
-		§ Round 3
+		// Round 3
 		result(harbour, 1, 0, ashgrove),
 		result(kestrel, 1, 3, northfield),
 		result(quarry, 1, 2, riverside),
-		§ Round 4
+		// Round 4
 		result(ashgrove, 2, 0, kestrel),
 		result(northfield, 5, 0, quarry),
 		result(riverside, 1, 1, harbour),
-		§ Round 5 — Old Quarry could not raise a side against Ashgrove.
+		// Round 5 — Old Quarry could not raise a side against Ashgrove.
 		result(harbour, 2, 3, kestrel),
 		result(northfield, 0, 1, riverside),
 		#Forfeited({ by = quarry, against = ashgrove }),
-		§ Round 6
+		// Round 6
 		result(ashgrove, 1, 1, quarry),
 		result(kestrel, 0, 2, riverside),
 		result(northfield, 2, 2, harbour),
-		§ Round 7 — the return fixtures begin; one is still waiting for a date.
+		// Round 7 — the return fixtures begin; one is still waiting for a date.
 		result(riverside, 3, 1, ashgrove),
 		result(harbour, 3, 0, quarry),
 		#Postponed({ home = kestrel, away = northfield }),
@@ -155,7 +155,7 @@ tests {
 				::is("LIO v TIG — postponed")
 		}
 
-		§ Printable is what lets a hole in a String take a Fixture directly.
+		// Printable is what lets a hole in a String take a Fixture directly.
 		test "prints itself into a String that holds one" {
 			expect "Result: {result(lions, 3, 0, tigers)}"
 				::is("Result: LIO 3–0 TIG")
@@ -179,8 +179,8 @@ tests {
 			expect fixture::involves({ name = "Bears", code = "BEA" })::negate()
 		}
 
-		§ The Case carries a payload default, so a fixture written without
-		§ goals is nil-nil rather than a fixture missing a score.
+		// The Case carries a payload default, so a fixture written without
+		// goals is nil-nil rather than a fixture missing a score.
 		test "is nil-nil until somebody scores" {
 			expect Fixture#Played({ home = lions, away = tigers })
 				::toString()
@@ -198,9 +198,9 @@ tests {
 			expect fixtures::length()::is(21)
 		}
 
-		§ Every team named in a fixture is a team of this season — the two
-		§ lists are written apart, and nothing but structural equality keeps
-		§ them in step.
+		// Every team named in a fixture is a team of this season — the two
+		// lists are written apart, and nothing but structural equality keeps
+		// them in step.
 		test "is played by the teams it says it is" {
 			expect fixtures::hasOnlyItems(where (fixture) {
 				<- fixture

@@ -162,3 +162,22 @@ A Number ends at a character another language writes an operator with, the membe
 two Numbers and a habit, not one malformed Number, and `total = 1;` is a Number with a `;` after it. Neither
 character ends a word for the Lexer, so each lexes as the start of an Identifier. The Parser answers it where it
 stands, because it knows whether it is reading an operator or a Statement terminator.
+
+## Comments
+
+`//` runs to the end of its line, `///` makes the line Documentation, and `/* … */` may span lines. A fourth slash
+makes a line plain again, as in Rust, so a rule of slashes documents nothing. A `//?` is an ordinary Comment to
+the Lexer. The parser's token stream picks it out as a value comment by its text.
+
+No other Token starts with `/` and another `/` or a `*`. A fraction is written flush, `3/4`, so `3//4` and `3/*` are
+never a number. `*` is no Symbol, so a `*/` outside a block Comment is part of an Identifier.
+
+Block Comments nest. One wrapped around code that already holds a block Comment closes where the outer one does,
+not at the first `*/`. An unclosed one runs to the end of the input, like an unclosed String. It is reported at its
+`/*` as `unclosed-comment`, and the token stream counts it as a Lexer error, so the end-of-input cascade behind it
+is silenced. A block Comment is built even when Comments are ignored, so that error survives the ignore filter.
+
+The former sigil `§` still lexes as a Comment to the end of its line, so its words are not read as Statements. The
+error `former-comment` underlines the sigil alone, `§§` and `§?` included, and the token stream reports it as
+`foreign-syntax` with the spelling that replaces it. `§` also still ends an Identifier, so `name§ note` is a name and
+a refused Comment.

@@ -97,7 +97,7 @@ describe("start and complete", () => {
 
 	it("keeps a Comment written beside one", () => {
 		roundTrips(
-			block("\tconstant answer = complete headline(url) § waits here"),
+			block("\tconstant answer = complete headline(url) // waits here"),
 		)
 	})
 

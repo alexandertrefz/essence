@@ -1,9 +1,9 @@
-§ Wrong on purpose. A walk leaves this directory out, so run it by name:
-§
-§   essence test broken/Ladder.es
-§
-§ The snapshot beside this file was recorded when identifiers were compared
-§ as text. The report shows the lines that moved.
+// Wrong on purpose. A walk leaves this directory out, so run it by name:
+//
+//   essence test broken/Ladder.es
+//
+// The snapshot beside this file was recorded when identifiers were compared
+// as text. The report shows the lines that moved.
 
 import {
 	from "../Version.es" { Version }

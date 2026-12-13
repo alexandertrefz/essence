@@ -1,9 +1,9 @@
-§ The same leaf met ALONE and met inside a List. `runIn` walks the items of a
-§ List through a loop picked by the item's kind, and the leaf kinds are spelled
-§ there as well as in the branch of `buildIn` that compiles one on its own — two
-§ spellings of one rule, so a value has to be admitted or refused the same way
-§ whichever of them meets it. Every Parameter below is an identity, and each has
-§ its List beside it, so the pair can be asked the same question.
+// The same leaf met ALONE and met inside a List. `runIn` walks the items of a
+// List through a loop picked by the item's kind, and the leaf kinds are spelled
+// there as well as in the branch of `buildIn` that compiles one on its own — two
+// spellings of one rule, so a value has to be admitted or refused the same way
+// whichever of them meets it. Every Parameter below is an identity, and each has
+// its List beside it, so the pair can be asked the same question.
 
 implementation {
 

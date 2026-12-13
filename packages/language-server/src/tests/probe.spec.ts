@@ -111,7 +111,7 @@ describe("the define arm readings", () => {
 		let mentioned = [
 			"implementation {",
 			'\tconstant note = "define"',
-			"\t§ define",
+			"\t// define",
 			"\tconstant found = note",
 		].join("\n")
 
@@ -167,7 +167,7 @@ describe("the closing brackets", () => {
 	// so the hole and its String still close.
 	it("ends a Comment written in a hole at the hole's brace", () => {
 		let reading = plainReadingOf([
-			'\tconstant noted = "{1 § one} ["',
+			'\tconstant noted = "{1 // one} ["',
 			"\tconstant list = [noted",
 		])
 

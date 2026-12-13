@@ -220,7 +220,7 @@ export function analyseEnrichedDocument(
 		annotations?: boolean
 		tests?: boolean
 		// The document's text, which a test analysis reads to compile the `@example`
-		// blocks of its `§§` blocks.
+		// blocks of its `///` blocks.
 		source?: string
 	} = {},
 ): {

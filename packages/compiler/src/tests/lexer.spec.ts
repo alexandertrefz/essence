@@ -467,9 +467,9 @@ describe("Lexer", () => {
 			let input: string
 			let output: SimpleToken
 
-			input = "§ Comment"
+			input = "// Comment"
 			output = {
-				value: "§ Comment",
+				value: "// Comment",
 				type: TokenType.Comment,
 			}
 
@@ -483,10 +483,10 @@ describe("Lexer", () => {
 			let input: string
 			let output: Array<SimpleToken>
 
-			input = "§ Comment\n"
+			input = "// Comment\n"
 			output = [
 				{
-					value: "§ Comment",
+					value: "// Comment",
 					type: TokenType.Comment,
 				},
 				{
@@ -505,10 +505,10 @@ describe("Lexer", () => {
 		it("should lex a doubled sigil as a Documentation Comment", () => {
 			let lexer = new Lexer()
 
-			lexer.reset("§§ Documentation")
+			lexer.reset("/// Documentation")
 
 			expect(stripPosition(lexer.next())).toEqual({
-				value: "§§ Documentation",
+				value: "/// Documentation",
 				type: TokenType.DocComment,
 			})
 		})
@@ -516,12 +516,119 @@ describe("Lexer", () => {
 		it("should still lex a spaced out sigil as an ordinary Comment", () => {
 			let lexer = new Lexer()
 
-			lexer.reset("§ § not documentation")
+			lexer.reset("// // not documentation")
 
 			expect(stripPosition(lexer.next())).toEqual({
-				value: "§ § not documentation",
+				value: "// // not documentation",
 				type: TokenType.Comment,
 			})
+		})
+
+		it("should lex four slashes and a value comment as ordinary Comments", () => {
+			let lexer = new Lexer()
+
+			lexer.reset("//// a rule\n//? asked")
+
+			expect(
+				stripPositionFromArray([
+					lexer.next(),
+					lexer.next(),
+					lexer.next(),
+				]),
+			).toEqual([
+				{ value: "//// a rule", type: TokenType.Comment },
+				{ value: "\n", type: TokenType.Linebreak },
+				{ value: "//? asked", type: TokenType.Comment },
+			])
+		})
+
+		it("should read a fraction written against a Comment as a fraction", () => {
+			let lexer = new Lexer()
+
+			lexer.reset("3/4// three quarters")
+
+			expect(
+				stripPositionFromArray([
+					lexer.next(),
+					lexer.next(),
+					lexer.next(),
+					lexer.next(),
+				]),
+			).toEqual([
+				{ value: "3", type: TokenType.LiteralNumber },
+				{ value: "/", type: TokenType.SymbolSlash },
+				{ value: "4", type: TokenType.LiteralNumber },
+				{ value: "// three quarters", type: TokenType.Comment },
+			])
+		})
+
+		it("should lex a nested block Comment across lines as one Comment", () => {
+			let lexer = new Lexer()
+
+			lexer.reset("/* outer\n/* inner */\nstill */ x")
+
+			let comment = lexer.next()!
+
+			expect(comment.type).toBe(TokenType.Comment)
+			expect(comment.value).toBe("/* outer\n/* inner */\nstill */")
+			expect(comment.position).toEqual({
+				start: { line: 1, column: 1 },
+				end: { line: 3, column: 9 },
+			})
+			let name = lexer.next()!
+
+			expect(stripPosition(name)).toEqual({
+				value: "x",
+				type: TokenType.Identifier,
+			})
+			expect(name.position.start).toEqual({ line: 3, column: 10 })
+			expect(lexer.errors).toEqual([])
+		})
+
+		it("should report an unclosed block Comment at its opening", () => {
+			let lexer = new Lexer()
+
+			lexer.ignore(TokenType.Comment)
+			lexer.reset("x /* never\nclosed")
+
+			expect(stripPosition(lexer.next())).toEqual({
+				value: "x",
+				type: TokenType.Identifier,
+			})
+			expect(lexer.next()).toBeUndefined()
+			expect(lexer.errors).toEqual([
+				{
+					message: "This block Comment is never closed",
+					position: {
+						start: { line: 1, column: 3 },
+						end: { line: 1, column: 5 },
+					},
+					code: "unclosed-comment",
+				},
+			])
+		})
+
+		it("should lex a former sigil as a Comment and report the sigil alone", () => {
+			let lexer = new Lexer()
+
+			lexer.ignore(TokenType.Comment)
+			lexer.reset("§§ doc\n§? asked\n§ note")
+
+			let tokens = [lexer.next(), lexer.next(), lexer.next()]
+
+			expect(tokens.map((token) => token?.type)).toEqual([
+				TokenType.Linebreak,
+				TokenType.Linebreak,
+				undefined,
+			])
+			expect(lexer.errors.map((error) => error.position)).toEqual([
+				{ start: { line: 1, column: 1 }, end: { line: 1, column: 3 } },
+				{ start: { line: 2, column: 1 }, end: { line: 2, column: 3 } },
+				{ start: { line: 3, column: 1 }, end: { line: 3, column: 2 } },
+			])
+			expect(new Set(lexer.errors.map((error) => error.code))).toEqual(
+				new Set(["former-comment"]),
+			)
 		})
 	})
 
@@ -602,10 +709,10 @@ describe("Lexer", () => {
 			let input: string
 			let output: Array<SimpleToken>
 
-			input = "y§ doubled later"
+			input = "y// doubled later"
 			output = [
 				{ value: "y", type: TokenType.Identifier },
-				{ value: "§ doubled later", type: TokenType.Comment },
+				{ value: "// doubled later", type: TokenType.Comment },
 			]
 
 			lexer.reset(input)
@@ -620,10 +727,10 @@ describe("Lexer", () => {
 			let input: string
 			let output: Array<SimpleToken>
 
-			input = "else§ note"
+			input = "else// note"
 			output = [
 				{ value: "else", type: TokenType.KeywordElse },
-				{ value: "§ note", type: TokenType.Comment },
+				{ value: "// note", type: TokenType.Comment },
 			]
 
 			lexer.reset(input)
@@ -1616,10 +1723,10 @@ describe("Lexer", () => {
 		it("should end a Comment before the '\\r' of its line", () => {
 			let lexer = new Lexer()
 
-			lexer.reset("§ note\r\n")
+			lexer.reset("// note\r\n")
 
 			expect(stripPosition(lexer.next())).toEqual({
-				value: "§ note",
+				value: "// note",
 				type: TokenType.Comment,
 			})
 		})
@@ -1690,9 +1797,9 @@ describe("Lexer", () => {
 		})
 
 		it("should span a Comment without its line break", () => {
-			expect(offsetsOf("§ note\n")).toEqual([
-				[0, 6, TokenType.Comment],
-				[6, 7, TokenType.Linebreak],
+			expect(offsetsOf("// note\n")).toEqual([
+				[0, 7, TokenType.Comment],
+				[7, 8, TokenType.Linebreak],
 			])
 		})
 
@@ -1709,7 +1816,7 @@ describe("Lexer", () => {
 		// The `}` that closes a hole belongs to no Token, so the spans of an
 		// interpolated String do not cover every character between its quotes.
 		it("should slice the written Token back out of the source", () => {
-			let source = 'constant greeting = "Hello, {name}!"\n§ note\n'
+			let source = 'constant greeting = "Hello, {name}!"\n// note\n'
 			let lexer = new Lexer()
 
 			lexer.reset(source)
@@ -1730,7 +1837,7 @@ describe("Lexer", () => {
 				"name",
 				'!"',
 				"\n",
-				"§ note",
+				"// note",
 				"\n",
 			])
 		})

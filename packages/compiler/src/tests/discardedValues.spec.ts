@@ -115,7 +115,7 @@ describe("Discarded values", () => {
 	it("leaves a Statement a value comment asks about alone", () => {
 		expect(
 			diagnosticsOf(
-				'implementation {}\n\ntests {\n\t[3, 1]::sort() §? [1, 3]\n\n\ttest "sums" {\n\t\texpect 1::is(1)\n\t}\n}',
+				'implementation {}\n\ntests {\n\t[3, 1]::sort() //? [1, 3]\n\n\ttest "sums" {\n\t\texpect 1::is(1)\n\t}\n}',
 			),
 		).toEqual([])
 	})

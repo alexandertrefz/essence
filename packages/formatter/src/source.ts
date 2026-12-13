@@ -84,9 +84,10 @@ export class SourceText {
 	}
 }
 
-// A line with its trailing Comment cut off. A `§` after an odd number of
-// quotes is inside a String, which is close enough to see a line end in `{`.
-function codeOf(line: string): string {
+// A line with its trailing Comment cut off. A `//` or `/*` after an odd
+// number of quotes is inside a String, which is close enough to see a line end
+// in `{`.
+export function codeOf(line: string): string {
 	let quotes = 0
 
 	for (let index = 0; index < line.length; index++) {
@@ -94,7 +95,11 @@ function codeOf(line: string): string {
 
 		if (character === '"' && line[index - 1] !== "\\") {
 			quotes++
-		} else if (character === "§" && quotes % 2 === 0) {
+		} else if (
+			character === "/" &&
+			(line[index + 1] === "/" || line[index + 1] === "*") &&
+			quotes % 2 === 0
+		) {
 			return line.slice(0, index)
 		}
 	}

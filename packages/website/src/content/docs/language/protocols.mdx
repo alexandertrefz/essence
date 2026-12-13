@@ -27,8 +27,8 @@ implementation {
 
 	constant reading: Route = #Article({ slug = "protocols" })
 
-	Terminal.print(reading) § /articles/protocols
-	Terminal.print("You are on {reading}") § You are on /articles/protocols
+	Terminal.print(reading) // /articles/protocols
+	Terminal.print("You are on {reading}") // You are on /articles/protocols
 }
 ```
 
@@ -58,8 +58,8 @@ implementation {
 
 	constant ficciones: Book = { title = "Ficciones", pages = 224 }
 
-	Terminal.print(ficciones::describe()) § Ficciones, 224 pages
-	Terminal.print(ficciones) § Ficciones
+	Terminal.print(ficciones::describe()) // Ficciones, 224 pages
+	Terminal.print(ficciones) // Ficciones
 }
 ```
 
@@ -114,7 +114,7 @@ implementation {
 
 	constant ficciones: Book = { title = "Ficciones", pages = 224 }
 
-	Terminal.print(announce(ficciones)) § Now: Ficciones, 224 pages
+	Terminal.print(announce(ficciones)) // Now: Ficciones, 224 pages
 }
 ```
 
@@ -197,8 +197,8 @@ implementation {
 	constant draft: Label = { text = "draft" }
 	constant final: Label = { text = "final" }
 
-	Terminal.print(describeChange(from draft, to final)) § draft became final
-	Terminal.print(describeChange(from draft, to draft)) § still draft
+	Terminal.print(describeChange(from draft, to final)) // draft became final
+	Terminal.print(describeChange(from draft, to draft)) // still draft
 }
 ```
 
@@ -233,8 +233,8 @@ implementation {
 
 	constant products = [{ price = 20 }, { price = 5 }]
 
-	Terminal.print([3, 1, 2]::arranged()) § [1, 2, 3]
-	Terminal.print(products::arranged(by .price)::map(.price)) § [5, 20]
+	Terminal.print([3, 1, 2]::arranged()) // [1, 2, 3]
+	Terminal.print(products::arranged(by .price)::map(.price)) // [5, 20]
 }
 ```
 
@@ -262,8 +262,8 @@ implementation {
 
 	constant custom: Settings = { retries = 9, verbose = true }
 
-	Terminal.print(Settings.default().retries) § 3
-	Terminal.print(reset(custom).retries) § 3
+	Terminal.print(Settings.default().retries) // 3
+	Terminal.print(reset(custom).retries) // 3
 }
 ```
 
@@ -314,10 +314,10 @@ implementation {
 	constant line: Rectangle = { width = 0, height = 4 }
 	constant speck: Square   = { side = 1 }
 
-	Terminal.print(line::isEmpty()) § true
-	Terminal.print(isBlank(line)) § true
-	Terminal.print(speck::area()) § 1
-	Terminal.print(isBlank(speck)) § true
+	Terminal.print(line::isEmpty()) // true
+	Terminal.print(isBlank(line)) // true
+	Terminal.print(speck::area()) // 1
+	Terminal.print(isBlank(speck)) // true
 }
 ```
 
@@ -365,13 +365,13 @@ import {
 }
 
 implementation {
-	Terminal.print("pear"::isNot("plum")) § true
-	Terminal.print(String.isNot("pear", "plum")) § true
-	Terminal.print("pear"::<Equatable>isNot("plum")) § true
-	Terminal.print(3::isLessThan(Irrational.Pi)) § true
-	Terminal.print(5::isBetween(1, and 3/2)) § false
-	Terminal.print(5::isLessThan(3)) § false
-	Terminal.print(5::<Orderable>isLessThan(3)) § false
+	Terminal.print("pear"::isNot("plum")) // true
+	Terminal.print(String.isNot("pear", "plum")) // true
+	Terminal.print("pear"::<Equatable>isNot("plum")) // true
+	Terminal.print(3::isLessThan(Irrational.Pi)) // true
+	Terminal.print(5::isBetween(1, and 3/2)) // false
+	Terminal.print(5::isLessThan(3)) // false
+	Terminal.print(5::<Orderable>isLessThan(3)) // false
 }
 ```
 
@@ -415,10 +415,10 @@ implementation {
 		{ grams = 450 },
 	]
 
-	Terminal.print({ grams = 1 }::isBefore({ grams = 2 })) § true
-	Terminal.print({ grams = 1 }::isLessThan({ grams = 2 })) § true
-	Terminal.print(lightestOf(parcels)::value(defaultingTo { grams = 0 }).grams) § 120
-	Terminal.print(parcels::sort()::map(.grams)) § [120, 300, 450]
+	Terminal.print({ grams = 1 }::isBefore({ grams = 2 })) // true
+	Terminal.print({ grams = 1 }::isLessThan({ grams = 2 })) // true
+	Terminal.print(lightestOf(parcels)::value(defaultingTo { grams = 0 }).grams) // 120
+	Terminal.print(parcels::sort()::map(.grams)) // [120, 300, 450]
 }
 ```
 
@@ -457,9 +457,9 @@ implementation {
 	]
 	constant nested = [{ value = { value = 2 } }, { value = { value = 1 } }]
 
-	Terminal.print(boxes::sort()) § [Boxed(1), Boxed(2), Boxed(3)]
-	Terminal.print(nested::sort()) § [Boxed(Boxed(1)), Boxed(Boxed(2))]
-	Terminal.print({ value = "pear" }::isLessThan({ value = "plum" })) § true
+	Terminal.print(boxes::sort()) // [Boxed(1), Boxed(2), Boxed(3)]
+	Terminal.print(nested::sort()) // [Boxed(Boxed(1)), Boxed(Boxed(2))]
+	Terminal.print({ value = "pear" }::isLessThan({ value = "plum" })) // true
 }
 ```
 
@@ -536,8 +536,8 @@ implementation {
 	constant work: Work = { title = "Blue in Green", seconds = 337 }
 	constant song: Song = { title = "Blue in Green", seconds = 337 }
 
-	Terminal.print(announce(work)) § Now: a song called Blue in Green
-	Terminal.print(announce(song)) § Now: Blue in Green, 337 seconds
+	Terminal.print(announce(work)) // Now: a song called Blue in Green
+	Terminal.print(announce(song)) // Now: Blue in Green, 337 seconds
 }
 ```
 
@@ -590,13 +590,13 @@ implementation {
 	constant chosen: Colour = #Green
 	constant drawn: Shape   = #Circle({ radius = 2 })
 
-	Terminal.print(chosen) § Green
-	Terminal.print(Colour.cases()) § [Red, Green, Blue]
-	Terminal.print(countOptions(chosen)) § 3
-	Terminal.print(drawn) § circle of 2
-	Terminal.print(Shape.cases()) § [dot, circle of 1]
-	Terminal.print(countOptions(drawn)) § 2
-	Terminal.print(drawn::is(#Dot)) § false
+	Terminal.print(chosen) // Green
+	Terminal.print(Colour.cases()) // [Red, Green, Blue]
+	Terminal.print(countOptions(chosen)) // 3
+	Terminal.print(drawn) // circle of 2
+	Terminal.print(Shape.cases()) // [dot, circle of 1]
+	Terminal.print(countOptions(drawn)) // 2
+	Terminal.print(drawn::is(#Dot)) // false
 }
 ```
 

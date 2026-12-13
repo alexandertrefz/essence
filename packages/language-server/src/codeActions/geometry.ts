@@ -125,7 +125,7 @@ export function commentRunAbove(lines: Array<string>, line: number): number {
 		first > 1 &&
 		lineAt(lines, first - 1)
 			.trimStart()
-			.startsWith("§")
+			.startsWith("//")
 	) {
 		first -= 1
 	}
@@ -271,10 +271,12 @@ export function readsAsWrittenValue(
 			}
 		} else if (character === '"') {
 			quoted = true
-		} else if (character === "§") {
+		} else if (character === "/" && text[index + 1] === "/") {
 			let breakAt = text.indexOf("\n", index)
 
 			index = breakAt === -1 ? text.length : breakAt
+		} else if (character === "/" && text[index + 1] === "*") {
+			index = blockCommentEnd(text, index) - 1
 		} else if (closerOf[character as string] !== undefined) {
 			opened.push(closerOf[character as string] as string)
 		} else if (character === opened.at(-1)) {
@@ -488,7 +490,7 @@ export function openingParenthesisAfter(
 	return characterAfter(lines, cursor, "(")
 }
 
-// The first `character` at or after `cursor`, one past it, skipping `§`
+// The first `character` at or after `cursor`, one past it, skipping `//`
 // comments, where no Node accounts for a bracket.
 function characterAfter(
 	lines: Array<string>,
@@ -498,8 +500,7 @@ function characterAfter(
 	for (let line = cursor.line; line <= lines.length; line++) {
 		let text = lineAt(lines, line)
 		let from = line === cursor.line ? cursor.column - 1 : 0
-		let comment = text.indexOf("§", from)
-		let searchable = comment === -1 ? text : text.slice(0, comment)
+		let searchable = text.slice(0, commentStart(text))
 		let index = searchable.indexOf(character, from)
 
 		if (index !== -1) {
@@ -538,7 +539,7 @@ export function commaBefore(
 }
 
 // Just past the last thing written inside a braced Literal, or past its
-// opening brace when empty, where scaffolded members go. A trailing `§`
+// opening brace when empty, where scaffolded members go. A trailing `//`
 // comment is not content, since a member written after it would be prose.
 // Null where the span is not a braced Literal, or ends inside a comment.
 export function endOfContents(
@@ -589,7 +590,7 @@ export function endOfContents(
 	})
 }
 
-// What a line holds before a Cursor, without a `§` comment or trailing
+// What a line holds before a Cursor, without a `//` comment or trailing
 // whitespace.
 function writtenBefore(lines: Array<string>, cursor: common.Cursor): string {
 	let before = lineAt(lines, cursor.line).slice(0, cursor.column - 1)
@@ -608,8 +609,8 @@ function outsideComments(
 	return commentStart(before) < before.length ? null : cursor
 }
 
-// Where a line's `§` comment opens, or the line's length. A `§` inside a
-// String, as in `label = "a § b",`, opens none.
+// Where a line's `//` or `/*` comment opens, or the line's length. One inside
+// a String, as in `label = "a // b",`, opens none.
 function commentStart(text: string): number {
 	let quoted = false
 
@@ -620,8 +621,34 @@ function commentStart(text: string): number {
 			index += 1
 		} else if (character === '"') {
 			quoted = !quoted
-		} else if (character === "§" && !quoted) {
+		} else if (
+			character === "/" &&
+			(text[index + 1] === "/" || text[index + 1] === "*") &&
+			!quoted
+		) {
 			return index
+		}
+	}
+
+	return text.length
+}
+
+// One past the `*/` that closes the block Comment opening at `start`, or the
+// text's length. Block Comments nest, as the Lexer reads them.
+export function blockCommentEnd(text: string, start: number): number {
+	let depth = 0
+
+	for (let index = start; index < text.length; index++) {
+		if (text[index] === "/" && text[index + 1] === "*") {
+			depth++
+			index++
+		} else if (text[index] === "*" && text[index + 1] === "/") {
+			depth--
+			index++
+
+			if (depth === 0) {
+				return index + 1
+			}
 		}
 	}
 

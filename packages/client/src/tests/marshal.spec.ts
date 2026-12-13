@@ -553,7 +553,7 @@ describe("A Dictionary", () => {
 				"Main.es": `implementation {
 	type Name = String where @::hasCharacters()
 
-	§ No two keys are ever one key, however they are spelled.
+	// No two keys are ever one key, however they are spelled.
 	namespace Apart for Name is Equatable {
 		is(_ other: Name) -> Boolean {
 			<- false

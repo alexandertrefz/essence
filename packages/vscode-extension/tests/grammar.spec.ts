@@ -11,7 +11,7 @@ import grammar from "../syntaxes/essence.tmLanguage.json"
 // character classes and a lookahead. Each subject is one line, the unit a
 // TextMate rule matches.
 
-let repository = grammar.repository as Record<
+let repository = grammar.repository as unknown as Record<
 	string,
 	{ match?: string; patterns?: Array<{ match: string }> }
 >
@@ -217,7 +217,7 @@ describe("the asynchrony grammar", () => {
 	})
 
 	// Tokens that continue a name rather than open an Expression: `start (1)`
-	// calls a Function named `start`, `.price` reads a member, and `§` opens a
+	// calls a Function named `start`, `.price` reads a member, and `//` opens a
 	// Comment.
 	it("leaves a name the following Token carries on unlit", () => {
 		expect(asynchrony.test("\t\tconstant x = start (1)")).toBe(false)
@@ -226,7 +226,7 @@ describe("the asynchrony grammar", () => {
 			false,
 		)
 		expect(
-			asynchrony.test("\t\tconstant held = start § put it in flight"),
+			asynchrony.test("\t\tconstant held = start // put it in flight"),
 		).toBe(false)
 	})
 
@@ -368,6 +368,33 @@ describe("the documentation grammar", () => {
 		expect(example.test("@example")).toBe(true)
 		expect(example.test(" @example")).toBe(true)
 		expect(example.test("@examples")).toBe(false)
+	})
+})
+
+describe("the comment grammar", () => {
+	let rules = grammar.repository as unknown as Record<
+		string,
+		{ match?: string; begin?: string; end?: string }
+	>
+	let plain = new RegExp(rules.comment!.match!)
+	let documentation = new RegExp(`^${rules.docComment!.begin!}`)
+
+	it("tells a plain Comment from Documentation by the third slash", () => {
+		expect(plain.test("// a note")).toBe(true)
+		expect(plain.test("/// documentation")).toBe(false)
+		expect(documentation.test("/// documentation")).toBe(true)
+	})
+
+	it("reads four slashes as a plain Comment", () => {
+		expect(plain.test("//// a rule")).toBe(true)
+		expect(documentation.test("//// a rule")).toBe(false)
+	})
+
+	it("opens and closes a block Comment", () => {
+		expect(new RegExp(rules.blockComment!.begin!).test("/* note")).toBe(
+			true,
+		)
+		expect(new RegExp(rules.blockComment!.end!).test("note */")).toBe(true)
 	})
 })
 

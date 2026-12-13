@@ -11,7 +11,7 @@ export type Position = {
 	end: Cursor
 }
 
-// What a `§§` block says about the Declaration under it. `description` is
+// What a `///` block says about the Declaration under it. `description` is
 // Markdown, and each tagged section is lifted out so it can be shown where it
 // belongs.
 export type Documentation = {
@@ -38,7 +38,7 @@ export type DocumentationParameter = {
 	tag?: { position: Position }
 }
 
-// One `§§` line and its span, so an `@example` compiles at the lines it was
+// One `///` line and its span, so an `@example` compiles at the lines it was
 // written on.
 export type DocumentationLine = {
 	text: string
@@ -258,6 +258,7 @@ export type DiagnosticCode =
 	| "unicode-escape-out-of-range"
 	| "surrogate-unicode-escape"
 	| "comment-in-hole"
+	| "unclosed-comment"
 	| "nesting-too-deep"
 	| "redundant-parameter-label"
 	| "reserved-parameter-label"
@@ -469,7 +470,7 @@ export type DiagnosticCode =
 	| "uninferable-return-type"
 	| "uninferable-property-type"
 	| "missing-return-type"
-	// Documentation in `§§` blocks.
+	// Documentation in `///` blocks.
 	| "missing-documentation-separator"
 	| "unknown-documentation-parameter"
 	| "misnamed-documentation-parameter"
@@ -652,7 +653,7 @@ export type DictionaryType = {
 export type Parameter = {
 	type: Type | GenericUse
 	name: string | null
-	// What the Declaration's `§§` block says about this Parameter, for
+	// What the Declaration's `///` block says about this Parameter, for
 	// Signature Help.
 	documentation?: string
 	// Whether a call may leave this Argument out. The default itself stays on
@@ -704,7 +705,7 @@ export type StaticMethodType = BaseFunction & {
 	type: "StaticMethod"
 }
 
-// A `§§` block on `overload` documents the whole set. Each Overload may
+// A `///` block on `overload` documents the whole set. Each Overload may
 // document itself and falls back to the set's text.
 export type OverloadedStaticMethodType = {
 	type: "OverloadedStaticMethod"

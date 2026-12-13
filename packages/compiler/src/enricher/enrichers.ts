@@ -3854,7 +3854,7 @@ const parameterlessValues = new Set([
 	"CaseValue",
 ])
 
-// The Parameters a Declaration's value holds, so a `§§` block's `@param` can be
+// The Parameters a Declaration's value holds, so a `///` block's `@param` can be
 // checked against them. Null where they can not be read off the value, as for
 // `constant alias = greet`, whose resolved Type keeps only external names.
 function heldParameters(

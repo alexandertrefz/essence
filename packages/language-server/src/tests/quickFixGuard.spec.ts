@@ -845,7 +845,7 @@ describe("The guard itself", () => {
 	// so an edit at either end is plainly elsewhere.
 	const SUBJECT = [
 		"implementation {",
-		"\t§ A note the reader wrote, which no fix has any business deleting.",
+		"\t// A note the reader wrote, which no fix has any business deleting.",
 		"\tchoice Light {",
 		"\t\tRed,",
 		"\t\tGreen,",
@@ -963,7 +963,7 @@ describe("The guard itself", () => {
 	// for question (v) by name.
 	it("catches a fix that deletes the reader's comments", () => {
 		let deletions = lines.flatMap((line, index) =>
-			line.trimStart().startsWith("§")
+			line.trimStart().startsWith("//")
 				? [
 						{
 							range: {

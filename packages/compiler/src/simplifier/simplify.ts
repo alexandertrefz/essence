@@ -1842,7 +1842,7 @@ function simplifyArgument(
 type TestLowering = {
 	spans: Array<common.typedSimple.TestSpan>
 	lines: Array<string>
-	// The lines that end in a `§?` value comment, with the comment's
+	// The lines that end in a `//?` value comment, with the comment's
 	// Position, as the tests section carries them.
 	valueComments: Map<number, common.Position>
 	// The lines already probed, so a Statement the Enricher desugared into
@@ -1996,9 +1996,9 @@ function simplifyTestsNodes(
 	})
 }
 
-// A Constant the test wrote is probed even without a `§?`, so an editor can
+// A Constant the test wrote is probed even without a `//?`, so an editor can
 // show each named step's value. A Matcher's subject is reported by its
-// assertion instead, and a Pattern Declaration is probed only where a `§?`
+// assertion instead, and a Pattern Declaration is probed only where a `//?`
 // asks.
 function probeTestBody(
 	body: Array<common.typed.ImplementationNode>,
@@ -2110,7 +2110,7 @@ function manifestEntry(
 	}
 }
 
-// Applies the Module's `§?` value comments to simplified Statements. A probe
+// Applies the Module's `//?` value comments to simplified Statements. A probe
 // reaches into a Conditional's bodies but not a Function literal's, since it
 // promises one value per line.
 function probeStatements(
@@ -2139,7 +2139,7 @@ function probeStatement(
 		}
 	}
 
-	// A `§?` stands behind a Statement's last line.
+	// A `//?` stands behind a Statement's last line.
 	let line = node.position?.end.line
 
 	if (line === undefined || !(always || lowering.valueComments.has(line))) {

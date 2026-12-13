@@ -1,9 +1,9 @@
-§ The shapes the boundary REFUSES, together in one Module — an Optional inside
-§ an Optional, a Case whose payload is named after the tag, a value from the
-§ numeric tower above Rational, and a bare Case an Optional stands between a
-§ String and. Each of them has to be refused where it is met rather than
-§ answered wrongly, and none of them may take the rest of the Module down with
-§ it.
+// The shapes the boundary REFUSES, together in one Module — an Optional inside
+// an Optional, a Case whose payload is named after the tag, a value from the
+// numeric tower above Rational, and a bare Case an Optional stands between a
+// String and. Each of them has to be refused where it is met rather than
+// answered wrongly, and none of them may take the rest of the Module down with
+// it.
 
 import {
 	from "essence:irrational" { Exact }
@@ -22,8 +22,8 @@ implementation {
 		<- value
 	}
 
-	§ A Type Alias whose member is one of those. It comes OUT under its name and
-	§ can not go back IN under it, so a Parameter of it has to be spelled out.
+	// A Type Alias whose member is one of those. It comes OUT under its name and
+	// can not go back IN under it, so a Parameter of it has to be spelled out.
 	type Nest = { level: Optional<Optional<Integer>> }
 
 	function nesting(_ nest: Nest) -> Nest {
@@ -46,9 +46,9 @@ implementation {
 		Down,
 	}
 
-	§ The two places an Optional can stand between a bare Case and a String,
-	§ and neither hides the collision: `Optional` is spelled by absence, so what
-	§ it holds stands in the position beside everything else.
+	// The two places an Optional can stand between a bare Case and a String,
+	// and neither hides the collision: `Optional` is spelled by absence, so what
+	// it holds stands in the position beside everything else.
 	function noted(
 		_ value: Optional<String> | Direction,
 	) -> Optional<String> | Direction {

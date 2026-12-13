@@ -18,7 +18,7 @@ minutes: 12
 The project is a directory, `league/`, with two files. `Points.es` scores a match, and tests itself in a `tests` block at the end:
 
 ```essence
-§ file: Points.es
+// file: Points.es
 implementation {
 	choice Outcome {
 		Win,
@@ -55,7 +55,7 @@ implementation {
 		<- "{results::length()} played, {total} points"
 	}
 
-	Terminal.print(summary([#Win])) § 1 played, 3 points
+	Terminal.print(summary([#Win])) // 1 played, 3 points
 }
 
 export {
@@ -84,7 +84,7 @@ tests {
 `Season.tests.es` holds tests that cross modules. It imports what it tests, and holds nothing else:
 
 ```essence
-§ file: Season.tests.es
+// file: Season.tests.es
 import {
 	from "./Points.es" {
 		Outcome
@@ -222,7 +222,7 @@ Now a plain `essence test` reports `6 passed  1 deselected`. `essence test --tag
 A focused test, Essence's `test.only`, silences every other test of the run. Add the `focused` modifier to the draw test in `Points.es`:
 
 ```essence
-§ fragment
+// fragment
 test "calls a level score a draw" focused {
 ```
 
@@ -278,7 +278,7 @@ Press `r` to run everything again, `c` to clear the screen, and `q` or Ctrl+C to
 A property test runs its body for generated values, 100 by default. This one claims that a winner outscored the other side:
 
 ```essence
-§ file: Winners.tests.es
+// file: Winners.tests.es
 import {
 	from "./Points.es" {
 		Outcome
@@ -356,7 +356,7 @@ fc.assert(
 Fix the comparison:
 
 ```essence
-§ fragment
+// fragment
 expect scored::isGreaterThan(conceded)
 ```
 
@@ -367,7 +367,7 @@ The test now passes as `✓ a winner outscored the other side  (100 cases · 1 r
 `Points.es` also records a snapshot: a value a test wrote down once and compares against on every later run. The test `sums up two wins` ends in [`matches snapshot`](/docs/reference/syntax-glossary#matches-snapshot) and the recorded text, `"2 played, 6 points"`. Change the text `summary` builds, from `points` to `pts`:
 
 ```essence
-§ fragment
+// fragment
 <- "{results::length()} played, {total} pts"
 ```
 
@@ -462,7 +462,7 @@ The VS Code extension keeps a live session, which runs the same tests in the bac
 
 - **Tests run as you type.** An edit runs again only the test files it reached.
 - **Failures appear in Problems.** A failed `expect` appears in the Problems panel as the error [`test-failed`](/docs/reference/diagnostics#test-failed), with the labels `essence test` prints.
-- **Values appear beside the code.** Every `constant` in a test body shows its value as an inlay hint, text the editor draws at the end of the line. So does every failed `expect`, and every line that ends in a [`§?` value comment](/docs/reference/syntax-glossary#value-comment). `essence.inlayHints.enabled` turns them off.
+- **Values appear beside the code.** Every `constant` in a test body shows its value as an inlay hint, text the editor draws at the end of the line. So does every failed `expect`, and every line that ends in a [`//?` value comment](/docs/reference/syntax-glossary#value-comment). `essence.inlayHints.enabled` turns them off.
 - **The Testing view** lists files, then suites, then tests. It reads them from the compiled module, so a test that never ran is listed too. Each tag gets a run profile, such as **Run slow**.
 - **Run and Debug lenses** sit above each `test` and `suite`. Debug compiles the file with its tests, so a breakpoint in a test body stops like any other. [Debugging](/docs/guides/debugging) covers the debugger.
 - **Essence: Re-run Failed Tests** runs the failures again.
@@ -518,7 +518,7 @@ With `--watch`, the stream holds one `run-start` to `run-end` pair for each run.
 | `test-skip` | The test is skipped, with its `reason`. |
 | `test-deselected` | A filter, a tag or a focus left the test out. Its `reason` says which, such as `"tag"`. |
 | `expect` | One assertion ran: its `form`, whether it `passed`, its `span` and the `values` it recorded. |
-| `probe` | The value of a `§?` line. |
+| `probe` | The value of a `//?` line. |
 | `snapshot` | A snapshot was compared or written. |
 | `property` | A property test finished: its `cases`, `seed`, `shrinks` and `counterexample`. |
 | `output` | Text a test printed. |

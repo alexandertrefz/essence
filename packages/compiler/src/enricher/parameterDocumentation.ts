@@ -222,7 +222,7 @@ function reportPositionalDocumentation(
 					notes:
 						parameters.length === 0
 							? [
-									"A '§§' block documents whatever is declared below it. A '@param' belongs above something that takes Parameters — a Function, a Method, or a Declaration holding a Function literal.",
+									"A '///' block documents whatever is declared below it. A '@param' belongs above something that takes Parameters — a Function, a Method, or a Declaration holding a Function literal.",
 								]
 							: [positionalRule, ...order],
 					helps: [
@@ -271,7 +271,7 @@ function reportPositionalDocumentation(
 	}
 }
 
-// A `§§` block above an `overload` keyword, where position says nothing. A
+// A `///` block above an `overload` keyword, where position says nothing. A
 // name some entry takes is accepted.
 function reportUnknownDocumentationNames(
 	tags: Array<common.DocumentationParameter>,
@@ -317,7 +317,7 @@ function reportUnknownDocumentationNames(
 				],
 				notes: [
 					names.length === 0
-						? "A '§§' block documents whatever is declared below it. A '@param' belongs above something that takes Parameters — a Function, a Method, or a Declaration holding a Function literal."
+						? "A '///' block documents whatever is declared below it. A '@param' belongs above something that takes Parameters — a Function, a Method, or a Declaration holding a Function literal."
 						: "A '@param' above an 'overload' block may name a Parameter of any of its Overloads, under either of the names that Parameter is written with.",
 				],
 				helps: [
@@ -332,7 +332,7 @@ function reportUnknownDocumentationNames(
 	}
 }
 
-// What documents one Parameter: its own `§§` block, else the `@param` line
+// What documents one Parameter: its own `///` block, else the `@param` line
 // at its position.
 
 export function parameterDocumentation(

@@ -15,13 +15,13 @@ import { parseWithDiagnostics } from "../parser/index"
 // The writing rules of ASD-STE100 that the standard library's prose is held
 // to. Its dictionary does not apply, since the language's terms are names.
 //
-// - No sentence over 25 words, in a `§§` block or a `§` note.
-// - No em-dash aside inside a `§§` sentence. A tag's own separator is not one.
+// - No sentence over 25 words, in a `///` block or a `//` note.
+// - No em-dash aside inside a `///` sentence. A tag's own separator is not one.
 // - `can`, never `may`; no `should`.
 // - No capitals for emphasis. An acronym is allowed, and a CamelCase name
 //   never matches.
 //
-// Every `choice` and `type` alias also carries a `§§` block, since a `§` note
+// Every `choice` and `type` alias also carries a `///` block, since a `//` note
 // reaches only the file's next editor. Every `define` span a block writes must
 // parse, so a reader can copy it.
 //
@@ -71,13 +71,13 @@ const declarationPattern = /^\s*(choice|type)\s+([A-Za-z][A-Za-z0-9]*)/
 
 // One run of Comment lines with the same sigil, and the line it starts on.
 type ProseBlock = {
-	kind: "§§" | "§"
+	kind: "///" | "//"
 	file: string
 	line: number
 	lines: Array<string>
 }
 
-const commentPattern = /^\s*(§§|§)(?: ?(.*))?$/
+const commentPattern = /^\s*(\/\/\/|\/\/)(?: ?(.*))?$/
 
 function blocksOf(file: string, sourceText: string): Array<ProseBlock> {
 	let blocks: Array<ProseBlock> = []
@@ -92,7 +92,7 @@ function blocksOf(file: string, sourceText: string): Array<ProseBlock> {
 			continue
 		}
 
-		let kind = match[1] === "§§" ? ("§§" as const) : ("§" as const)
+		let kind = match[1] === "///" ? ("///" as const) : ("//" as const)
 
 		if (current === null || current.kind !== kind) {
 			current = { kind, file, line: index + 1, lines: [] }
@@ -199,7 +199,7 @@ export function proseFindings(): Array<Finding> {
 						})
 					}
 
-					if (block.kind === "§§" && hasEmDash(sentence)) {
+					if (block.kind === "///" && hasEmDash(sentence)) {
 						findings.push({
 							rule: "em-dash",
 							file,
@@ -239,8 +239,8 @@ export function proseFindings(): Array<Finding> {
 	return findings
 }
 
-// The Types the sources declare, each with whether a `§§` line stands directly
-// above it. The Parser attaches only such a run, so a `§` note or a blank line
+// The Types the sources declare, each with whether a `///` line stands directly
+// above it. The Parser attaches only such a run, so a `//` note or a blank line
 // between the block and the Declaration leaves it undocumented.
 export function declaredTypes(): Array<{
 	file: string
@@ -269,7 +269,7 @@ export function declaredTypes(): Array<{
 			}
 
 			let documented =
-				commentPattern.exec(lines[index - 1] ?? "")?.[1] === "§§"
+				commentPattern.exec(lines[index - 1] ?? "")?.[1] === "///"
 
 			declarations.push({
 				file,
@@ -291,7 +291,7 @@ export function undocumentedDeclarations(): Array<Finding> {
 			rule: "undocumented-declaration" as const,
 			file: declaration.file,
 			line: declaration.line,
-			detail: `${declaration.keyword} ${declaration.name} has no '§§' block`,
+			detail: `${declaration.keyword} ${declaration.name} has no '///' block`,
 		}))
 }
 
@@ -466,7 +466,7 @@ describe("Standard Library Prose", () => {
 		expect(report(findingsFor("sentence-length"))).toBe("")
 	})
 
-	it("should keep em-dash asides out of a '§§' sentence", () => {
+	it("should keep em-dash asides out of a '///' sentence", () => {
 		expect(report(findingsFor("em-dash"))).toBe("")
 	})
 
@@ -478,7 +478,7 @@ describe("Standard Library Prose", () => {
 		expect(report(findingsFor("all-caps"))).toBe("")
 	})
 
-	it("should give every Choice and Type Alias a '§§' block", () => {
+	it("should give every Choice and Type Alias a '///' block", () => {
 		expect(report(undocumentedDeclarations())).toBe("")
 	})
 

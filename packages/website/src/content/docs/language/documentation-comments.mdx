@@ -1,23 +1,23 @@
 ---
 title: Documentation comments
-description: "Document a declaration with `§§`, name each parameter by its label, and write examples that run as tests."
+description: "Document a declaration with `///`, name each parameter by its label, and write examples that run as tests."
 section: language
 order: 210
 group: Files and tests
 template: article
 ---
 
-A documentation comment is a block of [`§§`](/docs/reference/syntax-glossary#doc-comment) lines directly above a declaration, doing the job JSDoc's `/** */` does in TypeScript. Its text is Markdown, and an editor shows it on hover, in signature help and beside a completion. Tags inside the block document each parameter and the return value. An `@example` tag holds code that runs as a test.
+A documentation comment is a block of [`///`](/docs/reference/syntax-glossary#doc-comment) lines directly above a declaration, doing the job JSDoc's `/** */` does in TypeScript. Its text is Markdown, and an editor shows it on hover, in signature help and beside a completion. Tags inside the block document each parameter and the return value. An `@example` tag holds code that runs as a test.
 
 ```essence
 implementation {
-	§§ Builds a greeting for a subject.
-	§§
-	§§ The greeting is **one line** and ends in an exclamation mark.
-	§§
-	§§ @param _ — who to greet
-	§§ @param with — the word to greet them with
-	§§ @returns — the finished greeting
+	/// Builds a greeting for a subject.
+	///
+	/// The greeting is **one line** and ends in an exclamation mark.
+	///
+	/// @param _ — who to greet
+	/// @param with — the word to greet them with
+	/// @returns — the finished greeting
 	function greet(
 		_ subject: String,
 		with greeting: String = "Hello",
@@ -25,8 +25,8 @@ implementation {
 		<- "{greeting}, {subject}!"
 	}
 
-	Terminal.print(greet("World")) § Hello, World!
-	Terminal.print(greet("Ada", with "Hi")) § Hi, Ada!
+	Terminal.print(greet("World")) // Hello, World!
+	Terminal.print(greet("Ada", with "Hi")) // Hi, Ada!
 }
 ```
 
@@ -50,36 +50,36 @@ The `?` in `with?:` marks a parameter a call may leave out, because it has a def
 
 ```essence
 implementation {
-	§§ A price in whole cents.
+	/// A price in whole cents.
 	type Cents = Integer
 
-	§§ The shipping charge added to every order.
+	/// The shipping charge added to every order.
 	constant shipping: Cents = 495
 
-	§§ How far an order has got on its way to the customer.
+	/// How far an order has got on its way to the customer.
 	choice OrderState {
 		Placed,
 		Shipped,
 		Delivered,
 	}
 
-	§§ A value that can describe itself to a customer.
+	/// A value that can describe itself to a customer.
 	protocol Describable {
-		§§ A few words that say what this value is.
+		/// A few words that say what this value is.
 		describe() -> String
 
-		§§ The description, with an exclamation mark after it.
+		/// The description, with an exclamation mark after it.
 		announce() -> String {
 			<- @::describe()::append("!")
 		}
 	}
 
-	§§ What an order's state means to a customer.
+	/// What an order's state means to a customer.
 	namespace OrderState for OrderState is Describable {
-		§§ The state every new order starts in.
+		/// The state every new order starts in.
 		static initial = OrderState#Placed
 
-		§§ Says where the order is.
+		/// Says where the order is.
 		describe() -> String {
 			<- match @ -> String {
 				case #Placed    { <- "placed" }
@@ -89,13 +89,13 @@ implementation {
 		}
 	}
 
-	Terminal.print(shipping) § 495
-	Terminal.print(OrderState.initial::describe()) § placed
-	Terminal.print(OrderState#Shipped::announce()) § on its way!
+	Terminal.print(shipping) // 495
+	Terminal.print(OrderState.initial::describe()) // placed
+	Terminal.print(OrderState#Shipped::announce()) // on its way!
 }
 ```
 
-A `§§` block documents the declaration directly below it. Every line of the block starts with `§§`, and a line holding only `§§` separates two paragraphs. The program above documents a declaration of each of these kinds:
+A `///` block documents the declaration directly below it. Every line of the block starts with `///`, and a line holding only `///` separates two paragraphs. The program above documents a declaration of each of these kinds:
 
 - the [type alias](/docs/language/unions-and-type-aliases) `Cents`;
 - the [constant](/docs/reference/syntax-glossary#constant) `shipping`;
@@ -105,22 +105,22 @@ A `§§` block documents the declaration directly below it. Every line of the bl
 
 A [function](/docs/language/functions) carries a block the same way, as `greet` showed. An `overload` set carries blocks too, which the section on overload sets below covers.
 
-A blank line between the block and the declaration detaches the block, and it then documents nothing. No warning says so. A [`§` comment](/docs/language/programs-and-values) is never documentation, and no editor shows it.
+A blank line between the block and the declaration detaches the block, and it then documents nothing. No warning says so. A [`//` comment](/docs/language/programs-and-values) is never documentation, and no editor shows it. Neither is a line that starts with four slashes, `////`, nor a `/** … */` block comment.
 
 ## Documenting parameters
 
 ```essence
 implementation {
-	§§ The price of several items at one price, in cents.
-	§§
-	§§ @param of — the price of one item
-	§§ @param times — how many were bought
-	§§ @returns — the price of them all
+	/// The price of several items at one price, in cents.
+	///
+	/// @param of — the price of one item
+	/// @param times — how many were bought
+	/// @returns — the price of them all
 	function total(of price: Integer, times quantity: Integer) -> Integer {
 		<- price::multiply(with quantity)
 	}
 
-	Terminal.print(total(of 250, times 3)) § 750
+	Terminal.print(total(of 250, times 3)) // 750
 }
 ```
 
@@ -153,15 +153,15 @@ JSDoc's `@param` names the parameter by the name the function body uses. Here a 
 
 ```essence
 implementation {
-	§§ Describes when a parcel can arrive.
-	§§
-	§§ @param from
-	§§ the earliest day the parcel can arrive,
-	§§ counted from the day of the order
-	§§ @param to
-	§§ the latest day it can arrive
-	§§ @returns
-	§§ a sentence a customer can read
+	/// Describes when a parcel can arrive.
+	///
+	/// @param from
+	/// the earliest day the parcel can arrive,
+	/// counted from the day of the order
+	/// @param to
+	/// the latest day it can arrive
+	/// @returns
+	/// a sentence a customer can read
 	function deliveryWindow(
 		from earliest: Integer,
 		to latest: Integer,
@@ -169,7 +169,7 @@ implementation {
 		<- "Arrives in {earliest} to {latest} days"
 	}
 
-	Terminal.print(deliveryWindow(from 2, to 5)) § Arrives in 2 to 5 days
+	Terminal.print(deliveryWindow(from 2, to 5)) // Arrives in 2 to 5 days
 }
 ```
 
@@ -179,38 +179,38 @@ A tag may leave its text to the lines below it. The text then runs on until the 
 
 ```essence
 implementation {
-	§§ Describes when a parcel can arrive.
+	/// Describes when a parcel can arrive.
 	function deliveryWindow(
-		§§ the earliest day the parcel can arrive, counted from the day of the order
+		/// the earliest day the parcel can arrive, counted from the day of the order
 		from earliest: Integer,
-		§§ the latest day it can arrive
+		/// the latest day it can arrive
 		to latest: Integer,
 	) -> String {
 		<- "Arrives in {earliest} to {latest} days"
 	}
 
-	Terminal.print(deliveryWindow(from 2, to 5)) § Arrives in 2 to 5 days
+	Terminal.print(deliveryWindow(from 2, to 5)) // Arrives in 2 to 5 days
 }
 ```
 
-A parameter written on a line of its own may carry its own `§§` block, directly above it. Signature help shows that text next to the parameter while you type the arguments. The function's block keeps the description, and the hover over `deliveryWindow` shows only that description. With several parameters, a block beside each one can read better than a run of `@param` lines.
+A parameter written on a line of its own may carry its own `///` block, directly above it. Signature help shows that text next to the parameter while you type the arguments. The function's block keeps the description, and the hover over `deliveryWindow` shows only that description. With several parameters, a block beside each one can read better than a run of `@param` lines.
 
 ## Overload sets
 
 ```essence
 implementation {
-	§§ Charges added to an amount in cents.
+	/// Charges added to an amount in cents.
 	namespace Charges for Integer {
-		§§ Adds fees to this amount.
-		§§
-		§§ Each fee is in cents.
-		§§
-		§§ @param fee — a fee to add
-		§§ @param other — a second fee to add
+		/// Adds fees to this amount.
+		///
+		/// Each fee is in cents.
+		///
+		/// @param fee — a fee to add
+		/// @param other — a second fee to add
 		overload withFees {
-			§§ Adds one fee.
-			§§
-			§§ @param _ — the fee to add
+			/// Adds one fee.
+			///
+			/// @param _ — the fee to add
 			(_ fee: Integer) -> Integer {
 				<- @::add(fee)
 			}
@@ -221,12 +221,12 @@ implementation {
 		}
 	}
 
-	Terminal.print(250::withFees(50)) § 300
-	Terminal.print(250::withFees(50, 25)) § 325
+	Terminal.print(250::withFees(50)) // 300
+	Terminal.print(250::withFees(50, 25)) // 325
 }
 ```
 
-An [`overload`](/docs/reference/syntax-glossary#overload) set is one method name with several entries, each with its own signature and body. A `§§` block above `overload` documents the whole set, and each entry may carry a block of its own. In a hover and in signature help, an entry with its own block shows that block, and an entry without one shows the set's block instead. So hovering `250::withFees(50)` shows the entry's block, "Adds one fee." with its `@param` line, and hovering `250::withFees(50, 25)` shows the set's block.
+An [`overload`](/docs/reference/syntax-glossary#overload) set is one method name with several entries, each with its own signature and body. A `///` block above `overload` documents the whole set, and each entry may carry a block of its own. In a hover and in signature help, an entry with its own block shows that block, and an entry without one shows the set's block instead. So hovering `250::withFees(50)` shows the entry's block, "Adds one fee." with its `@param` line, and hovering `250::withFees(50, 25)` shows the set's block.
 
 Inside an entry's block, `@param` lines go by position, as before. The set's block has no single signature, so its lines go by name instead: a label, or a parameter name. `_` is not a name there, and draws [`unknown-documentation-parameter`](/docs/reference/diagnostics#unknown-documentation-parameter). That is why the set's block above writes `fee` and `other`, the entries' parameter names.
 
@@ -234,34 +234,34 @@ Inside an entry's block, `@param` lines go by position, as before. The set's blo
 
 ```essence
 implementation {
-	§§ The price of several items at one price, in cents.
-	§§
-	§§ @example
-	§§   constant order = total(of 250, times 3)
-	§§   require order::isGreaterThan(0)
-	§§   expect order::is(750)
-	§§ @example
-	§§   expect total(of 250, times 0)::is(0)
-	§§
-	§§ @param of — the price of one item
-	§§ @param times — how many were bought
-	§§ @returns — the price of them all
+	/// The price of several items at one price, in cents.
+	///
+	/// @example
+	///   constant order = total(of 250, times 3)
+	///   require order::isGreaterThan(0)
+	///   expect order::is(750)
+	/// @example
+	///   expect total(of 250, times 0)::is(0)
+	///
+	/// @param of — the price of one item
+	/// @param times — how many were bought
+	/// @returns — the price of them all
 	function total(of price: Integer, times quantity: Integer) -> Integer {
 		<- price::multiply(with quantity)
 	}
 
-	§§ Prices written for a person to read.
+	/// Prices written for a person to read.
 	namespace Price for Integer {
-		§§ Writes this amount of cents with a dollar sign in front.
-		§§
-		§§ @example
-		§§   expect 250::dollars()::is("$250")
+		/// Writes this amount of cents with a dollar sign in front.
+		///
+		/// @example
+		///   expect 250::dollars()::is("$250")
 		dollars() -> String {
 			<- "${@}"
 		}
 	}
 
-	Terminal.print(total(of 250, times 3)::dollars()) § $750
+	Terminal.print(total(of 250, times 3)::dollars()) // $750
 }
 ```
 
@@ -288,15 +288,15 @@ When an example fails, the report points at the line inside the comment:
 
 ```essence
 implementation {
-	§§ The price of several items at one price, in cents.
-	§§
-	§§ @example
-	§§   expect total(of 250, times 3)::is(700)
+	/// The price of several items at one price, in cents.
+	///
+	/// @example
+	///   expect total(of 250, times 3)::is(700)
 	function total(of price: Integer, times quantity: Integer) -> Integer {
 		<- price::multiply(with quantity)
 	}
 
-	Terminal.print(total(of 250, times 3)) § 750
+	Terminal.print(total(of 250, times 3)) // 750
 }
 ```
 
@@ -305,13 +305,13 @@ implementation {
 ```
 [test-failed]
 Error: 'examples › total example' failed
-   ╭─┤ order.es:5:14 │
+   ╭─┤ order.es:5:15 │
    │
- 5 │     §§   expect total(of 250, times 3)::is(700)
-   │                 ───────────┬───┬───────────────  
-   │                            ╰───│───────────────── 750
-   │                                │                 
-   │                                ╰───────────────── this expect failed
+ 5 │     ///   expect total(of 250, times 3)::is(700)
+   │                  ───────────┬───┬───────────────  
+   │                             ╰───│───────────────── 750
+   │                                 │                 
+   │                                 ╰───────────────── this expect failed
    │ 
    │ Note: `is` compared 750 with 700
 ───╯
@@ -325,41 +325,41 @@ The failure is [`test-failed`](/docs/reference/diagnostics#test-failed), and `es
 
 ```essence
 implementation {
-	§§ Adds a fee to a price, in cents.
-	§§
-	§§ @param _ the price before the fee
-	§§ @param plus — the fee to add
+	/// Adds a fee to a price, in cents.
+	///
+	/// @param _ the price before the fee
+	/// @param plus — the fee to add
 	function charged(_ price: Integer, plus fee: Integer) -> Integer {
 		<- price::add(fee)
 	}
 
-	§§ The price of several items at one price, in cents.
-	§§
-	§§ @param price — the price of one item
-	§§ @param times — how many were bought
+	/// The price of several items at one price, in cents.
+	///
+	/// @param price — the price of one item
+	/// @param times — how many were bought
 	function total(of price: Integer, times quantity: Integer) -> Integer {
 		<- price::multiply(with quantity)
 	}
 
-	§§ Takes a discount off a price, in cents.
-	§§
-	§§ @param _ — the full price
+	/// Takes a discount off a price, in cents.
+	///
+	/// @param _ — the full price
 	function discounted(_ price: Integer, by discount: Integer) -> Integer {
 		<- price::subtract(discount)
 	}
 
-	§§ Doubles a price, in cents.
-	§§
-	§§ @param _ — the price to double
-	§§ @param by — how many times to double it
+	/// Doubles a price, in cents.
+	///
+	/// @param _ — the price to double
+	/// @param by — how many times to double it
 	function doubled(_ price: Integer) -> Integer {
 		<- price::multiply(with 2)
 	}
 
-	Terminal.print(charged(250, plus 50)) § 300
-	Terminal.print(total(of 250, times 3)) § 750
-	Terminal.print(discounted(250, by 50)) § 200
-	Terminal.print(doubled(250)) § 500
+	Terminal.print(charged(250, plus 50)) // 300
+	Terminal.print(total(of 250, times 3)) // 750
+	Terminal.print(discounted(250, by 50)) // 200
+	Terminal.print(doubled(250)) // 500
 }
 ```
 
@@ -372,11 +372,11 @@ Four warnings check a block's tag lines. Three compare the `@param` lines with t
 ```
 [missing-documentation-separator]
 Warning: This '@param' tag is not separated from its text
-   ╭─┤ pricing.es:4:14 │
+   ╭─┤ pricing.es:4:15 │
    │
- 4 │     §§ @param _ the price before the fee
-   │                 ────────────┬───────────  
-   │                             ╰───────────── an em-dash belongs here
+ 4 │     /// @param _ the price before the fee
+   │                  ────────────┬───────────  
+   │                              ╰───────────── an em-dash belongs here
    │ 
    │ Help: Write '@param _ —' before the text.
    │ 
@@ -396,11 +396,11 @@ Warning: This '@param' tag is not separated from its text
 ```
 [misnamed-documentation-parameter]
 Warning: This '@param' does not name the Parameter at its position
-    ╭─┤ pricing.es:12:12 │
+    ╭─┤ pricing.es:12:13 │
     │
- 12 │     §§ @param price — the price of one item
-    │               ──┬──  
-    │                 ╰──── Parameter 1 is 'of'
+ 12 │     /// @param price — the price of one item
+    │                ──┬──  
+    │                  ╰──── Parameter 1 is 'of'
     │ 
     │ Help: Write '@param of'.
     │ 
@@ -443,11 +443,11 @@ Warning: This Parameter has no '@param' line
 ```
 [unknown-documentation-parameter]
 Warning: This '@param' names a Parameter that does not exist
-    ╭─┤ pricing.es:28:12 │
+    ╭─┤ pricing.es:28:13 │
     │
- 28 │     §§ @param by — how many times to double it
-    │               ─┐  
-    │                ╰── there is no Parameter 2
+ 28 │     /// @param by — how many times to double it
+    │                ─┐  
+    │                 ╰── there is no Parameter 2
     │ 
     │ Help: Remove the tag — this signature takes 1 Parameter.
     │ 
@@ -470,6 +470,6 @@ An editor shows a block in three places:
 
 Hovering a provided method, one whose body the protocol writes, shows the protocol's block and the line "Provided by `Describable`.", as `announce()` does in `OrderState#Shipped::announce()`. Hovering `describe()` in `OrderState.initial::describe()` shows the namespace's own block instead. A requirement's block shows on a call made through a bound, the protocol a type parameter must conform to, like TypeScript's `T extends Describable`.
 
-The standard library is documented with the same blocks. Its reference pages are generated from the `§§` blocks in its sources, so a hover and the reference show one text. Hovering `append` in `"Hello, "::append("World")` shows "Joins another String onto the end of this one.", and so does the entry for [`append`](/docs/library/string#append) in the reference. How the reference is organised is on [The standard library](/docs/library/overview).
+The standard library is documented with the same blocks. Its reference pages are generated from the `///` blocks in its sources, so a hover and the reference show one text. Hovering `append` in `"Hello, "::append("World")` shows "Joins another String onto the end of this one.", and so does the entry for [`append`](/docs/library/string#append) in the reference. How the reference is organised is on [The standard library](/docs/library/overview).
 
-`§?` at the end of a line is not documentation. It is a [value comment](/docs/reference/syntax-glossary#value-comment), which asks a test for the value of its line. Tests covers it.
+`//?` at the end of a line is not documentation. It is a [value comment](/docs/reference/syntax-glossary#value-comment), which asks a test for the value of its line. Tests covers it.

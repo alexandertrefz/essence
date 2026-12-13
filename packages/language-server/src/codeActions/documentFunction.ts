@@ -6,7 +6,7 @@ import { indentationOf, lineAt, overlaps } from "./geometry"
 import type { CodeActionEntry } from "./index"
 import { walk } from "./lookups"
 
-// An empty `§§` block for a Declaration, with a `@param` line per Parameter in
+// An empty `///` block for a Declaration, with a `@param` line per Parameter in
 // order, named as the signature names it. The empty block raises neither
 // `undocumented-parameter` nor `misnamed-documentation-parameter`.
 //

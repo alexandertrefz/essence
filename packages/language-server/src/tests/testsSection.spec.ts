@@ -545,16 +545,16 @@ describe("The tests section", () => {
 
 	// The enriched section holds the `@example` blocks as tests at Positions
 	// inside a Comment. The walk covers what the source wrote, so nothing
-	// writes into or colours a `§§` line.
+	// writes into or colours a `///` line.
 	describe("Documentation examples", () => {
 		const documented = [
 			"implementation {",
-			"\t§§ Doubles a number.",
-			"\t§§",
-			"\t§§ @example",
-			"\t§§ expect double(of 2)::is(4)",
-			"\t§§ @param of — the number.",
-			"\t§§ @returns — twice it.",
+			"\t/// Doubles a number.",
+			"\t///",
+			"\t/// @example",
+			"\t/// expect double(of 2)::is(4)",
+			"\t/// @param of — the number.",
+			"\t/// @returns — twice it.",
 			"\tfunction double(of number: Integer) -> Integer {",
 			"\t\t<- number::multiply(with 2)",
 			"\t}",
@@ -588,7 +588,7 @@ describe("The tests section", () => {
 
 			expect(renamed).toContain("\tfunction twice(of number: Integer)")
 			expect(renamed).toContain("\t\texpect twice(of 2)::is(4)")
-			expect(renamed).toContain("\t§§ expect double(of 2)::is(4)")
+			expect(renamed).toContain("\t/// expect double(of 2)::is(4)")
 		})
 	})
 

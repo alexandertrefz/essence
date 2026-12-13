@@ -22,8 +22,8 @@ implementation {
 		<- value::multiply(with value)
 	}
 
-	Terminal.print(applyTwice(square, to 3)) § 81
-	Terminal.print(applyTwice((n) { <- n::add(10) }, to 1)) § 21
+	Terminal.print(applyTwice(square, to 3)) // 81
+	Terminal.print(applyTwice((n) { <- n::add(10) }, to 1)) // 21
 }
 ```
 
@@ -35,7 +35,7 @@ The first call passes `square`, a declared function, by its name. The second pas
 
 ```essence
 implementation {
-	§ One positional parameter.
+	// One positional parameter.
 	function adjust(
 		_ price: Integer,
 		using rule: (_: Integer) -> Integer,
@@ -43,27 +43,27 @@ implementation {
 		<- rule(price)
 	}
 
-	§ A name documents the parameter: a call still passes it by position.
+	// A name documents the parameter: a call still passes it by position.
 	function discount(using rule: (amount: Integer) -> Integer) -> Integer {
 		<- rule(100)
 	}
 
-	§ Two positional parameters.
+	// Two positional parameters.
 	function total(
 		using combine: (_: Integer, _: Integer) -> Integer,
 	) -> Integer {
 		<- combine(30, 12)
 	}
 
-	§ A function that returns nothing.
+	// A function that returns nothing.
 	function announce(using report: (_: String) -> {}) -> {} {
 		report("sale starts")
 	}
 
-	Terminal.print(adjust(40, using (price) { <- price::add(5) })) § 45
-	Terminal.print(discount(using (price) { <- price::subtract(10) })) § 90
-	Terminal.print(total(using (first, second) { <- first::add(second) })) § 42
-	announce(using (text) { Terminal.print(text) }) § sale starts
+	Terminal.print(adjust(40, using (price) { <- price::add(5) })) // 45
+	Terminal.print(discount(using (price) { <- price::subtract(10) })) // 90
+	Terminal.print(total(using (first, second) { <- first::add(second) })) // 42
+	announce(using (text) { Terminal.print(text) }) // sale starts
 }
 ```
 
@@ -104,12 +104,12 @@ implementation {
 		<- "{price} {currency}"
 	}
 
-	Terminal.print(increment(41)) § 42
-	Terminal.print(describe(0, "CHF")) § free
-	Terminal.print(describe(12, "CHF")) § 12 CHF
+	Terminal.print(increment(41)) // 42
+	Terminal.print(describe(0, "CHF")) // free
+	Terminal.print(describe(12, "CHF")) // 12 CHF
 
 	constant log = (_ text: String) -> {} {
-		Terminal.print("log: {text}") § log: done
+		Terminal.print("log: {text}") // log: done
 	}
 
 	log("done")
@@ -131,8 +131,8 @@ implementation {
 	constant zero = (_: Integer) -> Integer { <- 0 }
 	constant flat = (on _: Integer) -> Integer { <- 1 }
 
-	Terminal.print(zero(41)) § 0
-	Terminal.print(flat(41)) § 1
+	Terminal.print(zero(41)) // 0
+	Terminal.print(flat(41)) // 1
 }
 ```
 
@@ -165,9 +165,9 @@ implementation {
 		<- transform(transform(value))
 	}
 
-	Terminal.print(applyTwice((n) { <- n::multiply(with 10) }, to 1)) § 100
-	Terminal.print([1, 2, 3]::map((n) { <- n::add(1) })) § [2, 3, 4]
-	Terminal.print([1, 2, 3, 4]::everyItem(where (n) { <- n::isEven() })) § [2, 4]
+	Terminal.print(applyTwice((n) { <- n::multiply(with 10) }, to 1)) // 100
+	Terminal.print([1, 2, 3]::map((n) { <- n::add(1) })) // [2, 3, 4]
+	Terminal.print([1, 2, 3, 4]::everyItem(where (n) { <- n::isEven() })) // [2, 4]
 }
 ```
 
@@ -193,10 +193,10 @@ implementation {
 		<- (value) { <- value::add(amount) }
 	}
 
-	Terminal.print(increment(1)) § 2
-	Terminal.print(operations.double(4)) § 8
-	Terminal.print(steps::length()) § 1
-	Terminal.print(adder(of 5)(1)) § 6
+	Terminal.print(increment(1)) // 2
+	Terminal.print(operations.double(4)) // 8
+	Terminal.print(steps::length()) // 1
+	Terminal.print(adder(of 5)(1)) // 6
 }
 ```
 
@@ -248,18 +248,18 @@ implementation {
 		<- transform(transform(value))
 	}
 
-	§ A type on a positional parameter keeps its underscore.
-	Terminal.print(applyTwice((_ n: Integer) { <- n::add(1) }, to 1)) § 3
+	// A type on a positional parameter keeps its underscore.
+	Terminal.print(applyTwice((_ n: Integer) { <- n::add(1) }, to 1)) // 3
 
-	§ A written type may be wider than the one expected.
+	// A written type may be wider than the one expected.
 	constant labels = [1, 2, 3]::map((_ item: Integer | Rational) {
 		<- item::toString()
 	})
 
-	Terminal.print(labels) § ["1", "2", "3"]
+	Terminal.print(labels) // ["1", "2", "3"]
 
-	§ An underscore alone ignores the parameter.
-	Terminal.print([1, 2, 3]::map((_) { <- 0 })) § [0, 0, 0]
+	// An underscore alone ignores the parameter.
+	Terminal.print([1, 2, 3]::map((_) { <- 0 })) // [0, 0, 0]
 }
 ```
 
@@ -277,7 +277,7 @@ A literal's parameter may also be a pattern that takes a record apart. [Patterns
 
 ```essence
 implementation {
-	§ A type alias. The name `price` documents the parameter.
+	// A type alias. The name `price` documents the parameter.
 	type PriceRule = (_ price: Integer) -> Integer
 
 	constant addShipping: PriceRule = (_ amount: Integer) -> Integer {
@@ -294,11 +294,11 @@ implementation {
 
 	constant checkout: List<PriceRule> = [summerSale.rule, addShipping]
 
-	Terminal.print(addShipping(40)) § 45
-	Terminal.print(takeOff(5)(50)) § 45
-	Terminal.print(summerSale.rule(50)) § 40
-	Terminal.print(summerSale.rule(50)::add(5)) § 45
-	Terminal.print(checkout::map((rule) { <- rule(100) })) § [90, 105]
+	Terminal.print(addShipping(40)) // 45
+	Terminal.print(takeOff(5)(50)) // 45
+	Terminal.print(summerSale.rule(50)) // 40
+	Terminal.print(summerSale.rule(50)::add(5)) // 45
+	Terminal.print(checkout::map((rule) { <- rule(100) })) // [90, 105]
 }
 ```
 
@@ -346,8 +346,8 @@ implementation {
 
 	constant welcome = greet
 
-	Terminal.print(greet("Ada")) § Hello, Ada!
-	Terminal.print(welcome("Ada", "Hi")) § Hi, Ada!
+	Terminal.print(greet("Ada")) // Hello, Ada!
+	Terminal.print(welcome("Ada", "Hi")) // Hi, Ada!
 }
 ```
 
@@ -379,7 +379,7 @@ implementation {
 		<- price::add(price::multiply(with taxRate)::quotient(dividingBy 100))
 	}
 
-	Terminal.print(withTax(100)) § 120
+	Terminal.print(withTax(100)) // 120
 }
 ```
 
@@ -400,13 +400,13 @@ implementation {
 		{ name = "ink", price = 12, maker = { town = "Basel" } },
 	]
 
-	Terminal.print(products::map(.price)) § [3, 12]
-	Terminal.print(products::map(.maker.town)) § ["Bern", "Basel"]
-	Terminal.print(products::sort(on .price, in #Descending)::map(.name)) § ["ink", "pen"]
-	Terminal.print(products::map(.name)::join(with ", ")) § pen, ink
+	Terminal.print(products::map(.price)) // [3, 12]
+	Terminal.print(products::map(.maker.town)) // ["Bern", "Basel"]
+	Terminal.print(products::sort(on .price, in #Descending)::map(.name)) // ["ink", "pen"]
+	Terminal.print(products::map(.name)::join(with ", ")) // pen, ink
 
-	§ The same as the first line, written as a literal.
-	Terminal.print(products::map((product) { <- product.price })) § [3, 12]
+	// The same as the first line, written as a literal.
+	Terminal.print(products::map((product) { <- product.price })) // [3, 12]
 }
 ```
 
@@ -445,8 +445,8 @@ implementation {
 
 	constant townOf: (_: Product) -> String = .maker.town
 
-	Terminal.print(describe(pen, using .maker.town)) § pen: Bern
-	Terminal.print(townOf(pen)) § Bern
+	Terminal.print(describe(pen, using .maker.town)) // pen: Bern
+	Terminal.print(townOf(pen)) // Bern
 }
 ```
 
@@ -514,7 +514,7 @@ implementation {
 		<- customer.address::map(.town)::value(defaultingTo "unknown")
 	})
 
-	Terminal.print(towns) § ["Bern", "unknown"]
+	Terminal.print(towns) // ["Bern", "unknown"]
 }
 ```
 

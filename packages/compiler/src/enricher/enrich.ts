@@ -291,7 +291,7 @@ function reportStrayValueComments(stray: Array<common.Position>): void {
 				`A '${VALUE_COMMENT}' asks for the value of the Statement it ends, and the points that record one are handed out while a 'tests { … }' block is compiled. Everywhere else it is an ordinary Comment.`,
 			],
 			helps: [
-				`Ask it of a Statement inside the 'tests { … }' block, or write '§' for a Comment that asks nothing.`,
+				`Ask it of a Statement inside the 'tests { … }' block, or write '//' for a Comment that asks nothing.`,
 			],
 		})
 	}

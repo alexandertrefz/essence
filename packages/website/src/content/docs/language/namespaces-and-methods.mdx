@@ -41,11 +41,11 @@ implementation {
 	}
 
 	constant price = Money.of(euros 12, and 5)
-	Terminal.print(price) § 1205
-	Terminal.print(price::euros()) § 12
-	Terminal.print(price::formatted()) § 12.05 EUR
-	Terminal.print({ subtotal = 1_200, tax = 228 }::total()::formatted()) § 14.28 EUR
-	Terminal.print([1_200, 599, 25]::sum()::formatted()) § 18.24 EUR
+	Terminal.print(price) // 1205
+	Terminal.print(price::euros()) // 12
+	Terminal.print(price::formatted()) // 12.05 EUR
+	Terminal.print({ subtotal = 1_200, tax = 228 }::total()::formatted()) // 14.28 EUR
+	Terminal.print([1_200, 599, 25]::sum()::formatted()) // 18.24 EUR
 }
 ```
 
@@ -88,10 +88,10 @@ implementation {
 	}
 
 	constant meeting = Clock.at(hour 14, minute 30)
-	Terminal.print(meeting) § 52200
-	Terminal.print(meeting::hour()) § 14
-	Terminal.print(meeting::isAfterNoon()) § true
-	Terminal.print(Clock.midnight::isAfterNoon()) § false
+	Terminal.print(meeting) // 52200
+	Terminal.print(meeting::hour()) // 14
+	Terminal.print(meeting::isAfterNoon()) // true
+	Terminal.print(Clock.midnight::isAfterNoon()) // false
 }
 ```
 
@@ -126,9 +126,9 @@ implementation {
 	}
 
 	constant step: Point = { x = 3, y = -4 }
-	Terminal.print({ x = 1, y = 2 }::plus(step)) § { x = 4, y = -2 }
-	Terminal.print(Points.gridDistance(to step)) § 7
-	Terminal.print(Points.gridDistance()) § 0
+	Terminal.print({ x = 1, y = 2 }::plus(step)) // { x = 4, y = -2 }
+	Terminal.print(Points.gridDistance(to step)) // 7
+	Terminal.print(Points.gridDistance()) // 0
 }
 ```
 
@@ -159,10 +159,10 @@ implementation {
 	}
 
 	constant order: Order = { item = "pen", quantity = 3, price = 150 }
-	Terminal.print(order::summary()) § pen: 3 for 450
-	Terminal.print(order::doubled()::summary()) § pen: 6 for 900
-	Terminal.print(order.quantity) § 3
-	Terminal.print(order::labels(["Ada", "Grace"])) § ["Ada: pen", "Grace: pen"]
+	Terminal.print(order::summary()) // pen: 3 for 450
+	Terminal.print(order::doubled()::summary()) // pen: 6 for 900
+	Terminal.print(order.quantity) // 3
+	Terminal.print(order::labels(["Ada", "Grace"])) // ["Ada: pen", "Grace: pen"]
 }
 ```
 
@@ -207,10 +207,10 @@ implementation {
 		}
 	}
 
-	Terminal.print(Shop.welcome("Ada")) § Welcome to Corner Shop, Ada!
-	Terminal.print(Shop.opening.hour) § 9
-	Terminal.print(Shop.days::length()) § 3
-	Terminal.print([1_000, 250]::map(Shop.discounted)) § [900, 225]
+	Terminal.print(Shop.welcome("Ada")) // Welcome to Corner Shop, Ada!
+	Terminal.print(Shop.opening.hour) // 9
+	Terminal.print(Shop.days::length()) // 3
+	Terminal.print([1_000, 250]::map(Shop.discounted)) // [900, 225]
 }
 ```
 
@@ -255,11 +255,11 @@ implementation {
 		}
 	}
 
-	Terminal.print(Money.euros(1234)) § 12
-	Terminal.print(Money.scaled(1234, by 2)) § 2468
-	Terminal.print([100, 250, 1234]::map(Money.euros)) § [1, 2, 12]
-	Terminal.print(["ada", "grace"]::map(String.uppercase)) § ["ADA", "GRACE"]
-	Terminal.print(Integer.isEven(4)) § true
+	Terminal.print(Money.euros(1234)) // 12
+	Terminal.print(Money.scaled(1234, by 2)) // 2468
+	Terminal.print([100, 250, 1234]::map(Money.euros)) // [1, 2, 12]
+	Terminal.print(["ada", "grace"]::map(String.uppercase)) // ["ADA", "GRACE"]
+	Terminal.print(Integer.isEven(4)) // true
 }
 ```
 
@@ -324,11 +324,11 @@ implementation {
 	constant light: Light          = #Green
 	constant scores: List<Integer> = [12, 7, 30]
 	constant today: Celsius        = -3
-	Terminal.print(light::advice()) § go
-	Terminal.print("essence"::initial()) § e
-	Terminal.print(scores::spread()) § 23
-	Terminal.print(today::isFreezing()) § true
-	Terminal.print(5::isFreezing()) § false
+	Terminal.print(light::advice()) // go
+	Terminal.print("essence"::initial()) // e
+	Terminal.print(scores::spread()) // 23
+	Terminal.print(today::isFreezing()) // true
+	Terminal.print(5::isFreezing()) // false
 }
 ```
 
@@ -364,9 +364,9 @@ implementation {
 	}
 
 	constant subject: Greetable = 42
-	Terminal.print(subject::described()) § 42
-	Terminal.print(subject::greeting()) § Hello, 42!
-	Terminal.print("Ada"::greeting()) § Hello, Ada!
+	Terminal.print(subject::described()) // 42
+	Terminal.print(subject::greeting()) // Hello, 42!
+	Terminal.print("Ada"::greeting()) // Hello, Ada!
 }
 ```
 
@@ -392,8 +392,8 @@ implementation {
 		}
 	}
 
-	Terminal.print(1234::scaled(by 2)) § 2468
-	Terminal.print(1234::scaled(by 1/4)) § 617/2
+	Terminal.print(1234::scaled(by 2)) // 2468
+	Terminal.print(1234::scaled(by 1/4)) // 617/2
 }
 ```
 
@@ -433,11 +433,11 @@ implementation {
 
 	constant share: Rational     = 3/4
 	constant none: List<Integer> = []
-	Terminal.print(1234::formatted()) § 12 EUR
-	Terminal.print(share::formatted()) § 3/4 units
-	Terminal.print({ name = "pen" }::describe()) § pen
-	Terminal.print({ name = "pen", price = 3 }::describe()) § pen at 3
-	Terminal.print(none::lastItem()) § 0
+	Terminal.print(1234::formatted()) // 12 EUR
+	Terminal.print(share::formatted()) // 3/4 units
+	Terminal.print({ name = "pen" }::describe()) // pen
+	Terminal.print({ name = "pen", price = 3 }::describe()) // pen at 3
+	Terminal.print(none::lastItem()) // 0
 }
 ```
 
@@ -486,8 +486,8 @@ implementation {
 	}
 
 	constant refund = 0::subtract(1234)
-	Terminal.print(1234::<Money>described()) § 12 EUR
-	Terminal.print(refund::<Accounting>described()) § (12 EUR)
+	Terminal.print(1234::<Money>described()) // 12 EUR
+	Terminal.print(refund::<Accounting>described()) // (12 EUR)
 }
 ```
 
@@ -529,11 +529,11 @@ implementation {
 		}
 	}
 
-	Terminal.print("essence"::wrap()) § (essence)
-	Terminal.print("essence"::wrap(in "*")) § *essence*
-	Terminal.print("essence"::wrap(between "<", and ">")) § <essence>
-	Terminal.print(Wrapping.of("x")) § x
-	Terminal.print(Wrapping.of(repeating "ab", times 3)) § ababab
+	Terminal.print("essence"::wrap()) // (essence)
+	Terminal.print("essence"::wrap(in "*")) // *essence*
+	Terminal.print("essence"::wrap(between "<", and ">")) // <essence>
+	Terminal.print(Wrapping.of("x")) // x
+	Terminal.print(Wrapping.of(repeating "ab", times 3)) // ababab
 }
 ```
 
@@ -570,8 +570,8 @@ implementation {
 		}
 	}
 
-	Terminal.print(4::scaled(by 3)) § 12
-	Terminal.print(4::scaled(by 1/8)) § 1/2
+	Terminal.print(4::scaled(by 3)) // 12
+	Terminal.print(4::scaled(by 1/8)) // 1/2
 }
 ```
 
@@ -606,7 +606,7 @@ A default value must not make two entries accept the same call. `() -> String` b
 
 A function declared outside a namespace carries one signature. Declaring `function describe` twice is [`duplicate-variable`](/docs/reference/diagnostics#duplicate-variable), "Variable 'describe' is already declared". Writing `overload function` in a program is [`overload-function-outside-stdlib`](/docs/reference/diagnostics#overload-function-outside-stdlib), whose Help reads "Write the Overloads as an 'overload' Method block inside a Namespace instead." The standard library's one overloaded function is [`loop`](/docs/library/loop), whose labels pick the entry, as [Iteration](/docs/language/iteration) showed.
 
-A `§§` documentation comment may stand above a namespace, above an `overload` block for the whole family, and above each entry for that entry alone. [Documentation comments](/docs/language/documentation-comments) covers them.
+A `///` documentation comment may stand above a namespace, above an `overload` block for the whole family, and above each entry for that entry alone. [Documentation comments](/docs/language/documentation-comments) covers them.
 
 ## Where a namespace can be used
 
@@ -622,7 +622,7 @@ implementation {
 		}
 	}
 
-	Terminal.print(quadrupled(3)) § 12
+	Terminal.print(quadrupled(3)) // 12
 }
 ```
 
@@ -670,7 +670,7 @@ implementation {
 		<- prices::sum()::formatted()
 	}
 
-	Terminal.print(total(of [1_200, 599, 25])) § 18 EUR
+	Terminal.print(total(of [1_200, 599, 25])) // 18 EUR
 }
 ```
 
@@ -712,9 +712,9 @@ implementation {
 	}
 
 	constant stocked: Healthy = 20
-	Terminal.print(shipped(stocked)) § 19
-	Terminal.print(restocked(12)) § 11
-	Terminal.print(restocked(3)) § 8
+	Terminal.print(shipped(stocked)) // 19
+	Terminal.print(restocked(12)) // 11
+	Terminal.print(restocked(3)) // 8
 }
 ```
 

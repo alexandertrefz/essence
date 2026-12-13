@@ -419,15 +419,15 @@ describe("Syntax slips", () => {
 	})
 
 	// A Comment runs to the end of its line, so none is ever left open.
-	it("should end a '§' Comment at its line and never leave one open", () => {
+	it("should end a '//' Comment at its line and never leave one open", () => {
 		let sources = [
 			`implementation {
-	Terminal.print(1) § a note
+	Terminal.print(1) // a note
 }`,
 			`implementation {
 	Terminal.print(1)
 }
-§ a trailing note`,
+// a trailing note`,
 		]
 
 		for (let source of sources) {

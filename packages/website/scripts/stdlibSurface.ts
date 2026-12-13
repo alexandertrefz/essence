@@ -1,6 +1,6 @@
 /*
  * The standard library's documented surface, read off the parsed sources, with
- * each `§§` block split as the Compiler splits it for the Language Server. It
+ * each `///` block split as the Compiler splits it for the Language Server. It
  * also adds the Methods conformances provide. See "The standard library
  * reference" in DEVELOPMENT.md.
  */
@@ -147,7 +147,7 @@ export interface ProvidedMember {
 	entries: Entry[]
 }
 
-/** A `§§`-less declaration is a hole in the reference, so it is named as one. */
+/** A `///`-less declaration is a hole in the reference, so it is named as one. */
 export interface Undocumented {
 	namespace: string
 	member: string
@@ -241,10 +241,12 @@ function documentationOf(
 	return {
 		description: documentation.description,
 		returns: documentation.returns,
-		// A line arrives as written, `§§` and all.
+		// A line arrives as written, `///` and all.
 		examples: documentation.examples.map((example) =>
 			dedentExample(
-				example.lines.map((line) => line.text.replace(/^\s*§§/, "")),
+				example.lines.map((line) =>
+					line.text.replace(/^\s*\/\/\//, ""),
+				),
 			),
 		),
 	}

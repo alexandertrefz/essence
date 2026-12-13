@@ -29,7 +29,7 @@ export interface ManifestParameter {
 export interface ManifestEntry {
 	/** As written in the sources: name, generics, Parameters, return Type. */
 	signature: string
-	/** The entry's own `§§` description. */
+	/** The entry's own `///` description. */
 	summary: string
 	parameters: ManifestParameter[]
 	returns: string | null
@@ -58,7 +58,7 @@ export interface ManifestMember {
 	protocol: string | null
 	/** The conformance's `where` clause, when it only holds under one. */
 	condition: string | null
-	/** The `§§` block an `overload` writes for the whole set. */
+	/** The `///` block an `overload` writes for the whole set. */
 	summary: string | null
 	returns: string | null
 	examples: string[]

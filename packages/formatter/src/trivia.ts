@@ -51,6 +51,42 @@ export function collectComments(source: string): Array<Comment> {
 	return comments
 }
 
+// Where the first block Comment with code behind it on its last line starts,
+// or null.
+export function inlineBlockComment(source: string): common.Cursor | null {
+	let sourceLexer = new Lexer()
+	sourceLexer.reset(source)
+
+	let pending: lexer.Token | null = null
+
+	try {
+		for (
+			let token = sourceLexer.next();
+			token !== undefined;
+			token = sourceLexer.next()
+		) {
+			if (token.type === TokenType.Linebreak) {
+				pending = null
+			} else if (
+				token.type === TokenType.Comment &&
+				token.value.startsWith("/*")
+			) {
+				pending = token
+			} else if (
+				pending !== null &&
+				token.type !== TokenType.Comment &&
+				token.type !== TokenType.DocComment
+			) {
+				return pending.position.start
+			}
+		}
+	} catch {
+		// Unreachable for a source that parsed, as in `collectComments`.
+	}
+
+	return null
+}
+
 // A Module section's groups and entries in written order. An entry's `key` is
 // its group's specifier, or empty for a bare export entry.
 export type SectionSpan = {
@@ -147,7 +183,7 @@ export function commentAnchors(
 				token.type === TokenType.DocComment
 			// Without trailing whitespace, which the Printer trims.
 			let anchor = isComment
-				? "§" + token.value.trimEnd()
+				? "Comment " + token.value.trimEnd()
 				: token.type + " " + token.value
 
 			let chunk =

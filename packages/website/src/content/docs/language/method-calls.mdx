@@ -16,10 +16,10 @@ implementation {
 
 	constant subtotal = price::multiply(with quantity)
 
-	Terminal.print(subtotal) § 5997
-	Terminal.print(subtotal::add(500)) § 6497
-	Terminal.print(subtotal::isGreaterThan(5000)) § true
-	Terminal.print(subtotal::clamp(between 0, and 5000)) § 5000
+	Terminal.print(subtotal) // 5997
+	Terminal.print(subtotal::add(500)) // 6497
+	Terminal.print(subtotal::isGreaterThan(5000)) // true
+	Terminal.print(subtotal::clamp(between 0, and 5000)) // 5000
 }
 ```
 
@@ -33,17 +33,17 @@ A call is `receiver::name(arguments)`. Each argument is either positional or lab
 implementation {
 	constant temperature = 104
 
-	§ one positional argument
-	Terminal.print(temperature::subtract(4)) § 100
+	// one positional argument
+	Terminal.print(temperature::subtract(4)) // 100
 
-	§ one labelled argument: the label stands in front of its value
-	Terminal.print(temperature::multiply(with 2)) § 208
+	// one labelled argument: the label stands in front of its value
+	Terminal.print(temperature::multiply(with 2)) // 208
 
-	§ a positional argument, then a labelled one
-	Terminal.print(temperature::isBetween(90, and 110)) § true
+	// a positional argument, then a labelled one
+	Terminal.print(temperature::isBetween(90, and 110)) // true
 
-	§ two labelled arguments, in the order the method declares them
-	Terminal.print(temperature::clamp(between 0, and 100)) § 100
+	// two labelled arguments, in the order the method declares them
+	Terminal.print(temperature::clamp(between 0, and 100)) // 100
 }
 ```
 
@@ -65,17 +65,17 @@ A call's result is a value, so it can be the receiver of the next call. A chain 
 implementation {
 	constant fahrenheit = 212
 
-	§ each result is the receiver of the next call, left to right
-	Terminal.print(fahrenheit::subtract(32)::multiply(with 5)::divide(by 9)) § 100
+	// each result is the receiver of the next call, left to right
+	Terminal.print(fahrenheit::subtract(32)::multiply(with 5)::divide(by 9)) // 100
 
-	§ a long chain is broken over lines, with `::` leading each line
+	// a long chain is broken over lines, with `::` leading each line
 	Terminal.print(
 		fahrenheit
 			::subtract(32)
 			::multiply(with 5)
 			::divide(by 9)
 			::clamp(between -40, and 40),
-	) § 40
+	) // 40
 }
 ```
 
@@ -111,13 +111,13 @@ implementation {
 	constant price   = 80
 	constant taxRate = 1/5
 
-	§ price * (1 + taxRate), with the inner part nested in the argument
-	Terminal.print(price::multiply(with 1::add(taxRate))) § 96
+	// price * (1 + taxRate), with the inner part nested in the argument
+	Terminal.print(price::multiply(with 1::add(taxRate))) // 96
 
-	§ the same, with the inner part bound to a constant first
+	// the same, with the inner part bound to a constant first
 	constant taxFactor = 1::add(taxRate)
 
-	Terminal.print(price::multiply(with taxFactor)) § 96
+	Terminal.print(price::multiply(with taxFactor)) // 96
 }
 ```
 
@@ -129,14 +129,14 @@ A nested call runs before the call it is an argument of, so `1::add(taxRate)` is
 
 ```essence
 implementation {
-	§ `Number.pi` is a static: a member reached on a namespace's name with `.`
-	Terminal.print(Number.pi(toPlaces 4)) § 3927/1250
+	// `Number.pi` is a static: a member reached on a namespace's name with `.`
+	Terminal.print(Number.pi(toPlaces 4)) // 3927/1250
 
-	§ a static takes arguments like any method
-	Terminal.print(Number.highest(3, 9)) § 9
+	// a static takes arguments like any method
+	Terminal.print(Number.highest(3, 9)) // 9
 
-	§ a static's result is a value like any other, so a chain continues with `::`
-	Terminal.print(Number.pi()::isBetween(3, and 22/7)) § true
+	// a static's result is a value like any other, so a chain continues with `::`
+	Terminal.print(Number.pi()::isBetween(3, and 22/7)) // true
 }
 ```
 
@@ -152,13 +152,13 @@ Essence has no infix or prefix operators: no `+`, `-`, `*`, `/`, `%`, no `==`, `
 implementation {
 	constant balance = 250
 
-	Terminal.print(balance::add(50)) § 300
-	Terminal.print(balance::is(250)) § true
-	Terminal.print(balance::isGreaterThan(100)::and(balance::isLessThan(500))) § true
+	Terminal.print(balance::add(50)) // 300
+	Terminal.print(balance::is(250)) // true
+	Terminal.print(balance::isGreaterThan(100)::and(balance::isLessThan(500))) // true
 
-	§ `-` is the sign of a number literal, and nothing else
-	Terminal.print(balance::negate()) § -250
-	Terminal.print(-2::raise(to 2)) § 4
+	// `-` is the sign of a number literal, and nothing else
+	Terminal.print(balance::negate()) // -250
+	Terminal.print(-2::raise(to 2)) // 4
 }
 ```
 
@@ -210,15 +210,15 @@ The arithmetic methods on `Integer` and [`Rational`](/docs/library/rational), th
 implementation {
 	constant cents = 1999
 
-	Terminal.print(cents::add(1)) § 2000
-	Terminal.print(cents::subtract(2000)) § -1
-	Terminal.print(cents::multiply(with 3)) § 5997
-	Terminal.print(cents::divide(by 100)) § 1999/100
-	Terminal.print(cents::quotient(dividingBy 100)) § 19
-	Terminal.print(cents::remainder(dividingBy 100)) § 99
-	Terminal.print(2::raise(to 10)) § 1024
-	Terminal.print(cents::negate()) § -1999
-	Terminal.print(-1999::absolute()) § 1999
+	Terminal.print(cents::add(1)) // 2000
+	Terminal.print(cents::subtract(2000)) // -1
+	Terminal.print(cents::multiply(with 3)) // 5997
+	Terminal.print(cents::divide(by 100)) // 1999/100
+	Terminal.print(cents::quotient(dividingBy 100)) // 19
+	Terminal.print(cents::remainder(dividingBy 100)) // 99
+	Terminal.print(2::raise(to 10)) // 1024
+	Terminal.print(cents::negate()) // -1999
+	Terminal.print(-1999::absolute()) // 1999
 }
 ```
 
@@ -226,17 +226,17 @@ Dividing one `Integer` by another never truncates. `divide(by:)` returns an exac
 
 ```essence
 implementation {
-	§ dividing two Integers returns a Rational, never a truncated Integer
-	Terminal.print(10::divide(by 4)) § 5/2
-	Terminal.print(10::divide(by 5)) § 2
+	// dividing two Integers returns a Rational, never a truncated Integer
+	Terminal.print(10::divide(by 4)) // 5/2
+	Terminal.print(10::divide(by 5)) // 2
 
-	§ quotient and remainder are Euclidean: the remainder is never negative
-	Terminal.print(-7::quotient(dividingBy 3)) § -3
-	Terminal.print(-7::remainder(dividingBy 3)) § 2
+	// quotient and remainder are Euclidean: the remainder is never negative
+	Terminal.print(-7::quotient(dividingBy 3)) // -3
+	Terminal.print(-7::remainder(dividingBy 3)) // 2
 
-	§ `toString` returns a String, which `inspect` shows in quotes
-	Terminal.inspect(10::divide(by 4)::toString()) § "5/2"
-	Terminal.inspect(1999::toString()) § "1999"
+	// `toString` returns a String, which `inspect` shows in quotes
+	Terminal.inspect(10::divide(by 4)::toString()) // "5/2"
+	Terminal.inspect(1999::toString()) // "1999"
 }
 ```
 
@@ -261,18 +261,18 @@ const wrapped = -7 % 3 // -1
 implementation {
 	constant stock = 12
 
-	Terminal.print(stock::is(12)) § true
-	Terminal.print(stock::isNot(0)) § true
-	Terminal.print(1::is(1/1)) § true
-	Terminal.print("open"::is("open")) § true
-	Terminal.print([1, 2]::is([1, 2])) § true
+	Terminal.print(stock::is(12)) // true
+	Terminal.print(stock::isNot(0)) // true
+	Terminal.print(1::is(1/1)) // true
+	Terminal.print("open"::is("open")) // true
+	Terminal.print([1, 2]::is([1, 2])) // true
 
-	Terminal.print(stock::isLessThan(10)) § false
-	Terminal.print(stock::isLessThanOrEqualTo(12)) § true
-	Terminal.print(stock::isGreaterThan(10)) § true
-	Terminal.print(stock::isGreaterThanOrEqualTo(20)) § false
-	Terminal.print(stock::isBetween(12, and 20)) § true
-	Terminal.print(stock::clamp(between 1, and 10)) § 10
+	Terminal.print(stock::isLessThan(10)) // false
+	Terminal.print(stock::isLessThanOrEqualTo(12)) // true
+	Terminal.print(stock::isGreaterThan(10)) // true
+	Terminal.print(stock::isGreaterThanOrEqualTo(20)) // false
+	Terminal.print(stock::isBetween(12, and 20)) // true
+	Terminal.print(stock::clamp(between 1, and 10)) // 10
 }
 ```
 
@@ -289,14 +289,14 @@ implementation {
 	constant isOpen   = true
 	constant hasStock = false
 
-	Terminal.print(isOpen::and(hasStock)) § false
-	Terminal.print(isOpen::or(hasStock)) § true
-	Terminal.print(hasStock::negate()) § true
-	Terminal.print(isOpen::exclusiveOr(hasStock)) § true
+	Terminal.print(isOpen::and(hasStock)) // false
+	Terminal.print(isOpen::or(hasStock)) // true
+	Terminal.print(hasStock::negate()) // true
+	Terminal.print(isOpen::exclusiveOr(hasStock)) // true
 
-	§ `and` evaluates its argument even when the receiver is false
-	Terminal.print(hasStock::and(Terminal.inspect(isOpen))) § true
-	§ false
+	// `and` evaluates its argument even when the receiver is false
+	Terminal.print(hasStock::and(Terminal.inspect(isOpen))) // true
+	// false
 }
 ```
 

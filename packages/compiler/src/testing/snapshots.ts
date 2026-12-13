@@ -23,9 +23,9 @@ export function snapshotFileOf(modulePath: string): string {
 export type SnapshotStore = Record<string, string>
 
 const HEADER = [
-	"§ Snapshots recorded by `essence test`. They are read back on every run,",
-	"§ so a change here is a change to what the tests assert. Rewrite them with",
-	"§ `essence test --update`.",
+	"// Snapshots recorded by `essence test`. They are read back on every run,",
+	"// so a change here is a change to what the tests assert. Rewrite them with",
+	"// `essence test --update`.",
 ]
 
 const ENTRY = /^snapshot "((?:[^"\\]|\\.)*)"$/

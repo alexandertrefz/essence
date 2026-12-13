@@ -18,9 +18,9 @@ implementation {
 		<- { first, second }
 	}
 
-	Terminal.print(paired(1, with "one")) § { first = 1, second = "one" }
-	Terminal.print(paired("half", with 1/2)) § { first = "half", second = 1/2 }
-	Terminal.print(paired(["Ada"], with true)) § { first = ["Ada"], second = true }
+	Terminal.print(paired(1, with "one")) // { first = 1, second = "one" }
+	Terminal.print(paired("half", with 1/2)) // { first = "half", second = 1/2 }
+	Terminal.print(paired(["Ada"], with true)) // { first = ["Ada"], second = true }
 }
 ```
 
@@ -66,9 +66,9 @@ implementation {
 		<- items::lastItem()::value(defaultingTo fallback)
 	}
 
-	Terminal.print(twice("echo")) § ["echo", "echo"]
-	Terminal.print(lastOr([3, 4], fallback 0)) § 4
-	Terminal.print(lastOr([], fallback "none")) § none
+	Terminal.print(twice("echo")) // ["echo", "echo"]
+	Terminal.print(lastOr([3, 4], fallback 0)) // 4
+	Terminal.print(lastOr([], fallback "none")) // none
 }
 ```
 
@@ -94,9 +94,9 @@ implementation {
 	constant names: List<String> = emptied()
 	constant scores = emptied<Integer>()
 
-	Terminal.print(names::append("Ada")) § ["Ada"]
-	Terminal.print(scores::append(3)) § [3]
-	Terminal.print(paired<Rational, String>(1, with "one")) § { first = 1, second = "one" }
+	Terminal.print(names::append("Ada")) // ["Ada"]
+	Terminal.print(scores::append(3)) // [3]
+	Terminal.print(paired<Rational, String>(1, with "one")) // { first = 1, second = "one" }
 }
 ```
 
@@ -138,10 +138,10 @@ implementation {
 		<- [value, value]
 	}
 
-	Terminal.print(stored(1)::add(1)) § 2
-	Terminal.print(stored("text")) § text
-	Terminal.print(twice(true)) § [true, true]
-	Terminal.print([1, 2]::map((number) { <- identity(number) })) § [1, 2]
+	Terminal.print(stored(1)::add(1)) // 2
+	Terminal.print(stored("text")) // text
+	Terminal.print(twice(true)) // [true, true]
+	Terminal.print([1, 2]::map((number) { <- identity(number) })) // [1, 2]
 }
 ```
 
@@ -161,7 +161,7 @@ implementation {
 		<- { first = pair.second, second = pair.first }
 	}
 
-	Terminal.print(swapped({ first = 1, second = "one" })) § { first = "one", second = 1 }
+	Terminal.print(swapped({ first = 1, second = "one" })) // { first = "one", second = 1 }
 }
 ```
 
@@ -192,9 +192,9 @@ implementation {
 	history = history::push("Hello")
 	history = history::push("Hello, World")
 
-	Terminal.print(history::peek()) § Value("Hello, World")
-	Terminal.print([4]::push(2)::pop()::peek()) § Value(4)
-	Terminal.print(history::pop()::pop()::peek()) § Empty
+	Terminal.print(history::peek()) // Value("Hello, World")
+	Terminal.print([4]::push(2)::pop()::peek()) // Value(4)
+	Terminal.print(history::pop()::pop()::peek()) // Empty
 }
 ```
 
@@ -223,8 +223,8 @@ implementation {
 		fallback false,
 	)
 
-	Terminal.print(label) § 1
-	Terminal.print(positive) § true
+	Terminal.print(label) // 1
+	Terminal.print(positive) // true
 }
 ```
 
@@ -247,8 +247,8 @@ implementation {
 	constant scores = { items = [3, 1, 2] }
 	constant shapes = { items = [{ x = 1 }, { x = 2 }] }
 
-	Terminal.print(scores::biggest()::value(defaultingTo 0)) § 3
-	Terminal.print(shapes::count()) § 2
+	Terminal.print(scores::biggest()::value(defaultingTo 0)) // 3
+	Terminal.print(shapes::count()) // 2
 }
 ```
 
@@ -284,10 +284,10 @@ implementation {
 		}
 	}
 
-	Terminal.print(contents(of letter)) § a letter
-	Terminal.print(contents(of parcel)) § a parcel
-	Terminal.print(contents(of crate)) § nothing
-	Terminal.print(contents(of #Empty)) § nothing
+	Terminal.print(contents(of letter)) // a letter
+	Terminal.print(contents(of parcel)) // a parcel
+	Terminal.print(contents(of crate)) // nothing
+	Terminal.print(contents(of #Empty)) // nothing
 }
 ```
 
@@ -364,8 +364,8 @@ implementation {
 		<- pairs::map((pair) { <- pair.first })
 	}
 
-	Terminal.print(total(of scores)) § 8
-	Terminal.print(firsts(scores)) § ["ada", "grace"]
+	Terminal.print(total(of scores)) // 8
+	Terminal.print(firsts(scores)) // ["ada", "grace"]
 }
 ```
 
@@ -391,9 +391,9 @@ implementation {
 
 	constant colours: NonEmptyList<String> = ["red", "green"]
 
-	Terminal.print(firstOf([5, 6])) § 5
-	Terminal.print(firstOf(colours)) § red
-	Terminal.print(firstOf(listed("only"))) § only
+	Terminal.print(firstOf([5, 6])) // 5
+	Terminal.print(firstOf(colours)) // red
+	Terminal.print(firstOf(listed("only"))) // only
 }
 ```
 
@@ -438,10 +438,10 @@ implementation {
 		}
 	}
 
-	Terminal.print(scored) § { first = "ada", second = 3 }
-	Terminal.print(graded) § { first = "ada", second = "A" }
-	Terminal.print(contents(of parcel)) § a letter
-	Terminal.print(contents(of #Empty)) § nothing
+	Terminal.print(scored) // { first = "ada", second = 3 }
+	Terminal.print(graded) // { first = "ada", second = "A" }
+	Terminal.print(contents(of parcel)) // a letter
+	Terminal.print(contents(of #Empty)) // nothing
 }
 ```
 
@@ -482,8 +482,8 @@ implementation {
 		}
 	}
 
-	Terminal.print(unwrap("missing", fallback 7)) § 7
-	Terminal.print(unwrap(3, fallback 7)) § 3
+	Terminal.print(unwrap("missing", fallback 7)) // 7
+	Terminal.print(unwrap(3, fallback 7)) // 3
 }
 ```
 
@@ -539,9 +539,9 @@ implementation {
 
 	constant none: List<String> = []
 
-	Terminal.print(kind(of [1, 2])) § numbers
-	Terminal.print(kind(of ["a"])) § words
-	Terminal.print(kind(of none)) § nothing
+	Terminal.print(kind(of [1, 2])) // numbers
+	Terminal.print(kind(of ["a"])) // words
+	Terminal.print(kind(of none)) // nothing
 }
 ```
 
@@ -591,9 +591,9 @@ implementation {
 
 	constant crate: Box<String> = #Empty
 
-	Terminal.print(kind(of Box<Integer>#Full(1))) § a number
-	Terminal.print(kind(of Box<String>#Full("a"))) § a word
-	Terminal.print(kind(of crate)) § nothing
+	Terminal.print(kind(of Box<Integer>#Full(1))) // a number
+	Terminal.print(kind(of Box<String>#Full("a"))) // a word
+	Terminal.print(kind(of crate)) // nothing
 }
 ```
 

@@ -5,7 +5,7 @@ the parser sits in the pipeline is in `packages/compiler/DEVELOPMENT.md`.
 
 ## Documentation comments
 
-A Documentation block is a run of `§§` Comments directly above a Declaration. An ordinary `§` Comment stays a
+A Documentation block is a run of `///` Comments directly above a Declaration. An ordinary `//` Comment stays a
 private note. Doubling the sigil makes a Comment part of the public description of the thing it documents, as `///`
 differs from `//` in other languages.
 

@@ -9,7 +9,7 @@ implementation {
 	constant digits   = "0123456789"
 	constant alphabet = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-"
 
-	§ Whether a text is one or more characters, all of them from `allowed`.
+	// Whether a text is one or more characters, all of them from `allowed`.
 	function spelled(_ text: String, in allowed: String) -> Boolean {
 		constant known = text::characters()
 			::hasOnlyItems(where (character) {
@@ -19,7 +19,7 @@ implementation {
 		<- text::hasCharacters()::and(known)
 	}
 
-	§ A number as semver writes one: digits only, and no leading zero.
+	// A number as semver writes one: digits only, and no leading zero.
 	function numeral(_ text: String) -> Optional<NonNegativeInteger> {
 		if spelled(text, in digits)
 			::and(text::is("0")::or(text::doesNotStart(with "0")))
@@ -37,7 +37,7 @@ implementation {
 		<- parts::item(at index)::andThen(numeral)
 	}
 
-	§ One dot-separated piece of a prerelease: `rc` and `1` in `1.2.3-rc.1`.
+	// One dot-separated piece of a prerelease: `rc` and `1` in `1.2.3-rc.1`.
 	choice Identifier {
 		Numeric { value: NonNegativeInteger },
 		Word { text: String },
@@ -66,8 +66,8 @@ implementation {
 			}
 		}
 
-		§§ A number ranks below a word. Two numbers rank as numbers, and two
-		§§ words by code point.
+		/// A number ranks below a word. Two numbers rank as numbers, and two
+		/// words by code point.
 		compare(to other: Identifier) -> Ordering {
 			<- match @ -> Ordering {
 				case #Numeric(mine) {
@@ -86,8 +86,8 @@ implementation {
 		}
 	}
 
-	§ The identifiers of a prerelease, or nothing where one of them is not
-	§ an identifier.
+	// The identifiers of a prerelease, or nothing where one of them is not
+	// an identifier.
 	function identifiers(_ text: String) -> Optional<List<Identifier>> {
 		<- text::split(on ".")
 			::map((tag) { <- Identifier.parse(tag) })
@@ -101,18 +101,18 @@ implementation {
 		prerelease: List<Identifier>,
 	}
 
-	§ Which part of a version a release moves on.
+	// Which part of a version a release moves on.
 	choice Bump {
 		Major,
 		Minor,
 		Patch,
 	}
 
-	§ Prints as the name of its Case, so a test can be named after one.
+	// Prints as the name of its Case, so a test can be named after one.
 	namespace Bump for Bump is Printable {}
 
-	§ How two versions of one core rank. A release outranks its prereleases,
-	§ and two prereleases rank by their identifiers.
+	// How two versions of one core rank. A release outranks its prereleases,
+	// and two prereleases rank by their identifiers.
 	function precedence(
 		of mine: List<Identifier>,
 		against theirs: List<Identifier>,
@@ -127,13 +127,13 @@ implementation {
 	}
 
 	namespace Version for Version is Comparable, is Printable {
-		§§ Reads `1.2.3` or `1.2.3-rc.1`. Anything else is nothing.
-		§§
-		§§ @example
-		§§   constant #Value(version) = Version.parse("1.2.3-rc.1")
-		§§   expect version.minor::is(2)
-		§§   expect version::isPrerelease()
-		§§   expect Version.parse("1.2")::isEmpty()
+		/// Reads `1.2.3` or `1.2.3-rc.1`. Anything else is nothing.
+		///
+		/// @example
+		///   constant #Value(version) = Version.parse("1.2.3-rc.1")
+		///   expect version.minor::is(2)
+		///   expect version::isPrerelease()
+		///   expect Version.parse("1.2")::isEmpty()
 		static parse(_ text: String) -> Optional<Version> {
 			constant cut   = text::split(onFirst "-")
 			constant parts = cut::map(.leading)
@@ -177,13 +177,13 @@ implementation {
 			}
 		}
 
-		§§ Ranks by the core, then by the prerelease. `sort()` and
-		§§ `isLessThan` both come from this.
-		§§
-		§§ @example
-		§§   constant #Value(candidate) = Version.parse("2.0.0-rc.1")
-		§§   constant #Value(release) = Version.parse("2.0.0")
-		§§   expect candidate::isLessThan(release)
+		/// Ranks by the core, then by the prerelease. `sort()` and
+		/// `isLessThan` both come from this.
+		///
+		/// @example
+		///   constant #Value(candidate) = Version.parse("2.0.0-rc.1")
+		///   constant #Value(release) = Version.parse("2.0.0")
+		///   expect candidate::isLessThan(release)
 		compare(to other: Version) -> Ordering {
 			<- @::core()
 				::compare(to other::core())
@@ -192,12 +192,12 @@ implementation {
 				})
 		}
 
-		§§ The next version of the kind asked for. The parts below the one
-		§§ moved go back to zero, and the result is a release.
-		§§
-		§§ @example
-		§§   constant #Value(version) = Version.parse("1.2.3")
-		§§   expect version::bumped(#Minor)::toString()::is("1.3.0")
+		/// The next version of the kind asked for. The parts below the one
+		/// moved go back to zero, and the result is a release.
+		///
+		/// @example
+		///   constant #Value(version) = Version.parse("1.2.3")
+		///   expect version::bumped(#Minor)::toString()::is("1.3.0")
 		bumped(_ bump: Bump) -> Version {
 			constant version = @
 
@@ -238,8 +238,8 @@ export {
 }
 
 tests {
-	§ Setup is values. Every test starts from these, so no test can be changed
-	§ by one that ran before it.
+	// Setup is values. Every test starts from these, so no test can be changed
+	// by one that ran before it.
 	constant release: Version = {
 		major = 1,
 		minor = 2,
@@ -247,7 +247,7 @@ tests {
 		prerelease = [],
 	}
 
-	§ A helper answers a value, and the test does the expecting.
+	// A helper answers a value, and the test does the expecting.
 	function reversed(_ ordering: Ordering) -> Ordering {
 		<- match ordering -> Ordering {
 			case #Less    { <- #Greater }
@@ -256,10 +256,10 @@ tests {
 		}
 	}
 
-	§ The generator the runner derives for an Identifier draws any String as
-	§ a word: empty ones, spaces, digits only. This one draws the identifiers
-	§ semver allows, and every property below reads a Version's prerelease
-	§ through it.
+	// The generator the runner derives for an Identifier draws any String as
+	// a word: empty ones, spaces, digits only. This one draws the identifiers
+	// semver allows, and every property below reads a Version's prerelease
+	// through it.
 	namespace Samples for Identifier is Generatable {
 		static generate(from source: Randomness) -> Identifier {
 			if source::drawBoolean() {
@@ -269,8 +269,8 @@ tests {
 			}
 		}
 
-		§ Each candidate is simpler than the value it is offered for, so a
-		§ failing case walks down and stops.
+		// Each candidate is simpler than the value it is offered for, so a
+		// failing case walks down and stops.
 		shrink() -> List<Identifier> {
 			constant zero: List<Identifier>     = [#Numeric(0)]
 			constant simplest: List<Identifier> = [#Numeric(0), #Word("a")]
@@ -285,15 +285,15 @@ tests {
 	}
 
 	suite "parsing" {
-		§ `numeral` is private to this file. A tests block reads it anyway.
+		// `numeral` is private to this file. A tests block reads it anyway.
 		test "reads a number only without a leading zero" {
 			expect numeral("0")::is(0)
 			expect numeral("42")::is(42)
 			expect numeral("042")::isEmpty()
 		}
 
-		§ A `constant` takes a value apart, and what it binds is in scope
-		§ below it. One that does not fit ends the test.
+		// A `constant` takes a value apart, and what it binds is in scope
+		// below it. One that does not fit ends the test.
 		test "takes a parsed version apart" {
 			constant #Value(version) = Version.parse("1.2.3-rc.1")
 			constant { major = 1, prerelease } = version
@@ -337,17 +337,17 @@ tests {
 			expect version::bumped(bump)::toString()::is(result)
 		}
 
-		§ The first run wrote the text after `snapshot` into this file.
+		// The first run wrote the text after `snapshot` into this file.
 		test "prints a bumped version" {
-			constant next = release::bumped(#Minor) §?
+			constant next = release::bumped(#Minor) //?
 
 			expect next matches snapshot "1.3.0"
 		}
 	}
 
 	suite "precedence" tagged laws {
-		§ Nothing here is generated by hand. The runner reads each
-		§ Parameter's Type, and a NonNegativeInteger is never below zero.
+		// Nothing here is generated by hand. The runner reads each
+		// Parameter's Type, and a NonNegativeInteger is never below zero.
 		test "numeric identifiers order as their numbers" for any (
 			a: NonNegativeInteger,
 			b: NonNegativeInteger,
@@ -389,8 +389,8 @@ tests {
 				::is(reversed(right::compare(to left)))
 		}
 
-		§ Two versions drawn apart almost never share a core, and then the
-		§ prerelease decides nothing. These two share theirs.
+		// Two versions drawn apart almost never share a core, and then the
+		// prerelease decides nothing. These two share theirs.
 		test "two versions of one core rank one way round" for any (
 			version: Version,
 			tags: List<Identifier>,

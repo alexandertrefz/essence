@@ -8,53 +8,75 @@ tocDepth: 2
 searchDepth: 3
 ---
 
-Essence writes several things with punctuation that other languages spell differently. `§` opens a comment, `::` calls a method, `@` is the receiver (the value a method was called on) and `<-` returns. This page lists every such symbol, keyword and block, each under a fixed anchor. Look one up here when you meet it in code. Each entry says what the form is, where it is legal and what it is not. It then shows a small program and names the page that teaches it.
+Essence writes several things with punctuation that other languages spell differently. `::` calls a method, `@` is the receiver (the value a method was called on) and `<-` returns. This page lists every such symbol, keyword and block, each under a fixed anchor. Look one up here when you meet it in code. Each entry says what the form is, where it is legal and what it is not. It then shows a small program and names the page that teaches it.
 
 ```essence
 implementation {
-	§ `§` starts a comment. `::` calls a method, `@` is the receiver, `<-` returns.
+	// `//` starts a comment. `::` calls a method, `@` is the receiver, `<-` returns.
 	namespace Doubling for Integer {
 		doubled() -> Integer {
 			<- @::multiply(with 2)
 		}
 	}
 
-	§ `#` names a case, `/` writes a fraction, `{ … }` holds a record.
+	// `#` names a case, `/` writes a fraction, `{ … }` holds a record.
 	constant rounded = 7/2::round(toward #Down)
 	constant point   = { x = 3, y = 4 }
 
-	Terminal.print(21::doubled()) § 42
-	Terminal.print(rounded) § 3
-	Terminal.print(point.x) § 3
+	Terminal.print(21::doubled()) // 42
+	Terminal.print(rounded) // 3
+	Terminal.print(point.x) // 3
 }
 ```
 
-[`Terminal.print`](/docs/library/terminal#print) writes a value and a line break, and each `§` comment at the end of a line shows what that line prints. The entries are grouped by kind. Three sections close the page: words that look like keywords but are not, places where spacing changes the meaning, and what has no syntax at all.
+[`Terminal.print`](/docs/library/terminal#print) writes a value and a line break, and each `//` comment at the end of a line shows what that line prints. The entries are grouped by kind. Three sections close the page: words that look like keywords but are not, places where spacing changes the meaning, and what has no syntax at all.
 
 ## Comments
 
-<h3 id="comment">`§` comment</h3>
+<h3 id="comment">`//` comment</h3>
 
 <div class="table-scroll">
 
 | What it is | Where it is legal | What it is not |
 | --- | --- | --- |
-| A note from `§` to the end of the line. The compiler ignores it. | On a line of its own, or after code on the same line. | A block comment. `//` and `/* */` are [`foreign-syntax`](/docs/reference/diagnostics#foreign-syntax), and `# note` reads as a case. A comment can not stand inside an [interpolation hole](/docs/reference/syntax-glossary#interpolation) ([`comment-in-hole`](/docs/reference/diagnostics#comment-in-hole)). |
+| A note from `//` to the end of the line. The compiler ignores it. | On a line of its own, or after code on the same line. | Documentation: that is `///`. `# note` reads as a case, and the former `§ note` is [`foreign-syntax`](/docs/reference/diagnostics#foreign-syntax). A comment can not stand inside an [interpolation hole](/docs/reference/syntax-glossary#interpolation) ([`comment-in-hole`](/docs/reference/diagnostics#comment-in-hole)). |
 
 </div>
 
 ```essence
 implementation {
-	§ A comment runs to the end of its line.
-	constant price = 12 § It may follow code on the same line.
+	// A comment runs to the end of its line.
+	constant price = 12 // It may follow code on the same line.
 
-	Terminal.print(price) § 12
+	Terminal.print(price) // 12
 }
 ```
 
 Taught on [Programs and values](/docs/language/programs-and-values).
 
-<h3 id="doc-comment">`§§` documentation comment</h3>
+<h3 id="block-comment">`/* … */` block comment</h3>
+
+<div class="table-scroll">
+
+| What it is | Where it is legal | What it is not |
+| --- | --- | --- |
+| A note from `/*` to its matching `*/`, which may span lines. Block comments nest. | Anywhere a `//` comment is, and between the parts of one line. | Documentation: `/** … */` is a plain block comment. A `/*` without its `*/` is [`unclosed-comment`](/docs/reference/diagnostics#unclosed-comment). |
+
+</div>
+
+```essence
+implementation {
+	/* A block comment can span lines,
+	   and /* nest */ inside another. */
+	constant price = 12
+
+	Terminal.print(price) // 12
+}
+```
+
+Taught on [Programs and values](/docs/language/programs-and-values).
+
+<h3 id="doc-comment">`///` documentation comment</h3>
 
 <div class="table-scroll">
 
@@ -66,21 +88,21 @@ Taught on [Programs and values](/docs/language/programs-and-values).
 
 ```essence
 implementation {
-	§§ Adds a fifth to a price.
-	§§
-	§§ @param _ — the price before tax
-	§§ @returns — the price after tax
+	/// Adds a fifth to a price.
+	///
+	/// @param _ — the price before tax
+	/// @returns — the price after tax
 	function withTax(_ price: Integer) -> Integer {
 		<- price::add(price::quotient(dividingBy 5))
 	}
 
-	Terminal.print(withTax(10)) § 12
+	Terminal.print(withTax(10)) // 12
 }
 ```
 
 Taught on [Documentation comments](/docs/language/documentation-comments).
 
-<h3 id="value-comment">`§?` value comment</h3>
+<h3 id="value-comment">`//?` value comment</h3>
 
 <div class="table-scroll">
 
@@ -99,7 +121,7 @@ implementation {
 
 tests {
 	test "doubles" {
-		constant doubled = double(21) §?
+		constant doubled = double(21) //?
 
 		expect doubled::is(42)
 	}
@@ -124,10 +146,10 @@ A sigil is a symbol with a meaning of its own: a call, a return, a case, a fract
 
 ```essence
 implementation {
-	§ in a refinement: the value being tested
+	// in a refinement: the value being tested
 	type Digit = Integer where @::isBetween(0, and 9)
 
-	§ in a method: the receiver
+	// in a method: the receiver
 	namespace Doubling for Integer {
 		doubled() -> Integer {
 			<- @::multiply(with 2)
@@ -137,14 +159,14 @@ implementation {
 	constant digit: Digit            = 7
 	constant input: Integer | String = "seven"
 
-	§ in a match arm: the matched value, narrowed to the arm
+	// in a match arm: the matched value, narrowed to the arm
 	constant text = match input -> String {
 		case Integer { <- "a number" }
 		case String  { <- @ }
 	}
 
-	Terminal.print(digit::doubled()) § 14
-	Terminal.print(text) § seven
+	Terminal.print(digit::doubled()) // 14
+	Terminal.print(text) // seven
 }
 ```
 
@@ -164,9 +186,9 @@ Taught on [Choices and match](/docs/language/choices-and-match), [Checked refine
 implementation {
 	constant price = 250
 
-	Terminal.print(price::add(50)) § 300
-	Terminal.print(price::add(50)::multiply(with 2)) § 600
-	Terminal.print(3/4::numerator()) § 3
+	Terminal.print(price::add(50)) // 300
+	Terminal.print(price::add(50)::multiply(with 2)) // 600
+	Terminal.print(3/4::numerator()) // 3
 }
 ```
 
@@ -196,8 +218,8 @@ implementation {
 		}
 	}
 
-	Terminal.print(5::<Euros>shown()) § 5 EUR
-	Terminal.print(5::<Dollars>shown()) § 5 USD
+	Terminal.print(5::<Euros>shown()) // 5 EUR
+	Terminal.print(5::<Dollars>shown()) // 5 USD
 }
 ```
 
@@ -233,8 +255,8 @@ implementation {
 
 	constant shelf: Shelf = { books = 0 }
 
-	Terminal.print(shelf::<Sized>isEmpty()) § true
-	Terminal.print(5::<Equatable>isNot(3)) § true
+	Terminal.print(shelf::<Sized>isEmpty()) // true
+	Terminal.print(5::<Equatable>isNot(3)) // true
 }
 ```
 
@@ -260,8 +282,8 @@ implementation {
 		<- "not negative"
 	}
 
-	Terminal.print(sign(-3)) § negative
-	Terminal.print(sign(3)) § not negative
+	Terminal.print(sign(-3)) // negative
+	Terminal.print(sign(3)) // not negative
 }
 ```
 
@@ -279,23 +301,23 @@ Taught on [Functions](/docs/language/functions).
 
 ```essence
 implementation {
-	§ the type a function returns
+	// the type a function returns
 	function half(_ value: Integer) -> Rational {
 		<- value::divide(by 2)
 	}
 
-	§ a function type: takes an Integer, returns a Rational
+	// a function type: takes an Integer, returns a Rational
 	constant halve: (_: Integer) -> Rational = half
 	constant amount: Integer | Rational      = halve(3)
 
-	§ the type a match returns
+	// the type a match returns
 	constant kind = match amount -> String {
 		case Integer  { <- "whole" }
 		case Rational { <- "a fraction" }
 	}
 
-	Terminal.print(halve(3)) § 3/2
-	Terminal.print(kind) § a fraction
+	Terminal.print(halve(3)) // 3/2
+	Terminal.print(kind) // a fraction
 }
 ```
 
@@ -321,9 +343,9 @@ implementation {
 	constant front: Door = #Open
 	constant back        = Door#Shut
 
-	Terminal.print(front::is(#Open)) § true
-	Terminal.print(back::is(front)) § false
-	Terminal.print(7/2::round(toward #Up)) § 4
+	Terminal.print(front::is(#Open)) // true
+	Terminal.print(back::is(front)) // false
+	Terminal.print(7/2::round(toward #Up)) // 4
 }
 ```
 
@@ -348,8 +370,8 @@ implementation {
 		}
 	}
 
-	Terminal.print(described(3)) § the number 3
-	Terminal.print(described("three")) § the text three
+	Terminal.print(described(3)) // the number 3
+	Terminal.print(described("three")) // the text three
 }
 ```
 
@@ -380,8 +402,8 @@ implementation {
 		}
 	}
 
-	Terminal.print(canGo(#Yellow)) § false
-	Terminal.print(canGo(#Green)) § true
+	Terminal.print(canGo(#Yellow)) // false
+	Terminal.print(canGo(#Green)) // true
 }
 ```
 
@@ -401,9 +423,9 @@ Taught on [Patterns](/docs/language/patterns#alternatives).
 implementation {
 	constant share = 3/4
 
-	Terminal.print(share) § 3/4
-	Terminal.print(6/8) § 3/4
-	Terminal.print(share::add(1/4)) § 1
+	Terminal.print(share) // 3/4
+	Terminal.print(6/8) // 3/4
+	Terminal.print(share::add(1/4)) // 1
 }
 ```
 
@@ -421,30 +443,30 @@ Taught on [Programs and values](/docs/language/programs-and-values) and [Numbers
 
 ```essence
 implementation {
-	§ no label on a parameter
+	// no label on a parameter
 	function double(_ value: Integer) -> Integer {
 		<- value::multiply(with 2)
 	}
 
-	§ a digit group
+	// a digit group
 	constant amount: Integer | String = 1_000
 
-	§ a parameter the body ignores
+	// a parameter the body ignores
 	constant zero = (_: Integer) -> Integer { <- 0 }
 
-	§ a name that is unused on purpose
+	// a name that is unused on purpose
 	constant _draft = "kept for later"
 
-	§ the arm for everything else
+	// the arm for everything else
 	constant kind = match amount -> String {
 		case String { <- @ }
 		case _      { <- "not text" }
 	}
 
-	Terminal.print(double(21)) § 42
-	Terminal.print([1, 2, 3]::map((_) { <- 0 })) § [0, 0, 0]
-	Terminal.print(zero(7)) § 0
-	Terminal.print(kind) § not text
+	Terminal.print(double(21)) // 42
+	Terminal.print([1, 2, 3]::map((_) { <- 0 })) // [0, 0, 0]
+	Terminal.print(zero(7)) // 0
+	Terminal.print(kind) // not text
 }
 ```
 
@@ -465,10 +487,10 @@ implementation {
 	constant point = { x = 3, y = 4 }
 	constant items = [{ price = 2 }, { price = 5 }]
 
-	Terminal.print(point.x) § 3
-	Terminal.print(Number.pi(toPlaces 2)) § 157/50
-	Terminal.print(items::map(.price)) § [2, 5]
-	Terminal.print(0.75) § 3/4
+	Terminal.print(point.x) // 3
+	Terminal.print(Number.pi(toPlaces 2)) // 157/50
+	Terminal.print(items::map(.price)) // [2, 5]
+	Terminal.print(0.75) // 3/4
 }
 ```
 
@@ -488,9 +510,9 @@ Taught on [Method calls](/docs/language/method-calls) and [Records](/docs/langua
 implementation {
 	constant balance = 250
 
-	Terminal.print(-7) § -7
-	Terminal.print(-7::absolute()) § 7
-	Terminal.print(balance::negate()) § -250
+	Terminal.print(-7) // -7
+	Terminal.print(-7::absolute()) // 7
+	Terminal.print(balance::negate()) // -250
 }
 ```
 
@@ -508,12 +530,12 @@ Taught on [Method calls](/docs/language/method-calls).
 
 ```essence
 implementation {
-	Terminal.print("she said \"hi\"") § she said "hi"
-	Terminal.print("a \\ b") § a \ b
-	Terminal.print("\{not a hole\}") § {not a hole}
-	Terminal.print("tab\there"::length()) § 8
-	Terminal.print("\u{1F600}") § 😀
-	Terminal.print("\u{1B}"::length()) § 1
+	Terminal.print("she said \"hi\"") // she said "hi"
+	Terminal.print("a \\ b") // a \ b
+	Terminal.print("\{not a hole\}") // {not a hole}
+	Terminal.print("tab\there"::length()) // 8
+	Terminal.print("\u{1F600}") // 😀
+	Terminal.print("\u{1B}"::length()) // 1
 }
 ```
 
@@ -539,8 +561,8 @@ implementation {
 	constant moved         = { origin with x = 5 }
 	constant { x } = moved
 
-	Terminal.print({ x }) § { x = 5 }
-	Terminal.print("moved to {x}") § moved to 5
+	Terminal.print({ x }) // { x = 5 }
+	Terminal.print("moved to {x}") // moved to 5
 }
 ```
 
@@ -563,9 +585,9 @@ implementation {
 	constant nobody: Dictionary<String, Integer> = [=]
 	constant older = [ages with "ada" = 37]
 
-	Terminal.print(primes) § [2, 3, 5]
-	Terminal.print(older) § ["ada" = 37, "alan" = 41]
-	Terminal.print(nobody) § [=]
+	Terminal.print(primes) // [2, 3, 5]
+	Terminal.print(older) // ["ada" = 37, "alan" = 41]
+	Terminal.print(nobody) // [=]
 }
 ```
 
@@ -592,8 +614,8 @@ implementation {
 	}
 	constant found: Optional<Integer>        = #Value(add(1, 2))
 
-	Terminal.print(double(add(1, 2))) § 6
-	Terminal.print(found) § Value(3)
+	Terminal.print(double(add(1, 2))) // 6
+	Terminal.print(found) // Value(3)
 }
 ```
 
@@ -617,8 +639,8 @@ implementation {
 
 	constant names: List<String> = []
 
-	Terminal.print(firstOf(names, or "nobody")) § nobody
-	Terminal.print(names::firstItem()::is(Optional<String>#Empty)) § true
+	Terminal.print(firstOf(names, or "nobody")) // nobody
+	Terminal.print(names::firstItem()::is(Optional<String>#Empty)) // true
 }
 ```
 
@@ -644,7 +666,7 @@ implementation {
 		<- { point with x = point.x::add(amount) }
 	}
 
-	Terminal.print(shifted(origin, by 2)) § { x = 2, y = 0 }
+	Terminal.print(shifted(origin, by 2)) // { x = 2, y = 0 }
 }
 ```
 
@@ -670,10 +692,10 @@ implementation {
 		<- "{greeting}, {name}"
 	}
 
-	Terminal.print(count) § 1
-	Terminal.print(greet("Ada")) § Hello, Ada
-	Terminal.print({ x = 1 }) § { x = 1 }
-	Terminal.print(["ada" = 36]) § ["ada" = 36]
+	Terminal.print(count) // 1
+	Terminal.print(greet("Ada")) // Hello, Ada
+	Terminal.print({ x = 1 }) // { x = 1 }
+	Terminal.print(["ada" = 36]) // ["ada" = 36]
 }
 ```
 
@@ -694,9 +716,9 @@ implementation {
 	constant sides  = [3, 4, 5]
 	constant corner = { x = 1, y = 2 }
 
-	Terminal.print(sides::length()) § 3
-	Terminal.print("essence"::slice(from 1, to 3)) § ss
-	Terminal.print(corner.x) § 1
+	Terminal.print(sides::length()) // 3
+	Terminal.print("essence"::slice(from 1, to 3)) // ss
+	Terminal.print(corner.x) // 1
 }
 ```
 
@@ -716,7 +738,7 @@ Taught on [Method calls](/docs/language/method-calls).
 
 ```essence
 implementation {
-	Terminal.print("hello") § hello
+	Terminal.print("hello") // hello
 }
 ```
 
@@ -737,8 +759,8 @@ implementation {
 	constant greeting        = "Hello"
 	constant answer: Integer = 42
 
-	Terminal.print(greeting) § Hello
-	Terminal.print(answer) § 42
+	Terminal.print(greeting) // Hello
+	Terminal.print(answer) // 42
 }
 ```
 
@@ -761,7 +783,7 @@ implementation {
 	count = count::add(1)
 	count = count::add(1)
 
-	Terminal.print(count) § 2
+	Terminal.print(count) // 2
 }
 ```
 
@@ -787,8 +809,8 @@ implementation {
 	constant price: Amount = 3/2
 	constant seven: Digit  = 7
 
-	Terminal.print(corner.x::add(seven)) § 8
-	Terminal.print(price) § 3/2
+	Terminal.print(corner.x::add(seven)) // 8
+	Terminal.print(price) // 3/2
 }
 ```
 
@@ -812,8 +834,8 @@ implementation {
 	constant user   = UserId(42)
 	constant height = Meters({ value = 3/2 })
 
-	Terminal.print(user::add(1)) § 43
-	Terminal.print(height.value) § 3/2
+	Terminal.print(user::add(1)) // 43
+	Terminal.print(height.value) // 3/2
 }
 ```
 
@@ -844,7 +866,7 @@ implementation {
 		case #Point  { <- 0 }
 	}
 
-	Terminal.print(width) § 2
+	Terminal.print(width) // 2
 }
 ```
 
@@ -888,8 +910,8 @@ implementation {
 
 	constant ada: Person = { first = "Ada" }
 
-	Terminal.print(ada::greeting()) § Hello, Ada
-	Terminal.print(People.blank()::greeting()) § Hello, nobody
+	Terminal.print(ada::greeting()) // Hello, Ada
+	Terminal.print(People.blank()::greeting()) // Hello, nobody
 }
 ```
 
@@ -923,8 +945,8 @@ implementation {
 
 	constant box: Box<Integer> = { value = 3 }
 
-	Terminal.print(3::cents()) § 300
-	Terminal.print(box) § Box(3)
+	Terminal.print(3::cents()) // 300
+	Terminal.print(box) // Box(3)
 }
 ```
 
@@ -946,8 +968,8 @@ implementation {
 		<- "{greeting}, {name}!"
 	}
 
-	Terminal.print(greet("Ada")) § Hello, Ada!
-	Terminal.print(greet("Ada", with "Hi")) § Hi, Ada!
+	Terminal.print(greet("Ada")) // Hello, Ada!
+	Terminal.print(greet("Ada", with "Hi")) // Hi, Ada!
 }
 ```
 
@@ -977,8 +999,8 @@ implementation {
 		}
 	}
 
-	Terminal.print(Clock.noon) § 43200
-	Terminal.print(Clock.hours(13)::isAfterNoon()) § true
+	Terminal.print(Clock.noon) // 43200
+	Terminal.print(Clock.hours(13)::isAfterNoon()) // true
 }
 ```
 
@@ -1008,8 +1030,8 @@ implementation {
 		}
 	}
 
-	Terminal.print("essence"::wrapped()) § (essence)
-	Terminal.print("essence"::wrapped(in "*")) § *essence*
+	Terminal.print("essence"::wrapped()) // (essence)
+	Terminal.print("essence"::wrapped(in "*")) // *essence*
 }
 ```
 
@@ -1021,8 +1043,8 @@ implementation {
 		<- [first, second]
 	}
 
-	Terminal.print(pair(1, with 2)) § [1, 2]
-	Terminal.print(pair("a", with "b")) § ["a", "b"]
+	Terminal.print(pair(1, with 2)) // [1, 2]
+	Terminal.print(pair("a", with "b")) // ["a", "b"]
 }
 ```
 
@@ -1045,7 +1067,7 @@ No page teaches it, because a program never writes it. A program opens with [`im
 A file holds up to four blocks, in this order: `import`, `implementation`, `export` and `tests`. The entries below import from this file:
 
 ```essence
-§ file: Shapes.es
+// file: Shapes.es
 implementation {
 	type Rectangle = { width: Integer, height: Integer }
 
@@ -1074,7 +1096,7 @@ export {
 </div>
 
 ```essence
-§ file: Main.es
+// file: Main.es
 import {
 	from "./Shapes.es" {
 		Rectangle
@@ -1085,7 +1107,7 @@ import {
 implementation {
 	constant card: Rectangle = { width = 3, height = 4 }
 
-	Terminal.print(area(of card)) § 12
+	Terminal.print(area(of card)) // 12
 }
 ```
 
@@ -1102,7 +1124,7 @@ Taught on [Modules](/docs/language/modules).
 </div>
 
 ```essence
-§ file: Geometry.es
+// file: Geometry.es
 import {
 	from "./Shapes.es" { Rectangle }
 }
@@ -1130,7 +1152,7 @@ Taught on [Modules](/docs/language/modules).
 </div>
 
 ```essence
-§ file: Tickets.es
+// file: Tickets.es
 implementation {
 	type Ticket = distinct { seat: Integer }
 
@@ -1158,7 +1180,7 @@ Taught on [Modules › Opaque exports](/docs/language/modules#opaque-exports).
 </div>
 
 ```essence
-§ file: Report.es
+// file: Report.es
 import {
 	from "./Geometry.es" {
 		area
@@ -1167,7 +1189,7 @@ import {
 }
 
 implementation {
-	Terminal.print(area(of unit)) § 1
+	Terminal.print(area(of unit)) // 1
 }
 ```
 
@@ -1184,7 +1206,7 @@ Taught on [Modules](/docs/language/modules).
 </div>
 
 ```essence
-§ file: Sizes.es
+// file: Sizes.es
 import {
 	from "./Shapes.es" {
 		area as surface
@@ -1193,7 +1215,7 @@ import {
 }
 
 implementation {
-	Terminal.print(surface(of { width = side, height = 5 })) § 5
+	Terminal.print(surface(of { width = side, height = 5 })) // 5
 }
 ```
 
@@ -1244,7 +1266,7 @@ implementation {
 	if count::isZero() {
 		Terminal.print("none")
 	} else if count::isGreaterThan(3) {
-		Terminal.print("many") § many
+		Terminal.print("many") // many
 	} else {
 		Terminal.print("a few")
 	}
@@ -1272,8 +1294,8 @@ implementation {
 		}
 	}
 
-	Terminal.print(grade(72)) § pass
-	Terminal.print(grade(31)) § fail
+	Terminal.print(grade(72)) // pass
+	Terminal.print(grade(31)) // fail
 }
 ```
 
@@ -1297,7 +1319,7 @@ implementation {
 		as "none" otherwise
 	}
 
-	Terminal.print(jacket) § none
+	Terminal.print(jacket) // none
 }
 ```
 
@@ -1321,7 +1343,7 @@ implementation {
 		case #Empty       { <- 0 }
 	}
 
-	Terminal.print(item) § 8
+	Terminal.print(item) // 8
 }
 ```
 
@@ -1348,9 +1370,9 @@ implementation {
 		}
 	}
 
-	Terminal.print(described(0)) § zero
-	Terminal.print(described(3)) § a number
-	Terminal.print(described("no")) § some text
+	Terminal.print(described(0)) // zero
+	Terminal.print(described(3)) // a number
+	Terminal.print(described("no")) // some text
 }
 ```
 
@@ -1376,8 +1398,8 @@ implementation {
 		}
 	}
 
-	Terminal.print(described(-4)) § below zero
-	Terminal.print(described(4)) § zero or more
+	Terminal.print(described(-4)) // below zero
+	Terminal.print(described(4)) // zero or more
 }
 ```
 
@@ -1404,10 +1426,10 @@ implementation {
 	constant local   = { server with tls.{ enabled = true } }
 	constant ages    = ["ada" = 36]
 
-	Terminal.print(secured.port) § 443
-	Terminal.print(local.tls.enabled) § true
-	Terminal.print(server.port) § 80
-	Terminal.print([ages with "alan" = 41]) § ["ada" = 36, "alan" = 41]
+	Terminal.print(secured.port) // 443
+	Terminal.print(local.tls.enabled) // true
+	Terminal.print(server.port) // 80
+	Terminal.print([ages with "alan" = 41]) // ["ada" = 36, "alan" = 41]
 }
 ```
 
@@ -1437,7 +1459,7 @@ implementation {
 
 	constant running = start slowly(7)
 
-	Terminal.print(complete running) § 7
+	Terminal.print(complete running) // 7
 }
 ```
 
@@ -1465,7 +1487,7 @@ implementation {
 		<- waited::multiply(with 2)
 	}
 
-	Terminal.print(complete doubled(21)) § 42
+	Terminal.print(complete doubled(21)) // 42
 }
 ```
 
@@ -1486,7 +1508,7 @@ implementation {
 	constant name  = "Ada"
 	constant count = 3
 
-	Terminal.print("Hello, {name}! You have {count::add(1)} messages.") § Hello, Ada! You have 4 messages.
+	Terminal.print("Hello, {name}! You have {count::add(1)} messages.") // Hello, Ada! You have 4 messages.
 }
 ```
 
@@ -1522,16 +1544,16 @@ Taught on [Programs and values](/docs/language/programs-and-values) and [Strings
 
 ```essence
 implementation {
-	Terminal.print(1_000) § 1000
-	Terminal.print(-3/4) § -3/4
-	Terminal.print(0.75) § 3/4
-	Terminal.print(0.1::add(0.2)::is(0.3)) § true
-	Terminal.print("text") § text
-	Terminal.print(true) § true
-	Terminal.print([1, 2]) § [1, 2]
-	Terminal.print({ x = 1 }) § { x = 1 }
-	Terminal.print(["a" = 1]) § ["a" = 1]
-	Terminal.print({}) § {}
+	Terminal.print(1_000) // 1000
+	Terminal.print(-3/4) // -3/4
+	Terminal.print(0.75) // 3/4
+	Terminal.print(0.1::add(0.2)::is(0.3)) // true
+	Terminal.print("text") // text
+	Terminal.print(true) // true
+	Terminal.print([1, 2]) // [1, 2]
+	Terminal.print({ x = 1 }) // { x = 1 }
+	Terminal.print(["a" = 1]) // ["a" = 1]
+	Terminal.print({}) // {}
 }
 ```
 
@@ -1553,8 +1575,8 @@ implementation {
 		<- text::slice(from position, to position::add(1))
 	}
 
-	Terminal.print(letter(of "essence", at 1)) § s
-	Terminal.print(7::clamp(between 1, and 5)) § 5
+	Terminal.print(letter(of "essence", at 1)) // s
+	Terminal.print(7::clamp(between 1, and 5)) // 5
 }
 ```
 
@@ -1576,8 +1598,8 @@ implementation {
 		<- value::multiply(with 2)
 	}
 
-	Terminal.print([1, 2, 3]::map((n) { <- n::add(1) })) § [2, 3, 4]
-	Terminal.print(double(21)) § 42
+	Terminal.print([1, 2, 3]::map((n) { <- n::add(1) })) // [2, 3, 4]
+	Terminal.print(double(21)) // 42
 }
 ```
 
@@ -1600,8 +1622,8 @@ implementation {
 		{ name = "ink", price = 12 },
 	]
 
-	Terminal.print(products::map(.name)) § ["pen", "ink"]
-	Terminal.print(products::sort(on .price, in #Descending)::map(.name)) § ["ink", "pen"]
+	Terminal.print(products::map(.name)) // ["pen", "ink"]
+	Terminal.print(products::sort(on .price, in #Descending)::map(.name)) // ["ink", "pen"]
 }
 ```
 
@@ -1626,7 +1648,7 @@ implementation {
 	constant point = { x = 3, y = 4 }
 	constant { x, y } = point
 
-	Terminal.print(x::add(y)) § 7
+	Terminal.print(x::add(y)) // 7
 }
 ```
 
@@ -1653,7 +1675,7 @@ implementation {
 		case { x, y }        { <- "clicked {x}, {y}" }
 	}
 
-	Terminal.print(shown) § pressed q
+	Terminal.print(shown) // pressed q
 }
 ```
 
@@ -1681,7 +1703,7 @@ implementation {
 		case { key }      { <- "pressed {key}" }
 	}
 
-	Terminal.print(shown) § on the y axis at 7
+	Terminal.print(shown) // on the y axis at 7
 }
 ```
 
@@ -1702,7 +1724,7 @@ implementation {
 	constant line = { start = { x = 1, y = 2 }, label = "edge" }
 	constant { start as { x as startX }, label as name } = line
 
-	Terminal.print("{name} starts at {startX}") § edge starts at 1
+	Terminal.print("{name} starts at {startX}") // edge starts at 1
 }
 ```
 
@@ -1726,7 +1748,7 @@ implementation {
 		<- "{size.width} by {size.height} is {width::multiply(with height)}"
 	}
 
-	Terminal.print(area(of { width = 3, height = 4 })) § 3 by 4 is 12
+	Terminal.print(area(of { width = 3, height = 4 })) // 3 by 4 is 12
 }
 ```
 
@@ -1751,8 +1773,8 @@ implementation {
 		}
 	}
 
-	Terminal.print(describe([3, 1, 2])) § 3, then 2 more
-	Terminal.print(describe([])) § none
+	Terminal.print(describe([3, 1, 2])) // 3, then 2 more
+	Terminal.print(describe([])) // none
 }
 ```
 
@@ -1778,8 +1800,8 @@ implementation {
 		<- port
 	}
 
-	Terminal.print(portIn(#Value(8080))) § 8080
-	Terminal.print(portIn(#Empty)) § 80
+	Terminal.print(portIn(#Value(8080))) // 8080
+	Terminal.print(portIn(#Empty)) // 80
 }
 ```
 
@@ -2027,8 +2049,8 @@ implementation {
 	constant across = 3
 	constant trip   = { from = "Oslo", to = "Rome" }
 
-	Terminal.print(case::add(where)::add(across)) § 6
-	Terminal.print(trip.from) § Oslo
+	Terminal.print(case::add(where)::add(across)) // 6
+	Terminal.print(trip.from) // Oslo
 }
 ```
 
@@ -2055,7 +2077,7 @@ implementation {
 		::map((n) { <- n::multiply(with n) })
 		::sum()
 
-	Terminal.print(total) § 20
+	Terminal.print(total) // 20
 }
 ```
 
@@ -2085,7 +2107,6 @@ Each is a keyword where an expression follows it on the same line, and an ordina
 | --- | --- | --- |
 | Operators: `+`, `-`, `*`, `/`, `==`, `<`, `&&`, `\|\|`, `!` | Methods: [`a::add(b)`](/docs/library/integer#add), `a::is(b)`, `a::isLessThan(b)`, [`a::and(b)`](/docs/library/boolean#and), `flag::negate()` | `constant total = 1 + 2` and `Terminal.print(1 + 2)` both report [`operator-not-supported`](/docs/reference/diagnostics#operator-not-supported), `Essence has no '+' operator` |
 | A statement separator, `;` | Nothing: statements are separated by whitespace | `1;` is [`foreign-syntax`](/docs/reference/diagnostics#foreign-syntax), `A Statement does not end with ';'` |
-| Block comments and `//` | A run of `§` lines | [`foreign-syntax`](/docs/reference/diagnostics#foreign-syntax), `A Comment is written with '§'` |
 | `return` | `<-` | [`foreign-syntax`](/docs/reference/diagnostics#foreign-syntax), `'return' names nothing in Essence` |
 | Hexadecimal, binary and exponent numbers: `0xFF`, `0b101`, `1e5` | Decimal digits, grouped with `_` | `invalid-number` |
 | `null` and `undefined` | [`Optional`](/docs/library/optional): `#Value(item)` or `#Empty` | [`foreign-syntax`](/docs/reference/diagnostics#foreign-syntax), `'null' names nothing in Essence` |

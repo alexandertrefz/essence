@@ -862,8 +862,8 @@ describe("Test codegen — running what was emitted", () => {
 		let { events } = await run(`implementation {}
 
 		tests {
-			§ Printing is the one thing in the setup that can SEE how often the
-			§ setup ran — the values are immutable, so nothing else could tell.
+			// Printing is the one thing in the setup that can SEE how often the
+			// setup ran — the values are immutable, so nothing else could tell.
 			constant greeting = Terminal.print("setup")
 
 			test "one" {
@@ -1475,10 +1475,10 @@ describe("Test codegen — value comments", () => {
 }
 
 tests {
-	constant setup = double(1) §? the setup
+	constant setup = double(1) //? the setup
 
 	test "answers a line" {
-		constant doubled = double(21) §? what came out
+		constant doubled = double(21) //? what came out
 
 		expect doubled::is(42)
 	}
@@ -1533,7 +1533,7 @@ tests {
 
 tests {
 	test "answers an Expression" {
-		double(3) §?
+		double(3) //?
 
 		expect true
 	}
@@ -1555,11 +1555,11 @@ tests {
 tests {
 	test "answers a nested line" {
 		if true {
-			constant nested = double(5) §?
+			constant nested = double(5) //?
 
 			expect nested::is(10)
 		} else {
-			constant other = double(6) §?
+			constant other = double(6) //?
 
 			expect other::is(12)
 		}
@@ -1578,7 +1578,7 @@ tests {
 
 tests {
 	test "answers a matched line" {
-		constant { points = 19 } = lions §?
+		constant { points = 19 } = lions //?
 
 		expect true
 	}
@@ -1587,12 +1587,12 @@ tests {
 		expect(eventsOf(events, "probe")).toHaveLength(1)
 	})
 
-	it("says nothing about a `§?` written inside a String", async () => {
+	it("says nothing about a `//?` written inside a String", async () => {
 		let { events } = await run(`tests {
-	constant text = "§? not a comment"
+	constant text = "//? not a comment"
 
 	test "writes a value comment" {
-		expect text::is("§? not a comment")
+		expect text::is("//? not a comment")
 	}
 }`)
 
@@ -1603,7 +1603,7 @@ tests {
 	// is reported.
 	it("refuses one written outside the tests section", () => {
 		let source = `implementation {
-	constant outside = 1 §?
+	constant outside = 1 //?
 }
 
 tests {
@@ -1638,10 +1638,10 @@ tests {
 		let followed = [
 			asked(
 				"constant rate = 3",
-				"constant doubled = rate::multiply(with 2) §?\n\t\texpect doubled::is(6)",
+				"constant doubled = rate::multiply(with 2) //?\n\t\texpect doubled::is(6)",
 			),
 			asked(
-				"constant rate = 3::multiply(with 2) §",
+				"constant rate = 3::multiply(with 2) //",
 				"expect rate::is(6)",
 			),
 		]
@@ -1649,14 +1649,14 @@ tests {
 		expect(
 			analysedDiagnosticsFor(
 				asked(
-					"constant rate = 3::multiply(with 2) §?",
+					"constant rate = 3::multiply(with 2) //?",
 					"expect rate::is(6)",
 				),
 				{ tests: true },
 			).map((diagnostic) => diagnostic.helps),
 		).toEqual([
 			[
-				"Ask it of a Statement inside the 'tests { … }' block, or write '§' for a Comment that asks nothing.",
+				"Ask it of a Statement inside the 'tests { … }' block, or write '//' for a Comment that asks nothing.",
 			],
 		])
 
@@ -1668,7 +1668,7 @@ tests {
 
 	it("says nothing about one in a build, where it is an ordinary Comment", () => {
 		let source = `implementation {
-	constant outside = 1 §?
+	constant outside = 1 //?
 }
 
 tests {

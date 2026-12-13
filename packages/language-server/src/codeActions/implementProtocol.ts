@@ -239,7 +239,7 @@ function stubsEdit(
 		return null
 	}
 
-	// The name's line, since a `§§` block moves the Statement's start.
+	// The name's line, since a `///` block moves the Statement's start.
 	let indentation = indentationOf(lines, node.name.position.start.line)
 	let member = `${indentation}\t`
 	// `Self` is the target Type as written, since a printed Record Alias

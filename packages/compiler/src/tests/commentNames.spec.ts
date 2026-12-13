@@ -82,7 +82,7 @@ const ABSENT_NAMES = new Map([
 ])
 
 // One run of Comment lines: a block, or `//` lines one under another, or
-// `§` or `§§` lines one under another. A name in backticks can break across
+// `//` or `///` lines one under another. A name in backticks can break across
 // two of its lines, so a run is read as one text.
 type CommentRun = {
 	file: string
@@ -359,7 +359,7 @@ export function scanScript(file: string, source: string): Scanned {
 	return { runs, code: code.join("") }
 }
 
-// An Essence source. `§` opens a Comment that runs to the end of its line. A
+// An Essence source. `//` opens a Comment that runs to the end of its line. A
 // String runs from `"` to `"`, and the code in its interpolation holes can hold
 // a String of its own.
 export function scanEssence(file: string, source: string): Scanned {
@@ -411,13 +411,13 @@ export function scanEssence(file: string, source: string): Scanned {
 			continue
 		}
 
-		if (character === "§") {
+		if (character === "/" && source[index + 1] === "/") {
 			code.push(source.slice(codeStart, index), " ")
 
 			let end = source.indexOf("\n", index)
 			end = end === -1 ? source.length : end
 
-			let sigil = source.startsWith("§§", index) ? "§§" : "§"
+			let sigil = source.startsWith("///", index) ? "///" : "//"
 			let text = source.slice(index + sigil.length, end)
 
 			if (
@@ -952,10 +952,10 @@ describe("Names Comments Quote", () => {
 			])
 		})
 
-		it("should read a '§' inside an Essence String as code", () => {
+		it("should read a '//' inside an Essence String as code", () => {
 			let scanned = scanEssence(
 				"a.es",
-				'constant a = "§ {f("§")} §" § the `note`\n§§ a `doc`\n§ a `note`',
+				'constant a = "// {f("//")} //" // the `note`\n/// a `doc`\n// a `note`',
 			)
 
 			expect(commentsOf(scanned)).toEqual([

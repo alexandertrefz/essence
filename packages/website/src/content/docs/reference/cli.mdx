@@ -17,7 +17,7 @@ implementation {
 		<- "Hello, {name}!"
 	}
 
-	Terminal.print(greeting(to "world")) § Hello, world!
+	Terminal.print(greeting(to "world")) // Hello, world!
 }
 
 export {
@@ -825,7 +825,7 @@ Every event has `"schema": 1` and a `kind`. Most carry the `id` of their test: i
 | `run-start` | The run begins | `tests`, `focused` |
 | `test-start` | A test begins | `id`, `name`, `suitePath`, `module`, `row` |
 | `expect` | An `expect` or `require` was evaluated | `id`, `form`, `passed`, `span`, `values`, `comparison` |
-| `probe` | A `§?` value comment recorded a value | `id`, `point`, `span`, `value` |
+| `probe` | A `//?` value comment recorded a value | `id`, `point`, `span`, `value` |
 | `output` | A test printed something | `id`, `stream`, `text` |
 | `snapshot` | A snapshot was compared or written | `id`, `module`, `name`, `status`, `span`, `text`, `recorded` |
 | `property` | A property test finished its cases | `id`, `name`, `module`, `key`, `cases`, `requested`, `seed`, `shrinks`, `counterexample`, `replayed`, `stale`, `fromCorpus`, `encoded` |

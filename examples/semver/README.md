@@ -437,12 +437,12 @@ of section 6 was live. `essence test broken/Ladder.es`:
 ## 9. Documentation that runs
 
 ```essence
-§§ The next version of the kind asked for. The parts below the one
-§§ moved go back to zero, and the result is a release.
-§§
-§§ @example
-§§   constant #Value(version) = Version.parse("1.2.3")
-§§   expect version::bumped(#Minor)::toString()::is("1.3.0")
+/// The next version of the kind asked for. The parts below the one
+/// moved go back to zero, and the result is a release.
+///
+/// @example
+///   constant #Value(version) = Version.parse("1.2.3")
+///   expect version::bumped(#Minor)::toString()::is("1.3.0")
 bumped(_ bump: Bump) -> Version {
 ```
 
@@ -451,10 +451,10 @@ reported under an `examples` suite, as `Version::bumped example`. An example
 that drifts from the code fails the run, where a JSDoc `@example` goes on
 saying what used to be true.
 
-One line in `Version.es` ends in `§?`:
+One line in `Version.es` ends in `//?`:
 
 ```essence
-constant next = release::bumped(#Minor) §?
+constant next = release::bumped(#Minor) //?
 ```
 
 That is a value comment. With the VS Code extension's live session running, the

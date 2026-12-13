@@ -99,7 +99,7 @@ implementation {
 
 export {
 	describe
-	from "./Geometry.es" { Rectangle } § re-exported, never bound locally
+	from "./Geometry.es" { Rectangle } // re-exported, never bound locally
 }
 ```
 
@@ -169,13 +169,13 @@ searches — and whatever either finds, the corpus remembers for both.
 
 A test written `across` a List of rows runs once per row, and `matches snapshot` compares a value against one a
 run recorded — inline in the source, or in `__snapshots__/<File>.es.snap` beside it where the snapshot was
-given a name. An `@example` block in a `§§` comment is a test too, compiled in the file's own scope and
+given a name. An `@example` block in a `///` comment is a test too, compiled in the file's own scope and
 reported under an `examples` suite, so an example that drifts from the code fails rather than lying in hover
 text.
 
 `--watch` stays running and re-runs only the tests a change reached — the entries whose module graph holds the
 file that was saved — then clears the screen and reprints the whole picture, so what is on screen is the state
-of the project rather than a log. A line ending in a `§?` value comment answers with what it held: an ordinary
+of the project rather than a log. A line ending in a `//?` value comment answers with what it held: an ordinary
 comment to a build, a probe to a test run.
 
 `--coverage` compiles with an instrumentation pass on and reports what the run reached: lines and branches as

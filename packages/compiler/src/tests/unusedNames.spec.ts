@@ -151,7 +151,7 @@ tests {
 		expect answer::is(42)
 	}
 
-	asked §? 5
+	asked //? 5
 }`
 
 		expect(messagesOf(source)).toEqual(["'rate' is never used"])

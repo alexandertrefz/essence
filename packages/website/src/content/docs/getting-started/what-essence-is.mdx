@@ -53,8 +53,8 @@ implementation {
 		discount = #Empty,
 	}
 
-	Terminal.print(total(of beans, price 1_290)) § Value(5070)
-	Terminal.print(total(of { beans with quantity = 0 }, price 1_290)) § Failure("Beans: the quantity must be at least 1")
+	Terminal.print(total(of beans, price 1_290)) // Value(5070)
+	Terminal.print(total(of { beans with quantity = 0 }, price 1_290)) // Failure("Beans: the quantity must be at least 1")
 }
 
 tests {
@@ -66,7 +66,7 @@ tests {
 }
 ```
 
-`essence run Pricing.es` compiles the file and runs it, and the program prints the two lines in the `§` comments. [Installation](/docs/getting-started/installation) puts the `essence` command on your machine. `essence test Pricing.es` runs the program's statements, then the test:
+`essence run Pricing.es` compiles the file and runs it, and the program prints the two lines in the `//` comments. [Installation](/docs/getting-started/installation) puts the `essence` command on your machine. `essence test Pricing.es` runs the program's statements, then the test:
 
 ```
 Value(5070)
@@ -114,7 +114,7 @@ Three things in it do not exist in Essence. `Pricing.es` uses an exact [`Integer
 
 [Your first program](/docs/getting-started/your-first-program) builds a smaller program one step at a time. Each construct in this one has its own page:
 
-- [Programs and values](/docs/language/programs-and-values): `implementation { … }` around the statements, `constant` with its `: Order` annotation, `§` comments, number literals such as `1_290`, and strings with a `{order.item}` hole. [`Terminal.print`](/docs/library/terminal#print) writes a value and a newline.
+- [Programs and values](/docs/language/programs-and-values): `implementation { … }` around the statements, `constant` with its `: Order` annotation, `//` comments, number literals such as `1_290`, and strings with a `{order.item}` hole. [`Terminal.print`](/docs/library/terminal#print) writes a value and a newline.
 - [Method calls](/docs/language/method-calls): `::` calls a method on a value, as in [`order.quantity::isLessThan(1)`](/docs/library/integer#isLessThan). The argument's label is written at the call: [`price::multiply(with order.quantity)`](/docs/library/integer#multiply).
 - [Conditions](/docs/language/conditions): the `if` that refuses a quantity below one.
 - [Functions](/docs/language/functions): `function total(of order: Order, price: Integer) -> …` with its labelled parameters, the call `total(of beans, price 1_290)`, and `<-`, which returns a value from the function.

@@ -22,7 +22,7 @@ implementation {
 
 	type Reading = { day: String, degrees: Integer }
 
-	§ The warmer of two readings, keeping the one already held on a tie.
+	// The warmer of two readings, keeping the one already held on a tie.
 	function warmer(_ leader: Reading, _ reading: Reading) -> Reading {
 		if reading.degrees::isGreaterThan(leader.degrees) {
 			<- reading
@@ -31,7 +31,7 @@ implementation {
 		<- leader
 	}
 
-	§ The warmest morning of a week, as a line to print.
+	// The warmest morning of a week, as a line to print.
 	function warmest(_ readings: List<Reading>) -> String {
 		constant initial: Reading = { day = "none", degrees = 0 }
 
@@ -46,7 +46,7 @@ implementation {
 		{ day = "Wednesday", degrees = 5 },
 	]
 
-	Terminal.print(warmest(week)) § Tuesday at 9°
+	Terminal.print(warmest(week)) // Tuesday at 9°
 }
 ```
 
@@ -58,7 +58,7 @@ Save it as `Weather.es` and keep it exactly as shown. The rest of the guide refe
 
 | Line | What is on it |
 | --- | --- |
-| 5 | a [`§` comment](/docs/reference/syntax-glossary#comment) |
+| 5 | a [`//` comment](/docs/reference/syntax-glossary#comment) |
 | 7 | the [`if`](/docs/language/conditions) inside `warmer` |
 | 8 | `<- reading` |
 | 13 | a blank line |
@@ -148,7 +148,7 @@ The extension runs the CLI that the `essence.cli.path` setting names. Without th
 If the program does not compile, nothing runs. Change line 16 so that `degrees` holds a string:
 
 ```essence
-§ fragment
+// fragment
 constant initial: Reading = { day = "none", degrees = "zero" }
 ```
 
@@ -238,7 +238,7 @@ implementation {
 
 	constant forecast: Forecast = { days = ["sun", "rain", "sun"] }
 
-	Terminal.print(forecast::tallied()) § ["sun" = 2, "rain" = 1]
+	Terminal.print(forecast::tallied()) // ["sun" = 2, "rain" = 1]
 }
 ```
 
@@ -298,7 +298,7 @@ implementation {
 
 	type Reading = { day: String, degrees: Integer }
 
-	§ The warmer of two readings, keeping the one already held on a tie.
+	// The warmer of two readings, keeping the one already held on a tie.
 	function warmer(_ leader: Reading, _ reading: Reading) -> Reading {
 		if reading.degrees::isGreaterThan(leader.degrees) {
 			<- reading
@@ -307,7 +307,7 @@ implementation {
 		<- leader
 	}
 
-	§ The warmest morning of a week, as a line to print.
+	// The warmest morning of a week, as a line to print.
 	function warmest(_ readings: List<Reading>) -> String {
 		constant initial: Reading = { day = "none", degrees = 0 }
 
@@ -322,7 +322,7 @@ implementation {
 		{ day = "Wednesday", degrees = 5 },
 	]
 
-	Terminal.print(warmest(week)) § Tuesday at 9°
+	Terminal.print(warmest(week)) // Tuesday at 9°
 }
 
 tests {
@@ -457,7 +457,7 @@ implementation {
 		<- "{label}: {warm}"
 	}
 
-	Terminal.print(warmDays([3, 9, 5], above 4)) § warm days: [9, 5]
+	Terminal.print(warmDays([3, 9, 5], above 4)) // warm days: [9, 5]
 }
 ```
 

@@ -88,7 +88,7 @@ function overloadNamespace(
 		"Overloads.es",
 		`declarations {
 	namespace Mixed for Integer {
-		§§ Combines two values.
+		/// Combines two values.
 		overload combine {
 ${entries.map((entry) => overloadEntries[entry]).join("\n")}
 		}
@@ -113,7 +113,7 @@ function overloadFunction(
 	return load([
 		"Combine.es",
 		`declarations {
-	§§ Combines two values.
+	/// Combines two values.
 	overload function combine {
 ${entries.map((entry) => freeOverloadEntries[entry]).join("\n")}
 	}
@@ -142,14 +142,14 @@ describe("Standard Library Loader", () => {
 
 				declarations {
 				namespace Boxes <ItemType> for List<ItemType> {
-					§§ The first item, if there is one.
-					§§ @returns — the first item.
+					/// The first item, if there is one.
+					/// @returns — the first item.
 					firstItem() -> Optional<ItemType>
 
-					§§ Wraps a value.
+					/// Wraps a value.
 					static wrap <Item>(_ value: Item) -> List<Item>
 
-					§§ How many items the empty Box holds.
+					/// How many items the empty Box holds.
 					static emptyCount: Integer
 				}
 			}`,
@@ -234,7 +234,7 @@ describe("Standard Library Loader", () => {
 			"Mixed.es",
 			`declarations {
 				namespace Mixed for Integer {
-					§§ Combines two values.
+					/// Combines two values.
 					overload combine {
 						(_ other: Integer) -> Integer
 						(_ other: String) -> String {
@@ -399,7 +399,7 @@ describe("Standard Library Loader", () => {
 			[
 				"Protocols.es",
 				`declarations {
-					§§ Anything with a size.
+					/// Anything with a size.
 					protocol Measurable {
 						size() -> Integer
 					}
@@ -474,8 +474,8 @@ describe("Standard Library Loader", () => {
 			function greet(subject: String) -> String { <- subject }
 		}`)
 		let right = parseWithDiagnostics(`implementation {
-			§§ Farewells.
-			§§ @param subjekt — who to part from
+			/// Farewells.
+			/// @param subjekt — who to part from
 			function part(subject: String) -> String { <- subject }
 		}`)
 		let scope: enricher.Scope = {
@@ -505,8 +505,8 @@ describe("Standard Library Loader", () => {
 		// Positioned in the file it came from.
 		expect(result[1].diagnostics[0].severity).toBe("warning")
 		expect(result[1].diagnostics[0].position).toEqual({
-			start: { line: 3, column: 14 },
-			end: { line: 3, column: 21 },
+			start: { line: 3, column: 15 },
+			end: { line: 3, column: 22 },
 		})
 	})
 
@@ -519,12 +519,12 @@ describe("Standard Library Loader", () => {
 			// sources, so the body calls a native sibling rather than a builtin.
 			`declarations {
 				namespace Doubler for Integer {
-					§§ Twice the value.
+					/// Twice the value.
 					double() -> Integer {
 						<- @::twice()
 					}
 
-					§§ Twice the value, natively.
+					/// Twice the value, natively.
 					twice() -> Integer
 				}
 			}`,
@@ -563,7 +563,7 @@ describe("Standard Library Loader", () => {
 				namespace Boxes <Item> for { value: Item }
 					is Comparable where Item is Comparable
 				{
-					§§ Orders two Boxes by their values.
+					/// Orders two Boxes by their values.
 					compare(to other: { value: Item }) -> Ordering
 				}
 			}`,
@@ -933,8 +933,8 @@ describe("Standard Library Loader", () => {
 				type Aye = Integer
 
 				namespace Aye for Aye {
-					§§ The Bee this Aye stands for.
-					§§ @returns — the Bee.
+					/// The Bee this Aye stands for.
+					/// @returns — the Bee.
 					bee() -> Bee
 				}
 			}`,
@@ -947,8 +947,8 @@ describe("Standard Library Loader", () => {
 				type Bee = String
 
 				namespace Bee for Bee {
-					§§ The Aye this Bee stands for.
-					§§ @returns — the Aye.
+					/// The Aye this Bee stands for.
+					/// @returns — the Aye.
 					aye() -> Aye
 				}
 			}`,
@@ -997,8 +997,8 @@ describe("Standard Library Loader", () => {
 			"Public.es",
 			`declarations {
 				namespace Public for String {
-					§§ The String, as it is.
-					§§ @returns — the same String.
+					/// The String, as it is.
+					/// @returns — the same String.
 					same() -> String {
 						<- @
 					}
@@ -1013,8 +1013,8 @@ describe("Standard Library Loader", () => {
 			"Lonely.es",
 			`declarations {
 				namespace Lonely for String {
-					§§ The String, as it is.
-					§§ @returns — the same String.
+					/// The String, as it is.
+					/// @returns — the same String.
 					same() -> String {
 						<- ${answer}
 					}
@@ -1052,8 +1052,8 @@ describe("Standard Library Loader", () => {
 				"Helpers.es",
 				`declarations {
 					namespace Internal for String {
-						§§ The String, doubled.
-						§§ @returns — the String twice over.
+						/// The String, doubled.
+						/// @returns — the String twice over.
 						twice() -> String
 					}
 				}
@@ -1068,8 +1068,8 @@ describe("Standard Library Loader", () => {
 
 				declarations {
 					namespace Public for String {
-						§§ The String, four times over.
-						§§ @returns — the String four times over.
+						/// The String, four times over.
+						/// @returns — the String four times over.
 						quadrupled() -> String {
 							<- @::twice()::twice()
 						}
@@ -1195,8 +1195,8 @@ describe("Standard Library Loader", () => {
 				"Integer.es",
 				`declarations {
 					namespace Integer for Integer {
-						§§ Twice the Integer.
-						§§ @returns — twice the Integer.
+						/// Twice the Integer.
+						/// @returns — twice the Integer.
 						doubled() -> Integer
 					}
 				}`,
@@ -1248,12 +1248,12 @@ describe("Standard Library Loader", () => {
 		let stdlib = load([
 			"Constants.es",
 			`declarations {
-				§ The constants.
+				// The constants.
 				namespace Constants {
-					§§ The base value.
+					/// The base value.
 					static BASE: Integer = 2
 
-					§§ The base value, read the long way around.
+					/// The base value, read the long way around.
 					static ECHO: Integer = Constants.BASE
 				}
 			}`,
@@ -1275,9 +1275,9 @@ describe("Standard Library Loader", () => {
 				`import { from "./Echoing.es" { Echoing } }
 
 				declarations {
-				§ The constants.
+				// The constants.
 				namespace Constants {
-					§§ The base value, read the long way around.
+					/// The base value, read the long way around.
 					static ECHO: Integer = 2::echoed()
 				}
 			}`,
@@ -1285,11 +1285,11 @@ describe("Standard Library Loader", () => {
 			[
 				"Echoing.es",
 				`declarations {
-				§ The echoing.
+				// The echoing.
 				namespace Echoing for Integer {
-					§§ The Integer itself.
-					§§
-					§§ @returns — the Integer.
+					/// The Integer itself.
+					///
+					/// @returns — the Integer.
 					echoed() -> Integer {
 						<- @
 					}
@@ -1312,12 +1312,12 @@ describe("Standard Library Loader", () => {
 				parseStdlibSource(
 					"Constants.es",
 					`declarations {
-						§ The constants.
+						// The constants.
 						namespace Constants {
-							§§ The base value, read the long way around.
+							/// The base value, read the long way around.
 							static ECHO: Integer = Constants.BASE
 
-							§§ The base value.
+							/// The base value.
 							static BASE: Integer = 2
 						}
 					}`,
@@ -1385,7 +1385,7 @@ declarations {
 		let stdlib = load([
 			"Functions.es",
 			`declarations {
-				§§ Answers with the value it was given.
+				/// Answers with the value it was given.
 				function identity <Item>(_ value: Item) -> Item {
 					<- value
 				}
@@ -1734,7 +1734,7 @@ declarations {
 				load([
 					"Identity.es",
 					`declarations {
-						§§ Answers with the value it was given.
+						/// Answers with the value it was given.
 						function identity <Item>(_ value: Item) -> Item
 					}`,
 				]),
@@ -1746,7 +1746,7 @@ declarations {
 			let stdlib = load([
 				"Identity.es",
 				`declarations {
-					§§ Answers with the value it was given.
+					/// Answers with the value it was given.
 					function identity <Item>(_ value: Item) -> Item {
 						<- value
 					}
@@ -1763,11 +1763,11 @@ declarations {
 			let stdlib = load([
 				"Combine.es",
 				`declarations {
-					§§ Combines two values.
+					/// Combines two values.
 					overload function combine {
-						§§ From an Integer.
+						/// From an Integer.
 						(first value: Integer) -> Integer
-						§§ From a String.
+						/// From a String.
 						(second value: String) -> String
 					}
 				}`,
@@ -1799,11 +1799,11 @@ declarations {
 			let stdlib = load([
 				"Combine.es",
 				`declarations {
-					§§ Combines two values.
+					/// Combines two values.
 					overload function combine {
-						§§ From an Integer.
+						/// From an Integer.
 						(first value: Integer) -> Integer
-						§§ From a String.
+						/// From a String.
 						(second value: String) -> String
 					}
 				}`,
@@ -1942,11 +1942,11 @@ declarations {
 			let stdlib = load([
 				"Combine.es",
 				`declarations {
-					§§ Combines two values.
+					/// Combines two values.
 					overload function combine {
-						§§ From an Integer.
+						/// From an Integer.
 						(first value: Integer) -> Integer
-						§§ From a String.
+						/// From a String.
 						(second value: String) -> String
 					}
 				}`,
@@ -1974,11 +1974,11 @@ declarations {
 			let stdlib = load([
 				"Combine.es",
 				`declarations {
-					§§ Combines two values.
+					/// Combines two values.
 					overload function combine {
-						§§ From an Integer.
+						/// From an Integer.
 						(first value: Integer) -> Integer
-						§§ From a String.
+						/// From a String.
 						(second value: String) -> String
 					}
 				}`,
@@ -2225,7 +2225,7 @@ declarations {
 			"Boolean.es",
 			`declarations {
 				namespace Boolean for Boolean {
-					§§ Whether the value is true.
+					/// Whether the value is true.
 					isTrue() -> Boolean
 				}
 			}`,

@@ -78,12 +78,12 @@ let easy = [
 		enabler:
 			"Integer and Rational are exact and arbitrary-precision, and they are the default rather than a library you had to remember. There is no floating point to fall into: a tenth is a tenth, and money comes out to the cent.",
 		code: `implementation {
-	§ The classic floating-point trap, absent.
-	Terminal.print(0.1::add(0.2)::is(0.3)) § true
+	// The classic floating-point trap, absent.
+	Terminal.print(0.1::add(0.2)::is(0.3)) // true
 
-	§ Money to the cent: 21 cents, three times.
+	// Money to the cent: 21 cents, three times.
 	constant total = 0.19::add(0.02)::multiply(with 3)
-	Terminal.print(total::toString(as #Decimal)) § "0.63"
+	Terminal.print(total::toString(as #Decimal)) // "0.63"
 }
 `,
 	},
@@ -101,7 +101,7 @@ let easy = [
 }
 
 implementation {
-	§ Some orders have an address to send to, and some do not.
+	// Some orders have an address to send to, and some do not.
 	function deliver(_ order: Order) -> String {
 		<- match order.email -> String {
 			case #Value(address) { <- emailReceipt(order, to address) }
@@ -125,11 +125,11 @@ implementation {
 		loading = false,
 	}
 
-	§ An update names the path it changes.
+	// An update names the path it changes.
 	constant next = { state with { filters.search = "essence" } }
 
-	Terminal.print(next.filters.search) § "essence"
-	Terminal.print(state.filters.search) § "cats"
+	Terminal.print(next.filters.search) // "essence"
+	Terminal.print(state.filters.search) // "cats"
 }
 `,
 	},

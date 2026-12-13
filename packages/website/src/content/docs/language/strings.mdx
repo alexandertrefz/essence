@@ -14,12 +14,12 @@ implementation {
 	constant flag = "🇩🇪"
 	constant word = "café"
 
-	Terminal.inspect(flag::length()) § 1
-	Terminal.inspect(word::length()) § 4
-	Terminal.inspect(word::characters()) § [ "c", "a", "f", "é" ]
-	Terminal.inspect(word::reverse()) § "éfac"
-	Terminal.inspect(word::slice(from 0, to 3)) § "caf"
-	Terminal.inspect(word::character(fromEnd 0)) § Optional#Value("é")
+	Terminal.inspect(flag::length()) // 1
+	Terminal.inspect(word::length()) // 4
+	Terminal.inspect(word::characters()) // [ "c", "a", "f", "é" ]
+	Terminal.inspect(word::reverse()) // "éfac"
+	Terminal.inspect(word::slice(from 0, to 3)) // "caf"
+	Terminal.inspect(word::character(fromEnd 0)) // Optional#Value("é")
 }
 ```
 
@@ -48,12 +48,12 @@ implementation {
 	constant letters: List<Character>   = word::characters()
 	constant first: Optional<Character> = word::character(at 0)
 
-	Terminal.inspect(letters) § [ "c", "a", "f", "é" ]
-	Terminal.inspect(first) § Optional#Value("c")
-	Terminal.inspect(word::character(fromEnd 1)) § Optional#Value("f")
-	Terminal.inspect(word::character(at 9)) § Optional#Empty
-	Terminal.inspect(word::character(at 9, defaultingTo "?")) § "?"
-	Terminal.inspect(word::character(at 0, defaultingTo "?")::append("!")) § "c!"
+	Terminal.inspect(letters) // [ "c", "a", "f", "é" ]
+	Terminal.inspect(first) // Optional#Value("c")
+	Terminal.inspect(word::character(fromEnd 1)) // Optional#Value("f")
+	Terminal.inspect(word::character(at 9)) // Optional#Empty
+	Terminal.inspect(word::character(at 9, defaultingTo "?")) // "?"
+	Terminal.inspect(word::character(at 0, defaultingTo "?")::append("!")) // "c!"
 }
 ```
 
@@ -97,11 +97,11 @@ implementation {
 
 	constant city = "lisbon"
 
-	Terminal.inspect("lisbon"::firstCharacter()) § "l"
-	Terminal.inspect("lisbon"::lastCharacter()) § "n"
-	Terminal.inspect(city::firstCharacter()) § Optional#Value("l")
-	Terminal.print(initial(of city)) § L
-	Terminal.print(initial(of "")) § ?
+	Terminal.inspect("lisbon"::firstCharacter()) // "l"
+	Terminal.inspect("lisbon"::lastCharacter()) // "n"
+	Terminal.inspect(city::firstCharacter()) // Optional#Value("l")
+	Terminal.print(initial(of city)) // L
+	Terminal.print(initial(of "")) // ?
 }
 ```
 
@@ -125,12 +125,12 @@ console.log(word.charAt(9)) // ""
 implementation {
 	constant family = "👨‍👩‍👧‍👦"
 
-	Terminal.inspect(family::length()) § 1
-	Terminal.inspect(family::codePoints()::length()) § 7
-	Terminal.inspect("é"::codePoints()) § [ 233 ]
-	Terminal.inspect(String.of(codePoint 233)) § Optional#Value("é")
-	Terminal.inspect(String.of(codePoints [127465, 127466])) § Optional#Value("🇩🇪")
-	Terminal.inspect(String.of(codePoint 55296)) § Optional#Empty
+	Terminal.inspect(family::length()) // 1
+	Terminal.inspect(family::codePoints()::length()) // 7
+	Terminal.inspect("é"::codePoints()) // [ 233 ]
+	Terminal.inspect(String.of(codePoint 233)) // Optional#Value("é")
+	Terminal.inspect(String.of(codePoints [127465, 127466])) // Optional#Value("🇩🇪")
+	Terminal.inspect(String.of(codePoint 55296)) // Optional#Empty
 }
 ```
 
@@ -146,12 +146,12 @@ implementation {
 	constant decomposed = String.of(codePoints [99, 97, 102, 101, 769])
 		::value(defaultingTo "")
 
-	Terminal.inspect(composed::is(decomposed)) § true
-	Terminal.inspect(decomposed::length()) § 4
-	Terminal.inspect(decomposed::codePoints()) § [ 99, 97, 102, 233 ]
-	Terminal.inspect("ﬁn"::is("fin")) § false
-	Terminal.inspect("ﬁn"::normalize(as #ComposedCompatibility)) § "fin"
-	Terminal.inspect("x²"::normalize(as #ComposedCompatibility)) § "x2"
+	Terminal.inspect(composed::is(decomposed)) // true
+	Terminal.inspect(decomposed::length()) // 4
+	Terminal.inspect(decomposed::codePoints()) // [ 99, 97, 102, 233 ]
+	Terminal.inspect("ﬁn"::is("fin")) // false
+	Terminal.inspect("ﬁn"::normalize(as #ComposedCompatibility)) // "fin"
+	Terminal.inspect("x²"::normalize(as #ComposedCompatibility)) // "x2"
 }
 ```
 
@@ -174,10 +174,10 @@ JavaScript compares UTF-16 units, so the two spellings differ until you call `no
 
 ```essence
 implementation {
-	Terminal.inspect("apple"::compare(to "banana")) § Ordering#Less
-	Terminal.inspect("Zebra"::compare(to "apple")) § Ordering#Less
-	Terminal.inspect("apple"::isLessThan("banana")) § true
-	Terminal.inspect(["pear", "Apple", "fig"]::sort()) § [ "Apple", "fig", "pear" ]
+	Terminal.inspect("apple"::compare(to "banana")) // Ordering#Less
+	Terminal.inspect("Zebra"::compare(to "apple")) // Ordering#Less
+	Terminal.inspect("apple"::isLessThan("banana")) // true
+	Terminal.inspect(["pear", "Apple", "fig"]::sort()) // [ "Apple", "fig", "pear" ]
 }
 ```
 
@@ -219,15 +219,15 @@ console.log("Zebra".localeCompare("apple")) // 1
 
 ```essence
 implementation {
-	Terminal.inspect(""::isEmpty()) § true
-	Terminal.inspect("ok"::hasCharacters()) § true
-	Terminal.inspect("é"::isOneCharacter()) § true
-	Terminal.inspect("2026"::hasOnlyDigits()) § true
-	Terminal.inspect("Grüße"::hasOnlyLetters()) § true
-	Terminal.inspect("route66"::hasOnlyLettersOrDigits()) § true
-	Terminal.inspect("route 66"::hasOnlyLettersOrDigits()) § false
-	Terminal.inspect(" \t"::hasOnlyWhitespace()) § true
-	Terminal.inspect(""::hasOnlyDigits()) § true
+	Terminal.inspect(""::isEmpty()) // true
+	Terminal.inspect("ok"::hasCharacters()) // true
+	Terminal.inspect("é"::isOneCharacter()) // true
+	Terminal.inspect("2026"::hasOnlyDigits()) // true
+	Terminal.inspect("Grüße"::hasOnlyLetters()) // true
+	Terminal.inspect("route66"::hasOnlyLettersOrDigits()) // true
+	Terminal.inspect("route 66"::hasOnlyLettersOrDigits()) // false
+	Terminal.inspect(" \t"::hasOnlyWhitespace()) // true
+	Terminal.inspect(""::hasOnlyDigits()) // true
 }
 ```
 
@@ -237,15 +237,15 @@ The library groups these as *Testing content*: each returns a [`Boolean`](/docs/
 implementation {
 	constant file = "report-2026-final.pdf"
 
-	Terminal.inspect(file::contains("2026")) § true
-	Terminal.inspect(file::starts(with "report")) § true
-	Terminal.inspect(file::ends(with ".pdf")) § true
-	Terminal.inspect(file::doesNotContain("draft")) § true
-	Terminal.inspect(file::firstIndex(of "-")) § Optional#Value(6)
-	Terminal.inspect(file::lastIndex(of "-")) § Optional#Value(11)
-	Terminal.inspect(file::firstIndex(of "draft")) § Optional#Empty
-	Terminal.inspect(file::everyIndex(of "-")) § [ 6, 11 ]
-	Terminal.inspect(file::count(of "-")) § 2
+	Terminal.inspect(file::contains("2026")) // true
+	Terminal.inspect(file::starts(with "report")) // true
+	Terminal.inspect(file::ends(with ".pdf")) // true
+	Terminal.inspect(file::doesNotContain("draft")) // true
+	Terminal.inspect(file::firstIndex(of "-")) // Optional#Value(6)
+	Terminal.inspect(file::lastIndex(of "-")) // Optional#Value(11)
+	Terminal.inspect(file::firstIndex(of "draft")) // Optional#Empty
+	Terminal.inspect(file::everyIndex(of "-")) // [ 6, 11 ]
+	Terminal.inspect(file::count(of "-")) // 2
 }
 ```
 
@@ -260,8 +260,8 @@ implementation {
 		}
 	}
 
-	Terminal.print(domain(of "ada@example.com")) § example.com
-	Terminal.inspect(domain(of "no address")) § ""
+	Terminal.print(domain(of "ada@example.com")) // example.com
+	Terminal.inspect(domain(of "no address")) // ""
 }
 ```
 
@@ -273,10 +273,10 @@ implementation {
 implementation {
 	constant note = "Buy milk\nCall  Ada\n"
 
-	Terminal.inspect(note::length()) § 19
-	Terminal.inspect(note::words()) § [ "Buy", "milk", "Call", "Ada" ]
-	Terminal.inspect(note::lines()) § [ "Buy milk", "Call  Ada", "" ]
-	Terminal.inspect(""::lines()) § [ "" ]
+	Terminal.inspect(note::length()) // 19
+	Terminal.inspect(note::words()) // [ "Buy", "milk", "Call", "Ada" ]
+	Terminal.inspect(note::lines()) // [ "Buy milk", "Call  Ada", "" ]
+	Terminal.inspect(""::lines()) // [ "" ]
 }
 ```
 
@@ -288,17 +288,17 @@ implementation {
 	constant cleaned         = path::trim()
 	constant version: String = "2.4.1"::split(on ".")::firstItem()
 
-	Terminal.inspect(cleaned) § "/api/users/42"
-	Terminal.inspect(path) § "  /api/users/42  "
-	Terminal.inspect(path::trim(at #End)) § "  /api/users/42"
-	Terminal.inspect(cleaned::split(on "/")) § [ "", "api", "users", "42" ]
-	Terminal.inspect(version) § "2"
-	Terminal.inspect("🇩🇪"::split(on "")) § [ "🇩🇪" ]
-	Terminal.inspect(cleaned::slice(from 5)) § "users/42"
-	Terminal.inspect(cleaned::slice(to 4)) § "/api"
-	Terminal.inspect(cleaned::slice(from cleaned::length()::subtract(2))) § "42"
-	Terminal.inspect(cleaned::remove(prefix "/api")) § "/users/42"
-	Terminal.inspect("Hello, World"::truncate(to 8)) § "Hello, …"
+	Terminal.inspect(cleaned) // "/api/users/42"
+	Terminal.inspect(path) // "  /api/users/42  "
+	Terminal.inspect(path::trim(at #End)) // "  /api/users/42"
+	Terminal.inspect(cleaned::split(on "/")) // [ "", "api", "users", "42" ]
+	Terminal.inspect(version) // "2"
+	Terminal.inspect("🇩🇪"::split(on "")) // [ "🇩🇪" ]
+	Terminal.inspect(cleaned::slice(from 5)) // "users/42"
+	Terminal.inspect(cleaned::slice(to 4)) // "/api"
+	Terminal.inspect(cleaned::slice(from cleaned::length()::subtract(2))) // "42"
+	Terminal.inspect(cleaned::remove(prefix "/api")) // "/users/42"
+	Terminal.inspect("Hello, World"::truncate(to 8)) // "Hello, …"
 }
 ```
 
@@ -324,13 +324,13 @@ implementation {
 	constant first = "Ada"
 	constant last  = "Lovelace"
 
-	Terminal.inspect(first::append(" ")::append(last)) § "Ada Lovelace"
-	Terminal.inspect("{first} {last}") § "Ada Lovelace"
-	Terminal.inspect(last::prepend("Countess ")) § "Countess Lovelace"
-	Terminal.inspect("-"::repeat(times 8)) § "--------"
-	Terminal.inspect("7"::pad(to 3, with "0")) § "007"
-	Terminal.inspect("1234567"::separate(every 3, with ",")) § "1,234,567"
-	Terminal.inspect("name\nemail"::indent(by 1)) § "  name\n  email"
+	Terminal.inspect(first::append(" ")::append(last)) // "Ada Lovelace"
+	Terminal.inspect("{first} {last}") // "Ada Lovelace"
+	Terminal.inspect(last::prepend("Countess ")) // "Countess Lovelace"
+	Terminal.inspect("-"::repeat(times 8)) // "--------"
+	Terminal.inspect("7"::pad(to 3, with "0")) // "007"
+	Terminal.inspect("1234567"::separate(every 3, with ",")) // "1,234,567"
+	Terminal.inspect("name\nemail"::indent(by 1)) // "  name\n  email"
 }
 ```
 
@@ -338,13 +338,13 @@ implementation {
 
 ```essence
 implementation {
-	Terminal.inspect("Straße"::uppercase()) § "STRASSE"
-	Terminal.inspect("ÉCLAIR"::lowercase()) § "éclair"
-	Terminal.inspect("éclair"::capitalize()) § "Éclair"
-	Terminal.inspect("a.b.c"::replaceEvery(".", with "/")) § "a/b/c"
-	Terminal.inspect("a.b.c"::replaceFirst(".", with "/")) § "a/b.c"
-	Terminal.inspect("stressed"::reverse()) § "desserts"
-	Terminal.print("say \"hi\""::quote()) § "say \"hi\""
+	Terminal.inspect("Straße"::uppercase()) // "STRASSE"
+	Terminal.inspect("ÉCLAIR"::lowercase()) // "éclair"
+	Terminal.inspect("éclair"::capitalize()) // "Éclair"
+	Terminal.inspect("a.b.c"::replaceEvery(".", with "/")) // "a/b/c"
+	Terminal.inspect("a.b.c"::replaceFirst(".", with "/")) // "a/b.c"
+	Terminal.inspect("stressed"::reverse()) // "desserts"
+	Terminal.print("say \"hi\""::quote()) // "say \"hi\""
 }
 ```
 
@@ -366,13 +366,13 @@ Essence has neither `+` nor a separate template literal. `append` joins two stri
 
 ```essence
 implementation {
-	Terminal.inspect("  padded  "::trim(at #Start)) § "padded  "
-	Terminal.inspect("ok"::pad(to 6, with "-", at #BothEnds)) § "--ok--"
-	Terminal.inspect("1234567"::separate(every 3, with ",", from #Start)) § "123,456,7"
-	Terminal.inspect("HELLO"::is("hello")) § false
-	Terminal.inspect("HELLO"::is("hello", comparing #Insensitive)) § true
-	Terminal.inspect("Zebra"::compare(to "apple", comparing #Insensitive)) § Ordering#Greater
-	Terminal.inspect("Report.PDF"::ends(with ".pdf", comparing #Insensitive)) § true
+	Terminal.inspect("  padded  "::trim(at #Start)) // "padded  "
+	Terminal.inspect("ok"::pad(to 6, with "-", at #BothEnds)) // "--ok--"
+	Terminal.inspect("1234567"::separate(every 3, with ",", from #Start)) // "123,456,7"
+	Terminal.inspect("HELLO"::is("hello")) // false
+	Terminal.inspect("HELLO"::is("hello", comparing #Insensitive)) // true
+	Terminal.inspect("Zebra"::compare(to "apple", comparing #Insensitive)) // Ordering#Greater
+	Terminal.inspect("Report.PDF"::ends(with ".pdf", comparing #Insensitive)) // true
 }
 ```
 

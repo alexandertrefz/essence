@@ -29,9 +29,9 @@ implementation {
 	constant reading: Route = #Article({ slug = "choices" })
 	constant looking: Route = #Search({ query = "match", page = 2 })
 
-	Terminal.print(path(landing)) § /
-	Terminal.print(path(reading)) § /articles/choices
-	Terminal.print(path(looking)) § /search?q=match&page=2
+	Terminal.print(path(landing)) // /
+	Terminal.print(path(reading)) // /articles/choices
+	Terminal.print(path(looking)) // /search?q=match&page=2
 }
 ```
 
@@ -100,11 +100,11 @@ implementation {
 	constant short: Route = #Article("choices")
 	constant named        = Route#Search({ query = "match", page = 2 })
 
-	Terminal.print(describe(full)) § article choices
-	Terminal.print(describe(short)) § article choices
-	Terminal.print(describe(named)) § search for match, page 2
-	Terminal.print(describe(start())) § home
-	Terminal.print(describe(#Article("direct"))) § article direct
+	Terminal.print(describe(full)) // article choices
+	Terminal.print(describe(short)) // article choices
+	Terminal.print(describe(named)) // search for match, page 2
+	Terminal.print(describe(start())) // home
+	Terminal.print(describe(#Article("direct"))) // article direct
 }
 ```
 
@@ -141,9 +141,9 @@ implementation {
 
 	constant visit: Visit = { route = #Home, count = 2 }
 
-	Terminal.print(describe(visit)) § home, 2 times
-	Terminal.print(describe({ route = Route#Home, count = 3 })) § home, 3 times
-	Terminal.print(total([Route#Home])) § 1
+	Terminal.print(describe(visit)) // home, 2 times
+	Terminal.print(describe({ route = Route#Home, count = 3 })) // home, 3 times
+	Terminal.print(total([Route#Home])) // 1
 }
 ```
 
@@ -228,8 +228,8 @@ implementation {
 		}
 	}
 
-	Terminal.print(path(#Search({ query = "match" }))) § /search?q=match&page=1
-	Terminal.print(path(#Search({ query = "match", page = 3 }))) § /search?q=match&page=3
+	Terminal.print(path(#Search({ query = "match" }))) // /search?q=match&page=1
+	Terminal.print(path(#Search({ query = "match", page = 3 }))) // /search?q=match&page=3
 }
 ```
 
@@ -261,8 +261,8 @@ implementation {
 		}
 	}
 
-	Terminal.print(path(#Search({ query = "match" }))) § /search?q=match&page=1&size=20
-	Terminal.print(path(#Search({ query = "match", paging.page = 3 }))) § /search?q=match&page=3&size=20
+	Terminal.print(path(#Search({ query = "match" }))) // /search?q=match&page=1&size=20
+	Terminal.print(path(#Search({ query = "match", paging.page = 3 }))) // /search?q=match&page=3&size=20
 }
 ```
 
@@ -297,9 +297,9 @@ implementation {
 		}
 	}
 
-	Terminal.print(title(#Home)) § Home
-	Terminal.print(title(#Article("choices"))) § choices
-	Terminal.print(title(#Search({ query = "match", page = 2 }))) § match, page 2
+	Terminal.print(title(#Home)) // Home
+	Terminal.print(title(#Article("choices"))) // choices
+	Terminal.print(title(#Search({ query = "match", page = 2 }))) // match, page 2
 }
 ```
 
@@ -363,19 +363,19 @@ implementation {
 		case #Article { <- "Reading {@.slug}" }
 	}
 
-	Terminal.print(heading) § Reading choices
+	Terminal.print(heading) // Reading choices
 
 	match reading -> {} {
 		case #Home { Terminal.print("at home") }
 		case #Article {
-			Terminal.print("reading {@.slug}") § reading choices
+			Terminal.print("reading {@.slug}") // reading choices
 		}
 	}
 
 	Terminal.print(match reading -> Integer {
 		case #Home    { <- 0 }
 		case #Article { <- @.slug::length() }
-	}) § 7
+	}) // 7
 }
 ```
 
@@ -424,10 +424,10 @@ implementation {
 		}
 	}
 
-	Terminal.print(title(#Article(""))) § Untitled
-	Terminal.print(title(#Article("choices"))) § choices
-	Terminal.print(title(#Search({ query = "match", page = 2 }))) § match, page 2
-	Terminal.print(title(#Search({ query = "match", page = 1 }))) § match
+	Terminal.print(title(#Article(""))) // Untitled
+	Terminal.print(title(#Article("choices"))) // choices
+	Terminal.print(title(#Search({ query = "match", page = 2 }))) // match, page 2
+	Terminal.print(title(#Search({ query = "match", page = 1 }))) // match
 }
 ```
 
@@ -502,8 +502,8 @@ implementation {
 		}
 	}
 
-	Terminal.print(describe(#Opened(#Article("choices")))) § opened choices
-	Terminal.print(describe(#Closed)) § closed
+	Terminal.print(describe(#Opened(#Article("choices")))) // opened choices
+	Terminal.print(describe(#Closed)) // closed
 }
 ```
 
@@ -544,11 +544,11 @@ implementation {
 	constant reading: Route = #Article({ slug = "choices" })
 
 	if reading::isArticle() {
-		Terminal.print(reading.slug) § choices
+		Terminal.print(reading.slug) // choices
 	}
 
-	Terminal.print(slugOf(reading)) § choices
-	Terminal.print(slugOf(#Home)) § none
+	Terminal.print(slugOf(reading)) // choices
+	Terminal.print(slugOf(#Home)) // none
 }
 ```
 
@@ -581,11 +581,11 @@ implementation {
 		}
 	}
 
-	Terminal.print(share(10, among 4)) § 2.50 each
-	Terminal.print(share(10, among 1)) § 10 for one
-	Terminal.print(share(10, among 0)) § nobody to share with
-	Terminal.inspect(agrees("y")) § true
-	Terminal.inspect(agrees("no")) § false
+	Terminal.print(share(10, among 4)) // 2.50 each
+	Terminal.print(share(10, among 1)) // 10 for one
+	Terminal.print(share(10, among 0)) // nobody to share with
+	Terminal.inspect(agrees("y")) // true
+	Terminal.inspect(agrees("no")) // false
 }
 ```
 
@@ -621,7 +621,7 @@ Error: Match Expressions require a Union Type
 Two more matchers pick a member out of a subject that is a union: a type matcher, beyond the last arm of a value match, and a record pattern.
 
 ```essence
-§ fragment
+// fragment
 case Integer      { <- "a number: {@}" }
 case { x = 0, y } { <- "on the y axis at {y}" }
 ```
@@ -631,7 +631,7 @@ Their full programs are on Unions and type aliases, and on Patterns.
 ## What every choice gets
 
 ```essence
-§ file: routes.es
+// file: routes.es
 implementation {
 	choice Route {
 		Home,
@@ -647,12 +647,12 @@ implementation {
 	constant reading: Route = #Article("choices")
 	constant chosen: Colour = #Green
 
-	Terminal.inspect(reading::is(#Article("choices"))) § true
-	Terminal.inspect(reading::isNot(#Home)) § true
-	Terminal.inspect(chosen::is(#Red)) § false
-	Terminal.print(Colour.cases()::length()) § 3
-	Terminal.inspect(Colour.cases()::firstItem()) § Colour#Red
-	Terminal.inspect(reading) § Route#Article("choices")
+	Terminal.inspect(reading::is(#Article("choices"))) // true
+	Terminal.inspect(reading::isNot(#Home)) // true
+	Terminal.inspect(chosen::is(#Red)) // false
+	Terminal.print(Colour.cases()::length()) // 3
+	Terminal.inspect(Colour.cases()::firstItem()) // Colour#Red
+	Terminal.inspect(reading) // Route#Article("choices")
 }
 ```
 
@@ -691,12 +691,12 @@ implementation {
 	constant half  = 5/2
 	constant debt  = -7
 
-	Terminal.print(share::toString(as #Decimal, toPlaces 2)) § 3.33
-	Terminal.print(half::round(toward #NearestEven)) § 2
-	Terminal.print(half::round()) § 3
-	Terminal.inspect("  padded  "::trim(at #Start)) § "padded  "
-	Terminal.print(debt::remainder(dividingBy 3, as #Truncating)) § -1
-	Terminal.print(debt::remainder(dividingBy 3, as #Euclidean)) § 2
+	Terminal.print(share::toString(as #Decimal, toPlaces 2)) // 3.33
+	Terminal.print(half::round(toward #NearestEven)) // 2
+	Terminal.print(half::round()) // 3
+	Terminal.inspect("  padded  "::trim(at #Start)) // "padded  "
+	Terminal.print(debt::remainder(dividingBy 3, as #Truncating)) // -1
+	Terminal.print(debt::remainder(dividingBy 3, as #Euclidean)) // 2
 }
 ```
 
@@ -716,8 +716,8 @@ implementation {
 		case #Greater { <- "above" }
 	}
 
-	Terminal.inspect(order) § Ordering#Less
-	Terminal.print(word) § below
+	Terminal.inspect(order) // Ordering#Less
+	Terminal.print(word) // below
 }
 ```
 

@@ -99,7 +99,7 @@ describe("The benchmark companion file", () => {
 
 	it("answers with nothing for a file that says nothing", () => {
 		expect(parseBenchmarkFile("")).toEqual({})
-		expect(parseBenchmarkFile("§ just a comment\n")).toEqual({})
+		expect(parseBenchmarkFile("// just a comment\n")).toEqual({})
 	})
 
 	// A hand-edited file is read for whatever it still says rather than

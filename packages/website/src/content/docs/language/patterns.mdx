@@ -15,8 +15,8 @@ implementation {
 
 	constant { x, y as row } = point
 
-	Terminal.print(x) § 3
-	Terminal.print(row) § 4
+	Terminal.print(x) // 3
+	Terminal.print(row) // 4
 }
 ```
 
@@ -55,9 +55,9 @@ implementation {
 			<- "{width} by {height}, area {area(of room)}"
 		})
 
-	Terminal.print(across) § 3
-	Terminal.print(height) § 4
-	Terminal.print(labels) § ["3 by 4, area 12", "5 by 2, area 10"]
+	Terminal.print(across) // 3
+	Terminal.print(height) // 4
+	Terminal.print(labels) // ["3 by 4, area 12", "5 by 2, area 10"]
 }
 ```
 
@@ -106,10 +106,10 @@ implementation {
 		}
 	}
 
-	Terminal.print(describe({ x = 0, y = 0 })) § the origin
-	Terminal.print(describe({ x = 3, y = 3 })) § on the diagonal at 3
-	Terminal.print(describe({ x = 3, y = 4 })) § 3/4, and x is still 99
-	Terminal.print(describe({ key = "Enter" })) § pressed Enter
+	Terminal.print(describe({ x = 0, y = 0 })) // the origin
+	Terminal.print(describe({ x = 3, y = 3 })) // on the diagonal at 3
+	Terminal.print(describe({ x = 3, y = 4 })) // 3/4, and x is still 99
+	Terminal.print(describe({ key = "Enter" })) // pressed Enter
 }
 ```
 
@@ -177,9 +177,9 @@ implementation {
 		}
 	}
 
-	Terminal.print(describe(#Rectangle({ width = 3, height = 4 }))) § 3 by 4, area 12
-	Terminal.print(describe(#Rectangle({ width = 0, height = 4 }))) § a flat rectangle
-	Terminal.print(describe(#Square({ side = 2 }))) § side 2, area 4
+	Terminal.print(describe(#Rectangle({ width = 3, height = 4 }))) // 3 by 4, area 12
+	Terminal.print(describe(#Rectangle({ width = 0, height = 4 }))) // a flat rectangle
+	Terminal.print(describe(#Square({ side = 2 }))) // side 2, area 4
 }
 ```
 
@@ -203,9 +203,9 @@ implementation {
 		}
 	}
 
-	Terminal.print(describe(scores::firstItem())) § a score of 7
-	Terminal.print(describe(scores::item(at 1))) § a zero
-	Terminal.print(describe(scores::item(at 5))) § no score
+	Terminal.print(describe(scores::firstItem())) // a score of 7
+	Terminal.print(describe(scores::item(at 1))) // a zero
+	Terminal.print(describe(scores::item(at 5))) // no score
 }
 ```
 
@@ -240,8 +240,8 @@ implementation {
 
 	constant now: Progress = #Going({ state = { index = 2, total = 7 } })
 
-	Terminal.print(describe(now)) § step 2, 7 so far
-	Terminal.print(remaining(now, of 10)) § 3
+	Terminal.print(describe(now)) // step 2, 7 so far
+	Terminal.print(remaining(now, of 10)) // 3
 }
 ```
 
@@ -296,8 +296,8 @@ implementation {
 		}
 	}
 
-	Terminal.print(next(after #Red, on #Tick)) § green
-	Terminal.print(next(after #Yellow, on #Reset)) § red
+	Terminal.print(next(after #Red, on #Tick)) // green
+	Terminal.print(next(after #Yellow, on #Reset)) // red
 }
 ```
 
@@ -340,10 +340,10 @@ implementation {
 	constant lamp: Order = { item = "lamp", discount = #Value(5) }
 	constant desk: Order = { item = "desk", discount = #Empty }
 
-	Terminal.print(describe(#Success({ value = 3 }))) § 3 done
-	Terminal.print(describe(#Failure({ reason = #Cycle({ at = 4 }) }))) § a cycle at 4
-	Terminal.print(label(of lamp)) § lamp, 5 off
-	Terminal.print(label(of desk)) § desk
+	Terminal.print(describe(#Success({ value = 3 }))) // 3 done
+	Terminal.print(describe(#Failure({ reason = #Cycle({ at = 4 }) }))) // a cycle at 4
+	Terminal.print(label(of lamp)) // lamp, 5 off
+	Terminal.print(label(of desk)) // desk
 }
 ```
 
@@ -413,9 +413,9 @@ implementation {
 		}
 	}
 
-	Terminal.print(canGo(#Yellow)) § false
-	Terminal.print(size(of #Square({ side = 3 }))) § 3
-	Terminal.print(describe(1)) § a few
+	Terminal.print(canGo(#Yellow)) // false
+	Terminal.print(size(of #Square({ side = 3 }))) // 3
+	Terminal.print(describe(1)) // a few
 }
 ```
 
@@ -487,9 +487,9 @@ implementation {
 		}
 	}
 
-	Terminal.print(describe(#Success({ value = 1 }))) § barely
-	Terminal.print(describe(#Failure({ reason = #Missing({ at = 7 }) }))) § at 7
-	Terminal.print(next(after #Yellow, on #Tick)) § turning
+	Terminal.print(describe(#Success({ value = 1 }))) // barely
+	Terminal.print(describe(#Failure({ reason = #Missing({ at = 7 }) }))) // at 7
+	Terminal.print(next(after #Yellow, on #Tick)) // turning
 }
 ```
 
@@ -526,11 +526,11 @@ implementation {
 		}
 	}
 
-	Terminal.print(describe([])) § no scores
-	Terminal.print(describe([7])) § one score, 7
-	Terminal.print(describe([3, 1, 4, 1])) § 3 first, 1 last, 2 between
-	Terminal.print(opening(["e4", "c5"])) § a king's pawn game
-	Terminal.print(opening(["d4", "f5", "mate"])) § a game that ended in mate
+	Terminal.print(describe([])) // no scores
+	Terminal.print(describe([7])) // one score, 7
+	Terminal.print(describe([3, 1, 4, 1])) // 3 first, 1 last, 2 between
+	Terminal.print(opening(["e4", "c5"])) // a king's pawn game
+	Terminal.print(opening(["d4", "f5", "mate"])) // a game that ended in mate
 }
 ```
 
@@ -600,10 +600,10 @@ implementation {
 
 	constant counts = [[1, 2], [3]]::map(([...row]) { <- row::length() })
 
-	Terminal.print(first(of [#Square({ side = 2 }), #Circle({ radius = 1 })])) § a square of 2
-	Terminal.print(summary(of { id = 4, lines = ["tea", "jam", "bread"] })) § tea and 2 more
-	Terminal.print(head(#Value([]))) § an empty list
-	Terminal.print(counts) § [2, 1]
+	Terminal.print(first(of [#Square({ side = 2 }), #Circle({ radius = 1 })])) // a square of 2
+	Terminal.print(summary(of { id = 4, lines = ["tea", "jam", "bread"] })) // tea and 2 more
+	Terminal.print(head(#Value([]))) // an empty list
+	Terminal.print(counts) // [2, 1]
 }
 ```
 
@@ -629,9 +629,9 @@ implementation {
 		<- "{width} by {height}, area {area(of size)}"
 	}
 
-	Terminal.print(area(of { width = 6, height = 7 })) § 42
-	Terminal.print(describe({ width = 2, height = 3 })) § 2 by 3, area 6
-	Terminal.print(describe()) § 1 by 1, area 1
+	Terminal.print(area(of { width = 6, height = 7 })) // 42
+	Terminal.print(describe({ width = 2, height = 3 })) // 2 by 3, area 6
+	Terminal.print(describe()) // 1 by 1, area 1
 }
 ```
 
@@ -689,7 +689,7 @@ implementation {
 		::pair(with born)
 		::map(({ first, second }) { <- "{first} ({second})" })
 
-	Terminal.print(lines) § ["Ada (1815)", "Grace (1906)"]
+	Terminal.print(lines) // ["Ada (1815)", "Grace (1906)"]
 
 	constant sum = loop(
 		startingWith { index = 1, total = 0 },
@@ -706,7 +706,7 @@ implementation {
 		},
 	)
 
-	Terminal.print(sum) § 15
+	Terminal.print(sum) // 15
 }
 ```
 
@@ -728,25 +728,25 @@ implementation {
 		<- n::isEven()
 	})
 
-	Terminal.print(accepted) § [2, 4]
-	Terminal.print(refused) § [1, 3, 5]
+	Terminal.print(accepted) // [2, 4]
+	Terminal.print(refused) // [1, 3, 5]
 
 	constant line = { start = { x = 1, y = 2 }, end = { x = 4, y = 6 } }
 
 	constant { start as { x as left }, end as { x as right } } = line
 
-	Terminal.print(right::subtract(left)) § 3
+	Terminal.print(right::subtract(left)) // 3
 
 	constant { width, height } as size: Size = { width = 2, height = 5 }
 
-	Terminal.print("{width} by {height}: {size}") § 2 by 5: { width = 2, height = 5 }
+	Terminal.print("{width} by {height}: {size}") // 2 by 5: { width = 2, height = 5 }
 
 	variable { index, total } = { index = 1, total = 0 }
 
 	index = index::add(1)
 	total = total::add(index)
 
-	Terminal.print("{index} {total}") § 2 2
+	Terminal.print("{index} {total}") // 2 2
 }
 ```
 
@@ -864,10 +864,10 @@ implementation {
 		<- "{first}, then {second}"
 	}
 
-	Terminal.print(bump(#Value(1))) § Value(2)
-	Terminal.print(bump(#Failure("offline"))) § Failure("kept offline")
-	Terminal.print(podium(of ["Ada", "Grace", "Alan"])) § Ada, then Grace
-	Terminal.print(podium(of ["Ada"])) § not enough players
+	Terminal.print(bump(#Value(1))) // Value(2)
+	Terminal.print(bump(#Failure("offline"))) // Failure("kept offline")
+	Terminal.print(podium(of ["Ada", "Grace", "Alan"])) // Ada, then Grace
+	Terminal.print(podium(of ["Ada"])) // not enough players
 }
 ```
 

@@ -114,7 +114,7 @@ type Move = {
 	statement: parser.ImplementationNode
 	// This Module's typed Program, before the move.
 	typed: common.typed.Program
-	// The Statement with its `§§` block.
+	// The Statement with its `///` block.
 	span: common.Position
 	text: string
 	// The names of this Module the Statement reads, which the destination
@@ -307,7 +307,7 @@ function movableAt(
 function declarationOf(node: parser.ImplementationNode): Declared | null {
 	switch (node.nodeType) {
 		case "FunctionStatement":
-			// The Parser puts a Function Statement's `§§` block on its
+			// The Parser puts a Function Statement's `///` block on its
 			// literal.
 			return {
 				name: node.name,
@@ -2137,7 +2137,7 @@ function commentsInside(
 	for (let line = opening.line; line < group.position.end.line; line++) {
 		let text = lineAt(lines, line)
 		let at = text.indexOf(
-			"§",
+			"//",
 			line === opening.line ? opening.column - 1 : 0,
 		)
 

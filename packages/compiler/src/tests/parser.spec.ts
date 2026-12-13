@@ -2198,9 +2198,9 @@ describe("Parser", () => {
 			it("should parse a documented ProtocolDeclarationStatement", () => {
 				let input: parser.Program = parse(
 					`implementation {
-						§§ Anything that can represent itself as a String.
+						/// Anything that can represent itself as a String.
 						protocol Printable {
-							§§ The String representation.
+							/// The String representation.
 							toString() -> String
 						}
 					}`,
@@ -3296,9 +3296,9 @@ describe("Parser", () => {
 			let namespace = declarationsNamespace(
 				`declarations {
 					namespace Container for List {
-						§§ Wraps a value.
-						§§ @param value — the value to wrap
-						§§ @returns — the wrapped value
+						/// Wraps a value.
+						/// @param value — the value to wrap
+						/// @returns — the wrapped value
 						wrap <Item>(value: Item) -> Item
 					}
 				}`,
@@ -3471,7 +3471,7 @@ describe("Parser", () => {
 		it("should refuse a body-less free Function in declarations mode", () => {
 			let { diagnostics } = parseWithDiagnostics(
 				`declarations {
-					§§ Answers with the value it was given.
+					/// Answers with the value it was given.
 					function identity <Item>(_ value: Item) -> Item
 				}`,
 				{ allowDeclarationsHeader: true },
@@ -3486,7 +3486,7 @@ describe("Parser", () => {
 		it("should refuse a double underscore in a native free Function's name", () => {
 			let { diagnostics } = parseWithDiagnostics(
 				`declarations {
-					§§ Prints a value.
+					/// Prints a value.
 					overload function __native {
 						(_ value: Integer) -> Integer
 						(_ value: String) -> String
@@ -3508,7 +3508,7 @@ describe("Parser", () => {
 		it("should still parse a bodied free Function in declarations mode", () => {
 			let node = declarationsNode(
 				`declarations {
-					§§ Answers with the value it was given.
+					/// Answers with the value it was given.
 					function identity <Item>(_ value: Item) -> Item {
 						<- value
 					}
@@ -3525,7 +3525,7 @@ describe("Parser", () => {
 		it("should parse a fully body-less overload function block", () => {
 			let node = declarationsNode(
 				`declarations {
-					§§ Combines two values.
+					/// Combines two values.
 					overload function combine {
 						(first value: Integer) -> Integer
 						(second value: String) -> String
@@ -3549,7 +3549,7 @@ describe("Parser", () => {
 		it("should parse an overload function block that mixes a bodied and a body-less entry", () => {
 			let node = declarationsNode(
 				`declarations {
-					§§ Combines two values.
+					/// Combines two values.
 					overload function combine {
 						(first value: Integer) -> Integer
 						(second value: String) -> String {

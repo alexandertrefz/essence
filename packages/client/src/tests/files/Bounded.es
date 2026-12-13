@@ -1,5 +1,5 @@
-§ A Function bounded by a Protocol this Module declares. The Compiler knows the
-§ Protocol by this file's path, and every description of the Function names it.
+// A Function bounded by a Protocol this Module declares. The Compiler knows the
+// Protocol by this file's path, and every description of the Function names it.
 
 implementation {
 	protocol Sized {

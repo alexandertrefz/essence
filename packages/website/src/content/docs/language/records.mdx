@@ -17,10 +17,10 @@ implementation {
 	constant here: Point = { x = 3, y = 4 }
 	constant moved       = { here with x = here.x::add(10) }
 
-	Terminal.print(here.x) § 3
-	Terminal.print(origin) § { x = 0, y = 0 }
-	Terminal.print(moved) § { x = 13, y = 4 }
-	Terminal.print(here) § { x = 3, y = 4 }
+	Terminal.print(here.x) // 3
+	Terminal.print(origin) // { x = 0, y = 0 }
+	Terminal.print(moved) // { x = 13, y = 4 }
+	Terminal.print(here) // { x = 3, y = 4 }
 }
 ```
 
@@ -48,9 +48,9 @@ implementation {
 		address = { city = "London", country = "England" },
 	}
 
-	Terminal.print(ada.name) § Ada
-	Terminal.print(ada.address.city) § London
-	Terminal.print(ada.born::add(36)) § 1851
+	Terminal.print(ada.name) // Ada
+	Terminal.print(ada.address.city) // London
+	Terminal.print(ada.born::add(36)) // 1851
 }
 ```
 
@@ -89,8 +89,8 @@ implementation {
 	constant person  = { name, born }
 	constant renamed = { name = "Ada Lovelace", born }
 
-	Terminal.print(person) § { name = "Ada", born = 1815 }
-	Terminal.print(renamed) § { name = "Ada Lovelace", born = 1815 }
+	Terminal.print(person) // { name = "Ada", born = 1815 }
+	Terminal.print(renamed) // { name = "Ada Lovelace", born = 1815 }
 }
 ```
 
@@ -114,9 +114,9 @@ implementation {
 
 	constant screen: Size = { width = 1920, height = 1080 }
 
-	Terminal.print(area(of screen)) § 2073600
-	Terminal.print(perimeter(of screen)) § 6000
-	Terminal.print(area(of { width = 3, height = 4 })) § 12
+	Terminal.print(area(of screen)) // 2073600
+	Terminal.print(perimeter(of screen)) // 6000
+	Terminal.print(area(of { width = 3, height = 4 })) // 12
 }
 ```
 
@@ -162,9 +162,9 @@ implementation {
 	constant labelled         = { x = 1, y = 2, label = "start" }
 	constant start: Point     = labelled
 
-	Terminal.print(describe(home)) § (5, 6)
-	Terminal.print(describe(start)) § (1, 2)
-	Terminal.print(start) § { x = 1, y = 2, label = "start" }
+	Terminal.print(describe(home)) // (5, 6)
+	Terminal.print(describe(start)) // (1, 2)
+	Terminal.print(start) // { x = 1, y = 2, label = "start" }
 }
 ```
 
@@ -189,8 +189,8 @@ implementation {
 		colour = "red",
 	}
 
-	Terminal.print(width(of stroke)) § 3
-	Terminal.print(stroke.end) § { x = 3, y = 4, z = 5 }
+	Terminal.print(width(of stroke)) // 3
+	Terminal.print(stroke.end) // { x = 3, y = 4, z = 5 }
 }
 ```
 
@@ -220,9 +220,9 @@ implementation {
 	constant more         = { order with quantity = order.quantity::add(2) }
 	constant settled      = { order with quantity = 5, paid = true }
 
-	Terminal.print(more) § { item = "lamp", quantity = 3, paid = false }
-	Terminal.print(settled) § { item = "lamp", quantity = 5, paid = true }
-	Terminal.print(order) § { item = "lamp", quantity = 1, paid = false }
+	Terminal.print(more) // { item = "lamp", quantity = 3, paid = false }
+	Terminal.print(settled) // { item = "lamp", quantity = 5, paid = true }
+	Terminal.print(order) // { item = "lamp", quantity = 1, paid = false }
 }
 ```
 
@@ -238,8 +238,8 @@ implementation {
 	constant change       = { port = 8080 }
 	constant host         = "api.example.com"
 
-	Terminal.print({ base with change }) § { host = "localhost", port = 8080 }
-	Terminal.print({ base with { host } }) § { host = "api.example.com", port = 80 }
+	Terminal.print({ base with change }) // { host = "localhost", port = 8080 }
+	Terminal.print({ base with { host } }) // { host = "api.example.com", port = 80 }
 }
 ```
 
@@ -273,10 +273,10 @@ implementation {
 	constant listening = { config with server.{ host = "0.0.0.0", port = 443 } }
 	constant replaced  = { config with server = { host = "backup", port = 81 } }
 
-	Terminal.print(moved.server) § { host = "localhost", port = 8080 }
-	Terminal.print(listening.server) § { host = "0.0.0.0", port = 443 }
-	Terminal.print(replaced.server) § { host = "backup", port = 81 }
-	Terminal.print(config.server) § { host = "localhost", port = 80 }
+	Terminal.print(moved.server) // { host = "localhost", port = 8080 }
+	Terminal.print(listening.server) // { host = "0.0.0.0", port = 443 }
+	Terminal.print(replaced.server) // { host = "backup", port = 81 }
+	Terminal.print(config.server) // { host = "localhost", port = 80 }
 }
 ```
 
@@ -353,8 +353,8 @@ implementation {
 		<- "{url} {options.host} {options.retries} {options.timeout}"
 	}
 
-	Terminal.print(connect("example.com", using { host = "db" })) § example.com db 3 30
-	Terminal.print(connect("example.com", using { host = "db", retries = 5 })) § example.com db 5 30
+	Terminal.print(connect("example.com", using { host = "db" })) // example.com db 3 30
+	Terminal.print(connect("example.com", using { host = "db", retries = 5 })) // example.com db 5 30
 }
 ```
 
@@ -415,8 +415,8 @@ implementation {
 		<- "{options.host} {options.retries} {options.timeout}"
 	}
 
-	Terminal.print(ping()) § localhost 1 5
-	Terminal.print(ping(using { retries = 9 })) § localhost 9 5
+	Terminal.print(ping()) // localhost 1 5
+	Terminal.print(ping(using { retries = 9 })) // localhost 9 5
 }
 ```
 
@@ -434,11 +434,11 @@ implementation {
 	constant labelled     = { x = 1, y = 2, label = "start" }
 	constant start: Point = labelled
 
-	Terminal.print(here::is({ y = 2, x = 1 })) § true
-	Terminal.print(here::isNot({ x = 2, y = 2 })) § true
-	Terminal.print(here::is(start)) § false
-	Terminal.print(here::toString()) § { x = 1, y = 2 }
-	Terminal.print(start::keys()) § ["x", "y", "label"]
+	Terminal.print(here::is({ y = 2, x = 1 })) // true
+	Terminal.print(here::isNot({ x = 2, y = 2 })) // true
+	Terminal.print(here::is(start)) // false
+	Terminal.print(here::toString()) // { x = 1, y = 2 }
+	Terminal.print(start::keys()) // ["x", "y", "label"]
 }
 ```
 
@@ -467,9 +467,9 @@ implementation {
 
 	constant price: Money = { cents = 1999 }
 
-	Terminal.print([price]) § [EUR 1999]
-	Terminal.print({ price = price, door = Door#Open }) § { price = EUR 1999, door = Open }
-	Terminal.inspect({ price = price, door = Door#Open }) § { price = { cents = 1999 }, door = Door#Open }
+	Terminal.print([price]) // [EUR 1999]
+	Terminal.print({ price = price, door = Door#Open }) // { price = EUR 1999, door = Open }
+	Terminal.inspect({ price = price, door = Door#Open }) // { price = { cents = 1999 }, door = Door#Open }
 }
 ```
 
@@ -494,15 +494,15 @@ The smallest record has no members:
 ```essence
 implementation {
 	function log(_ text: String) -> {} {
-		Terminal.print(text) § saved
+		Terminal.print(text) // saved
 	}
 
 	constant nothing = {}
 	constant result  = log("saved")
 
-	Terminal.inspect(nothing) § {}
-	Terminal.print(result::is(nothing)) § true
-	Terminal.print(nothing::keys()::isEmpty()) § true
+	Terminal.inspect(nothing) // {}
+	Terminal.print(result::is(nothing)) // true
+	Terminal.print(nothing::keys()::isEmpty()) // true
 }
 ```
 

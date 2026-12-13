@@ -1,16 +1,16 @@
 implementation {
 
-	§ A board is four rows of four tiles; `0` is an empty square. It is a
-	§ plain List of Lists, and everything below answers a NEW board — nothing
-	§ is ever moved in place, which is what makes undo free: the board before
-	§ a move is a value that still exists.
+	// A board is four rows of four tiles; `0` is an empty square. It is a
+	// plain List of Lists, and everything below answers a NEW board — nothing
+	// is ever moved in place, which is what makes undo free: the board before
+	// a move is a value that still exists.
 	type Board = List<List<Integer>>
 
 	type Cell = { row: Integer, column: Integer }
 
-	§ The four ways a player can push. No payloads, so on the JavaScript side
-	§ each Case is its bare name — `"Up"` — which is what an arrow key already
-	§ says.
+	// The four ways a player can push. No payloads, so on the JavaScript side
+	// each Case is its bare name — `"Up"` — which is what an arrow key already
+	// says.
 	choice Direction {
 		Up,
 		Down,
@@ -18,22 +18,22 @@ implementation {
 		Right,
 	}
 
-	§ What sliding answers: the tiles after the slide, the points the merges
-	§ along the way were worth, and where every tile that ended up somewhere
-	§ came from — a merged tile from two places — which is what lets a page
-	§ animate the push rather than redraw it.
+	// What sliding answers: the tiles after the slide, the points the merges
+	// along the way were worth, and where every tile that ended up somewhere
+	// came from — a merged tile from two places — which is what lets a page
+	// animate the push rather than redraw it.
 	type Placed = { value: Integer, sources: List<Integer> }
 
 	type Slid = { cells: List<Integer>, gained: Integer, placed: List<Placed> }
 
-	§ One tile's journey under a push. A tile that did not move is not one.
+	// One tile's journey under a push. A tile that did not move is not one.
 	type Movement = { from: Cell, to: Cell }
 
 	type Pushed = { board: Board, gained: Integer, movements: List<Movement> }
 
-	§ The state a slide carries from tile to tile: the tiles placed so far —
-	§ each with the positions it was made from — the points gained, and
-	§ whether the last tile placed may still take a partner.
+	// The state a slide carries from tile to tile: the tiles placed so far —
+	// each with the positions it was made from — the points gained, and
+	// whether the last tile placed may still take a partner.
 	type Merging = { placed: List<Placed>, gained: Integer, open: Boolean }
 
 	constant nothingMerged: Merging = { placed = [], gained = 0, open = false }
@@ -42,12 +42,12 @@ implementation {
 
 	constant last = size::subtract(1)
 
-	§ The annotation is what tells `#Up` apart from the standard library's
-	§ `Rounding#Up`.
+	// The annotation is what tells `#Up` apart from the standard library's
+	// `Rounding#Up`.
 	constant directions: List<Direction> = [#Up, #Down, #Left, #Right]
 
-	§ The two turns of the board, on a Cell — each is its own inverse, so
-	§ the same Function takes a Cell into the turned board and back out.
+	// The two turns of the board, on a Cell — each is its own inverse, so
+	// the same Function takes a Cell into the turned board and back out.
 	function mirrored(_ cell: Cell) -> Cell {
 		<- { cell with column = last::subtract(cell.column) }
 	}
@@ -68,27 +68,27 @@ implementation {
 		}
 	}
 
-	§ Every move is one row sliding toward its start; the other three
-	§ directions are this one, seen through a mirror or a transpose.
+	// Every move is one row sliding toward its start; the other three
+	// directions are this one, seen through a mirror or a transpose.
 	namespace Row for List<Integer> {
-		§§ The row pushed toward its start. Tiles close up, equal neighbours
-		§§ merge once — `[2, 2, 2, 2]` is `[4, 4, 0, 0]`, never `[8, 0, 0, 0]`
-		§§ — and the row is padded back to its length.
+		/// The row pushed toward its start. Tiles close up, equal neighbours
+		/// merge once — `[2, 2, 2, 2]` is `[4, 4, 0, 0]`, never `[8, 0, 0, 0]`
+		/// — and the row is padded back to its length.
 		slide() -> Slid {
-			§ Each tile beside the position it started at.
+			// Each tile beside the position it started at.
 			constant tiles = @::enumerate()
 				::everyItem(where ({ item }) { <- item::isNot(0) })
 
-			§ One walk over the tiles. `open` is false right after a merge, so
-			§ a tile merges once.
+			// One walk over the tiles. `open` is false right after a merge, so
+			// a tile merges once.
 			constant merged = tiles::reduce(
 				startingWith nothingMerged,
 				({ placed, gained, open }, { index as origin, item as tile }) {
 					constant previous = placed::lastItem()
 
-					§ `lastItem` is an Optional; a Match takes it apart, and
-					§ the merge happens only where the last placed tile is
-					§ open and holds this value.
+					// `lastItem` is an Optional; a Match takes it apart, and
+					// the merge happens only where the last placed tile is
+					// open and holds this value.
 					<- match previous -> Merging {
 						case #Value({ value, sources })
 							where open::and(value::is(tile))
@@ -120,10 +120,10 @@ implementation {
 				},
 			)
 
-			§ `pad` fills a List up to a length, at its end unless another
-			§ side is asked for — which is the row's own length, since a
-			§ merge leaves fewer tiles than it was handed and nothing else
-			§ here changes how many squares a row has.
+			// `pad` fills a List up to a length, at its end unless another
+			// side is asked for — which is the row's own length, since a
+			// merge leaves fewer tiles than it was handed and nothing else
+			// here changes how many squares a row has.
 			<- {
 				cells = merged.placed::map(.value)::pad(to size, with 0),
 				gained = merged.gained,
@@ -138,22 +138,22 @@ implementation {
 			times size,
 		)
 
-		§§ Every row reversed.
+		/// Every row reversed.
 		mirror() -> Board {
 			<- @::map((row) { <- row::reverse() })
 		}
 
-		§§ The board after every row slides toward its start, with the points
-		§§ and every tile's journey — a source that is already where the tile
-		§§ ended up is no journey.
+		/// The board after every row slides toward its start, with the points
+		/// and every tile's journey — a source that is already where the tile
+		/// ended up is no journey.
 		slideRows() -> Pushed {
 			constant slid = @::map((row) { <- row::slide() })
 
-			§ Both walks want the tile AND the square it stands on, which is
-			§ what `enumerate` hands a body — where `emptyCells` below wants
-			§ the squares alone and asks `indices(where:)` for them. The
-			§ filter inside is over the sources a tile was made from, and a
-			§ source that is already where the tile ended up is no journey.
+			// Both walks want the tile AND the square it stands on, which is
+			// what `enumerate` hands a body — where `emptyCells` below wants
+			// the squares alone and asks `indices(where:)` for them. The
+			// filter inside is over the sources a tile was made from, and a
+			// source that is already where the tile ended up is no journey.
 			constant movements = slid::enumerate()
 				::map(({ index as row, item as { placed } }) {
 					<- placed
@@ -181,10 +181,10 @@ implementation {
 			}
 		}
 
-		§§ The board pushed in a direction. Left is the slide itself; the
-		§§ others turn the board so that their push IS a slide left, slide,
-		§§ and turn it back — the same turn, because each is its own inverse
-		§§ — and every journey is turned back with it.
+		/// The board pushed in a direction. Left is the slide itself; the
+		/// others turn the board so that their push IS a slide left, slide,
+		/// and turn it back — the same turn, because each is its own inverse
+		/// — and every journey is turned back with it.
 		slide(toward direction: Direction) -> Pushed {
 			constant board = @
 
@@ -209,7 +209,7 @@ implementation {
 				case #Down {
 					constant slid = board::transpose()::mirror()::slideRows()
 
-					§ Two turns going in, so two coming out, in reverse.
+					// Two turns going in, so two coming out, in reverse.
 					<- turned(
 						turned(
 							{
@@ -224,11 +224,11 @@ implementation {
 			}
 		}
 
-		§§ Every empty square, row by row — where a new tile may go.
+		/// Every empty square, row by row — where a new tile may go.
 		emptyCells() -> List<Cell> {
-			§ `indices(where:)` answers the positions inside a row that the
-			§ check accepts, which is the question a square asks: not what is
-			§ on it, but where it is.
+			// `indices(where:)` answers the positions inside a row that the
+			// check accepts, which is the question a square asks: not what is
+			// on it, but where it is.
 			<- @::enumerate()
 				::map(({ index as row, item as cells }) {
 					<- cells
@@ -238,23 +238,23 @@ implementation {
 				::flatten()
 		}
 
-		§§ The board with one tile set. A row off the board changes nothing.
+		/// The board with one tile set. A row off the board changes nothing.
 		place(_ value: Integer, at cell: Cell) -> Board {
-			§ One row is rebuilt, and every other rides along. A row or a
-			§ column off the board, a negative one included, names no item,
-			§ so each `replace` answers its List unchanged.
+			// One row is rebuilt, and every other rides along. A row or a
+			// column off the board, a negative one included, names no item,
+			// so each `replace` answers its List unchanged.
 			<- @::replace(at cell.row, (row) {
 				<- row::replace(value, at cell.column)
 			})
 		}
 
-		§§ The highest tile on the board.
+		/// The highest tile on the board.
 		highest() -> Integer {
 			<- @::flatten()::highestNumber(defaultingTo 0)
 		}
 
-		§§ Whether any push would change the board. Lists compare by value, so
-		§§ "would change" is "is not the same List".
+		/// Whether any push would change the board. Lists compare by value, so
+		/// "would change" is "is not the same List".
 		hasMoves() -> Boolean {
 			constant board = @
 
@@ -275,8 +275,8 @@ export {
 
 tests {
 
-	§ A board is written the way it looks: four rows of four, `0` for a square
-	§ with nothing on it.
+	// A board is written the way it looks: four rows of four, `0` for a square
+	// with nothing on it.
 	constant twoTiles: Board = [
 		[2, 0, 0, 2],
 		[0, 0, 0, 0],
@@ -284,7 +284,7 @@ tests {
 		[0, 0, 0, 0],
 	]
 
-	§ Full, and no two neighbours equal — the one board a push cannot change.
+	// Full, and no two neighbours equal — the one board a push cannot change.
 	constant locked: Board = [
 		[2, 4, 2, 4],
 		[4, 2, 4, 2],
@@ -300,8 +300,8 @@ tests {
 			expect slid.gained::is(0)
 		}
 
-		§ The rule the whole game turns on: four equal tiles are two merges,
-		§ never one merge and then another on top of it.
+		// The rule the whole game turns on: four equal tiles are two merges,
+		// never one merge and then another on top of it.
 		test "merges each pair once, and never twice" {
 			constant slid = [2, 2, 2, 2]::slide()
 
@@ -331,8 +331,8 @@ tests {
 			expect slid.placed::is([])
 		}
 
-		§ `placed` is what lets a page animate a push rather than redraw it: a
-		§ merged tile names both of the squares it was made from.
+		// `placed` is what lets a page animate a push rather than redraw it: a
+		// merged tile names both of the squares it was made from.
 		test "says which squares every tile it placed came from" {
 			expect [2, 0, 0, 2]::slide().placed
 				::is([{ value = 4, sources = [0, 3] }])
@@ -343,9 +343,9 @@ tests {
 		}
 	}
 
-	§ The two turns the four directions are built out of. `transpose` is the
-	§ standard library's, over any List of Lists; `mirror` is this file's,
-	§ because reversing every row is not a Method a List of Lists has.
+	// The two turns the four directions are built out of. `transpose` is the
+	// standard library's, over any List of Lists; `mirror` is this file's,
+	// because reversing every row is not a Method a List of Lists has.
 	suite "turns" {
 		test "takes rows into columns" {
 			expect twoTiles
@@ -353,8 +353,8 @@ tests {
 				::is([[2, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [2, 0, 0, 0]])
 		}
 
-		§ Both turns are their own inverse, which is what lets one slide serve
-		§ all four directions.
+		// Both turns are their own inverse, which is what lets one slide serve
+		// all four directions.
 		test "undoes itself when it is done twice" {
 			expect twoTiles::transpose()::transpose()::is(twoTiles)
 			expect twoTiles::mirror()::mirror()::is(twoTiles)
@@ -404,8 +404,8 @@ tests {
 			expect locked::slide(toward #Up).gained::is(0)
 		}
 
-		§ The journeys come back out of the turn the push went in through, so
-		§ a page reads them against the board it is drawing.
+		// The journeys come back out of the turn the push went in through, so
+		// a page reads them against the board it is drawing.
 		test "answers every journey in the board's own coordinates" {
 			expect twoTiles::slide(toward #Right).movements
 				::is([
@@ -451,7 +451,7 @@ tests {
 			expect Board.empty::highest()::is(0)
 		}
 
-		§ Both ways off: a row past the last one, and a row before the first.
+		// Both ways off: a row past the last one, and a row before the first.
 		test "changes nothing for a square off the board" {
 			expect Board.empty
 				::place(2, at { row = 9, column = 9 })
@@ -475,8 +475,8 @@ tests {
 	}
 
 	suite "properties" {
-		§ A merge makes one tile worth both of the tiles it came from, so a
-		§ push moves the tiles about without changing what the row is worth.
+		// A merge makes one tile worth both of the tiles it came from, so a
+		// push moves the tiles about without changing what the row is worth.
 		test "a slide is worth what the row was worth" for any (
 			first: Integer,
 			second: Integer,
@@ -486,8 +486,8 @@ tests {
 				::is(first::add(second))
 		}
 
-		§ Both turns are their own inverse whatever the board is, which is the
-		§ property the four directions are built out of.
+		// Both turns are their own inverse whatever the board is, which is the
+		// property the four directions are built out of.
 		test "a mirror undoes a mirror" for any (board: List<List<Integer>>) {
 			expect board::mirror()::mirror()::is(board)
 		}

@@ -14,7 +14,7 @@ implementation {
 	constant guests = 5
 
 	if guests::isGreaterThan(4) {
-		Terminal.print("book the long table") § book the long table
+		Terminal.print("book the long table") // book the long table
 	}
 
 	if guests::isZero() {
@@ -22,7 +22,7 @@ implementation {
 	} else if guests::isLessThanOrEqualTo(2) {
 		Terminal.print("a table for two")
 	} else {
-		Terminal.print("a table for {guests}") § a table for 5
+		Terminal.print("a table for {guests}") // a table for 5
 	}
 
 	constant size = define {
@@ -30,7 +30,7 @@ implementation {
 		as "large" otherwise
 	}
 
-	Terminal.print("a {size} party") § a large party
+	Terminal.print("a {size} party") // a large party
 }
 ```
 
@@ -72,11 +72,11 @@ implementation {
 	constant raining  = false
 
 	if guests::isGreaterThan(4)::and(outdoors) {
-		Terminal.print("set up the garden") § set up the garden
+		Terminal.print("set up the garden") // set up the garden
 	}
 
 	if raining::negate() {
-		Terminal.print("leave the umbrellas") § leave the umbrellas
+		Terminal.print("leave the umbrellas") // leave the umbrellas
 	}
 }
 ```
@@ -136,7 +136,7 @@ implementation {
 		label = "an odd table"
 	}
 
-	Terminal.print(label) § an even table
+	Terminal.print(label) // an even table
 }
 ```
 
@@ -151,10 +151,10 @@ implementation {
 
 	if guests::isGreaterThan(4) {
 		constant table = "the long table"
-		Terminal.print(table) § the long table
+		Terminal.print(table) // the long table
 	}
 
-	Terminal.print(table) § a table
+	Terminal.print(table) // a table
 }
 ```
 
@@ -176,7 +176,7 @@ implementation {
 		as "fail"        otherwise
 	}
 
-	Terminal.print(grade) § pass
+	Terminal.print(grade) // pass
 }
 ```
 
@@ -211,12 +211,12 @@ implementation {
 		as "pasta" otherwise
 	}
 
-	Terminal.print(menu) § a big vegetable stew
+	Terminal.print(menu) // a big vegetable stew
 
 	Terminal.print(define {
 		as "a table for two" if guests::isLessThanOrEqualTo(2)
 		as "the long table"  otherwise
-	}) § the long table
+	}) // the long table
 }
 ```
 
@@ -234,7 +234,7 @@ implementation {
 		as "fail"        otherwise
 	}
 
-	Terminal.print(grade) § pass
+	Terminal.print(grade) // pass
 }
 ```
 
@@ -269,17 +269,17 @@ Evaluation follows the same order. The conditions are evaluated one at a time un
 implementation {
 	constant isOpen = false
 
-	§ `and` is a call, so its argument is evaluated first, and `inspect` prints
-	constant eager = isOpen::and(Terminal.inspect(true)) § true
+	// `and` is a call, so its argument is evaluated first, and `inspect` prints
+	constant eager = isOpen::and(Terminal.inspect(true)) // true
 
-	§ a `define` evaluates only the arm it picks, so nothing is printed here
+	// a `define` evaluates only the arm it picks, so nothing is printed here
 	constant lazy = define {
 		as false if isOpen::negate()
 		as Terminal.inspect(true) otherwise
 	}
 
-	Terminal.print(eager) § false
-	Terminal.print(lazy) § false
+	Terminal.print(eager) // false
+	Terminal.print(lazy) // false
 }
 ```
 
@@ -333,9 +333,9 @@ implementation {
 		as 7      otherwise
 	}
 
-	Terminal.print(fromArrow) § hold on to your hat
-	Terminal.print(fromPosition) § hold on to your hat
-	Terminal.inspect(fromArms) § "none"
+	Terminal.print(fromArrow) // hold on to your hat
+	Terminal.print(fromPosition) // hold on to your hat
+	Terminal.inspect(fromArms) // "none"
 }
 ```
 

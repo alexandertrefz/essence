@@ -110,7 +110,7 @@ function disagreements(file: string): Array<string> {
 		// server reads inside a comment. See "Sections" in DEVELOPMENT.md.
 		if (
 			spelledAt(lines, read.position) !== read.content ||
-			line.trimStart().startsWith("§")
+			line.trimStart().startsWith("//")
 		) {
 			continue
 		}

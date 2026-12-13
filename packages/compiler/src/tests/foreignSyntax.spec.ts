@@ -1222,46 +1222,54 @@ describe("Foreign syntax", () => {
 			])
 		})
 
-		it("refuses a Comment written with slashes", () => {
-			expect(messagesOf(program("§ fine", "// not fine"))).toEqual([
-				"A Comment is written with '§'",
+		it("refuses a Comment written with the former sigil", () => {
+			expect(messagesOf(program("// fine", "§ not fine"))).toEqual([
+				"A Comment is written with '//'",
 			])
-			expect(messagesOf(program("/* not fine */"))).toEqual([
-				"A Comment is written with '§'",
+			expect(helpsOf(program("§§ not fine", "constant x = 1"))).toEqual([
+				"Write '///' in place of '§§'.",
+			])
+			expect(helpsOf(program("constant x = 1 §? not fine"))).toEqual([
+				"Write '//?' in place of '§?'.",
 			])
 		})
 
-		it("reads past a Comment written behind a Statement", () => {
+		it("reads past a former Comment written behind a Statement", () => {
+			expect(
+				messagesOf(
+					program(
+						"constant price = 250 § the price",
+						"Terminal.print(price)",
+					),
+				),
+			).toEqual(["A Comment is written with '//'"])
+		})
+
+		it("reads slash Comments of every form", () => {
 			expect(
 				messagesOf(
 					program(
 						"constant price = 250 // the price",
-						"Terminal.print(price)",
+						"/* a block",
+						"   /* nested */ still the block */",
+						"Terminal.print(price /* inline */)",
+						"//// four slashes",
 					),
 				),
-			).toEqual(["A Comment is written with '§'"])
-
-			expect(
-				messagesOf(
-					program(
-						"constant price = 250 /* the price */",
-						"Terminal.print(price)",
-					),
-				),
-			).toEqual(["A Comment is written with '§'"])
+			).toEqual([])
 		})
 
-		// A '/*' whose '*/' never arrives is refused where it stands rather than
-		// swallowing the rest of the file.
+		// A '/*' whose '*/' never arrives runs to the end of the input, so it
+		// truncates the stream and is the one report.
 		it("refuses a block Comment that never closes", () => {
 			expect(
-				messagesOf(
+				codesOf(
 					program(
 						"constant price = 250 /* the price",
 						"Terminal.print(price)",
 					),
 				),
-			).toEqual(["A Comment is written with '§'"])
+			).toEqual(["unclosed-comment"])
 		})
 
 		it("refuses an assignment to a member with the update it stands for", () => {
@@ -1357,9 +1365,9 @@ describe("Foreign syntax", () => {
 
 			expect(codesOf(source)).toEqual(["foreign-syntax"])
 			expect(messagesOf(source)).toEqual([
-				"A Comment is written with '§'",
+				"A Comment is written with '//'",
 			])
-			expect(helpsOf(source)).toEqual(["Write '§' in place of '#'."])
+			expect(helpsOf(source)).toEqual(["Write '//' in place of '#'."])
 		})
 
 		it("leaves a Case written with a '#' alone", () => {

@@ -3930,9 +3930,9 @@ implementation {
 	}
 
 	namespace Colours for Colour is Enumerable {
-		§§ The Colours worth offering.
-		§§
-		§§ @returns — one Colour.
+		/// The Colours worth offering.
+		///
+		/// @returns — one Colour.
 		static cases() -> NonEmptyList<Colour> {
 			<- [#Red]
 		}
@@ -4066,8 +4066,8 @@ export {
 }
 
 implementation {
-	§§ @example
-	§§   expect paint(Suit#Hearts)::is("red")
+	/// @example
+	///   expect paint(Suit#Hearts)::is("red")
 	function always() -> Integer {
 		<- 1
 	}
@@ -10360,10 +10360,10 @@ implementation {
 	type Server = { host: String, port: Integer }
 	type Options = { retries: Integer, server: Server }
 
-	§§ Answers the address.
-	§§
-	§§ @param using — how to connect.
-	§§ @returns — the address.
+	/// Answers the address.
+	///
+	/// @param using — how to connect.
+	/// @returns — the address.
 	function connect(
 		using options: Options = {
 			retries = 3,
@@ -10377,10 +10377,10 @@ implementation {
 		Bound { server: Server } = { server = { host = "any", port = 443 } },
 	}
 
-	§§ Answers a description of an Endpoint.
-	§§
-	§§ @param _ — the Endpoint to describe.
-	§§ @returns — the description.
+	/// Answers a description of an Endpoint.
+	///
+	/// @param _ — the Endpoint to describe.
+	/// @returns — the description.
 	function describe(_ endpoint: Endpoint) -> String {
 		<- match endpoint -> String {
 			case #Bound({ server }) { <- "{server.host}:{server.port}" }

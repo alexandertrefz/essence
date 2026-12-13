@@ -1,11 +1,11 @@
 import type { common } from "@essence-lang/interfaces"
 
-// A Documentation block is a run of `§§` Comments directly above a
+// A Documentation block is a run of `///` Comments directly above a
 // Declaration. It is Markdown, with `@param`, `@returns` and `@example` tag
 // lines lifted out of it.
 // See "Documentation comments" in DEVELOPMENT.md.
 
-export const documentationPrefix = "§§"
+export const documentationPrefix = "///"
 
 const separator = "—"
 
@@ -17,7 +17,7 @@ const namePattern = /^([^ \t—]*)(.*)$/
 // is read as a tag.
 const fencePattern = /^\s*(?:```|~~~)/
 
-// A `§§` Comment paired with its span, so a Diagnostic can underline one tag
+// A `///` Comment paired with its span, so a Diagnostic can underline one tag
 // and an `@example` compiles at the lines it was written on.
 export type DocumentationLine = common.DocumentationLine
 

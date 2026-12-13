@@ -21,9 +21,9 @@ implementation {
 		}
 	}
 
-	Terminal.print(greet("Ada")) § Hello, Ada!
-	Terminal.print(greet("")) § Hello, whoever you are!
-	Terminal.print(greet(42)) § Hello, number 42!
+	Terminal.print(greet("Ada")) // Hello, Ada!
+	Terminal.print(greet("")) // Hello, whoever you are!
+	Terminal.print(greet(42)) // Hello, number 42!
 }
 ```
 
@@ -50,20 +50,20 @@ function greet(subject: Greetable): string {
 implementation {
 	constant amount: Integer | Rational = 1/2
 
-	Terminal.print(amount) § 1/2
+	Terminal.print(amount) // 1/2
 
 	function isAboveZero(_ degrees: Integer | Rational) -> Boolean {
 		<- degrees::isPositive()
 	}
 
-	Terminal.print(isAboveZero(9/2)) § true
-	Terminal.print(isAboveZero(-3)) § false
+	Terminal.print(isAboveZero(9/2)) // true
+	Terminal.print(isAboveZero(-3)) // false
 
 	variable total: Integer | Rational = 1
 
 	total = 5/2
 
-	Terminal.print(total) § 5/2
+	Terminal.print(total) // 5/2
 }
 ```
 
@@ -106,7 +106,7 @@ implementation {
 
 	constant visitor: Visitor = { name = "Ada", age = 36 }
 
-	Terminal.print(label(visitor)) § Ada
+	Terminal.print(label(visitor)) // Ada
 }
 ```
 
@@ -128,10 +128,10 @@ implementation {
 	constant names: Names        = ["Ada", "Grace"]
 	constant nickname: MaybeName = #Value("Ada")
 
-	Terminal.print(here) § { x = 3, y = 4 }
-	Terminal.print(subject::toString()) § 42
-	Terminal.print(names) § ["Ada", "Grace"]
-	Terminal.print(nickname) § Value("Ada")
+	Terminal.print(here) // { x = 3, y = 4 }
+	Terminal.print(subject::toString()) // 42
+	Terminal.print(names) // ["Ada", "Grace"]
+	Terminal.print(nickname) // Value("Ada")
 }
 ```
 
@@ -156,7 +156,7 @@ implementation {
 
 	constant wait: Seconds = 30
 
-	Terminal.print(walk(wait)) § 30 m
+	Terminal.print(walk(wait)) // 30 m
 }
 ```
 
@@ -189,9 +189,9 @@ implementation {
 	constant far  = Meters(30)
 	constant wait = Seconds(30)
 
-	Terminal.print(walk(far)) § 30 m
-	Terminal.print(far::add(5)) § 35
-	Terminal.print(far::is(Meters(30))) § true
+	Terminal.print(walk(far)) // 30 m
+	Terminal.print(far::add(5)) // 35
+	Terminal.print(far::is(Meters(30))) // true
 }
 ```
 
@@ -240,9 +240,9 @@ implementation {
 	constant room   = Celsius({ degrees = 21 })
 	constant warmer = { room with degrees = 23 }
 
-	Terminal.print(warmer.degrees) § 23
-	Terminal.print(describe(warmer)) § 23 °C
-	Terminal.print(describe(Fahrenheit({ degrees = 70 }))) § 70 °F
+	Terminal.print(warmer.degrees) // 23
+	Terminal.print(describe(warmer)) // 23 °C
+	Terminal.print(describe(Fahrenheit({ degrees = 70 }))) // 70 °F
 }
 ```
 
@@ -272,9 +272,9 @@ implementation {
 	constant ada: Id<User>    = Id(1)
 	constant order: Id<Order> = Id(1)
 
-	Terminal.print(userName(ada)) § user 1
-	Terminal.print(Port(8080)) § 8080
-	Terminal.print(portOf(70000)) § Empty
+	Terminal.print(userName(ada)) // user 1
+	Terminal.print(Port(8080)) // 8080
+	Terminal.print(portOf(70000)) // Empty
 }
 ```
 
@@ -290,14 +290,14 @@ implementation {
 
 	constant subject: Greetable = 42
 
-	Terminal.print(subject::toString()) § 42
+	Terminal.print(subject::toString()) // 42
 
 	function size(_ text: String | List<String>) -> Integer {
 		<- text::length()
 	}
 
-	Terminal.print(size("Ada")) § 3
-	Terminal.print(size(["Ada", "Grace"])) § 2
+	Terminal.print(size("Ada")) // 3
+	Terminal.print(size(["Ada", "Grace"])) // 2
 }
 ```
 
@@ -347,8 +347,8 @@ implementation {
 		<- "key"::described(key)
 	}
 
-	Terminal.print(label(3)) § key counted
-	Terminal.print(label("id")) § key named
+	Terminal.print(label(3)) // key counted
+	Terminal.print(label("id")) // key named
 }
 ```
 
@@ -396,9 +396,9 @@ implementation {
 		}
 	}
 
-	Terminal.print(describe({ x = 3, y = 4 })) § click at 3, 4
-	Terminal.print(describe({ key = "Enter" })) § key Enter
-	Terminal.print(describe("hello")) § typed hello
+	Terminal.print(describe({ x = 3, y = 4 })) // click at 3, 4
+	Terminal.print(describe({ key = "Enter" })) // key Enter
+	Terminal.print(describe("hello")) // typed hello
 }
 ```
 
@@ -422,10 +422,10 @@ implementation {
 		}
 	}
 
-	Terminal.print(describe({ x = 0, y = 0 })) § clicked the origin
-	Terminal.print(describe({ x = 0, y = 7 })) § clicked the y axis at 7
-	Terminal.print(describe({ x = 3, y = 4 })) § clicked at 3, 4
-	Terminal.print(describe({ key = "Enter" })) § pressed Enter
+	Terminal.print(describe({ x = 0, y = 0 })) // clicked the origin
+	Terminal.print(describe({ x = 0, y = 7 })) // clicked the y axis at 7
+	Terminal.print(describe({ x = 3, y = 4 })) // clicked at 3, 4
+	Terminal.print(describe({ key = "Enter" })) // pressed Enter
 }
 ```
 
@@ -502,8 +502,8 @@ implementation {
 		}
 	}
 
-	Terminal.print(spelled(#Celsius({ degrees = 20 }))) § 20 °C
-	Terminal.print(spelled(#Fahrenheit({ degrees = 20 }))) § 20 °F
+	Terminal.print(spelled(#Celsius({ degrees = 20 }))) // 20 °C
+	Terminal.print(spelled(#Fahrenheit({ degrees = 20 }))) // 20 °F
 }
 ```
 

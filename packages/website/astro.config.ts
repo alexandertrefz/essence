@@ -20,7 +20,7 @@ let essenceGrammar = readJson(
 let essenceLight = readJson("./src/lib/shiki/essence-light.json")
 let essenceDark = readJson("./src/lib/shiki/essence-dark.json")
 
-// The file a `§ file: Name.es` block names, carried from the hook that reads
+// The file a `// file: Name.es` block names, carried from the hook that reads
 // the marker to the one that draws the caption. Keyed by `meta`, the one object
 // Shiki shares between a block's hooks.
 let sampleFiles = new WeakMap<object, string>()

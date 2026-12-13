@@ -298,20 +298,20 @@ describe("An Integer where a Rational is declared", () => {
 			expect(
 				codesFor(`
 					namespace Fractions for Rational {
-						§§ Scales the Rational.
-						§§
-						§§ @param by — the factor
-						§§ @returns — the product.
+						/// Scales the Rational.
+						///
+						/// @param by — the factor
+						/// @returns — the product.
 						scaled(by factor: Rational) -> Rational {
 							<- @::multiply(with factor)
 						}
 					}
 
 					namespace Texts for String {
-						§§ Names the factor.
-						§§
-						§§ @param by — the factor
-						§§ @returns — the text.
+						/// Names the factor.
+						///
+						/// @param by — the factor
+						/// @returns — the text.
 						scaled(by factor: Rational) -> String {
 							<- "{@} by {factor}"
 						}

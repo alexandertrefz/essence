@@ -23,9 +23,9 @@ implementation {
 
 	constant work = greeting("Ada")
 
-	Terminal.print("nothing has run") § nothing has run
-	Terminal.print(complete work) § Hello, Ada
-	Terminal.print(complete work) § Hello, Ada
+	Terminal.print("nothing has run") // nothing has run
+	Terminal.print(complete work) // Hello, Ada
+	Terminal.print(complete work) // Hello, Ada
 }
 ```
 
@@ -64,8 +64,8 @@ implementation {
 
 	constant number = Async.deferred(() { <- 21 })
 
-	Terminal.print(complete number::map((value) { <- value::add(1) })) § 22
-	Terminal.print(complete number::andThen(doubled)) § 42
+	Terminal.print(complete number::map((value) { <- value::add(1) })) // 22
+	Terminal.print(complete number::andThen(doubled)) // 42
 }
 ```
 
@@ -78,7 +78,7 @@ A body that completes nothing is an ordinary body. `doubled` here declares `-> F
 A `complete` in a body that declared something else is [`complete-outside-future`](/docs/reference/diagnostics#complete-outside-future):
 
 ```essence
-§ fragment
+// fragment
 function headline(_ url: String) -> String {
 	constant answered = complete Async.deferred(() { <- url })
 
@@ -121,7 +121,7 @@ implementation {
 		<- waited::multiply(with 10)
 	})
 
-	Terminal.inspect(complete work::all()) § [ 10, 20 ]
+	Terminal.inspect(complete work::all()) // [ 10, 20 ]
 }
 ```
 
@@ -144,8 +144,8 @@ implementation {
 	constant running = start slowly(7)
 	constant doubled = running::map((value) { <- value::multiply(with 2) })
 
-	Terminal.print(complete doubled) § 14
-	Terminal.inspect(complete running::within(milliseconds 1000)) § Optional#Value(7)
+	Terminal.print(complete doubled) // 14
+	Terminal.inspect(complete running::within(milliseconds 1000)) // Optional#Value(7)
 }
 ```
 
@@ -160,7 +160,7 @@ A `start` whose run nobody reads is fire-and-forget. That is a real thing to wri
 A `Future` written as a statement is different: it describes work and starts none, so the statement does nothing at all. That is [`unused-future`](/docs/reference/diagnostics#unused-future), an error:
 
 ```essence
-§ fragment
+// fragment
 function delayed(_ label: String) -> Future<String> {
 	complete Async.sleep(milliseconds 1)
 
@@ -192,7 +192,7 @@ Error: Nothing here runs
 The same mistake in a value position is an ordinary type mismatch, with the missing word in its Help:
 
 ```essence
-§ fragment
+// fragment
 constant label: String = delayed("a")
 ```
 
@@ -243,7 +243,7 @@ implementation {
 	constant third  = complete left
 	constant fourth = complete right
 
-	Terminal.print("{first}{second}{third}{fourth}") § abcd
+	Terminal.print("{first}{second}{third}{fourth}") // abcd
 }
 ```
 
@@ -284,7 +284,7 @@ implementation {
 		}
 	}
 
-	Terminal.print(complete running) § true
+	Terminal.print(complete running) // true
 }
 ```
 
@@ -306,10 +306,10 @@ implementation {
 
 	constant work = [1, 2, 3]::map(doubled)
 
-	Terminal.inspect(complete work::all()) § [ 2, 4, 6 ]
-	Terminal.inspect(complete work::inSequence()) § [ 2, 4, 6 ]
-	Terminal.inspect(complete work::all(atMost 2)) § [ 2, 4, 6 ]
-	Terminal.inspect(complete work::race()) § 2
+	Terminal.inspect(complete work::all()) // [ 2, 4, 6 ]
+	Terminal.inspect(complete work::inSequence()) // [ 2, 4, 6 ]
+	Terminal.inspect(complete work::all(atMost 2)) // [ 2, 4, 6 ]
+	Terminal.inspect(complete work::race()) // 2
 }
 ```
 
@@ -344,9 +344,9 @@ implementation {
 		<- #Failure("busy")
 	})
 
-	Terminal.inspect(complete quick::within(milliseconds 50)) § Optional#Value("here")
-	Terminal.inspect(complete slow::within(milliseconds 1)) § Optional#Empty
-	Terminal.inspect(complete flaky::attempt(times 3)) § Result#Failure("busy")
+	Terminal.inspect(complete quick::within(milliseconds 50)) // Optional#Value("here")
+	Terminal.inspect(complete slow::within(milliseconds 1)) // Optional#Empty
+	Terminal.inspect(complete flaky::attempt(times 3)) // Result#Failure("busy")
 }
 ```
 
@@ -367,7 +367,7 @@ Both are methods on the work itself rather than on whatever made it, so they com
 Inside a completing body, the same two shapes are two statements:
 
 ```essence
-§ fragment
+// fragment
 function checked(_ url: String) -> Future<Integer> {
 	constant page   = complete loaded(url)
 	constant length = complete measured(page)
@@ -439,7 +439,7 @@ There is no timeout member and no retry member on a request, because [`within(mi
 | A parameter's default | no | it is filled in by the function itself, before any of its own asynchrony begins |
 
 ```essence
-§ file: Rate.es
+// file: Rate.es
 import {
 	from "essence:async" { Async }
 }
@@ -488,8 +488,8 @@ implementation {
 	constant complete = 2
 	constant span     = { start = 3, complete = 4 }
 
-	Terminal.print(start::add(complete)) § 3
-	Terminal.print(span.start::add(span.complete)) § 7
+	Terminal.print(start::add(complete)) // 3
+	Terminal.print(span.start::add(span.complete)) // 7
 }
 ```
 
@@ -501,7 +501,7 @@ Two things follow from that rule, and both are worth knowing before you meet the
 Essence has no grouping parentheses, and both keywords take the whole [postfix chain](/docs/reference/syntax-glossary#method-call) after them. `complete work::all()` is `complete (work::all())`, which is what you want. To call a method on the *completed* value, bind it first:
 
 ```essence
-§ fragment
+// fragment
 constant answered = complete work
 
 Terminal.print(answered::toString())

@@ -15,8 +15,8 @@ implementation {
 		<- "{greeting}, {name}!"
 	}
 
-	Terminal.print(greet("World")) § Hello, World!
-	Terminal.print(greet("World", with "Hi")) § Hi, World!
+	Terminal.print(greet("World")) // Hello, World!
+	Terminal.print(greet("World", with "Hi")) // Hi, World!
 }
 ```
 
@@ -47,9 +47,9 @@ implementation {
 		<- text::character(at position, defaultingTo "?")
 	}
 
-	Terminal.print(double(21)) § 42
-	Terminal.print(letter(of "Essence", at 0)) § E
-	Terminal.print(letter(of "Essence", at 9)) § ?
+	Terminal.print(double(21)) // 42
+	Terminal.print(letter(of "Essence", at 0)) // E
+	Terminal.print(letter(of "Essence", at 9)) // ?
 }
 ```
 
@@ -92,9 +92,9 @@ implementation {
 		<- "zero"
 	}
 
-	Terminal.print(sign(-3)) § negative
-	Terminal.print(sign(0)) § zero
-	Terminal.print(sign(7)) § positive
+	Terminal.print(sign(-3)) // negative
+	Terminal.print(sign(0)) // zero
+	Terminal.print(sign(7)) // positive
 }
 ```
 
@@ -135,9 +135,9 @@ implementation {
 		}
 	}
 
-	Terminal.print(sign(-3)) § negative
-	Terminal.print(sign(0)) § zero
-	Terminal.print(sign(7)) § positive
+	Terminal.print(sign(-3)) // negative
+	Terminal.print(sign(0)) // zero
+	Terminal.print(sign(7)) // positive
 }
 ```
 
@@ -146,7 +146,7 @@ An `if` whose every branch returns, down to a final `else`, is a complete body. 
 A function that returns a value may not fall off its end, and the compiler checks every path through the body. An `if` without an `else` leaves a path open. Drop the `else` branch, and a positive `value` has no path that returns a `String`, which is [`missing-return`](/docs/reference/diagnostics#missing-return):
 
 ```essence
-§ fragment
+// fragment
 function sign(_ value: Integer) -> String {
 	if value::isNegative() {
 		<- "negative"
@@ -182,17 +182,17 @@ Delete the final `<- "zero"` from the first `sign` and the error is the same: it
 ```essence
 implementation {
 	function announce(_ text: String) -> {} {
-		Terminal.print("== {text} ==") § == Start ==
+		Terminal.print("== {text} ==") // == Start ==
 		<- {}
 	}
 
 	function log(_ text: String) -> {} {
-		Terminal.print(text) § done
+		Terminal.print(text) // done
 	}
 
 	announce("Start")
 	constant returned = log("done")
-	Terminal.inspect(returned) § {}
+	Terminal.inspect(returned) // {}
 }
 ```
 
@@ -204,22 +204,22 @@ Where TypeScript writes `: void`, Essence writes `-> {}`. TypeScript's `{}` type
 
 ```essence
 implementation {
-	§ One name is both the label and the name the body reads.
+	// One name is both the label and the name the body reads.
 	function greet(subject: String) -> String {
 		<- "Hello, {subject}!"
 	}
 
-	§ Two names: `of` is what a call writes, `text` is what the body reads.
+	// Two names: `of` is what a call writes, `text` is what the body reads.
 	function letter(of text: String, at position: Integer) -> String {
 		<- text::character(at position, defaultingTo "?")
 	}
 
-	§ An underscore drops the label, so the argument stands on its own.
+	// An underscore drops the label, so the argument stands on its own.
 	function shout(_ message: String) -> String {
 		<- "{message}!"
 	}
 
-	§ The spellings mix in any order.
+	// The spellings mix in any order.
 	function transfer(
 		_ amount: Integer,
 		to account: String,
@@ -228,10 +228,10 @@ implementation {
 		<- "{amount} to {account}: {memo}"
 	}
 
-	Terminal.print(greet(subject "World")) § Hello, World!
-	Terminal.print(letter(of "Essence", at 0)) § E
-	Terminal.print(shout("Look")) § Look!
-	Terminal.print(transfer(50, to "Ada", memo "rent")) § 50 to Ada: rent
+	Terminal.print(greet(subject "World")) // Hello, World!
+	Terminal.print(letter(of "Essence", at 0)) // E
+	Terminal.print(shout("Look")) // Look!
+	Terminal.print(transfer(50, to "Ada", memo "rent")) // 50 to Ada: rent
 }
 ```
 
@@ -295,7 +295,7 @@ A label and its value are separated by a space and nothing else. `greet(subject:
 
 ```essence
 implementation {
-	§ A default may read a parameter to its left.
+	// A default may read a parameter to its left.
 	function slice(
 		of text: String,
 		from start: Integer = 0,
@@ -304,16 +304,16 @@ implementation {
 		<- text::slice(from start, to end)
 	}
 
-	§ A default on an unlabelled parameter.
+	// A default on an unlabelled parameter.
 	function increment(_ value: Integer, _ amount: Integer = 1) -> Integer {
 		<- value::add(amount)
 	}
 
-	Terminal.print(slice(of "essence")) § essence
-	Terminal.print(slice(of "essence", from 2)) § sence
-	Terminal.print(slice(of "essence", from 2, to 4)) § se
-	Terminal.print(increment(1)) § 2
-	Terminal.print(increment(1, 10)) § 11
+	Terminal.print(slice(of "essence")) // essence
+	Terminal.print(slice(of "essence", from 2)) // sence
+	Terminal.print(slice(of "essence", from 2, to 4)) // se
+	Terminal.print(increment(1)) // 2
+	Terminal.print(increment(1, 10)) // 11
 }
 ```
 
@@ -332,9 +332,9 @@ implementation {
 		<- "{text}@{tick}"
 	}
 
-	Terminal.print(stamp("a")) § a@1
-	Terminal.print(stamp("abc")) § abc@3
-	Terminal.print(stamp("c", at 99)) § c@99
+	Terminal.print(stamp("a")) // a@1
+	Terminal.print(stamp("abc")) // abc@3
+	Terminal.print(stamp("c", at 99)) // c@99
 }
 ```
 
@@ -352,10 +352,10 @@ implementation {
 		<- text::pad(to width, with filler)
 	}
 
-	Terminal.print(pad("ab")) § ...ab
-	Terminal.print(pad("ab", to 3)) § .ab
-	Terminal.print(pad("ab", with "-")) § ---ab
-	Terminal.print(pad("ab", to 4, with "_")) § __ab
+	Terminal.print(pad("ab")) // ...ab
+	Terminal.print(pad("ab", to 3)) // .ab
+	Terminal.print(pad("ab", with "-")) // ---ab
+	Terminal.print(pad("ab", to 4, with "_")) // __ab
 }
 ```
 
@@ -392,14 +392,14 @@ A default may also be a record, and a record default fills in the members a writ
 
 ```essence
 implementation {
-	§ A function may be called above its declaration.
-	Terminal.print(later(2)) § 3
+	// A function may be called above its declaration.
+	Terminal.print(later(2)) // 3
 
 	function later(_ value: Integer) -> Integer {
 		<- value::add(1)
 	}
 
-	§ Two functions may call each other, whichever is written first.
+	// Two functions may call each other, whichever is written first.
 	function isEvenNumber(_ n: Integer) -> Boolean {
 		if n::is(0) {
 			<- true
@@ -416,7 +416,7 @@ implementation {
 		<- isEvenNumber(n::subtract(1))
 	}
 
-	Terminal.print(isEvenNumber(10)) § true
+	Terminal.print(isEvenNumber(10)) // true
 }
 ```
 
@@ -425,7 +425,7 @@ A function declared directly inside `implementation` is in scope in the whole pr
 A constant is not hoisted. It comes into scope on its own line, and a function body written above it cannot name it, even when the call comes later:
 
 ```essence
-§ fragment
+// fragment
 function readsConstant() -> Integer {
 	<- base::add(1)
 }
@@ -468,7 +468,7 @@ Functions nest and recurse, and their parameters may shadow outer names:
 
 ```essence
 implementation {
-	§ A function may call itself.
+	// A function may call itself.
 	function factorial(_ n: Integer) -> Integer {
 		if n::isLessThanOrEqualTo(1) {
 			<- 1
@@ -477,7 +477,7 @@ implementation {
 		<- n::multiply(with factorial(n::subtract(1)))
 	}
 
-	§ A function declared inside a function reads the outer parameters.
+	// A function declared inside a function reads the outer parameters.
 	function scaled(_ value: Integer) -> Integer {
 		function inner(_ n: Integer) -> Integer {
 			<- n::multiply(with value)
@@ -486,16 +486,16 @@ implementation {
 		<- inner(2)
 	}
 
-	§ A parameter may shadow a name from the enclosing scope.
+	// A parameter may shadow a name from the enclosing scope.
 	constant value = 10
 
 	function shadow(_ value: Integer) -> Integer {
 		<- value
 	}
 
-	Terminal.print(factorial(10)) § 3628800
-	Terminal.print(scaled(21)) § 42
-	Terminal.print(shadow(1)) § 1
+	Terminal.print(factorial(10)) // 3628800
+	Terminal.print(scaled(21)) // 42
+	Terminal.print(shadow(1)) // 1
 }
 ```
 
@@ -526,12 +526,12 @@ A function you declare carries one signature. In a program, several signatures u
 
 ```essence
 implementation {
-	§§ Pads a line of text on the left, so a column of them lines up.
-	§§
-	§§ @param _ — the text to pad
-	§§ @param to — the width to reach
-	§§ @param with — the filler, one character wide
-	§§ @returns — the padded text
+	/// Pads a line of text on the left, so a column of them lines up.
+	///
+	/// @param _ — the text to pad
+	/// @param to — the width to reach
+	/// @param with — the filler, one character wide
+	/// @returns — the padded text
 	function padded(
 		_ text: String,
 		to width: Integer,
@@ -540,9 +540,9 @@ implementation {
 		<- text::pad(to width, with filler)
 	}
 
-	Terminal.print(padded("42", to 6)) § ....42
-	Terminal.print(padded("42", to 6, with "0")) § 000042
+	Terminal.print(padded("42", to 6)) // ....42
+	Terminal.print(padded("42", to 6, with "0")) // 000042
 }
 ```
 
-A [`§§`](/docs/reference/syntax-glossary#doc-comment) comment above a function is its documentation: Markdown that an editor shows on hover, in signature help and beside a completion. Its `@param` lines document the parameters in order, and each names its parameter the way the signature does: by its label, or `_` where it has none. So the lines for `padded` are `@param _`, `@param to` and `@param with`, not `text`, `width` and `filler`. JSDoc names a parameter the way the body reads it, and Essence names it the way a call writes it. `@returns` documents what the function returns. The tag grammar, and the warnings for a tag that names the wrong parameter, are on [Documentation comments](/docs/language/documentation-comments).
+A [`///`](/docs/reference/syntax-glossary#doc-comment) comment above a function is its documentation: Markdown that an editor shows on hover, in signature help and beside a completion. Its `@param` lines document the parameters in order, and each names its parameter the way the signature does: by its label, or `_` where it has none. So the lines for `padded` are `@param _`, `@param to` and `@param with`, not `text`, `width` and `filler`. JSDoc names a parameter the way the body reads it, and Essence names it the way a call writes it. `@returns` documents what the function returns. The tag grammar, and the warnings for a tag that names the wrong parameter, are on [Documentation comments](/docs/language/documentation-comments).

@@ -4,7 +4,7 @@ import {
 
 implementation {
 
-	§ Which versions a dependency accepts, as a package manifest writes it.
+	// Which versions a dependency accepts, as a package manifest writes it.
 	choice Range {
 		Exact { version: Version },
 		Caret { base: Version },
@@ -13,11 +13,11 @@ implementation {
 	}
 
 	namespace Range for Range is Printable {
-		§§ Reads `1.2.3`, `^1.2.3`, `~1.2.3` or `*`.
-		§§
-		§§ @example
-		§§   constant #Value(range) = Range.parse("^1.2.3")
-		§§   expect range::toString()::is("^1.2.3")
+		/// Reads `1.2.3`, `^1.2.3`, `~1.2.3` or `*`.
+		///
+		/// @example
+		///   constant #Value(range) = Range.parse("^1.2.3")
+		///   expect range::toString()::is("^1.2.3")
 		static parse(_ text: String) -> Optional<Range> {
 			if text::is("*") {
 				<- #Value(#Any)
@@ -43,16 +43,16 @@ implementation {
 			}
 		}
 
-		§§ Whether the range accepts a version. A caret accepts what leaves
-		§§ the leftmost part that is not zero alone, and a tilde what leaves
-		§§ the major and the minor alone.
-		§§
-		§§ @example
-		§§   constant #Value(range) = Range.parse("^1.2.3")
-		§§   constant #Value(minor) = Version.parse("1.4.0")
-		§§   constant #Value(major) = Version.parse("2.0.0")
-		§§   expect range::admits(minor)
-		§§   expect range::admits(major)::negate()
+		/// Whether the range accepts a version. A caret accepts what leaves
+		/// the leftmost part that is not zero alone, and a tilde what leaves
+		/// the major and the minor alone.
+		///
+		/// @example
+		///   constant #Value(range) = Range.parse("^1.2.3")
+		///   constant #Value(minor) = Version.parse("1.4.0")
+		///   constant #Value(major) = Version.parse("2.0.0")
+		///   expect range::admits(minor)
+		///   expect range::admits(major)::negate()
 		admits(_ version: Version) -> Boolean {
 			<- match @ -> Boolean {
 				case #Any { <- true }
@@ -81,8 +81,8 @@ implementation {
 			}
 		}
 
-		§§ The highest of the versions the range accepts, which is the one
-		§§ an install picks.
+		/// The highest of the versions the range accepts, which is the one
+		/// an install picks.
 		highest(among versions: List<Version>) -> Optional<Version> {
 			<- versions
 				::everyItem(where (version) { <- @::admits(version) })
@@ -96,7 +96,7 @@ export {
 }
 
 tests {
-	§ A range and a version as a manifest writes them, and the answer.
+	// A range and a version as a manifest writes them, and the answer.
 	type Row = { range: String, version: String, admitted: Boolean }
 
 	test "{range} on {version} is {admitted}" across [
@@ -142,7 +142,7 @@ tests {
 		expect picked::toString()::is("1.10.0")
 	}
 
-	§ A skipped test is still compiled, and its reason prints on every run.
+	// A skipped test is still compiled, and its reason prints on every run.
 	test "leaves a prerelease out unless the range names one"
 		skipped "npm's prerelease rule is not modelled here"
 	{
@@ -152,6 +152,6 @@ tests {
 		expect range::admits(candidate)::negate()
 	}
 
-	§ Nothing here asks about `*`. `essence test --coverage` says so, and the
-	§ README shows what it prints.
+	// Nothing here asks about `*`. `essence test --coverage` says so, and the
+	// README shows what it prints.
 }

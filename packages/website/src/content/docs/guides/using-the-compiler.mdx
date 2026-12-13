@@ -16,14 +16,14 @@ Put this program in a file called `greeting.es`:
 
 ```essence
 implementation {
-	§ A greeting, with the name interpolated into the String.
+	// A greeting, with the name interpolated into the String.
 	constant name = "world"
 
-	Terminal.print("Hello, {name}!") § Hello, world!
+	Terminal.print("Hello, {name}!") // Hello, world!
 }
 ```
 
-[`Terminal.print`](/docs/library/terminal#print) writes a line of output, and `{name}` is a [hole](/docs/reference/syntax-glossary#interpolation) that puts the value of `name` into the string. A [`§`](/docs/reference/syntax-glossary#comment) starts a comment. These docs end a line with one to show what that line prints.
+[`Terminal.print`](/docs/library/terminal#print) writes a line of output, and `{name}` is a [hole](/docs/reference/syntax-glossary#interpolation) that puts the value of `name` into the string. A [`//`](/docs/reference/syntax-glossary#comment) starts a comment. These docs end a line with one to show what that line prints.
 
 <Steps>
 
@@ -184,7 +184,7 @@ To keep the compiled file, give `run` an `-o` path, as in `essence run greeting.
 `essence watch` follows every module a source imports, so give `greeting.es` a module to import. Move the name into a file of its own, `Settings.es`. Each block below starts with a comment that names its file. Save the lines after that comment under that name:
 
 ```essence
-§ file: Settings.es
+// file: Settings.es
 implementation {
 	constant name = "world"
 }
@@ -195,13 +195,13 @@ export {
 ```
 
 ```essence
-§ file: greeting.es
+// file: greeting.es
 import {
 	from "./Settings.es" { name }
 }
 
 implementation {
-	Terminal.print("Hello, {name}!") § Hello, world!
+	Terminal.print("Hello, {name}!") // Hello, world!
 }
 ```
 

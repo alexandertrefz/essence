@@ -141,19 +141,11 @@ describe("LSP", () => {
 
 			expect(
 				analyse(`implementation {
-					constant price = 250 // the price
+					constant price = 250 § the price
 					Terminal.print(price)
 					Terminal.print(price::add(1))
 				}`).map((diagnostic) => diagnostic.message),
-			).toEqual(["A Comment is written with '§'"])
-
-			expect(
-				analyse(`implementation {
-					constant price = 250 /* the price */
-					Terminal.print(price)
-					Terminal.print(price::add(1))
-				}`).map((diagnostic) => diagnostic.message),
-			).toEqual(["A Comment is written with '§'"])
+			).toEqual(["A Comment is written with '//'"])
 		})
 
 		// The same for `primes[0]`. The name stays declared, so nothing says
@@ -2117,18 +2109,18 @@ describe("A rename asked of the Server", () => {
 describe("LSP in a standard library source", () => {
 	const source = [
 		"declarations {",
-		"\t§§ Two truth values.",
+		"\t/// Two truth values.",
 		"\tnamespace Boolean for Boolean is Equatable, is Printable {",
-		"\t\t§§ The opposite truth value.",
+		"\t\t/// The opposite truth value.",
 		"\t\tnegate() -> Boolean",
 		"",
-		"\t\t§§ Whether the two are equal.",
+		"\t\t/// Whether the two are equal.",
 		"\t\tis(_ other: Boolean) -> Boolean",
 		"",
-		"\t\t§§ Whether the two differ.",
+		"\t\t/// Whether the two differ.",
 		"\t\tisNot(_ other: Boolean) -> Boolean",
 		"",
-		"\t\t§§ As a String.",
+		"\t\t/// As a String.",
 		"\t\ttoString() -> String",
 		"\t}",
 		"}",
@@ -2256,7 +2248,7 @@ describe("LSP in a standard library source", () => {
 		let withPartialType = [
 			"declarations {",
 			"\tnamespace Boxes for List<String> {",
-			"\t\t§§ How many.",
+			"\t\t/// How many.",
 			"\t\tcount() -> Inte",
 			"\t}",
 			"}",
@@ -2360,7 +2352,7 @@ describe("LSP in a standard library source", () => {
 		let compoundSource = [
 			"declarations {",
 			"\tnamespace Boolean for Boolean {",
-			"\t\t§§ As a single element List.",
+			"\t\t/// As a single element List.",
 			"\t\ttoList() -> List<Boolean>",
 			"\t}",
 			"}",

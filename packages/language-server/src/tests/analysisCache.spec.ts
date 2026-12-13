@@ -406,7 +406,7 @@ describe("the analysis cache", () => {
 		resetCompilationCounts()
 
 		for (let index = 0; index < 20; index++) {
-			open("Middle.es", `${middleSource}\n§ ${index}\n`, index + 2)
+			open("Middle.es", `${middleSource}\n// ${index}\n`, index + 2)
 		}
 
 		expect(compilationCounts).toEqual({
@@ -761,7 +761,7 @@ describe("the Server's request loop", () => {
 			for (let index = 0; index < 20; index++) {
 				await session.change(
 					files.pathOf("Middle.es"),
-					`${middleSource}\n§ ${index}\n`,
+					`${middleSource}\n// ${index}\n`,
 				)
 			}
 
@@ -837,7 +837,7 @@ describe("the Server's request loop", () => {
 
 			await session.change(
 				files.pathOf("Middle.es"),
-				`${middleSource}\n§ typing\n`,
+				`${middleSource}\n// typing\n`,
 			)
 			await session.request(SemanticTokensRequest.type, {
 				textDocument: { uri: uriFor(files.pathOf("Middle.es")) },
@@ -961,7 +961,7 @@ describe("the Server's request loop", () => {
 
 			await session.change(
 				files.pathOf("Middle.es"),
-				`${middleSource}\n§ moved on\n`,
+				`${middleSource}\n// moved on\n`,
 			)
 
 			await expect(pending).rejects.toMatchObject({ code: -32801 })
@@ -1376,7 +1376,7 @@ describe("the Server's request loop", () => {
 
 			await session.change(
 				files.pathOf("Importer.es"),
-				`${importer}\n§ typing\n`,
+				`${importer}\n// typing\n`,
 			)
 			await session.settle()
 
@@ -1430,7 +1430,7 @@ describe("the Server's request loop", () => {
 
 			await session.change(
 				files.pathOf("Main.es"),
-				`${unfinished["Main.es"]!}\n§ typing\n`,
+				`${unfinished["Main.es"]!}\n// typing\n`,
 			)
 			await session.settle()
 

@@ -36,12 +36,12 @@ implementation {
 		<- "Hello, {known::join(with " and ")}"
 	}
 
-	Terminal.print(greeting(to ["Ada", "", "Grace"])) § Hello, Ada and Grace
-	Terminal.print(greeting(to [])) § Hello, nobody
+	Terminal.print(greeting(to ["Ada", "", "Grace"])) // Hello, Ada and Grace
+	Terminal.print(greeting(to [])) // Hello, nobody
 }
 ```
 
-This program uses parts the language pages teach later. [Programs and values](/docs/language/programs-and-values) teaches `implementation`, the `§` comments, `constant`, string and list literals, `List<String>` and the `{…}` interpolation. [Method calls](/docs/language/method-calls) teaches `::` calls and their labels, and [Conditions](/docs/language/conditions) teaches `if`. [Functions](/docs/language/functions) teaches `function`, the `to` label, `-> String` and `<-`, and [Functions as values](/docs/language/functions-as-values) teaches the `(name) { … }` literal. The library calls are [`everyItem(where:)`](/docs/library/list#everyItem), [`isEmpty()`](/docs/library/list#isEmpty), [`join(with:)`](/docs/library/list#join), [`hasCharacters()`](/docs/library/string#hasCharacters) and [`Terminal.print`](/docs/library/terminal#print).
+This program uses parts the language pages teach later. [Programs and values](/docs/language/programs-and-values) teaches `implementation`, the `//` comments, `constant`, string and list literals, `List<String>` and the `{…}` interpolation. [Method calls](/docs/language/method-calls) teaches `::` calls and their labels, and [Conditions](/docs/language/conditions) teaches `if`. [Functions](/docs/language/functions) teaches `function`, the `to` label, `-> String` and `<-`, and [Functions as values](/docs/language/functions-as-values) teaches the `(name) { … }` literal. The library calls are [`everyItem(where:)`](/docs/library/list#everyItem), [`isEmpty()`](/docs/library/list#isEmpty), [`join(with:)`](/docs/library/list#join), [`hasCharacters()`](/docs/library/string#hasCharacters) and [`Terminal.print`](/docs/library/terminal#print).
 
 Five differences show at once. A method is called with `::`, and `.` calls a static such as `Terminal.print`. A function's return type is required, where TypeScript would infer it. `<-` returns, inside the callback too. Each call writes its labels: `to`, `where`, `with`. And the comparisons `> 0` and `=== 0` are the methods `hasCharacters()` and `isEmpty()`.
 
@@ -62,8 +62,7 @@ Five differences show at once. A method is called with `::`, and `.` calls a sta
 | `const { x, y: row } = point` | [`constant { x, y as row } = point`](/docs/language/patterns) | [`foreign-syntax`](/docs/reference/diagnostics#foreign-syntax) for the `const`; [`unknown-type`](/docs/reference/diagnostics#unknown-type) for `constant { x, y: row } = point`, since `:` annotates a type |
 | reading a `const` above its line | refused, as in the [temporal dead zone](/docs/language/functions) | [`unknown-name`](/docs/reference/diagnostics#unknown-name) |
 | `snake_case` names | [`camelCase`](/docs/reference/syntax-glossary#underscore); `_` cannot appear in a name | [`syntax-error`](/docs/reference/diagnostics#syntax-error) |
-| `// note`, `/* note */` | [`§ note`](/docs/reference/syntax-glossary#comment) | [`foreign-syntax`](/docs/reference/diagnostics#foreign-syntax) |
-| `/** Documentation. */` | [`§§ Documentation.`](/docs/reference/syntax-glossary#doc-comment) | [`foreign-syntax`](/docs/reference/diagnostics#foreign-syntax) |
+| `/** Documentation. */` | [`/// Documentation.`](/docs/reference/syntax-glossary#doc-comment), one line at a time | nothing: `/** … */` is a plain [block comment](/docs/reference/syntax-glossary#block-comment), and documents nothing |
 
 ## Operators
 
@@ -354,7 +353,6 @@ The table lists the errors you are likely to hit first: what you typed, the erro
 | <span id="typed-if-parentheses-name"></span>`if (ready) {` | [`syntax-error`](/docs/reference/diagnostics#syntax-error): `Expected '{' but found '}'.` | `if ready {` |
 | <span id="typed-backtick"></span>`` `hi` `` | [`foreign-syntax`](/docs/reference/diagnostics#foreign-syntax): `A String is written in double quotes` | `"hi"` |
 | <span id="typed-single-quote"></span>`'hi'` | [`foreign-syntax`](/docs/reference/diagnostics#foreign-syntax): `A String is written in double quotes` | `"hi"` |
-| <span id="typed-slash-comment"></span>`// a comment` | [`foreign-syntax`](/docs/reference/diagnostics#foreign-syntax): `A Comment is written with '§'` | `§ a comment` |
 | <span id="typed-console-log"></span>`console.log("hi")` | [`foreign-syntax`](/docs/reference/diagnostics#foreign-syntax): `'console' names nothing in Essence` | `Terminal.print("hi")` |
 | <span id="typed-null"></span>`null` | [`foreign-syntax`](/docs/reference/diagnostics#foreign-syntax): `'null' names nothing in Essence` | `#Empty`, in an `Optional` |
 | <span id="typed-bare-case"></span>`Red`, for a case of `choice Light` | [`unknown-name`](/docs/reference/diagnostics#unknown-name): `'Red' is not declared`, with a note naming `Light` | `#Red` |

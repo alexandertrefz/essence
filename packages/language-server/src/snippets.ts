@@ -793,12 +793,12 @@ export const snippets: Array<Snippet> = [
 
 	{
 		prefix: "doc",
-		description: "A §§ documentation block.",
+		description: "A /// documentation block.",
 		body: [
-			"§§ ${1:What it does.}",
-			"§§",
-			"§§ @param ${2:name} — ${3:what it carries}",
-			"§§ @returns — ${0:what it answers with}",
+			"/// ${1:What it does.}",
+			"///",
+			"/// @param ${2:name} — ${3:what it carries}",
+			"/// @returns — ${0:what it answers with}",
 		],
 		contexts: ["implementation", "declarations", "namespace", "protocol"],
 	},
@@ -806,14 +806,14 @@ export const snippets: Array<Snippet> = [
 		prefix: "doc-example",
 		description:
 			"An @example block — its assertions are compiled and run as tests of their own.",
-		body: ["§§ @example", "§§   expect ${1:value}::is(${0:expected})"],
+		body: ["/// @example", "///   expect ${1:value}::is(${0:expected})"],
 		contexts: ["implementation", "declarations", "namespace", "protocol"],
 	},
 	{
 		prefix: "doc-param",
 		description:
 			"An @param tag — the em-dash is what separates the name from its description.",
-		body: ["§§ @param ${1:name} — ${0:what it carries}"],
+		body: ["/// @param ${1:name} — ${0:what it carries}"],
 		contexts: ["implementation", "declarations", "namespace", "protocol"],
 	},
 ]

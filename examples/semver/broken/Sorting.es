@@ -1,9 +1,9 @@
-§ Wrong on purpose. A walk leaves this directory out, so run it by name:
-§
-§   essence test broken/Sorting.es
-§
-§ This is what `versions.sort()` does in JavaScript. The runner finds two
-§ versions that disprove it, and shrinks them to the smallest pair that does.
+// Wrong on purpose. A walk leaves this directory out, so run it by name:
+//
+//   essence test broken/Sorting.es
+//
+// This is what `versions.sort()` does in JavaScript. The runner finds two
+// versions that disprove it, and shrinks them to the smallest pair that does.
 
 import {
 	from "../Version.es" { Version }

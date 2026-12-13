@@ -3754,7 +3754,7 @@ export function namespacesDeclaringMethod(
 	return matchingNamespaces
 }
 
-// The Parameter Types of a signature, each with its documentation: a `§§`
+// The Parameter Types of a signature, each with its documentation: a `///`
 // block of its own, or the `@param` line at its position.
 function resolveParameterTypes(
 	definition: {

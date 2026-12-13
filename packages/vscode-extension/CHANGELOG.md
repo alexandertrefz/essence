@@ -4,6 +4,13 @@
 
 ### Breaking changes
 
+- Comments are written with `//`, documentation with `///` and a value
+  comment with `//?`, in place of `§`, `§§` and `§?`. `/* … */` is a new
+  block comment, which may span lines and nests. A line that starts with
+  `////` is a plain comment. A `§` comment is now `foreign-syntax`, with a
+  Quick Fix that writes the new sigil, and a `/*` that never closes is
+  `unclosed-comment`. `essence format` refuses a block comment with code
+  behind it on its line, which it can not lay out yet.
 - `Number` is `Integer | Rational`, and `Scalar` is gone. The irrationals
   moved to the module `essence:irrational`, which exports `Algebraic`,
   `Transcendental`, `Irrational`, `Real` (`Number | Irrational`, equatable,

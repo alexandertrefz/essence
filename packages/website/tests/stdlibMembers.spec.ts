@@ -376,7 +376,7 @@ describe("the library's addresses", () => {
 
 /*
  * The signatures the overview quotes, held to the library pages'. They sit in
- * a `§ fragment` block, which `docsExamples.spec.ts` never compiles. So each
+ * a `// fragment` block, which `docsExamples.spec.ts` never compiles. So each
  * quoted line must be a signature `list.json` carries, as the sources spell it.
  */
 describe("The overview's quoted signatures", () => {
@@ -385,7 +385,7 @@ describe("The overview's quoted signatures", () => {
 			path.join(LIBRARY_DIRECTORY, "overview.mdx"),
 			"utf8",
 		)
-		let fragment = /```essence\n§ fragment\n([\s\S]*?)```/.exec(overview)
+		let fragment = /```essence\n\/\/ fragment\n([\s\S]*?)```/.exec(overview)
 
 		expect(fragment).not.toBeNull()
 

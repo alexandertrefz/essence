@@ -1,9 +1,9 @@
-§ Wrong on purpose. A walk leaves this directory out, so run it by name:
-§
-§   essence test broken/Parse.es
-§
-§ The first test stops at its `constant`. The second compares two Lists,
-§ and the report shows both.
+// Wrong on purpose. A walk leaves this directory out, so run it by name:
+//
+//   essence test broken/Parse.es
+//
+// The first test stops at its `constant`. The second compares two Lists,
+// and the report shows both.
 
 import {
 	from "../Version.es" {

@@ -1118,18 +1118,18 @@ describe("Code Generation", () => {
 					type Point = { x: Integer, y: Integer }
 
 					namespace Points for Point {
-						§§ Answers this Point with an update applied.
-						§§
-						§§ @param update — the members to set.
-						§§ @returns — the updated Point.
+						/// Answers this Point with an update applied.
+						///
+						/// @param update — the members to set.
+						/// @returns — the updated Point.
 						updated(with update: { x: Integer }) -> Point {
 							<- { @ with update }
 						}
 
-						§§ Answers this Point widened onto a base.
-						§§
-						§§ @param base — the Point to widen onto.
-						§§ @returns — the widened Point.
+						/// Answers this Point widened onto a base.
+						///
+						/// @param base — the Point to widen onto.
+						/// @returns — the widened Point.
 						onto(_ base: Point) -> Point {
 							<- { base with @ }
 						}
@@ -1451,10 +1451,10 @@ describe("Code Generation", () => {
 	${options}
 
 	namespace Links for String {
-		§§ Answers a description of this link.
-		§§
-		§§ @param settings — how to open it.
-		§§ @returns — the description.
+		/// Answers a description of this link.
+		///
+		/// @param settings — how to open it.
+		/// @returns — the description.
 		open(using settings: Options = { host = @ }) -> String {
 			<- "{settings.host}|{settings.retries}"
 		}
@@ -3249,7 +3249,7 @@ describe("Code Generation", () => {
 					"Mixed.es",
 					`declarations {
 	namespace Mixed for Integer {
-		§§ Combines two values.
+		/// Combines two values.
 		overload combine {
 			(_ other: Integer) -> Integer
 			(_ other: String) -> String {
@@ -3353,14 +3353,14 @@ describe("Code Generation", () => {
 			// mentions `Inner`.
 			const pair = `declarations {
 	namespace Inner for Integer {
-		§§ Doubles the value.
+		/// Doubles the value.
 		double() -> Integer {
 			<- @
 		}
 	}
 
 	namespace Outer for Integer {
-		§§ Quadruples the value.
+		/// Quadruples the value.
 		quadruple() -> Integer {
 			<- @::double()::double()
 		}
@@ -3427,33 +3427,33 @@ describe("Code Generation", () => {
 			// Method.
 			describe("free Functions", () => {
 				const crossing = `declarations {
-	§§ Doubles the value.
-	§§
-	§§ @param _ — the Integer to double.
-	§§ @returns — twice the value.
+	/// Doubles the value.
+	///
+	/// @param _ — the Integer to double.
+	/// @returns — twice the value.
 	function double(_ value: Integer) -> Integer {
 		<- value::twice()
 	}
 
-	§§ Quadruples the value.
-	§§
-	§§ @param _ — the Integer to quadruple.
-	§§ @returns — four times the value.
+	/// Quadruples the value.
+	///
+	/// @param _ — the Integer to quadruple.
+	/// @returns — four times the value.
 	function quadruple(_ value: Integer) -> Integer {
 		<- double(double(value))
 	}
 
 	namespace Inner for Integer {
-		§§ Twice the value.
-		§§
-		§§ @returns — twice the value.
+		/// Twice the value.
+		///
+		/// @returns — twice the value.
 		twice() -> Integer {
 			<- @
 		}
 
-		§§ Four times the value, by way of the free Function.
-		§§
-		§§ @returns — four times the value.
+		/// Four times the value, by way of the free Function.
+		///
+		/// @returns — four times the value.
 		fourTimes() -> Integer {
 			<- quadruple(@)
 		}
@@ -4154,36 +4154,36 @@ describe("Code Generation", () => {
 
 declarations {
 
-	§§ A shade of a colour.
+	/// A shade of a colour.
 	choice Shade {
 		Light,
 		Dark,
 	}
 
-	§ Named apart from the Choice, so \`Shade.cases()\` reads this Namespace's
-	§ \`cases\` through the Choice's own name.
+	// Named apart from the Choice, so \`Shade.cases()\` reads this Namespace's
+	// \`cases\` through the Choice's own name.
 	namespace Shades for Shade is Enumerable {
-		§§ Every Shade.
-		§§
-		§§ @returns — every Shade, lightest first.
+		/// Every Shade.
+		///
+		/// @returns — every Shade, lightest first.
 		static cases() -> NonEmptyList<Shade> {
 			<- [#Light, #Dark]
 		}
 	}
 
 	namespace Reached for String {
-		§§ Every Shade, read through the Choice.
-		§§
-		§§ @returns — every Shade, lightest first.
+		/// Every Shade, read through the Choice.
+		///
+		/// @returns — every Shade, lightest first.
 		static shades() -> NonEmptyList<Shade> {
 			<- Shade.cases()
 		}
 
-		§§ The two Dictionaries as one.
-		§§
-		§§ @param _ — the Dictionary to add to
-		§§ @param with — the Dictionary whose entries to add
-		§§ @returns — the merged Dictionary.
+		/// The two Dictionaries as one.
+		///
+		/// @param _ — the Dictionary to add to
+		/// @param with — the Dictionary whose entries to add
+		/// @returns — the merged Dictionary.
 		static merged(
 			_ first: Dictionary<String, Integer>,
 			with other: Dictionary<String, Integer>,
@@ -4191,10 +4191,10 @@ declarations {
 			<- [first with other]
 		}
 
-		§§ The Dictionary with one more entry.
-		§§
-		§§ @param _ — the Dictionary to add to
-		§§ @returns — the Dictionary with the entry.
+		/// The Dictionary with one more entry.
+		///
+		/// @param _ — the Dictionary to add to
+		/// @returns — the Dictionary with the entry.
 		static extended(
 			_ first: Dictionary<String, Integer>,
 		) -> Dictionary<String, Integer> {
@@ -4310,19 +4310,19 @@ export {
 			// Property may name only a Namespace declared before it.
 			const constants = `declarations {
 	namespace Other for Integer {
-		§§ The base value.
+		/// The base value.
 		static BASE: Integer = 2
 
-		§§ Twice the value.
-		§§
-		§§ @returns — twice the value.
+		/// Twice the value.
+		///
+		/// @returns — twice the value.
 		doubled() -> Integer {
 			<- @
 		}
 	}
 
 	namespace Constants for Integer {
-		§§ Twice the base.
+		/// Twice the base.
 		static DOUBLE: Integer = Other.BASE::doubled()
 	}
 }`
@@ -4416,21 +4416,21 @@ export {
 			it("orders a Property below what the Method it calls reads", () => {
 				const throughAMethod = `declarations {
 	namespace Other for Integer {
-		§§ The base value.
+		/// The base value.
 		static BASE: Integer = 2
 	}
 
 	namespace Reader for Integer {
-		§§ The base value, read the long way around.
-		§§
-		§§ @returns — the base value.
+		/// The base value, read the long way around.
+		///
+		/// @returns — the base value.
 		readsBase() -> Integer {
 			<- Other.BASE
 		}
 	}
 
 	namespace Constants for Integer {
-		§§ The base value, once removed.
+		/// The base value, once removed.
 		static DOUBLE: Integer = 3::readsBase()
 	}
 }`
@@ -4456,10 +4456,10 @@ export {
 			it("orders a Property below the one it reads in its own Namespace", () => {
 				const ownNamespace = `declarations {
 	namespace Constants for Integer {
-		§§ The base value.
+		/// The base value.
 		static BASE: Integer = 2
 
-		§§ The base value, read through the Namespace's own name.
+		/// The base value, read through the Namespace's own name.
 		static ECHO: Integer = Constants.BASE
 	}
 }`
@@ -4622,12 +4622,12 @@ export {
 				expect(() =>
 					preludeOf(`declarations {
 	namespace Clash for Boolean {
-		§§ The affirmative.
+		/// The affirmative.
 		static yes: Boolean = true
 
-		§§ The value itself.
-		§§
-		§§ @returns — the Boolean.
+		/// The value itself.
+		///
+		/// @returns — the Boolean.
 		yes() -> Boolean {
 			<- @
 		}
@@ -4645,12 +4645,12 @@ export {
 				expect(() =>
 					preludeOf(`declarations {
 	namespace Clash for Boolean {
-		§§ The affirmative.
+		/// The affirmative.
 		static yes: Boolean = true
 
-		§§ The value itself.
-		§§
-		§§ @returns — the Boolean.
+		/// The value itself.
+		///
+		/// @returns — the Boolean.
 		yes() -> Boolean
 	}
 }`),
@@ -4665,12 +4665,12 @@ export {
 				expect(() =>
 					preludeOf(`declarations {
 	namespace Clash for Integer {
-		§§ The ratio.
+		/// The ratio.
 		static PI: Integer
 
-		§§ The ratio, computed.
-		§§
-		§§ @returns — the ratio.
+		/// The ratio, computed.
+		///
+		/// @returns — the ratio.
 		PI() -> Integer {
 			<- 3
 		}
@@ -4686,14 +4686,14 @@ export {
 			it("allows a Property spelled like another Namespace's Method", () => {
 				let prelude = preludeOf(`declarations {
 	namespace Holder for Boolean {
-		§§ The affirmative.
+		/// The affirmative.
 		static yes: Boolean = true
 	}
 
 	namespace Asker for Boolean {
-		§§ The value itself.
-		§§
-		§§ @returns — the Boolean.
+		/// The value itself.
+		///
+		/// @returns — the Boolean.
 		yes() -> Boolean {
 			<- @
 		}
@@ -4717,17 +4717,17 @@ export {
 
 declarations {
 
-	§ A Namespace whose static Properties carry values.
+	// A Namespace whose static Properties carry values.
 	namespace Constants for Integer {
-		§§ The base value.
+		/// The base value.
 		static BASE: Integer = 21
 
-		§§ Twice the base, read through the Namespace's own name.
+		/// Twice the base, read through the Namespace's own name.
 		static DOUBLE: Integer = Constants.BASE::doubled()
 
-		§§ Doubles the Integer.
-		§§
-		§§ @returns — twice the Integer.
+		/// Doubles the Integer.
+		///
+		/// @returns — twice the Integer.
 		doubled() -> Integer {
 			<- @::add(@)
 		}
@@ -4955,7 +4955,7 @@ implementation {
 					"Natives.es",
 					`declarations {
 	namespace Natives for Integer {
-		§§ Doubles the value.
+		/// Doubles the value.
 		double() -> Integer
 	}
 }`,
@@ -5021,13 +5021,13 @@ implementation {
 		const SOURCE = `implementation {
 	type NonZero = Integer where @::isNot(0)
 
-	§ The operation that can not fail, and says so.
+	// The operation that can not fail, and says so.
 	function doubled(_ d: NonZero) -> Integer {
 		<- d::multiply(with 2)
 	}
 
-	§ The doorway: a bare Integer goes in, and the branch that proved the
-	§ predicate is the only one that reaches the total operation.
+	// The doorway: a bare Integer goes in, and the branch that proved the
+	// predicate is the only one that reaches the total operation.
 	function doubledOrZero(_ d: Integer) -> Integer {
 		if d::isNot(0) {
 			<- doubled(d)
@@ -5083,10 +5083,10 @@ implementation {
 		<- text::append("!")
 	}
 
-	§ Written where the refinement stands, with nothing asking anything.
+	// Written where the refinement stands, with nothing asking anything.
 	constant twentyOne: NonZero = 21
 
-	§ And returned as one, which is the same question a third time.
+	// And returned as one, which is the same question a third time.
 	function three() -> NonZero {
 		<- 3
 	}
@@ -5126,14 +5126,14 @@ implementation {
 		const SOURCE = `implementation {
 	type Shout = String where @::hasCharacters()
 
-	§ The operation that can not fail, and says so — there is nothing to shout
-	§ where there is nothing written.
+	// The operation that can not fail, and says so — there is nothing to shout
+	// where there is nothing written.
 	function shouted(_ text: Shout) -> String {
 		<- text::uppercase()
 	}
 
-	§ The doorway: the Guard asks the question of the value the Case carries, and
-	§ the body reaches the total operation with the value it named.
+	// The doorway: the Guard asks the question of the value the Case carries, and
+	// the body reaches the total operation with the value it named.
 	function shoutedOr(_ value: Optional<String>) -> String {
 		<- match value -> String {
 			case #Value(item) where item::hasCharacters() {
@@ -5348,12 +5348,12 @@ implementation {
 	type NonZero = Integer where @::isNot(0)
 	type Zero = Integer where @::is(0)
 
-	§ The operation that can not fail, and says so.
+	// The operation that can not fail, and says so.
 	function doubled(_ d: NonZero) -> Integer {
 		<- d::multiply(with 2)
 	}
 
-	§ And its mirror image: an operation only the value zero may reach.
+	// And its mirror image: an operation only the value zero may reach.
 	function named(_ d: Zero) -> String {
 		<- d::toString()
 	}
@@ -5406,15 +5406,15 @@ implementation {
 		const SOURCE = `implementation {
 	type Filled<Item> = List<Item> where @::hasItems()
 
-	§ The operation that can not fail, and says so — there is no first item of an
-	§ empty List, and no value of this Parameter's Type is empty.
+	// The operation that can not fail, and says so — there is no first item of an
+	// empty List, and no value of this Parameter's Type is empty.
 	function firstOf(_ items: Filled<String>) -> String {
 		<- items::item(at 0)::value(defaultingTo "")
 	}
 
-	§ The doorway: a bare List goes in, and the branch that proved the predicate
-	§ is the only one that reaches the total operation. Nothing wrote
-	§ 'Filled<String>' anywhere in it.
+	// The doorway: a bare List goes in, and the branch that proved the predicate
+	// is the only one that reaches the total operation. Nothing wrote
+	// 'Filled<String>' anywhere in it.
 	function firstOrEmpty(_ items: List<String>) -> String {
 		if items::hasItems() {
 			<- firstOf(items)
@@ -5423,7 +5423,7 @@ implementation {
 		<- "nothing"
 	}
 
-	§ And a written List is its own proof, with nothing asking anything.
+	// And a written List is its own proof, with nothing asking anything.
 	constant proven: Filled<String> = ["written"]
 
 	Terminal.inspect(firstOrEmpty(["a", "b"]))
@@ -5489,8 +5489,8 @@ implementation {
 	// library declares Types by exactly those leaves.
 	describe("a doorway an else branch opens", () => {
 		const SOURCE = `implementation {
-	§ Total because the exponent is proven whole, and because the divisor is
-	§ proven not to be zero. Neither answers an Optional.
+	// Total because the exponent is proven whole, and because the divisor is
+	// proven not to be zero. Neither answers an Optional.
 	function raised(_ base: Integer, by exponent: NonNegativeInteger) -> Integer {
 		<- base::raise(to exponent)
 	}
@@ -5499,8 +5499,8 @@ implementation {
 		<- total::divide(by count)
 	}
 
-	§ The 'else' of a Method written as one call on '@' is the other polarity of
-	§ that call, and nothing here spells either Type.
+	// The 'else' of a Method written as one call on '@' is the other polarity of
+	// that call, and nothing here spells either Type.
 	function safelyRaised(_ base: Integer, by exponent: Integer) -> Integer {
 		if exponent::isNegative() {
 			<- 0
@@ -5551,14 +5551,14 @@ implementation {
 	// `firstItem` then answers the item itself rather than an Optional.
 	describe("a refined Parameter whose Type Argument is inferred", () => {
 		const SOURCE = `implementation {
-	§ Total for the same reason as ever, and generic on top: there is no first item
-	§ of an empty List, and no value of this Parameter's Type is empty.
+	// Total for the same reason as ever, and generic on top: there is no first item
+	// of an empty List, and no value of this Parameter's Type is empty.
 	function firstOf<Item>(_ items: NonEmptyList<Item>) -> Item {
 		<- items::firstItem()
 	}
 
-	§ Each call decides 'Item' by the List it is written with, and the List is its
-	§ own proof of the predicate.
+	// Each call decides 'Item' by the List it is written with, and the List is its
+	// own proof of the predicate.
 	Terminal.inspect(firstOf(["written", "second"]))
 	Terminal.inspect(firstOf([1, 2]))
 }`
@@ -5590,8 +5590,8 @@ implementation {
 	// a wrong operator shows.
 	describe("the product of two proven Integers", () => {
 		const SOURCE = `implementation {
-	§ Both Parameters are proven, so this reaches the Namespace declared for
-	§ proven Integers rather than the one every Integer answers.
+	// Both Parameters are proven, so this reaches the Namespace declared for
+	// proven Integers rather than the one every Integer answers.
 	function product(_ n: NonZeroInteger, _ m: NonZeroInteger) -> NonZeroInteger {
 		<- n::multiply(with m)
 	}
@@ -5604,7 +5604,7 @@ implementation {
 	Terminal.inspect(product(six, seven))
 	Terminal.inspect(product(huge, huge))
 	Terminal.inspect(product(six, negative))
-	§ And the answer is proven in its turn, which is what the Namespace is for.
+	// And the answer is proven in its turn, which is what the Namespace is for.
 	Terminal.inspect(product(product(six, seven), seven))
 }`
 

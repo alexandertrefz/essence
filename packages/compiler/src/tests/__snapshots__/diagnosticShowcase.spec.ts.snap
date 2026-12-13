@@ -1238,11 +1238,11 @@ Error: A Matcher can not test for 'OrderId'
 exports[`Diagnostic Showcase Documentation.es should render the same report every time 1`] = `
 "[missing-documentation-separator]
 Warning: This '@param' tag is not separated from its text
-   ╭─┤ Documentation.es:7:20 │
+   ╭─┤ Documentation.es:7:21 │
    │
- 7 │     §§ @param subject who to greet
-   │                       ──────┬─────  
-   │                             ╰─────── an em-dash belongs here
+ 7 │     /// @param subject who to greet
+   │                        ──────┬─────  
+   │                              ╰─────── an em-dash belongs here
    │ 
    │ Help: Write '@param subject —' before the text.
    │ 
@@ -1252,11 +1252,11 @@ Warning: This '@param' tag is not separated from its text
 
 [missing-documentation-separator]
 Warning: This '@returns' tag is not separated from its text
-   ╭─┤ Documentation.es:8:14 │
+   ╭─┤ Documentation.es:8:15 │
    │
- 8 │     §§ @returns the finished greeting
-   │                 ──────────┬──────────  
-   │                           ╰──────────── an em-dash belongs here
+ 8 │     /// @returns the finished greeting
+   │                  ──────────┬──────────  
+   │                            ╰──────────── an em-dash belongs here
    │ 
    │ Help: Write '@returns —' before the text.
    │ 
@@ -1266,11 +1266,11 @@ Warning: This '@returns' tag is not separated from its text
 
 [misnamed-documentation-parameter]
 Warning: This '@param' does not name the Parameter at its position
-    ╭─┤ Documentation.es:15:12 │
+    ╭─┤ Documentation.es:15:13 │
     │
- 15 │     §§ @param lft — the text to put first
-    │               ─┬─  
-    │                ╰─── Parameter 1 is 'left'
+ 15 │     /// @param lft — the text to put first
+    │                ─┬─  
+    │                 ╰─── Parameter 1 is 'left'
     │ 
     │ Help: Write '@param left'.
     │ 
@@ -1280,24 +1280,24 @@ Warning: This '@param' does not name the Parameter at its position
 
 [unknown-documentation-parameter]
 Warning: This '@param' names a Parameter that does not exist
-    ╭─┤ Documentation.es:24:12 │
+    ╭─┤ Documentation.es:24:13 │
     │
- 24 │     §§ @param subject — who to greet
-    │               ───┬───  
-    │                  ╰───── what this documents takes no Parameters
+ 24 │     /// @param subject — who to greet
+    │                ───┬───  
+    │                   ╰───── what this documents takes no Parameters
     │ 
     │ Help: Remove the tag — there is no Parameter for it to describe.
     │ 
-    │ Note: A '§§' block documents whatever is declared below it. A '@param' belongs above something that takes Parameters — a Function, a Method, or a Declaration holding a Function literal.
+    │ Note: A '///' block documents whatever is declared below it. A '@param' belongs above something that takes Parameters — a Function, a Method, or a Declaration holding a Function literal.
 ────╯
 
 [unknown-documentation-parameter]
 Warning: This '@param' names a Parameter that does not exist
-    ╭─┤ Documentation.es:30:12 │
+    ╭─┤ Documentation.es:30:13 │
     │
- 30 │     §§ @param loudly — how loud to shout it
-    │               ───┬──  
-    │                  ╰──── there is no Parameter 2
+ 30 │     /// @param loudly — how loud to shout it
+    │                ───┬──  
+    │                   ╰──── there is no Parameter 2
     │ 
     │ Help: Remove the tag — this signature takes 1 Parameter.
     │ 
@@ -1626,16 +1626,16 @@ Error: 'let' is not how Essence declares a binding
 ────╯
 
 [foreign-syntax]
-Error: A Comment is written with '§'
+Error: A Comment is written with '//'
     ╭─┤ ForeignSyntax.es:20:2 │
     │
- 20 │     // a note
-    │     ─┐  
-    │      ╰── Essence writes '§' here
+ 20 │     § a note
+    │     ▲  
+    │     ╰── Essence writes '//' here
     │ 
-    │ Help: Write '§' in place of '//'.
+    │ Help: Write '//' in place of '§'.
     │ 
-    │ Note: A '§' Comment runs to the end of its line, and a '§§' block above a Declaration documents it.
+    │ Note: A '//' Comment runs to the end of its line, a '///' block above a Declaration documents it, and '/* … */' wraps any span.
 ────╯
 
 [operator-not-supported]
@@ -3323,13 +3323,13 @@ Error: A Protocol requirement can not take a Parameter apart
 Error: A Comment can not be written inside an interpolation hole
     ╭─┤ Syntax.es:37:36 │
     │
- 37 │     constant labelled = "answer: { 42 § the answer }"
-    │                                       ──────┬──────  
-    │                                             ╰──────── this Comment would swallow the rest of the String
+ 37 │     constant labelled = "answer: { 42 // the answer }"
+    │                                       ───────┬──────  
+    │                                              ╰──────── this Comment would swallow the rest of the String
     │ 
     │ Help: Move the Comment out of the String — behind the closing '"' works.
     │ 
-    │ Note: A Comment runs to the end of its line — inside a hole it would take the hole's '}' and the String's closing '"' with it.
+    │ Note: A '//' Comment runs to the end of its line — inside a hole it would take the hole's '}' and the String's closing '"' with it, so no Comment is written in a hole.
 ────╯
 
 [mixed-rational-literal]
@@ -4186,6 +4186,24 @@ Error: A conformance may only be declared beside its Type or its Protocol
     │ Help 2: Or wrap Point in a Record or Choice of this Module, or drop 'is Printable' and keep its Methods as plain Methods.
     │ 
     │ Note: A conformance travels with its Type to every Module that uses it, so a Type has at most one for each Protocol.
+────╯
+
+─── 1 error
+"
+`;
+
+exports[`Diagnostic Showcase UnclosedComment.es should render the same report every time 1`] = `
+"[unclosed-comment]
+Error: This block Comment is never closed
+    ╭─┤ UnclosedComment.es:15:2 │
+    │
+ 15 │     /* the greeting, /* kept short */
+    │     ─┐  
+    │      ╰── opened here, and never closed
+    │ 
+    │ Help: Close the Comment with '*/'.
+    │ 
+    │ Note: A block Comment runs to its matching '*/', and block Comments nest, so every '/*' inside it needs a '*/' of its own.
 ────╯
 
 ─── 1 error

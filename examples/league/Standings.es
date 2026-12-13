@@ -7,15 +7,15 @@ import {
 
 implementation {
 
-	§ What one fixture was worth to one of its teams.
+	// What one fixture was worth to one of its teams.
 	choice Outcome {
 		Win,
 		Draw,
 		Loss,
 	}
 
-	§ A form guide is a run of these — `WWDLW` — so an Outcome prints as its
-	§ letter, and a List of them joins into the guide with no separator.
+	// A form guide is a run of these — `WWDLW` — so an Outcome prints as its
+	// letter, and a List of them joins into the guide with no separator.
 	namespace Outcome for Outcome is Printable {
 		toString() -> String {
 			<- match @ -> String {
@@ -25,7 +25,7 @@ implementation {
 			}
 		}
 
-		§§ Three for a win, one for a draw.
+		/// Three for a win, one for a draw.
 		points() -> Integer {
 			<- match @ -> Integer {
 				case #Win  { <- 3 }
@@ -34,8 +34,8 @@ implementation {
 			}
 		}
 
-		§§ One when this is the Outcome asked about, else zero — so a column
-		§§ that counts wins is the same fold as the one that adds up points.
+		/// One when this is the Outcome asked about, else zero — so a column
+		/// that counts wins is the same fold as the one that adds up points.
 		counted(as expected: Outcome) -> Integer {
 			<- define {
 				as 1 if @::is(expected)
@@ -44,9 +44,9 @@ implementation {
 		}
 	}
 
-	§ One row of the table. Everything in it is derived from the fixtures, and
-	§ nothing in it is ever changed: recording a result answers a NEW Standing
-	§ with the counts moved on, which is what `{ @ with … }` is for.
+	// One row of the table. Everything in it is derived from the fixtures, and
+	// nothing in it is ever changed: recording a result answers a NEW Standing
+	// with the counts moved on, which is what `{ @ with … }` is for.
 	type Standing = {
 		team: Team,
 		played: Integer,
@@ -59,23 +59,23 @@ implementation {
 		form: List<Outcome>,
 	}
 
-	§ A Standing is Comparable, and its `compare` IS the ranking rule: points,
-	§ then goal difference, then goals scored, then the name. A Standing that
-	§ ranks AHEAD compares `#Less`, so `sort()` puts the table in order without
-	§ anyone passing a comparison — the conformance is where the rule lives.
+	// A Standing is Comparable, and its `compare` IS the ranking rule: points,
+	// then goal difference, then goals scored, then the name. A Standing that
+	// ranks AHEAD compares `#Less`, so `sort()` puts the table in order without
+	// anyone passing a comparison — the conformance is where the rule lives.
 	namespace Standing for Standing is Comparable, is Printable {
 		compare(to other: Standing) -> Ordering {
-			§ The tie-breakers, most important first: each `then` decides only
-			§ what the ones before it left equal. The name breaks whatever is
-			§ left, and it reads the other way — A before B — because it is
-			§ the one order that is not "more is better".
-			§
-			§ The goal difference is a subtraction per row and the two after
-			§ it are member reads, so that one is written `computedBy:` — the
-			§ entry that runs its body only where it is reached — and the
-			§ cheap ones are written plainly. A List of every ordering,
-			§ searched for the first decisive one, says the same thing and
-			§ computes all four of them however the points came out.
+			// The tie-breakers, most important first: each `then` decides only
+			// what the ones before it left equal. The name breaks whatever is
+			// left, and it reads the other way — A before B — because it is
+			// the one order that is not "more is better".
+			//
+			// The goal difference is a subtraction per row and the two after
+			// it are member reads, so that one is written `computedBy:` — the
+			// entry that runs its body only where it is reached — and the
+			// cheap ones are written plainly. A List of every ordering,
+			// searched for the first decisive one, says the same thing and
+			// computes all four of them however the points came out.
 			<- other.points
 				::compare(to @.points)
 				::then(computedBy () -> Ordering {
@@ -93,10 +93,10 @@ implementation {
 			<- @.goalsFor::subtract(@.goalsAgainst)
 		}
 
-		§§ Points per game, EXACT — 5/3 stays 5/3. A team that has not played
-		§§ has no rate, so this is where the one division that can fail is
-		§§ answered: the `if` proves `played` is not zero, and inside that
-		§§ branch dividing by it can not fail, so the quotient is bare.
+		/// Points per game, EXACT — 5/3 stays 5/3. A team that has not played
+		/// has no rate, so this is where the one division that can fail is
+		/// answered: the `if` proves `played` is not zero, and inside that
+		/// branch dividing by it can not fail, so the quotient is bare.
 		pointsPerGame() -> Rational {
 			constant played = @.played
 
@@ -107,7 +107,7 @@ implementation {
 			}
 		}
 
-		§§ The share of games won, exact for the same reason.
+		/// The share of games won, exact for the same reason.
 		winRate() -> Rational {
 			constant played = @.played
 
@@ -118,8 +118,8 @@ implementation {
 			}
 		}
 
-		§§ The Standing after one more result — this team scored `scored` and
-		§§ conceded `conceded`. Every count moves on in one Record update.
+		/// The Standing after one more result — this team scored `scored` and
+		/// conceded `conceded`. Every count moves on in one Record update.
 		record(scored: Integer, conceded: Integer) -> Standing {
 			constant outcome = outcomeOf(scored, against conceded)
 
@@ -136,10 +136,10 @@ implementation {
 			}
 		}
 
-		§§ The longest run of matches without a loss. `runs(where:)` answers
-		§§ the stretches of neighbouring outcomes the check accepts, and the
-		§§ longest of them is the answer — a form with nothing but losses in
-		§§ it has no stretch at all, which is the zero.
+		/// The longest run of matches without a loss. `runs(where:)` answers
+		/// the stretches of neighbouring outcomes the check accepts, and the
+		/// longest of them is the answer — a form with nothing but losses in
+		/// it has no stretch at all, which is the zero.
 		unbeatenRun() -> Integer {
 			<- @.form
 				::runs(where (outcome) { <- outcome::isNot(#Loss) })
@@ -147,13 +147,13 @@ implementation {
 				::highestNumber(defaultingTo 0)
 		}
 
-		§§ The last `count` outcomes, oldest first — the form guide, which is
-		§§ five long unless asked otherwise.
+		/// The last `count` outcomes, oldest first — the form guide, which is
+		/// five long unless asked otherwise.
 		recentForm(_ count: Integer = 5) -> List<Outcome> {
-			§ A count is lenient here as everywhere in the library, so a form
-			§ shorter than the count is answered whole. The alternative,
-			§ `slice(from length::subtract(count))`, answers the same, since a
-			§ negative position settles on zero, but it says less.
+			// A count is lenient here as everywhere in the library, so a form
+			// shorter than the count is answered whole. The alternative,
+			// `slice(from length::subtract(count))`, answers the same, since a
+			// negative position settles on zero, but it says less.
 			<- @.form::lastItems(count)
 		}
 	}
@@ -169,16 +169,16 @@ implementation {
 		}
 	}
 
-	§ A forfeit is recorded as this scoreline, in the offended side's favour.
+	// A forfeit is recorded as this scoreline, in the offended side's favour.
 	constant forfeitGoals = 3
 
 	namespace Standings {
-		§§ The row a team starts the season on. Every count starts at zero and
-		§§ the form is empty, so the default fills eight of the nine members in
-		§§ and a caller writes the team alone.
-		§§
-		§§ @param of — the row, of which only the team has to be written.
-		§§ @returns — the row.
+		/// The row a team starts the season on. Every count starts at zero and
+		/// the form is empty, so the default fills eight of the nine members in
+		/// and a caller writes the team alone.
+		///
+		/// @param of — the row, of which only the team has to be written.
+		/// @returns — the row.
 		static blank(
 			of row: Standing = {
 				played = 0,
@@ -194,27 +194,27 @@ implementation {
 			<- row
 		}
 
-		§§ The table as it stands after these fixtures, in the order the teams
-		§§ were given — `ranked` puts it in table order. A postponed fixture
-		§§ has nothing to record and changes no row.
-		§§
-		§§ The rows are held in a Dictionary keyed by the team while they are
-		§§ being worked out, so the season is walked ONCE and each fixture
-		§§ reaches the two rows it changes. A Match on the Fixture takes each
-		§§ Case apart into exactly the names it needs, and `update(at:with:)`
-		§§ answers the Dictionary it was handed where the key holds nothing —
-		§§ so a fixture between teams this table is not about changes nothing,
-		§§ which is what an `else` had to say when every row was asked about
-		§§ every fixture.
+		/// The table as it stands after these fixtures, in the order the teams
+		/// were given — `ranked` puts it in table order. A postponed fixture
+		/// has nothing to record and changes no row.
+		///
+		/// The rows are held in a Dictionary keyed by the team while they are
+		/// being worked out, so the season is walked ONCE and each fixture
+		/// reaches the two rows it changes. A Match on the Fixture takes each
+		/// Case apart into exactly the names it needs, and `update(at:with:)`
+		/// answers the Dictionary it was handed where the key holds nothing —
+		/// so a fixture between teams this table is not about changes nothing,
+		/// which is what an `else` had to say when every row was asked about
+		/// every fixture.
 		static compute(
 			from fixtures: List<Fixture>,
 			among teams: NonEmptyList<Team>,
 		) -> NonEmptyList<Standing> {
-			§ A Team is a Record, and a Record is a key like any other: its
-			§ members encode, so it is found in one step. `index(on:)` is the
-			§ crossing from a List to a Dictionary keyed one to one — one
-			§ blank row per team, under the team it is about, in the order
-			§ they were given.
+			// A Team is a Record, and a Record is a key like any other: its
+			// members encode, so it is found in one step. `index(on:)` is the
+			// crossing from a List to a Dictionary keyed one to one — one
+			// blank row per team, under the team it is about, in the order
+			// they were given.
 			constant blanks = teams
 				::map((team) { <- Standings.blank(of { team }) })
 				::index(on .team)
@@ -258,12 +258,12 @@ implementation {
 				},
 			)
 
-			§ The rows read back in the order the teams were given, which is
-			§ the order they were set in and so the order the Dictionary holds
-			§ them. Reading them out through the teams rather than through
-			§ `values()` is what carries the proof: a `map` over a List with
-			§ something in it answers a List with something in it, and the
-			§ fallback is the row a team the season never mentions would have.
+			// The rows read back in the order the teams were given, which is
+			// the order they were set in and so the order the Dictionary holds
+			// them. Reading them out through the teams rather than through
+			// `values()` is what carries the proof: a `map` over a List with
+			// something in it answers a List with something in it, and the
+			// fallback is the row a team the season never mentions would have.
 			<- teams::map((team) {
 				<- rows::value(
 					at team,
@@ -272,19 +272,19 @@ implementation {
 			})
 		}
 
-		§§ The rows in table order. `sort()` needs no comparison written here:
-		§§ Standing is Comparable, and its `compare` is the ranking rule. The
-		§§ proof of having items survives the sort, which is what lets
-		§§ `leader(of:)` answer a Standing rather than an Optional.
+		/// The rows in table order. `sort()` needs no comparison written here:
+		/// Standing is Comparable, and its `compare` is the ranking rule. The
+		/// proof of having items survives the sort, which is what lets
+		/// `leader(of:)` answer a Standing rather than an Optional.
 		static ranked(
 			_ standings: NonEmptyList<Standing>,
 		) -> NonEmptyList<Standing> {
 			<- standings::sort()
 		}
 
-		§§ The team at the top. A table with no rows has no leader, and this
-		§§ Parameter's Type says there is no such table — so there is no
-		§§ empty case to handle and `firstItem` answers the row itself.
+		/// The team at the top. A table with no rows has no leader, and this
+		/// Parameter's Type says there is no such table — so there is no
+		/// empty case to handle and `firstItem` answers the row itself.
 		static leader(of table: NonEmptyList<Standing>) -> Standing {
 			<- table::firstItem()
 		}
@@ -299,9 +299,9 @@ export {
 
 tests {
 
-	§ Setup is just values. Nothing here is a hook: a `constant` in a tests
-	§ section is indistinguishable from fresh evaluation for every test that
-	§ can see it, so no test can be changed by one that ran before it.
+	// Setup is just values. Nothing here is a hook: a `constant` in a tests
+	// section is indistinguishable from fresh evaluation for every test that
+	// can see it, so no test can be changed by one that ran before it.
 	constant lions  = { name = "Lions", code = "LIO" }
 	constant tigers = { name = "Tigers", code = "TIG" }
 	constant blank  = Standings.blank(of { team = lions })
@@ -384,8 +384,8 @@ tests {
 			expect played::recentForm(2)::join(with "")::is("LD")
 		}
 
-		§ Standing is Comparable, and its `compare` IS the ranking rule — so
-		§ the order a sort puts two rows in is the order the table has them in.
+		// Standing is Comparable, and its `compare` IS the ranking rule — so
+		// the order a sort puts two rows in is the order the table has them in.
 		test "ranks more points ahead of fewer" {
 			constant leader   = blank::record(scored 3, conceded 0)
 			constant follower = Standings.blank(of { team = tigers })
@@ -394,9 +394,9 @@ tests {
 			expect leader::compare(to follower)::is(#Less)
 		}
 
-		§ One test per rung below the points, each over a pair the rungs above
-		§ it leave equal. The season fixture never ties on points, so nothing
-		§ else in this file reaches them.
+		// One test per rung below the points, each over a pair the rungs above
+		// it leave equal. The season fixture never ties on points, so nothing
+		// else in this file reaches them.
 		test "ranks a better goal difference ahead, on equal points" {
 			constant wider  = blank::record(scored 3, conceded 0)
 			constant narrow = Standings.blank(of { team = tigers })
@@ -406,9 +406,9 @@ tests {
 			expect narrow::compare(to wider)::is(#Greater)
 		}
 
-		§ The pair is deliberately the way round the name rung disagrees with:
-		§ Tigers holds the goals and would lose the name. So a rung read out of
-		§ order shows up here rather than agreeing by accident.
+		// The pair is deliberately the way round the name rung disagrees with:
+		// Tigers holds the goals and would lose the name. So a rung read out of
+		// order shows up here rather than agreeing by accident.
 		test "ranks more goals scored ahead, on equal difference" {
 			constant fewer = blank::record(scored 1, conceded 0)
 			constant more  = Standings.blank(of { team = tigers })
@@ -429,8 +429,8 @@ tests {
 	}
 
 	suite "outcomeOf" {
-		§ `outcomeOf` is a private Function of this file — testable anyway,
-		§ which is the point of a tests section rather than a file beside it.
+		// `outcomeOf` is a private Function of this file — testable anyway,
+		// which is the point of a tests section rather than a file beside it.
 		test "calls a higher score a win" {
 			expect outcomeOf(2, against 1)::is(#Win)
 		}

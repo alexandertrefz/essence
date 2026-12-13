@@ -502,9 +502,9 @@ the visitor learns with no edit here. A walk names only the kinds it has somethi
   nothing.
 - `describeDeclarations` keys each Constant, Variable, Function, Namespace, Choice, Type Alias and Protocol of the
   document's Program by its name's Position, for the detail and documentation of a name in Scope. So does each
-  Parameter of a Function, a Method or a Function literal, to which a callable hands its `§§` block. A Type
+  Parameter of a Function, a Method or a Function literal, to which a callable hands its `///` block. A Type
   Parameter and a `for any` Parameter are not keyed, and offer no detail.
-- `namespacePropertyDocumentation` reads each Property's `§§` block off the declaration of the Namespace a `.`
+- `namespacePropertyDocumentation` reads each Property's `///` block off the declaration of the Namespace a `.`
   completes, which may stand in any body. It finds that declaration by its Type, since a Namespace in another body
   may share its name.
 

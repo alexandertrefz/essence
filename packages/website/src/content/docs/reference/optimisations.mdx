@@ -14,7 +14,7 @@ The compiler improves a program after it has checked it and before it writes Jav
 implementation {
 	constant secondsPerDay = 60::multiply(with 60)::multiply(with 24)
 
-	Terminal.print(secondsPerDay) § 86400
+	Terminal.print(secondsPerDay) // 86400
 }
 ```
 
@@ -564,8 +564,8 @@ implementation {
 		}
 	}
 
-	Terminal.print(describe(1)) § an Integer
-	Terminal.print(describe("one")) § a String
+	Terminal.print(describe(1)) // an Integer
+	Terminal.print(describe("one")) // a String
 }
 ```
 
@@ -805,7 +805,7 @@ Drops a constant nothing reads.
 implementation {
 	constant secondsPerHour = 60::multiply(with 60)
 
-	Terminal.print("done") § done
+	Terminal.print("done") // done
 }
 ```
 
@@ -1061,7 +1061,7 @@ implementation {
 		},
 	)
 
-	Terminal.print(consumed) § 15
+	Terminal.print(consumed) // 15
 }
 ```
 
@@ -1155,7 +1155,7 @@ implementation {
 		<- accumulated::append(item)
 	})
 
-	Terminal.print(doubled) § [1, 2, 3, 1, 2, 3]
+	Terminal.print(doubled) // [1, 2, 3, 1, 2, 3]
 }
 ```
 
@@ -1236,16 +1236,16 @@ Forty thousand cells measured 2,739 ms before and 26 ms after, and the fill is f
 
 ```essence
 implementation {
-	§ One write mints the log. A literal carries none, so a list that has
-	§ never been written takes the copying path and would show nothing about
-	§ the seal — this write puts back the item already at that position.
+	// One write mints the log. A literal carries none, so a list that has
+	// never been written takes the copying path and would show nothing about
+	// the seal — this write puts back the item already at that position.
 	constant cells = [1, 2, 3, 4, 5]::replace(1, at 0)
 
 	constant walked = cells::reduce(startingWith cells, (accumulated, item) {
 		<- accumulated::replace(0, at 4)
 	})
 
-	Terminal.print(cells) § [1, 2, 3, 4, 5]
+	Terminal.print(cells) // [1, 2, 3, 4, 5]
 }
 ```
 
@@ -1296,8 +1296,8 @@ implementation {
 		<- seen::length()
 	}
 
-	§ One entry, because the written `is` decides and not the text.
-	Terminal.print(nameCount()) § 1
+	// One entry, because the written `is` decides and not the text.
+	Terminal.print(nameCount()) // 1
 }
 ```
 

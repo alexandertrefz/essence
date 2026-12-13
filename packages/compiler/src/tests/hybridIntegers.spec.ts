@@ -127,9 +127,9 @@ describe("an emitted operation", () => {
 	// packages/compiler/src/rewriter/DEVELOPMENT.md.
 	it("hands an operand it may not read twice to the runtime", () => {
 		let generated = generate(
-			program(`	§§ Answers two, loudly.
-	§§
-	§§ @returns — two.
+			program(`	/// Answers two, loudly.
+	///
+	/// @returns — two.
 	function noisy() -> Integer {
 		Terminal.print("evaluated")
 
@@ -146,9 +146,9 @@ describe("an emitted operation", () => {
 	it("evaluates a call operand exactly once", async () => {
 		expect(
 			await outputOf(
-				program(`	§§ Answers two, loudly.
-	§§
-	§§ @returns — two.
+				program(`	/// Answers two, loudly.
+	///
+	/// @returns — two.
 	function noisy() -> Integer {
 		Terminal.print("evaluated")
 
@@ -184,10 +184,10 @@ describe("an emitted operation", () => {
 		// A guarded operand is read through both arms rather than boxed and
 		// taken apart, with or without a walk. See "Unboxing" in
 		// packages/compiler/src/rewriter/DEVELOPMENT.md.
-		let source = program(`	§§ Triples a value.
-	§§
-	§§ @param _ — the value
-	§§ @returns — three times the value.
+		let source = program(`	/// Triples a value.
+	///
+	/// @param _ — the value
+	/// @returns — three times the value.
 	function triple(_ value: Integer) -> Integer {
 		<- value::add(value)::add(value)
 	}
@@ -591,10 +591,10 @@ describe("a walk's carried State", () => {
 		// Only the arithmetic and comparisons `lower-scalar-operations` writes
 		// out read the value. Every other Method of Integer takes the Integer, so
 		// asking whether the accumulator is even keeps its box.
-		let source = program(`	§§ Doubles a value.
-	§§
-	§§ @param _ — the value
-	§§ @returns — twice the value.
+		let source = program(`	/// Doubles a value.
+	///
+	/// @param _ — the value
+	/// @returns — twice the value.
 	function twice(_ value: Integer) -> Integer {
 		<- value::add(value)
 	}
@@ -685,10 +685,10 @@ describe("a walk's carried State", () => {
 		// A State is written by its seed's `let` and by assignments. A `Step`
 		// the Compiler could not see being built writes it through `state`.
 		let generated = generate(
-			program(`	§§ Answers the Step a value has earned.
-	§§
-	§§ @param _ — the running State
-	§§ @returns — the Step.
+			program(`	/// Answers the Step a value has earned.
+	///
+	/// @param _ — the running State
+	/// @returns — the Step.
 	function next(_ value: Integer) -> Step<Integer, Integer> {
 		if value::isLessThan(10) { <- #Continue(value::add(1)) } else { <- #Done(0) }
 	}

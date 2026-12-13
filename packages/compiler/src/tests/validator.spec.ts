@@ -7111,10 +7111,10 @@ describe("A path key merged into a default", () => {
 		type Options = { retries: Integer, server: Server }`
 
 	function connect(defaultValue: string): string {
-		return `§§ Answers the address.
-		§§
-		§§ @param using — how to connect.
-		§§ @returns — the address.
+		return `/// Answers the address.
+		///
+		/// @param using — how to connect.
+		/// @returns — the address.
 		function connect(using options: Options = ${defaultValue}) -> String {
 			<- options.server.host
 		}`
@@ -7138,10 +7138,10 @@ describe("A path key merged into a default", () => {
 				type Server = { port: Integer, tls: Tls }
 				type Options = { server: Server }
 
-				§§ Answers the port.
-				§§
-				§§ @param using — how to connect.
-				§§ @returns — the port.
+				/// Answers the port.
+				///
+				/// @param using — how to connect.
+				/// @returns — the port.
 				function connect(
 					using options: Options = {
 						server = { port = 80, tls = { enabled = false } },
@@ -7235,10 +7235,10 @@ describe("A path key merged into a default", () => {
 
 			constant plain: Tls = { enabled = false }
 
-			§§ Answers the port.
-			§§
-			§§ @param using — how to connect.
-			§§ @returns — the port.
+			/// Answers the port.
+			///
+			/// @param using — how to connect.
+			/// @returns — the port.
 			function connect(
 				using options: Options = { server = { port = 80, tls = plain } },
 			) -> Integer {

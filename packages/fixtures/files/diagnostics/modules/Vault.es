@@ -29,8 +29,8 @@ export {
 	opaque Clearance
 	opaque Pass
 
-	§ misplaced-opaque — a structural Type is the same wherever it is written,
-	§ so it has nothing of its own to hide.
+	// misplaced-opaque — a structural Type is the same wherever it is written,
+	// so it has nothing of its own to hide.
 	opaque Point
 	admitted
 	cleared

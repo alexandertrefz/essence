@@ -56,9 +56,9 @@ describe("Captured Variables", () => {
 					}
 
 					namespace Counter for Integer {
-						§§ Assigns what it captures.
-						§§
-						§§ @returns — the Integer.
+						/// Assigns what it captures.
+						///
+						/// @returns — the Integer.
 						reset() -> Integer {
 							count = 0
 

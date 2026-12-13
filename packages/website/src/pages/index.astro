@@ -8,7 +8,7 @@
  * file's top level is left off, because on a landing page the wrapper is a tax
  * on the first thing anyone reads.
  *
- * Three of them close with the JavaScript they replace, written in `§`
+ * Three of them close with the JavaScript they replace, written in `//`
  * comments. The Essence goes first in every one: the reader came to see this
  * language, and a card that opens on somebody else's syntax spends its first
  * line on the wrong one.
@@ -50,10 +50,10 @@ let features = [
 		title: "Precise Arithmetic",
 		description:
 			"Arbitrary-precision integers and rationals, so your calculations are always accurate.",
-		code: `0.1::add(0.2)::is(0.3) § true
+		code: `0.1::add(0.2)::is(0.3) // true
 
-§ JavaScript
-§ 0.1 + 0.2 == 0.3 // false`,
+// JavaScript
+// 0.1 + 0.2 == 0.3 // false`,
 	},
 	{
 		title: "Easy State Management",
@@ -62,7 +62,7 @@ let features = [
 		code: `constant recordA = { items = [1, 2], ok = true }
 constant recordB = { items = [1, 2], ok = true }
 
-recordA::is(recordB) § true`,
+recordA::is(recordB) // true`,
 	},
 	{
 		title: "No Runtime Errors",
@@ -73,7 +73,7 @@ recordA::is(recordB) § true`,
 	case #Empty       { <- 0 }
 }
 
-§ items[10].price // undefined is not an object`,
+// items[10].price // undefined is not an object`,
 	},
 	{
 		title: "Clutter-Free Syntax",
@@ -81,10 +81,10 @@ recordA::is(recordB) § true`,
 			"Write what you mean and nothing more, so there is no ceremony to read past.",
 		code: `constant next = { state with { user.name = "Ada" } }
 
-§ const next = {
-§   ...state,
-§   user: { ...state.user, name: "Ada" },
-§ }`,
+// const next = {
+//   ...state,
+//   user: { ...state.user, name: "Ada" },
+// }`,
 	},
 ];
 ---

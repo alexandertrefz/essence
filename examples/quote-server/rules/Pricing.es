@@ -5,24 +5,24 @@ import {
 
 implementation {
 
-	§ Where an order ships to. A Choice with no payloads crosses to
-	§ JavaScript as the bare Case name — the JSON a client sends says
-	§ `"zone": "Europe"` and that string IS this value, in both directions.
+	// Where an order ships to. A Choice with no payloads crosses to
+	// JavaScript as the bare Case name — the JSON a client sends says
+	// `"zone": "Europe"` and that string IS this value, in both directions.
 	choice Zone {
 		Domestic,
 		Europe,
 		Overseas,
 	}
 
-	§ What a client sends. `coupon` is Optional: a request without the key,
-	§ or with `undefined`, is `#Empty` on this side, and no other reading of
-	§ "no coupon" exists to be confused with it.
+	// What a client sends. `coupon` is Optional: a request without the key,
+	// or with `undefined`, is `#Empty` on this side, and no other reading of
+	// "no coupon" exists to be confused with it.
 	type Line = { sku: String, quantity: Integer }
 
 	type Order = { lines: List<Line>, zone: Zone, coupon: Optional<String> }
 
-	§ Everything that can be wrong with an order — each with what a client
-	§ needs to fix it, rather than a message.
+	// Everything that can be wrong with an order — each with what a client
+	// needs to fix it, rather than a message.
 	choice Problem {
 		UnknownSku { sku: String },
 		OutOfStock { sku: String, requested: Integer, available: Integer },
@@ -39,10 +39,10 @@ implementation {
 		total: Integer,
 	}
 
-	§ The answer: either a price with everything that went into it, or the
-	§ list of problems — never a price with a warning attached. On the
-	§ JavaScript side these are `{ $case: "Quote#Priced", … }` and
-	§ `{ $case: "Quote#Rejected", problems: [ … ] }`.
+	// The answer: either a price with everything that went into it, or the
+	// list of problems — never a price with a warning attached. On the
+	// JavaScript side these are `{ $case: "Quote#Priced", … }` and
+	// `{ $case: "Quote#Rejected", problems: [ … ] }`.
 	choice Quote {
 		Priced {
 			lines: List<PricedLine>,
@@ -56,15 +56,15 @@ implementation {
 		Rejected { problems: List<Problem> },
 	}
 
-	§ A line is checked once and comes back as a `Result`: the priced line
-	§ with the weight shipping will need, or the reason the shop can not fill
-	§ it. An `Optional` would say that there is no price; a Result says why,
-	§ and it is the same two Cases every checked thing in the language comes
-	§ back as — so the List of them answers `values()`, `reasons()` and
-	§ `allValues()` without this file writing a fold for any of them.
-	§
-	§ The line is taken apart at the Parameter and the product at the Match,
-	§ so every payload below is written in the names it was handed.
+	// A line is checked once and comes back as a `Result`: the priced line
+	// with the weight shipping will need, or the reason the shop can not fill
+	// it. An `Optional` would say that there is no price; a Result says why,
+	// and it is the same two Cases every checked thing in the language comes
+	// back as — so the List of them answers `values()`, `reasons()` and
+	// `allValues()` without this file writing a fold for any of them.
+	//
+	// The line is taken apart at the Parameter and the product at the Match,
+	// so every payload below is written in the names it was handed.
 	type FineLine = { line: PricedLine, weightGrams: Integer }
 
 	function checked(_ { sku, quantity }: Line) -> Result<FineLine, Problem> {
@@ -95,11 +95,11 @@ implementation {
 		}
 	}
 
-	§ The rates. Every one is a Rational and every sum over them is exact;
-	§ `Money.percent` is where a rate meets cents and rounds, once.
+	// The rates. Every one is a Rational and every sum over them is exact;
+	// `Money.percent` is where a rate meets cents and rounds, once.
 	constant taxRate = 19/100
 
-	§ Volume discount by items in the order.
+	// Volume discount by items in the order.
 	function volumeRate(items: Integer) -> Rational {
 		<- define {
 			as 10/100 if items::isGreaterThanOrEqualTo(25)
@@ -108,9 +108,9 @@ implementation {
 		}
 	}
 
-	§ A coupon is a String from the outside world; the codes the shop honours
-	§ are matched by value, and anything else is empty. Match on a String
-	§ takes the VALUE apart, so no table has to be searched.
+	// A coupon is a String from the outside world; the codes the shop honours
+	// are matched by value, and anything else is empty. Match on a String
+	// takes the VALUE apart, so no table has to be searched.
 	function couponRate(_ code: String) -> Optional<Rational> {
 		<- match code -> Optional<Rational> {
 			case "WELCOME10" { <- #Value(10/100) }
@@ -119,17 +119,17 @@ implementation {
 		}
 	}
 
-	§ Shipping: a base charge for the zone, plus a charge for every 500 g
-	§ started beyond the first, and free at home for a large enough basket.
+	// Shipping: a base charge for the zone, plus a charge for every 500 g
+	// started beyond the first, and free at home for a large enough basket.
 	function shipping(
 		to zone: Zone,
 		weighing grams: Integer,
 		onGoodsWorth goods: Integer,
 	) -> Integer {
-		§ Every 500 g started beyond the first. `toward #Up` is the ceiling,
-		§ so the step count is the division itself; the `clamp` is what
-		§ answers no steps for a weightless order, where the ceiling of
-		§ nothing is nothing and the first step is still taken off.
+		// Every 500 g started beyond the first. `toward #Up` is the ceiling,
+		// so the step count is the division itself; the `clamp` is what
+		// answers no steps for a weightless order, where the ceiling of
+		// nothing is nothing and the first step is still taken off.
 		constant extraSteps = grams
 			::quotient(dividingBy 500, toward #Up)
 			::subtract(1)
@@ -147,11 +147,11 @@ implementation {
 		}
 	}
 
-	§§ The price of an order, or every reason it has none.
+	/// The price of an order, or every reason it has none.
 	function quote(_ order: Order) -> Quote {
-		§ A coupon the shop does not honour is wrong with the ORDER rather
-		§ than with any line of it, so it is checked here and joins whatever
-		§ the lines came back with.
+		// A coupon the shop does not honour is wrong with the ORDER rather
+		// than with any line of it, so it is checked here and joins whatever
+		// the lines came back with.
 		constant couponProblems = match order.coupon -> List<Problem> {
 			case #Value(code) {
 				<- match couponRate(code) -> List<Problem> {
@@ -165,11 +165,11 @@ implementation {
 		if order.lines::isEmpty() {
 			<- #Rejected({ problems = couponProblems::append(#EmptyOrder) })
 		} else {
-			§ Every line asked at once. `allValues()` answers each line's
-			§ value, or every reason where anything failed — it ACCUMULATES
-			§ rather than stopping at the first, which is what an order being
-			§ checked needs: a client is told everything that is wrong with it
-			§ in one answer, and never a price with a warning attached.
+			// Every line asked at once. `allValues()` answers each line's
+			// value, or every reason where anything failed — it ACCUMULATES
+			// rather than stopping at the first, which is what an order being
+			// checked needs: a client is told everything that is wrong with it
+			// in one answer, and never a price with a warning attached.
 			<- match order.lines::map(checked)::allValues() -> Quote {
 				case #Failure(problems) {
 					<- #Rejected({
@@ -188,18 +188,18 @@ implementation {
 		}
 	}
 
-	§ The sum, once every line is known to be fine. Two rates add exactly —
-	§ 5/100 and 15/100 are 1/5, not 0.2 twice rounded — and meet the cents
-	§ once, in `percent`.
+	// The sum, once every line is known to be fine. Two rates add exactly —
+	// 5/100 and 15/100 are 1/5, not 0.2 twice rounded — and meet the cents
+	// once, in `percent`.
 	function priced(_ order: Order, from fine: List<FineLine>) -> Quote {
 		constant lines    = fine::map(.line)
 		constant subtotal = lines::sum(on .total)
 		constant items    = lines::sum(on .quantity)
 		constant grams    = fine::sum(on .weightGrams)
 
-		§ `andThen` runs the lookup on a coupon that is there and hands an
-		§ absent one through. It can not be empty for an order that reached
-		§ here, since an unknown code is a problem the quote answered above.
+		// `andThen` runs the lookup on a coupon that is there and hands an
+		// absent one through. It can not be empty for an order that reached
+		// here, since an unknown code is a problem the quote answered above.
 		constant coupon   = order.coupon
 			::andThen(couponRate)
 			::value(defaultingTo 0/1)
@@ -241,8 +241,8 @@ export {
 
 tests {
 
-	§ The order the README prices, as a value rather than as JSON — the rules
-	§ are what is under test here, and the boundary is the server's own spec.
+	// The order the README prices, as a value rather than as JSON — the rules
+	// are what is under test here, and the boundary is the server's own spec.
 	constant order: Order = {
 		lines = [
 			{ sku = "BEAN-1KG", quantity = 2 },
@@ -278,8 +278,8 @@ tests {
 			expect lines::sum(on .quantity)::is(3)
 		}
 
-		§ Never a price with a warning attached: an order with anything wrong
-		§ with it comes back as every reason at once.
+		// Never a price with a warning attached: an order with anything wrong
+		// with it comes back as every reason at once.
 		test "names every problem an order has, in the order they were found" {
 			constant #Rejected({ problems }) = quote({
 				lines = [
@@ -320,8 +320,8 @@ tests {
 		}
 	}
 
-	§ Two rates add exactly — 5/100 and 15/100 are 1/5, not 0.2 twice rounded
-	§ — so the rates themselves are Rationals and are tested as Rationals.
+	// Two rates add exactly — 5/100 and 15/100 are 1/5, not 0.2 twice rounded
+	// — so the rates themselves are Rationals and are tested as Rationals.
 	suite "the rates" {
 		test "gives no volume discount under ten items" {
 			expect volumeRate(items 9)::is(0/1)
@@ -380,8 +380,8 @@ tests {
 			expect weightGrams::is(560)
 		}
 
-		§ The failing Case carries the reason, which is the whole of what a
-		§ Result says over an Optional.
+		// The failing Case carries the reason, which is the whole of what a
+		// Result says over an Optional.
 		test "refuses more than the shop has" {
 			constant #Failure(problem) = checked({
 				sku = "GRND-01",

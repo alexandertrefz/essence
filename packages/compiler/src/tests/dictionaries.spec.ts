@@ -657,7 +657,7 @@ describe("Dictionary", () => {
 		it("finds a refined Integer key through a written 'is'", async () => {
 			expect(
 				await run(`implementation {
-					§ Two Integers are one key when they share a parity.
+					// Two Integers are one key when they share a parity.
 					type Count = Integer where @::isPositive()
 
 					namespace Parity for Count is Equatable {

@@ -537,7 +537,7 @@ describe("The bridges from a List", () => {
 				await run(`implementation {
 					type Count = Integer where @::isPositive()
 
-					§ Two Integers are one item when they share a parity.
+					// Two Integers are one item when they share a parity.
 					namespace Parity for Count is Equatable {
 						is(_ other: Count) -> Boolean {
 							<- @::remainder(dividingBy 2)

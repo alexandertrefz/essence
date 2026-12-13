@@ -143,7 +143,7 @@ describe("Fixture Sweep", () => {
 				}
 			})
 
-			// The snapshots were checked against the `§` comments that
+			// The snapshots were checked against the `//` comments that
 			// annotate each fixture's output. A difference is a change of
 			// behaviour to understand before re-capturing, never to silence.
 			it("should print what it printed before", async () => {

@@ -10,33 +10,33 @@ import {
 
 implementation {
 
-	§ The survey itself. `Http.get` answers a Future, so asking one address is
-	§ a description of work rather than a wait, and asking twenty is a List of
-	§ descriptions. `all(atMost:)` is what turns that List into one description
-	§ that keeps a few of them in flight at a time.
-	§
-	§ Nothing below reaches a host except the one closure in `surveyed`. Every
-	§ other Function takes the asking as a Parameter, which is what lets the
-	§ `tests { … }` section drive the whole survey off `Async.deferred`.
+	// The survey itself. `Http.get` answers a Future, so asking one address is
+	// a description of work rather than a wait, and asking twenty is a List of
+	// descriptions. `all(atMost:)` is what turns that List into one description
+	// that keeps a few of them in flight at a time.
+	//
+	// Nothing below reaches a host except the one closure in `surveyed`. Every
+	// other Function takes the asking as a Parameter, which is what lets the
+	// `tests { … }` section drive the whole survey off `Async.deferred`.
 
-	§§ What asking one address answered with.
-	§§
-	§§ A status is not a failure: a host that answers 404 answered, and 404 is an `#Answered`. The other two Cases are the ways a request produces no answer at all.
+	/// What asking one address answered with.
+	///
+	/// A status is not a failure: a host that answers 404 answered, and 404 is an `#Answered`. The other two Cases are the ways a request produces no answer at all.
 	choice Outcome {
 		Answered { status: Integer, title: Optional<String> },
 		Unreachable { reason: String },
 		TooSlow,
 	}
 
-	§§ One address and what asking it answered with.
+	/// One address and what asking it answered with.
 	type Report = { url: String, outcome: Outcome }
 
-	§§ Every address that was asked, and how many of them answered well.
+	/// Every address that was asked, and how many of them answered well.
 	type Survey = { reports: List<Report>, successful: Integer }
 
-	§ Pure, and the whole of the reading: an Optional for the deadline around a
-	§ Result for the request, flattened into the three Cases a reader cares
-	§ about.
+	// Pure, and the whole of the reading: an Optional for the deadline around a
+	// Result for the request, flattened into the three Cases a reader cares
+	// about.
 	function reportFor(
 		_ url: String,
 		from answer: Optional<Result<Response, HttpFailure>>,
@@ -62,8 +62,8 @@ implementation {
 		}
 	}
 
-	§ An ordinary body: it completes nothing and answers a Future it assembled.
-	§ `within` starts the request itself, so a run it gives up on is stopped.
+	// An ordinary body: it completes nothing and answers a Future it assembled.
+	// `within` starts the request itself, so a run it gives up on is stopped.
 	function checked(
 		_ url: String,
 		asking ask: (_: String) -> Future<Result<Response, HttpFailure>>,
@@ -88,16 +88,16 @@ implementation {
 			::length()
 	}
 
-	§ A completing body: it waits, so it answers a Future of what comes after
-	§ the wait. The summing below the `complete` reads the List of Reports the
-	§ way any other Function would.
+	// A completing body: it waits, so it answers a Future of what comes after
+	// the wait. The summing below the `complete` reads the List of Reports the
+	// way any other Function would.
 	function collected(
 		_ urls: List<String>,
 		asking ask: (_: String) -> Future<Result<Response, HttpFailure>>,
 		atMost bound: Integer,
 		within limit: Integer,
 	) -> Future<Survey> {
-		§ A List of descriptions, and then one description of all of them.
+		// A List of descriptions, and then one description of all of them.
 		constant work    = urls::map((url) {
 			<- checked(url, asking ask, within limit)
 		})
@@ -106,15 +106,15 @@ implementation {
 		<- { reports, successful = successes(reports) }
 	}
 
-	§§ Answers work that asks every address for its page, a few at a time.
-	§§
-	§§ Nothing is asked while the answer is being built. Each start asks every address again.
-	§§
-	§§ The requests run concurrently up to the given bound, and each one is given five seconds. The answer holds one Report per address, in the order they were given.
-	§§
-	§§ @param _ — the addresses to ask
-	§§ @param atMost — how many requests to have in flight at once
-	§§ @returns — work answering the Survey.
+	/// Answers work that asks every address for its page, a few at a time.
+	///
+	/// Nothing is asked while the answer is being built. Each start asks every address again.
+	///
+	/// The requests run concurrently up to the given bound, and each one is given five seconds. The answer holds one Report per address, in the order they were given.
+	///
+	/// @param _ — the addresses to ask
+	/// @param atMost — how many requests to have in flight at once
+	/// @returns — work answering the Survey.
 	function surveyed(
 		_ urls: List<String>,
 		atMost bound: Integer,
@@ -137,10 +137,10 @@ export {
 
 tests {
 
-	§ Four doubles, each the shape `collected` asks for: an address in, work
-	§ out. `Async.deferred` is what makes them work rather than values, so the
-	§ survey runs exactly as it does against a host — started once per address,
-	§ a few at a time — without a host anywhere.
+	// Four doubles, each the shape `collected` asks for: an address in, work
+	// out. `Async.deferred` is what makes them work rather than values, so the
+	// survey runs exactly as it does against a host — started once per address,
+	// a few at a time — without a host anywhere.
 
 	function answering(_ url: String) -> Future<Result<Response, HttpFailure>> {
 		<- Async.deferred(() {
@@ -170,8 +170,8 @@ tests {
 		})
 	}
 
-	§ A completing body: it waits, so it hands back the Future the wait is
-	§ inside. Fifty milliseconds against a one-millisecond deadline.
+	// A completing body: it waits, so it hands back the Future the wait is
+	// inside. Fifty milliseconds against a one-millisecond deadline.
 	function dawdling(_ url: String) -> Future<Result<Response, HttpFailure>> {
 		complete Async.sleep(milliseconds 50)
 

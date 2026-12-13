@@ -14,16 +14,16 @@ implementation {
 	constant input = "42"
 	constant age   = Integer.parse(input)
 
-	Terminal.inspect(age) § Optional#Value(42)
-	Terminal.inspect(Integer.parse("forty")) § Optional#Empty
+	Terminal.inspect(age) // Optional#Value(42)
+	Terminal.inspect(Integer.parse("forty")) // Optional#Empty
 
 	constant message = match age -> String {
 		case #Value(years) { <- "{years} years old" }
 		case #Empty        { <- "not a number" }
 	}
 
-	Terminal.print(message) § 42 years old
-	Terminal.print(Integer.parse("forty")::value(defaultingTo 0)) § 0
+	Terminal.print(message) // 42 years old
+	Terminal.print(Integer.parse("forty")::value(defaultingTo 0)) // 0
 }
 ```
 
@@ -36,19 +36,19 @@ implementation {
 	constant bill   = 120
 	constant guests = 4
 
-	Terminal.inspect(bill::divide(by guests)) § Optional#Value(30/1)
-	Terminal.inspect(Integer.parse("12")) § Optional#Value(12)
+	Terminal.inspect(bill::divide(by guests)) // Optional#Value(30/1)
+	Terminal.inspect(Integer.parse("12")) // Optional#Value(12)
 
 	constant scores = [70, 85, 90]
 
-	Terminal.inspect(scores::item(at 1)) § Optional#Value(85)
-	Terminal.inspect(scores::item(at 5)) § Optional#Empty
-	Terminal.inspect(scores::firstItem()) § Optional#Value(70)
+	Terminal.inspect(scores::item(at 1)) // Optional#Value(85)
+	Terminal.inspect(scores::item(at 5)) // Optional#Empty
+	Terminal.inspect(scores::firstItem()) // Optional#Value(70)
 
 	constant word = "hello"
 
-	Terminal.inspect(word::character(at 1)) § Optional#Value("e")
-	Terminal.inspect(word::character(at 9)) § Optional#Empty
+	Terminal.inspect(word::character(at 1)) // Optional#Value("e")
+	Terminal.inspect(word::character(at 9)) // Optional#Empty
 }
 ```
 
@@ -62,7 +62,7 @@ A method returns an `Optional` when it may have nothing to return:
 ## `Optional` is a choice
 
 ```essence
-§ fragment
+// fragment
 choice Optional<ItemType> {
 	Value { item: ItemType },
 	Empty,
@@ -86,10 +86,10 @@ implementation {
 	constant nickname: Optional<String> = #Value("Sandy")
 	constant surname: Optional<String>  = #Empty
 
-	Terminal.print(discount("SPRING")) § Value(10)
-	Terminal.print(discount("WINTER")) § Empty
-	Terminal.print(nickname) § Value("Sandy")
-	Terminal.print(surname) § Empty
+	Terminal.print(discount("SPRING")) // Value(10)
+	Terminal.print(discount("WINTER")) // Empty
+	Terminal.print(nickname) // Value("Sandy")
+	Terminal.print(surname) // Empty
 }
 ```
 
@@ -154,9 +154,9 @@ implementation {
 
 	constant grace: Profile = { name = "Grace", nickname = #Value("G") }
 
-	Terminal.print(greet("Ada")) § Hello, Ada
-	Terminal.print(greet("Grace", title #Value("Dr."))) § Hello, Dr. Grace
-	Terminal.print(label(grace)) § Grace (G)
+	Terminal.print(greet("Ada")) // Hello, Ada
+	Terminal.print(greet("Grace", title #Value("Dr."))) // Hello, Dr. Grace
+	Terminal.print(label(grace)) // Grace (G)
 }
 ```
 
@@ -197,7 +197,7 @@ implementation {
 		as #Empty     otherwise
 	}
 
-	Terminal.print(discount) § Value(10)
+	Terminal.print(discount) // Value(10)
 }
 ```
 
@@ -214,12 +214,12 @@ implementation {
 		case #Empty        { <- "no scores" }
 	}
 
-	Terminal.print(first) § first score: 70
-	Terminal.print(scores::item(at 5)::value(defaultingTo 0)) § 0
-	Terminal.print(scores::item(at 5, defaultingTo 0)) § 0
-	Terminal.print(scores::firstItem(defaultingTo 0)) § 70
-	Terminal.print(Integer.parse("forty", defaultingTo 0)) § 0
-	Terminal.print("hello"::character(at 9, defaultingTo "?")) § ?
+	Terminal.print(first) // first score: 70
+	Terminal.print(scores::item(at 5)::value(defaultingTo 0)) // 0
+	Terminal.print(scores::item(at 5, defaultingTo 0)) // 0
+	Terminal.print(scores::firstItem(defaultingTo 0)) // 70
+	Terminal.print(Integer.parse("forty", defaultingTo 0)) // 0
+	Terminal.print("hello"::character(at 9, defaultingTo "?")) // ?
 }
 ```
 
@@ -257,14 +257,14 @@ implementation {
 	constant nickname: Optional<String> = #Value("Sandy")
 	constant surname: Optional<String>  = #Empty
 
-	Terminal.print(nickname::is("Sandy")) § true
-	Terminal.print(nickname::is(#Value("Sandy"))) § true
-	Terminal.print(nickname::isNot("Sam")) § true
-	Terminal.print(surname::is("Sandy")) § false
-	Terminal.print(surname::is(#Empty)) § true
-	Terminal.print(nickname::hasValue()) § true
-	Terminal.print(nickname::hasValue(where isLong)) § true
-	Terminal.print(surname::isEmpty()) § true
+	Terminal.print(nickname::is("Sandy")) // true
+	Terminal.print(nickname::is(#Value("Sandy"))) // true
+	Terminal.print(nickname::isNot("Sam")) // true
+	Terminal.print(surname::is("Sandy")) // false
+	Terminal.print(surname::is(#Empty)) // true
+	Terminal.print(nickname::hasValue()) // true
+	Terminal.print(nickname::hasValue(where isLong)) // true
+	Terminal.print(surname::isEmpty()) // true
 }
 ```
 
@@ -287,11 +287,11 @@ implementation {
 	constant nickname: Optional<String> = #Value("Sandy")
 
 	if nickname::hasValue() {
-		Terminal.print(nickname.item::uppercase()) § SANDY
+		Terminal.print(nickname.item::uppercase()) // SANDY
 	}
 
-	Terminal.print(greeting(for #Empty)) § Hello!
-	Terminal.print(greeting(for nickname)) § Hello, Sandy!
+	Terminal.print(greeting(for #Empty)) // Hello!
+	Terminal.print(greeting(for nickname)) // Hello, Sandy!
 }
 ```
 
@@ -338,10 +338,10 @@ implementation {
 	constant surname: Optional<String>  = #Empty
 	constant ageField: Optional<String> = #Value("42")
 
-	Terminal.inspect(nickname::map(shout)) § Optional#Value("SANDY")
-	Terminal.inspect(surname::map(shout)) § Optional#Empty
-	Terminal.inspect(ageField::andThen(readNumber)) § Optional#Value(42)
-	Terminal.print(surname::map(shout)::value(defaultingTo "-")) § -
+	Terminal.inspect(nickname::map(shout)) // Optional#Value("SANDY")
+	Terminal.inspect(surname::map(shout)) // Optional#Empty
+	Terminal.inspect(ageField::andThen(readNumber)) // Optional#Value(42)
+	Terminal.print(surname::map(shout)::value(defaultingTo "-")) // -
 }
 ```
 
@@ -368,14 +368,14 @@ implementation {
 	constant surname: Optional<String>  = #Empty
 	constant ageField: Optional<String> = #Value("42")
 
-	Terminal.inspect(nickname::keep(where startsWithS)) § Optional#Value("Sandy")
-	Terminal.inspect(ageField::keep(where startsWithS)) § Optional#Empty
-	Terminal.inspect(surname::or(#Value("Sam"))) § Optional#Value("Sam")
-	Terminal.inspect(nickname::or(#Value("Sam"))) § Optional#Value("Sandy")
-	Terminal.inspect(nickname::pair(with ageField)) § Optional#Value({ first = "Sandy", second = "42" })
-	Terminal.inspect(nickname::pair(with surname)) § Optional#Empty
-	Terminal.inspect(nickname::toList()) § [ "Sandy" ]
-	Terminal.inspect(surname::toList()) § []
+	Terminal.inspect(nickname::keep(where startsWithS)) // Optional#Value("Sandy")
+	Terminal.inspect(ageField::keep(where startsWithS)) // Optional#Empty
+	Terminal.inspect(surname::or(#Value("Sam"))) // Optional#Value("Sam")
+	Terminal.inspect(nickname::or(#Value("Sam"))) // Optional#Value("Sandy")
+	Terminal.inspect(nickname::pair(with ageField)) // Optional#Value({ first = "Sandy", second = "42" })
+	Terminal.inspect(nickname::pair(with surname)) // Optional#Empty
+	Terminal.inspect(nickname::toList()) // [ "Sandy" ]
+	Terminal.inspect(surname::toList()) // []
 }
 ```
 
@@ -392,11 +392,11 @@ implementation {
 	constant ageField: Optional<String> = #Value("forty")
 	constant nested = ageField::map(readNumber)
 
-	Terminal.inspect(nested) § Optional#Value(Optional#Empty)
-	Terminal.inspect(nested::isEmpty()) § false
-	Terminal.inspect(nested::is(#Value(#Empty))) § true
-	Terminal.inspect(nested::flatten()) § Optional#Empty
-	Terminal.inspect(ageField::andThen(readNumber)) § Optional#Empty
+	Terminal.inspect(nested) // Optional#Value(Optional#Empty)
+	Terminal.inspect(nested::isEmpty()) // false
+	Terminal.inspect(nested::is(#Value(#Empty))) // true
+	Terminal.inspect(nested::flatten()) // Optional#Empty
+	Terminal.inspect(ageField::andThen(readNumber)) // Optional#Empty
 }
 ```
 

@@ -67,7 +67,7 @@ export type ImplementationSectionNode = {
 export type TestsSectionNode = {
 	nodeType: "TestsSection"
 	nodes: Array<TestsNode>
-	// Where each `§?` value comment inside the section stands, each asking for
+	// Where each `//?` value comment inside the section stands, each asking for
 	// the value of the Statement it ends. Absent where there is none.
 	valueComments?: Array<Position>
 	position: Position

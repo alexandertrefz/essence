@@ -41,7 +41,7 @@ export function membersNamed(
 		.filter((member) => member.name === name)
 }
 
-/** The first sentence of a `§§` block, for a line that only has room for one. */
+/** The first sentence of a `///` block, for a line that only has room for one. */
 export function firstSentence(text: string): string {
 	let paragraph = text.split(/\n{2,}/)[0] ?? ""
 	let end = /[.!?](\s|$)/.exec(paragraph)

@@ -1,6 +1,6 @@
-§ The shapes a generated declaration file has to have an answer for and the
-§ other fixtures do not exercise: a Protocol, a Type Parameter, a Namespace that
-§ conforms, a Rational, and a List of Records.
+// The shapes a generated declaration file has to have an answer for and the
+// other fixtures do not exercise: a Protocol, a Type Parameter, a Namespace that
+// conforms, a Rational, and a List of Records.
 
 implementation {
 

@@ -8,7 +8,7 @@ import { format } from "../index"
 // something else shows as a refusal rather than a diff.
 //
 // An entry is two Expressions and a `=`, so a Dictionary has twice as many
-// places for a `§` as a List. Each has to come back where it was written.
+// places for a `//` as a List. Each has to come back where it was written.
 
 function block(...lines: Array<string>): string {
 	return ["implementation {", ...lines, "}", ""].join("\n")
@@ -147,7 +147,7 @@ describe("Dictionary literals", () => {
 			roundTrips(
 				block(
 					"\tconstant ages = [",
-					"\t\t§ the eldest",
+					"\t\t// the eldest",
 					'\t\t"alex" = 39,',
 					'\t\t"sam" = 25,',
 					"\t]",
@@ -159,7 +159,7 @@ describe("Dictionary literals", () => {
 			roundTrips(
 				block(
 					"\tconstant ages = [",
-					'\t\t"alex" = 39, § the eldest',
+					'\t\t"alex" = 39, // the eldest',
 					'\t\t"sam" = 25,',
 					"\t]",
 				),
@@ -171,7 +171,7 @@ describe("Dictionary literals", () => {
 				block(
 					"\tconstant ages = [",
 					'\t\t"alex" = 39,',
-					"\t\t§ and nobody else yet",
+					"\t\t// and nobody else yet",
 					"\t]",
 				),
 			)
@@ -184,7 +184,7 @@ describe("Dictionary literals", () => {
 					"",
 					"\tconstant older = [",
 					"\t\tages with",
-					"\t\t\t§ a birthday",
+					"\t\t\t// a birthday",
 					'\t\t\t"alex" = 40,',
 					"\t]",
 				),
@@ -196,7 +196,7 @@ describe("Dictionary literals", () => {
 			let result = format(
 				block(
 					"\tconstant ages = [",
-					"\t\t§ the eldest",
+					"\t\t// the eldest",
 					'\t\t"alex" = 39]',
 				),
 			)
@@ -205,7 +205,7 @@ describe("Dictionary literals", () => {
 			expect(result.text).toBe(
 				block(
 					"\tconstant ages = [",
-					"\t\t§ the eldest",
+					"\t\t// the eldest",
 					'\t\t"alex" = 39,',
 					"\t]",
 				),
@@ -216,10 +216,10 @@ describe("Dictionary literals", () => {
 		// so the gate refuses the file. The List case is pinned beside it.
 		it("refuses a Comment trailing the opening bracket, as a List does", () => {
 			let dictionary = format(
-				block("\tconstant ages = [§ the eldest", '\t\t"alex" = 39]'),
+				block("\tconstant ages = [// the eldest", '\t\t"alex" = 39]'),
 			)
 			let list = format(
-				block("\tconstant ages = [§ the eldest", "\t\t39]"),
+				block("\tconstant ages = [// the eldest", "\t\t39]"),
 			)
 
 			expect(dictionary.refusal?.kind).toBe("unsafe")
@@ -420,9 +420,9 @@ describe("Dictionary literals", () => {
 		// Record, so both are refused.
 		it("refuses a Comment inside an entry, as a Record does inside a member", () => {
 			let dictionary = format(
-				block('\tconstant d = ["a" § k', "\t\t= 1]"),
+				block('\tconstant d = ["a" // k', "\t\t= 1]"),
 			)
-			let record = format(block("\tconstant r = { a § k", "\t\t= 1 }"))
+			let record = format(block("\tconstant r = { a // k", "\t\t= 1 }"))
 
 			expect(dictionary.refusal?.kind).toBe("unsafe")
 			expect(record.refusal?.kind).toBe("unsafe")
@@ -432,7 +432,7 @@ describe("Dictionary literals", () => {
 			let dictionary = format(
 				block(
 					"\tconstant d: Dictionary<String, Integer> = [",
-					"\t\t§ nothing yet",
+					"\t\t// nothing yet",
 					"\t\t=",
 					"\t]",
 				),
@@ -440,7 +440,7 @@ describe("Dictionary literals", () => {
 			let list = format(
 				block(
 					"\tconstant l: List<Integer> = [",
-					"\t\t§ nothing yet",
+					"\t\t// nothing yet",
 					"\t]",
 				),
 			)

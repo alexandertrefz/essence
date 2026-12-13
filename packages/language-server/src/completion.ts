@@ -523,7 +523,7 @@ function contextualCompletions(
 /* Probing for the receiver Type */
 /*********************************/
 
-// Hands back the probe's Program with the Type: a Property's `§§`
+// Hands back the probe's Program with the Type: a Property's `///`
 // documentation is on its declaration Node, not on the Namespace Type.
 type ProbedBase = {
 	type: common.Type
@@ -875,7 +875,7 @@ function memberCompletions(
 	return entries
 }
 
-// The `§§` block of each Property by name, read off the declaration Node,
+// The `///` block of each Property by name, read off the declaration Node,
 // since a Namespace Type keeps only the Property's Type. A Namespace may stand
 // in any body, and is told from another of its name by its Type.
 function namespacePropertyDocumentation(
@@ -1606,7 +1606,7 @@ function describeDeclarations(
 					(parameter.patternPosition === undefined
 						? (parameter.externalName?.type ?? null)
 						: parameter.type),
-				// A Parameter's `@param` text is on the callable's `§§` block, at the
+				// A Parameter's `@param` text is on the callable's `///` block, at the
 				// Parameter's line.
 				documentation: documentation?.parameters[index]?.text ?? null,
 			}
@@ -1673,7 +1673,7 @@ function describeDeclarations(
 					documentation: describe(node.documentation) || null,
 				})
 				break
-			// Each Method's own `§§` block documents its Parameters.
+			// Each Method's own `///` block documents its Parameters.
 			case "SimpleMethod":
 			case "StaticMethod":
 			case "OverloadedMethod":

@@ -19,11 +19,11 @@ implementation {
 
 	constant withMilk = basket::append({ name = "milk", price = 2 })
 
-	Terminal.print(withMilk::sort(on .price)::map(.name)) § ["milk", "tea", "jam", "cake"]
-	Terminal.print(withMilk::map(.price)::sum()) § 14
-	Terminal.print(basket::length()) § 3
-	Terminal.print(basket::item(at 5)) § Empty
-	Terminal.print([3, 1, 2]::firstItem()) § 3
+	Terminal.print(withMilk::sort(on .price)::map(.name)) // ["milk", "tea", "jam", "cake"]
+	Terminal.print(withMilk::map(.price)::sum()) // 14
+	Terminal.print(basket::length()) // 3
+	Terminal.print(basket::item(at 5)) // Empty
+	Terminal.print([3, 1, 2]::firstItem()) // 3
 }
 ```
 
@@ -86,12 +86,12 @@ implementation {
 	constant scores = [3, 1, 2]
 	constant labels = [1, "two", 3]
 
-	Terminal.print(scores) § [3, 1, 2]
-	Terminal.inspect(scores) § [ 3, 1, 2 ]
-	Terminal.inspect(labels) § [ 1, "two", 3 ]
-	Terminal.print(scores::item(at 0)) § Value(3)
-	Terminal.print(scores::item(fromEnd 0)) § Value(2)
-	Terminal.print(scores::item(at 3)) § Empty
+	Terminal.print(scores) // [3, 1, 2]
+	Terminal.inspect(scores) // [ 3, 1, 2 ]
+	Terminal.inspect(labels) // [ 1, "two", 3 ]
+	Terminal.print(scores::item(at 0)) // Value(3)
+	Terminal.print(scores::item(fromEnd 0)) // Value(2)
+	Terminal.print(scores::item(at 3)) // Empty
 }
 ```
 
@@ -159,10 +159,10 @@ implementation {
 	constant scores = [3, 1, 2]
 	constant podium: NonEmptyList<Integer> = [3, 1, 2]
 
-	Terminal.print([3, 1, 2]::firstItem()) § 3
-	Terminal.print(scores::firstItem()) § Value(3)
-	Terminal.print(podium::firstItem()) § 3
-	Terminal.print(podium::lastItem()) § 2
+	Terminal.print([3, 1, 2]::firstItem()) // 3
+	Terminal.print(scores::firstItem()) // Value(3)
+	Terminal.print(podium::firstItem()) // 3
+	Terminal.print(podium::lastItem()) // 2
 }
 ```
 
@@ -175,14 +175,14 @@ implementation {
 	constant podium: NonEmptyList<Integer> = [3, 1, 2]
 	constant noScores: List<Integer>       = []
 
-	Terminal.print(podium::sort()::firstItem()) § 1
-	Terminal.print(podium::map((score) { <- score::add(1) })::lastItem()) § 3
-	Terminal.print(noScores::append(4)::firstItem()) § 4
-	Terminal.print(podium::removeFirst()::firstItem()) § Value(1)
+	Terminal.print(podium::sort()::firstItem()) // 1
+	Terminal.print(podium::map((score) { <- score::add(1) })::lastItem()) // 3
+	Terminal.print(noScores::append(4)::firstItem()) // 4
+	Terminal.print(podium::removeFirst()::firstItem()) // Value(1)
 
 	constant odd = podium::everyItem(where (score) { <- score::isOdd() })
 
-	Terminal.print(odd::firstItem()) § Value(3)
+	Terminal.print(odd::firstItem()) // Value(3)
 }
 ```
 
@@ -219,13 +219,13 @@ Each family below shows the members you reach for first; the List reference list
 
 ```essence
 implementation {
-	Terminal.print(List.of(integersFrom 1, through 5)) § [1, 2, 3, 4, 5]
-	Terminal.print(List.of(integersFrom 1, upTo 5)) § [1, 2, 3, 4]
-	Terminal.print(List.of(integersFrom 0, through 10, by 5)) § [0, 5, 10]
-	Terminal.print(List.of(integersFrom 5, downTo 1)) § [5, 4, 3, 2, 1]
-	Terminal.print(List.of(integersFrom 5, through 1)) § []
-	Terminal.print(List.of(integersFrom 1, downTo 5)) § [1]
-	Terminal.print(List.repeat("-", times 3)) § ["-", "-", "-"]
+	Terminal.print(List.of(integersFrom 1, through 5)) // [1, 2, 3, 4, 5]
+	Terminal.print(List.of(integersFrom 1, upTo 5)) // [1, 2, 3, 4]
+	Terminal.print(List.of(integersFrom 0, through 10, by 5)) // [0, 5, 10]
+	Terminal.print(List.of(integersFrom 5, downTo 1)) // [5, 4, 3, 2, 1]
+	Terminal.print(List.of(integersFrom 5, through 1)) // []
+	Terminal.print(List.of(integersFrom 1, downTo 5)) // [1]
+	Terminal.print(List.repeat("-", times 3)) // ["-", "-", "-"]
 }
 ```
 
@@ -241,16 +241,16 @@ implementation {
 		{ name = "cake", price = 5 },
 	]
 
-	Terminal.print(scores::length()) § 4
-	Terminal.print(scores::firstItem()) § Value(3)
-	Terminal.print(scores::lastItem(defaultingTo 0)) § 2
-	Terminal.print(scores::item(at 9, defaultingTo 0)) § 0
-	Terminal.print(scores::onlyItem()) § Empty
-	Terminal.print(scores::indices()) § [0, 1, 2, 3]
-	Terminal.print(scores::firstItems(2)) § [3, 1]
-	Terminal.print(scores::lastItems(2)) § [2, 2]
-	Terminal.print(products::highestItem(on .price)) § Value({ name = "cake", price = 5 })
-	Terminal.print(["tea", "jam"]::enumerate()) § [{ index = 0, item = "tea" }, { index = 1, item = "jam" }]
+	Terminal.print(scores::length()) // 4
+	Terminal.print(scores::firstItem()) // Value(3)
+	Terminal.print(scores::lastItem(defaultingTo 0)) // 2
+	Terminal.print(scores::item(at 9, defaultingTo 0)) // 0
+	Terminal.print(scores::onlyItem()) // Empty
+	Terminal.print(scores::indices()) // [0, 1, 2, 3]
+	Terminal.print(scores::firstItems(2)) // [3, 1]
+	Terminal.print(scores::lastItems(2)) // [2, 2]
+	Terminal.print(products::highestItem(on .price)) // Value({ name = "cake", price = 5 })
+	Terminal.print(["tea", "jam"]::enumerate()) // [{ index = 0, item = "tea" }, { index = 1, item = "jam" }]
 }
 ```
 
@@ -262,13 +262,13 @@ implementation {
 implementation {
 	constant scores = [3, 1, 2, 2]
 
-	Terminal.print(scores::hasItems()) § true
-	Terminal.print(scores::isEmpty()) § false
-	Terminal.print(scores::hasItems(where (score) { <- score::isEven() })) § true
-	Terminal.print(scores::hasOnlyItems(where (score) { <- score::isEven() })) § false
-	Terminal.print(scores::hasNoItems(where (score) { <- score::is(0) })) § true
-	Terminal.print(scores::hasDuplicates()) § true
-	Terminal.print(scores::isSorted()) § false
+	Terminal.print(scores::hasItems()) // true
+	Terminal.print(scores::isEmpty()) // false
+	Terminal.print(scores::hasItems(where (score) { <- score::isEven() })) // true
+	Terminal.print(scores::hasOnlyItems(where (score) { <- score::isEven() })) // false
+	Terminal.print(scores::hasNoItems(where (score) { <- score::is(0) })) // true
+	Terminal.print(scores::hasDuplicates()) // true
+	Terminal.print(scores::isSorted()) // false
 }
 ```
 
@@ -280,14 +280,14 @@ implementation {
 implementation {
 	constant scores = [3, 1, 2, 2]
 
-	Terminal.print(scores::contains(2)) § true
-	Terminal.print(scores::doesNotContain(9)) § true
-	Terminal.print(scores::firstIndex(of 2)) § Value(2)
-	Terminal.print(scores::lastIndex(of 2)) § Value(3)
-	Terminal.print(scores::everyIndex(of 2)) § [2, 3]
-	Terminal.print(scores::count(of 2)) § 2
-	Terminal.print(scores::starts(with [3, 1])) § true
-	Terminal.print(scores::ends(with [2])) § true
+	Terminal.print(scores::contains(2)) // true
+	Terminal.print(scores::doesNotContain(9)) // true
+	Terminal.print(scores::firstIndex(of 2)) // Value(2)
+	Terminal.print(scores::lastIndex(of 2)) // Value(3)
+	Terminal.print(scores::everyIndex(of 2)) // [2, 3]
+	Terminal.print(scores::count(of 2)) // 2
+	Terminal.print(scores::starts(with [3, 1])) // true
+	Terminal.print(scores::ends(with [2])) // true
 }
 ```
 
@@ -299,14 +299,14 @@ implementation {
 implementation {
 	constant queue = ["Ada", "Grace"]
 
-	Terminal.print(queue::append("Linus")) § ["Ada", "Grace", "Linus"]
-	Terminal.print(queue::prepend("Barbara")) § ["Barbara", "Ada", "Grace"]
-	Terminal.print(queue::append(contentsOf ["Linus", "Ken"])) § ["Ada", "Grace", "Linus", "Ken"]
-	Terminal.print(queue::insert("Edsger", at 1)) § ["Ada", "Edsger", "Grace"]
-	Terminal.print(queue::replace("Alan", at 0)) § ["Alan", "Grace"]
-	Terminal.print(queue::replace("Alan", at 9)) § ["Ada", "Grace"]
-	Terminal.print(queue::pad(to 4, with "-")) § ["Ada", "Grace", "-", "-"]
-	Terminal.print(queue) § ["Ada", "Grace"]
+	Terminal.print(queue::append("Linus")) // ["Ada", "Grace", "Linus"]
+	Terminal.print(queue::prepend("Barbara")) // ["Barbara", "Ada", "Grace"]
+	Terminal.print(queue::append(contentsOf ["Linus", "Ken"])) // ["Ada", "Grace", "Linus", "Ken"]
+	Terminal.print(queue::insert("Edsger", at 1)) // ["Ada", "Edsger", "Grace"]
+	Terminal.print(queue::replace("Alan", at 0)) // ["Alan", "Grace"]
+	Terminal.print(queue::replace("Alan", at 9)) // ["Ada", "Grace"]
+	Terminal.print(queue::pad(to 4, with "-")) // ["Ada", "Grace", "-", "-"]
+	Terminal.print(queue) // ["Ada", "Grace"]
 }
 ```
 
@@ -318,13 +318,13 @@ implementation {
 implementation {
 	constant scores = [3, 1, 2, 2, 5]
 
-	Terminal.print(scores::removeFirst()) § [1, 2, 2, 5]
-	Terminal.print(scores::removeFirst(2)) § [2, 2, 5]
-	Terminal.print(scores::removeLast()) § [3, 1, 2, 2]
-	Terminal.print(scores::remove(at 1)) § [3, 2, 2, 5]
-	Terminal.print(scores::removeEvery(2)) § [3, 1, 5]
-	Terminal.print(scores::removeEvery(where (score) { <- score::isOdd() })) § [2, 2]
-	Terminal.print(scores::removeDuplicates()) § [3, 1, 2, 5]
+	Terminal.print(scores::removeFirst()) // [1, 2, 2, 5]
+	Terminal.print(scores::removeFirst(2)) // [2, 2, 5]
+	Terminal.print(scores::removeLast()) // [3, 1, 2, 2]
+	Terminal.print(scores::remove(at 1)) // [3, 2, 2, 5]
+	Terminal.print(scores::removeEvery(2)) // [3, 1, 5]
+	Terminal.print(scores::removeEvery(where (score) { <- score::isOdd() })) // [2, 2]
+	Terminal.print(scores::removeDuplicates()) // [3, 1, 2, 5]
 }
 ```
 
@@ -341,11 +341,11 @@ implementation {
 		<- total::add(price)
 	}
 
-	Terminal.print(prices::map((price) { <- price::multiply(with 2) })) § [8, 2, 6]
-	Terminal.print(prices::everyItem(where (price) { <- price::isOdd() })) § [1, 3]
-	Terminal.print(prices::reduce(startingWith 0, addUp)) § 8
-	Terminal.print(prices::accumulate(startingWith 0, addUp)) § [0, 4, 5, 8]
-	Terminal.print(typed::everyValue(from (text) { <- Integer.parse(text) })) § [4, 3]
+	Terminal.print(prices::map((price) { <- price::multiply(with 2) })) // [8, 2, 6]
+	Terminal.print(prices::everyItem(where (price) { <- price::isOdd() })) // [1, 3]
+	Terminal.print(prices::reduce(startingWith 0, addUp)) // 8
+	Terminal.print(prices::accumulate(startingWith 0, addUp)) // [0, 4, 5, 8]
+	Terminal.print(typed::everyValue(from (text) { <- Integer.parse(text) })) // [4, 3]
 }
 ```
 
@@ -364,11 +364,11 @@ implementation {
 		{ team = "City", points = 7 },
 	]
 
-	Terminal.print(scores::sort()) § [1, 2, 3]
-	Terminal.print(scores::sort(in #Descending)) § [3, 2, 1]
-	Terminal.print(scores::sort(by (a, b) { <- b::compare(to a) })) § [3, 2, 1]
-	Terminal.print(scores::reverse()) § [2, 1, 3]
-	Terminal.print(standings::sort(on .points, in #Descending)::map(.team)) § ["United", "Rovers", "City"]
+	Terminal.print(scores::sort()) // [1, 2, 3]
+	Terminal.print(scores::sort(in #Descending)) // [3, 2, 1]
+	Terminal.print(scores::sort(by (a, b) { <- b::compare(to a) })) // [3, 2, 1]
+	Terminal.print(scores::reverse()) // [2, 1, 3]
+	Terminal.print(standings::sort(on .points, in #Descending)::map(.team)) // ["United", "Rovers", "City"]
 }
 ```
 
@@ -406,15 +406,15 @@ implementation {
 	constant scores = [3, 1, 2, 2, 5]
 	constant evens  = scores::partition(where (score) { <- score::isEven() })
 
-	Terminal.print(scores::slice(from 1, to 3)) § [1, 2]
-	Terminal.print(scores::slice(from 3)) § [2, 5]
-	Terminal.print(evens) § { accepted = [2, 2], refused = [3, 1, 5] }
-	Terminal.print(evens.refused) § [3, 1, 5]
-	Terminal.print(scores::partition(while (score) { <- score::isOdd() })) § { leading = [3, 1], trailing = [2, 2, 5] }
-	Terminal.print(scores::partition(at 2)) § { leading = [3, 1], trailing = [2, 2, 5] }
-	Terminal.print(scores::split(intoGroupsOf 2)) § [[3, 1], [2, 2], [5]]
-	Terminal.print(scores::windows(of 2)) § [[3, 1], [1, 2], [2, 2], [2, 5]]
-	Terminal.print(scores::runs(where (score) { <- score::isEven() })) § [[2, 2]]
+	Terminal.print(scores::slice(from 1, to 3)) // [1, 2]
+	Terminal.print(scores::slice(from 3)) // [2, 5]
+	Terminal.print(evens) // { accepted = [2, 2], refused = [3, 1, 5] }
+	Terminal.print(evens.refused) // [3, 1, 5]
+	Terminal.print(scores::partition(while (score) { <- score::isOdd() })) // { leading = [3, 1], trailing = [2, 2, 5] }
+	Terminal.print(scores::partition(at 2)) // { leading = [3, 1], trailing = [2, 2, 5] }
+	Terminal.print(scores::split(intoGroupsOf 2)) // [[3, 1], [2, 2], [5]]
+	Terminal.print(scores::windows(of 2)) // [[3, 1], [1, 2], [2, 2], [2, 5]]
+	Terminal.print(scores::runs(where (score) { <- score::isEven() })) // [[2, 2]]
 }
 ```
 
@@ -427,8 +427,8 @@ implementation {
 	constant names  = ["tea", "cake", "jam"]
 	constant prices = [3, 5]
 
-	Terminal.print(prices::join(with ", ")) § 3, 5
-	Terminal.print(names::pair(with prices)) § [{ first = "tea", second = 3 }, { first = "cake", second = 5 }]
+	Terminal.print(prices::join(with ", ")) // 3, 5
+	Terminal.print(names::pair(with prices)) // [{ first = "tea", second = 3 }, { first = "cake", second = 5 }]
 }
 ```
 
@@ -440,8 +440,8 @@ implementation {
 implementation {
 	constant grid = [[1, 2], [3, 4]]
 
-	Terminal.print(grid::flatten()) § [1, 2, 3, 4]
-	Terminal.print(grid::transpose()) § [[1, 3], [2, 4]]
+	Terminal.print(grid::flatten()) // [1, 2, 3, 4]
+	Terminal.print(grid::transpose()) // [[1, 3], [2, 4]]
 }
 ```
 
@@ -454,18 +454,18 @@ implementation {
 	constant scores = [4, 1, 3]
 	constant noScores: List<Integer> = []
 
-	Terminal.print([4, 1, 3]::sum()) § 8
-	Terminal.print([4, 1, 3]::product()) § 12
-	Terminal.print([4, 1, 3]::average()) § 8/3
-	Terminal.print([4, 1, 3]::median()) § 3
-	Terminal.print([4, 1, 3]::lowestNumber()) § 1
-	Terminal.print([4, 1, 3]::highestNumber()) § 4
-	Terminal.print(scores::average()) § Value(8/3)
-	Terminal.print(scores::highestNumber()) § Value(4)
-	Terminal.print(noScores::sum()) § 0
-	Terminal.print(noScores::average()) § Empty
-	Terminal.print([1, 1/2]::sum()) § 3/2
-	Terminal.print(Number.sum([1, 1/2])) § 3/2
+	Terminal.print([4, 1, 3]::sum()) // 8
+	Terminal.print([4, 1, 3]::product()) // 12
+	Terminal.print([4, 1, 3]::average()) // 8/3
+	Terminal.print([4, 1, 3]::median()) // 3
+	Terminal.print([4, 1, 3]::lowestNumber()) // 1
+	Terminal.print([4, 1, 3]::highestNumber()) // 4
+	Terminal.print(scores::average()) // Value(8/3)
+	Terminal.print(scores::highestNumber()) // Value(4)
+	Terminal.print(noScores::sum()) // 0
+	Terminal.print(noScores::average()) // Empty
+	Terminal.print([1, 1/2]::sum()) // 3/2
+	Terminal.print(Number.sum([1, 1/2])) // 3/2
 }
 ```
 
@@ -483,13 +483,13 @@ implementation {
 		<- Integer.parse(text)::toResult(failingWith text)
 	})
 
-	Terminal.print(numbers::values()) § [36, 45]
-	Terminal.print(numbers::firstValue()) § Value(36)
-	Terminal.print(numbers::allValues()) § Empty
-	Terminal.print(ages::values()) § [36, 45]
-	Terminal.print(ages::reasons()) § ["x", "y"]
-	Terminal.print(ages::partition()) § { values = [36, 45], reasons = ["x", "y"] }
-	Terminal.print(ages::allValues()) § Failure(["x", "y"])
+	Terminal.print(numbers::values()) // [36, 45]
+	Terminal.print(numbers::firstValue()) // Value(36)
+	Terminal.print(numbers::allValues()) // Empty
+	Terminal.print(ages::values()) // [36, 45]
+	Terminal.print(ages::reasons()) // ["x", "y"]
+	Terminal.print(ages::partition()) // { values = [36, 45], reasons = ["x", "y"] }
+	Terminal.print(ages::allValues()) // Failure(["x", "y"])
 }
 ```
 
@@ -501,12 +501,12 @@ implementation {
 
 ```essence
 implementation {
-	Terminal.print([1, 2]::is([1, 2])) § true
-	Terminal.print([1, 2]::is([2, 1])) § false
-	Terminal.print([{ name = "tea" }]::contains({ name = "tea" })) § true
-	Terminal.print([1, 2]::isLessThan([1, 3])) § true
-	Terminal.print([1, 2]::isLessThan([1, 2, 0])) § true
-	Terminal.print([[2, 1], [1, 5], [1, 2]]::sort()) § [[1, 2], [1, 5], [2, 1]]
+	Terminal.print([1, 2]::is([1, 2])) // true
+	Terminal.print([1, 2]::is([2, 1])) // false
+	Terminal.print([{ name = "tea" }]::contains({ name = "tea" })) // true
+	Terminal.print([1, 2]::isLessThan([1, 3])) // true
+	Terminal.print([1, 2]::isLessThan([1, 2, 0])) // true
+	Terminal.print([[2, 1], [1, 5], [1, 2]]::sort()) // [[1, 2], [1, 5], [2, 1]]
 }
 ```
 
@@ -529,9 +529,9 @@ implementation {
 		{ customer = "Ada", total = 7 },
 	]
 
-	Terminal.print(orders::map(.customer)::tally()) § ["Ada" = 2, "Grace" = 1]
-	Terminal.print(orders::index(on .customer)) § ["Ada" = { customer = "Ada", total = 7 }, "Grace" = { customer = "Grace", total = 5 }]
-	Terminal.print(orders::group(on .customer)) § ["Ada" = [{ customer = "Ada", total = 12 }, { customer = "Ada", total = 7 }], "Grace" = [{ customer = "Grace", total = 5 }]]
+	Terminal.print(orders::map(.customer)::tally()) // ["Ada" = 2, "Grace" = 1]
+	Terminal.print(orders::index(on .customer)) // ["Ada" = { customer = "Ada", total = 7 }, "Grace" = { customer = "Grace", total = 5 }]
+	Terminal.print(orders::group(on .customer)) // ["Ada" = [{ customer = "Ada", total = 12 }, { customer = "Ada", total = 7 }], "Grace" = [{ customer = "Grace", total = 5 }]]
 }
 ```
 

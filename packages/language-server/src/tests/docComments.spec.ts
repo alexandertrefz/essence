@@ -16,12 +16,12 @@ function hover(source: string, cursor: common.Cursor) {
 }
 
 describe("Documentation Comments", () => {
-	it("should attach a `§§` block to the Function below it", () => {
+	it("should attach a `///` block to the Function below it", () => {
 		let source = [
 			"implementation {",
-			"\t§§ Greets a subject by name.",
-			"\t§§",
-			"\t§§ Supports **markdown**.",
+			"\t/// Greets a subject by name.",
+			"\t///",
+			"\t/// Supports **markdown**.",
 			"\tfunction greet (subject: String) -> String {",
 			"\t\t<- subject",
 			"\t}",
@@ -33,10 +33,10 @@ describe("Documentation Comments", () => {
 		)
 	})
 
-	it("should not treat an ordinary `§` Comment as Documentation", () => {
+	it("should not treat an ordinary `//` Comment as Documentation", () => {
 		let source = [
 			"implementation {",
-			"\t§ a private note, not documentation",
+			"\t// a private note, not documentation",
 			'\tconstant name = "Essence"',
 			"}",
 		].join("\n")
@@ -47,7 +47,7 @@ describe("Documentation Comments", () => {
 	it("should not attach a block that a blank line separates", () => {
 		let source = [
 			"implementation {",
-			"\t§§ This documents nothing.",
+			"\t/// This documents nothing.",
 			"",
 			'\tconstant name = "Essence"',
 			"}",
@@ -59,11 +59,11 @@ describe("Documentation Comments", () => {
 	it("should document Constants, Types and Namespaces", () => {
 		let source = [
 			"implementation {",
-			"\t§§ The name this program greets.",
+			"\t/// The name this program greets.",
 			'\tconstant name = "Essence"',
-			"\t§§ Anything that can be shown to a person.",
+			"\t/// Anything that can be shown to a person.",
 			"\ttype Showable = Integer | String",
-			"\t§§ Turns Integers into text.",
+			"\t/// Turns Integers into text.",
 			"\tnamespace Stringify for Integer {",
 			"\t\tstring() -> String {",
 			'\t\t\t<- "one"',
@@ -86,9 +86,9 @@ describe("Documentation Comments", () => {
 	it("should render `@param` and `@returns` into the Hover", () => {
 		let source = [
 			"implementation {",
-			"\t§§ Greets a subject.",
-			"\t§§ @param subject — who to greet",
-			"\t§§ @returns — the greeting",
+			"\t/// Greets a subject.",
+			"\t/// @param subject — who to greet",
+			"\t/// @returns — the greeting",
 			"\tfunction greet (subject: String) -> String {",
 			"\t\t<- subject",
 			"\t}",
@@ -106,8 +106,8 @@ describe("Documentation Comments", () => {
 		// next to it, since `_` names nothing on its own.
 		let source = [
 			"implementation {",
-			"\t§§ Greets a subject.",
-			"\t§§ @param _ — who to greet",
+			"\t/// Greets a subject.",
+			"\t/// @param _ — who to greet",
 			"\tfunction greet (_ subject: String) -> String {",
 			"\t\t<- subject",
 			"\t}",
@@ -125,8 +125,8 @@ describe("Documentation Comments", () => {
 		// at its position whatever it names, and a Hover shows the label.
 		let source = [
 			"implementation {",
-			"\t§§ Greets a subject.",
-			"\t§§ @param subject — who to greet",
+			"\t/// Greets a subject.",
+			"\t/// @param subject — who to greet",
 			"\tfunction greet (to subject: String) -> String {",
 			"\t\t<- subject",
 			"\t}",
@@ -141,9 +141,9 @@ describe("Documentation Comments", () => {
 	it("should match `@param` lines to Parameters by position", () => {
 		let source = [
 			"implementation {",
-			"\t§§ Joins two Strings.",
-			"\t§§ @param _ — the text to put first",
-			"\t§§ @param _ — the text to put after it",
+			"\t/// Joins two Strings.",
+			"\t/// @param _ — the text to put first",
+			"\t/// @param _ — the text to put after it",
 			"\tfunction join (_ left: String, _ right: String) -> String {",
 			"\t\t<- left::append(right)",
 			"\t}",
@@ -165,8 +165,8 @@ describe("Documentation Comments", () => {
 	it("should show a `@param` next to the Parameter in Signature Help", () => {
 		let source = [
 			"implementation {",
-			"\t§§ Greets a subject.",
-			"\t§§ @param subject — who to greet",
+			"\t/// Greets a subject.",
+			"\t/// @param subject — who to greet",
 			"\tfunction greet (subject: String) -> String {",
 			"\t\t<- subject",
 			"\t}",
@@ -187,7 +187,7 @@ describe("Documentation Comments", () => {
 		let source = [
 			"implementation {",
 			"\tfunction greet (",
-			"\t\t§§ who to greet",
+			"\t\t/// who to greet",
 			"\t\tsubject: String,",
 			"\t) -> String {",
 			"\t\t<- subject",
@@ -205,7 +205,7 @@ describe("Documentation Comments", () => {
 	it("should not let the first Parameter claim the Function's own block", () => {
 		let source = [
 			"implementation {",
-			"\t§§ Greets a subject.",
+			"\t/// Greets a subject.",
 			"\tfunction greet (subject: String) -> String {",
 			"\t\t<- subject",
 			"\t}",
@@ -224,9 +224,9 @@ describe("Documentation Comments", () => {
 		let source = [
 			"implementation {",
 			"\tnamespace Thing for Integer {",
-			"\t\t§§ Combines with another value.",
+			"\t\t/// Combines with another value.",
 			"\t\toverload combine {",
-			"\t\t\t§§ Adds an Integer.",
+			"\t\t\t/// Adds an Integer.",
 			"\t\t\t(_ other: Integer) -> Integer {",
 			"\t\t\t\t<- 42",
 			"\t\t\t}",
@@ -253,7 +253,7 @@ describe("Documentation Comments", () => {
 		let source = [
 			"implementation {",
 			"\tnamespace Thing {",
-			"\t\t§§ The greeting used when nothing else fits.",
+			"\t\t/// The greeting used when nothing else fits.",
 			'\t\tstatic fallback = "Hello, stranger!"',
 			"\t}",
 			"}",
@@ -268,7 +268,7 @@ describe("Documentation Comments", () => {
 		let source = [
 			"implementation {",
 			"\tnamespace Stringify for Integer {",
-			"\t\t§§ Spells this Integer out as text.",
+			"\t\t/// Spells this Integer out as text.",
 			"\t\ttext() -> String {",
 			"\t\t\t<- @::toString()",
 			"\t\t}",

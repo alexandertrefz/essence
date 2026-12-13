@@ -18,7 +18,7 @@ The checks run in this order unless a caller passes `verify: false`, which skips
 2. Both trees are equal once every Position is stripped and both Module sections are sorted into canonical order.
    Sorting a section is the one reordering formatting may make, so both sides are sorted rather than the sections
    skipped. `documentation` is compared rather than stripped. Documentation attaches to a Declaration by line
-   adjacency. A blank line printed between a `§§` block and its Declaration would detach the docs and still parse.
+   adjacency. A blank line printed between a `///` block and its Declaration would detach the docs and still parse.
 3. The comment anchors of both texts are equal, as "Comment anchors" describes.
 4. Formatting the result a second time changes nothing.
 
@@ -47,7 +47,7 @@ groups fails too.
 
 - Code belongs to the entry it is written in, else to its group.
 - A Comment after code belongs to the entry that ends on its line, else to the group that opens or closes on it. The
-  note after a group written flat, `from "./A.es" { Amount } § note`, is the entry's.
+  note after a group written flat, `from "./A.es" { Amount } // note`, is the entry's.
 - A Comment that starts its line belongs to the next entry of its group, else to its group. Outside a group it
   belongs to the next entry or group of the section.
 - A Comment after the last entry belongs to no chunk and is kept apart as loose. The Printer writes it before the
@@ -69,9 +69,14 @@ The Printer walks the tree in source order, and at each Statement or member boun
 Comments written before that point. A block takes whatever is left before its closing brace, and the file takes the
 rest at its end. So no Comment is skipped, and no table ties Comments to nodes.
 
-A line holds one trailing Comment at most, since a Comment runs to its line break. `claimTrailingOn` takes it out of
+A `/* … */` Comment is placed the same way, by the line it starts on and the line it ends on. Its inner lines are
+kept as written, so a block that moves to another indentation keeps its own. One with code behind it on its last
+line, as in `constant price = /* cents */ 12`, has no place a line-based Printer could keep. `inlineBlockComment`
+finds it first, and `format` refuses the file as `unsupported` rather than as a formatter bug.
+
+A line holds one trailing Comment at most, since a `//` Comment runs to its line break. `claimTrailingOn` takes it out of
 the sequence wherever it stands. The outermost node that ends on the line claims it, before its children print. In
-`Terminal.inspect(list::map((box) { <- box.value })) § note`, the inner `<- box.value` ends on the same line as the
+`Terminal.inspect(list::map((box) { <- box.value })) // note`, the inner `<- box.value` ends on the same line as the
 Statement, and claiming first there would move the note inside the braces. The search looks past the front of the
 sequence, because a Comment written inside the node can stand before the trailing one.
 
@@ -266,7 +271,7 @@ key reads as the whole value merged in, which the safety gate would refuse.
 
 Each item's Comments are claimed before the item prints, in source order: the own-line Comments before it, and the
 one trailing it. So a Comment that trails an item is not taken by something inside it. An item claims the Comment at
-the end of its line only when it ends that line, its comma aside. In `(n) { § why`, the Parameter `n` ends on that
+the end of its line only when it ends that line, its comma aside. In `(n) { // why`, the Parameter `n` ends on that
 line too, but the Comment trails the brace, and the body claims it.
 
 A trailing Comment is written after its item's comma, and a Comment after the last item before the closing bracket.
@@ -274,7 +279,7 @@ Any Comment inside a list keeps the list from printing on one line.
 
 ### Parameter lists
 
-A Parameter carrying its own `§§` block, or any Comment among the Parameters, breaks the list whatever the width.
+A Parameter carrying its own `///` block, or any Comment among the Parameters, breaks the list whatever the width.
 Otherwise a Comment could share a line with the Parameter after it, and Documentation, which attaches by line
 adjacency, would detach.
 

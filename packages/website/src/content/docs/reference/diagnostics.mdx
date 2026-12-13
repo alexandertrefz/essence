@@ -12,7 +12,7 @@ Every error and warning the Essence compiler reports starts with a code in squar
 
 ```essence
 implementation {
-	Terminal.print([3, 1, 2]::firstItem(defaultingTo 0)) § 3
+	Terminal.print([3, 1, 2]::firstItem(defaultingTo 0)) // 3
 }
 ```
 
@@ -25,7 +25,7 @@ This program runs and prints `3`. `essence check` still reports a warning about 
 Warning: This 'defaultingTo' Argument can never be read
    ╭─┤ First.es:2:38 │
    │
- 2 │     Terminal.print([3, 1, 2]::firstItem(defaultingTo 0)) § 3
+ 2 │     Terminal.print([3, 1, 2]::firstItem(defaultingTo 0)) // 3
    │                                         ───────┬──────  
    │                                                ╰──────── this fallback can never be read
    │ 
@@ -76,7 +76,6 @@ These twenty-two JavaScript habits cause most first-hour reports, and they are n
 - [`(n: Integer) => n`](/docs/getting-started/coming-from-javascript#typed-arrow): `foreign-syntax`
 - [`(n) { n::add(1) }`](/docs/getting-started/coming-from-javascript#typed-missing-return-arrow): [`uninferable-return-type`](/docs/reference/diagnostics#uninferable-return-type)
 - [`true ? 1 : 2`](/docs/getting-started/coming-from-javascript#typed-ternary): `foreign-syntax`
-- [`// a comment`](/docs/getting-started/coming-from-javascript#typed-slash-comment): `foreign-syntax`
 - [`null`](/docs/getting-started/coming-from-javascript#typed-null): `foreign-syntax`
 - [`Red`, for a case of a choice](/docs/getting-started/coming-from-javascript#typed-bare-case): [`unknown-name`](/docs/reference/diagnostics#unknown-name)
 - [`number` as a type](/docs/getting-started/coming-from-javascript#typed-number-type): [`unknown-type`](/docs/reference/diagnostics#unknown-type)
@@ -592,7 +591,7 @@ Taught on: [Programs and values › Strings](/docs/language/programs-and-values#
 
 ### `comment-in-hole`
 
-**Error.** A `§` comment is written inside a string's `{ … }` hole. A comment runs to the end of its line, so it would swallow the hole's `}` and the closing `"`.
+**Error.** A comment is written inside a string's `{ … }` hole. A `//` comment runs to the end of its line, so it would swallow the hole's `}` and the closing `"`. No comment is written in a hole, a `/* … */` one included.
 
 <div class="error-output">
 
@@ -601,19 +600,46 @@ Taught on: [Programs and values › Strings](/docs/language/programs-and-values#
 Error: A Comment can not be written inside an interpolation hole
    ╭─┤ Label.es:2:33 │
    │
- 2 │     constant label = "answer: { 42 § the answer }"
-   │                                    ──────┬──────  
-   │                                          ╰──────── this Comment would swallow the rest of the String
+ 2 │     constant label = "answer: { 42 // the answer }"
+   │                                    ───────┬──────  
+   │                                           ╰──────── this Comment would swallow the rest of the String
    │ 
    │ Help: Move the Comment out of the String — behind the closing '"' works.
    │ 
-   │ Note: A Comment runs to the end of its line — inside a hole it would take the hole's '}' and the String's closing '"' with it.
+   │ Note: A '//' Comment runs to the end of its line — inside a hole it would take the hole's '}' and the String's closing '"' with it, so no Comment is written in a hole.
 ───╯
 ```
 
 </div>
 
-Move the comment out of the string, for example behind the closing quote: `constant label = "answer: { 42 }" § the answer`.
+Move the comment out of the string, for example behind the closing quote: `constant label = "answer: { 42 }" // the answer`.
+
+Taught on: [Programs and values › Comments](/docs/language/programs-and-values#comments)
+
+### `unclosed-comment`
+
+**Error.** A `/*` block comment has no matching `*/`, so it runs to the end of the file. Block comments nest, so each `/*` inside one needs a `*/` of its own.
+
+<div class="error-output">
+
+```
+[unclosed-comment]
+Error: This block Comment is never closed
+   ╭─┤ Note.es:2:2 │
+   │
+ 2 │     /* outer /* inner */
+   │     ─┐
+   │      ╰── opened here, and never closed
+   │
+   │ Help: Close the Comment with '*/'.
+   │
+   │ Note: A block Comment runs to its matching '*/', and block Comments nest, so every '/*' inside it needs a '*/' of its own.
+───╯
+```
+
+</div>
+
+Close the comment with `*/`.
 
 Taught on: [Programs and values › Comments](/docs/language/programs-and-values#comments)
 
@@ -1044,9 +1070,9 @@ Error: 'const' is not how Essence declares a binding
 
 </div>
 
-One code covers the family, and the message says which habit was written. It answers fifty words, and fourteen habits written in punctuation, quotes or brackets.
+One code covers the family, and the message says which habit was written. It answers fifty words, and the habits written in punctuation, quotes or brackets.
 
-The punctuation: a `;` at the end of a statement; `{ x: 1 }` for a record member; `point.x = 2`; `(n) => n`; `c ? a : b`; `// a comment` and `/* a comment */`; `'hi'` and `` `hi` `` for a string; `identity<Integer>(1)`; `primes[0]` and `ages["ada"]` for an item read by position or key, and `primes[0] = 5` for one written by position; `user!` and `user?.name`; and `(total)`, parentheses that group one value.
+The punctuation: a `;` at the end of a statement; `{ x: 1 }` for a record member; `point.x = 2`; `(n) => n`; `c ? a : b`; `§ a comment`, the sigil comments were once written with, and `# a comment`; `'hi'` and `` `hi` `` for a string; `identity<Integer>(1)`; `primes[0]` and `ages["ada"]` for an item read by position or key, and `primes[0] = 5` for one written by position; `user!` and `user?.name`; and `(total)`, parentheses that group one value.
 
 The words: `const`, `let`, `var`, `mut` and `return`; `null`, `undefined`, `nil`, `None` and `Some`; `this` and `self`; `print`, `println`, `println!`, `puts`, `echo` and `fmt`; `len`, `console`, `Math`, `parseInt`, `parseFloat`, `NaN` and `Infinity`; `new`, `class`, `def`, `fn` and `func`; `elif`, `guard`, `switch`, `typeof` and `instanceof`; `throw`, `try` and `catch`; `while`, `break` and `continue`; `enum`, `interface`, `implements` and `extends`; `async` and `await`; and `Map`, `Set` and `require`.
 
@@ -1172,7 +1198,7 @@ Error: This Statement computes a value and drops it
 
 </div>
 
-[`sort`](/docs/library/list#sort) answers a new list and leaves `scores` as it was. Bind the answer, `constant sorted = scores::sort()`, or move the name to it with a `variable`. `constant _ = scores::sort()` drops it on purpose. A line that ends in a `§?` value comment is not reported, since the comment reads the value.
+[`sort`](/docs/library/list#sort) answers a new list and leaves `scores` as it was. Bind the answer, `constant sorted = scores::sort()`, or move the name to it with a `variable`. `constant _ = scores::sort()` drops it on purpose. A line that ends in a `//?` value comment is not reported, since the comment reads the value.
 
 Taught on: [Programs and values › The shape of a file](/docs/language/programs-and-values#the-shape-of-a-file)
 
@@ -1893,7 +1919,7 @@ Remove the name, or read it. A name that starts with `_`, as in `_count`, says i
 Some names are never reported:
 
 - A name the `export` block publishes, since the modules that import it read it.
-- A statement whose line ends in a `§?` value comment, since the comment reads it.
+- A statement whose line ends in a `//?` value comment, since the comment reads it.
 - A parameter of a method, and a parameter of a function written as an argument, as in `list::map((item) { <- 0 })`. A protocol, an overload or the method that calls the function decides how many parameters there are.
 
 A name at the top of `implementation` is judged only where the file's tests compile with it, as in the editor, `essence check` and `essence test`, and only in a file that has tests. A test or an `@example` may be its only reader.
@@ -5905,7 +5931,7 @@ Taught on: [Protocols › What a provided body can call](/docs/language/protocol
 
 ## Documentation comments
 
-Warnings about `§§` blocks. The program compiles either way.
+Warnings about `///` blocks. The program compiles either way.
 
 ### `missing-documentation-separator`
 
@@ -5916,11 +5942,11 @@ Warnings about `§§` blocks. The program compiles either way.
 ```
 [missing-documentation-separator]
 Warning: This '@param' tag is not separated from its text
-   ╭─┤ Double.es:4:14 │
+   ╭─┤ Double.es:4:15 │
    │
- 4 │     §§ @param _ the number to double
-   │                 ──────────┬─────────  
-   │                           ╰─────────── an em-dash belongs here
+ 4 │     /// @param _ the number to double
+   │                  ──────────┬─────────  
+   │                            ╰─────────── an em-dash belongs here
    │ 
    │ Help: Write '@param _ —' before the text.
    │ 
@@ -5931,7 +5957,7 @@ Warning: This '@param' tag is not separated from its text
 
 </div>
 
-Write ` — ` between the name and the text: `§§ @param _ — the number to double`.
+Write ` — ` between the name and the text: `/// @param _ — the number to double`.
 
 Quick Fix: **Insert the '—' separator** — which REPLACES a JSDoc hyphen where one was written, so that `@param _ - the number` becomes `@param _ — the number` rather than carrying both languages' punctuation. A hyphen inside the description is left alone; only a run at the head of the text is that separator.
 
@@ -5946,11 +5972,11 @@ Taught on: [Documentation comments › `missing-documentation-separator`](/docs/
 ```
 [unknown-documentation-parameter]
 Warning: This '@param' names a Parameter that does not exist
-   ╭─┤ Double.es:5:12 │
+   ╭─┤ Double.es:5:13 │
    │
- 5 │     §§ @param by — how many times
-   │               ─┐  
-   │                ╰── there is no Parameter 2
+ 5 │     /// @param by — how many times
+   │                ─┐  
+   │                 ╰── there is no Parameter 2
    │ 
    │ Help: Remove the tag — this signature takes 1 Parameter.
    │ 
@@ -5963,7 +5989,7 @@ Warning: This '@param' names a Parameter that does not exist
 
 Remove the line, or add the parameter it describes.
 
-Quick Fix: **Remove the '@param' line**. Above an `overload` block, a close name gets **Change to '@param x'** as well. Removing the LAST tag takes the block's empty `§§` separator with it, rather than leaving a block that ends on a separator with nothing behind it.
+Quick Fix: **Remove the '@param' line**. Above an `overload` block, a close name gets **Change to '@param x'** as well. Removing the LAST tag takes the block's empty `///` separator with it, rather than leaving a block that ends on a separator with nothing behind it.
 
 Taught on: [Documentation comments › `unknown-documentation-parameter`](/docs/language/documentation-comments#unknown-documentation-parameter)
 
@@ -5976,11 +6002,11 @@ Taught on: [Documentation comments › `unknown-documentation-parameter`](/docs/
 ```
 [misnamed-documentation-parameter]
 Warning: This '@param' does not name the Parameter at its position
-   ╭─┤ Double.es:4:12 │
+   ╭─┤ Double.es:4:13 │
    │
- 4 │     §§ @param number — the number to double
-   │               ───┬──  
-   │                  ╰──── Parameter 1 is 'number'
+ 4 │     /// @param number — the number to double
+   │                ───┬──  
+   │                   ╰──── Parameter 1 is 'number'
    │ 
    │ Help: Write '@param _' — Parameter 1 carries no label.
    │ 
@@ -5991,7 +6017,7 @@ Warning: This '@param' does not name the Parameter at its position
 
 </div>
 
-Write the label, or `_`: `§§ @param _ — the number to double`.
+Write the label, or `_`: `/// @param _ — the number to double`.
 
 Quick Fix: **Change to '@param _'**.
 
@@ -6020,7 +6046,7 @@ Warning: This Parameter has no '@param' line
 
 </div>
 
-Add a line for it: `§§ @param by — the factor to scale it by`.
+Add a line for it: `/// @param by — the factor to scale it by`.
 
 Where another `@param` line on the same block already spells this parameter's name, the two reports are one missing line seen from both ends, and the order they are answered in shows: a second note says which line to put right first, so that taking this fix alone does not leave two lines of the same name with nothing saying why.
 
@@ -6042,9 +6068,9 @@ Warning: This '@example' of 'counted' never runs
  2 │     function total(of price: Integer, times quantity: Integer) -> Integer {
    │              ──┬──  
    │                ╰──── 'counted' is declared inside this
- 3 │        §§ @example
-   │        ─────┬─────  
-   │             ╰─────── no test is made from this example
+ 3 │        /// @example
+   │        ──────┬─────  
+   │              ╰─────── no test is made from this example
    │ 
    │ Help: Show it through an '@example' on the top-level declaration 'counted' is nested in, or remove the '@example' tag to keep these lines as prose.
    │ 
@@ -7581,7 +7607,7 @@ Taught on: [Tests › Property tests](/docs/language/tests#property-tests)
 
 ### `value-comment-outside-tests`
 
-**Warning.** A `§?` value comment is written outside the `tests { … }` block, where nothing records the value.
+**Warning.** A `//?` value comment is written outside the `tests { … }` block, where nothing records the value.
 
 <div class="error-output">
 
@@ -7590,21 +7616,21 @@ Taught on: [Tests › Property tests](/docs/language/tests#property-tests)
 Warning: This value comment is answered by nothing
    ╭─┤ Rate.es:2:38 │
    │
- 2 │     constant rate = 3::multiply(with 2) §?
-   │                                         ─┐  
-   │                                          ╰── no test records the value of this line
+ 2 │     constant rate = 3::multiply(with 2) //?
+   │                                         ─┬─  
+   │                                          ╰─── no test records the value of this line
    │ 
-   │ Help: Ask it of a Statement inside the 'tests { … }' block, or write '§' for a Comment that asks nothing.
+   │ Help: Ask it of a Statement inside the 'tests { … }' block, or write '//' for a Comment that asks nothing.
    │ 
-   │ Note: A '§?' asks for the value of the Statement it ends, and the points that record one are handed out while a 'tests { … }' block is compiled. Everywhere else it is an ordinary Comment.
+   │ Note: A '//?' asks for the value of the Statement it ends, and the points that record one are handed out while a 'tests { … }' block is compiled. Everywhere else it is an ordinary Comment.
 ───╯
 ```
 
 </div>
 
-Ask it of a statement in the `tests { … }` block, or write `§` for a plain comment.
+Ask it of a statement in the `tests { … }` block, or write `//` for a plain comment.
 
-Quick Fix: **Write an ordinary '§' Comment**.
+Quick Fix: **Write an ordinary '//' Comment**.
 
 Taught on: [Tests › Examples and value comments](/docs/language/tests#examples-and-value-comments)
 

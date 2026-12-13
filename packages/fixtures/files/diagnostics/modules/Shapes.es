@@ -1,6 +1,6 @@
 implementation {
 
-	§ Private: nothing below exports it, so an entry asking for it is refused.
+	// Private: nothing below exports it, so an entry asking for it is refused.
 	type Circle = { radius: Integer }
 
 	type Rectangle = { width: Integer, height: Integer }

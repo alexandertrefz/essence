@@ -152,10 +152,10 @@ describe("Completion", () => {
 				"\ttype Server = { host: String, port: Integer, tls: Tls }",
 				"\ttype Config = { name: String, server: Server }",
 				"",
-				"\t§§ Answers the host.",
-				"\t§§",
-				"\t§§ @param using — how to connect.",
-				"\t§§ @returns — the host.",
+				"\t/// Answers the host.",
+				"\t///",
+				"\t/// @param using — how to connect.",
+				"\t/// @returns — the host.",
 				"\tfunction connect(",
 				"\t\tusing config: Config = {",
 				'\t\t\tname = "api",',
@@ -1916,7 +1916,7 @@ describe("Completion", () => {
 		it("should ignore an 'is' written inside a Comment", () => {
 			let source = [
 				"implementation {",
-				"\tconstant value = 1 § which is ",
+				"\tconstant value = 1 // which is ",
 				"\t",
 				"}",
 			].join("\n")
@@ -1928,10 +1928,10 @@ describe("Completion", () => {
 	})
 
 	describe("Scope entry detail and documentation", () => {
-		it("should carry a Constant's Type and its §§ description", () => {
+		it("should carry a Constant's Type and its /// description", () => {
 			let source = [
 				"implementation {",
-				"\t§§ The name of the world.",
+				"\t/// The name of the world.",
 				'\tconstant worldName = "World"',
 				"\t",
 				"}",
@@ -1953,9 +1953,9 @@ describe("Completion", () => {
 		it("should carry a Parameter's Type and its @param text", () => {
 			let source = [
 				"implementation {",
-				"\t§§ Greets someone.",
-				"\t§§",
-				"\t§§ @param subject — who to greet",
+				"\t/// Greets someone.",
+				"\t///",
+				"\t/// @param subject — who to greet",
 				"\tfunction greet (subject: String) -> String {",
 				"\t\t<- ",
 				"\t}",
@@ -2002,12 +2002,12 @@ describe("Completion", () => {
 		})
 
 		// A Namespace Type keeps only each Property's Type, so a
-		// Property's `§§` block has to be read off the declaration itself.
-		it("should carry a Namespace Property's §§ description", () => {
+		// Property's `///` block has to be read off the declaration itself.
+		it("should carry a Namespace Property's /// description", () => {
 			let source = [
 				"implementation {",
 				"\tnamespace Thing {",
-				"\t\t§§ What to greet with.",
+				"\t\t/// What to greet with.",
 				'\t\tstatic label = "hi"',
 				"\t}",
 				"\tThing.",
@@ -4461,9 +4461,9 @@ describe("Completion inside each kind of node", () => {
 			let { source, cursor } = atMarker([
 				"implementation {",
 				"\tnamespace Picks {",
-				"\t\t§§ Picks one.",
-				"\t\t§§",
-				"\t\t§§ @param count — how many to pick",
+				"\t\t/// Picks one.",
+				"\t\t///",
+				"\t\t/// @param count — how many to pick",
 				"\t\tstatic pick(_ count: Integer) -> Integer {",
 				"\t\t\t<- count‸",
 				"\t\t}",
@@ -4480,7 +4480,7 @@ describe("Completion inside each kind of node", () => {
 	describe("a Namespace Property's documentation", () => {
 		let namespace = (indent: string) => [
 			`${indent}namespace Thing {`,
-			`${indent}\t§§ What to greet with.`,
+			`${indent}\t/// What to greet with.`,
 			`${indent}\tstatic label = "hi"`,
 			`${indent}}`,
 			"",
@@ -4569,13 +4569,13 @@ describe("Completion inside each kind of node", () => {
 				let { source, cursor } = atMarker([
 					"implementation {",
 					"\tnamespace Thing {",
-					"\t\t§§ Top level.",
+					"\t\t/// Top level.",
 					'\t\tstatic label = "hi"',
 					"\t}",
 					"",
 					opener,
 					"\t\tnamespace Thing {",
-					"\t\t\t§§ Inner.",
+					"\t\t\t/// Inner.",
 					'\t\t\tstatic label = "inner"',
 					"\t\t}",
 					"",

@@ -10,7 +10,7 @@ template: article
 A test is a named block of checks that must hold. In Essence, tests live in the file they test, in a [`tests { … }`](/docs/reference/syntax-glossary#tests-block) block below the rest of the module. [`essence test`](/docs/reference/cli#test) runs them. There is no test library to install and no second file to wire up. The block reads the file's private names, and a build leaves it out.
 
 ```essence
-§ file: League.es
+// file: League.es
 implementation {
 	type Standing = { team: String, points: Integer }
 
@@ -110,7 +110,7 @@ implementation {
 
 	constant lions: Standing = { team = "Lions", points = 7 }
 
-	Terminal.print("loaded {lions.team}") § loaded Lions
+	Terminal.print("loaded {lions.team}") // loaded Lions
 }
 
 tests {
@@ -157,7 +157,7 @@ The statements of the `implementation` block run when the file loads, before the
 A file may also hold a `tests` block and nothing else. Tests that reach across modules go in a module of their own. By convention its name ends in `.tests.es`, as in `League.tests.es`. It is an ordinary module, usually an `import` block and a `tests` block:
 
 ```essence
-§ file: League.tests.es
+// file: League.tests.es
 import {
 	from "./League.es" {
 		Standing
@@ -684,9 +684,9 @@ implementation {
 	constant replay = Randomness.seeded("docs")
 	constant draft  = Randomness.seeded("draft")
 
-	Terminal.print(dice::drawInteger(between 1, and 6)) § 3
-	Terminal.print(replay::drawInteger(between 1, and 6)) § 3
-	Terminal.print(draft::pick(from ["Lions", "Tigers", "Bears"])) § Tigers
+	Terminal.print(dice::drawInteger(between 1, and 6)) // 3
+	Terminal.print(replay::drawInteger(between 1, and 6)) // 3
+	Terminal.print(draft::pick(from ["Lions", "Tigers", "Bears"])) // Tigers
 }
 ```
 
@@ -733,16 +733,16 @@ A snapshot compares a value with the value a run recorded for it. It is written 
 Written bare, the snapshot is inline. The run writes the value into the source file, through the formatter, and the line becomes:
 
 ```essence
-§ fragment
+// fragment
 expect headline(of table) matches snapshot "Lions lead with 7 points"
 ```
 
-Written `from "table"`, the snapshot is stored in `__snapshots__/Snapshots.es.snap`, beside the source. The file is plain text with `§` comments:
+Written `from "table"`, the snapshot is stored in `__snapshots__/Snapshots.es.snap`, beside the source. The file is plain text with `//` comments:
 
 ```
-§ Snapshots recorded by `essence test`. They are read back on every run,
-§ so a change here is a change to what the tests assert. Rewrite them with
-§ `essence test --update`.
+// Snapshots recorded by `essence test`. They are read back on every run,
+// so a change here is a change to what the tests assert. Rewrite them with
+// `essence test --update`.
 
 snapshot "table"
 	[{ team = "Lions", points = 7 }, { team = "Tigers", points = 4 }]
@@ -790,11 +790,11 @@ A snapshot records how a value prints, so the value's type must conform to [`Pri
 
 ```essence
 implementation {
-	§§ Returns the points a result is worth.
-	§§
-	§§ @example
-	§§   expect pointsFor(2, to 0)::is(3)
-	§§   expect pointsFor(1, to 1)::is(1)
+	/// Returns the points a result is worth.
+	///
+	/// @example
+	///   expect pointsFor(2, to 0)::is(3)
+	///   expect pointsFor(1, to 1)::is(1)
 	function pointsFor(_ scored: Integer, to conceded: Integer) -> Integer {
 		<- define {
 			as 3 if scored::isGreaterThan(conceded)
@@ -824,14 +824,14 @@ implementation {
 
 tests {
 	test "a win adds three points" {
-		constant played = { lions with points = lions.points::add(3) } §?
+		constant played = { lions with points = lions.points::add(3) } //?
 
 		expect played.points::is(7)
 	}
 }
 ```
 
-`§?` at the end of a statement in the `tests` block is a [value comment](/docs/reference/syntax-glossary#value-comment): it asks for that statement's value. The editor shows the value beside the line while the tests run. The terminal report shows nothing for it. Outside the `tests` block nothing records the value, and the compiler warns with [`value-comment-outside-tests`](/docs/reference/diagnostics#value-comment-outside-tests).
+`//?` at the end of a statement in the `tests` block is a [value comment](/docs/reference/syntax-glossary#value-comment): it asks for that statement's value. The editor shows the value beside the line while the tests run. The terminal report shows nothing for it. Outside the `tests` block nothing records the value, and the compiler warns with [`value-comment-outside-tests`](/docs/reference/diagnostics#value-comment-outside-tests).
 
 ## Running tests
 

@@ -48,7 +48,7 @@ token carries a CSS variable per theme instead of a colour and
 `src/styles/shiki.css` decides which one applies.
 
 **A sample's marker line is hidden.** An Essence block may open with
-`§ fragment` (shown, never compiled) or `§ file: Name.es` (one file of several,
+`// fragment` (shown, never compiled) or `// file: Name.es` (one file of several,
 imported by that name). The Shiki transformer in `astro.config.ts` drops the
 line and turns a file's name into the block's caption. It reads the marker
 through `src/lib/samples.ts`, the module the samples gate reads it through too.
@@ -61,7 +61,7 @@ resolves inside an Astro build.
 
 | Spec | Holds |
 |---|---|
-| `docsExamples.spec.ts` | every Essence block on every page compiles as `essence check` compiles it, is byte-identical to `essence format`'s output, and prints what its `§ …` comments say |
+| `docsExamples.spec.ts` | every Essence block on every page compiles as `essence check` compiles it, is byte-identical to `essence format`'s output, and prints what its `// …` comments say |
 | `diagnosticCodes.spec.ts` | `/docs/reference/diagnostics` has one entry per `DiagnosticCode`, and none for a code that is gone |
 | `diagnosticReports.spec.ts` | only the reports `/docs/reference/diagnostics` copies from a single-file showcase at the top of `packages/fixtures/files/diagnostics/`: each is quoted under that showcase's name and is the report that showcase gives today |
 | `optimisationPasses.spec.ts` | `/docs/reference/optimisations` lists every pass, in the order they run |
