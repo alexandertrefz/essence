@@ -21,6 +21,7 @@ import {
 	defaultWorkerCount,
 	shouldUseWorkers,
 } from "./pool"
+import { diagnosticPolicyFor } from "./projectOptions"
 import {
 	renderBatchReport,
 	renderDiagnosticsFor,
@@ -143,6 +144,10 @@ export async function runCompilation(
 					optimisation: optimiserOptionsFor(context.options),
 					embed: context.options.embed,
 					enumerateMutations: plan.enumerateMutations,
+					diagnosticPolicy: diagnosticPolicyFor(
+						context.options,
+						context.configuration,
+					),
 				},
 				(stage) => {
 					progress.update(inputFileName, {

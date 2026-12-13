@@ -1,4 +1,5 @@
 import { parseProjectConfiguration } from "@essence-lang/compiler/configuration"
+import { underPolicy } from "@essence-lang/compiler/diagnostics/policy"
 import type { common } from "@essence-lang/interfaces"
 import type { Connection, TextDocuments } from "vscode-languageserver"
 import type { TextDocument } from "vscode-languageserver-textdocument"
@@ -81,8 +82,11 @@ export class Publisher {
 		results: Map<string, Array<common.Diagnostic>>,
 		dropped: Set<string>,
 	) {
+		// The entry's project weighs its warnings, as `essence check` would.
+		let policy = this.workspace.configurationFor(entryPath).diagnostics
+
 		for (let [targetUri, diagnostics] of results) {
-			this.publish(targetUri, diagnostics)
+			this.publish(targetUri, underPolicy(diagnostics, policy))
 		}
 
 		for (let staleUri of this.publishedByEntry.get(entryPath) ?? []) {

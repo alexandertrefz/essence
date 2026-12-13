@@ -1352,6 +1352,47 @@ function applyLspEdits(text: string, edits: Array<TextEdit>): string {
 	)
 }
 
+// The project file weighs a source's warnings, as `essence check` would. See
+// "Warning levels" in packages/compiler/DEVELOPMENT.md.
+describe("Warning levels from the project file", () => {
+	it("should publish a warning at the level the project gave it", async () => {
+		let source = [
+			"implementation {",
+			"\tfunction run() -> Integer {",
+			"\t\tconstant unused = 1",
+			"\t\t<- 2",
+			"\t}",
+			"",
+			"\tTerminal.inspect(run())",
+			"}",
+			"",
+		].join("\n")
+		let files = makeSessionWorkspace({
+			"essence.json": `{ "diagnostics": { "severity": { "unused-name": "error" } } }`,
+			"Unused.es": source,
+		})
+		let session = startSession()
+
+		try {
+			await session.initialize([files.root])
+			await session.open(files.pathOf("Unused.es"), source)
+			await session.settle()
+
+			let published = session.diagnosticsFor(files.pathOf("Unused.es"))
+
+			expect(
+				published?.map((diagnostic) => [
+					diagnostic.code,
+					diagnostic.severity,
+				]),
+			).toEqual([["unused-name", DiagnosticSeverity.Error]])
+		} finally {
+			await session.dispose()
+			files.dispose()
+		}
+	})
+})
+
 // The extension's document selector sends `essence.json` here, and a project
 // file is not a source, so requests over it are refused. Code Actions are the
 // exception, so a Diagnostic that names its answer can apply it.

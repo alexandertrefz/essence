@@ -216,12 +216,14 @@ The walk is how `essence test` with no arguments, and the editor, find a project
 - [`build.embed`](/docs/reference/project-file#build-embed) builds a bundle a JavaScript program can load and call, with a `.descriptor.json` describing its exports beside it.
 - [`build.optimise`](/docs/reference/project-file#build-optimise) set to `false` turns the optimiser off, as `--no-optimise` does.
 - [`build.withoutOptimisations`](/docs/reference/project-file#build-withoutOptimisations) lists passes to turn off by name, and [Optimisations](/docs/reference/optimisations) names every pass.
+- [`diagnostics.denyWarnings`](/docs/reference/project-file#diagnostics-denyWarnings) counts every warning as an Error, as `--deny-warnings` does, so a warning fails `check` and stops a build.
+- [`diagnostics.severity`](/docs/reference/project-file#diagnostics-severity) gives a warning code its own level: `"off"` leaves it out of every report, and `"error"` makes it refuse the program.
 
 ### A flag wins
 
 A flag on the command line wins over the file for the run it is on. `essence build src/Main.es -o elsewhere/Main.js` writes there, whatever `build.out` says. `--no-sourcemap`, `--no-minify` and `--no-embed` turn a setting off for one run.
 
-Three settings combine with their flags instead. `build.withoutOptimisations` and `--without-optimisation` together turn off every pass either one names. A `build.optimise` of `false` turns the optimiser off, and nothing on the command line turns it back on. `--tag` runs a tag that `test.skipTags` leaves out, and `--skip-tag` leaves out more.
+Four settings combine with their flags instead. `build.withoutOptimisations` and `--without-optimisation` together turn off every pass either one names. A `build.optimise` of `false` turns the optimiser off, and nothing on the command line turns it back on. A `diagnostics.denyWarnings` of `true` likewise denies warnings on every run. `--tag` runs a tag that `test.skipTags` leaves out, and `--skip-tag` leaves out more.
 
 </StepItem>
 

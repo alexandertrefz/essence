@@ -35,6 +35,12 @@ searchDepth: 3
 		"optimise": true,
 		"withoutOptimisations": [],
 	},
+
+	"diagnostics": {
+		// CI fails on any warning.
+		"denyWarnings": true,
+		"severity": { "unused-name": "off", "unused-result": "error" },
+	},
 }
 ```
 
@@ -57,6 +63,8 @@ A dotted name on this page is a path into the file: `test.coverage.report` is `r
 | [`build.embed`](/docs/reference/project-file#build-embed) | `true` or `false` | `false` | [`--embed`](/docs/reference/cli#build--embed), `--no-embed` | `build`, `watch`, `run`, `test` |
 | [`build.optimise`](/docs/reference/project-file#build-optimise) | `true` or `false` | `true` | [`--no-optimise`](/docs/reference/cli#build--no-optimise) | `build`, `watch`, `run`, `test` |
 | [`build.withoutOptimisations`](/docs/reference/project-file#build-withoutOptimisations) | list of pass names | `[]` | [`--without-optimisation`](/docs/reference/cli#build--without-optimisation) | `build`, `watch`, `run`, `test` |
+| [`diagnostics.denyWarnings`](/docs/reference/project-file#diagnostics-denyWarnings) | `true` or `false` | `false` | [`--deny-warnings`](/docs/reference/cli#check--deny-warnings) | `check`, `build`, `watch`, `run`, `test`, the Language Server |
+| [`diagnostics.severity`](/docs/reference/project-file#diagnostics-severity) | warning codes to `"off"`, `"warning"` or `"error"` | `{}` | none | `check`, `build`, `watch`, `run`, `test`, the Language Server |
 
 Every path in the file is relative to the directory that holds `essence.json`, whichever directory the command runs in.
 
@@ -363,6 +371,53 @@ The names, in the order the passes run:
 
 A name that is not a pass is reported with a Warning, and the rest of the list is still read. The Warning names the closest pass when there is one, and lists every pass.
 
+## The `diagnostics` settings
+
+A Warning never stops a build. These two settings change that for a project: one weighs each warning on its own, and one counts every warning as an Error. An Error is never weighed down, so neither setting lets a Program with an Error compile.
+
+### <span id="diagnostics-denyWarnings">`diagnostics.denyWarnings`</span>
+
+```jsonc
+{
+	"diagnostics": {
+		"denyWarnings": true
+	}
+}
+```
+
+Whether every warning counts as an Error. A Program with a warning is then refused: nothing is written and the exit code is `1`. The warning gains the Note "Warnings are denied, so this one counts as an Error."
+
+- **Type:** `true` or `false`
+- **Default:** `false`
+- **Flag:** `--deny-warnings`
+- **Read by:** `essence check`, `essence build`, `essence watch`, `essence run`, `essence test`, the Language Server
+
+The flag turns warnings into Errors for one run whatever the file says, so a CI job can deny them while the editor only shows them. No flag allows them again for one run. A warning `diagnostics.severity` turns off stays off.
+
+### <span id="diagnostics-severity">`diagnostics.severity`</span>
+
+```jsonc
+{
+	"diagnostics": {
+		"severity": {
+			"unused-name": "off",
+			"unused-result": "error"
+		}
+	}
+}
+```
+
+The level of each warning, by its code. `"off"` leaves the warning out of every report, `"error"` makes it refuse the Program, and `"warning"` keeps it as it is. A code the object leaves out stays a warning.
+
+- **Type:** an object from warning codes to `"off"`, `"warning"` or `"error"`
+- **Default:** `{}`, every warning stays a warning
+- **Flag:** none
+- **Read by:** `essence check`, `essence build`, `essence watch`, `essence run`, `essence test`, the Language Server
+
+A raised warning gains a Note naming the file that raised it, such as "essence.json raises 'unused-result' to an Error." The [reference](/docs/reference/diagnostics) lists every code with its level. Only a warning a source can draw is weighed. A code that names an Error, or no Diagnostic at all, is reported with the Warning `unknown-setting` and skipped, and the closest warning code is suggested when there is one. The warnings this file itself draws, and a warning from the bundler, keep their level.
+
+A level applies to the whole project. A single line can not yet turn one warning off.
+
 ## When a flag says otherwise
 
 A flag on the command line meets the file's setting for the run it is on. How the two combine depends on the kind of flag:
@@ -373,6 +428,7 @@ A flag on the command line meets the file's setting for the run it is on. How th
 | `build.sourcemap`, `build.minify`, `build.embed` | `--sourcemap`, `--minify`, `--embed` and their `--no-` forms | The flag turns the setting on and its `--no-` form turns it off, whatever the file says. |
 | `build.optimise` | `--no-optimise` | The Optimiser is off when either says so. |
 | `build.withoutOptimisations` | `--without-optimisation` | The file's passes and the flag's passes are all left out. |
+| `diagnostics.denyWarnings` | `--deny-warnings` | Every warning counts as an Error when either says so. |
 | `test.skipTags` | `--skip-tag`, `--tag` | `--skip-tag` adds to the file's list. A tag that `--tag` names runs even though the file skips it, and only tests carrying a named tag run. |
 
 A flag and its `--no-` form together are refused before anything runs, with exit code `2`:

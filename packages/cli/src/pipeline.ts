@@ -13,6 +13,11 @@ import {
 	placelessDiagnostic,
 } from "@essence-lang/compiler/diagnostics"
 import {
+	defaultPolicy,
+	type DiagnosticPolicy,
+	underPolicy,
+} from "@essence-lang/compiler/diagnostics/policy"
+import {
 	enrichDocument,
 	isStdlibDocument,
 	parseDocument,
@@ -107,6 +112,8 @@ export type CompileRequest = CompileMode & {
 	// enumerated and applied after simplifying and before optimising, so an id
 	// names the same Node. A mutated compile bypasses the bundle cache.
 	mutation?: { module: string; site: number }
+	// How the run weighs its warnings. Absent leaves every one as reported.
+	diagnosticPolicy?: DiagnosticPolicy
 }
 
 // One file of the compiled graph, with the text its Diagnostics are rendered
@@ -466,9 +473,12 @@ async function linkGraph(
 		modules: linked.map<CompiledModule>((module) => ({
 			fileName: module.module.filePath,
 			sourceText: module.module.sourceText,
-			diagnostics: analyses?.get(module.module.filePath) ?? [
-				...module.diagnostics,
-			],
+			diagnostics: underPolicy(
+				analyses?.get(module.module.filePath) ?? [
+					...module.diagnostics,
+				],
+				request.diagnosticPolicy ?? defaultPolicy,
+			),
 		})),
 		programs: linked.map((module) => module.program),
 		// Found by path rather than by position, so a Descriptor can never
@@ -518,7 +528,10 @@ async function enrichDeclarations(
 			{
 				fileName: read.filePath,
 				sourceText: read.sourceText,
-				diagnostics: analysed.diagnostics,
+				diagnostics: underPolicy(
+					analysed.diagnostics,
+					request.diagnosticPolicy ?? defaultPolicy,
+				),
 			},
 		],
 		programs: [analysed.program],

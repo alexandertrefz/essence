@@ -98,6 +98,16 @@
   `[{ status = #Open }, { status = #Done }]`, fits the `List<Task>` written
   for it. A list or dictionary literal checked against a type is that type.
 
+### CLI and test runner
+
+- `essence.json` can weigh a project's warnings. `diagnostics.severity` sets a
+  warning code to `"off"`, `"warning"` or `"error"`, and
+  `diagnostics.denyWarnings` counts every warning as an Error. An Error is
+  never lowered. `essence check` now reads the project file for these
+  settings, and the editor's Problems panel follows them too.
+- `--deny-warnings` on `build`, `run`, `check`, `watch` and `test` counts
+  every warning as an Error for one run, so a warning fails CI.
+
 ### Editor
 
 - An editor prints a function value's type as an annotation writes it,

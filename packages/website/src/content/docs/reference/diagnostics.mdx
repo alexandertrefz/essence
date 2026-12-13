@@ -47,10 +47,10 @@ A report has four parts:
 The severity says what happens next:
 
 - **Error**: the program is refused. `essence check` exits with status 1, `essence run` runs nothing, and `essence build` writes nothing. Unlike `tsc`, the compiler never emits JavaScript for a program with an Error.
-- **Warning**: the program is valid and runs. `essence check` exits with status 0.
+- **Warning**: the program is valid and runs. `essence check` exits with status 0, unless the project raises the warning to an Error.
 - **Information**: advice that never fails anything. [`lonely-tag`](/docs/reference/diagnostics#lonely-tag) is one.
 
-You cannot silence a code or change its severity. There is no comment like `// @ts-expect-error` or `// eslint-disable-next-line`, and no `essence.json` setting for it.
+A project can change a warning's severity in `essence.json`. [`diagnostics.severity`](/docs/reference/project-file#diagnostics-severity) turns a warning code off or raises it to an Error, and [`diagnostics.denyWarnings`](/docs/reference/project-file#diagnostics-denyWarnings) or the flag `--deny-warnings` counts every warning as an Error. An Error can never be lowered. There is no comment like `// @ts-expect-error` or `// eslint-disable-next-line` that silences one line.
 
 Where a code has a Quick Fix, its entry gives the title your editor shows. Two entries name a Refactor or a Source Action: the same kind of edit, listed in your editor's Refactor or Source Action menu rather than on the error. The reports below were printed by `essence check`, or by `essence test` for the codes `essence check` does not report. Nine codes have no printed report. The editor alone reports three of them, three come from the bundler or a failure inside the compiler, and ordinary programs do not reach the other three.
 

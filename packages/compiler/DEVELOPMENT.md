@@ -353,6 +353,24 @@ up to the project root is searched. Without a project file, the search goes up t
 server, which asks per file. It answers once per directory, and the directories under one project file share one
 configuration object. `clear` runs when a project file changes.
 
+## Warning levels
+
+`diagnostics/policy.ts` weighs a source's warnings by the project's `diagnostics` settings. `underPolicy` takes
+the Diagnostics a stage reported and answers the list a reader sees. A warning set to `"off"` is left out, and one
+set to `"error"` or caught by `denyWarnings` becomes an Error with a Note saying who raised it. An Error passes
+through untouched, because a level that lowered one would let an unsound Program compile.
+
+The policy runs where Diagnostics leave the compiler for a reader, never inside a stage. The CLI applies it to
+each module's list in `linkGraph` and `enrichDeclarations`, before the check for errors, so a raised warning
+stops the emitter like any Error. The bundle cache is consulted after that check, so a cached bundle never skips
+it. The language server applies the entry's project policy in `Publisher.publishEntry`. A stage keeps reporting
+every warning, so the analysis caches hold one answer whatever the levels say.
+
+`configurableWarnings` lists the codes a level may name. It is every warning a source can draw, and a spec holds
+it to the reference page's Warning entries. The project file's own warnings stay out, since they are about the
+file that holds the levels. So does `bundler-warning`, which arrives after the Program was judged. A level for any
+other code is an `unknown-setting` warning on the key.
+
 ## Where the reasoning lives
 
 Each stage directory keeps the detailed reasoning behind its code in a DEVELOPMENT.md of its own.

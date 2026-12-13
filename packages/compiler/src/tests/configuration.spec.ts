@@ -17,6 +17,7 @@ import {
 	readProjectConfiguration,
 	settingEdits,
 } from "../configuration"
+import { configurableWarnings } from "../diagnostics/policy"
 import { optimiserPassNames } from "../optimiser"
 
 async function withFiles<Value>(
@@ -137,6 +138,24 @@ describe("essence.json — reading values", () => {
 		expect(configuration.test).toEqual(defaultConfiguration().test)
 		expect(configuration.problems).toEqual([])
 	})
+	it("reads how the project weighs its warnings", () => {
+		let configuration = parse(`{
+			"diagnostics": {
+				"denyWarnings": true,
+				"severity": { "unused-name": "off", "unused-result": "error" }
+			}
+		}`)
+
+		expect(diagnosticsOf(configuration)).toEqual([])
+		expect(configuration.diagnostics).toEqual({
+			denyWarnings: true,
+			severity: { "unused-name": "off", "unused-result": "error" },
+		})
+		expect(defaultConfiguration().diagnostics).toEqual({
+			denyWarnings: false,
+			severity: {},
+		})
+	})
 })
 
 // #endregion
@@ -169,7 +188,7 @@ describe("essence.json — mistakes are Warnings with a span", () => {
 
 		expect(diagnostic.code).toBe("unknown-setting")
 		expect(diagnostic.notes[0]).toBe(
-			'The settings at the top of essence.json are "$schema", "exclude", "test", "build".',
+			'The settings at the top of essence.json are "$schema", "exclude", "test", "build", "diagnostics".',
 		)
 		expect(diagnostic.helps).toEqual(['Did you mean "exclude"?'])
 	})
@@ -316,6 +335,37 @@ describe("essence.json — mistakes are Warnings with a span", () => {
 			'"test.coverage.report" is not "lcov" or "json"',
 		)
 		expect(diagnostic.helps).toEqual(['Did you mean "lcov"?'])
+	})
+
+	it("refuses a level for a code that is no warning, with the nearest", () => {
+		let configuration = parse(
+			`{ "diagnostics": { "severity": { "unused-nam": "off", "argument-type-mismatch": "off", "unused-name": "error" } } }`,
+		)
+		let messages = diagnosticsOf(configuration).map(
+			(diagnostic) => diagnostic.message,
+		)
+
+		expect(messages).toEqual([
+			'"unused-nam" is not a warning code',
+			'"argument-type-mismatch" is not a warning code',
+		])
+		expect(diagnosticsOf(configuration)[0]!.helps).toEqual([
+			'Did you mean "unused-name"?',
+		])
+		// The levels it could read are kept.
+		expect(configuration.diagnostics.severity).toEqual({
+			"unused-name": "error",
+		})
+	})
+
+	it("refuses a level nobody writes", () => {
+		let configuration = parse(
+			`{ "diagnostics": { "severity": { "unused-name": "loud" } } }`,
+		)
+
+		expect(diagnosticsOf(configuration)).toHaveLength(1)
+		expect(diagnosticsOf(configuration)[0]!.code).toBe("setting-shape")
+		expect(configuration.diagnostics.severity).toEqual({})
 	})
 
 	it("reports a table written as something else", () => {
@@ -940,6 +990,7 @@ describe("essence.json — the Schema", () => {
 			"exclude",
 			"test",
 			"build",
+			"diagnostics",
 		])
 
 		let test = schema.properties.test as {
@@ -968,6 +1019,27 @@ describe("essence.json — the Schema", () => {
 			items: { type: "string", enum: [...optimiserPassNames] },
 			uniqueItems: true,
 		})
+
+		let diagnostics = schema.properties.diagnostics as {
+			properties: Record<
+				string,
+				{
+					additionalProperties: boolean
+					properties: Record<string, { enum: Array<string> }>
+				}
+			>
+		}
+		let severity = diagnostics.properties.severity!
+
+		expect(severity.additionalProperties).toBe(false)
+		expect(Object.keys(severity.properties)).toEqual([
+			...configurableWarnings,
+		])
+		expect(severity.properties["unused-name"]!.enum).toEqual([
+			"off",
+			"warning",
+			"error",
+		])
 	})
 })
 

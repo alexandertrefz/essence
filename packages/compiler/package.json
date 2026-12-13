@@ -41,6 +41,7 @@
 		"./embed/describe": "./src/embed/describe.ts",
 		"./embed/hash": "./src/embed/hash.ts",
 		"./diagnostics": "./src/diagnostics/index.ts",
+		"./diagnostics/policy": "./src/diagnostics/policy.ts",
 		"./diagnostics/render": "./src/diagnostics/render.ts",
 		"./compileMode": "./src/compileMode.ts",
 		"./configuration": "./src/configuration.ts",

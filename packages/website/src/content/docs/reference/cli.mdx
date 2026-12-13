@@ -151,9 +151,9 @@ Colour follows stderr, not stdout. `essence check greeting.es > report.txt` in a
 
 ## Flags and essence.json
 
-`build`, `run`, `watch`, `test` and `init` read the project file, `essence.json`. They look for it in the working directory and then in each directory above it. The nearest one applies whole: nothing merges in from a file further up, and there is no `extends` as in `tsconfig.json`. `check`, `format`, `lsp`, `dap` and `help` do not read it.
+`build`, `run`, `watch`, `test`, `check` and `init` read the project file, `essence.json`. They look for it in the working directory and then in each directory above it. The nearest one applies whole: nothing merges in from a file further up, and there is no `extends` as in `tsconfig.json`. `check` reads only the `diagnostics` settings. `format`, `lsp`, `dap` and `help` do not read it, though the Formatter and the Language Server find it themselves.
 
-Most settings mirror a flag, and the flag wins for the run it is given on: `--no-sourcemap` overrides a `build.sourcemap` of `true`. Two settings add to the flags instead. `build.withoutOptimisations` and `--without-optimisation` together turn off every pass either one names. A `build.optimise` of `false` turns the optimiser off, and nothing on the command line turns it back on.
+Most settings mirror a flag, and the flag wins for the run it is given on: `--no-sourcemap` overrides a `build.sourcemap` of `true`. Three settings add to the flags instead. `build.withoutOptimisations` and `--without-optimisation` together turn off every pass either one names. A `build.optimise` of `false` turns the optimiser off, and nothing on the command line turns it back on. A `diagnostics.denyWarnings` of `true` counts every warning as an Error, and nothing on the command line allows them again.
 
 A flag given together with its own negation is refused before anything runs, with exit code 2:
 
@@ -168,7 +168,7 @@ A flag given together with its own negation is refused before anything runs, wit
 
 </div>
 
-The same holds for `--sourcemap` with `--no-sourcemap` and `--embed` with `--no-embed`. The `build` settings apply to `build`, `run` and `watch`. `essence test` compiles under them too, apart from `build.out`, because its bundles always go to the cache. The `test` settings apply to `test` only:
+The same holds for `--sourcemap` with `--no-sourcemap` and `--embed` with `--no-embed`. The `build` settings apply to `build`, `run` and `watch`. The `diagnostics` settings apply to every command that compiles, `check` among them. `essence test` compiles under them too, apart from `build.out`, because its bundles always go to the cache. The `test` settings apply to `test` only:
 
 <div class="table-scroll">
 
@@ -180,6 +180,8 @@ The same holds for `--sourcemap` with `--no-sourcemap` and `--embed` with `--no-
 | [`build.embed`](/docs/reference/project-file#build-embed) | `--embed`, `--no-embed` |
 | [`build.optimise`](/docs/reference/project-file#build-optimise) | `--no-optimise`. Nothing on the command line turns `false` back on. |
 | [`build.withoutOptimisations`](/docs/reference/project-file#build-withoutOptimisations) | `--without-optimisation` adds passes to the list, and removes none. |
+| [`diagnostics.denyWarnings`](/docs/reference/project-file#diagnostics-denyWarnings) | `--deny-warnings`. Nothing on the command line turns `true` back off. |
+| [`diagnostics.severity`](/docs/reference/project-file#diagnostics-severity) | None. A warning turned off stays off under `--deny-warnings`. |
 | [`exclude`](/docs/reference/project-file#exclude) | None. A file named on the command line is compiled even inside an excluded directory. |
 | [`test.skipTags`](/docs/reference/project-file#test-skipTags) | `--tag` runs a tag the setting leaves out, and `--skip-tag` leaves out more. |
 | [`test.cases`](/docs/reference/project-file#test-cases) | `--cases` |
@@ -293,6 +295,10 @@ Turns one optimisation pass off, by name, and leaves the others on. Repeat the f
 
 </div>
 
+### <span id="build--deny-warnings">`--deny-warnings`</span>
+
+Counts every warning as an Error, as for [`check`](/docs/reference/cli#check--deny-warnings). A Program with a warning is refused and nothing is written.
+
 ### <span id="build--jobs">`-j`, `--jobs <count>`</span>
 
 How many files compile in parallel, in worker threads. The count must be a whole number of at least 1, so `-j 0` is refused with exit code 2. `-j 1` compiles everything on the main thread, which makes the stack trace of a compiler crash easier to read. A larger count always uses workers.
@@ -367,6 +373,10 @@ Runs no optimisation pass, as for `build`.
 
 Turns one optimisation pass off by name, as for `build`. Repeatable.
 
+### <span id="run--deny-warnings">`--deny-warnings`</span>
+
+Counts every warning as an Error, as for [`check`](/docs/reference/cli#check--deny-warnings). A Program with a warning is refused and nothing runs.
+
 ## check
 
 Type-check sources without writing anything.
@@ -409,6 +419,10 @@ Nothing follows the count: every stage ran, so the report is the whole of what i
 ### <span id="check--jobs">`-j`, `--jobs <count>`</span>
 
 How many files check in parallel, as for `build`.
+
+### <span id="check--deny-warnings">`--deny-warnings`</span>
+
+Counts every warning as an Error, so a file with a warning fails the check with exit code 1. The warning gains the Note "Warnings are denied, so this one counts as an Error." A warning the project's [`diagnostics.severity`](/docs/reference/project-file#diagnostics-severity) turns off stays off. The project file can deny warnings for every run with [`diagnostics.denyWarnings`](/docs/reference/project-file#diagnostics-denyWarnings).
 
 ## watch
 
@@ -464,6 +478,10 @@ Runs no optimisation pass, as for `build`.
 ### <span id="watch--without-optimisation">`--without-optimisation <pass>`</span>
 
 Turns one optimisation pass off by name, as for `build`. Repeatable.
+
+### <span id="watch--deny-warnings">`--deny-warnings`</span>
+
+Counts every warning as an Error, as for [`check`](/docs/reference/cli#check--deny-warnings). A Program with a warning is refused and nothing is written.
 
 ### <span id="watch--jobs">`-j`, `--jobs <count>`</span>
 
@@ -553,6 +571,10 @@ Runs no optimisation pass, as for `build`. A `--coverage` run still counts what 
 ### <span id="test--without-optimisation">`--without-optimisation <pass>`</span>
 
 Turns one optimisation pass off by name, as for `build`. Repeatable.
+
+### <span id="test--deny-warnings">`--deny-warnings`</span>
+
+Counts every warning as an Error, as for [`check`](/docs/reference/cli#check--deny-warnings). A Program with a warning is refused and nothing is written.
 
 ### <span id="test--jobs">`-j`, `--jobs <count>`</span>
 

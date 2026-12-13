@@ -6,6 +6,7 @@ import {
 	type ProjectConfiguration,
 	readProjectConfiguration,
 } from "@essence-lang/compiler/configuration"
+import type { DiagnosticPolicy } from "@essence-lang/compiler/diagnostics/policy"
 import {
 	displayPath,
 	renderDiagnostics,
@@ -19,9 +20,16 @@ import type { CLIContext } from "./context"
 // What a project's `essence.json` means to a run: which commands read it, how
 // its unreadable settings are reported, and how each setting meets its flag.
 
-// The commands that read the project file. A check is about its files alone,
-// and the servers and the Formatter read the file themselves.
-const READING_COMMANDS = new Set(["build", "run", "watch", "test", "init"])
+// The commands that read the project file. A check reads it for how warnings
+// count, and the servers and the Formatter read the file themselves.
+const READING_COMMANDS = new Set([
+	"build",
+	"run",
+	"watch",
+	"test",
+	"check",
+	"init",
+])
 
 export function readsProjectConfiguration(command: CommandSpec): boolean {
 	return READING_COMMANDS.has(command.name)
@@ -74,6 +82,19 @@ export function reportProjectSettings(
 				: `settings read from ${displayPath(configuration.filePath)}`,
 		)}`,
 	)
+}
+
+// How this run weighs its warnings: the project's levels, and every warning
+// an Error where the flag or the project says so.
+export function diagnosticPolicyFor(
+	options: OptionValues,
+	configuration: ProjectConfiguration,
+): DiagnosticPolicy {
+	return {
+		denyWarnings:
+			options.denyWarnings || configuration.diagnostics.denyWarnings,
+		severity: configuration.diagnostics.severity,
+	}
 }
 
 // A configured `build.out` is always a directory, so it gains the trailing

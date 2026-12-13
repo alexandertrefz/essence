@@ -169,6 +169,20 @@ const noOptimiseOption: OptionSpec = {
 		"against when an optimised build misbehaves.",
 }
 
+// A run that refuses a Program over any warning, as CI asks. The project
+// file says the same with `diagnostics.denyWarnings`.
+const denyWarningsOption: OptionSpec = {
+	name: "deny-warnings",
+	type: "boolean",
+	summary: "Count every warning as an Error",
+	details:
+		"A Program with a warning is then refused: nothing is written and " +
+		"the exit code is non-zero. The project file's " +
+		"`diagnostics.severity` still turns a warning off, which this " +
+		"leaves out. An essence.json can say it for every run with " +
+		"`diagnostics.denyWarnings`.",
+}
+
 const withoutOptimisationOption: OptionSpec = {
 	name: "without-optimisation",
 	type: "string",
@@ -272,6 +286,7 @@ export const commands: Array<CommandSpec> = [
 			testsOption,
 			noOptimiseOption,
 			withoutOptimisationOption,
+			denyWarningsOption,
 			jobsOption,
 		],
 		examples: [
@@ -328,6 +343,7 @@ export const commands: Array<CommandSpec> = [
 			noMinifyOption,
 			noOptimiseOption,
 			withoutOptimisationOption,
+			denyWarningsOption,
 		],
 		examples: [
 			{
@@ -363,7 +379,7 @@ export const commands: Array<CommandSpec> = [
 				"about a third of the file.",
 		],
 		usage: [`${PROGRAM} check <file...> [options]`],
-		options: [jobsOption],
+		options: [jobsOption, denyWarningsOption],
 		examples: [
 			{
 				command: `${PROGRAM} check src/*.es`,
@@ -417,6 +433,7 @@ export const commands: Array<CommandSpec> = [
 			noEmbedOption,
 			noOptimiseOption,
 			withoutOptimisationOption,
+			denyWarningsOption,
 			jobsOption,
 		],
 		examples: [
@@ -736,6 +753,7 @@ export const commands: Array<CommandSpec> = [
 			// touches `--coverage`, whose instrumentation pass still runs.
 			noOptimiseOption,
 			withoutOptimisationOption,
+			denyWarningsOption,
 			jobsOption,
 		],
 		examples: [

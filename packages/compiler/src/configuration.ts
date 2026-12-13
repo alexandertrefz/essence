@@ -15,6 +15,12 @@ import {
 } from "jsonc-parser"
 
 import { primary } from "./diagnostics"
+import {
+	configurableWarnings,
+	type DiagnosticPolicy,
+	type SeverityLevel,
+	severityLevels,
+} from "./diagnostics/policy"
 import { closestMatch } from "./helpers/suggest"
 import { optimiserPassNames } from "./optimiser"
 import {
@@ -86,6 +92,8 @@ export type ProjectConfiguration = {
 	exclude: Array<string>
 	test: TestConfiguration
 	build: BuildConfiguration
+	// How the project weighs its warnings, in every command and the editor.
+	diagnostics: DiagnosticPolicy
 	// What could not be read as a setting, as warnings against its file.
 	problems: Array<ProjectProblems>
 }
@@ -110,6 +118,7 @@ export function defaultConfiguration(): ProjectConfiguration {
 			optimise: true,
 			withoutOptimisations: [],
 		},
+		diagnostics: { denyWarnings: false, severity: {} },
 		problems: [],
 	}
 }
@@ -185,6 +194,12 @@ export type SettingShape =
 	| { kind: "choice"; of: ReadonlyArray<string> }
 	| { kind: "list"; of: "path" | "tag" | "pass" }
 	| { kind: "table"; members: Record<string, Setting> }
+	// An object keyed by warning codes, each holding a level.
+	| {
+			kind: "levels"
+			codes: ReadonlyArray<string>
+			of: ReadonlyArray<string>
+	  }
 
 export type Setting = {
 	shape: SettingShape
@@ -315,6 +330,29 @@ export const projectSettings: Setting = table(
 			"Every build setting is at its default.",
 			'{ "out": "dist", "sourcemap": true }',
 		),
+		diagnostics: table(
+			{
+				denyWarnings: setting(
+					{ kind: "boolean" },
+					"Whether every warning counts as an Error, as `--deny-warnings` asks for one run. A Program with a warning then does not build.",
+					"Warnings stay warnings.",
+					"true",
+				),
+				severity: setting(
+					{
+						kind: "levels",
+						codes: configurableWarnings,
+						of: severityLevels,
+					},
+					'Each warning\'s level, by its code: "off" leaves it out, "error" refuses the Program over it, and "warning" is the default. An Error keeps its level.',
+					"Every warning keeps its level.",
+					'{ "unused-name": "off" }',
+				),
+			},
+			"How the warnings of this project's sources count, in every command and in the editor.",
+			"Every warning is a warning.",
+			'{ "denyWarnings": true }',
+		),
 	},
 	"The Essence project file.",
 	"Every setting is at its default.",
@@ -344,6 +382,8 @@ function describeShape(shape: SettingShape): string {
 			return `a list of ${listItemNames[shape.of]}`
 		case "table":
 			return "an object"
+		case "levels":
+			return "an object of warning codes"
 	}
 }
 
@@ -388,6 +428,18 @@ function schemaOf(setting: Setting): JsonSchema {
 					Object.entries(shape.members).map(([name, member]) => [
 						name,
 						schemaOf(member),
+					]),
+				),
+				additionalProperties: false,
+			}
+		case "levels":
+			return {
+				...base,
+				type: "object",
+				properties: Object.fromEntries(
+					shape.codes.map((code) => [
+						code,
+						{ type: "string", enum: [...shape.of] },
 					]),
 				),
 				additionalProperties: false,
@@ -968,8 +1020,83 @@ function readTable(
 
 				break
 			}
+			case "levels": {
+				let read = readLevels(reading, keyPath, member, property.value)
+
+				if (read !== null) {
+					values.set(keyPath, read)
+				}
+
+				break
+			}
 		}
 	}
+}
+
+// Read code by code, so an unknown code or a wrong level is reported and left
+// out while the rest stay in force.
+function readLevels(
+	reading: Reading,
+	keyPath: string,
+	setting: Setting,
+	node: JsonNode,
+): Record<string, SeverityLevel> | null {
+	if (setting.shape.kind !== "levels" || node.type !== "object") {
+		wrongShape(reading, keyPath, setting, node)
+
+		return null
+	}
+
+	let { codes, of } = setting.shape
+	let levels: Record<string, SeverityLevel> = {}
+
+	for (let child of node.children ?? []) {
+		let property = propertyOf(child)
+
+		if (property === null) {
+			continue
+		}
+
+		let code = property.key.value as string
+
+		if (!codes.includes(code)) {
+			let suggestion = closestMatch(code, [...codes])
+
+			warning(
+				reading,
+				"unknown-setting",
+				`"${code}" is not a warning code`,
+				property.key,
+				"no warning by this code",
+				[
+					"An Error keeps its level, and only a warning a source can draw is weighed here.",
+					"Nothing was read from this key.",
+				],
+				suggestion === null
+					? ["Remove the key, or write the code of a warning."]
+					: [`Did you mean "${suggestion}"?`],
+				suggestion === null
+					? undefined
+					: { kind: "suggestion", suggestion },
+			)
+
+			continue
+		}
+
+		let level = readChoice(
+			reading,
+			`${keyPath}.${code}`,
+			{ ...setting, shape: { kind: "choice", of } },
+			of,
+			property.value,
+		)
+
+		if (level !== null) {
+			levels[code] = level as SeverityLevel
+		}
+	}
+
+	return levels
 }
 
 // The edit a syntax error names, where it names the missing character. Only
@@ -1221,6 +1348,10 @@ export function parseProjectConfiguration(
 		embed: read("build.embed", false),
 		optimise: read("build.optimise", true),
 		withoutOptimisations: read("build.withoutOptimisations", []),
+	}
+	configuration.diagnostics = {
+		denyWarnings: read("diagnostics.denyWarnings", false),
+		severity: read("diagnostics.severity", {}),
 	}
 
 	if (reading.diagnostics.length > 0) {

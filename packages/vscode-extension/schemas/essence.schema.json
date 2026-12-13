@@ -114,6 +114,208 @@
 				}
 			},
 			"additionalProperties": false
+		},
+		"diagnostics": {
+			"description": "How the warnings of this project's sources count, in every command and in the editor.",
+			"type": "object",
+			"properties": {
+				"denyWarnings": {
+					"description": "Whether every warning counts as an Error, as `--deny-warnings` asks for one run. A Program with a warning then does not build.",
+					"type": "boolean"
+				},
+				"severity": {
+					"description": "Each warning's level, by its code: \"off\" leaves it out, \"error\" refuses the Program over it, and \"warning\" is the default. An Error keeps its level.",
+					"type": "object",
+					"properties": {
+						"ambiguous-nesting-level": {
+							"type": "string",
+							"enum": [
+								"off",
+								"warning",
+								"error"
+							]
+						},
+						"cyclic-side-effects": {
+							"type": "string",
+							"enum": [
+								"off",
+								"warning",
+								"error"
+							]
+						},
+						"define-without-cases": {
+							"type": "string",
+							"enum": [
+								"off",
+								"warning",
+								"error"
+							]
+						},
+						"dispatch-overlap": {
+							"type": "string",
+							"enum": [
+								"off",
+								"warning",
+								"error"
+							]
+						},
+						"empty-dictionary-overlap": {
+							"type": "string",
+							"enum": [
+								"off",
+								"warning",
+								"error"
+							]
+						},
+						"empty-list-overlap": {
+							"type": "string",
+							"enum": [
+								"off",
+								"warning",
+								"error"
+							]
+						},
+						"fallback-never-used": {
+							"type": "string",
+							"enum": [
+								"off",
+								"warning",
+								"error"
+							]
+						},
+						"misnamed-documentation-parameter": {
+							"type": "string",
+							"enum": [
+								"off",
+								"warning",
+								"error"
+							]
+						},
+						"missing-documentation-separator": {
+							"type": "string",
+							"enum": [
+								"off",
+								"warning",
+								"error"
+							]
+						},
+						"needless-complete": {
+							"type": "string",
+							"enum": [
+								"off",
+								"warning",
+								"error"
+							]
+						},
+						"needless-start": {
+							"type": "string",
+							"enum": [
+								"off",
+								"warning",
+								"error"
+							]
+						},
+						"nested-example": {
+							"type": "string",
+							"enum": [
+								"off",
+								"warning",
+								"error"
+							]
+						},
+						"redundant-interpolation-to-string": {
+							"type": "string",
+							"enum": [
+								"off",
+								"warning",
+								"error"
+							]
+						},
+						"redundant-key-check": {
+							"type": "string",
+							"enum": [
+								"off",
+								"warning",
+								"error"
+							]
+						},
+						"similar-tags": {
+							"type": "string",
+							"enum": [
+								"off",
+								"warning",
+								"error"
+							]
+						},
+						"type-argument-overlap": {
+							"type": "string",
+							"enum": [
+								"off",
+								"warning",
+								"error"
+							]
+						},
+						"undocumented-parameter": {
+							"type": "string",
+							"enum": [
+								"off",
+								"warning",
+								"error"
+							]
+						},
+						"unknown-documentation-parameter": {
+							"type": "string",
+							"enum": [
+								"off",
+								"warning",
+								"error"
+							]
+						},
+						"unreachable-case": {
+							"type": "string",
+							"enum": [
+								"off",
+								"warning",
+								"error"
+							]
+						},
+						"unused-import": {
+							"type": "string",
+							"enum": [
+								"off",
+								"warning",
+								"error"
+							]
+						},
+						"unused-name": {
+							"type": "string",
+							"enum": [
+								"off",
+								"warning",
+								"error"
+							]
+						},
+						"unused-result": {
+							"type": "string",
+							"enum": [
+								"off",
+								"warning",
+								"error"
+							]
+						},
+						"value-comment-outside-tests": {
+							"type": "string",
+							"enum": [
+								"off",
+								"warning",
+								"error"
+							]
+						}
+					},
+					"additionalProperties": false
+				}
+			},
+			"additionalProperties": false
 		}
 	},
 	"additionalProperties": false

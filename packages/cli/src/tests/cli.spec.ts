@@ -1455,6 +1455,7 @@ function testOptions(overrides: Partial<OptionValues> = {}): OptionValues {
 		noEmbed: false,
 		tests: false,
 		noOptimise: false,
+		denyWarnings: false,
 		withoutOptimisation: [],
 		jobs: 1,
 		filter: undefined,
@@ -2399,7 +2400,7 @@ describe("the project's settings against the flags", () => {
 			commands
 				.filter((command) => readsProjectConfiguration(command))
 				.map((command) => command.name),
-		).toEqual(["build", "run", "watch", "test", "init"])
+		).toEqual(["build", "run", "check", "watch", "test", "init"])
 	})
 
 	it("takes the value a flag named, and the project's where none did", () => {
@@ -2568,24 +2569,42 @@ describe("a project's build settings, end to end", () => {
 	// Spawned in the directory the build starts in, not via `process.chdir`.
 	// The bundler's child process keeps the working directory it started in,
 	// so later builds would resolve against a removed directory.
-	async function build(
+	async function essence(
 		directory: string,
 		essenceArguments: Array<string>,
-	): Promise<{ code: number; err: string }> {
+	): Promise<{ code: number; out: string; err: string }> {
 		let binary = fileURLToPath(import.meta.resolve("../../bin/essence"))
 		let result = await spawnAndWait(
-			[
-				process.execPath,
-				binary,
-				"build",
-				...essenceArguments,
-				"--no-color",
-			],
+			[process.execPath, binary, ...essenceArguments, "--no-color"],
 			{ cwd: directory, env: { ...process.env } },
 		)
 
-		return { code: result.code ?? 1, err: result.stderr }
+		return {
+			code: result.code ?? 1,
+			out: result.stdout,
+			err: result.stderr,
+		}
 	}
+
+	function build(
+		directory: string,
+		essenceArguments: Array<string>,
+	): Promise<{ code: number; err: string }> {
+		return essence(directory, ["build", ...essenceArguments])
+	}
+
+	// A Program whose one Diagnostic is the warning `unused-name`.
+	let unusedName = [
+		"implementation {",
+		"\tfunction run() -> Integer {",
+		"\t\tconstant unused = 1",
+		"\t\t<- 2",
+		"\t}",
+		"",
+		"\tTerminal.inspect(run())",
+		"}",
+		"",
+	].join("\n")
 
 	it("writes where the project says, with the map it asked for", async () => {
 		await withModules(
@@ -2629,6 +2648,71 @@ describe("a project's build settings, end to end", () => {
 				).toBe(false)
 			},
 		)
+	})
+
+	it("weighs a warning at the level the project gave it", async () => {
+		await withModules(
+			{
+				"essence.json": `{ "diagnostics": { "severity": { "unused-name": "error" } } }`,
+				"Unused.es": unusedName,
+			},
+			async (directory) => {
+				let checked = await essence(directory, ["check", "Unused.es"])
+
+				expect(checked.code).not.toBe(EXIT_SUCCESS)
+				expect(checked.out + checked.err).toContain(
+					"essence.json raises 'unused-name' to an Error.",
+				)
+
+				let built = await build(directory, ["Unused.es"])
+
+				expect(built.code).not.toBe(EXIT_SUCCESS)
+				expect(existsSync(path.join(directory, "Unused.js"))).toBe(
+					false,
+				)
+			},
+		)
+	})
+
+	it("turns a warning off, which --deny-warnings leaves off", async () => {
+		await withModules(
+			{
+				"essence.json": `{ "diagnostics": { "severity": { "unused-name": "off" } } }`,
+				"Unused.es": unusedName,
+			},
+			async (directory) => {
+				let checked = await essence(directory, [
+					"check",
+					"Unused.es",
+					"--deny-warnings",
+				])
+
+				expect([checked.code, checked.err]).toEqual([
+					EXIT_SUCCESS,
+					checked.err,
+				])
+				expect(checked.out + checked.err).not.toContain("unused-name")
+			},
+		)
+	})
+
+	it("refuses any warning under --deny-warnings", async () => {
+		await withModules({ "Unused.es": unusedName }, async (directory) => {
+			let plain = await essence(directory, ["check", "Unused.es"])
+
+			expect([plain.code, plain.err]).toEqual([EXIT_SUCCESS, plain.err])
+
+			let denied = await essence(directory, [
+				"check",
+				"Unused.es",
+				"--deny-warnings",
+			])
+
+			expect(denied.code).not.toBe(EXIT_SUCCESS)
+			expect(denied.out + denied.err).toContain(
+				"Warnings are denied, so this one counts as an Error.",
+			)
+		})
 	})
 
 	it("refuses a run that wrote both twins of a flag", async () => {

@@ -65,6 +65,8 @@ export type OptionValues = {
 	// Whether `essence build` keeps the tests section, as a debugger asks.
 	tests: boolean
 	noOptimise: boolean
+	// Whether every warning counts as an Error, beside the project's levels.
+	denyWarnings: boolean
 	// The pass names `--without-optimisation` was given, already checked against
 	// the registry.
 	withoutOptimisation: Array<string>
@@ -134,6 +136,7 @@ export const emptyOptions: OptionValues = {
 	noEmbed: false,
 	tests: false,
 	noOptimise: false,
+	denyWarnings: false,
 	withoutOptimisation: [],
 	jobs: undefined,
 	filter: undefined,
@@ -510,6 +513,7 @@ export function parseArguments(
 			noEmbed: values["no-embed"] === true,
 			tests: values.tests === true,
 			noOptimise: values["no-optimise"] === true,
+			denyWarnings: values["deny-warnings"] === true,
 			withoutOptimisation: readDisabledPasses(
 				values["without-optimisation"] as Array<string> | undefined,
 				command,
