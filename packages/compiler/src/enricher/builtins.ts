@@ -23,3 +23,49 @@ export function builtinProtocols(): Record<string, common.ProtocolType> {
 export function builtinNamespaces(): Array<common.NamespaceType> {
 	return loadStdlib().namespaces
 }
+
+export function builtinConformances(): Array<common.NamespaceType> {
+	return loadStdlib().conformances
+}
+
+let libraryNamesCache = new WeakMap<object, LibraryNames>()
+
+type LibraryNames = {
+	members: Record<string, common.Type>
+	types: Record<string, common.Type>
+	protocols: Record<string, common.ProtocolType>
+}
+
+// The builtins and every name a library Module exports, which a library
+// source compiled alone starts from.
+export function libraryNames(): LibraryNames {
+	let stdlib = loadStdlib()
+	let found = libraryNamesCache.get(stdlib)
+
+	if (found === undefined) {
+		let surfaces = Object.values(stdlib.libraryModules).map(
+			(module) => module.surface,
+		)
+
+		found = {
+			members: Object.assign(
+				{},
+				stdlib.members,
+				...surfaces.map((surface) => surface.values),
+			),
+			types: Object.assign(
+				{},
+				stdlib.types,
+				...surfaces.map((surface) => surface.types),
+			),
+			protocols: Object.assign(
+				{},
+				stdlib.protocols,
+				...surfaces.map((surface) => surface.protocols),
+			),
+		}
+		libraryNamesCache.set(stdlib, found)
+	}
+
+	return found
+}

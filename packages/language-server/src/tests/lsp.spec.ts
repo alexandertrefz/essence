@@ -1531,6 +1531,10 @@ describe("Code Actions on the project file", () => {
 // layer between the walks and the client.
 describe("A document that starts and completes work", () => {
 	const source = [
+		"import {",
+		'\tfrom "essence:async" { Async }',
+		"}",
+		"",
 		"implementation {",
 		"\tfunction doubled(_ value: Integer) -> Future<Integer> {",
 		"\t\t<- complete Async.deferred(() { <- value })",
@@ -1559,7 +1563,7 @@ describe("A document that starts and completes work", () => {
 			expect(session.diagnosticsFor(files.pathOf("Async.es"))).toEqual([])
 
 			// Hover positions are zero-based over the wire: the `complete` of line
-			// 6 and the `start` of line 7.
+			// 10 and the `start` of line 11.
 			let hoverAt = async (line: number, character: number) => {
 				let { result } = await session.request<{
 					contents: { value: string }
@@ -1571,8 +1575,8 @@ describe("A document that starts and completes work", () => {
 				return result?.contents.value
 			}
 
-			expect(await hoverAt(5, 19)).toContain("Integer")
-			expect(await hoverAt(6, 20)).toContain("Started<Integer>")
+			expect(await hoverAt(9, 19)).toContain("Integer")
+			expect(await hoverAt(10, 20)).toContain("Started<Integer>")
 
 			// The same document with the future dropped on the floor,
 			// which is the Error the two words answer.
@@ -1595,8 +1599,8 @@ describe("A document that starts and completes work", () => {
 				{
 					textDocument: { uri },
 					range: {
-						start: { line: 5, character: 1 },
-						end: { line: 5, character: 12 },
+						start: { line: 9, character: 1 },
+						end: { line: 9, character: 12 },
 					},
 					context: {
 						diagnostics: [],

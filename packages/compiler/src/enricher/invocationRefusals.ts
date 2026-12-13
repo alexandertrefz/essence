@@ -428,7 +428,11 @@ export function reportUnknownMethod(
 	let suggestion = held === null ? closestMethodName(node, namespaces) : null
 	// A travelling conformance is left out: its name is none a reader wrote.
 	let namespaceNames = [...namespaces]
-		.filter(([, namespace]) => namespace.travelsFrom === undefined)
+		.filter(
+			([, namespace]) =>
+				namespace.travelsFrom === undefined &&
+				namespace.libraryConformance === undefined,
+		)
 		.map(([name]) => name)
 
 	// A receiver known only by its Protocol bound, such as `@` in a provided

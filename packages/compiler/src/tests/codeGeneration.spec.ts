@@ -4873,7 +4873,11 @@ declarations {
 		// which may leave members out. `Http.send` is the library's own case.
 		describe("a native Method that declares a Record default", () => {
 			it("fronts a call that wrote its Argument with the shim all the same", () => {
-				let code = generate(`implementation {
+				let code = generate(`import {
+	from "essence:http" { Http }
+}
+
+implementation {
 	constant answered = complete Http.send({ url = "http://x.test/" })
 
 	Terminal.inspect(answered::hasValue())
@@ -4888,7 +4892,11 @@ declarations {
 			// survives, and the Argument's own `url` comes through unchanged. The
 			// prologue is optimised like any body, so each default is pooled.
 			it("merges every member the default fills in", () => {
-				let code = generate(`implementation {
+				let code = generate(`import {
+	from "essence:http" { Http }
+}
+
+implementation {
 	constant answered = complete Http.send({ url = "http://x.test/" })
 
 	Terminal.inspect(answered::hasValue())
@@ -4916,7 +4924,11 @@ declarations {
 			// no Argument, so reachability has to draw the edge to the merging shim.
 			// See "Prelude reachability" in packages/compiler/src/rewriter/DEVELOPMENT.md.
 			it("pulls the shim in from an Essence body that calls it at full arity", () => {
-				let code = generate(`implementation {
+				let code = generate(`import {
+	from "essence:http" { Http }
+}
+
+implementation {
 	constant answered = complete Http.get("http://x.test/")
 
 	Terminal.inspect(answered::hasValue())

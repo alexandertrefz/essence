@@ -92,6 +92,9 @@ export type Scope = {
 	// no import. Only `getAllNamespacesInScope` reads them, so no name resolves
 	// through them. Absent for a Program that is no Module.
 	travellingNamespaces?: ReadonlyArray<TravellingNamespace>
+	// The conformances of library Types no Prelude name reaches, which every
+	// Program sees with no import. Set on a Program's top-level Scope only.
+	libraryConformances?: ReadonlyArray<common.NamespaceType>
 	// The Module each name an import entry bound came from, by local name.
 	// `forwarded` is set where that Module re-exports it. Read by the orphan
 	// rule. Absent for a Program that is no Module.

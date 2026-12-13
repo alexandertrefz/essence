@@ -203,7 +203,8 @@ function specifierFor(
 	let body = candidate.namespaceType.providedBy
 
 	if (body === undefined) {
-		return candidate.namespaceType.travelsFrom === undefined
+		return candidate.namespaceType.travelsFrom === undefined &&
+			candidate.namespaceType.libraryConformance === undefined
 			? candidate.key
 			: null
 	}

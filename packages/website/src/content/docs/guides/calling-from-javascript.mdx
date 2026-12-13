@@ -355,6 +355,10 @@ A function whose Essence signature answers a [`Future<T>`](/docs/library/future)
 
 ```essence
 § file: Reports.es
+import {
+	from "essence:async" { Async }
+}
+
 implementation {
 	function delayed(_ label: String) -> Future<String> {
 		complete Async.sleep(milliseconds 1)

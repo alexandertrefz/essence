@@ -710,7 +710,11 @@ describe("Unknown Slot Narrowing", () => {
 		// The Help spells the capture's own Declaration, with its keyword and
 		// around whatever holds the blank.
 		it("spells a capture's annotation from its own Declaration", () => {
-			let errors = errorsFor(`implementation {
+			let errors = errorsFor(`import {
+	from "essence:async" { Async }
+}
+
+implementation {
 				function gather() -> Future<List<Integer>> {
 					constant f = Async.deferred(() { <- [] })
 

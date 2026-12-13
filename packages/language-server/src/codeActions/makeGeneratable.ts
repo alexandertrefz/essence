@@ -1,6 +1,7 @@
 import { TAB_WIDTH, WIDTH } from "@essence-lang/formatter/doc"
 import type { common, parser } from "@essence-lang/interfaces"
 
+import { insertImportsEdits } from "../autoImport"
 import { indentationOf, lineAt, overlaps } from "./geometry"
 import type { CodeActionEntry, FixContext } from "./index"
 import { walk } from "./lookups"
@@ -14,6 +15,8 @@ import { walk } from "./lookups"
 
 const GENERATABLE = "Generatable"
 const SOURCE = "source"
+// The library Module both names the Namespace spells come from.
+const RANDOMNESS_MODULE = "essence:randomness"
 
 // The standard library's draws from a `Randomness`, as an author writes them.
 // There is no fallback: drawing an Integer for a refined `Age` would break the
@@ -63,7 +66,7 @@ export function makeGeneratableAction(
 
 	return buildable === undefined
 		? []
-		: entryFor(buildable, found, lines, "quickfix", diagnostic)
+		: entryFor(buildable, found, program, lines, "quickfix", diagnostic)
 }
 
 export function makeGeneratableActions(
@@ -86,7 +89,14 @@ export function makeGeneratableActions(
 		}
 
 		entries.push(
-			...entryFor(buildable, found, lines, "refactor.rewrite", null),
+			...entryFor(
+				buildable,
+				found,
+				program,
+				lines,
+				"refactor.rewrite",
+				null,
+			),
 		)
 	}
 
@@ -96,6 +106,7 @@ export function makeGeneratableActions(
 function entryFor(
 	buildable: Buildable,
 	found: Found,
+	program: parser.Program,
 	lines: Array<string>,
 	kind: "quickfix" | "refactor.rewrite",
 	diagnostic: (common.Diagnostic & { position: common.Position }) | null,
@@ -137,6 +148,19 @@ function entryFor(
 			// A body it could not finish leaves a Diagnostic behind.
 			isPreferred: false,
 			edits: [
+				// The Namespace names both, which a Program imports.
+				...insertImportsEdits(lines.join("\n"), program, [
+					{
+						name: GENERATABLE,
+						alias: null,
+						specifier: RANDOMNESS_MODULE,
+					},
+					{
+						name: "Randomness",
+						alias: null,
+						specifier: RANDOMNESS_MODULE,
+					},
+				]),
 				{
 					range: { start: end, end },
 					// After the declaration it is about, a blank line

@@ -27,6 +27,7 @@ import { destructuringBindings } from "../helpers/patterns"
 import { sameStart } from "../helpers/positions"
 import { closestMatch } from "../helpers/suggest"
 import { exampleTestsOf } from "../parser/examples"
+import { type LibraryModule, loadStdlib, type Stdlib } from "../stdlib/load"
 import { declaredCasesOf } from "../types/walks"
 import {
 	findParserChild,
@@ -35,14 +36,18 @@ import {
 	type ParserNode,
 	type TypedNode,
 } from "../visitor/index"
-import type { Module, ModuleGraph } from "./graph"
+import { type Module, type ModuleGraph, reportRejection } from "./graph"
 import {
 	distinctIdentityOf,
 	hiddenIdentityOf,
 	refuseMisplacedOpaque,
 	veilSurface,
 } from "./opaque"
-import { resolveSpecifier } from "./resolve"
+import {
+	LIBRARY_SCHEME,
+	resolveLibraryModule,
+	resolveSpecifier,
+} from "./resolve"
 import {
 	constantStatementAt,
 	readWrittenConstantTypes,
@@ -319,6 +324,7 @@ function moduleSections(
 	surface: ExportSurface,
 	surfaceFor: (filePath: string) => ExportSurface | null,
 	inCycle: (filePath: string) => boolean,
+	isLibrary: (filePath: string) => boolean,
 ): {
 	imports: common.typed.ImportSectionNode | null
 	exports: common.typed.ExportSectionNode | null
@@ -333,9 +339,12 @@ function moduleSections(
 				: {
 						nodeType: "ImportSection",
 						entries: state.imports.flatMap((binding) => {
+							// A library name is emitted as the library's
+							// own, so it imports nothing at run time.
 							if (
 								binding.state !== "bound" ||
-								binding.dependencyPath === null
+								binding.dependencyPath === null ||
+								isLibrary(binding.dependencyPath)
 							) {
 								return []
 							}
@@ -557,6 +566,25 @@ function reportDuplicateImport(
 	})
 }
 
+// A builtin has no Position, so a collision without one is with the Prelude.
+// The Help removes the entry rather than rename it, since the Prelude's name
+// means the same thing.
+function reportPreludeImport(
+	entry: parser.ImportNode,
+	localName: string,
+): void {
+	let position = entry.name.position
+
+	reportError(`'${localName}' is in the Prelude already`, position, {
+		code: "duplicate-import",
+		labels: [primary(position, "every Program has this name in scope")],
+		notes: [
+			"A Prelude name can not be bound a second time, by an import or a declaration.",
+		],
+		helps: [`Remove the entry — '${localName}' needs no import.`],
+	})
+}
+
 // The name a dependency publishes a declaration under, found by its Position.
 // `export { area as squareArea }` leaves `area` private, so an importer is
 // told to ask for `squareArea`.
@@ -770,6 +798,127 @@ export function linkModuleAgainst(
 	)[0]!
 }
 
+// The library Modules the group's specifiers name, linked already. Every
+// library Protocol joins the registry, so a conformance to one an import
+// names resolves. See "Library Modules" in DEVELOPMENT.md.
+function seedLibraryModules(
+	group: Array<Module>,
+	surfaces: Map<string, ExportSurface>,
+	protocols: Map<string, common.ProtocolType>,
+): void {
+	let library = libraryModulesByPath()
+
+	for (let module of group) {
+		for (let filePath of module.resolutions.values()) {
+			let found = library.get(filePath)
+
+			if (found !== undefined && !surfaces.has(filePath)) {
+				surfaces.set(filePath, found.surface)
+			}
+		}
+	}
+
+	for (let { surface } of library.values()) {
+		for (let protocol of Object.values(surface.protocols)) {
+			if (!protocols.has(protocol.identity)) {
+				protocols.set(protocol.identity, protocol)
+			}
+		}
+	}
+}
+
+let libraryByPath = new WeakMap<Stdlib, Map<string, LibraryModule>>()
+
+function libraryModulesByPath(): Map<string, LibraryModule> {
+	let stdlib = loadStdlib()
+	let found = libraryByPath.get(stdlib)
+
+	if (found === undefined) {
+		found = new Map(
+			Object.values(stdlib.libraryModules).map((module) => [
+				module.filePath,
+				module,
+			]),
+		)
+		libraryByPath.set(stdlib, found)
+	}
+
+	return found
+}
+
+function isLibraryModule(filePath: string): boolean {
+	return libraryModulesByPath().has(filePath)
+}
+
+// A Program enriched alone, outside a graph, still binds what it imports from
+// the library, since that needs no file. The linker binds it for a Module.
+// See "Library Modules" in DEVELOPMENT.md.
+export function bindLibraryImports(
+	program: parser.Program,
+	scope: enricher.Scope,
+): void {
+	for (let group of program.imports?.groups ?? []) {
+		let specifier = group.source.path
+
+		if (!specifier.startsWith(LIBRARY_SCHEME)) {
+			continue
+		}
+
+		let resolution = resolveLibraryModule(
+			specifier.slice(LIBRARY_SCHEME.length),
+		)
+
+		if (resolution.kind !== "library") {
+			if (resolution.kind === "rejected") {
+				reportRejection(
+					resolution.reason,
+					{
+						source: group.source,
+						section: "import",
+						names: group.entries.map((entry) => entry.name.content),
+					},
+					program,
+				)
+			}
+
+			continue
+		}
+
+		let surface = libraryModulesByPath().get(resolution.filePath)!.surface
+
+		for (let entry of group.entries) {
+			let local = entry.alias ?? entry.name
+
+			if (isTaken(scope, local.content)) {
+				let firstPosition = scope.declarations[local.content] ?? null
+
+				if (firstPosition === null && entry.alias === null) {
+					reportPreludeImport(entry, local.content)
+				} else {
+					reportDuplicateImport(entry, local.content, firstPosition)
+				}
+
+				continue
+			}
+
+			if (surface.kinds[entry.name.content] === undefined) {
+				reportMissingExport(entry, specifier, null, surface)
+				bindAsError(scope, local.content, entry.name.position)
+
+				continue
+			}
+
+			bindInto(
+				scope,
+				local.content,
+				local.position,
+				surface,
+				entry.name.content,
+			)
+		}
+	}
+}
+
 // One group is one hoisting pass. Entries naming a Module of the same cycle
 // are offered again between hoist rounds. See "Linking a cycle" in
 // DEVELOPMENT.md.
@@ -853,6 +1002,8 @@ function linkGroup(
 	// The standard library is the Prelude, so its conformances reach every
 	// Module already.
 	if (options.scopeFor === undefined) {
+		seedLibraryModules(group, surfaces, protocols)
+
 		for (let state of states.values()) {
 			state.travelling = travellingNamespacesOf(
 				state,
@@ -993,7 +1144,16 @@ function linkGroup(
 			module: state.module,
 			program: {
 				...enriched[index]!.program,
-				...moduleSections(state, surface, surfaceFor, inCycle),
+				...moduleSections(
+					state,
+					surface,
+					surfaceFor,
+					inCycle,
+					// The library itself names no library Module.
+					options.scopeFor === undefined
+						? isLibraryModule
+						: () => false,
+				),
 				...travellingSection(state, inCycle),
 			},
 			diagnostics: [
@@ -1456,13 +1616,16 @@ function seedImports(
 			(state.declarations.has(localName) ||
 				isTaken(state.scope, localName))
 		) {
-			reportDuplicateImport(
-				entry,
-				localName,
+			let firstPosition =
 				state.declarations.get(localName)?.position ??
-					state.scope.declarations[localName] ??
-					null,
-			)
+				state.scope.declarations[localName] ??
+				null
+
+			if (firstPosition === null && entry.alias === null) {
+				reportPreludeImport(entry, localName)
+			} else {
+				reportDuplicateImport(entry, localName, firstPosition)
+			}
 			binding.state = "refused"
 
 			continue
@@ -1516,12 +1679,20 @@ function seedImports(
 			exportedName,
 		)
 
-		let importedFrom = (state.scope.importedFrom ??= new Map())
+		// A library name is the library's, as a builtin is, for the orphan
+		// rule. The library's own files have no `modulePath`, and name no
+		// library Module.
+		if (
+			state.scope.modulePath === undefined ||
+			!isLibraryModule(dependencyPath)
+		) {
+			let importedFrom = (state.scope.importedFrom ??= new Map())
 
-		importedFrom.set(localName, {
-			modulePath: dependencyPath,
-			forwarded: surface.forwarded.has(exportedName),
-		})
+			importedFrom.set(localName, {
+				modulePath: dependencyPath,
+				forwarded: surface.forwarded.has(exportedName),
+			})
+		}
 		binding.state = "bound"
 		binding.boundTables = tables
 		bound = true

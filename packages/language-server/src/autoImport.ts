@@ -295,18 +295,19 @@ export function insertImportsEdits(
 	})
 }
 
-// A whole import block, each Module's names written as one group on one line.
-// The Formatter rewrites a group of several.
+// A whole import block, each Module's group as the Formatter lays it out: one
+// name inline, several one per line.
 export function importBlock(
 	entries: Array<ImportEntry>,
 	indentation: string,
 ): string {
-	let written = groupsOf(entries).map(
-		(group) =>
-			`${indentation}\tfrom "${(group[0] as ImportEntry).specifier}" { ${group
-				.map(spellName)
-				.join(" ")} }`,
-	)
+	let written = groupsOf(entries).map((group) => {
+		let opening = `${indentation}\tfrom "${(group[0] as ImportEntry).specifier}"`
+
+		return group.length === 1
+			? `${opening} { ${spellName(group[0] as ImportEntry)} }`
+			: `${opening} {\n${group.map((entry) => `${indentation}\t\t${spellName(entry)}\n`).join("")}${indentation}\t}`
+	})
 
 	return `${indentation}import {\n${written.join("\n")}\n${indentation}}\n`
 }

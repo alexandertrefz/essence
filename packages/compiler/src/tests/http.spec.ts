@@ -210,7 +210,16 @@ async function run(source: string): Promise<Array<string>> {
 
 // The `match` over a Result that every Program here uses, written once.
 function program(body: string): string {
-	return `implementation {
+	return `import {
+	from "essence:async" { Async }
+	from "essence:http" {
+		Http
+		HttpFailure
+		Response
+	}
+}
+
+implementation {
 	function report(_ answer: Result<Response, HttpFailure>) -> {} {
 		<- match answer -> {} {
 			case #Value(response) {

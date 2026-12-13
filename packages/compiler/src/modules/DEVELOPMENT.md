@@ -127,8 +127,9 @@ A Choice's derived conformances need no name for the Choice either. See "Derived
 packages/compiler/src/enricher/DEVELOPMENT.md. The derived `Printable` still needs a Namespace that states
 `is Printable`, which travels like any other.
 
-The standard library links with `scopeFor` and builds no table. It is the Prelude, so every Program sees its
-conformances already. A Program that is no Module has no dependencies and no table.
+The standard library links with `scopeFor` and builds no table. A Program sees the Prelude's conformances
+already, and a library Module's travel as described in "Library Modules". A Program that is no Module has no
+dependencies and no table.
 
 `travellingSection` attaches the bound entries to the typed Program as `travelling`. Each is marked `cyclic` where
 its Module is in this one's group, and the validator counts such a one as a name of the cycle for
@@ -291,3 +292,48 @@ Known limits:
 - A refinement whose predicate is still unread is kept rather than copied. Only a cycle reaches one.
 - A Protocol's requirement signatures are not veiled.
 - `with` on a Case value of an opaque Choice is not refused.
+
+## Library Modules
+
+Every standard library file but `Prelude.es` is a library Module. A Program imports one by name with the
+`essence:` scheme, as `from "essence:http" { Http }`. The name is the file's name in kebab case, so
+`NumberList.es` is `essence:number-list` (`libraryModuleName` in `stdlib/load.ts`). Its surface is the file's own
+export block. The Prelude's export block is the builtin Scope, and it is no Module to import.
+
+The library is loaded and linked once, by `loadStdlib`, and never read as a file of a Program's graph:
+
+- `resolveSpecifier` answers `{ kind: "library" }` for an `essence:` specifier the library declares, and the
+  `unknown-library-module` rejection otherwise. `resolveDependencies` records the resolution and adds no
+  dependency, so the graph never reads the file.
+- `linkGroup` calls `seedLibraryModules`, which seeds the surfaces the group resolves to beside its linked
+  dependencies. It also registers every library Protocol, so an `is` naming an imported one resolves.
+- `moduleSections` leaves library bindings out of the typed import section. The rewriter imports nothing for
+  one, since a library Namespace emits through the runtime table like a Prelude one.
+- A Program enriched alone with `enrich`, outside a graph, still binds its `essence:` imports, through
+  `bindLibraryImports`. A relative import there stays unbound, as before.
+
+A name the Prelude binds can not be imported again. `seedImports` reports the collision as `duplicate-import`
+with "'X' is in the Prelude already". A path into the library's sources is `invalid-module-specifier`, whose Help
+writes the `essence:` name only where some asked name is not in the Prelude.
+
+The library links with `scopeFor`, so none of this runs during its own load. `isLibraryModule` reads
+`loadStdlib()`, and calling it while the library loads recurses. `moduleSections` takes the predicate as a
+Parameter, and `seedImports` asks it only for a Scope with a `modulePath`. `loadStdlib` throws on re-entry rather
+than overflowing the stack.
+
+A library source compiled alone, as the tooling does, sees every library name, Prelude or not (`libraryNames()` in
+`enricher/builtins.ts`). It sees no library conformances, since its own Namespaces would answer twice.
+
+### Library conformances
+
+A conformance travels with its Type, so a Program that holds an `HttpFailure` can print it without importing
+anything. `loadStdlib` lists in `Stdlib.conformances` every library Namespace with an `is` clause whose name the
+Prelude does not bind. `topLevelScope` puts them on the Scope as `libraryConformances`.
+`addLibraryConformances` adds each to `getAllNamespacesInScope` under `$library_<name>`, which no source can spell.
+The copy:
+
+- keeps its library name as `name`, which emitted calls read, and carries `libraryConformance: true`.
+  `shownNamespaceName` prints that name, and the "Searched" lists, `Namespace.member` Helps and ambiguity reports
+  leave the copy out.
+- holds only the Methods its Protocols require. The other Methods need the import.
+- is left out where the Program binds that Namespace by name, since both share one `conformsTo` array.

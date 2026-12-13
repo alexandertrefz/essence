@@ -1,3 +1,26 @@
+import {
+	from "essence:async" { Async }
+	from "essence:http" {
+		HttpFailure
+		HttpMethod
+		Redirects
+		Response
+	}
+	from "essence:integer" { Division }
+	from "essence:list" { SortOrder }
+	from "essence:rational" {
+		NumberFormat
+		Rounding
+		SignStyle
+	}
+	from "essence:string" {
+		CaseSensitivity
+		NormalizationForm
+		Side
+	}
+	from "essence:terminal" { Stream }
+}
+
 implementation {
 
 	§ Every declared Method of every standard library Namespace, called at

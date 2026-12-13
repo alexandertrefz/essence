@@ -13,6 +13,7 @@ import { destructuringBindings } from "../helpers/patterns"
 import {
 	linkModuleGraph,
 	loadModuleGraphOver,
+	type ExportSurface,
 	type ModuleGraph,
 	type SpecifierResolver,
 } from "../modules/index"
@@ -164,6 +165,11 @@ type StdlibSource = {
 	diagnostics: Array<common.Diagnostic>
 }
 
+export type LibraryModule = {
+	filePath: string
+	surface: ExportSurface
+}
+
 export type Stdlib = {
 	// The Scope tables the enricher and the language server start from,
 	// in builtin order. `members` also carries the free Functions.
@@ -171,6 +177,17 @@ export type Stdlib = {
 	types: Record<string, common.Type>
 	protocols: Record<string, common.ProtocolType>
 	namespaces: Array<common.NamespaceType>
+	// Every Namespace and Protocol the library declares, imported or builtin,
+	// in builtin order. The native contract is rendered from them.
+	libraryNamespaces: Array<common.NamespaceType>
+	libraryProtocols: Record<string, common.ProtocolType>
+	// The conformances of library Types the Prelude does not name. Each
+	// travels to every Program, as a user Module's conformance travels to
+	// its dependents. See "Library Modules" in packages/compiler/src/modules/DEVELOPMENT.md.
+	conformances: Array<common.NamespaceType>
+	// Each library file but the Prelude, by the name an `essence:` specifier
+	// gives it, with the path and surface an import binds from.
+	libraryModules: Record<string, LibraryModule>
 	// The enriched source Programs. A native member has no body to emit.
 	typedPrograms: Array<common.typed.Program>
 	nativeBindings: NativeBindings
@@ -591,18 +608,62 @@ export function loadStdlibFrom(
 		(member): member is common.NamespaceType => member.type === "Namespace",
 	)
 
-	stripDeclaredDocumentationPositions(unionScope, declared)
+	// Every file's surface, which the library's own tools read: the native
+	// contract covers a Namespace an import reaches as well as a builtin.
+	let everyMember: Record<string, common.Type> = Object.assign(
+		scopeMap(),
+		...ordered.map((module) => module.surface.values),
+	)
+	let everyProtocol: Record<string, common.ProtocolType> = Object.assign(
+		scopeMap(),
+		...ordered.map((module) => module.surface.protocols),
+	)
+
+	stripDeclaredDocumentationPositions(
+		{ ...unionScope, members: everyMember, protocols: everyProtocol },
+		declared,
+	)
+
+	let libraryModules: Record<string, LibraryModule> = {}
+
+	for (let module of ordered) {
+		if (module !== prelude) {
+			libraryModules[libraryModuleName(module.module.filePath)] = {
+				filePath: module.module.filePath,
+				surface: withPrimitiveTypes(module.surface),
+			}
+		}
+	}
+
+	// A bare Type tag is a builtin only where the Prelude names it, so
+	// `Randomness` waits for its import as its Namespace does.
+	let namedPrimitives = Object.fromEntries(
+		Object.entries(primitiveTypes).filter(
+			([name]) =>
+				prelude === undefined ||
+				Object.hasOwn(prelude.surface.kinds, name),
+		),
+	)
 
 	return {
 		members: orderedMembers,
 		// The bare Type tags join what the sources declared, since a user
 		// Program finds `Integer` the Type here.
 		types: inBuiltinOrder(
-			scopeMap({ ...primitiveTypes, ...unionScope.types }),
+			scopeMap({ ...namedPrimitives, ...unionScope.types }),
 			builtinTypeOrder,
 		),
 		protocols: inBuiltinOrder(unionScope.protocols, builtinProtocolOrder),
 		namespaces,
+		libraryNamespaces: Object.values(
+			inBuiltinOrder(everyMember, builtinMemberOrder),
+		).filter(
+			(member): member is common.NamespaceType =>
+				member.type === "Namespace",
+		),
+		libraryProtocols: inBuiltinOrder(everyProtocol, builtinProtocolOrder),
+		conformances: unnamedConformances(ordered, namespaces),
+		libraryModules,
 		// In the order the sources arrived, so `typedPrograms[i]` answers for
 		// `sources[i]`. The import and export sections are dropped, since the
 		// library reaches a Program as builtins.
@@ -620,6 +681,62 @@ export function loadStdlibFrom(
 			total: performance.now() - started + parseDuration,
 		},
 	}
+}
+
+// The name an `essence:` specifier gives a library file: its own name in
+// kebab case, so `NumberList.es` is `essence:number-list`.
+export function libraryModuleName(filePath: string): string {
+	return basenameOf(filePath)
+		.replace(/\.es$/, "")
+		.replace(/(?<=[a-z0-9])(?=[A-Z])/g, "-")
+		.toLowerCase()
+}
+
+// A file exporting the Namespace of a bare Type tag, as `Randomness.es` does,
+// declares no Type of that name. Its import binds the tag as well, as the
+// Prelude's builtins do.
+function withPrimitiveTypes(surface: ExportSurface): ExportSurface {
+	let added = Object.keys(surface.kinds).filter(
+		(name) =>
+			Object.hasOwn(primitiveTypes, name) &&
+			surface.types[name] === undefined,
+	)
+
+	if (added.length === 0) {
+		return surface
+	}
+
+	return {
+		...surface,
+		types: {
+			...surface.types,
+			...Object.fromEntries(
+				added.map((name) => [name, primitiveTypes[name]!]),
+			),
+		},
+	}
+}
+
+// Every conformance a library file declares that no Prelude name reaches, in
+// file name order. Reached by identity, since a surface holds the declaring
+// file's own objects.
+function unnamedConformances(
+	ordered: Array<{ surface: ExportSurface }>,
+	named: Array<common.NamespaceType>,
+): Array<common.NamespaceType> {
+	let reached = new Set(named)
+	let found: Array<common.NamespaceType> = []
+
+	for (let { surface } of ordered) {
+		for (let namespace of Object.values(surface.conformances)) {
+			if (!reached.has(namespace)) {
+				reached.add(namespace)
+				found.push(namespace)
+			}
+		}
+	}
+
+	return found
 }
 
 export function parseStdlibSource(
@@ -661,6 +778,10 @@ function isStdlib(value: unknown): boolean {
 		typeof stdlib.types === "object" &&
 		typeof stdlib.protocols === "object" &&
 		Array.isArray(stdlib.namespaces) &&
+		Array.isArray(stdlib.conformances) &&
+		Array.isArray(stdlib.libraryNamespaces) &&
+		typeof stdlib.libraryProtocols === "object" &&
+		typeof stdlib.libraryModules === "object" &&
 		Array.isArray(stdlib.typedPrograms) &&
 		typeof stdlib.nativeBindings === "object" &&
 		typeof stdlib.functionBindings === "object" &&
@@ -681,9 +802,26 @@ export function isCanonicalStdlib(stdlib: Stdlib): boolean {
 	return stdlib === canonicalStdlib
 }
 
+// Set while the library loads. Code the load runs that asks for the library
+// would start the load again, and recurse until the parser overflows the stack.
+let loading = false
+
 export function loadStdlib(): Stdlib {
 	if (cachedStdlib === null) {
-		canonicalStdlib = loadCanonicalStdlib()
+		if (loading) {
+			throw new Error(
+				"The standard library was asked for while it was loading. Code the library's own load runs must not call 'loadStdlib'; see 'options.scopeFor' in modules/link.ts.",
+			)
+		}
+
+		loading = true
+
+		try {
+			canonicalStdlib = loadCanonicalStdlib()
+		} finally {
+			loading = false
+		}
+
 		cachedStdlib = canonicalStdlib
 	}
 

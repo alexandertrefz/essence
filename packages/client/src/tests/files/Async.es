@@ -4,6 +4,10 @@
 § Module is the positions that do not say so, each of them refused: work inside a
 § value, work at a Parameter, and work a constant holds.
 
+import {
+	from "essence:async" { Async }
+}
+
 implementation {
 
 	§ Work a Record carries, which is the position a Descriptor is walked to

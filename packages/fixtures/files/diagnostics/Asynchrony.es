@@ -9,6 +9,10 @@
 § Keep it broken. If a change makes one of these compile, the Diagnostic it
 § was showcasing no longer has a home.
 
+import {
+	from "essence:async" { Async }
+}
+
 implementation {
 	§ complete-outside-future — a body that writes `complete` SUSPENDS, so it
 	§ hands back a future the caller completes in its turn. This one says it

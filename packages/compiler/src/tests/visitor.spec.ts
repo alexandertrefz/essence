@@ -61,6 +61,7 @@ export {
 `
 
 const mainSource = `import {
+	from "essence:async" { Async }
 	from "./Shapes.es" {
 		Shape as Figure
 		unit
@@ -353,6 +354,11 @@ const duplicateMethodSource = [
 // coverage, between them hold every kind. The optimiser writes the intrinsics,
 // the loop turns and the counters. It imports `shapesSource`.
 const simpleSource = `import {
+	from "essence:async" { Async }
+	from "essence:randomness" {
+		Generatable
+		Randomness
+	}
 	from "./Shapes.es" {
 		Shape as Figure
 		unit

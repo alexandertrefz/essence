@@ -267,7 +267,11 @@ describe("A Method of what the value holds", () => {
 	})
 
 	describe("a Future", () => {
-		let source = `implementation {
+		let source = `import {
+	from "essence:async" { Async }
+}
+
+implementation {
 ${future}
 
 			Terminal.print(fetched()::add(1)::toString())
@@ -288,7 +292,11 @@ ${future}
 
 		it("should print Helps that compile", () => {
 			expect(
-				compiles(`implementation {
+				compiles(`import {
+	from "essence:async" { Async }
+}
+
+implementation {
 ${future}
 
 					constant answered = complete fetched()
@@ -303,7 +311,11 @@ ${future}
 		// Only a body that answers a Future can write `complete`.
 		it("should withhold the wait where nothing here can wait", () => {
 			let diagnostic = firstOf(
-				`implementation {
+				`import {
+	from "essence:async" { Async }
+}
+
+implementation {
 ${future}
 
 					function plain() -> Integer {
@@ -326,7 +338,11 @@ ${future}
 
 		it("should say a Started is in flight rather than undescribed", () => {
 			let diagnostic = firstOf(
-				`implementation {
+				`import {
+	from "essence:async" { Async }
+}
+
+implementation {
 ${future}
 
 					constant run = start fetched()
@@ -350,7 +366,11 @@ ${future}
 	describe("a Future in a String's hole", () => {
 		it("should name the word and what the work answers with", () => {
 			let diagnostic = firstOf(
-				`implementation {
+				`import {
+	from "essence:async" { Async }
+}
+
+implementation {
 ${future}
 
 					Terminal.print("got {fetched()}")
@@ -373,7 +393,11 @@ ${future}
 
 		it("should say a Started is in flight", () => {
 			let diagnostic = firstOf(
-				`implementation {
+				`import {
+	from "essence:async" { Async }
+}
+
+implementation {
 ${future}
 
 					constant run = start fetched()
@@ -390,7 +414,11 @@ ${future}
 
 		it("should withhold the word where nothing here can wait", () => {
 			let diagnostic = firstOf(
-				`implementation {
+				`import {
+	from "essence:async" { Async }
+}
+
+implementation {
 ${future}
 
 					function shown(_ work: Future<Integer>) -> String {
@@ -430,7 +458,11 @@ ${future}
 
 		it("should print Helps that compile", () => {
 			expect(
-				compiles(`implementation {
+				compiles(`import {
+	from "essence:async" { Async }
+}
+
+implementation {
 ${future}
 
 					function shown(_ work: Future<Integer>) -> Future<String> {
@@ -559,7 +591,11 @@ describe("An Argument that describes work", () => {
 	// no Overload never reaches the Validator, so it is said here too.
 	it("should name the missing word on a refused Overload", () => {
 		let diagnostic = firstOf(
-			`implementation {
+			`import {
+	from "essence:async" { Async }
+}
+
+implementation {
 ${future}
 
 				namespace Shown for Integer {
@@ -644,7 +680,11 @@ describe("A Case the position decides", () => {
 
 	it("should answer an annotation the same way", () => {
 		let diagnostic = firstOf(
-			`implementation {
+			`import {
+	from "essence:rational" { Rounding }
+}
+
+implementation {
 				constant mode: Rounding = #Floor
 
 				Terminal.inspect(mode)
@@ -657,7 +697,11 @@ describe("A Case the position decides", () => {
 
 	it("should answer a return position the same way", () => {
 		let diagnostic = firstOf(
-			`implementation {
+			`import {
+	from "essence:rational" { Rounding }
+}
+
+implementation {
 				function chosen() -> Rounding {
 					<- #Floor
 				}
@@ -787,7 +831,11 @@ describe("A Case the position decides", () => {
 	// listed, since the scan reaches the whole prelude.
 	it("should name the Choice that declares the near miss", () => {
 		let diagnostic = firstOf(
-			`implementation {
+			`import {
+				from "essence:integer" { Division }
+			}
+
+			implementation {
 				constant options = { division = #Truncated }
 
 				Terminal.inspect(options)
@@ -802,7 +850,11 @@ describe("A Case the position decides", () => {
 	// A `match` written one level out, on a subject that declares no Case.
 	it("should say a matched subject holds the Choice", () => {
 		let diagnostic = firstOf(
-			`implementation {
+			`import {
+	from "essence:async" { Async }
+}
+
+implementation {
 				choice Answer { Yes, No }
 
 ${future.replace("Future<Integer>", "Future<Answer>").replace("<- 41", "<- #Yes")}
@@ -822,7 +874,11 @@ ${future.replace("Future<Integer>", "Future<Answer>").replace("<- 41", "<- #Yes"
 			"Wait for it first — 'constant answered = complete …' — and match 'answered'.",
 		])
 		expect(
-			compiles(`implementation {
+			compiles(`import {
+	from "essence:async" { Async }
+}
+
+implementation {
 				choice Answer { Yes, No }
 
 ${future.replace("Future<Integer>", "Future<Answer>").replace("<- 41", "<- #Yes")}
@@ -1016,7 +1072,11 @@ ${clock}
 	// than `Http.head` without its Namespace.
 	it("should let a near miss lead a Namespace that is merely in scope", () => {
 		let diagnostic = firstOf(
-			`implementation {
+			`import {
+				from "essence:http" { Http }
+			}
+
+			implementation {
 				constant heads = [1, 2]
 
 				Terminal.inspect(head)
@@ -1095,7 +1155,11 @@ ${clock}
 
 	it("should spell a Namespace in scope out the same way", () => {
 		let diagnostic = firstOf(
-			`implementation {
+			`import {
+				from "essence:http" { Http }
+			}
+
+			implementation {
 				constant r = { head }
 
 				Terminal.inspect(r)
@@ -1108,7 +1172,11 @@ ${clock}
 
 	it("should print Helps that compile", () => {
 		expect(
-			compiles(`implementation {
+			compiles(`import {
+	from "essence:http" { Http }
+}
+
+implementation {
 ${clock}
 				fixedStatic() -> Boolean { <- @::isGreaterThan(Clock.noon) }
 				fixedMake() -> Integer { <- Clock.make(1) }

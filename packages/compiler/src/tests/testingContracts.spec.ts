@@ -46,8 +46,19 @@ function analyse(
 
 // A Module with one Namespace and a written test, since a contract run runs
 // the written tests too and appends the goals after them.
+// A source that names `Async` imports it, as a Program would.
 function moduleOf(declarations: string): string {
-	return `implementation {
+	let imports = declarations.includes("Async.")
+		? `import {
+	from "essence:async" {
+		Async
+	}
+}
+
+`
+		: ""
+
+	return `${imports}implementation {
 ${declarations}
 }
 

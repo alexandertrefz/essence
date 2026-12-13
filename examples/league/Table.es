@@ -3,6 +3,7 @@ import {
 		Standing
 		Standings
 	}
+	from "essence:string" { Side }
 }
 
 implementation {

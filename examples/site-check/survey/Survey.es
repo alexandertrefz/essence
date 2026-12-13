@@ -1,5 +1,11 @@
 import {
 	from "./Page.es" { titleOf }
+	from "essence:async" { Async }
+	from "essence:http" {
+		Http
+		HttpFailure
+		Response
+	}
 }
 
 implementation {

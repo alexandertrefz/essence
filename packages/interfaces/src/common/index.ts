@@ -775,6 +775,10 @@ export type NamespaceType = {
 	// spell its `name`.
 	// See "Travelling conformances" in packages/compiler/src/modules/DEVELOPMENT.md.
 	travelsFrom?: string
+	// On the copy of a library Type's conformance that a Program sees with no
+	// name for the Type. It keeps the library's `name`, so calls emit as any
+	// library call does.
+	libraryConformance?: true
 }
 
 // Not part of `Type`, since a Protocol is only named as a bound or in an `is`

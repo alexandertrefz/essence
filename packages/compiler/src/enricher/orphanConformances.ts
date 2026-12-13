@@ -11,7 +11,7 @@ import {
 } from "../helpers/describe"
 import { matchesType } from "../types/algebra"
 import { flattenUnionMembers, genericNamesMentioned } from "../types/walks"
-import { builtinProtocols, builtinTypes } from "./builtins"
+import { libraryNames } from "./builtins"
 import {
 	declaredChoiceGenerics,
 	describeProtocol,
@@ -468,7 +468,7 @@ function homeOfName(
 			}
 		}
 
-		return builtinTypes()[name] === type
+		return libraryNames().types[name] === type
 			? library
 			: declaredHome(name, type, scope, seen)
 	}
@@ -586,7 +586,7 @@ function choiceHome(identity: string, scope: enricher.Scope): TypeHome {
 	let hash = identity.lastIndexOf("#")
 
 	if (hash === -1) {
-		let builtin = builtinTypes()[identity]
+		let builtin = libraryNames().types[identity]
 
 		return modulePath === null &&
 			(builtin === undefined || choiceCarried(builtin) !== identity)
@@ -614,7 +614,8 @@ function protocolDeclaredHere(
 	}
 
 	return (
-		builtinProtocols()[displayProtocolName(identity)]?.identity !== identity
+		libraryNames().protocols[displayProtocolName(identity)]?.identity !==
+		identity
 	)
 }
 

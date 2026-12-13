@@ -70,7 +70,11 @@ describe("A hole holding a Type Parameter", () => {
 })
 
 describe("A Match written on a Future", () => {
-	let source = `implementation {
+	let source = `import {
+	from "essence:async" { Async }
+}
+
+implementation {
 		choice Colour {
 			Red,
 			Green,
@@ -113,7 +117,11 @@ describe("A Match written on a Future", () => {
 	// A Program's top level waits outright, so there `complete` is the whole
 	// edit.
 	it("should name one step where the position waits outright", () => {
-		let waits = `implementation {
+		let waits = `import {
+	from "essence:async" { Async }
+}
+
+implementation {
 			choice Colour {
 				Red,
 				Green,
@@ -138,7 +146,11 @@ describe("A Match written on a Future", () => {
 
 	it("should compile once both steps are taken", () => {
 		expect(
-			compiles(`implementation {
+			compiles(`import {
+	from "essence:async" { Async }
+}
+
+implementation {
 				choice Colour {
 					Red,
 					Green,
@@ -166,7 +178,11 @@ describe("A Match written on a Future", () => {
 describe("A 'start' on work already in flight", () => {
 	// A Started is work, so its Note must not say the value describes no work.
 	it("should say what a Started is", () => {
-		let source = `implementation {
+		let source = `import {
+	from "essence:async" { Async }
+}
+
+implementation {
 			function fetched() -> Future<String> {
 				<- complete Async.deferred(() { <- "a" })
 			}

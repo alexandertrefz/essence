@@ -4352,7 +4352,11 @@ describe("Validator", () => {
 			// sure suspension waits for the top level to suspend.
 			it("accepts work that uses the Namespace only after suspending", () => {
 				expect(
-					diagnosticsFor(`implementation {
+					diagnosticsFor(`import {
+	from "essence:async" { Async }
+}
+
+implementation {
 						function slowly(_ value: Integer) -> Future<Boolean> {
 							complete Async.sleep(milliseconds 1)
 
@@ -4370,7 +4374,11 @@ describe("Validator", () => {
 
 			it("accepts work that is never started above the Namespace", () => {
 				expect(
-					diagnosticsFor(`implementation {
+					diagnosticsFor(`import {
+	from "essence:async" { Async }
+}
+
+implementation {
 						function slowly(_ value: Integer) -> Future<Boolean> {
 							constant even = value::isEvenly()
 
@@ -4389,7 +4397,11 @@ describe("Validator", () => {
 			})
 
 			it("reports work started above the Namespace that uses it before suspending", () => {
-				let source = `implementation {
+				let source = `import {
+	from "essence:async" { Async }
+}
+
+implementation {
 					function slowly(_ value: Integer) -> Future<Boolean> {
 						constant even = value::isEvenly()
 
@@ -4426,7 +4438,11 @@ describe("Validator", () => {
 			])(
 				"reports work %s above the Namespace that uses it after suspending",
 				(_, written) => {
-					let diagnostics = diagnosticsFor(`implementation {
+					let diagnostics = diagnosticsFor(`import {
+	from "essence:async" { Async }
+}
+
+implementation {
 					function slowly() -> Future<Boolean> {
 						complete Async.sleep(milliseconds 1)
 
@@ -4450,7 +4466,11 @@ describe("Validator", () => {
 			// the `start` releases the work there too. See "Use before declaration"
 			// in packages/compiler/src/validator/DEVELOPMENT.md.
 			it("reports work started in a Statement that completes something before it", () => {
-				let program = (statements: string) => `implementation {
+				let program = (statements: string) => `import {
+	from "essence:async" { Async }
+}
+
+implementation {
 					function pause() -> Future<Integer> {
 						complete Async.sleep(milliseconds 1)
 
@@ -4497,7 +4517,11 @@ describe("Validator", () => {
 			// A completing Function's call builds its Future and runs the
 			// default then, before anything starts it.
 			it("reports a completing Function's default that runs where its Future is built", () => {
-				let source = `implementation {
+				let source = `import {
+	from "essence:async" { Async }
+}
+
+implementation {
 					function slowly(_ even: Boolean = 4::isEvenly()) -> Future<Boolean> {
 						complete Async.sleep(milliseconds 1)
 
@@ -4522,7 +4546,11 @@ describe("Validator", () => {
 			// below the Namespace.
 			it("accepts a completing Function's Record default that runs once started", () => {
 				expect(
-					diagnosticsFor(`implementation {
+					diagnosticsFor(`import {
+	from "essence:async" { Async }
+}
+
+implementation {
 						function slowly(_ options: { even: Boolean } = { even = 4::isEvenly() }) -> Future<Boolean> {
 							complete Async.sleep(milliseconds 1)
 

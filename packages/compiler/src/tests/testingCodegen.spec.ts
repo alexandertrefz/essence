@@ -995,7 +995,11 @@ describe("Test codegen — running what was emitted", () => {
 // order they were written.
 describe("Test codegen — a test that completes", () => {
 	it("waits for what a test body completes", async () => {
-		let { events, summary } = await run(`implementation {
+		let { events, summary } = await run(`import {
+	from "essence:async" { Async }
+}
+
+implementation {
 			function doubled(_ value: Integer) -> Future<Integer> {
 				constant half = complete Async.deferred(() { <- value })
 
@@ -1019,7 +1023,11 @@ describe("Test codegen — a test that completes", () => {
 	// The operand's own answer is a Future, so the parts it is built from and
 	// the completed value are what a failure shows.
 	it("explains a failure out of what a completed call was built from", async () => {
-		let { events } = await run(`implementation {
+		let { events } = await run(`import {
+	from "essence:async" { Async }
+}
+
+implementation {
 			function later(_ value: Integer) -> Future<Integer> {
 				<- complete Async.deferred(() { <- value })
 			}
@@ -1050,7 +1058,11 @@ describe("Test codegen — a test that completes", () => {
 	})
 
 	it("keeps the output a test writes after a wait", async () => {
-		let { events } = await run(`implementation {}
+		let { events } = await run(`import {
+	from "essence:async" { Async }
+}
+
+implementation {}
 
 		tests {
 			test "first" {
@@ -1080,7 +1092,11 @@ describe("Test codegen — a test that completes", () => {
 	})
 
 	it("reports a failure a test reaches after a wait", async () => {
-		let { summary, events } = await run(`implementation {}
+		let { summary, events } = await run(`import {
+	from "essence:async" { Async }
+}
+
+implementation {}
 
 		tests {
 			test "one" {
@@ -1095,7 +1111,11 @@ describe("Test codegen — a test that completes", () => {
 	})
 
 	it("waits for a setup Constant every test of the section reads", async () => {
-		let { summary } = await run(`implementation {}
+		let { summary } = await run(`import {
+	from "essence:async" { Async }
+}
+
+implementation {}
 
 		tests {
 			constant shared = complete Async.deferred(() { <- 7 })
@@ -1114,7 +1134,11 @@ describe("Test codegen — a test that completes", () => {
 	})
 
 	it("waits for a row of a table test", async () => {
-		let { summary } = await run(`implementation {}
+		let { summary } = await run(`import {
+	from "essence:async" { Async }
+}
+
+implementation {}
 
 		tests {
 			test "row {value}" across [
@@ -1134,7 +1158,11 @@ describe("Test codegen — a test that completes", () => {
 	// Work a test leaves running is stopped when the test ends, so it can not
 	// print into the next test or keep the runner open.
 	it("stops work a test left running when the test ends", async () => {
-		let { events, summary } = await run(`implementation {
+		let { events, summary } = await run(`import {
+	from "essence:async" { Async }
+}
+
+implementation {
 			function late(_ name: String, after milliseconds: Integer) -> Future<{}> {
 				complete Async.sleep(milliseconds milliseconds)
 
@@ -1174,7 +1202,11 @@ describe("Test codegen — a test that completes", () => {
 	})
 
 	it("gives a test body that starts work a context of its own", async () => {
-		let code = generate(`implementation {}
+		let code = generate(`import {
+	from "essence:async" { Async }
+}
+
+implementation {}
 
 		tests {
 			test "one" {

@@ -197,8 +197,10 @@ describe("Builtins", () => {
 	// signature. This check groups by Namespace and covers one with no module.
 	// A Namespace declared but not imported, or the reverse, calls `undefined`.
 	it("registers every builtin Namespace at every site", () => {
-		let declared = builtinNamespaces()
-			.map((namespace) => namespace.name)
+		// A library Module's Namespace emits through the same runtime table as
+		// a Prelude one.
+		let declared = loadStdlib()
+			.libraryNamespaces.map((namespace) => namespace.name)
 			.sort()
 		let imported = [...runtimeNamespaceNames].sort()
 		let tabled = Object.keys(runtimeModules).sort()

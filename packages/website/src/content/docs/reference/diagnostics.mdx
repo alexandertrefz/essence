@@ -6109,7 +6109,7 @@ Error: Module specifier './clock.js' does not name a '.es' file
 
 </div>
 
-A path that lands inside the standard library is refused too, under the same code and a message of its own — `The standard library is not importable`. Everything it declares is in scope in every program already, so the Help asks for the whole `from "…" { … }` group to go.
+A path that lands inside the standard library is refused too, under the same code and a message of its own — `A standard library Module is named, not reached by its path`. A library module is named by the `essence:` scheme, so the Help writes the name, as in `Write 'essence:http'.` Where every name the group asks for is in the Prelude, the Help asks for the whole `from "…" { … }` group to go instead.
 
 Taught on: [Modules › Specifiers are relative paths](/docs/language/modules#specifiers-are-relative-paths)
 
@@ -6138,7 +6138,9 @@ Error: No Module was found at './Geometri.es'
 
 Fix the path, or save the file where the path says.
 
-Taught on: [Modules › Specifiers are relative paths](/docs/language/modules#specifiers-are-relative-paths)
+An `essence:` specifier naming no library module is refused under this code too, as `The standard library has no Module named 'htp'`. The Note lists the library's modules, and the Help names the closest, as in `Did you mean 'essence:http'?`. The Prelude is no module, so `"essence:prelude"` is refused the same way, and its Help asks for the group to go.
+
+Taught on: [Modules › Specifiers are relative paths](/docs/language/modules#specifiers-are-relative-paths), [Modules › Standard library modules](/docs/language/modules#standard-library-modules)
 
 ### `self-import`
 
@@ -6317,6 +6319,8 @@ Error: 'area' is already declared here
 </div>
 
 Import it under another name: `from "./Geometry.es" { area as tileArea }`.
+
+A name the Prelude puts in scope is taken in every file. Importing it again, as in `from "essence:string" { String }`, reads `'String' is in the Prelude already`, and the Help removes the entry, since the name needs no import.
 
 Quick Fix: **Remove the duplicate import of 'area'**, when the name is imported twice — offered, never applied on its own. Two entries binding one name from two different modules are two different functions, and dropping the second leaves every call in the file reading the first.
 
@@ -7680,9 +7684,9 @@ Taught on: [Asynchrony › One run, read many times](/docs/language/asynchrony#o
 ```
 [unobserved-started]
 Advice: Nothing waits for this
-    ╭─┤ AsynchronyStatements.es:27:2 │
+    ╭─┤ AsynchronyStatements.es:31:2 │
     │
- 27 │     start headline()
+ 31 │     start headline()
     │     ────────┬───────  
     │             ╰───────── this runs, and nobody reads its answer
     │ 

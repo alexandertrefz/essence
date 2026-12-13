@@ -7,6 +7,7 @@ import {
 		Bump
 		Version
 	}
+	from "essence:randomness" { Randomness }
 }
 
 tests {

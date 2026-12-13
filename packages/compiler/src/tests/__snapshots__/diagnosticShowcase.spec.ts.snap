@@ -99,9 +99,9 @@ Error: An assertion has to be a Boolean
 exports[`Diagnostic Showcase Asynchrony.es should render the same report every time 1`] = `
 "[complete-outside-future]
 Error: 'complete' waits, and nothing here can wait
-    ╭─┤ Asynchrony.es:17:6 │
+    ╭─┤ Asynchrony.es:21:6 │
     │
- 17 │        <- complete Async.deferred(() { <- 1 })
+ 21 │        <- complete Async.deferred(() { <- 1 })
     │           ──────────────────┬─────────────────  
     │                             ╰─────────────────── this Function returns Integer
     │ 
@@ -112,9 +112,9 @@ Error: 'complete' waits, and nothing here can wait
 
 [complete-outside-future]
 Error: 'complete' waits, and nothing here can wait
-    ╭─┤ Asynchrony.es:24:22 │
+    ╭─┤ Asynchrony.es:28:22 │
     │
- 24 │        _ width: Integer = complete Async.deferred(() { <- 2 }),
+ 28 │        _ width: Integer = complete Async.deferred(() { <- 2 }),
     │                           ──────────────────┬─────────────────  
     │                                             ╰─────────────────── this suspends, and this position can not
     │ 
@@ -125,9 +125,9 @@ Error: 'complete' waits, and nothing here can wait
 
 [needless-complete]
 Warning: This is not work to wait for
-    ╭─┤ Asynchrony.es:32:20 │
+    ╭─┤ Asynchrony.es:36:20 │
     │
- 32 │     constant waited = complete 3
+ 36 │     constant waited = complete 3
     │                                ▲  
     │                                ╰── this is an Integer
     │ 
@@ -138,9 +138,9 @@ Warning: This is not work to wait for
 
 [needless-start]
 Warning: This is not a Future, so there is nothing to start
-    ╭─┤ Asynchrony.es:36:21 │
+    ╭─┤ Asynchrony.es:40:21 │
     │
- 36 │     constant running = start 4
+ 40 │     constant running = start 4
     │                              ▲  
     │                              ╰── this is an Integer
     │ 
@@ -151,9 +151,9 @@ Warning: This is not a Future, so there is nothing to start
 
 [complete-outside-future]
 Error: 'complete' waits, and nothing here can wait
-    ╭─┤ Asynchrony.es:46:22 │
+    ╭─┤ Asynchrony.es:50:22 │
     │
- 46 │        constant counted = complete Async.deferred(() { <- 5 })
+ 50 │        constant counted = complete Async.deferred(() { <- 5 })
     │                           ──────────────────┬─────────────────  
     │                                             ╰─────────────────── this suspends, and this position can not
     │ 
@@ -164,9 +164,9 @@ Error: 'complete' waits, and nothing here can wait
 
 [complete-outside-future]
 Error: 'complete' waits, and nothing here can wait
-    ╭─┤ Asynchrony.es:54:21 │
+    ╭─┤ Asynchrony.es:58:21 │
     │
- 54 │        constant padded = complete Async.deferred(() { <- width })
+ 58 │        constant padded = complete Async.deferred(() { <- width })
     │                          ────────────────────┬───────────────────  
     │                                              ╰───────────────────── this suspends, and this position can not
     │ 
@@ -182,9 +182,9 @@ Error: 'complete' waits, and nothing here can wait
 exports[`Diagnostic Showcase AsynchronyStatements.es should render the same report every time 1`] = `
 "[unused-future]
 Error: Nothing here runs
-    ╭─┤ AsynchronyStatements.es:22:2 │
+    ╭─┤ AsynchronyStatements.es:26:2 │
     │
- 22 │     headline()
+ 26 │     headline()
     │     ─────┬────  
     │          ╰────── this is a Future<Integer>, and its value goes nowhere
     │ 
@@ -196,9 +196,9 @@ Error: Nothing here runs
 
 [unobserved-started]
 Advice: Nothing waits for this
-    ╭─┤ AsynchronyStatements.es:27:2 │
+    ╭─┤ AsynchronyStatements.es:31:2 │
     │
- 27 │     start headline()
+ 31 │     start headline()
     │     ────────┬───────  
     │             ╰───────── this runs, and nobody reads its answer
     │ 
@@ -209,9 +209,9 @@ Advice: Nothing waits for this
 
 [unused-future]
 Error: Nothing here runs
-    ╭─┤ AsynchronyStatements.es:33:2 │
+    ╭─┤ AsynchronyStatements.es:37:2 │
     │
- 33 │     Terminal.inspect(headline())
+ 37 │     Terminal.inspect(headline())
     │     ──────────────┬─────────────  
     │                   ╰─────────────── this is a Future<Integer>, and its value goes nowhere
     │ 
@@ -223,9 +223,9 @@ Error: Nothing here runs
 
 [unobserved-started]
 Advice: Nothing waits for this
-    ╭─┤ AsynchronyStatements.es:38:2 │
+    ╭─┤ AsynchronyStatements.es:42:2 │
     │
- 38 │     Terminal.inspect(start headline())
+ 42 │     Terminal.inspect(start headline())
     │     ─────────────────┬────────────────  
     │                      ╰────────────────── this answers a run, and nobody reads what it answers with
     │ 
@@ -1900,9 +1900,9 @@ Error: An overloaded Function can not be used as a value
 exports[`Diagnostic Showcase KnownAnswers.es should render the same report every time 1`] = `
 "[unknown-method]
 Error: No Method named 'add' for this value
-    ╭─┤ KnownAnswers.es:25:25 │
+    ╭─┤ KnownAnswers.es:29:25 │
     │
- 25 │     Terminal.print(primes::add(1)::toString())
+ 29 │     Terminal.print(primes::add(1)::toString())
     │                    ───┬──  ─┬─  
     │                       ╰─────│─── this is a List<Integer>
     │                             │   
@@ -1917,9 +1917,9 @@ Error: No Method named 'add' for this value
 
 [unknown-method]
 Error: No Method named 'add' for Optional<Integer>#Value
-    ╭─┤ KnownAnswers.es:29:38 │
+    ╭─┤ KnownAnswers.es:33:38 │
     │
- 29 │     Terminal.print(primes::firstItem()::add(1)::toString())
+ 33 │     Terminal.print(primes::firstItem()::add(1)::toString())
     │                    ─────────┬─────────  ─┬─  
     │                             ╰────────────│─── this is an Optional<Integer>
     │                                          │   
@@ -1934,9 +1934,9 @@ Error: No Method named 'add' for Optional<Integer>#Value
 
 [unknown-method]
 Error: No Method named 'add' for this value
-    ╭─┤ KnownAnswers.es:34:28 │
+    ╭─┤ KnownAnswers.es:38:28 │
     │
- 34 │     Terminal.print(fetched()::add(1)::toString())
+ 38 │     Terminal.print(fetched()::add(1)::toString())
     │                    ────┬────  ─┬─  
     │                        ╰───────│─── this is a Future<Integer>
     │                                │   
@@ -1952,9 +1952,9 @@ Error: No Method named 'add' for this value
 
 [unknown-case]
 Error: 'Rounding' declares no Case '#Floor'
-    ╭─┤ KnownAnswers.es:39:36 │
+    ╭─┤ KnownAnswers.es:43:36 │
     │
- 39 │     Terminal.print(7/2::round(toward #Floor)::toString())
+ 43 │     Terminal.print(7/2::round(toward #Floor)::toString())
     │                                       ──┬──  
     │                                         ╰──── no such Case
     │ 
@@ -1963,23 +1963,20 @@ Error: 'Rounding' declares no Case '#Floor'
 
 [unknown-case]
 Error: No Choice in scope declares a Case '#Truncated'
-    ╭─┤ KnownAnswers.es:43:35 │
+    ╭─┤ KnownAnswers.es:47:35 │
     │
- 43 │     constant options = { division = #Truncated }
+ 47 │     constant options = { division = #Truncated }
     │                                      ────┬────  
     │                                          ╰────── no such Case
     │ 
-    │ Help 1: Did you mean '#Truncating'?
-    │ Help 2: Annotate the value, or pass it where a Choice is expected, so the Case resolves against that Choice's own Cases.
-    │ 
-    │ Note: 'Division' declares '#Truncating'.
+    │ Help: Annotate the value, or pass it where a Choice is expected, so the Case resolves against that Choice's own Cases.
 ────╯
 
 [unknown-name]
 Error: 'noon' is not declared
-    ╭─┤ KnownAnswers.es:53:24 │
+    ╭─┤ KnownAnswers.es:57:24 │
     │
- 53 │          <- @::isGreaterThan(noon)
+ 57 │          <- @::isGreaterThan(noon)
     │                              ──┬─  
     │                                ╰─── no such Variable or Constant
     │ 
@@ -1990,9 +1987,9 @@ Error: 'noon' is not declared
 
 [unknown-name]
 Error: 'width' is not declared
-    ╭─┤ KnownAnswers.es:61:7 │
+    ╭─┤ KnownAnswers.es:65:7 │
     │
- 61 │          <- width
+ 65 │          <- width
     │             ──┬──  
     │               ╰──── no such Variable or Constant
     │ 

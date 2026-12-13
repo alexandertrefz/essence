@@ -11,6 +11,10 @@
 § Keep it broken. If a change makes one of these compile, the Diagnostic it was
 § showcasing no longer has a home.
 
+import {
+	from "essence:async" { Async }
+}
+
 implementation {
 	function fetched() -> Future<Integer> {
 		complete Async.sleep(milliseconds 1)

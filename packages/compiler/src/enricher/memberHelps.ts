@@ -49,7 +49,11 @@ export function reportTypeWithoutMembers(
 			? null
 			: methodFor(memberName, namespaces, written.access)
 	let searched = [...namespaces]
-		.filter(([, namespace]) => namespace.travelsFrom === undefined)
+		.filter(
+			([, namespace]) =>
+				namespace.travelsFrom === undefined &&
+				namespace.libraryConformance === undefined,
+		)
 		.map(([name]) => `'${name}'`)
 
 	reportError("This value has no members to look up", position, {

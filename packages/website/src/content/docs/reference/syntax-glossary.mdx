@@ -1424,6 +1424,10 @@ Taught on [Records](/docs/language/records) and [Dictionaries](/docs/language/di
 </div>
 
 ```essence
+import {
+	from "essence:async" { Async }
+}
+
 implementation {
 	function slowly(_ value: Integer) -> Future<Integer> {
 		complete Async.sleep(milliseconds 1)
@@ -1450,6 +1454,10 @@ Taught on [Asynchrony](/docs/language/asynchrony).
 </div>
 
 ```essence
+import {
+	from "essence:async" { Async }
+}
+
 implementation {
 	function doubled(_ value: Integer) -> Future<Integer> {
 		constant waited = complete Async.deferred(() { <- value })

@@ -12,12 +12,19 @@ import {
 	secondary,
 } from "../diagnostics/index"
 import { boundNames } from "../helpers/patterns"
+import { bindLibraryImports } from "../modules/link"
 import { exampleSuite, exampleTestsOf } from "../parser/examples"
 import { VALUE_COMMENT } from "../parser/valueComments"
 import { nameTemplate } from "../testing/identity"
 import { forEachTypedChild, type TypedNode } from "../visitor/index"
 import { collectAnnotations } from "./annotations"
-import { builtinMembers, builtinProtocols, builtinTypes } from "./builtins"
+import {
+	builtinConformances,
+	builtinMembers,
+	builtinProtocols,
+	builtinTypes,
+	libraryNames,
+} from "./builtins"
 import { CONTRACT_SUITE, contractSuite } from "./contracts"
 import {
 	enrichExpression,
@@ -132,11 +139,21 @@ export function topLevelScope(
 	options: TopLevelScopeOptions = {},
 ): enricher.Scope {
 	let shadowed = options.shadowedBuiltins
+	// A library source compiled alone sees every other library file's names,
+	// as the library's own load does, not only the Prelude's.
+	let builtins =
+		shadowed === undefined
+			? {
+					members: builtinMembers(),
+					types: builtinTypes(),
+					protocols: builtinProtocols(),
+				}
+			: libraryNames()
 	let members: Record<string, common.Type> = scopeMap(
-		withoutShadowed(builtinMembers(), shadowed?.members),
+		withoutShadowed(builtins.members, shadowed?.members),
 	)
 	let protocols = scopeMap(
-		withoutShadowed(builtinProtocols(), shadowed?.protocols),
+		withoutShadowed(builtins.protocols, shadowed?.protocols),
 	)
 
 	return {
@@ -150,6 +167,10 @@ export function topLevelScope(
 		// Taken while `members` holds only the builtins, since the
 		// Program's declarations join the same table later.
 		preludeNames: new Set(Object.keys(members)),
+		// A library source sees every library Namespace by name already.
+		...(shadowed === undefined
+			? { libraryConformances: builtinConformances() }
+			: {}),
 		// Only a standard library source compiled alone shadows builtins.
 		...(shadowed === undefined ? {} : { standardLibrarySource: true }),
 		abandonedDeclarations:
@@ -163,7 +184,7 @@ export function topLevelScope(
 		// Present only on the Scope a Program's own Constants are recorded
 		// in; every child Scope leaves it off.
 		constantValues: scopeMap(),
-		types: scopeMap(withoutShadowed(builtinTypes(), shadowed?.types)),
+		types: scopeMap(withoutShadowed(builtins.types, shadowed?.types)),
 		protocols,
 		preludeProtocols: new Set(Object.keys(protocols)),
 		protocolRegistry: protocolRegistryFor(protocols),
@@ -203,6 +224,8 @@ export const enrich = (
 				...options,
 				recovery: program.recovery,
 			})
+
+			bindLibraryImports(program, scope)
 
 			// The tests section is enriched after the implementation, in
 			// the Scope it filled: a test names what the file declares.

@@ -2105,6 +2105,10 @@ describe("essence test — snapshots", () => {
 // completes, keeps output after a wait as that test's, and never overlaps tests.
 describe("essence test — a test that waits", () => {
 	const waiting = [
+		"import {",
+		'\tfrom "essence:async" { Async }',
+		"}",
+		"",
 		"implementation {",
 		"\tfunction doubled(_ value: Integer) -> Future<Integer> {",
 		"\t\tconstant waited = complete Async.sleep(milliseconds 5)",
@@ -2132,7 +2136,12 @@ describe("essence test — a test that waits", () => {
 	].join("\n")
 
 	const failing = [
-		"implementation {}",
+		"import {",
+		'\tfrom "essence:async" { Async }',
+		"}",
+		"",
+		"implementation {",
+		"}",
 		"",
 		"tests {",
 		'\ttest "fails after waiting" {',
@@ -2206,6 +2215,10 @@ describe("essence test — a test that waits", () => {
 // runs are children pointed at a temporary directory of this spec's own.
 describe("essence test — staging", () => {
 	const sleeping = [
+		"import {",
+		'\tfrom "essence:async" { Async }',
+		"}",
+		"",
 		"tests {",
 		'\ttest "waits for longer than the run lasts" {',
 		"\t\tconstant waited = complete Async.sleep(milliseconds 600000)",
@@ -2280,6 +2293,10 @@ describe("essence test — staging", () => {
 // render, not in a test and not after a wait.
 describe("essence test — a test's input", () => {
 	const reading = [
+		"import {",
+		'\tfrom "essence:async" { Async }',
+		"}",
+		"",
 		"tests {",
 		'\tconstant line = Terminal.readLine()::value(defaultingTo "nothing")',
 		"",
@@ -3325,6 +3342,10 @@ describe("essence test — the result cache", () => {
 	})
 
 	const drawsInTest = [
+		"import {",
+		'\tfrom "essence:randomness" { Randomness }',
+		"}",
+		"",
 		"tests {",
 		'\ttest "rolls a die" {',
 		"\t\texpect Randomness.entropy()::drawInteger(between 1, and 6)::isLessThanOrEqualTo(6)",
@@ -3334,6 +3355,10 @@ describe("essence test — the result cache", () => {
 	].join("\n")
 
 	const drawsAtLoad = [
+		"import {",
+		'\tfrom "essence:randomness" { Randomness }',
+		"}",
+		"",
 		"implementation {",
 		"\tconstant roll = Randomness.entropy()::drawInteger(between 1, and 6)",
 		"}",
@@ -3347,6 +3372,10 @@ describe("essence test — the result cache", () => {
 	].join("\n")
 
 	const drawsSeeded = [
+		"import {",
+		'\tfrom "essence:randomness" { Randomness }',
+		"}",
+		"",
 		"tests {",
 		'\ttest "rolls a seeded die" {',
 		'\t\texpect Randomness.seeded("docs")::drawInteger(between 1, and 6)::is(3)',

@@ -799,6 +799,10 @@ describe("Code Actions", () => {
 		// `shorthand-on-path-key`, so the member is spelled out with the reach.
 		it("should spell out the member where the name is a shorthand", () => {
 			let lines = [
+				"import {",
+				'\tfrom "essence:http" { Http }',
+				"}",
+				"",
 				"implementation {",
 				"\tconstant r = { head }",
 				"",
@@ -806,10 +810,12 @@ describe("Code Actions", () => {
 				"}",
 			]
 
-			let [fix] = quickFixes(lines)
+			let [fix] = quickFixes(lines).filter(
+				(entry) => entry.diagnosticCode !== "unused-import",
+			)
 
 			expect(fix.title).toBe("Write 'head = Http.head' instead of 'head'")
-			expect(applied(lines, fix)[1]).toBe(
+			expect(applied(lines, fix)[5]).toBe(
 				"\tconstant r = { head = Http.head }",
 			)
 			expect(codesOf(applied(lines, fix))).toEqual([])
@@ -6152,7 +6158,14 @@ describe("Code Actions", () => {
 			expect(fix.diagnosticCode).toBe("ungeneratable-type")
 			expect(fix.isPreferred).toBe(false)
 
-			expect(result.slice(0, 10)).toEqual([
+			expect(result.slice(0, 17)).toEqual([
+				"import {",
+				'\tfrom "essence:randomness" {',
+				"\t\tGeneratable",
+				"\t\tRandomness",
+				"\t}",
+				"}",
+				"",
 				"implementation {",
 				"\ttype Handler = { x: Integer, read: (_: String) -> Integer }",
 				"",
@@ -6187,6 +6200,13 @@ describe("Code Actions", () => {
 			expect(refactor.diagnosticCode).toBeNull()
 
 			expect(result).toEqual([
+				"import {",
+				'\tfrom "essence:randomness" {',
+				"\t\tGeneratable",
+				"\t\tRandomness",
+				"\t}",
+				"}",
+				"",
 				"implementation {",
 				"\ttype Point = { x: Integer, label: String }",
 				"",
@@ -6219,7 +6239,7 @@ describe("Code Actions", () => {
 			let [refactor] = generatableActions(lines, 4, 8)
 			let result = applied(lines, refactor)
 
-			expect(result.slice(4, 10)).toEqual([
+			expect(result.slice(11, 17)).toEqual([
 				"",
 				"\tnamespace MetersGeneratable for Meters is Generatable {",
 				"\t\tstatic generate(from source: Randomness) -> Meters {",
@@ -6252,6 +6272,13 @@ describe("Code Actions", () => {
 		// that does not fit breaks where the Formatter breaks it, at any depth.
 		it("should draw a member whose Type this file declares", () => {
 			let lines = [
+				"import {",
+				'\tfrom "essence:randomness" {',
+				"\t\tGeneratable",
+				"\t\tRandomness",
+				"\t}",
+				"}",
+				"",
 				"implementation {",
 				"\ttype Tls = { enabled: Boolean }",
 				"\tchoice Zone {",
@@ -6276,10 +6303,10 @@ describe("Code Actions", () => {
 				"}",
 			]
 
-			let [refactor] = generatableActions(lines, 16, 8)
+			let [refactor] = generatableActions(lines, 23, 8)
 			let result = applied(lines, refactor)
 
-			expect(result.slice(22, 43)).toEqual([
+			expect(result.slice(29, 50)).toEqual([
 				"\tnamespace ServerGeneratable for Server is Generatable {",
 				"\t\tstatic generate(from source: Randomness) -> Server {",
 				"\t\t\t<- {",
@@ -6334,7 +6361,7 @@ describe("Code Actions", () => {
 
 			let result = applied(lines, generatableActions(lines, 2, 10)[0])
 
-			expect(result.slice(3)).toEqual([
+			expect(result.slice(10)).toEqual([
 				"\tnamespace ColourGeneratable for Colour is Generatable {",
 				"\t\tstatic generate(from source: Randomness) -> Colour {",
 				"\t\t\t<- source::pick(from [Colour#Red, Colour#Green, Colour#Blue])",
@@ -6361,7 +6388,7 @@ describe("Code Actions", () => {
 
 			let result = applied(lines, generatableActions(lines, 2, 9)[0])
 
-			expect(result.slice(6)).toEqual([
+			expect(result.slice(13)).toEqual([
 				"\tnamespace ShapeGeneratable for Shape is Generatable {",
 				"\t\tstatic generate(from source: Randomness) -> Shape {",
 				"\t\t\t<- source::pick(from [",
@@ -6401,7 +6428,7 @@ describe("Code Actions", () => {
 
 			let result = applied(lines, generatableActions(lines, 2, 9)[0])
 
-			expect(result.slice(14, 19)).toEqual([
+			expect(result.slice(21, 26)).toEqual([
 				"\t\t\t<- source::pick(from [",
 				"\t\t\t\tMonth#January, Month#February, Month#March, Month#April,",
 				"\t\t\t\tMonth#May, Month#June, Month#July, Month#August,",
@@ -6432,13 +6459,13 @@ describe("Code Actions", () => {
 			)
 			let longResult = applied(long, generatableActions(long, 2, 8)[0])
 
-			expect(mediumResult.slice(3, 7)).toEqual([
+			expect(mediumResult.slice(10, 14)).toEqual([
 				"\tnamespace CustomerPreferencesGeneratable for CustomerPreferences",
 				"\t\tis Generatable",
 				"\t{",
 				"\t\tstatic generate(from source: Randomness) -> CustomerPreferences {",
 			])
-			expect(longResult.slice(3, 10)).toEqual([
+			expect(longResult.slice(10, 17)).toEqual([
 				"\tnamespace CustomerPreferencesForTheAccountGeneratable",
 				"\t\tfor CustomerPreferencesForTheAccount",
 				"\t\tis Generatable",
@@ -6466,7 +6493,7 @@ describe("Code Actions", () => {
 
 			let result = applied(lines, generatableActions(lines, 2, 10)[0])
 
-			expect(result[5]).toBe(
+			expect(result[12]).toBe(
 				"\t\t\t<- source::pick(from [Signal#Off, Signal#On])",
 			)
 			expectRefactored(lines, result)
@@ -6476,6 +6503,13 @@ describe("Code Actions", () => {
 			expect(
 				generatableActions(
 					[
+						"import {",
+						'\tfrom "essence:randomness" {',
+						"\t\tGeneratable",
+						"\t\tRandomness",
+						"\t}",
+						"}",
+						"",
 						"implementation {",
 						"\ttype Point = { x: Integer }",
 						"",
@@ -9536,6 +9570,10 @@ describe("Extract to a Constant", () => {
 	// with, so that is the Type the position gave.
 	it("writes the Type a completing Function's answer resolved against", () => {
 		let lines = [
+			"import {",
+			'\tfrom "essence:async" { Async }',
+			"}",
+			"",
 			"implementation {",
 			"\tfunction maybe(_ number: Integer) -> Future<Optional<NonEmptyList<Integer>>> {",
 			"\t\tconstant held = complete Async.deferred(() { <- number })",
@@ -9550,7 +9588,7 @@ describe("Extract to a Constant", () => {
 		let [action] = extractions(lines, rangeOf(lines, "#Value([held])"))
 		let result = applied(lines, action)
 
-		expect(result.slice(4, 6)).toEqual([
+		expect(result.slice(8, 10)).toEqual([
 			"\t\tconstant value: Optional<NonEmptyList<Integer>> = #Value([held])",
 			"\t\t<- value",
 		])
@@ -10758,7 +10796,15 @@ describe("Quick Fixes for asynchrony", () => {
 	// Nothing in the source chooses between the two answers, so neither is
 	// preferred.
 	describe("a future whose value goes nowhere", () => {
-		const LINES = ["implementation {", "\tAsync.deferred(() { <- 1 })", "}"]
+		const LINES = [
+			"import {",
+			'\tfrom "essence:async" { Async }',
+			"}",
+			"",
+			"implementation {",
+			"\tAsync.deferred(() { <- 1 })",
+			"}",
+		]
 
 		it("offers both words, and prefers neither", () => {
 			let fixes = quickFixes(LINES).filter(
@@ -10781,11 +10827,19 @@ describe("Quick Fixes for asynchrony", () => {
 			)
 
 			expect(applied(LINES, fixes[0] as CodeActionEntry)).toEqual([
+				"import {",
+				'\tfrom "essence:async" { Async }',
+				"}",
+				"",
 				"implementation {",
 				"\tconstant _ = complete Async.deferred(() { <- 1 })",
 				"}",
 			])
 			expect(applied(LINES, fixes[1] as CodeActionEntry)).toEqual([
+				"import {",
+				'\tfrom "essence:async" { Async }',
+				"}",
+				"",
 				"implementation {",
 				"\tstart Async.deferred(() { <- 1 })",
 				"}",
@@ -10795,6 +10849,10 @@ describe("Quick Fixes for asynchrony", () => {
 		// A Future answering `{}` leaves nothing to discard once it is waited for.
 		it("writes 'complete' alone where the Future answers nothing", () => {
 			let lines = [
+				"import {",
+				'\tfrom "essence:async" { Async }',
+				"}",
+				"",
 				"implementation {",
 				'\tAsync.deferred(() { <- Terminal.print("saved") })',
 				"}",
@@ -10805,6 +10863,10 @@ describe("Quick Fixes for asynchrony", () => {
 
 			expect(wait?.title).toBe("Wait for it with 'complete'")
 			expect(applied(lines, wait as CodeActionEntry)).toEqual([
+				"import {",
+				'\tfrom "essence:async" { Async }',
+				"}",
+				"",
 				"implementation {",
 				'\tcomplete Async.deferred(() { <- Terminal.print("saved") })',
 				"}",
@@ -10832,6 +10894,10 @@ describe("Quick Fixes for asynchrony", () => {
 	// rather than replaced.
 	describe("a complete in a body that declared something else", () => {
 		const LINES = [
+			"import {",
+			'\tfrom "essence:async" { Async }',
+			"}",
+			"",
 			"implementation {",
 			"\tfunction doubled(_ value: Integer) -> Integer {",
 			"\t\t<- complete Async.deferred(() { <- value })",
@@ -10849,6 +10915,10 @@ describe("Quick Fixes for asynchrony", () => {
 			expect(fix.title).toBe("Declare the return Type 'Future<Integer>'")
 			expect(fix.isPreferred).toBe(true)
 			expect(applied(LINES, fix)).toEqual([
+				"import {",
+				'\tfrom "essence:async" { Async }',
+				"}",
+				"",
 				"implementation {",
 				"\tfunction doubled(_ value: Integer) -> Future<Integer> {",
 				"\t\t<- complete Async.deferred(() { <- value })",
@@ -10864,6 +10934,10 @@ describe("Quick Fixes for asynchrony", () => {
 		// wrapping the return Type would not answer it.
 		it("offers nothing for a complete written in a Parameter's default", () => {
 			let lines = [
+				"import {",
+				'\tfrom "essence:async" { Async }',
+				"}",
+				"",
 				"implementation {",
 				"\tfunction doubled(",
 				"\t\t_ value: Integer = complete Async.deferred(() { <- 1 }),",
@@ -10948,6 +11022,10 @@ describe("Quick Fixes for asynchrony", () => {
 	describe("a mismatch that is one missing complete", () => {
 		it("writes the word in front of the value assigned", () => {
 			let lines = [
+				"import {",
+				'\tfrom "essence:async" { Async }',
+				"}",
+				"",
 				"implementation {",
 				"\tconstant work = Async.deferred(() { <- 1 })",
 				"\tconstant value: Integer = work",
@@ -10961,6 +11039,10 @@ describe("Quick Fixes for asynchrony", () => {
 
 			expect(fix.title).toBe("Wait for it with 'complete'")
 			expect(applied(lines, fix)).toEqual([
+				"import {",
+				'\tfrom "essence:async" { Async }',
+				"}",
+				"",
 				"implementation {",
 				"\tconstant work = Async.deferred(() { <- 1 })",
 				"\tconstant value: Integer = complete work",
@@ -10974,6 +11056,10 @@ describe("Quick Fixes for asynchrony", () => {
 		// must declare a Future. The next fix wraps the annotation.
 		it("writes it in front of what a body returns", () => {
 			let lines = [
+				"import {",
+				'\tfrom "essence:async" { Async }',
+				"}",
+				"",
 				"implementation {",
 				"\tfunction doubled(_ value: Integer) -> Integer {",
 				"\t\t<- Async.deferred(() { <- value })",
@@ -10987,7 +11073,7 @@ describe("Quick Fixes for asynchrony", () => {
 				(entry) => entry.diagnosticCode === "return-type-mismatch",
 			) as CodeActionEntry
 
-			expect(applied(lines, fix)[2]).toBe(
+			expect(applied(lines, fix)[6]).toBe(
 				"\t\t<- complete Async.deferred(() { <- value })",
 			)
 			expect(codesOf(applied(lines, fix))).toEqual([
@@ -10999,6 +11085,10 @@ describe("Quick Fixes for asynchrony", () => {
 		// the Compiler says nothing about.
 		it("converges in three steps from the body that returns work", () => {
 			let lines = [
+				"import {",
+				'\tfrom "essence:async" { Async }',
+				"}",
+				"",
 				"implementation {",
 				"\tfunction doubled(_ value: Integer) -> Integer {",
 				"\t\t<- Async.deferred(() { <- value })",
@@ -11027,6 +11117,10 @@ describe("Quick Fixes for asynchrony", () => {
 		// `show(work)` is the everyday shape of a missing `complete`.
 		it("writes the word in front of an Argument", () => {
 			let lines = [
+				"import {",
+				'\tfrom "essence:async" { Async }',
+				"}",
+				"",
 				"implementation {",
 				"\tfunction show(_ value: Integer) -> Integer {",
 				"\t\t<- value",
@@ -11043,7 +11137,7 @@ describe("Quick Fixes for asynchrony", () => {
 			) as CodeActionEntry
 
 			expect(fix.title).toBe("Wait for it with 'complete'")
-			expect(applied(lines, fix)[7]).toBe(
+			expect(applied(lines, fix)[11]).toBe(
 				"\tTerminal.inspect(show(complete work))",
 			)
 			expect(codesOf(applied(lines, fix))).toEqual([])
@@ -11053,6 +11147,10 @@ describe("Quick Fixes for asynchrony", () => {
 		// `Printable`.
 		it("writes the word inside a String's hole", () => {
 			let lines = [
+				"import {",
+				'\tfrom "essence:async" { Async }',
+				"}",
+				"",
 				"implementation {",
 				"\tconstant work = Async.deferred(() { <- 1 })",
 				"",
@@ -11066,7 +11164,7 @@ describe("Quick Fixes for asynchrony", () => {
 			) as CodeActionEntry
 
 			expect(fix.title).toBe("Wait for it with 'complete'")
-			expect(applied(lines, fix)[3]).toBe(
+			expect(applied(lines, fix)[7]).toBe(
 				'\tTerminal.print("got {complete work}")',
 			)
 			expect(codesOf(applied(lines, fix))).toEqual([])
@@ -11076,6 +11174,10 @@ describe("Quick Fixes for asynchrony", () => {
 		// handing back a future.
 		it("writes the word for a run that is in flight", () => {
 			let lines = [
+				"import {",
+				'\tfrom "essence:async" { Async }',
+				"}",
+				"",
 				"implementation {",
 				"\tconstant running = start Async.deferred(() { <- 1 })",
 				"\tconstant value: Integer = running",
@@ -11088,7 +11190,7 @@ describe("Quick Fixes for asynchrony", () => {
 			) as CodeActionEntry
 
 			expect(fix.title).toBe("Wait for it with 'complete'")
-			expect(applied(lines, fix)[2]).toBe(
+			expect(applied(lines, fix)[6]).toBe(
 				"\tconstant value: Integer = complete running",
 			)
 			expect(codesOf(applied(lines, fix))).toEqual([])
@@ -11096,6 +11198,10 @@ describe("Quick Fixes for asynchrony", () => {
 
 		it("writes the word for a run a body hands back", () => {
 			let lines = [
+				"import {",
+				'\tfrom "essence:async" { Async }',
+				"}",
+				"",
 				"implementation {",
 				"\tfunction doubled(_ value: Integer) -> Integer {",
 				"\t\t<- start Async.deferred(() { <- value })",
@@ -11110,13 +11216,17 @@ describe("Quick Fixes for asynchrony", () => {
 			) as CodeActionEntry
 
 			expect(fix.title).toBe("Wait for it with 'complete'")
-			expect(applied(lines, fix)[2]).toBe(
+			expect(applied(lines, fix)[6]).toBe(
 				"\t\t<- complete start Async.deferred(() { <- value })",
 			)
 		})
 
 		it("writes the word where a waiting body answers with a future", () => {
 			let lines = [
+				"import {",
+				'\tfrom "essence:async" { Async }',
+				"}",
+				"",
 				"implementation {",
 				"\tfunction doubled(_ value: Integer) -> Future<Integer> {",
 				"\t\tconstant _ignored = complete Async.deferred(() { <- 1 })",
@@ -11140,6 +11250,10 @@ describe("Quick Fixes for asynchrony", () => {
 		// never reports it. The same fix is offered there.
 		it("writes the word in front of an Argument of a refused Overload", () => {
 			let lines = [
+				"import {",
+				'\tfrom "essence:async" { Async }',
+				"}",
+				"",
 				"implementation {",
 				"\tnamespace Shown for Integer {",
 				"\t\toverload show {",
@@ -11159,7 +11273,7 @@ describe("Quick Fixes for asynchrony", () => {
 			) as CodeActionEntry
 
 			expect(fix.title).toBe("Wait for it with 'complete'")
-			expect(applied(lines, fix)[10]).toBe(
+			expect(applied(lines, fix)[14]).toBe(
 				"\tTerminal.inspect(1::show(complete work))",
 			)
 			expect(codesOf(applied(lines, fix))).toEqual([])
@@ -11188,6 +11302,10 @@ describe("Quick Fixes for asynchrony", () => {
 	// or a name only the reader knows.
 	it("offers nothing for work nobody waits for", () => {
 		let lines = [
+			"import {",
+			'\tfrom "essence:async" { Async }',
+			"}",
+			"",
 			"implementation {",
 			"\tstart Async.deferred(() { <- 1 })",
 			"}",
@@ -11203,6 +11321,10 @@ describe("Quick Fixes for asynchrony", () => {
 describe("Refactorings under start and complete", () => {
 	it("annotates a Constant declared inside a started body", () => {
 		let lines = [
+			"import {",
+			'\tfrom "essence:async" { Async }',
+			"}",
+			"",
 			"implementation {",
 			"\tconstant running = start Async.deferred(() {",
 			"\t\tconstant inner = 41",
@@ -11213,13 +11335,17 @@ describe("Refactorings under start and complete", () => {
 			"}",
 		]
 
-		expect(titles(actionsOf(lines, spanOf(lines, 3, "inner")))).toContain(
+		expect(titles(actionsOf(lines, spanOf(lines, 7, "inner")))).toContain(
 			"Add explicit Type annotation ': Integer'",
 		)
 	})
 
 	it("scaffolds a Match on a value written under the Keyword", () => {
 		let lines = [
+			"import {",
+			'\tfrom "essence:async" { Async }',
+			"}",
+			"",
 			"implementation {",
 			"\tchoice Suit { Hearts, Spades }",
 			"\tfunction chosen(_ suit: Suit) -> Future<Suit> {",
@@ -11232,7 +11358,7 @@ describe("Refactorings under start and complete", () => {
 			"}",
 		]
 
-		expect(titles(actionsOf(lines, spanOf(lines, 5, "suit")))).toContain(
+		expect(titles(actionsOf(lines, spanOf(lines, 9, "suit")))).toContain(
 			"Match on 'suit'",
 		)
 	})
@@ -11241,6 +11367,10 @@ describe("Refactorings under start and complete", () => {
 	// `complete` stays in a body that already suspends.
 	describe("extracting to a Constant", () => {
 		const LINES = [
+			"import {",
+			'\tfrom "essence:async" { Async }',
+			"}",
+			"",
 			"implementation {",
 			"\tfunction doubled(_ value: Integer) -> Future<Integer> {",
 			"\t\t<- complete Async.deferred(() { <- value })",
@@ -11251,11 +11381,15 @@ describe("Refactorings under start and complete", () => {
 		]
 
 		it("lifts the future out from under the Keyword", () => {
-			let action = actionsOf(LINES, spanOf(LINES, 5, "doubled(21)")).find(
+			let action = actionsOf(LINES, spanOf(LINES, 9, "doubled(21)")).find(
 				(entry) => entry.kind === "refactor.extract",
 			)
 
 			expect(applied(LINES, action as CodeActionEntry)).toEqual([
+				"import {",
+				'\tfrom "essence:async" { Async }',
+				"}",
+				"",
 				"implementation {",
 				"\tfunction doubled(_ value: Integer) -> Future<Integer> {",
 				"\t\t<- complete Async.deferred(() { <- value })",
@@ -11270,10 +11404,14 @@ describe("Refactorings under start and complete", () => {
 		it("lifts the whole Expression, Keyword and all", () => {
 			let action = actionsOf(
 				LINES,
-				spanOf(LINES, 5, "complete doubled(21)"),
+				spanOf(LINES, 9, "complete doubled(21)"),
 			).find((entry) => entry.kind === "refactor.extract")
 
 			expect(applied(LINES, action as CodeActionEntry)).toEqual([
+				"import {",
+				'\tfrom "essence:async" { Async }',
+				"}",
+				"",
 				"implementation {",
 				"\tfunction doubled(_ value: Integer) -> Future<Integer> {",
 				"\t\t<- complete Async.deferred(() { <- value })",

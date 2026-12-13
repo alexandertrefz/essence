@@ -114,7 +114,11 @@ const deferredThree = `	function three() -> Future<Integer> {
 describe("Asynchrony", () => {
 	describe("the Parser", () => {
 		it("reads both Keywords as prefix Expressions", () => {
-			let program = parse(`implementation {
+			let program = parse(`import {
+	from "essence:async" { Async }
+}
+
+implementation {
 	constant work = Async.deferred(() { <- 1 })
 	constant running = start work
 	constant answer = complete running
@@ -133,7 +137,11 @@ describe("Asynchrony", () => {
 		// The whole postfix chain belongs to the Keyword, so a future built by
 		// a call is completed with nothing written around it.
 		it("takes the whole postfix chain as the operand", () => {
-			let program = parse(`implementation {
+			let program = parse(`import {
+	from "essence:async" { Async }
+}
+
+implementation {
 	constant answer = complete Async.deferred(() { <- 1 })::map((n) { <- n })
 }`)
 			let node = program.implementation.nodes[0]
@@ -150,7 +158,11 @@ describe("Asynchrony", () => {
 		})
 
 		it("reads one Keyword through the other", () => {
-			let program = parse(`implementation {
+			let program = parse(`import {
+	from "essence:async" { Async }
+}
+
+implementation {
 	constant answer = complete start Async.deferred(() { <- 1 })
 }`)
 			let node = program.implementation.nodes[0]
@@ -428,7 +440,11 @@ describe("Asynchrony", () => {
 	describe("the Types", () => {
 		it("answers a Started for a started Future", () => {
 			expect(
-				lastConstantType(`implementation {
+				lastConstantType(`import {
+	from "essence:async" { Async }
+}
+
+implementation {
 	constant running = start Async.deferred(() { <- 1 })
 }`),
 			).toBe("Started<Integer>")
@@ -436,12 +452,20 @@ describe("Asynchrony", () => {
 
 		it("answers the value for a completed Future or Started", () => {
 			expect(
-				lastConstantType(`implementation {
+				lastConstantType(`import {
+	from "essence:async" { Async }
+}
+
+implementation {
 	constant answer = complete Async.deferred(() { <- "hi" })
 }`),
 			).toBe("String")
 			expect(
-				lastConstantType(`implementation {
+				lastConstantType(`import {
+	from "essence:async" { Async }
+}
+
+implementation {
 	constant running = start Async.deferred(() { <- "hi" })
 	constant answer = complete running
 }`),
@@ -453,7 +477,11 @@ describe("Asynchrony", () => {
 		// its own answer.
 		it("answers a Union of work member by member", () => {
 			expect(
-				lastConstantType(`implementation {
+				lastConstantType(`import {
+	from "essence:async" { Async }
+}
+
+implementation {
 	function work(_ n: Integer) -> Future<Integer> {
 		<- Async.deferred(() { <- n })
 	}
@@ -473,7 +501,11 @@ describe("Asynchrony", () => {
 }`),
 			).toBe("Integer | String")
 			expect(
-				lastConstantType(`implementation {
+				lastConstantType(`import {
+	from "essence:async" { Async }
+}
+
+implementation {
 	function work(_ n: Integer) -> Future<Integer> {
 		<- Async.deferred(() { <- n })
 	}
@@ -489,7 +521,11 @@ describe("Asynchrony", () => {
 }`),
 			).toBe("Integer | String")
 			expect(
-				lastConstantType(`implementation {
+				lastConstantType(`import {
+	from "essence:async" { Async }
+}
+
+implementation {
 	function work(_ n: Integer) -> Future<Integer> {
 		<- Async.deferred(() { <- n })
 	}
@@ -530,7 +566,11 @@ describe("Asynchrony", () => {
 		// Future gets.
 		it("names a Union of work dropped in a Statement", () => {
 			expect(
-				codesOf(`implementation {
+				codesOf(`import {
+	from "essence:async" { Async }
+}
+
+implementation {
 	function work(_ n: Integer) -> Future<Integer> {
 		<- Async.deferred(() { <- n })
 	}
@@ -552,12 +592,20 @@ describe("Asynchrony", () => {
 		// future around it. So its `<-` answers the inner Type.
 		it("holds a completing body's '<-' to the inner Type", () => {
 			expect(
-				codesOf(`implementation {
+				codesOf(`import {
+	from "essence:async" { Async }
+}
+
+implementation {
 ${deferredThree}
 }`),
 			).toEqual([])
 			expect(
-				codesOf(`implementation {
+				codesOf(`import {
+	from "essence:async" { Async }
+}
+
+implementation {
 	function three() -> Future<Integer> {
 		constant ignored = complete Async.deferred(() { <- 3 })
 
@@ -570,7 +618,11 @@ ${deferredThree}
 		// The note names the Type the `<-` answers with, not the declared
 		// `Future<Integer>`.
 		it("names the Type a completing body's '<-' answers with", () => {
-			let [diagnostic] = diagnosticsOf(`implementation {
+			let [diagnostic] = diagnosticsOf(`import {
+	from "essence:async" { Async }
+}
+
+implementation {
 	function noReturn() -> Future<Integer> {
 		complete Async.sleep(milliseconds 1)
 	}
@@ -585,7 +637,11 @@ ${deferredThree}
 		// A body that completes nothing answers the future it assembled.
 		it("holds an ordinary body to the Future it declared", () => {
 			expect(
-				codesOf(`implementation {
+				codesOf(`import {
+	from "essence:async" { Async }
+}
+
+implementation {
 	function work() -> Future<Integer> {
 		<- Async.deferred(() { <- 3 })
 	}
@@ -595,7 +651,11 @@ ${deferredThree}
 
 		it("infers a completing closure's Future back around its body", () => {
 			expect(
-				lastConstantType(`implementation {
+				lastConstantType(`import {
+	from "essence:async" { Async }
+}
+
+implementation {
 	constant answers = [1, 2]::map((value) -> Future<Integer> {
 		<- complete Async.deferred(() { <- value })
 	})
@@ -606,7 +666,11 @@ ${deferredThree}
 		// A `complete` inside a Function literal marks the literal's own body.
 		it("marks the nearest body, not the one around it", () => {
 			expect(
-				codesOf(`implementation {
+				codesOf(`import {
+	from "essence:async" { Async }
+}
+
+implementation {
 	function build() -> Integer {
 		constant _inner = () -> Future<Integer> {
 			<- complete Async.deferred(() { <- 1 })
@@ -623,7 +687,11 @@ ${deferredThree}
 		// A bare spelling is refused as a bare `Optional` is. It would mean
 		// `Future<Unknown>`, and a completed `Unknown` fits every annotation.
 		it("refuses the bare spellings of the two Types", () => {
-			let future = diagnosticsOf(`implementation {
+			let future = diagnosticsOf(`import {
+	from "essence:async" { Async }
+}
+
+implementation {
 	function work() -> Future {
 		<- Async.deferred(() { <- 42 })
 	}
@@ -640,7 +708,11 @@ ${deferredThree}
 			])
 
 			expect(
-				codesOf(`implementation {
+				codesOf(`import {
+	from "essence:async" { Async }
+}
+
+implementation {
 	constant running: Started = start Async.deferred(() { <- 42 })
 }`),
 			).toEqual(["wrong-type-argument-count"])
@@ -650,7 +722,11 @@ ${deferredThree}
 		// nothing downstream is reported.
 		it("refuses the laundering a bare Future used to allow", () => {
 			expect(
-				codesOf(`implementation {
+				codesOf(`import {
+	from "essence:async" { Async }
+}
+
+implementation {
 	function work() -> Future {
 		<- Async.deferred(() { <- 42 })
 	}
@@ -663,7 +739,11 @@ ${deferredThree}
 		})
 
 		it("refuses a 'complete' nothing can wait for", () => {
-			let diagnostics = diagnosticsOf(`implementation {
+			let diagnostics = diagnosticsOf(`import {
+	from "essence:async" { Async }
+}
+
+implementation {
 	function three() -> Integer {
 		<- complete Async.deferred(() { <- 3 })
 	}
@@ -679,7 +759,11 @@ ${deferredThree}
 
 		it("refuses a 'complete' where nothing can suspend at all", () => {
 			expect(
-				codesOf(`implementation {
+				codesOf(`import {
+	from "essence:async" { Async }
+}
+
+implementation {
 	function three(_ value: Integer = complete Async.deferred(() { <- 3 })) -> Integer {
 		<- value
 	}
@@ -736,7 +820,11 @@ ${deferredThree}
 		})
 
 		it("refuses a Future nobody runs", () => {
-			let diagnostics = diagnosticsOf(`implementation {
+			let diagnostics = diagnosticsOf(`import {
+	from "essence:async" { Async }
+}
+
+implementation {
 	Async.deferred(() { <- 1 })
 }`)
 
@@ -748,7 +836,11 @@ ${deferredThree}
 
 		// Fire and forget is a real thing to write, so it is an Information.
 		it("mentions a Started nobody waits for", () => {
-			let diagnostics = diagnosticsOf(`implementation {
+			let diagnostics = diagnosticsOf(`import {
+	from "essence:async" { Async }
+}
+
+implementation {
 	start Async.deferred(() { <- 1 })
 }`)
 
@@ -772,7 +864,11 @@ ${deferredThree}
 }`),
 			).toEqual(["needless-start"])
 			expect(
-				codesOf(`implementation {
+				codesOf(`import {
+	from "essence:async" { Async }
+}
+
+implementation {
 	constant running = start Async.deferred(() { <- 1 })
 	constant again = start running
 }`),
@@ -781,14 +877,22 @@ ${deferredThree}
 
 		// The Helps a mismatch gets where the difference is one missing word.
 		it("says which word a mismatch is missing", () => {
-			let unstarted = diagnosticsOf(`implementation {
+			let unstarted = diagnosticsOf(`import {
+	from "essence:async" { Async }
+}
+
+implementation {
 	constant answer: Integer = Async.deferred(() { <- 1 })
 }`)
 
 			expect(unstarted[0]!.code).toBe("assignment-type-mismatch")
 			expect(unstarted[0]!.helps?.[0]).toContain("add 'complete'")
 
-			let inFlight = diagnosticsOf(`implementation {
+			let inFlight = diagnosticsOf(`import {
+	from "essence:async" { Async }
+}
+
+implementation {
 	constant running = start Async.deferred(() { <- 1 })
 	constant answer: Integer = running
 }`)
@@ -805,7 +909,11 @@ ${deferredThree}
 			expect(notAFuture[0]!.code).toBe("return-type-mismatch")
 			expect(notAFuture[0]!.helps?.[0]).toContain("completes nothing")
 
-			let completing = diagnosticsOf(`implementation {
+			let completing = diagnosticsOf(`import {
+	from "essence:async" { Async }
+}
+
+implementation {
 	function three() -> Future<Integer> {
 		constant ignored = complete Async.deferred(() { <- 3 })
 
@@ -824,18 +932,30 @@ ${deferredThree}
 				diagnosticsOf(source)[0]?.data
 
 			expect(
-				dataOf(`implementation {
+				dataOf(`import {
+	from "essence:async" { Async }
+}
+
+implementation {
 	constant answer: Integer = Async.deferred(() { <- 1 })
 }`),
 			).toEqual({ kind: "asynchrony-mismatch", mismatch: "unstarted" })
 			expect(
-				dataOf(`implementation {
+				dataOf(`import {
+	from "essence:async" { Async }
+}
+
+implementation {
 	variable answer = 1
 	answer = Async.deferred(() { <- 1 })
 }`),
 			).toEqual({ kind: "asynchrony-mismatch", mismatch: "unstarted" })
 			expect(
-				dataOf(`implementation {
+				dataOf(`import {
+	from "essence:async" { Async }
+}
+
+implementation {
 	function show(_ value: Integer) -> Integer {
 		<- value
 	}
@@ -844,14 +964,22 @@ ${deferredThree}
 }`),
 			).toEqual({ kind: "asynchrony-mismatch", mismatch: "unstarted" })
 			expect(
-				dataOf(`implementation {
+				dataOf(`import {
+	from "essence:async" { Async }
+}
+
+implementation {
 	function three() -> Integer {
 		<- Async.deferred(() { <- 3 })
 	}
 }`),
 			).toEqual({ kind: "asynchrony-mismatch", mismatch: "unstarted" })
 			expect(
-				dataOf(`implementation {
+				dataOf(`import {
+	from "essence:async" { Async }
+}
+
+implementation {
 	constant ready = true
 	constant answer: Integer = define {
 		as Async.deferred(() { <- 1 }) if ready
@@ -860,7 +988,11 @@ ${deferredThree}
 }`),
 			).toEqual({ kind: "asynchrony-mismatch", mismatch: "unstarted" })
 			expect(
-				dataOf(`implementation {
+				dataOf(`import {
+	from "essence:async" { Async }
+}
+
+implementation {
 	constant running = start Async.deferred(() { <- 1 })
 	constant answer: Integer = running
 }`),
@@ -877,7 +1009,11 @@ ${deferredThree}
 
 	describe("the emission", () => {
 		it("answers a completing body with the future it builds", () => {
-			let javaScript = generate(`implementation {
+			let javaScript = generate(`import {
+	from "essence:async" { Async }
+}
+
+implementation {
 ${deferredThree}
 	Terminal.inspect(complete three())
 }`)
@@ -891,7 +1027,11 @@ ${deferredThree}
 		// The context is `$ctx` inside a completing body and a fresh root
 		// elsewhere.
 		it("starts top level work under a root context", () => {
-			let javaScript = generate(`implementation {
+			let javaScript = generate(`import {
+	from "essence:async" { Async }
+}
+
+implementation {
 ${deferredThree}
 	constant running = start three()
 
@@ -910,7 +1050,11 @@ ${deferredThree}
 		// waits makes it `async` and the call awaited. A Match in Statement
 		// position is lowered to Statements instead.
 		it("awaits a wrapper whose body waits", async () => {
-			let source = `implementation {
+			let source = `import {
+	from "essence:async" { Async }
+}
+
+implementation {
 	function answer(_ value: Optional<Integer>) -> Future<Integer> {
 		<- 1::add(match value -> Integer {
 			case #Value(held) { <- complete Async.deferred(() { <- held }) }
@@ -929,7 +1073,11 @@ ${deferredThree}
 		// A Condition reads `value` off an Essence Boolean. Off an `await` the
 		// read must be parenthesised, or it binds to the operand.
 		it("parenthesises a value read off an await", () => {
-			let javaScript = generate(`implementation {
+			let javaScript = generate(`import {
+	from "essence:async" { Async }
+}
+
+implementation {
 	function ready() -> Future<Boolean> {
 		<- complete Async.deferred(() { <- true })
 	}
@@ -947,7 +1095,11 @@ ${deferredThree}
 	describe("a Program that runs", () => {
 		it("runs nothing until the work is started", async () => {
 			expect(
-				await run(`implementation {
+				await run(`import {
+	from "essence:async" { Async }
+}
+
+implementation {
 	constant work = Async.deferred(() {
 		Terminal.inspect("ran")
 
@@ -964,7 +1116,11 @@ ${deferredThree}
 		// completing it twice runs nothing the second time.
 		it("runs a Future per start and a Started once", async () => {
 			expect(
-				await run(`implementation {
+				await run(`import {
+	from "essence:async" { Async }
+}
+
+implementation {
 	constant work = Async.deferred(() {
 		Terminal.inspect("ran")
 
@@ -984,7 +1140,11 @@ ${deferredThree}
 
 		it("completes work a Method built", async () => {
 			expect(
-				await run(`implementation {
+				await run(`import {
+	from "essence:async" { Async }
+}
+
+implementation {
 	namespace Doubling for Integer {
 		doubled() -> Future<Integer> {
 			<- complete Async.deferred(() { <- @::multiply(with 2) })
@@ -1000,7 +1160,11 @@ ${deferredThree}
 		// `$ctx`, so what it starts belongs to the run that built it.
 		it("starts work from inside a closure the body wrote", async () => {
 			expect(
-				await run(`implementation {
+				await run(`import {
+	from "essence:async" { Async }
+}
+
+implementation {
 	function total() -> Future<Integer> {
 		constant runs = [1, 2, 3]::map((value) {
 			<- start Async.deferred(() { <- value })

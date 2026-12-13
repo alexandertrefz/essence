@@ -2117,9 +2117,17 @@ describe("Completion of a converted standard library Namespace", () => {
 // listing offers it.
 describe("Completion of a Choice's derived Case listing", () => {
 	it("should offer the derived static on a builtin mode Choice", () => {
-		let source = ["implementation {", "\tSide.", "}"].join("\n")
+		let source = [
+			"import {",
+			'\tfrom "essence:string" { Side }',
+			"}",
+			"",
+			"implementation {",
+			"\tSide.",
+			"}",
+		].join("\n")
 
-		expect(entryFor(source, { line: 2, column: 7 }, "cases")).toMatchObject(
+		expect(entryFor(source, { line: 6, column: 7 }, "cases")).toMatchObject(
 			{
 				kind: "staticMethod",
 				detail: "() -> NonEmptyList<Side>",

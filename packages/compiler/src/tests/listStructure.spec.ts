@@ -517,7 +517,11 @@ describe("what decides that two items are one", () => {
 	// order because `Record::is` ignores order.
 	it("reads a Record and a Case by their parts", async () => {
 		expect(
-			await run(`implementation {
+			await run(`import {
+	from "essence:string" { Side }
+}
+
+implementation {
 				constant rows = [{ a = 1, b = "x" }, { b = "x", a = 1 }, { a = 2, b = "x" }]
 				constant sides: List<Side> = [#Start, #End, #Start]
 

@@ -33,7 +33,7 @@ import { type ModuleSources } from "../rewriter/moduleSources"
 import { simplify } from "../simplifier/index"
 import { stdlibPrelude } from "../stdlib/prelude"
 import { validate } from "../validator/index"
-import { compiles } from "./followedHelps"
+import { codesOfSource, compiles } from "./followedHelps"
 
 // A project written into a directory of its own and removed again, so each
 // spec shows where its files sit.
@@ -993,10 +993,10 @@ export {
 			// Deleting the one name would leave `from "…" { }` and the same
 			// report.
 			expect(diagnostics[0].helps[0]).toBe(
-				`Remove the whole 'from "${specifier}" { … }' group — every name it asks for is a builtin.`,
+				`Remove the whole 'from "${specifier}" { … }' group — every name it asks for is in the Prelude.`,
 			)
 			expect(diagnostics[0].message).toBe(
-				"The standard library is not importable",
+				"A standard library Module is named, not reached by its path",
 			)
 			expect(graph.modules.size).toBe(1)
 		})
@@ -2069,7 +2069,7 @@ export {
 						)
 						.map((diagnostic) => diagnostic.message),
 				).toEqual([
-					"'String' is already declared here",
+					"'String' is in the Prelude already",
 					"'local' is already declared here",
 					// The entry read later loses: `first` binds, and `second as
 					// first` collides with it.
@@ -8416,6 +8416,7 @@ export {
 			withProject(
 				{
 					"A.es": `import {
+	from "essence:async" { Async }
 	from "./B.es" { noop }
 }
 
@@ -8443,6 +8444,7 @@ export {
 }
 `,
 					"B.es": `import {
+	from "essence:async" { Async }
 	from "./A.es" { Doubling }
 }
 
@@ -15323,5 +15325,237 @@ export {
 			"'Sizes', which this file imports as 'S', declares 'isSmall' as static.",
 		])
 		expect(codesOf(checked(""))).toEqual([])
+	})
+})
+
+// Every library file but the Prelude is a Module named by the `essence:`
+// scheme. It is linked from the loaded library, never read as a file.
+describe("Library Modules", () => {
+	// The Diagnostics of a one-file Program, linked as a Module.
+	function reportsOfMain(source: string): Array<common.Diagnostic> {
+		return withProject({ "Main.es": source }, (directory) => [
+			...linkedAt(directory, linkProject(directory, "Main.es"), "Main.es")
+				.diagnostics,
+		])
+	}
+
+	it("resolves a library name to the library's own file", () => {
+		let resolution = resolveSpecifier("essence:http", "/project/Main.es")
+
+		expect(resolution.kind).toBe("library")
+		expect(
+			resolution.kind === "library"
+				? path.basename(resolution.filePath)
+				: "",
+		).toBe("Http.es")
+		// A file's name in kebab case.
+		expect(
+			resolveSpecifier("essence:number-list", "/project/Main.es").kind,
+		).toBe("library")
+	})
+
+	it("links an imported name and runs it, reading no file of the library", async () => {
+		await withBuiltProject(
+			{
+				"Main.es": `import {
+	from "essence:string" { Side }
+}
+
+implementation {
+	Terminal.print(Side.cases()::length()::toString())
+	Terminal.print("  padded  "::trim(at #Start))
+}
+`,
+			},
+			async (directory) => {
+				let graph = loadModuleGraph(
+					path.join(directory, "Main.es"),
+					diskModuleHost,
+				)
+
+				expect(graph.modules.size).toBe(1)
+				expect(
+					await runBundle(
+						generateModules(linkModuleGraph(graph)),
+						directory,
+					),
+				).toEqual(["3", "padded  "])
+			},
+		)
+	})
+
+	// A Program enriched alone, outside a graph, binds its library imports
+	// too, since they need no file.
+	it("binds a library import in a Program enriched alone", () => {
+		let program = (specifier: string) => `import {
+	from "${specifier}" { Async }
+}
+
+implementation {
+	Terminal.print(complete Async.deferred(() { <- "waited" }))
+}
+`
+
+		expect(codesOfSource(program("essence:async"))).toEqual([])
+		expect(codesOfSource(program("essence:asynk"))).toContain(
+			"module-not-found",
+		)
+	})
+
+	it("leaves a moved name unbound without its import", () => {
+		expect(
+			codesOf(
+				reportsOfMain(`implementation {
+	Terminal.print(Side.cases()::length()::toString())
+}
+`),
+			),
+		).toEqual(["unknown-name"])
+	})
+
+	it("names the library Module a misspelt one meant", () => {
+		let [report] = reportsOfMain(`import {
+	from "essence:htp" { Http }
+}
+
+implementation {
+}
+`)
+
+		expect(report?.code).toBe("module-not-found")
+		expect(report?.message).toBe(
+			"The standard library has no Module named 'htp'",
+		)
+		expect(report?.helps).toEqual(["Did you mean 'essence:http'?"])
+	})
+
+	it("says the Prelude is no Module to import", () => {
+		let [report] = reportsOfMain(`import {
+	from "essence:prelude" { String }
+}
+
+implementation {
+}
+`)
+
+		expect(report?.code).toBe("module-not-found")
+		expect(report?.notes[0]).toStartWith(
+			"The Prelude is no Module to import",
+		)
+	})
+
+	it("refuses a Prelude name imported a second time", () => {
+		let reports = reportsOfMain(`import {
+	from "essence:string" { String }
+}
+
+implementation {
+}
+`)
+
+		expect(reportsOf(reports)).toEqual([
+			["duplicate-import", "'String' is in the Prelude already"],
+		])
+		expect(reports[0]?.helps).toEqual([
+			"Remove the entry — 'String' needs no import.",
+		])
+	})
+
+	it("refuses a name the library Module does not export", () => {
+		expect(
+			codesOf(
+				reportsOfMain(`import {
+	from "essence:http" { Htp }
+}
+
+implementation {
+}
+`),
+			),
+		).toEqual(["unknown-export"])
+	})
+
+	it("warns about a library import nothing reads", () => {
+		expect(
+			codesOf(
+				reportsOfMain(`import {
+	from "essence:async" { Async }
+}
+
+implementation {
+}
+`),
+			),
+		).toEqual(["unused-import"])
+	})
+
+	// The Help writes the scheme only where the group asks for a name the
+	// Prelude does not bind. A group of Prelude names is told to go instead.
+	it("writes the library name for a path into the library's sources", () => {
+		withProject({ "Main.es": moduleProgram() }, (directory) => {
+			let specifier = path
+				.relative(directory, path.join(STDLIB_DIRECTORY, "Http.es"))
+				.split(path.sep)
+				.join("/")
+
+			writeFileSync(
+				path.join(directory, "Main.es"),
+				`import {\n\tfrom "${specifier}" { Http }\n}\n\n${moduleProgram()}`,
+			)
+
+			let graph = loadModuleGraph(
+				path.join(directory, "Main.es"),
+				diskModuleHost,
+			)
+			let [report] = moduleAt(directory, graph, "Main.es").diagnostics
+
+			expect(report?.code).toBe("invalid-module-specifier")
+			expect(report?.helps).toEqual(["Write 'essence:http'."])
+		})
+	})
+
+	// A conformance travels with its Type, so a Module handed a library value
+	// prints it through the library's own Namespace, with no import. A call
+	// and a witness are both emitted by the library's name.
+	it("prints a library value whose Type this Module never imports", async () => {
+		await withBuiltProject(
+			{
+				"Main.es": `import {
+	from "./Failing.es" { failure }
+}
+
+implementation {
+	function shown<Value is Printable>(_ value: Value) -> String {
+		<- value::toString()
+	}
+
+	Terminal.print(failure()::toString())
+	Terminal.print(shown(failure()))
+}
+`,
+				"Failing.es": `import {
+	from "essence:http" { HttpFailure }
+}
+
+implementation {
+	function failure() -> HttpFailure {
+		<- #Unreachable("refused")
+	}
+}
+
+export {
+	failure
+}
+`,
+			},
+			async (directory) => {
+				expect(
+					await runBundle(
+						generateModules(linkProject(directory, "Main.es")),
+						directory,
+					),
+				).toEqual(['Unreachable("refused")', 'Unreachable("refused")'])
+			},
+		)
 	})
 })

@@ -386,7 +386,11 @@ export {
 
 		writeFileSync(
 			source,
-			`implementation {
+			`import {
+	from "essence:async" { Async }
+}
+
+implementation {
 
 	function doubled(_ value: Integer) -> Future<Integer> {
 		<- complete Async.deferred(() { <- value::multiply(with 2) })

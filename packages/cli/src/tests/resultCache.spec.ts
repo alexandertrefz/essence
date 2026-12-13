@@ -506,7 +506,11 @@ describe("a bundle that reaches the world", () => {
 	// real compile catches a renamed runtime module or a changed label convention.
 	it("refuses the store for a bundle a Program reaching the world produced", async () => {
 		await withBundle(
-			await bundled(`implementation {
+			await bundled(`import {
+	from "essence:http" { Http }
+}
+
+implementation {
 	constant answered = complete Http.get("http://127.0.0.1:1/")
 
 	Terminal.print(answered::hasValue())
@@ -519,7 +523,11 @@ describe("a bundle that reaches the world", () => {
 
 	it("keeps the store for a bundle a Program that reaches none produced", async () => {
 		await withBundle(
-			await bundled(`implementation {
+			await bundled(`import {
+	from "essence:async" { Async }
+}
+
+implementation {
 	constant answered = complete Async.deferred(() { <- 1 })
 
 	Terminal.print(answered)

@@ -474,15 +474,19 @@ describe("Hover", () => {
 	// Protocol's requirement, which the derive is built from, documents it.
 	it("should describe a Choice's derived Case listing", () => {
 		let source = [
+			"import {",
+			'\tfrom "essence:string" { Side }',
+			"}",
+			"",
 			"implementation {",
 			"\tTerminal.print(Side.cases()::length())",
 			"}",
 		].join("\n")
 
-		expect(hover(source, { line: 2, column: 23 })).toBe(
+		expect(hover(source, { line: 6, column: 23 })).toBe(
 			"cases() -> NonEmptyList<Side>",
 		)
-		expect(hoverDocumentation(source, { line: 2, column: 23 })).toContain(
+		expect(hoverDocumentation(source, { line: 6, column: 23 })).toContain(
 			"Answers every value of the Type.",
 		)
 	})
@@ -2099,6 +2103,10 @@ describe("Hover inside a define", () => {
 // operand, the smaller span, keeps its own Hover.
 describe("Hover over start and complete", () => {
 	let source = [
+		"import {",
+		'\tfrom "essence:async" { Async }',
+		"}",
+		"",
 		"implementation {",
 		"\tfunction doubled(_ value: Integer) -> Future<Integer> {",
 		"\t\tconstant held = complete Async.deferred(() { <- value })",
@@ -2112,15 +2120,15 @@ describe("Hover over start and complete", () => {
 	].join("\n")
 
 	it("should answer a complete with the value it waited for", () => {
-		expect(hover(source, { line: 8, column: 20 })).toBe("Integer")
+		expect(hover(source, { line: 12, column: 20 })).toBe("Integer")
 	})
 
 	it("should answer a start with the Started it put in flight", () => {
-		expect(hover(source, { line: 9, column: 21 })).toBe("Started<Integer>")
+		expect(hover(source, { line: 13, column: 21 })).toBe("Started<Integer>")
 	})
 
 	it("should leave the operand its own answer", () => {
-		expect(hover(source, { line: 8, column: 29 })).toBe(
+		expect(hover(source, { line: 12, column: 29 })).toBe(
 			"doubled(_ Integer) -> Future<Integer>",
 		)
 	})
@@ -2128,14 +2136,14 @@ describe("Hover over start and complete", () => {
 	// A name written inside the operand answers only if the walk descends
 	// into the Keyword.
 	it("should reach a name written under the Keyword", () => {
-		expect(hover(source, { line: 3, column: 51 })).toBe("value: Integer")
-		expect(hover(source, { line: 3, column: 34 })).toBe(
+		expect(hover(source, { line: 7, column: 51 })).toBe("value: Integer")
+		expect(hover(source, { line: 7, column: 34 })).toBe(
 			"deferred<Value>(_ () -> Value) -> Future<Value>",
 		)
 	})
 
 	it("should answer the declared Future as the Type it is", () => {
-		expect(hover(source, { line: 2, column: 40 })).toBe("Future<Integer>")
+		expect(hover(source, { line: 6, column: 40 })).toBe("Future<Integer>")
 	})
 })
 

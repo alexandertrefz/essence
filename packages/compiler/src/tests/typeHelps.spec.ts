@@ -436,7 +436,11 @@ describe("A capture whose Type nothing has decided yet", () => {
 	// A value read out of the capture carries the same blank, and the call on
 	// it is not reported again.
 	it("annotates a blank at the depth it stands", () => {
-		let source = `implementation {
+		let source = `import {
+	from "essence:async" { Async }
+}
+
+implementation {
 		constant work = Async.deferred(() { <- [] })
 
 		constant count = () -> Future<Integer> {
@@ -785,7 +789,11 @@ ${fetched}
 	// Reaching through would answer another Future, which no Condition takes,
 	// so a Condition is told only the two steps that wait.
 	it("names the two steps a Condition in a body that can not wait takes", () => {
-		let checked = (answer: string, condition: string) => `implementation {
+		let checked = (answer: string, condition: string) => `import {
+	from "essence:async" { Async }
+}
+
+implementation {
 	function ready() -> Future<Boolean> {
 		complete Async.sleep(milliseconds 1)
 
@@ -962,7 +970,11 @@ describe("Reports that knew the fix and said nothing", () => {
 	// A Future answers once waited for. `complete` takes the whole chain
 	// behind it, so the value is waited for on a line of its own.
 	it("waits for a Future before asking what it answers", () => {
-		let checked = (statements: string) => `implementation {
+		let checked = (statements: string) => `import {
+	from "essence:async" { Async }
+}
+
+implementation {
 		function fetched() -> Future<Integer> {
 			complete Async.sleep(milliseconds 1)
 
@@ -1046,7 +1058,7 @@ describe("Reports that knew the fix and said nothing", () => {
 		let condition = (
 			declarations: string,
 			value: string,
-		) => `implementation {
+		) => `${declarations.includes("Async.") ? 'import {\n\tfrom "essence:async" {\n\t\tAsync\n\t}\n}\n\n' : ""}implementation {
 		${declarations}
 
 		if ${value} {

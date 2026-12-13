@@ -7,10 +7,14 @@ import {
 	reportError,
 } from "../diagnostics/index"
 import { parseDocument } from "../documents"
+import { closestMatch } from "../helpers/suggest"
+import { libraryModuleName, loadStdlib } from "../stdlib/load"
 import type { ModuleHost } from "./host"
 import { topLevelDeclarations } from "./link"
 import {
 	canonicalPath,
+	LIBRARY_SCHEME,
+	libraryModuleNames,
 	resolveSpecifier,
 	type SpecifierRejection,
 	type SpecifierResolution,
@@ -48,7 +52,7 @@ export type ModuleGraph = {
 }
 
 // A refusal's Help depends on the specifier's section and the names under it.
-type WrittenSpecifier = {
+export type WrittenSpecifier = {
 	source: parser.ModuleSpecifierNode
 	section: "import" | "export"
 	names: Array<string>
@@ -92,7 +96,7 @@ function extensionOf(specifier: string): string | null {
 	return dot <= 0 ? null : name.slice(dot)
 }
 
-function reportRejection(
+export function reportRejection(
 	reason: SpecifierRejection,
 	written: WrittenSpecifier,
 	program: parser.Program,
@@ -183,26 +187,76 @@ function reportRejection(
 
 			return
 
-		case "standard-library":
-			reportError("The standard library is not importable", position, {
-				code: "invalid-module-specifier",
-				labels: [
-					primary(
-						position,
-						"this path names a standard library source",
-					),
-				],
-				notes: [
-					"The standard library is one shared declaration space rather than a graph of Modules, and everything it declares is already in scope in every Program.",
-				],
-				// The whole group, since an entry is a name and removing one
-				// leaves the specifier and this report.
-				helps: [
-					`Remove the whole 'from "${specifier}" { … }' group — every name it asks for is a builtin.`,
-				],
-			})
+		case "standard-library": {
+			let name = libraryModuleName(specifier)
+			// A Prelude name needs no import, so a group of nothing else goes.
+			let stdlib = loadStdlib()
+			let needsImport = names.some(
+				(each) =>
+					!Object.hasOwn(stdlib.members, each) &&
+					!Object.hasOwn(stdlib.types, each) &&
+					!Object.hasOwn(stdlib.protocols, each),
+			)
+
+			reportError(
+				"A standard library Module is named, not reached by its path",
+				position,
+				{
+					code: "invalid-module-specifier",
+					labels: [
+						primary(
+							position,
+							"this path names a standard library source",
+						),
+					],
+					notes: [
+						`A standard library Module is named by the '${LIBRARY_SCHEME}' scheme, wherever the library is installed.`,
+					],
+					helps:
+						needsImport && libraryModuleNames().includes(name)
+							? [`Write '${LIBRARY_SCHEME}${name}'.`]
+							: [
+									`Remove the whole 'from "${specifier}" { … }' group — every name it asks for is in the Prelude.`,
+								],
+				},
+			)
 
 			return
+		}
+
+		case "unknown-library-module": {
+			let name = specifier.slice(LIBRARY_SCHEME.length)
+			let names = libraryModuleNames()
+			let suggestion = closestMatch(name, names)
+
+			reportError(
+				`The standard library has no Module named '${name}'`,
+				position,
+				{
+					code: "module-not-found",
+					labels: [primary(position, "no such library Module")],
+					notes: [
+						name === "prelude"
+							? "The Prelude is no Module to import: every name it offers is in scope in every Program."
+							: `The library's Modules are ${names.map((each) => `'${each}'`).join(", ")}.`,
+					],
+					helps:
+						name === "prelude"
+							? [
+									`Remove the whole 'from "${specifier}" { … }' group — every name it asks for needs no import.`,
+								]
+							: suggestion === null
+								? [
+										"Name a library Module by its file's name in kebab case, as in 'essence:http'.",
+									]
+								: [
+										`Did you mean '${LIBRARY_SCHEME}${suggestion}'?`,
+									],
+				},
+			)
+
+			return
+		}
 
 		case "self-import":
 			reportError("A Module can not import itself", position, {
@@ -301,6 +355,13 @@ function resolveDependencies(
 
 		if (resolution.kind === "rejected") {
 			reportRejection(resolution.reason, written, module.program)
+
+			continue
+		}
+
+		// Linked from the loaded library, so nothing joins the graph.
+		if (resolution.kind === "library") {
+			module.resolutions.set(source.path, resolution.filePath)
 
 			continue
 		}

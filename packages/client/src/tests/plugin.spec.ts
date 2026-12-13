@@ -38,7 +38,11 @@ export {
 `
 
 // Work, which crosses only as a call's answer, as a `Promise`.
-const ASYNC_MODULE = `implementation {
+const ASYNC_MODULE = `import {
+	from "essence:async" { Async }
+}
+
+implementation {
 
 	function doubled(_ value: Integer) -> Future<Integer> {
 		<- complete Async.deferred(() { <- value::multiply(with 2) })

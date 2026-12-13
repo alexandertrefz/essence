@@ -693,6 +693,8 @@ function insideFunctionLiteralParameters(
 // removes.
 describe("a name nothing declares, in a Program that parsed", () => {
 	const NAME_CODES = new Set([
+		// An import entry names what its library Module exports.
+		"unknown-export",
 		"unknown-name",
 		"unknown-type",
 		"unknown-method",

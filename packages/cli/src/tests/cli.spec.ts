@@ -2272,6 +2272,10 @@ describe("essence run", () => {
 		await withModules(
 			{
 				"Store.es": [
+					"import {",
+					'\tfrom "essence:async" { Async }',
+					"}",
+					"",
 					"implementation {",
 					"\tconstant loaded = complete Async.deferred(() {",
 					'\t\tTerminal.print("the Module waited")',

@@ -291,7 +291,11 @@ export const entries = [...ages(new Map([["alex", 39n]]))]
 	// so the entry awaits the run the wrapper started.
 	it("answers a call with a promise the build awaits", async () => {
 		let directory = project({
-			"Async.es": `implementation {
+			"Async.es": `import {
+	from "essence:async" { Async }
+}
+
+implementation {
 
 	function doubled(_ value: Integer) -> Future<Integer> {
 		<- complete Async.deferred(() { <- value::multiply(with 2) })

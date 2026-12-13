@@ -842,7 +842,7 @@ export function renderNativesModule(stdlib: Stdlib): string {
 	}
 
 	// Rendered first, so `ctx` has recorded every type and Protocol it uses.
-	let namespaces = stdlib.namespaces.map((namespace) => ({
+	let namespaces = stdlib.libraryNamespaces.map((namespace) => ({
 		namespace,
 		...renderNamespace(namespace, stdlib.nativeBindings, ctx),
 	}))
@@ -853,7 +853,7 @@ export function renderNativesModule(stdlib: Stdlib): string {
 	let namespaceSections = namespaces.map((entry) => entry.text)
 
 	let conformanceSections = [...ctx.usedProtocols].sort().map((name) => {
-		let protocol = stdlib.protocols[name]
+		let protocol = stdlib.libraryProtocols[name]
 
 		if (protocol === undefined) {
 			throw new Error(

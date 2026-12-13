@@ -610,6 +610,13 @@ The entry stays after the fix, and the test keeps replaying it as a regression c
 ### Your own generator
 
 ```essence
+import {
+	from "essence:randomness" {
+		Generatable
+		Randomness
+	}
+}
+
 implementation {
 	type Score = { goals: Integer }
 
@@ -668,6 +675,10 @@ A derived generator knows a type's structure, not its rules: to it, a `Score` is
 `source` is a [`Randomness`](/docs/library/randomness): a source of random values. Ordinary code can make one too:
 
 ```essence
+import {
+	from "essence:randomness" { Randomness }
+}
+
 implementation {
 	constant dice   = Randomness.seeded("docs")
 	constant replay = Randomness.seeded("docs")

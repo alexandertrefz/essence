@@ -612,6 +612,10 @@ describe("Document Symbols inside a define", () => {
 // holding the work. A walk with no case for `start` and `complete` misses it.
 describe("Document Symbols under start and complete", () => {
 	let source = [
+		"import {",
+		'\tfrom "essence:async" { Async }',
+		"}",
+		"",
 		"implementation {",
 		"\tconstant running = start Async.deferred(() {",
 		"\t\tconstant inner = 41",

@@ -1,14 +1,13 @@
-§ The public surface of the language. Every name a Program can use without
-§ asking for it is re-exported here, and only those names. A file can export
-§ something this list leaves out: that name reaches the standard library's own
-§ files through an ordinary import, and nothing else. Adding a name here adds
-§ it to the language, and removing one takes it away.
+§ The core of the language. Every name a Program can use without asking for
+§ it is re-exported here, and only those names. Every other file is a library
+§ Module too, which a Program imports by name, as `from "essence:http"`. Its
+§ export block is what that import offers. Adding a name here adds it to the
+§ language, and removing one leaves it to an import.
 
 declarations {}
 
 export {
 	from "./Algebraic.es" { Algebraic }
-	from "./Async.es" { Async }
 	from "./Boolean.es" { Boolean }
 	from "./Comparable.es" { Comparable }
 	from "./Dictionary.es" {
@@ -26,16 +25,7 @@ export {
 		ResultFutureList
 		Started
 	}
-	from "./Http.es" {
-		Http
-		HttpFailure
-		HttpMethod
-		Redirects
-		Request
-		Response
-	}
 	from "./Integer.es" {
-		Division
 		Integer
 		NonNegativeInteger
 		NonZeroInteger
@@ -48,7 +38,6 @@ export {
 		NonEmptyNestedList
 		OptionalList
 		ResultList
-		SortOrder
 	}
 	from "./Loop.es" { loop }
 	from "./Number.es" {
@@ -76,18 +65,11 @@ export {
 		Equatable
 		Printable
 	}
-	from "./Randomness.es" {
-		Generatable
-		Randomness
-	}
 	from "./Rational.es" {
 		NonNegativeRational
 		NonZeroRational
-		NumberFormat
 		PositiveRational
 		Rational
-		Rounding
-		SignStyle
 	}
 	from "./Record.es" { Record }
 	from "./Result.es" {
@@ -96,16 +78,10 @@ export {
 	}
 	from "./Step.es" { Step }
 	from "./String.es" {
-		CaseSensitivity
 		Character
 		NonEmptyString
-		NormalizationForm
-		Side
 		String
 	}
-	from "./Terminal.es" {
-		Stream
-		Terminal
-	}
+	from "./Terminal.es" { Terminal }
 	from "./Transcendental.es" { Transcendental }
 }

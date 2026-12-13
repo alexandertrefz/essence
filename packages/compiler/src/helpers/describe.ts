@@ -214,6 +214,10 @@ export function shownNamespaceName(
 	name: string,
 	namespace: common.NamespaceType,
 ): string {
+	if (namespace.libraryConformance === true) {
+		return namespace.name
+	}
+
 	return namespace.travelsFrom === undefined
 		? name
 		: (namespace.declaredName ?? name)

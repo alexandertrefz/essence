@@ -1,3 +1,7 @@
+import {
+	from "essence:async" { Async }
+}
+
 implementation {
 
 	§ A Future is a DESCRIPTION of work that will answer with a value. Building

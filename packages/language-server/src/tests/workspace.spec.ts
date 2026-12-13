@@ -6306,9 +6306,12 @@ describe("Workspace", () => {
 				expect(texts[declaringPath]).toBe(
 					["implementation {", "}", ""].join("\n"),
 				)
-				expect(texts[pathOf("B.es")]?.split("\n")[1]).toBe(
-					'\tfrom "./C.es" { Box Sized }',
-				)
+				expect(texts[pathOf("B.es")]?.split("\n").slice(1, 5)).toEqual([
+					'\tfrom "./C.es" {',
+					"\t\tBox",
+					"\t\tSized",
+					"\t}",
+				])
 				expect(codesAfter(workspace, texts, declaringPath)).toEqual([])
 				expect(codesAfter(workspace, texts, pathOf("B.es"))).toEqual([])
 			})
@@ -6391,9 +6394,12 @@ describe("Workspace", () => {
 				)
 				let texts = appliedAcross(workspace, declaringPath, move)
 
-				expect(texts[pathOf("B.es")]?.split("\n")[1]).toBe(
-					'\tfrom "./C.es" { Suit paint }',
-				)
+				expect(texts[pathOf("B.es")]?.split("\n").slice(1, 5)).toEqual([
+					'\tfrom "./C.es" {',
+					"\t\tSuit",
+					"\t\tpaint",
+					"\t}",
+				])
 				expect(codesAfter(workspace, texts, pathOf("B.es"))).toEqual([])
 			})
 

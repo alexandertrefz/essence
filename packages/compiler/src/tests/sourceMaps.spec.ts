@@ -389,7 +389,11 @@ describe("Source Maps", () => {
 	// a debugger stepping onto the wait lands.
 	it("maps a top-level wait back onto the Keyword that wrote it", () => {
 		let filePath = join(tmpdir(), "essence-sourcemaps", "Waiting.es")
-		let source = `implementation {
+		let source = `import {
+	from "essence:async" { Async }
+}
+
+implementation {
 	function doubled(_ value: Integer) -> Future<Integer> {
 		constant held = complete Async.deferred(() { <- value })
 

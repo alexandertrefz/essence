@@ -73,11 +73,21 @@ function propertiesOf(source: string): common.typed.TestPropertiesNode {
 		.properties as common.typed.TestPropertiesNode
 }
 
+// The import a source writing a `Generatable` conformance needs.
+const randomnessImport = `import {
+	from "essence:randomness" {
+		Generatable
+		Randomness
+	}
+}`
+
 function generatorOf(
 	parameters: string,
 	declarations = "",
 ): common.typed.TestGenerator {
-	let source = `implementation {
+	let source = `${declarations.includes("Generatable") ? randomnessImport : ""}
+
+	implementation {
 		${declarations}
 	}
 
@@ -438,7 +448,14 @@ describe("Property tests", () => {
 		// refuses a Program's conformance for it. None can claim the refinement.
 		it("does not let a conformance for the base claim a refinement", () => {
 			expect(
-				codesOf(`implementation {
+				codesOf(`import {
+	from "essence:randomness" {
+		Generatable
+		Randomness
+	}
+}
+
+implementation {
 					type EvenInteger = Integer where @::isEven()
 
 					namespace Counter for Integer is Generatable {
@@ -553,7 +570,14 @@ describe("Property tests", () => {
 		})
 
 		it("draws only what the conformance builds", async () => {
-			let { events } = await run(`implementation {
+			let { events } = await run(`import {
+	from "essence:randomness" {
+		Generatable
+		Randomness
+	}
+}
+
+implementation {
 				${team}
 			}
 
@@ -584,7 +608,9 @@ describe("Property tests", () => {
 		// the first that still fails and asks it again. This `shrink` steps down by
 		// one, so the report names the smallest failing count.
 		it("shrinks a counterexample through the conformance's own shrink", async () => {
-			let { events } = await run(`implementation {
+			let { events } = await run(`${randomnessImport}
+
+			implementation {
 				${counting(`shrink() -> List<Counter> {
 					if @.count::isGreaterThan(0) {
 						<- [{ count = @.count::subtract(1) }]
@@ -608,7 +634,9 @@ describe("Property tests", () => {
 		// Without a written `shrink`, `Generatable`'s own body answers no
 		// candidates, so the value is reported as drawn.
 		it("reports a drawn value as it stands where the Namespace writes no shrink", async () => {
-			let { events } = await run(`implementation {
+			let { events } = await run(`${randomnessImport}
+
+			implementation {
 				${counting()}
 			}
 
@@ -655,7 +683,14 @@ describe("Property tests", () => {
 			}`
 
 		it("refuses a generic Namespace's conformance rather than passing it over", () => {
-			let source = `implementation {
+			let source = `import {
+	from "essence:randomness" {
+		Generatable
+		Randomness
+	}
+}
+
+implementation {
 				${pair}
 			}
 
@@ -678,7 +713,14 @@ describe("Property tests", () => {
 		// A Namespace over the applied Type, as the Help asks, answers beside
 		// the generic one: its draw is used and nothing is refused.
 		it("takes a Namespace over the applied Type beside a generic one", async () => {
-			let { events } = await run(`implementation {
+			let { events } = await run(`import {
+	from "essence:randomness" {
+		Generatable
+		Randomness
+	}
+}
+
+implementation {
 				${pair}
 
 				namespace TwinPair for Pair<Twin> is Generatable {
@@ -889,7 +931,14 @@ describe("Property tests", () => {
 			])
 			expect(
 				compiles(
-					`implementation {
+					`import {
+	from "essence:randomness" {
+		Generatable
+		Randomness
+	}
+}
+
+implementation {
 						type Read = (_: String) -> Integer
 
 						namespace Readers for Read is Generatable {
@@ -909,7 +958,14 @@ describe("Property tests", () => {
 			).toBe(true)
 			expect(
 				compiles(
-					`implementation {
+					`import {
+	from "essence:randomness" {
+		Generatable
+		Randomness
+	}
+}
+
+implementation {
 						type Reader = { read: (_: String) -> Integer, name: String }
 
 						namespace Readers for Reader is Generatable {
@@ -1079,7 +1135,14 @@ describe("Property tests", () => {
 		// writes no `shrink`, so the Protocol's provided body is called.
 		it("emits a Generatable conformance as closures of its two halves", () => {
 			let javaScript = generate(
-				`implementation {
+				`import {
+	from "essence:randomness" {
+		Generatable
+		Randomness
+	}
+}
+
+implementation {
 					type Team = { name: String }
 
 					namespace Team for Team is Generatable {
@@ -1103,7 +1166,14 @@ describe("Property tests", () => {
 		// Method.
 		it("emits a written shrink as the Namespace's own call", () => {
 			let javaScript = generate(
-				`implementation {
+				`import {
+	from "essence:randomness" {
+		Generatable
+		Randomness
+	}
+}
+
+implementation {
 					type Team = { name: String }
 
 					namespace Team for Team is Generatable {

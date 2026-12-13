@@ -7,6 +7,7 @@ import { fixturePath } from "@essence-lang/fixtures"
 import type { common, enricher } from "@essence-lang/interfaces"
 
 import { containsErrors } from "../diagnostics/index"
+import { libraryNames } from "../enricher/builtins"
 import {
 	derivedEnumerableNamespaceForChoice,
 	derivedEquatableNamespace,
@@ -159,7 +160,10 @@ function declaredSignatures(): Array<string> {
 		}
 	}
 
-	for (let [namespaceName, member] of Object.entries(loadStdlib().members)) {
+	// Every library Module's Namespaces, the Prelude's and the rest.
+	for (let [namespaceName, member] of Object.entries(
+		libraryNames().members,
+	)) {
 		if (
 			member.type !== "Namespace" ||
 			COVERED_ELSEWHERE.has(namespaceName)

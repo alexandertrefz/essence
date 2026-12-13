@@ -11,6 +11,10 @@
 § They sit in a file of their own because both are the Validator's, and a file
 § whose Enricher reported an error never reaches it.
 
+import {
+	from "essence:async" { Async }
+}
+
 implementation {
 	function headline() -> Future<Integer> {
 		<- complete Async.deferred(() { <- 1 })

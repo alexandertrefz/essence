@@ -40,6 +40,10 @@ implementation {
 
 ```essence
 § file: Money.es
+import {
+	from "essence:rational" { Rounding }
+}
+
 implementation {
 	§§ An amount of money, held in whole cents, the smallest amount a till counts.
 	type Money = { cents: Integer }
@@ -525,6 +529,10 @@ import {
 	from "./Money.es" {
 		Money
 		ParseFailure
+	}
+	from "essence:randomness" {
+		Generatable
+		Randomness
 	}
 }
 

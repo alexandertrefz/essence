@@ -56,6 +56,9 @@ function verdictOf(helps: Array<string>): Verdict | "nothing" {
 	return "nothing"
 }
 
+// The preamble waits on `Async`, which a Program imports.
+let asyncImport = 'import {\n\tfrom "essence:async" { Async }\n}\n\n'
+
 // Every probe declares the names the sites call, so two cells differ only
 // in the position.
 let preamble = [
@@ -173,19 +176,19 @@ let positions: Array<Position> = [
 	{
 		name: "the top level",
 		wrap: (statement) =>
-			`implementation {\n${preamble}\n\n\t${statement}\n}`,
+			`${asyncImport}implementation {\n${preamble}\n\n\t${statement}\n}`,
 		verdict: "offered",
 	},
 	{
 		name: "a plain Function",
 		wrap: (statement) =>
-			`implementation {\n${preamble}\n\n\tfunction plain() -> Integer {\n\t\t${statement}\n\n\t\t<- 0\n\t}\n\n\tTerminal.print(plain())\n}`,
+			`${asyncImport}implementation {\n${preamble}\n\n\tfunction plain() -> Integer {\n\t\t${statement}\n\n\t\t<- 0\n\t}\n\n\tTerminal.print(plain())\n}`,
 		verdict: "two-step",
 	},
 	{
 		name: "a waiting Function that has completed something",
 		wrap: (statement) =>
-			`implementation {\n${preamble}\n\n\tfunction waits() -> Future<Integer> {\n\t\tcomplete Async.sleep(milliseconds 1)\n\n\t\t${statement}\n\n\t\t<- 0\n\t}\n}`,
+			`${asyncImport}implementation {\n${preamble}\n\n\tfunction waits() -> Future<Integer> {\n\t\tcomplete Async.sleep(milliseconds 1)\n\n\t\t${statement}\n\n\t\t<- 0\n\t}\n}`,
 		verdict: "offered",
 	},
 	// A body that declares `-> Future<…>` but has not written `complete` yet is
@@ -193,33 +196,33 @@ let positions: Array<Position> = [
 	{
 		name: "a waiting Function that has not completed anything yet",
 		wrap: (statement) =>
-			`implementation {\n${preamble}\n\n\tfunction waits() -> Future<Integer> {\n\t\t${statement}\n\n\t\t<- Async.deferred(() { <- 0 })\n\t}\n}`,
+			`${asyncImport}implementation {\n${preamble}\n\n\tfunction waits() -> Future<Integer> {\n\t\t${statement}\n\n\t\t<- Async.deferred(() { <- 0 })\n\t}\n}`,
 		wrapFollowed: (statement) =>
-			`implementation {\n${preamble}\n\n\tfunction waits() -> Future<Integer> {\n\t\t${statement}\n\n\t\t<- 0\n\t}\n}`,
+			`${asyncImport}implementation {\n${preamble}\n\n\tfunction waits() -> Future<Integer> {\n\t\t${statement}\n\n\t\t<- 0\n\t}\n}`,
 		verdict: "offered",
 	},
 	{
 		name: "a Function literal passed to 'map'",
 		wrap: (statement) =>
-			`implementation {\n${preamble}\n\n\tconstant all = [1]::map((number) -> Integer {\n\t\t${statement}\n\n\t\t<- number\n\t})\n}`,
+			`${asyncImport}implementation {\n${preamble}\n\n\tconstant all = [1]::map((number) -> Integer {\n\t\t${statement}\n\n\t\t<- number\n\t})\n}`,
 		verdict: "two-step",
 	},
 	{
 		name: "a 'test' body",
 		wrap: (statement) =>
-			`implementation {\n${preamble}\n}\n\ntests {\n\ttest "it" {\n\t\t${statement}\n\n\t\texpect true\n\t}\n}`,
+			`${asyncImport}implementation {\n${preamble}\n}\n\ntests {\n\ttest "it" {\n\t\t${statement}\n\n\t\texpect true\n\t}\n}`,
 		verdict: "offered",
 	},
 	{
 		name: "a property body",
 		wrap: (statement) =>
-			`implementation {\n${preamble}\n}\n\ntests {\n\ttest "it" for any (number: Integer) {\n\t\t${statement}\n\n\t\texpect true\n\t}\n}`,
+			`${asyncImport}implementation {\n${preamble}\n}\n\ntests {\n\ttest "it" for any (number: Integer) {\n\t\t${statement}\n\n\t\texpect true\n\t}\n}`,
 		verdict: "property-body",
 	},
 	{
 		name: "a Parameter's default",
 		wrap: (expression) =>
-			`implementation {\n${preamble}\n\n\tfunction defaulted(_ number: Integer = ${expression}) -> Integer {\n\t\t<- number\n\t}\n}`,
+			`${asyncImport}implementation {\n${preamble}\n\n\tfunction defaulted(_ number: Integer = ${expression}) -> Integer {\n\t\t<- number\n\t}\n}`,
 		verdict: "parameter-default",
 	},
 ]
@@ -298,7 +301,11 @@ describe("A 'complete' where nothing can wait", () => {
 			.map((diagnostic) => diagnostic.helps)
 
 	it("compiles once the Function declares a Future", () => {
-		let headline = (returned: string) => `implementation {
+		let headline = (returned: string) => `import {
+	from "essence:async" { Async }
+}
+
+implementation {
 			function headline(_ url: String) -> ${returned} {
 				constant answered = complete Async.deferred(() { <- url })
 
@@ -326,7 +333,11 @@ describe("A 'complete' where nothing can wait", () => {
 	})
 
 	it("compiles once a default reads work completed above it", () => {
-		let shown = (completed: string, defaulted: string) => `implementation {
+		let shown = (completed: string, defaulted: string) => `import {
+	from "essence:async" { Async }
+}
+
+implementation {
 			function fetched() -> Future<Integer> {
 				<- Async.deferred(() { <- 1 })
 			}

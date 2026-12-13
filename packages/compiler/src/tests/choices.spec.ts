@@ -8,6 +8,7 @@ import type { common, parser } from "@essence-lang/interfaces"
 import { readStdlibFiles } from "@essence-lang/standard-library"
 
 import { containsErrors } from "../diagnostics/index"
+import { builtinTypes } from "../enricher/builtins"
 import { enrich } from "../enricher/index"
 import {
 	defaultOptimiserOptions,
@@ -17,7 +18,11 @@ import {
 import { parse, parseWithDiagnostics } from "../parser/index"
 import { printType } from "../printType"
 import { simplify } from "../simplifier/index"
-import { loadStdlibFrom, parseStdlibSource } from "../stdlib/load"
+import {
+	libraryModuleName,
+	loadStdlibFrom,
+	parseStdlibSource,
+} from "../stdlib/load"
 import { rewrite } from "../stdlib/rewrite"
 import { validate } from "../validator/index"
 import { codesOfSource, compiles } from "./followedHelps"
@@ -3218,6 +3223,21 @@ describe("Choices", () => {
 			).toEqual([])
 		})
 
+		// A bare Case inside a written Record Argument reads the Parameter's
+		// member Type, as a member path there does. Read without it, `#Empty`
+		// decides no Type Argument.
+		it("resolves a bare Case inside a Record literal Argument", () => {
+			expect(
+				messagesOf(`implementation {
+					function sizeOf(_ order: { body: Optional<Integer> }) -> Integer {
+						<- order.body::value(defaultingTo 0)
+					}
+
+					Terminal.print(sizeOf({ body = #Empty })::toString())
+				}`),
+			).toEqual([])
+		})
+
 		it("still reports ambiguity when the expected Type itself declares the Case twice", () => {
 			expect(
 				messagesOf(`implementation { ${sharedCaseChoices}
@@ -3489,7 +3509,11 @@ describe("Choices", () => {
 		// The Cases come in declaration order, as the `§§` promises.
 		it("answers every Case of a builtin Choice in declaration order", async () => {
 			expect(
-				await run(`implementation {
+				await run(`import {
+	from "essence:string" { Side }
+}
+
+implementation {
 					Terminal.inspect(Side.cases()::toString())
 					Terminal.inspect(Ordering.cases()::toString())
 				}`),
@@ -3805,7 +3829,11 @@ describe("Choices", () => {
 		// `T.cases()`, and the witness answers.
 		it("answers through a Protocol bound, from an Essence body", async () => {
 			expect(
-				await run(`implementation { ${colourChoice}
+				await run(`import {
+	from "essence:string" { Side }
+}
+
+implementation { ${colourChoice}
 					namespace Colour for Colour is Printable { }
 
 					function namesOf <T is Enumerable>(_ example: T) -> Integer {
@@ -3899,18 +3927,26 @@ describe("Choices", () => {
 					)
 					.map((choice) => ({
 						name: choice.name.content,
+						module: libraryModuleName(filePath),
 						cases: choice.cases.map(
 							(choiceCase) => choiceCase.name.content,
 						),
 					})),
 			)
+			// A Choice outside the Prelude is imported from its library Module.
+			let imports = modes
+				.filter((mode) => builtinTypes()[mode.name] === undefined)
+				.map(
+					(mode) =>
+						`\tfrom "essence:${mode.module}" {\n\t\t${mode.name}\n\t}`,
+				)
 
 			expect(modes.map((mode) => mode.name)).toEqual(
 				expect.arrayContaining(["Side", "HttpMethod", "Redirects"]),
 			)
 			expect(
 				await run(
-					`implementation {\n${modes
+					`import {\n${imports.join("\n")}\n}\n\nimplementation {\n${modes
 						.map(
 							(mode) =>
 								`\tTerminal.inspect(${mode.name}.cases()::toString())`,

@@ -34,6 +34,58 @@ export function addTravellingNamespaces(
 	}
 }
 
+// A library Type's conformance, where no name the Program binds reaches it.
+// It keeps its own name, which calls into the library are emitted through,
+// and is listed under one no source can spell. Only the Methods its
+// Protocols require travel, as with a Module's.
+export function addLibraryConformances(
+	library: ReadonlyArray<common.NamespaceType>,
+	result: Map<string, common.NamespaceType>,
+	scope: enricher.Scope,
+): void {
+	let bound = new Set<Array<string>>()
+
+	for (let namespace of result.values()) {
+		if (namespace.conformsTo !== undefined) {
+			bound.add(namespace.conformsTo)
+		}
+	}
+
+	for (let namespace of library) {
+		if (
+			namespace.conformsTo === undefined ||
+			bound.has(namespace.conformsTo)
+		) {
+			continue
+		}
+
+		let granted = grantedMethodNames(namespace, scope)
+
+		result.set(`${libraryConformancePrefix}${namespace.name}`, {
+			...namespace,
+			properties: {},
+			methods: Object.fromEntries(
+				Object.entries(namespace.methods).filter(([name]) =>
+					granted.has(name),
+				),
+			),
+			libraryConformance: true,
+		})
+	}
+}
+
+// No Essence name holds `$`, so no source can spell or shadow this one.
+export const libraryConformancePrefix = "$library_"
+
+// The name a call or witness through a Scope's Namespace is emitted with. A
+// library conformance is listed under a hidden key but emitted by its own name.
+export function emittedNamespaceName(
+	key: string,
+	namespace: common.NamespaceType,
+): string {
+	return namespace.libraryConformance === true ? namespace.name : key
+}
+
 // The Protocols the conformances reach, the ones they extend included. A
 // conformance carries its Protocol's provided Methods where no name binds it.
 export function protocolsConformedBy(

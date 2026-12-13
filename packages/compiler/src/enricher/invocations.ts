@@ -155,6 +155,7 @@ import { inferReturnTypeFromBody, inferringReturnType } from "./returnInference"
 import { bodyCanWait, completionBarrierIn } from "./scope"
 import { reportEmptyLookup, specifierWasRefused } from "./specifiers"
 import { reportStaticMethodOnValue } from "./staticMethods"
+import { emittedNamespaceName } from "./travellingNamespaces"
 import {
 	isUnwrittenTypeParameter,
 	stopsAtUndecidedStep,
@@ -1502,15 +1503,18 @@ function enrichedContainer(
 		: enrichExpression(value, scope, expectedType)
 }
 
-// Whether a written Record, List or Dictionary holds a member path or a
-// Function literal that leaves an annotation out. Both read the Type their
-// position expects, and either may sit in a nested written container. A Match
-// without an arrow is read as a whole under that Type, as such a container is.
+// Whether a written Record, List or Dictionary holds a member path, a bare
+// Case or a Function literal that leaves an annotation out. Each reads the
+// Type its position expects, and any may sit in a nested written container. A
+// bare Case is resolved against that Type first, so its Choice needs no name
+// in scope. A Match without an arrow is read as a whole under that Type, as
+// such a container is.
 export function holdsPositionReader(value: parser.ExpressionNode): boolean {
 	let readsPosition = (inner: parser.ExpressionNode | null): boolean =>
 		inner !== null &&
 		((inner.nodeType === "FunctionValue" && needsContext(inner.value)) ||
 			inner.nodeType === "MemberPath" ||
+			(inner.nodeType === "CaseValue" && inner.choice === null) ||
 			holdsPositionReader(inner))
 
 	switch (value.nodeType) {
@@ -1828,7 +1832,7 @@ export function resolveMethodInvocation(
 		if (resolvedMethod) {
 			resolvedMethods.push({
 				namespace: {
-					name: namespaceName,
+					name: emittedNamespaceName(namespaceName, namespaceType),
 					type: namespaceType,
 				},
 				overloadedMethodIndex: resolvedMethod.overloadedMethodIndex,

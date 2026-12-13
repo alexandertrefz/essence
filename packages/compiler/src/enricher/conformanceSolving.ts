@@ -77,7 +77,10 @@ import {
 import { noteConformedName } from "./scope"
 import { annotateAtChoiceHelp, choiceNameIn } from "./spelling"
 import { structuralIn } from "./structuralSources"
-import { protocolsConformedBy } from "./travellingNamespaces"
+import {
+	emittedNamespaceName,
+	protocolsConformedBy,
+} from "./travellingNamespaces"
 import { conformanceConditionsOf, orderConditions } from "./typeParameters"
 
 // Where a silent solve stands. Nothing it reports is kept.
@@ -1139,7 +1142,7 @@ function solveNamespaceConformance(
 
 		if (targetBindings !== null) {
 			candidates.push({
-				name,
+				name: emittedNamespaceName(name, namespace),
 				shownName: shownNamespaceName(name, namespace),
 				type:
 					namespace.generics.length === 0

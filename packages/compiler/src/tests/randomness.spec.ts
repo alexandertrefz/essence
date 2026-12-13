@@ -125,7 +125,11 @@ async function outcomesOf(source: string): Promise<Array<string>> {
 describe("Randomness", () => {
 	describe("seeded", () => {
 		it("answers one sequence for one seed", async () => {
-			let lines = await linesOf(`implementation {
+			let lines = await linesOf(`import {
+	from "essence:randomness" { Randomness }
+}
+
+implementation {
 				function draws(from source: Randomness) -> List<Integer> {
 					<- [
 						source::drawInteger(between 1, and 1000000),
@@ -145,7 +149,11 @@ describe("Randomness", () => {
 		// Three draws of a million agree across two seeds with odds of
 		// one in 10^18.
 		it("answers a different sequence for a different seed", async () => {
-			let lines = await linesOf(`implementation {
+			let lines = await linesOf(`import {
+	from "essence:randomness" { Randomness }
+}
+
+implementation {
 				function draws(from source: Randomness) -> List<Integer> {
 					<- [
 						source::drawInteger(between 1, and 1000000),
@@ -164,7 +172,11 @@ describe("Randomness", () => {
 		// Every draw advances the source it is handed, so a mapped List's
 		// items are separate draws.
 		it("draws once for each item of a mapped List", async () => {
-			let lines = await linesOf(`implementation {
+			let lines = await linesOf(`import {
+	from "essence:randomness" { Randomness }
+}
+
+implementation {
 				constant source = Randomness.seeded("beef")
 				constant drawn = [1, 2, 3, 4, 5, 6, 7, 8]::map((_) {
 					<- source::drawInteger(between 1, and 1000000)
@@ -179,7 +191,11 @@ describe("Randomness", () => {
 
 	describe("entropy", () => {
 		it("answers a source every draw of which lands in its range", async () => {
-			let lines = await linesOf(`implementation {
+			let lines = await linesOf(`import {
+	from "essence:randomness" { Randomness }
+}
+
+implementation {
 				constant source = Randomness.entropy()
 				constant drawn = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]::map((_) {
 					<- source::drawInteger(between 1, and 6)
@@ -197,7 +213,11 @@ describe("Randomness", () => {
 		// `packages/compiler/src/optimiser/purity.ts`, so no pass pools, hoists
 		// or drops either draw.
 		it("emits both draws of one expression", () => {
-			let javaScript = compile(`implementation {
+			let javaScript = compile(`import {
+	from "essence:randomness" { Randomness }
+}
+
+implementation {
 				Terminal.print(
 					Randomness.entropy()::drawInteger(between 1, and 1000000)
 						::add(Randomness.entropy()::drawInteger(between 1, and 1000000)),
@@ -214,7 +234,11 @@ describe("Randomness", () => {
 		// Run rather than read. Two draws over a span of 10^15 agree with odds
 		// of one in 10^15.
 		it("answers two values for two draws in one expression", async () => {
-			let lines = await linesOf(`implementation {
+			let lines = await linesOf(`import {
+	from "essence:randomness" { Randomness }
+}
+
+implementation {
 				constant source = Randomness.entropy()
 
 				Terminal.print(
@@ -229,7 +253,11 @@ describe("Randomness", () => {
 
 	describe("draws", () => {
 		it("answers a number below the bound, and the proof the bound gives", async () => {
-			let lines = await linesOf(`implementation {
+			let lines = await linesOf(`import {
+	from "essence:randomness" { Randomness }
+}
+
+implementation {
 				constant source = Randomness.seeded("beef")
 				constant drawn = [1, 2, 3, 4, 5, 6, 7, 8]::map((_) {
 					<- source::drawInteger(below 4)
@@ -242,7 +270,11 @@ describe("Randomness", () => {
 		})
 
 		it("answers a fraction over the denominator it is given", async () => {
-			let lines = await linesOf(`implementation {
+			let lines = await linesOf(`import {
+	from "essence:randomness" { Randomness }
+}
+
+implementation {
 				constant source = Randomness.seeded("beef")
 
 				Terminal.print(source::drawRational(between 1/1, and 2/1, over 7)::multiply(with 7))
@@ -252,7 +284,11 @@ describe("Randomness", () => {
 		})
 
 		it("answers only what a chance of zero or one allows", async () => {
-			let lines = await linesOf(`implementation {
+			let lines = await linesOf(`import {
+	from "essence:randomness" { Randomness }
+}
+
+implementation {
 				constant source = Randomness.seeded("beef")
 
 				Terminal.print([1, 2, 3, 4, 5]::map((_) {
@@ -268,7 +304,11 @@ describe("Randomness", () => {
 		})
 
 		it("picks items of a List without drawing one twice", async () => {
-			let lines = await linesOf(`implementation {
+			let lines = await linesOf(`import {
+	from "essence:randomness" { Randomness }
+}
+
+implementation {
 				constant source = Randomness.seeded("beef")
 				constant drawn = source::pick(3, from ["Lions", "Tigers", "Bears", "Wolves"])
 
@@ -281,7 +321,11 @@ describe("Randomness", () => {
 		})
 
 		it("picks the item every weight is on", async () => {
-			let lines = await linesOf(`implementation {
+			let lines = await linesOf(`import {
+	from "essence:randomness" { Randomness }
+}
+
+implementation {
 				constant source = Randomness.seeded("beef")
 
 				Terminal.print([1, 2, 3, 4, 5]::map((_) {
@@ -304,7 +348,11 @@ describe("Randomness", () => {
 		})
 
 		it("shuffles a List into the same items in some order", async () => {
-			let lines = await linesOf(`implementation {
+			let lines = await linesOf(`import {
+	from "essence:randomness" { Randomness }
+}
+
+implementation {
 				constant source = Randomness.seeded("beef")
 				constant teams = ["Lions", "Tigers", "Bears", "Wolves"]
 
@@ -319,7 +367,11 @@ describe("Randomness", () => {
 		// The annotations are the assertion: a bare `List<Integer>` is refused
 		// where a `NonEmptyList<Integer>` is declared.
 		it("carries a proof through the shuffle and the counted pick", async () => {
-			let lines = await linesOf(`implementation {
+			let lines = await linesOf(`import {
+	from "essence:randomness" { Randomness }
+}
+
+implementation {
 				constant source = Randomness.seeded("beef")
 				constant shuffled: NonEmptyList<Integer> = source::shuffle([1, 2, 3])
 				constant drawn: NonEmptyList<Integer> = source::pick(2, from [1, 2, 3])
@@ -338,7 +390,11 @@ describe("Randomness", () => {
 	describe("properties", () => {
 		it("draws inside the range for any pair of bounds", async () => {
 			expect(
-				await outcomesOf(`implementation {
+				await outcomesOf(`import {
+	from "essence:randomness" { Randomness }
+}
+
+implementation {
 					function drawn(from low: Integer, to high: Integer) -> Integer {
 						<- Randomness.seeded("beef")::drawInteger(between low, and high)
 					}
@@ -355,7 +411,11 @@ describe("Randomness", () => {
 
 		it("replays one sequence for any seed", async () => {
 			expect(
-				await outcomesOf(`implementation {
+				await outcomesOf(`import {
+	from "essence:randomness" { Randomness }
+}
+
+implementation {
 					function draws(from seed: String) -> List<Integer> {
 						constant source = Randomness.seeded(seed)
 

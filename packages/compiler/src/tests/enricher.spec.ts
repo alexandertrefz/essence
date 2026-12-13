@@ -1597,7 +1597,11 @@ describe("Enricher", () => {
 			// `Rational.toString(as:)` picks a form the hole would not, so the
 			// call is needed.
 			expect(
-				diagnosticsFor(`implementation {
+				diagnosticsFor(`import {
+	from "essence:rational" { NumberFormat }
+}
+
+implementation {
 					constant message = "half: {1/2::toString(as NumberFormat#Decimal)}"
 				}`),
 			).toEqual([])
@@ -3494,7 +3498,11 @@ describe("Enricher", () => {
 		// is a second mistake.
 		it("should report nothing for a Function literal past an earlier Error", () => {
 			expect(
-				diagnosticsFor(`implementation {
+				diagnosticsFor(`import {
+	from "essence:async" { Async }
+}
+
+implementation {
 					constant column = zz
 					constant read = [1]::map((x) { <- column })
 					constant later = Async.deferred(() { <- column })
@@ -3528,7 +3536,11 @@ describe("Enricher", () => {
 
 		// A literal with no Parameters is reported at its empty Parameter list.
 		it("should place an unreadable return Type on a literal with no Parameters", () => {
-			let source = `implementation {
+			let source = `import {
+	from "essence:async" { Async }
+}
+
+implementation {
 				constant later = Async.deferred(() { 1 })
 			}`
 			let [unreadable] = diagnosticsFor(source)

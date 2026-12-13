@@ -990,6 +990,10 @@ describe("Inlay Hints inside a define", () => {
 // case for `start`.
 describe("Inlay Hints around start and complete", () => {
 	let source = [
+		"import {",
+		'\tfrom "essence:async" { Async }',
+		"}",
+		"",
 		"implementation {",
 		"\tfunction doubled(_ value: Integer) -> Future<Integer> {",
 		"\t\t<- complete Async.deferred(() { <- value })",
@@ -1009,7 +1013,7 @@ describe("Inlay Hints around start and complete", () => {
 
 	it("should annotate a Function literal written under the Keyword", () => {
 		expect(hintsOf(source)).toContainEqual({
-			position: { line: 3, column: 32 },
+			position: { line: 7, column: 32 },
 			label: " -> Integer",
 			kind: "type",
 		})

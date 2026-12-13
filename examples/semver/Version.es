@@ -1,3 +1,10 @@
+import {
+	from "essence:randomness" {
+		Generatable
+		Randomness
+	}
+}
+
 implementation {
 	constant digits   = "0123456789"
 	constant alphabet = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-"

@@ -345,7 +345,7 @@ Error: 'percentOf' is not exported by ./Pricing.es
 
 The same error comes back when you ask for the original name of an entry exported under `as`. Once `Pricing.es` exports `withVat as priced`, asking for `withVat` is `not-exported`.
 
-An entry binds its name in this file exactly as a declaration does. If the name is taken already, the entry is [`duplicate-import`](/docs/reference/diagnostics#duplicate-import). The name may be taken by another entry, by a declaration in the file, or by a name the standard library puts in scope, such as `List`. The Help suggests `as`, to bind the name under another one.
+An entry binds its name in this file exactly as a declaration does. If the name is taken already, the entry is [`duplicate-import`](/docs/reference/diagnostics#duplicate-import). The name may be taken by another entry, by a declaration in the file, or by a name the Prelude puts in scope, such as `List`. A Prelude name imported again reads "'List' is in the Prelude already", and its Help removes the entry. The Help suggests `as`, to bind the name under another one.
 
 An entry that nothing reads is the Warning [`unused-import`](/docs/reference/diagnostics#unused-import), and a Quick Fix in the editor removes it. A namespace counts as used when a call runs one of its methods. `Shop.es` never spells `MoneyFormatting`, but `sale::format()` runs its `format`, so the entry is used.
 
@@ -542,7 +542,7 @@ A program of one file is one module, so it may make any type it declares conform
 
 ## Specifiers are relative paths
 
-A specifier is the path in quotes after `from`. It starts with `./` or `../` and ends in `.es`. It is resolved against the directory of the file it is written in, not the directory you run the compiler from. It is read exactly as written: nothing is appended and no directory is searched. So the extension-less path that JavaScript tooling accepts is [`invalid-module-specifier`](/docs/reference/diagnostics#invalid-module-specifier):
+A specifier is the path in quotes after `from`. It names one of your files, or a module of the standard library, as [Standard library modules](#standard-library-modules) shows. A path starts with `./` or `../` and ends in `.es`. It is resolved against the directory of the file it is written in, not the directory you run the compiler from. It is read exactly as written: nothing is appended and no directory is searched. So the extension-less path that JavaScript tooling accepts is [`invalid-module-specifier`](/docs/reference/diagnostics#invalid-module-specifier):
 
 <div class="error-output">
 
@@ -570,15 +570,50 @@ The other specifiers the compiler refuses, written in `Checkout.es`:
 | `"Pricing"` | `invalid-module-specifier`: Module specifier 'Pricing' is not a relative path |
 | `"./pricing.js"`, a JavaScript file | `invalid-module-specifier`: Module specifier './pricing.js' does not name a '.es' file |
 | `"/Users/ada/shop/Pricing.es"` | `invalid-module-specifier`: Module specifier '/Users/ada/shop/Pricing.es' is an absolute path |
-| a path to one of the standard library's source files | `invalid-module-specifier`: The standard library is not importable |
+| a path to one of the standard library's source files | `invalid-module-specifier`: A standard library Module is named, not reached by its path |
+| `"essence:htp"`, a library module that does not exist | [`module-not-found`](/docs/reference/diagnostics#module-not-found): The standard library has no Module named 'htp' |
 | `"./Prices.es"`, where no such file exists | [`module-not-found`](/docs/reference/diagnostics#module-not-found): No Module was found at './Prices.es' |
 | `"./Checkout.es"`, the file's own path | [`self-import`](/docs/reference/diagnostics#self-import): A Module can not import itself |
 
-Essence has no package lookup, so a bare name is refused rather than searched for. An absolute path names a place on one machine, so a checkout that moves would stop compiling. The standard library has nothing to import: every name it offers is in scope in every file already, as the Prelude section below shows. A module that imports itself gains nothing either, since everything it declares is in scope inside it. Code in another directory, even another project, is imported by its relative path, such as `../shared/Money.es`. The other direction, JavaScript calling Essence, is [Calling Essence from JavaScript](/docs/guides/calling-from-javascript).
+Essence has no package lookup, so a bare name is refused rather than searched for. An absolute path names a place on one machine, so a checkout that moves would stop compiling. The standard library is named by the `essence:` scheme rather than by its path, so a program compiles wherever the library is installed. A module that imports itself gains nothing either, since everything it declares is in scope inside it. Code in another directory, even another project, is imported by its relative path, such as `../shared/Money.es`. The other direction, JavaScript calling Essence, is [Calling Essence from JavaScript](/docs/guides/calling-from-javascript).
+
+## Standard library modules
+
+Every file of the standard library is a module, and a program imports one by name. The name is `essence:` and the file's name in kebab case, so `Http.es` is `essence:http` and `NumberList.es` is `essence:number-list`:
+
+```essence
+import {
+	from "essence:string" { Side }
+}
+
+implementation {
+	Terminal.print("  padded"::trim(at #Start)) § padded
+	Terminal.print(Side.cases()::length()) § 3
+}
+```
+
+What a library module exports is listed on its pages in the [standard library reference](/docs/library/overview). Most programs need only the [Prelude](#the-prelude), whose names need no import. The others hold a domain or a mode:
+
+| Module | Names outside the Prelude |
+|---|---|
+| `essence:async` | [`Async`](/docs/library/future) |
+| `essence:http` | [`Http`](/docs/library/http), `HttpFailure`, `HttpMethod`, `Redirects`, `Request`, `Response` |
+| `essence:integer` | [`Division`](/docs/library/integer#Division) |
+| `essence:list` | [`SortOrder`](/docs/library/list#SortOrder) |
+| `essence:randomness` | [`Generatable`](/docs/library/protocols#Generatable), [`Randomness`](/docs/library/randomness) |
+| `essence:rational` | [`NumberFormat`](/docs/library/rational#NumberFormat), [`Rounding`](/docs/library/rational#Rounding), [`SignStyle`](/docs/library/rational#SignStyle) |
+| `essence:string` | [`CaseSensitivity`](/docs/library/string#CaseSensitivity), [`NormalizationForm`](/docs/library/string#NormalizationForm), [`Side`](/docs/library/string#Side) |
+| `essence:terminal` | [`Stream`](/docs/library/terminal#Stream) |
+
+A mode written as a bare case needs no import. `"  padded"::trim(at #Start)` reads `#Start` against the type `trim` expects, so a file that never names `Side` imports nothing. Only writing the name, as in `Side.cases()` or a `Side` annotation, needs the import.
+
+A conformance travels with its type here too. A file handed an `HttpFailure` can print it with `toString()` without importing anything, since the library's `HttpFailure` namespace states `is Printable`. Its other methods need the import.
+
+An unused library import is [`unused-import`](/docs/reference/diagnostics#unused-import), as any other is. The Prelude is no module, so `"essence:prelude"` is `module-not-found`.
 
 ## The Prelude
 
-Nothing on this page imports from the standard library. Its names reach every file through one file, `Prelude.es`, and play the part of JavaScript's global names such as `Math`, `JSON` and `console`. Below its header comment, the file begins:
+The core of the language reaches every file through one file, `Prelude.es`, without an import. Its names play the part of JavaScript's global names such as `Math`, `JSON` and `console`. Below its header comment, the file begins:
 
 ```essence
 § fragment
@@ -602,8 +637,9 @@ Here is the whole export block, one row per group, with each name linked to its 
 | `Comparable.es` | [`Comparable`](/docs/library/protocols#Comparable) |
 | `Dictionary.es` | [`Dictionary`](/docs/library/dictionary), [`GroupedList`](/docs/library/list), [`GroupedNonEmptyList`](/docs/library/list), [`NonEmptyDictionary`](/docs/library/dictionary#NonEmptyDictionary) |
 | `Enumerable.es` | [`Enumerable`](/docs/library/protocols#Enumerable) |
-| `Integer.es` | [`Division`](/docs/library/integer#Division), [`Integer`](/docs/library/integer), [`NonNegativeInteger`](/docs/library/integer#NonNegativeInteger), [`NonZeroInteger`](/docs/library/integer#NonZeroInteger), [`PositiveInteger`](/docs/library/integer#PositiveInteger) |
-| `List.es` | [`List`](/docs/library/list), [`NestedList`](/docs/library/list), [`NonEmptyList`](/docs/library/list#NonEmptyList), [`NonEmptyNestedList`](/docs/library/list), [`OptionalList`](/docs/library/list), [`ResultList`](/docs/library/list), [`SortOrder`](/docs/library/list#SortOrder) |
+| `Future.es` | [`Future`](/docs/library/future), [`FutureList`](/docs/library/future), [`NonEmptyFutureList`](/docs/library/future), [`ResultFuture`](/docs/library/future), [`ResultFutureList`](/docs/library/future), [`Started`](/docs/library/future) |
+| `Integer.es` | [`Integer`](/docs/library/integer), [`NonNegativeInteger`](/docs/library/integer#NonNegativeInteger), [`NonZeroInteger`](/docs/library/integer#NonZeroInteger), [`PositiveInteger`](/docs/library/integer#PositiveInteger) |
+| `List.es` | [`List`](/docs/library/list), [`NestedList`](/docs/library/list), [`NonEmptyList`](/docs/library/list#NonEmptyList), [`NonEmptyNestedList`](/docs/library/list), [`OptionalList`](/docs/library/list), [`ResultList`](/docs/library/list) |
 | `Loop.es` | [`loop`](/docs/library/loop) |
 | `Number.es` | [`Irrational`](/docs/library/number#Irrational), [`Number`](/docs/library/number), [`Scalar`](/docs/library/number#Scalar) |
 | `NumberList.es` | [`IntegerList`](/docs/library/list), [`KeyedNumberList`](/docs/library/list), [`NonEmptyIntegerList`](/docs/library/list), [`NonEmptyKeyedNumberList`](/docs/library/list), [`NonEmptyNumberList`](/docs/library/list), [`NonEmptyRationalList`](/docs/library/list), [`NumberList`](/docs/library/list), [`RationalList`](/docs/library/list) |
@@ -611,13 +647,12 @@ Here is the whole export block, one row per group, with each name linked to its 
 | `Orderable.es` | [`Orderable`](/docs/library/protocols#Orderable) |
 | `Ordering.es` | [`Ordering`](/docs/library/ordering) |
 | `Protocols.es` | [`Equatable`](/docs/library/protocols#Equatable), [`Printable`](/docs/library/protocols#Printable) |
-| `Randomness.es` | [`Generatable`](/docs/library/protocols#Generatable), [`Randomness`](/docs/library/randomness) |
-| `Rational.es` | [`NonNegativeRational`](/docs/library/rational#NonNegativeRational), [`NonZeroRational`](/docs/library/rational#NonZeroRational), [`NumberFormat`](/docs/library/rational#NumberFormat), [`PositiveRational`](/docs/library/rational#PositiveRational), [`Rational`](/docs/library/rational), [`Rounding`](/docs/library/rational#Rounding), [`SignStyle`](/docs/library/rational#SignStyle) |
+| `Rational.es` | [`NonNegativeRational`](/docs/library/rational#NonNegativeRational), [`NonZeroRational`](/docs/library/rational#NonZeroRational), [`PositiveRational`](/docs/library/rational#PositiveRational), [`Rational`](/docs/library/rational) |
 | `Record.es` | [`Record`](/docs/library/record) |
 | `Result.es` | [`NestedResult`](/docs/library/result), [`Result`](/docs/library/result) |
 | `Step.es` | [`Step`](/docs/library/loop#Step) |
-| `String.es` | [`CaseSensitivity`](/docs/library/string#CaseSensitivity), [`Character`](/docs/library/string#Character), [`NonEmptyString`](/docs/library/string#NonEmptyString), [`NormalizationForm`](/docs/library/string#NormalizationForm), [`Side`](/docs/library/string#Side), [`String`](/docs/library/string) |
-| `Terminal.es` | [`Stream`](/docs/library/terminal#Stream), [`Terminal`](/docs/library/terminal) |
+| `String.es` | [`Character`](/docs/library/string#Character), [`NonEmptyString`](/docs/library/string#NonEmptyString), [`String`](/docs/library/string) |
+| `Terminal.es` | [`Terminal`](/docs/library/terminal) |
 | `Transcendental.es` | [`Transcendental`](/docs/library/transcendental) |
 
 ## Run order and cycles

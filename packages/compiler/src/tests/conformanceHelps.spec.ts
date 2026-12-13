@@ -775,7 +775,11 @@ describe("A Type in want of a conformance", () => {
 	// `for Future<String> is Printable` would compile and print a description
 	// of the work, so the Help asks for `complete`.
 	it("should never send a reader to make Futures Printable", () => {
-		let source = `implementation {
+		let source = `import {
+	from "essence:async" { Async }
+}
+
+implementation {
 			function headline(_ url: String) -> Future<String> {
 				<- complete Async.deferred(() { <- url })
 			}
@@ -788,7 +792,11 @@ describe("A Type in want of a conformance", () => {
 		])
 
 		expect(
-			compiles(`implementation {
+			compiles(`import {
+	from "essence:async" { Async }
+}
+
+implementation {
 				function headline(_ url: String) -> Future<String> {
 					<- complete Async.deferred(() { <- url })
 				}
@@ -801,7 +809,11 @@ describe("A Type in want of a conformance", () => {
 	// Where the body cannot wait, `complete` alone is not offered. The Help
 	// first asks for a body that can wait.
 	it("should ask for the declaration where the body can not wait", () => {
-		let source = `implementation {
+		let source = `import {
+	from "essence:async" { Async }
+}
+
+implementation {
 			function fetched() -> Future<Integer> {
 				<- complete Async.deferred(() { <- 1 })
 			}
@@ -820,7 +832,11 @@ describe("A Type in want of a conformance", () => {
 		])
 
 		expect(
-			compiles(`implementation {
+			compiles(`import {
+	from "essence:async" { Async }
+}
+
+implementation {
 				function fetched() -> Future<Integer> {
 					<- complete Async.deferred(() { <- 1 })
 				}

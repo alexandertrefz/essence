@@ -6135,7 +6135,11 @@ describe("Optimiser", () => {
 		it("declines a completing body", async () => {
 			// In a completing body the call is inside the wait, so there is no tail
 			// call. A turn there would inherit the run's cancellation.
-			let source = `implementation {
+			let source = `import {
+	from "essence:async" { Async }
+}
+
+implementation {
 	function counted(_ n: Integer, _ sum: Integer) -> Future<Integer> {
 		constant held = complete Async.deferred(() { <- n })
 
@@ -6926,7 +6930,11 @@ describe("Optimiser", () => {
 	// `start` and `complete` have effects the Optimiser can not see, so `purity.ts`
 	// declares them impure and no pass may move them.
 	describe("asynchrony", () => {
-		const waiting = `implementation {
+		const waiting = `import {
+	from "essence:async" { Async }
+}
+
+implementation {
 	function twice(_ value: Integer) -> Future<Integer> {
 		constant held = complete Async.deferred(() { <- value })
 
@@ -6951,7 +6959,11 @@ describe("Optimiser", () => {
 		it("inlines no walk whose body waits", () => {
 			// A body that waits belongs to its own Function, so the walk is not
 			// inlined.
-			let generated = generate(`implementation {
+			let generated = generate(`import {
+	from "essence:async" { Async }
+}
+
+implementation {
 	function counted() -> Future<Integer> {
 		constant seed = Async.deferred(() { <- 0 })
 		constant answer = loop(
@@ -6978,7 +6990,11 @@ describe("Optimiser", () => {
 		it("reads an Integer through a wait without losing its parentheses", () => {
 			// Read through an `await`, the value needs parentheses: `(await …).value`.
 			// An operand, since a `complete` bound to a name is read through the name.
-			let generated = generate(`implementation {
+			let generated = generate(`import {
+	from "essence:async" { Async }
+}
+
+implementation {
 	function twice(_ value: Integer) -> Future<Integer> {
 		<- value::add(complete Async.deferred(() { <- value }))
 	}

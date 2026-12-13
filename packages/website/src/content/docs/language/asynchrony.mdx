@@ -10,6 +10,10 @@ template: article
 A [`Future`](/docs/library/future) is a description of work that will answer with a value. Building one runs nothing at all. [`complete`](/docs/reference/syntax-glossary#complete) waits for what a future answers with, and [`start`](/docs/reference/syntax-glossary#start) puts one in flight and hands back the run. There is no `async` keyword and no `await` keyword: a function whose body writes `complete` says so in its return type, and calling it is an ordinary call.
 
 ```essence
+import {
+	from "essence:async" { Async }
+}
+
 implementation {
 	function greeting(_ name: String) -> Future<String> {
 		complete Async.sleep(milliseconds 1)
@@ -49,6 +53,10 @@ There is no `async`. A function is marked by what its body does, not by a word i
 ## A body that waits
 
 ```essence
+import {
+	from "essence:async" { Async }
+}
+
 implementation {
 	function doubled(_ value: Integer) -> Future<Integer> {
 		<- Async.deferred(() { <- value::multiply(with 2) })
@@ -102,6 +110,10 @@ Write `-> Future<String>`, and every caller completes what it gets. Your editor 
 A [function literal](/docs/reference/syntax-glossary#function-literal) takes the same rule and needs nothing written down, because its type is inferred:
 
 ```essence
+import {
+	from "essence:async" { Async }
+}
+
 implementation {
 	constant work = [1, 2]::map((value) {
 		constant waited = complete Async.deferred(() { <- value })
@@ -118,6 +130,10 @@ The closure completes something, so its type is `(_: Integer) -> Future<Integer>
 ## One run, read many times
 
 ```essence
+import {
+	from "essence:async" { Async }
+}
+
 implementation {
 	function slowly(_ value: Integer) -> Future<Integer> {
 		complete Async.sleep(milliseconds 1)
@@ -204,6 +220,10 @@ Error: This value does not fit the declared Type of Constant 'label'
 Word order is the whole of the difference. Where a `complete` stands between two calls, the first run is over before the second begins. Where two `start`s stand together, both runs are in flight before either is waited for.
 
 ```essence
+import {
+	from "essence:async" { Async }
+}
+
 implementation {
 	function delayed(
 		_ label: String,
@@ -234,6 +254,10 @@ implementation {
 Work you start runs up to its first `complete` at once. The rest goes on when the top level next waits, at the first statement from the starting one on that holds a `complete`. Until then that rest may use something declared below the `start`, such as a namespace:
 
 ```essence
+import {
+	from "essence:async" { Async }
+}
+
 implementation {
 	function pause() -> Future<Integer> {
 		complete Async.sleep(milliseconds 1)
@@ -271,6 +295,10 @@ The compiler judges the statement that starts the work as a whole. A `complete` 
 ## A list of futures
 
 ```essence
+import {
+	from "essence:async" { Async }
+}
+
 implementation {
 	function doubled(_ value: Integer) -> Future<Integer> {
 		<- Async.deferred(() { <- value::multiply(with 2) })
@@ -304,6 +332,10 @@ There is no list family for `Started`. `start [a, b]::all()` is a `Started<List<
 ## Deadlines and second attempts
 
 ```essence
+import {
+	from "essence:async" { Async }
+}
+
 implementation {
 	constant slow  = Async.sleep(milliseconds 50)::map((waited) { <- "late" })
 	constant quick = Async.deferred(() { <- "here" })
@@ -351,6 +383,10 @@ Reach for `map` and `andThen` where you are assembling a description to hand som
 [`Http`](/docs/library/http) is the one namespace in the standard library that reaches another host — `Terminal` and `Randomness` reach this one, its streams and its entropy. Every entry answers a future, so a request is a description until something starts it.
 
 ```essence
+import {
+	from "essence:http" { Http }
+}
+
 implementation {
 	function status(_ url: String) -> Future<String> {
 		constant answered = complete Http.get(url)::within(milliseconds 5000)
@@ -404,6 +440,10 @@ There is no timeout member and no retry member on a request, because [`within(mi
 
 ```essence
 § file: Rate.es
+import {
+	from "essence:async" { Async }
+}
+
 implementation {
 	function rate(_ base: Integer) -> Future<Integer> {
 		complete Async.sleep(milliseconds 1)

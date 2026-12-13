@@ -1,3 +1,10 @@
+import {
+	from "essence:randomness" {
+		Generatable
+		Randomness
+	}
+}
+
 implementation {
 
 	§ A module has sections — `import`, `implementation`, `export` — and

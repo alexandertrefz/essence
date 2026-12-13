@@ -7,6 +7,7 @@ import {
 } from "@essence-lang/standard-library"
 
 import { collectDiagnostics } from "../diagnostics/index"
+import { libraryNames } from "../enricher/builtins"
 import { enrichPrograms } from "../enricher/index"
 import { primitiveTypes } from "../enricher/primitives"
 import { parseWithDiagnostics } from "../parser/index"
@@ -1086,11 +1087,12 @@ describe("Standard Library Loader", () => {
 		expect(Object.keys(stdlib.members)).not.toContain("Internal")
 	})
 
-	// A name a file exports but the prelude forgets is invisible with no
+	// The Prelude is the core, and every other name waits for an import of
+	// its library Module. A name in neither would be unreachable with no
 	// Diagnostic, failing only at a use site in some Program.
-	it("re-exports every name the standard library declares", () => {
+	it("offers each name from the Prelude or from its library Module", () => {
 		let stdlib = loadStdlib()
-		let available = new Set([
+		let prelude = new Set([
 			...Object.keys(stdlib.members),
 			...Object.keys(stdlib.types),
 			...Object.keys(stdlib.protocols),
@@ -1098,7 +1100,6 @@ describe("Standard Library Loader", () => {
 
 		for (let name of [
 			"Terminal",
-			"Stream",
 			"loop",
 			"Integer",
 			"String",
@@ -1121,19 +1122,51 @@ describe("Standard Library Loader", () => {
 			"Record",
 			"Dictionary",
 			"Step",
-			"Side",
-			"CaseSensitivity",
-			"Rounding",
-			"SignStyle",
-			"Division",
-			"NumberFormat",
-			"NormalizationForm",
-			"SortOrder",
 			"Equatable",
 			"Printable",
 			"Comparable",
 		]) {
-			expect(available).toContain(name)
+			expect(prelude).toContain(name)
+		}
+
+		let imported: Record<string, Array<string>> = {
+			async: ["Async"],
+			http: [
+				"Http",
+				"HttpFailure",
+				"HttpMethod",
+				"Redirects",
+				"Request",
+				"Response",
+			],
+			integer: ["Division"],
+			list: ["SortOrder"],
+			randomness: ["Generatable", "Randomness"],
+			rational: ["NumberFormat", "Rounding", "SignStyle"],
+			string: ["CaseSensitivity", "NormalizationForm", "Side"],
+			terminal: ["Stream"],
+		}
+
+		for (let [module, names] of Object.entries(imported)) {
+			let surface = stdlib.libraryModules[module]!.surface
+
+			for (let name of names) {
+				expect(prelude).not.toContain(name)
+				expect(Object.keys(surface.kinds)).toContain(name)
+			}
+		}
+
+		let everywhere = new Set([
+			...prelude,
+			...Object.values(stdlib.libraryModules).flatMap((module) =>
+				Object.keys(module.surface.kinds),
+			),
+		])
+
+		for (let { surface } of Object.values(stdlib.libraryModules)) {
+			for (let name of Object.keys(surface.kinds)) {
+				expect(everywhere).toContain(name)
+			}
 		}
 	})
 
@@ -1427,17 +1460,6 @@ declarations {
 			"Result",
 			"NestedResult",
 			"Ordering",
-			"Side",
-			"CaseSensitivity",
-			"NormalizationForm",
-			"NumberFormat",
-			"Rounding",
-			"SignStyle",
-			"Division",
-			"SortOrder",
-			"Stream",
-			"HttpMethod",
-			"Redirects",
 			"Record",
 			"List",
 			// `List` is searched first for a nested or a proven receiver.
@@ -1458,17 +1480,12 @@ declarations {
 			"NonEmptyDictionary",
 			"GroupedList",
 			"GroupedNonEmptyList",
-			"Randomness",
 			"Future",
 			"ResultFuture",
 			"FutureList",
 			"NonEmptyFutureList",
 			"ResultFutureList",
 			"Started",
-			"Async",
-			"Http",
-			"Response",
-			"HttpFailure",
 		])
 	})
 
@@ -1480,7 +1497,7 @@ declarations {
 		let stdlib = loadStdlib()
 		let entries = 0
 
-		for (let namespace of stdlib.namespaces) {
+		for (let namespace of stdlib.libraryNamespaces) {
 			for (let method of Object.values(namespace.methods)) {
 				entries +=
 					method.type === "OverloadedMethod" ||
@@ -1494,14 +1511,14 @@ declarations {
 			entries += flags.length
 		}
 
-		expect(stdlib.namespaces).toHaveLength(62)
+		expect(stdlib.libraryNamespaces).toHaveLength(62)
 		expect(entries).toBe(754)
 	})
 
 	// `builtinMemberOrder` is the only source of order. A listed name that no
 	// longer exists misleads, and an unlisted member would be appended last.
-	it("orders every builtin member by name, and names only members that exist", () => {
-		let members = Object.keys(loadStdlib().members)
+	it("orders every library member by name, and names only members that exist", () => {
+		let members = Object.keys(libraryNames().members)
 
 		expect(
 			members.filter((name) => !builtinMemberOrder.includes(name)),
@@ -1513,8 +1530,8 @@ declarations {
 
 	// The Type table is read in order too: `closestMatch` breaks a tie on the
 	// first candidate, and Completion of a Type annotation lists them unsorted.
-	it("orders every builtin Type by name, and names only Types that exist", () => {
-		let types = Object.keys(loadStdlib().types)
+	it("orders every library Type by name, and names only Types that exist", () => {
+		let types = Object.keys(libraryNames().types)
 
 		expect(
 			types.filter((name) => !builtinTypeOrder.includes(name)),
@@ -1528,7 +1545,7 @@ declarations {
 	// runtime compares bare tags such as `Side#Start` and `Step#Done`, and a
 	// qualified tag would answer wrongly rather than throw.
 	it("identifies every standard library Choice by its bare name", () => {
-		let types = loadStdlib().types
+		let types = libraryNames().types
 
 		let choicesOf = (type: common.Type | undefined): Array<string> => {
 			let body =
@@ -1570,8 +1587,8 @@ declarations {
 	// The Protocol table has no order list, so this states its order. A
 	// conformance search reads it in order. `Orderable` follows `Comparable`,
 	// which it extends.
-	it("orders the builtin Protocols", () => {
-		expect(Object.keys(loadStdlib().protocols)).toEqual([
+	it("orders the library Protocols", () => {
+		expect(Object.keys(loadStdlib().libraryProtocols)).toEqual([
 			"Equatable",
 			"Printable",
 			"Comparable",
@@ -2005,7 +2022,7 @@ declarations {
 	// chain or a Function Argument makes a primitive. `predicateEval.ts` and the
 	// generator's narrowing hold primitives alone, so a change here reaches them.
 	it("reads every predicate the standard library writes off its body", () => {
-		let stdlib = loadStdlib()
+		let stdlib = libraryNames()
 		let aliases: Array<string> = []
 		let primitives: Array<string> = []
 

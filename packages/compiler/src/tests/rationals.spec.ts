@@ -252,7 +252,11 @@ describe("Rationals", () => {
 
 		it("round-trips the decimal form back through parse", async () => {
 			expect(
-				await run(`implementation {
+				await run(`import {
+	from "essence:rational" { NumberFormat }
+}
+
+implementation {
 					constant values = [4/2, 0/1::subtract(4/2), 0/1, 1/2]
 
 					values::map((value) {
@@ -986,7 +990,11 @@ describe("Rationals", () => {
 
 		it("prints a whole-valued Rational as a decimal a caller can read back", async () => {
 			expect(
-				await run(`implementation {
+				await run(`import {
+	from "essence:rational" { NumberFormat }
+}
+
+implementation {
 					Terminal.inspect(4/2::toString(as NumberFormat#Decimal))
 					Terminal.inspect(1/2::subtract(1/2)::toString(as NumberFormat#Decimal))
 					Terminal.inspect(match Rational.parse(4/2::toString(as NumberFormat#Decimal)) -> String {

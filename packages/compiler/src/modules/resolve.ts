@@ -1,6 +1,7 @@
 import * as path from "node:path"
 
 import { canonicalPath, isStdlibDocument } from "../documents"
+import { loadStdlib } from "../stdlib/load"
 
 // A specifier is a relative path with its `.es` extension, so a reader finds a
 // file's dependency without knowing where a resolver would look. A rejection
@@ -10,11 +11,18 @@ export type SpecifierRejection =
 	| "not-relative"
 	| "missing-extension"
 	| "standard-library"
+	| "unknown-library-module"
 	| "self-import"
 
+// A library Module is linked from the loaded standard library, never read as
+// a file of the graph. See "Library Modules" in DEVELOPMENT.md.
 export type SpecifierResolution =
 	| { kind: "module"; filePath: string }
+	| { kind: "library"; name: string; filePath: string }
 	| { kind: "rejected"; reason: SpecifierRejection }
+
+// The scheme that names a standard library Module, as in `essence:http`.
+export const LIBRARY_SCHEME = "essence:"
 
 // User Programs resolve with `resolveSpecifier`. The standard library hands in
 // its own resolver, since its sources are in memory and `resolveSpecifier`
@@ -35,6 +43,10 @@ export function resolveSpecifier(
 	specifier: string,
 	importerPath: string,
 ): SpecifierResolution {
+	if (specifier.startsWith(LIBRARY_SCHEME)) {
+		return resolveLibraryModule(specifier.slice(LIBRARY_SCHEME.length))
+	}
+
 	if (path.isAbsolute(specifier)) {
 		return { kind: "rejected", reason: "absolute" }
 	}
@@ -63,4 +75,20 @@ export function resolveSpecifier(
 	}
 
 	return { kind: "module", filePath }
+}
+
+// The library file an `essence:` name gives, from the library loaded now.
+export function resolveLibraryModule(name: string): SpecifierResolution {
+	let module = Object.hasOwn(loadStdlib().libraryModules, name)
+		? loadStdlib().libraryModules[name]!
+		: undefined
+
+	return module === undefined
+		? { kind: "rejected", reason: "unknown-library-module" }
+		: { kind: "library", name, filePath: module.filePath }
+}
+
+// The names an `essence:` specifier may give, in order.
+export function libraryModuleNames(): Array<string> {
+	return Object.keys(loadStdlib().libraryModules).sort()
 }

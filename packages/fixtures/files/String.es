@@ -1,3 +1,7 @@
+import {
+	from "essence:string" { Side }
+}
+
 implementation {
 
 	constant greeting = "Hello, World"

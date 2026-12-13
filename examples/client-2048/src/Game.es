@@ -5,6 +5,7 @@ import {
 		Direction
 		Movement
 	}
+	from "essence:randomness" { Randomness }
 }
 
 implementation {

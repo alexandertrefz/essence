@@ -4,6 +4,15 @@
 
 ### Breaking changes
 
+- The Prelude holds only the core of the language. `Async`, the HTTP names,
+  `Generatable`, `Randomness` and the argument-only modes (`Division`,
+  `SortOrder`, `NumberFormat`, `Rounding`, `SignStyle`, `CaseSensitivity`,
+  `NormalizationForm`, `Side`, `Stream`) now need an import. Every standard
+  library file is a module named by the `essence:` scheme, as in
+  `from "essence:http" { Http }`. A bare case such as `trim(at #Start)` still
+  needs no import, and a library type's conformances travel without one.
+  Importing a Prelude name again is `duplicate-import`, and an unknown library
+  module is `module-not-found`.
 - A module can no longer build or match the cases of a choice that another
   module keeps private. A bare `#Case` that resolved from a parameter or a
   matched value used to forge such a value; it is now `cases-not-exported`.
@@ -228,6 +237,9 @@
   matched case after it. A case or a literal with no `else` is
   `refutable-pattern`, and a constant's `refutable-pattern` now suggests
   adding the `else`.
+- A bare case inside a record literal argument reads the parameter's member
+  type, so `size({ body = #Empty })` decides `#Empty`'s type argument, and a
+  case resolves even where its choice's name is not in scope.
 
 ### CLI and test runner
 
