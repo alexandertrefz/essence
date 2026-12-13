@@ -314,7 +314,7 @@ function declarationOf(node: parser.ImplementationNode): Declared | null {
 				documentation: node.value.documentation,
 			}
 		case "ConstantDeclarationStatement":
-			return node.name.nodeType === "Pattern"
+			return node.name.nodeType !== "Identifier"
 				? null
 				: { name: node.name, documentation: node.documentation }
 		case "TypeAliasStatement":

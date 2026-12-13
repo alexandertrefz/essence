@@ -2876,6 +2876,74 @@ describe("Rename with Patterns", () => {
 			)
 		})
 	})
+
+	// An item and the rest bind Locals of their own, and an item's Pattern
+	// still reads its Record's members.
+	describe("through a List Pattern", () => {
+		const list = [
+			"implementation {",
+			"\tfunction total(_ items: List<Integer>) -> Integer {",
+			"\t\t<- match items {",
+			"\t\t\tcase [first, ...rest] { <- first::add(rest::length()) }",
+			"\t\t\tcase [] { <- 0 }",
+			"\t\t}",
+			"\t}",
+			"}",
+		].join("\n")
+
+		it("renames an item's binder and its reads", () => {
+			expect(rename(list, { line: 4, column: 10 }, "head")).toBe(
+				list.replace(
+					"[first, ...rest] { <- first::",
+					"[head, ...rest] { <- head::",
+				),
+			)
+		})
+
+		it("renames the rest from a read", () => {
+			expect(rename(list, { line: 4, column: 42 }, "tail")).toBe(
+				list.replace(
+					"...rest] { <- first::add(rest::",
+					"...tail] { <- first::add(tail::",
+				),
+			)
+		})
+
+		it("renames a rest that a Parameter binds", () => {
+			let parameter = [
+				"implementation {",
+				"\tfunction total(of [...prices]: List<Integer>) -> Integer {",
+				"\t\t<- prices::length()",
+				"\t}",
+				"}",
+			].join("\n")
+
+			expect(rename(parameter, { line: 2, column: 24 }, "costs")).toBe(
+				parameter.replaceAll("prices", "costs"),
+			)
+		})
+
+		it("expands an item Pattern's shorthand when its MEMBER is renamed", () => {
+			let points = [
+				"implementation {",
+				"\ttype Point = { x: Integer, y: Integer }",
+				"",
+				"\tfunction firstX(_ points: List<Point>) -> Integer {",
+				"\t\t<- match points {",
+				"\t\t\tcase [{ x }, ...] { <- x }",
+				"\t\t\tcase [] { <- 0 }",
+				"\t\t}",
+				"\t}",
+				"}",
+			].join("\n")
+
+			expect(rename(points, { line: 2, column: 17 }, "across")).toBe(
+				points
+					.replace("{ x: Integer,", "{ across: Integer,")
+					.replace("[{ x }, ...]", "[{ across as x }, ...]"),
+			)
+		})
+	})
 })
 
 // A Record Literal's bare member writes the member and reads a value with one

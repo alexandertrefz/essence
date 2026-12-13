@@ -322,6 +322,42 @@ describe("formatter", () => {
 				),
 			],
 			[
+				"a List Pattern",
+				block(
+					"\tTerminal.print(match items -> String {",
+					'\t\tcase []                  { <- "none" }',
+					'\t\tcase [only]              { <- "one" }',
+					'\t\tcase [first, ...rest]    { <- "many" }',
+					'\t\tcase [_, ..., 0]         { <- "ends" }',
+					'\t\tcase [[a, b], ...] | [_] { <- "pair" }',
+					'\t\tcase _                   { <- "other" }',
+					"\t})",
+				),
+			],
+			[
+				"a List Pattern below the top",
+				block(
+					"\tTerminal.print(match value -> String {",
+					'\t\tcase #Value([first, ...])  { <- "first" }',
+					'\t\tcase { lines as [line] }   { <- "line" }',
+					'\t\tcase [#Circle(n), ...rest] { <- "circle" }',
+					'\t\tcase #Value([0 | 1, ...])  { <- "small" }',
+					'\t\tcase _                     { <- "other" }',
+					"\t})",
+				),
+			],
+			[
+				"a List Pattern in a Parameter and a Declaration",
+				block(
+					"\tfunction total(of [...prices]: List<Integer>) -> Integer {",
+					"\t\t<- prices::length()",
+					"\t}",
+					"",
+					"\tconstant [...all] = items",
+					"\tconstant sizes = rows::map(([...row]) { <- row })",
+				),
+			],
+			[
 				"a Function literal Parameter",
 				block(
 					"\tconstant first = ({ first, second }) { <- first }",
@@ -536,6 +572,23 @@ describe("formatter", () => {
 
 				expect(text).toContain(
 					"\t\tcase #Circle({ radius as size }) | #Square({ side as size }) | #Rectangle({ width as size }) {\n",
+				)
+			})
+
+			// A rest's dots touch its name, as `...rest` is written.
+			it("tightens a List Pattern's items and its rest", () => {
+				let result = format(
+					block(
+						"\tTerminal.print(match items -> String {",
+						'\t\tcase [ first ,... rest ] { <- "many" }',
+						'\t\tcase _ { <- "other" }',
+						"\t})",
+					),
+				)
+
+				expect(result.refusal).toBeNull()
+				expect(result.text).toContain(
+					'\t\tcase [first, ...rest] { <- "many" }',
 				)
 			})
 

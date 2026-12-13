@@ -1,6 +1,6 @@
 import type { parser } from "@essence-lang/interfaces"
 
-import { matcherNames, patternBindings } from "../helpers/patterns"
+import { boundNames, matcherNames } from "../helpers/patterns"
 import { findParserChild, type ParserNode } from "../visitor/index"
 
 // The fields whose Identifiers are no value read: a label, a member, a Case,
@@ -118,7 +118,7 @@ function readInFunction(
 		let binder = parameter.internalName
 
 		if (binder !== null) {
-			bound.push(...namesBoundBy(binder))
+			bound.push(...boundNames(binder))
 		}
 
 		if (binder?.nodeType === "Identifier") {
@@ -182,7 +182,7 @@ function declaredBy(statement: parser.ImplementationNode): Array<string> {
 	switch (statement.nodeType) {
 		case "ConstantDeclarationStatement":
 		case "VariableDeclarationStatement":
-			return namesBoundBy(statement.name)
+			return boundNames(statement.name)
 
 		case "FunctionStatement":
 		case "OverloadedFunctionStatement":
@@ -191,12 +191,4 @@ function declaredBy(statement: parser.ImplementationNode): Array<string> {
 		default:
 			return []
 	}
-}
-
-function namesBoundBy(
-	binder: parser.IdentifierNode | parser.PatternNode,
-): Array<string> {
-	return binder.nodeType === "Pattern"
-		? patternBindings(binder).map((binding) => binding.name.content)
-		: [binder.content]
 }

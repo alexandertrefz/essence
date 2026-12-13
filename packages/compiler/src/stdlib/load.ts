@@ -9,7 +9,7 @@ import { renderDiagnostics } from "../diagnostics/render"
 import { primitiveTypes } from "../enricher/primitives"
 import { nativeMethodEntries } from "../enricher/resolvers"
 import { scopeMap } from "../enricher/scope"
-import { patternBindings } from "../helpers/patterns"
+import { destructuringBindings } from "../helpers/patterns"
 import {
 	linkModuleGraph,
 	loadModuleGraphOver,
@@ -263,8 +263,8 @@ export function declaredNames(programs: Array<parser.Program>): {
 				// not been desugared yet.
 				case "ConstantDeclarationStatement":
 				case "VariableDeclarationStatement":
-					if (node.name.nodeType === "Pattern") {
-						for (let binding of patternBindings(node.name)) {
+					if (node.name.nodeType !== "Identifier") {
+						for (let binding of destructuringBindings(node.name)) {
 							members.add(binding.name.content)
 						}
 					} else {

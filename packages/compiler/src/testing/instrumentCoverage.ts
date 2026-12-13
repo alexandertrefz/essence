@@ -1,6 +1,7 @@
 import type { common } from "@essence-lang/interfaces"
 
 import { declaredCases, describeType } from "../helpers/describe"
+import { listStepOf } from "../helpers/listSteps"
 import { withoutOverloadSuffix } from "../helpers/names"
 import { rewriteNodes } from "../optimiser/walk"
 
@@ -357,6 +358,12 @@ function matcherLabel(handler: common.typedSimple.MatchHandler): string {
 		return `case #${handler.matcher.name}`
 	}
 
+	let length = handler.listLengths?.[""]
+
+	if (length !== undefined) {
+		return `case ${listLabel(handler, length)}`
+	}
+
 	let members =
 		handler.memberLiterals === null
 			? []
@@ -367,6 +374,42 @@ function matcherLabel(handler: common.typedSimple.MatchHandler): string {
 	return members.length === 0
 		? `case ${describeType(handler.matcher)}`
 		: `case { ${members.join(", ")} }`
+}
+
+// A List Pattern's arm, spelled from its count and the items it checks by
+// value, as in `[0, _, ...]`. Each other item is a `_`.
+function listLabel(
+	handler: common.typedSimple.MatchHandler,
+	length: common.ListLength,
+): string {
+	let front: Array<string> = []
+	let back: Array<string> = []
+
+	for (let [path, value] of Object.entries(handler.memberLiterals ?? {})) {
+		let step = listStepOf(path)
+
+		if (step?.kind === "item") {
+			let side = step.index < 0 ? back : front
+
+			side[step.index < 0 ? -step.index - 1 : step.index] =
+				literalLabel(value)
+		}
+	}
+
+	let frontCount = Math.max(front.length, length.count - back.length)
+	let items = [
+		...Array.from(
+			{ length: frontCount },
+			(_, index) => front[index] ?? "_",
+		),
+		...(length.open ? ["..."] : []),
+		...Array.from(
+			{ length: length.count - frontCount },
+			(_, index) => back[length.count - frontCount - index - 1] ?? "_",
+		),
+	]
+
+	return `[${items.join(", ")}]`
 }
 
 // A literal as written, or else its Type, since a fragment of emitted

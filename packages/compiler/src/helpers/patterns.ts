@@ -1,5 +1,6 @@
 import type { common, parser } from "@essence-lang/interfaces"
 
+import { listPatternSteps, listStepOf, takesEveryList } from "./listSteps"
 import { synthesizedName } from "./names"
 
 // One step of a binding's spine as the source wrote it: the member Identifier
@@ -81,6 +82,12 @@ export function patternBindings(
 			continue
 		}
 
+		if (member.binder.nodeType === "ListPattern") {
+			bindings.push(...listPatternBindings(member.binder, spine))
+
+			continue
+		}
+
 		if (member.binder.nodeType === "OrPattern") {
 			bindings.push(...alternativeBindings(member.binder, spine))
 
@@ -91,6 +98,72 @@ export function patternBindings(
 	}
 
 	return bindings
+}
+
+// What a Pattern of either kind binds.
+export function destructuringBindings(
+	node: parser.PatternNode | parser.ListPatternNode,
+): Array<PatternBinding> {
+	return node.nodeType === "Pattern"
+		? patternBindings(node)
+		: listPatternBindings(node)
+}
+
+// The names a binder declares: its one name, or what its Pattern binds.
+export function boundNames(
+	binder: parser.IdentifierNode | parser.PatternNode | parser.ListPatternNode,
+): Array<string> {
+	return binder.nodeType === "Identifier"
+		? [binder.content]
+		: destructuringBindings(binder).map((binding) => binding.name.content)
+}
+
+// What a List Pattern binds: each named item and the rest, and what its nested
+// Patterns bind. An item's step is no member, so `member` stays null.
+export function listPatternBindings(
+	node: parser.ListPatternNode,
+	steps: Array<PatternStep> = [],
+): Array<PatternBinding> {
+	return listPatternSteps(node).flatMap(({ step, item }) => {
+		let spine = [...steps, { name: stepName(step, item), type: null }]
+
+		switch (item.nodeType) {
+			case "WildcardMatcher":
+				return []
+			case "Identifier":
+			case "ListRest": {
+				let name = item.nodeType === "ListRest" ? item.name : item
+
+				if (name === null) {
+					return []
+				}
+
+				return [
+					{
+						name,
+						path: spine.map((part) => part.name.content),
+						steps: spine,
+						type: null,
+						member: null,
+					},
+				]
+			}
+			case "Pattern":
+				return patternBindings(item, spine)
+			case "ListPattern":
+				return listPatternBindings(item, spine)
+			default:
+				return valuePatternBindings(item, spine)
+		}
+	})
+}
+
+// A List step as the Identifier a binding's spine holds, at its item.
+function stepName(
+	step: string,
+	item: { position: common.Position },
+): parser.IdentifierNode {
+	return { nodeType: "Identifier", content: step, position: item.position }
 }
 
 // What a value Pattern binds: nothing for a written value, and for a Case what
@@ -124,7 +197,9 @@ function alternativeBindings(
 		node.alternatives.map((alternative) =>
 			alternative.nodeType === "Pattern"
 				? patternBindings(alternative, steps)
-				: valuePatternBindings(alternative, steps),
+				: alternative.nodeType === "ListPattern"
+					? listPatternBindings(alternative, steps)
+					: valuePatternBindings(alternative, steps),
 		),
 	)
 }
@@ -136,14 +211,14 @@ let joinAlternatives = firstOfEachName
 // As `patternBindings`, but a name alternatives share comes once per writing.
 // The Language Server ties every writing to one Declaration.
 export function everyBinding(
-	pattern: parser.PatternNode,
+	pattern: parser.PatternNode | parser.ListPatternNode,
 ): Array<PatternBinding> {
 	let previous = joinAlternatives
 
 	joinAlternatives = (lists) => lists.flat()
 
 	try {
-		return patternBindings(pattern)
+		return destructuringBindings(pattern)
 	} finally {
 		joinAlternatives = previous
 	}
@@ -193,6 +268,10 @@ export function caseBinderBindings(
 		return patternBindings(binding, steps)
 	}
 
+	if (binding.nodeType === "ListPattern") {
+		return listPatternBindings(binding, steps)
+	}
+
 	return valuePatternBindings(binding, steps)
 }
 
@@ -209,6 +288,10 @@ export function matcherBindings(
 		return patternBindings(matcher)
 	}
 
+	if (matcher.nodeType === "ListPattern") {
+		return listPatternBindings(matcher)
+	}
+
 	return matcher.nodeType === "CaseMatcher" ? caseBinderBindings(matcher) : []
 }
 
@@ -219,26 +302,31 @@ export function matcherNames(matcher: parser.MatcherNode): Array<string> {
 }
 
 // The Patterns a value Pattern holds without another Pattern between: the one
-// in a Case's parentheses, through any Cases nested there.
+// in a Case's parentheses, through any Cases nested there. A List Pattern holds
+// the Patterns among its items.
 export function patternsHeldBy(
-	node: parser.CaseBinderNode | parser.PatternBinderNode,
+	node:
+		| parser.CaseBinderNode
+		| parser.PatternBinderNode
+		| parser.ListPatternNode["items"][number],
 ): Array<parser.PatternNode> {
-	if (node.nodeType === "Pattern") {
-		return [node]
+	switch (node.nodeType) {
+		case "Pattern":
+			return [node]
+		case "OrPattern":
+			return node.alternatives.flatMap(patternsHeldBy)
+		case "ListPattern":
+			return node.items.flatMap(patternsHeldBy)
+		case "CaseMatcher":
+			return node.binding === null ? [] : patternsHeldBy(node.binding)
+		default:
+			return []
 	}
-
-	if (node.nodeType === "OrPattern") {
-		return node.alternatives.flatMap(patternsHeldBy)
-	}
-
-	return node.nodeType === "CaseMatcher" && node.binding !== null
-		? patternsHeldBy(node.binding)
-		: []
 }
 
 // Every Pattern written inside a Matcher, outermost first, at any depth. That
-// is the ones `as` nests, the ones a Case's parentheses hold, and every
-// alternative's.
+// is the ones `as` nests, the ones a Case's parentheses hold, the ones among a
+// List Pattern's items, and every alternative's.
 export function nestedPatterns(
 	node: parser.MatcherNode | parser.CaseBinderNode | parser.PatternBinderNode,
 ): Array<parser.PatternNode> {
@@ -248,6 +336,7 @@ export function nestedPatterns(
 
 	if (
 		node.nodeType !== "Pattern" &&
+		node.nodeType !== "ListPattern" &&
 		node.nodeType !== "CaseMatcher" &&
 		node.nodeType !== "OrPattern"
 	) {
@@ -266,9 +355,39 @@ export function nestedPatterns(
 	])
 }
 
+// Every List Pattern written inside a Matcher, Pattern or List Pattern, at any
+// depth.
+export function nestedListPatterns(
+	node:
+		| parser.MatcherNode
+		| parser.CaseBinderNode
+		| parser.PatternBinderNode
+		| parser.ListPatternNode["items"][number],
+): Array<parser.ListPatternNode> {
+	switch (node.nodeType) {
+		case "ListPattern":
+			return [node, ...node.items.flatMap(nestedListPatterns)]
+		case "OrMatcher":
+		case "OrPattern":
+			return node.alternatives.flatMap(nestedListPatterns)
+		case "CaseMatcher":
+			return node.binding === null ? [] : nestedListPatterns(node.binding)
+		case "Pattern":
+			return Object.values(node.members).flatMap((member) =>
+				member.kind === "Value"
+					? nestedListPatterns(member.value)
+					: member.binder === null
+						? []
+						: nestedListPatterns(member.binder),
+			)
+		default:
+			return []
+	}
+}
+
 // Whether a Matcher checks a value below its top, at any depth. A member
-// written `name = …` does, as do a value Pattern in a Case's parentheses and
-// alternatives below the top.
+// written `name = …` does, as do a value Pattern in a Case's parentheses,
+// alternatives below the top and a List Pattern asking for items.
 export function checksValueBelow(matcher: parser.MatcherNode): boolean {
 	if (matcher.nodeType === "OrMatcher") {
 		return matcher.alternatives.some(checksValueBelow)
@@ -280,10 +399,15 @@ export function checksValueBelow(matcher: parser.MatcherNode): boolean {
 		if (
 			binding !== null &&
 			binding.nodeType !== "Identifier" &&
-			binding.nodeType !== "Pattern"
+			binding.nodeType !== "Pattern" &&
+			binding.nodeType !== "ListPattern"
 		) {
 			return true
 		}
+	}
+
+	if (nestedListPatterns(matcher).some((node) => !takesEveryList(node))) {
+		return true
 	}
 
 	return nestedPatterns(matcher).some((pattern) =>
@@ -295,11 +419,22 @@ export function checksValueBelow(matcher: parser.MatcherNode): boolean {
 	)
 }
 
-// The members checked against a value Pattern or choosing between
-// alternatives, at any depth, which let a Pattern decline a value. A Matcher
-// arm may decline, but a Parameter or a Declaration has nowhere to fall
-// through to. Each comes back with its path, since the position that refuses
-// it still binds the name.
+// Whether a Pattern of either kind can decline a value: a member checked
+// against a value Pattern, alternatives, or a List Pattern asking for items.
+// Only a Matcher has a next arm to fall through to.
+export function isRefutablePattern(
+	node: parser.PatternNode | parser.ListPatternNode,
+): boolean {
+	return node.nodeType === "ListPattern"
+		? !takesEveryList(node)
+		: refutablePatternMembers(node).length > 0
+}
+
+// The members checked against a value Pattern, choosing between alternatives
+// or taken apart by a List Pattern that asks for items, at any depth. Each
+// lets a Pattern decline a value. A Matcher arm may decline, but a Parameter or
+// a Declaration has nowhere to fall through to. Each comes back with its path,
+// since the position that refuses it still binds the name.
 export function refutablePatternMembers(
 	pattern: parser.PatternNode,
 	path: Array<string> = [],
@@ -314,7 +449,9 @@ export function refutablePatternMembers(
 
 		if (
 			member.kind === "Value" ||
-			member.binder?.nodeType === "OrPattern"
+			member.binder?.nodeType === "OrPattern" ||
+			(member.binder?.nodeType === "ListPattern" &&
+				!takesEveryList(member.binder))
 		) {
 			members.push({ member, path: memberPath })
 
@@ -403,7 +540,7 @@ export function bindingDeclaration(
 
 // The base read down a binding's steps. Each Lookup takes the binder's span
 // and each member its own, so renaming the member rewrites the member, not the
-// binder.
+// binder. A List Pattern's step reads an item or the rest.
 export function bindingLookup(
 	base: common.typed.IdentifierNode,
 	binding: common.typed.PatternBinding,
@@ -411,12 +548,15 @@ export function bindingLookup(
 	let value: common.typed.ExpressionNode = { ...base }
 
 	for (let step of binding.steps) {
+		let listStep = listStepOf(step.content)
+
 		value = {
 			nodeType: "Lookup",
 			base: value,
 			member: step,
 			position: binding.name.position,
 			type: step.type,
+			...(listStep === null ? {} : { listStep }),
 		}
 	}
 

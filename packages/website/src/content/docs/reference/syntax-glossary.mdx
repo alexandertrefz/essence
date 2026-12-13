@@ -361,7 +361,7 @@ Taught on [Unions and type aliases](/docs/language/unions-and-type-aliases).
 
 | What it is | Where it is legal | What it is not |
 | --- | --- | --- |
-| A matcher that takes any of several: `case #Red \| #Yellow` runs for either case. Every alternative binds the same names, at the same types. | In a `match` arm and a test's `require`, at the top of the matcher and below it: after `=` in a pattern, in a case's parentheses, and after `as`. | A `switch` fall-through; the arm still runs once. Types side by side stay one union, so `case Integer \| String` is one type matcher. `_` stands alone, never among alternatives. A declaration and a parameter refuse alternatives. |
+| A matcher that takes any of several: `case #Red \| #Yellow` runs for either case. Every alternative binds the same names, at the same types. | In a `match` arm and a test's `require`, at the top of the matcher and below it: after `=` in a pattern, in a case's parentheses, after `as`, and as a list pattern's item. | A `switch` fall-through; the arm still runs once. Types side by side stay one union, so `case Integer \| String` is one type matcher. `_` stands alone, never among alternatives. A declaration and a parameter refuse alternatives. |
 
 </div>
 
@@ -552,7 +552,7 @@ Taught on [Records](/docs/language/records).
 
 | What it is | Where it is legal | What it is not |
 | --- | --- | --- |
-| A list (`[2, 3, 5]`), a dictionary (`["ada" = 36]`), the empty dictionary (`[=]`) and a dictionary update (`[ages with "ada" = 37]`). | Where a value stands. | Indexing. A `[` written flush against a value is refused as [`foreign-syntax`](/docs/reference/diagnostics#foreign-syntax): `primes[0]` reads no item, and `primes::item(at 0)` does. `[]` is an empty list, never an empty dictionary. |
+| A list (`[2, 3, 5]`), a dictionary (`["ada" = 36]`), the empty dictionary (`[=]`) and a dictionary update (`[ages with "ada" = 37]`). In a pattern, a [list pattern](/docs/reference/syntax-glossary#pattern-list) (`[first, ...rest]`). | Where a value stands, and where a pattern does. | Indexing. A `[` written flush against a value is refused as [`foreign-syntax`](/docs/reference/diagnostics#foreign-syntax): `primes[0]` reads no item, and `primes::item(at 0)` does. `[]` is an empty list, never an empty dictionary. |
 
 </div>
 
@@ -1601,7 +1601,7 @@ Taught on [Functions as values](/docs/language/functions-as-values).
 
 ## Patterns
 
-A pattern names the parts of a record. One grammar is written in six places: a match arm, a case's payload, a parameter, a function literal's parameter, a declaration, and `require` in a test.
+A pattern names the parts of a record or the items of a list. One grammar is written in six places: a match arm, a case's payload, a parameter, a function literal's parameter, a declaration, and `require` in a test.
 
 <h3 id="pattern-name">`{ x }` member name</h3>
 
@@ -1609,7 +1609,7 @@ A pattern names the parts of a record. One grammar is written in six places: a m
 
 | What it is | Where it is legal | What it is not |
 | --- | --- | --- |
-| A member name, which binds that member under the same name. Members the pattern leaves out are ignored. | In all six places. | A rest pattern: there is no `...`. A list pattern, `constant [first, second] = …`, is a syntax error. |
+| A member name, which binds that member under the same name. Members the pattern leaves out are ignored. | In all six places. | A record rest: `constant { x, ...others } = point` is a syntax error. Only a [list pattern](/docs/reference/syntax-glossary#pattern-list) has a rest. |
 
 </div>
 
@@ -1723,6 +1723,32 @@ implementation {
 ```
 
 Taught on [Patterns](/docs/language/patterns).
+
+<h3 id="pattern-list">`[first, ...rest]` list pattern</h3>
+
+<div class="table-scroll">
+
+| What it is | Where it is legal | What it is not |
+| --- | --- | --- |
+| A pattern for a list's items. Items before `...rest` match from the front and items after it from the back, and `rest` binds the items between as a list. Without a rest, it takes only lists of exactly as many items. An item is a pattern of its own, `_` takes one item, and a bare `...` names nothing. | A match arm, a case's payload, after `as`, and `require` take any list pattern. A declaration and a parameter take only `[...items]`, since any other asks for a number of items. | A JavaScript array destructuring: `constant [first, second] = items` is [`refutable-pattern`](/docs/reference/diagnostics#refutable-pattern). Two rests are [`second-list-rest`](/docs/reference/diagnostics#second-list-rest), and a list pattern on a value that is not a list is [`list-pattern-on-non-list`](/docs/reference/diagnostics#list-pattern-on-non-list). |
+
+</div>
+
+```essence
+implementation {
+	function describe(_ scores: List<Integer>) -> String {
+		<- match scores {
+			case []               { <- "none" }
+			case [first, ...rest] { <- "{first}, then {rest::length()} more" }
+		}
+	}
+
+	Terminal.print(describe([3, 1, 2])) § 3, then 2 more
+	Terminal.print(describe([])) § none
+}
+```
+
+Taught on [Patterns](/docs/language/patterns#list-patterns).
 
 ## Tests
 

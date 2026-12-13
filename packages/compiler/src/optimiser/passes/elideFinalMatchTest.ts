@@ -47,7 +47,8 @@ function elide<
 		final.guard !== null ||
 		final.literal !== null ||
 		final.memberLiterals !== null ||
-		final.memberTypes !== null
+		final.memberTypes !== null ||
+		final.listLengths !== null
 	) {
 		return node
 	}

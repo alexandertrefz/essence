@@ -40,6 +40,8 @@ export type ParserNode =
 	| parser.LiteralMatcherNode
 	| parser.OrMatcherNode
 	| parser.OrPatternNode
+	| parser.ListPatternNode
+	| parser.ListRestNode
 	| parser.SnapshotNode
 	| parser.SimpleMethod
 	| parser.StaticMethod
@@ -106,7 +108,11 @@ const recordMemberSteps = {
 // in both fields.
 const internalName = {
 	custom(
-		name: parser.IdentifierNode | parser.PatternNode | null,
+		name:
+			| parser.IdentifierNode
+			| parser.PatternNode
+			| parser.ListPatternNode
+			| null,
 		parameter: parser.ParameterNode,
 		visit: Visit,
 		state: unknown,
@@ -373,6 +379,8 @@ const parserTable: Table<ParserNode> = {
 	LiteralMatcher: { value: "node" },
 	OrMatcher: { alternatives: "nodes" },
 	OrPattern: { alternatives: "nodes" },
+	ListPattern: { items: "nodes" },
+	ListRest: { name: "node" },
 	ExpectStatement: { matcher: "node", value: "node", snapshot: "node" },
 	RequireStatement: { matcher: "node", value: "node", snapshot: "node" },
 	Snapshot: { name: "node", value: "node" },

@@ -1,7 +1,7 @@
 import type { common, parser } from "@essence-lang/interfaces"
 
 import { primary, report, reportWarning, secondary } from "../diagnostics/index"
-import { patternBindings } from "../helpers/patterns"
+import { boundNames } from "../helpers/patterns"
 import { forEachParserChild, type ParserNode } from "../visitor/index"
 import { parseTestBody } from "./descent/parse"
 import { documentationPrefix } from "./documentation"
@@ -208,15 +208,17 @@ type AddExamples = (
 
 // A Pattern Declaration is named by the names it binds.
 function declaredName(
-	name: parser.IdentifierNode | parser.PatternNode,
+	name: parser.IdentifierNode | parser.PatternNode | parser.ListPatternNode,
 ): string {
 	if (name.nodeType === "Identifier") {
 		return name.content
 	}
 
-	let names = patternBindings(name).map((binding) => binding.name.content)
+	let names = boundNames(name)
 
-	return `{ ${names.join(", ")} }`
+	return name.nodeType === "Pattern"
+		? `{ ${names.join(", ")} }`
+		: `[${names.join(", ")}]`
 }
 
 // One entry of an `overload` set, bodied or native.

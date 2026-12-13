@@ -642,6 +642,37 @@ describe("Test codegen — running what was emitted", () => {
 		).toEqual(["another"])
 	})
 
+	// The count is asked before any item is read, and each binding reads its
+	// item or the rest.
+	it("passes a 'require' whose List Pattern finds its items", async () => {
+		let { events, summary } = await run(`implementation {}
+
+		tests {
+			test "long enough" {
+				constant items = [1, 2, 3]
+
+				require [first, ...middle, last] = items
+
+				expect first::is(1)
+				expect middle::is([2])
+				expect last::is(3)
+			}
+
+			test "too short" {
+				constant items: List<Integer> = [1]
+
+				require [first, _, ...] = items
+			}
+		}`)
+
+		expect(summary).toMatchObject({ passed: 1, failed: 1 })
+		expect(
+			eventsOf(events, "test-fail").map((event) =>
+				event.kind === "test-fail" ? event.name : "",
+			),
+		).toEqual(["too short"])
+	})
+
 	// `require MATCHER = EXPR` has no expression tree at the assertion to take
 	// apart, so the subject Expression is instrumented instead.
 	it("explains a failed Matcher out of what its subject held", async () => {

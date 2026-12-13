@@ -997,13 +997,13 @@ export class Printer {
 					? "constant"
 					: "variable"
 
-			takesApart = node.name.nodeType === "Pattern"
+			takesApart = node.name.nodeType !== "Identifier"
 
 			head.push(
 				text(keyword + " "),
-				node.name.nodeType === "Pattern"
-					? this.printPattern(node.name, true)
-					: text(node.name.content),
+				node.name.nodeType === "Identifier"
+					? text(node.name.content)
+					: this.printDestructuring(node.name, true),
 			)
 
 			if (node.type !== null) {
@@ -1769,7 +1769,10 @@ export class Printer {
 		// A Pattern in the internal name's place, as in `of { width, height }:
 		// Rectangle`. It is printed rather than sliced, since it lays itself out,
 		// and the source says whether a `_` was written before it.
-		if (internalName?.nodeType === "Pattern") {
+		if (
+			internalName?.nodeType === "Pattern" ||
+			internalName?.nodeType === "ListPattern"
+		) {
 			let parts: Array<Doc> = []
 
 			if (externalName !== null) {
@@ -1785,7 +1788,7 @@ export class Printer {
 				parts.push(text("_ "))
 			}
 
-			parts.push(this.printPattern(internalName, true))
+			parts.push(this.printDestructuring(internalName, true))
 
 			if (type !== null) {
 				parts.push(text(": "), this.printType(type))
@@ -2976,7 +2979,8 @@ export class Printer {
 			}
 
 			case "Pattern":
-				return this.printPattern(node, breakable)
+			case "ListPattern":
+				return this.printDestructuring(node, breakable)
 
 			case "OrMatcher":
 				return this.printAlternatives(
@@ -3043,16 +3047,61 @@ export class Printer {
 		return breakable ? doc : flattened(doc)
 	}
 
+	// `[first, ...rest]`, laid out as a List literal is. It stays flat unless
+	// `breakable`, as a Pattern does.
+	private printListPattern(
+		node: parser.ListPatternNode,
+		breakable: boolean,
+	): Doc {
+		if (node.items.length === 0) {
+			return text("[]")
+		}
+
+		let doc = group(
+			concat([
+				text("["),
+				indent(
+					concat([
+						softline,
+						join(
+							concat([text(","), line]),
+							node.items.map((item) =>
+								this.printListItem(item, breakable),
+							),
+						),
+						ifBreak(text(","), EMPTY),
+					]),
+				),
+				softline,
+				text("]"),
+			]),
+		)
+
+		return breakable ? doc : flattened(doc)
+	}
+
+	private printListItem(
+		item: parser.ListPatternNode["items"][number],
+		breakable: boolean,
+	): Doc {
+		switch (item.nodeType) {
+			case "Identifier":
+				return text(item.content)
+			case "WildcardMatcher":
+				return text("_")
+			case "ListRest":
+				return text("..." + (item.name?.content ?? ""))
+			default:
+				return this.printValuePattern(item, breakable)
+		}
+	}
+
 	// What a Case Matcher's parentheses hold: a name, a Pattern, or a value
 	// Pattern such as a nested Case.
 	private printCaseBinder(
 		binding: parser.CaseBinderNode,
 		breakable: boolean,
 	): Doc {
-		if (binding.nodeType === "Pattern") {
-			return this.printPattern(binding, breakable)
-		}
-
 		if (binding.nodeType === "Identifier") {
 			return text(binding.content)
 		}
@@ -3060,10 +3109,24 @@ export class Printer {
 		return this.printValuePattern(binding, breakable)
 	}
 
+	// The part that takes a value apart wherever a name could stand instead:
+	// a Pattern or a List Pattern.
+	private printDestructuring(
+		node: parser.PatternNode | parser.ListPatternNode,
+		breakable: boolean,
+	): Doc {
+		return node.nodeType === "Pattern"
+			? this.printPattern(node, breakable)
+			: this.printListPattern(node, breakable)
+	}
+
 	// A written value, or a Case that may take its own payload apart, or
-	// alternatives of them and of Patterns.
+	// alternatives of them, of Patterns and of List Patterns.
 	private printValuePattern(
-		value: parser.ValuePatternNode | parser.PatternNode,
+		value:
+			| parser.ValuePatternNode
+			| parser.PatternNode
+			| parser.ListPatternNode,
 		breakable: boolean,
 	): Doc {
 		switch (value.nodeType) {
@@ -3075,7 +3138,8 @@ export class Printer {
 					breakable,
 				)
 			case "Pattern":
-				return this.printPattern(value, breakable)
+			case "ListPattern":
+				return this.printDestructuring(value, breakable)
 			case "CaseMatcher":
 				return this.printMatcher(value, breakable)
 			default:

@@ -940,6 +940,7 @@ function simplifyLookup(
 		...(node.providedBy === undefined
 			? {}
 			: { providedBy: node.providedBy }),
+		...(node.listStep === undefined ? {} : { listStep: node.listStep }),
 		// For a member the base does not spell. These are the tags of a
 		// derived `cases`, the hidden Parameter a bounded Type Parameter's
 		// member comes from, and the Namespace of a written `cases`.
@@ -1077,6 +1078,7 @@ function simplifyTest(
 		memberTypes: test.memberTypes,
 		// Filled by `compile-type-tests`, like `typeTest`.
 		memberTests: null,
+		listLengths: test.listLengths,
 	}
 }
 

@@ -35,7 +35,8 @@ export function retiredTypes(
 		(test) =>
 			test.literal === null &&
 			test.memberLiterals === null &&
-			test.memberTypes === null,
+			test.memberTypes === null &&
+			test.listLengths === null,
 	)
 
 	return guarded || !unconditional ? [] : tests.map((test) => test.matcher)
@@ -168,6 +169,7 @@ export function typedAlternatives(
 			literal: alternative.literal,
 			memberLiterals: alternative.memberLiterals,
 			memberTypes: alternative.memberTypes,
+			listLengths: alternative.listLengths,
 			pattern: alternative.pattern,
 			bindings: matcherBindingStatements(
 				alternative.bindings,

@@ -6,6 +6,7 @@ import { eraseRefinements } from "../helpers/eraseRefinements"
 import {
 	caseBinderBindings,
 	checksValueBelow,
+	listPatternBindings,
 	patternBindings,
 	valuePatternBindings,
 } from "../helpers/patterns"
@@ -217,13 +218,15 @@ export function unresolvedCaseBindings(binder: parser.CaseBinderNode): Array<{
 	let bindings =
 		binder.nodeType === "Pattern"
 			? patternBindings(binder)
-			: binder.nodeType === "Identifier"
-				? [{ name: binder, member: null, path: [], steps: [] }]
-				: binder.nodeType === "CaseMatcher"
-					? caseBinderBindings(binder)
-					: binder.nodeType === "OrPattern"
-						? valuePatternBindings(binder)
-						: []
+			: binder.nodeType === "ListPattern"
+				? listPatternBindings(binder)
+				: binder.nodeType === "Identifier"
+					? [{ name: binder, member: null, path: [], steps: [] }]
+					: binder.nodeType === "CaseMatcher"
+						? caseBinderBindings(binder)
+						: binder.nodeType === "OrPattern"
+							? valuePatternBindings(binder)
+							: []
 
 	return bindings.map((binding) => ({
 		name: binding.name,

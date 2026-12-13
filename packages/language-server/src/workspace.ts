@@ -13,7 +13,7 @@ import {
 	canonicalPath,
 	isStdlibDocument,
 } from "@essence-lang/compiler/documents"
-import { patternBindings } from "@essence-lang/compiler/helpers"
+import { destructuringBindings } from "@essence-lang/compiler/helpers"
 import {
 	type LinkedGraph,
 	type ModuleHost,
@@ -2211,8 +2211,8 @@ function topLevelDeclarations(
 						? ("constant" as const)
 						: ("variable" as const)
 
-				if (node.name.nodeType === "Pattern") {
-					for (let binding of patternBindings(node.name)) {
+				if (node.name.nodeType !== "Identifier") {
+					for (let binding of destructuringBindings(node.name)) {
 						remember(binding.name, kind)
 					}
 				} else {

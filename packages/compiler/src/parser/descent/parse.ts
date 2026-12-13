@@ -178,12 +178,15 @@ const SNAPSHOT = "snapshot"
 
 // Every Token type a Matcher can begin with. `parseAssertionStatement` asks
 // before it tries `require MATCHER = EXPR`, so other subjects never pay for a
-// Matcher reading. A `(` is absent: `require (` is a call.
+// Matcher reading. A `(` is absent: `require (` is a call. A `[` may open a
+// List Pattern or a List, and the speculation keeps the List where no `=`
+// follows.
 const matcherStartTokenTypes = new Set([
 	...identifierTokenTypes,
 	...literalMatcherTokenTypes,
 	TokenType.SymbolUnderscore,
 	TokenType.SymbolLeftBrace,
+	TokenType.SymbolLeftBracket,
 	TokenType.SymbolHash,
 ])
 
@@ -2532,9 +2535,12 @@ class DescentParser {
 
 	// One name, or a Pattern naming the parts of the value. Assignment takes no
 	// Pattern, since `{ a, b } = x` reads like a Record literal until its `}`.
-	protected parseDeclaredName(): parser.IdentifierNode | parser.PatternNode {
-		if (this.tokens.peek()?.type === TokenType.SymbolLeftBrace) {
-			return this.parsePattern()
+	protected parseDeclaredName():
+		| parser.IdentifierNode
+		| parser.PatternNode
+		| parser.ListPatternNode {
+		if (this.destructuringFollows()) {
+			return this.patterns.parseDestructuring()
 		}
 
 		return this.parseIdentifier()
@@ -4639,6 +4645,16 @@ class DescentParser {
 		return this.patterns.parsePattern(allowsBinder)
 	}
 
+	// Whether a Pattern, `{ … }`, or a List Pattern, `[ … ]`, opens here.
+	protected destructuringFollows(): boolean {
+		let type = this.tokens.peek()?.type
+
+		return (
+			type === TokenType.SymbolLeftBrace ||
+			type === TokenType.SymbolLeftBracket
+		)
+	}
+
 	protected parseLiteralMatcherValue(): parser.LiteralMatcherValueNode {
 		return this.patterns.parseLiteralMatcherValue()
 	}
@@ -6080,7 +6096,7 @@ class DescentParser {
 
 		// A Pattern with no label, which takes its Type and label from the
 		// expected signature.
-		if (this.tokens.peek()?.type === TokenType.SymbolLeftBrace) {
+		if (this.destructuringFollows()) {
 			return this.parsePatternParameter(null, null, documentation)
 		}
 
@@ -6088,7 +6104,7 @@ class DescentParser {
 			let underscore = this.tokens.next()
 
 			// `_ { … }`: the unlabelled Pattern Parameter written out.
-			if (this.tokens.peek()?.type === TokenType.SymbolLeftBrace) {
+			if (this.destructuringFollows()) {
 				return this.parsePatternParameter(
 					null,
 					underscore.position,
@@ -6165,7 +6181,7 @@ class DescentParser {
 			isLabelWordToken(word) &&
 			!isIdentifierToken(this.tokens.peek()) &&
 			this.tokens.peek()?.type !== TokenType.SymbolUnderscore &&
-			this.tokens.peek()?.type !== TokenType.SymbolLeftBrace
+			!this.destructuringFollows()
 		) {
 			throw reservedMemberBinding(
 				name,
@@ -6176,7 +6192,7 @@ class DescentParser {
 
 		// `of { width, height }: Rectangle`: a label, then a Pattern where the
 		// internal name goes.
-		if (this.tokens.peek()?.type === TokenType.SymbolLeftBrace) {
+		if (this.destructuringFollows()) {
 			return this.parsePatternParameter(
 				parameterLabel(name),
 				null,
@@ -6263,7 +6279,7 @@ class DescentParser {
 		underscorePosition: common.Position | null,
 		documentation: common.Documentation | null,
 	): parser.ParameterNode {
-		let pattern = this.parsePattern()
+		let pattern = this.patterns.parseDestructuring()
 
 		let type =
 			this.tokens.peek()?.type === TokenType.SymbolColon
@@ -6292,7 +6308,10 @@ class DescentParser {
 		kind: string,
 	): void {
 		for (let parameter of parameters) {
-			if (parameter.internalName?.nodeType !== "Pattern") {
+			if (
+				parameter.internalName?.nodeType !== "Pattern" &&
+				parameter.internalName?.nodeType !== "ListPattern"
+			) {
 				continue
 			}
 

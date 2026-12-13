@@ -1,6 +1,7 @@
 import type { common } from "@essence-lang/interfaces"
 
 import { eraseRefinements } from "../helpers/eraseRefinements"
+import { listItemType } from "../helpers/listSteps"
 import { matchesType } from "../types/algebra"
 import { flattenUnionMembers, typeContainsError } from "../types/walks"
 import { overlapsAtRuntime } from "./runtimeOverlap"
@@ -10,12 +11,26 @@ import { overlapsAtRuntime } from "./runtimeOverlap"
 
 type Pattern = common.typed.MatcherPattern
 
+type ListPattern = Extract<Pattern, { kind: "list" }>
+
 // One part of a column's Type that every Pattern takes apart the same way. A
 // Case or a Record has a column per member. A written value of a scalar is a
 // head of its own, and `rest` is every value of it no Pattern names.
 export type Head =
 	| { kind: "case"; type: common.CaseType; names: Array<string> }
 	| { kind: "record"; type: common.RecordType; names: Array<string> }
+	// The Lists of one number of items, or with `open` of that many or more.
+	// An open head has a column per item a Pattern names at the front and at
+	// the back. See "List heads" in DEVELOPMENT.md.
+	| {
+			kind: "length"
+			type: common.Type
+			itemType: common.Type
+			count: number
+			open: boolean
+			front: number
+			back: number
+	  }
 	| { kind: "value"; key: string; type: common.Type }
 	| { kind: "rest"; type: common.Type }
 	| { kind: "opaque"; type: common.Type }
@@ -64,6 +79,10 @@ export function checksBelowTop(pattern: Pattern): boolean {
 		)
 	}
 
+	if (pattern.kind === "list") {
+		return constrainsValue(pattern)
+	}
+
 	return (
 		(pattern.kind === "record" || pattern.kind === "case") &&
 		Object.values(pattern.members).some(constrainsValue)
@@ -83,6 +102,11 @@ function constrainsValue(pattern: Pattern): boolean {
 			return true
 		case "record":
 			return Object.values(pattern.members).some(constrainsValue)
+		// Any List Pattern but a lone rest asks for a number of items.
+		case "list":
+			return (
+				!pattern.open || pattern.front.length + pattern.back.length > 0
+			)
 		default:
 			return false
 	}
@@ -106,6 +130,12 @@ export function patternHoldsError(pattern: Pattern): boolean {
 				(pattern.within !== null &&
 					typeContainsError(pattern.within)) ||
 				Object.values(pattern.members).some(patternHoldsError)
+			)
+		case "list":
+			return (
+				(pattern.within !== null &&
+					typeContainsError(pattern.within)) ||
+				[...pattern.front, ...pattern.back].some(patternHoldsError)
 			)
 		case "or":
 			return pattern.alternatives.some(patternHoldsError)
@@ -325,6 +355,12 @@ function specializeRows(rows: Array<Row>, head: Head): Array<Row> {
 }
 
 function columnTypes(head: Head): Array<common.Type> {
+	if (head.kind === "length") {
+		let columns = head.open ? head.front + head.back : head.count
+
+		return Array.from({ length: columns }, () => head.itemType)
+	}
+
 	return head.kind === "case" || head.kind === "record"
 		? head.names.map((name) => head.type.members[name]!)
 		: []
@@ -337,8 +373,45 @@ function headsOf(type: common.Type, patterns: Array<Pattern>): Array<Head> {
 	let members =
 		erased.type === "Union" ? flattenUnionMembers(erased) : [erased]
 	let values = patterns.filter((pattern) => pattern.kind === "value")
+	let lists = patterns.filter((pattern) => pattern.kind === "list")
 
-	return members.flatMap((member) => headsOfMember(member, values))
+	return members.flatMap((member) => {
+		let itemType = listItemType(member)
+
+		return itemType !== null && lists.length > 0
+			? listHeads(member, itemType, lists)
+			: headsOfMember(member, values)
+	})
+}
+
+// A List split by its number of items. Past the most a closed Pattern names,
+// and the most an open one names at both ends, every count is judged alike.
+// See "List heads" in DEVELOPMENT.md.
+function listHeads(
+	type: common.Type,
+	itemType: common.Type,
+	lists: Array<ListPattern>,
+): Array<Head> {
+	let open = lists.filter((list) => list.open)
+	let front = Math.max(0, ...open.map((list) => list.front.length))
+	let back = Math.max(0, ...open.map((list) => list.back.length))
+	let closed = lists.filter((list) => !list.open)
+	let longest = Math.max(-1, ...closed.map((list) => list.front.length))
+	let counted = Math.max(longest + 1, front + back)
+	let head = (count: number, isOpen: boolean): Head => ({
+		kind: "length",
+		type,
+		itemType,
+		count,
+		open: isOpen,
+		front,
+		back,
+	})
+
+	return [
+		...Array.from({ length: counted }, (_, count) => head(count, false)),
+		head(counted, true),
+	]
 }
 
 function headsOfMember(
@@ -405,6 +478,8 @@ function specialize(
 			return byCase(pattern, head)
 		case "record":
 			return byRecord(pattern, head)
+		case "list":
+			return byList(pattern, head)
 		// Alternatives stand only at a Handler's top, where `judgeCoverage`
 		// makes each a row. Anywhere else one is only ever partial.
 		case "or":
@@ -485,6 +560,49 @@ function byRecord(
 	}
 
 	return membersOf(pattern.members, head.names)
+}
+
+// A List Pattern's items in the head's columns. A closed Pattern takes one count
+// alone, and an open one every count its items fit, `_` filling the middle.
+function byList(
+	pattern: ListPattern,
+	head: Head,
+): Array<Pattern> | "partial" | null {
+	if (head.kind === "opaque") {
+		return listItemType(head.type) !== null ||
+			head.type.type === "GenericUse" ||
+			head.type.type === "Unknown"
+			? "partial"
+			: null
+	}
+
+	if (head.kind !== "length") {
+		return null
+	}
+
+	if (pattern.within !== null && !matchesType(pattern.within, head.type)) {
+		return overlapsAtRuntime(pattern.within, head.type) ? "partial" : null
+	}
+
+	let named = pattern.front.length + pattern.back.length
+	let fill = (count: number) => Array.from({ length: count }, () => ANY)
+
+	if (!pattern.open) {
+		return !head.open && head.count === named ? pattern.front : null
+	}
+
+	if (head.open) {
+		return [
+			...pattern.front,
+			...fill(head.front - pattern.front.length),
+			...fill(head.back - pattern.back.length),
+			...pattern.back,
+		]
+	}
+
+	return head.count < named
+		? null
+		: [...pattern.front, ...fill(head.count - named), ...pattern.back]
 }
 
 // A Pattern's members in the head's column order. One the head does not

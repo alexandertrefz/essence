@@ -13,7 +13,9 @@ import type {
 	GenericName,
 	IntegerType,
 	DictionaryType,
+	ListLength,
 	ListType,
+	ListStep,
 	NamespaceType,
 	Position,
 	ProtocolType,
@@ -546,6 +548,9 @@ export interface LookupNode {
 	// The Namespace the member is read off, where it differs from the name
 	// the base wrote, as in `Colour.cases()` with `namespace Colours for Colour`.
 	namespaceName?: string
+	// Set where a List Pattern's binding reads an item or the rest, which no
+	// member holds. `member` then spells the step, such as `[0]`.
+	listStep?: ListStep
 }
 
 export interface IdentifierNode {
@@ -594,6 +599,9 @@ export interface MatchNode {
 		// which says only which Case the arm is. A narrowed `matcher` would tell
 		// the validator the Case is only partly covered.
 		memberTypes: Record<string, Type> | null
+		// How many items each List Pattern in the Matcher asks for, keyed by
+		// its dotted path from the matched value.
+		listLengths: Record<string, ListLength> | null
 		// The Matcher as the tree it was written as, which the validator
 		// decides coverage and reachability on.
 		pattern: MatcherPattern
@@ -617,6 +625,7 @@ export interface MatchAlternative {
 	literal: ExpressionNode | null
 	memberLiterals: Record<string, ExpressionNode> | null
 	memberTypes: Record<string, Type> | null
+	listLengths: Record<string, ListLength> | null
 	pattern: MatcherPattern
 	// The Constants this alternative binds, read off its own paths.
 	bindings: Array<ImplementationNode>
@@ -642,6 +651,16 @@ export type MatcherPattern =
 	| {
 			kind: "record"
 			members: Record<string, MatcherPattern>
+			within: Type | null
+	  }
+	// A List Pattern: what each item it names has to match, from the front and,
+	// after a rest, from the back. `open` says it holds a rest, and `within` is
+	// as on a record.
+	| {
+			kind: "list"
+			front: Array<MatcherPattern>
+			back: Array<MatcherPattern>
+			open: boolean
 			within: Type | null
 	  }
 	// A Case, and what each payload member it names has to match.
@@ -712,6 +731,7 @@ export interface AssertionMatcherNode {
 	literal: ExpressionNode | null
 	memberLiterals: Record<string, ExpressionNode> | null
 	memberTypes: Record<string, Type> | null
+	listLengths: Record<string, ListLength> | null
 	// Set where the Matcher lists alternatives. `matcher` is then their Union
 	// and the flat test fields are null, as on a Match Handler.
 	alternatives?: Array<Omit<AssertionMatcherNode, "alternatives">>

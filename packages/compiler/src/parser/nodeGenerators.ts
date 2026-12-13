@@ -553,6 +553,20 @@ export function orPattern(
 	return { nodeType: "OrPattern", alternatives, position }
 }
 
+export function listPattern(
+	items: parser.ListPatternNode["items"],
+	position: common.Position,
+): parser.ListPatternNode {
+	return { nodeType: "ListPattern", items, position }
+}
+
+export function listRest(
+	name: parser.IdentifierNode | null,
+	position: common.Position,
+): parser.ListRestNode {
+	return { nodeType: "ListRest", name, position }
+}
+
 export function pattern(
 	members: Record<string, parser.PatternMemberNode>,
 	binder: parser.IdentifierNode | null,
@@ -588,7 +602,7 @@ export function patternValueMember(
 // #region Statements
 
 export function constantDeclarationStatement(
-	name: parser.IdentifierNode | parser.PatternNode,
+	name: parser.IdentifierNode | parser.PatternNode | parser.ListPatternNode,
 	type: parser.TypeDeclarationNode | null,
 	value: parser.ExpressionNode,
 	position: common.Position,
@@ -605,7 +619,7 @@ export function constantDeclarationStatement(
 }
 
 export function variableDeclarationStatement(
-	name: parser.IdentifierNode | parser.PatternNode,
+	name: parser.IdentifierNode | parser.PatternNode | parser.ListPatternNode,
 	type: parser.TypeDeclarationNode | null,
 	value: parser.ExpressionNode,
 	position: common.Position,
@@ -1113,7 +1127,11 @@ export function functionDefinition(
 
 export function parameter(
 	externalName: parser.IdentifierNode | null,
-	internalName: parser.IdentifierNode | parser.PatternNode | null,
+	internalName:
+		| parser.IdentifierNode
+		| parser.PatternNode
+		| parser.ListPatternNode
+		| null,
 	type: parser.TypeDeclarationNode | null,
 	position: common.Position,
 	documentation: common.Documentation | null = null,

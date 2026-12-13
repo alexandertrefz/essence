@@ -7,6 +7,10 @@ export type SingleMatcher = Exclude<parser.MatcherNode, parser.OrMatcherNode>
 
 type ValueAlternative = parser.LiteralMatcherValueNode | parser.CaseMatcherNode
 
+type Destructuring = parser.PatternNode | parser.ListPatternNode
+
+type ListItem = parser.ListPatternNode["items"][number]
+
 // The most alternatives one Matcher may stand for once written out. Each
 // becomes a Handler of its own, so the body is emitted once per alternative.
 export const alternativeLimit = 64
@@ -43,6 +47,8 @@ class Expansion {
 				)
 			case "Pattern":
 				return this.pattern(node)
+			case "ListPattern":
+				return this.listPattern(node)
 			case "CaseMatcher":
 				return this.caseMatcher(node)
 			default:
@@ -90,15 +96,15 @@ class Expansion {
 		}
 
 		let patterns =
-			binder.nodeType === "Pattern"
-				? this.pattern(binder)
-				: this.capped(
+			binder.nodeType === "OrPattern"
+				? this.capped(
 						binder.alternatives.flatMap((alternative) =>
-							alternative.nodeType === "Pattern"
-								? this.pattern(alternative)
+							isDestructuring(alternative)
+								? this.destructuring(alternative)
 								: [],
 						),
 					)
+				: this.destructuring(binder)
 
 		return this.same(member, binder, patterns, (pattern) => ({
 			...member,
@@ -106,13 +112,61 @@ class Expansion {
 		}))
 	}
 
+	private destructuring(node: Destructuring): Array<Destructuring> {
+		return node.nodeType === "Pattern"
+			? this.pattern(node)
+			: this.listPattern(node)
+	}
+
+	listPattern(node: parser.ListPatternNode): Array<parser.ListPatternNode> {
+		let variants = node.items.map((item) => this.item(item))
+
+		if (
+			variants.every(
+				(list, index) =>
+					list.length === 1 && list[0] === node.items[index],
+			)
+		) {
+			return [node]
+		}
+
+		return this.product(variants).map((items) => ({ ...node, items }))
+	}
+
+	private item(item: ListItem): Array<ListItem> {
+		switch (item.nodeType) {
+			case "ListRest":
+			case "Identifier":
+			case "WildcardMatcher":
+				return [item]
+			case "Pattern":
+			case "ListPattern":
+				return this.destructuring(item)
+			case "OrPattern":
+				return this.capped(
+					item.alternatives.flatMap((alternative) =>
+						this.alternative(alternative),
+					),
+				)
+			default:
+				return this.value(item)
+		}
+	}
+
+	// One alternative below the top, of any kind.
+	private alternative(
+		node: parser.OrPatternNode["alternatives"][number],
+	): Array<Destructuring | ValueAlternative> {
+		return isDestructuring(node)
+			? this.destructuring(node)
+			: this.value(node)
+	}
+
 	private value(node: parser.ValuePatternNode): Array<ValueAlternative> {
 		if (node.nodeType === "OrPattern") {
 			return this.capped(
 				node.alternatives.flatMap((alternative) =>
-					alternative.nodeType === "Pattern"
-						? []
-						: this.value(alternative),
+					isDestructuring(alternative) ? [] : this.value(alternative),
 				),
 			)
 		}
@@ -131,14 +185,11 @@ class Expansion {
 			binding.nodeType === "OrPattern"
 				? this.capped(
 						binding.alternatives.flatMap<parser.CaseBinderNode>(
-							(alternative) =>
-								alternative.nodeType === "Pattern"
-									? this.pattern(alternative)
-									: this.value(alternative),
+							(alternative) => this.alternative(alternative),
 						),
 					)
-				: binding.nodeType === "Pattern"
-					? this.pattern(binding)
+				: isDestructuring(binding)
+					? this.destructuring(binding)
 					: this.value(binding)
 
 		return this.same(node, binding, binders, (binder) => ({
@@ -190,6 +241,10 @@ class Expansion {
 
 		return items.slice(0, alternativeLimit)
 	}
+}
+
+function isDestructuring(node: { nodeType: string }): node is Destructuring {
+	return node.nodeType === "Pattern" || node.nodeType === "ListPattern"
 }
 
 function only<Item>(list: Array<Item>): Item {

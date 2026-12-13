@@ -11,10 +11,13 @@ import {
 	expandAlternatives,
 	type SingleMatcher,
 } from "../helpers/alternatives"
+import type { ListLength } from "../helpers/listSteps"
 import { buildUnion } from "../types/algebra"
 import {
+	emptyPatternTests,
 	literalPattern,
 	type MatcherBinding,
+	type PatternTests,
 	readCasePayload,
 	resolveCaseMatcherType,
 	resolveMatcherBindings,
@@ -25,6 +28,7 @@ import {
 	refuseRefinementMatcher,
 	resolveWildcardMatcherType,
 } from "./enrichers"
+import { resolveListPattern } from "./listPatterns"
 import { resolveType } from "./resolvers"
 
 // What one Matcher, or one alternative of it, establishes about its value.
@@ -33,6 +37,7 @@ export type ResolvedTest = {
 	literal: common.typed.ExpressionNode | null
 	memberLiterals: Record<string, common.typed.ExpressionNode> | null
 	memberTypes: Record<string, common.Type> | null
+	listLengths: Record<string, ListLength> | null
 	// The Matcher as it was written, for the validator's verdicts.
 	pattern: common.typed.MatcherPattern
 }
@@ -125,6 +130,7 @@ export function resolveMatcher(
 		literal: null,
 		memberLiterals: null,
 		memberTypes: null,
+		listLengths: null,
 		pattern: {
 			kind: "or",
 			alternatives: alternatives.map(({ pattern }) => pattern),
@@ -141,7 +147,12 @@ function resolveTest(
 	held: { reported: boolean },
 	oneShape: boolean,
 ): ResolvedTest {
-	let plain = { literal: null, memberLiterals: null, memberTypes: null }
+	let plain = {
+		literal: null,
+		memberLiterals: null,
+		memberTypes: null,
+		listLengths: null,
+	}
 
 	if (node.nodeType === "LiteralMatcher") {
 		// A literal Matcher types `@` as the literal's Type.
@@ -164,7 +175,7 @@ function resolveTest(
 	}
 
 	if (node.nodeType === "CaseMatcher") {
-		let literals: Record<string, common.typed.ExpressionNode> = {}
+		let tests = emptyPatternTests()
 		let matcher = resolveCaseMatcherType(node, valueType, scope, held)
 
 		if (matcher.type !== "Case") {
@@ -177,33 +188,41 @@ function resolveTest(
 
 		// The payload's requirements stand beside the Matcher, so the Case
 		// stays the arm and only the Handler becomes conditional.
-		let payload = readCasePayload(node, matcher, scope, literals)
+		let payload = readCasePayload(node, matcher, scope, tests)
 
 		return {
 			matcher,
 			literal: null,
-			memberLiterals: Object.keys(literals).length > 0 ? literals : null,
-			memberTypes: payload.memberTypes,
+			...testFields(tests, payload.memberTypes),
 			pattern: { kind: "case", type: matcher, members: payload.trees },
 		}
 	}
 
-	if (node.nodeType === "Pattern") {
-		let literals: Record<string, common.typed.ExpressionNode> = {}
-		let resolved = resolvePatternMatcherType(
-			node,
-			valueType,
-			scope,
-			literals,
-			[],
-			oneShape,
-		)
+	if (node.nodeType === "Pattern" || node.nodeType === "ListPattern") {
+		let tests = emptyPatternTests()
+		let resolved =
+			node.nodeType === "Pattern"
+				? resolvePatternMatcherType(
+						node,
+						valueType,
+						scope,
+						tests,
+						[],
+						oneShape,
+					)
+				: resolveListPattern(
+						node,
+						valueType,
+						scope,
+						tests,
+						[],
+						oneShape,
+					)
 
 		return {
 			matcher: resolved.type,
 			literal: null,
-			memberLiterals: Object.keys(literals).length > 0 ? literals : null,
-			memberTypes: null,
+			...testFields(tests, null),
 			pattern: resolved.tree,
 		}
 	}
@@ -214,6 +233,27 @@ function resolveTest(
 	)
 
 	return { ...plain, matcher, pattern: { kind: "type", type: matcher } }
+}
+
+// The tests a Matcher's parts collected, as a Handler's fields. A List
+// Pattern's item requirements join a Case payload's.
+function testFields(
+	tests: PatternTests,
+	payload: Record<string, common.Type> | null,
+): Pick<ResolvedTest, "memberLiterals" | "memberTypes" | "listLengths"> {
+	let memberTypes = { ...payload, ...tests.items }
+
+	return {
+		memberLiterals: orNull(tests.literals),
+		memberTypes: orNull(memberTypes),
+		listLengths: orNull(tests.lengths),
+	}
+}
+
+function orNull<Value>(
+	record: Record<string, Value>,
+): Record<string, Value> | null {
+	return Object.keys(record).length > 0 ? record : null
 }
 
 // Each alternative is emitted as a Handler of its own, so the nested ones

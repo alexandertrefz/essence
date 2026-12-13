@@ -3736,6 +3736,7 @@ describe("Helpers", () => {
 										memberLiterals: null,
 										memberTypes: null,
 										memberTests: null,
+										listLengths: null,
 										guard: null,
 										body: [],
 									},

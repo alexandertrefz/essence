@@ -401,6 +401,8 @@ export type DiagnosticCode =
 	| "alternative-binding-mismatch"
 	| "too-many-alternatives"
 	| "wildcard-alternative"
+	| "second-list-rest"
+	| "list-pattern-on-non-list"
 	| "pattern-without-body"
 	// Match Expressions.
 	| "missing-case"
@@ -907,6 +909,18 @@ export type DistinctMark = {
 	// exports" in packages/compiler/src/modules/DEVELOPMENT.md.
 	opaque?: true
 }
+
+// A read a List Pattern makes, which no member name spells. An item counts
+// from the front from 0, or from the back from -1. The items from `from` up
+// to `to` count `to` back from the end, where 0 is the end itself.
+// See "List Patterns" in packages/compiler/src/enricher/DEVELOPMENT.md.
+export type ListStep =
+	| { kind: "item"; index: number }
+	| { kind: "rest"; from: number; to: number }
+
+// How many items a List Pattern asks for: exactly `count`, or at least that
+// many where it holds a rest.
+export type ListLength = { count: number; open: boolean }
 
 // How a generic Choice's derived `is` compares each payload member, per Case
 // tag. See "Derived equality descriptors" in DEVELOPMENT.md.

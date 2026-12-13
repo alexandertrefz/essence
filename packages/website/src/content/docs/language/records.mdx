@@ -255,7 +255,7 @@ const shipped = { ...order, shipped: true } // spread may add a member
 order.paid = true // allowed, unless the type says readonly
 ```
 
-Spread copies and then overrides, as `with` does, and in Essence the copy is the only way. Spread may also add a member, and `with` may not: `{ order with shipped = true }` is [`partial-type-mismatch`](/docs/reference/diagnostics#partial-type-mismatch), so a record with a new member is a new literal. There is no `...` in Essence: `{ ...order }` is a `syntax-error`. More on [Coming from JavaScript › Bindings](/docs/getting-started/coming-from-javascript#bindings).
+Spread copies and then overrides, as `with` does, and in Essence the copy is the only way. Spread may also add a member, and `with` may not: `{ order with shipped = true }` is [`partial-type-mismatch`](/docs/reference/diagnostics#partial-type-mismatch), so a record with a new member is a new literal. There is no spread in Essence: `{ ...order }` is a `syntax-error`, and `...` is written only as a [list pattern](/docs/language/patterns#list-patterns)'s rest. More on [Coming from JavaScript › Bindings](/docs/getting-started/coming-from-javascript#bindings).
 
 ## Reaching into nested records
 

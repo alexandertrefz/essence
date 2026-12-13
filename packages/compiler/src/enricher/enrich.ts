@@ -11,7 +11,7 @@ import {
 	reportWarning,
 	secondary,
 } from "../diagnostics/index"
-import { patternBindings } from "../helpers/patterns"
+import { boundNames } from "../helpers/patterns"
 import { exampleSuite, exampleTestsOf } from "../parser/examples"
 import { VALUE_COMMENT } from "../parser/valueComments"
 import { nameTemplate } from "../testing/identity"
@@ -1843,9 +1843,7 @@ function nameReadsTheRow(
 	let bound =
 		parameter === undefined || parameter === null
 			? []
-			: parameter.nodeType === "Pattern"
-				? patternBindings(parameter).map((one) => one.name.content)
-				: [parameter.content]
+			: boundNames(parameter)
 
 	return name.segments.some(
 		(segment) =>

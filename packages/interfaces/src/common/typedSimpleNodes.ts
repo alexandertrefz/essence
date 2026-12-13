@@ -7,7 +7,9 @@ import type {
 	FunctionType,
 	IntegerType,
 	DictionaryType,
+	ListLength,
 	ListType,
+	ListStep,
 	NamespaceType,
 	Position,
 	RecordType,
@@ -583,11 +585,12 @@ export interface LookupNode {
 	member: IdentifierNode
 	type: Type
 	position?: Position
-	// These four are as on `common.typed.LookupNode`.
+	// These five are as on `common.typed.LookupNode`.
 	providedBy?: string
 	derivedCases?: Array<string>
 	conformanceName?: string
 	namespaceName?: string
+	listStep?: ListStep
 }
 
 export interface IdentifierNode {
@@ -635,6 +638,9 @@ export type MatchHandler = {
 	// The same requirements as `compile-type-tests` compiled them, or null,
 	// in which case the rewriter emits from `memberTypes`.
 	memberTests: Record<string, ExpressionNode> | null
+	// How many items each List Pattern asks for, keyed by its dotted path.
+	// Each is tested before any read below its path.
+	listLengths: Record<string, ListLength> | null
 	guard: ExpressionNode | null
 	body: Array<ImplementationNode>
 }

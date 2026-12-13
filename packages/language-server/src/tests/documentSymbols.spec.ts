@@ -64,6 +64,29 @@ describe("Document Symbols", () => {
 		])
 	})
 
+	// One entry per Declaration, titled by what it binds, in the brackets or
+	// braces it was written with.
+	it("should list what a Pattern Declaration binds as children", () => {
+		let symbols = symbolsOf(
+			[
+				"implementation {",
+				"\tconstant { width, height } = { width = 1, height = 2 }",
+				"\tconstant [...items] = [1, 2]",
+				"}",
+			].join("\n"),
+		)
+
+		expect(
+			symbols.map((symbol) => [
+				symbol.name,
+				symbol.children.map((child) => child.name),
+			]),
+		).toEqual([
+			["{ width, height }", ["width", "height"]],
+			["[items]", ["items"]],
+		])
+	})
+
 	it("should not produce symbols for top level Expressions", () => {
 		let symbols = symbolsOf(
 			["implementation {", '\tTerminal.inspect("Hello")', "}"].join("\n"),

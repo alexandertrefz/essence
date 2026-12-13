@@ -2,7 +2,7 @@ import type { common, parser } from "@essence-lang/interfaces"
 
 import { conformanceParameterName, overloadName } from "../helpers/names"
 import { forEachHeldRecord } from "../helpers/nodes"
-import { patternBindings } from "../helpers/patterns"
+import { boundNames } from "../helpers/patterns"
 import { typeMentionsGeneric } from "../types/walks"
 import {
 	findParserChild,
@@ -383,8 +383,8 @@ export function providedBodyReads(
 					if (statement.name.nodeType === "Identifier") {
 						hold(statement.name.content, reach)
 					} else if (reach !== "none") {
-						for (let binding of patternBindings(statement.name)) {
-							hold(binding.name.content, "holds")
+						for (let name of boundNames(statement.name)) {
+							hold(name, "holds")
 						}
 					}
 

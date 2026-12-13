@@ -180,9 +180,46 @@ function spellWitness(
 		}
 		case "value":
 			return spellValueKey(head.key)
+		case "length":
+			return spellList(witness, head.open, spell)
 		default:
 			return topLevel ? spellMatcher(head.type, spell) : "_"
 	}
+}
+
+// A List of one count as a List Pattern, each item spelled as a Pattern. An
+// open head takes the items between its front and its back with `...`.
+function spellList(
+	witness: Witness,
+	open: boolean,
+	spell: Spelling,
+): string | null {
+	let items: Array<string> = []
+
+	for (let member of witness.members) {
+		let item = member.head === null ? "_" : spellNested(member, spell)
+
+		if (item === null) {
+			return null
+		}
+
+		items.push(item)
+	}
+
+	// An open head reads only the columns the open Patterns write. It stands
+	// for Lists of at least its count, so the rest of that count is spelled out.
+	if (open && witness.head?.kind === "length") {
+		let unread = Math.max(0, witness.head.count - items.length)
+
+		items.splice(
+			witness.head.front,
+			0,
+			...Array.from({ length: unread }, () => "_"),
+			"...",
+		)
+	}
+
+	return `[${items.join(", ")}]`
 }
 
 // A Case's parentheses: its one value's Pattern where the Case carries one,
@@ -198,7 +235,9 @@ function spellPayload(
 	if (
 		names.length === 1 &&
 		onlyHead !== null &&
-		(onlyHead.kind === "case" || onlyHead.kind === "value")
+		(onlyHead.kind === "case" ||
+			onlyHead.kind === "value" ||
+			onlyHead.kind === "length")
 	) {
 		let value = spellNested(only!, spell)
 
@@ -240,6 +279,14 @@ function spellMembers(
 			}
 
 			spelled.push(`${name} = ${value}`)
+		} else if (head.kind === "length") {
+			let list = spellNested(member, spell)
+
+			if (list === null) {
+				return null
+			}
+
+			spelled.push(`${name} as ${list}`)
 		} else if (head.kind === "record") {
 			let nested = spellMembers(member, head.names, spell)
 			let typed = several
@@ -270,6 +317,10 @@ function spellNested(witness: Witness, spell: Spelling): string | null {
 
 	if (head.kind === "value") {
 		return spellValueKey(head.key)
+	}
+
+	if (head.kind === "length") {
+		return spellList(witness, head.open, spell)
 	}
 
 	if (head.kind !== "case") {

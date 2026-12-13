@@ -1572,6 +1572,63 @@ describe("Hover of a Pattern", () => {
 			)
 		})
 	})
+
+	// An item reads no member, so its binder answers with its own name, as
+	// the rest does.
+	describe("of a List Pattern", () => {
+		const list = [
+			"implementation {",
+			"\tfunction total(_ items: List<Integer>) -> Integer {",
+			"\t\t<- match items {",
+			"\t\t\tcase [first, ...rest] { <- first::add(rest::length()) }",
+			"\t\t\tcase [] { <- 0 }",
+			"\t\t}",
+			"\t}",
+			"",
+			"\tconstant [...all] = [1, 2]",
+			"}",
+		].join("\n")
+
+		it("answers for an item's binder and its read with the item Type", () => {
+			expect(hover(list, { line: 4, column: 10 })).toBe("first: Integer")
+			expect(hover(list, { line: 4, column: 31 })).toBe("first: Integer")
+		})
+
+		it("answers for the rest and its read with a List", () => {
+			expect(hover(list, { line: 4, column: 20 })).toBe(
+				"rest: List<Integer>",
+			)
+			expect(hover(list, { line: 4, column: 42 })).toBe(
+				"rest: List<Integer>",
+			)
+			expect(hover(list, { line: 9, column: 15 })).toBe(
+				"all: List<Integer>",
+			)
+		})
+
+		// The `...` and the step behind it name nothing to read.
+		it("answers for no step at the rest's dots", () => {
+			expect(hover(list, { line: 9, column: 12 })).toBeNull()
+		})
+	})
+
+	// The read behind a Matcher's binding starts at `@`, which nobody wrote at
+	// the binder.
+	it("answers for a Matcher's `as` binder with its own name", () => {
+		let renamed = [
+			"implementation {",
+			"\tfunction spot(_ point: { x: Integer } | String) -> Integer {",
+			"\t\t<- match point {",
+			"\t\t\tcase { x as across } { <- across }",
+			"\t\t\tcase _ { <- 0 }",
+			"\t\t}",
+			"\t}",
+			"}",
+		].join("\n")
+
+		expect(hover(renamed, { line: 4, column: 12 })).toBe("x: Integer")
+		expect(hover(renamed, { line: 4, column: 17 })).toBe("across: Integer")
+	})
 })
 
 // A default is an Expression written where it stands. The cursor inside one

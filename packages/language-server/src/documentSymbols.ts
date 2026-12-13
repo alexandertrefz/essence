@@ -1,5 +1,5 @@
 import {
-	patternBindings,
+	destructuringBindings,
 	printSignatureSummary,
 	withProtocolSpellings,
 } from "@essence-lang/compiler/helpers"
@@ -204,7 +204,7 @@ function entry(
 }
 
 // A Declaration whose name is a Pattern is one entry, titled by what it binds,
-// with a child per bound name.
+// with a child per bound name. A List Pattern's title keeps its brackets.
 function declarationSymbol(
 	node:
 		| parser.ConstantDeclarationStatementNode
@@ -215,14 +215,15 @@ function declarationSymbol(
 			? "constant"
 			: "variable"
 
-	if (node.name.nodeType !== "Pattern") {
+	if (node.name.nodeType === "Identifier") {
 		return owning(node, entry(node.name, kind, node.position))
 	}
 
-	let bindings = patternBindings(node.name)
+	let bindings = destructuringBindings(node.name)
+	let names = bindings.map((binding) => binding.name.content).join(", ")
 
 	return owning(node, {
-		name: `{ ${bindings.map((binding) => binding.name.content).join(", ")} }`,
+		name: node.name.nodeType === "Pattern" ? `{ ${names} }` : `[${names}]`,
 		kind,
 		detail: null,
 		range: node.position,

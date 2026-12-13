@@ -1,6 +1,6 @@
 ---
 title: Patterns
-description: "Take records and case payloads apart by name in match arms, parameters and declarations, with one pattern grammar."
+description: "Take records and case payloads apart by name, and lists by position, in match arms, parameters and declarations, with one pattern grammar."
 section: language
 order: 170
 group: Working with values
@@ -30,7 +30,7 @@ const point = { x: 3, y: 4, label: "corner" }
 const { x, y: row } = point
 ```
 
-Three habits mislead here. `x = 0` inside a pattern checks that the member holds `0`. It is not a default, and only a `match` arm or a test's [`require`](/docs/reference/syntax-glossary#require) may check a value. `x: Integer` gives the member's type, not a new name; Essence renames with `as`. And there are no array patterns, so `[first, second]` cannot stand where a name goes. More on [Coming from JavaScript › Bindings](/docs/getting-started/coming-from-javascript#bindings).
+Three habits mislead here. `x = 0` inside a pattern checks that the member holds `0`. It is not a default, and only a `match` arm or a test's [`require`](/docs/reference/syntax-glossary#require) may check a value. `x: Integer` gives the member's type, not a new name; Essence renames with `as`. And `[first, second]` is a [list pattern](#list-patterns), which asks for exactly two items. A list may hold fewer, so it works in a `match` arm and not where a name goes. More on [Coming from JavaScript › Bindings](/docs/getting-started/coming-from-javascript#bindings).
 
 A pattern has no defaults, because a record holds every member its type names. A default goes on a parameter, after its type: `_ size: Size = { width = 1, height = 1 }`. A member that may be absent is an [Optional](/docs/language/optional). Bind it, then read it with [`value(defaultingTo:)`](/docs/library/optional#value): `discount::value(defaultingTo 0)` returns the item, or `0` for `#Empty`.
 
@@ -501,6 +501,118 @@ An arm with alternatives below the top stands for every combination of them. `{ 
 
 A test's `require` takes alternatives as an arm does: `require #Cycle({ at }) | #Missing({ at }) = reason` binds `at` from either reason. Its names stay bound for the rest of the test, so each one must be read from the same member in every alternative. `require #Circle(size) | #Square(size) = shape` reads `size` from `radius` in one and `side` in the other, and is `alternative-binding-mismatch`. Take such a value apart with a `match`, whose arm reads each alternative's own member.
 
+## List patterns
+
+A list pattern takes a [list](/docs/language/lists) apart by position, in square brackets:
+
+```essence
+implementation {
+	function describe(_ scores: List<Integer>) -> String {
+		<- match scores {
+			case []     { <- "no scores" }
+			case [only] { <- "one score, {only}" }
+			case [first, ...rest, last] {
+				<- "{first} first, {last} last, {rest::length()} between"
+			}
+		}
+	}
+
+	function opening(_ moves: List<String>) -> String {
+		<- match moves {
+			case ["e4", "e5", ...] { <- "an open game" }
+			case ["e4", _, ...]    { <- "a king's pawn game" }
+			case [_, ..., "mate"]  { <- "a game that ended in mate" }
+			case _                 { <- "something else" }
+		}
+	}
+
+	Terminal.print(describe([])) § no scores
+	Terminal.print(describe([7])) § one score, 7
+	Terminal.print(describe([3, 1, 4, 1])) § 3 first, 1 last, 2 between
+	Terminal.print(opening(["e4", "c5"])) § a king's pawn game
+	Terminal.print(opening(["d4", "f5", "mate"])) § a game that ended in mate
+}
+```
+
+`[]` takes the empty list, and `[only]` a list of exactly one item. `[first, ...rest, last]` takes a list of at least two. The items before `...rest` are matched from the front, and those after it from the back. `rest` binds the items between them as a list, which may be empty. Without a rest, a list pattern takes only lists with exactly as many items as it writes.
+
+Each item is a pattern of its own: a name, a written value, a case, a record pattern, another list pattern, or alternatives of them. `"e4"` checks the first move by value. `_` takes one item and names nothing, and a bare `...` takes the items between without naming them. A list pattern holds at most one rest, since two could share the items between them in more than one way. `[first, ...middle, ...last]` is [`second-list-rest`](/docs/reference/diagnostics#second-list-rest).
+
+The compiler counts what the arms take. `describe` needs no `case _`, because no items, one item, and two or more are every list. Drop the `[only]` arm, and the `match` is [`missing-case`](/docs/reference/diagnostics#missing-case), naming the count no arm takes:
+
+<div class="error-output">
+
+```
+[missing-case]
+Error: This Match Expression does not handle every Case
+   ╭─┤ scores.es:3:6 │
+   │
+ 3 │        <- match scores {
+   │                 ───┬──
+   │                    ╰──── this is a List<Integer>
+   │
+   │ Help: Add 'case [_]', or a 'case _' that covers the rest.
+   │
+   │ Note: Unhandled: '[_]'.
+───╯
+```
+
+</div>
+
+A count that only some longer lists have is spelled with a trailing `...`: a `match` with only `case []` and `case [one]` is missing `[_, _, ...]`, every list of two items or more. An arm the arms above already take is the warning [`unreachable-case`](/docs/reference/diagnostics#unreachable-case), as `case []` is after `case [...all]`.
+
+A list pattern stands wherever a record pattern may, at any depth:
+
+```essence
+implementation {
+	choice Shape {
+		Circle { radius: Integer },
+		Square { side: Integer },
+	}
+
+	type Order = { id: Integer, lines: List<String> }
+
+	function first(of shapes: List<Shape>) -> String {
+		<- match shapes {
+			case [#Circle(radius), ...] { <- "a circle of {radius}" }
+			case [#Square(side), ...]   { <- "a square of {side}" }
+			case []                     { <- "nothing" }
+		}
+	}
+
+	function summary(of order: Order) -> String {
+		<- match order {
+			case { id, lines as [] } { <- "order {id} is empty" }
+			case { lines as [line] } { <- "just {line}" }
+			case { lines as [first, ...more] } {
+				<- "{first} and {more::length()} more"
+			}
+		}
+	}
+
+	function head(_ value: Optional<List<Integer>>) -> String {
+		<- match value {
+			case #Value([first, ...]) { <- "starts with {first}" }
+			case #Value([])           { <- "an empty list" }
+			case #Empty               { <- "no list" }
+		}
+	}
+
+	constant counts = [[1, 2], [3]]::map(([...row]) { <- row::length() })
+
+	Terminal.print(first(of [#Square({ side = 2 }), #Circle({ radius = 1 })])) § a square of 2
+	Terminal.print(summary(of { id = 4, lines = ["tea", "jam", "bread"] })) § tea and 2 more
+	Terminal.print(head(#Value([]))) § an empty list
+	Terminal.print(counts) § [2, 1]
+}
+```
+
+`[#Circle(radius), ...]` checks the first shape's case and binds its radius. After `as`, a list pattern takes a member apart, as `lines as []` checks that the order has no lines. In a case's parentheses it takes the case's one value apart, as `#Value([first, ...])` does.
+
+A parameter or a declaration takes only `[...items]`, which every list matches, as `([...row])` does above. Any other list pattern asks for a number of items a list may not have, so it is [`refutable-pattern`](/docs/reference/diagnostics#refutable-pattern) there, as [Patterns that cannot decline](#patterns-that-cannot-decline) shows. A test's `require` takes any list pattern, since a failed `require` ends the test: `require [first, ...] = scores` binds the first score, or fails on an empty list.
+
+A list pattern takes a list apart, and a value that is no list is [`list-pattern-on-non-list`](/docs/reference/diagnostics#list-pattern-on-non-list). Over a union such as `List<Integer> | String`, a list pattern takes the list, and the other arms take the string.
+
 ## In a parameter
 
 ```essence
@@ -648,7 +760,7 @@ The keyword applies to every binding: `variable { index, total }` declares two v
 
 ## Patterns that cannot decline
 
-A pattern that can fail to match is refutable. A value check, a case or a list of alternatives makes it so: `width = 0` fails on any other width, and `light = #Red | #Yellow` on a green light. When a `match` arm's pattern fails, the next arm is tried. A declaration and a parameter have no next arm, so they take only irrefutable patterns, the kind that cannot fail. A value check in either, at any depth, is [`refutable-pattern`](/docs/reference/diagnostics#refutable-pattern):
+A pattern that can fail to match is refutable. A value check, a case, a list of alternatives or a list pattern makes it so: `width = 0` fails on any other width, `light = #Red | #Yellow` on a green light, and `[first, second]` on a list of three. When a `match` arm's pattern fails, the next arm is tried. A declaration and a parameter have no next arm, so they take only irrefutable patterns, the kind that cannot fail. A value check in either, at any depth, is [`refutable-pattern`](/docs/reference/diagnostics#refutable-pattern):
 
 <div class="error-output">
 
@@ -670,6 +782,29 @@ Error: A Declaration can not match a value against a Pattern
 </div>
 
 A parameter gets the same code, with `A Parameter can not match a value against a Pattern`. Ask the question in a `match`, and declare from what its arms return. If you meant `width = 0` as a JavaScript default, write `width` alone: a `Size` always holds its `width`.
+
+A list pattern asks for a number of items, so every one but `[...items]` is refutable. The JavaScript habit `const [first, second] = scores` meets the same code, worded for a list:
+
+<div class="error-output">
+
+```
+[refutable-pattern]
+Error: A Declaration can not match a value against a List Pattern
+   ╭─┤ podium.es:4:11 │
+   │
+ 4 │     constant [first, second] = scores
+   │              ───────┬───────
+   │                     ╰───────── this can decline the value
+   │
+   │ Help: Bind the List to one name, and take it apart with 'match', which can answer for each number of items.
+   │
+   │ Note: A List Pattern asks for a number of items, which a List may not have. A Matcher that declines falls through to the next arm, and a Declaration has nowhere to fall through to.
+───╯
+```
+
+</div>
+
+`match scores { case [first, second, ...] { … } case _ { … } }` asks the question and says what happens to a shorter list.
 
 A type check does not make a pattern refutable. In a declaration, `{ width: String }` is an annotation, and a value that does not fit is a type error. `constant { width: String } = size` is [`assignment-type-mismatch`](/docs/reference/diagnostics#assignment-type-mismatch): `This value does not fit the declared Type of Constant 'width'`.
 
@@ -711,29 +846,27 @@ Three places look like a pattern and are not one.
 - **A property test's [`for any`](/docs/reference/syntax-glossary#for-any) parameter.** A property test runs its body on generated values, and names them after `for any`. That parameter is a name and a type, never a pattern. `for any ({ team, points }: Standing)` is [`property-parameters`](/docs/reference/diagnostics#property-parameters), whose Help says to name the whole value and take it apart in the body.
 - **A protocol requirement.** A requirement is a signature a protocol asks each conforming type to fill in, with no body of its own. It has nowhere to bind names, so a pattern in its signature is [`pattern-without-body`](/docs/reference/diagnostics#pattern-without-body). [Protocols](/docs/language/protocols) covers requirements. A provided method is written with a body, so its parameters take patterns as any method's do.
 
-Several forms from other languages do not exist, and each is a `syntax-error`. The one a JavaScript habit meets first is the array pattern:
+Several forms from other languages do not exist, and each is a `syntax-error`. The one a JavaScript habit meets first is the record rest, which a list pattern has and a record pattern does not:
 
 <div class="error-output">
 
 ```
 [syntax-error]
-Error: Expected an Identifier but found '['.
-   ╭─┤ scores.es:4:11 │
+Error: Expected an Identifier but found '.'.
+   ╭─┤ point.es:4:16 │
    │
- 4 │     constant [first, second] = scores
-   │              ▲
-   │              ╰── here
+ 4 │     constant { x, ...others } = point
+   │                   ▲
+   │                   ╰── here
 ───╯
 ```
 
 </div>
 
-Take a list apart with its methods, such as [`firstItem()`](/docs/library/list#firstItem) and `partition(at:)`, which [Lists](/docs/language/lists) covers. The other forms:
+Name the members you need, since a record pattern ignores the rest. The other forms:
 
 | Written | The compiler says | Write instead |
 | --- | --- | --- |
-| `case [first, second]` | `Expected a Type but found '['.` | a list method, such as `firstItem()` |
-| `constant { x, ...others } = point` | `Expected an Identifier but found '.'.` | the members you need; the pattern ignores the rest |
 | `constant { start: { x } } = line` | `Expected ':' but found '}'.` | `constant { start as { x } } = line` |
 | `case #Value(_)` | `Expected an Identifier but found '_'.` | `case #Value`, with no binder |
 | `case { start = { x } }` | `Expected a value or a Case but found '{'.` | `case { start as { x } }` |

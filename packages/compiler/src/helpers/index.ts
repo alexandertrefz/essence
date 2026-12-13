@@ -65,15 +65,31 @@ export {
 } from "./nodes"
 export {
 	caseBinderBindings,
+	destructuringBindings,
 	everyBinding,
+	isRefutablePattern,
+	listPatternBindings,
 	matcherBindings,
 	nestedPatterns,
+	nestedListPatterns,
 	patternsHeldBy,
 	type PatternBinding,
 	patternBindings,
 	type PatternStep,
 	refutablePatternMembers,
 } from "./patterns"
+export {
+	itemStep,
+	type ListLength,
+	listItemType,
+	listPatternLength,
+	listPatternSteps,
+	type ListStep,
+	listStepOf,
+	listStepType,
+	restStep,
+	takesEveryList,
+} from "./listSteps"
 export { bodyDefinitelyReturns } from "./returns"
 export { holeHoldsAnEscape } from "./stringHoles"
 export { closestMatch, editDistance } from "./suggest"

@@ -516,6 +516,21 @@ trees where an alternative checks a value below its top. So is one mixing writte
 no flat verdict takes part of a Type. Alternatives that are all unconditional, or all written values, keep the flat
 judgement, where each alternative is one more test of its Handler (`testsOf` in `handlerTests.ts`).
 
+### List heads
+
+A List Pattern's tree is a `list` node: the trees of its front items, those of its back items, and whether a rest
+stands between. Any List Pattern but a lone rest checks a value below its top, since it asks for a count. A List
+column splits into heads by count (`listHeads`). Each count below `counted` is an exact head, with a column per
+item. One open head stands for every longer List, with a column per front and back item the open Patterns write.
+
+`counted` is one past the longest closed Pattern, and at least the most items an open Pattern writes. Below it every
+count is told apart by some Pattern. Above it, no closed Pattern fits and every open one sees the same columns, so
+one head answers for them all. A closed Pattern takes only its own exact head. An open Pattern takes each head long
+enough, its front items in the first columns and its back items in the last (`byList`).
+
+A missing open head is spelled with a `_` for each item its count fixes beyond its columns, then `...`, as
+`[_, _, ...]` (`spellList`). A Handler that asks for a count is never unconditional (`isUnconditionalHandler`).
+
 ## Which stage reports a fit
 
 The enricher reports what only its choices can see: which Overload a call took, and what a position decided for a

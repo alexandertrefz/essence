@@ -474,6 +474,28 @@ tests {
 		])
 	})
 
+	// An item step is no member to name, so the arm is spelled as a List
+	// Pattern. Each item nothing checks by value is a `_`.
+	it("names a List Pattern arm by its items", () => {
+		let program = instrumented(`implementation {
+	function readItems(_ items: List<Integer>) -> String {
+		<- match items -> String {
+			case [] { <- "none" }
+			case [0, _] { <- "zero pair" }
+			case [first, ..., 9] { <- "ends in nine" }
+			case _ { <- "other" }
+		}
+	}
+}`)
+
+		expect(labelsOf(program, "case")).toEqual([
+			"readItems › case []",
+			"readItems › case [0, _]",
+			"readItems › case [_, ..., 9]",
+			"readItems › case List<Integer>",
+		])
+	})
+
 	it("never instruments the standard library", () => {
 		// The test reaches into the library, so the emitted file holds the
 		// library's own bodies. The counter calls match the Module's points

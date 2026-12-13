@@ -3571,6 +3571,7 @@ function enrichMatch(
 				literal: resolved.literal,
 				memberLiterals: resolved.memberLiterals,
 				memberTypes: resolved.memberTypes,
+				listLengths: resolved.listLengths,
 				pattern: resolved.pattern,
 				guard,
 				matcher,
@@ -3884,7 +3885,7 @@ function enrichDeclarationStatement(
 		| parser.VariableDeclarationStatementNode,
 	scope: enricher.Scope,
 ): common.typed.StatementNode {
-	if (node.name.nodeType === "Pattern") {
+	if (node.name.nodeType !== "Identifier") {
 		return enrichPatternDeclarationStatement(node, node.name, scope)
 	}
 
@@ -3988,7 +3989,7 @@ function enrichPatternDeclarationStatement(
 	node:
 		| parser.ConstantDeclarationStatementNode
 		| parser.VariableDeclarationStatementNode,
-	pattern: parser.PatternNode,
+	pattern: parser.PatternNode | parser.ListPatternNode,
 	scope: enricher.Scope,
 ): common.typed.PatternDeclarationStatementNode {
 	reportUnknownDocumentationOfValue(node.documentation, node.value)
@@ -6461,15 +6462,16 @@ function enrichParameter(
 	// A Pattern in place of the internal name. The Simplifier names the
 	// Parameter after the Pattern's Position, which `parameterBase` spells. The
 	// enricher declares that name too, as for a Pattern Declaration's base.
-	if (node.internalName?.nodeType === "Pattern") {
-		let pattern = node.internalName
+	let binder = node.internalName
+
+	if (binder !== null && binder.nodeType !== "Identifier") {
 		let base = patternBase(
-			synthesizedName("parameter", pattern.position),
-			pattern.position,
+			synthesizedName("parameter", binder.position),
+			binder.position,
 			type,
 		)
 
-		refuseRefutablePattern(pattern, "Parameter")
+		refuseRefutablePattern(binder, "Parameter")
 		declareVariableInScope(base.content, type, scope, "constant")
 
 		return {
@@ -6478,8 +6480,8 @@ function enrichParameter(
 				? enrichIdentifier(node.externalName, scope, type)
 				: null,
 			internalName: null,
-			bindings: typePatternBindings(pattern, base, scope, "constant"),
-			patternPosition: pattern.position,
+			bindings: typePatternBindings(binder, base, scope, "constant"),
+			patternPosition: binder.position,
 			position: node.position,
 			type,
 			inferredType: node.type === null ? type : null,
@@ -6488,8 +6490,8 @@ function enrichParameter(
 	}
 
 	// `_: Type` binds no name, which makes the Parameter unreferenceable.
-	if (node.internalName !== null) {
-		declareVariableInScope(node.internalName, type, scope, "constant")
+	if (binder !== null) {
+		declareVariableInScope(binder, type, scope, "constant")
 	}
 
 	return {
@@ -6497,9 +6499,7 @@ function enrichParameter(
 		externalName: node.externalName
 			? enrichIdentifier(node.externalName, scope, type)
 			: null,
-		internalName: node.internalName
-			? enrichIdentifier(node.internalName, scope)
-			: null,
+		internalName: binder ? enrichIdentifier(binder, scope) : null,
 		position: node.position,
 		type,
 		inferredType: node.type === null ? type : null,

@@ -151,6 +151,15 @@ implementation {
 			::map(({ first, second }) { <- "{first}{second}" }),
 	) § [ a1, b2 ]
 
+	§ `[…]` takes a List apart by position. The items before a `...rest` count
+	§ from the front, those after it from the back, and the rest binds what lies
+	§ between. Without a rest, the count is exactly what the Pattern writes.
+	Terminal.print(match numbers -> String {
+		case []                     { <- "none" }
+		case [only]                 { <- "just {only}" }
+		case [first, ...rest, last] { <- "{first} to {last}" }
+	}) § 1 to 4
+
 	§ Naming the whole value as well is what keeps `{ state with … }` writable
 	§ in a loop that threads a Record — the two halves of the body each read the
 	§ way they want to.

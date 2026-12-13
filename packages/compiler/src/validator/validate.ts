@@ -1772,6 +1772,13 @@ function finalHandlerLabel(handler: MatchHandler): common.DiagnosticLabel {
 		)
 	}
 
+	if (tests.some((test) => test.listLengths !== null)) {
+		return primary(
+			handler.matcherPosition,
+			"this Case asks for a number of items, so it can decline a List",
+		)
+	}
+
 	if (tests.some((test) => test.memberTypes !== null)) {
 		return primary(
 			handler.matcherPosition,

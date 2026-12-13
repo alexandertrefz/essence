@@ -599,6 +599,29 @@ together (`assertionTest` ors them), so every name must stand at one place in ev
 not is `alternative-binding-mismatch` too (`refuseReadsApart`). A Declaration or a Parameter refuses any
 alternative, since some alternative could decline the value (`refutablePatternMembers`).
 
+### List Patterns
+
+A List Pattern takes a List apart by position: `[]`, `[only]`, `[first, ...rest]`, `[...init, last]`. The items
+before the rest count from the front, and those after it from the back. The rest binds the items between as a List.
+Without a rest, the List holds exactly as many items as the Pattern writes.
+
+Each item is read by a step of the binding's path, beside member names (`listPatternSteps` in
+`helpers/listSteps.ts`). A step is spelled so no member name can be mistaken for it. `[0]` is the first item, `[-1]`
+the last, and `[1:-1]` the items between them. A step holds no `.`, so a dotted path still splits, and the literals,
+requirements and bindings need no new key. A Lookup that reads a step carries it as `listStep`, which every later
+stage asks instead of parsing the name.
+
+In a Matcher the Pattern establishes the List arms of the value's Type (`resolveListPattern`). A value with no List
+arm is `list-pattern-on-non-list`. The Pattern is then a bare hole, so the validator gives the Match no verdict. The
+count is a test of its own, kept in the Handler's `listLengths` at the Pattern's path, where `""` is the matched
+value. An item checked by a written value joins `literals`. Any other item that asks more than the item Type
+promises, such as a Case, is a requirement at its step, as a payload's is. What each item proved is kept in
+`listReadings`, which the bindings read.
+
+A Declaration or a Parameter takes only a lone rest, `[...items]`, which every List matches. Any other List Pattern
+asks for a count, so it is `refutable-pattern` there (`isRefutablePattern`). A value there that may be no List is
+`list-pattern-on-non-list`, reported once per Pattern (`memberTypeInIrrefutablePosition`).
+
 ## Undecided slots
 
 An empty literal leaves a slot undecided: `variable items = []` declares a `List<Unknown>`, and `[=]` leaves both

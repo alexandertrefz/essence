@@ -1,4 +1,4 @@
-import { patternBindings } from "@essence-lang/compiler/helpers"
+import { destructuringBindings } from "@essence-lang/compiler/helpers"
 import type { common, parser } from "@essence-lang/interfaces"
 
 import {
@@ -526,8 +526,8 @@ function declaresVariable(program: parser.Program, name: string): boolean {
 			return false
 		}
 
-		if (node.name.nodeType === "Pattern") {
-			return patternBindings(node.name).some(
+		if (node.name.nodeType !== "Identifier") {
+			return destructuringBindings(node.name).some(
 				(binding) => binding.name.content === name,
 			)
 		}
@@ -1644,8 +1644,8 @@ function declaresName(node: parser.ImplementationNode, name: string): boolean {
 		return false
 	}
 
-	return node.name.nodeType === "Pattern"
-		? patternBindings(node.name).some(
+	return node.name.nodeType !== "Identifier"
+		? destructuringBindings(node.name).some(
 				(binding) => binding.name.content === name,
 			)
 		: node.name.content === name

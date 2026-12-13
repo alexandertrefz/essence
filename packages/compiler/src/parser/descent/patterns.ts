@@ -1,6 +1,6 @@
 import { type common, lexer, type parser } from "@essence-lang/interfaces"
 
-import { primary, reportError } from "../../diagnostics/index"
+import { primary, reportError, secondary } from "../../diagnostics/index"
 import * as generators from "../nodeGenerators"
 import { describeToken, fail, type TokenStream } from "./tokenStream"
 import {
@@ -123,6 +123,10 @@ export class PatternReader {
 			return this.parsePattern(allowsWholeValueBinder)
 		}
 
+		if (token?.type === TokenType.SymbolLeftBracket) {
+			return this.parseListPattern()
+		}
+
 		if (this.caseMatcherFollows()) {
 			return this.parseCaseMatcher()
 		}
@@ -187,6 +191,7 @@ export class PatternReader {
 
 		let binding: parser.CaseBinderNode =
 			token?.type === TokenType.SymbolLeftBrace ||
+			token?.type === TokenType.SymbolLeftBracket ||
 			this.valuePatternFollows()
 				? this.alternativesOf(() => this.parseBinderAlternative())
 				: this.host.parseIdentifier()
@@ -199,17 +204,31 @@ export class PatternReader {
 		return { node: binding, end: closing.position.end }
 	}
 
-	// One alternative in a Case's parentheses: a Pattern, a written value or a
-	// Case.
-	private parseBinderAlternative():
-		| parser.PatternNode
-		| parser.LiteralMatcherValueNode
-		| parser.CaseMatcherNode {
-		if (this.tokens.peek()?.type === TokenType.SymbolLeftBrace) {
-			return this.parsePattern()
+	// One alternative in a Case's parentheses or a List Pattern's item: a
+	// Pattern, a written value or a Case.
+	private parseBinderAlternative(): parser.OrPatternNode["alternatives"][number] {
+		if (this.destructuringFollows()) {
+			return this.parseDestructuring()
 		}
 
 		return this.parseValueAlternative()
+	}
+
+	// Whether a Pattern of either kind opens at the cursor.
+	private destructuringFollows(): boolean {
+		let type = this.tokens.peek()?.type
+
+		return (
+			type === TokenType.SymbolLeftBrace ||
+			type === TokenType.SymbolLeftBracket
+		)
+	}
+
+	// A Pattern, `{ … }`, or a List Pattern, `[ … ]`.
+	parseDestructuring(): parser.PatternNode | parser.ListPatternNode {
+		return this.tokens.peek()?.type === TokenType.SymbolLeftBracket
+			? this.parseListPattern()
+			: this.parsePattern()
 	}
 
 	// One alternative, or several separated by `|` as an `OrPattern`.
@@ -364,8 +383,8 @@ export class PatternReader {
 	}
 
 	// `as` binds a member under another name or a nested Pattern. It is a
-	// binder only when a name or `{` follows, so `{ as as as }` binds a member
-	// called `as` under that name. Nested Patterns may be alternatives.
+	// binder only when a name, `{` or `[` follows, so `{ as as as }` binds a
+	// member called `as` under that name. Nested Patterns may be alternatives.
 	private parseMemberBinder(): parser.PatternBinderNode | null {
 		if (!this.binderFollows()) {
 			return null
@@ -373,8 +392,8 @@ export class PatternReader {
 
 		this.tokens.expect(TokenType.KeywordAs)
 
-		if (this.tokens.peek()?.type === TokenType.SymbolLeftBrace) {
-			return this.alternativesOf(() => this.parsePattern())
+		if (this.destructuringFollows()) {
+			return this.alternativesOf(() => this.parseDestructuring())
 		}
 
 		return this.host.parseIdentifier()
@@ -433,8 +452,149 @@ export class PatternReader {
 		let next = this.tokens.peek(1)
 
 		return (
-			isIdentifierToken(next) || next?.type === TokenType.SymbolLeftBrace
+			isIdentifierToken(next) ||
+			next?.type === TokenType.SymbolLeftBrace ||
+			next?.type === TokenType.SymbolLeftBracket
 		)
+	}
+
+	// `[first, ...rest]`: a List taken apart by position.
+	// See "List Patterns" in DEVELOPMENT.md.
+	parseListPattern(): parser.ListPatternNode {
+		return this.host.nested(() => this.readListPattern())
+	}
+
+	private readListPattern(): parser.ListPatternNode {
+		let leftBracket = this.tokens.expect(TokenType.SymbolLeftBracket)
+		let items: parser.ListPatternNode["items"] = []
+
+		if (this.tokens.peek()?.type !== TokenType.SymbolRightBracket) {
+			items.push(this.parseListItem())
+
+			while (this.tokens.peek()?.type === TokenType.SymbolComma) {
+				this.tokens.next()
+
+				if (this.tokens.peek()?.type === TokenType.SymbolRightBracket) {
+					break
+				}
+
+				this.host.refuseListContinuation(
+					TokenType.SymbolRightBracket,
+					leftBracket,
+				)
+
+				items.push(this.parseListItem())
+			}
+		}
+
+		let rightBracket = this.tokens.expectClosing(
+			TokenType.SymbolRightBracket,
+			leftBracket,
+		)
+
+		return generators.listPattern(this.refuseLaterRests(items), {
+			start: leftBracket.position.start,
+			end: rightBracket.position.end,
+		})
+	}
+
+	// `...rest`, `_`, a name, or a Pattern or value Pattern that may list
+	// alternatives. A name has none, as in a Case's parentheses.
+	private parseListItem(): parser.ListPatternNode["items"][number] {
+		let token = this.tokens.peek()
+
+		if (token?.type === TokenType.SymbolDot) {
+			return this.parseListRest()
+		}
+
+		// `_` takes any one item and binds nothing.
+		if (token?.type === TokenType.SymbolUnderscore) {
+			this.tokens.next()
+
+			return generators.wildcardMatcher(token.position)
+		}
+
+		if (isIdentifierToken(token) && !this.caseMatcherFollows()) {
+			return this.host.parseIdentifier()
+		}
+
+		return this.alternativesOf(() => this.parseBinderAlternative())
+	}
+
+	// Three dots written together, then the name the items between bind. Bare
+	// dots take them and bind nothing.
+	private parseListRest(): parser.ListRestNode {
+		let dots = [this.tokens.next()]
+
+		while (
+			dots.length < 3 &&
+			this.tokens.peek()?.type === TokenType.SymbolDot &&
+			touches(dots[dots.length - 1]!, this.tokens.peek()!)
+		) {
+			dots.push(this.tokens.next())
+		}
+
+		let span = {
+			start: dots[0]!.position.start,
+			end: dots[dots.length - 1]!.position.end,
+		}
+
+		if (dots.length < 3) {
+			fail("Expected '...' for the rest.", span, "write '...'")
+		}
+
+		if (!isIdentifierToken(this.tokens.peek())) {
+			return generators.listRest(null, span)
+		}
+
+		let name = this.host.parseIdentifier()
+
+		return generators.listRest(name, {
+			start: span.start,
+			end: name.position.end,
+		})
+	}
+
+	// A List Pattern holds at most one rest. A later one is reported and
+	// dropped, and its name recorded so the body's reads stay quiet.
+	private refuseLaterRests(
+		items: parser.ListPatternNode["items"],
+	): parser.ListPatternNode["items"] {
+		let first = items.find((item) => item.nodeType === "ListRest")
+
+		return items.filter((item) => {
+			if (item.nodeType !== "ListRest" || item === first) {
+				return true
+			}
+
+			reportError(
+				"A List Pattern can hold only one rest",
+				item.position,
+				{
+					code: "second-list-rest",
+					labels: [
+						primary(item.position, "a second rest"),
+						secondary(first!.position, "the first rest"),
+					],
+					notes: [
+						"A rest stands for the items the others leave, so two of them could share those items in more than one way.",
+					],
+					helps: [
+						"Keep one rest, and match the items around it by position.",
+					],
+				},
+			)
+
+			if (item.name !== null) {
+				this.host.recordAbandonedDeclaration(
+					item.name.content,
+					item.name.position,
+					false,
+				)
+			}
+
+			return false
+		})
 	}
 
 	// A Matcher compares against a written literal only: `size = expected`
@@ -477,6 +637,14 @@ export class PatternReader {
 	}
 }
 
+// Whether the second Token starts where the first ends.
+function touches(first: Token, second: Token): boolean {
+	return (
+		first.position.end.line === second.position.start.line &&
+		first.position.end.column === second.position.start.column
+	)
+}
+
 // From the first node's start to the last one's end.
 function spanOf(nodes: Array<{ position: common.Position }>): common.Position {
 	return {
@@ -511,6 +679,7 @@ function isTypeMatcher(
 		matcher.nodeType !== "WildcardMatcher" &&
 		matcher.nodeType !== "LiteralMatcher" &&
 		matcher.nodeType !== "Pattern" &&
+		matcher.nodeType !== "ListPattern" &&
 		matcher.nodeType !== "CaseMatcher"
 	)
 }

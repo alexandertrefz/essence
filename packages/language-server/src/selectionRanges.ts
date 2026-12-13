@@ -167,8 +167,13 @@ function holdsNoLevel(field: string, holder: ParserNode): boolean {
 }
 
 // What a Matcher binds is no level, but a Pattern written there compares
-// members against values, which are.
-const bindingFields: ReadonlySet<string> = new Set(["binding", "binder"])
+// members against values, which are. A List Pattern's items bind as a Case's
+// parentheses do.
+const bindingFields: ReadonlySet<string> = new Set([
+	"binding",
+	"binder",
+	"items",
+])
 
 // Statements and Expressions are the levels. The nodes between them, such as
 // a Matcher, a Parameter or an Argument, are not.

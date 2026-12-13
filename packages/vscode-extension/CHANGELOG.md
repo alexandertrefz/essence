@@ -186,6 +186,20 @@
   different members. More than 64 combinations in one arm is
   `too-many-alternatives`, and `_` among alternatives is
   `wildcard-alternative`. `case Integer | String` is still one type matcher.
+- List patterns take a list apart by position: `case []`, `case [only]`,
+  `case [first, ...rest]`, `case [first, ...rest, last]`. Items before the
+  rest match from the front and items after it from the back, and the rest
+  binds the items between as a list. Without a rest, a list pattern takes
+  only lists of exactly that length. An item is a pattern of its own, `_`
+  takes one item, and a bare `...` binds nothing. List patterns stand in
+  every pattern position, at any depth. A declaration or a parameter takes
+  only `[...items]`; any other list pattern there is `refutable-pattern`.
+  `require` takes any list pattern, and fails on a list it does not fit.
+  Two rests are `second-list-rest`, and a list pattern on a value that is
+  not a list is `list-pattern-on-non-list`.
+- `missing-case` names the lengths no arm takes, as `'[_]'` or
+  `'[_, _, ...]'`. A `match` over a list is allowed when some arm asks for a
+  length.
 
 ### CLI and test runner
 
@@ -198,6 +212,7 @@
   every warning as an Error for one run, so a warning fails CI.
 - A file whose only Diagnostics are Information no longer shows a warning
   sign and a "1 warning" line in the run summary.
+- Coverage names a list pattern arm by its items, as `case [0, _]`.
 
 ### Editor
 
@@ -219,6 +234,10 @@
   rename, hover and colouring reach a case nested inside a pattern.
 - Renaming a name an arm's alternatives bind renames it in every
   alternative, and hover answers for each alternative's case.
+- Rename, hover, colouring and the outline reach the names a list pattern
+  binds. The outline titles `constant [...items] = …` as `[items]`.
+- Hover on a name bound with `as` in a matcher, as in `case { x as across }`,
+  now shows that name and its type.
 
 ## [0.8.0]
 

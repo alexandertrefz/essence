@@ -6,9 +6,9 @@ import {
 } from "@essence-lang/compiler/enricher/builtins"
 import {
 	caseDefaults,
+	destructuringBindings,
 	everyBinding,
 	parameterInternalName,
-	patternBindings,
 	patternsHeldBy,
 } from "@essence-lang/compiler/helpers"
 import { isMergedLevel } from "@essence-lang/compiler/types"
@@ -656,8 +656,8 @@ export function topLevelNames(program: parser.Program): Set<string> {
 		switch (node.nodeType) {
 			case "ConstantDeclarationStatement":
 			case "VariableDeclarationStatement":
-				if (node.name.nodeType === "Pattern") {
-					for (let binding of patternBindings(node.name)) {
+				if (node.name.nodeType !== "Identifier") {
+					for (let binding of destructuringBindings(node.name)) {
 						names.add(binding.name.content)
 					}
 				} else {
@@ -1035,7 +1035,7 @@ function declareTestParameters(
 			continue
 		}
 
-		if (parameter.internalName.nodeType === "Pattern") {
+		if (parameter.internalName.nodeType !== "Identifier") {
 			declarePattern(parameter.internalName, walk, "parameter")
 
 			continue
@@ -1127,7 +1127,7 @@ function walkNode(node: ParserNode, walk: Walk) {
 
 			// A Pattern declares each name it binds, so no single Declaration
 			// links to a Function value.
-			if (node.name.nodeType === "Pattern") {
+			if (node.name.nodeType !== "Identifier") {
 				declarePattern(
 					node.name,
 					walk,
@@ -1432,6 +1432,8 @@ export const identifierRoles: IdentifierRoles = {
 	RefusedValue: { base: "value" },
 	CaseMatcher: { choice: "type", caseName: "unscoped", binding: "unscoped" },
 	Pattern: { name: "unscoped", binder: "unscoped" },
+	ListPattern: { items: "unscoped" },
+	ListRest: { name: "unscoped" },
 	SimpleMethod: { name: "unscoped" },
 	StaticMethod: { name: "unscoped" },
 	OverloadedMethod: { name: "unscoped" },
@@ -1637,7 +1639,7 @@ function walkFunctionDefinition(
 
 		// A Pattern binds names, none of them the Parameter's, so a label has
 		// no symbol to share. An explicit label is still recorded.
-		if (parameter.internalName.nodeType === "Pattern") {
+		if (parameter.internalName.nodeType !== "Identifier") {
 			declarePattern(parameter.internalName, functionWalk, "parameter")
 
 			if (parameter.externalName !== null) {
@@ -2215,6 +2217,7 @@ function declareMatcher(
 
 			return
 		case "Pattern":
+		case "ListPattern":
 			declarePattern(matcher, walk, "constant", visibleFrom)
 			return
 		case "CaseMatcher":
@@ -2239,7 +2242,10 @@ function declareCaseBinder(
 		for (let alternative of binding.alternatives) {
 			declareCaseBinder(alternative, walk, visibleFrom)
 		}
-	} else if (binding.nodeType === "Pattern") {
+	} else if (
+		binding.nodeType === "Pattern" ||
+		binding.nodeType === "ListPattern"
+	) {
 		declarePattern(binding, walk, "constant", visibleFrom)
 	} else if (binding.nodeType === "Identifier") {
 		declareInScope(
@@ -2321,17 +2327,20 @@ function binderRenameEdits(
 	]
 }
 
-// Every name a Pattern binds and every Type it names. `patternBindings`
-// decides the names, for the Enricher too.
+// Every name a Pattern or a List Pattern binds and every Type it names.
+// `patternBindings` decides the names, for the Enricher too.
 function declarePattern(
-	pattern: parser.PatternNode,
+	pattern: parser.PatternNode | parser.ListPatternNode,
 	walk: Walk,
 	kind: DeclarationKind,
 	// The end of a declaring Statement. Null for a Matcher's or a Parameter's
 	// bindings, visible throughout their Scope.
 	visibleFrom: common.Cursor | null = null,
 ) {
-	registerPatternSite(pattern, walk.context)
+	for (let held of patternsHeldBy(pattern)) {
+		registerPatternSite(held, walk.context)
+	}
+
 	// Reaches only the Types the Pattern names, since its names are binders.
 	walkNode(pattern, walk)
 
@@ -2352,9 +2361,21 @@ function declarePattern(
 // The edits at a binding's declaring site, which only a shorthand member
 // needs. Its binding's Identifier is the member's own `name` node.
 function editsForBinding(
-	pattern: parser.PatternNode,
+	pattern: parser.PatternNode | parser.ListPatternNode,
 	name: parser.IdentifierNode,
 ): Array<RenameEdit> | null {
+	if (pattern.nodeType === "ListPattern") {
+		for (let held of patternsHeldBy(pattern)) {
+			let nested = editsForBinding(held, name)
+
+			if (nested !== null) {
+				return nested
+			}
+		}
+
+		return null
+	}
+
 	for (let member of Object.values(pattern.members)) {
 		if (member.kind !== "Type") {
 			for (let held of patternsHeldBy(member.value)) {

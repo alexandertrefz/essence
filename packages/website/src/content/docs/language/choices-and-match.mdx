@@ -599,7 +599,7 @@ A match can also compare a bare [`Integer`](/docs/library/integer) or `String` w
 
 Under `case _` below `case 0`, `@` is a [`NonZeroInteger`](/docs/library/integer#NonZeroInteger), so [`divide(by:)`](/docs/library/integer#divide) returns a [`Rational`](/docs/library/rational) rather than an `Optional`. [Checked refinements](/docs/language/checked-refinements) explains why.
 
-Apart from those two literal shapes, a match needs a choice or a union as its subject. Anything else is [`match-on-non-union`](/docs/reference/diagnostics#match-on-non-union): a `Boolean`, a `Rational`, a single record shape, a list, or an `Integer` matched only by `case Integer`. A match on `true` and `false` would be an `if` written the long way, so ask a `Boolean` with [`if` or `define`](/docs/language/conditions):
+Apart from those two literal shapes, a match needs a choice or a union as its subject, or an arm whose pattern checks inside the value. A [list pattern](/docs/language/patterns#list-patterns) such as `case []` checks a list's number of items, and `case { light = #Red }` checks a record's member, as [Patterns](/docs/language/patterns#cases-inside-patterns) shows. Anything else is [`match-on-non-union`](/docs/reference/diagnostics#match-on-non-union): a `Boolean`, a `Rational`, a record or a list whose arms only bind names, or an `Integer` matched only by `case Integer`. A match on `true` and `false` would be an `if` written the long way, so ask a `Boolean` with [`if` or `define`](/docs/language/conditions):
 
 <div class="error-output">
 

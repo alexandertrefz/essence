@@ -2,9 +2,10 @@
 
 The rewriter turns simplified Programs into JavaScript. `packages/compiler/DEVELOPMENT.md` places it in the
 pipeline and lists its module state. This page holds the reasoning behind `rewrite.ts`, `prelude.ts`,
-`providedMethods.ts`, `emitTarget.ts` and `names.ts`. `rewrite.ts` emits each Node. Four modules hold what it
+`providedMethods.ts`, `emitTarget.ts` and `names.ts`. `rewrite.ts` emits each Node. Five modules hold what it
 hands off: `preludeReach.ts` the prelude's reach and order, `constantPool.ts` the pool, `loops.ts` the walks
-and Lists the optimiser marked, and `tests.ts` the tests section.
+and Lists the optimiser marked, `handlerChecks.ts` a Match Handler's checks below its top, and `tests.ts` the
+tests section.
 
 ## Emit targets
 
@@ -538,13 +539,22 @@ the Match can stand as a Statement.
 1. The Matcher's own check. A residual `typeTest` from `compile-type-tests` comes first, since it stands for
    whatever the Matcher's check was. Otherwise a literal Matcher calls `$helpers.anyIs`, which answers false
    across differing Types, and any other Matcher calls `$type.isValueOfType`.
-2. What a Case Matcher's payload Pattern requires of its members, shallowest first. A later comparison may
-   read down a spine such as `@.payload.origin.x`, and only these requirements establish that the spine
-   exists. Without `compile-type-tests` the requirements are asked from their Types, which gives the same
-   answers.
+2. What a Case Matcher's payload Pattern requires of its members, and what a List Pattern asks of its counts,
+   shallowest first (`requirementChecks`). A later comparison may read down a spine such as
+   `@.payload.origin.x`, and only these requirements establish that the spine exists. At one spine the Type
+   comes before the count, since only the Type proves the value a List. Without `compile-type-tests` the
+   requirements are asked from their Types, which gives the same answers.
 3. The member comparisons, keyed by the dotted spine that reaches each member. `&&` reads them only after
    the requirements pass. A member name holds no dot, so splitting on one is safe.
 4. The Guard, which can only narrow.
+
+### List Patterns
+
+A List Pattern's step reads an item or the rest, which no member holds (`listStepRead`). An item is
+`$helpers.listItem(list, index)`, where a negative index counts from the back. The rest is
+`$helpers.listRest(list, from, to)`, with `to` counted back from the end. A rest of the whole List is the List
+itself, so `[...items]` copies nothing. A count is `$helpers.listCount(read) === n`, or `>= n` with a rest
+(`listLengthTest`). Each count stands before any item read below its spine, so no item is read past a List's end.
 
 ### The end of the chain
 

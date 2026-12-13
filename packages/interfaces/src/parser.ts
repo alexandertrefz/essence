@@ -494,6 +494,7 @@ export type MatcherNode =
 	| WildcardMatcherNode
 	| LiteralMatcherNode
 	| PatternNode
+	| ListPatternNode
 	| CaseMatcherNode
 	| OrMatcherNode
 
@@ -511,7 +512,12 @@ export interface OrMatcherNode {
 // Case's parentheses each may be either.
 export interface OrPatternNode {
 	nodeType: "OrPattern"
-	alternatives: Array<PatternNode | LiteralMatcherValueNode | CaseMatcherNode>
+	alternatives: Array<
+		| PatternNode
+		| ListPatternNode
+		| LiteralMatcherValueNode
+		| CaseMatcherNode
+	>
 	position: Position
 }
 
@@ -531,7 +537,11 @@ export interface CaseMatcherNode {
 // What a Case Matcher's parentheses hold: a name for its one value, or a
 // Pattern taking the payload apart. A value Pattern checks the one value
 // instead, as in `#Value(0)` or `#Failure(#Cycle({ at }))`.
-export type CaseBinderNode = IdentifierNode | PatternNode | ValuePatternNode
+export type CaseBinderNode =
+	| IdentifierNode
+	| PatternNode
+	| ListPatternNode
+	| ValuePatternNode
 
 // What a value is checked against below a Matcher: after `=` in a Pattern
 // member, as in `{ light = #Red }`, and in a Case Matcher's parentheses.
@@ -577,7 +587,38 @@ export type PatternMemberNode =
 
 // A nested Pattern, as in `{ origin as { x, y } }`, needs no syntax of its
 // own. Alternatives of nested Patterns are an `OrPattern`.
-export type PatternBinderNode = IdentifierNode | PatternNode | OrPatternNode
+export type PatternBinderNode =
+	| IdentifierNode
+	| PatternNode
+	| ListPatternNode
+	| OrPatternNode
+
+// `[first, ...rest]` takes a List apart by position. The items before a
+// `...rest` are matched from the front and those after it from the back. The
+// rest binds what lies between as a List. Without one, the List has exactly
+// as many items as the Pattern writes.
+export interface ListPatternNode {
+	nodeType: "ListPattern"
+	items: Array<ListPatternItemNode | ListRestNode>
+	position: Position
+}
+
+// `...rest`, at most one in a List Pattern. `position` spans the dots and the
+// name. Bare dots, `...`, take the items between and bind nothing.
+export interface ListRestNode {
+	nodeType: "ListRest"
+	name: IdentifierNode | null
+	position: Position
+}
+
+// One item of a List Pattern: a name, `_` taking any item, a Pattern taking
+// the item apart, or a value Pattern checking it.
+export type ListPatternItemNode =
+	| IdentifierNode
+	| WildcardMatcherNode
+	| PatternNode
+	| ListPatternNode
+	| ValuePatternNode
 
 // `case _`, which the enricher types as whatever the Handlers before it have
 // not caught.
@@ -663,7 +704,7 @@ export interface RequireStatementNode {
 // not constrain a member by value, since a Declaration can not decline.
 export interface ConstantDeclarationStatementNode {
 	nodeType: "ConstantDeclarationStatement"
-	name: IdentifierNode | PatternNode
+	name: IdentifierNode | PatternNode | ListPatternNode
 	type: TypeDeclarationNode | null
 	value: ExpressionNode
 	position: Position
@@ -672,7 +713,7 @@ export interface ConstantDeclarationStatementNode {
 
 export interface VariableDeclarationStatementNode {
 	nodeType: "VariableDeclarationStatement"
-	name: IdentifierNode | PatternNode
+	name: IdentifierNode | PatternNode | ListPatternNode
 	type: TypeDeclarationNode | null
 	value: ExpressionNode
 	position: Position
@@ -1039,7 +1080,7 @@ export interface FunctionDefinitionNode {
 export interface ParameterNode {
 	nodeType: "Parameter"
 	externalName: IdentifierNode | null
-	internalName: IdentifierNode | PatternNode | null
+	internalName: IdentifierNode | PatternNode | ListPatternNode | null
 	type: TypeDeclarationNode | null
 	defaultValue: ExpressionNode | null
 	position: Position

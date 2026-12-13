@@ -7,6 +7,7 @@ import {
 	spellChoiceName,
 	unnameableTarget,
 } from "../helpers/describe"
+import { listStepOf } from "../helpers/listSteps"
 import { synthesizedName } from "../helpers/names"
 import { joinAlternativeBindings, refuseReadsApart } from "./alternatives"
 import { askAssertionQuestions } from "./assertionQuestions"
@@ -227,6 +228,7 @@ export function enrichAssertionStatement(
 			literal: resolved.literal,
 			memberLiterals: resolved.memberLiterals,
 			memberTypes: resolved.memberTypes,
+			listLengths: resolved.listLengths,
 			...(resolved.alternatives === null
 				? {}
 				: {
@@ -237,6 +239,7 @@ export function enrichAssertionStatement(
 								literal: alternative.literal,
 								memberLiterals: alternative.memberLiterals,
 								memberTypes: alternative.memberTypes,
+								listLengths: alternative.listLengths,
 							}),
 						),
 					}),
@@ -287,6 +290,7 @@ function declareAssertionBinding(
 	for (let [index, step] of binding.path.entries()) {
 		let isLast = index === binding.path.length - 1
 		let stepType = isLast ? binding.type : memberTypeOf(baseType, step)
+		let listStep = listStepOf(step)
 
 		base = {
 			nodeType: "Lookup",
@@ -302,6 +306,7 @@ function declareAssertionBinding(
 			},
 			position: binding.name.position,
 			type: stepType,
+			...(listStep === null ? {} : { listStep }),
 		}
 
 		baseType = stepType

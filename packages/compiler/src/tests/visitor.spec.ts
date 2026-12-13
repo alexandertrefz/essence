@@ -179,6 +179,17 @@ implementation {
 		}
 	}
 
+	function head(_ values: List<Integer>) -> Integer {
+		<- match values -> Integer {
+			case [first, ...rest] {
+				<- first::add(rest::length())
+			}
+			case [] {
+				<- 0
+			}
+		}
+	}
+
 	function loaded() -> Future<Integer> {
 		constant running = start Async.deferred(() {
 			<- 3

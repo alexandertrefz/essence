@@ -535,3 +535,14 @@ A `_` among a Match Handler's alternatives is `wildcard-alternative`, since it t
 others nothing to decide (`parseHandlerMatcher`). It is reported and kept alone, so the arm parses as `case _`. A
 `require` refuses a `_` or a written value among its alternatives as it refuses one alone
 (`refuseUnusableMatcher`).
+
+### List Patterns
+
+A `[` opens a List Pattern at a Matcher's top and wherever a Pattern may stand below it (`parseListPattern`). Its
+items are a name, a `_`, a rest, or a Pattern or value Pattern that may list alternatives. A name takes no alternatives, as in a Case's
+parentheses. The rest is three touching dots and an optional name, so `[first, ...]` binds no rest. Fewer dots are
+a syntax error, and the lexer holds no `...` Token. A second rest is `second-list-rest`. It is reported and dropped,
+and its name recorded as abandoned, so the arm parses as one with a single rest (`refuseLaterRests`).
+
+A Declaration, a Parameter and an `as` binder read a List Pattern through `parseDestructuring`, as they read a
+Pattern. A `require` speculates a Matcher after a `[` too, and keeps the List Expression where no `=` follows.

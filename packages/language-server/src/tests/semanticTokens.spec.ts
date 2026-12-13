@@ -561,6 +561,25 @@ describe("Semantic Tokens of a nested Case Matcher", () => {
 		expect(tokenAt(source, 7, 26)?.type).toBe("variable")
 		expect(tokenAt(source, 7, 41)?.type).toBe("variable")
 	})
+
+	it("should colour a Case among a List Pattern's items, and each binder", () => {
+		let source = [
+			"implementation {",
+			"\tchoice Shape { Circle { radius: Integer }, Point }",
+			"",
+			"\tconstant shapes: List<Shape> = []",
+			"",
+			"\tTerminal.inspect(match shapes -> Integer {",
+			"\t\tcase [#Circle(size), ...rest] { <- size::add(rest::length()) }",
+			"\t\tcase _                        { <- 0 }",
+			"\t})",
+			"}",
+		].join("\n")
+
+		expect(tokenAt(source, 7, 10)?.type).toBe("enumMember")
+		expect(tokenAt(source, 7, 17)?.type).toBe("variable")
+		expect(tokenAt(source, 7, 27)?.type).toBe("variable")
+	})
 })
 
 // A bare member is two symbols at one Position, and Tokens may not overlap.

@@ -830,7 +830,12 @@ function holdsValue(
 			return parent.nodeType === "FunctionInvocation"
 		case "binder":
 		case "binding":
-			return child.nodeType === "Pattern"
+			return (
+				child.nodeType === "Pattern" || child.nodeType === "ListPattern"
+			)
+		// A List Pattern's name items bind, as a binder does.
+		case "items":
+			return child.nodeType !== "Identifier"
 		case "member":
 		case "namespaceSpecifier":
 		case "steps":

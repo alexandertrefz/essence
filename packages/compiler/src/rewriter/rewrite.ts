@@ -32,6 +32,7 @@ import {
 	spelledFrom,
 } from "./emitTarget"
 import { walkEstree } from "./estreeWalk"
+import { listStepRead, requirementChecks, spineRead } from "./handlerChecks"
 import {
 	createdInteger,
 	inlineLoopExpression,
@@ -3051,6 +3052,11 @@ function rewriteDictionaryValue(
 // not its spelling, says which, since a local Record may be named like a
 // Namespace.
 function rewriteLookup(node: common.typedSimple.LookupNode): estree.Expression {
+	// A List Pattern's binding reads an item or the rest, which no member holds.
+	if (node.listStep !== undefined) {
+		return listStepRead(rewriteExpression(node.base), node.listStep)
+	}
+
 	// A bounded Type Parameter's member reads its witness: `T.cases()` is
 	// `T__conformance.cases()`.
 	if (node.conformanceName !== undefined) {
@@ -3192,14 +3198,6 @@ export function namespaceMemberName(name: string): string {
 	return forbiddenClassMemberNames.has(name) ? mangleName(name) : name
 }
 
-// Shallower spines first, so `payload` is tested before `payload.origin`
-// reads through it.
-function shallowestFirst(spines: Array<string>): Array<string> {
-	return [...spines].sort(
-		(left, right) => left.split(".").length - right.split(".").length,
-	)
-}
-
 // One member read, bracketed where the key had to become a Literal.
 export function memberRead(
 	object: estree.Expression,
@@ -3241,7 +3239,7 @@ function memberPathRead(
 		: read
 }
 
-function callIsValueOfType(
+export function callIsValueOfType(
 	value: estree.Expression,
 	matcher: common.Type,
 ): estree.CallExpression {
@@ -3301,28 +3299,17 @@ export function handlerTest(
 		test = callIsValueOfType(value, handler.matcher)
 	}
 
-	// The payload Pattern's member requirements, before any comparison reads
-	// down a spine they establish.
-	if (handler.memberTests !== null) {
-		for (let path of shallowestFirst(Object.keys(handler.memberTests))) {
-			test = and(test, rewriteExpression(handler.memberTests[path]!))
-		}
-	} else if (handler.memberTypes !== null) {
-		for (let path of shallowestFirst(Object.keys(handler.memberTypes))) {
-			let read = path.split(".").reduce(memberRead, value)
-
-			test = and(
-				test,
-				callIsValueOfType(read, handler.memberTypes[path]!),
-			)
-		}
+	// The payload Pattern's member requirements and the counts of items, before
+	// any comparison reads down a spine they establish.
+	for (let check of requirementChecks(handler, value)) {
+		test = and(test, check)
 	}
 
 	// Member comparisons, keyed by dotted spine, safe once the checks before
 	// them passed.
 	if (handler.memberLiterals !== null) {
 		for (let [path, literal] of Object.entries(handler.memberLiterals)) {
-			let read = path.split(".").reduce(memberRead, value)
+			let read = spineRead(value, path)
 
 			test = and(test, callAnyIs(read, rewriteExpression(literal)))
 		}

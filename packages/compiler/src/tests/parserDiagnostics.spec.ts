@@ -1020,6 +1020,73 @@ _ 2
 		})
 	})
 
+	describe("List Patterns", () => {
+		it("should parse a List Pattern in every position", () => {
+			let { diagnostics } = parseWithDiagnostics(
+				`implementation {
+					constant result = match value -> String {
+						case [] { <- "none" }
+						case [first, ...rest] { <- "many" }
+						case [_, ..., 0 | 1] { <- "ends" }
+						case [[a, b], ...] | [#Value(x)] { <- "nested" }
+						case #Value([first, ...]) { <- "first" }
+						case { lines as [line] } { <- "line" }
+						case _ { <- "other" }
+					}
+
+					constant [...all] = items
+
+					function total(of [...prices]: List<Integer>) -> Integer {
+						<- 0
+					}
+
+					constant sizes = rows::map(([...row]) { <- row })
+				}
+
+				tests {
+					test "takes a List apart" {
+						require [first, ...] = items
+					}
+				}`,
+			)
+
+			expect(diagnostics).toEqual([])
+		})
+
+		// The second is dropped, so the arm still reads as one rest.
+		it("should report a second rest", () => {
+			let { diagnostics } = parseWithDiagnostics(
+				`implementation {
+					constant result = match value -> String {
+						case [first, ...middle, ...last] { <- "x" }
+						case _ { <- "other" }
+					}
+				}`,
+			)
+
+			expect(diagnostics).toHaveLength(1)
+			expect(diagnostics[0].code).toBe("second-list-rest")
+			expect(diagnostics[0].position?.start).toEqual({
+				line: 3,
+				column: 31,
+			})
+		})
+
+		it("should keep a List after 'require' where no '=' follows", () => {
+			let { diagnostics } = parseWithDiagnostics(
+				`implementation {}
+
+				tests {
+					test "holds" {
+						require [1, 2]::contains(1)
+					}
+				}`,
+			)
+
+			expect(diagnostics).toEqual([])
+		})
+	})
+
 	describe("Error Recovery", () => {
 		it("should resynchronise on a protocol declaration", () => {
 			let { program, diagnostics } = parseWithDiagnostics(

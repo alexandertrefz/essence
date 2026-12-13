@@ -1,6 +1,7 @@
 import { builtinProtocols } from "@essence-lang/compiler/enricher/builtins"
 import {
 	isSynthesizedName,
+	listStepOf,
 	parameterInternalName,
 	printSignature,
 	recordDefaultMembers,
@@ -459,6 +460,15 @@ function visitNode(node: TypedNode, state: State): void {
 				return
 			}
 
+			if (
+				node.nodeType === "ConstantDeclarationStatement" &&
+				node.synthesized === "binding" &&
+				node.value.nodeType === "Lookup"
+			) {
+				visitBindingDeclaration(node, node.value, state)
+				return
+			}
+
 			// The name's Type, for the keyword too, since one declaration says one thing.
 			// The Statement's own Type would be the shape behind a Record Alias.
 			consider(
@@ -647,13 +657,41 @@ function visitDeclaration(
 	)
 }
 
+// A Matcher's binding reads its value down steps written in the Pattern, from
+// a base nobody wrote. The binder answers with its own name, then each member
+// step with the member it reads, so a bare member reads as the member. A List
+// Pattern's step reads an item, which is no member.
+function visitBindingDeclaration(
+	node: common.typed.ConstantDeclarationStatementNode,
+	value: common.typed.LookupNode,
+	state: State,
+) {
+	consider(state, node.headPosition, node.name.type, node.name.content)
+
+	let read: common.typed.ExpressionNode = value
+
+	while (read.nodeType === "Lookup") {
+		if (read.listStep === undefined) {
+			visitIdentifier(read.member, state)
+		}
+
+		read = read.base
+	}
+}
+
 // Each step answers with the member it reads, and the binder with its own name.
-// A bare member is both, and reads as the binder.
+// A bare member is both, and reads as the binder. A List Pattern's step reads
+// an item, which is no member.
 function visitPatternBinding(
 	binding: common.typed.PatternBinding,
 	state: State,
 ) {
-	binding.steps.forEach((step) => visitIdentifier(step, state))
+	for (let step of binding.steps) {
+		if (listStepOf(step.content) === null) {
+			visitIdentifier(step, state)
+		}
+	}
+
 	visitIdentifier(binding.name, state)
 }
 

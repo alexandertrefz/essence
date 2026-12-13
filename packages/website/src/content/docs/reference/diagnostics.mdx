@@ -3956,6 +3956,8 @@ Add a `case` for each, or a `case _` for the rest.
 
 Where an arm checks a value or a case inside a pattern, as `case { light = #Red, event = #Tick }` does, the Note lists each combination no arm takes, written as the matcher that would take it: `Unhandled: '{ light = #Yellow, event = #Tick }'.` A member any value fills is left out, so `'{ light = #Yellow }'` stands for a yellow light with any event. At most eight are listed, and past that the Help adds a `case _` for the rest.
 
+Where an arm is a [list pattern](/docs/language/patterns#list-patterns), the Note lists each number of items no arm takes. `'[_]'` is a list of exactly one item, and `'[_, _, ...]'` every list of two items or more, as a `match` with only `case []` and `case [one]` reports.
+
 A case of a generic choice is named without type arguments, as `case Box#Full`, which matches it in every application. On a `Box<Integer> | Box<String>` that already has `case Box<Integer>`, the Help names `case Box<String>` instead, where the file has a name for `Box`: `case Box<Integer>` also takes a `Box<String>#Empty`, and a case for that application reports it as [`type-argument-overlap`](#type-argument-overlap).
 
 Quick Fix: **Add missing Cases** writes an empty `case` for each, with a `case _` for any member that cannot be written as a matcher.
@@ -4333,7 +4335,7 @@ Error: Match Expressions require a Union Type
 
 Use `if` or `define` for a `Boolean`.
 
-A `match` over a record is judged rather than refused when some arm checks a value or a case inside it, as `match { light, event }` with `case { light = #Red }` does. See [Patterns › Cases inside patterns](/docs/language/patterns#cases-inside-patterns).
+A `match` over a record is judged rather than refused when some arm checks a value or a case inside it, as `match { light, event }` with `case { light = #Red }` does. See [Patterns › Cases inside patterns](/docs/language/patterns#cases-inside-patterns). A `match` over a list is judged the same way when some arm is a [list pattern](/docs/language/patterns#list-patterns) that asks for a number of items, as `case []` does. One whose only arm is `case [...items]` is still refused, since every list matches it.
 
 Taught on: [Choices and `match` › Matching something other than a choice](/docs/language/choices-and-match#matching-something-other-than-a-choice)
 
@@ -4540,7 +4542,7 @@ Naming the parts of a value.
 
 ### `refutable-pattern`
 
-**Error.** A pattern in a declaration or a parameter constrains a member by value or by case, such as `{ width = 0, height }` or `{ light = #Red }`, or lists alternatives such as `{ light = #Red | #Yellow }`. A declaration has nowhere to go when the value does not match.
+**Error.** A pattern in a declaration or a parameter constrains a member by value or by case, such as `{ width = 0, height }` or `{ light = #Red }`, or lists alternatives such as `{ light = #Red | #Yellow }`. A list pattern other than `[...items]` gets the same code, since `[first, second]` asks for a number of items a list may not have. A declaration has nowhere to go when the value does not match.
 
 <div class="error-output">
 
@@ -4676,6 +4678,62 @@ Error: A '_' can not stand among alternatives
 Write `case _` on its own. In a test's `require`, a `_` anywhere in the matcher is [`wildcard-in-require`](/docs/reference/diagnostics#wildcard-in-require).
 
 Taught on: [Patterns › Alternatives](/docs/language/patterns#alternatives)
+
+### `second-list-rest`
+
+**Error.** A list pattern holds two rests, as in `[first, ...middle, ...last]`. Each rest stands for the items the others leave, so two of them could share those items in more than one way.
+
+<div class="error-output">
+
+```
+[second-list-rest]
+Error: A List Pattern can hold only one rest
+   ╭─┤ Podium.es:4:28 │
+   │
+ 4 │          case [first, ...middle, ...last] { <- "{first} won" }
+   │                       ────┬────  ───┬───  
+   │                           ╰─────────│───── the first rest
+   │                                     │     
+   │                                     ╰───── a second rest
+   │ 
+   │ Help: Keep one rest, and match the items around it by position.
+   │ 
+   │ Note: A rest stands for the items the others leave, so two of them could share those items in more than one way.
+───╯
+```
+
+</div>
+
+Keep one rest, and match the items around it by position: `[first, ...middle, last]` takes the last item from the back.
+
+Taught on: [Patterns › List patterns](/docs/language/patterns#list-patterns)
+
+### `list-pattern-on-non-list`
+
+**Error.** A list pattern takes apart a value that is not a list. A string is not a list of its characters, so `case [first, ...]` on a `String` reads no items.
+
+<div class="error-output">
+
+```
+[list-pattern-on-non-list]
+Error: A List Pattern takes apart a List, but this value is 'String'
+   ╭─┤ Initial.es:4:9 │
+   │
+ 4 │          case [first, ...] { <- first }
+   │               ──────┬─────  
+   │                     ╰─────── this reads items by position
+   │ 
+   │ Help: Take the value apart with a Pattern that fits its Type, or bind it to one name.
+   │ 
+   │ Note: Only a List has items to read by position, and 'String' is none.
+───╯
+```
+
+</div>
+
+Match the value with a pattern that fits its type, or take a list from it first: `match word::characters() { case [first, ...] { … } case [] { … } }`. On a union, a `match` arm's list pattern takes the union's list members. A declaration or a parameter reports a union with other members too, and the title says the value may be one of them.
+
+Taught on: [Patterns › List patterns](/docs/language/patterns#list-patterns)
 
 ### `pattern-without-body`
 

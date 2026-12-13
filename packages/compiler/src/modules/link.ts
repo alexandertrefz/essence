@@ -23,7 +23,7 @@ import {
 } from "../enricher/scope"
 import { grantedMethodNames } from "../enricher/travellingNamespaces"
 import { isDeclaration, specifierTo } from "../helpers/describe"
-import { patternBindings } from "../helpers/patterns"
+import { destructuringBindings } from "../helpers/patterns"
 import { sameStart } from "../helpers/positions"
 import { closestMatch } from "../helpers/suggest"
 import { exampleTestsOf } from "../parser/examples"
@@ -156,8 +156,8 @@ function declarationsOf(
 					? ("constant" as const)
 					: ("variable" as const)
 
-			if (node.name.nodeType === "Pattern") {
-				return patternBindings(node.name).map((binding) => ({
+			if (node.name.nodeType !== "Identifier") {
+				return destructuringBindings(node.name).map((binding) => ({
 					name: binding.name,
 					kind,
 				}))

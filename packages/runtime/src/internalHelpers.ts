@@ -4,8 +4,9 @@ import type { AlgebraicType } from "./Algebraic"
 import type { BooleanType } from "./Boolean"
 import { is as boolIs, createBoolean } from "./Boolean"
 import type { IntegerType } from "./Integer"
+import { createInteger } from "./Integer"
 import type { ListType } from "./List"
-import { createList, itemOfView, viewOf, walkOf } from "./List"
+import { createList, itemOfView, slice, viewOf, walkOf } from "./List"
 import { formatAsFraction, type RationalType } from "./Rational"
 import type { RecordType } from "./Record"
 import { is as recordIs, sameDistinctType } from "./Record"
@@ -180,6 +181,41 @@ export function anyIs(a: AnyType, b: AnyType): boolean {
 
 export function anyIsNot(a: AnyType, b: AnyType): boolean {
 	return !anyIs(a, b)
+}
+
+// How many items a List holds, for a List Pattern's test.
+// See "List Patterns" in packages/compiler/src/rewriter/DEVELOPMENT.md.
+export function listCount(list: ListType<AnyType>): number {
+	return viewOf(list).total
+}
+
+// The item a List Pattern names, counted from the front from 0 or from the
+// back from -1. The Pattern's test made sure the List holds it.
+export function listItem<ItemType extends AnyType>(
+	list: ListType<ItemType>,
+	index: number,
+): ItemType {
+	let view = viewOf(list)
+
+	return itemOfView(view, index < 0 ? view.total + index : index)
+}
+
+// The items a List Pattern's rest binds: from `from` up to `to`, counted back
+// from the end. A rest of the whole List is the List itself.
+export function listRest<ItemType extends AnyType>(
+	list: ListType<ItemType>,
+	from: number,
+	to: number,
+): ListType<ItemType> {
+	if (from === 0 && to === 0) {
+		return list
+	}
+
+	return slice(
+		list,
+		createInteger(from),
+		createInteger(viewOf(list).total + to),
+	)
 }
 
 // A Choice's derived `is` and `isNot`: `anyIs`, answering a Boolean. See

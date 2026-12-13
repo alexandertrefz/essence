@@ -6,6 +6,7 @@ import {
 	recordMismatchEvidence,
 	withArticle,
 } from "../helpers/describe"
+import { type ListStep, listStepOf, listStepType } from "../helpers/listSteps"
 import {
 	bindingDeclaration,
 	bindingLookup,
@@ -13,18 +14,20 @@ import {
 	patternBase,
 } from "../helpers/patterns"
 import { matchesType } from "../types/algebra"
+import { typeContainsError } from "../types/walks"
 import { irrefutablePatternBindings, memberTypeOf } from "./caseValues"
 import {
 	type BindingKind,
 	declareVariableInScope,
 	recordConstantValue,
 } from "./enrichers"
+import { reportNotAList } from "./listPatterns"
 import { lookupTypeOf, resolveType } from "./resolvers"
 
 // The Statements a Pattern in a Parameter or a table row desugars into, each
 // reading a binding off the base name. They are always Constants.
 export function declarePatternBindings(
-	pattern: parser.PatternNode,
+	pattern: parser.PatternNode | parser.ListPatternNode,
 	baseName: string,
 	subjectType: common.Type,
 	scope: enricher.Scope,
@@ -39,13 +42,20 @@ export function declarePatternBindings(
 // Each name a Pattern binds, declared in Scope and typed with every step it
 // reads. `kind` follows the Declaration's keyword.
 export function typePatternBindings(
-	pattern: parser.PatternNode,
+	pattern: parser.PatternNode | parser.ListPatternNode,
 	base: common.typed.IdentifierNode,
 	scope: enricher.Scope,
 	kind: BindingKind,
 ): Array<common.typed.PatternBinding> {
+	let refused = new Set<string>()
+
 	return irrefutablePatternBindings(pattern).map((binding) => {
-		let type = memberTypeInIrrefutablePosition(binding, base.type, scope)
+		let type = memberTypeInIrrefutablePosition(
+			binding,
+			base.type,
+			scope,
+			refused,
+		)
 		// Carried as a written annotation, so a mismatch is the validator's
 		// `assignment-type-mismatch` at the member's span.
 		let declaredType =
@@ -106,15 +116,34 @@ function typedPatternSteps(
 }
 
 // What a binding reads in a Declaration or a Parameter, through the resolver a
-// written Lookup uses. See "Pattern declarations" in DEVELOPMENT.md.
+// written Lookup uses. A List Pattern's step reads an item or the rest of a
+// List. A value that may be no List is refused once per Pattern, its path kept
+// in `refused`. See "Pattern declarations" in DEVELOPMENT.md.
 function memberTypeInIrrefutablePosition(
 	binding: PatternBinding,
 	subjectType: common.Type,
 	scope: enricher.Scope,
+	refused: Set<string>,
 ): common.Type {
 	let type = subjectType
 
-	for (let step of binding.steps) {
+	for (let [index, step] of binding.steps.entries()) {
+		let listStep = listStepOf(step.name.content)
+
+		if (listStep !== null) {
+			let read = listStepTypeIn(type, listStep)
+			let place = binding.path.slice(0, index).join(".")
+
+			if (read === null && !refused.has(place)) {
+				refused.add(place)
+				reportNotAList(step.name.position, type)
+			}
+
+			type = read ?? { type: "Error" }
+
+			continue
+		}
+
 		type = lookupTypeOf(
 			type,
 			step.name.content,
@@ -143,6 +172,16 @@ function memberTypeInIrrefutablePosition(
 	}
 
 	return type
+}
+
+// What a List step reads off a value that is surely a List, or null. An Error
+// was reported before, so it reads as one.
+function listStepTypeIn(type: common.Type, step: ListStep): common.Type | null {
+	if (typeContainsError(type)) {
+		return { type: "Error" }
+	}
+
+	return listStepType(type, step)
 }
 
 // Reported here because an intermediate step's annotation is no binding's
