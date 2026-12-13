@@ -512,7 +512,7 @@ describe("Crossing between the two exact kinds", () => {
 					show("-5::toRational()"),
 					show("0::toRational()"),
 					show("3/4::toRational()"),
-					"constant numbers: List<Scalar> = [1, 1/2]",
+					"constant numbers: List<Number> = [1, 1/2]",
 					show("numbers::sum()::toRational()"),
 				),
 			),
@@ -562,13 +562,13 @@ describe("The sign refinements on Rational", () => {
 				program(
 					"constant nonNegative: NonNegativeRational = 3/4",
 					"constant zero: NonNegativeRational = 0/1",
-					show("nonNegative::squareRoot()"),
+					show("nonNegative::squareRoot(toPlaces 4)"),
 					show("zero::squareRoot()"),
 					show("1/4::squareRoot()"),
-					show("1/2::squareRoot()"),
+					show("1/2::squareRoot(toPlaces 4)"),
 				),
 			),
-		).toEqual(["1/2·√3", "0/1", "1/2", "1/2·√2"])
+		).toEqual(["433/500", "0/1", "1/2", "7071/10000"])
 	})
 
 	it("keeps a sum and a product within the proof", async () => {
@@ -602,7 +602,7 @@ describe("The sign refinements on Rational", () => {
 					"constant kept: NonNegativeRational = zero::add(zero)",
 					"constant product: NonNegativeRational = nonNegative::multiply(with zero)",
 					"constant scaled: PositiveRational = positive::multiply(with 2/3)",
-					"constant root: PositiveRational | Algebraic = 1/4::squareRoot()",
+					"constant root: NonNegativeRational = 1/4::squareRoot()",
 					"constant written: PositiveRational = 1/2::add(3/4)",
 				),
 			),
@@ -686,10 +686,10 @@ describe("The statistics a List of Numbers answers", () => {
 					show("numbers::percentile(1/4)"),
 					show("numbers::mode()"),
 					show("numbers::variance()"),
-					show("numbers::standardDeviation()"),
+					show("numbers::standardDeviation(toPlaces 4)"),
 				),
 			),
-		).toEqual(["7/2", "9/4", "4", "65/36", "1/6·√65"])
+		).toEqual(["7/2", "9/4", "4", "65/36", "13437/10000"])
 	})
 
 	it("reads the position a percentile names, and clamps the fraction", async () => {
@@ -731,8 +731,8 @@ describe("The statistics a List of Numbers answers", () => {
 			await run(
 				program(
 					"constant halves: NonEmptyList<Rational> = [1/2, 2/4, 1/3]",
-					"constant wholes: NonEmptyList<Scalar> = [3, 3/1, 4]",
-					"constant mixed: NonEmptyList<Scalar> = [4, 1/2, 4/1, 2/4]",
+					"constant wholes: NonEmptyList<Number> = [3, 3/1, 4]",
+					"constant mixed: NonEmptyList<Number> = [4, 1/2, 4/1, 2/4]",
 					show("halves::mode()"),
 					show("wholes::mode()"),
 					show("mixed::mode()"),
@@ -741,7 +741,9 @@ describe("The statistics a List of Numbers answers", () => {
 		).toEqual(["1/2", "3", "4"])
 	})
 
-	it("answers an exact standard deviation over the tower", async () => {
+	// A variance that is a perfect square answers its root exactly, and any
+	// other the nearest step of the grid the call names.
+	it("answers a standard deviation exactly where the variance allows", async () => {
 		expect(
 			await run(
 				program(
@@ -751,12 +753,12 @@ describe("The statistics a List of Numbers answers", () => {
 					show("square::variance()"),
 					show("square::standardDeviation()"),
 					show("root::variance()"),
-					show("root::standardDeviation()"),
+					show("root::standardDeviation(toPlaces 4)"),
 					show("flat::variance()"),
 					show("flat::standardDeviation()"),
 				),
 			),
-		).toEqual(["1/1", "1/1", "2/3", "1/3·√6", "0/1", "0/1"])
+		).toEqual(["1/1", "1/1", "2/3", "1633/2000", "0/1", "0/1"])
 	})
 
 	it("multiplies together what a key reads off every item", async () => {
@@ -785,10 +787,10 @@ describe("The statistics a List of Numbers answers", () => {
 					"constant loose: List<Integer> = [1, 2, 3]",
 					"constant middle: Rational = numbers::median()",
 					"constant spread: NonNegativeRational = numbers::variance()",
-					"constant deviation: Rational | Algebraic = numbers::standardDeviation()",
+					"constant deviation: NonNegativeRational = numbers::standardDeviation()",
 					"constant item: Integer = numbers::mode()",
 					"constant quarter: Rational = numbers::percentile(1/4)",
-					"constant root: Rational | Algebraic = numbers::variance()::squareRoot()",
+					"constant root: NonNegativeRational = numbers::variance()::squareRoot()",
 					"constant maybe: Optional<NonNegativeRational> = loose::variance()",
 					"constant kept: NonNegativeRational = loose::variance(defaultingTo 0/1)",
 				),

@@ -360,11 +360,15 @@ A protocol is exported and imported by name, like any declaration, and its provi
 ### Calling a provided method
 
 ```essence
+import {
+	from "essence:irrational" { Irrational }
+}
+
 implementation {
 	Terminal.print("pear"::isNot("plum")) § true
 	Terminal.print(String.isNot("pear", "plum")) § true
 	Terminal.print("pear"::<Equatable>isNot("plum")) § true
-	Terminal.print(3::isLessThan(Number.Pi)) § true
+	Terminal.print(3::isLessThan(Irrational.Pi)) § true
 	Terminal.print(5::isBetween(1, and 3/2)) § false
 	Terminal.print(5::isLessThan(3)) § false
 	Terminal.print(5::<Orderable>isLessThan(3)) § false
@@ -375,7 +379,7 @@ implementation {
 
 A pick says which conformance answers, and the conformance decides the body, as it does for a bound through the same protocol. `Orderable` extends `Comparable`, so `5::<Orderable>isLessThan(3)` runs the `isLessThan` that `Comparable` provides. Where the namespace writes the method, or a protocol extending the picked one provides it again, the conformance runs that, and so does the pick: `Integer` writes its own `isNot`, so `5::<Equatable>isNot(3)` runs it. Two protocols that each write a body for the name, without one extending the other, each keep their own, and a pick or a bound through either runs the one it wrote. The value has to conform to the picked protocol: a `String` is `Comparable` but not `Orderable`, so `"a"::<Orderable>isLessThan("b")` is [`no-namespace-for-value`](/docs/reference/diagnostics#no-namespace-for-value).
 
-`Self` in a provided body is the target type of the conforming namespace, not the receiver's type. `Integer` declares its own `isLessThan`, for an `Integer` or a `Rational`. π is neither. So `3::isLessThan(Number.Pi)` runs the `isLessThan` that `Comparable` provides through the [`Number`](/docs/library/number) namespace, which covers every numeric type. There `Self` is `Number`, and the two are compared as numbers. `5::isBetween(1, and 3/2)` runs there too, because `3/2` is not an `Integer`. `5::isLessThan(3)` runs `Integer`'s own method.
+`Self` in a provided body is the target type of the conforming namespace, not the receiver's type. `Integer` declares its own `isLessThan`, for an `Integer` or a `Rational`. π is neither. So `3::isLessThan(Irrational.Pi)` runs the `isLessThan` that `Comparable` provides through the [`Real`](/docs/library/irrational#Real) namespace, which covers every numeric type. There `Self` is `Real`, and the two are compared as real numbers. `5::isBetween(1, and 3/2)` runs through the [`Number`](/docs/library/number) namespace, because `3/2` is not an `Integer`: the narrowest namespace that covers both answers. `5::isLessThan(3)` runs `Integer`'s own method.
 
 The pick is required when two protocols provide the same name. If `Book` conforms to `Titled` and `Priced`, and both provide `label()`, a bare `ficciones::label()` is [`ambiguous-namespace`](/docs/reference/diagnostics#ambiguous-namespace). `ficciones::<Titled>label()` picks one.
 

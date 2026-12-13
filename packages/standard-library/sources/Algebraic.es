@@ -5,6 +5,10 @@ import {
 		NonNegativeInteger
 		NonZeroInteger
 	}
+	from "./Irrational.es" {
+		Exact
+		Irrational
+	}
 	from "./Optional.es" { Optional }
 	from "./Orderable.es" { Orderable }
 	from "./Ordering.es" { Ordering }
@@ -31,7 +35,7 @@ declarations {
 		§§ Normal forms decide the answer exactly. No approximation is consulted.
 		§§
 		§§ @example
-		§§   constant golden = Number.GoldenRatio
+		§§   constant golden = Irrational.GoldenRatio
 		§§   constant rootFive = golden::multiply(with 2)::subtract(1)
 		§§
 		§§   expect rootFive::is(golden::subtract(1/2)::multiply(with 2))
@@ -48,7 +52,7 @@ declarations {
 		§§ The comparison is symbolic, so it is exact.
 		§§
 		§§ @example
-		§§   constant golden = Number.GoldenRatio
+		§§   constant golden = Irrational.GoldenRatio
 		§§   constant rootFive = golden::multiply(with 2)::subtract(1)
 		§§
 		§§   expect golden::compare(to rootFive)::is(#Less)
@@ -86,9 +90,9 @@ declarations {
 			§§ One radical has one printed form, with one exception. Normalisation divides out square factors up to 65536, so a radicand `p²·q` with both primes above that is printed as written. The equal `p·√q` prints in the normalised form.
 			§§
 			§§ @example
-			§§   expect 2::squareRoot()::toString()::is("√2")
-			§§   expect 18::squareRoot()::toString()::is("3·√2")
-			§§   expect Number.GoldenRatio::toString()::is("1/2 + 1/2·√5")
+			§§   expect 2::exactSquareRoot(defaultingTo 0)::toString()::is("√2")
+			§§   expect 18::exactSquareRoot(defaultingTo 0)::toString()::is("3·√2")
+			§§   expect Irrational.GoldenRatio::toString()::is("1/2 + 1/2·√5")
 			() -> String
 
 			§§ Answers the Algebraic as a decimal, or in the exact symbolic form, in the named format.
@@ -96,7 +100,7 @@ declarations {
 			§§ The `#Decimal` format rounds the expansion at the eightieth digit and writes it. An irrational expansion never ends, so the cap is always reached. Trailing zeros the rounding leaves are dropped, as they are for any Rational. The `#Percent` format writes one hundred times that same reading, taken two digits deeper so that eighty still stand after the point. The `#Scientific` format writes eighty digits after the point of the mantissa, and the power of ten after an `e`. The reading is taken at the eightieth digit of the mantissa, wherever the value falls. A value below one is read deeper than eighty places. The `#Fraction` format writes the symbolic form, since no ratio of two Integers is this number.
 			§§
 			§§ @example
-			§§   constant root = 2::squareRoot()
+			§§   constant root = 2::exactSquareRoot(defaultingTo 0)
 			§§
 			§§   expect root::toString(as #Decimal)::starts(with "1.41421356237")
 			§§   expect root::toString(as #Decimal)::length()::is(82)
@@ -139,7 +143,7 @@ declarations {
 			§§ The digits are padded with zeroes where the rounded value is shorter. The last digit kept is rounded in the named direction, and `#Nearest` is what a call that names none is given. A count below one rounds to a whole number, and no point is written. The `#Percent` format takes the count the same way, on one hundred times the value. The `#Scientific` format counts the digits of the mantissa after the point, at every magnitude. The value is read as many digits past the count as its own power of ten falls below zero. The `#Fraction` format ignores both the count and the direction, and writes the symbolic form.
 			§§
 			§§ @example
-			§§   constant root = 2::squareRoot()
+			§§   constant root = 2::exactSquareRoot(defaultingTo 0)
 			§§
 			§§   expect root::toString(as #Decimal, toPlaces 3)::is("1.414")
 			§§   expect root::toString(as #Decimal, toPlaces 3, toward #Up)::is("1.415")
@@ -210,8 +214,8 @@ declarations {
 			§§ An Integer shifts the rational part and leaves the radical in place, so the sum is again an Algebraic.
 			§§
 			§§ @example
-			§§   expect 2::squareRoot()::add(1)::toString()::is("1 + √2")
-			§§   expect 2::squareRoot()::add(-1)::toString()::is("-1 + √2")
+			§§   expect 2::exactSquareRoot(defaultingTo 0)::add(1)::toString()::is("1 + √2")
+			§§   expect 2::exactSquareRoot(defaultingTo 0)::add(-1)::toString()::is("-1 + √2")
 			§§
 			§§ @param _ — the Integer to add
 			§§ @returns — the exact sum.
@@ -222,7 +226,7 @@ declarations {
 			§§ A Rational shifts the rational part and leaves the radical in place, so the sum is again an Algebraic.
 			§§
 			§§ @example
-			§§   expect 2::squareRoot()::add(1/2)::toString()::is("1/2 + √2")
+			§§   expect 2::exactSquareRoot(defaultingTo 0)::add(1/2)::toString()::is("1/2 + √2")
 			§§
 			§§ @param _ — the Rational to add
 			§§ @returns — the exact sum.
@@ -233,7 +237,7 @@ declarations {
 			§§ Over the same radical the sum stays in the slice, and can collapse to a Rational. Over different radicals the sum falls outside what an Algebraic holds, and the answer is empty.
 			§§
 			§§ @example
-			§§   constant golden = Number.GoldenRatio
+			§§   constant golden = Irrational.GoldenRatio
 			§§   constant conjugate = golden::negate()::add(1)
 			§§
 			§§   expect golden::add(golden)::is(golden::multiply(with 2))
@@ -248,7 +252,7 @@ declarations {
 			§§ Over different radicals there is no sum, and the answer is the given value.
 			§§
 			§§ @example
-			§§   constant golden = Number.GoldenRatio
+			§§   constant golden = Irrational.GoldenRatio
 			§§
 			§§   expect golden::add(golden, defaultingTo 0/1)::toString()::is("1 + √5")
 			§§
@@ -272,7 +276,7 @@ declarations {
 			§§ An Integer shifts the rational part and leaves the radical in place, so the difference is again an Algebraic.
 			§§
 			§§ @example
-			§§   expect 2::squareRoot()::subtract(1)::toString()::is("-1 + √2")
+			§§   expect 2::exactSquareRoot(defaultingTo 0)::subtract(1)::toString()::is("-1 + √2")
 			§§
 			§§ @param _ — the Integer to subtract
 			§§ @returns — the exact difference.
@@ -285,7 +289,7 @@ declarations {
 			§§ A Rational shifts the rational part and leaves the radical in place, so the difference is again an Algebraic.
 			§§
 			§§ @example
-			§§   expect 2::squareRoot()::subtract(1/2)::toString()::is("-1/2 + √2")
+			§§   expect 2::exactSquareRoot(defaultingTo 0)::subtract(1/2)::toString()::is("-1/2 + √2")
 			§§
 			§§ @param _ — the Rational to subtract
 			§§ @returns — the exact difference.
@@ -298,7 +302,7 @@ declarations {
 			§§ Over the same radical the difference stays in the slice, and can collapse to a Rational. Over different radicals there is no difference, and the answer is empty.
 			§§
 			§§ @example
-			§§   constant golden = Number.GoldenRatio
+			§§   constant golden = Irrational.GoldenRatio
 			§§
 			§§   expect golden::subtract(golden::multiply(with 2))::is(golden::negate())
 			§§   expect golden::subtract(golden::subtract(1))::is(1/1)
@@ -314,7 +318,7 @@ declarations {
 			§§ Over different radicals there is no difference, and the answer is the given value.
 			§§
 			§§ @example
-			§§   constant golden = Number.GoldenRatio
+			§§   constant golden = Irrational.GoldenRatio
 			§§   constant smaller = golden::subtract(1)
 			§§
 			§§   expect golden::subtract(smaller, defaultingTo 0/1)::is(1)
@@ -339,7 +343,7 @@ declarations {
 			§§ An Integer scales both parts and leaves the radical in place. A zero factor collapses the product to the Rational zero.
 			§§
 			§§ @example
-			§§   constant root = 2::squareRoot()
+			§§   constant root = 2::exactSquareRoot(defaultingTo 0)
 			§§   constant copies = 3
 			§§
 			§§   expect root::multiply(with copies)::toString()::is("3·√2")
@@ -354,7 +358,7 @@ declarations {
 			§§ A Rational scales both parts and leaves the radical in place. A zero factor collapses the product to the Rational zero.
 			§§
 			§§ @example
-			§§   constant root = 2::squareRoot()
+			§§   constant root = 2::exactSquareRoot(defaultingTo 0)
 			§§   constant half = 1/2
 			§§
 			§§   expect root::multiply(with half)::toString()::is("1/2·√2")
@@ -369,7 +373,7 @@ declarations {
 			§§ Over the same radical the product stays exact: `√2 · √2` is `2`. Two pure radicals combine across radicals: `√2 · √3` is `√6`. Anything else is empty.
 			§§
 			§§ @example
-			§§   constant golden = Number.GoldenRatio
+			§§   constant golden = Irrational.GoldenRatio
 			§§
 			§§   expect golden::multiply(with golden)::is(golden::add(1))
 			§§   expect golden::multiply(with golden::subtract(1))::is(1/1)
@@ -383,7 +387,7 @@ declarations {
 			§§ Where there is no product, the answer is the given value.
 			§§
 			§§ @example
-			§§   constant golden = Number.GoldenRatio
+			§§   constant golden = Irrational.GoldenRatio
 			§§   constant squared = golden::multiply(with golden, defaultingTo 0/1)
 			§§
 			§§   expect squared::is(golden::add(1))
@@ -403,8 +407,8 @@ declarations {
 			§§ A non-zero Integer scales both parts and leaves the radical in place. The answer is again an Algebraic rather than a Union.
 			§§
 			§§ @example
-			§§   expect 2::squareRoot()::multiply(with 3)::toString()::is("3·√2")
-			§§   expect Number.GoldenRatio::multiply(with 2)::toString()::is("1 + √5")
+			§§   expect 2::exactSquareRoot(defaultingTo 0)::multiply(with 3)::toString()::is("3·√2")
+			§§   expect Irrational.GoldenRatio::multiply(with 2)::toString()::is("1 + √5")
 			§§
 			§§ @param with — the factor, proven not to be zero
 			§§ @returns — the exact product.
@@ -415,7 +419,7 @@ declarations {
 			§§ A Rational that is not zero scales both parts and leaves the radical in place. The answer is again an Algebraic rather than a Union.
 			§§
 			§§ @example
-			§§   expect 2::squareRoot()::multiply(with 1/2)::toString()::is("1/2·√2")
+			§§   expect 2::exactSquareRoot(defaultingTo 0)::multiply(with 1/2)::toString()::is("1/2·√2")
 			§§
 			§§ @param with — the factor, proven not to be zero
 			§§ @returns — the exact product.
@@ -431,7 +435,7 @@ declarations {
 			§§ A divisor that is not zero scales both parts and leaves the radical in place. A zero divisor answers empty.
 			§§
 			§§ @example
-			§§   constant golden = Number.GoldenRatio
+			§§   constant golden = Irrational.GoldenRatio
 			§§   constant divisor = 2
 			§§
 			§§   expect golden::divide(by divisor)::is(golden::multiply(with 1/2))
@@ -446,7 +450,7 @@ declarations {
 			§§ A divisor that is not zero scales both parts and leaves the radical in place. A zero divisor answers empty.
 			§§
 			§§ @example
-			§§   constant golden = Number.GoldenRatio
+			§§   constant golden = Irrational.GoldenRatio
 			§§   constant half = 1/2
 			§§
 			§§   expect golden::divide(by half)::is(golden::multiply(with 2))
@@ -461,7 +465,7 @@ declarations {
 			§§ The divisor's conjugate gives its reciprocal, and the quotient is that product. It is empty wherever the matching product is empty.
 			§§
 			§§ @example
-			§§   constant golden = Number.GoldenRatio
+			§§   constant golden = Irrational.GoldenRatio
 			§§
 			§§   expect golden::divide(by golden)::is(1/1)
 			§§   expect golden::divide(by golden::subtract(1))::is(golden::add(1))
@@ -475,7 +479,7 @@ declarations {
 			§§ A zero divisor answers the given value.
 			§§
 			§§ @example
-			§§   constant golden = Number.GoldenRatio
+			§§   constant golden = Irrational.GoldenRatio
 			§§   constant halved = golden::multiply(with 1/2)
 			§§   constant divisor = 2
 			§§
@@ -494,7 +498,7 @@ declarations {
 			§§ A zero divisor answers the given value.
 			§§
 			§§ @example
-			§§   constant golden = Number.GoldenRatio
+			§§   constant golden = Irrational.GoldenRatio
 			§§   constant doubled = golden::multiply(with 2)
 			§§   constant half = 1/2
 			§§
@@ -516,7 +520,7 @@ declarations {
 			§§ Where there is no quotient, the answer is the given value.
 			§§
 			§§ @example
-			§§   constant golden = Number.GoldenRatio
+			§§   constant golden = Irrational.GoldenRatio
 			§§
 			§§   expect golden::divide(by golden, defaultingTo 0/1)::is(1)
 			§§
@@ -535,7 +539,7 @@ declarations {
 			§§ The division can not fail, so the answer is the quotient itself rather than an Optional.
 			§§
 			§§ @example
-			§§   expect 2::squareRoot()::divide(by 2)::toString()::is("1/2·√2")
+			§§   expect 2::exactSquareRoot(defaultingTo 0)::divide(by 2)::toString()::is("1/2·√2")
 			§§
 			§§ @param by — the divisor, proven not to be zero
 			§§ @returns — the exact quotient.
@@ -546,7 +550,7 @@ declarations {
 			§§ The division can not fail, so the answer is the quotient itself rather than an Optional.
 			§§
 			§§ @example
-			§§   expect 2::squareRoot()::divide(by 1/2)::toString()::is("2·√2")
+			§§   expect 2::exactSquareRoot(defaultingTo 0)::divide(by 1/2)::toString()::is("2·√2")
 			§§
 			§§ @param by — the divisor, proven not to be zero
 			§§ @returns — the exact quotient.
@@ -562,10 +566,10 @@ declarations {
 
 		§§ Answers the Algebraic raised to the given power, exactly.
 		§§
-		§§ The slice is closed under Integer powers, so every power is exact. A power can cancel the radical, so `2::squareRoot()` squared is the Rational `2`. A negative exponent answers the power of the reciprocal, which always exists, since an Algebraic is never zero. A zero exponent answers `1`.
+		§§ The slice is closed under Integer powers, so every power is exact. A power can cancel the radical, so `2::exactSquareRoot()` squared is the Rational `2`. A negative exponent answers the power of the reciprocal, which always exists, since an Algebraic is never zero. A zero exponent answers `1`.
 		§§
 		§§ @example
-		§§   constant root = 2::squareRoot()
+		§§   constant root = 2::exactSquareRoot(defaultingTo 0)
 		§§
 		§§   expect root::raise(to 2)::is(2)
 		§§   expect root::raise(to 3)::toString()::is("2·√2")
@@ -592,7 +596,7 @@ declarations {
 		§§ The sign of `a + b·√d` is exactly decidable. No approximation is consulted.
 		§§
 		§§ @example
-		§§   constant root = 2::squareRoot()
+		§§   constant root = 2::exactSquareRoot(defaultingTo 0)
 		§§
 		§§   expect root::subtract(1.4142)::isPositive()
 		§§   expect root::subtract(1.4143)::isPositive()::negate()
@@ -605,7 +609,7 @@ declarations {
 		§§ The sign of `a + b·√d` is exactly decidable. No approximation is consulted.
 		§§
 		§§ @example
-		§§   constant root = 2::squareRoot()
+		§§   constant root = 2::exactSquareRoot(defaultingTo 0)
 		§§
 		§§   expect root::subtract(1.4143)::isNegative()
 		§§   expect root::isNegative()::negate()
@@ -618,7 +622,7 @@ declarations {
 		§§ An Algebraic carries a radical with a coefficient that is not zero, so the answer is always `false`.
 		§§
 		§§ @example
-		§§   expect 2::squareRoot()::isZero()::negate()
+		§§   expect 2::exactSquareRoot(defaultingTo 0)::isZero()::negate()
 		isZero() -> Boolean {
 			<- false
 		}
@@ -628,7 +632,7 @@ declarations {
 		§§ An Algebraic is irrational, so it is never whole and the answer is always `false`.
 		§§
 		§§ @example
-		§§   expect 2::squareRoot()::isWholeNumber()::negate()
+		§§   expect 2::exactSquareRoot(defaultingTo 0)::isWholeNumber()::negate()
 		isWholeNumber() -> Boolean {
 			<- false
 		}
@@ -638,7 +642,7 @@ declarations {
 		§§ The sign of `a + b·√d` is exactly decidable. No approximation is consulted.
 		§§
 		§§ @example
-		§§   constant root = 2::squareRoot()
+		§§   constant root = 2::exactSquareRoot(defaultingTo 0)
 		§§
 		§§   expect root::negate()::absolute()::is(root)
 		§§   expect root::subtract(2)::absolute()::is(root::negate()::add(2))
@@ -655,7 +659,7 @@ declarations {
 		§§ Negating an irrational leaves it irrational, so the answer is again an Algebraic.
 		§§
 		§§ @example
-		§§   constant root = 2::squareRoot()
+		§§   constant root = 2::exactSquareRoot(defaultingTo 0)
 		§§
 		§§   expect root::negate()::toString()::is("-√2")
 		§§   expect root::negate()::negate()::is(root)
@@ -671,10 +675,10 @@ declarations {
 
 		§§ Answers the Algebraic as a Rational on a decimal grid of the given width.
 		§§
-		§§ Five places answer the value rounded to hundred-thousandths, so `2::squareRoot()` over five places answers `141421/100000`. This Method is where a Program asks for digits in place of the exact value. The answer is exact all the same: it is the step of that grid the value rounds to. A width of no places answers a whole number, as a Rational.
+		§§ Five places answer the value rounded to hundred-thousandths, so `2::exactSquareRoot()` over five places answers `141421/100000`. This Method is where a Program asks for digits in place of the exact value. The answer is exact all the same: it is the step of that grid the value rounds to. A width of no places answers a whole number, as a Rational.
 		§§
 		§§ @example
-		§§   constant root = 2::squareRoot()
+		§§   constant root = 2::exactSquareRoot(defaultingTo 0)
 		§§
 		§§   expect root::approximate(toPlaces 5)::is(1.41421)
 		§§   expect root::approximate(toPlaces 2, toward #Up)::is(1.42)
@@ -695,7 +699,7 @@ declarations {
 			§§ Answers the Algebraic as an Integer, rounded in the named direction.
 			§§
 			§§ @example
-			§§   constant root = 2::squareRoot()
+			§§   constant root = 2::exactSquareRoot(defaultingTo 0)
 			§§
 			§§   expect root::round()::is(1)
 			§§   expect root::round(toward #Up)::is(2)
@@ -709,7 +713,7 @@ declarations {
 			§§ Two places round to hundredths. The answer is what `approximate(toPlaces:toward:)` answers, and a count below one rounds to a whole number. The entry stands here so that a Number receiver reaches `round` at every width, whichever kind it holds.
 			§§
 			§§ @example
-			§§   constant root = 2::squareRoot()
+			§§   constant root = 2::exactSquareRoot(defaultingTo 0)
 			§§
 			§§   expect root::round(toPlaces 2)::is(1.41)
 			§§   expect root::round(toPlaces 2, toward #Up)::is(1.42)
@@ -743,7 +747,7 @@ declarations {
 		§§ This is the exponent the `#Scientific` format writes after the `e`. A value between one and ten answers zero, and a value between a tenth and one answers minus one. The enclosure widens until it falls inside one such power of ten. That always happens: an Algebraic is irrational, so it is never a power of ten itself.
 		§§
 		§§ @example
-		§§   constant golden = Number.GoldenRatio
+		§§   constant golden = Irrational.GoldenRatio
 		§§
 		§§   expect golden::decimalExponent()::is(0)
 		§§   expect golden::subtract(1)::decimalExponent()::is(-1)

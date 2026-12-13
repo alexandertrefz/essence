@@ -125,22 +125,22 @@ A nested call runs before the call it is an argument of, so `1::add(taxRate)` is
 
 ## Statics and the dot
 
-[`.`](/docs/reference/syntax-glossary#dot) reaches a static, a member that belongs to a namespace rather than to one value. A namespace is a named group of methods and statics, as `Math` is in JavaScript: [`Number.Pi`](/docs/library/number#Pi) plays the part of `Math.PI`.
+[`.`](/docs/reference/syntax-glossary#dot) reaches a static, a member that belongs to a namespace rather than to one value. A namespace is a named group of methods and statics, as `Math` is in JavaScript: [`Number.pi()`](/docs/library/number#pi) plays the part of `Math.PI`.
 
 ```essence
 implementation {
-	§ `Number.Pi` is a static: a member reached on a namespace's name with `.`
-	Terminal.print(Number.Pi) § π
+	§ `Number.pi` is a static: a member reached on a namespace's name with `.`
+	Terminal.print(Number.pi(toPlaces 4)) § 3927/1250
 
-	§ a static that takes arguments is called the same way
+	§ a static takes arguments like any method
 	Terminal.print(Number.highest(3, 9)) § 9
 
 	§ a static's result is a value like any other, so a chain continues with `::`
-	Terminal.print(Number.Pi::isBetween(3, and 22/7)) § true
+	Terminal.print(Number.pi()::isBetween(3, and 22/7)) § true
 }
 ```
 
-[`Terminal.print`](/docs/library/terminal#print) is a static too: `Terminal` is a namespace, and `print` is one of its statics. `Number.Pi` is a static that holds a value. It is the exact number, not a float, so it prints as `π`. [`Number.highest`](/docs/library/number#highest) is a static that is called with arguments, positional or labelled like any method's. How a namespace declares its methods and statics is on [Namespaces and methods](/docs/language/namespaces-and-methods).
+[`Terminal.print`](/docs/library/terminal#print) is a static too: `Terminal` is a namespace, and `print` is one of its statics. `Number.pi()` returns π as an exact `Rational`, not a float, correct to as many places as `toPlaces` names: `3927/1250` is `3.1416`. [`Number.highest`](/docs/library/number#highest) takes its arguments positional or labelled, like any method's. A static can also hold a value with no call, as [`Irrational.Pi`](/docs/language/numbers#exact-irrationals) holds the exact π. How a namespace declares its methods and statics is on [Namespaces and methods](/docs/language/namespaces-and-methods).
 
 The same `.` reads a member of a [record](/docs/language/records), Essence's version of a plain JavaScript object, as `order.total`. JavaScript also calls a method with `.`, so `price.multiply(with 3)` is a common slip. It is [`method-called-with-dot`](/docs/reference/diagnostics#method-called-with-dot), `'multiply' is a Method, not a member`, because a method lives in a namespace rather than among the value's members. Where the name is no method either, as in `price.frobnicate()`, it is [`type-without-members`](/docs/reference/diagnostics#type-without-members), `This value has no members to look up`, because an [`Integer`](/docs/library/integer) has no members for `.` to read.
 
@@ -319,13 +319,13 @@ Error: No Method named 'plus' for this value
    │                            │   
    │                            ╰─── no Method of this name
    │ 
-   │ Note: Searched Namespaces 'Integer', 'NonZeroInteger', 'NonNegativeInteger', 'PositiveInteger', 'Scalar', 'Number'.
+   │ Note: Searched Namespaces 'Integer', 'NonZeroInteger', 'NonNegativeInteger', 'PositiveInteger', 'Number'.
 ───╯
 ```
 
 </div>
 
-The note lists where the compiler looked. Every method lives in a namespace, and a call searches every namespace declared for the receiver's type. [`Scalar`](/docs/library/number#Scalar) and `Number` are declared for several number types at once. The label calls `1999` a [`PositiveInteger`](/docs/library/integer#PositiveInteger), not an `Integer`. A written literal proves facts about itself, such as being positive, and the compiler searches the namespaces for those facts too, as [Checked refinements](/docs/language/checked-refinements) explains.
+The note lists where the compiler looked. Every method lives in a namespace, and a call searches every namespace declared for the receiver's type. [`Number`](/docs/library/number) is declared for `Integer | Rational`, so it serves both kinds. The label calls `1999` a [`PositiveInteger`](/docs/library/integer#PositiveInteger), not an `Integer`. A written literal proves facts about itself, such as being positive, and the compiler searches the namespaces for those facts too, as [Checked refinements](/docs/language/checked-refinements) explains.
 
 A method that exists, called with arguments it does not take, is [`no-matching-overload`](/docs/reference/diagnostics#no-matching-overload). A missing label is a common cause:
 

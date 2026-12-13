@@ -4,7 +4,7 @@
 	"kind": "type",
 	"declaration": "namespace Number for Number",
 	"choice": null,
-	"namespaces": ["Number", "Scalar"],
+	"namespaces": ["Number"],
 	"conformsTo": [
 		{
 			"protocol": "Equatable",
@@ -25,11 +25,11 @@
 			"id": "constants",
 			"members": [
 				{
-					"key": "Number::Pi",
+					"key": "Number::pi",
 					"namespace": "Number",
-					"name": "Pi",
+					"name": "pi",
 					"receiver": "Number",
-					"kind": "property",
+					"kind": "static method",
 					"origin": "declared",
 					"protocol": null,
 					"condition": null,
@@ -38,22 +38,30 @@
 					"examples": [],
 					"entries": [
 						{
-							"signature": "static Pi: Transcendental",
-							"summary": "The ratio of a circle's circumference to its diameter, exactly.",
-							"parameters": [],
-							"returns": null,
+							"signature": "static pi(toPlaces places: NonNegativeInteger = 20) -> Rational",
+							"summary": "The ratio of a circle's circumference to its diameter, rounded to the given number of decimal places.",
+							"parameters": [
+								{
+									"name": "toPlaces",
+									"type": "NonNegativeInteger",
+									"default": "20",
+									"description": "how many decimal places the grid keeps",
+									"href": "/docs/library/integer#NonNegativeInteger"
+								}
+							],
+							"returns": "π, rounded to the nearest step of the grid.",
 							"examples": [
-								"expect Number.Pi::toString()::is(\"π\")\nexpect Number.Pi::toString(as #Decimal, toPlaces 5)::is(\"3.14159\")"
+								"expect Number.pi(toPlaces 5)::is(3.14159)\nexpect Number.pi(toPlaces 0)::is(3)"
 							]
 						}
 					]
 				},
 				{
-					"key": "Number::Tau",
+					"key": "Number::tau",
 					"namespace": "Number",
-					"name": "Tau",
+					"name": "tau",
 					"receiver": "Number",
-					"kind": "property",
+					"kind": "static method",
 					"origin": "declared",
 					"protocol": null,
 					"condition": null,
@@ -62,22 +70,30 @@
 					"examples": [],
 					"entries": [
 						{
-							"signature": "static Tau: Transcendental",
-							"summary": "Twice `Pi`, which is the ratio of a circle's circumference to its radius.",
-							"parameters": [],
-							"returns": null,
+							"signature": "static tau(toPlaces places: NonNegativeInteger = 20) -> Rational",
+							"summary": "Twice π, which is the ratio of a circle's circumference to its radius, rounded to the given number of decimal places.",
+							"parameters": [
+								{
+									"name": "toPlaces",
+									"type": "NonNegativeInteger",
+									"default": "20",
+									"description": "how many decimal places the grid keeps",
+									"href": "/docs/library/integer#NonNegativeInteger"
+								}
+							],
+							"returns": "τ, rounded to the nearest step of the grid.",
 							"examples": [
-								"expect Number.Tau::is(Number.Pi::multiply(with 2))\nexpect Number.Tau::toString()::is(\"2·π\")"
+								"expect Number.tau(toPlaces 5)::is(6.28319)"
 							]
 						}
 					]
 				},
 				{
-					"key": "Number::E",
+					"key": "Number::e",
 					"namespace": "Number",
-					"name": "E",
+					"name": "e",
 					"receiver": "Number",
-					"kind": "property",
+					"kind": "static method",
 					"origin": "declared",
 					"protocol": null,
 					"condition": null,
@@ -86,22 +102,30 @@
 					"examples": [],
 					"entries": [
 						{
-							"signature": "static E: Transcendental",
-							"summary": "Euler's number, the base of the natural logarithm, exactly.",
-							"parameters": [],
-							"returns": null,
+							"signature": "static e(toPlaces places: NonNegativeInteger = 20) -> Rational",
+							"summary": "Euler's number, the base of the natural logarithm, rounded to the given number of decimal places.",
+							"parameters": [
+								{
+									"name": "toPlaces",
+									"type": "NonNegativeInteger",
+									"default": "20",
+									"description": "how many decimal places the grid keeps",
+									"href": "/docs/library/integer#NonNegativeInteger"
+								}
+							],
+							"returns": "e, rounded to the nearest step of the grid.",
 							"examples": [
-								"expect Number.E::toString()::is(\"e\")\nexpect Number.E::toString(as #Decimal, toPlaces 5)::is(\"2.71828\")"
+								"expect Number.e(toPlaces 5)::is(2.71828)"
 							]
 						}
 					]
 				},
 				{
-					"key": "Number::GoldenRatio",
+					"key": "Number::goldenRatio",
 					"namespace": "Number",
-					"name": "GoldenRatio",
+					"name": "goldenRatio",
 					"receiver": "Number",
-					"kind": "property",
+					"kind": "static method",
 					"origin": "declared",
 					"protocol": null,
 					"condition": null,
@@ -110,12 +134,20 @@
 					"examples": [],
 					"entries": [
 						{
-							"signature": "static GoldenRatio: Algebraic",
-							"summary": "The golden ratio `(1 + √5) / 2`, the positive solution of `x² = x + 1`, exactly.",
-							"parameters": [],
-							"returns": null,
+							"signature": "static goldenRatio(toPlaces places: NonNegativeInteger = 20) -> Rational",
+							"summary": "The golden ratio `(1 + √5) / 2`, rounded to the given number of decimal places.",
+							"parameters": [
+								{
+									"name": "toPlaces",
+									"type": "NonNegativeInteger",
+									"default": "20",
+									"description": "how many decimal places the grid keeps",
+									"href": "/docs/library/integer#NonNegativeInteger"
+								}
+							],
+							"returns": "the golden ratio, rounded to the nearest step of the grid.",
 							"examples": [
-								"constant golden = Number.GoldenRatio\n\nexpect golden::toString()::is(\"1/2 + 1/2·√5\")\nexpect golden::raise(to 2)::is(golden::add(1))"
+								"expect Number.goldenRatio(toPlaces 5)::is(1.61803)"
 							]
 						}
 					]
@@ -174,12 +206,12 @@
 							]
 						},
 						{
-							"signature": "static sum(_ numbers: List<Scalar>) -> Scalar",
+							"signature": "static sum(_ numbers: List<Number>) -> Number",
 							"summary": "Adds up a List holding both Integers and Rationals.\n\nThe sum is an Integer when the total is whole, and a Rational otherwise. The empty List sums to zero.",
 							"parameters": [
 								{
 									"name": "_",
-									"type": "List<Scalar>",
+									"type": "List<Number>",
 									"default": null,
 									"description": "the Numbers to add up",
 									"href": null
@@ -240,12 +272,12 @@
 							]
 						},
 						{
-							"signature": "static product(_ numbers: List<Scalar>) -> Scalar",
+							"signature": "static product(_ numbers: List<Number>) -> Number",
 							"summary": "Multiplies a List holding both Integers and Rationals together.\n\nThe product is an Integer when it is whole, and a Rational otherwise. The empty List multiplies to one.",
 							"parameters": [
 								{
 									"name": "_",
-									"type": "List<Scalar>",
+									"type": "List<Number>",
 									"default": null,
 									"description": "the Numbers to multiply",
 									"href": null
@@ -306,12 +338,12 @@
 							]
 						},
 						{
-							"signature": "static average(_ numbers: List<Scalar>) -> Optional<Rational>",
+							"signature": "static average(_ numbers: List<Number>) -> Optional<Rational>",
 							"summary": "The arithmetic mean of a List holding both Integers and Rationals.\n\nThe mean is a Rational, since it need not be whole. The empty List has no mean.",
 							"parameters": [
 								{
 									"name": "_",
-									"type": "List<Scalar>",
+									"type": "List<Number>",
 									"default": null,
 									"description": "the Numbers to average",
 									"href": null
@@ -319,7 +351,7 @@
 							],
 							"returns": "the mean, or nothing for the empty List.",
 							"examples": [
-								"constant readings = [1, 1/2, 3]\nconstant noReadings: List<Scalar> = []\n\nexpect Number.average(readings)::is(3/2)\nexpect Number.average(noReadings)::isEmpty()"
+								"constant readings = [1, 1/2, 3]\nconstant noReadings: List<Number> = []\n\nexpect Number.average(readings)::is(3/2)\nexpect Number.average(noReadings)::isEmpty()"
 							]
 						},
 						{
@@ -371,12 +403,12 @@
 							]
 						},
 						{
-							"signature": "static average(\n\t_ numbers: List<Scalar>,\n\tdefaultingTo fallback: Rational,\n) -> Rational",
+							"signature": "static average(\n\t_ numbers: List<Number>,\n\tdefaultingTo fallback: Rational,\n) -> Rational",
 							"summary": "The arithmetic mean of the Numbers, with a value to answer for the empty List.",
 							"parameters": [
 								{
 									"name": "_",
-									"type": "List<Scalar>",
+									"type": "List<Number>",
 									"default": null,
 									"description": "the Numbers to average",
 									"href": null
@@ -391,7 +423,7 @@
 							],
 							"returns": "the mean, or the given value in its place.",
 							"examples": [
-								"constant readings = [1, 1/2, 3]\nconstant noReadings: List<Scalar> = []\n\nexpect Number.average(readings, defaultingTo 0/1)::is(3/2)\nexpect Number.average(noReadings, defaultingTo 0/1)::is(0/1)"
+								"constant readings = [1, 1/2, 3]\nconstant noReadings: List<Number> = []\n\nexpect Number.average(readings, defaultingTo 0/1)::is(3/2)\nexpect Number.average(noReadings, defaultingTo 0/1)::is(0/1)"
 							]
 						},
 						{
@@ -429,12 +461,12 @@
 							]
 						},
 						{
-							"signature": "static average(_ numbers: NonEmptyList<Scalar>) -> Rational",
+							"signature": "static average(_ numbers: NonEmptyList<Number>) -> Rational",
 							"summary": "The arithmetic mean of the Numbers in a List proven to have an item.\n\nThe count is above zero, so the answer is the mean itself rather than an Optional.",
 							"parameters": [
 								{
 									"name": "_",
-									"type": "NonEmptyList<Scalar>",
+									"type": "NonEmptyList<Number>",
 									"default": null,
 									"description": "the Numbers to average",
 									"href": "/docs/library/list#NonEmptyList"
@@ -456,7 +488,7 @@
 					"origin": "declared",
 					"protocol": null,
 					"condition": null,
-					"summary": "The lower of two Numbers, or the lowest in a List of them.\n\nThe answer for two equal Numbers is the first of them. A List answers the earliest of its lowest items. The empty List has none, and the `defaultingTo:` entries answer the given Number in place of nothing. A List proven to have an item answers the item itself. A pair the four kind-preserving entries do not fit falls to the widest entry, which answers a Number.",
+					"summary": "The lower of two Numbers, or the lowest in a List of them.\n\nThe answer for two equal Numbers is the first of them. A List answers the earliest of its lowest items. The empty List has none, and the `defaultingTo:` entries answer the given Number in place of nothing. A List proven to have an item answers the item itself.",
 					"returns": null,
 					"examples": [],
 					"entries": [
@@ -509,7 +541,7 @@
 							]
 						},
 						{
-							"signature": "static lowest(_ firstNumber: Integer, _ secondNumber: Rational) -> Scalar",
+							"signature": "static lowest(_ firstNumber: Integer, _ secondNumber: Rational) -> Number",
 							"summary": "The lower of an Integer and a Rational.\n\nThe answer keeps the kind of the Number it picks, so it is an Integer or a Rational. Two equal Numbers answer the Integer.",
 							"parameters": [
 								{
@@ -533,7 +565,7 @@
 							]
 						},
 						{
-							"signature": "static lowest(_ firstNumber: Rational, _ secondNumber: Integer) -> Scalar",
+							"signature": "static lowest(_ firstNumber: Rational, _ secondNumber: Integer) -> Number",
 							"summary": "The lower of a Rational and an Integer.\n\nThe answer keeps the kind of the Number it picks, so it is an Integer or a Rational. Two equal Numbers answer the Rational.",
 							"parameters": [
 								{
@@ -591,12 +623,12 @@
 							]
 						},
 						{
-							"signature": "static lowest(_ numbers: List<Scalar>) -> Optional<Scalar>",
+							"signature": "static lowest(_ numbers: List<Number>) -> Optional<Number>",
 							"summary": "The lowest Number in a List holding both Integers and Rationals.\n\nThe answer keeps the kind of the item it picks, and is the earliest of the lowest items. The empty List has none.",
 							"parameters": [
 								{
 									"name": "_",
-									"type": "List<Scalar>",
+									"type": "List<Number>",
 									"default": null,
 									"description": "the Numbers to compare",
 									"href": null
@@ -604,7 +636,7 @@
 							],
 							"returns": "the lowest Number, or nothing for the empty List.",
 							"examples": [
-								"constant prices = [3, 5/2, 4]\nconstant noPrices: List<Scalar> = []\n\nexpect Number.lowest(prices)::is(5/2)\nexpect Number.lowest(noPrices)::isEmpty()"
+								"constant prices = [3, 5/2, 4]\nconstant noPrices: List<Number> = []\n\nexpect Number.lowest(prices)::is(5/2)\nexpect Number.lowest(noPrices)::isEmpty()"
 							]
 						},
 						{
@@ -656,19 +688,19 @@
 							]
 						},
 						{
-							"signature": "static lowest(_ numbers: List<Scalar>, defaultingTo fallback: Scalar) -> Scalar",
+							"signature": "static lowest(_ numbers: List<Number>, defaultingTo fallback: Number) -> Number",
 							"summary": "The lowest of the Numbers, with a value to answer for the empty List.",
 							"parameters": [
 								{
 									"name": "_",
-									"type": "List<Scalar>",
+									"type": "List<Number>",
 									"default": null,
 									"description": "the Numbers to compare",
 									"href": null
 								},
 								{
 									"name": "defaultingTo",
-									"type": "Scalar",
+									"type": "Number",
 									"default": null,
 									"description": "the value to answer with when there is no lowest",
 									"href": null
@@ -676,7 +708,7 @@
 							],
 							"returns": "the lowest Number, or the given value in its place.",
 							"examples": [
-								"constant prices = [3, 5/2, 4]\nconstant noPrices: List<Scalar> = []\n\nexpect Number.lowest(prices, defaultingTo 0)::is(5/2)\nexpect Number.lowest(noPrices, defaultingTo 0)::is(0)"
+								"constant prices = [3, 5/2, 4]\nconstant noPrices: List<Number> = []\n\nexpect Number.lowest(prices, defaultingTo 0)::is(5/2)\nexpect Number.lowest(noPrices, defaultingTo 0)::is(0)"
 							]
 						},
 						{
@@ -714,12 +746,12 @@
 							]
 						},
 						{
-							"signature": "static lowest(_ numbers: NonEmptyList<Scalar>) -> Scalar",
+							"signature": "static lowest(_ numbers: NonEmptyList<Number>) -> Number",
 							"summary": "The lowest of the Numbers in a List proven to have an item.\n\nThe List has a lowest item, so the answer is that item rather than an Optional.",
 							"parameters": [
 								{
 									"name": "_",
-									"type": "NonEmptyList<Scalar>",
+									"type": "NonEmptyList<Number>",
 									"default": null,
 									"description": "the Numbers to compare",
 									"href": "/docs/library/list#NonEmptyList"
@@ -728,30 +760,6 @@
 							"returns": "the lowest Number.",
 							"examples": [
 								"expect Number.lowest([3, 5/2, 4])::is(5/2)"
-							]
-						},
-						{
-							"signature": "static lowest(_ firstNumber: Number, _ secondNumber: Number) -> Number",
-							"summary": "The lower of two Numbers, of any kind the tower holds.\n\nThe answer is a Number, since the two can be of different kinds. Two equal Numbers answer the first of them.",
-							"parameters": [
-								{
-									"name": "_",
-									"type": "Number",
-									"default": null,
-									"description": "the first Number to compare",
-									"href": null
-								},
-								{
-									"name": "_",
-									"type": "Number",
-									"default": null,
-									"description": "the second Number to compare",
-									"href": null
-								}
-							],
-							"returns": "the lower Number.",
-							"examples": [
-								"expect Number.lowest(Number.Pi, 22/7)::is(Number.Pi)\nexpect Number.lowest(Number.E, Number.Pi)::is(Number.E)"
 							]
 						}
 					]
@@ -765,7 +773,7 @@
 					"origin": "declared",
 					"protocol": null,
 					"condition": null,
-					"summary": "The higher of two Numbers, or the highest in a List of them.\n\nThe answer for two equal Numbers is the first of them. A List answers the earliest of its highest items. The empty List has none, and the `defaultingTo:` entries answer the given Number in place of nothing. A List proven to have an item answers the item itself. A pair the four kind-preserving entries do not fit falls to the widest entry, which answers a Number.",
+					"summary": "The higher of two Numbers, or the highest in a List of them.\n\nThe answer for two equal Numbers is the first of them. A List answers the earliest of its highest items. The empty List has none, and the `defaultingTo:` entries answer the given Number in place of nothing. A List proven to have an item answers the item itself.",
 					"returns": null,
 					"examples": [],
 					"entries": [
@@ -818,7 +826,7 @@
 							]
 						},
 						{
-							"signature": "static highest(_ firstNumber: Integer, _ secondNumber: Rational) -> Scalar",
+							"signature": "static highest(_ firstNumber: Integer, _ secondNumber: Rational) -> Number",
 							"summary": "The higher of an Integer and a Rational.\n\nThe answer keeps the kind of the Number it picks, so it is an Integer or a Rational. Two equal Numbers answer the Integer.",
 							"parameters": [
 								{
@@ -842,7 +850,7 @@
 							]
 						},
 						{
-							"signature": "static highest(_ firstNumber: Rational, _ secondNumber: Integer) -> Scalar",
+							"signature": "static highest(_ firstNumber: Rational, _ secondNumber: Integer) -> Number",
 							"summary": "The higher of a Rational and an Integer.\n\nThe answer keeps the kind of the Number it picks, so it is an Integer or a Rational. Two equal Numbers answer the Rational.",
 							"parameters": [
 								{
@@ -900,12 +908,12 @@
 							]
 						},
 						{
-							"signature": "static highest(_ numbers: List<Scalar>) -> Optional<Scalar>",
+							"signature": "static highest(_ numbers: List<Number>) -> Optional<Number>",
 							"summary": "The highest Number in a List holding both Integers and Rationals.\n\nThe answer keeps the kind of the item it picks, and is the earliest of the highest items. The empty List has none.",
 							"parameters": [
 								{
 									"name": "_",
-									"type": "List<Scalar>",
+									"type": "List<Number>",
 									"default": null,
 									"description": "the Numbers to compare",
 									"href": null
@@ -913,7 +921,7 @@
 							],
 							"returns": "the highest Number, or nothing for the empty List.",
 							"examples": [
-								"constant prices = [3, 5/2, 4]\nconstant noPrices: List<Scalar> = []\n\nexpect Number.highest(prices)::is(4)\nexpect Number.highest(noPrices)::isEmpty()"
+								"constant prices = [3, 5/2, 4]\nconstant noPrices: List<Number> = []\n\nexpect Number.highest(prices)::is(4)\nexpect Number.highest(noPrices)::isEmpty()"
 							]
 						},
 						{
@@ -965,19 +973,19 @@
 							]
 						},
 						{
-							"signature": "static highest(_ numbers: List<Scalar>, defaultingTo fallback: Scalar) -> Scalar",
+							"signature": "static highest(_ numbers: List<Number>, defaultingTo fallback: Number) -> Number",
 							"summary": "The highest of the Numbers, with a value to answer for the empty List.",
 							"parameters": [
 								{
 									"name": "_",
-									"type": "List<Scalar>",
+									"type": "List<Number>",
 									"default": null,
 									"description": "the Numbers to compare",
 									"href": null
 								},
 								{
 									"name": "defaultingTo",
-									"type": "Scalar",
+									"type": "Number",
 									"default": null,
 									"description": "the value to answer with when there is no highest",
 									"href": null
@@ -985,7 +993,7 @@
 							],
 							"returns": "the highest Number, or the given value in its place.",
 							"examples": [
-								"constant prices = [3, 5/2, 4]\nconstant noPrices: List<Scalar> = []\n\nexpect Number.highest(prices, defaultingTo 0)::is(4)\nexpect Number.highest(noPrices, defaultingTo 0)::is(0)"
+								"constant prices = [3, 5/2, 4]\nconstant noPrices: List<Number> = []\n\nexpect Number.highest(prices, defaultingTo 0)::is(4)\nexpect Number.highest(noPrices, defaultingTo 0)::is(0)"
 							]
 						},
 						{
@@ -1023,12 +1031,12 @@
 							]
 						},
 						{
-							"signature": "static highest(_ numbers: NonEmptyList<Scalar>) -> Scalar",
+							"signature": "static highest(_ numbers: NonEmptyList<Number>) -> Number",
 							"summary": "The highest of the Numbers in a List proven to have an item.\n\nThe List has a highest item, so the answer is that item rather than an Optional.",
 							"parameters": [
 								{
 									"name": "_",
-									"type": "NonEmptyList<Scalar>",
+									"type": "NonEmptyList<Number>",
 									"default": null,
 									"description": "the Numbers to compare",
 									"href": "/docs/library/list#NonEmptyList"
@@ -1037,30 +1045,6 @@
 							"returns": "the highest Number.",
 							"examples": [
 								"expect Number.highest([3, 5/2, 4])::is(4)"
-							]
-						},
-						{
-							"signature": "static highest(_ firstNumber: Number, _ secondNumber: Number) -> Number",
-							"summary": "The higher of two Numbers, of any kind the tower holds.\n\nThe answer is a Number, since the two can be of different kinds. Two equal Numbers answer the first of them.",
-							"parameters": [
-								{
-									"name": "_",
-									"type": "Number",
-									"default": null,
-									"description": "the first Number to compare",
-									"href": null
-								},
-								{
-									"name": "_",
-									"type": "Number",
-									"default": null,
-									"description": "the second Number to compare",
-									"href": null
-								}
-							],
-							"returns": "the higher Number.",
-							"examples": [
-								"expect Number.highest(Number.Pi, 22/7)::is(22/7)\nexpect Number.highest(Number.E, Number.Pi)::is(Number.Pi)"
 							]
 						}
 					]
@@ -1085,7 +1069,7 @@
 					"examples": [],
 					"entries": [
 						{
-							"signature": "static parse(_ text: String) -> Optional<Scalar>",
+							"signature": "static parse(_ text: String) -> Optional<Number>",
 							"summary": "",
 							"parameters": [
 								{
@@ -1102,7 +1086,7 @@
 							]
 						},
 						{
-							"signature": "static parse(_ text: String, defaultingTo fallback: Scalar) -> Scalar",
+							"signature": "static parse(_ text: String, defaultingTo fallback: Number) -> Number",
 							"summary": "Reads a Number from its text form, with a value to answer when the text has another shape.",
 							"parameters": [
 								{
@@ -1114,7 +1098,7 @@
 								},
 								{
 									"name": "defaultingTo",
-									"type": "Scalar",
+									"type": "Number",
 									"default": null,
 									"description": "the value to answer with when the text is no Number",
 									"href": null
@@ -1148,7 +1132,7 @@
 					"entries": [
 						{
 							"signature": "is(_ other: Number) -> Boolean",
-							"summary": "Answers whether the Number has the same numeric value as another Number.\n\nAn Integer and a Rational are the same Number when their values are equal, so `1 is 1/1` holds. The answer is read off `compare`. So two Transcendentals that both carry π and e can stop the Program at the precision cutoff `compare` names.",
+							"summary": "Answers whether the Number has the same numeric value as another Number.\n\nAn Integer and a Rational are the same Number when their values are equal, so `1 is 1/1` holds. The answer is read off `compare`.",
 							"parameters": [
 								{
 									"name": "_",
@@ -1160,7 +1144,7 @@
 							],
 							"returns": "`true` when both Numbers have the same numeric value.",
 							"examples": [
-								"constant whole: Number = 1\nconstant angle: Number = Number.Tau\n\nexpect whole::is(1/1)\nexpect angle::is(Number.Pi::multiply(with 2))"
+								"constant whole: Number = 1\nconstant half: Number = 1/2\n\nexpect whole::is(1/1)\nexpect half::is(2/4)"
 							]
 						}
 					]
@@ -1180,7 +1164,7 @@
 					"entries": [
 						{
 							"signature": "compare(to other: Number) -> Ordering",
-							"summary": "Orders the Number against another Number by numeric value, across every member of the tower.\n\nEvery pair is ordered exactly, with one exception. A Transcendental carrying both π and e is ordered against another Number by refining enclosures, and the refinement stops at 32768 decimal places. A pair that still agrees there stops the Program with an error, since deciding it exactly is an open problem. The bounded form is `Transcendental::compare(to:withPrecision:)`, which answers empty instead.",
+							"summary": "Orders the Number against another Number by numeric value, across both members.\n\nEvery pair is ordered exactly.",
 							"parameters": [
 								{
 									"name": "to",
@@ -1192,7 +1176,7 @@
 							],
 							"returns": "`Ordering#Less`, `Ordering#Equal` or `Ordering#Greater`.",
 							"examples": [
-								"constant three: Number = 3\n\nexpect three::compare(to Number.Pi)::is(#Less)\nexpect three::compare(to 3/1)::is(#Equal)"
+								"constant three: Number = 3\n\nexpect three::compare(to 22/7)::is(#Less)\nexpect three::compare(to 3/1)::is(#Equal)"
 							]
 						}
 					]
@@ -1216,7 +1200,7 @@
 							"parameters": [],
 							"returns": "the String representation of the Number.",
 							"examples": [
-								"constant share: Number = 1/2\nconstant angle: Number = Number.Tau\n\nexpect share::toString()::is(\"1/2\")\nexpect angle::toString()::is(\"2·π\")"
+								"constant share: Number = 1/2\nconstant whole: Number = 3\n\nexpect share::toString()::is(\"1/2\")\nexpect whole::toString()::is(\"3\")"
 							]
 						}
 					]
@@ -1472,10 +1456,10 @@
 			"id": "mixed-arithmetic",
 			"members": [
 				{
-					"key": "Scalar::add",
-					"namespace": "Scalar",
+					"key": "Number::add",
+					"namespace": "Number",
 					"name": "add",
-					"receiver": "Scalar",
+					"receiver": "Number",
 					"kind": "method",
 					"origin": "declared",
 					"protocol": null,
@@ -1485,29 +1469,29 @@
 					"examples": [],
 					"entries": [
 						{
-							"signature": "add(_ other: Scalar) -> Scalar",
-							"summary": "Adds two Scalars.\n\nThe answer is an Integer for two Integers, and a Rational for every other pair.",
+							"signature": "add(_ other: Number) -> Number",
+							"summary": "Adds two Numbers.\n\nThe answer is an Integer for two Integers, and a Rational for every other pair.",
 							"parameters": [
 								{
 									"name": "_",
-									"type": "Scalar",
+									"type": "Number",
 									"default": null,
-									"description": "the Scalar to add",
+									"description": "the Number to add",
 									"href": null
 								}
 							],
 							"returns": "the exact sum.",
 							"examples": [
-								"constant price: Scalar = 3\nconstant tip: Scalar = 1/2\n\nexpect price::add(tip)::is(7/2)\nexpect price::add(price)::is(6)"
+								"constant price: Number = 3\nconstant tip: Number = 1/2\n\nexpect price::add(tip)::is(7/2)\nexpect price::add(price)::is(6)"
 							]
 						}
 					]
 				},
 				{
-					"key": "Scalar::multiply",
-					"namespace": "Scalar",
+					"key": "Number::multiply",
+					"namespace": "Number",
 					"name": "multiply",
-					"receiver": "Scalar",
+					"receiver": "Number",
 					"kind": "method",
 					"origin": "declared",
 					"protocol": null,
@@ -1517,20 +1501,20 @@
 					"examples": [],
 					"entries": [
 						{
-							"signature": "multiply(with other: Scalar) -> Scalar",
-							"summary": "Multiplies two Scalars.\n\nThe answer is an Integer for two Integers, and a Rational for every other pair.",
+							"signature": "multiply(with other: Number) -> Number",
+							"summary": "Multiplies two Numbers.\n\nThe answer is an Integer for two Integers, and a Rational for every other pair.",
 							"parameters": [
 								{
 									"name": "with",
-									"type": "Scalar",
+									"type": "Number",
 									"default": null,
-									"description": "the Scalar to multiply with",
+									"description": "the Number to multiply with",
 									"href": null
 								}
 							],
 							"returns": "the exact product.",
 							"examples": [
-								"constant price: Scalar = 4\nconstant share: Scalar = 3/4\n\nexpect price::multiply(with share)::is(3)\nexpect price::multiply(with price)::is(16)"
+								"constant price: Number = 4\nconstant share: Number = 3/4\n\nexpect price::multiply(with share)::is(3)\nexpect price::multiply(with price)::is(16)"
 							]
 						}
 					]
@@ -1543,27 +1527,12 @@
 	"tower": [
 		{
 			"name": "Number",
-			"declaration": "type Number = Integer | Rational | Irrational",
+			"declaration": "type Number = Integer | Rational",
 			"description": ""
-		},
-		{
-			"name": "Irrational",
-			"declaration": "type Irrational = Algebraic | Transcendental",
-			"description": "The numbers of the tower that are not ratios of Integers: an Algebraic or a Transcendental.\n\nAlgebraic and Transcendental are complements, since transcendental means not algebraic. The alias covers exactly the irrationals the tower holds."
-		},
-		{
-			"name": "Scalar",
-			"declaration": "type Scalar = Integer | Rational",
-			"description": "An Integer or a Rational: the two numeric kinds a Program computes with exactly.\n\nEvery Number is a Scalar or an Irrational. Two Scalars add, subtract and multiply to a Scalar: an Integer for two Integers, and a Rational for every other pair."
 		}
 	],
 	"towerLabel": "The tower",
-	"views": [
-		{
-			"namespace": "Scalar",
-			"target": "Scalar"
-		}
-	],
+	"views": [],
 	"protocols": [],
 	"seeAlso": [],
 	"links": {
@@ -1602,19 +1571,12 @@
 		"the-tower",
 		"number",
 		"Number",
-		"irrational",
-		"Irrational",
-		"scalar",
-		"Scalar",
 		"constants",
 		"pi",
-		"Pi",
 		"tau",
-		"Tau",
 		"e",
-		"E",
 		"goldenratio",
-		"GoldenRatio",
+		"goldenRatio",
 		"aggregates",
 		"sum",
 		"product",

@@ -11,8 +11,8 @@ import {
 	choiceIs,
 	choiceName,
 } from "@essence-lang/runtime/internalHelpers"
+import * as irrational from "@essence-lang/runtime/Irrational"
 import * as list from "@essence-lang/runtime/List"
-import * as number from "@essence-lang/runtime/Number"
 import * as rational from "@essence-lang/runtime/Rational"
 import * as record from "@essence-lang/runtime/Record"
 import * as string from "@essence-lang/runtime/String"
@@ -296,16 +296,16 @@ describe("Runtime Internals", () => {
 			it("answers unequal for an irrational beside a rational value", () => {
 				expect(anyIs(radical(2n), whole(2n))).toBeFalse()
 				expect(anyIs(whole(2n), radical(2n))).toBeFalse()
-				expect(anyIs(number.Pi, ratio(22n, 7n))).toBeFalse()
-				expect(anyIs(ratio(22n, 7n), number.Pi)).toBeFalse()
-				expect(anyIs(number.Pi, radical(2n))).toBeFalse()
+				expect(anyIs(irrational.Pi, ratio(22n, 7n))).toBeFalse()
+				expect(anyIs(ratio(22n, 7n), irrational.Pi)).toBeFalse()
+				expect(anyIs(irrational.Pi, radical(2n))).toBeFalse()
 			})
 
 			it("keeps the same-kind answers it always gave", () => {
 				expect(anyIs(radical(2n), radical(2n))).toBeTrue()
 				expect(anyIs(radical(2n), radical(3n))).toBeFalse()
-				expect(anyIs(number.Pi, number.Pi)).toBeTrue()
-				expect(anyIs(number.Pi, number.Tau)).toBeFalse()
+				expect(anyIs(irrational.Pi, irrational.Pi)).toBeTrue()
+				expect(anyIs(irrational.Pi, irrational.Tau)).toBeFalse()
 			})
 
 			// A Number equals only a Number. The empty Record is included

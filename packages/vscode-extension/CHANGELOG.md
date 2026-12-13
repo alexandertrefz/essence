@@ -4,6 +4,23 @@
 
 ### Breaking changes
 
+- `Number` is `Integer | Rational`, and `Scalar` is gone. The irrationals
+  moved to the module `essence:irrational`, which exports `Algebraic`,
+  `Transcendental`, `Irrational`, `Real` (`Number | Irrational`, equatable,
+  printable and orderable across all four kinds) and `Exact`.
+- `squareRoot(toPlaces:)` answers a `Rational`: the exact root of a perfect
+  square, or the nearest step of a grid 20 decimal places wide by default.
+  The exact root is `exactSquareRoot()` from `essence:irrational`'s `Exact`,
+  which answers an `Optional<Number | Algebraic>`, with a `defaultingTo:`
+  twin. `PositiveRational::squareRoot` is gone.
+- `Number.Pi`, `Number.Tau`, `Number.E` and `Number.GoldenRatio` are now
+  `Irrational.Pi`, `Irrational.Tau`, `Irrational.E` and
+  `Irrational.GoldenRatio`. The Prelude has `Number.pi(toPlaces:)`,
+  `Number.tau()`, `Number.e()` and `Number.goldenRatio()`, which answer a
+  `Rational` 20 places wide by default.
+- `standardDeviation(toPlaces:)` on a list of numbers answers a `Rational`.
+  `Number.lowest(_:_:)` and `Number.highest(_:_:)` no longer take an
+  irrational.
 - The Prelude holds only the core of the language. `Async`, the HTTP names,
   `Generatable`, `Randomness` and the argument-only modes (`Division`,
   `SortOrder`, `NumberFormat`, `Rounding`, `SignStyle`, `CaseSensitivity`,

@@ -232,6 +232,14 @@ function shapeProgram(...lines: Array<string>): string {
 	return ["implementation {", SHAPE, "", ...lines, "}"].join("\n")
 }
 
+// The irrational Types and their Namespaces live in a library Module.
+const irrationalImportLines = [
+	"import {",
+	'\tfrom "essence:irrational" { Algebraic Exact Irrational Real }',
+	"}",
+	"",
+]
+
 describe("Protocol-provided Methods", () => {
 	describe("resolution", () => {
 		it("should answer a call on a conforming Namespace's target Type", async () => {
@@ -5280,10 +5288,11 @@ describe("Protocol-provided Methods", () => {
 			expect(
 				await run(
 					[
+						...irrationalImportLines,
 						"implementation {",
 						"\tTerminal.inspect(Integer.isNot(3, 4))",
 						'\tTerminal.inspect(String.isNot("a", "b"))',
-						"\tTerminal.inspect(Number.isLessThan(3, Number.Pi))",
+						"\tTerminal.inspect(Real.isLessThan(3, Irrational.Pi))",
 						"\tTerminal.inspect(Integer.clamp(15, between 1, and 10))",
 						"}",
 					].join("\n"),
@@ -5295,8 +5304,9 @@ describe("Protocol-provided Methods", () => {
 			expect(
 				generate(
 					[
+						...irrationalImportLines,
 						"implementation {",
-						"\tTerminal.inspect(Number.isBetween(Number.Pi, 3, and 22/7))",
+						"\tTerminal.inspect(Real.isBetween(Irrational.Pi, 3, and 22/7))",
 						"}",
 					].join("\n"),
 				),
@@ -6001,17 +6011,18 @@ describe("Protocol-provided Methods", () => {
 	// A provided Method is a candidate of every conforming Namespace, ranked
 	// by its target like a written Method. A call the narrow rung rejects falls
 	// to the covering one, as `5::compare(1/2)` does. `Integer`, `Rational`,
-	// `Algebraic` and the covering `Number` all conform to `Orderable`.
+	// `Algebraic` and the covering `Real` all conform to `Orderable`.
 	describe("the specificity ladder", () => {
 		it("should fall from a narrow Namespace's rung to the covering one", async () => {
 			expect(
 				await run(
 					[
+						...irrationalImportLines,
 						"implementation {",
-						"\tTerminal.inspect(3::isLessThan(Number.Pi))",
-						"\tTerminal.inspect(Number.Pi::isLessThan(4))",
+						"\tTerminal.inspect(3::isLessThan(Irrational.Pi))",
+						"\tTerminal.inspect(Irrational.Pi::isLessThan(4))",
 						"\tTerminal.inspect(5::isBetween(1, and 3/2))",
-						"\tTerminal.inspect(Number.Pi::isBetween(3, and 22/7))",
+						"\tTerminal.inspect(Irrational.Pi::isBetween(3, and 22/7))",
 						"}",
 					].join("\n"),
 				),
@@ -6049,12 +6060,14 @@ describe("Protocol-provided Methods", () => {
 			expect(
 				await run(
 					[
+						...irrationalImportLines,
 						"implementation {",
-						"\tconstant rootTwo = 2::squareRoot()",
+						"\tconstant rootTwo = 2::exactSquareRoot(defaultingTo 0)",
 						"",
 						"\tTerminal.inspect(match rootTwo -> Boolean {",
 						"\t\tcase Algebraic { <- @::isLessThan(2) }",
 						"\t\tcase Integer   { <- @::isLessThan(2) }",
+						"\t\tcase Rational  { <- @::isLessThan(2) }",
 						"\t})",
 						"}",
 					].join("\n"),
@@ -6063,14 +6076,15 @@ describe("Protocol-provided Methods", () => {
 		})
 
 		// Naming the Protocol keeps the ladder to its rungs, and the fall from
-		// Integer's rung to Number's still happens.
+		// Integer's rung to Real's still happens.
 		it("should keep the ladder under a Protocol specifier", async () => {
 			expect(
 				await run(
 					[
+						...irrationalImportLines,
 						"implementation {",
 						"\tTerminal.inspect(5::<Orderable>isBetween(1, and 3/2))",
-						"\tTerminal.inspect(3::<Comparable>isLessThan(Number.Pi))",
+						"\tTerminal.inspect(3::<Comparable>isLessThan(Irrational.Pi))",
 						"}",
 					].join("\n"),
 				),

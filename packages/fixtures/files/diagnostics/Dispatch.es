@@ -37,12 +37,12 @@ implementation {
 	§ no-matching-overload again, for a Union-typed Argument that dispatches
 	§ by member. The pair of members no overload takes is named, with what the
 	§ receiver's member does take.
-	constant root: Number = 2::squareRoot()
-	constant pi: Number   = Number.Pi
-	constant sum          = root::add(pi)
+	constant left: Integer | String  = 1
+	constant right: Integer | String = "one"
+	constant ordered = left::isLessThan(right)
 
-	§ too-many-dispatch-cases — no overload takes a Number whole, and four of
-	§ them would be tried in 256 combinations of their members.
+	§ too-many-dispatch-cases — no overload takes the Union whole, and four of
+	§ them would be tried in 81 combinations of its members.
 	namespace Spread for Boolean {
 		spread(
 			_ a: Integer,
@@ -54,6 +54,6 @@ implementation {
 		}
 	}
 
-	constant n: Number = 1
-	constant spread    = true::spread(n, n, n, n)
+	constant n: Integer | Rational | String = 1
+	constant spread = true::spread(n, n, n, n)
 }

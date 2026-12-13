@@ -8,6 +8,7 @@ import * as boolean from "@essence-lang/runtime/Boolean"
 import * as caseSensitivity from "@essence-lang/runtime/CaseSensitivity"
 import * as dictionary from "@essence-lang/runtime/Dictionary"
 import * as division from "@essence-lang/runtime/Division"
+import * as exact from "@essence-lang/runtime/Exact"
 import * as functions from "@essence-lang/runtime/functions"
 import * as future from "@essence-lang/runtime/Future"
 import * as futureList from "@essence-lang/runtime/FutureList"
@@ -18,6 +19,7 @@ import * as httpFailure from "@essence-lang/runtime/HttpFailure"
 import * as httpMethod from "@essence-lang/runtime/HttpMethod"
 import * as integer from "@essence-lang/runtime/Integer"
 import * as integerList from "@essence-lang/runtime/IntegerList"
+import * as irrational from "@essence-lang/runtime/Irrational"
 import * as keyedNumberList from "@essence-lang/runtime/KeyedNumberList"
 import * as list from "@essence-lang/runtime/List"
 import * as nestedList from "@essence-lang/runtime/NestedList"
@@ -48,6 +50,7 @@ import * as positiveRational from "@essence-lang/runtime/PositiveRational"
 import * as randomness from "@essence-lang/runtime/Randomness"
 import * as rational from "@essence-lang/runtime/Rational"
 import * as rationalList from "@essence-lang/runtime/RationalList"
+import * as real from "@essence-lang/runtime/Real"
 import * as record from "@essence-lang/runtime/Record"
 import * as redirects from "@essence-lang/runtime/Redirects"
 import * as response from "@essence-lang/runtime/Response"
@@ -56,7 +59,6 @@ import * as resultFuture from "@essence-lang/runtime/ResultFuture"
 import * as resultFutureList from "@essence-lang/runtime/ResultFutureList"
 import * as resultList from "@essence-lang/runtime/ResultList"
 import * as rounding from "@essence-lang/runtime/Rounding"
-import * as scalar from "@essence-lang/runtime/Scalar"
 import * as side from "@essence-lang/runtime/Side"
 import * as signStyle from "@essence-lang/runtime/SignStyle"
 import * as sortOrder from "@essence-lang/runtime/SortOrder"
@@ -87,12 +89,12 @@ const runtimeModules: Record<string, Record<string, unknown>> = {
 	NonZeroRational: nonZeroRational,
 	NonNegativeRational: nonNegativeRational,
 	PositiveRational: positiveRational,
-	// No natives: the module holds only the type a native taking a Scalar
-	// spells. The row is here because the Rewriter imports it.
-	Scalar: scalar,
 	Algebraic: algebraic,
 	Transcendental: transcendental,
 	Number: number,
+	Irrational: irrational,
+	Real: real,
+	Exact: exact,
 	Optional: optional,
 	NestedOptional: nestedOptional,
 	Result: result,

@@ -177,7 +177,6 @@ export const PAGES: PageDefinition[] = [
 					"Rational::raise",
 					"Rational::squareRoot",
 					"NonNegativeRational::squareRoot",
-					"PositiveRational::squareRoot",
 				],
 			},
 			{
@@ -231,16 +230,16 @@ export const PAGES: PageDefinition[] = [
 		title: "Number",
 		order: 40,
 		description:
-			"The union of every kind of number: the constants Pi, Tau, E and GoldenRatio, totals, parsing, and comparing across kinds.",
+			"The union of Integer and Rational: π, τ, e and φ to the places asked for, totals, parsing, and comparing across kinds.",
 		taughtOn: ["language/numbers", "language/unions-and-type-aliases"],
 		groups: [
 			{
 				label: "Constants",
 				members: [
-					"Number::Pi",
-					"Number::Tau",
-					"Number::E",
-					"Number::GoldenRatio",
+					"Number::pi",
+					"Number::tau",
+					"Number::e",
+					"Number::goldenRatio",
 				],
 			},
 			{
@@ -276,7 +275,56 @@ export const PAGES: PageDefinition[] = [
 			},
 			{
 				label: "Mixed arithmetic",
-				members: ["Scalar::add", "Scalar::multiply"],
+				members: ["Number::add", "Number::multiply"],
+			},
+		],
+	},
+	{
+		slug: "irrational",
+		title: "Irrational",
+		order: 45,
+		description:
+			"The exact side of the tower, from `essence:irrational`: exact roots and constants, and ordering across every kind of number.",
+		taughtOn: ["language/numbers"],
+		groups: [
+			{
+				label: "Constants",
+				members: [
+					"Irrational::Pi",
+					"Irrational::Tau",
+					"Irrational::E",
+					"Irrational::GoldenRatio",
+				],
+			},
+			{
+				label: "Exact roots",
+				members: ["Exact::exactSquareRoot"],
+			},
+			{
+				label: "Mixed arithmetic",
+				members: [
+					"Exact::add",
+					"Exact::subtract",
+					"Exact::multiply",
+					"Exact::divide",
+				],
+			},
+			{
+				label: "Cross-kind equality, ordering and printing",
+				members: ["Real::is", "Real::compare", "Real::toString"],
+				provided: ["isNot"],
+			},
+			{
+				label: "Comparing",
+				members: [],
+				provided: [
+					"isLessThan",
+					"isLessThanOrEqualTo",
+					"isGreaterThan",
+					"isGreaterThanOrEqualTo",
+					"isBetween",
+					"clamp",
+				],
 			},
 		],
 	},
@@ -345,10 +393,10 @@ export const PAGES: PageDefinition[] = [
 		title: "Transcendental",
 		order: 60,
 		description:
-			"Exact numbers built on π and e, such as `Number.Pi`: arithmetic, testing, rounding and printing.",
+			"Exact numbers built on π and e, such as `Irrational.Pi`: arithmetic, testing, rounding and printing.",
 		taughtOn: ["language/numbers"],
-		// Checked against the Compiler: `3::isLessThan(Number.Pi)` prints `true`.
-		note: "`compare(to:withPrecision:)` returns `Optional<Ordering>`, so `Transcendental` does not conform to `Comparable`. The ordering methods of [`Number`](/docs/library/number#comparing) accept one: `3::isLessThan(Number.Pi)` is `true`.",
+		// Checked against the Compiler: `3::isLessThan(Irrational.Pi)` prints `true`.
+		note: "`compare(to:withPrecision:)` returns `Optional<Ordering>`, so `Transcendental` does not conform to `Comparable`. The ordering methods of [`Real`](/docs/library/irrational#comparing) accept one: `3::isLessThan(Irrational.Pi)` is `true`.",
 		groups: [
 			{
 				label: "Equality and printing",

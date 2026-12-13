@@ -22,10 +22,14 @@ export const builtinMemberOrder: Array<string> = [
 	"PositiveRational",
 	// After both kinds it covers, so Completion offers a one-kind receiver's
 	// `add` and `multiply` from that kind's own Namespace.
-	"Scalar",
+	"Number",
 	"Algebraic",
 	"Transcendental",
-	"Number",
+	"Irrational",
+	// After every kind it covers, for the reason `Number` is.
+	"Real",
+	// It covers both Number kinds, after `Number` for the same reason.
+	"Exact",
 	"Optional",
 	"NestedOptional",
 	// It shares Method names with `Optional`, but no value reaches both.
@@ -115,9 +119,9 @@ export const builtinTypeOrder: Array<string> = [
 	"NonEmptyList",
 	"Dictionary",
 	"NonEmptyDictionary",
-	"Scalar",
-	"Irrational",
 	"Number",
+	"Irrational",
+	"Real",
 	"Optional",
 	"Result",
 	"Ordering",

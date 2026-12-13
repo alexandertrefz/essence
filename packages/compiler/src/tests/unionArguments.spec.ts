@@ -149,45 +149,54 @@ const amounts = `type Amount = Integer | Rational
 		}
 	}`
 
+// The irrational Types and their Namespaces live in a library Module, which
+// each Program that uses them imports.
+const irrationalImports = `import {
+	from "essence:irrational" { Algebraic Exact Irrational Real Transcendental }
+}
+
+`
+
 describe("Union Arguments", () => {
 	describe("which calls dispatch", () => {
-		it("keeps the standard library's Scalar Namespace for a Scalar receiver and Argument", () => {
+		it("keeps the standard library's Number Namespace for a Number receiver and Argument", () => {
 			let invocation = lastInvocation(`implementation {
-				constant price: Scalar = 3
-				constant tip: Scalar = 1/2
+				constant price: Number = 3
+				constant tip: Number = 1/2
 				constant total = price::add(tip)
 			}`)
 
-			expect(invocation.namespace.name).toBe("Scalar")
+			expect(invocation.namespace.name).toBe("Number")
 			expect(invocation.dispatch).toBeNull()
 		})
 
-		// The Scalar Namespace takes a Rational receiver too, so the call
-		// answers a Scalar rather than the Rational each split branch would.
-		it("keeps the Scalar Namespace and its answer for a Rational receiver", () => {
+		// The Number Namespace takes a Rational receiver too, so the call
+		// answers a Number rather than the Rational each split branch would.
+		it("keeps the Number Namespace and its answer for a Rational receiver", () => {
 			let invocation = lastInvocation(`implementation {
 				constant rate: Rational = 1/3
-				constant step: Scalar = 2
+				constant step: Number = 2
 				constant total = rate::add(step)
 			}`)
 
-			expect(invocation.namespace.name).toBe("Scalar")
+			expect(invocation.namespace.name).toBe("Number")
 			expect(invocation.dispatch).toBeNull()
-			expect(printType(invocation.type)).toBe("Scalar")
+			expect(printType(invocation.type)).toBe("Number")
 		})
 
-		// The Integer and Rational branches reach the Scalar Namespace whole,
+		// The Integer and Rational branches reach the Number Namespace whole,
 		// and only the irrational members split the Argument.
-		it("splits a Scalar Argument only for the members no Namespace takes it for", () => {
-			let invocation = lastInvocation(`implementation {
-				constant root: Number = 2::squareRoot()
-				constant tip: Scalar = 1/2
+		it("splits a Number Argument only for the members no Namespace takes it for", () => {
+			let invocation =
+				lastInvocation(`${irrationalImports}implementation {
+				constant root: Real = 2::exactSquareRoot(defaultingTo 0)
+				constant tip: Number = 1/2
 				constant grown = root::add(tip)
 			}`)
 
 			expect(branchesOf(invocation)).toEqual([
-				"Integer -> Scalar#null",
-				"Rational -> Scalar#null",
+				"Integer -> Number#null",
+				"Rational -> Number#null",
 				"Algebraic with 0: Integer -> Algebraic#0",
 				"Algebraic with 0: Rational -> Algebraic#1",
 				"Transcendental with 0: Integer -> Transcendental#0",
@@ -217,7 +226,7 @@ describe("Union Arguments", () => {
 		it("splits an Argument for a receiver that is no Union", () => {
 			let invocation = lastInvocation(`implementation {
 				constant whole = 5
-				constant half: Scalar = 1/2
+				constant half: Number = 1/2
 				constant difference = whole::subtract(half)
 			}`)
 
@@ -229,9 +238,10 @@ describe("Union Arguments", () => {
 		})
 
 		it("splits it once for each member of a Union receiver", () => {
-			let invocation = lastInvocation(`implementation {
-				constant root: Number = 2::squareRoot()
-				constant half: Scalar = 1/2
+			let invocation =
+				lastInvocation(`${irrationalImports}implementation {
+				constant root: Real = 2::exactSquareRoot(defaultingTo 0)
+				constant half: Number = 1/2
 				constant difference = root::subtract(half)
 			}`)
 
@@ -346,7 +356,7 @@ describe("Union Arguments", () => {
 					}
 				}
 
-				constant count: Scalar = 1
+				constant count: Number = 1
 				constant flag: String | Boolean = true
 				constant combined = "x"::combine(count, flag)
 			}`)
@@ -394,9 +404,9 @@ describe("Union Arguments", () => {
 	})
 
 	describe("a refused combination", () => {
-		let source = `implementation {
-			constant root: Number = 2::squareRoot()
-			constant pi: Number = Number.Pi
+		let source = `${irrationalImports}implementation {
+			constant root: Real = 2::exactSquareRoot(defaultingTo 0)
+			constant pi: Real = Irrational.Pi
 
 			Terminal.print(root::add(pi))
 		}`
@@ -427,9 +437,9 @@ describe("Union Arguments", () => {
 				[
 					"primary",
 					"pi",
-					"this is a Number; no 'add' takes its Transcendental member here",
+					"this is a Real; no 'add' takes its Transcendental member here",
 				],
-				["secondary", "root", "when this Number is an Algebraic"],
+				["secondary", "root", "when this Real is an Algebraic"],
 			])
 		})
 
@@ -563,7 +573,7 @@ describe("Union Arguments", () => {
 		// the Argument for `#Value` would name a Case the author never wrote.
 		it("keeps the covering Namespace's refusal of a Choice receiver", () => {
 			let source = `implementation {
-				constant half: Scalar = 1/2
+				constant half: Number = 1/2
 				constant held: Optional<Integer> = #Value(3)
 
 				Terminal.inspect(held::value(defaultingTo half))
@@ -583,7 +593,7 @@ describe("Union Arguments", () => {
 				[
 					"No overload of 'value' accepts these Arguments",
 					[
-						["half", "this is a Scalar"],
+						["half", "this is a Number"],
 						[
 							"value",
 							"'Optional::value' takes an Integer as Parameter 'defaultingTo'",
@@ -593,7 +603,7 @@ describe("Union Arguments", () => {
 				[
 					"No overload of 'is' accepts these Arguments",
 					[
-						["half", "this is a Scalar"],
+						["half", "this is a Number"],
 						[
 							"is",
 							"'Optional::is' takes an Optional<Integer> as Parameter 1",
@@ -781,16 +791,16 @@ describe("Union Arguments", () => {
 	})
 
 	describe("calls that can not be dispatched", () => {
-		// Four Numbers would be 4 × 4 × 4 × 4 combinations.
+		// Four Reals would be 4 × 4 × 4 × 4 combinations.
 		it("refuses more combinations than one call is dispatched over", () => {
-			let source = `implementation {
+			let source = `${irrationalImports}implementation {
 				namespace Spread for Integer {
 					spread(_ a: Integer, _ b: Integer, _ c: Integer, _ d: Integer) -> Integer {
 						<- a
 					}
 				}
 
-				constant n: Number = 1
+				constant n: Real = 1
 
 				Terminal.inspect(1::spread(n, n, n, n))
 			}`
@@ -806,10 +816,10 @@ describe("Union Arguments", () => {
 				diagnostics[0]!.labels.map((label) => label.message),
 			).toEqual([
 				"a call is dispatched over at most 64 combinations",
-				"this is a Number, with 4 members",
-				"this is a Number, with 4 members",
-				"this is a Number, with 4 members",
-				"this is a Number, with 4 members",
+				"this is a Real, with 4 members",
+				"this is a Real, with 4 members",
+				"this is a Real, with 4 members",
+				"this is a Real, with 4 members",
 			])
 		})
 
@@ -994,8 +1004,8 @@ describe("Union Arguments", () => {
 			expect(await outputOf(fixture, defaultOptimiserOptions)).toEqual([
 				"9/2",
 				"2",
-				"3/2·√2",
-				"-1/2 + √2",
+				"0/1",
+				"3/1",
 				'[ "this is a shape", "this is a colour" ]',
 				"receiver",
 				"first",
@@ -1028,7 +1038,7 @@ describe("Union Arguments", () => {
 					}
 				}
 
-				function applied(_ count: Scalar) -> String {
+				function applied(_ count: Number) -> String {
 					<- "x"::apply(count, (n) { <- n::toString() })
 				}
 
@@ -1046,8 +1056,8 @@ describe("Union Arguments", () => {
 		// The Argument's effect happens once, before the test that picks the
 		// branch reads it, and after the receiver's.
 		it("evaluates every Argument once and in order", async () => {
-			let source = `implementation {
-				function said(_ text: String) -> Scalar {
+			let source = `${irrationalImports}implementation {
+				function said(_ text: String) -> Number {
 					Terminal.print(text)
 
 					<- 1/2
@@ -1059,10 +1069,10 @@ describe("Union Arguments", () => {
 					<- false
 				}
 
-				function root(_ text: String) -> Number {
+				function root(_ text: String) -> Real {
 					Terminal.print(text)
 
-					<- 2::squareRoot()
+					<- 2::exactSquareRoot(defaultingTo 0)
 				}
 
 				namespace Combine for Integer {

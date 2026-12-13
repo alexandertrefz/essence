@@ -388,8 +388,7 @@ const unitCaseEquality = `implementation {
 // Every operation `lower-scalar-operations` writes out, beside those it must
 // refuse: mixed-kind operations, the three-Argument `is`, and an `and` whose
 // Argument prints, which must still run. `NonZeroInteger.multiply` is Integer's
-// product, while the proven scaling of a Transcendental shares its names but is
-// no bigint operation.
+// product.
 const scalarOperations = `implementation {
 	§§ Prints as it answers, so that skipping it is visible.
 	§§
@@ -419,7 +418,6 @@ const scalarOperations = `implementation {
 	Terminal.inspect(a::subtract(b))
 	Terminal.inspect(a::multiply(with b))
 	Terminal.inspect(proven::multiply(with alsoProven))
-	Terminal.inspect(proven::multiply(with Number.Pi))
 
 	Terminal.inspect(text::is(other))
 	Terminal.inspect(text::isNot(other))
@@ -529,7 +527,7 @@ const unionDispatch = `implementation {
 	Terminal.inspect(identity(5)::toString())
 	Terminal.inspect(describe(1, or 2))
 	Terminal.inspect(describe(1, or true))
-	Terminal.inspect(number::multiply(with 2)::toString())
+	Terminal.inspect(number::subtract(2)::toString())
 }`
 
 // `flip` assigns the variable the dispatch reads, so the chain must read the
@@ -2629,16 +2627,6 @@ describe("Optimiser", () => {
 			expect(generated).not.toContain("NonZeroInteger.multiply")
 		})
 
-		// The other entries of that name are not two bigints. The operand Types tell
-		// them apart, since the pass strips the overload index.
-		it("leaves the proven Namespace's irrational entries alone", () => {
-			let generated = generate(scalarOperations)
-
-			expect(generated).toContain(
-				"$es_NonZeroInteger_multiply__overload$3(proven, Number.Pi)",
-			)
-		})
-
 		it("compares two Strings through the runtime's own comparison", () => {
 			// Not `===`: a composed and a decomposed accent are one String, so the
 			// normalising comparison decides.
@@ -2831,7 +2819,6 @@ describe("Optimiser", () => {
 				// The proven product, the same fifteen.
 				"15",
 				// The entry beside it, which stays a call.
-				"3·π",
 				"false",
 				"true",
 				"true",
@@ -3074,13 +3061,9 @@ describe("Optimiser", () => {
 
 		it("keeps the cases in the order the Enricher put them", () => {
 			// Tested in declaration order with the last test elided, each branch keeping
-			// its own Overload. The written `2` proves non-zero, so the irrationals reach
-			// refined entries.
+			// its own Overload.
 			expect(generate(unionDispatch)).toContain(
-				'number[$type.typeKeySymbol] === "Integer" ? Integer.multiply__overload$1(number, $pool_',
-			)
-			expect(generate(unionDispatch)).toMatch(
-				/=== "Rational" \? \$es_Rational_multiply__overload\$2.*=== "Algebraic" \? Algebraic\.multiply__overload\$5.*: Transcendental\.multiply__overload\$3/,
+				'number[$type.typeKeySymbol] === "Integer" ? $es_Integer_subtract__overload$1(number, $pool_12) : $es_Rational_subtract__overload$2(number, $pool_12)',
 			)
 		})
 
@@ -3140,7 +3123,7 @@ describe("Optimiser", () => {
 				'"5"',
 				'"2"',
 				'"true"',
-				'"10"',
+				'"3"',
 			])
 		})
 

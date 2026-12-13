@@ -509,9 +509,7 @@ Error: No overload of 'add' accepts these Arguments
    │
    │ Note 1: 'Integer::add' takes 1 Argument: Parameter 1 is Integer.
    │ Note 2: 'Integer::add' takes 1 Argument: Parameter 1 is Rational.
-   │ Note 3: 'Integer::add' takes 1 Argument: Parameter 1 is Algebraic.
-   │ Note 4: 'Integer::add' takes 1 Argument: Parameter 1 is Transcendental.
-   │ Note 5: 'Scalar::add' takes 1 Argument: Parameter 1 is Scalar.
+   │ Note 3: 'Number::add' takes 1 Argument: Parameter 1 is Number.
 ───╯
 
 ─── 1 error
@@ -917,6 +915,10 @@ Some Essence values have no JavaScript form. The boundary refuses them instead o
 
 ```essence
 § file: Limits.es
+import {
+	from "essence:irrational" { Exact }
+}
+
 implementation {
 
 	function firstOf<ItemType>(_ items: List<ItemType>) -> Optional<ItemType> {
@@ -927,7 +929,7 @@ implementation {
 		<- value::hasValue()
 	}
 
-	constant root = 2::squareRoot()
+	constant root = 2::exactSquareRoot(defaultingTo 0)
 }
 
 export {
@@ -973,7 +975,7 @@ EssenceMarshalError at root
 - **[Generics](/docs/language/generics).** A type parameter has no shape until a call applies it, so an argument in its position is refused. An empty array gets through, because there is nothing in it to build. The generic function still works through `raw`, where nothing is converted.
 - **Overloads.** A call through `exports` is refused, and each overload is a function on `raw`, as Step 4 shows.
 - **Nested `Optional`s.** `Optional<Optional<Integer>>` would be `undefined` at both levels, and `#Value(#Empty)` is not `#Empty`. It is refused going in and coming out.
-- **Numbers above `Rational`.** An [`Algebraic`](/docs/library/algebraic) or a [`Transcendental`](/docs/library/transcendental), such as `2::squareRoot()`, has no JavaScript form. Under `loadModule` and `loadPrebuilt`, a constant is converted when you read it, so reading `root` throws and the other exports still work. A bundler plugin converts every constant when the module loads, so there `root` fails the whole import.
+- **Numbers above `Rational`.** An [`Algebraic`](/docs/library/algebraic) or a [`Transcendental`](/docs/library/transcendental), such as `2::exactSquareRoot(defaultingTo 0)`, has no JavaScript form. Under `loadModule` and `loadPrebuilt`, a constant is converted when you read it, so reading `root` throws and the other exports still work. A bundler plugin converts every constant when the module loads, so there `root` fails the whole import.
 - **Work anywhere but a call's answer.** A [`Future`](/docs/library/future) or a `Started` crosses as a `Promise` where a call answers with one, and nowhere else — not inside a record, a list, a case payload or a dictionary, not as an argument, and not at a constant. `Future<Future<T>>` therefore comes back as a promise whose answer is refused. A `Promise` handed *in* is refused wherever it is passed, and named as what it is, so `expected Integer, got a Promise` reads as the mistake it is. Step 3 has the rest.
 - **A signal for the host's own callback.** A callback declared to answer a future is called with its declared arguments and nothing else, so a host that wants to be stopped carries its own `AbortController`. The run's signal stops what the module itself started.
 - **Compiling in a browser.** The compiler reads files and runs esbuild, so it runs on Node or Bun. A browser runs what a bundler plugin built.

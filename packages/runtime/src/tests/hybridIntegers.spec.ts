@@ -5,7 +5,7 @@ import {
 	compare,
 	createInteger,
 	difference,
-	divide__overload$4 as divideExactly,
+	divide__overload$3 as divideExactly,
 	type IntegerType,
 	multiply__overload$1 as multiply,
 	negate,

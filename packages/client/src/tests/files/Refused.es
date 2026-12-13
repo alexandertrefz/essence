@@ -5,6 +5,10 @@
 § answered wrongly, and none of them may take the rest of the Module down with
 § it.
 
+import {
+	from "essence:irrational" { Exact }
+}
+
 implementation {
 
 	choice Tagged {
@@ -63,7 +67,7 @@ implementation {
 
 	constant deep: Optional<Optional<Integer>>    = #Value(#Empty)
 	constant shallow: Optional<Optional<Integer>> = #Empty
-	constant root   = 2::squareRoot()
+	constant root   = 2::exactSquareRoot(defaultingTo 0)
 	constant answer = 42
 }
 

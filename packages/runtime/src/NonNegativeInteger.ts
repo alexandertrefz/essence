@@ -1,12 +1,12 @@
 // The `NonNegativeInteger` Namespace. See "Refined Namespaces" in
 // DEVELOPMENT.md.
-import type { AlgebraicType } from "./Algebraic"
 import {
 	factorial__overload$1,
 	type IntegerType,
 	squareRoot__overload$1,
 } from "./Integer"
 import type { ValueType } from "./Optional"
+import type { RationalType } from "./Rational"
 
 // Both `add` entries bind to `Integer`'s one sum: a positive or a non-negative
 // summand keeps the answer's proof, and the arithmetic is the same.
@@ -18,12 +18,12 @@ export {
 
 // A negative Integer is the only receiver `Integer::squareRoot` answers empty
 // for, and the proof rules it out. The root is read off that entry.
-export function squareRoot(integer: IntegerType): IntegerType | AlgebraicType {
-	return (
-		squareRoot__overload$1(integer) as ValueType<
-			IntegerType | AlgebraicType
-		>
-	).item
+export function squareRoot(
+	integer: IntegerType,
+	places: IntegerType,
+): RationalType {
+	return (squareRoot__overload$1(integer, places) as ValueType<RationalType>)
+		.item
 }
 
 // A negative Integer is the only receiver `Integer::factorial` answers empty

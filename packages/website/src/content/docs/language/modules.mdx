@@ -599,6 +599,7 @@ What a library module exports is listed on its pages in the [standard library re
 | `essence:async` | [`Async`](/docs/library/future) |
 | `essence:http` | [`Http`](/docs/library/http), `HttpFailure`, `HttpMethod`, `Redirects`, `Request`, `Response` |
 | `essence:integer` | [`Division`](/docs/library/integer#Division) |
+| `essence:irrational` | [`Algebraic`](/docs/library/algebraic), [`Exact`](/docs/library/irrational#exactSquareRoot), [`Irrational`](/docs/library/irrational#Irrational), [`Real`](/docs/library/irrational#Real), [`Transcendental`](/docs/library/transcendental) |
 | `essence:list` | [`SortOrder`](/docs/library/list#SortOrder) |
 | `essence:randomness` | [`Generatable`](/docs/library/protocols#Generatable), [`Randomness`](/docs/library/randomness) |
 | `essence:rational` | [`NumberFormat`](/docs/library/rational#NumberFormat), [`Rounding`](/docs/library/rational#Rounding), [`SignStyle`](/docs/library/rational#SignStyle) |
@@ -620,8 +621,8 @@ The core of the language reaches every file through one file, `Prelude.es`, with
 declarations {}
 
 export {
-	from "./Algebraic.es" { Algebraic }
 	from "./Boolean.es" { Boolean }
+	from "./Comparable.es" { Comparable }
 	…
 }
 ```
@@ -632,7 +633,6 @@ Here is the whole export block, one row per group, with each name linked to its 
 
 | File | Names it forwards |
 |---|---|
-| `Algebraic.es` | [`Algebraic`](/docs/library/algebraic) |
 | `Boolean.es` | [`Boolean`](/docs/library/boolean) |
 | `Comparable.es` | [`Comparable`](/docs/library/protocols#Comparable) |
 | `Dictionary.es` | [`Dictionary`](/docs/library/dictionary), [`GroupedList`](/docs/library/list), [`GroupedNonEmptyList`](/docs/library/list), [`NonEmptyDictionary`](/docs/library/dictionary#NonEmptyDictionary) |
@@ -641,7 +641,7 @@ Here is the whole export block, one row per group, with each name linked to its 
 | `Integer.es` | [`Integer`](/docs/library/integer), [`NonNegativeInteger`](/docs/library/integer#NonNegativeInteger), [`NonZeroInteger`](/docs/library/integer#NonZeroInteger), [`PositiveInteger`](/docs/library/integer#PositiveInteger) |
 | `List.es` | [`List`](/docs/library/list), [`NestedList`](/docs/library/list), [`NonEmptyList`](/docs/library/list#NonEmptyList), [`NonEmptyNestedList`](/docs/library/list), [`OptionalList`](/docs/library/list), [`ResultList`](/docs/library/list) |
 | `Loop.es` | [`loop`](/docs/library/loop) |
-| `Number.es` | [`Irrational`](/docs/library/number#Irrational), [`Number`](/docs/library/number), [`Scalar`](/docs/library/number#Scalar) |
+| `Number.es` | [`Number`](/docs/library/number) |
 | `NumberList.es` | [`IntegerList`](/docs/library/list), [`KeyedNumberList`](/docs/library/list), [`NonEmptyIntegerList`](/docs/library/list), [`NonEmptyKeyedNumberList`](/docs/library/list), [`NonEmptyNumberList`](/docs/library/list), [`NonEmptyRationalList`](/docs/library/list), [`NumberList`](/docs/library/list), [`RationalList`](/docs/library/list) |
 | `Optional.es` | [`NestedOptional`](/docs/library/optional), [`Optional`](/docs/library/optional) |
 | `Orderable.es` | [`Orderable`](/docs/library/protocols#Orderable) |
@@ -653,7 +653,6 @@ Here is the whole export block, one row per group, with each name linked to its 
 | `Step.es` | [`Step`](/docs/library/loop#Step) |
 | `String.es` | [`Character`](/docs/library/string#Character), [`NonEmptyString`](/docs/library/string#NonEmptyString), [`String`](/docs/library/string) |
 | `Terminal.es` | [`Terminal`](/docs/library/terminal) |
-| `Transcendental.es` | [`Transcendental`](/docs/library/transcendental) |
 
 ## Run order and cycles
 

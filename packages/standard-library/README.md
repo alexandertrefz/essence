@@ -4,10 +4,9 @@ Essence's standard library, written in Essence.
 
 Everything a Program can reach before its first line is declared here: the core
 Protocols (`Equatable`, `Printable`, `Comparable`, `Orderable`, `Enumerable`),
-`Boolean`, `Optional`, `Result`, `Ordering`, `Record`, `String`, the whole
-numeric tower (`Integer`, `Rational`, `Algebraic`, `Transcendental` and the
-covering `Number`, which brings the `Number`, `Irrational` and `Scalar` Union
-Types with it), and `List` together with `NestedList`, `OptionalList`,
+`Boolean`, `Optional`, `Result`, `Ordering`, `Record`, `String`, the exact
+numbers (`Integer`, `Rational` and the covering `Number` Union of the two, whose
+approximate `squareRoot` and `Number.pi()` answer Rationals), and `List` together with `NestedList`, `OptionalList`,
 `ResultList`, `NonEmptyList` and the `NonEmptyNestedList` that only both of
 those proofs together reach. The two failure carriers each have a nested
 Namespace beside them, `NestedOptional` and `NestedResult`, holding the
@@ -82,7 +81,7 @@ of a request, `HttpMethod` and `Redirects` are the modes it takes, and
 a second attempt are `Future`'s `within` and `attempt`, and neither is repeated
 here (`Http.es`).
 
-Three of every five of the 750 declared Method entries are also IMPLEMENTED
+Three of every five of the 751 declared Method entries are also IMPLEMENTED
 here, in Essence, counting one entry per Overload and `loop`'s free Functions
 with them; the rest bind to `@essence-lang/runtime`.
 Eight more are written on a PROTOCOL rather than on a Namespace, once for every
@@ -224,8 +223,8 @@ the four inequalities that `Comparable` already provides, and that is not
 duplication to collapse — it is a performance stratification, and a widening
 besides. The written entry is on the member's own `compare`, a bigint or a
 cross-multiplication; the provided one reads whatever `compare` the conformance
-names, and for a receiver of the covering `Number` Type that is the sixteen-cell
-cross-kind table that reaches the whole numeric tower. Deleting the member
+names, and for a receiver of the covering `Number` Type that is the four-cell
+table over both kinds, or for a `Real` the sixteen-cell one over all four. Deleting the member
 entries would leave two Integers on the provided bodies, which reach `compare`
 through the conformance rather than directly. Each written Overload also holds
 an entry for the OTHER kind — `Integer::isLessThan(_ Rational)` — which a Method
@@ -234,14 +233,15 @@ over `Self` can not offer. The reasoning is written above `Integer::isLessThan`,
 Before collapsing anything that looks repeated here, check whether the repeat
 is what keeps a body reaching only its own Namespace's primitives.
 
-**Ordering across two kinds falls to `Number`.** The ordering Methods take
+**Ordering against an irrational falls to `Real`.** The ordering Methods take
 `Self`, which is the target of the Namespace whose conformance offers them —
-and both `Integer` and the covering `Number` conform, so each of the six has two
-rungs on a numeric receiver. A same-kind question is answered within the kind,
-and one across two kinds falls to `Number`'s rung and is answered there:
-`3::isLessThan(Number.Pi)` and `Number.Pi::isBetween(3, and 22/7)` both resolve,
-and both compare as Numbers. `Number.compare(3, to Number.Pi)` answers the same
-question written the other way.
+and both `Integer` and the covering `Real` of `essence:irrational` conform, so
+each of the six has two rungs on a numeric receiver. A question between an
+Integer and a Rational is answered by the written entries, and one with an
+irrational in it falls to `Real`'s rung and is answered there:
+`3::isLessThan(Irrational.Pi)` and `Irrational.Pi::isBetween(3, and 22/7)` both
+resolve, and both compare as Reals. `Real.compare(3, to Irrational.Pi)` answers
+the same question written the other way.
 
 **A provided Method has the same two spellings a written one has.**
 `Number.isLessThan(a, b)` and `Number.isNot(a, b)` name the Namespace whose
@@ -355,8 +355,8 @@ easy to break:
 - **Keep return Types tight.** Add Overloads rather than widening one signature:
   `Integer::add(Integer) -> Integer` beside `add(Rational) -> Rational`, never a
   single `add(Number) -> Number`.
-- **A static constant is a proper noun.** `Number.Pi`, `Number.Tau`, `Number.E`,
-  `Number.GoldenRatio` — PascalCase, named for the thing itself; never
+- **A static constant is a proper noun.** `Irrational.Pi`, `Irrational.Tau`,
+  `Irrational.E`, `Irrational.GoldenRatio` — PascalCase, named for the thing itself; never
   SCREAMING_CASE, and spelled out (`GoldenRatio`) unless the mathematics itself
   writes the short form (`Pi`, `E`).
 

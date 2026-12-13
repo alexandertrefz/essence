@@ -1491,19 +1491,14 @@ describe("Resolvers", () => {
 			]
 			let base = [...namespacesTargeting(namespaces, integer).keys()]
 
-			// `Integer` from the base's kind bucket, and `Scalar` and `Number`
-			// from the blanket one, as Unions an Integer is a member of.
-			expect(base).toEqual(["Integer", "Scalar", "Number"])
+			// `Integer` from the base's kind bucket, and `Number` from the
+			// blanket one, as a Union an Integer is a member of.
+			expect(base).toEqual(["Integer", "Number"])
 
 			// Evidence only adds, so every Namespace of the base answers here
 			// too, plus the one declared for the refinement.
 			expect(base.every((name) => refined.includes(name))).toBe(true)
-			expect(refined).toEqual([
-				"Integer",
-				"NonZeroInteger",
-				"Scalar",
-				"Number",
-			])
+			expect(refined).toEqual(["Integer", "NonZeroInteger", "Number"])
 		})
 
 		it("should find a Namespace written for the refinement itself", () => {

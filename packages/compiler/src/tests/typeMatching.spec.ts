@@ -1184,7 +1184,7 @@ describe("Type matching", () => {
 				],
 				[
 					"overloaded-function-value",
-					["this names all 4 overloads at once"],
+					["this names all 2 overloads at once"],
 				],
 				[
 					"assignment-type-mismatch",
@@ -1192,12 +1192,12 @@ describe("Type matching", () => {
 				],
 				[
 					"overloaded-function-value",
-					["this names all 4 overloads at once"],
+					["this names all 2 overloads at once"],
 				],
 				["assignment-type-mismatch", ["this is a List<String | …>"]],
 				[
 					"overloaded-function-value",
-					["this names all 4 overloads at once"],
+					["this names all 2 overloads at once"],
 				],
 			])
 		})
@@ -1236,7 +1236,7 @@ describe("Type matching", () => {
 			).toEqual([
 				[
 					"overloaded-function-value",
-					["this names all 4 overloads at once"],
+					["this names all 2 overloads at once"],
 				],
 				[
 					"payload-type-mismatch",
@@ -1244,7 +1244,7 @@ describe("Type matching", () => {
 				],
 				[
 					"overloaded-function-value",
-					["this names all 4 overloads at once"],
+					["this names all 2 overloads at once"],
 				],
 				[
 					"payload-type-mismatch",
@@ -1252,11 +1252,11 @@ describe("Type matching", () => {
 				],
 				[
 					"overloaded-function-value",
-					["this names all 4 overloads at once"],
+					["this names all 2 overloads at once"],
 				],
 				[
 					"overloaded-function-value",
-					["this names all 4 overloads at once"],
+					["this names all 2 overloads at once"],
 				],
 				[
 					"payload-type-mismatch",
@@ -1266,7 +1266,7 @@ describe("Type matching", () => {
 				],
 				[
 					"overloaded-function-value",
-					["this names all 4 overloads at once"],
+					["this names all 2 overloads at once"],
 				],
 			])
 		})
@@ -1308,7 +1308,7 @@ describe("Type matching", () => {
 			).toEqual([
 				[
 					"overloaded-function-value",
-					["this names all 4 overloads at once"],
+					["this names all 2 overloads at once"],
 				],
 				[
 					"argument-type-mismatch",
@@ -1318,22 +1318,22 @@ describe("Type matching", () => {
 				],
 				[
 					"overloaded-function-value",
-					["this names all 4 overloads at once"],
+					["this names all 2 overloads at once"],
 				],
 				["argument-type-mismatch", ["this is a String"]],
 				[
 					"overloaded-function-value",
-					["this names all 4 overloads at once"],
+					["this names all 2 overloads at once"],
 				],
 				["argument-type-mismatch", ["this is a String"]],
 				[
 					"overloaded-function-value",
-					["this names all 4 overloads at once"],
+					["this names all 2 overloads at once"],
 				],
 				["argument-type-mismatch", ["this is a List<… | String>"]],
 				[
 					"overloaded-function-value",
-					["this names all 4 overloads at once"],
+					["this names all 2 overloads at once"],
 				],
 			])
 		})
@@ -1412,26 +1412,26 @@ describe("Type matching", () => {
 				[
 					"no-matching-overload",
 					"this is a String",
-					"'Integer.add' takes 2 Arguments: Parameter 1 is Integer, Parameter 2 is Transcendental.",
+					"'Integer.add' takes 2 Arguments: Parameter 1 is Integer, Parameter 2 is Rational.",
 				],
 				[
 					"overloaded-function-value",
-					"this names all 4 overloads at once",
+					"this names all 2 overloads at once",
 					undefined,
 				],
 				[
 					"overloaded-function-value",
-					"this names all 4 overloads at once",
+					"this names all 2 overloads at once",
 					undefined,
 				],
 				[
 					"overloaded-function-value",
-					"this names all 4 overloads at once",
+					"this names all 2 overloads at once",
 					undefined,
 				],
 				[
 					"overloaded-function-value",
-					"this names all 4 overloads at once",
+					"this names all 2 overloads at once",
 					undefined,
 				],
 			])
@@ -1462,7 +1462,7 @@ describe("Type matching", () => {
 				],
 				[
 					"overloaded-function-value",
-					["this names all 4 overloads at once"],
+					["this names all 2 overloads at once"],
 				],
 			])
 		})
@@ -1533,15 +1533,15 @@ describe("Type matching", () => {
 				],
 				[
 					"overloaded-function-value",
-					["this names all 4 overloads at once"],
+					["this names all 2 overloads at once"],
 				],
 				[
 					"overloaded-function-value",
-					["this names all 4 overloads at once"],
+					["this names all 2 overloads at once"],
 				],
 				[
 					"overloaded-function-value",
-					["this names all 4 overloads at once"],
+					["this names all 2 overloads at once"],
 				],
 			])
 		})
@@ -1597,7 +1597,7 @@ describe("Type matching", () => {
 				],
 				[
 					"overloaded-function-value",
-					["this names all 4 overloads at once"],
+					["this names all 2 overloads at once"],
 				],
 			])
 		})
@@ -1641,19 +1641,19 @@ describe("Type matching", () => {
 				],
 				[
 					"overloaded-function-value",
-					"this names all 4 overloads at once",
+					"this names all 2 overloads at once",
 				],
 				[
 					"overloaded-function-value",
-					"this names all 4 overloads at once",
+					"this names all 2 overloads at once",
 				],
 				[
 					"overloaded-function-value",
-					"this names all 4 overloads at once",
+					"this names all 2 overloads at once",
 				],
 				[
 					"overloaded-function-value",
-					"this names all 4 overloads at once",
+					"this names all 2 overloads at once",
 				],
 			])
 		})

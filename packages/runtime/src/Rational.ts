@@ -1,8 +1,4 @@
-import type { AlgebraicType } from "./Algebraic"
-import {
-	dividedInto as algebraicDividedInto,
-	squareRootOfRational,
-} from "./Algebraic"
+import { approximateSquareRoot } from "./approximations"
 import type { BigRational } from "./bigRational"
 import {
 	addRationals,
@@ -154,7 +150,7 @@ export function divide__overload$1(
 }
 
 // `divide` for a divisor proven not zero, which always holds a value.
-export function divide__overload$7(
+export function divide__overload$6(
 	rational: RationalType,
 	other: RationalType,
 ): RationalType {
@@ -570,19 +566,24 @@ export function toString__overload$5(
 
 // #endregion
 
-// #region Irrational operands
+// #region Roots
 
-export function divide__overload$3(
-	rational: RationalType,
-	algebraic: AlgebraicType,
-): AlgebraicType | RationalType {
-	return algebraicDividedInto(algebraic, rational)
-}
-
+// A negative has no real root. See "Approximate roots and constants" in
+// DEVELOPMENT.md.
 export function squareRoot__overload$1(
 	rational: RationalType,
-): OptionalType<RationalType | AlgebraicType> {
-	return squareRootOfRational(bigRationalOf(rational))
+	places: IntegerType,
+): OptionalType<RationalType> {
+	if (rational.numerator < 0n) {
+		return createEmpty()
+	}
+
+	const root = approximateSquareRoot(
+		bigRationalOf(rational),
+		BigInt(places.value),
+	)
+
+	return createValue(createRational(root.numerator, root.denominator))
 }
 
 // #endregion

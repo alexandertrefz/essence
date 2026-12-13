@@ -7,7 +7,6 @@
 declarations {}
 
 export {
-	from "./Algebraic.es" { Algebraic }
 	from "./Boolean.es" { Boolean }
 	from "./Comparable.es" { Comparable }
 	from "./Dictionary.es" {
@@ -40,11 +39,7 @@ export {
 		ResultList
 	}
 	from "./Loop.es" { loop }
-	from "./Number.es" {
-		Irrational
-		Number
-		Scalar
-	}
+	from "./Number.es" { Number }
 	from "./NumberList.es" {
 		IntegerList
 		KeyedNumberList
@@ -83,5 +78,4 @@ export {
 		String
 	}
 	from "./Terminal.es" { Terminal }
-	from "./Transcendental.es" { Transcendental }
 }

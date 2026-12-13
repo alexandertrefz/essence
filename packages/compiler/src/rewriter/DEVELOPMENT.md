@@ -237,7 +237,7 @@ absolute. It takes the target, so a descriptor written beside a host's Modules a
 `reachableEssenceMethods` decides which prelude consts a module emits. A const is emitted only where
 something names it. An unused native import costs nothing, since esbuild drops it. An unused const still
 names the runtime Methods its body reaches. Once a runtime module is in the bundle, its top-level
-initialisers, such as `Number.Pi`, can not be dropped. A Method left out leaves no trace in the output.
+initialisers, such as `Irrational.Pi`, can not be dropped. A Method left out leaves no trace in the output.
 
 The candidates are every bodied Method, the provided Methods of every Protocol in the prelude, every static
 Property with a value, every bodied free Function and every native shim. They share one fixed point, because an

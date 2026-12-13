@@ -1,6 +1,6 @@
 // The `NonNegativeRational` Namespace. See "Refined Namespaces" in
 // DEVELOPMENT.md.
-import type { AlgebraicType } from "./Algebraic"
+import type { IntegerType } from "./Integer"
 import type { ValueType } from "./Optional"
 import { type RationalType, squareRoot__overload$1 } from "./Rational"
 
@@ -16,10 +16,8 @@ export {
 // for, and the proof rules it out. The root is read off that entry.
 export function squareRoot(
 	rational: RationalType,
-): RationalType | AlgebraicType {
-	return (
-		squareRoot__overload$1(rational) as ValueType<
-			RationalType | AlgebraicType
-		>
-	).item
+	places: IntegerType,
+): RationalType {
+	return (squareRoot__overload$1(rational, places) as ValueType<RationalType>)
+		.item
 }

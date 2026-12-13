@@ -1,0 +1,785 @@
+{
+	"slug": "irrational",
+	"title": "Irrational",
+	"kind": "type",
+	"declaration": "namespace Irrational for Irrational",
+	"choice": null,
+	"namespaces": ["Irrational", "Exact", "Real"],
+	"conformsTo": [],
+	"groups": [
+		{
+			"label": "Constants",
+			"id": "constants",
+			"members": [
+				{
+					"key": "Irrational::Pi",
+					"namespace": "Irrational",
+					"name": "Pi",
+					"receiver": "Irrational",
+					"kind": "property",
+					"origin": "declared",
+					"protocol": null,
+					"condition": null,
+					"summary": null,
+					"returns": null,
+					"examples": [],
+					"entries": [
+						{
+							"signature": "static Pi: Transcendental",
+							"summary": "The ratio of a circle's circumference to its diameter, exactly.",
+							"parameters": [],
+							"returns": null,
+							"examples": [
+								"expect Irrational.Pi::toString()::is(\"π\")\nexpect Irrational.Pi::approximate(toPlaces 5)::is(3.14159)"
+							]
+						}
+					]
+				},
+				{
+					"key": "Irrational::Tau",
+					"namespace": "Irrational",
+					"name": "Tau",
+					"receiver": "Irrational",
+					"kind": "property",
+					"origin": "declared",
+					"protocol": null,
+					"condition": null,
+					"summary": null,
+					"returns": null,
+					"examples": [],
+					"entries": [
+						{
+							"signature": "static Tau: Transcendental",
+							"summary": "Twice `Pi`, which is the ratio of a circle's circumference to its radius.",
+							"parameters": [],
+							"returns": null,
+							"examples": [
+								"expect Irrational.Tau::is(Irrational.Pi::multiply(with 2))\nexpect Irrational.Tau::toString()::is(\"2·π\")"
+							]
+						}
+					]
+				},
+				{
+					"key": "Irrational::E",
+					"namespace": "Irrational",
+					"name": "E",
+					"receiver": "Irrational",
+					"kind": "property",
+					"origin": "declared",
+					"protocol": null,
+					"condition": null,
+					"summary": null,
+					"returns": null,
+					"examples": [],
+					"entries": [
+						{
+							"signature": "static E: Transcendental",
+							"summary": "Euler's number, the base of the natural logarithm, exactly.",
+							"parameters": [],
+							"returns": null,
+							"examples": [
+								"expect Irrational.E::toString()::is(\"e\")\nexpect Irrational.E::approximate(toPlaces 5)::is(2.71828)"
+							]
+						}
+					]
+				},
+				{
+					"key": "Irrational::GoldenRatio",
+					"namespace": "Irrational",
+					"name": "GoldenRatio",
+					"receiver": "Irrational",
+					"kind": "property",
+					"origin": "declared",
+					"protocol": null,
+					"condition": null,
+					"summary": null,
+					"returns": null,
+					"examples": [],
+					"entries": [
+						{
+							"signature": "static GoldenRatio: Algebraic",
+							"summary": "The golden ratio `(1 + √5) / 2`, the positive solution of `x² = x + 1`, exactly.",
+							"parameters": [],
+							"returns": null,
+							"examples": [
+								"constant golden = Irrational.GoldenRatio\n\nexpect golden::toString()::is(\"1/2 + 1/2·√5\")\nexpect golden::raise(to 2)::is(golden::add(1))"
+							]
+						}
+					]
+				}
+			]
+		},
+		{
+			"label": "Exact roots",
+			"id": "exact-roots",
+			"members": [
+				{
+					"key": "Exact::exactSquareRoot",
+					"namespace": "Exact",
+					"name": "exactSquareRoot",
+					"receiver": "Number",
+					"kind": "method",
+					"origin": "declared",
+					"protocol": null,
+					"condition": null,
+					"summary": "Answers the exact square root.\n\nA ratio of two perfect squares answers a Number, and any other value that is not negative answers an exact Algebraic. A negative Number answers empty, and the `defaultingTo:` entry answers the given value instead. The Prelude's `squareRoot` answers a Rational on a decimal grid instead.",
+					"returns": null,
+					"examples": [],
+					"entries": [
+						{
+							"signature": "exactSquareRoot() -> Optional<Number | Algebraic>",
+							"summary": "",
+							"parameters": [],
+							"returns": "the root, or nothing for a negative Number.",
+							"examples": [
+								"constant area: Number = 9/4\n\nexpect area::exactSquareRoot()::is(3/2)\nexpect 2::exactSquareRoot()::toString()::is(\"Value(√2)\")\nexpect -4::exactSquareRoot()::isEmpty()"
+							]
+						},
+						{
+							"signature": "exactSquareRoot(defaultingTo fallback: Number | Algebraic) -> Number | Algebraic",
+							"summary": "Answers the exact square root, with a value to answer for a negative Number.",
+							"parameters": [
+								{
+									"name": "defaultingTo",
+									"type": "Number | Algebraic",
+									"default": null,
+									"description": "the value to answer with when there is no root",
+									"href": null
+								}
+							],
+							"returns": "the root, or the given value in its place.",
+							"examples": [
+								"expect 9::exactSquareRoot(defaultingTo 0)::is(3)\nexpect -4::exactSquareRoot(defaultingTo 0)::is(0)"
+							]
+						}
+					]
+				}
+			]
+		},
+		{
+			"label": "Mixed arithmetic",
+			"id": "mixed-arithmetic",
+			"members": [
+				{
+					"key": "Exact::add",
+					"namespace": "Exact",
+					"name": "add",
+					"receiver": "Number",
+					"kind": "method",
+					"origin": "declared",
+					"protocol": null,
+					"condition": null,
+					"summary": "Adds an irrational to this Number, exactly.",
+					"returns": null,
+					"examples": [],
+					"entries": [
+						{
+							"signature": "add(_ other: Algebraic) -> Algebraic",
+							"summary": "Adds an Algebraic to this Number.\n\nShifting the rational part of `a + b·√d` leaves the radical untouched.",
+							"parameters": [
+								{
+									"name": "_",
+									"type": "Algebraic",
+									"default": null,
+									"description": "the Algebraic to add",
+									"href": null
+								}
+							],
+							"returns": "the exact sum.",
+							"examples": [
+								"expect 1::add(Irrational.GoldenRatio)::toString()::is(\"3/2 + 1/2·√5\")"
+							]
+						},
+						{
+							"signature": "add(_ other: Transcendental) -> Transcendental",
+							"summary": "Adds a Transcendental to this Number.\n\nShifting the rational part of `a + b·π + c·e` leaves the base terms untouched.",
+							"parameters": [
+								{
+									"name": "_",
+									"type": "Transcendental",
+									"default": null,
+									"description": "the Transcendental to add",
+									"href": null
+								}
+							],
+							"returns": "the exact sum.",
+							"examples": [
+								"expect 1::add(Irrational.Pi)::toString()::is(\"1 + π\")"
+							]
+						}
+					]
+				},
+				{
+					"key": "Exact::subtract",
+					"namespace": "Exact",
+					"name": "subtract",
+					"receiver": "Number",
+					"kind": "method",
+					"origin": "declared",
+					"protocol": null,
+					"condition": null,
+					"summary": "Subtracts an irrational from this Number, exactly.",
+					"returns": null,
+					"examples": [],
+					"entries": [
+						{
+							"signature": "subtract(_ other: Algebraic) -> Algebraic",
+							"summary": "Subtracts an Algebraic from this Number.",
+							"parameters": [
+								{
+									"name": "_",
+									"type": "Algebraic",
+									"default": null,
+									"description": "the Algebraic to subtract",
+									"href": null
+								}
+							],
+							"returns": "the exact difference.",
+							"examples": [
+								"expect 1::subtract(Irrational.GoldenRatio)::toString()::is(\"1/2 − 1/2·√5\")"
+							]
+						},
+						{
+							"signature": "subtract(_ other: Transcendental) -> Transcendental",
+							"summary": "Subtracts a Transcendental from this Number.",
+							"parameters": [
+								{
+									"name": "_",
+									"type": "Transcendental",
+									"default": null,
+									"description": "the Transcendental to subtract",
+									"href": null
+								}
+							],
+							"returns": "the exact difference.",
+							"examples": [
+								"expect 4::subtract(Irrational.Pi)::toString()::is(\"4 − π\")"
+							]
+						}
+					]
+				},
+				{
+					"key": "Exact::multiply",
+					"namespace": "Exact",
+					"name": "multiply",
+					"receiver": "Number",
+					"kind": "method",
+					"origin": "declared",
+					"protocol": null,
+					"condition": null,
+					"summary": "Multiplies this Number with an irrational, exactly.\n\nA zero factor cancels the irrational, so each answer can be the Rational zero.",
+					"returns": null,
+					"examples": [],
+					"entries": [
+						{
+							"signature": "multiply(with other: Algebraic) -> Algebraic | Rational",
+							"summary": "Multiplies this Number with an Algebraic.",
+							"parameters": [
+								{
+									"name": "with",
+									"type": "Algebraic",
+									"default": null,
+									"description": "the Algebraic to multiply with",
+									"href": null
+								}
+							],
+							"returns": "the exact product, an Algebraic or a Rational.",
+							"examples": [
+								"expect 2::multiply(with Irrational.GoldenRatio)::toString()::is(\"1 + √5\")"
+							]
+						},
+						{
+							"signature": "multiply(with other: Transcendental) -> Transcendental | Rational",
+							"summary": "Multiplies this Number with a Transcendental.",
+							"parameters": [
+								{
+									"name": "with",
+									"type": "Transcendental",
+									"default": null,
+									"description": "the Transcendental to multiply with",
+									"href": null
+								}
+							],
+							"returns": "the exact product, a Transcendental or a Rational.",
+							"examples": [
+								"expect 2::multiply(with Irrational.Pi)::toString()::is(\"2·π\")"
+							]
+						}
+					]
+				},
+				{
+					"key": "Exact::divide",
+					"namespace": "Exact",
+					"name": "divide",
+					"receiver": "Number",
+					"kind": "method",
+					"origin": "declared",
+					"protocol": null,
+					"condition": null,
+					"summary": null,
+					"returns": null,
+					"examples": [],
+					"entries": [
+						{
+							"signature": "divide(by other: Algebraic) -> Algebraic | Rational",
+							"summary": "Divides this Number by an Algebraic, exactly.\n\nAn Algebraic is irrational, so it is never zero and the division can not fail. A zero receiver answers the Rational zero.",
+							"parameters": [
+								{
+									"name": "by",
+									"type": "Algebraic",
+									"default": null,
+									"description": "the divisor",
+									"href": null
+								}
+							],
+							"returns": "the exact quotient, an Algebraic or a Rational.",
+							"examples": [
+								"constant golden = Irrational.GoldenRatio\n\nexpect golden::multiply(with 2)::is(2::divide(by golden)::add(2))\nexpect 0::divide(by golden)::toString()::is(\"0\")"
+							]
+						}
+					]
+				}
+			]
+		},
+		{
+			"label": "Cross-kind equality, ordering and printing",
+			"id": "cross-kind-equality-ordering-and-printing",
+			"members": [
+				{
+					"key": "Real::is",
+					"namespace": "Real",
+					"name": "is",
+					"receiver": "Real",
+					"kind": "method",
+					"origin": "declared",
+					"protocol": null,
+					"condition": null,
+					"summary": null,
+					"returns": null,
+					"examples": [],
+					"entries": [
+						{
+							"signature": "is(_ other: Real) -> Boolean",
+							"summary": "Answers whether the Real has the same value as another Real.\n\nAn Integer and a Rational are the same Real when their values are equal, so `1 is 1/1` holds, and an irrational is never equal to either. The answer is read off `compare`. So two Transcendentals that both carry π and e can stop the Program at the precision cutoff `compare` names.",
+							"parameters": [
+								{
+									"name": "_",
+									"type": "Real",
+									"default": null,
+									"description": "the Real to compare against",
+									"href": null
+								}
+							],
+							"returns": "`true` when both have the same value.",
+							"examples": [
+								"constant angle: Real = Irrational.Tau\nconstant root: Real = 4::exactSquareRoot(defaultingTo 0)\n\nexpect angle::is(Irrational.Pi::multiply(with 2))\nexpect root::is(2)"
+							]
+						}
+					]
+				},
+				{
+					"key": "Real::compare",
+					"namespace": "Real",
+					"name": "compare",
+					"receiver": "Real",
+					"kind": "method",
+					"origin": "declared",
+					"protocol": null,
+					"condition": null,
+					"summary": null,
+					"returns": null,
+					"examples": [],
+					"entries": [
+						{
+							"signature": "compare(to other: Real) -> Ordering",
+							"summary": "Orders the Real against another Real by value, across every kind.\n\nEvery pair is ordered exactly, with one exception. A Transcendental carrying both π and e is ordered against another Real by refining enclosures, and the refinement stops at 32768 decimal places. A pair that still agrees there stops the Program with an error, since deciding it exactly is an open problem. The bounded form is `Transcendental::compare(to:withPrecision:)`, which answers empty instead.",
+							"parameters": [
+								{
+									"name": "to",
+									"type": "Real",
+									"default": null,
+									"description": "the Real to order against",
+									"href": null
+								}
+							],
+							"returns": "`Ordering#Less`, `Ordering#Equal` or `Ordering#Greater`.",
+							"examples": [
+								"constant three: Real = 3\n\nexpect three::compare(to Irrational.Pi)::is(#Less)\nexpect Irrational.E::compare(to Irrational.GoldenRatio)::is(#Greater)"
+							]
+						}
+					]
+				},
+				{
+					"key": "Real::toString",
+					"namespace": "Real",
+					"name": "toString",
+					"receiver": "Real",
+					"kind": "method",
+					"origin": "declared",
+					"protocol": null,
+					"condition": null,
+					"summary": null,
+					"returns": null,
+					"examples": [],
+					"entries": [
+						{
+							"signature": "toString() -> String",
+							"summary": "Answers the Real as a String, in the notation of the kind it holds.",
+							"parameters": [],
+							"returns": "the String representation of the Real.",
+							"examples": [
+								"constant angle: Real = Irrational.Tau\nconstant half: Real = 1/2\n\nexpect angle::toString()::is(\"2·π\")\nexpect half::toString()::is(\"1/2\")"
+							]
+						}
+					]
+				},
+				{
+					"key": "Real::isNot",
+					"namespace": "Real",
+					"name": "isNot",
+					"receiver": "Real",
+					"kind": "method",
+					"origin": "provided",
+					"protocol": "Equatable",
+					"condition": null,
+					"summary": null,
+					"returns": null,
+					"examples": [],
+					"entries": [
+						{
+							"signature": "isNot(_ other: Real) -> Boolean",
+							"summary": "Answers whether the values differ.",
+							"parameters": [
+								{
+									"name": "_",
+									"type": "Real",
+									"default": null,
+									"description": "the value to compare with",
+									"href": null
+								}
+							],
+							"returns": "`true` when the values differ.",
+							"examples": [
+								"expect \"Ada\"::isNot(\"Grace\")\nexpect 3::isNot(3)::negate()"
+							]
+						}
+					]
+				}
+			]
+		},
+		{
+			"label": "Comparing",
+			"id": "comparing",
+			"members": [
+				{
+					"key": "Real::isLessThan",
+					"namespace": "Real",
+					"name": "isLessThan",
+					"receiver": "Real",
+					"kind": "method",
+					"origin": "provided",
+					"protocol": "Comparable",
+					"condition": null,
+					"summary": null,
+					"returns": null,
+					"examples": [],
+					"entries": [
+						{
+							"signature": "isLessThan(_ other: Real) -> Boolean",
+							"summary": "Answers whether the value is strictly below another.",
+							"parameters": [
+								{
+									"name": "_",
+									"type": "Real",
+									"default": null,
+									"description": "the value to compare with",
+									"href": null
+								}
+							],
+							"returns": "`true` when the value is below the given one.",
+							"examples": [
+								"expect 3::isLessThan(5)\nexpect 5::isLessThan(5)::negate()"
+							]
+						}
+					]
+				},
+				{
+					"key": "Real::isLessThanOrEqualTo",
+					"namespace": "Real",
+					"name": "isLessThanOrEqualTo",
+					"receiver": "Real",
+					"kind": "method",
+					"origin": "provided",
+					"protocol": "Comparable",
+					"condition": null,
+					"summary": null,
+					"returns": null,
+					"examples": [],
+					"entries": [
+						{
+							"signature": "isLessThanOrEqualTo(_ other: Real) -> Boolean",
+							"summary": "Answers whether the value is below another, or equal to it.",
+							"parameters": [
+								{
+									"name": "_",
+									"type": "Real",
+									"default": null,
+									"description": "the value to compare with",
+									"href": null
+								}
+							],
+							"returns": "`true` when the value is below the given one or equal to it.",
+							"examples": [
+								"expect 3::isLessThanOrEqualTo(5)\nexpect 5::isLessThanOrEqualTo(5)"
+							]
+						}
+					]
+				},
+				{
+					"key": "Real::isGreaterThan",
+					"namespace": "Real",
+					"name": "isGreaterThan",
+					"receiver": "Real",
+					"kind": "method",
+					"origin": "provided",
+					"protocol": "Comparable",
+					"condition": null,
+					"summary": null,
+					"returns": null,
+					"examples": [],
+					"entries": [
+						{
+							"signature": "isGreaterThan(_ other: Real) -> Boolean",
+							"summary": "Answers whether the value is strictly above another.",
+							"parameters": [
+								{
+									"name": "_",
+									"type": "Real",
+									"default": null,
+									"description": "the value to compare with",
+									"href": null
+								}
+							],
+							"returns": "`true` when the value is above the given one.",
+							"examples": [
+								"expect \"pear\"::isGreaterThan(\"apple\")\nexpect \"pear\"::isGreaterThan(\"pear\")::negate()"
+							]
+						}
+					]
+				},
+				{
+					"key": "Real::isGreaterThanOrEqualTo",
+					"namespace": "Real",
+					"name": "isGreaterThanOrEqualTo",
+					"receiver": "Real",
+					"kind": "method",
+					"origin": "provided",
+					"protocol": "Comparable",
+					"condition": null,
+					"summary": null,
+					"returns": null,
+					"examples": [],
+					"entries": [
+						{
+							"signature": "isGreaterThanOrEqualTo(_ other: Real) -> Boolean",
+							"summary": "Answers whether the value is above another, or equal to it.",
+							"parameters": [
+								{
+									"name": "_",
+									"type": "Real",
+									"default": null,
+									"description": "the value to compare with",
+									"href": null
+								}
+							],
+							"returns": "`true` when the value is above the given one or equal to it.",
+							"examples": [
+								"expect 5::isGreaterThanOrEqualTo(3)\nexpect 5::isGreaterThanOrEqualTo(5)"
+							]
+						}
+					]
+				},
+				{
+					"key": "Real::isBetween",
+					"namespace": "Real",
+					"name": "isBetween",
+					"receiver": "Real",
+					"kind": "method",
+					"origin": "provided",
+					"protocol": "Orderable",
+					"condition": null,
+					"summary": null,
+					"returns": null,
+					"examples": [],
+					"entries": [
+						{
+							"signature": "isBetween(_ lower: Real, and upper: Real) -> Boolean",
+							"summary": "Answers whether the value lies between the two given ones, both included.\n\nThe two bounds name the same range in either order: `7::isBetween(10, and 1)` is `true`, and `15::isBetween(10, and 1)` is `false`.",
+							"parameters": [
+								{
+									"name": "_",
+									"type": "Real",
+									"default": null,
+									"description": "one bound of the range, included",
+									"href": null
+								},
+								{
+									"name": "and",
+									"type": "Real",
+									"default": null,
+									"description": "the other bound of the range, included",
+									"href": null
+								}
+							],
+							"returns": "`true` when the value is within the bounds.",
+							"examples": [
+								"expect 7::isBetween(1, and 10)\nexpect 7::isBetween(10, and 1)\nexpect 15::isBetween(10, and 1)::negate()"
+							]
+						}
+					]
+				},
+				{
+					"key": "Real::clamp",
+					"namespace": "Real",
+					"name": "clamp",
+					"receiver": "Real",
+					"kind": "method",
+					"origin": "provided",
+					"protocol": "Orderable",
+					"condition": null,
+					"summary": null,
+					"returns": null,
+					"examples": [],
+					"entries": [
+						{
+							"signature": "clamp(between lowest: Real, and highest: Real) -> Real",
+							"summary": "Answers the value, pulled into the given bounds.\n\nThe answer is the lower bound when the value is below it. It is the upper bound when the value is above it, and the value itself otherwise. The two bounds name the same range in either order: `7::clamp(between 10, and 1)` is `7`, and `15::clamp(between 10, and 1)` is `10`.",
+							"parameters": [
+								{
+									"name": "between",
+									"type": "Real",
+									"default": null,
+									"description": "one bound of the range",
+									"href": null
+								},
+								{
+									"name": "and",
+									"type": "Real",
+									"default": null,
+									"description": "the other bound of the range",
+									"href": null
+								}
+							],
+							"returns": "the clamped value.",
+							"examples": [
+								"expect 7::clamp(between 1, and 10)::is(7)\nexpect 15::clamp(between 1, and 10)::is(10)\nexpect -4::clamp(between 10, and 1)::is(1)"
+							]
+						}
+					]
+				}
+			]
+		}
+	],
+	"refinements": [],
+	"modes": [],
+	"tower": [
+		{
+			"name": "Irrational",
+			"declaration": "type Irrational = Algebraic | Transcendental",
+			"description": ""
+		},
+		{
+			"name": "Real",
+			"declaration": "type Real = Number | Irrational",
+			"description": "Every number the library holds exactly: a Number or an Irrational.\n\nThe name is for reading. Assignability ignores it, so a value of any member Type is a Real whether or not it was written as one. A Number kept exact against an irrational answers a Real, such as the `Number | Algebraic` that `exactSquareRoot` answers."
+		}
+	],
+	"towerLabel": "The tower",
+	"views": [
+		{
+			"namespace": "Exact",
+			"target": "Number"
+		},
+		{
+			"namespace": "Real",
+			"target": "Real"
+		}
+	],
+	"protocols": [],
+	"seeAlso": [],
+	"links": {
+		"NonEmptyDictionary": "/docs/library/dictionary#NonEmptyDictionary",
+		"NonEmptyList": "/docs/library/list#NonEmptyList",
+		"SortOrder": "/docs/library/list#SortOrder",
+		"HttpMethod": "/docs/library/http#HttpMethod",
+		"Redirects": "/docs/library/http#Redirects",
+		"HttpFailure": "/docs/library/http#HttpFailure",
+		"NonZeroInteger": "/docs/library/integer#NonZeroInteger",
+		"NonNegativeInteger": "/docs/library/integer#NonNegativeInteger",
+		"PositiveInteger": "/docs/library/integer#PositiveInteger",
+		"Division": "/docs/library/integer#Division",
+		"NonZeroRational": "/docs/library/rational#NonZeroRational",
+		"NonNegativeRational": "/docs/library/rational#NonNegativeRational",
+		"PositiveRational": "/docs/library/rational#PositiveRational",
+		"NumberFormat": "/docs/library/rational#NumberFormat",
+		"Rounding": "/docs/library/rational#Rounding",
+		"SignStyle": "/docs/library/rational#SignStyle",
+		"NonEmptyString": "/docs/library/string#NonEmptyString",
+		"Character": "/docs/library/string#Character",
+		"Side": "/docs/library/string#Side",
+		"CaseSensitivity": "/docs/library/string#CaseSensitivity",
+		"NormalizationForm": "/docs/library/string#NormalizationForm",
+		"Stream": "/docs/library/terminal#Stream",
+		"Step": "/docs/library/loop#Step",
+		"Comparable": "/docs/library/protocols#Comparable",
+		"Enumerable": "/docs/library/protocols#Enumerable",
+		"Orderable": "/docs/library/protocols#Orderable",
+		"Equatable": "/docs/library/protocols#Equatable",
+		"Printable": "/docs/library/protocols#Printable",
+		"Generatable": "/docs/library/protocols#Generatable"
+	},
+	"anchors": [
+		"at-a-glance",
+		"the-tower",
+		"irrational",
+		"Irrational",
+		"real",
+		"Real",
+		"constants",
+		"pi",
+		"Pi",
+		"tau",
+		"Tau",
+		"e",
+		"E",
+		"goldenratio",
+		"GoldenRatio",
+		"exact-roots",
+		"exactsquareroot",
+		"exactSquareRoot",
+		"mixed-arithmetic",
+		"add",
+		"subtract",
+		"multiply",
+		"divide",
+		"cross-kind-equality-ordering-and-printing",
+		"is",
+		"compare",
+		"tostring",
+		"toString",
+		"isnot",
+		"isNot",
+		"comparing",
+		"islessthan",
+		"isLessThan",
+		"islessthanorequalto",
+		"isLessThanOrEqualTo",
+		"isgreaterthan",
+		"isGreaterThan",
+		"isgreaterthanorequalto",
+		"isGreaterThanOrEqualTo",
+		"isbetween",
+		"isBetween",
+		"clamp"
+	]
+}

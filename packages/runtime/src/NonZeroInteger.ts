@@ -6,7 +6,7 @@
 // declared again because a refined Namespace hides the base Method's name.
 export {
 	absolute,
-	divide__overload$4 as divide,
+	divide__overload$3 as divide,
 	multiply__overload$1,
 	negate,
 	power as raise__overload$1,

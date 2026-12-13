@@ -3,6 +3,7 @@ import { describe, expect, it } from "bun:test"
 import * as algebraic from "@essence-lang/runtime/Algebraic"
 import * as boolean from "@essence-lang/runtime/Boolean"
 import * as integer from "@essence-lang/runtime/Integer"
+import * as irrational from "@essence-lang/runtime/Irrational"
 import * as list from "@essence-lang/runtime/List"
 import * as number from "@essence-lang/runtime/Number"
 import * as optional from "@essence-lang/runtime/Optional"
@@ -69,6 +70,14 @@ function diagnosticsFor(source: string) {
 		(diagnostic) => diagnostic.severity === "error",
 	)
 }
+
+// The irrational Types and their Namespaces live in a library Module, which
+// each Program that uses them imports.
+const irrationalImports = `import {
+	from "essence:irrational" { Algebraic Exact Irrational Real Transcendental }
+}
+
+`
 
 describe("Stdlib", () => {
 	describe("Integer everyday Methods", () => {
@@ -167,10 +176,10 @@ describe("Stdlib", () => {
 		})
 
 		it("negates a Transcendental", () => {
-			const negatedPi = transcendental.negate(number.Pi)
+			const negatedPi = transcendental.negate(irrational.Pi)
 
 			expect(negatedPi.terms[0]!.coefficientNumerator).toBe(-1n)
-			expect(transcendental.negate(negatedPi)).toEqual(number.Pi)
+			expect(transcendental.negate(negatedPi)).toEqual(irrational.Pi)
 		})
 	})
 
@@ -476,11 +485,11 @@ describe("Stdlib", () => {
 
 		// `isBetween` is provided by `Orderable` and takes `Self`, the
 		// receiver's Type. So a question across kinds annotates the receiver as
-		// `Number`.
+		// `Real`.
 		it("types isBetween across the tower", () => {
 			expect(
-				diagnosticsFor(`implementation {
-					constant pi: Number = Number.Pi
+				diagnosticsFor(`${irrationalImports}implementation {
+					constant pi: Real = Irrational.Pi
 					constant inRange: Boolean = pi::isBetween(3, and 22/7)
 					constant plain: Boolean = 5::isBetween(1, and 10)
 				}`),

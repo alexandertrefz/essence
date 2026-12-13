@@ -86,24 +86,21 @@ console.log(1n + 0.5) // TypeError
 
 A JavaScript `number` is a binary float, and neither Essence type is one. An `Integer` is closest to a `bigint` without the `n`, with two differences. Dividing two of them returns the exact `5/2`, where `10n / 4n` truncates to `2n`. An `Integer` also mixes with a `Rational`, where `1n + 0.5` throws a `TypeError`. A `Rational` has no JavaScript counterpart. More on [Coming from JavaScript › Numbers](/docs/getting-started/coming-from-javascript#numbers).
 
-## The numeric tower
+## Number
 
 ```essence
 implementation {
-	§ a result outside the receiver's kind moves to a kind that can hold it
-	Terminal.print(10::divide(by 4)) § 5/2
-	Terminal.print(2::squareRoot()) § √2
-	Terminal.print(1::add(Number.Pi)) § 1 + π
+	constant count: Number = 3
+	constant share: Number = 1/2
 
-	§ a result that fits a narrower kind is held in that kind
-	Terminal.print(9::squareRoot()) § 3
-	Terminal.print(Number.Pi::subtract(Number.Pi)) § 0
+	Terminal.print(count::add(share)) § 7/2
+	Terminal.print(count::multiply(with share)) § 3/2
+	Terminal.print(count::is(6/2)) § true
+	Terminal.print(share::isLessThan(count)) § true
 }
 ```
 
-Every number belongs to one of four kinds, the types in the first four rows of the table below. Together they are the numeric tower: each kind after `Integer` holds results the kinds before it cannot. The receiver of a call is the value before `::`. An operation whose result leaves the receiver's kind widens to a kind that holds the result exactly, where the tower has one. Dividing integers gives a `Rational`, the square root of `2` gives an [`Algebraic`](/docs/library/algebraic), and adding [π](/docs/library/number#Pi) gives a [`Transcendental`](/docs/library/transcendental).
-
-Where the result can be of more than one kind, the method's return type is a [union](/docs/language/unions-and-type-aliases) of them. [`9::squareRoot()`](/docs/library/integer#squareRoot) returns `PositiveInteger | Algebraic`, where [`PositiveInteger`](/docs/library/integer#PositiveInteger) is an `Integer` proven above zero. π minus π returns `Rational | Transcendental`. The value is the narrowest kind that holds it: the `Integer` `3` and the `Rational` `0`.
+[`Number`](/docs/library/number) is the union `Integer | Rational`: a number that may be either. It is not JavaScript's `number`, a float, but the union of the two exact kinds, and its arithmetic, equality and ordering work across them. An operation whose result leaves the receiver's kind widens to the other: dividing integers gives a `Rational`. A result that fits an `Integer` is held as one where the method's type says so.
 
 <div class="table-scroll">
 
@@ -111,17 +108,11 @@ Where the result can be of more than one kind, the method's return type is a [un
 | --- | --- | --- | --- |
 | `Integer` | whole numbers of any size | `42`, `-7`, `1_000_000` | `42` |
 | `Rational` | exact fractions in lowest terms | `3/4`, `0.75`, `10::divide(by 4)` | `3/4`, and a whole one as `2` |
-| `Algebraic` | a + b·√d, kept symbolic | `2::squareRoot()`, `Number.GoldenRatio` | `√2`, `2·√2`, `1/2 + 1/2·√5` |
-| `Transcendental` | a rational plus rational multiples of π and e | `Number.Pi`, `1::add(Number.Pi)` | `π`, `2·π`, `1 + π`, `π + e` |
-| [`Scalar`](/docs/library/number#Scalar) | `Integer \| Rational` | `constant share: Scalar = 1/2` | the form of the member it holds |
-| [`Irrational`](/docs/library/number#Irrational) | `Algebraic \| Transcendental` | `constant angle: Irrational = Number.Pi` | the form of the member it holds |
-| [`Number`](/docs/library/number) | `Integer \| Rational \| Irrational` | `constant ratio: Number = 3/2` | the form of the member it holds |
+| [`Number`](/docs/library/number) | `Integer \| Rational` | `constant ratio: Number = 3/2` | the form of the member it holds |
 
 </div>
 
-The last three rows are unions named by the standard library. `Scalar` is another name for `Integer | Rational`, a number that may be either. `Irrational` holds the two kinds that are not fractions, which have a section of their own below. `Number` holds every kind. It is not JavaScript's `number`, a float, but the union of the exact kinds, and its equality and ordering work across them.
-
-To work with the member a union holds, [`match`](/docs/language/choices-and-match) on its types:
+Where a result can be of either kind, the method's return type is a [union](/docs/language/unions-and-type-aliases) of them. To work with the member a union holds, [`match`](/docs/language/choices-and-match) on its types:
 
 ```essence
 implementation {
@@ -137,22 +128,20 @@ implementation {
 }
 ```
 
-[`Number.parse(_:defaultingTo:)`](/docs/library/number#parse) reads a number from text and returns a `Scalar`, or the fallback when the text is not a number. `"42"` is written as an integer, so the value is the `Integer` `42` and the first case matches. In a case, `@` is the matched value.
+[`Number.parse(_:defaultingTo:)`](/docs/library/number#parse) reads a number from text and returns a `Number`, or the fallback when the text is not a number. `"42"` is written as an integer, so the value is the `Integer` `42` and the first case matches. In a case, `@` is the matched value.
 
 Arithmetic needs no `match`. A call on a union runs the method of the member the value holds. A union argument is resolved the same way when no overload takes it whole: the call is tried with each of its members, and with each member of the receiver.
 
 ```essence
 implementation {
-	constant root: Number = 2::squareRoot()
-	constant half: Scalar = 1/2
+	constant half: Number = 1/2
 
-	Terminal.print(root::multiply(with half)) § 1/2·√2
-	Terminal.print(half::add(root)) § 1/2 + √2
 	Terminal.print(5::subtract(half)) § 9/2
+	Terminal.print(half::subtract(5)) § -9/2
 }
 ```
 
-A pair of kinds the tower has no exact answer for is refused. An `Algebraic` plus a `Transcendental` has no overload, so with `root` and `pi` both declared as `Number`, `root::add(pi)` is [`no-matching-overload`](/docs/reference/diagnostics#no-matching-overload), and the report names that pair.
+A pair of members no overload takes is refused. With `left` and `right` both declared `Integer | String`, `left::isLessThan(right)` is [`no-matching-overload`](/docs/reference/diagnostics#no-matching-overload), and the report names the pair.
 
 ## Division that can fail
 
@@ -281,41 +270,66 @@ implementation {
 
 ```essence
 implementation {
-	constant area    = 9
-	constant debt    = -4
-	constant rootTwo = 2::squareRoot()
+	constant area = 9
+	constant debt = -4
 
 	Terminal.print(9::squareRoot()) § 3
-	Terminal.print(8::squareRoot()) § 2·√2
+	Terminal.print(2::squareRoot(toPlaces 5)) § 141421/100000
+	Terminal.print(2::squareRoot()::toString(as #Decimal)) § 1.4142135623730950488
 	Terminal.print(area::squareRoot()) § Value(3)
 	Terminal.print(debt::squareRoot()) § Empty
-	Terminal.print(rootTwo) § √2
-	Terminal.print(rootTwo::raise(to 2)) § 2
 }
 ```
 
-`squareRoot()` is exact. A perfect square returns its whole root, and any other root stays symbolic: `√2`, never `1.4142…`. The literal `9` is proven positive, so `9::squareRoot()` returns `PositiveInteger | Algebraic` directly. A constant is a plain `Integer`, which may be negative, so `area::squareRoot()` returns an `Optional`, and the root of `-4` is `#Empty`.
-
-`rootTwo` is a `PositiveInteger | Algebraic` holding `√2`, and `rootTwo::raise(to 2)` is exactly `2`. The call works because both members of the union have `raise`. In JavaScript, `Math.sqrt(2) ** 2` is `2.0000000000000004`.
+[`squareRoot()`](/docs/library/integer#squareRoot) returns a `Rational`. A perfect square, or a ratio of two, returns its exact root. Any other root is the nearest step of a grid 20 decimal places wide, or as many places as `toPlaces` names. The literal `9` is proven positive, so `9::squareRoot()` returns a [`PositiveRational`](/docs/library/rational#PositiveRational) directly. A constant is a plain `Integer`, which may be negative, so `area::squareRoot()` returns an `Optional`, and the root of `-4` is `#Empty`.
 
 ```essence
 implementation {
-	Terminal.print(Number.Pi) § π
-	Terminal.print(Number.Tau) § 2·π
-	Terminal.print(Number.E) § e
-	Terminal.print(Number.GoldenRatio) § 1/2 + 1/2·√5
-
-	Terminal.print(Number.Pi::isBetween(3, and 22/7)) § true
-	Terminal.print(Number.Pi::isLessThan(3.1416)) § true
-	Terminal.print(Number.Pi::toString(as #Decimal, toPlaces 5)) § 3.14159
+	Terminal.print(Number.pi(toPlaces 5)) § 314159/100000
+	Terminal.print(Number.pi()::toString(as #Decimal)) § 3.14159265358979323846
+	Terminal.print(Number.e(toPlaces 3)::toString(as #Decimal)) § 2.718
+	Terminal.print(Number.pi()::isBetween(3, and 22/7)) § true
 }
 ```
 
-`Number.Pi`, [`Number.Tau`](/docs/library/number#Tau), [`Number.E`](/docs/library/number#E) and [`Number.GoldenRatio`](/docs/library/number#GoldenRatio) are exact values, not 16-digit approximations such as `Math.PI`'s `3.141592653589793`. Comparing one with a rational is exact as well, so [`Number.Pi::isBetween(3, and 22/7)`](/docs/library/number#isBetween) is decided without rounding either side. `toString(as #Decimal, toPlaces 5)` writes the digits when a reader needs them.
+[`Number.pi()`](/docs/library/number#pi), [`Number.tau()`](/docs/library/number#tau), [`Number.e()`](/docs/library/number#e) and [`Number.goldenRatio()`](/docs/library/number#goldenRatio) return a `Rational` the same way, 20 places unless `toPlaces` names another count. `Math.PI` stops at `3.141592653589793`; here the count of places is yours, and the answer is the nearest step of that grid.
 
-## Beyond rationals
+## Exact irrationals
 
-`squareRoot` and the constants lead out of the rationals into the two kinds the table calls `Algebraic` and `Transcendental`. Arithmetic with an `Integer` or a `Rational` keeps them exact: `1::add(Number.Pi)` is `1 + π`, not `4.141592653589793`. To see digits, write one with `toString(as #Decimal, toPlaces:)`, as π is above, or turn it into a `Rational` with [`approximate(toPlaces:)`](/docs/library/rational#approximate), below. The library pages for [Algebraic](/docs/library/algebraic) and [Transcendental](/docs/library/transcendental) cover the rest.
+```essence
+import {
+	from "essence:irrational" {
+		Exact
+		Irrational
+	}
+}
+
+implementation {
+	constant rootTwo = 2::exactSquareRoot(defaultingTo 0)
+
+	Terminal.print(rootTwo) § √2
+	Terminal.print(8::exactSquareRoot(defaultingTo 0)) § 2·√2
+	Terminal.print(Irrational.Pi) § π
+	Terminal.print(1::add(Irrational.Pi)) § 1 + π
+	Terminal.print(3::isLessThan(Irrational.Pi)) § true
+}
+```
+
+A root or a constant can also stay exact. The library module `essence:irrational` holds the two kinds that are not fractions, and a program imports them by name. An [`Algebraic`](/docs/library/algebraic) is a + b·√d, kept symbolic, and a [`Transcendental`](/docs/library/transcendental) is a rational plus rational multiples of π and e. Arithmetic with an `Integer` or a `Rational` keeps them exact: `1::add(Irrational.Pi)` is `1 + π`, not `4.141592653589793`.
+
+<div class="table-scroll">
+
+| Name | What it is |
+| --- | --- |
+| [`Algebraic`](/docs/library/algebraic) | a + b·√d, printed `√2`, `2·√2`, `1/2 + 1/2·√5` |
+| [`Transcendental`](/docs/library/transcendental) | a rational plus rational multiples of π and e, printed `π`, `2·π`, `1 + π` |
+| [`Irrational`](/docs/library/irrational#Irrational) | `Algebraic \| Transcendental`, with the constants `Irrational.Pi`, `Tau`, `E` and `GoldenRatio` |
+| [`Real`](/docs/library/irrational#Real) | `Number \| Irrational`, whose equality and ordering work across all four kinds |
+| [`Exact`](/docs/library/irrational#exactSquareRoot) | `exactSquareRoot()`, and the arithmetic between a `Number` and an irrational |
+
+</div>
+
+[`exactSquareRoot()`](/docs/library/irrational#exactSquareRoot) returns an `Optional<Number | Algebraic>`, with a `defaultingTo:` twin: a perfect square still returns its whole root. A pair of kinds the tower has no exact answer for is refused: an `Algebraic` plus a `Transcendental` has no overload. To see digits, write an irrational with `toString(as #Decimal, toPlaces:)`, or turn it into a `Rational` with [`approximate(toPlaces:)`](/docs/library/transcendental#approximate).
 
 ## Formatting numbers as text
 
@@ -363,13 +377,13 @@ implementation {
 	Terminal.print(-7/2::round(toward #TowardZero)) § -3
 
 	Terminal.print(2/3::round(toPlaces 2)) § 67/100
-	Terminal.print(Number.Pi::approximate(toPlaces 4)) § 3927/1250
+	Terminal.print(Number.pi()::round(toPlaces 4)) § 3927/1250
 }
 ```
 
 [`round(toward:)`](/docs/library/rational#round) returns an `Integer`, and `round()` rounds toward `#Nearest`. `#Nearest` rounds a half away from zero, and `#NearestEven` rounds it to the even neighbour. `#Down` and `#Up` go to the lower and the higher whole number, and `#TowardZero` drops the fraction.
 
-`round(toPlaces:)` returns a `Rational` rounded to that many decimal places instead: `67/100` is `0.67`, still exact, and printed as a fraction until it is formatted. `round(toPlaces:)` and `approximate(toPlaces:)` are on every kind. `approximate` returns the same value, and its name says what the call does to an irrational: `Number.Pi::approximate(toPlaces 4)` is `3927/1250`, which is `3.1416`.
+`round(toPlaces:)` returns a `Rational` rounded to that many decimal places instead: `67/100` is `0.67`, still exact, and printed as a fraction until it is formatted. `Number.pi()::round(toPlaces 4)` is `3927/1250`, which is `3.1416`. `round(toPlaces:)` and `approximate(toPlaces:)` are on every kind. `approximate` returns the same value, and its name says what the call does to an irrational: with `Transcendental` imported, `Irrational.Pi::approximate(toPlaces 4)` is that same `3927/1250`.
 
 **Compared with JavaScript.**
 
@@ -397,7 +411,7 @@ implementation {
 }
 ```
 
-[`Integer.parse`](/docs/library/integer#parse), [`Rational.parse`](/docs/library/rational#parse) and `Number.parse` return an `Optional`: `#Value` when the whole text is a number of that kind, `#Empty` when it is not. Nothing is skipped, so a leading space or a trailing letter makes the text fail. `Rational.parse` reads both the fraction and the decimal spelling. `Number.parse` returns an `Optional<Scalar>`. It holds an `Integer` when the text is written as an integer, such as `"42"`, and `"2.0"` and `"4/2"` hold the `Rational` `2`.
+[`Integer.parse`](/docs/library/integer#parse), [`Rational.parse`](/docs/library/rational#parse) and `Number.parse` return an `Optional`: `#Value` when the whole text is a number of that kind, `#Empty` when it is not. Nothing is skipped, so a leading space or a trailing letter makes the text fail. `Rational.parse` reads both the fraction and the decimal spelling. `Number.parse` returns an `Optional<Number>`. It holds an `Integer` when the text is written as an integer, such as `"42"`, and `"2.0"` and `"4/2"` hold the `Rational` `2`.
 
 `inBase` reads an `Integer` written in another base, the reverse of `toString(inBase:)`. Each of the three has a `defaultingTo:` twin that returns the fallback in place of `#Empty`.
 

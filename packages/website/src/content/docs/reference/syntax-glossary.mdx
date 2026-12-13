@@ -456,7 +456,7 @@ Taught on [Functions](/docs/language/functions) and [Choices and match](/docs/la
 
 | What it is | Where it is legal | What it is not |
 | --- | --- | --- |
-| A member read (`point.x`), a member of a namespace (`Number.Pi`, `Rational.add`), the start of a member path (`.price`), and the point of a decimal (`0.75`). | After a record or a namespace's name; at the start of an argument where a one-parameter function is expected; between digits. | A call on a value: `::` calls a method on a value, and `.` reads a member or reaches a namespace's member, which `(…)` then calls (`Clock.hours(13)`). |
+| A member read (`point.x`), a member of a namespace (`Number.pi`, `Rational.add`), the start of a member path (`.price`), and the point of a decimal (`0.75`). | After a record or a namespace's name; at the start of an argument where a one-parameter function is expected; between digits. | A call on a value: `::` calls a method on a value, and `.` reads a member or reaches a namespace's member, which `(…)` then calls (`Clock.hours(13)`). |
 
 </div>
 
@@ -466,7 +466,7 @@ implementation {
 	constant items = [{ price = 2 }, { price = 5 }]
 
 	Terminal.print(point.x) § 3
-	Terminal.print(Number.Pi) § π
+	Terminal.print(Number.pi(toPlaces 2)) § 157/50
 	Terminal.print(items::map(.price)) § [2, 5]
 	Terminal.print(0.75) § 3/4
 }

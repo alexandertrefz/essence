@@ -1,14 +1,13 @@
 import {
-	from "./Algebraic.es" { Algebraic }
-	from "./Integer.es" { Integer }
+	from "./Integer.es" {
+		Integer
+		NonNegativeInteger
+	}
 	from "./List.es" {
 		List
 		NonEmptyList
 	}
-	from "./Number.es" {
-		Number
-		Scalar
-	}
+	from "./Number.es" { Number }
 	from "./Optional.es" { Optional }
 	from "./Orderable.es" { Orderable }
 	from "./Rational.es" {
@@ -27,7 +26,7 @@ declarations {
 	§ the same statics, whose proven entries answer a proven List bare.
 	§
 	§ A Namespace targets one Type, so `List<Integer>`, `List<Rational>` and
-	§ `List<Scalar>` each need their own, and a receiver reaches the one its
+	§ `List<Number>` each need their own, and a receiver reaches the one its
 	§ items decide. A List of Strings matches none of them, and
 	§ `["a", "b"]::lowestNumber()` is refused.
 
@@ -374,7 +373,7 @@ declarations {
 
 		§§ The square root of the variance.
 		§§
-		§§ A variance that is a ratio of two perfect squares answers a Rational, and every other variance answers an exact Algebraic. The empty List has none, and the `defaultingTo:` entry answers the given value in place of nothing.
+		§§ A variance that is a ratio of two perfect squares answers its root exactly. Every other variance answers the nearest step of a decimal grid, 20 places wide unless a call names another width, as `squareRoot` does. The empty List has none, and the `defaultingTo:` entry answers the given value in place of nothing.
 		overload standardDeviation {
 			§§ The standard deviation of the items.
 			§§
@@ -385,10 +384,13 @@ declarations {
 			§§   expect scores::standardDeviation()::is(2/1)
 			§§   expect empty::standardDeviation()::isEmpty()
 			§§
+			§§ @param toPlaces — how many decimal places the grid keeps
 			§§ @returns — the standard deviation, or nothing for the empty List.
-			() -> Optional<Rational | Algebraic> {
+			(
+				toPlaces places: NonNegativeInteger = 20,
+			) -> Optional<NonNegativeRational> {
 				if @::hasItems() {
-					<- #Value(@::standardDeviation())
+					<- #Value(@::standardDeviation(toPlaces places))
 				} else {
 					<- #Empty
 				}
@@ -403,12 +405,15 @@ declarations {
 			§§   expect scores::standardDeviation(defaultingTo 0/1)::is(2/1)
 			§§   expect empty::standardDeviation(defaultingTo 0/1)::is(0/1)
 			§§
+			§§ @param toPlaces — how many decimal places the grid keeps
 			§§ @param defaultingTo — the value to answer with when there is none
 			§§ @returns — the standard deviation, or the fallback in its place.
 			(
-				defaultingTo fallback: Rational | Algebraic,
-			) -> Rational | Algebraic {
-				<- @::standardDeviation()::value(defaultingTo fallback)
+				toPlaces places: NonNegativeInteger = 20,
+				defaultingTo fallback: NonNegativeRational,
+			) -> NonNegativeRational {
+				<- @::standardDeviation(toPlaces places)
+					::value(defaultingTo fallback)
 			}
 		}
 	}
@@ -724,7 +729,7 @@ declarations {
 
 		§§ The square root of the variance.
 		§§
-		§§ A variance that is a ratio of two perfect squares answers a Rational, and every other variance answers an exact Algebraic. The empty List has none, and the `defaultingTo:` entry answers the given value in place of nothing.
+		§§ A variance that is a ratio of two perfect squares answers its root exactly. Every other variance answers the nearest step of a decimal grid, 20 places wide unless a call names another width, as `squareRoot` does. The empty List has none, and the `defaultingTo:` entry answers the given value in place of nothing.
 		overload standardDeviation {
 			§§ The standard deviation of the items.
 			§§
@@ -735,10 +740,13 @@ declarations {
 			§§   expect weights::standardDeviation()::is(1/2)
 			§§   expect empty::standardDeviation()::isEmpty()
 			§§
+			§§ @param toPlaces — how many decimal places the grid keeps
 			§§ @returns — the standard deviation, or nothing for the empty List.
-			() -> Optional<Rational | Algebraic> {
+			(
+				toPlaces places: NonNegativeInteger = 20,
+			) -> Optional<NonNegativeRational> {
 				if @::hasItems() {
-					<- #Value(@::standardDeviation())
+					<- #Value(@::standardDeviation(toPlaces places))
 				} else {
 					<- #Empty
 				}
@@ -753,30 +761,33 @@ declarations {
 			§§   expect weights::standardDeviation(defaultingTo 0/1)::is(1/2)
 			§§   expect empty::standardDeviation(defaultingTo 0/1)::is(0/1)
 			§§
+			§§ @param toPlaces — how many decimal places the grid keeps
 			§§ @param defaultingTo — the value to answer with when there is none
 			§§ @returns — the standard deviation, or the fallback in its place.
 			(
-				defaultingTo fallback: Rational | Algebraic,
-			) -> Rational | Algebraic {
-				<- @::standardDeviation()::value(defaultingTo fallback)
+				toPlaces places: NonNegativeInteger = 20,
+				defaultingTo fallback: NonNegativeRational,
+			) -> NonNegativeRational {
+				<- @::standardDeviation(toPlaces places)
+					::value(defaultingTo fallback)
 			}
 		}
 	}
 
-	namespace NumberList for List<Scalar> {
+	namespace NumberList for List<Number> {
 		§§ Adds every item together.
 		§§
 		§§ The empty List totals zero. A whole total answers as an Integer, and a fractional one as a Rational.
 		§§
 		§§ @example
-		§§   constant empty: List<Scalar> = []
+		§§   constant empty: List<Number> = []
 		§§
 		§§   expect [1, 1/2, 1/2]::sum()::is(2)
 		§§   expect [1, 1/2]::sum()::is(3/2)
 		§§   expect empty::sum()::is(0)
 		§§
 		§§ @returns — the total.
-		sum() -> Scalar {
+		sum() -> Number {
 			<- Number.sum(@)
 		}
 
@@ -785,18 +796,18 @@ declarations {
 		§§ The empty List answers one. A whole product answers as an Integer, and a fractional one as a Rational.
 		§§
 		§§ @example
-		§§   constant empty: List<Scalar> = []
+		§§   constant empty: List<Number> = []
 		§§
 		§§   expect [4, 1/2]::product()::is(2)
 		§§   expect [3, 1/2]::product()::is(3/2)
 		§§   expect empty::product()::is(1)
 		§§
 		§§ @returns — the product.
-		product() -> Scalar {
+		product() -> Number {
 			<- Number.product(@)
 		}
 
-		§ Each total is left as `Scalar::add` built it. The mixed `sum`
+		§ Each total is left as `Number::add` built it. The mixed `sum`
 		§ collapses a whole Rational to an Integer once the fold is over.
 		§ Collapsing every total takes a second walk. It carries
 		§ `Number.sum`'s match arm a second time. Five passes over 200,000
@@ -809,14 +820,14 @@ declarations {
 		§§ The answer opens with zero and holds one total for every item after it. So it is one longer than the List, and it is never empty. A total stays a Rational once a Rational has been added to it, where `sum` collapses a whole total to an Integer.
 		§§
 		§§ @example
-		§§   constant empty: List<Scalar> = []
+		§§   constant empty: List<Number> = []
 		§§
 		§§   expect [1, 1/2, 1/2]::runningTotal()::is([0, 1, 3/2, 2])
 		§§   expect empty::runningTotal()::is([0])
 		§§
 		§§ @returns — the List of totals, which is never empty.
-		runningTotal() -> NonEmptyList<Scalar> {
-			constant start: Scalar = 0
+		runningTotal() -> NonEmptyList<Number> {
+			constant start: Number = 0
 
 			<- @::accumulate(startingWith start, (total, item) {
 				<- total::add(item)
@@ -830,8 +841,8 @@ declarations {
 			§§ The mean of the items.
 			§§
 			§§ @example
-			§§   constant amounts: List<Scalar> = [1, 1/2]
-			§§   constant empty: List<Scalar>   = []
+			§§   constant amounts: List<Number> = [1, 1/2]
+			§§   constant empty: List<Number>   = []
 			§§
 			§§   expect amounts::average()::is(3/4)
 			§§   expect empty::average()::isEmpty()
@@ -844,8 +855,8 @@ declarations {
 			§§ The mean of the items, or the given fallback for the empty List.
 			§§
 			§§ @example
-			§§   constant amounts: List<Scalar> = [1, 1/2]
-			§§   constant empty: List<Scalar>   = []
+			§§   constant amounts: List<Number> = [1, 1/2]
+			§§   constant empty: List<Number>   = []
 			§§
 			§§   expect amounts::average(defaultingTo 0/1)::is(3/4)
 			§§   expect empty::average(defaultingTo 0/1)::is(0/1)
@@ -864,29 +875,29 @@ declarations {
 			§§ The lowest item.
 			§§
 			§§ @example
-			§§   constant amounts: List<Scalar> = [2, 1/2, 1]
-			§§   constant empty: List<Scalar>   = []
+			§§   constant amounts: List<Number> = [2, 1/2, 1]
+			§§   constant empty: List<Number>   = []
 			§§
 			§§   expect amounts::lowestNumber()::is(1/2)
 			§§   expect empty::lowestNumber()::isEmpty()
 			§§
 			§§ @returns — the lowest item, or nothing for the empty List.
-			() -> Optional<Scalar> {
+			() -> Optional<Number> {
 				<- Number.lowest(@)
 			}
 
 			§§ The lowest item, or the given fallback for the empty List.
 			§§
 			§§ @example
-			§§   constant amounts: List<Scalar> = [2, 1/2, 1]
-			§§   constant empty: List<Scalar>   = []
+			§§   constant amounts: List<Number> = [2, 1/2, 1]
+			§§   constant empty: List<Number>   = []
 			§§
 			§§   expect amounts::lowestNumber(defaultingTo 0)::is(1/2)
 			§§   expect empty::lowestNumber(defaultingTo 0)::is(0)
 			§§
 			§§ @param defaultingTo — the item to answer with when there is none
 			§§ @returns — the lowest item, or the fallback in its place.
-			(defaultingTo fallback: Scalar) -> Scalar {
+			(defaultingTo fallback: Number) -> Number {
 				<- @::lowestNumber()::value(defaultingTo fallback)
 			}
 		}
@@ -898,29 +909,29 @@ declarations {
 			§§ The highest item.
 			§§
 			§§ @example
-			§§   constant amounts: List<Scalar> = [2, 1/2, 1]
-			§§   constant empty: List<Scalar>   = []
+			§§   constant amounts: List<Number> = [2, 1/2, 1]
+			§§   constant empty: List<Number>   = []
 			§§
 			§§   expect amounts::highestNumber()::is(2)
 			§§   expect empty::highestNumber()::isEmpty()
 			§§
 			§§ @returns — the highest item, or nothing for the empty List.
-			() -> Optional<Scalar> {
+			() -> Optional<Number> {
 				<- Number.highest(@)
 			}
 
 			§§ The highest item, or the given fallback for the empty List.
 			§§
 			§§ @example
-			§§   constant amounts: List<Scalar> = [2, 1/2, 1]
-			§§   constant empty: List<Scalar>   = []
+			§§   constant amounts: List<Number> = [2, 1/2, 1]
+			§§   constant empty: List<Number>   = []
 			§§
 			§§   expect amounts::highestNumber(defaultingTo 0)::is(2)
 			§§   expect empty::highestNumber(defaultingTo 0)::is(0)
 			§§
 			§§ @param defaultingTo — the item to answer with when there is none
 			§§ @returns — the highest item, or the fallback in its place.
-			(defaultingTo fallback: Scalar) -> Scalar {
+			(defaultingTo fallback: Number) -> Number {
 				<- @::highestNumber()::value(defaultingTo fallback)
 			}
 		}
@@ -932,8 +943,8 @@ declarations {
 			§§ The median of the items.
 			§§
 			§§ @example
-			§§   constant amounts: List<Scalar> = [2, 1/2, 1]
-			§§   constant empty: List<Scalar>   = []
+			§§   constant amounts: List<Number> = [2, 1/2, 1]
+			§§   constant empty: List<Number>   = []
 			§§
 			§§   expect amounts::median()::is(1/1)
 			§§   expect empty::median()::isEmpty()
@@ -950,8 +961,8 @@ declarations {
 			§§ The median of the items, or the given fallback for the empty List.
 			§§
 			§§ @example
-			§§   constant amounts: List<Scalar> = [2, 1/2, 1]
-			§§   constant empty: List<Scalar>   = []
+			§§   constant amounts: List<Number> = [2, 1/2, 1]
+			§§   constant empty: List<Number>   = []
 			§§
 			§§   expect amounts::median(defaultingTo 0/1)::is(1/1)
 			§§   expect empty::median(defaultingTo 0/1)::is(0/1)
@@ -970,8 +981,8 @@ declarations {
 			§§ The value at the given position through the items.
 			§§
 			§§ @example
-			§§   constant amounts: List<Scalar> = [1, 1/2]
-			§§   constant empty: List<Scalar>   = []
+			§§   constant amounts: List<Number> = [1, 1/2]
+			§§   constant empty: List<Number>   = []
 			§§
 			§§   expect amounts::percentile(1/2)::is(3/4)
 			§§   expect empty::percentile(1/2)::isEmpty()
@@ -989,8 +1000,8 @@ declarations {
 			§§ The value at the given position, or the given fallback for the empty List.
 			§§
 			§§ @example
-			§§   constant amounts: List<Scalar> = [1, 1/2]
-			§§   constant empty: List<Scalar>   = []
+			§§   constant amounts: List<Number> = [1, 1/2]
+			§§   constant empty: List<Number>   = []
 			§§
 			§§   expect amounts::percentile(1/2, defaultingTo 0/1)::is(3/4)
 			§§   expect empty::percentile(1/2, defaultingTo 0/1)::is(0/1)
@@ -1013,14 +1024,14 @@ declarations {
 			§§ The item that occurs most often.
 			§§
 			§§ @example
-			§§   constant amounts: List<Scalar> = [1/2, 1, 1/2]
-			§§   constant empty: List<Scalar>   = []
+			§§   constant amounts: List<Number> = [1/2, 1, 1/2]
+			§§   constant empty: List<Number>   = []
 			§§
 			§§   expect amounts::mode()::is(1/2)
 			§§   expect empty::mode()::isEmpty()
 			§§
 			§§ @returns — the item, or nothing for the empty List.
-			() -> Optional<Scalar> {
+			() -> Optional<Number> {
 				if @::hasItems() {
 					<- #Value(@::mode())
 				} else {
@@ -1031,15 +1042,15 @@ declarations {
 			§§ The item that occurs most often, or the given fallback for the empty List.
 			§§
 			§§ @example
-			§§   constant amounts: List<Scalar> = [1/2, 1, 1/2]
-			§§   constant empty: List<Scalar>   = []
+			§§   constant amounts: List<Number> = [1/2, 1, 1/2]
+			§§   constant empty: List<Number>   = []
 			§§
 			§§   expect amounts::mode(defaultingTo 0)::is(1/2)
 			§§   expect empty::mode(defaultingTo 0)::is(0)
 			§§
 			§§ @param defaultingTo — the item to answer with when there is none
 			§§ @returns — the item, or the fallback in its place.
-			(defaultingTo fallback: Scalar) -> Scalar {
+			(defaultingTo fallback: Number) -> Number {
 				<- @::mode()::value(defaultingTo fallback)
 			}
 		}
@@ -1051,8 +1062,8 @@ declarations {
 			§§ The variance of the items.
 			§§
 			§§ @example
-			§§   constant amounts: List<Scalar> = [1, 1/2]
-			§§   constant empty: List<Scalar>   = []
+			§§   constant amounts: List<Number> = [1, 1/2]
+			§§   constant empty: List<Number>   = []
 			§§
 			§§   expect amounts::variance()::is(1/16)
 			§§   expect empty::variance()::isEmpty()
@@ -1069,8 +1080,8 @@ declarations {
 			§§ The variance of the items, or the given fallback for the empty List.
 			§§
 			§§ @example
-			§§   constant amounts: List<Scalar> = [1, 1/2]
-			§§   constant empty: List<Scalar>   = []
+			§§   constant amounts: List<Number> = [1, 1/2]
+			§§   constant empty: List<Number>   = []
 			§§
 			§§   expect amounts::variance(defaultingTo 0/1)::is(1/16)
 			§§   expect empty::variance(defaultingTo 0/1)::is(0/1)
@@ -1086,21 +1097,24 @@ declarations {
 
 		§§ The square root of the variance.
 		§§
-		§§ A variance that is a ratio of two perfect squares answers a Rational, and every other variance answers an exact Algebraic. The empty List has none, and the `defaultingTo:` entry answers the given value in place of nothing.
+		§§ A variance that is a ratio of two perfect squares answers its root exactly. Every other variance answers the nearest step of a decimal grid, 20 places wide unless a call names another width, as `squareRoot` does. The empty List has none, and the `defaultingTo:` entry answers the given value in place of nothing.
 		overload standardDeviation {
 			§§ The standard deviation of the items.
 			§§
 			§§ @example
-			§§   constant amounts: List<Scalar> = [1, 1/2]
-			§§   constant empty: List<Scalar>   = []
+			§§   constant amounts: List<Number> = [1, 1/2]
+			§§   constant empty: List<Number>   = []
 			§§
 			§§   expect amounts::standardDeviation()::is(1/4)
 			§§   expect empty::standardDeviation()::isEmpty()
 			§§
+			§§ @param toPlaces — how many decimal places the grid keeps
 			§§ @returns — the standard deviation, or nothing for the empty List.
-			() -> Optional<Rational | Algebraic> {
+			(
+				toPlaces places: NonNegativeInteger = 20,
+			) -> Optional<NonNegativeRational> {
 				if @::hasItems() {
-					<- #Value(@::standardDeviation())
+					<- #Value(@::standardDeviation(toPlaces places))
 				} else {
 					<- #Empty
 				}
@@ -1109,18 +1123,21 @@ declarations {
 			§§ The standard deviation of the items, or the given fallback for the empty List.
 			§§
 			§§ @example
-			§§   constant amounts: List<Scalar> = [1, 1/2]
-			§§   constant empty: List<Scalar>   = []
+			§§   constant amounts: List<Number> = [1, 1/2]
+			§§   constant empty: List<Number>   = []
 			§§
 			§§   expect amounts::standardDeviation(defaultingTo 0/1)::is(1/4)
 			§§   expect empty::standardDeviation(defaultingTo 0/1)::is(0/1)
 			§§
+			§§ @param toPlaces — how many decimal places the grid keeps
 			§§ @param defaultingTo — the value to answer with when there is none
 			§§ @returns — the standard deviation, or the fallback in its place.
 			(
-				defaultingTo fallback: Rational | Algebraic,
-			) -> Rational | Algebraic {
-				<- @::standardDeviation()::value(defaultingTo fallback)
+				toPlaces places: NonNegativeInteger = 20,
+				defaultingTo fallback: NonNegativeRational,
+			) -> NonNegativeRational {
+				<- @::standardDeviation(toPlaces places)
+					::value(defaultingTo fallback)
 			}
 		}
 	}
@@ -1188,7 +1205,7 @@ declarations {
 			§§
 			§§ @param on — the key read off each item
 			§§ @returns — the total.
-			(on key: (_: ItemType) -> Scalar) -> Scalar {
+			(on key: (_: ItemType) -> Number) -> Number {
 				<- @::map(key)::sum()
 			}
 		}
@@ -1239,7 +1256,7 @@ declarations {
 			§§
 			§§ @param on — the key read off each item
 			§§ @returns — the product.
-			(on key: (_: ItemType) -> Scalar) -> Scalar {
+			(on key: (_: ItemType) -> Number) -> Number {
 				<- @::map(key)::product()
 			}
 		}
@@ -1262,7 +1279,7 @@ declarations {
 			§§
 			§§ @param on — the key read off each item
 			§§ @returns — the mean, or nothing for the empty List.
-			(on key: (_: ItemType) -> Scalar) -> Optional<Rational> {
+			(on key: (_: ItemType) -> Number) -> Optional<Rational> {
 				<- @::map(key)::average()
 			}
 
@@ -1282,7 +1299,7 @@ declarations {
 			§§ @param defaultingTo — the mean to answer with when there is none
 			§§ @returns — the mean, or the fallback in its place.
 			(
-				on key: (_: ItemType) -> Scalar,
+				on key: (_: ItemType) -> Number,
 				defaultingTo fallback: Rational,
 			) -> Rational {
 				<- @::average(on key)::value(defaultingTo fallback)
@@ -1448,15 +1465,18 @@ declarations {
 
 		§§ The square root of the variance.
 		§§
-		§§ A variance that is a ratio of two perfect squares answers a Rational, and every other variance answers an exact Algebraic.
+		§§ A variance that is a ratio of two perfect squares answers its root exactly. Every other variance answers the nearest step of a decimal grid, 20 places wide unless a call names another width, as `squareRoot` does.
 		§§
 		§§ @example
 		§§   expect [1, 5]::standardDeviation()::is(2/1)
-		§§   expect [0, 2, 2, 4]::standardDeviation()::is(2::squareRoot())
+		§§   expect [0, 2, 2, 4]::standardDeviation(toPlaces 3)::is(1.414)
 		§§
+		§§ @param toPlaces — how many decimal places the grid keeps
 		§§ @returns — the standard deviation.
-		standardDeviation() -> Rational | Algebraic {
-			<- @::variance()::squareRoot()
+		standardDeviation(
+			toPlaces places: NonNegativeInteger = 20,
+		) -> NonNegativeRational {
+			<- @::variance()::squareRoot(toPlaces places)
 		}
 	}
 
@@ -1576,25 +1596,28 @@ declarations {
 
 		§§ The square root of the variance.
 		§§
-		§§ A variance that is a ratio of two perfect squares answers a Rational, and every other variance answers an exact Algebraic.
+		§§ A variance that is a ratio of two perfect squares answers its root exactly. Every other variance answers the nearest step of a decimal grid, 20 places wide unless a call names another width, as `squareRoot` does.
 		§§
 		§§ @example
 		§§   expect [1/2, 3/2]::standardDeviation()::is(1/2)
 		§§
+		§§ @param toPlaces — how many decimal places the grid keeps
 		§§ @returns — the standard deviation.
-		standardDeviation() -> Rational | Algebraic {
-			<- @::variance()::squareRoot()
+		standardDeviation(
+			toPlaces places: NonNegativeInteger = 20,
+		) -> NonNegativeRational {
+			<- @::variance()::squareRoot(toPlaces places)
 		}
 	}
 
-	namespace NonEmptyNumberList for NonEmptyList<Scalar> {
+	namespace NonEmptyNumberList for NonEmptyList<Number> {
 		§§ The lowest item, which a non-empty List always has.
 		§§
 		§§ @example
 		§§   expect [2, 1/2, 1]::lowestNumber()::is(1/2)
 		§§
 		§§ @returns — the lowest item.
-		lowestNumber() -> Scalar {
+		lowestNumber() -> Number {
 			<- Number.lowest(@)
 		}
 
@@ -1604,7 +1627,7 @@ declarations {
 		§§   expect [2, 1/2, 1]::highestNumber()::is(2)
 		§§
 		§§ @returns — the highest item.
-		highestNumber() -> Scalar {
+		highestNumber() -> Number {
 			<- Number.highest(@)
 		}
 
@@ -1644,7 +1667,7 @@ declarations {
 
 		§ Two of the five read the items as Rationals first, and hand the
 		§ proven List to the Namespace above, whose items are one kind. A
-		§ difference of two Scalars tests both operands' tags at every step,
+		§ difference of two Numbers tests both operands' tags at every step,
 		§ where the Rational bodies subtract one kind throughout.
 
 		§§ The value at the given position through the items, once they are put in order.
@@ -1652,7 +1675,7 @@ declarations {
 		§§ A position between two items answers the point between those items, in proportion. The fraction is clamped between zero and one.
 		§§
 		§§ @example
-		§§   constant amounts: NonEmptyList<Scalar> = [1, 1/2]
+		§§   constant amounts: NonEmptyList<Number> = [1, 1/2]
 		§§
 		§§   expect amounts::percentile(1/2)::is(3/4)
 		§§   expect amounts::percentile(2/1)::is(1/1)
@@ -1672,7 +1695,7 @@ declarations {
 		§§   expect [1, 1/2]::mode()::is(1)
 		§§
 		§§ @returns — the item that occurs most often.
-		mode() -> Scalar
+		mode() -> Number
 
 		§§ The mean of the squared distances from the mean.
 		§§
@@ -1688,14 +1711,17 @@ declarations {
 
 		§§ The square root of the variance.
 		§§
-		§§ A variance that is a ratio of two perfect squares answers a Rational, and every other variance answers an exact Algebraic.
+		§§ A variance that is a ratio of two perfect squares answers its root exactly. Every other variance answers the nearest step of a decimal grid, 20 places wide unless a call names another width, as `squareRoot` does.
 		§§
 		§§ @example
 		§§   expect [1, 1/2]::standardDeviation()::is(1/4)
 		§§
+		§§ @param toPlaces — how many decimal places the grid keeps
 		§§ @returns — the standard deviation.
-		standardDeviation() -> Rational | Algebraic {
-			<- @::variance()::squareRoot()
+		standardDeviation(
+			toPlaces places: NonNegativeInteger = 20,
+		) -> NonNegativeRational {
+			<- @::variance()::squareRoot(toPlaces places)
 		}
 	}
 
@@ -1720,7 +1746,7 @@ declarations {
 		§§
 		§§ @param on — the key read off each item
 		§§ @returns — the mean.
-		average(on key: (_: ItemType) -> Scalar) -> Rational {
+		average(on key: (_: ItemType) -> Number) -> Rational {
 			<- @::map(key)::average()
 		}
 	}

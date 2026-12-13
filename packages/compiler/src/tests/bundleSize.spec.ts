@@ -68,11 +68,11 @@ describe("Bundle Size", () => {
 		expect(await bundleSizeOf("Everyday.es")).toBeLessThan(88_000)
 	})
 
-	// The same claim on a Program that takes square roots. A conformance witness
-	// carries its Protocol's provided bodies, so this figure moves on Methods
-	// the file never names.
+	// The same claim on a Program that takes square roots, approximate and
+	// exact. A conformance witness carries its Protocol's provided bodies, so
+	// this figure moves on Methods the file never names.
 	it("keeps Irrational.es from dragging in the whole numeric tower", async () => {
-		expect(await bundleSizeOf("Irrational.es")).toBeLessThan(42_300)
+		expect(await bundleSizeOf("Irrational.es")).toBeLessThan(48_000)
 	})
 
 	// What a Program holding a Dictionary carries. The registry being bypassed, or

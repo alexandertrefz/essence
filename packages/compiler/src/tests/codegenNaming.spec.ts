@@ -81,6 +81,14 @@ async function run(source: string): Promise<Array<string>> {
 	return output
 }
 
+// The irrational Types and their Namespaces live in a library Module, which
+// each Program that uses them imports.
+const irrationalImports = `import {
+	from "essence:irrational" { Algebraic Exact Irrational Real Transcendental }
+}
+
+`
+
 describe("Code Generation — Naming and Escaping", () => {
 	// A Lookup's base's resolved Type, not its spelling, decides whether it is
 	// a static call, a static Property read or a Record field read.
@@ -116,8 +124,10 @@ describe("Code Generation — Naming and Escaping", () => {
 			// A base whose Type is a Namespace still routes through
 			// `namespaceMember`, so a static Property is a plain member read.
 			expect(
-				generate(`implementation { Terminal.inspect(Number.Pi) }`),
-			).toContain("Number.Pi")
+				generate(
+					`${irrationalImports}implementation { Terminal.inspect(Irrational.Pi) }`,
+				),
+			).toContain("Irrational.Pi")
 		})
 	})
 

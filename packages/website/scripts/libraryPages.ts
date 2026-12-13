@@ -51,6 +51,10 @@ const OVERRIDES: Record<string, string> = {
 	FutureList: "Future",
 	NonEmptyFutureList: "Future",
 	ResultFutureList: "Future",
+	// The tower-wide Namespaces of `essence:irrational` belong with its
+	// constants, not on the Number page `Exact`'s target would choose.
+	Real: "Irrational",
+	Exact: "Irrational",
 }
 
 /*
@@ -100,7 +104,7 @@ export function loopLabel(entry: Entry): string {
 }
 
 /*
- * How a call names one entry, such as `List::append(_:)` or `Number.Pi`, so a
+ * How a call names one entry, such as `List::append(_:)` or `Irrational.Pi`, so a
  * list of entries reads as calls a reader could write.
  */
 function selector(

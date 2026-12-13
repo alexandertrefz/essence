@@ -6,13 +6,15 @@ import { join } from "node:path"
 import * as algebraic from "@essence-lang/runtime/Algebraic"
 import * as bigRationals from "@essence-lang/runtime/bigRational"
 import { createBoolean } from "@essence-lang/runtime/Boolean"
+import * as exact from "@essence-lang/runtime/Exact"
 import * as integer from "@essence-lang/runtime/Integer"
 import { anyIs, anyIsNot } from "@essence-lang/runtime/internalHelpers"
+import * as irrational from "@essence-lang/runtime/Irrational"
 import * as list from "@essence-lang/runtime/List"
-import * as number from "@essence-lang/runtime/Number"
 import type { OptionalType, ValueType } from "@essence-lang/runtime/Optional"
 import * as ordering from "@essence-lang/runtime/Ordering"
 import * as rational from "@essence-lang/runtime/Rational"
+import * as real from "@essence-lang/runtime/Real"
 import * as rounding from "@essence-lang/runtime/Rounding"
 import * as transcendental from "@essence-lang/runtime/Transcendental"
 import { type AnyType, typeKeySymbol } from "@essence-lang/runtime/type"
@@ -71,7 +73,11 @@ async function run(source: string): Promise<Array<string>> {
 	let enriched = enrich(parsed.program)
 
 	expect(containsErrors(enriched.diagnostics)).toBe(false)
-	expect(containsErrors(validate(enriched.program))).toBe(false)
+	expect(
+		validate(enriched.program)
+			.filter((diagnostic) => diagnostic.severity === "error")
+			.map((diagnostic) => diagnostic.message),
+	).toEqual([])
 
 	let javaScript = rewrite(optimise(simplify(enriched.program)))
 	let directory = mkdtempSync(join(tmpdir(), "essence-irrationals-"))
@@ -163,6 +169,14 @@ function approximately(value: algebraic.AlgebraicType): number {
 	)
 }
 
+// The irrational Types and their Namespaces live in a library Module, which
+// each Program that uses them imports.
+const irrationalImports = `import {
+	from "essence:irrational" { Algebraic Exact Irrational Real Transcendental }
+}
+
+`
+
 describe("Irrationals", () => {
 	describe("Algebraic Runtime", () => {
 		it("normalizes the radicand to its squarefree part", () => {
@@ -196,33 +210,37 @@ describe("Irrationals", () => {
 		it("computes exact square roots of Integers", () => {
 			expect(
 				unwrap(
-					integer.squareRoot__overload$1(integer.createInteger(9n)),
+					exact.exactSquareRoot__overload$1(
+						integer.createInteger(9n),
+					),
 				),
 			).toEqual(integer.createInteger(3n))
 			expect(
 				unwrap(
-					integer.squareRoot__overload$1(integer.createInteger(2n)),
+					exact.exactSquareRoot__overload$1(
+						integer.createInteger(2n),
+					),
 				)[typeKeySymbol],
 			).toBe("Algebraic")
 			// A negative has no real root, so the answer is empty.
 			expect(
-				integer.squareRoot__overload$1(integer.createInteger(-1n))[
+				exact.exactSquareRoot__overload$1(integer.createInteger(-1n))[
 					typeKeySymbol
 				],
 			).toBe("Optional#Empty")
 		})
 
 		it("computes exact square roots of Rationals", () => {
-			const exact = unwrap(
-				rational.squareRoot__overload$1(
+			const whole = unwrap(
+				exact.exactSquareRoot__overload$1(
 					rational.createRational(9n, 4n),
 				),
 			)
 
-			expect(exact[typeKeySymbol]).toBe("Rational")
+			expect(whole[typeKeySymbol]).toBe("Rational")
 
 			const inexact = unwrap(
-				rational.squareRoot__overload$1(
+				exact.exactSquareRoot__overload$1(
 					rational.createRational(1n, 2n),
 				),
 			)
@@ -237,7 +255,7 @@ describe("Irrationals", () => {
 			)
 
 			expect(product[typeKeySymbol]).toBe("Rational")
-			// The golden harness covers `Number.is` (√2·√2 is 2).
+			// The golden harness covers `Real.is` (√2·√2 is 2).
 		})
 
 		it("combines pure radicals across radicands — √2·√3 is √6", () => {
@@ -482,20 +500,20 @@ describe("Irrationals", () => {
 			})
 
 			// The same pair as a Program meets it, through `Algebraic::is`, the
-			// inequalities, `Number::is`, `Number.compare` and the same-radical
+			// inequalities, `Real::is`, `Real.compare` and the same-radical
 			// arithmetic.
 			it("is one number to every Essence body that meets it", async () => {
 				expect(
-					await run(`implementation {
-						constant written = 281496452005891::squareRoot()
-						constant normalised = 65539::squareRoot()::multiply(with 65537)
+					await run(`${irrationalImports}implementation {
+						constant written = 281496452005891::exactSquareRoot(defaultingTo 0)
+						constant normalised = 65539::exactSquareRoot(defaultingTo 0)::multiply(with 65537)
 
 						Terminal.inspect(written::is(normalised))
 						Terminal.inspect(normalised::is(written))
 						Terminal.inspect(written::isLessThan(normalised))
 						Terminal.inspect(written::isLessThanOrEqualTo(normalised))
 						Terminal.inspect(written::add(1)::isGreaterThan(normalised))
-						Terminal.inspect(Number.compare(written, to normalised))
+						Terminal.inspect(Real.compare(written, to normalised))
 
 						match written -> {} {
 							case Algebraic {
@@ -513,10 +531,12 @@ describe("Irrationals", () => {
 									}
 
 									case Integer { Terminal.inspect("normalised collapsed") }
+									case Rational { Terminal.inspect("normalised collapsed") }
 								}
 							}
 
 							case Integer { Terminal.inspect("written collapsed") }
+							case Rational { Terminal.inspect("written collapsed") }
 						}
 					}`),
 				).toEqual([
@@ -550,9 +570,9 @@ describe("Irrationals", () => {
 				expect(anyIsNot(written, normalised)).toBeFalse()
 
 				expect(
-					await run(`implementation {
-						constant written: Number = 281496452005891::squareRoot()
-						constant normalised: Number = 65539::squareRoot()::multiply(with 65537)
+					await run(`${irrationalImports}implementation {
+						constant written: Real = 281496452005891::exactSquareRoot(defaultingTo 0)
+						constant normalised: Real = 65539::exactSquareRoot(defaultingTo 0)::multiply(with 65537)
 
 						Terminal.inspect({ value = written }::is({ value = normalised }))
 						Terminal.inspect([written]::is([normalised]))
@@ -590,7 +610,7 @@ describe("Irrationals", () => {
 		it("takes the root of a sixteen-digit prime without dividing past the bound", () => {
 			const root = (radicand: bigint) =>
 				unwrap(
-					integer.squareRoot__overload$1(
+					exact.exactSquareRoot__overload$1(
 						integer.createInteger(radicand),
 					),
 				) as algebraic.AlgebraicType
@@ -619,8 +639,10 @@ describe("Irrationals", () => {
 			expect(power(radical(2n), -2n)).toEqual(
 				rational.createRational(1n, 2n),
 			)
-			expect(power(number.GoldenRatio, 1n)).toEqual(number.GoldenRatio)
-			expect(power(number.GoldenRatio, 10n)).toEqual(
+			expect(power(irrational.GoldenRatio, 1n)).toEqual(
+				irrational.GoldenRatio,
+			)
+			expect(power(irrational.GoldenRatio, 10n)).toEqual(
 				algebraic.createAlgebraic(
 					bigRational(123n, 2n),
 					bigRational(55n, 2n),
@@ -628,7 +650,7 @@ describe("Irrationals", () => {
 				),
 			)
 			// φ⁻¹ is φ - 1, the identity the golden ratio is named for.
-			expect(power(number.GoldenRatio, -1n)).toEqual(
+			expect(power(irrational.GoldenRatio, -1n)).toEqual(
 				algebraic.createAlgebraic(
 					bigRational(-1n, 2n),
 					bigRational(1n, 2n),
@@ -645,7 +667,7 @@ describe("Irrationals", () => {
 
 				try {
 					algebraic.raise(
-						number.GoldenRatio,
+						irrational.GoldenRatio,
 						integer.createInteger(exponent),
 					)
 
@@ -681,7 +703,7 @@ describe("Irrationals", () => {
 				expect(digitsOf(at(radical(2n), 0n))).toBe("1/1")
 				expect(digitsOf(at(radical(2n), 3n))).toBe("1414/1000")
 				expect(digitsOf(at(radical(2n), 6n))).toBe("1414214/1000000")
-				expect(digitsOf(at(number.GoldenRatio, 10n))).toBe(
+				expect(digitsOf(at(irrational.GoldenRatio, 10n))).toBe(
 					"16180339887/10000000000",
 				)
 			})
@@ -779,28 +801,28 @@ describe("Irrationals", () => {
 
 	describe("Transcendental Runtime", () => {
 		it("keeps Pi and Tau exact", () => {
-			expect(number.Pi[typeKeySymbol]).toBe("Transcendental")
-			expect(transcendental.toString(number.Pi).value).toBe("π")
-			expect(transcendental.toString(number.Tau).value).toBe("2·π")
+			expect(irrational.Pi[typeKeySymbol]).toBe("Transcendental")
+			expect(transcendental.toString(irrational.Pi).value).toBe("π")
+			expect(transcendental.toString(irrational.Tau).value).toBe("2·π")
 		})
 
 		it("uses canonical-form equality", () => {
 			const doubled = transcendental.multiply(
-				number.Pi,
+				irrational.Pi,
 				integer.createInteger(2n),
 			)
 
 			expect(doubled[typeKeySymbol]).toBe("Transcendental")
 			// `anyIs` compares the canonical form, as `Transcendental.is` does.
-			expect(anyIs(doubled, number.Tau)).toBeTrue()
+			expect(anyIs(doubled, irrational.Tau)).toBeTrue()
 		})
 
 		it("collapses cancelling π-parts to a Rational", () => {
 			// `Transcendental.subtract` is `add(other::negate())` in Essence.
 			// The native gateway collapses the cancelled π-part.
 			const difference = transcendental.addTranscendental(
-				number.Tau,
-				transcendental.negate(number.Tau),
+				irrational.Tau,
+				transcendental.negate(irrational.Tau),
 			)
 
 			expect(difference[typeKeySymbol]).toBe("Rational")
@@ -808,23 +830,26 @@ describe("Irrationals", () => {
 
 		it("divides proportional values exactly — Tau/π is 2", () => {
 			const quotient = unwrap(
-				transcendental.divideByTranscendental(number.Tau, number.Pi),
+				transcendental.divideByTranscendental(
+					irrational.Tau,
+					irrational.Pi,
+				),
 			)
 
 			expect(quotient[typeKeySymbol]).toBe("Rational")
-			// The golden harness covers `Number.is` (Tau/π is 2).
+			// The golden harness covers `Real.is` (Tau/π is 2).
 		})
 
 		it("answers nothing for non-proportional quotients", () => {
 			const shifted = transcendental.add(
-				number.Pi,
+				irrational.Pi,
 				integer.createInteger(1n),
 			)
 
 			expect(
 				transcendental.divideByTranscendental(
 					shifted as transcendental.TranscendentalType,
-					number.Pi,
+					irrational.Pi,
 				)[typeKeySymbol],
 			).toBe("Optional#Empty")
 		})
@@ -832,31 +857,40 @@ describe("Irrationals", () => {
 		it("orders π exactly against tight rational bounds", () => {
 			// 22/7 and 355/113 exceed π, and 333/106 falls short of it.
 			expect(
-				number.compare(number.Pi, rational.createRational(22n, 7n)),
+				real.compare(irrational.Pi, rational.createRational(22n, 7n)),
 			).toEqual(ordering.less)
 			expect(
-				number.compare(number.Pi, rational.createRational(355n, 113n)),
+				real.compare(
+					irrational.Pi,
+					rational.createRational(355n, 113n),
+				),
 			).toEqual(ordering.less)
 			expect(
-				number.compare(number.Pi, rational.createRational(333n, 106n)),
+				real.compare(
+					irrational.Pi,
+					rational.createRational(333n, 106n),
+				),
 			).toEqual(ordering.greater)
 		})
 
 		it("orders π against Algebraics", () => {
 			// √10 is about 3.162 and √8 about 2.828. √9 would collapse.
-			expect(number.compare(number.Pi, radical(10n))).toEqual(
+			expect(real.compare(irrational.Pi, radical(10n))).toEqual(
 				ordering.less,
 			)
-			expect(number.compare(number.Pi, radical(8n))).toEqual(
+			expect(real.compare(irrational.Pi, radical(8n))).toEqual(
 				ordering.greater,
 			)
 		})
 
 		it("keeps E exact and prints mixed forms symbolically", () => {
-			expect(number.E[typeKeySymbol]).toBe("Transcendental")
-			expect(transcendental.toString(number.E).value).toBe("e")
+			expect(irrational.E[typeKeySymbol]).toBe("Transcendental")
+			expect(transcendental.toString(irrational.E).value).toBe("e")
 
-			const mixed = transcendental.addTranscendental(number.Pi, number.E)
+			const mixed = transcendental.addTranscendental(
+				irrational.Pi,
+				irrational.E,
+			)
 
 			expect(mixed[typeKeySymbol]).toBe("Transcendental")
 			expect(
@@ -868,59 +902,70 @@ describe("Irrationals", () => {
 
 		it("collapses a cancelled e-part back to the π term", () => {
 			const mixed = transcendental.addTranscendental(
-				number.Pi,
-				number.E,
+				irrational.Pi,
+				irrational.E,
 			) as transcendental.TranscendentalType
 			const difference = transcendental.addTranscendental(
 				mixed,
-				transcendental.negate(number.E),
+				transcendental.negate(irrational.E),
 			)
 
-			expect(anyIs(difference, number.Pi)).toBeTrue()
+			expect(anyIs(difference, irrational.Pi)).toBeTrue()
 		})
 
 		it("orders e exactly against tight rational bounds", () => {
 			// 2718/1000 < e < 2719/1000, decided exactly for a single base.
 			expect(
-				number.compare(number.E, rational.createRational(2719n, 1000n)),
+				real.compare(
+					irrational.E,
+					rational.createRational(2719n, 1000n),
+				),
 			).toEqual(ordering.less)
 			expect(
-				number.compare(number.E, rational.createRational(2718n, 1000n)),
+				real.compare(
+					irrational.E,
+					rational.createRational(2718n, 1000n),
+				),
 			).toEqual(ordering.greater)
 		})
 
 		it("orders e against π through the mixed-form refinement", () => {
-			expect(number.compare(number.E, number.Pi)).toEqual(ordering.less)
-			expect(number.compare(number.Pi, number.E)).toEqual(
+			expect(real.compare(irrational.E, irrational.Pi)).toEqual(
+				ordering.less,
+			)
+			expect(real.compare(irrational.Pi, irrational.E)).toEqual(
 				ordering.greater,
 			)
 
 			// π + e against 2·π: the difference carries both bases, so this
 			// walks the refinement.
 			expect(
-				number.compare(
+				real.compare(
 					transcendental.addTranscendental(
-						number.Pi,
-						number.E,
+						irrational.Pi,
+						irrational.E,
 					) as transcendental.TranscendentalType,
-					number.Tau,
+					irrational.Tau,
 				),
 			).toEqual(ordering.less)
 		})
 
 		it("orders e against Algebraics", () => {
 			// √8 is about 2.828 and √7 about 2.646.
-			expect(number.compare(number.E, radical(8n))).toEqual(ordering.less)
-			expect(number.compare(number.E, radical(7n))).toEqual(
+			expect(real.compare(irrational.E, radical(8n))).toEqual(
+				ordering.less,
+			)
+			expect(real.compare(irrational.E, radical(7n))).toEqual(
 				ordering.greater,
 			)
 		})
 
 		it("answers nothing for π divided by e", () => {
 			expect(
-				transcendental.divideByTranscendental(number.Pi, number.E)[
-					typeKeySymbol
-				],
+				transcendental.divideByTranscendental(
+					irrational.Pi,
+					irrational.E,
+				)[typeKeySymbol],
 			).toBe("Optional#Empty")
 		})
 
@@ -938,12 +983,12 @@ describe("Irrationals", () => {
 			// π + e and π + 2·e agree in the rational part and the π term. Only
 			// a walk over the whole term list tells them apart.
 			const mixed = transcendental.addTranscendental(
-				number.Pi,
-				number.E,
+				irrational.Pi,
+				irrational.E,
 			) as transcendental.TranscendentalType
 			const wider = transcendental.addTranscendental(
 				mixed,
-				number.E,
+				irrational.E,
 			) as transcendental.TranscendentalType
 
 			expect(anyIs(mixed, wider)).toBeFalse()
@@ -973,20 +1018,20 @@ describe("Irrationals", () => {
 		})
 
 		it("holds the golden ratio exactly", () => {
-			expect(number.GoldenRatio[typeKeySymbol]).toBe("Algebraic")
-			expect(algebraic.toString(number.GoldenRatio).value).toBe(
+			expect(irrational.GoldenRatio[typeKeySymbol]).toBe("Algebraic")
+			expect(algebraic.toString(irrational.GoldenRatio).value).toBe(
 				"1/2 + 1/2·√5",
 			)
 
 			// φ² = φ + 1, the defining identity.
 			const squared = unwrap(
 				algebraic.multiplyWithAlgebraic(
-					number.GoldenRatio,
-					number.GoldenRatio,
+					irrational.GoldenRatio,
+					irrational.GoldenRatio,
 				),
 			)
 			const incremented = algebraic.add(
-				number.GoldenRatio,
+				irrational.GoldenRatio,
 				integer.createInteger(1n),
 			)
 
@@ -994,14 +1039,14 @@ describe("Irrationals", () => {
 
 			// 1618/1000 < φ < 1619/1000.
 			expect(
-				number.compare(
-					number.GoldenRatio,
+				real.compare(
+					irrational.GoldenRatio,
 					rational.createRational(1618n, 1000n),
 				),
 			).toEqual(ordering.greater)
 			expect(
-				number.compare(
-					number.GoldenRatio,
+				real.compare(
+					irrational.GoldenRatio,
 					rational.createRational(1619n, 1000n),
 				),
 			).toEqual(ordering.less)
@@ -1023,24 +1068,24 @@ describe("Irrationals", () => {
 				)
 
 			const nearPiOnE = transcendental.multiply(
-				number.E,
+				irrational.E,
 				rational.createRational(1156n, 1000n),
 			) as transcendental.TranscendentalType
 
 			it("tells two values a unit of the last place apart", () => {
-				expect(unwrap(at(number.Pi, number.E, 1n))).toEqual(
+				expect(unwrap(at(irrational.Pi, irrational.E, 1n))).toEqual(
 					ordering.greater,
 				)
-				expect(unwrap(at(number.E, number.Pi, 1n))).toEqual(
+				expect(unwrap(at(irrational.E, irrational.Pi, 1n))).toEqual(
 					ordering.less,
 				)
-				expect(unwrap(at(number.Pi, number.Tau, 1n))).toEqual(
+				expect(unwrap(at(irrational.Pi, irrational.Tau, 1n))).toEqual(
 					ordering.less,
 				)
-				expect(unwrap(at(number.Pi, nearPiOnE, 3n))).toEqual(
+				expect(unwrap(at(irrational.Pi, nearPiOnE, 3n))).toEqual(
 					ordering.less,
 				)
-				expect(unwrap(at(nearPiOnE, number.Pi, 3n))).toEqual(
+				expect(unwrap(at(nearPiOnE, irrational.Pi, 3n))).toEqual(
 					ordering.greater,
 				)
 			})
@@ -1048,30 +1093,30 @@ describe("Irrationals", () => {
 			// Pinned behaviour rather than a promise: only pairs closer than a
 			// unit may land here.
 			it("answers empty only for two values closer than that", () => {
-				expect(at(number.Pi, nearPiOnE, 2n)[typeKeySymbol]).toBe(
+				expect(at(irrational.Pi, nearPiOnE, 2n)[typeKeySymbol]).toBe(
 					"Optional#Empty",
 				)
-				expect(at(nearPiOnE, number.Pi, 2n)[typeKeySymbol]).toBe(
+				expect(at(nearPiOnE, irrational.Pi, 2n)[typeKeySymbol]).toBe(
 					"Optional#Empty",
 				)
-				expect(at(number.Pi, nearPiOnE, 1n)[typeKeySymbol]).toBe(
+				expect(at(irrational.Pi, nearPiOnE, 1n)[typeKeySymbol]).toBe(
 					"Optional#Empty",
 				)
 			})
 
 			it("compares exactly at any width where the terms cancel", () => {
 				const shifted = transcendental.add(
-					number.Pi,
+					irrational.Pi,
 					rational.createRational(1n, 10n ** 30n),
 				)
 
-				expect(unwrap(at(number.Pi, number.Pi, 1n))).toEqual(
+				expect(unwrap(at(irrational.Pi, irrational.Pi, 1n))).toEqual(
 					ordering.equal,
 				)
-				expect(unwrap(at(number.Pi, shifted, 1n))).toEqual(
+				expect(unwrap(at(irrational.Pi, shifted, 1n))).toEqual(
 					ordering.less,
 				)
-				expect(unwrap(at(shifted, number.Pi, 1n))).toEqual(
+				expect(unwrap(at(shifted, irrational.Pi, 1n))).toEqual(
 					ordering.greater,
 				)
 			})
@@ -1081,12 +1126,12 @@ describe("Irrationals", () => {
 			// empty answer at no places is pinned, not promised.
 			it("keeps the interval under a unit for a large coefficient", () => {
 				const thousandPi = transcendental.multiply(
-					number.Pi,
+					irrational.Pi,
 					integer.createInteger(1000n),
 				) as transcendental.TranscendentalType
 				const thousandE = transcendental.add(
 					transcendental.multiply(
-						number.E,
+						irrational.E,
 						integer.createInteger(1000n),
 					) as transcendental.TranscendentalType,
 					integer.createInteger(423n),
@@ -1105,23 +1150,29 @@ describe("Irrationals", () => {
 		// an interval. 1000·e - 2718 needs more than the first enclosure.
 		it("answers its own sign", () => {
 			const thousandE = transcendental.multiply(
-				number.E,
+				irrational.E,
 				integer.createInteger(1000n),
 			) as transcendental.TranscendentalType
 
-			expect(transcendental.isPositive(number.Pi).value).toBeTrue()
+			expect(transcendental.isPositive(irrational.Pi).value).toBeTrue()
 			expect(
-				transcendental.isPositive(transcendental.negate(number.Pi))
+				transcendental.isPositive(transcendental.negate(irrational.Pi))
 					.value,
 			).toBeFalse()
 			expect(
 				transcendental.isPositive(
-					transcendental.add(number.Pi, integer.createInteger(-3n)),
+					transcendental.add(
+						irrational.Pi,
+						integer.createInteger(-3n),
+					),
 				).value,
 			).toBeTrue()
 			expect(
 				transcendental.isPositive(
-					transcendental.add(number.Pi, integer.createInteger(-4n)),
+					transcendental.add(
+						irrational.Pi,
+						integer.createInteger(-4n),
+					),
 				).value,
 			).toBeFalse()
 			expect(
@@ -1135,8 +1186,8 @@ describe("Irrationals", () => {
 			expect(
 				transcendental.isPositive(
 					transcendental.addTranscendental(
-						number.Pi,
-						transcendental.negate(number.E),
+						irrational.Pi,
+						transcendental.negate(irrational.E),
 					) as transcendental.TranscendentalType,
 				).value,
 			).toBeTrue()
@@ -1160,31 +1211,33 @@ describe("Irrationals", () => {
 				`${value.numerator}/${value.denominator}`
 
 			it("answers the step of the grid the value rounds to", () => {
-				expect(digitsOf(at(number.Pi, 0n))).toBe("3/1")
-				expect(digitsOf(at(number.Pi, 5n))).toBe("314159/100000")
-				expect(digitsOf(at(number.E, 8n))).toBe("271828183/100000000")
-				expect(digitsOf(at(number.Tau, 4n))).toBe("62832/10000")
+				expect(digitsOf(at(irrational.Pi, 0n))).toBe("3/1")
+				expect(digitsOf(at(irrational.Pi, 5n))).toBe("314159/100000")
+				expect(digitsOf(at(irrational.E, 8n))).toBe(
+					"271828183/100000000",
+				)
+				expect(digitsOf(at(irrational.Tau, 4n))).toBe("62832/10000")
 			})
 
 			it("answers every rounding rule at the width asked for", () => {
-				expect(digitsOf(at(number.Pi, 3n, roundings.down))).toBe(
+				expect(digitsOf(at(irrational.Pi, 3n, roundings.down))).toBe(
 					"3141/1000",
 				)
-				expect(digitsOf(at(number.Pi, 3n, roundings.up))).toBe(
+				expect(digitsOf(at(irrational.Pi, 3n, roundings.up))).toBe(
 					"3142/1000",
 				)
-				expect(digitsOf(at(number.Pi, 3n, roundings.towardZero))).toBe(
-					"3141/1000",
-				)
-				expect(digitsOf(at(number.Pi, 3n, roundings.nearestEven))).toBe(
-					"3142/1000",
-				)
+				expect(
+					digitsOf(at(irrational.Pi, 3n, roundings.towardZero)),
+				).toBe("3141/1000")
+				expect(
+					digitsOf(at(irrational.Pi, 3n, roundings.nearestEven)),
+				).toBe("3142/1000")
 			})
 
 			it("rounds a value over both bases", () => {
 				const sum = transcendental.addTranscendental(
-					number.Pi,
-					number.E,
+					irrational.Pi,
+					irrational.E,
 				) as transcendental.TranscendentalType
 
 				expect(digitsOf(at(sum, 6n))).toBe("5859874/1000000")
@@ -1197,9 +1250,9 @@ describe("Irrationals", () => {
 			// can not decide. It is built over a floor of π, so it is never on
 			// the half.
 			it("refines an enclosure that does not decide at once", () => {
-				const floored = at(number.Pi, 30n, roundings.down)
+				const floored = at(irrational.Pi, 30n, roundings.down)
 				const justAboveHalf = transcendental.add(
-					number.Pi,
+					irrational.Pi,
 					rational.createRational(
 						floored.denominator - 2n * floored.numerator,
 						2n * floored.denominator,
@@ -1270,20 +1323,20 @@ describe("Irrationals", () => {
 		})
 	})
 
-	describe("Number cross-kind semantics", () => {
-		// A `Number` reaches a Method only where every member Namespace declares
+	describe("Real cross-kind semantics", () => {
+		// A `Real` reaches a Method only where every member Namespace declares
 		// it, so the grid family is spelled alike on all four kinds.
-		it("reads digits off a Number receiver of any kind", async () => {
+		it("reads digits off a Real receiver of any kind", async () => {
 			expect(
-				await run(`implementation {
-					function asNumber(_ value: Number) -> Number {
+				await run(`${irrationalImports}implementation {
+					function asReal(_ value: Real) -> Real {
 						<- value
 					}
 
-					constant pi     = asNumber(Number.Pi)
-					constant golden = asNumber(Number.GoldenRatio)
-					constant whole  = asNumber(7)
-					constant ratio  = asNumber(5/3)
+					constant pi     = asReal(Irrational.Pi)
+					constant golden = asReal(Irrational.GoldenRatio)
+					constant whole  = asReal(7)
+					constant ratio  = asReal(5/3)
 
 					Terminal.inspect(pi::round(toPlaces 2))
 					Terminal.inspect(golden::round(toPlaces 2))
@@ -1317,26 +1370,6 @@ describe("Irrationals", () => {
 				`"1.618e0"`,
 			])
 		})
-
-		// `Number.lowest` and `highest` have a widest entry after the
-		// kind-preserving ones, so two Integers still answer an Integer. An
-		// irrational reaches only the widest one.
-		it("answers the lower and higher of two Numbers of any kind", async () => {
-			expect(
-				await run(`implementation {
-					constant lower: Number = Number.lowest(3, Number.Pi)
-					constant higher: Number = Number.highest(3, Number.Pi)
-					§ The four kind-preserving entries still stand ahead of it.
-					constant integer: Integer = Number.lowest(3, 2)
-
-					Terminal.inspect(lower::toString())
-					Terminal.inspect(higher::toString())
-					Terminal.inspect(integer)
-					Terminal.inspect(Number.highest(Number.Pi, Number.E)::toString())
-					Terminal.inspect(Number.lowest(Number.Pi, Number.E)::toString())
-				}`),
-			).toEqual([`"3"`, `"π"`, "2", `"π"`, `"e"`])
-		})
 	})
 
 	describe("Structural equality", () => {
@@ -1357,8 +1390,8 @@ describe("Irrationals", () => {
 		})
 
 		it("finds a Transcendental in a List", () => {
-			expect(anyIs(number.Pi, number.Pi)).toBeTrue()
-			expect(anyIs(number.Pi, number.Tau)).toBeFalse()
+			expect(anyIs(irrational.Pi, irrational.Pi)).toBeTrue()
+			expect(anyIs(irrational.Pi, irrational.Tau)).toBeFalse()
 		})
 
 		it("compares Lists of irrationals through the item witness", () => {
@@ -1372,8 +1405,8 @@ describe("Irrationals", () => {
 
 			expect(
 				list.is(
-					list.createList([number.Pi, number.Tau]),
-					list.createList([number.Pi, number.Pi]),
+					list.createList([irrational.Pi, irrational.Tau]),
+					list.createList([irrational.Pi, irrational.Pi]),
 					{ is: irrationalIs },
 				).value,
 			).toBeFalse()
@@ -1381,31 +1414,29 @@ describe("Irrationals", () => {
 
 		it("keeps kinds apart", () => {
 			// An Algebraic is irrational and a Transcendental not algebraic, so
-			// no cross-kind pair is equal, as `Number::is` states.
-			expect(anyIs(radical(2n), number.Pi)).toBeFalse()
-			expect(anyIs(number.Pi, radical(2n))).toBeFalse()
+			// no cross-kind pair is equal, as `Real::is` states.
+			expect(anyIs(radical(2n), irrational.Pi)).toBeFalse()
+			expect(anyIs(irrational.Pi, radical(2n))).toBeFalse()
 			expect(anyIs(radical(2n), integer.createInteger(2n))).toBeFalse()
 		})
 	})
 
 	describe("Enricher", () => {
-		// A computed receiver might be negative, so `squareRoot` answers an
-		// Optional. A written one proves its sign and gets the bare answer. A
-		// difference is used, since a sum of written Integers stays proven.
-		it("types squareRoot as Optional<Integer | Algebraic>", () => {
+		// A negative has no root, so `exactSquareRoot` answers an Optional, and
+		// its `defaultingTo` entry answers the bare value.
+		it("types exactSquareRoot as Optional<Number | Algebraic>", () => {
 			expect(
-				diagnosticsFor(`implementation {
-					constant two = 3::subtract(1)
-					constant root: Optional<Integer | Algebraic> = two::squareRoot()
-					constant written: Integer | Algebraic = 2::squareRoot()
+				diagnosticsFor(`${irrationalImports}implementation {
+					constant root: Optional<Number | Algebraic> = 2::exactSquareRoot()
+					constant written: Number | Algebraic = 2::exactSquareRoot(defaultingTo 0)
 				}`),
 			).toEqual([])
 		})
 
 		it("resolves the Irrational alias to Algebraic | Transcendental", () => {
 			expect(
-				diagnosticsFor(`implementation {
-					constant value: Irrational = Number.Pi
+				diagnosticsFor(`${irrationalImports}implementation {
+					constant value: Irrational = Irrational.Pi
 
 					Terminal.inspect(match value -> String {
 						case Algebraic { <- "algebraic" }
@@ -1415,9 +1446,10 @@ describe("Irrationals", () => {
 			).toEqual([])
 		})
 
-		it("requires all four member cases when matching a Number", () => {
-			let diagnostics = diagnosticsFor(`implementation {
-				constant value: Number = 5
+		it("requires all four member cases when matching a Real", () => {
+			let diagnostics =
+				diagnosticsFor(`${irrationalImports}implementation {
+				constant value: Real = 5
 
 				Terminal.inspect(match value -> String {
 					case Integer { <- @::toString() }
@@ -1434,40 +1466,40 @@ describe("Irrationals", () => {
 
 		it("types Pi as Transcendental", () => {
 			expect(
-				diagnosticsFor(`implementation {
-					constant exactPi: Transcendental = Number.Pi
+				diagnosticsFor(`${irrationalImports}implementation {
+					constant exactPi: Transcendental = Irrational.Pi
 				}`),
 			).toEqual([])
 		})
 
 		it("types E as Transcendental and GoldenRatio as Algebraic", () => {
 			expect(
-				diagnosticsFor(`implementation {
-					constant exactE: Transcendental = Number.E
-					constant golden: Algebraic = Number.GoldenRatio
+				diagnosticsFor(`${irrationalImports}implementation {
+					constant exactE: Transcendental = Irrational.E
+					constant golden: Algebraic = Irrational.GoldenRatio
 				}`),
 			).toEqual([])
 		})
 
-		it("routes mixed compare through the Number Namespace", () => {
+		it("compares a Transcendental with a Rational", () => {
 			expect(
-				diagnosticsFor(`implementation {
-					constant order: Ordering = Number.Pi::compare(to 22/7)
+				diagnosticsFor(`${irrationalImports}implementation {
+					constant order: Ordering = Irrational.Pi::compare(to 22/7)
 				}`),
 			).toEqual([])
 		})
 
 		// The searching List Methods are bounded by `Equatable`, which the
-		// covering `Number` Namespace's conformance must solve for irrationals.
+		// covering `Real` Namespace's conformance must solve for irrationals.
 		it("satisfies the Equatable bound of the searching List Methods", () => {
 			expect(
-				diagnosticsFor(`implementation {
-					constant roots: List<Irrational> = [Number.Pi, Number.Tau]
+				diagnosticsFor(`${irrationalImports}implementation {
+					constant roots: List<Irrational> = [Irrational.Pi, Irrational.Tau]
 
-					Terminal.inspect(roots::contains(Number.Pi)::toString())
-					Terminal.inspect(roots::count(of Number.Tau)::toString())
+					Terminal.inspect(roots::contains(Irrational.Pi)::toString())
+					Terminal.inspect(roots::count(of Irrational.Tau)::toString())
 					Terminal.inspect(roots::removeDuplicates()::length()::toString())
-					Terminal.inspect(roots::is([Number.Pi])::toString())
+					Terminal.inspect(roots::is([Irrational.Pi])::toString())
 				}`),
 			).toEqual([])
 		})
@@ -1476,12 +1508,13 @@ describe("Irrationals", () => {
 		// arm answers no `Optional`, and `toString` resolves on it.
 		it("keeps division by an Algebraic total — the quotient is not an Optional", () => {
 			expect(
-				diagnosticsFor(`implementation {
-					constant root = 2::squareRoot()
+				diagnosticsFor(`${irrationalImports}implementation {
+					constant root = 2::exactSquareRoot(defaultingTo 0)
 
 					Terminal.inspect(match root -> String {
 						case Algebraic { <- 1::divide(by @)::toString() }
 						case Integer { <- @::toString() }
+						case Rational { <- @::toString() }
 					})
 				}`),
 			).toEqual([])
@@ -1489,37 +1522,37 @@ describe("Irrationals", () => {
 
 		// A Union receiver dispatches only where every member declares the
 		// Method. The receiver passes through a Function, so it is a plain
-		// `Number`.
-		it("reaches round on a Number receiver, across every kind", async () => {
+		// `Real`.
+		it("reaches round on a Real receiver, across every kind", async () => {
 			expect(
-				await run(`implementation {
-					function asNumber(_ value: Number) -> Number {
+				await run(`${irrationalImports}implementation {
+					function asReal(_ value: Real) -> Real {
 						<- value
 					}
 
-					Terminal.inspect(asNumber(Number.Pi)::round())
-					Terminal.inspect(asNumber(Number.GoldenRatio)::round(toward #Up))
-					Terminal.inspect(asNumber(3/2)::round())
-					Terminal.inspect(asNumber(7)::round(toward #Down))
+					Terminal.inspect(asReal(Irrational.Pi)::round())
+					Terminal.inspect(asReal(Irrational.GoldenRatio)::round(toward #Up))
+					Terminal.inspect(asReal(3/2)::round())
+					Terminal.inspect(asReal(7)::round(toward #Down))
 				}`),
 			).toEqual(["3", "2", "2", "7"])
 		})
 
 		// Each needs a rung on both irrationals. `isZero` and `isWholeNumber`
 		// answer `false` for every irrational.
-		it("reaches the sign and wholeness questions on a Number receiver", async () => {
+		it("reaches the sign and wholeness questions on a Real receiver", async () => {
 			expect(
-				await run(`implementation {
-					function asNumber(_ value: Number) -> Number {
+				await run(`${irrationalImports}implementation {
+					function asReal(_ value: Real) -> Real {
 						<- value
 					}
 
-					Terminal.inspect(asNumber(Number.Pi)::isPositive())
-					Terminal.inspect(asNumber(Number.GoldenRatio::negate())::isNegative())
-					Terminal.inspect(asNumber(Number.Pi)::isZero())
-					Terminal.inspect(asNumber(Number.GoldenRatio)::isWholeNumber())
-					Terminal.inspect(asNumber(0)::isZero())
-					Terminal.inspect(asNumber(7)::isWholeNumber())
+					Terminal.inspect(asReal(Irrational.Pi)::isPositive())
+					Terminal.inspect(asReal(Irrational.GoldenRatio::negate())::isNegative())
+					Terminal.inspect(asReal(Irrational.Pi)::isZero())
+					Terminal.inspect(asReal(Irrational.GoldenRatio)::isWholeNumber())
+					Terminal.inspect(asReal(0)::isZero())
+					Terminal.inspect(asReal(7)::isWholeNumber())
 				}`),
 			).toEqual(["true", "true", "false", "false", "true", "true"])
 		})
@@ -1529,17 +1562,18 @@ describe("Irrationals", () => {
 		// dropped, so the text is eighty characters.
 		it("writes an irrational as a decimal", async () => {
 			expect(
-				await run(`implementation {
-					constant root: Algebraic = match 2::squareRoot() -> Algebraic {
+				await run(`${irrationalImports}implementation {
+					constant root: Algebraic = match 2::exactSquareRoot(defaultingTo 0) -> Algebraic {
 						case Algebraic { <- @ }
-						case Integer { <- Number.GoldenRatio }
+						case Integer { <- Irrational.GoldenRatio }
+						case Rational { <- Irrational.GoldenRatio }
 					}
 
-					Terminal.inspect(Number.Pi::toString(as #Decimal, toPlaces 4))
-					Terminal.inspect(Number.Pi::toString(as #Fraction))
-					Terminal.inspect(Number.Pi::negate()::toString(as #Decimal, toPlaces 2))
+					Terminal.inspect(Irrational.Pi::toString(as #Decimal, toPlaces 4))
+					Terminal.inspect(Irrational.Pi::toString(as #Fraction))
+					Terminal.inspect(Irrational.Pi::negate()::toString(as #Decimal, toPlaces 2))
 					Terminal.inspect(root::toString(as #Decimal, toPlaces 6))
-					Terminal.inspect(Number.Pi::toString(as #Decimal)::length())
+					Terminal.inspect(Irrational.Pi::toString(as #Decimal)::length())
 				}`),
 			).toEqual([`"3.1416"`, `"π"`, `"-3.14"`, `"1.414214"`, "80"])
 		})
@@ -1549,14 +1583,14 @@ describe("Irrationals", () => {
 		// percentage is 85 characters and π's scientific form 82.
 		it("writes an irrational as a percentage and in scientific notation", async () => {
 			expect(
-				await run(`implementation {
-					Terminal.inspect(Number.Pi::toString(as #Percent, toPlaces 2))
-					Terminal.inspect(Number.Pi::toString(as #Scientific, toPlaces 4))
-					Terminal.inspect(Number.Pi::toString(as #Decimal, toPlaces 4, toward #Down))
-					Terminal.inspect(Number.Pi::toString(as #Percent, toPlaces 2, toward #Down))
-					Terminal.inspect(Number.Pi::multiply(with 1/1000)::toString(as #Scientific, toPlaces 3))
-					Terminal.inspect(Number.Pi::toString(as #Percent)::length())
-					Terminal.inspect(Number.Pi::toString(as #Scientific)::length())
+				await run(`${irrationalImports}implementation {
+					Terminal.inspect(Irrational.Pi::toString(as #Percent, toPlaces 2))
+					Terminal.inspect(Irrational.Pi::toString(as #Scientific, toPlaces 4))
+					Terminal.inspect(Irrational.Pi::toString(as #Decimal, toPlaces 4, toward #Down))
+					Terminal.inspect(Irrational.Pi::toString(as #Percent, toPlaces 2, toward #Down))
+					Terminal.inspect(Irrational.Pi::multiply(with 1/1000)::toString(as #Scientific, toPlaces 3))
+					Terminal.inspect(Irrational.Pi::toString(as #Percent)::length())
+					Terminal.inspect(Irrational.Pi::toString(as #Scientific)::length())
 				}`),
 			).toEqual([
 				`"314.16%"`,
@@ -1574,20 +1608,21 @@ describe("Irrationals", () => {
 		// digits are written at every magnitude.
 		it("writes a scientific form at the magnitude the value has", async () => {
 			expect(
-				await run(`implementation {
-					constant root: Algebraic = match 2::squareRoot() -> Algebraic {
+				await run(`${irrationalImports}implementation {
+					constant root: Algebraic = match 2::exactSquareRoot(defaultingTo 0) -> Algebraic {
 						case Algebraic { <- @ }
-						case Integer { <- Number.GoldenRatio }
+						case Integer { <- Irrational.GoldenRatio }
+						case Rational { <- Irrational.GoldenRatio }
 					}
 
 					constant tinyRoot = root::divide(by 10::raise(to 100))
-					constant tinyPi   = Number.Pi::divide(by 10::raise(to 100))
+					constant tinyPi   = Irrational.Pi::divide(by 10::raise(to 100))
 
 					Terminal.inspect(root::divide(by 10::raise(to 77))::toString(as #Scientific, toPlaces 4))
 					Terminal.inspect(root::divide(by 10::raise(to 80))::toString(as #Scientific, toPlaces 4))
 					Terminal.inspect(tinyRoot::toString(as #Scientific, toPlaces 3))
-					Terminal.inspect(Number.Pi::divide(by 10::raise(to 77))::toString(as #Scientific, toPlaces 4))
-					Terminal.inspect(Number.Pi::divide(by 10::raise(to 80))::toString(as #Scientific, toPlaces 4))
+					Terminal.inspect(Irrational.Pi::divide(by 10::raise(to 77))::toString(as #Scientific, toPlaces 4))
+					Terminal.inspect(Irrational.Pi::divide(by 10::raise(to 80))::toString(as #Scientific, toPlaces 4))
 					Terminal.inspect(tinyPi::toString(as #Scientific, toPlaces 3))
 					Terminal.inspect(tinyRoot::isPositive())
 					Terminal.inspect(tinyRoot::toString(as #Scientific)::length())
@@ -1614,10 +1649,11 @@ describe("Irrationals", () => {
 		// from the eighty-first are the true expansion of √2.
 		it("writes a mantissa past the eightieth digit", async () => {
 			expect(
-				await run(`implementation {
-					constant root: Algebraic = match 2::squareRoot() -> Algebraic {
+				await run(`${irrationalImports}implementation {
+					constant root: Algebraic = match 2::exactSquareRoot(defaultingTo 0) -> Algebraic {
 						case Algebraic { <- @ }
-						case Integer { <- Number.GoldenRatio }
+						case Integer { <- Irrational.GoldenRatio }
+						case Rational { <- Irrational.GoldenRatio }
 					}
 
 					Terminal.inspect(root::toString(as #Scientific, toPlaces 85))
@@ -1631,19 +1667,20 @@ describe("Irrationals", () => {
 		// value is never read shallower than two places.
 		it("rounds a percentage below one place to a whole percentage", async () => {
 			expect(
-				await run(`implementation {
-					constant root: Algebraic = match 2::squareRoot() -> Algebraic {
+				await run(`${irrationalImports}implementation {
+					constant root: Algebraic = match 2::exactSquareRoot(defaultingTo 0) -> Algebraic {
 						case Algebraic { <- @ }
-						case Integer { <- Number.GoldenRatio }
+						case Integer { <- Irrational.GoldenRatio }
+						case Rational { <- Irrational.GoldenRatio }
 					}
 
 					Terminal.inspect(root::toString(as #Percent, toPlaces 0))
 					Terminal.inspect(root::toString(as #Percent, toPlaces -1))
 					Terminal.inspect(root::toString(as #Percent, toPlaces -2))
 					Terminal.inspect(root::toString(as #Percent, toPlaces -1, toward #Up))
-					Terminal.inspect(Number.Pi::toString(as #Percent, toPlaces 0))
-					Terminal.inspect(Number.Pi::toString(as #Percent, toPlaces -1))
-					Terminal.inspect(Number.Pi::toString(as #Percent, toPlaces -2))
+					Terminal.inspect(Irrational.Pi::toString(as #Percent, toPlaces 0))
+					Terminal.inspect(Irrational.Pi::toString(as #Percent, toPlaces -1))
+					Terminal.inspect(Irrational.Pi::toString(as #Percent, toPlaces -2))
 				}`),
 			).toEqual([
 				`"141%"`,
@@ -1660,8 +1697,8 @@ describe("Irrationals", () => {
 		// the Rational in lowest terms, so `125664/10000` reads `7854/625`.
 		it("answers digits for an exact irrational area", async () => {
 			expect(
-				await run(`implementation {
-					constant area = Number.Pi::multiply(with 2::raise(to 2))
+				await run(`${irrationalImports}implementation {
+					constant area = Irrational.Pi::multiply(with 2::raise(to 2))
 
 					Terminal.inspect(area::toString())
 					Terminal.inspect(area::approximate(toPlaces 4))

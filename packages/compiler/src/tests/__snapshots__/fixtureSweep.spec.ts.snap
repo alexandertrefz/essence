@@ -6,7 +6,7 @@ exports[`Fixture Sweep Choice.es should print what it printed before 1`] = `
 1 ÷ 3 = 1/3
 1 ÷ 0 = nothing
 √9 = 3
-√2 = √2
+√2 = 1767766952966368811/1250000000000000000
 AC — cleared
 true
 Entry#Typed { text = "a", repeats = 1 }
@@ -20,6 +20,105 @@ exports[`Fixture Sweep ConditionalConformance.es should print what it printed be
 [ [ 1, 2 ], [ 3 ] ]
 [ [ [ 1 ] ], [ [ 2 ] ] ]
 "Less""
+`;
+
+exports[`Fixture Sweep DecimalLiterals.es should print what it printed before 1`] = `
+"true
+1999/100
+"19.99"
+true
+true
+"2"
+1/2
+2"
+`;
+
+exports[`Fixture Sweep Define.es should print what it printed before 1`] = `
+"A
+B
+F
+hold on to your hat
+Value(7)
+Empty
+exactly one
+several
+none at all
+["a", "b", "c"]
+["a-b-c"]"
+`;
+
+exports[`Fixture Sweep Dictionary.es should print what it printed before 1`] = `
+"[ "ada" = 2, "grace" = 1 ]
+[ "ada" = 3, "grace" = 1, "alan" = 1 ]
+[ "ada" = 3, "grace" = 2, "alan" = 1, "kim" = 1 ]
+[ "ada" = 3, "grace" = 1, "alan" = 1 ]
+true
+Optional#Value(1)
+Optional#Empty
+0
+true
+[ "ada" = 3, "grace" = 2, "alan" = 1, "brian" = 1 ]
+[ "ada", "grace", "alan", "brian" ]
+[ 3, 2, 1, 1 ]
+[
+    { key = "ada", value = 3 },
+    { key = "grace", value = 2 },
+    { key = "alan", value = 1 },
+    { key = "brian", value = 1 }
+]
+4
+[ "ada" = 3, "grace" = 2 ]
+[ "ada" = 3, "grace" = 2 ]
+[ "ada" = "ada has 3", "kim" = "kim has 1" ]
+[ "grace" = 2, "alan" = 1, "brian" = 1, "ada" = 1 ]
+[
+    "ada" = 1,
+    "grace" = 2,
+    "alan" = 1,
+    "brian" = 1,
+    "kim" = 4
+]
+[
+    "ada" = 2,
+    "grace" = 2,
+    "alan" = 1,
+    "brian" = 1,
+    "kim" = 4
+]
+true
+true
+Optional#Value("grace")
+true
+"ada"
+2
+1
+"ada"
+[ "ada" = "Emma", "grace" = "Mill" ]
+[ "ada" = 2, "grace" = 1 ]
+2
+true
+true
+true
+[ "ada" = 3, "alan" = 1, "brian" = 1, "grace" = 2 ]
+[ "ada" = 3, "grace" = 2, "alan" = 1, "brian" = 1 ]
+Optional#Value({ key = "ada", value = 3 })
+"ada"
+[ "ada" = 3, "grace" = 2 ]
+[ "ada" = 3, "grace" = 5 ]"
+`;
+
+exports[`Fixture Sweep DictionaryBenchmarks.es should print what it printed before 1`] = `""`;
+
+exports[`Fixture Sweep DistinctTypes.es should print what it printed before 1`] = `
+"user #42
+84
+true
+user 7
+Value(8080)
+Empty
+1524/5
+800
+2"
 `;
 
 exports[`Fixture Sweep Documentation.es should print what it printed before 1`] = `
@@ -66,7 +165,7 @@ false
 2
 1/3
 3/2
-π
+3/2
 true
 true
 false
@@ -89,6 +188,50 @@ true
 [ [ 1, 2 ], [ 3, 4 ], [ 5 ] ]
 [ 1, 2, 3, 4, 5 ]
 [ "x", "x", "x" ]"
+`;
+
+exports[`Fixture Sweep Future.es should print what it printed before 1`] = `
+"described
+counted
+3
+counted
+3
+counted
+started
+3
+3
+42
+7
+0
+10
+2"
+`;
+
+exports[`Fixture Sweep FutureCombinators.es should print what it printed before 1`] = `
+"quick finished
+slow finished
+["slow", "quick"]
+first finished
+second finished
+["first", "second"]
+left finished
+right finished
+["left", "right"]
+winner finished
+winner
+Empty
+intime finished
+Value("intime")
+nothing else ran
+attempted
+attempted
+attempted
+Failure("refused")
+attempted
+Value(1)
+refused finished
+accepted finished
+Value("accepted")"
 `;
 
 exports[`Fixture Sweep GenericChoice.es should print what it printed before 1`] = `
@@ -138,10 +281,14 @@ World has 3 apples today"
 `;
 
 exports[`Fixture Sweep Irrational.es should print what it printed before 1`] = `
-"3
-√2
-2·√3
+"3/1
+3/2
+141421/100000
 Optional#Empty
+314159/100000
+1359/500
+Optional#Value(3)
+Optional#Value(2·√3)
 Optional#Value(2/1)
 1 + √2
 3·√2
@@ -167,7 +314,8 @@ Optional#Empty
 Optional#Value(3/2 + 1/2·√5)
 3/2 + 1/2·√5
 "1 < √2: true, 2 > √2: true, 1 + √2 = 1 + √2"
-"transcendental""
+"transcendental"
+true"
 `;
 
 exports[`Fixture Sweep List.es should print what it printed before 1`] = `
@@ -361,6 +509,25 @@ true
 "low""
 `;
 
+exports[`Fixture Sweep Result.es should print what it printed before 1`] = `
+"[ 12, 7 ]
+[ Problem#NotPositive, Problem#NotANumber ]
+{
+    values = [ 12, 7 ],
+    reasons = [ Problem#NotPositive, Problem#NotANumber ]
+}
+Result#Failure([ Problem#NotPositive, Problem#NotANumber ])
+Result#Value([ 12, 7 ])
+Result#Value(700)
+Optional#Value(7)
+Optional#Value(Problem#NotANumber)
+0
+Result#Value(7)
+0
+Result#Failure("NotANumber")
+Result#Value(8)"
+`;
+
 exports[`Fixture Sweep String.es should print what it printed before 1`] = `
 "12
 "HELLO, WORLD"
@@ -405,176 +572,14 @@ tests/
 4 files, 2 directories"
 `;
 
-exports[`Fixture Sweep DecimalLiterals.es should print what it printed before 1`] = `
-"true
-1999/100
-"19.99"
-true
-true
-"2"
-1/2
-2"
-`;
-
-exports[`Fixture Sweep Dictionary.es should print what it printed before 1`] = `
-"[ "ada" = 2, "grace" = 1 ]
-[ "ada" = 3, "grace" = 1, "alan" = 1 ]
-[ "ada" = 3, "grace" = 2, "alan" = 1, "kim" = 1 ]
-[ "ada" = 3, "grace" = 1, "alan" = 1 ]
-true
-Optional#Value(1)
-Optional#Empty
-0
-true
-[ "ada" = 3, "grace" = 2, "alan" = 1, "brian" = 1 ]
-[ "ada", "grace", "alan", "brian" ]
-[ 3, 2, 1, 1 ]
-[
-    { key = "ada", value = 3 },
-    { key = "grace", value = 2 },
-    { key = "alan", value = 1 },
-    { key = "brian", value = 1 }
-]
-4
-[ "ada" = 3, "grace" = 2 ]
-[ "ada" = 3, "grace" = 2 ]
-[ "ada" = "ada has 3", "kim" = "kim has 1" ]
-[ "grace" = 2, "alan" = 1, "brian" = 1, "ada" = 1 ]
-[
-    "ada" = 1,
-    "grace" = 2,
-    "alan" = 1,
-    "brian" = 1,
-    "kim" = 4
-]
-[
-    "ada" = 2,
-    "grace" = 2,
-    "alan" = 1,
-    "brian" = 1,
-    "kim" = 4
-]
-true
-true
-Optional#Value("grace")
-true
-"ada"
-2
-1
-"ada"
-[ "ada" = "Emma", "grace" = "Mill" ]
-[ "ada" = 2, "grace" = 1 ]
-2
-true
-true
-true
-[ "ada" = 3, "alan" = 1, "brian" = 1, "grace" = 2 ]
-[ "ada" = 3, "grace" = 2, "alan" = 1, "brian" = 1 ]
-Optional#Value({ key = "ada", value = 3 })
-"ada"
-[ "ada" = 3, "grace" = 2 ]
-[ "ada" = 3, "grace" = 5 ]"
-`;
-
-exports[`Fixture Sweep DictionaryBenchmarks.es should print what it printed before 1`] = `""`;
-
-exports[`Fixture Sweep Define.es should print what it printed before 1`] = `
-"A
-B
-F
-hold on to your hat
-Value(7)
-Empty
-exactly one
-several
-none at all
-["a", "b", "c"]
-["a-b-c"]"
-`;
-
-exports[`Fixture Sweep Result.es should print what it printed before 1`] = `
-"[ 12, 7 ]
-[ Problem#NotPositive, Problem#NotANumber ]
-{
-    values = [ 12, 7 ],
-    reasons = [ Problem#NotPositive, Problem#NotANumber ]
-}
-Result#Failure([ Problem#NotPositive, Problem#NotANumber ])
-Result#Value([ 12, 7 ])
-Result#Value(700)
-Optional#Value(7)
-Optional#Value(Problem#NotANumber)
-0
-Result#Value(7)
-0
-Result#Failure("NotANumber")
-Result#Value(8)"
-`;
-
-exports[`Fixture Sweep Future.es should print what it printed before 1`] = `
-"described
-counted
-3
-counted
-3
-counted
-started
-3
-3
-42
-7
-0
-10
-2"
-`;
-
-exports[`Fixture Sweep FutureCombinators.es should print what it printed before 1`] = `
-"quick finished
-slow finished
-["slow", "quick"]
-first finished
-second finished
-["first", "second"]
-left finished
-right finished
-["left", "right"]
-winner finished
-winner
-Empty
-intime finished
-Value("intime")
-nothing else ran
-attempted
-attempted
-attempted
-Failure("refused")
-attempted
-Value(1)
-refused finished
-accepted finished
-Value("accepted")"
-`;
-
 exports[`Fixture Sweep UnionArguments.es should print what it printed before 1`] = `
 "9/2
 2
-3/2·√2
--1/2 + √2
+0/1
+3/1
 [ "this is a shape", "this is a colour" ]
 receiver
 first
 second
 1/1"
-`;
-
-exports[`Fixture Sweep DistinctTypes.es should print what it printed before 1`] = `
-"user #42
-84
-true
-user 7
-Value(8080)
-Empty
-1524/5
-800
-2"
 `;

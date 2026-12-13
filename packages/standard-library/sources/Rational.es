@@ -1,5 +1,4 @@
 import {
-	from "./Algebraic.es" { Algebraic }
 	from "./Boolean.es" { Boolean }
 	from "./Integer.es" {
 		Integer
@@ -19,7 +18,6 @@ import {
 		Printable
 	}
 	from "./String.es" { String }
-	from "./Transcendental.es" { Transcendental }
 }
 
 declarations {
@@ -478,7 +476,7 @@ declarations {
 			§ The label mirrors `defaultingTo:`: it names what the entry does
 			§ with the Argument rather than what the Argument is. Both
 			§ grouped entries stand on this Namespace and on `Integer` alike,
-			§ so a `Scalar` receiver reaches them. That is why the entry
+			§ so a `Number` receiver reaches them. That is why the entry
 			§ without a count is here rather than on `Integer` alone. Locale
 			§ is not a Parameter and never will be: the separator is written
 			§ where the entry says it is written.
@@ -594,32 +592,6 @@ declarations {
 					over @::denominator(),
 				)
 			}
-
-			§§ Adds an Algebraic to the Rational.
-			§§
-			§§ The sum is an Algebraic, since adding a Rational leaves the radical part in place.
-			§§
-			§§ @example
-			§§   expect 1/2::add(Number.GoldenRatio)::toString()::is("1 + 1/2·√5")
-			§§
-			§§ @param _ — the Algebraic to add
-			§§ @returns — the sum, as an Algebraic.
-			(_ other: Algebraic) -> Algebraic {
-				<- other::add(@)
-			}
-
-			§§ Adds a Transcendental to the Rational.
-			§§
-			§§ The sum is a Transcendental, since adding a Rational leaves every base term in place.
-			§§
-			§§ @example
-			§§   expect 1/2::add(Number.Pi)::toString()::is("1/2 + π")
-			§§
-			§§ @param _ — the Transcendental to add
-			§§ @returns — the sum, as a Transcendental.
-			(_ other: Transcendental) -> Transcendental {
-				<- other::add(@)
-			}
 		}
 
 		§§ Subtracts a number from the Rational, and stays exact for every member of the numeric tower.
@@ -641,32 +613,6 @@ declarations {
 			§§ @param _ — the Integer to subtract
 			§§ @returns — the difference, as a Rational.
 			(_ other: Integer) -> Rational {
-				<- @::add(other::negate())
-			}
-
-			§§ Subtracts an Algebraic from the Rational.
-			§§
-			§§ The difference is an Algebraic, since the radical part stays and only its sign flips.
-			§§
-			§§ @example
-			§§   expect 1/2::subtract(Number.GoldenRatio)::toString()::is("-1/2·√5")
-			§§
-			§§ @param _ — the Algebraic to subtract
-			§§ @returns — the difference, as an Algebraic.
-			(_ other: Algebraic) -> Algebraic {
-				<- @::add(other::negate())
-			}
-
-			§§ Subtracts a Transcendental from the Rational.
-			§§
-			§§ The difference is a Transcendental, since every base term stays with its sign flipped.
-			§§
-			§§ @example
-			§§   expect 1/2::subtract(Number.Pi)::toString()::is("1/2 − π")
-			§§
-			§§ @param _ — the Transcendental to subtract
-			§§ @returns — the difference, as a Transcendental.
-			(_ other: Transcendental) -> Transcendental {
 				<- @::add(other::negate())
 			}
 		}
@@ -696,34 +642,6 @@ declarations {
 					@::numerator()::multiply(with other),
 					over @::denominator(),
 				)
-			}
-
-			§§ Multiplies the Rational with an Algebraic.
-			§§
-			§§ The product is an Algebraic, since scaling keeps the radical part. A zero receiver answers zero, which is a Rational.
-			§§
-			§§ @example
-			§§   expect 2/1::multiply(with Number.GoldenRatio)::toString()::is("1 + √5")
-			§§   expect 0/1::multiply(with Number.GoldenRatio)::is(0)
-			§§
-			§§ @param with — the Algebraic to multiply with
-			§§ @returns — the product, as an Algebraic or a Rational.
-			(with other: Algebraic) -> Algebraic | Rational {
-				<- other::multiply(with @)
-			}
-
-			§§ Multiplies the Rational with a Transcendental.
-			§§
-			§§ The product is a Transcendental, since scaling keeps every base term. A zero receiver answers zero, which is a Rational.
-			§§
-			§§ @example
-			§§   expect 1/2::multiply(with Number.Tau)::toString()::is("π")
-			§§   expect 0/1::multiply(with Number.Pi)::is(0)
-			§§
-			§§ @param with — the Transcendental to multiply with
-			§§ @returns — the product, as a Transcendental or a Rational.
-			(with other: Transcendental) -> Transcendental | Rational {
-				<- other::multiply(with @)
 			}
 		}
 
@@ -759,20 +677,6 @@ declarations {
 				§ see DEVELOPMENT.md, Why bodies look the way they do.
 				<- @::divide(by Rational.of(other, over 1))
 			}
-
-			§§ Divides the Rational by an Algebraic.
-			§§
-			§§ An Algebraic is irrational and so never zero, which is why the quotient itself is the answer. The quotient is an Algebraic, and a zero receiver answers zero, which is a Rational.
-			§§
-			§§ @example
-			§§   constant phi = Number.GoldenRatio
-			§§
-			§§   expect 1/1::divide(by phi)::is(phi::subtract(1))
-			§§   expect 0/1::divide(by phi)::is(0)
-			§§
-			§§ @param by — the Algebraic to divide by
-			§§ @returns — the quotient, as an Algebraic or a Rational.
-			(by other: Algebraic) -> Algebraic | Rational
 
 			§§ Divides by a Rational, and answers the given value when the divisor is zero.
 			§§
@@ -1008,20 +912,22 @@ declarations {
 			(to exponent: NonNegativeInteger) -> Rational
 		}
 
-		§§ Answers the exact square root of the Rational.
+		§§ Answers the square root of the Rational, rounded to the given number of decimal places.
 		§§
-		§§ A perfect square answers a Rational. Any other value that is not negative answers an exact Algebraic. A negative Rational answers empty, and the `defaultingTo:` entry answers the given value instead.
+		§§ A ratio of two perfect squares answers its root exactly, whatever the places. Every other value that is not negative answers the nearest step of a decimal grid, 20 places wide unless a call names another width. A negative Rational answers empty, and the `defaultingTo:` entry answers the given value instead. The exact root is `exactSquareRoot`, in `essence:irrational`.
 		overload squareRoot {
 			§§ @example
 			§§   constant area: Rational = 9/4
 			§§
 			§§   expect area::squareRoot()::is(3/2)
+			§§   expect 1/2::squareRoot(toPlaces 4)::is(0.7071)
 			§§   expect -1/4::squareRoot()::isEmpty()
 			§§
+			§§ @param toPlaces — how many decimal places the grid keeps
 			§§ @returns — the root, or nothing for a negative Rational.
-			() -> Optional<Rational | Algebraic>
+			(toPlaces places: NonNegativeInteger = 20) -> Optional<Rational>
 
-			§§ Answers the exact square root, with a value to answer for a negative Rational.
+			§§ Answers the square root rounded to the given places, with a value to answer for a negative Rational.
 			§§
 			§§ @example
 			§§   constant area: Rational = 9/4
@@ -1029,12 +935,14 @@ declarations {
 			§§   expect area::squareRoot(defaultingTo 0/1)::is(3/2)
 			§§   expect -1/4::squareRoot(defaultingTo 0/1)::is(0)
 			§§
+			§§ @param toPlaces — how many decimal places the grid keeps
 			§§ @param defaultingTo — the value to answer with when there is no root
 			§§ @returns — the root, or the given value in its place.
 			(
-				defaultingTo fallback: Rational | Algebraic,
-			) -> Rational | Algebraic {
-				<- @::squareRoot()::value(defaultingTo fallback)
+				toPlaces places: NonNegativeInteger = 20,
+				defaultingTo fallback: Rational,
+			) -> Rational {
+				<- @::squareRoot(toPlaces places)::value(defaultingTo fallback)
 			}
 		}
 
@@ -1462,7 +1370,7 @@ declarations {
 
 		§§ Answers the Rational as a Rational.
 		§§
-		§§ A Rational is one already, so the answer is the receiver itself. The entry is what lets a `Scalar` receiver reach the crossing that an Integer receiver reaches.
+		§§ A Rational is one already, so the answer is the receiver itself. The entry is what lets a `Number` receiver reach the crossing that an Integer receiver reaches.
 		§§
 		§§ @example
 		§§   expect 3/4::toRational()::is(3/4)
@@ -1608,19 +1516,22 @@ declarations {
 		§§ @returns — the product, which is never negative.
 		multiply(with other: NonNegativeRational) -> NonNegativeRational
 
-		§§ Answers the exact square root of this NonNegativeRational.
+		§§ Answers the square root of this NonNegativeRational, rounded to the given number of decimal places.
 		§§
-		§§ A negative Rational is the one with no real root, and the receiver is proven not to be one. So the answer is the root itself rather than an Optional. A ratio of two perfect squares answers a Rational, and every other value answers an exact Algebraic.
+		§§ A negative Rational is the one with no real root, and the receiver is proven not to be one. So the answer is the root itself rather than an Optional. A ratio of two perfect squares answers its root exactly, and every other value the nearest step of the grid. A PositiveRational answers here too, since a tiny root can round to zero.
 		§§
 		§§ @example
 		§§   constant area: NonNegativeRational = 9/4
 		§§   constant half: NonNegativeRational = 1/2
 		§§
 		§§   expect area::squareRoot()::is(3/2)
-		§§   expect half::squareRoot()::toString()::is("1/2·√2")
+		§§   expect half::squareRoot(toPlaces 3)::is(0.707)
 		§§
+		§§ @param toPlaces — how many decimal places the grid keeps
 		§§ @returns — the root.
-		squareRoot() -> Rational | Algebraic
+		squareRoot(
+			toPlaces places: NonNegativeInteger = 20,
+		) -> NonNegativeRational
 	}
 
 	§ Both halves of the sign at once, the sister of `namespace
@@ -1656,17 +1567,6 @@ declarations {
 		§§ @param with — the PositiveRational to multiply with
 		§§ @returns — the product, which is above zero.
 		multiply(with other: PositiveRational) -> PositiveRational
-
-		§§ Answers the exact square root of this PositiveRational.
-		§§
-		§§ A ratio of two perfect squares above zero has a root above zero, and every other value answers an exact Algebraic.
-		§§
-		§§ @example
-		§§   expect 9/4::squareRoot()::is(3/2)
-		§§   expect 1/2::squareRoot()::toString()::is("1/2·√2")
-		§§
-		§§ @returns — the root.
-		squareRoot() -> PositiveRational | Algebraic
 	}
 }
 

@@ -40,17 +40,16 @@ implementation {
 	Terminal.inspect([1/2, 2/3]::product()) § 1/3
 	Terminal.inspect([1, 2]::average()) § 3/2 — the brackets prove there is one
 
-	§ The sign Methods reach the whole tower.
-	Terminal.inspect(Number.Pi::negate()::absolute()) § π
+	§ The sign Methods reach both kinds of number.
+	Terminal.inspect(3/2::negate()::absolute()) § 3/2
 
-	§ `isBetween` reads the tower's one order, includes both bounds, and takes
-	§ them in either order as `clamp` does. It is `Orderable`'s, which Integer
-	§ offers over Integers and the covering `Number` offers over the whole tower
-	§ — so a question that mixes kinds is answered by `Number`, and one that
-	§ does not is answered by `Integer`.
+	§ `isBetween` includes both bounds and takes them in either order as
+	§ `clamp` does. It is `Orderable`'s, which Integer and Rational offer, and
+	§ which the covering `Number` offers over both kinds. `Number.pi()` answers
+	§ π as a Rational, rounded to 20 places unless told otherwise.
 	Terminal.inspect(5::isBetween(1, and 10)) § true
-	Terminal.inspect(Number.Pi::isBetween(3, and 22/7)) § true — π is above 3 and below 22/7
-	Terminal.inspect(Number.Pi::isBetween(22/7, and 4)) § false — π is below 22/7
+	Terminal.inspect(Number.pi()::isBetween(3, and 22/7)) § true — π is above 3 and below 22/7
+	Terminal.inspect(Number.pi(toPlaces 2)::isBetween(22/7, and 4)) § false — 3.14 is below 22/7
 
 	§ Splitting a String answers a List, and joining that List answers a String.
 	Terminal.inspect("a,b,c"::split(on ",")::join(with " + ")) § "a + b + c"

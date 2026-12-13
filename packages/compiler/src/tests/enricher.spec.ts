@@ -2,7 +2,11 @@ import { describe, expect, it } from "bun:test"
 
 import type { common, parser } from "@essence-lang/interfaces"
 
-import { builtinNamespaces, builtinProtocols } from "../enricher/builtins"
+import {
+	builtinNamespaces,
+	builtinProtocols,
+	libraryNames,
+} from "../enricher/builtins"
 import {
 	derivedEquatableNamespace,
 	derivedPrintableNamespace,
@@ -143,6 +147,17 @@ function builtinNamespace(name: string): common.NamespaceType {
 	return namespace
 }
 
+// A library Module's Namespace, which a Program reaches through an import.
+function libraryNamespace(name: string): common.NamespaceType {
+	let member = libraryNames().members[name]
+
+	if (member?.type !== "Namespace") {
+		throw new Error(`There is no library Namespace named '${name}'`)
+	}
+
+	return member
+}
+
 // Every Case construction in a typed subtree, in build order, to ask what
 // unwritten Type Arguments were decided as. A `GenericUse` left in
 // `typeArguments` is a Type Parameter nothing decided.
@@ -226,6 +241,14 @@ function collectConformances(value: unknown): Array<common.Conformance> {
 
 	return found
 }
+
+// The irrational Types and their Namespaces live in a library Module, which
+// each Program that uses them imports.
+const irrationalImports = `import {
+	from "essence:irrational" { Algebraic Exact Irrational Real Transcendental }
+}
+
+`
 
 describe("Enricher", () => {
 	describe("Diagnostics", () => {
@@ -5990,7 +6013,7 @@ ${declared}
 						[
 							"unknown-method",
 							[
-								"Searched Namespaces 'Integer', 'Scalar', 'Number', 'Runner'.",
+								"Searched Namespaces 'Integer', 'Number', 'Runner'.",
 							],
 						],
 					])
@@ -6152,8 +6175,8 @@ ${declared}
 					}`
 
 					for (let [source, index] of [
-						[measured("Scalar", "Integer"), 1],
-						[measured("Integer", "Scalar"), 0],
+						[measured("Number", "Integer"), 1],
+						[measured("Integer", "Number"), 0],
 					] as const) {
 						expect(diagnosticsFor(source)).toEqual([])
 						expect(
@@ -6169,7 +6192,7 @@ ${declared}
 					let measured = (argument: string) => `implementation {
 						namespace Measures for Integer {
 							overload measure {
-								(by key: (_ v: Integer) -> Scalar) -> String {
+								(by key: (_ v: Integer) -> Number) -> String {
 									<- "scalar"
 								}
 								(by key: (_ v: Integer) -> Integer) -> String {
@@ -6407,7 +6430,7 @@ ${declared}
 						codesOfSource(
 							namespaces(
 								ambiguous,
-								entries(["Integer", "Scalar"]),
+								entries(["Integer", "Number"]),
 							),
 						),
 					).toEqual([])
@@ -7046,44 +7069,45 @@ ${declared}
 			).toEqual([])
 		})
 
-		// `Comparable` provides the ordering over `Self`, the covering `Number`
-		// included, so a cross-kind comparison is answered on `Number`'s rung.
-		// A written receiver's `squareRoot` answers `Integer | Algebraic` bare.
-		it("should compare across Number kinds through the Number Namespace", () => {
+		// `Comparable` provides the ordering over `Self`, the covering `Real`
+		// included, so a cross-kind comparison is answered on `Real`'s rung.
+		it("should compare across the tower through the Real Namespace", () => {
 			expect(
-				diagnosticsFor(`implementation {
-					constant three: Number = 3
-					constant belowPi: Boolean = three::isLessThan(Number.Pi)
-					constant orderedPis: Boolean = Number.Pi::isGreaterThan(Number.Tau)
-					constant rootVsHalf = match 2::squareRoot() -> Boolean {
+				diagnosticsFor(`${irrationalImports}implementation {
+					constant three: Real = 3
+					constant belowPi: Boolean = three::isLessThan(Irrational.Pi)
+					constant orderedPis: Boolean = Irrational.Pi::isGreaterThan(Irrational.Tau)
+					constant rootVsHalf = match 2::exactSquareRoot(defaultingTo 0) -> Boolean {
 						case Algebraic {
-							constant half: Number = 3/2
+							constant half: Real = 3/2
 
 							<- half::isGreaterThanOrEqualTo(@)
 						}
-						case Integer { <- false }
+						case Integer  { <- false }
+						case Rational { <- false }
 					}
 				}`),
 			).toEqual([])
 		})
 
-		it("should span the numeric tower for Integer::add", () => {
-			// The annotation holds only if `1::add(Number.Pi)` resolves to the
+		it("should span the numeric tower through Exact::add", () => {
+			// The annotation holds only if `1::add(Irrational.Pi)` resolves to the
 			// Transcendental entry. The match adds an Integer to an Algebraic, and
 			// `toString` keeps the answer a String.
 			expect(
-				diagnosticsFor(`implementation {
-					constant withPi: Transcendental = 1::add(Number.Pi)
-					constant withRoot: String = match 2::squareRoot() -> String {
+				diagnosticsFor(`${irrationalImports}implementation {
+					constant withPi: Transcendental = 1::add(Irrational.Pi)
+					constant withRoot: String = match 2::exactSquareRoot(defaultingTo 0) -> String {
 						case Algebraic { <- 1::add(@)::toString() }
 						case Integer   { <- @::toString() }
+						case Rational  { <- @::toString() }
 					}
 				}`),
 			).toEqual([])
 		})
 
 		// Integer and Rational order each other but not the irrationals, whose
-		// ordering is undecidable in general. `Number.compare` makes that claim
+		// ordering is undecidable in general. `Real.compare` makes that claim
 		// once, and `Comparable` builds the family on it.
 		it("keeps cross-kind comparison off the member Namespaces", () => {
 			// The Argument Types `Integer::isLessThan` accepts, with no Algebraic
@@ -7098,18 +7122,16 @@ ${declared}
 			expect(acceptedKinds).not.toContain("Transcendental")
 
 			expect(
-				builtinNamespace("Algebraic").methods.isLessThan,
+				libraryNamespace("Algebraic").methods.isLessThan,
 			).toBeUndefined()
 			expect(
-				builtinNamespace("Transcendental").methods.isLessThan,
+				libraryNamespace("Transcendental").methods.isLessThan,
 			).toBeUndefined()
-			// `Number` writes none either. It is `Orderable`, and the provided
+			// `Real` writes none either. It is `Orderable`, and the provided
 			// `isLessThan` reads its cross-kind `compare`.
-			expect(
-				builtinNamespace("Number").methods.isLessThan,
-			).toBeUndefined()
-			expect(builtinNamespace("Number").methods.compare).toBeDefined()
-			expect(builtinNamespace("Number").conformsTo).toContain("Orderable")
+			expect(libraryNamespace("Real").methods.isLessThan).toBeUndefined()
+			expect(libraryNamespace("Real").methods.compare).toBeDefined()
+			expect(libraryNamespace("Real").conformsTo).toContain("Orderable")
 		})
 
 		it("should not allow redeclaring a builtin Protocol", () => {
@@ -7127,9 +7149,10 @@ ${declared}
 	})
 
 	describe("Union Method Dispatch", () => {
-		it("should dispatch a Number receiver to every member Namespace", () => {
-			let invocation = lastConstantMethodInvocation(`implementation {
-				constant number: Number = 5
+		it("should dispatch a Real receiver to every member Namespace", () => {
+			let invocation =
+				lastConstantMethodInvocation(`${irrationalImports}implementation {
+				constant number: Real = 5
 				constant doubled = number::multiply(with 2)
 			}`)
 
@@ -7469,12 +7492,13 @@ ${declared}
 			expect(invocation.type).toEqual({ type: "Boolean" })
 		})
 
-		it("should resolve mixed-member comparisons through the Number Namespace", () => {
-			let invocation = lastConstantMethodInvocation(`implementation {
-				constant same = 1::is(Number.Pi)
+		it("should resolve mixed-member comparisons through the Real Namespace", () => {
+			let invocation =
+				lastConstantMethodInvocation(`${irrationalImports}implementation {
+				constant same = 1::is(Irrational.Pi)
 			}`)
 
-			expect(invocation.namespace.name).toBe("Number")
+			expect(invocation.namespace.name).toBe("Real")
 			expect(invocation.type).toEqual({ type: "Boolean" })
 		})
 
@@ -13420,12 +13444,12 @@ ${declared}
 			expect(
 				answerOf(`constant two = 3::subtract(1)
 					constant root = two::squareRoot()`),
-			).toBe("Optional<Integer | Algebraic>")
+			).toBe("Optional<Rational>")
 		})
 
 		it("should spend the proof on the Namespace that takes it", () => {
 			expect(answerOf("constant root = 4::squareRoot()")).toBe(
-				"PositiveInteger | Algebraic",
+				"PositiveRational",
 			)
 			expect(answerOf("constant first = [1, 2]::firstItem()")).toBe(
 				"Integer",
@@ -13433,11 +13457,6 @@ ${declared}
 			expect(answerOf("constant mean = [1, 2]::average()")).toBe(
 				"Rational",
 			)
-			expect(
-				answerOf(
-					"constant scaled = 2::multiply(with Number.GoldenRatio)",
-				),
-			).toBe("Algebraic")
 		})
 
 		// A proof never widens an answer. A power at a non-negative exponent and
@@ -13513,7 +13532,7 @@ ${declared}
 			expect(
 				answerOf(`constant computed = 1::subtract(2)
 					constant root = computed::absolute()::squareRoot()`),
-			).toBe("Integer | Algebraic")
+			).toBe("NonNegativeRational")
 			expect(
 				answerOf(`constant computed = 1/4::add(1/4)
 					constant scaled = 10::raise(to computed::denominator())`),

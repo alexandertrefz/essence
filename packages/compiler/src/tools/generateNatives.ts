@@ -74,7 +74,7 @@ const RUNTIME_TYPE_MODULES: Record<string, string> = {
 }
 
 // Unions with a runtime alias, keyed on `UnionType.name`. `Irrational` has a
-// name but no alias and appears in no signature.
+// name but no alias, so a signature spells out its two members.
 const UNION_NAME_ALIASES: Record<string, string> = {
 	Ordering: "OrderingType",
 	Side: "SideType",

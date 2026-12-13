@@ -64,7 +64,7 @@ console.log(1 + Math.floor(Math.random() * 6)) // 1 to 6, different on every run
 | `readline`, `process.stdin` | [`Terminal.readLine()`](/docs/library/terminal#readLine), [`Terminal.readAll()`](/docs/library/terminal#readAll), [`Terminal.ask(…)`](/docs/library/terminal#ask) |
 | `console.error(value)` | `Terminal.print(value, to #Error)` |
 | `Math.round(x)`, `Math.abs(x)`, `Math.sqrt(x)` | methods on the number: `x::round()`, which rounds a half away from zero, [`x::absolute()`](/docs/library/integer#absolute), [`x::squareRoot()`](/docs/library/integer#squareRoot) |
-| `Math.PI`, `Math.E` | [`Number.Pi`](/docs/library/number#Pi), [`Number.E`](/docs/library/number#E), exact values rather than 16 digits |
+| `Math.PI`, `Math.E` | [`Number.pi()`](/docs/library/number#pi), [`Number.e()`](/docs/library/number#e), 20 correct places or as many as you name, rather than 16 digits |
 | `Math.max(a, b)`, `Math.min(a, b)` | [`Number.highest(a, b)`](/docs/library/number#highest), [`Number.lowest(a, b)`](/docs/library/number#lowest) |
 | `n.toFixed(2)` | [`n::toString(as #Decimal, toPlaces 2)`](/docs/library/rational#toString) |
 | `Math.max(...list)`, a summing `reduce` | [`list::highestItem()`](/docs/library/list#highestItem), `list::sum()` |
@@ -81,7 +81,7 @@ Two of these names mislead a JavaScript reader. `everyItem(where:)` returns the 
 
 Every file starts with the names the Prelude exports. The Prelude is `Prelude.es`, a file of the standard library that declares nothing and re-exports 60 names from the others. Those 60 names are the language's surface, grouped here by what they are for. [Modules](/docs/language/modules) covers importing your own files.
 
-**Numbers.** The numbers are exact, and there is no floating-point type. [`Integer`](/docs/library/integer) is a whole number of any size, and [`Rational`](/docs/library/rational) an exact fraction such as `3/4`. Everyday arithmetic, rounding and formatting are on those two pages. [`Number`](/docs/library/number#Number) is the union `Integer | Rational | Irrational`, and its page holds π, e and the methods that work across kinds. [`Scalar`](/docs/library/number#Scalar) is `Integer | Rational`, and [`Irrational`](/docs/library/number#Irrational) is `Algebraic | Transcendental`. [`Algebraic`](/docs/library/algebraic) keeps a square root exact, and [`Transcendental`](/docs/library/transcendental) keeps π and e exact. [Numbers](/docs/language/numbers) explains the tower.
+**Numbers.** The numbers are exact, and there is no floating-point type. [`Integer`](/docs/library/integer) is a whole number of any size, and [`Rational`](/docs/library/rational) an exact fraction such as `3/4`. Everyday arithmetic, rounding and formatting are on those two pages. [`Number`](/docs/library/number#Number) is the union `Integer | Rational`, and its page holds π, e and the methods that work across both kinds. The exact irrationals live in the module `essence:irrational`, on the [Irrational](/docs/library/irrational) page: [`Algebraic`](/docs/library/algebraic) keeps a square root exact, and [`Transcendental`](/docs/library/transcendental) keeps π and e exact. [Numbers](/docs/language/numbers) explains them.
 
 **Truth and text.** [`Boolean`](/docs/library/boolean) is `true` or `false`. [`String`](/docs/library/string) is text, measured in characters as a reader sees them, so `"👨‍👩‍👧"::length()` is `1`. [`Character`](/docs/library/string#Character) is a string of exactly one character, and [`NonEmptyString`](/docs/library/string#NonEmptyString) one of at least one.
 
@@ -99,7 +99,7 @@ Every file starts with the names the Prelude exports. The Prelude is `Prelude.es
 
 ## How a type page reads
 
-Open the List page beside this section. The library declares 50 namespaces, and with `loop` and the protocols they are published on 17 pages. A namespace is declared `namespace X for T`, and `T` is its target. Each namespace is documented on the page of its target's head type, the name before any `<…>`. `IntegerList`, a namespace for `List<Integer>`, is on the List page. `NonZeroInteger`, a refinement of `Integer`, is on the Integer page. A mode or a union alias goes to the page of the first type its file has a page for: `Division` to Integer, `Stream` to Terminal, `Scalar` to Number.
+Open the List page beside this section. The library declares 64 namespaces, and with `loop` and the protocols they are published on 20 pages. A namespace is declared `namespace X for T`, and `T` is its target. Each namespace is documented on the page of its target's head type, the name before any `<…>`. `IntegerList`, a namespace for `List<Integer>`, is on the List page. `NonZeroInteger`, a refinement of `Integer`, is on the Integer page. A mode or a union alias goes to the page of the first type its file has a page for: `Division` to Integer, `Stream` to Terminal, `Real` to Irrational.
 
 On its page, a view's methods join the reader groups, the task headings such as Reading and Searching. A refinement gets an entry in the Refinements section, and a mode an entry in the Modes section. The List page holds 17 namespaces this way. `Terminal`, a namespace with no target type, has a page of its own. `loop` has one too, and the six protocols share the Protocols page.
 
@@ -127,7 +127,7 @@ implementation {
 A written value is its own proof. `4` is a `NonZeroInteger`, so `10::divide(by 4)` reaches the entry that returns a plain `Rational`. `3/4` is a `NonZeroRational`, so its `reciprocal()` returns a `NonZeroRational` rather than an `Optional`. A constant bound to a literal without an annotation holds the base type, and the same calls return an `Optional`. So when the Refinements section lists an entry, a literal reaches it and an unannotated constant does not. [Checked refinements](/docs/language/checked-refinements) has the whole rule.
 </Note>
 
-Every member has an address: the page, then `#` and the name as the sources spell it, as in `/docs/library/list#firstItem`. The lower-cased `#firstitem` reaches the same heading. Refinements, modes and union aliases are addressed by name too: `/docs/library/integer#PositiveInteger`, `/docs/library/rational#Rounding`, `/docs/library/number#Scalar`. A `loop` entry is addressed by its [labels](/docs/reference/syntax-glossary#labels), as in `/docs/library/loop#upTo-step`, and a protocol by its name on the Protocols page, as in `/docs/library/protocols#Orderable`.
+Every member has an address: the page, then `#` and the name as the sources spell it, as in `/docs/library/list#firstItem`. The lower-cased `#firstitem` reaches the same heading. Refinements, modes and union aliases are addressed by name too: `/docs/library/integer#PositiveInteger`, `/docs/library/rational#Rounding`, `/docs/library/irrational#Real`. A `loop` entry is addressed by its [labels](/docs/reference/syntax-glossary#labels), as in `/docs/library/loop#upTo-step`, and a protocol by its name on the Protocols page, as in `/docs/library/protocols#Orderable`.
 
 ## How to read a signature
 

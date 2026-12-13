@@ -437,9 +437,10 @@ describe("Code Actions", () => {
 		it("should write a refinement member as its base", () => {
 			let lines = [
 				"implementation {",
-				"\tconstant rootTwo = 2::squareRoot()",
-				"\tconstant described = match rootTwo -> String {",
-				'\t\tcase Algebraic { <- "algebraic" }',
+				"\tfunction describe(_ value: PositiveInteger | String) -> String {",
+				"\t\t<- match value -> String {",
+				'\t\t\tcase String { <- "string" }',
+				"\t\t}",
 				"\t}",
 				"}",
 			]
@@ -448,7 +449,7 @@ describe("Code Actions", () => {
 			let result = applied(lines, fix)
 
 			expect(fix.title).toBe("Add missing Cases")
-			expect(result[4]).toBe("\t\tcase Integer {}")
+			expect(result[4]).toBe("\t\t\tcase Integer {}")
 			// Only the empty arm's hole is left.
 			expect(codesOf(result)).toEqual(["missing-return"])
 		})
@@ -6821,7 +6822,7 @@ describe("Code Actions", () => {
 				"\ttype Healthy = Integer where @::isGreaterThan(4)",
 				"\ttype Depleted = Integer where @::isLessThan(5)",
 				"",
-				"\tfunction describe (level: Healthy | Depleted | Algebraic) -> String {",
+				"\tfunction describe (level: Healthy | Depleted | String) -> String {",
 				"\t\tconstant described = level",
 				'\t\t<- ""',
 				"\t}",
@@ -6832,9 +6833,9 @@ describe("Code Actions", () => {
 			let result = applied(lines, refactor)
 
 			expect(result.slice(5, 9)).toEqual([
-				"\t\tconstant described = match level -> Healthy | Depleted | Algebraic {",
+				"\t\tconstant described = match level -> Healthy | Depleted | String {",
 				"\t\t\tcase Integer {}",
-				"\t\t\tcase Algebraic {}",
+				"\t\t\tcase String {}",
 				"\t\t}",
 			])
 			// Only the empty arms' hole is left.
@@ -9288,7 +9289,7 @@ describe("Extract to a Constant", () => {
 		// The Overload taking a `NonEmptyList` answers a Rational, where the
 		// one taking a List answers an Optional.
 		expect(applied(lines, chosen)[6]).toBe(
-			"\tconstant value: NonEmptyList<Scalar> = [1, 1/2]",
+			"\tconstant value: NonEmptyList<Number> = [1, 1/2]",
 		)
 
 		for (let action of [admitted, chosen]) {
@@ -9739,7 +9740,7 @@ describe("Inline a Constant", () => {
 	})
 
 	// A written `4` at a receiver is a `PositiveInteger`, whose `squareRoot`
-	// answers an Integer rather than an Optional. See "Written receivers" in
+	// answers a PositiveRational rather than an Optional. See "Written receivers" in
 	// packages/compiler/src/enricher/DEVELOPMENT.md.
 	it("offers nothing for a written value a receiver would refine", () => {
 		let lines = [

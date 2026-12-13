@@ -4,24 +4,24 @@ implementation {
 	§ of the Union, the way a call on a Union-typed receiver does. The emitted
 	§ code tests which member the value holds and calls that member's own
 	§ Overload. `Integer::subtract` has one Overload per kind of number, and
-	§ none of them takes a `Scalar` whole.
+	§ none of them takes a `Number` whole.
 	constant whole         = 5
-	constant half: Scalar  = 1/2
-	constant three: Scalar = 3
+	constant half: Number  = 1/2
+	constant three: Number = 3
 
 	§ 9/2, and then 2.
 	Terminal.inspect(whole::subtract(half))
 	Terminal.inspect(whole::subtract(three))
 
 	§ The receiver may be a Union too. Each of its members is tried with each
-	§ member of the Argument: here a Number with a Scalar. 3/2·√2 is √2 times
-	§ three halves.
-	constant root: Number = 2::squareRoot()
+	§ member of the Argument: here a Number with a Number, since `Number` has
+	§ no `subtract` of its own. 7/2, less a half, less three, is 0.
+	constant amount: Number = 7/2
 
-	Terminal.inspect(root::multiply(with half)::multiply(with three))
+	Terminal.inspect(amount::subtract(half)::subtract(three))
 
 	§ The answer is the Union of what each pair answers.
-	constant difference = root::subtract(half)
+	constant difference = amount::subtract(half)
 
 	Terminal.inspect(difference)
 
@@ -60,7 +60,7 @@ implementation {
 	§ Every Argument is evaluated once, before the test that picks the
 	§ Overload, and in the order it is written: the receiver, then "first",
 	§ then "second".
-	function said(_ text: String) -> Scalar {
+	function said(_ text: String) -> Number {
 		Terminal.print(text)
 
 		<- 1/4

@@ -7,6 +7,13 @@ import {
 		Response
 	}
 	from "essence:integer" { Division }
+	from "essence:irrational" {
+		Algebraic
+		Exact
+		Irrational
+		Real
+		Transcendental
+	}
 	from "essence:list" { SortOrder }
 	from "essence:rational" {
 		NumberFormat
@@ -55,15 +62,14 @@ implementation {
 	}
 
 	§ An Algebraic can not be written as a literal — it is only ever reached
-	§ through `squareRoot`, whose answer is an Integer or an Algebraic and has
-	§ to be matched apart. These two hand one to a body so that the Methods
-	§ needing an Algebraic receiver or Argument read as ordinary calls. A
-	§ written receiver proves its own sign, so the root is there and no Empty
-	§ Case stands between the call and the value.
+	§ through `exactSquareRoot`, whose answer is a Number or an Algebraic and
+	§ has to be matched apart. These two hand one to a body so that the
+	§ Methods needing an Algebraic receiver or Argument read as ordinary calls.
 	function withRootTwo(_ body: (_ rootTwo: Algebraic) -> {}) -> {} {
-		<- match 2::squareRoot() -> {} {
+		<- match 2::exactSquareRoot(defaultingTo 0) -> {} {
 			case Algebraic { <- body(@) }
 			case Integer   { <- {} }
+			case Rational  { <- {} }
 		}
 	}
 
@@ -71,9 +77,10 @@ implementation {
 		_ body: (_ rootTwo: Algebraic, _ rootThree: Algebraic) -> {},
 	) -> {} {
 		<- withRootTwo((_ rootTwo: Algebraic) -> {} {
-			<- match 3::squareRoot() -> {} {
+			<- match 3::exactSquareRoot(defaultingTo 0) -> {} {
 				case Algebraic { <- body(rootTwo, @) }
 				case Integer   { <- {} }
+				case Rational  { <- {} }
 			}
 		})
 	}
@@ -85,6 +92,11 @@ implementation {
 	§ once per conformer, so reaching `Number`'s rung takes a receiver of the
 	§ covering Type. This widens one and hands it straight back.
 	function asNumber(_ value: Number) -> Number {
+		<- value
+	}
+
+	§ The same widening to the whole tower, for `Real`'s rung.
+	function asReal(_ value: Real) -> Real {
 		<- value
 	}
 
@@ -788,10 +800,10 @@ c"::quote())
 	show("Integer.add(_ Integer)", computedSixtySix::add(34))
 	show("Integer.add(_ Integer) [negative]", 66::add(-100))
 	show("Integer.add(_ Rational)", 1::add(1/2))
-	show("Integer.add(_ Transcendental)", 1::add(Number.Pi))
+	show("Exact.add(_ Transcendental)", 1::add(Irrational.Pi))
 	show("Integer.subtract(_ Integer)", 1234::subtract(234))
 	show("Integer.subtract(_ Rational)", 1::subtract(1/2))
-	show("Integer.subtract(_ Transcendental)", 1::subtract(Number.Pi))
+	show("Exact.subtract(_ Transcendental)", 1::subtract(Irrational.Pi))
 	show("Integer.divide(by: Integer)", 1110::divide(by computedTwo))
 	show("Integer.divide(by: Integer) [by zero]", 1::divide(by 0))
 	show("Integer.divide(by: Rational)", 1::divide(by computedHalf))
@@ -824,12 +836,12 @@ c"::quote())
 	)
 	show("Integer.multiply(with: Rational)", 3::multiply(with 1/3))
 	show(
-		"Integer.multiply(with: Transcendental)",
-		computedTwo::multiply(with Number.Pi),
+		"Exact.multiply(with: Transcendental)",
+		computedTwo::multiply(with Irrational.Pi),
 	)
 	show(
-		"Integer.multiply(with: Transcendental) [collapses to Rational]",
-		0::multiply(with Number.Pi),
+		"Exact.multiply(with: Transcendental) [collapses to Rational]",
+		0::multiply(with Irrational.Pi),
 	)
 	show("Integer.isLessThan(_ Integer)", 1::isLessThan(2))
 	show("Integer.isLessThan(_ Integer) [equal]", 2::isLessThan(2))
@@ -865,17 +877,52 @@ c"::quote())
 		"Integer.isGreaterThanOrEqualTo(_ Rational) [less]",
 		1::isGreaterThanOrEqualTo(3/2),
 	)
-	show("Integer.squareRoot() [perfect square]", computedNine::squareRoot())
-	show("Integer.squareRoot() [irrational]", computedTwo::squareRoot())
-	show("Integer.squareRoot() [zero]", computedZero::squareRoot())
-	show("Integer.squareRoot() [negative]", -1::squareRoot())
 	show(
-		"Integer.squareRoot(defaultingTo: Integer | Algebraic)",
+		"Integer.squareRoot(toPlaces?: NonNegativeInteger) [perfect square]",
+		computedNine::squareRoot(),
+	)
+	show(
+		"Integer.squareRoot(toPlaces?: NonNegativeInteger) [irrational]",
+		computedTwo::squareRoot(),
+	)
+	show(
+		"Integer.squareRoot(toPlaces?: NonNegativeInteger) [zero]",
+		computedZero::squareRoot(),
+	)
+	show(
+		"Integer.squareRoot(toPlaces?: NonNegativeInteger) [negative]",
+		-1::squareRoot(),
+	)
+	show(
+		"Integer.squareRoot(toPlaces?: NonNegativeInteger, defaultingTo: Rational)",
 		computedNine::squareRoot(defaultingTo 0),
 	)
 	show(
-		"Integer.squareRoot(defaultingTo: Integer | Algebraic) [negative]",
+		"Integer.squareRoot(toPlaces?: NonNegativeInteger, defaultingTo: Rational) [negative]",
 		-1::squareRoot(defaultingTo 0),
+	)
+	show(
+		"Integer.squareRoot(toPlaces?: NonNegativeInteger) [five places]",
+		computedTwo::squareRoot(toPlaces 5),
+	)
+	show(
+		"Integer.squareRoot(toPlaces?: NonNegativeInteger) [no places]",
+		computedTwo::squareRoot(toPlaces 0),
+	)
+	show(
+		"Exact.exactSquareRoot() [perfect square]",
+		computedNine::exactSquareRoot(),
+	)
+	show("Exact.exactSquareRoot() [irrational]", computedTwo::exactSquareRoot())
+	show("Exact.exactSquareRoot() [negative]", -1::exactSquareRoot())
+	show("Exact.exactSquareRoot() [Rational receiver]", 1/8::exactSquareRoot())
+	show(
+		"Exact.exactSquareRoot(defaultingTo: Number | Algebraic)",
+		computedTwo::exactSquareRoot(defaultingTo 0),
+	)
+	show(
+		"Exact.exactSquareRoot(defaultingTo: Number | Algebraic) [negative]",
+		-1::exactSquareRoot(defaultingTo 0),
 	)
 	show("Integer.absolute()", computedNegativeFive::absolute())
 	show("Integer.absolute() [positive]", computedFive::absolute())
@@ -1262,15 +1309,15 @@ c"::quote())
 	show("Integer.compare(to: Integer) [greater]", 3::compare(to 2))
 
 	withRootTwo((_ rootTwo: Algebraic) -> {} {
-		show("Integer.add(_ Algebraic)", 1::add(rootTwo))
-		show("Integer.subtract(_ Algebraic)", 1::subtract(rootTwo))
-		show("Integer.divide(by: Algebraic)", 1::divide(by rootTwo))
+		show("Exact.add(_ Algebraic)", 1::add(rootTwo))
+		show("Exact.subtract(_ Algebraic)", 1::subtract(rootTwo))
+		show("Exact.divide(by: Algebraic)", 1::divide(by rootTwo))
 		show(
-			"Integer.multiply(with: Algebraic)",
+			"Exact.multiply(with: Algebraic)",
 			computedThree::multiply(with rootTwo),
 		)
 		show(
-			"Integer.multiply(with: Algebraic) [collapses to Rational]",
+			"Exact.multiply(with: Algebraic) [collapses to Rational]",
 			0::multiply(with rootTwo),
 		)
 		<- {}
@@ -1293,12 +1340,12 @@ c"::quote())
 		provenSix::multiply(with 7),
 	)
 	show(
-		"NonZeroInteger.multiply(with: Algebraic)",
-		provenSix::multiply(with Number.GoldenRatio),
+		"Exact.multiply(with: Algebraic) [NonZeroInteger receiver]",
+		provenSix::multiply(with Irrational.GoldenRatio),
 	)
 	show(
-		"NonZeroInteger.multiply(with: Transcendental)",
-		provenSix::multiply(with Number.Pi),
+		"Exact.multiply(with: Transcendental) [NonZeroInteger receiver]",
+		provenSix::multiply(with Irrational.Pi),
 	)
 	show("NonZeroInteger.raise(to: Integer)", provenSix::raise(to -3))
 	show(
@@ -1344,12 +1391,18 @@ c"::quote())
 		"NonNegativeInteger.multiply(with: NonNegativeInteger) [zero]",
 		provenFour::multiply(with 0),
 	)
-	show("NonNegativeInteger.squareRoot()", provenFour::squareRoot())
 	show(
-		"NonNegativeInteger.squareRoot() [irrational]",
+		"NonNegativeInteger.squareRoot(toPlaces?: NonNegativeInteger)",
+		provenFour::squareRoot(),
+	)
+	show(
+		"NonNegativeInteger.squareRoot(toPlaces?: NonNegativeInteger) [irrational]",
 		provenThree::squareRoot(),
 	)
-	show("NonNegativeInteger.squareRoot() [zero]", provenZero::squareRoot())
+	show(
+		"NonNegativeInteger.squareRoot(toPlaces?: NonNegativeInteger) [zero]",
+		provenZero::squareRoot(),
+	)
 	show("NonNegativeInteger.factorial()", provenFour::factorial())
 	show("NonNegativeInteger.factorial() [zero]", provenZero::factorial())
 
@@ -1380,8 +1433,14 @@ c"::quote())
 		"PositiveInteger.raise(to: NonNegativeInteger) [zero exponent]",
 		provenPositiveFour::raise(to 0),
 	)
-	show("PositiveInteger.squareRoot()", provenPositiveFour::squareRoot())
-	show("PositiveInteger.squareRoot() [irrational]", 3::squareRoot())
+	show(
+		"PositiveInteger.squareRoot(toPlaces?: NonNegativeInteger)",
+		provenPositiveFour::squareRoot(),
+	)
+	show(
+		"PositiveInteger.squareRoot(toPlaces?: NonNegativeInteger) [irrational]",
+		3::squareRoot(),
+	)
 
 	§ ——— Rational —————————————————————————————————————————————————————————
 	§ The two entries of `of` are told apart by what is known about the
@@ -1426,10 +1485,16 @@ c"::quote())
 		computedHalf::add(1/2),
 	)
 	show("Rational.add(_ Integer)", 1/2::add(1))
-	show("Rational.add(_ Transcendental)", 1/2::add(Number.Pi))
+	show(
+		"Exact.add(_ Transcendental) [Rational receiver]",
+		1/2::add(Irrational.Pi),
+	)
 	show("Rational.subtract(_ Rational)", 1/2::subtract(1/3))
 	show("Rational.subtract(_ Integer)", 1/2::subtract(1))
-	show("Rational.subtract(_ Transcendental)", 1/2::subtract(Number.Pi))
+	show(
+		"Exact.subtract(_ Transcendental) [Rational receiver]",
+		1/2::subtract(Irrational.Pi),
+	)
 	show("Rational.divide(by: Rational)", 1/2::divide(by computedSixth))
 	show("Rational.divide(by: Rational) [by zero]", 1/2::divide(by 0/1))
 	show("Rational.divide(by: Integer)", 1/2::divide(by computedTwo))
@@ -1455,12 +1520,12 @@ c"::quote())
 	show("Rational.multiply(with: Rational)", computedHalf::multiply(with 2/3))
 	show("Rational.multiply(with: Integer)", 1/2::multiply(with 2))
 	show(
-		"Rational.multiply(with: Transcendental)",
-		1/2::multiply(with Number.Pi),
+		"Exact.multiply(with: Transcendental) [Rational receiver]",
+		1/2::multiply(with Irrational.Pi),
 	)
 	show(
-		"Rational.multiply(with: Transcendental) [collapses to Rational]",
-		0/1::multiply(with Number.Pi),
+		"Exact.multiply(with: Transcendental) [Rational receiver, collapses to Rational]",
+		0/1::multiply(with Irrational.Pi),
 	)
 	show("Rational.isLessThan(_ Rational)", 1/2::isLessThan(2/3))
 	show("Rational.isLessThan(_ Rational) [greater]", 2/3::isLessThan(1/2))
@@ -1533,20 +1598,23 @@ c"::quote())
 	constant computedQuarter = 1/2::subtract(1/4)
 
 	show(
-		"Rational.squareRoot() [perfect square]",
+		"Rational.squareRoot(toPlaces?: NonNegativeInteger) [perfect square]",
 		computedQuarter::squareRoot(),
 	)
-	show("Rational.squareRoot() [irrational]", computedHalf::squareRoot())
 	show(
-		"Rational.squareRoot() [negative]",
+		"Rational.squareRoot(toPlaces?: NonNegativeInteger) [irrational]",
+		computedHalf::squareRoot(),
+	)
+	show(
+		"Rational.squareRoot(toPlaces?: NonNegativeInteger) [negative]",
 		computedNegativeThreeQuarters::squareRoot(),
 	)
 	show(
-		"Rational.squareRoot(defaultingTo: Rational | Algebraic)",
+		"Rational.squareRoot(toPlaces?: NonNegativeInteger, defaultingTo: Rational)",
 		computedQuarter::squareRoot(defaultingTo 0/1),
 	)
 	show(
-		"Rational.squareRoot(defaultingTo: Rational | Algebraic) [negative]",
+		"Rational.squareRoot(toPlaces?: NonNegativeInteger, defaultingTo: Rational) [negative]",
 		computedNegativeThreeQuarters::squareRoot(defaultingTo 0/1),
 	)
 	show("Rational.numerator()", computedThreeQuarters::numerator())
@@ -1915,12 +1983,21 @@ c"::quote())
 	show("Rational.compare(to: Rational) [greater]", 2/3::compare(to 1/2))
 
 	withRootTwo((_ rootTwo: Algebraic) -> {} {
-		show("Rational.add(_ Algebraic)", 1/2::add(rootTwo))
-		show("Rational.subtract(_ Algebraic)", 1/2::subtract(rootTwo))
-		show("Rational.divide(by: Algebraic)", 1/2::divide(by rootTwo))
-		show("Rational.multiply(with: Algebraic)", 1/2::multiply(with rootTwo))
+		show("Exact.add(_ Algebraic) [Rational receiver]", 1/2::add(rootTwo))
 		show(
-			"Rational.multiply(with: Algebraic) [collapses to Rational]",
+			"Exact.subtract(_ Algebraic) [Rational receiver]",
+			1/2::subtract(rootTwo),
+		)
+		show(
+			"Exact.divide(by: Algebraic) [Rational receiver]",
+			1/2::divide(by rootTwo),
+		)
+		show(
+			"Exact.multiply(with: Algebraic) [Rational receiver]",
+			1/2::multiply(with rootTwo),
+		)
+		show(
+			"Exact.multiply(with: Algebraic) [Rational receiver, collapses to Rational]",
 			0/1::multiply(with rootTwo),
 		)
 		<- {}
@@ -1977,16 +2054,19 @@ c"::quote())
 		"NonNegativeRational.multiply(with: NonNegativeRational) [zero]",
 		provenThreeQuarters::multiply(with provenZeroRational),
 	)
-	show("NonNegativeRational.squareRoot()", provenThreeQuarters::squareRoot())
 	show(
-		"NonNegativeRational.squareRoot() [zero]",
+		"NonNegativeRational.squareRoot(toPlaces?: NonNegativeInteger)",
+		provenThreeQuarters::squareRoot(),
+	)
+	show(
+		"NonNegativeRational.squareRoot(toPlaces?: NonNegativeInteger) [zero]",
 		provenZeroRational::squareRoot(),
 	)
 
 	§ ——— PositiveRational ——————————————————————————————————————————————————
 	§ Both proofs at once, and a written Rational above zero is one of these
-	§ for itself: `1/4::squareRoot()` comes here rather than to the Namespace
-	§ above. The receivers are declared all the same, for the reason the two
+	§ for itself: `1/4::multiply(with 2/3)` comes here rather than to the
+	§ Namespace above. The receivers are declared all the same, for the reason the two
 	§ blocks above declare theirs.
 	constant provenPositiveHalf: PositiveRational = 1/2
 
@@ -1998,21 +2078,19 @@ c"::quote())
 		"PositiveRational.multiply(with: PositiveRational)",
 		provenPositiveHalf::multiply(with 2/3),
 	)
-	show("PositiveRational.squareRoot()", 1/4::squareRoot())
-	show("PositiveRational.squareRoot() [irrational]", 1/2::squareRoot())
 
-	§ ——— Scalar ———————————————————————————————————————————————————————————
+	§ ——— Number ———————————————————————————————————————————————————————————
 	§ The two Methods of the Union `Integer | Rational`, which take an
 	§ Argument of that Union — the one shape no member Namespace's own
 	§ arithmetic accepts. A receiver annotated as the Union reaches them; a
 	§ written Integer or Rational is its own kind and reaches that kind's
 	§ rung, so both operands here carry the annotation.
-	constant scalarReceiver: Scalar = 3
-	constant scalarArgument: Scalar = 1/2
+	constant scalarReceiver: Number = 3
+	constant scalarArgument: Number = 1/2
 
-	show("Scalar.add(_ Scalar)", scalarReceiver::add(scalarArgument))
+	show("Number.add(_ Number)", scalarReceiver::add(scalarArgument))
 	show(
-		"Scalar.multiply(with: Scalar)",
+		"Number.multiply(with: Number)",
 		scalarReceiver::multiply(with scalarArgument),
 	)
 
@@ -2325,398 +2403,505 @@ c"::quote())
 	})
 
 	§ ——— Transcendental ———————————————————————————————————————————————————
-	show("Transcendental.is(_ Transcendental)", Number.Pi::is(Number.Pi))
+	show(
+		"Transcendental.is(_ Transcendental)",
+		Irrational.Pi::is(Irrational.Pi),
+	)
 	show(
 		"Transcendental.is(_ Transcendental) [differing]",
-		Number.Pi::is(Number.Tau),
+		Irrational.Pi::is(Irrational.Tau),
 	)
-	show("Transcendental.isNot(_ Transcendental)", Number.Pi::isNot(Number.Tau))
+	show(
+		"Transcendental.isNot(_ Transcendental)",
+		Irrational.Pi::isNot(Irrational.Tau),
+	)
 	show(
 		"Transcendental.isNot(_ Transcendental) [equal]",
-		Number.Pi::isNot(Number.Pi),
+		Irrational.Pi::isNot(Irrational.Pi),
 	)
 	show(
 		"Transcendental.compare(to: Transcendental, withPrecision: PositiveInteger)",
-		Number.Pi::compare(to Number.E, withPrecision 1),
+		Irrational.Pi::compare(to Irrational.E, withPrecision 1),
 	)
 	show(
 		"Transcendental.compare(to: Transcendental, withPrecision: PositiveInteger) [not told apart]",
-		Number.Pi::compare(
-			to Number.E::multiply(with 1156/1000),
+		Irrational.Pi::compare(
+			to Irrational.E::multiply(with 1156/1000),
 			withPrecision 2,
 		),
 	)
 	show(
 		"Transcendental.compare(to: Transcendental, withPrecision: PositiveInteger) [terms cancel]",
-		Number.Pi::compare(to Number.Pi::add(1), withPrecision 1),
+		Irrational.Pi::compare(to Irrational.Pi::add(1), withPrecision 1),
 	)
-	show("Transcendental.add(_ Integer)", Number.Pi::add(1))
-	show("Transcendental.add(_ Rational)", Number.Pi::add(1/2))
-	show("Transcendental.add(_ Transcendental)", Number.Pi::add(Number.Pi))
-	show("Transcendental.subtract(_ Integer)", Number.Pi::subtract(1))
-	show("Transcendental.subtract(_ Rational)", Number.Pi::subtract(1/2))
+	show("Transcendental.add(_ Integer)", Irrational.Pi::add(1))
+	show("Transcendental.add(_ Rational)", Irrational.Pi::add(1/2))
+	show(
+		"Transcendental.add(_ Transcendental)",
+		Irrational.Pi::add(Irrational.Pi),
+	)
+	show("Transcendental.subtract(_ Integer)", Irrational.Pi::subtract(1))
+	show("Transcendental.subtract(_ Rational)", Irrational.Pi::subtract(1/2))
 	show(
 		"Transcendental.subtract(_ Transcendental) [collapses to Rational]",
-		Number.Pi::subtract(Number.Pi),
+		Irrational.Pi::subtract(Irrational.Pi),
 	)
 	show(
 		"Transcendental.subtract(_ Transcendental) [stays Transcendental]",
-		Number.Tau::subtract(Number.Pi),
+		Irrational.Tau::subtract(Irrational.Pi),
 	)
 	§ The same split as the Algebraic block above: a computed factor or
 	§ divisor reaches the entry answering a Union or an Optional, and one
 	§ written where it stands proves itself and reaches the total entry.
 	show(
 		"Transcendental.multiply(with: Integer)",
-		Number.Pi::multiply(with computedTwo),
+		Irrational.Pi::multiply(with computedTwo),
 	)
 	show(
 		"Transcendental.multiply(with: Integer) [by zero]",
-		Number.Pi::multiply(with 0),
+		Irrational.Pi::multiply(with 0),
 	)
 	show(
 		"Transcendental.multiply(with: Rational)",
-		Number.Pi::multiply(with computedHalf),
+		Irrational.Pi::multiply(with computedHalf),
 	)
 	show(
 		"Transcendental.multiply(with: NonZeroInteger)",
-		Number.Pi::multiply(with 2),
+		Irrational.Pi::multiply(with 2),
 	)
 	show(
 		"Transcendental.multiply(with: NonZeroRational)",
-		Number.Pi::multiply(with 1/2),
+		Irrational.Pi::multiply(with 1/2),
 	)
 	show(
 		"Transcendental.divide(by: Integer)",
-		Number.Pi::divide(by computedTwo),
+		Irrational.Pi::divide(by computedTwo),
 	)
 	show(
 		"Transcendental.divide(by: Integer) [by zero]",
-		Number.Pi::divide(by 0),
+		Irrational.Pi::divide(by 0),
 	)
 	show(
 		"Transcendental.divide(by: Rational)",
-		Number.Pi::divide(by computedHalf),
+		Irrational.Pi::divide(by computedHalf),
 	)
 	show(
 		"Transcendental.divide(by: Rational) [by zero]",
-		Number.Pi::divide(by 0/1),
+		Irrational.Pi::divide(by 0/1),
 	)
 	show(
 		"Transcendental.divide(by: Transcendental) [proportional]",
-		Number.Tau::divide(by Number.Pi),
+		Irrational.Tau::divide(by Irrational.Pi),
 	)
 	show(
 		"Transcendental.divide(by: Transcendental) [π by e]",
-		Number.Pi::divide(by Number.E),
+		Irrational.Pi::divide(by Irrational.E),
 	)
-	show("Transcendental.divide(by: NonZeroInteger)", Number.Pi::divide(by 2))
+	show(
+		"Transcendental.divide(by: NonZeroInteger)",
+		Irrational.Pi::divide(by 2),
+	)
 	show(
 		"Transcendental.divide(by: NonZeroRational)",
-		Number.Pi::divide(by 1/2),
+		Irrational.Pi::divide(by 1/2),
 	)
 	show(
 		"Transcendental.divide(by: Integer, defaultingTo: Transcendental)",
-		Number.Pi::divide(by computedTwo, defaultingTo Number.E),
+		Irrational.Pi::divide(by computedTwo, defaultingTo Irrational.E),
 	)
 	show(
 		"Transcendental.divide(by: Integer, defaultingTo: Transcendental) [by zero]",
-		Number.Pi::divide(by 0, defaultingTo Number.E),
+		Irrational.Pi::divide(by 0, defaultingTo Irrational.E),
 	)
 	show(
 		"Transcendental.divide(by: Rational, defaultingTo: Transcendental)",
-		Number.Pi::divide(by computedHalf, defaultingTo Number.E),
+		Irrational.Pi::divide(by computedHalf, defaultingTo Irrational.E),
 	)
 	show(
 		"Transcendental.divide(by: Rational, defaultingTo: Transcendental) [by zero]",
-		Number.Pi::divide(by 0/1, defaultingTo Number.E),
+		Irrational.Pi::divide(by 0/1, defaultingTo Irrational.E),
 	)
 	show(
 		"Transcendental.divide(by: Transcendental, defaultingTo: Rational)",
-		Number.Tau::divide(by Number.Pi, defaultingTo 0/1),
+		Irrational.Tau::divide(by Irrational.Pi, defaultingTo 0/1),
 	)
 	show(
 		"Transcendental.divide(by: Transcendental, defaultingTo: Rational) [π by e]",
-		Number.Pi::divide(by Number.E, defaultingTo 0/1),
+		Irrational.Pi::divide(by Irrational.E, defaultingTo 0/1),
 	)
 	show(
 		"Transcendental.add(_ Transcendental) [mixed bases]",
-		Number.Pi::add(Number.E),
+		Irrational.Pi::add(Irrational.E),
 	)
 	show(
 		"Transcendental.subtract(_ Transcendental) [e parts cancel]",
-		Number.Pi::add(Number.E)::subtract(Number.E),
+		Irrational.Pi::add(Irrational.E)::subtract(Irrational.E),
 	)
-	show("Transcendental.isPositive()", Number.Pi::isPositive())
+	show("Transcendental.isPositive()", Irrational.Pi::isPositive())
 	show(
 		"Transcendental.isPositive() [negative]",
-		Number.Pi::negate()::isPositive(),
+		Irrational.Pi::negate()::isPositive(),
 	)
 	show(
 		"Transcendental.isPositive() [both bases]",
-		Number.Pi::add(Number.E)::isPositive(),
+		Irrational.Pi::add(Irrational.E)::isPositive(),
 	)
-	show("Transcendental.isNegative()", Number.Pi::negate()::isNegative())
-	show("Transcendental.isNegative() [positive]", Number.Pi::isNegative())
-	show("Transcendental.isZero()", Number.Pi::isZero())
-	show("Transcendental.isWholeNumber()", Number.Pi::isWholeNumber())
-	show("Transcendental.absolute()", Number.Pi::absolute())
+	show("Transcendental.isNegative()", Irrational.Pi::negate()::isNegative())
+	show("Transcendental.isNegative() [positive]", Irrational.Pi::isNegative())
+	show("Transcendental.isZero()", Irrational.Pi::isZero())
+	show("Transcendental.isWholeNumber()", Irrational.Pi::isWholeNumber())
+	show("Transcendental.absolute()", Irrational.Pi::absolute())
 	show(
 		"Transcendental.absolute() [negative]",
-		Number.Pi::negate()::absolute(),
+		Irrational.Pi::negate()::absolute(),
 	)
-	show("Transcendental.negate()", Number.Pi::negate())
-	show("Transcendental.toString()", Number.Pi::toString())
+	show("Transcendental.negate()", Irrational.Pi::negate())
+	show("Transcendental.toString()", Irrational.Pi::toString())
 	show(
 		"Transcendental.toString(as: NumberFormat)",
-		Number.Pi::toString(as #Decimal),
+		Irrational.Pi::toString(as #Decimal),
 	)
 	show(
 		"Transcendental.toString(as: NumberFormat) [fraction is the symbolic form]",
-		Number.Pi::toString(as #Fraction),
+		Irrational.Pi::toString(as #Fraction),
 	)
 	show(
 		"Transcendental.toString(as: NumberFormat) [percent]",
-		Number.Pi::toString(as #Percent),
+		Irrational.Pi::toString(as #Percent),
 	)
 	show(
 		"Transcendental.toString(as: NumberFormat) [scientific]",
-		Number.Pi::toString(as #Scientific),
+		Irrational.Pi::toString(as #Scientific),
 	)
 	show(
 		"Transcendental.toString(as: NumberFormat, toPlaces: Integer, toward?: Rounding)",
-		Number.Pi::toString(as #Decimal, toPlaces 4),
+		Irrational.Pi::toString(as #Decimal, toPlaces 4),
 	)
 	show(
 		"Transcendental.toString(as: NumberFormat, toPlaces: Integer, toward?: Rounding) [negative]",
-		Number.Pi::negate()::toString(as #Decimal, toPlaces 2),
+		Irrational.Pi::negate()::toString(as #Decimal, toPlaces 2),
 	)
 	show(
 		"Transcendental.toString(as: NumberFormat, toPlaces: Integer, toward?: Rounding) [a count below one]",
-		Number.E::toString(as #Decimal, toPlaces 0),
+		Irrational.E::toString(as #Decimal, toPlaces 0),
 	)
 	show(
 		"Transcendental.toString(as: NumberFormat, toPlaces: Integer, toward?: Rounding) [fraction ignores the count]",
-		Number.Pi::toString(as #Fraction, toPlaces 4),
+		Irrational.Pi::toString(as #Fraction, toPlaces 4),
 	)
 	show(
 		"Transcendental.toString(as: NumberFormat, toPlaces: Integer, toward?: Rounding) [percent]",
-		Number.Pi::toString(as #Percent, toPlaces 2),
+		Irrational.Pi::toString(as #Percent, toPlaces 2),
 	)
 	show(
 		"Transcendental.toString(as: NumberFormat, toPlaces: Integer, toward?: Rounding) [scientific]",
-		Number.Pi::toString(as #Scientific, toPlaces 4),
+		Irrational.Pi::toString(as #Scientific, toPlaces 4),
 	)
 	show(
 		"Transcendental.toString(as: NumberFormat, toPlaces: Integer, toward?: Rounding) [scientific, below the eightieth place]",
-		Number.Pi
+		Irrational.Pi
 			::divide(by 10::raise(to 90))
 			::toString(as #Scientific, toPlaces 4),
 	)
 	show(
 		"Transcendental.toString(as: NumberFormat, toPlaces: Integer, toward?: Rounding) [down]",
-		Number.Pi::toString(as #Decimal, toPlaces 4, toward #Down),
+		Irrational.Pi::toString(as #Decimal, toPlaces 4, toward #Down),
 	)
 	show(
 		"Transcendental.approximate(toPlaces: NonNegativeInteger, toward?: Rounding)",
-		Number.Pi::approximate(toPlaces 5),
+		Irrational.Pi::approximate(toPlaces 5),
 	)
 	show(
 		"Transcendental.approximate(toPlaces: NonNegativeInteger, toward?: Rounding) [no places]",
-		Number.E::approximate(toPlaces 0),
+		Irrational.E::approximate(toPlaces 0),
 	)
 	show(
 		"Transcendental.approximate(toPlaces: NonNegativeInteger, toward?: Rounding) [up]",
-		Number.Pi::approximate(toPlaces 3, toward #Up),
+		Irrational.Pi::approximate(toPlaces 3, toward #Up),
 	)
 	§ A value over both bases is a Union, since the π and e parts can cancel.
 	§ The match is what hands the Transcendental arm to `approximate`.
 	show(
 		"Transcendental.approximate(toPlaces: NonNegativeInteger, toward?: Rounding) [both bases]",
-		match Number.Pi::add(Number.E) -> Rational {
+		match Irrational.Pi::add(Irrational.E) -> Rational {
 			case Rational       { <- @ }
 			case Transcendental { <- @::approximate(toPlaces 6) }
 		},
 	)
-	show("Transcendental.round(toward?: Rounding)", Number.Pi::round())
+	show("Transcendental.round(toward?: Rounding)", Irrational.Pi::round())
 	show(
 		"Transcendental.round(toward?: Rounding) [down]",
-		Number.E::round(toward #Down),
+		Irrational.E::round(toward #Down),
 	)
 	show(
 		"Transcendental.round(toward?: Rounding) [negative toward zero]",
-		Number.Pi::negate()::round(toward #TowardZero),
+		Irrational.Pi::negate()::round(toward #TowardZero),
 	)
 	show(
 		"Transcendental.round(toPlaces: Integer, toward?: Rounding)",
-		Number.Pi::round(toPlaces 2),
+		Irrational.Pi::round(toPlaces 2),
 	)
 	show(
 		"Transcendental.round(toPlaces: Integer, toward?: Rounding) [a count below one]",
-		Number.Pi::round(toPlaces 0),
+		Irrational.Pi::round(toPlaces 0),
 	)
-	show("Transcendental.decimalExponent()", Number.Pi::decimalExponent())
+	show("Transcendental.decimalExponent()", Irrational.Pi::decimalExponent())
 	show(
 		"Transcendental.decimalExponent() [below one]",
-		Number.Pi::divide(by 1000)::decimalExponent(),
+		Irrational.Pi::divide(by 1000)::decimalExponent(),
 	)
 
 	§ ——— Number ———————————————————————————————————————————————————————————
+	§ Reached through the Namespace spelling or `asNumber`, because the `::`
+	§ spelling only lands here when no narrower Namespace matches.
+	show("Number.pi(toPlaces?: NonNegativeInteger)", Number.pi())
+	show(
+		"Number.pi(toPlaces?: NonNegativeInteger) [five places]",
+		Number.pi(toPlaces 5),
+	)
+	show(
+		"Number.pi(toPlaces?: NonNegativeInteger) [no places]",
+		Number.pi(toPlaces 0),
+	)
+	show("Number.tau(toPlaces?: NonNegativeInteger)", Number.tau())
+	show("Number.e(toPlaces?: NonNegativeInteger)", Number.e())
+	show(
+		"Number.goldenRatio(toPlaces?: NonNegativeInteger)",
+		Number.goldenRatio(),
+	)
+	show("Number.is(_ Number) [Integer]", Number.is(2, 2/1))
+	show("Number.is(_ Number) [Rational]", Number.is(1/2, 1))
+	show("Number.isNot(_ Number) [Integer]", asNumber(2)::isNot(2/1))
+	show("Number.isNot(_ Number) [Rational]", asNumber(1/2)::isNot(1))
+	show("Number.toString() [Integer]", Number.toString(42))
+	show("Number.toString() [Rational]", Number.toString(3/4))
+	show("Number.compare(to: Number) [Integer]", Number.compare(3, to 22/7))
+	show("Number.compare(to: Number) [Rational]", Number.compare(22/7, to 3))
+	show("Number.isLessThan(_ Number) [Integer]", asNumber(3)::isLessThan(22/7))
+	show(
+		"Number.isLessThan(_ Number) [Rational]",
+		asNumber(22/7)::isLessThan(3),
+	)
+	show(
+		"Number.isLessThanOrEqualTo(_ Number) [Integer]",
+		asNumber(3)::isLessThanOrEqualTo(3/1),
+	)
+	show(
+		"Number.isLessThanOrEqualTo(_ Number) [Rational]",
+		asNumber(22/7)::isLessThanOrEqualTo(3),
+	)
+	show(
+		"Number.isGreaterThan(_ Number) [Integer]",
+		asNumber(4)::isGreaterThan(22/7),
+	)
+	show(
+		"Number.isGreaterThan(_ Number) [Rational]",
+		asNumber(22/7)::isGreaterThan(4),
+	)
+	show(
+		"Number.isGreaterThanOrEqualTo(_ Number) [Integer]",
+		asNumber(3)::isGreaterThanOrEqualTo(22/7),
+	)
+	show(
+		"Number.isGreaterThanOrEqualTo(_ Number) [Rational]",
+		asNumber(22/7)::isGreaterThanOrEqualTo(22/7),
+	)
+	show(
+		"Number.isBetween(_ Number, and: Number) [Integer]",
+		asNumber(5)::isBetween(1/2, and 10),
+	)
+	show(
+		"Number.isBetween(_ Number, and: Number) [Rational]",
+		asNumber(22/7)::isBetween(3, and 4),
+	)
+	show(
+		"Number.isBetween(_ Number, and: Number) [outside]",
+		asNumber(22/7)::isBetween(4, and 5),
+	)
+	show(
+		"Number.isBetween(_ Number, and: Number) [on the bound]",
+		asNumber(5)::isBetween(5, and 5),
+	)
+	show(
+		"Number.isBetween(_ Number, and: Number) [inverted bounds]",
+		asNumber(22/7)::isBetween(4, and 3),
+	)
+	show(
+		"Number.clamp(between: Number, and: Number) [above]",
+		asNumber(22/7)::clamp(between 1, and 3),
+	)
+	show(
+		"Number.clamp(between: Number, and: Number) [below]",
+		asNumber(1/2)::clamp(between 1, and 3),
+	)
+	show(
+		"Number.clamp(between: Number, and: Number) [within]",
+		asNumber(22/7)::clamp(between 3, and 4),
+	)
+	show(
+		"Number.clamp(between: Number, and: Number) [inverted bounds]",
+		asNumber(22/7)::clamp(between 4, and 3),
+	)
+
+	§ ——— Irrational ———————————————————————————————————————————————————————
+	show("Irrational.Pi", Irrational.Pi)
+	show("Irrational.Tau", Irrational.Tau)
+	show("Irrational.E", Irrational.E)
+	show("Irrational.GoldenRatio", Irrational.GoldenRatio)
+
+	§ ——— Real —————————————————————————————————————————————————————————————
 	§ Reached through the Namespace spelling throughout, because the `::`
 	§ spelling only lands here when no narrower Namespace matches — every
 	§ Method below shares its name with one on Integer or Rational.
-	show("Number.Pi", Number.Pi)
-	show("Number.Tau", Number.Tau)
-	show("Number.E", Number.E)
-	show("Number.GoldenRatio", Number.GoldenRatio)
+	§ `Real` covers the whole tower, so each Method is shown on every kind.
 
 	withRootTwo((_ rootTwo: Algebraic) -> {} {
-		show("Number.is(_ Number) [Integer]", Number.is(2, 2/1))
-		show("Number.is(_ Number) [Rational]", Number.is(1/2, 1))
-		show("Number.is(_ Number) [Algebraic]", Number.is(rootTwo, 2))
+		show("Real.is(_ Real) [Integer]", Real.is(2, 2/1))
+		show("Real.is(_ Real) [Rational]", Real.is(1/2, 1))
+		show("Real.is(_ Real) [Algebraic]", Real.is(rootTwo, 2))
 		show(
-			"Number.is(_ Number) [Transcendental]",
-			Number.is(Number.Pi::multiply(with 2), Number.Tau),
+			"Real.is(_ Real) [Transcendental]",
+			Real.is(Irrational.Pi::multiply(with 2), Irrational.Tau),
 		)
-		show("Number.isNot(_ Number) [Integer]", asNumber(2)::isNot(2/1))
-		show("Number.isNot(_ Number) [Rational]", asNumber(1/2)::isNot(1))
-		show("Number.isNot(_ Number) [Algebraic]", asNumber(rootTwo)::isNot(2))
+		show("Real.isNot(_ Real) [Integer]", asReal(2)::isNot(2/1))
+		show("Real.isNot(_ Real) [Rational]", asReal(1/2)::isNot(1))
+		show("Real.isNot(_ Real) [Algebraic]", asReal(rootTwo)::isNot(2))
 		show(
-			"Number.isNot(_ Number) [Transcendental]",
-			asNumber(Number.Pi)::isNot(Number.Tau),
+			"Real.isNot(_ Real) [Transcendental]",
+			asReal(Irrational.Pi)::isNot(Irrational.Tau),
 		)
-		show("Number.toString() [Integer]", Number.toString(42))
-		show("Number.toString() [Rational]", Number.toString(3/4))
-		show("Number.toString() [Algebraic]", Number.toString(rootTwo))
-		show("Number.toString() [Transcendental]", Number.toString(Number.Pi))
+		show("Real.toString() [Integer]", Real.toString(42))
+		show("Real.toString() [Rational]", Real.toString(3/4))
+		show("Real.toString() [Algebraic]", Real.toString(rootTwo))
+		show("Real.toString() [Transcendental]", Real.toString(Irrational.Pi))
 		show(
-			"Number.compare(to: Number) [Integer]",
-			Number.compare(3, to Number.Pi),
-		)
-		show(
-			"Number.compare(to: Number) [Rational]",
-			Number.compare(22/7, to Number.Pi),
+			"Real.compare(to: Real) [Integer]",
+			Real.compare(3, to Irrational.Pi),
 		)
 		show(
-			"Number.compare(to: Number) [Algebraic]",
-			Number.compare(rootTwo, to 3/2),
+			"Real.compare(to: Real) [Rational]",
+			Real.compare(22/7, to Irrational.Pi),
 		)
 		show(
-			"Number.compare(to: Number) [Transcendental]",
-			Number.compare(Number.Pi, to Number.Tau),
+			"Real.compare(to: Real) [Algebraic]",
+			Real.compare(rootTwo, to 3/2),
+		)
+		show(
+			"Real.compare(to: Real) [Transcendental]",
+			Real.compare(Irrational.Pi, to Irrational.Tau),
 		)
 		§ The four inequalities are `Comparable`'s provided Methods, and
 		§ `isBetween` and `clamp` are `Orderable`'s. Every conformer has a rung
 		§ of its own. These
-		§ lines exercise the covering `Number`'s rung. That is what `asNumber`
+		§ lines exercise the covering `Real`'s rung. That is what `asReal`
 		§ reaches: a bare receiver would be asked of its own kind's rung first.
 		show(
-			"Number.isLessThan(_ Number) [Integer]",
-			asNumber(3)::isLessThan(Number.Pi),
+			"Real.isLessThan(_ Real) [Integer]",
+			asReal(3)::isLessThan(Irrational.Pi),
 		)
 		show(
-			"Number.isLessThan(_ Number) [Rational]",
-			asNumber(22/7)::isLessThan(Number.Pi),
+			"Real.isLessThan(_ Real) [Rational]",
+			asReal(22/7)::isLessThan(Irrational.Pi),
 		)
 		show(
-			"Number.isLessThan(_ Number) [Algebraic]",
-			asNumber(rootTwo)::isLessThan(3/2),
+			"Real.isLessThan(_ Real) [Algebraic]",
+			asReal(rootTwo)::isLessThan(3/2),
 		)
 		show(
-			"Number.isLessThan(_ Number) [Transcendental]",
-			asNumber(Number.Pi)::isLessThan(Number.Tau),
+			"Real.isLessThan(_ Real) [Transcendental]",
+			asReal(Irrational.Pi)::isLessThan(Irrational.Tau),
 		)
 		show(
-			"Number.isLessThanOrEqualTo(_ Number) [Integer]",
-			asNumber(4)::isLessThanOrEqualTo(Number.Pi),
+			"Real.isLessThanOrEqualTo(_ Real) [Integer]",
+			asReal(4)::isLessThanOrEqualTo(Irrational.Pi),
 		)
 		show(
-			"Number.isLessThanOrEqualTo(_ Number) [Rational]",
-			asNumber(22/7)::isLessThanOrEqualTo(Number.Pi),
+			"Real.isLessThanOrEqualTo(_ Real) [Rational]",
+			asReal(22/7)::isLessThanOrEqualTo(Irrational.Pi),
 		)
 		show(
-			"Number.isLessThanOrEqualTo(_ Number) [Algebraic]",
-			asNumber(rootTwo)::isLessThanOrEqualTo(rootTwo),
+			"Real.isLessThanOrEqualTo(_ Real) [Algebraic]",
+			asReal(rootTwo)::isLessThanOrEqualTo(rootTwo),
 		)
 		show(
-			"Number.isLessThanOrEqualTo(_ Number) [Transcendental]",
-			asNumber(Number.Pi)::isLessThanOrEqualTo(Number.Pi),
+			"Real.isLessThanOrEqualTo(_ Real) [Transcendental]",
+			asReal(Irrational.Pi)::isLessThanOrEqualTo(Irrational.Pi),
 		)
 		show(
-			"Number.isGreaterThan(_ Number) [Integer]",
-			asNumber(4)::isGreaterThan(Number.Pi),
+			"Real.isGreaterThan(_ Real) [Integer]",
+			asReal(4)::isGreaterThan(Irrational.Pi),
 		)
 		show(
-			"Number.isGreaterThan(_ Number) [Rational]",
-			asNumber(22/7)::isGreaterThan(Number.Pi),
+			"Real.isGreaterThan(_ Real) [Rational]",
+			asReal(22/7)::isGreaterThan(Irrational.Pi),
 		)
 		show(
-			"Number.isGreaterThan(_ Number) [Algebraic]",
-			asNumber(rootTwo)::isGreaterThan(3/2),
+			"Real.isGreaterThan(_ Real) [Algebraic]",
+			asReal(rootTwo)::isGreaterThan(3/2),
 		)
 		show(
-			"Number.isGreaterThan(_ Number) [Transcendental]",
-			asNumber(Number.Tau)::isGreaterThan(Number.Pi),
+			"Real.isGreaterThan(_ Real) [Transcendental]",
+			asReal(Irrational.Tau)::isGreaterThan(Irrational.Pi),
 		)
 		show(
-			"Number.isGreaterThanOrEqualTo(_ Number) [Integer]",
-			asNumber(3)::isGreaterThanOrEqualTo(Number.Pi),
+			"Real.isGreaterThanOrEqualTo(_ Real) [Integer]",
+			asReal(3)::isGreaterThanOrEqualTo(Irrational.Pi),
 		)
 		show(
-			"Number.isGreaterThanOrEqualTo(_ Number) [Rational]",
-			asNumber(22/7)::isGreaterThanOrEqualTo(Number.Pi),
+			"Real.isGreaterThanOrEqualTo(_ Real) [Rational]",
+			asReal(22/7)::isGreaterThanOrEqualTo(Irrational.Pi),
 		)
 		show(
-			"Number.isGreaterThanOrEqualTo(_ Number) [Algebraic]",
-			asNumber(rootTwo)::isGreaterThanOrEqualTo(rootTwo),
+			"Real.isGreaterThanOrEqualTo(_ Real) [Algebraic]",
+			asReal(rootTwo)::isGreaterThanOrEqualTo(rootTwo),
 		)
 		show(
-			"Number.isGreaterThanOrEqualTo(_ Number) [Transcendental]",
-			asNumber(Number.Tau)::isGreaterThanOrEqualTo(Number.Pi),
+			"Real.isGreaterThanOrEqualTo(_ Real) [Transcendental]",
+			asReal(Irrational.Tau)::isGreaterThanOrEqualTo(Irrational.Pi),
 		)
 		show(
-			"Number.isBetween(_ Number, and: Number) [Integer]",
-			asNumber(5)::isBetween(1, and 10),
+			"Real.isBetween(_ Real, and: Real) [Integer]",
+			asReal(5)::isBetween(1, and 10),
 		)
 		show(
-			"Number.isBetween(_ Number, and: Number) [Rational]",
-			asNumber(22/7)::isBetween(3, and 4),
+			"Real.isBetween(_ Real, and: Real) [Rational]",
+			asReal(22/7)::isBetween(3, and 4),
 		)
 		show(
-			"Number.isBetween(_ Number, and: Number) [Algebraic]",
-			asNumber(rootTwo)::isBetween(1, and 2),
+			"Real.isBetween(_ Real, and: Real) [Algebraic]",
+			asReal(rootTwo)::isBetween(1, and 2),
 		)
 		show(
-			"Number.isBetween(_ Number, and: Number) [Transcendental]",
-			asNumber(Number.Pi)::isBetween(3, and 22/7),
+			"Real.isBetween(_ Real, and: Real) [Transcendental]",
+			asReal(Irrational.Pi)::isBetween(3, and 22/7),
 		)
 		show(
-			"Number.isBetween(_ Number, and: Number) [outside]",
-			asNumber(Number.Pi)::isBetween(22/7, and 4),
+			"Real.isBetween(_ Real, and: Real) [outside]",
+			asReal(Irrational.Pi)::isBetween(22/7, and 4),
 		)
 		show(
-			"Number.isBetween(_ Number, and: Number) [on the bound]",
-			asNumber(5)::isBetween(5, and 5),
+			"Real.isBetween(_ Real, and: Real) [on the bound]",
+			asReal(5)::isBetween(5, and 5),
 		)
 		show(
-			"Number.isBetween(_ Number, and: Number) [inverted bounds]",
-			asNumber(Number.Pi)::isBetween(22/7, and 3),
+			"Real.isBetween(_ Real, and: Real) [inverted bounds]",
+			asReal(Irrational.Pi)::isBetween(22/7, and 3),
 		)
 		show(
-			"Number.clamp(between: Number, and: Number) [above]",
-			asNumber(Number.Pi)::clamp(between 1, and 3),
+			"Real.clamp(between: Real, and: Real) [above]",
+			asReal(Irrational.Pi)::clamp(between 1, and 3),
 		)
 		show(
-			"Number.clamp(between: Number, and: Number) [below]",
-			asNumber(rootTwo)::clamp(between 22/7, and 4),
+			"Real.clamp(between: Real, and: Real) [below]",
+			asReal(rootTwo)::clamp(between 22/7, and 4),
 		)
 		show(
-			"Number.clamp(between: Number, and: Number) [within]",
-			asNumber(22/7)::clamp(between 3, and 4),
+			"Real.clamp(between: Real, and: Real) [within]",
+			asReal(22/7)::clamp(between 3, and 4),
 		)
 		show(
-			"Number.clamp(between: Number, and: Number) [inverted bounds]",
-			asNumber(22/7)::clamp(between 4, and 3),
+			"Real.clamp(between: Real, and: Real) [inverted bounds]",
+			asReal(22/7)::clamp(between 4, and 3),
 		)
 		<- {}
 	})
@@ -2736,8 +2921,8 @@ c"::quote())
 	show("Number.sum(_ List<Integer>) [empty]", Number.sum(noNumbers))
 	show("Number.sum(_ List<Rational>)", Number.sum([1/2, 1/3]))
 	show("Number.sum(_ List<Rational>) [empty]", Number.sum(noRationals))
-	show("Number.sum(_ List<Scalar>)", Number.sum([1, 1/2, 1/2]))
-	show("Number.sum(_ List<Scalar>) [empty]", Number.sum(noMixedNumbers))
+	show("Number.sum(_ List<Number>)", Number.sum([1, 1/2, 1/2]))
+	show("Number.sum(_ List<Number>) [empty]", Number.sum(noMixedNumbers))
 	show("Number.product(_ List<Integer>)", Number.product([2, 3, 4]))
 	show("Number.product(_ List<Integer>) [empty]", Number.product(noNumbers))
 	show("Number.product(_ List<Rational>)", Number.product([1/2, 2/3]))
@@ -2745,9 +2930,9 @@ c"::quote())
 		"Number.product(_ List<Rational>) [empty]",
 		Number.product(noRationals),
 	)
-	show("Number.product(_ List<Scalar>)", Number.product([2, 1/2, 3]))
+	show("Number.product(_ List<Number>)", Number.product([2, 1/2, 3]))
 	show(
-		"Number.product(_ List<Scalar>) [empty]",
+		"Number.product(_ List<Number>) [empty]",
 		Number.product(noMixedNumbers),
 	)
 	show("Number.average(_ List<Integer>)", Number.average(twoNumbers))
@@ -2757,9 +2942,9 @@ c"::quote())
 		"Number.average(_ List<Rational>) [empty]",
 		Number.average(noRationals),
 	)
-	show("Number.average(_ List<Scalar>)", Number.average(twoMixedNumbers))
+	show("Number.average(_ List<Number>)", Number.average(twoMixedNumbers))
 	show(
-		"Number.average(_ List<Scalar>) [empty]",
+		"Number.average(_ List<Number>) [empty]",
 		Number.average(noMixedNumbers),
 	)
 	show(
@@ -2779,11 +2964,11 @@ c"::quote())
 		Number.average(noRationals, defaultingTo 0/1),
 	)
 	show(
-		"Number.average(_ List<Scalar>, defaultingTo: Rational)",
+		"Number.average(_ List<Number>, defaultingTo: Rational)",
 		Number.average(twoMixedNumbers, defaultingTo 0/1),
 	)
 	show(
-		"Number.average(_ List<Scalar>, defaultingTo: Rational) [empty]",
+		"Number.average(_ List<Number>, defaultingTo: Rational) [empty]",
 		Number.average(noMixedNumbers, defaultingTo 0/1),
 	)
 	§ The same Lists written where they stand, which is the proof these entries
@@ -2791,7 +2976,7 @@ c"::quote())
 	§ Optional.
 	show("Number.average(_ NonEmptyList<Integer>)", Number.average([1, 2]))
 	show("Number.average(_ NonEmptyList<Rational>)", Number.average([1/2, 1/3]))
-	show("Number.average(_ NonEmptyList<Scalar>)", Number.average([1, 1/2]))
+	show("Number.average(_ NonEmptyList<Number>)", Number.average([1, 1/2]))
 	show("Number.lowest(_ Integer, _ Integer)", Number.lowest(3, 2))
 	show("Number.lowest(_ Rational, _ Rational)", Number.lowest(1/2, 1/3))
 	show("Number.lowest(_ Integer, _ Rational)", Number.lowest(1, 2/3))
@@ -2800,8 +2985,8 @@ c"::quote())
 	show("Number.lowest(_ List<Integer>) [empty]", Number.lowest(noNumbers))
 	show("Number.lowest(_ List<Rational>)", Number.lowest(twoRationals))
 	show("Number.lowest(_ List<Rational>) [empty]", Number.lowest(noRationals))
-	show("Number.lowest(_ List<Scalar>)", Number.lowest(twoMixedNumbers))
-	show("Number.lowest(_ List<Scalar>) [empty]", Number.lowest(noMixedNumbers))
+	show("Number.lowest(_ List<Number>)", Number.lowest(twoMixedNumbers))
+	show("Number.lowest(_ List<Number>) [empty]", Number.lowest(noMixedNumbers))
 	show(
 		"Number.lowest(_ List<Integer>, defaultingTo: Integer)",
 		Number.lowest(threeNumbers, defaultingTo 0),
@@ -2819,11 +3004,11 @@ c"::quote())
 		Number.lowest(noRationals, defaultingTo 0/1),
 	)
 	show(
-		"Number.lowest(_ List<Scalar>, defaultingTo: Scalar)",
+		"Number.lowest(_ List<Number>, defaultingTo: Number)",
 		Number.lowest(twoMixedNumbers, defaultingTo 0),
 	)
 	show(
-		"Number.lowest(_ List<Scalar>, defaultingTo: Scalar) [empty]",
+		"Number.lowest(_ List<Number>, defaultingTo: Number) [empty]",
 		Number.lowest(noMixedNumbers, defaultingTo 0),
 	)
 	show("Number.lowest(_ NonEmptyList<Integer>)", Number.lowest([3, 1, 2]))
@@ -2831,13 +3016,7 @@ c"::quote())
 	§ with.
 	show("Number.lowest(_ NonEmptyList<Integer>) [single]", Number.lowest([7]))
 	show("Number.lowest(_ NonEmptyList<Rational>)", Number.lowest([1/2, 1/3]))
-	show("Number.lowest(_ NonEmptyList<Scalar>)", Number.lowest([1, 1/2]))
-	§ The widest entry, which is the only one an irrational reaches.
-	show("Number.lowest(_ Number, _ Number)", Number.lowest(3, Number.Pi))
-	show(
-		"Number.lowest(_ Number, _ Number) [second is lower]",
-		Number.lowest(Number.Pi, 3),
-	)
+	show("Number.lowest(_ NonEmptyList<Number>)", Number.lowest([1, 1/2]))
 	show("Number.highest(_ Integer, _ Integer)", Number.highest(3, 2))
 	show("Number.highest(_ Rational, _ Rational)", Number.highest(1/2, 1/3))
 	show("Number.highest(_ Integer, _ Rational)", Number.highest(1, 2/3))
@@ -2849,9 +3028,9 @@ c"::quote())
 		"Number.highest(_ List<Rational>) [empty]",
 		Number.highest(noRationals),
 	)
-	show("Number.highest(_ List<Scalar>)", Number.highest(twoMixedNumbers))
+	show("Number.highest(_ List<Number>)", Number.highest(twoMixedNumbers))
 	show(
-		"Number.highest(_ List<Scalar>) [empty]",
+		"Number.highest(_ List<Number>) [empty]",
 		Number.highest(noMixedNumbers),
 	)
 	show(
@@ -2871,22 +3050,16 @@ c"::quote())
 		Number.highest(noRationals, defaultingTo 0/1),
 	)
 	show(
-		"Number.highest(_ List<Scalar>, defaultingTo: Scalar)",
+		"Number.highest(_ List<Number>, defaultingTo: Number)",
 		Number.highest(twoMixedNumbers, defaultingTo 0),
 	)
 	show(
-		"Number.highest(_ List<Scalar>, defaultingTo: Scalar) [empty]",
+		"Number.highest(_ List<Number>, defaultingTo: Number) [empty]",
 		Number.highest(noMixedNumbers, defaultingTo 0),
 	)
 	show("Number.highest(_ NonEmptyList<Integer>)", Number.highest([3, 1, 2]))
 	show("Number.highest(_ NonEmptyList<Rational>)", Number.highest([1/2, 1/3]))
-	show("Number.highest(_ NonEmptyList<Scalar>)", Number.highest([1, 1/2]))
-	§ The widest entry, which is the only one an irrational reaches.
-	show("Number.highest(_ Number, _ Number)", Number.highest(3, Number.Pi))
-	show(
-		"Number.highest(_ Number, _ Number) [first is higher]",
-		Number.highest(Number.Pi, 3),
-	)
+	show("Number.highest(_ NonEmptyList<Number>)", Number.highest([1, 1/2]))
 
 	§ Reading a number back. The Integer form is tried first, so a whole
 	§ number answers an Integer rather than the Rational over one that
@@ -2896,11 +3069,11 @@ c"::quote())
 	show("Number.parse(_ String) [decimal]", Number.parse("0.75"))
 	show("Number.parse(_ String) [not a number]", Number.parse("nope"))
 	show(
-		"Number.parse(_ String, defaultingTo: Scalar)",
+		"Number.parse(_ String, defaultingTo: Number)",
 		Number.parse("3/4", defaultingTo 0),
 	)
 	show(
-		"Number.parse(_ String, defaultingTo: Scalar) [not a number]",
+		"Number.parse(_ String, defaultingTo: Number) [not a number]",
 		Number.parse("nope", defaultingTo 0),
 	)
 
@@ -5474,13 +5647,16 @@ c"::quote())
 		"IntegerList.variance(defaultingTo: NonNegativeRational)",
 		noNumbers::variance(defaultingTo 0/1),
 	)
-	show("IntegerList.standardDeviation()", numbers::standardDeviation())
 	show(
-		"IntegerList.standardDeviation() [empty]",
+		"IntegerList.standardDeviation(toPlaces?: NonNegativeInteger)",
+		numbers::standardDeviation(),
+	)
+	show(
+		"IntegerList.standardDeviation(toPlaces?: NonNegativeInteger) [empty]",
 		noNumbers::standardDeviation(),
 	)
 	show(
-		"IntegerList.standardDeviation(defaultingTo: Rational | Algebraic)",
+		"IntegerList.standardDeviation(toPlaces?: NonNegativeInteger, defaultingTo: NonNegativeRational)",
 		noNumbers::standardDeviation(defaultingTo 0/1),
 	)
 
@@ -5548,13 +5724,16 @@ c"::quote())
 		"RationalList.variance(defaultingTo: NonNegativeRational)",
 		noRationals::variance(defaultingTo 0/1),
 	)
-	show("RationalList.standardDeviation()", rationals::standardDeviation())
 	show(
-		"RationalList.standardDeviation() [empty]",
+		"RationalList.standardDeviation(toPlaces?: NonNegativeInteger)",
+		rationals::standardDeviation(),
+	)
+	show(
+		"RationalList.standardDeviation(toPlaces?: NonNegativeInteger) [empty]",
 		noRationals::standardDeviation(),
 	)
 	show(
-		"RationalList.standardDeviation(defaultingTo: Rational | Algebraic)",
+		"RationalList.standardDeviation(toPlaces?: NonNegativeInteger, defaultingTo: NonNegativeRational)",
 		noRationals::standardDeviation(defaultingTo 0/1),
 	)
 
@@ -5590,21 +5769,21 @@ c"::quote())
 	show("NumberList.lowestNumber()", mixedNumbers::lowestNumber())
 	show("NumberList.lowestNumber() [empty]", noMixedNumbers::lowestNumber())
 	show(
-		"NumberList.lowestNumber(defaultingTo: Scalar)",
+		"NumberList.lowestNumber(defaultingTo: Number)",
 		mixedNumbers::lowestNumber(defaultingTo 0),
 	)
 	show(
-		"NumberList.lowestNumber(defaultingTo: Scalar) [empty]",
+		"NumberList.lowestNumber(defaultingTo: Number) [empty]",
 		noMixedNumbers::lowestNumber(defaultingTo 0),
 	)
 	show("NumberList.highestNumber()", mixedNumbers::highestNumber())
 	show("NumberList.highestNumber() [empty]", noMixedNumbers::highestNumber())
 	show(
-		"NumberList.highestNumber(defaultingTo: Scalar)",
+		"NumberList.highestNumber(defaultingTo: Number)",
 		mixedNumbers::highestNumber(defaultingTo 0),
 	)
 	show(
-		"NumberList.highestNumber(defaultingTo: Scalar) [empty]",
+		"NumberList.highestNumber(defaultingTo: Number) [empty]",
 		noMixedNumbers::highestNumber(defaultingTo 0),
 	)
 
@@ -5626,7 +5805,7 @@ c"::quote())
 	show("NumberList.mode()", mixedNumbers::mode())
 	show("NumberList.mode() [empty]", noMixedNumbers::mode())
 	show(
-		"NumberList.mode(defaultingTo: Scalar)",
+		"NumberList.mode(defaultingTo: Number)",
 		noMixedNumbers::mode(defaultingTo 0),
 	)
 	show("NumberList.variance()", mixedNumbers::variance())
@@ -5635,13 +5814,16 @@ c"::quote())
 		"NumberList.variance(defaultingTo: NonNegativeRational)",
 		noMixedNumbers::variance(defaultingTo 0/1),
 	)
-	show("NumberList.standardDeviation()", mixedNumbers::standardDeviation())
 	show(
-		"NumberList.standardDeviation() [empty]",
+		"NumberList.standardDeviation(toPlaces?: NonNegativeInteger)",
+		mixedNumbers::standardDeviation(),
+	)
+	show(
+		"NumberList.standardDeviation(toPlaces?: NonNegativeInteger) [empty]",
 		noMixedNumbers::standardDeviation(),
 	)
 	show(
-		"NumberList.standardDeviation(defaultingTo: Rational | Algebraic)",
+		"NumberList.standardDeviation(toPlaces?: NonNegativeInteger, defaultingTo: NonNegativeRational)",
 		noMixedNumbers::standardDeviation(defaultingTo 0/1),
 	)
 
@@ -5674,7 +5856,7 @@ c"::quote())
 	show("NonEmptyIntegerList.mode()", provenNumbers::mode())
 	show("NonEmptyIntegerList.variance()", provenNumbers::variance())
 	show(
-		"NonEmptyIntegerList.standardDeviation()",
+		"NonEmptyIntegerList.standardDeviation(toPlaces?: NonNegativeInteger)",
 		provenNumbers::standardDeviation(),
 	)
 	show(
@@ -5706,7 +5888,7 @@ c"::quote())
 		noRationals::append(3/2)::append(1/2)::append(5/2)::variance(),
 	)
 	show(
-		"NonEmptyRationalList.standardDeviation()",
+		"NonEmptyRationalList.standardDeviation(toPlaces?: NonNegativeInteger)",
 		noRationals::append(3/2)::append(1/2)::append(5/2)::standardDeviation(),
 	)
 	show(
@@ -5744,7 +5926,7 @@ c"::quote())
 		noMixedNumbers::append(3)::append(1/2)::append(2)::variance(),
 	)
 	show(
-		"NonEmptyNumberList.standardDeviation()",
+		"NonEmptyNumberList.standardDeviation(toPlaces?: NonNegativeInteger)",
 		noMixedNumbers::append(3)::append(1/2)::append(2)::standardDeviation(),
 	)
 
@@ -5765,7 +5947,7 @@ c"::quote())
 		rows::sum(on .r),
 	)
 	show(
-		"KeyedNumberList.sum<ItemType>(on: (_: ItemType) -> Scalar)",
+		"KeyedNumberList.sum<ItemType>(on: (_: ItemType) -> Number)",
 		rows::sum(on .m),
 	)
 	show(
@@ -5781,23 +5963,23 @@ c"::quote())
 		rows::product(on .r),
 	)
 	show(
-		"KeyedNumberList.product<ItemType>(on: (_: ItemType) -> Scalar)",
+		"KeyedNumberList.product<ItemType>(on: (_: ItemType) -> Number)",
 		rows::product(on .m),
 	)
 	show(
-		"KeyedNumberList.average<ItemType>(on: (_: ItemType) -> Scalar)",
+		"KeyedNumberList.average<ItemType>(on: (_: ItemType) -> Number)",
 		rows::average(on .n),
 	)
 	show(
-		"KeyedNumberList.average<ItemType>(on: (_: ItemType) -> Scalar) [empty]",
+		"KeyedNumberList.average<ItemType>(on: (_: ItemType) -> Number) [empty]",
 		noRows::average(on .n),
 	)
 	show(
-		"KeyedNumberList.average<ItemType>(on: (_: ItemType) -> Scalar, defaultingTo: Rational)",
+		"KeyedNumberList.average<ItemType>(on: (_: ItemType) -> Number, defaultingTo: Rational)",
 		rows::average(on .r, defaultingTo 0/1),
 	)
 	show(
-		"KeyedNumberList.average<ItemType>(on: (_: ItemType) -> Scalar, defaultingTo: Rational) [empty]",
+		"KeyedNumberList.average<ItemType>(on: (_: ItemType) -> Number, defaultingTo: Rational) [empty]",
 		noRows::average(on .r, defaultingTo 0/1),
 	)
 
@@ -5806,7 +5988,7 @@ c"::quote())
 	§ of numbers, whose mean is bare. `sum(on:)` is total already, so a proven
 	§ receiver keeps reaching `KeyedNumberList` for it.
 	show(
-		"NonEmptyKeyedNumberList.average<ItemType>(on: (_: ItemType) -> Scalar)",
+		"NonEmptyKeyedNumberList.average<ItemType>(on: (_: ItemType) -> Number)",
 		provenRows::average(on .n),
 	)
 	show(

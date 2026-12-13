@@ -874,7 +874,7 @@ describe("Completion", () => {
 				expect(
 					entryFor(source, { line: 2, column: 5 }, "squareRoot")
 						?.detail,
-				).toBe("() -> PositiveInteger | Algebraic")
+				).toBe("(toPlaces?: NonNegativeInteger) -> PositiveRational")
 			})
 
 			// The receiver is a difference, since a sum of two written Integers
@@ -890,7 +890,7 @@ describe("Completion", () => {
 				expect(
 					entryFor(source, { line: 3, column: 8 }, "squareRoot")
 						?.detail,
-				).toBe("() -> Optional<Integer | Algebraic>")
+				).toBe("(toPlaces?: NonNegativeInteger) -> Optional<Rational>")
 			})
 		})
 

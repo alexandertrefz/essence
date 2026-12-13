@@ -4,6 +4,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 
 import * as algebraic from "@essence-lang/runtime/Algebraic"
+import * as exact from "@essence-lang/runtime/Exact"
 import * as integer from "@essence-lang/runtime/Integer"
 import * as number from "@essence-lang/runtime/Number"
 import {
@@ -91,6 +92,14 @@ function valueOf<Item extends AnyType>(
 
 	return (built as optional.ValueType<Item>).item
 }
+
+// The irrational Types and their Namespaces live in a library Module, which
+// each Program that uses them imports.
+const irrationalImports = `import {
+	from "essence:irrational" { Algebraic Exact Irrational Real Transcendental }
+}
+
+`
 
 describe("Rationals", () => {
 	describe("The positive-denominator invariant", () => {
@@ -278,13 +287,13 @@ implementation {
 	describe("The square root of zero", () => {
 		it("gives the exact Integer zero", () => {
 			expect(
-				integer.squareRoot__overload$1(integer.createInteger(0n)),
+				exact.exactSquareRoot__overload$1(integer.createInteger(0n)),
 			).toEqual(optional.createValue(integer.createInteger(0n)))
 		})
 
 		it("gives the exact Rational zero", () => {
 			const root = valueOf(
-				rational.squareRoot__overload$1(
+				exact.exactSquareRoot__overload$1(
 					rational.createRational(0n, 5n),
 				),
 			)
@@ -585,7 +594,7 @@ implementation {
 
 		// The written Type makes the receiver the Union, so neither the
 		// Integer nor the Rational entry can be reached on its own.
-		it("dispatches a Scalar receiver over both rungs", async () => {
+		it("dispatches a Number receiver over both rungs", async () => {
 			expect(
 				await run(`implementation {
 					constant mixed: List<Integer | Rational> = [1, 3/2, 2]
@@ -653,7 +662,7 @@ implementation {
 
 	// Grouping is written into the formatted digits: the run before a point,
 	// and each side of a fraction's slash. `Rational` and `Integer` both
-	// declare it, so a `Scalar` receiver reaches it.
+	// declare it, so a `Number` receiver reaches it.
 	describe("Grouped digits", () => {
 		it("writes the separator between every three digits from the right", async () => {
 			expect(
@@ -768,7 +777,7 @@ implementation {
 			expect(twoThousand.unshifts).toBe(0)
 		})
 
-		it("reaches a Scalar receiver through both rungs", async () => {
+		it("reaches a Number receiver through both rungs", async () => {
 			expect(
 				await run(`implementation {
 					constant mixed: List<Integer | Rational> = [1234567, 1/2]
@@ -815,7 +824,7 @@ implementation {
 			).toEqual(['"+3/4"', '"-3/4"', '"+2"', '"+0"', '"3/4"'])
 		})
 
-		it("reaches a Scalar receiver through both rungs", async () => {
+		it("reaches a Number receiver through both rungs", async () => {
 			expect(
 				await run(`implementation {
 					constant mixed: List<Integer | Rational> = [1, 3/2]
@@ -1007,25 +1016,25 @@ implementation {
 
 		it("takes the root of zero as an Integer, not an Algebraic", async () => {
 			expect(
-				await run(`implementation {
-					Terminal.inspect(match 0::squareRoot() -> String {
+				await run(`${irrationalImports}implementation {
+					Terminal.inspect(match 0::exactSquareRoot(defaultingTo 1) -> String {
 						case Integer   { <- @::toString() }
-						case Algebraic { <- @::toString() }
+						case Rational  { <- "a Rational" }
+						case Algebraic { <- "an Algebraic" }
 					})
 
-					§ A written 0/5 proves it is not negative, so this call
-					§ is NonNegativeRational's total entry. The computed
-					§ receiver below stays on Rational's own.
-					Terminal.inspect(match 0/5::squareRoot() -> String {
+					Terminal.inspect(match 0/5::exactSquareRoot(defaultingTo 1) -> String {
+						case Integer   { <- "an Integer" }
 						case Rational  { <- @::toString() }
-						case Algebraic { <- @::toString() }
+						case Algebraic { <- "an Algebraic" }
 					})
 
-					Terminal.inspect(match 1/5::subtract(1/5)::squareRoot() -> String {
+					Terminal.inspect(match 1/5::subtract(1/5)::exactSquareRoot() -> String {
 						case #Value(root) {
 							<- match root -> String {
+								case Integer   { <- "an Integer" }
 								case Rational  { <- @::toString() }
-								case Algebraic { <- @::toString() }
+								case Algebraic { <- "an Algebraic" }
 							}
 						}
 						case #Empty { <- "Empty" }

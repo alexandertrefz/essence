@@ -2294,10 +2294,10 @@ describe("What a refused call is told", () => {
 		).toEqual([
 			"'Integer::add' takes 1 Argument: Parameter 1 is Integer.",
 			"'Integer::add' takes 1 Argument: Parameter 1 is Rational.",
-			"'Integer::add' takes 1 Argument: Parameter 1 is Algebraic.",
-			"'Integer::add' takes 1 Argument: Parameter 1 is Transcendental.",
 			"'NonNegativeInteger::add' takes 1 Argument: Parameter 1 is PositiveInteger.",
-			"And 3 more Overloads of this name, not listed.",
+			"'NonNegativeInteger::add' takes 1 Argument: Parameter 1 is NonNegativeInteger.",
+			"'PositiveInteger::add' takes 1 Argument: Parameter 1 is NonNegativeInteger.",
+			"And 1 more Overload of this name, not listed.",
 		])
 	})
 
@@ -2312,7 +2312,7 @@ describe("What a refused call is told", () => {
 
 			expect(notes).toHaveLength(6)
 			expect(notes[5]).toBe(
-				"And 9 more Overloads of this name, not listed.",
+				"And 8 more Overloads of this name, not listed.",
 			)
 		})
 

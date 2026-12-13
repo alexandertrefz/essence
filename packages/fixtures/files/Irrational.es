@@ -1,11 +1,22 @@
+import {
+	from "essence:irrational" {
+		Algebraic
+		Exact
+		Irrational
+		Real
+		Transcendental
+	}
+}
+
 implementation {
 
-	§ Exact square roots — perfect squares collapse to whole numbers,
-	§ everything else stays exact and symbolic. A written receiver proves its
-	§ own sign, so each of these answers a number rather than an Optional.
+	§ Square roots in the Prelude are approximate: a Rational to 20 places
+	§ unless told otherwise. A perfect square stays exact. A written receiver
+	§ proves its own sign, so each of these answers a number rather than an
+	§ Optional.
 	Terminal.inspect(9::squareRoot())
-	Terminal.inspect(2::squareRoot())
-	Terminal.inspect(12::squareRoot())
+	Terminal.inspect(9/4::squareRoot())
+	Terminal.inspect(2::squareRoot(toPlaces 5))
 
 	§ A negative has no real root, and a receiver the Program computes might
 	§ be one — so that answer is an Optional and `Terminal.inspect` shows the
@@ -14,7 +25,16 @@ implementation {
 
 	Terminal.inspect(computedNegative::squareRoot())
 
-	constant rootTwo = 2::squareRoot()
+	§ The constants are approximate in the Prelude too.
+	Terminal.inspect(Number.pi(toPlaces 5))
+	Terminal.inspect(Number.e(toPlaces 3))
+
+	§ The exact root lives in `essence:irrational`. Perfect squares collapse to
+	§ whole numbers, everything else stays exact and symbolic.
+	Terminal.inspect(9::exactSquareRoot())
+	Terminal.inspect(12::exactSquareRoot())
+
+	constant rootTwo = 2::exactSquareRoot(defaultingTo 0)
 
 	Terminal.inspect(match rootTwo -> String {
 		case Algebraic {
@@ -35,66 +55,73 @@ implementation {
 			<- @::toString()
 		}
 
-		case Integer { <- @::toString() }
+		case Integer  { <- @::toString() }
+		case Rational { <- @::toString() }
 	})
 
-	§ π and Tau are exact Transcendentals now, not approximations.
-	Terminal.inspect(Number.Pi)
-	Terminal.inspect(Number.Tau)
+	§ π and τ are exact Transcendentals, not approximations.
+	Terminal.inspect(Irrational.Pi)
+	Terminal.inspect(Irrational.Tau)
 
-	§ Proportional Transcendentals divide exactly: Tau / π = 2.
-	Terminal.inspect(Number.Tau::divide(by Number.Pi))
+	§ Proportional Transcendentals divide exactly: τ / π = 2.
+	Terminal.inspect(Irrational.Tau::divide(by Irrational.Pi))
 
 	§ Numeric equality reaches across representations.
-	Terminal.inspect(Number.Pi::multiply(with 2)::is(Number.Tau))
+	Terminal.inspect(Irrational.Pi::multiply(with 2)::is(Irrational.Tau))
 
 	§ Comparing π against 22/7 is exact and total — the classic bound.
-	Terminal.inspect(Number.Pi::compare(to 22/7)::toString())
+	Terminal.inspect(Irrational.Pi::compare(to 22/7)::toString())
 
-	§ The whole tower is comparable through Number, across any two kinds.
-	§ An Integer against π, a Rational against π, two Transcendentals. The
-	§ four inequalities are `Comparable`'s, and Integer's own entries take an
-	§ Integer or a Rational and reject a Transcendental — so each question
-	§ across two kinds falls to the covering `Number`, which answers it.
-	Terminal.inspect(3::isLessThan(Number.Pi)) § true  (3 < π)
-	Terminal.inspect(4::isLessThan(Number.Pi)) § false (4 > π)
-	Terminal.inspect(22/7::isGreaterThan(Number.Pi)) § true  (22/7 > π)
-	Terminal.inspect(Number.Pi::isLessThan(Number.Tau)) § true  (π < 2·π)
-	Terminal.inspect(Number.Tau::isGreaterThanOrEqualTo(Number.Pi))
+	§ The whole tower is comparable through `Real`, across any two kinds. An
+	§ Integer against π, a Rational against π, two Transcendentals. The four
+	§ inequalities are `Comparable`'s, and Integer's own entries reject a
+	§ Transcendental — so each question across two kinds falls to the
+	§ covering `Real`, which answers it.
+	Terminal.inspect(3::isLessThan(Irrational.Pi)) § true  (3 < π)
+	Terminal.inspect(4::isLessThan(Irrational.Pi)) § false (4 > π)
+	Terminal.inspect(22/7::isGreaterThan(Irrational.Pi)) § true  (22/7 > π)
+	Terminal.inspect(Irrational.Pi::isLessThan(Irrational.Tau)) § true  (π < 2·π)
+	Terminal.inspect(Irrational.Tau::isGreaterThanOrEqualTo(Irrational.Pi))
 
-	§ An Integer now adds across the whole tower, staying exact.
-	Terminal.inspect(1::add(Number.Pi)) § 1 + π
+	§ An Integer adds across the whole tower, staying exact.
+	Terminal.inspect(1::add(Irrational.Pi)) § 1 + π
 
 	§ Euler's number is exact too — the slice holds `a + b·π + c·e`, so π
 	§ and e coexist symbolically, and enclosures decide their order.
-	Terminal.inspect(Number.E)
-	Terminal.inspect(Number.E::isLessThan(Number.Pi)) § true (e ≈ 2.718 < π)
-	Terminal.inspect(Number.Pi::add(Number.E)) § π + e, exact and symbolic
+	Terminal.inspect(Irrational.E)
+	Terminal.inspect(Irrational.E::isLessThan(Irrational.Pi)) § true (e ≈ 2.718 < π)
+	Terminal.inspect(Irrational.Pi::add(Irrational.E)) § π + e, exact and symbolic
 
 	§ π and e are not proportional, so their quotient has no exact form yet.
-	Terminal.inspect(Number.Pi::divide(by Number.E))
+	Terminal.inspect(Irrational.Pi::divide(by Irrational.E))
 
 	§ The golden ratio is Algebraic — `(1 + √5) / 2` — and satisfies its
 	§ defining identity exactly: φ² is φ + 1.
-	Terminal.inspect(Number.GoldenRatio)
-	Terminal.inspect(Number.GoldenRatio::multiply(with Number.GoldenRatio)) § φ² …
-	Terminal.inspect(Number.GoldenRatio::add(1)) § … is φ + 1
+	Terminal.inspect(Irrational.GoldenRatio)
+	Terminal.inspect(
+		Irrational.GoldenRatio::multiply(with Irrational.GoldenRatio),
+	) § φ² …
+	Terminal.inspect(Irrational.GoldenRatio::add(1)) § … is φ + 1
 
-	§ An Integer against √2, through Number — √2 ≈ 1.414.
-	Terminal.inspect(match 2::squareRoot() -> String {
+	§ An Integer against √2, through `Real` — √2 ≈ 1.414.
+	Terminal.inspect(match 2::exactSquareRoot(defaultingTo 0) -> String {
 		case Algebraic {
 			<- "1 < √2: {1::isLessThan(@)}, 2 > √2: {
 				2::isGreaterThan(@)
 			}, 1 + √2 = {1::add(@)}"
 		}
-		case Integer { <- "collapsed" }
+		case Integer  { <- "collapsed" }
+		case Rational { <- "collapsed" }
 	})
 
-	§ `Irrational` names exactly the Union of the two new Types.
-	constant someIrrational: Irrational = Number.Pi
+	§ `Irrational` names exactly the Union of the two irrational Types, and
+	§ `Real` the whole tower.
+	constant someIrrational: Irrational = Irrational.Pi
+	constant someReal: Real             = 1/2
 
 	Terminal.inspect(match someIrrational -> String {
 		case Algebraic      { <- "algebraic" }
 		case Transcendental { <- "transcendental" }
 	})
+	Terminal.inspect(someReal::isLessThan(Irrational.Pi))
 }

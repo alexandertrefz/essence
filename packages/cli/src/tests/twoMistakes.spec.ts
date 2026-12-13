@@ -472,11 +472,11 @@ const PROGRAMS: Array<TwoMistakes> = [
 	{
 		name: "a pair of Union members no Overload takes and an undeclared name",
 		source: `implementation {
-	constant root: Number = 2::squareRoot()
-	constant pi: Number = Number.Pi
-	constant sum = root::add(pi)
+	constant left: Integer | String = 1
+	constant right: Integer | String = "one"
+	constant ordered = left::isLessThan(right)
 
-	Terminal.print(sum)
+	Terminal.print(ordered)
 	Terminal.print(undeclared)
 }
 `,

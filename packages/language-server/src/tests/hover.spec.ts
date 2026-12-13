@@ -1945,7 +1945,7 @@ describe("Hover over a written receiver", () => {
 
 		expect(hover(source, { line: 2, column: 18 })).toBe("PositiveInteger")
 		expect(hover(source, { line: 2, column: 22 })).toBe(
-			"squareRoot() -> PositiveInteger | Algebraic",
+			"squareRoot(toPlaces?: NonNegativeInteger) -> PositiveRational",
 		)
 	})
 

@@ -56,6 +56,7 @@ export const structurallyPrintableNamespaces = new Set([
 	"Rational",
 	"Algebraic",
 	"Transcendental",
+	"Real",
 	"Boolean",
 	"Number",
 	"Record",

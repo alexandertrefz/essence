@@ -126,6 +126,14 @@ function hasCode(
 	return diagnostics.some((diagnostic) => diagnostic.code === code)
 }
 
+// The irrational Types and their Namespaces live in a library Module, which
+// each Program that uses them imports.
+const irrationalImports = `import {
+	from "essence:irrational" { Algebraic Exact Irrational Real Transcendental }
+}
+
+`
+
 describe("Code Generation", () => {
 	// A Help that moves Statements keeps what the Program prints. The move it
 	// refuses, the assignment after `Sizes`, prints the Variable's first value.
@@ -2556,7 +2564,7 @@ describe("Code Generation", () => {
 				await run(`implementation {
 					namespace Wide for Integer {
 						overload static measure {
-							(by key: (_ v: Integer) -> Scalar) -> String {
+							(by key: (_ v: Integer) -> Number) -> String {
 								<- "scalar"
 							}
 							(by key: (_ v: Integer) -> Integer) -> String {
@@ -2570,7 +2578,7 @@ describe("Code Generation", () => {
 							(by key: (_ v: Integer) -> Integer) -> String {
 								<- "integer"
 							}
-							(by key: (_ v: Integer) -> Scalar) -> String {
+							(by key: (_ v: Integer) -> Number) -> String {
 								<- "scalar"
 							}
 						}
@@ -2605,7 +2613,7 @@ describe("Code Generation", () => {
 							(on key: (_ v: Integer) -> Integer) -> String {
 								<- "narrow int"
 							}
-							(on key: (_ v: Integer) -> Scalar) -> String {
+							(on key: (_ v: Integer) -> Number) -> String {
 								<- "narrow scalar"
 							}
 						}
@@ -2750,13 +2758,13 @@ describe("Code Generation", () => {
 			const code = generate(`implementation {
 				constant number: Number = 5
 
-				Terminal.inspect(number::multiply(with 2)::toString())
+				Terminal.inspect(number::divide(by 2)::toString())
 			}`)
 
 			// The mangled name survives in both spellings, the native Integer entry
 			// and the Essence Rational one.
-			expect(code).toContain("Integer.multiply__overload$")
-			expect(code).toContain("$es_Rational_multiply__overload$")
+			expect(code).toContain("Integer.divide__overload$")
+			expect(code).toContain("$es_Rational_divide__overload$")
 		})
 
 		// `fallback` is `Item | Boolean`, so `toString` dispatches over a Union.
@@ -2871,10 +2879,10 @@ describe("Code Generation", () => {
 		})
 
 		it("returns null for a native static Property", () => {
-			// The lookup keys on Methods only. `Number.Pi` is a Property
+			// The lookup keys on Methods only. `Irrational.Pi` is a Property
 			// and reaches a call site through a member read, never a const.
 			expect(
-				essenceMethodName(stdlibPrelude(), "Number", "Pi"),
+				essenceMethodName(stdlibPrelude(), "Irrational", "Pi"),
 			).toBeNull()
 		})
 
@@ -3147,13 +3155,13 @@ describe("Code Generation", () => {
 		})
 
 		// `isBetween` is `Orderable`'s provided Method over `Self`. Mixed bounds
-		// compare through `Number`'s conformance, and Rational bounds through
+		// compare through `Real`'s conformance, and Rational bounds through
 		// Rational's.
 		it("runs isBetween across the whole numeric tower", async () => {
 			expect(
-				await run(`implementation {
-					constant pi: Number = Number.Pi
-					constant half: Number = 3/2
+				await run(`${irrationalImports}implementation {
+					constant pi: Real = Irrational.Pi
+					constant half: Real = 3/2
 					Terminal.inspect(pi::isBetween(3, and 22/7)::toString())
 					Terminal.inspect(pi::isBetween(22/7, and 4)::toString())
 					Terminal.inspect(half::isBetween(1, and 2)::toString())
@@ -3202,14 +3210,14 @@ describe("Code Generation", () => {
 		// `static Pi: Transcendental` has no value, so it is a native and stays a
 		// member read off the runtime module.
 		it("reads Pi and Tau as native member reads", async () => {
-			const source = `implementation {
-				constant pi: Number = Number.Pi
-				Terminal.inspect(Number.Pi::toString())
-				Terminal.inspect(Number.Tau::toString())
+			const source = `${irrationalImports}implementation {
+				constant pi: Real = Irrational.Pi
+				Terminal.inspect(Irrational.Pi::toString())
+				Terminal.inspect(Irrational.Tau::toString())
 				Terminal.inspect(pi::isBetween(3, and 22/7)::toString())
 			}`
 
-			expect(generate(source)).toContain("Number.Pi")
+			expect(generate(source)).toContain("Irrational.Pi")
 			expect(await run(source)).toEqual(['"π"', '"2·π"', '"true"'])
 		})
 
@@ -3715,7 +3723,7 @@ describe("Code Generation", () => {
 				})
 
 				// A static Property read has the shape of a static Method reference, so
-				// the table decides. A native Property such as `Number.Pi` is in neither.
+				// the table decides. A native Property such as `Irrational.Pi` is in neither.
 				it("follows a read of a static Property the prelude gives a value", () => {
 					const lookup = {
 						nodeType: "Lookup",

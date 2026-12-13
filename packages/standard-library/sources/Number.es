@@ -1,8 +1,10 @@
 import {
-	from "./Algebraic.es" { Algebraic }
 	from "./Boolean.es" { Boolean }
 	from "./Comparable.es" { Comparable }
-	from "./Integer.es" { Integer }
+	from "./Integer.es" {
+		Integer
+		NonNegativeInteger
+	}
 	from "./List.es" {
 		List
 		NonEmptyList
@@ -15,194 +17,78 @@ import {
 		Printable
 	}
 	from "./Rational.es" { Rational }
-	from "./Transcendental.es" { Transcendental }
 }
 
 declarations {
 
 	§ See DEVELOPMENT.md, Editing hazards, for what naming a Union does and
-	§ does not do.
-
-	§§ Every number the tower holds: an Integer, a Rational, an Algebraic or a Transcendental.
-	§§
-	§§ The name is for reading. Assignability ignores it, so a value of any member Type is a Number whether or not it was written as one.
-	§§
-	§§ Arithmetic on a Number runs the Method of the member it holds, and a Number Argument is tried with each of its members. A pair of members the tower has no exact answer for is refused.
-	§§
-	§§ @example
-	§§   constant root: Number = 2::squareRoot()
-	§§   constant half: Scalar = 1/2
-	§§
-	§§   expect root::add(half)::toString()::is("1/2 + √2")
-	§§   expect half::multiply(with root)::toString()::is("1/2·√2")
-	type Number = Integer | Rational | Irrational
-
-	§§ The numbers of the tower that are not ratios of Integers: an Algebraic or a Transcendental.
-	§§
-	§§ Algebraic and Transcendental are complements, since transcendental means not algebraic. The alias covers exactly the irrationals the tower holds.
-	type Irrational = Algebraic | Transcendental
-
-	§ The name is the author's pick over `Exact`, which this alias carried as a
-	§ helper of this file. Pi is exact as well, so `Exact` overclaimed the half
-	§ it names. That half is the rationals in either representation. The
-	§ sources spelled `Integer | Rational` 54 times before this alias, and a
-	§ Program that writes `numbers::sum()` had no word for what it got back.
+	§ does not do. The exact irrationals are in `essence:irrational`.
 
 	§§ An Integer or a Rational: the two numeric kinds a Program computes with exactly.
 	§§
-	§§ Every Number is a Scalar or an Irrational. Two Scalars add, subtract and multiply to a Scalar: an Integer for two Integers, and a Rational for every other pair.
+	§§ The name is for reading. Assignability ignores it, so a value of either member Type is a Number whether or not it was written as one. Two Numbers add, subtract and multiply to a Number: an Integer for two Integers, and a Rational for every other pair.
 	§§
 	§§ @example
-	§§   constant price: Scalar = 3
-	§§   constant tip: Scalar = 1/2
+	§§   constant price: Number = 3
+	§§   constant tip: Number = 1/2
 	§§
 	§§   expect price::add(tip)::is(7/2)
 	§§   expect price::multiply(with tip)::is(3/2)
 	§§   expect price::multiply(with price)::is(9)
-	type Scalar = Integer | Rational
+	type Number = Integer | Rational
 
-	§ Two Scalars would add and multiply without this Namespace too, since a
-	§ call dispatches on both operands' tags and runs that pair's own Method.
-	§ The Namespace is kept because its two bodies are shared, where dispatch
-	§ writes a chain of four tag tests out at every call site. A Function
-	§ chaining 1000 Scalar `add` and `multiply` calls bundles to 60,196 bytes
-	§ through it, against 385,455 with every call dispatched. At 50 calls it
-	§ is 19,917 bytes against 34,351. Dispatch is smaller at one call site
-	§ only. A 300 000-item fold over `List.of(integersFrom 1, through 300000)`
-	§ with a `Scalar` accumulator bundles to 15,532 bytes here, and to 14,217
-	§ dispatched. Both operands of the mixed aggregates below are Scalars, so
-	§ they fold here, and so does a Program adding two Scalars of its own.
-	§
-	§ The alternative was `add` on `Number` itself, a 4×4 match whose answer
-	§ every caller would have to unwrap. An Algebraic sum over two radicals
-	§ answers empty, so a Number-level sum could not answer bare. Folding on
-	§ the covering `Number` also keeps the irrational arms in the bundle. The
-	§ same fold bundles to 18,909 bytes with the accumulator annotated as
-	§ `Number`.
-	§
-	§ Specificity is what routes a call here rather than to a member's own
-	§ rung, since this target is the Union exactly. The mixed `sum` below
-	§ emits `$es_Scalar_add`, and so does the fold measured above.
-	§
-	§ `@` is rebound inside `match`, and `reduce` binds `Answer` from
-	§ `startingWith`; see DEVELOPMENT.md, Why bodies look the way they do.
-	namespace Scalar for Scalar {
-		§§ Adds two Scalars.
-		§§
-		§§ The answer is an Integer for two Integers, and a Rational for every other pair.
-		§§
-		§§ @example
-		§§   constant price: Scalar = 3
-		§§   constant tip: Scalar = 1/2
-		§§
-		§§   expect price::add(tip)::is(7/2)
-		§§   expect price::add(price)::is(6)
-		§§
-		§§ @param _ — the Scalar to add
-		§§ @returns — the exact sum.
-		add(_ other: Scalar) -> Scalar {
-			<- match @ -> Scalar {
-				case Integer {
-					constant integer = @
-
-					<- match other -> Scalar {
-						case Integer  { <- integer::add(@) }
-
-						case Rational { <- integer::add(@) }
-					}
-				}
-
-				case Rational {
-					constant rational = @
-
-					<- match other -> Scalar {
-						case Integer  { <- rational::add(@) }
-
-						case Rational { <- rational::add(@) }
-					}
-				}
-			}
-		}
-
-		§§ Multiplies two Scalars.
-		§§
-		§§ The answer is an Integer for two Integers, and a Rational for every other pair.
-		§§
-		§§ @example
-		§§   constant price: Scalar = 4
-		§§   constant share: Scalar = 3/4
-		§§
-		§§   expect price::multiply(with share)::is(3)
-		§§   expect price::multiply(with price)::is(16)
-		§§
-		§§ @param with — the Scalar to multiply with
-		§§ @returns — the exact product.
-		multiply(with other: Scalar) -> Scalar {
-			<- match @ -> Scalar {
-				case Integer {
-					constant integer = @
-
-					<- match other -> Scalar {
-						case Integer  { <- integer::multiply(with @) }
-
-						case Rational { <- integer::multiply(with @) }
-					}
-				}
-
-				case Rational {
-					constant rational = @
-
-					<- match other -> Scalar {
-						case Integer  { <- rational::multiply(with @) }
-
-						case Rational { <- rational::multiply(with @) }
-					}
-				}
-			}
-		}
-	}
-
-	§ The cross-member semantics of the tower. `is` is numeric equality here,
+	§ The cross-member semantics of the two kinds. `is` is numeric equality here,
 	§ so `1 is 1/1` is true, while each member Namespace stays
 	§ representational. Specificity routes a single-member receiver to its own
 	§ Namespace, so these Methods answer for Union receivers.
 	§
-	§ `compare` is native and writes all sixteen member cells, which is what
-	§ keeps `Number`'s Comparable conformance total across kinds. The
+	§ `compare` is native and orders the two members against each other, which
+	§ is what keeps `Number`'s Comparable conformance total across kinds. The
 	§ `isLessThan` family reads that same order.
 	namespace Number for Number is Equatable, is Printable, is Orderable {
-		§§ The ratio of a circle's circumference to its diameter, exactly.
-		§§
-		§§ @example
-		§§   expect Number.Pi::toString()::is("π")
-		§§   expect Number.Pi::toString(as #Decimal, toPlaces 5)::is("3.14159")
-		static Pi: Transcendental
+		§ The constants answer Rationals on a decimal grid, as `squareRoot` does.
+		§ The exact ones are `Irrational.Pi` and its siblings, in
+		§ `essence:irrational`.
 
-		§§ Twice `Pi`, which is the ratio of a circle's circumference to its radius.
+		§§ The ratio of a circle's circumference to its diameter, rounded to the given number of decimal places.
 		§§
 		§§ @example
-		§§   expect Number.Tau::is(Number.Pi::multiply(with 2))
-		§§   expect Number.Tau::toString()::is("2·π")
-		static Tau: Transcendental
+		§§   expect Number.pi(toPlaces 5)::is(3.14159)
+		§§   expect Number.pi(toPlaces 0)::is(3)
+		§§
+		§§ @param toPlaces — how many decimal places the grid keeps
+		§§ @returns — π, rounded to the nearest step of the grid.
+		static pi(toPlaces places: NonNegativeInteger = 20) -> Rational
 
-		§§ Euler's number, the base of the natural logarithm, exactly.
+		§§ Twice π, which is the ratio of a circle's circumference to its radius, rounded to the given number of decimal places.
 		§§
 		§§ @example
-		§§   expect Number.E::toString()::is("e")
-		§§   expect Number.E::toString(as #Decimal, toPlaces 5)::is("2.71828")
-		static E: Transcendental
+		§§   expect Number.tau(toPlaces 5)::is(6.28319)
+		§§
+		§§ @param toPlaces — how many decimal places the grid keeps
+		§§ @returns — τ, rounded to the nearest step of the grid.
+		static tau(toPlaces places: NonNegativeInteger = 20) -> Rational
 
-		§§ The golden ratio `(1 + √5) / 2`, the positive solution of `x² = x + 1`, exactly.
+		§§ Euler's number, the base of the natural logarithm, rounded to the given number of decimal places.
 		§§
 		§§ @example
-		§§   constant golden = Number.GoldenRatio
+		§§   expect Number.e(toPlaces 5)::is(2.71828)
 		§§
-		§§   expect golden::toString()::is("1/2 + 1/2·√5")
-		§§   expect golden::raise(to 2)::is(golden::add(1))
-		static GoldenRatio: Algebraic
+		§§ @param toPlaces — how many decimal places the grid keeps
+		§§ @returns — e, rounded to the nearest step of the grid.
+		static e(toPlaces places: NonNegativeInteger = 20) -> Rational
+
+		§§ The golden ratio `(1 + √5) / 2`, rounded to the given number of decimal places.
+		§§
+		§§ @example
+		§§   expect Number.goldenRatio(toPlaces 5)::is(1.61803)
+		§§
+		§§ @param toPlaces — how many decimal places the grid keeps
+		§§ @returns — the golden ratio, rounded to the nearest step of the grid.
+		static goldenRatio(toPlaces places: NonNegativeInteger = 20) -> Rational
 
 		§ Each aggregate is a fold over the members' own arithmetic. A mixed
-		§ entry folds on `Scalar` above.
+		§ entry folds on `add` and `multiply` below.
 
 		§§ Adds up every Number in the List.
 		§§
@@ -254,15 +140,15 @@ declarations {
 			§§
 			§§ @param _ — the Numbers to add up
 			§§ @returns — the total.
-			(_ numbers: List<Scalar>) -> Scalar {
-				constant start: Scalar = 0
+			(_ numbers: List<Number>) -> Number {
+				constant start: Number = 0
 
 				constant total = numbers::reduce(
 					startingWith start,
 					(accumulated, number) { <- accumulated::add(number) },
 				)
 
-				<- match total -> Scalar {
+				<- match total -> Number {
 					case Integer { <- @ }
 
 					case Rational {
@@ -326,8 +212,8 @@ declarations {
 			§§
 			§§ @param _ — the Numbers to multiply
 			§§ @returns — the product.
-			(_ numbers: List<Scalar>) -> Scalar {
-				constant start: Scalar = 1
+			(_ numbers: List<Number>) -> Number {
+				constant start: Number = 1
 
 				constant total = numbers::reduce(
 					startingWith start,
@@ -336,7 +222,7 @@ declarations {
 					},
 				)
 
-				<- match total -> Scalar {
+				<- match total -> Number {
 					case Integer { <- @ }
 
 					case Rational {
@@ -399,14 +285,14 @@ declarations {
 			§§
 			§§ @example
 			§§   constant readings = [1, 1/2, 3]
-			§§   constant noReadings: List<Scalar> = []
+			§§   constant noReadings: List<Number> = []
 			§§
 			§§   expect Number.average(readings)::is(3/2)
 			§§   expect Number.average(noReadings)::isEmpty()
 			§§
 			§§ @param _ — the Numbers to average
 			§§ @returns — the mean, or nothing for the empty List.
-			(_ numbers: List<Scalar>) -> Optional<Rational> {
+			(_ numbers: List<Number>) -> Optional<Rational> {
 				constant count = numbers::length()
 
 				<- match Number.sum(numbers) -> Optional<Rational> {
@@ -458,7 +344,7 @@ declarations {
 			§§
 			§§ @example
 			§§   constant readings = [1, 1/2, 3]
-			§§   constant noReadings: List<Scalar> = []
+			§§   constant noReadings: List<Number> = []
 			§§
 			§§   expect Number.average(readings, defaultingTo 0/1)::is(3/2)
 			§§   expect Number.average(noReadings, defaultingTo 0/1)::is(0/1)
@@ -467,7 +353,7 @@ declarations {
 			§§ @param defaultingTo — the value to answer with when there is no mean
 			§§ @returns — the mean, or the given value in its place.
 			(
-				_ numbers: List<Scalar>,
+				_ numbers: List<Number>,
 				defaultingTo fallback: Rational,
 			) -> Rational {
 				<- Number.average(numbers)::value(defaultingTo fallback)
@@ -514,7 +400,7 @@ declarations {
 			§§
 			§§ @param _ — the Numbers to average
 			§§ @returns — the mean.
-			(_ numbers: NonEmptyList<Scalar>) -> Rational {
+			(_ numbers: NonEmptyList<Number>) -> Rational {
 				constant count = numbers::length()
 
 				<- match Number.sum(numbers) -> Rational {
@@ -527,7 +413,7 @@ declarations {
 
 		§§ The lower of two Numbers, or the lowest in a List of them.
 		§§
-		§§ The answer for two equal Numbers is the first of them. A List answers the earliest of its lowest items. The empty List has none, and the `defaultingTo:` entries answer the given Number in place of nothing. A List proven to have an item answers the item itself. A pair the four kind-preserving entries do not fit falls to the widest entry, which answers a Number.
+		§§ The answer for two equal Numbers is the first of them. A List answers the earliest of its lowest items. The empty List has none, and the `defaultingTo:` entries answer the given Number in place of nothing. A List proven to have an item answers the item itself.
 		overload static lowest {
 			§§ The lower of two Integers.
 			§§
@@ -577,7 +463,7 @@ declarations {
 			§§ @param _ — the Integer to compare
 			§§ @param _ — the Rational to compare
 			§§ @returns — the lower Number.
-			(_ firstNumber: Integer, _ secondNumber: Rational) -> Scalar {
+			(_ firstNumber: Integer, _ secondNumber: Rational) -> Number {
 				if firstNumber::isLessThanOrEqualTo(secondNumber) {
 					<- firstNumber
 				} else {
@@ -596,7 +482,7 @@ declarations {
 			§§ @param _ — the Rational to compare
 			§§ @param _ — the Integer to compare
 			§§ @returns — the lower Number.
-			(_ firstNumber: Rational, _ secondNumber: Integer) -> Scalar {
+			(_ firstNumber: Rational, _ secondNumber: Integer) -> Number {
 				if firstNumber::isLessThanOrEqualTo(secondNumber) {
 					<- firstNumber
 				} else {
@@ -662,7 +548,7 @@ declarations {
 				})
 			}
 
-			§ The mixed entry needs no dispatch: a `Scalar` receiver reaches
+			§ The mixed entry needs no dispatch: a `Number` receiver reaches
 			§ `Number::isLessThanOrEqualTo` for the cross-kind order.
 
 			§§ The lowest Number in a List holding both Integers and Rationals.
@@ -671,18 +557,18 @@ declarations {
 			§§
 			§§ @example
 			§§   constant prices = [3, 5/2, 4]
-			§§   constant noPrices: List<Scalar> = []
+			§§   constant noPrices: List<Number> = []
 			§§
 			§§   expect Number.lowest(prices)::is(5/2)
 			§§   expect Number.lowest(noPrices)::isEmpty()
 			§§
 			§§ @param _ — the Numbers to compare
 			§§ @returns — the lowest Number, or nothing for the empty List.
-			(_ numbers: List<Scalar>) -> Optional<Scalar> {
-				constant start: Optional<Scalar> = #Empty
+			(_ numbers: List<Number>) -> Optional<Number> {
+				constant start: Optional<Number> = #Empty
 
 				<- numbers::reduce(startingWith start, (lowest, number) {
-					<- match lowest -> Optional<Scalar> {
+					<- match lowest -> Optional<Number> {
 						case #Empty { <- #Value(number) }
 
 						case #Value(running) {
@@ -738,7 +624,7 @@ declarations {
 			§§
 			§§ @example
 			§§   constant prices = [3, 5/2, 4]
-			§§   constant noPrices: List<Scalar> = []
+			§§   constant noPrices: List<Number> = []
 			§§
 			§§   expect Number.lowest(prices, defaultingTo 0)::is(5/2)
 			§§   expect Number.lowest(noPrices, defaultingTo 0)::is(0)
@@ -746,7 +632,7 @@ declarations {
 			§§ @param _ — the Numbers to compare
 			§§ @param defaultingTo — the value to answer with when there is no lowest
 			§§ @returns — the lowest Number, or the given value in its place.
-			(_ numbers: List<Scalar>, defaultingTo fallback: Scalar) -> Scalar {
+			(_ numbers: List<Number>, defaultingTo fallback: Number) -> Number {
 				<- Number.lowest(numbers)::value(defaultingTo fallback)
 			}
 
@@ -795,7 +681,7 @@ declarations {
 			§§
 			§§ @param _ — the Numbers to compare
 			§§ @returns — the lowest Number.
-			(_ numbers: NonEmptyList<Scalar>) -> Scalar {
+			(_ numbers: NonEmptyList<Number>) -> Number {
 				<- numbers::reduce(
 					startingWith numbers::firstItem(),
 					(lowest, number) {
@@ -807,36 +693,11 @@ declarations {
 					},
 				)
 			}
-
-			§ The entry that reaches the whole tower, kept behind the four
-			§ kind-preserving ones above so that two Integers still answer an
-			§ Integer. It is written on the covering `Number`'s ordering. That
-			§ is the sixteen-cell `compare` this file declares, the same rung
-			§ `clamp` and `isBetween` already answered an irrational through.
-
-			§§ The lower of two Numbers, of any kind the tower holds.
-			§§
-			§§ The answer is a Number, since the two can be of different kinds. Two equal Numbers answer the first of them.
-			§§
-			§§ @example
-			§§   expect Number.lowest(Number.Pi, 22/7)::is(Number.Pi)
-			§§   expect Number.lowest(Number.E, Number.Pi)::is(Number.E)
-			§§
-			§§ @param _ — the first Number to compare
-			§§ @param _ — the second Number to compare
-			§§ @returns — the lower Number.
-			(_ firstNumber: Number, _ secondNumber: Number) -> Number {
-				if firstNumber::isLessThanOrEqualTo(secondNumber) {
-					<- firstNumber
-				} else {
-					<- secondNumber
-				}
-			}
 		}
 
 		§§ The higher of two Numbers, or the highest in a List of them.
 		§§
-		§§ The answer for two equal Numbers is the first of them. A List answers the earliest of its highest items. The empty List has none, and the `defaultingTo:` entries answer the given Number in place of nothing. A List proven to have an item answers the item itself. A pair the four kind-preserving entries do not fit falls to the widest entry, which answers a Number.
+		§§ The answer for two equal Numbers is the first of them. A List answers the earliest of its highest items. The empty List has none, and the `defaultingTo:` entries answer the given Number in place of nothing. A List proven to have an item answers the item itself.
 		overload static highest {
 			§§ The higher of two Integers.
 			§§
@@ -886,7 +747,7 @@ declarations {
 			§§ @param _ — the Integer to compare
 			§§ @param _ — the Rational to compare
 			§§ @returns — the higher Number.
-			(_ firstNumber: Integer, _ secondNumber: Rational) -> Scalar {
+			(_ firstNumber: Integer, _ secondNumber: Rational) -> Number {
 				if firstNumber::isGreaterThanOrEqualTo(secondNumber) {
 					<- firstNumber
 				} else {
@@ -905,7 +766,7 @@ declarations {
 			§§ @param _ — the Rational to compare
 			§§ @param _ — the Integer to compare
 			§§ @returns — the higher Number.
-			(_ firstNumber: Rational, _ secondNumber: Integer) -> Scalar {
+			(_ firstNumber: Rational, _ secondNumber: Integer) -> Number {
 				if firstNumber::isGreaterThanOrEqualTo(secondNumber) {
 					<- firstNumber
 				} else {
@@ -973,18 +834,18 @@ declarations {
 			§§
 			§§ @example
 			§§   constant prices = [3, 5/2, 4]
-			§§   constant noPrices: List<Scalar> = []
+			§§   constant noPrices: List<Number> = []
 			§§
 			§§   expect Number.highest(prices)::is(4)
 			§§   expect Number.highest(noPrices)::isEmpty()
 			§§
 			§§ @param _ — the Numbers to compare
 			§§ @returns — the highest Number, or nothing for the empty List.
-			(_ numbers: List<Scalar>) -> Optional<Scalar> {
-				constant start: Optional<Scalar> = #Empty
+			(_ numbers: List<Number>) -> Optional<Number> {
+				constant start: Optional<Number> = #Empty
 
 				<- numbers::reduce(startingWith start, (highest, number) {
-					<- match highest -> Optional<Scalar> {
+					<- match highest -> Optional<Number> {
 						case #Empty { <- #Value(number) }
 
 						case #Value(running) {
@@ -1040,7 +901,7 @@ declarations {
 			§§
 			§§ @example
 			§§   constant prices = [3, 5/2, 4]
-			§§   constant noPrices: List<Scalar> = []
+			§§   constant noPrices: List<Number> = []
 			§§
 			§§   expect Number.highest(prices, defaultingTo 0)::is(4)
 			§§   expect Number.highest(noPrices, defaultingTo 0)::is(0)
@@ -1048,7 +909,7 @@ declarations {
 			§§ @param _ — the Numbers to compare
 			§§ @param defaultingTo — the value to answer with when there is no highest
 			§§ @returns — the highest Number, or the given value in its place.
-			(_ numbers: List<Scalar>, defaultingTo fallback: Scalar) -> Scalar {
+			(_ numbers: List<Number>, defaultingTo fallback: Number) -> Number {
 				<- Number.highest(numbers)::value(defaultingTo fallback)
 			}
 
@@ -1095,7 +956,7 @@ declarations {
 			§§
 			§§ @param _ — the Numbers to compare
 			§§ @returns — the highest Number.
-			(_ numbers: NonEmptyList<Scalar>) -> Scalar {
+			(_ numbers: NonEmptyList<Number>) -> Number {
 				<- numbers::reduce(
 					startingWith numbers::firstItem(),
 					(highest, number) {
@@ -1106,31 +967,6 @@ declarations {
 						}
 					},
 				)
-			}
-
-			§ The entry that reaches the whole tower, kept behind the four
-			§ kind-preserving ones above so that two Integers still answer an
-			§ Integer. It is written on the covering `Number`'s ordering. That
-			§ is the sixteen-cell `compare` this file declares, the same rung
-			§ `clamp` and `isBetween` already answered an irrational through.
-
-			§§ The higher of two Numbers, of any kind the tower holds.
-			§§
-			§§ The answer is a Number, since the two can be of different kinds. Two equal Numbers answer the first of them.
-			§§
-			§§ @example
-			§§   expect Number.highest(Number.Pi, 22/7)::is(22/7)
-			§§   expect Number.highest(Number.E, Number.Pi)::is(Number.Pi)
-			§§
-			§§ @param _ — the first Number to compare
-			§§ @param _ — the second Number to compare
-			§§ @returns — the higher Number.
-			(_ firstNumber: Number, _ secondNumber: Number) -> Number {
-				if firstNumber::isGreaterThanOrEqualTo(secondNumber) {
-					<- firstNumber
-				} else {
-					<- secondNumber
-				}
 			}
 		}
 
@@ -1157,16 +993,16 @@ declarations {
 			§§
 			§§ @param _ — the text to read
 			§§ @returns — the Number, or nothing when the text has any other shape.
-			(_ text: String) -> Optional<Scalar> {
+			(_ text: String) -> Optional<Number> {
 				§ The Constant widens the Integer payload, so that both arms
 				§ answer one Type.
-				constant whole: Optional<Scalar> = Integer.parse(text)
+				constant whole: Optional<Number> = Integer.parse(text)
 
-				<- match whole -> Optional<Scalar> {
+				<- match whole -> Optional<Number> {
 					case #Value { <- whole }
 
 					case #Empty {
-						constant fraction: Optional<Scalar> = Rational.parse(
+						constant fraction: Optional<Number> = Rational.parse(
 							text,
 						)
 
@@ -1184,21 +1020,21 @@ declarations {
 			§§ @param _ — the text to read
 			§§ @param defaultingTo — the value to answer with when the text is no Number
 			§§ @returns — the Number, or the given value in its place.
-			(_ text: String, defaultingTo fallback: Scalar) -> Scalar {
+			(_ text: String, defaultingTo fallback: Number) -> Number {
 				<- Number.parse(text)::value(defaultingTo fallback)
 			}
 		}
 
 		§§ Answers whether the Number has the same numeric value as another Number.
 		§§
-		§§ An Integer and a Rational are the same Number when their values are equal, so `1 is 1/1` holds. The answer is read off `compare`. So two Transcendentals that both carry π and e can stop the Program at the precision cutoff `compare` names.
+		§§ An Integer and a Rational are the same Number when their values are equal, so `1 is 1/1` holds. The answer is read off `compare`.
 		§§
 		§§ @example
 		§§   constant whole: Number = 1
-		§§   constant angle: Number = Number.Tau
+		§§   constant half: Number = 1/2
 		§§
 		§§   expect whole::is(1/1)
-		§§   expect angle::is(Number.Pi::multiply(with 2))
+		§§   expect half::is(2/4)
 		§§
 		§§ @param _ — the Number to compare against
 		§§ @returns — `true` when both Numbers have the same numeric value.
@@ -1206,14 +1042,14 @@ declarations {
 			<- @::compare(to other)::is(#Equal)
 		}
 
-		§§ Orders the Number against another Number by numeric value, across every member of the tower.
+		§§ Orders the Number against another Number by numeric value, across both members.
 		§§
-		§§ Every pair is ordered exactly, with one exception. A Transcendental carrying both π and e is ordered against another Number by refining enclosures, and the refinement stops at 32768 decimal places. A pair that still agrees there stops the Program with an error, since deciding it exactly is an open problem. The bounded form is `Transcendental::compare(to:withPrecision:)`, which answers empty instead.
+		§§ Every pair is ordered exactly.
 		§§
 		§§ @example
 		§§   constant three: Number = 3
 		§§
-		§§   expect three::compare(to Number.Pi)::is(#Less)
+		§§   expect three::compare(to 22/7)::is(#Less)
 		§§   expect three::compare(to 3/1)::is(#Equal)
 		§§
 		§§ @param to — the Number to order against
@@ -1224,18 +1060,100 @@ declarations {
 		§§
 		§§ @example
 		§§   constant share: Number = 1/2
-		§§   constant angle: Number = Number.Tau
+		§§   constant whole: Number = 3
 		§§
 		§§   expect share::toString()::is("1/2")
-		§§   expect angle::toString()::is("2·π")
+		§§   expect whole::toString()::is("3")
 		§§
 		§§ @returns — the String representation of the Number.
 		toString() -> String {
 			<- match @ -> String {
-				case Integer        { <- @::toString() }
-				case Rational       { <- @::toString() }
-				case Algebraic      { <- @::toString() }
-				case Transcendental { <- @::toString() }
+				case Integer  { <- @::toString() }
+				case Rational { <- @::toString() }
+			}
+		}
+
+		§ Two Numbers would add and multiply without these two Methods too, since
+		§ a call dispatches on both operands' tags and runs that pair's own
+		§ Method. They are kept because their bodies are shared, where dispatch
+		§ writes a chain of four tag tests out at every call site. A Function
+		§ chaining 1000 such calls bundles to 60,196 bytes through them, against
+		§ 385,455 with every call dispatched. Specificity routes a call here
+		§ rather than to a member's own rung, since this target is the Union
+		§ exactly. `@` is rebound inside `match`; see DEVELOPMENT.md, Why bodies
+		§ look the way they do.
+
+		§§ Adds two Numbers.
+		§§
+		§§ The answer is an Integer for two Integers, and a Rational for every other pair.
+		§§
+		§§ @example
+		§§   constant price: Number = 3
+		§§   constant tip: Number = 1/2
+		§§
+		§§   expect price::add(tip)::is(7/2)
+		§§   expect price::add(price)::is(6)
+		§§
+		§§ @param _ — the Number to add
+		§§ @returns — the exact sum.
+		add(_ other: Number) -> Number {
+			<- match @ -> Number {
+				case Integer {
+					constant integer = @
+
+					<- match other -> Number {
+						case Integer  { <- integer::add(@) }
+
+						case Rational { <- integer::add(@) }
+					}
+				}
+
+				case Rational {
+					constant rational = @
+
+					<- match other -> Number {
+						case Integer  { <- rational::add(@) }
+
+						case Rational { <- rational::add(@) }
+					}
+				}
+			}
+		}
+
+		§§ Multiplies two Numbers.
+		§§
+		§§ The answer is an Integer for two Integers, and a Rational for every other pair.
+		§§
+		§§ @example
+		§§   constant price: Number = 4
+		§§   constant share: Number = 3/4
+		§§
+		§§   expect price::multiply(with share)::is(3)
+		§§   expect price::multiply(with price)::is(16)
+		§§
+		§§ @param with — the Number to multiply with
+		§§ @returns — the exact product.
+		multiply(with other: Number) -> Number {
+			<- match @ -> Number {
+				case Integer {
+					constant integer = @
+
+					<- match other -> Number {
+						case Integer  { <- integer::multiply(with @) }
+
+						case Rational { <- integer::multiply(with @) }
+					}
+				}
+
+				case Rational {
+					constant rational = @
+
+					<- match other -> Number {
+						case Integer  { <- rational::multiply(with @) }
+
+						case Rational { <- rational::multiply(with @) }
+					}
+				}
 			}
 		}
 
@@ -1251,7 +1169,5 @@ declarations {
 }
 
 export {
-	Irrational
 	Number
-	Scalar
 }

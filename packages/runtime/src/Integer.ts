@@ -1,8 +1,4 @@
-import type { AlgebraicType } from "./Algebraic"
-import {
-	dividedInto as algebraicDividedInto,
-	squareRootOfRational,
-} from "./Algebraic"
+import { approximateSquareRoot } from "./approximations"
 import { greatestCommonDivisor as greatestCommonDivisorOf } from "./bigRational"
 import type { BooleanType } from "./Boolean"
 import { createBoolean } from "./Boolean"
@@ -268,7 +264,7 @@ export function quotient__overload$2(
 }
 
 // The divisor is a proven `NonZeroInteger`, so there is no empty arm.
-export function divide__overload$4(
+export function divide__overload$3(
 	integer: IntegerType,
 	divisor: IntegerType,
 ): RationalType {
@@ -525,36 +521,26 @@ function modularPower(base: bigint, exponent: bigint, modulus: bigint): bigint {
 
 // #endregion
 
-// #region Irrational operands
+// #region Roots
 
-export function divide__overload$3(
-	integer: IntegerType,
-	algebraic: AlgebraicType,
-): AlgebraicType | RationalType {
-	return algebraicDividedInto(algebraic, integer)
-}
-
+// A negative has no real root. See "Approximate roots and constants" in
+// DEVELOPMENT.md.
 export function squareRoot__overload$1(
 	integer: IntegerType,
-): OptionalType<IntegerType | AlgebraicType> {
-	const root = squareRootOfRational({
-		numerator: escaped(integer.value),
-		denominator: 1n,
-	})
+	places: IntegerType,
+): OptionalType<RationalType> {
+	const value = escaped(integer.value)
 
-	// A negative has no real root.
-	if (root[typeKeySymbol] === "Optional#Empty") {
-		return root
+	if (value < 0n) {
+		return createEmpty()
 	}
 
-	const value = root.item
+	const root = approximateSquareRoot(
+		{ numerator: value, denominator: 1n },
+		escaped(places.value),
+	)
 
-	if (value[typeKeySymbol] === "Rational") {
-		// A whole number's exact root is whole.
-		return createValue(createInteger(value.numerator))
-	}
-
-	return createValue(value)
+	return createValue(createRational(root.numerator, root.denominator))
 }
 
 // #endregion

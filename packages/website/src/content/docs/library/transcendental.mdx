@@ -1,6 +1,6 @@
 ---
 title: "Transcendental"
-description: "Exact numbers built on π and e, such as `Number.Pi`: arithmetic, testing, rounding and printing."
+description: "Exact numbers built on π and e, such as `Irrational.Pi`: arithmetic, testing, rounding and printing."
 section: library
 order: 60
 template: type
@@ -18,7 +18,7 @@ conformsTo:
 
 Taught on: [Numbers](/docs/language/numbers).
 
-`compare(to:withPrecision:)` returns `Optional<Ordering>`, so `Transcendental` does not conform to `Comparable`. The ordering methods of [`Number`](/docs/library/number#comparing) accept one: `3::isLessThan(Number.Pi)` is `true`.
+`compare(to:withPrecision:)` returns `Optional<Ordering>`, so `Transcendental` does not conform to `Comparable`. The ordering methods of [`Real`](/docs/library/irrational#comparing) accept one: `3::isLessThan(Irrational.Pi)` is `true`.
 
 <MemberIndex page={"transcendental"} />
 

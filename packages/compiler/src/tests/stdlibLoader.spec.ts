@@ -968,8 +968,9 @@ describe("Standard Library Loader", () => {
 
 		expect(load).toThrow(/dependency graph changed shape/)
 		expect(load).toThrow(
-			/Algebraic\.es, Integer\.es, List\.es, Rational\.es, String\.es, Transcendental\.es/,
+			/Algebraic\.es, Irrational\.es, Transcendental\.es/,
 		)
+		expect(load).toThrow(/Integer\.es, List\.es, Rational\.es, String\.es/)
 		expect(load).toThrow(/Optional\.es, Result\.es/)
 		expect(load).toThrow(/Found 1:\n  Aye\.es, Bee\.es/)
 	})
@@ -1113,11 +1114,7 @@ describe("Standard Library Loader", () => {
 			"ResultList",
 			"Ordering",
 			"Number",
-			"Irrational",
-			"Scalar",
 			"Rational",
-			"Algebraic",
-			"Transcendental",
 			"Boolean",
 			"Record",
 			"Dictionary",
@@ -1140,6 +1137,13 @@ describe("Standard Library Loader", () => {
 				"Response",
 			],
 			integer: ["Division"],
+			irrational: [
+				"Algebraic",
+				"Exact",
+				"Irrational",
+				"Real",
+				"Transcendental",
+			],
 			list: ["SortOrder"],
 			randomness: ["Generatable", "Randomness"],
 			rational: ["NumberFormat", "Rounding", "SignStyle"],
@@ -1450,9 +1454,6 @@ declarations {
 			"NonZeroRational",
 			"NonNegativeRational",
 			"PositiveRational",
-			"Scalar",
-			"Algebraic",
-			"Transcendental",
 			"Number",
 			"Optional",
 			// `Optional` is searched first for a nested receiver.
@@ -1511,8 +1512,8 @@ declarations {
 			entries += flags.length
 		}
 
-		expect(stdlib.libraryNamespaces).toHaveLength(62)
-		expect(entries).toBe(754)
+		expect(stdlib.libraryNamespaces).toHaveLength(64)
+		expect(entries).toBe(751)
 	})
 
 	// `builtinMemberOrder` is the only source of order. A listed name that no
@@ -2184,6 +2185,7 @@ declarations {
 			"Rational::isGreaterThan",
 			"Rational::isLessThan",
 			"Rational::isWholeNumber",
+			"Real::is",
 			"Record::is",
 			// A chain asking whether the status lies between two bounds.
 			"Response::isSuccessful",

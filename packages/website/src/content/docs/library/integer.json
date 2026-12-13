@@ -512,38 +512,6 @@
 							],
 							"returns": "the sum.",
 							"examples": ["expect 1::add(1/2)::is(3/2)"]
-						},
-						{
-							"signature": "add(_ other: Algebraic) -> Algebraic",
-							"summary": "Adds an Algebraic to this Integer.\n\nThe sum stays exact. Shifting the rational part of `a + b·√d` leaves the radical untouched.",
-							"parameters": [
-								{
-									"name": "_",
-									"type": "Algebraic",
-									"default": null,
-									"description": "the Algebraic to add",
-									"href": null
-								}
-							],
-							"returns": "the exact sum.",
-							"examples": [
-								"match 2::squareRoot() -> {} {\n\tcase Algebraic { expect 1::add(@)::toString()::is(\"1 + √2\") }\n\tcase Integer { expect false }\n}"
-							]
-						},
-						{
-							"signature": "add(_ other: Transcendental) -> Transcendental",
-							"summary": "Adds a Transcendental to this Integer.\n\nThe sum stays exact. Shifting the rational part of `a + b·π + c·e` leaves the base terms untouched.",
-							"parameters": [
-								{
-									"name": "_",
-									"type": "Transcendental",
-									"default": null,
-									"description": "the Transcendental to add",
-									"href": null
-								}
-							],
-							"returns": "the exact sum.",
-							"examples": []
 						}
 					]
 				},
@@ -668,38 +636,6 @@
 							],
 							"returns": "the difference.",
 							"examples": ["expect 1::subtract(1/4)::is(3/4)"]
-						},
-						{
-							"signature": "subtract(_ other: Algebraic) -> Algebraic",
-							"summary": "Subtracts an Algebraic from this Integer.\n\nThe difference stays exact. Negating `a + b·√d` flips both parts and leaves the radical itself in place.",
-							"parameters": [
-								{
-									"name": "_",
-									"type": "Algebraic",
-									"default": null,
-									"description": "the Algebraic to subtract",
-									"href": null
-								}
-							],
-							"returns": "the exact difference.",
-							"examples": [
-								"match 2::squareRoot() -> {} {\n\tcase Algebraic { expect 3::subtract(@)::toString()::is(\"3 − √2\") }\n\tcase Integer { expect false }\n}"
-							]
-						},
-						{
-							"signature": "subtract(_ other: Transcendental) -> Transcendental",
-							"summary": "Subtracts a Transcendental from this Integer.\n\nThe difference stays exact. Negating `a + b·π + c·e` flips every part and leaves the base terms in place.",
-							"parameters": [
-								{
-									"name": "_",
-									"type": "Transcendental",
-									"default": null,
-									"description": "the Transcendental to subtract",
-									"href": null
-								}
-							],
-							"returns": "the exact difference.",
-							"examples": []
 						}
 					]
 				},
@@ -749,38 +685,6 @@
 							"examples": [
 								"expect 3::multiply(with 1/2)::is(3/2)\nexpect 4::multiply(with 1/2)::is(2)"
 							]
-						},
-						{
-							"signature": "multiply(with other: Algebraic) -> Algebraic | Rational",
-							"summary": "Multiplies this Integer with an Algebraic.\n\nThe product stays exact. A zero factor collapses it to the Rational zero, so the answer is a Union of both kinds.",
-							"parameters": [
-								{
-									"name": "with",
-									"type": "Algebraic",
-									"default": null,
-									"description": "the Algebraic to multiply with",
-									"href": null
-								}
-							],
-							"returns": "the exact product, an Algebraic or a Rational.",
-							"examples": [
-								"match 2::squareRoot() -> {} {\n\tcase Algebraic {\n\t\texpect 3::multiply(with @)::toString()::is(\"3·√2\")\n\t\texpect 0::multiply(with @)::toString()::is(\"0\")\n\t}\n\n\tcase Integer { expect false }\n}"
-							]
-						},
-						{
-							"signature": "multiply(with other: Transcendental) -> Transcendental | Rational",
-							"summary": "Multiplies this Integer with a Transcendental.\n\nThe product stays exact. A zero factor collapses it to the Rational zero, so the answer is a Union of both kinds.",
-							"parameters": [
-								{
-									"name": "with",
-									"type": "Transcendental",
-									"default": null,
-									"description": "the Transcendental to multiply with",
-									"href": null
-								}
-							],
-							"returns": "the exact product, a Transcendental or a Rational.",
-							"examples": []
 						}
 					]
 				},
@@ -811,38 +715,6 @@
 							],
 							"returns": "the product, which is not zero.",
 							"examples": ["expect -3::multiply(with 4)::is(-12)"]
-						},
-						{
-							"signature": "multiply(with other: Algebraic) -> Algebraic",
-							"summary": "Multiplies this NonZeroInteger with an Algebraic.\n\nThe factor is proven, so the radical survives and the answer is an Algebraic rather than a Union.",
-							"parameters": [
-								{
-									"name": "with",
-									"type": "Algebraic",
-									"default": null,
-									"description": "the Algebraic to multiply with",
-									"href": null
-								}
-							],
-							"returns": "the exact product.",
-							"examples": [
-								"match 2::squareRoot() -> {} {\n\tcase Algebraic {\n\t\texpect 3::multiply(with @)::toString()::is(\"3·√2\")\n\t}\n\n\tcase Integer { expect false }\n}"
-							]
-						},
-						{
-							"signature": "multiply(with other: Transcendental) -> Transcendental",
-							"summary": "Multiplies this NonZeroInteger with a Transcendental.\n\nThe factor is proven, so every base term survives and the answer is a Transcendental rather than a Union.",
-							"parameters": [
-								{
-									"name": "with",
-									"type": "Transcendental",
-									"default": null,
-									"description": "the Transcendental to multiply with",
-									"href": null
-								}
-							],
-							"returns": "the exact product.",
-							"examples": []
 						}
 					]
 				},
@@ -953,23 +825,6 @@
 							"returns": "the exact quotient, or nothing when the divisor is zero.",
 							"examples": [
 								"constant share: Rational = 2/3\n\nexpect 1::divide(by share)::is(3/2)\nexpect 1::divide(by 0/1)::isEmpty()"
-							]
-						},
-						{
-							"signature": "divide(by other: Algebraic) -> Algebraic | Rational",
-							"summary": "Divides this Integer by an Algebraic.\n\nAn Algebraic is irrational, so it is never zero and the division can not fail. A zero receiver answers the Rational zero.",
-							"parameters": [
-								{
-									"name": "by",
-									"type": "Algebraic",
-									"default": null,
-									"description": "the divisor",
-									"href": null
-								}
-							],
-							"returns": "the exact quotient, an Algebraic or a Rational.",
-							"examples": [
-								"match 2::squareRoot() -> {} {\n\tcase Algebraic {\n\t\texpect 2::divide(by @)::toString()::is(\"√2\")\n\t\texpect 0::divide(by @)::toString()::is(\"0\")\n\t}\n\n\tcase Integer { expect false }\n}"
 							]
 						},
 						{
@@ -1445,26 +1300,41 @@
 					"origin": "declared",
 					"protocol": null,
 					"condition": null,
-					"summary": "Answers the exact square root.\n\nA perfect square answers an Integer, and any other non-negative Integer answers an exact Algebraic. A negative Integer answers empty, and the `defaultingTo:` entry answers the given value instead. A receiver proven not to be negative answers the root itself, through `NonNegativeInteger`.",
+					"summary": "Answers the square root as a Rational, rounded to the given number of decimal places.\n\nA perfect square answers its root exactly, whatever the places. Every other non-negative Integer answers the nearest step of a decimal grid, 20 places wide unless a call names another width. A negative Integer answers empty, and the `defaultingTo:` entry answers the given value instead. A receiver proven not to be negative answers the root itself, through `NonNegativeInteger`. The exact root is `exactSquareRoot`, in `essence:irrational`.",
 					"returns": null,
 					"examples": [],
 					"entries": [
 						{
-							"signature": "squareRoot() -> Optional<Integer | Algebraic>",
+							"signature": "squareRoot(toPlaces places: NonNegativeInteger = 20) -> Optional<Rational>",
 							"summary": "",
-							"parameters": [],
+							"parameters": [
+								{
+									"name": "toPlaces",
+									"type": "NonNegativeInteger",
+									"default": "20",
+									"description": "how many decimal places the grid keeps",
+									"href": "/docs/library/integer#NonNegativeInteger"
+								}
+							],
 							"returns": "the root, or nothing for a negative Integer.",
 							"examples": [
-								"constant area: Integer = 9\n\nexpect area::squareRoot()::is(3)\nexpect -4::squareRoot()::isEmpty()"
+								"constant area: Integer = 9\n\nexpect area::squareRoot()::is(3)\nexpect 2::squareRoot(toPlaces 5)::is(1.41421)\nexpect -4::squareRoot()::isEmpty()"
 							]
 						},
 						{
-							"signature": "squareRoot(\n\tdefaultingTo fallback: Integer | Algebraic,\n) -> Integer | Algebraic",
-							"summary": "Answers the exact square root, with a value to answer for a negative Integer.",
+							"signature": "squareRoot(\n\ttoPlaces places: NonNegativeInteger = 20,\n\tdefaultingTo fallback: Rational,\n) -> Rational",
+							"summary": "Answers the square root rounded to the given places, with a value to answer for a negative Integer.",
 							"parameters": [
 								{
+									"name": "toPlaces",
+									"type": "NonNegativeInteger",
+									"default": "20",
+									"description": "how many decimal places the grid keeps",
+									"href": "/docs/library/integer#NonNegativeInteger"
+								},
+								{
 									"name": "defaultingTo",
-									"type": "Integer | Algebraic",
+									"type": "Rational",
 									"default": null,
 									"description": "the value to answer with when there is no root",
 									"href": null
@@ -1491,9 +1361,17 @@
 					"examples": [],
 					"entries": [
 						{
-							"signature": "squareRoot() -> Integer | Algebraic",
-							"summary": "Answers the exact square root of this NonNegativeInteger.\n\nA negative Integer is the only one with no real root, and the receiver is proven not to be one. So the answer is the root itself rather than an Optional. A perfect square answers an Integer, and every other value answers an exact Algebraic.",
-							"parameters": [],
+							"signature": "squareRoot(\n\ttoPlaces places: NonNegativeInteger = 20,\n) -> NonNegativeRational",
+							"summary": "Answers the square root of this NonNegativeInteger, rounded to the given number of decimal places.\n\nA negative Integer is the only one with no real root, and the receiver is proven not to be one. So the answer is the root itself rather than an Optional. A perfect square answers its root exactly, and every other value the nearest step of the grid.",
+							"parameters": [
+								{
+									"name": "toPlaces",
+									"type": "NonNegativeInteger",
+									"default": "20",
+									"description": "how many decimal places the grid keeps",
+									"href": "/docs/library/integer#NonNegativeInteger"
+								}
+							],
 							"returns": "the root.",
 							"examples": [
 								"constant area: NonNegativeInteger = 49\n\nexpect area::squareRoot()::is(7)\nexpect 0::squareRoot()::is(0)"
@@ -1515,12 +1393,20 @@
 					"examples": [],
 					"entries": [
 						{
-							"signature": "squareRoot() -> PositiveInteger | Algebraic",
-							"summary": "Answers the exact square root of this PositiveInteger.\n\nA perfect square above zero has a root above zero, and every other value answers an exact Algebraic.",
-							"parameters": [],
+							"signature": "squareRoot(toPlaces places: NonNegativeInteger = 20) -> PositiveRational",
+							"summary": "Answers the square root of this PositiveInteger, rounded to the given number of decimal places.\n\nThe root of a positive Integer is at least one, so it stays above zero on any grid.",
+							"parameters": [
+								{
+									"name": "toPlaces",
+									"type": "NonNegativeInteger",
+									"default": "20",
+									"description": "how many decimal places the grid keeps",
+									"href": "/docs/library/integer#NonNegativeInteger"
+								}
+							],
 							"returns": "the root.",
 							"examples": [
-								"expect 49::squareRoot()::is(7)\nexpect 2::squareRoot()::toString()::is(\"√2\")"
+								"expect 49::squareRoot()::is(7)\nexpect 2::squareRoot(toPlaces 3)::is(1.414)"
 							]
 						}
 					]
@@ -2508,10 +2394,6 @@
 				{
 					"label": "PositiveInteger::raise(to:)",
 					"href": "/docs/library/integer#raise"
-				},
-				{
-					"label": "PositiveInteger::squareRoot()",
-					"href": "/docs/library/integer#squareRoot"
 				},
 				{
 					"label": "NonEmptyList::length()",

@@ -40,14 +40,8 @@ const PRELUDE_FILE_NAME = "Prelude.es"
 // "The shape of the graph is frozen" in
 // packages/standard-library/DEVELOPMENT.md.
 const EXPECTED_CYCLES = [
-	[
-		"Algebraic.es",
-		"Integer.es",
-		"List.es",
-		"Rational.es",
-		"String.es",
-		"Transcendental.es",
-	],
+	["Algebraic.es", "Irrational.es", "Transcendental.es"],
+	["Integer.es", "List.es", "Rational.es", "String.es"],
 	["Boolean.es", "Comparable.es", "Ordering.es", "Protocols.es"],
 	["Optional.es", "Result.es"],
 ]

@@ -717,9 +717,10 @@ carry Arguments, a derived descriptor or routed members of its own.
 
 Two follow-ups are open. The pass writes out every chain whatever its size, so each dispatched call costs its whole
 chain where it stands. And it merges only a chain whose every branch makes one call: two branches calling the same
-Method beside others keep a test each. A Function making 1000 calls of `add` and `multiply` on two Scalars, each
+Method beside others keep a test each. A Function making 1000 calls of `add` and `multiply` on two Numbers, each
 dispatched over four combinations, bundles to 385,455 bytes, against 60,196 through the standard library's shared
-`Scalar` bodies. That is why `namespace Scalar` in `Number.es` stays. A size past which the call stays
+bodies. That was measured on the former `namespace Scalar`, and it is why `namespace Number` in `Number.es` keeps
+its own `add` and `multiply`. A size past which the call stays
 `dispatchMethod`, and merged tests for branches that make the same call, would each narrow the gap.
 
 ### Held operands

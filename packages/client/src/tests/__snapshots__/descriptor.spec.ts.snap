@@ -5213,8 +5213,18 @@ exports[`A Module described describes Refused.es 1`] = `
       "of": {
         "arms": [
           {
-            "kind": "integer",
-            "shown": "Integer",
+            "arms": [
+              {
+                "kind": "integer",
+                "shown": "Integer",
+              },
+              {
+                "kind": "rational",
+                "shown": "Rational",
+              },
+            ],
+            "kind": "union",
+            "shown": "Number",
           },
           {
             "kind": "refused",
@@ -5223,7 +5233,7 @@ exports[`A Module described describes Refused.es 1`] = `
           },
         ],
         "kind": "union",
-        "shown": "PositiveInteger | Algebraic",
+        "shown": "Number | Algebraic",
       },
     },
     "shallow": {

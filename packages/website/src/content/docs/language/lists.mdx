@@ -471,7 +471,7 @@ implementation {
 
 A list of numbers has totals and statistics. `sum()` and [`product()`](/docs/library/list#product) return a number for any list, `0` and `1` for an empty one. `average()`, [`median()`](/docs/library/list#median), [`lowestNumber()`](/docs/library/list#lowestNumber) and [`highestNumber()`](/docs/library/list#highestNumber) return the number on a written or proven non-empty list. On a plain `List<Integer>` they return an `Optional`, which is `#Empty` for an empty list, where JavaScript's `Math.max(...[])` is `-Infinity`. An average or a median is an exact [`Rational`](/docs/library/rational), as [Numbers](/docs/language/numbers) explains. The average of `[4, 1, 3]` is `8/3`, where JavaScript computes `2.6666666666666665`.
 
-A list mixing the two kinds, such as `[1, 1/2]`, is a `List<Integer | Rational>`. Its sum is a [`Scalar`](/docs/library/number#Scalar): the type of a number that is an `Integer` or a `Rational`. [`Number.sum(…)`](/docs/library/number#sum) is the same sum written as a static, with the list as its argument.
+A list mixing the two kinds, such as `[1, 1/2]`, is a `List<Integer | Rational>`. Its sum is a [`Number`](/docs/library/number): the type of a number that is an `Integer` or a `Rational`. [`Number.sum(…)`](/docs/library/number#sum) is the same sum written as a static, with the list as its argument.
 
 ## Lists of Optionals and Results
 

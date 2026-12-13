@@ -72,18 +72,21 @@ is not on it reaches none of them. It is still a Namespace of the library like
 any other, its bodies are emitted and reached the same way, and it is a
 call-graph Node, so it is listed in
 `packages/compiler/src/tests/stdlibCallGraph.spec.ts` with the rest. No
-Namespace is private to its file today: `Scalar` in `Number.es` — the Union
-`Number.sum` and `Number.product` fold over — was the last one, and preluding
-it under its own name cost it all six of the registration sites below.
+Namespace is private to its file today: `Scalar` in `Number.es` was the last
+one, and preluding it under its own name cost it all six of the registration
+sites below. It is gone now, since `Number` itself is `Integer | Rational`.
 
 ### The shape of the graph is frozen
 
-Three cycles are allowed — `Algebraic`, `Integer`, `List`, `Rational`, `String`,
-`Transcendental`; the core line `Boolean`, `Comparable`, `Ordering`,
-`Protocols`; and the pair `Optional`, `Result` — and the loader refuses any
-other. The first group is intrinsic: cross-kind arithmetic means each numeric
-kind names the others, a String's characters ARE a `List<String>`, and both
-`parse`s consume a String.
+Four cycles are allowed — `Integer`, `List`, `Rational`, `String`; the
+irrationals `Algebraic`, `Irrational`, `Transcendental`; the core line
+`Boolean`, `Comparable`, `Ordering`, `Protocols`; and the pair `Optional`,
+`Result` — and the loader refuses any other. The first group is intrinsic:
+cross-kind arithmetic means each numeric kind names the other, a String's
+characters ARE a `List<String>`, and both `parse`s consume a String. The
+irrationals name the two Prelude kinds, which never name them back, so the
+Prelude stays out of their cycle. `Irrational.es` names both irrationals, and
+their examples build values through its constants and `Exact`.
 
 The core line is forced by the canonical predicate form. `Equatable::isNot` is
 `<- @::is(other)::negate()`, and the two `…OrEqualTo` Methods `Comparable`
@@ -234,24 +237,23 @@ not followed, since its body runs whenever it is eventually called. A Property's
 can only name a Namespace declared above its own, so backwards is the only
 direction an edge points. A value-LESS
 `static Pi: Transcendental` stays a native and reaches a call site as the plain
-`Number.Pi` member read — no standard library Property has a value yet.
+`Irrational.Pi` member read — no standard library Property has a value yet.
 
-`Number.Pi`, `Number.Tau` and `Number.E` look like the ones that should have
+`Irrational.Pi`, `Irrational.Tau` and `Irrational.E` look like the ones that should have
 gone first, and `Pi` and `E` can not. No Essence expression produces a
 Transcendental out of nothing — every native that answers with one takes one —
 so those two ARE the primitives the rest are written from, and there is no
 Transcendental literal to write instead. Every arithmetic route to `Tau` was
 Typed `Transcendental | Rational` as well, because a zero factor and a cancelled
 π term both collapse the value to a Rational and the declared `Transcendental`
-refuses the Union. One of them is not any more: `Number.Pi::multiply(with 2)`
+refuses the Union. One of them is not any more: `Irrational.Pi::multiply(with 2)`
 reaches the `NonZeroInteger` entry, since a written `2` proves the factor away,
-and answers a bare `Transcendental` — `Number.Pi::add(Number.Pi)` still answers
+and answers a bare `Transcendental` — `Irrational.Pi::add(Irrational.Pi)` still answers
 the Union. What a bodied `Tau` would cost the emission band is unweighed, so it
-stays value-less with the other two. `Number.GoldenRatio` alone has an Essence
-spelling — a half plus half of `5::squareRoot()` — and a written receiver proves
-its own sign, so that call reaches `NonNegativeInteger`'s entry and answers
-`Integer | Algebraic`. That is a Union the `Algebraic` annotation refuses, so
-`GoldenRatio` stays value-less with the others. So the band is
+stays value-less with the other two. `Irrational.GoldenRatio` alone has an
+Essence spelling — a half plus half of `5::exactSquareRoot()` — but that call
+answers an `Optional<Number | Algebraic>`, which the `Algebraic` annotation
+refuses, so `GoldenRatio` stays value-less with the others. So the band is
 exercised through `useStdlib`
 (`packages/compiler/src/stdlib/load.ts`), the seam that swaps the
 process-wide library for one a test wrote, until a Property that can carry a
@@ -328,7 +330,7 @@ has found their way around `String` has found their way around `List`. Six
 groups, in this order:
 
 1. **Static creators and constants** — every `static` Method and every static
-   Property. `List.of`, `Integer.parse`, `Number.Pi`, `Terminal.print`.
+   Property. `List.of`, `Integer.parse`, `Irrational.Pi`, `Terminal.print`.
 2. **Protocol witnesses** — `is`, `isNot`, `compare`, `toString`, in that
    order. A Method a Protocol PROVIDES is in no group: the Namespace does not
    declare it, so there is no line in the file to place. A listing appends the
@@ -443,7 +445,8 @@ It replaces nothing on another Namespace's rung. A provided Method is a candidat
 of every Namespace whose conformance offers it, ranked by that Namespace's target
 exactly as a written Method is — so `Integer` and the covering `Number` each
 offer all six, and a call Integer's rung rejects falls to Number's.
-`3::isLessThan(Number.Pi)` is that fall, and so is `5::isBetween(1, and 3/2)`.
+`5::isBetween(1, and 3/2)` is that fall, and `3::isLessThan(Irrational.Pi)` falls
+one rung further, to `Real`'s.
 
 An override answers a bounded call too. The witness a `<Item is Orderable>` bound
 is handed names the conformer's override where it wrote one and the Protocol's

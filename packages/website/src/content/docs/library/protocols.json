@@ -505,6 +505,12 @@
 					"via": null
 				},
 				{
+					"label": "Real",
+					"href": "/docs/library/irrational",
+					"condition": null,
+					"via": null
+				},
+				{
 					"label": "SortOrder",
 					"href": "/docs/library/list#SortOrder",
 					"condition": null,
@@ -862,6 +868,12 @@
 					"via": null
 				},
 				{
+					"label": "Real",
+					"href": "/docs/library/irrational",
+					"condition": null,
+					"via": null
+				},
+				{
 					"label": "SortOrder",
 					"href": "/docs/library/list#SortOrder",
 					"condition": null,
@@ -1022,6 +1034,12 @@
 					"via": "Orderable"
 				},
 				{
+					"label": "Real",
+					"href": "/docs/library/irrational",
+					"condition": null,
+					"via": "Orderable"
+				},
+				{
 					"label": "List",
 					"href": "/docs/library/list",
 					"condition": "ItemType is Comparable",
@@ -1155,6 +1173,12 @@
 				{
 					"label": "Integer",
 					"href": "/docs/library/integer",
+					"condition": null,
+					"via": null
+				},
+				{
+					"label": "Real",
+					"href": "/docs/library/irrational",
 					"condition": null,
 					"via": null
 				},

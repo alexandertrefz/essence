@@ -35,10 +35,8 @@ implementation {
 	§§ Works for any Type with a Measurable conformance in scope.
 	function describeArea<Shape is Measurable>(_ shape: Shape) -> String {
 		<- match shape::area() -> String {
-			case Integer        { <- @::toString() }
-			case Rational       { <- @::toString() }
-			case Algebraic      { <- @::toString() }
-			case Transcendental { <- @::toString() }
+			case Integer  { <- @::toString() }
+			case Rational { <- @::toString() }
 		}
 	}
 
@@ -87,12 +85,11 @@ implementation {
 
 	§ The builtin Types conform to the core Protocols — Equatable and
 	§ Printable for all of them, and Comparable for the ordered ones:
-	§ Integer, Rational, Algebraic, String, Boolean and a List of items that
-	§ are themselves Comparable. (Transcendentals order only through Number,
-	§ so they carry no Comparable conformance of their own.) Comparable
-	§ provides the four inequalities, and the numeric ones say
-	§ `is Orderable`, which extends it and adds `isBetween` and `clamp` —
-	§ so the bound below is satisfied by a conformance that never names it.
+	§ Integer, Rational, String, Boolean and a List of items that are
+	§ themselves Comparable. Comparable provides the four inequalities, and
+	§ the numeric ones say `is Orderable`, which extends it and adds
+	§ `isBetween` and `clamp` — so the bound below is satisfied by a
+	§ conformance that never names it.
 
 	function smallerOf<Item is Comparable>(_ a: Item, _ b: Item) -> Item {
 		<- match a::compare(to b) -> Item {

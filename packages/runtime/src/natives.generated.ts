@@ -213,10 +213,8 @@ export type IntegerNatives = {
 	add__overload$1: (self: IntegerType, argument1: IntegerType) => IntegerType
 	// `multiply(with: Integer) -> Integer`
 	multiply__overload$1: (self: IntegerType, argument1: IntegerType) => IntegerType
-	// `divide(by: Algebraic) -> Algebraic | Rational`
-	divide__overload$3: (self: IntegerType, by: AlgebraicType) => AlgebraicType | RationalType
 	// `divide(by: NonZeroInteger) -> Rational`
-	divide__overload$4: (self: IntegerType, by: IntegerType) => RationalType
+	divide__overload$3: (self: IntegerType, by: IntegerType) => RationalType
 	// `remainder(dividingBy: Integer) -> Optional<Integer>`
 	remainder__overload$1: (self: IntegerType, dividingBy: IntegerType) => OptionalType<IntegerType>
 	// `remainder(dividingBy: NonZeroInteger) -> Integer`
@@ -229,8 +227,8 @@ export type IntegerNatives = {
 	raise__overload$1: (self: IntegerType, to: IntegerType) => OptionalType<IntegerType | RationalType>
 	// `raise(to: NonNegativeInteger) -> Integer`
 	raise__overload$3: (self: IntegerType, to: IntegerType) => IntegerType
-	// `squareRoot() -> Optional<Integer | Algebraic>`
-	squareRoot__overload$1: (self: IntegerType) => OptionalType<IntegerType | AlgebraicType>
+	// `squareRoot(toPlaces: NonNegativeInteger) -> Optional<Rational>`
+	squareRoot__overload$1: (self: IntegerType, toPlaces: IntegerType) => OptionalType<RationalType>
 	// `isPrime() -> Boolean`
 	isPrime: (self: IntegerType) => BooleanType
 	// `absolute() -> NonNegativeInteger`
@@ -267,8 +265,8 @@ export type NonNegativeIntegerNatives = {
 	add__overload$2: (self: IntegerType, argument1: IntegerType) => IntegerType
 	// `multiply(with: NonNegativeInteger) -> NonNegativeInteger`
 	multiply: (self: IntegerType, argument1: IntegerType) => IntegerType
-	// `squareRoot() -> Integer | Algebraic`
-	squareRoot: (self: IntegerType) => IntegerType | AlgebraicType
+	// `squareRoot(toPlaces: NonNegativeInteger) -> NonNegativeRational`
+	squareRoot: (self: IntegerType, toPlaces: IntegerType) => RationalType
 	// `factorial() -> PositiveInteger`
 	factorial: (self: IntegerType) => IntegerType
 }
@@ -280,8 +278,8 @@ export type PositiveIntegerNatives = {
 	multiply: (self: IntegerType, argument1: IntegerType) => IntegerType
 	// `raise(to: NonNegativeInteger) -> PositiveInteger`
 	raise: (self: IntegerType, to: IntegerType) => IntegerType
-	// `squareRoot() -> PositiveInteger | Algebraic`
-	squareRoot: (self: IntegerType) => IntegerType | AlgebraicType
+	// `squareRoot(toPlaces: NonNegativeInteger) -> PositiveRational`
+	squareRoot: (self: IntegerType, toPlaces: IntegerType) => RationalType
 }
 
 export type RationalNatives = {
@@ -307,16 +305,14 @@ export type RationalNatives = {
 	multiply__overload$1: (self: RationalType, argument1: RationalType) => RationalType
 	// `divide(by: Rational) -> Optional<Rational>`
 	divide__overload$1: (self: RationalType, by: RationalType) => OptionalType<RationalType>
-	// `divide(by: Algebraic) -> Algebraic | Rational`
-	divide__overload$3: (self: RationalType, by: AlgebraicType) => AlgebraicType | RationalType
 	// `divide(by: NonZeroRational) -> Rational`
-	divide__overload$7: (self: RationalType, by: RationalType) => RationalType
+	divide__overload$6: (self: RationalType, by: RationalType) => RationalType
 	// `raise(to: Integer) -> Optional<Rational>`
 	raise__overload$1: (self: RationalType, to: IntegerType) => OptionalType<RationalType>
 	// `raise(to: NonNegativeInteger) -> Rational`
 	raise__overload$3: (self: RationalType, to: IntegerType) => RationalType
-	// `squareRoot() -> Optional<Rational | Algebraic>`
-	squareRoot__overload$1: (self: RationalType) => OptionalType<RationalType | AlgebraicType>
+	// `squareRoot(toPlaces: NonNegativeInteger) -> Optional<Rational>`
+	squareRoot__overload$1: (self: RationalType, toPlaces: IntegerType) => OptionalType<RationalType>
 	// `numerator() -> Integer`
 	numerator: (self: RationalType) => IntegerType
 	// `denominator() -> PositiveInteger`
@@ -345,8 +341,8 @@ export type NonNegativeRationalNatives = {
 	add__overload$2: (self: RationalType, argument1: RationalType) => RationalType
 	// `multiply(with: NonNegativeRational) -> NonNegativeRational`
 	multiply: (self: RationalType, argument1: RationalType) => RationalType
-	// `squareRoot() -> Rational | Algebraic`
-	squareRoot: (self: RationalType) => RationalType | AlgebraicType
+	// `squareRoot(toPlaces: NonNegativeInteger) -> NonNegativeRational`
+	squareRoot: (self: RationalType, toPlaces: IntegerType) => RationalType
 }
 
 export type PositiveRationalNatives = {
@@ -354,12 +350,19 @@ export type PositiveRationalNatives = {
 	add: (self: RationalType, argument1: RationalType) => RationalType
 	// `multiply(with: PositiveRational) -> PositiveRational`
 	multiply: (self: RationalType, argument1: RationalType) => RationalType
-	// `squareRoot() -> PositiveRational | Algebraic`
-	squareRoot: (self: RationalType) => RationalType | AlgebraicType
 }
 
-export type ScalarNatives = {
-
+export type NumberNatives = {
+	// `static pi(toPlaces: NonNegativeInteger) -> Rational`
+	pi: (toPlaces: IntegerType) => RationalType
+	// `static tau(toPlaces: NonNegativeInteger) -> Rational`
+	tau: (toPlaces: IntegerType) => RationalType
+	// `static e(toPlaces: NonNegativeInteger) -> Rational`
+	e: (toPlaces: IntegerType) => RationalType
+	// `static goldenRatio(toPlaces: NonNegativeInteger) -> Rational`
+	goldenRatio: (toPlaces: IntegerType) => RationalType
+	// `compare(to: Number) -> Ordering`
+	compare: (self: NumberType, to: NumberType) => OrderingType
 }
 
 export type AlgebraicNatives = {
@@ -450,7 +453,7 @@ export type TranscendentalNatives = {
 	decimalExponent: (self: TranscendentalType) => IntegerType
 }
 
-export type NumberNatives = {
+export type IrrationalNatives = {
 	// `Pi: Transcendental`
 	Pi: TranscendentalType
 	// `Tau: Transcendental`
@@ -459,8 +462,18 @@ export type NumberNatives = {
 	E: TranscendentalType
 	// `GoldenRatio: Algebraic`
 	GoldenRatio: AlgebraicType
-	// `compare(to: Number) -> Ordering`
-	compare: (self: NumberType, to: NumberType) => OrderingType
+}
+
+export type RealNatives = {
+	// `compare(to: Real) -> Ordering`
+	compare: (self: NumberType | AlgebraicType | TranscendentalType, to: NumberType | AlgebraicType | TranscendentalType) => OrderingType
+}
+
+export type ExactNatives = {
+	// `divide(by: Algebraic) -> Algebraic | Rational`
+	divide: (self: NumberType, by: AlgebraicType) => AlgebraicType | RationalType
+	// `exactSquareRoot() -> Optional<Number | Algebraic>`
+	exactSquareRoot__overload$1: (self: NumberType) => OptionalType<NumberType | AlgebraicType>
 }
 
 export type OptionalNatives = {
@@ -709,8 +722,8 @@ export type NonEmptyRationalListNatives = {
 }
 
 export type NonEmptyNumberListNatives = {
-	// `mode() -> Scalar`
-	mode: (self: ListType<IntegerType | RationalType>) => IntegerType | RationalType
+	// `mode() -> Number`
+	mode: (self: ListType<NumberType>) => NumberType
 }
 
 export type KeyedNumberListNatives = {
@@ -969,7 +982,7 @@ export const $BooleanArity: AssertArities<typeof import("./Boolean"), {
 
 declare const IntegerModule: typeof import("./Integer")
 export const $Integer: IntegerNatives = IntegerModule
-export const $IntegerAbsent: AssertNoEssenceExports<typeof import("./Integer"), "parse__overload$1" | "parse__overload$2" | "parse__overload$4" | "is__overload$1" | "is__overload$2" | "isNot__overload$1" | "isNot__overload$2" | "toString__overload$2" | "toString__overload$3" | "toString__overload$4" | "toString__overload$5" | "toString__overload$6" | "toString__overload$7" | "add__overload$2" | "add__overload$3" | "add__overload$4" | "subtract__overload$1" | "subtract__overload$2" | "subtract__overload$3" | "subtract__overload$4" | "multiply__overload$2" | "multiply__overload$3" | "multiply__overload$4" | "divide__overload$1" | "divide__overload$2" | "divide__overload$5" | "divide__overload$6" | "divide__overload$7" | "remainder__overload$3" | "remainder__overload$4" | "quotient__overload$3" | "quotient__overload$4" | "raise__overload$2" | "squareRoot__overload$2" | "isLessThan__overload$1" | "isLessThan__overload$2" | "isLessThanOrEqualTo__overload$1" | "isLessThanOrEqualTo__overload$2" | "isGreaterThan__overload$1" | "isGreaterThan__overload$2" | "isGreaterThanOrEqualTo__overload$1" | "isGreaterThanOrEqualTo__overload$2" | "isEven" | "isOdd" | "isPositive" | "isNegative" | "isZero" | "isWholeNumber" | "isMultiple" | "round__overload$1" | "round__overload$2" | "approximate" | "factorial__overload$2" | "toRational"> = true
+export const $IntegerAbsent: AssertNoEssenceExports<typeof import("./Integer"), "parse__overload$1" | "parse__overload$2" | "parse__overload$4" | "is__overload$1" | "is__overload$2" | "isNot__overload$1" | "isNot__overload$2" | "toString__overload$2" | "toString__overload$3" | "toString__overload$4" | "toString__overload$5" | "toString__overload$6" | "toString__overload$7" | "add__overload$2" | "subtract__overload$1" | "subtract__overload$2" | "multiply__overload$2" | "divide__overload$1" | "divide__overload$2" | "divide__overload$4" | "divide__overload$5" | "divide__overload$6" | "remainder__overload$3" | "remainder__overload$4" | "quotient__overload$3" | "quotient__overload$4" | "raise__overload$2" | "squareRoot__overload$2" | "isLessThan__overload$1" | "isLessThan__overload$2" | "isLessThanOrEqualTo__overload$1" | "isLessThanOrEqualTo__overload$2" | "isGreaterThan__overload$1" | "isGreaterThan__overload$2" | "isGreaterThanOrEqualTo__overload$1" | "isGreaterThanOrEqualTo__overload$2" | "isEven" | "isOdd" | "isPositive" | "isNegative" | "isZero" | "isWholeNumber" | "isMultiple" | "round__overload$1" | "round__overload$2" | "approximate" | "factorial__overload$2" | "toRational"> = true
 export const $IntegerArity: AssertArities<typeof import("./Integer"), {
 	parse__overload$3: 2
 	compare: 2
@@ -978,14 +991,13 @@ export const $IntegerArity: AssertArities<typeof import("./Integer"), {
 	add__overload$1: 2
 	multiply__overload$1: 2
 	divide__overload$3: 2
-	divide__overload$4: 2
 	remainder__overload$1: 2
 	remainder__overload$2: 2
 	quotient__overload$1: 2
 	quotient__overload$2: 2
 	raise__overload$1: 2
 	raise__overload$3: 2
-	squareRoot__overload$1: 1
+	squareRoot__overload$1: 2
 	isPrime: 1
 	absolute: 1
 	negate: 1
@@ -996,7 +1008,6 @@ export const $IntegerArity: AssertArities<typeof import("./Integer"), {
 
 declare const NonZeroIntegerModule: typeof import("./NonZeroInteger")
 export const $NonZeroInteger: NonZeroIntegerNatives = NonZeroIntegerModule
-export const $NonZeroIntegerAbsent: AssertNoEssenceExports<typeof import("./NonZeroInteger"), "multiply__overload$2" | "multiply__overload$3"> = true
 export const $NonZeroIntegerArity: AssertArities<typeof import("./NonZeroInteger"), {
 	multiply__overload$1: 2
 	divide: 2
@@ -1012,7 +1023,7 @@ export const $NonNegativeIntegerArity: AssertArities<typeof import("./NonNegativ
 	add__overload$1: 2
 	add__overload$2: 2
 	multiply: 2
-	squareRoot: 1
+	squareRoot: 2
 	factorial: 1
 }> = true
 
@@ -1022,12 +1033,12 @@ export const $PositiveIntegerArity: AssertArities<typeof import("./PositiveInteg
 	add: 2
 	multiply: 2
 	raise: 2
-	squareRoot: 1
+	squareRoot: 2
 }> = true
 
 declare const RationalModule: typeof import("./Rational")
 export const $Rational: RationalNatives = RationalModule
-export const $RationalAbsent: AssertNoEssenceExports<typeof import("./Rational"), "of__overload$3" | "parse__overload$1" | "parse__overload$2" | "is__overload$1" | "is__overload$2" | "isNot__overload$1" | "isNot__overload$2" | "toString__overload$1" | "toString__overload$6" | "add__overload$2" | "add__overload$3" | "add__overload$4" | "subtract__overload$2" | "subtract__overload$3" | "subtract__overload$4" | "multiply__overload$2" | "multiply__overload$3" | "multiply__overload$4" | "divide__overload$2" | "divide__overload$4" | "divide__overload$5" | "divide__overload$6" | "remainder__overload$1" | "remainder__overload$2" | "remainder__overload$3" | "quotient__overload$1" | "quotient__overload$2" | "quotient__overload$3" | "raise__overload$2" | "squareRoot__overload$2" | "isLessThan__overload$1" | "isLessThan__overload$2" | "isLessThanOrEqualTo__overload$1" | "isLessThanOrEqualTo__overload$2" | "isGreaterThan__overload$1" | "isGreaterThan__overload$2" | "isGreaterThanOrEqualTo__overload$1" | "isGreaterThanOrEqualTo__overload$2" | "isWholeNumber" | "isPositive" | "isNegative" | "isZero" | "negate" | "reciprocal__overload$1" | "reciprocal__overload$2" | "round__overload$1" | "round__overload$2" | "approximate" | "toRational"> = true
+export const $RationalAbsent: AssertNoEssenceExports<typeof import("./Rational"), "of__overload$3" | "parse__overload$1" | "parse__overload$2" | "is__overload$1" | "is__overload$2" | "isNot__overload$1" | "isNot__overload$2" | "toString__overload$1" | "toString__overload$6" | "add__overload$2" | "subtract__overload$2" | "multiply__overload$2" | "divide__overload$2" | "divide__overload$3" | "divide__overload$4" | "divide__overload$5" | "remainder__overload$1" | "remainder__overload$2" | "remainder__overload$3" | "quotient__overload$1" | "quotient__overload$2" | "quotient__overload$3" | "raise__overload$2" | "squareRoot__overload$2" | "isLessThan__overload$1" | "isLessThan__overload$2" | "isLessThanOrEqualTo__overload$1" | "isLessThanOrEqualTo__overload$2" | "isGreaterThan__overload$1" | "isGreaterThan__overload$2" | "isGreaterThanOrEqualTo__overload$1" | "isGreaterThanOrEqualTo__overload$2" | "isWholeNumber" | "isPositive" | "isNegative" | "isZero" | "negate" | "reciprocal__overload$1" | "reciprocal__overload$2" | "round__overload$1" | "round__overload$2" | "approximate" | "toRational"> = true
 export const $RationalArity: AssertArities<typeof import("./Rational"), {
 	of__overload$1: 2
 	of__overload$2: 2
@@ -1040,11 +1051,10 @@ export const $RationalArity: AssertArities<typeof import("./Rational"), {
 	subtract__overload$1: 2
 	multiply__overload$1: 2
 	divide__overload$1: 2
-	divide__overload$3: 2
-	divide__overload$7: 2
+	divide__overload$6: 2
 	raise__overload$1: 2
 	raise__overload$3: 2
-	squareRoot__overload$1: 1
+	squareRoot__overload$1: 2
 	numerator: 1
 	denominator: 1
 	absolute: 1
@@ -1066,7 +1076,7 @@ export const $NonNegativeRationalArity: AssertArities<typeof import("./NonNegati
 	add__overload$1: 2
 	add__overload$2: 2
 	multiply: 2
-	squareRoot: 1
+	squareRoot: 2
 }> = true
 
 declare const PositiveRationalModule: typeof import("./PositiveRational")
@@ -1074,12 +1084,18 @@ export const $PositiveRational: PositiveRationalNatives = PositiveRationalModule
 export const $PositiveRationalArity: AssertArities<typeof import("./PositiveRational"), {
 	add: 2
 	multiply: 2
-	squareRoot: 1
 }> = true
 
-declare const ScalarModule: typeof import("./Scalar")
-export const $Scalar: ScalarNatives = ScalarModule
-export const $ScalarAbsent: AssertNoEssenceExports<typeof import("./Scalar"), "add" | "multiply"> = true
+declare const NumberModule: typeof import("./Number")
+export const $Number: NumberNatives = NumberModule
+export const $NumberAbsent: AssertNoEssenceExports<typeof import("./Number"), "sum__overload$1" | "sum__overload$2" | "sum__overload$3" | "product__overload$1" | "product__overload$2" | "product__overload$3" | "average__overload$1" | "average__overload$2" | "average__overload$3" | "average__overload$4" | "average__overload$5" | "average__overload$6" | "average__overload$7" | "average__overload$8" | "average__overload$9" | "lowest__overload$1" | "lowest__overload$2" | "lowest__overload$3" | "lowest__overload$4" | "lowest__overload$5" | "lowest__overload$6" | "lowest__overload$7" | "lowest__overload$8" | "lowest__overload$9" | "lowest__overload$10" | "lowest__overload$11" | "lowest__overload$12" | "lowest__overload$13" | "highest__overload$1" | "highest__overload$2" | "highest__overload$3" | "highest__overload$4" | "highest__overload$5" | "highest__overload$6" | "highest__overload$7" | "highest__overload$8" | "highest__overload$9" | "highest__overload$10" | "highest__overload$11" | "highest__overload$12" | "highest__overload$13" | "parse__overload$1" | "parse__overload$2" | "is" | "toString" | "add" | "multiply"> = true
+export const $NumberArity: AssertArities<typeof import("./Number"), {
+	pi: 1
+	tau: 1
+	e: 1
+	goldenRatio: 1
+	compare: 2
+}> = true
 
 declare const AlgebraicModule: typeof import("./Algebraic")
 export const $Algebraic: AlgebraicNatives = AlgebraicModule
@@ -1134,11 +1150,22 @@ export const $TranscendentalArity: AssertArities<typeof import("./Transcendental
 	decimalExponent: 1
 }> = true
 
-declare const NumberModule: typeof import("./Number")
-export const $Number: NumberNatives = NumberModule
-export const $NumberAbsent: AssertNoEssenceExports<typeof import("./Number"), "sum__overload$1" | "sum__overload$2" | "sum__overload$3" | "product__overload$1" | "product__overload$2" | "product__overload$3" | "average__overload$1" | "average__overload$2" | "average__overload$3" | "average__overload$4" | "average__overload$5" | "average__overload$6" | "average__overload$7" | "average__overload$8" | "average__overload$9" | "lowest__overload$1" | "lowest__overload$2" | "lowest__overload$3" | "lowest__overload$4" | "lowest__overload$5" | "lowest__overload$6" | "lowest__overload$7" | "lowest__overload$8" | "lowest__overload$9" | "lowest__overload$10" | "lowest__overload$11" | "lowest__overload$12" | "lowest__overload$13" | "lowest__overload$14" | "highest__overload$1" | "highest__overload$2" | "highest__overload$3" | "highest__overload$4" | "highest__overload$5" | "highest__overload$6" | "highest__overload$7" | "highest__overload$8" | "highest__overload$9" | "highest__overload$10" | "highest__overload$11" | "highest__overload$12" | "highest__overload$13" | "highest__overload$14" | "parse__overload$1" | "parse__overload$2" | "is" | "toString"> = true
-export const $NumberArity: AssertArities<typeof import("./Number"), {
+declare const IrrationalModule: typeof import("./Irrational")
+export const $Irrational: IrrationalNatives = IrrationalModule
+
+declare const RealModule: typeof import("./Real")
+export const $Real: RealNatives = RealModule
+export const $RealAbsent: AssertNoEssenceExports<typeof import("./Real"), "is" | "toString"> = true
+export const $RealArity: AssertArities<typeof import("./Real"), {
 	compare: 2
+}> = true
+
+declare const ExactModule: typeof import("./Exact")
+export const $Exact: ExactNatives = ExactModule
+export const $ExactAbsent: AssertNoEssenceExports<typeof import("./Exact"), "add__overload$1" | "add__overload$2" | "subtract__overload$1" | "subtract__overload$2" | "multiply__overload$1" | "multiply__overload$2" | "exactSquareRoot__overload$2"> = true
+export const $ExactArity: AssertArities<typeof import("./Exact"), {
+	divide: 2
+	exactSquareRoot__overload$1: 1
 }> = true
 
 declare const OptionalModule: typeof import("./Optional")

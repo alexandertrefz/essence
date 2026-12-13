@@ -1,5 +1,4 @@
 import {
-	from "./Algebraic.es" { Algebraic }
 	from "./Boolean.es" { Boolean }
 	from "./List.es" { List }
 	from "./Optional.es" { Optional }
@@ -10,14 +9,15 @@ import {
 		Printable
 	}
 	from "./Rational.es" {
+		NonNegativeRational
 		NonZeroRational
 		NumberFormat
+		PositiveRational
 		Rational
 		Rounding
 		SignStyle
 	}
 	from "./String.es" { String }
-	from "./Transcendental.es" { Transcendental }
 }
 
 declarations {
@@ -299,7 +299,7 @@ declarations {
 		§§ @returns — `Ordering#Less`, `Ordering#Equal` or `Ordering#Greater`.
 		compare(to other: Integer) -> Ordering
 
-		§ The `as:` entries are Integer's rung of a Method a `Scalar` receiver
+		§ The `as:` entries are Integer's rung of a Method a `Number` receiver
 		§ dispatches over, and each hands the Integer to `Rational` over one. A
 		§ Program that never names a format never reaches them, and pays none
 		§ of the formatter they bring.
@@ -507,32 +507,6 @@ declarations {
 			(_ other: Rational) -> Rational {
 				<- other::add(@)
 			}
-
-			§§ Adds an Algebraic to this Integer.
-			§§
-			§§ The sum stays exact. Shifting the rational part of `a + b·√d` leaves the radical untouched.
-			§§
-			§§ @example
-			§§   match 2::squareRoot() -> {} {
-			§§   	case Algebraic { expect 1::add(@)::toString()::is("1 + √2") }
-			§§   	case Integer { expect false }
-			§§   }
-			§§
-			§§ @param _ — the Algebraic to add
-			§§ @returns — the exact sum.
-			(_ other: Algebraic) -> Algebraic {
-				<- other::add(@)
-			}
-
-			§§ Adds a Transcendental to this Integer.
-			§§
-			§§ The sum stays exact. Shifting the rational part of `a + b·π + c·e` leaves the base terms untouched.
-			§§
-			§§ @param _ — the Transcendental to add
-			§§ @returns — the exact sum.
-			(_ other: Transcendental) -> Transcendental {
-				<- other::add(@)
-			}
 		}
 
 		§§ Subtracts a number from this Integer, staying exact for every member of the numeric tower.
@@ -562,32 +536,6 @@ declarations {
 			(_ other: Rational) -> Rational {
 				<- @::add(other::negate())
 			}
-
-			§§ Subtracts an Algebraic from this Integer.
-			§§
-			§§ The difference stays exact. Negating `a + b·√d` flips both parts and leaves the radical itself in place.
-			§§
-			§§ @example
-			§§   match 2::squareRoot() -> {} {
-			§§   	case Algebraic { expect 3::subtract(@)::toString()::is("3 − √2") }
-			§§   	case Integer { expect false }
-			§§   }
-			§§
-			§§ @param _ — the Algebraic to subtract
-			§§ @returns — the exact difference.
-			(_ other: Algebraic) -> Algebraic {
-				<- @::add(other::negate())
-			}
-
-			§§ Subtracts a Transcendental from this Integer.
-			§§
-			§§ The difference stays exact. Negating `a + b·π + c·e` flips every part and leaves the base terms in place.
-			§§
-			§§ @param _ — the Transcendental to subtract
-			§§ @returns — the exact difference.
-			(_ other: Transcendental) -> Transcendental {
-				<- @::add(other::negate())
-			}
 		}
 
 		§§ Multiplies this Integer with a number, staying exact for every member of the numeric tower.
@@ -615,36 +563,6 @@ declarations {
 			§§ @param with — the Rational to multiply with
 			§§ @returns — the product.
 			(with other: Rational) -> Rational {
-				<- other::multiply(with @)
-			}
-
-			§§ Multiplies this Integer with an Algebraic.
-			§§
-			§§ The product stays exact. A zero factor collapses it to the Rational zero, so the answer is a Union of both kinds.
-			§§
-			§§ @example
-			§§   match 2::squareRoot() -> {} {
-			§§   	case Algebraic {
-			§§   		expect 3::multiply(with @)::toString()::is("3·√2")
-			§§   		expect 0::multiply(with @)::toString()::is("0")
-			§§   	}
-			§§
-			§§   	case Integer { expect false }
-			§§   }
-			§§
-			§§ @param with — the Algebraic to multiply with
-			§§ @returns — the exact product, an Algebraic or a Rational.
-			(with other: Algebraic) -> Algebraic | Rational {
-				<- other::multiply(with @)
-			}
-
-			§§ Multiplies this Integer with a Transcendental.
-			§§
-			§§ The product stays exact. A zero factor collapses it to the Rational zero, so the answer is a Union of both kinds.
-			§§
-			§§ @param with — the Transcendental to multiply with
-			§§ @returns — the exact product, a Transcendental or a Rational.
-			(with other: Transcendental) -> Transcendental | Rational {
 				<- other::multiply(with @)
 			}
 		}
@@ -690,24 +608,6 @@ declarations {
 						<- dividend::multiply(with reciprocal)
 					})
 			}
-
-			§§ Divides this Integer by an Algebraic.
-			§§
-			§§ An Algebraic is irrational, so it is never zero and the division can not fail. A zero receiver answers the Rational zero.
-			§§
-			§§ @example
-			§§   match 2::squareRoot() -> {} {
-			§§   	case Algebraic {
-			§§   		expect 2::divide(by @)::toString()::is("√2")
-			§§   		expect 0::divide(by @)::toString()::is("0")
-			§§   	}
-			§§
-			§§   	case Integer { expect false }
-			§§   }
-			§§
-			§§ @param by — the divisor
-			§§ @returns — the exact quotient, an Algebraic or a Rational.
-			(by other: Algebraic) -> Algebraic | Rational
 
 			§§ Divides this Integer by a divisor proven not to be zero.
 			§§
@@ -972,20 +872,22 @@ declarations {
 			(to exponent: NonNegativeInteger) -> Integer
 		}
 
-		§§ Answers the exact square root.
+		§§ Answers the square root as a Rational, rounded to the given number of decimal places.
 		§§
-		§§ A perfect square answers an Integer, and any other non-negative Integer answers an exact Algebraic. A negative Integer answers empty, and the `defaultingTo:` entry answers the given value instead. A receiver proven not to be negative answers the root itself, through `NonNegativeInteger`.
+		§§ A perfect square answers its root exactly, whatever the places. Every other non-negative Integer answers the nearest step of a decimal grid, 20 places wide unless a call names another width. A negative Integer answers empty, and the `defaultingTo:` entry answers the given value instead. A receiver proven not to be negative answers the root itself, through `NonNegativeInteger`. The exact root is `exactSquareRoot`, in `essence:irrational`.
 		overload squareRoot {
 			§§ @example
 			§§   constant area: Integer = 9
 			§§
 			§§   expect area::squareRoot()::is(3)
+			§§   expect 2::squareRoot(toPlaces 5)::is(1.41421)
 			§§   expect -4::squareRoot()::isEmpty()
 			§§
+			§§ @param toPlaces — how many decimal places the grid keeps
 			§§ @returns — the root, or nothing for a negative Integer.
-			() -> Optional<Integer | Algebraic>
+			(toPlaces places: NonNegativeInteger = 20) -> Optional<Rational>
 
-			§§ Answers the exact square root, with a value to answer for a negative Integer.
+			§§ Answers the square root rounded to the given places, with a value to answer for a negative Integer.
 			§§
 			§§ @example
 			§§   constant area: Integer = 9
@@ -993,12 +895,14 @@ declarations {
 			§§   expect area::squareRoot(defaultingTo 0)::is(3)
 			§§   expect -4::squareRoot(defaultingTo 0)::is(0)
 			§§
+			§§ @param toPlaces — how many decimal places the grid keeps
 			§§ @param defaultingTo — the value to answer with when there is no root
 			§§ @returns — the root, or the given value in its place.
 			(
-				defaultingTo fallback: Integer | Algebraic,
-			) -> Integer | Algebraic {
-				<- @::squareRoot()::value(defaultingTo fallback)
+				toPlaces places: NonNegativeInteger = 20,
+				defaultingTo fallback: Rational,
+			) -> Rational {
+				<- @::squareRoot(toPlaces places)::value(defaultingTo fallback)
 			}
 		}
 
@@ -1293,7 +1197,7 @@ declarations {
 
 			§ The Rational rung of this answers a Rational, and this one
 			§ answers an Integer rather than `Rational.of(@, over 1)`. A
-			§ `Scalar` receiver then answers a Scalar, which is what it
+			§ `Number` receiver then answers a Number, which is what it
 			§ already was. A Program that rounds an Integer to places and
 			§ prints it is 3,077 bytes smaller for it. It never builds the
 			§ Rational, and never links the formatter behind it. A Program
@@ -1408,7 +1312,7 @@ declarations {
 		§ The Integer half of the pair that crosses between the two exact
 		§ kinds. What it spells is `Rational.of(@, over 1)`. That is a poor
 		§ thing to have to write for a widening that never fails. The Rational
-		§ half answers its own receiver, so a `Scalar` receiver reaches the
+		§ half answers its own receiver, so a `Number` receiver reaches the
 		§ name as it reaches `round` and `isWholeNumber`.
 
 		§§ Answers the Integer as a Rational.
@@ -1468,35 +1372,6 @@ declarations {
 			§§ @param with — the NonZeroInteger to multiply with
 			§§ @returns — the product, which is not zero.
 			(with other: NonZeroInteger) -> NonZeroInteger
-
-			§§ Multiplies this NonZeroInteger with an Algebraic.
-			§§
-			§§ The factor is proven, so the radical survives and the answer is an Algebraic rather than a Union.
-			§§
-			§§ @example
-			§§   match 2::squareRoot() -> {} {
-			§§   	case Algebraic {
-			§§   		expect 3::multiply(with @)::toString()::is("3·√2")
-			§§   	}
-			§§
-			§§   	case Integer { expect false }
-			§§   }
-			§§
-			§§ @param with — the Algebraic to multiply with
-			§§ @returns — the exact product.
-			(with other: Algebraic) -> Algebraic {
-				<- other::multiply(with @)
-			}
-
-			§§ Multiplies this NonZeroInteger with a Transcendental.
-			§§
-			§§ The factor is proven, so every base term survives and the answer is a Transcendental rather than a Union.
-			§§
-			§§ @param with — the Transcendental to multiply with
-			§§ @returns — the exact product.
-			(with other: Transcendental) -> Transcendental {
-				<- other::multiply(with @)
-			}
 		}
 
 		§§ Divides this NonZeroInteger by a divisor proven not to be zero.
@@ -1616,9 +1491,9 @@ declarations {
 		§§ @returns — the product, which is never negative.
 		multiply(with other: NonNegativeInteger) -> NonNegativeInteger
 
-		§§ Answers the exact square root of this NonNegativeInteger.
+		§§ Answers the square root of this NonNegativeInteger, rounded to the given number of decimal places.
 		§§
-		§§ A negative Integer is the only one with no real root, and the receiver is proven not to be one. So the answer is the root itself rather than an Optional. A perfect square answers an Integer, and every other value answers an exact Algebraic.
+		§§ A negative Integer is the only one with no real root, and the receiver is proven not to be one. So the answer is the root itself rather than an Optional. A perfect square answers its root exactly, and every other value the nearest step of the grid.
 		§§
 		§§ @example
 		§§   constant area: NonNegativeInteger = 49
@@ -1626,8 +1501,11 @@ declarations {
 		§§   expect area::squareRoot()::is(7)
 		§§   expect 0::squareRoot()::is(0)
 		§§
+		§§ @param toPlaces — how many decimal places the grid keeps
 		§§ @returns — the root.
-		squareRoot() -> Integer | Algebraic
+		squareRoot(
+			toPlaces places: NonNegativeInteger = 20,
+		) -> NonNegativeRational
 
 		§§ Answers the product of every Integer from one up to this NonNegativeInteger.
 		§§
@@ -1694,16 +1572,17 @@ declarations {
 		§§ @returns — the power, which is above zero.
 		raise(to exponent: NonNegativeInteger) -> PositiveInteger
 
-		§§ Answers the exact square root of this PositiveInteger.
+		§§ Answers the square root of this PositiveInteger, rounded to the given number of decimal places.
 		§§
-		§§ A perfect square above zero has a root above zero, and every other value answers an exact Algebraic.
+		§§ The root of a positive Integer is at least one, so it stays above zero on any grid.
 		§§
 		§§ @example
 		§§   expect 49::squareRoot()::is(7)
-		§§   expect 2::squareRoot()::toString()::is("√2")
+		§§   expect 2::squareRoot(toPlaces 3)::is(1.414)
 		§§
+		§§ @param toPlaces — how many decimal places the grid keeps
 		§§ @returns — the root.
-		squareRoot() -> PositiveInteger | Algebraic
+		squareRoot(toPlaces places: NonNegativeInteger = 20) -> PositiveRational
 	}
 }
 

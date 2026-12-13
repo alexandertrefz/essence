@@ -134,7 +134,6 @@ describe("the runtime's own import graph", () => {
 	test("the mutually importing groups are the two that were always there", () => {
 		expect(mutuallyImportingGroups(runtimeImportGraph())).toEqual([
 			[
-				"Algebraic",
 				"Integer",
 				"List",
 				"Optional",

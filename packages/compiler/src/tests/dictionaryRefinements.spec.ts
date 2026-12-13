@@ -82,6 +82,14 @@ function codesFor(source: string): Array<string> {
 	return diagnosticsFor(source).map((diagnostic) => diagnostic.code)
 }
 
+// The irrational Types and their Namespaces live in a library Module, which
+// each Program that uses them imports.
+const irrationalImports = `import {
+	from "essence:irrational" { Algebraic Exact Irrational Real Transcendental }
+}
+
+`
+
 describe("NonEmptyDictionary", () => {
 	describe("Reaching the proof", () => {
 		it("proves a written Dictionary, an update and a 'set'", () => {
@@ -355,11 +363,15 @@ describe("The bridges from a List", () => {
 		})
 
 		// An Algebraic has no canonical encoding, so each key is found through
-		// `Number`'s `is` on the scan path.
+		// `Real`'s `is` on the scan path.
 		it("groups under a key with no canonical encoding", async () => {
 			expect(
-				await run(`implementation {
-					constant roots: List<Number> = [2::squareRoot(), 3::squareRoot(), 2::squareRoot()]
+				await run(`${irrationalImports}implementation {
+					constant roots: List<Real> = [
+						2::exactSquareRoot(defaultingTo 0),
+						3::exactSquareRoot(defaultingTo 0),
+						2::exactSquareRoot(defaultingTo 0),
+					]
 
 					Terminal.inspect(
 						roots

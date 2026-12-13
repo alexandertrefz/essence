@@ -515,40 +515,6 @@
 							],
 							"returns": "the sum, as a Rational.",
 							"examples": ["expect 1/2::add(1)::is(3/2)"]
-						},
-						{
-							"signature": "add(_ other: Algebraic) -> Algebraic",
-							"summary": "Adds an Algebraic to the Rational.\n\nThe sum is an Algebraic, since adding a Rational leaves the radical part in place.",
-							"parameters": [
-								{
-									"name": "_",
-									"type": "Algebraic",
-									"default": null,
-									"description": "the Algebraic to add",
-									"href": null
-								}
-							],
-							"returns": "the sum, as an Algebraic.",
-							"examples": [
-								"expect 1/2::add(Number.GoldenRatio)::toString()::is(\"1 + 1/2·√5\")"
-							]
-						},
-						{
-							"signature": "add(_ other: Transcendental) -> Transcendental",
-							"summary": "Adds a Transcendental to the Rational.\n\nThe sum is a Transcendental, since adding a Rational leaves every base term in place.",
-							"parameters": [
-								{
-									"name": "_",
-									"type": "Transcendental",
-									"default": null,
-									"description": "the Transcendental to add",
-									"href": null
-								}
-							],
-							"returns": "the sum, as a Transcendental.",
-							"examples": [
-								"expect 1/2::add(Number.Pi)::toString()::is(\"1/2 + π\")"
-							]
 						}
 					]
 				},
@@ -675,40 +641,6 @@
 							],
 							"returns": "the difference, as a Rational.",
 							"examples": ["expect 5/2::subtract(1)::is(3/2)"]
-						},
-						{
-							"signature": "subtract(_ other: Algebraic) -> Algebraic",
-							"summary": "Subtracts an Algebraic from the Rational.\n\nThe difference is an Algebraic, since the radical part stays and only its sign flips.",
-							"parameters": [
-								{
-									"name": "_",
-									"type": "Algebraic",
-									"default": null,
-									"description": "the Algebraic to subtract",
-									"href": null
-								}
-							],
-							"returns": "the difference, as an Algebraic.",
-							"examples": [
-								"expect 1/2::subtract(Number.GoldenRatio)::toString()::is(\"-1/2·√5\")"
-							]
-						},
-						{
-							"signature": "subtract(_ other: Transcendental) -> Transcendental",
-							"summary": "Subtracts a Transcendental from the Rational.\n\nThe difference is a Transcendental, since every base term stays with its sign flipped.",
-							"parameters": [
-								{
-									"name": "_",
-									"type": "Transcendental",
-									"default": null,
-									"description": "the Transcendental to subtract",
-									"href": null
-								}
-							],
-							"returns": "the difference, as a Transcendental.",
-							"examples": [
-								"expect 1/2::subtract(Number.Pi)::toString()::is(\"1/2 − π\")"
-							]
 						}
 					]
 				},
@@ -757,40 +689,6 @@
 							"returns": "the product, as a Rational.",
 							"examples": [
 								"expect 3/4::multiply(with 2)::is(3/2)"
-							]
-						},
-						{
-							"signature": "multiply(with other: Algebraic) -> Algebraic | Rational",
-							"summary": "Multiplies the Rational with an Algebraic.\n\nThe product is an Algebraic, since scaling keeps the radical part. A zero receiver answers zero, which is a Rational.",
-							"parameters": [
-								{
-									"name": "with",
-									"type": "Algebraic",
-									"default": null,
-									"description": "the Algebraic to multiply with",
-									"href": null
-								}
-							],
-							"returns": "the product, as an Algebraic or a Rational.",
-							"examples": [
-								"expect 2/1::multiply(with Number.GoldenRatio)::toString()::is(\"1 + √5\")\nexpect 0/1::multiply(with Number.GoldenRatio)::is(0)"
-							]
-						},
-						{
-							"signature": "multiply(with other: Transcendental) -> Transcendental | Rational",
-							"summary": "Multiplies the Rational with a Transcendental.\n\nThe product is a Transcendental, since scaling keeps every base term. A zero receiver answers zero, which is a Rational.",
-							"parameters": [
-								{
-									"name": "with",
-									"type": "Transcendental",
-									"default": null,
-									"description": "the Transcendental to multiply with",
-									"href": null
-								}
-							],
-							"returns": "the product, as a Transcendental or a Rational.",
-							"examples": [
-								"expect 1/2::multiply(with Number.Tau)::toString()::is(\"π\")\nexpect 0/1::multiply(with Number.Pi)::is(0)"
 							]
 						}
 					]
@@ -936,23 +834,6 @@
 							"returns": "the quotient, or nothing when the divisor is zero.",
 							"examples": [
 								"constant people: Integer = 3\n\nexpect 3/4::divide(by people)::is(1/4)\nexpect 3/4::divide(by 0)::isEmpty()"
-							]
-						},
-						{
-							"signature": "divide(by other: Algebraic) -> Algebraic | Rational",
-							"summary": "Divides the Rational by an Algebraic.\n\nAn Algebraic is irrational and so never zero, which is why the quotient itself is the answer. The quotient is an Algebraic, and a zero receiver answers zero, which is a Rational.",
-							"parameters": [
-								{
-									"name": "by",
-									"type": "Algebraic",
-									"default": null,
-									"description": "the Algebraic to divide by",
-									"href": null
-								}
-							],
-							"returns": "the quotient, as an Algebraic or a Rational.",
-							"examples": [
-								"constant phi = Number.GoldenRatio\n\nexpect 1/1::divide(by phi)::is(phi::subtract(1))\nexpect 0/1::divide(by phi)::is(0)"
 							]
 						},
 						{
@@ -1263,26 +1144,41 @@
 					"origin": "declared",
 					"protocol": null,
 					"condition": null,
-					"summary": "Answers the exact square root of the Rational.\n\nA perfect square answers a Rational. Any other value that is not negative answers an exact Algebraic. A negative Rational answers empty, and the `defaultingTo:` entry answers the given value instead.",
+					"summary": "Answers the square root of the Rational, rounded to the given number of decimal places.\n\nA ratio of two perfect squares answers its root exactly, whatever the places. Every other value that is not negative answers the nearest step of a decimal grid, 20 places wide unless a call names another width. A negative Rational answers empty, and the `defaultingTo:` entry answers the given value instead. The exact root is `exactSquareRoot`, in `essence:irrational`.",
 					"returns": null,
 					"examples": [],
 					"entries": [
 						{
-							"signature": "squareRoot() -> Optional<Rational | Algebraic>",
+							"signature": "squareRoot(toPlaces places: NonNegativeInteger = 20) -> Optional<Rational>",
 							"summary": "",
-							"parameters": [],
+							"parameters": [
+								{
+									"name": "toPlaces",
+									"type": "NonNegativeInteger",
+									"default": "20",
+									"description": "how many decimal places the grid keeps",
+									"href": "/docs/library/integer#NonNegativeInteger"
+								}
+							],
 							"returns": "the root, or nothing for a negative Rational.",
 							"examples": [
-								"constant area: Rational = 9/4\n\nexpect area::squareRoot()::is(3/2)\nexpect -1/4::squareRoot()::isEmpty()"
+								"constant area: Rational = 9/4\n\nexpect area::squareRoot()::is(3/2)\nexpect 1/2::squareRoot(toPlaces 4)::is(0.7071)\nexpect -1/4::squareRoot()::isEmpty()"
 							]
 						},
 						{
-							"signature": "squareRoot(\n\tdefaultingTo fallback: Rational | Algebraic,\n) -> Rational | Algebraic",
-							"summary": "Answers the exact square root, with a value to answer for a negative Rational.",
+							"signature": "squareRoot(\n\ttoPlaces places: NonNegativeInteger = 20,\n\tdefaultingTo fallback: Rational,\n) -> Rational",
+							"summary": "Answers the square root rounded to the given places, with a value to answer for a negative Rational.",
 							"parameters": [
 								{
+									"name": "toPlaces",
+									"type": "NonNegativeInteger",
+									"default": "20",
+									"description": "how many decimal places the grid keeps",
+									"href": "/docs/library/integer#NonNegativeInteger"
+								},
+								{
 									"name": "defaultingTo",
-									"type": "Rational | Algebraic",
+									"type": "Rational",
 									"default": null,
 									"description": "the value to answer with when there is no root",
 									"href": null
@@ -1309,36 +1205,20 @@
 					"examples": [],
 					"entries": [
 						{
-							"signature": "squareRoot() -> Rational | Algebraic",
-							"summary": "Answers the exact square root of this NonNegativeRational.\n\nA negative Rational is the one with no real root, and the receiver is proven not to be one. So the answer is the root itself rather than an Optional. A ratio of two perfect squares answers a Rational, and every other value answers an exact Algebraic.",
-							"parameters": [],
+							"signature": "squareRoot(\n\ttoPlaces places: NonNegativeInteger = 20,\n) -> NonNegativeRational",
+							"summary": "Answers the square root of this NonNegativeRational, rounded to the given number of decimal places.\n\nA negative Rational is the one with no real root, and the receiver is proven not to be one. So the answer is the root itself rather than an Optional. A ratio of two perfect squares answers its root exactly, and every other value the nearest step of the grid. A PositiveRational answers here too, since a tiny root can round to zero.",
+							"parameters": [
+								{
+									"name": "toPlaces",
+									"type": "NonNegativeInteger",
+									"default": "20",
+									"description": "how many decimal places the grid keeps",
+									"href": "/docs/library/integer#NonNegativeInteger"
+								}
+							],
 							"returns": "the root.",
 							"examples": [
-								"constant area: NonNegativeRational = 9/4\nconstant half: NonNegativeRational = 1/2\n\nexpect area::squareRoot()::is(3/2)\nexpect half::squareRoot()::toString()::is(\"1/2·√2\")"
-							]
-						}
-					]
-				},
-				{
-					"key": "PositiveRational::squareRoot",
-					"namespace": "PositiveRational",
-					"name": "squareRoot",
-					"receiver": "PositiveRational",
-					"kind": "method",
-					"origin": "declared",
-					"protocol": null,
-					"condition": null,
-					"summary": null,
-					"returns": null,
-					"examples": [],
-					"entries": [
-						{
-							"signature": "squareRoot() -> PositiveRational | Algebraic",
-							"summary": "Answers the exact square root of this PositiveRational.\n\nA ratio of two perfect squares above zero has a root above zero, and every other value answers an exact Algebraic.",
-							"parameters": [],
-							"returns": "the root.",
-							"examples": [
-								"expect 9/4::squareRoot()::is(3/2)\nexpect 1/2::squareRoot()::toString()::is(\"1/2·√2\")"
+								"constant area: NonNegativeRational = 9/4\nconstant half: NonNegativeRational = 1/2\n\nexpect area::squareRoot()::is(3/2)\nexpect half::squareRoot(toPlaces 3)::is(0.707)"
 							]
 						}
 					]
@@ -2080,7 +1960,7 @@
 					"entries": [
 						{
 							"signature": "toRational() -> Rational",
-							"summary": "Answers the Rational as a Rational.\n\nA Rational is one already, so the answer is the receiver itself. The entry is what lets a `Scalar` receiver reach the crossing that an Integer receiver reaches.",
+							"summary": "Answers the Rational as a Rational.\n\nA Rational is one already, so the answer is the receiver itself. The entry is what lets a `Number` receiver reach the crossing that an Integer receiver reaches.",
 							"parameters": [],
 							"returns": "the receiver itself.",
 							"examples": ["expect 3/4::toRational()::is(3/4)"]
@@ -2132,12 +2012,24 @@
 			"tightens": ["add", "multiply", "squareRoot"],
 			"answeredBy": [
 				{
+					"label": "NonNegativeInteger::squareRoot(toPlaces:)",
+					"href": "/docs/library/integer#squareRoot"
+				},
+				{
 					"label": "IntegerList::variance()",
 					"href": "/docs/library/list#variance"
 				},
 				{
 					"label": "IntegerList::variance(defaultingTo:)",
 					"href": "/docs/library/list#variance"
+				},
+				{
+					"label": "IntegerList::standardDeviation(toPlaces:)",
+					"href": "/docs/library/list#standardDeviation"
+				},
+				{
+					"label": "IntegerList::standardDeviation(toPlaces:defaultingTo:)",
+					"href": "/docs/library/list#standardDeviation"
 				},
 				{
 					"label": "RationalList::variance()",
@@ -2148,6 +2040,14 @@
 					"href": "/docs/library/list#variance"
 				},
 				{
+					"label": "RationalList::standardDeviation(toPlaces:)",
+					"href": "/docs/library/list#standardDeviation"
+				},
+				{
+					"label": "RationalList::standardDeviation(toPlaces:defaultingTo:)",
+					"href": "/docs/library/list#standardDeviation"
+				},
+				{
 					"label": "NumberList::variance()",
 					"href": "/docs/library/list#variance"
 				},
@@ -2156,16 +2056,36 @@
 					"href": "/docs/library/list#variance"
 				},
 				{
+					"label": "NumberList::standardDeviation(toPlaces:)",
+					"href": "/docs/library/list#standardDeviation"
+				},
+				{
+					"label": "NumberList::standardDeviation(toPlaces:defaultingTo:)",
+					"href": "/docs/library/list#standardDeviation"
+				},
+				{
 					"label": "NonEmptyIntegerList::variance()",
 					"href": "/docs/library/list#variance"
+				},
+				{
+					"label": "NonEmptyIntegerList::standardDeviation(toPlaces:)",
+					"href": "/docs/library/list#standardDeviation"
 				},
 				{
 					"label": "NonEmptyRationalList::variance()",
 					"href": "/docs/library/list#variance"
 				},
 				{
+					"label": "NonEmptyRationalList::standardDeviation(toPlaces:)",
+					"href": "/docs/library/list#standardDeviation"
+				},
+				{
 					"label": "NonEmptyNumberList::variance()",
 					"href": "/docs/library/list#variance"
+				},
+				{
+					"label": "NonEmptyNumberList::standardDeviation(toPlaces:)",
+					"href": "/docs/library/list#standardDeviation"
 				},
 				{
 					"label": "Rational::absolute()",
@@ -2178,6 +2098,10 @@
 				{
 					"label": "NonNegativeRational::multiply(with:)",
 					"href": "/docs/library/rational#multiply"
+				},
+				{
+					"label": "NonNegativeRational::squareRoot(toPlaces:)",
+					"href": "/docs/library/rational#squareRoot"
 				}
 			]
 		},
@@ -2187,8 +2111,12 @@
 			"declaration": "type PositiveRational = Rational where @::isPositive()",
 			"predicate": "@::isPositive()",
 			"description": "The Rationals above zero, as a checked refinement of `Rational`.\n\nA value above zero is neither zero nor below it, so one of these is accepted wherever a NonZeroRational or a NonNegativeRational is wanted. Addition with a value that is not negative, and multiplication with another of these, answer one of these again.",
-			"tightens": ["add", "multiply", "squareRoot"],
+			"tightens": ["add", "multiply"],
 			"answeredBy": [
+				{
+					"label": "PositiveInteger::squareRoot(toPlaces:)",
+					"href": "/docs/library/integer#squareRoot"
+				},
 				{
 					"label": "NonZeroRational::absolute()",
 					"href": "/docs/library/rational#absolute"
@@ -2204,10 +2132,6 @@
 				{
 					"label": "PositiveRational::multiply(with:)",
 					"href": "/docs/library/rational#multiply"
-				},
-				{
-					"label": "PositiveRational::squareRoot()",
-					"href": "/docs/library/rational#squareRoot"
 				}
 			]
 		}

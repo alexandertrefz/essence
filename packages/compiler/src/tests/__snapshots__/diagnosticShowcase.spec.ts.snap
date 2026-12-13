@@ -1037,7 +1037,7 @@ Error: No Method named 'lenght' for this value
     │                                │    
     │                                ╰──── no Method of this name
     │ 
-    │ Note: Searched Namespaces 'Integer', 'NonZeroInteger', 'NonNegativeInteger', 'PositiveInteger', 'Scalar', 'Number'.
+    │ Note: Searched Namespaces 'Integer', 'NonZeroInteger', 'NonNegativeInteger', 'PositiveInteger', 'Number'.
 ────╯
 
 [no-matching-overload]
@@ -1089,36 +1089,36 @@ Error: { x: Integer, y: Integer } has no member 'z'
 ────╯
 
 [no-matching-overload]
-Error: No overload of 'add' accepts a Transcendental for Algebraic
-    ╭─┤ Dispatch.es:42:26 │
+Error: No overload of 'isLessThan' accepts a String for Integer
+    ╭─┤ Dispatch.es:42:21 │
     │
- 42 │     constant sum          = root::add(pi)
-    │                             ──┬─      ─┐  
-    │                               ╰────────│── when this Number is an Algebraic
-    │                                        │  
-    │                                        ╰── this is a Number; no 'add' takes its Transcendental member here
+ 42 │     constant ordered = left::isLessThan(right)
+    │                        ──┬─             ──┬──  
+    │                          ╰────────────────│──── when this Integer | String is an Integer
+    │                                           │    
+    │                                           ╰──── this is an Integer | String; no 'isLessThan' takes its String member here
     │ 
-    │ Help: Match on 'pi' with a Case for each member Type, and call 'add' only in the Cases an overload takes.
+    │ Help: Match on 'right' with a Case for each member Type, and call 'isLessThan' only in the Cases an overload takes.
     │ 
-    │ Note 1: 'add' on an Algebraic takes an Integer, a Rational or an Algebraic.
-    │ Note 2: 1 other combination of members has no overload either: a Transcendental with an Algebraic.
+    │ Note 1: 'isLessThan' on an Integer takes an Integer.
+    │ Note 2: 1 other combination of members has no overload either: a String with an Integer.
 ────╯
 
 [too-many-dispatch-cases]
-Error: 'spread' would be dispatched over 256 combinations of member Types
-    ╭─┤ Dispatch.es:58:23 │
+Error: 'spread' would be dispatched over 81 combinations of member Types
+    ╭─┤ Dispatch.es:58:20 │
     │
- 58 │     constant spread    = true::spread(n, n, n, n)
-    │                                ───┬── ▲  ▲  ▲  ▲  
-    │                                   ╰───│──│──│──│── a call is dispatched over at most 64 combinations
-    │                                       │  │  │  │  
-    │                                       ╰──│──│──│── this is a Number, with 4 members
-    │                                          │  │  │  
-    │                                          ╰──│──│── this is a Number, with 4 members
-    │                                             │  │  
-    │                                             ╰──│── this is a Number, with 4 members
-    │                                                │  
-    │                                                ╰── this is a Number, with 4 members
+ 58 │     constant spread = true::spread(n, n, n, n)
+    │                             ───┬── ▲  ▲  ▲  ▲  
+    │                                ╰───│──│──│──│── a call is dispatched over at most 64 combinations
+    │                                    │  │  │  │  
+    │                                    ╰──│──│──│── this is an Integer | Rational | String, with 3 members
+    │                                       │  │  │  
+    │                                       ╰──│──│── this is an Integer | Rational | String, with 3 members
+    │                                          │  │  
+    │                                          ╰──│── this is an Integer | Rational | String, with 3 members
+    │                                             │  
+    │                                             ╰── this is an Integer | Rational | String, with 3 members
     │ 
     │ Help: Match on one of the Union-typed values first, so that each Case makes a call over fewer combinations.
     │ 

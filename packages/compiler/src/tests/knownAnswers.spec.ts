@@ -1036,13 +1036,17 @@ ${clock}
 	// A reader who knows free functions writes a standard library static bare.
 	it("should reach the standard library's statics too", () => {
 		let diagnostic = firstOf(
-			`implementation {
+			`import {
+				from "essence:irrational" { Irrational }
+			}
+
+			implementation {
 				Terminal.print(Pi::toString())
 			}`,
 			"unknown-name",
 		)
 
-		expect(diagnostic.helps).toEqual(["Write 'Number.Pi'."])
+		expect(diagnostic.helps).toEqual(["Write 'Irrational.Pi'."])
 	})
 
 	// A shorthand is the member and its value, and `{ Clock.noon }` is
@@ -1113,17 +1117,21 @@ ${clock}
 	// With no near miss to lead, the reach stands alone and keeps its fix.
 	it("should keep the reach and its fix where nothing is a near miss", () => {
 		let diagnostic = firstOf(
-			`implementation {
+			`import {
+				from "essence:irrational" { Irrational }
+			}
+
+			implementation {
 				Terminal.print(Pi::toString())
 			}`,
 			"unknown-name",
 		)
 
-		expect(diagnostic.helps).toEqual(["Write 'Number.Pi'."])
+		expect(diagnostic.helps).toEqual(["Write 'Irrational.Pi'."])
 		expect(diagnostic.data).toEqual({
 			kind: "essence-spelling",
 			position: diagnostic.position as common.Position,
-			spelling: "Number.Pi",
+			spelling: "Irrational.Pi",
 		})
 	})
 
@@ -1174,6 +1182,7 @@ ${clock}
 		expect(
 			compiles(`import {
 	from "essence:http" { Http }
+	from "essence:irrational" { Irrational }
 }
 
 implementation {
@@ -1190,7 +1199,7 @@ ${clock}
 
 			constant reached = { head = Http.head }
 
-			Terminal.print(Number.Pi::toString())
+			Terminal.print(Irrational.Pi::toString())
 			Terminal.print(Clock.noon::toString())
 			Terminal.print(50_000::fixedStatic()::toString())
 			Terminal.print(50_000::fixedMake()::toString())

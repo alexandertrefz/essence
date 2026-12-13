@@ -123,6 +123,14 @@ async function outcomesOf(source: string): Promise<Array<string>> {
 		)
 }
 
+// The irrational Types and their Namespaces live in a library Module, which
+// each Program that uses them imports.
+const irrationalImports = `import {
+	from "essence:irrational" { Algebraic Exact Irrational Real Transcendental }
+}
+
+`
+
 describe("windows", () => {
 	it("answers every stretch of the size, one position apart", async () => {
 		expect(
@@ -532,15 +540,17 @@ implementation {
 	})
 
 	// An Algebraic has no canonical encoding, so these items take the scan
-	// path under `Number`'s branded witness.
+	// path under `Real`'s branded witness.
 	it("answers for items of a kind that does not encode", async () => {
 		expect(
-			await run(`implementation {
-				constant roots: List<Number> = [2::squareRoot(), 3::squareRoot(), 2::squareRoot()]
+			await run(`${irrationalImports}implementation {
+				constant rootTwo: Real = 2::exactSquareRoot(defaultingTo 0)
+				constant rootThree: Real = 3::exactSquareRoot(defaultingTo 0)
+				constant roots: List<Real> = [rootTwo, rootThree, rootTwo]
 
 				Terminal.inspect(roots::removeDuplicates()::toString())
 				Terminal.inspect(roots::hasDuplicates()::toString())
-				Terminal.inspect(roots::everyItem(alsoIn [2::squareRoot()])::toString())
+				Terminal.inspect(roots::everyItem(alsoIn [rootTwo])::toString())
 			}`),
 		).toEqual(['"[√2, √3]"', '"true"', '"[√2, √2]"'])
 	})

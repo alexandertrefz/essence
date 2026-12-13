@@ -1554,7 +1554,7 @@ function namespaceReach(
 	}
 
 	// A static value or Method named outside its Namespace, as `Pi` for
-	// `Number.Pi`. Several declaring Namespaces are listed without a fix.
+	// `Irrational.Pi`. Several declaring Namespaces are listed without a fix.
 	// A travelling conformance has no name to write in front of it.
 	let declaring = [...getAllNamespacesInScope(scope, null).entries()].flatMap(
 		([namespaceName, namespaceType]) =>

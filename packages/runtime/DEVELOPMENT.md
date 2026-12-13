@@ -320,6 +320,31 @@ The arithmetic natives work on the reduced parts, and the bigint core in `bigRat
 `createReducedRational` stores those parts and remembers them as the reduced form at once, so a sum holds `1/1`
 rather than `4/4`. Nothing can tell the difference, since every reader reduces anyway.
 
+## Approximate roots and constants
+
+The Prelude's `squareRoot`, on an Integer or a Rational, answers a Rational on a decimal grid. So do the four
+constants `Number.pi`, `tau`, `e` and `goldenRatio`. The grid is `toPlaces` decimal places wide. `approximations.ts`
+computes all of them on bigints. `Integer.ts` and `Rational.ts` hold the `squareRoot` natives, and `Number.ts` the
+constants. The exact forms are the Algebraic and Transcendental natives that `essence:irrational` reaches.
+
+A root first tries to stay exact. A ratio of two perfect squares, once reduced, answers its exact root, so `9/4`
+answers `3/2` at any `toPlaces`. Any other root is irrational, so it never sits on a half step, and the nearest grid
+step is unique. That step is the answer.
+
+`integerSquareRoot` takes the floor of a bigint's root by Newton's method. It starts from a power of two at or above
+the root, so every step goes down. The nearest step of √(n/d) at k places is the floor of (2·√N + d) / 2d, where N is
+n·d·10^2k. The floor of √(4N) can stand in for 2·√N there without changing the floor. So one integer root decides
+the answer, and nothing is rounded twice. `approximateGoldenRatio` reads (1 + √5) / 2 off one integer root the same
+way.
+
+π comes from Machin's formula, π = 16·arctan(1/5) − 4·arctan(1/239). Each arctangent is its alternating series,
+summed in fixed point. e is the sum of 1/n!. Both sums carry `GUARD_DIGITS`, twelve digits past the grid, and round to
+the grid once at the end. τ doubles the scaled π before that rounding, so it rounds once too.
+
+Each truncated term is off by less than one unit in the last guard digit. Twelve guard digits keep the sum of those
+errors far under a half step. A value nearer a half step than that error would still round the wrong way. π and e
+sit on no half step, but nothing here proves the nearer case away.
+
 ## Terminal
 
 `Terminal.ts` holds the natives of the `Terminal` Namespace: `write`, `inspect`, `describe`, `readLine` and `readAll`.

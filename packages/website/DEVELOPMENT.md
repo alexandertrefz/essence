@@ -54,7 +54,7 @@ what it is for:
    `IntegerList for List<Integer>` both go to List.
 2. A head that is a checked refinement stands for its base: `NonEmptyList` is a List, `NonZeroInteger` an Integer.
 3. A Choice, and any alias that is not a refinement, goes to the page of the first Type its file declares a page for.
-   So `Division` goes to Integer, `Stream` to Terminal and `Scalar` to Number. One that is itself that first Type heads
+   So `Division` goes to Integer, `Stream` to Terminal and `Real` to Irrational. One that is itself that first Type heads
    its own page, as Optional, Result, Ordering and Number do.
 4. A Namespace with no target gets a page named after itself, such as Terminal.
 5. A free Function family gets a page named after itself, such as `loop`. Every Protocol goes to the Protocols page,

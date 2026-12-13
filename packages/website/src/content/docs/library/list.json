@@ -4117,7 +4117,7 @@
 					"key": "NumberList::sum",
 					"namespace": "NumberList",
 					"name": "sum",
-					"receiver": "List<Scalar>",
+					"receiver": "List<Number>",
 					"kind": "method",
 					"origin": "declared",
 					"protocol": null,
@@ -4127,12 +4127,12 @@
 					"examples": [],
 					"entries": [
 						{
-							"signature": "sum() -> Scalar",
+							"signature": "sum() -> Number",
 							"summary": "Adds every item together.\n\nThe empty List totals zero. A whole total answers as an Integer, and a fractional one as a Rational.",
 							"parameters": [],
 							"returns": "the total.",
 							"examples": [
-								"constant empty: List<Scalar> = []\n\nexpect [1, 1/2, 1/2]::sum()::is(2)\nexpect [1, 1/2]::sum()::is(3/2)\nexpect empty::sum()::is(0)"
+								"constant empty: List<Number> = []\n\nexpect [1, 1/2, 1/2]::sum()::is(2)\nexpect [1, 1/2]::sum()::is(3/2)\nexpect empty::sum()::is(0)"
 							]
 						}
 					]
@@ -4185,12 +4185,12 @@
 							]
 						},
 						{
-							"signature": "sum(on key: (_: ItemType) -> Scalar) -> Scalar",
+							"signature": "sum(on key: (_: ItemType) -> Number) -> Number",
 							"summary": "Adds together the Numbers the key reads off the items.\n\nA whole total answers as an Integer, and a fractional one as a Rational.",
 							"parameters": [
 								{
 									"name": "on",
-									"type": "(_: ItemType) -> Scalar",
+									"type": "(_: ItemType) -> Number",
 									"default": null,
 									"description": "the key read off each item",
 									"href": null
@@ -4255,7 +4255,7 @@
 					"key": "NumberList::product",
 					"namespace": "NumberList",
 					"name": "product",
-					"receiver": "List<Scalar>",
+					"receiver": "List<Number>",
 					"kind": "method",
 					"origin": "declared",
 					"protocol": null,
@@ -4265,12 +4265,12 @@
 					"examples": [],
 					"entries": [
 						{
-							"signature": "product() -> Scalar",
+							"signature": "product() -> Number",
 							"summary": "Multiplies every item together.\n\nThe empty List answers one. A whole product answers as an Integer, and a fractional one as a Rational.",
 							"parameters": [],
 							"returns": "the product.",
 							"examples": [
-								"constant empty: List<Scalar> = []\n\nexpect [4, 1/2]::product()::is(2)\nexpect [3, 1/2]::product()::is(3/2)\nexpect empty::product()::is(1)"
+								"constant empty: List<Number> = []\n\nexpect [4, 1/2]::product()::is(2)\nexpect [3, 1/2]::product()::is(3/2)\nexpect empty::product()::is(1)"
 							]
 						}
 					]
@@ -4323,12 +4323,12 @@
 							]
 						},
 						{
-							"signature": "product(on key: (_: ItemType) -> Scalar) -> Scalar",
+							"signature": "product(on key: (_: ItemType) -> Number) -> Number",
 							"summary": "Multiplies together the Numbers the key reads off the items.\n\nA whole product answers as an Integer, and a fractional one as a Rational.",
 							"parameters": [
 								{
 									"name": "on",
-									"type": "(_: ItemType) -> Scalar",
+									"type": "(_: ItemType) -> Number",
 									"default": null,
 									"description": "the key read off each item",
 									"href": null
@@ -4393,7 +4393,7 @@
 					"key": "NumberList::runningTotal",
 					"namespace": "NumberList",
 					"name": "runningTotal",
-					"receiver": "List<Scalar>",
+					"receiver": "List<Number>",
 					"kind": "method",
 					"origin": "declared",
 					"protocol": null,
@@ -4403,12 +4403,12 @@
 					"examples": [],
 					"entries": [
 						{
-							"signature": "runningTotal() -> NonEmptyList<Scalar>",
+							"signature": "runningTotal() -> NonEmptyList<Number>",
 							"summary": "Every total the items build, one after another.\n\nThe answer opens with zero and holds one total for every item after it. So it is one longer than the List, and it is never empty. A total stays a Rational once a Rational has been added to it, where `sum` collapses a whole total to an Integer.",
 							"parameters": [],
 							"returns": "the List of totals, which is never empty.",
 							"examples": [
-								"constant empty: List<Scalar> = []\n\nexpect [1, 1/2, 1/2]::runningTotal()::is([0, 1, 3/2, 2])\nexpect empty::runningTotal()::is([0])"
+								"constant empty: List<Number> = []\n\nexpect [1, 1/2, 1/2]::runningTotal()::is([0, 1, 3/2, 2])\nexpect empty::runningTotal()::is([0])"
 							]
 						}
 					]
@@ -4505,7 +4505,7 @@
 					"key": "NumberList::average",
 					"namespace": "NumberList",
 					"name": "average",
-					"receiver": "List<Scalar>",
+					"receiver": "List<Number>",
 					"kind": "method",
 					"origin": "declared",
 					"protocol": null,
@@ -4520,7 +4520,7 @@
 							"parameters": [],
 							"returns": "the mean, or nothing for the empty List.",
 							"examples": [
-								"constant amounts: List<Scalar> = [1, 1/2]\nconstant empty: List<Scalar>   = []\n\nexpect amounts::average()::is(3/4)\nexpect empty::average()::isEmpty()"
+								"constant amounts: List<Number> = [1, 1/2]\nconstant empty: List<Number>   = []\n\nexpect amounts::average()::is(3/4)\nexpect empty::average()::isEmpty()"
 							]
 						},
 						{
@@ -4537,7 +4537,7 @@
 							],
 							"returns": "the mean, or the fallback in its place.",
 							"examples": [
-								"constant amounts: List<Scalar> = [1, 1/2]\nconstant empty: List<Scalar>   = []\n\nexpect amounts::average(defaultingTo 0/1)::is(3/4)\nexpect empty::average(defaultingTo 0/1)::is(0/1)"
+								"constant amounts: List<Number> = [1, 1/2]\nconstant empty: List<Number>   = []\n\nexpect amounts::average(defaultingTo 0/1)::is(3/4)\nexpect empty::average(defaultingTo 0/1)::is(0/1)"
 							]
 						}
 					]
@@ -4556,12 +4556,12 @@
 					"examples": [],
 					"entries": [
 						{
-							"signature": "average(on key: (_: ItemType) -> Scalar) -> Optional<Rational>",
+							"signature": "average(on key: (_: ItemType) -> Number) -> Optional<Rational>",
 							"summary": "The mean of what the key reads off the items.",
 							"parameters": [
 								{
 									"name": "on",
-									"type": "(_: ItemType) -> Scalar",
+									"type": "(_: ItemType) -> Number",
 									"default": null,
 									"description": "the key read off each item",
 									"href": null
@@ -4573,12 +4573,12 @@
 							]
 						},
 						{
-							"signature": "average(\n\ton key: (_: ItemType) -> Scalar,\n\tdefaultingTo fallback: Rational,\n) -> Rational",
+							"signature": "average(\n\ton key: (_: ItemType) -> Number,\n\tdefaultingTo fallback: Rational,\n) -> Rational",
 							"summary": "The mean of what the key reads off the items, or the given fallback for the empty List.",
 							"parameters": [
 								{
 									"name": "on",
-									"type": "(_: ItemType) -> Scalar",
+									"type": "(_: ItemType) -> Number",
 									"default": null,
 									"description": "the key read off each item",
 									"href": null
@@ -4650,7 +4650,7 @@
 					"key": "NonEmptyNumberList::average",
 					"namespace": "NonEmptyNumberList",
 					"name": "average",
-					"receiver": "NonEmptyList<Scalar>",
+					"receiver": "NonEmptyList<Number>",
 					"kind": "method",
 					"origin": "declared",
 					"protocol": null,
@@ -4682,12 +4682,12 @@
 					"examples": [],
 					"entries": [
 						{
-							"signature": "average(on key: (_: ItemType) -> Scalar) -> Rational",
+							"signature": "average(on key: (_: ItemType) -> Number) -> Rational",
 							"summary": "The mean of what the key reads off every item: their total divided by their count.\n\nThe List has an item, so the answer is the mean itself rather than an Optional.",
 							"parameters": [
 								{
 									"name": "on",
-									"type": "(_: ItemType) -> Scalar",
+									"type": "(_: ItemType) -> Number",
 									"default": null,
 									"description": "the key read off each item",
 									"href": null
@@ -4786,7 +4786,7 @@
 					"key": "NumberList::lowestNumber",
 					"namespace": "NumberList",
 					"name": "lowestNumber",
-					"receiver": "List<Scalar>",
+					"receiver": "List<Number>",
 					"kind": "method",
 					"origin": "declared",
 					"protocol": null,
@@ -4796,21 +4796,21 @@
 					"examples": [],
 					"entries": [
 						{
-							"signature": "lowestNumber() -> Optional<Scalar>",
+							"signature": "lowestNumber() -> Optional<Number>",
 							"summary": "The lowest item.",
 							"parameters": [],
 							"returns": "the lowest item, or nothing for the empty List.",
 							"examples": [
-								"constant amounts: List<Scalar> = [2, 1/2, 1]\nconstant empty: List<Scalar>   = []\n\nexpect amounts::lowestNumber()::is(1/2)\nexpect empty::lowestNumber()::isEmpty()"
+								"constant amounts: List<Number> = [2, 1/2, 1]\nconstant empty: List<Number>   = []\n\nexpect amounts::lowestNumber()::is(1/2)\nexpect empty::lowestNumber()::isEmpty()"
 							]
 						},
 						{
-							"signature": "lowestNumber(defaultingTo fallback: Scalar) -> Scalar",
+							"signature": "lowestNumber(defaultingTo fallback: Number) -> Number",
 							"summary": "The lowest item, or the given fallback for the empty List.",
 							"parameters": [
 								{
 									"name": "defaultingTo",
-									"type": "Scalar",
+									"type": "Number",
 									"default": null,
 									"description": "the item to answer with when there is none",
 									"href": null
@@ -4818,7 +4818,7 @@
 							],
 							"returns": "the lowest item, or the fallback in its place.",
 							"examples": [
-								"constant amounts: List<Scalar> = [2, 1/2, 1]\nconstant empty: List<Scalar>   = []\n\nexpect amounts::lowestNumber(defaultingTo 0)::is(1/2)\nexpect empty::lowestNumber(defaultingTo 0)::is(0)"
+								"constant amounts: List<Number> = [2, 1/2, 1]\nconstant empty: List<Number>   = []\n\nexpect amounts::lowestNumber(defaultingTo 0)::is(1/2)\nexpect empty::lowestNumber(defaultingTo 0)::is(0)"
 							]
 						}
 					]
@@ -4875,7 +4875,7 @@
 					"key": "NonEmptyNumberList::lowestNumber",
 					"namespace": "NonEmptyNumberList",
 					"name": "lowestNumber",
-					"receiver": "NonEmptyList<Scalar>",
+					"receiver": "NonEmptyList<Number>",
 					"kind": "method",
 					"origin": "declared",
 					"protocol": null,
@@ -4885,7 +4885,7 @@
 					"examples": [],
 					"entries": [
 						{
-							"signature": "lowestNumber() -> Scalar",
+							"signature": "lowestNumber() -> Number",
 							"summary": "The lowest item, which a non-empty List always has.",
 							"parameters": [],
 							"returns": "the lowest item.",
@@ -4981,7 +4981,7 @@
 					"key": "NumberList::highestNumber",
 					"namespace": "NumberList",
 					"name": "highestNumber",
-					"receiver": "List<Scalar>",
+					"receiver": "List<Number>",
 					"kind": "method",
 					"origin": "declared",
 					"protocol": null,
@@ -4991,21 +4991,21 @@
 					"examples": [],
 					"entries": [
 						{
-							"signature": "highestNumber() -> Optional<Scalar>",
+							"signature": "highestNumber() -> Optional<Number>",
 							"summary": "The highest item.",
 							"parameters": [],
 							"returns": "the highest item, or nothing for the empty List.",
 							"examples": [
-								"constant amounts: List<Scalar> = [2, 1/2, 1]\nconstant empty: List<Scalar>   = []\n\nexpect amounts::highestNumber()::is(2)\nexpect empty::highestNumber()::isEmpty()"
+								"constant amounts: List<Number> = [2, 1/2, 1]\nconstant empty: List<Number>   = []\n\nexpect amounts::highestNumber()::is(2)\nexpect empty::highestNumber()::isEmpty()"
 							]
 						},
 						{
-							"signature": "highestNumber(defaultingTo fallback: Scalar) -> Scalar",
+							"signature": "highestNumber(defaultingTo fallback: Number) -> Number",
 							"summary": "The highest item, or the given fallback for the empty List.",
 							"parameters": [
 								{
 									"name": "defaultingTo",
-									"type": "Scalar",
+									"type": "Number",
 									"default": null,
 									"description": "the item to answer with when there is none",
 									"href": null
@@ -5013,7 +5013,7 @@
 							],
 							"returns": "the highest item, or the fallback in its place.",
 							"examples": [
-								"constant amounts: List<Scalar> = [2, 1/2, 1]\nconstant empty: List<Scalar>   = []\n\nexpect amounts::highestNumber(defaultingTo 0)::is(2)\nexpect empty::highestNumber(defaultingTo 0)::is(0)"
+								"constant amounts: List<Number> = [2, 1/2, 1]\nconstant empty: List<Number>   = []\n\nexpect amounts::highestNumber(defaultingTo 0)::is(2)\nexpect empty::highestNumber(defaultingTo 0)::is(0)"
 							]
 						}
 					]
@@ -5070,7 +5070,7 @@
 					"key": "NonEmptyNumberList::highestNumber",
 					"namespace": "NonEmptyNumberList",
 					"name": "highestNumber",
-					"receiver": "NonEmptyList<Scalar>",
+					"receiver": "NonEmptyList<Number>",
 					"kind": "method",
 					"origin": "declared",
 					"protocol": null,
@@ -5080,7 +5080,7 @@
 					"examples": [],
 					"entries": [
 						{
-							"signature": "highestNumber() -> Scalar",
+							"signature": "highestNumber() -> Number",
 							"summary": "The highest item, which a non-empty List always has.",
 							"parameters": [],
 							"returns": "the highest item.",
@@ -5176,7 +5176,7 @@
 					"key": "NumberList::median",
 					"namespace": "NumberList",
 					"name": "median",
-					"receiver": "List<Scalar>",
+					"receiver": "List<Number>",
 					"kind": "method",
 					"origin": "declared",
 					"protocol": null,
@@ -5191,7 +5191,7 @@
 							"parameters": [],
 							"returns": "the median, or nothing for the empty List.",
 							"examples": [
-								"constant amounts: List<Scalar> = [2, 1/2, 1]\nconstant empty: List<Scalar>   = []\n\nexpect amounts::median()::is(1/1)\nexpect empty::median()::isEmpty()"
+								"constant amounts: List<Number> = [2, 1/2, 1]\nconstant empty: List<Number>   = []\n\nexpect amounts::median()::is(1/1)\nexpect empty::median()::isEmpty()"
 							]
 						},
 						{
@@ -5208,7 +5208,7 @@
 							],
 							"returns": "the median, or the fallback in its place.",
 							"examples": [
-								"constant amounts: List<Scalar> = [2, 1/2, 1]\nconstant empty: List<Scalar>   = []\n\nexpect amounts::median(defaultingTo 0/1)::is(1/1)\nexpect empty::median(defaultingTo 0/1)::is(0/1)"
+								"constant amounts: List<Number> = [2, 1/2, 1]\nconstant empty: List<Number>   = []\n\nexpect amounts::median(defaultingTo 0/1)::is(1/1)\nexpect empty::median(defaultingTo 0/1)::is(0/1)"
 							]
 						}
 					]
@@ -5265,7 +5265,7 @@
 					"key": "NonEmptyNumberList::median",
 					"namespace": "NonEmptyNumberList",
 					"name": "median",
-					"receiver": "NonEmptyList<Scalar>",
+					"receiver": "NonEmptyList<Number>",
 					"kind": "method",
 					"origin": "declared",
 					"protocol": null,
@@ -5401,7 +5401,7 @@
 					"key": "NumberList::percentile",
 					"namespace": "NumberList",
 					"name": "percentile",
-					"receiver": "List<Scalar>",
+					"receiver": "List<Number>",
 					"kind": "method",
 					"origin": "declared",
 					"protocol": null,
@@ -5424,7 +5424,7 @@
 							],
 							"returns": "the value, or nothing for the empty List.",
 							"examples": [
-								"constant amounts: List<Scalar> = [1, 1/2]\nconstant empty: List<Scalar>   = []\n\nexpect amounts::percentile(1/2)::is(3/4)\nexpect empty::percentile(1/2)::isEmpty()"
+								"constant amounts: List<Number> = [1, 1/2]\nconstant empty: List<Number>   = []\n\nexpect amounts::percentile(1/2)::is(3/4)\nexpect empty::percentile(1/2)::isEmpty()"
 							]
 						},
 						{
@@ -5448,7 +5448,7 @@
 							],
 							"returns": "the value, or the fallback in its place.",
 							"examples": [
-								"constant amounts: List<Scalar> = [1, 1/2]\nconstant empty: List<Scalar>   = []\n\nexpect amounts::percentile(1/2, defaultingTo 0/1)::is(3/4)\nexpect empty::percentile(1/2, defaultingTo 0/1)::is(0/1)"
+								"constant amounts: List<Number> = [1, 1/2]\nconstant empty: List<Number>   = []\n\nexpect amounts::percentile(1/2, defaultingTo 0/1)::is(3/4)\nexpect empty::percentile(1/2, defaultingTo 0/1)::is(0/1)"
 							]
 						}
 					]
@@ -5521,7 +5521,7 @@
 					"key": "NonEmptyNumberList::percentile",
 					"namespace": "NonEmptyNumberList",
 					"name": "percentile",
-					"receiver": "NonEmptyList<Scalar>",
+					"receiver": "NonEmptyList<Number>",
 					"kind": "method",
 					"origin": "declared",
 					"protocol": null,
@@ -5544,7 +5544,7 @@
 							],
 							"returns": "the value at that position.",
 							"examples": [
-								"constant amounts: NonEmptyList<Scalar> = [1, 1/2]\n\nexpect amounts::percentile(1/2)::is(3/4)\nexpect amounts::percentile(2/1)::is(1/1)"
+								"constant amounts: NonEmptyList<Number> = [1, 1/2]\n\nexpect amounts::percentile(1/2)::is(3/4)\nexpect amounts::percentile(2/1)::is(1/1)"
 							]
 						}
 					]
@@ -5635,7 +5635,7 @@
 					"key": "NumberList::mode",
 					"namespace": "NumberList",
 					"name": "mode",
-					"receiver": "List<Scalar>",
+					"receiver": "List<Number>",
 					"kind": "method",
 					"origin": "declared",
 					"protocol": null,
@@ -5645,21 +5645,21 @@
 					"examples": [],
 					"entries": [
 						{
-							"signature": "mode() -> Optional<Scalar>",
+							"signature": "mode() -> Optional<Number>",
 							"summary": "The item that occurs most often.",
 							"parameters": [],
 							"returns": "the item, or nothing for the empty List.",
 							"examples": [
-								"constant amounts: List<Scalar> = [1/2, 1, 1/2]\nconstant empty: List<Scalar>   = []\n\nexpect amounts::mode()::is(1/2)\nexpect empty::mode()::isEmpty()"
+								"constant amounts: List<Number> = [1/2, 1, 1/2]\nconstant empty: List<Number>   = []\n\nexpect amounts::mode()::is(1/2)\nexpect empty::mode()::isEmpty()"
 							]
 						},
 						{
-							"signature": "mode(defaultingTo fallback: Scalar) -> Scalar",
+							"signature": "mode(defaultingTo fallback: Number) -> Number",
 							"summary": "The item that occurs most often, or the given fallback for the empty List.",
 							"parameters": [
 								{
 									"name": "defaultingTo",
-									"type": "Scalar",
+									"type": "Number",
 									"default": null,
 									"description": "the item to answer with when there is none",
 									"href": null
@@ -5667,7 +5667,7 @@
 							],
 							"returns": "the item, or the fallback in its place.",
 							"examples": [
-								"constant amounts: List<Scalar> = [1/2, 1, 1/2]\nconstant empty: List<Scalar>   = []\n\nexpect amounts::mode(defaultingTo 0)::is(1/2)\nexpect empty::mode(defaultingTo 0)::is(0)"
+								"constant amounts: List<Number> = [1/2, 1, 1/2]\nconstant empty: List<Number>   = []\n\nexpect amounts::mode(defaultingTo 0)::is(1/2)\nexpect empty::mode(defaultingTo 0)::is(0)"
 							]
 						}
 					]
@@ -5724,7 +5724,7 @@
 					"key": "NonEmptyNumberList::mode",
 					"namespace": "NonEmptyNumberList",
 					"name": "mode",
-					"receiver": "NonEmptyList<Scalar>",
+					"receiver": "NonEmptyList<Number>",
 					"kind": "method",
 					"origin": "declared",
 					"protocol": null,
@@ -5734,7 +5734,7 @@
 					"examples": [],
 					"entries": [
 						{
-							"signature": "mode() -> Scalar",
+							"signature": "mode() -> Number",
 							"summary": "The item that occurs most often.\n\nItems occurring equally often keep the earlier one, by where each first stands.",
 							"parameters": [],
 							"returns": "the item that occurs most often.",
@@ -5830,7 +5830,7 @@
 					"key": "NumberList::variance",
 					"namespace": "NumberList",
 					"name": "variance",
-					"receiver": "List<Scalar>",
+					"receiver": "List<Number>",
 					"kind": "method",
 					"origin": "declared",
 					"protocol": null,
@@ -5845,7 +5845,7 @@
 							"parameters": [],
 							"returns": "the variance, which is never negative, or nothing for the empty List.",
 							"examples": [
-								"constant amounts: List<Scalar> = [1, 1/2]\nconstant empty: List<Scalar>   = []\n\nexpect amounts::variance()::is(1/16)\nexpect empty::variance()::isEmpty()"
+								"constant amounts: List<Number> = [1, 1/2]\nconstant empty: List<Number>   = []\n\nexpect amounts::variance()::is(1/16)\nexpect empty::variance()::isEmpty()"
 							]
 						},
 						{
@@ -5862,7 +5862,7 @@
 							],
 							"returns": "the variance, or the fallback in its place.",
 							"examples": [
-								"constant amounts: List<Scalar> = [1, 1/2]\nconstant empty: List<Scalar>   = []\n\nexpect amounts::variance(defaultingTo 0/1)::is(1/16)\nexpect empty::variance(defaultingTo 0/1)::is(0/1)"
+								"constant amounts: List<Number> = [1, 1/2]\nconstant empty: List<Number>   = []\n\nexpect amounts::variance(defaultingTo 0/1)::is(1/16)\nexpect empty::variance(defaultingTo 0/1)::is(0/1)"
 							]
 						}
 					]
@@ -5917,7 +5917,7 @@
 					"key": "NonEmptyNumberList::variance",
 					"namespace": "NonEmptyNumberList",
 					"name": "variance",
-					"receiver": "NonEmptyList<Scalar>",
+					"receiver": "NonEmptyList<Number>",
 					"kind": "method",
 					"origin": "declared",
 					"protocol": null,
@@ -5946,29 +5946,44 @@
 					"origin": "declared",
 					"protocol": null,
 					"condition": null,
-					"summary": "The square root of the variance.\n\nA variance that is a ratio of two perfect squares answers a Rational, and every other variance answers an exact Algebraic. The empty List has none, and the `defaultingTo:` entry answers the given value in place of nothing.",
+					"summary": "The square root of the variance.\n\nA variance that is a ratio of two perfect squares answers its root exactly. Every other variance answers the nearest step of a decimal grid, 20 places wide unless a call names another width, as `squareRoot` does. The empty List has none, and the `defaultingTo:` entry answers the given value in place of nothing.",
 					"returns": null,
 					"examples": [],
 					"entries": [
 						{
-							"signature": "standardDeviation() -> Optional<Rational | Algebraic>",
+							"signature": "standardDeviation(\n\ttoPlaces places: NonNegativeInteger = 20,\n) -> Optional<NonNegativeRational>",
 							"summary": "The standard deviation of the items.",
-							"parameters": [],
+							"parameters": [
+								{
+									"name": "toPlaces",
+									"type": "NonNegativeInteger",
+									"default": "20",
+									"description": "how many decimal places the grid keeps",
+									"href": "/docs/library/integer#NonNegativeInteger"
+								}
+							],
 							"returns": "the standard deviation, or nothing for the empty List.",
 							"examples": [
 								"constant scores: List<Integer> = [1, 5]\nconstant empty: List<Integer>  = []\n\nexpect scores::standardDeviation()::is(2/1)\nexpect empty::standardDeviation()::isEmpty()"
 							]
 						},
 						{
-							"signature": "standardDeviation(\n\tdefaultingTo fallback: Rational | Algebraic,\n) -> Rational | Algebraic",
+							"signature": "standardDeviation(\n\ttoPlaces places: NonNegativeInteger = 20,\n\tdefaultingTo fallback: NonNegativeRational,\n) -> NonNegativeRational",
 							"summary": "The standard deviation of the items, or the given fallback for the empty List.",
 							"parameters": [
 								{
+									"name": "toPlaces",
+									"type": "NonNegativeInteger",
+									"default": "20",
+									"description": "how many decimal places the grid keeps",
+									"href": "/docs/library/integer#NonNegativeInteger"
+								},
+								{
 									"name": "defaultingTo",
-									"type": "Rational | Algebraic",
+									"type": "NonNegativeRational",
 									"default": null,
 									"description": "the value to answer with when there is none",
-									"href": null
+									"href": "/docs/library/rational#NonNegativeRational"
 								}
 							],
 							"returns": "the standard deviation, or the fallback in its place.",
@@ -5987,29 +6002,44 @@
 					"origin": "declared",
 					"protocol": null,
 					"condition": null,
-					"summary": "The square root of the variance.\n\nA variance that is a ratio of two perfect squares answers a Rational, and every other variance answers an exact Algebraic. The empty List has none, and the `defaultingTo:` entry answers the given value in place of nothing.",
+					"summary": "The square root of the variance.\n\nA variance that is a ratio of two perfect squares answers its root exactly. Every other variance answers the nearest step of a decimal grid, 20 places wide unless a call names another width, as `squareRoot` does. The empty List has none, and the `defaultingTo:` entry answers the given value in place of nothing.",
 					"returns": null,
 					"examples": [],
 					"entries": [
 						{
-							"signature": "standardDeviation() -> Optional<Rational | Algebraic>",
+							"signature": "standardDeviation(\n\ttoPlaces places: NonNegativeInteger = 20,\n) -> Optional<NonNegativeRational>",
 							"summary": "The standard deviation of the items.",
-							"parameters": [],
+							"parameters": [
+								{
+									"name": "toPlaces",
+									"type": "NonNegativeInteger",
+									"default": "20",
+									"description": "how many decimal places the grid keeps",
+									"href": "/docs/library/integer#NonNegativeInteger"
+								}
+							],
 							"returns": "the standard deviation, or nothing for the empty List.",
 							"examples": [
 								"constant weights: List<Rational> = [1/2, 3/2]\nconstant empty: List<Rational>   = []\n\nexpect weights::standardDeviation()::is(1/2)\nexpect empty::standardDeviation()::isEmpty()"
 							]
 						},
 						{
-							"signature": "standardDeviation(\n\tdefaultingTo fallback: Rational | Algebraic,\n) -> Rational | Algebraic",
+							"signature": "standardDeviation(\n\ttoPlaces places: NonNegativeInteger = 20,\n\tdefaultingTo fallback: NonNegativeRational,\n) -> NonNegativeRational",
 							"summary": "The standard deviation of the items, or the given fallback for the empty List.",
 							"parameters": [
 								{
+									"name": "toPlaces",
+									"type": "NonNegativeInteger",
+									"default": "20",
+									"description": "how many decimal places the grid keeps",
+									"href": "/docs/library/integer#NonNegativeInteger"
+								},
+								{
 									"name": "defaultingTo",
-									"type": "Rational | Algebraic",
+									"type": "NonNegativeRational",
 									"default": null,
 									"description": "the value to answer with when there is none",
-									"href": null
+									"href": "/docs/library/rational#NonNegativeRational"
 								}
 							],
 							"returns": "the standard deviation, or the fallback in its place.",
@@ -6023,39 +6053,54 @@
 					"key": "NumberList::standardDeviation",
 					"namespace": "NumberList",
 					"name": "standardDeviation",
-					"receiver": "List<Scalar>",
+					"receiver": "List<Number>",
 					"kind": "method",
 					"origin": "declared",
 					"protocol": null,
 					"condition": null,
-					"summary": "The square root of the variance.\n\nA variance that is a ratio of two perfect squares answers a Rational, and every other variance answers an exact Algebraic. The empty List has none, and the `defaultingTo:` entry answers the given value in place of nothing.",
+					"summary": "The square root of the variance.\n\nA variance that is a ratio of two perfect squares answers its root exactly. Every other variance answers the nearest step of a decimal grid, 20 places wide unless a call names another width, as `squareRoot` does. The empty List has none, and the `defaultingTo:` entry answers the given value in place of nothing.",
 					"returns": null,
 					"examples": [],
 					"entries": [
 						{
-							"signature": "standardDeviation() -> Optional<Rational | Algebraic>",
+							"signature": "standardDeviation(\n\ttoPlaces places: NonNegativeInteger = 20,\n) -> Optional<NonNegativeRational>",
 							"summary": "The standard deviation of the items.",
-							"parameters": [],
+							"parameters": [
+								{
+									"name": "toPlaces",
+									"type": "NonNegativeInteger",
+									"default": "20",
+									"description": "how many decimal places the grid keeps",
+									"href": "/docs/library/integer#NonNegativeInteger"
+								}
+							],
 							"returns": "the standard deviation, or nothing for the empty List.",
 							"examples": [
-								"constant amounts: List<Scalar> = [1, 1/2]\nconstant empty: List<Scalar>   = []\n\nexpect amounts::standardDeviation()::is(1/4)\nexpect empty::standardDeviation()::isEmpty()"
+								"constant amounts: List<Number> = [1, 1/2]\nconstant empty: List<Number>   = []\n\nexpect amounts::standardDeviation()::is(1/4)\nexpect empty::standardDeviation()::isEmpty()"
 							]
 						},
 						{
-							"signature": "standardDeviation(\n\tdefaultingTo fallback: Rational | Algebraic,\n) -> Rational | Algebraic",
+							"signature": "standardDeviation(\n\ttoPlaces places: NonNegativeInteger = 20,\n\tdefaultingTo fallback: NonNegativeRational,\n) -> NonNegativeRational",
 							"summary": "The standard deviation of the items, or the given fallback for the empty List.",
 							"parameters": [
 								{
+									"name": "toPlaces",
+									"type": "NonNegativeInteger",
+									"default": "20",
+									"description": "how many decimal places the grid keeps",
+									"href": "/docs/library/integer#NonNegativeInteger"
+								},
+								{
 									"name": "defaultingTo",
-									"type": "Rational | Algebraic",
+									"type": "NonNegativeRational",
 									"default": null,
 									"description": "the value to answer with when there is none",
-									"href": null
+									"href": "/docs/library/rational#NonNegativeRational"
 								}
 							],
 							"returns": "the standard deviation, or the fallback in its place.",
 							"examples": [
-								"constant amounts: List<Scalar> = [1, 1/2]\nconstant empty: List<Scalar>   = []\n\nexpect amounts::standardDeviation(defaultingTo 0/1)::is(1/4)\nexpect empty::standardDeviation(defaultingTo 0/1)::is(0/1)"
+								"constant amounts: List<Number> = [1, 1/2]\nconstant empty: List<Number>   = []\n\nexpect amounts::standardDeviation(defaultingTo 0/1)::is(1/4)\nexpect empty::standardDeviation(defaultingTo 0/1)::is(0/1)"
 							]
 						}
 					]
@@ -6074,12 +6119,20 @@
 					"examples": [],
 					"entries": [
 						{
-							"signature": "standardDeviation() -> Rational | Algebraic",
-							"summary": "The square root of the variance.\n\nA variance that is a ratio of two perfect squares answers a Rational, and every other variance answers an exact Algebraic.",
-							"parameters": [],
+							"signature": "standardDeviation(\n\ttoPlaces places: NonNegativeInteger = 20,\n) -> NonNegativeRational",
+							"summary": "The square root of the variance.\n\nA variance that is a ratio of two perfect squares answers its root exactly. Every other variance answers the nearest step of a decimal grid, 20 places wide unless a call names another width, as `squareRoot` does.",
+							"parameters": [
+								{
+									"name": "toPlaces",
+									"type": "NonNegativeInteger",
+									"default": "20",
+									"description": "how many decimal places the grid keeps",
+									"href": "/docs/library/integer#NonNegativeInteger"
+								}
+							],
 							"returns": "the standard deviation.",
 							"examples": [
-								"expect [1, 5]::standardDeviation()::is(2/1)\nexpect [0, 2, 2, 4]::standardDeviation()::is(2::squareRoot())"
+								"expect [1, 5]::standardDeviation()::is(2/1)\nexpect [0, 2, 2, 4]::standardDeviation(toPlaces 3)::is(1.414)"
 							]
 						}
 					]
@@ -6098,9 +6151,17 @@
 					"examples": [],
 					"entries": [
 						{
-							"signature": "standardDeviation() -> Rational | Algebraic",
-							"summary": "The square root of the variance.\n\nA variance that is a ratio of two perfect squares answers a Rational, and every other variance answers an exact Algebraic.",
-							"parameters": [],
+							"signature": "standardDeviation(\n\ttoPlaces places: NonNegativeInteger = 20,\n) -> NonNegativeRational",
+							"summary": "The square root of the variance.\n\nA variance that is a ratio of two perfect squares answers its root exactly. Every other variance answers the nearest step of a decimal grid, 20 places wide unless a call names another width, as `squareRoot` does.",
+							"parameters": [
+								{
+									"name": "toPlaces",
+									"type": "NonNegativeInteger",
+									"default": "20",
+									"description": "how many decimal places the grid keeps",
+									"href": "/docs/library/integer#NonNegativeInteger"
+								}
+							],
 							"returns": "the standard deviation.",
 							"examples": [
 								"expect [1/2, 3/2]::standardDeviation()::is(1/2)"
@@ -6112,7 +6173,7 @@
 					"key": "NonEmptyNumberList::standardDeviation",
 					"namespace": "NonEmptyNumberList",
 					"name": "standardDeviation",
-					"receiver": "NonEmptyList<Scalar>",
+					"receiver": "NonEmptyList<Number>",
 					"kind": "method",
 					"origin": "declared",
 					"protocol": null,
@@ -6122,9 +6183,17 @@
 					"examples": [],
 					"entries": [
 						{
-							"signature": "standardDeviation() -> Rational | Algebraic",
-							"summary": "The square root of the variance.\n\nA variance that is a ratio of two perfect squares answers a Rational, and every other variance answers an exact Algebraic.",
-							"parameters": [],
+							"signature": "standardDeviation(\n\ttoPlaces places: NonNegativeInteger = 20,\n) -> NonNegativeRational",
+							"summary": "The square root of the variance.\n\nA variance that is a ratio of two perfect squares answers its root exactly. Every other variance answers the nearest step of a decimal grid, 20 places wide unless a call names another width, as `squareRoot` does.",
+							"parameters": [
+								{
+									"name": "toPlaces",
+									"type": "NonNegativeInteger",
+									"default": "20",
+									"description": "how many decimal places the grid keeps",
+									"href": "/docs/library/integer#NonNegativeInteger"
+								}
+							],
 							"returns": "the standard deviation.",
 							"examples": [
 								"expect [1, 1/2]::standardDeviation()::is(1/4)"
@@ -6451,7 +6520,7 @@
 		},
 		{
 			"namespace": "NumberList",
-			"target": "List<Scalar>"
+			"target": "List<Number>"
 		},
 		{
 			"namespace": "KeyedNumberList",
@@ -6467,7 +6536,7 @@
 		},
 		{
 			"namespace": "NonEmptyNumberList",
-			"target": "NonEmptyList<Scalar>"
+			"target": "NonEmptyList<Number>"
 		},
 		{
 			"namespace": "NonEmptyKeyedNumberList",

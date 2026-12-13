@@ -1120,7 +1120,7 @@ off the body while matching, so it is not read again.
 
 Where a literal's answer is measured, every candidate is probed, and the answers choose among those that fit
 (`chooseByAnswers`). The one whose declared answer every other one takes is selected, whatever order the entries are
-written in. An entry answering `Scalar` written before one answering `Integer` leaves the Integer entry selected for a
+written in. An entry answering `Number` written before one answering `Integer` leaves the Integer entry selected for a
 body answering an Integer. Entries declaring the same answer are told apart by the order they are probed in. Where no
 entry's answer is taken by all the others, as `Integer | String` beside `Integer | Boolean`, the call is refused as
 `ambiguous-overload-answer`. Its Helps write each entry's answer as the literal's `-> Type`, or as a literal calling
@@ -1264,7 +1264,7 @@ A Union-typed Argument that no Overload takes whole dispatches by member, as a U
 is tried where a receiver of one member Type finds no candidate: a receiver that is no Union, in
 `resolveMethodInvocation`, or one branch of `resolveUnionMethodDispatch`. So a Namespace covering the whole receiver
 comes first, then the receiver's members, then the Arguments' members. Every call that resolved without splitting
-resolves the same way. In `number::subtract(half)` with `half: Scalar`, no `Integer::subtract` takes a `Scalar`, so the
+resolves the same way. In `number::subtract(half)` with `half: Number`, no `Integer::subtract` takes a `Number`, so the
 Integer branch splits the Argument into an Integer and a Rational. Each other branch of the Number does the same.
 
 `splitArgumentsOf` in `argumentDispatch.ts` splits every Argument whose Type, as the typer gives it, is a Union

@@ -1582,7 +1582,7 @@ Error: 'noon' is not declared
 
 The same holds for a static method called bare (`make(1)` is `Clock.make(1)`), for a method the value in hand answers (`isAfterNoon()` is `@::isAfterNoon()`, and a protocol's provided method is reached the same way), and for a member of the receiver's record type (`width` is `@.width`). Each of those is read off the `@` that is actually in hand: inside a `match` arm that is the value matched, so a method of the enclosing namespace is not offered through it there.
 
-Outside every namespace, one namespace in scope declaring the static is named with a fix, and several are listed with none — [`Number.Pi`](/docs/library/number#Pi) answers a bare `Pi` this way. A name that is also one edit from something in scope is answered with that name first, and the namespace second: `head`, written under a constant `heads`, is `Did you mean 'heads'?` and then `Or write 'Http.head'.`
+Outside every namespace, one namespace in scope declaring the static is named with a fix, and several are listed with none — [`Irrational.Pi`](/docs/library/irrational#Pi), once imported, answers a bare `Pi` this way. A name that is also one edit from something in scope is answered with that name first, and the namespace second: `head`, written under a constant `heads`, is `Did you mean 'heads'?` and then `Or write 'Http.head'.`
 
 <div class="error-output">
 
@@ -2844,10 +2844,10 @@ Error: No overload of 'add' accepts these Arguments
    │ 
    │ Note 1: 'Integer::add' takes 1 Argument: Parameter 1 is Integer.
    │ Note 2: 'Integer::add' takes 1 Argument: Parameter 1 is Rational.
-   │ Note 3: 'Integer::add' takes 1 Argument: Parameter 1 is Algebraic.
-   │ Note 4: 'Integer::add' takes 1 Argument: Parameter 1 is Transcendental.
-   │ Note 5: 'NonNegativeInteger::add' takes 1 Argument: Parameter 1 is PositiveInteger.
-   │ Note 6: And 3 more Overloads of this name, not listed.
+   │ Note 3: 'NonNegativeInteger::add' takes 1 Argument: Parameter 1 is PositiveInteger.
+   │ Note 4: 'NonNegativeInteger::add' takes 1 Argument: Parameter 1 is NonNegativeInteger.
+   │ Note 5: 'PositiveInteger::add' takes 1 Argument: Parameter 1 is NonNegativeInteger.
+   │ Note 6: And 1 more Overload of this name, not listed.
 ───╯
 ```
 
@@ -2861,19 +2861,19 @@ An argument whose type is a union, and that no overload takes whole, is tried on
 
 ```
 [no-matching-overload]
-Error: No overload of 'add' accepts a Transcendental for Algebraic
-    ╭─┤ Dispatch.es:42:26 │
+Error: No overload of 'isLessThan' accepts a String for Integer
+    ╭─┤ Dispatch.es:42:21 │
     │
- 42 │     constant sum          = root::add(pi)
-    │                             ──┬─      ─┐  
-    │                               ╰────────│── when this Number is an Algebraic
-    │                                        │  
-    │                                        ╰── this is a Number; no 'add' takes its Transcendental member here
+ 42 │     constant ordered = left::isLessThan(right)
+    │                        ──┬─             ──┬──  
+    │                          ╰────────────────│──── when this Integer | String is an Integer
+    │                                           │    
+    │                                           ╰──── this is an Integer | String; no 'isLessThan' takes its String member here
     │ 
-    │ Help: Match on 'pi' with a Case for each member Type, and call 'add' only in the Cases an overload takes.
+    │ Help: Match on 'right' with a Case for each member Type, and call 'isLessThan' only in the Cases an overload takes.
     │ 
-    │ Note 1: 'add' on an Algebraic takes an Integer, a Rational or an Algebraic.
-    │ Note 2: 1 other combination of members has no overload either: a Transcendental with an Algebraic.
+    │ Note 1: 'isLessThan' on an Integer takes an Integer.
+    │ Note 2: 1 other combination of members has no overload either: a String with an Integer.
 ────╯
 ```
 
@@ -3185,20 +3185,20 @@ Pass the method a value of one member type. The union is often written where the
 
 ```
 [too-many-dispatch-cases]
-Error: 'spread' would be dispatched over 256 combinations of member Types
-    ╭─┤ Dispatch.es:58:23 │
+Error: 'spread' would be dispatched over 81 combinations of member Types
+    ╭─┤ Dispatch.es:58:20 │
     │
- 58 │     constant spread    = true::spread(n, n, n, n)
-    │                                ───┬── ▲  ▲  ▲  ▲  
-    │                                   ╰───│──│──│──│── a call is dispatched over at most 64 combinations
-    │                                       │  │  │  │  
-    │                                       ╰──│──│──│── this is a Number, with 4 members
-    │                                          │  │  │  
-    │                                          ╰──│──│── this is a Number, with 4 members
-    │                                             │  │  
-    │                                             ╰──│── this is a Number, with 4 members
-    │                                                │  
-    │                                                ╰── this is a Number, with 4 members
+ 58 │     constant spread = true::spread(n, n, n, n)
+    │                             ───┬── ▲  ▲  ▲  ▲  
+    │                                ╰───│──│──│──│── a call is dispatched over at most 64 combinations
+    │                                    │  │  │  │  
+    │                                    ╰──│──│──│── this is an Integer | Rational | String, with 3 members
+    │                                       │  │  │  
+    │                                       ╰──│──│── this is an Integer | Rational | String, with 3 members
+    │                                          │  │  
+    │                                          ╰──│── this is an Integer | Rational | String, with 3 members
+    │                                             │  
+    │                                             ╰── this is an Integer | Rational | String, with 3 members
     │ 
     │ Help: Match on one of the Union-typed values first, so that each Case makes a call over fewer combinations.
     │ 
@@ -3356,7 +3356,7 @@ Error: More than one Overload takes what this Function answers
 
 </div>
 
-Write the answer type the entry you mean takes: `Picks.pick(on (v) -> Integer | Boolean { <- v })`. For a named function, pass a literal that calls it and writes that type. A written answer type is the function's own answer, so the narrowest entry that takes it is selected, even where a wider entry is written first. Where every other entry's answer type takes one entry's, as `Scalar` takes `Integer`, that entry is selected without a report, whichever entry is written first. The refused call answers nothing to check, so using its answer reports nothing more.
+Write the answer type the entry you mean takes: `Picks.pick(on (v) -> Integer | Boolean { <- v })`. For a named function, pass a literal that calls it and writes that type. A written answer type is the function's own answer, so the narrowest entry that takes it is selected, even where a wider entry is written first. Where every other entry's answer type takes one entry's, as `Number` takes `Integer`, that entry is selected without a report, whichever entry is written first. The refused call answers nothing to check, so using its answer reports nothing more.
 
 ### `fallback-never-used`
 
