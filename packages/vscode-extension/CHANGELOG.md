@@ -59,6 +59,23 @@
   prove anything. A refinement whose predicate is such a method still works,
   but only an `if` calling that very method narrows to it; the new
   information `opaque-predicate` says so on the `where` clause.
+- A conformance can only be declared in the module that declares its type or
+  the module that declares its protocol. Anywhere else, `namespace X for T is P`
+  is `orphan-conformance`. Wrap the type in a record or choice of your own, or
+  drop the `is` and keep the methods as plain methods.
+- Some things that compiled before are now orphans, and a refused clause grants
+  nothing:
+  - Making a standard library type conform to a standard library protocol, such
+    as `namespace Shouting for String is Printable`.
+  - A record shape or function type written straight in the `for` clause. Name it
+    with a type alias first.
+  - A union with a member from another module or from the standard library.
+  - A blanket `for T` over a type parameter.
+  - A protocol that extends a foreign one.
+- A `.tests.es` file or a `tests` block can no longer make another module's type
+  `Generatable`. Generate a record of your own that holds it.
+- An import that only brought a conformance into scope is now `unused-import`,
+  unless it is the file's only link to the module that declares it.
 
 ### Language
 
@@ -139,6 +156,16 @@
   `cases-not-exported`. It works on a distinct type, a choice, or an alias of
   one; anywhere else the word is the new error `misplaced-opaque`. An entry
   exporting the same type without the word shares it.
+- Conformances travel with their type. A module that holds a value can print it,
+  compare it, or pass it to a bounded function through any conformance its
+  dependencies declare, private ones included, with no import. This covers
+  choices' derived `Equatable`, `Printable` and `Enumerable`, and protocols'
+  provided methods. Plain methods without `is` still need their namespace
+  imported. An opaque type's conformances travel too, and what they answer
+  stays opaque.
+- A missing conformance that the module can't declare gets a Help naming the
+  module that can. For a record shape or function type, the Help suggests a type
+  alias.
 
 ### CLI and test runner
 
@@ -163,6 +190,11 @@
   constructor shows `UserId(_ Integer) -> UserId`, and renaming the type
   renames its constructor calls.
 - `opaque` is highlighted before an export entry's name.
+- The quick fixes that imported a choice or a namespace for a conformance were
+  removed, since the conformance needs no import.
+- Moving a declaration to another module no longer carries the import of a
+  choice it reaches only through a derived method, or of a namespace that only
+  made a choice printable.
 
 ## [0.8.0]
 

@@ -176,7 +176,7 @@ The fix is the one the Help gives: keep `Money` in the `from "./Money.es"` group
 
 ## Opaque exports
 
-A [distinct type](/docs/language/unions-and-type-aliases#a-distinct-type-is-a-new-type) is built only by its constructor, but any module that can name it can call that constructor and read its members. `opaque` in front of an export entry keeps those to the declaring module. Importers see the name, the namespaces the module exports for it, and the conformances those namespaces declare:
+A [distinct type](/docs/language/unions-and-type-aliases#a-distinct-type-is-a-new-type) is built only by its constructor, but any module that can name it can call that constructor and read its members. `opaque` in front of an export entry keeps those to the declaring module. Importers see the name, the namespaces the module exports for it, and every conformance the module declares for it, since [conformances travel](#conformances-travel-with-their-type):
 
 ```essence
 § file: Coupon.es
@@ -378,7 +378,7 @@ Error: No Method named 'format' for this value
 
 The Help names the namespace that has `format`, and a file this module already imports that exports it. In the editor, a Quick Fix adds the entry.
 
-A method call reaches the namespaces declared in its own file, the ones the file imports by name, and the standard library's. What `::format()` means can therefore be read off the file's own import block. A dependency that gains a namespace cannot change a call in a file that never imported it.
+A method call reaches the namespaces declared in its own file, the ones the file imports by name, and the standard library's. What `::format()` means can therefore be read off the file's own import block. A dependency that gains a namespace cannot change a call in a file that never imported it. A conformance is the one exception, as [Conformances travel with their type](#conformances-travel-with-their-type) explains.
 
 **Compared with JavaScript.**
 
@@ -400,7 +400,7 @@ console.log(new Money(1700).format()) // format came with the object
 
 A JavaScript method sits on the class's prototype, so it arrives with every object of the class. An Essence namespace is an export of its own, and a file that does not import it cannot call its methods. More on [Coming from JavaScript › Namespaces and protocols](/docs/getting-started/coming-from-javascript#namespaces-and-protocols).
 
-A protocol that a function you call is bounded by does not have to be imported, only what makes the value conform to it: the namespace that declares the conformance, or the choice whose conformance is derived, as [Protocols](/docs/language/protocols#what-a-provided-body-can-call) explains.
+A protocol that a function you call is bounded by does not have to be imported, as [Protocols](/docs/language/protocols#what-a-provided-body-can-call) explains. Neither does what makes the value conform to it.
 
 Two imported namespaces can offer the same method for one value. `MoneyPlain.es` declares a second `format` for `Money`:
 
@@ -442,6 +442,103 @@ implementation {
 	Terminal.print(price::<MoneyPlain>format()) § 105 cents
 }
 ```
+
+## Conformances travel with their type
+
+A namespace that declares a conformance with `is` is the exception to importing by name. Its conformance travels with its type: every module that holds a value of the type can use it, with no import. A choice's derived conformances travel the same way. `Coins.es` makes a purse printable in a namespace it does not even export:
+
+```essence
+§ file: Coins.es
+implementation {
+	choice Coin {
+		Cent,
+		Euro,
+	}
+
+	type Purse = { coins: List<Coin> }
+
+	namespace Purses for Purse is Printable {
+		toString() -> String {
+			<- "{@.coins::length()} coins"
+		}
+	}
+
+	namespace PurseCounting for Purse {
+		size() -> Integer {
+			<- @.coins::length()
+		}
+	}
+
+	function purse() -> Purse {
+		<- { coins = [Coin#Cent, Coin#Euro] }
+	}
+}
+
+export {
+	Purse
+	PurseCounting
+	purse
+}
+```
+
+`Till.es` imports only `purse`. Printing a purse uses the conformance `Purses` declares, and comparing the coins uses the `Equatable` the choice `Coin` derives:
+
+```essence
+§ file: Till.es
+import {
+	from "./Coins.es" { purse }
+}
+
+implementation {
+	Terminal.print(purse()) § 2 coins
+	Terminal.print(purse().coins::is(purse().coins)) § true
+}
+```
+
+A protocol's provided methods travel with the conformance, so a call to one needs no import of the protocol either. A plain method does not travel: `purse()::size()` in `Till.es` is `unknown-method` until the file imports `PurseCounting`.
+
+A conformance of an [opaque](#opaque-exports) type travels too. Its methods take and answer the opaque type, so an importer reaches neither the base nor the insides through them.
+
+A conformance travels to every module that imports from its module, directly or through others. An entry that imports a namespace only for its conformance is reported as `unused-import`, since the conformance arrives without it. The exception is an entry that is the file's only link to that module: without it the module is not part of the program at all, so it counts as used.
+
+### Where a conformance may be declared
+
+A conformance travels, so a type has at most one for each protocol. Only two modules may declare it: the module that declares the type, and the module that declares the protocol. Anywhere else the clause is [`orphan-conformance`](/docs/reference/diagnostics#orphan-conformance). A `Display.es` that imports `Purse` and declares its own `namespace Loud for Purse is Printable` is refused:
+
+<div class="error-output">
+
+```
+[orphan-conformance]
+Error: A conformance may only be declared beside its Type or its Protocol
+   ╭─┤ Display.es:6:27 │
+   │
+ 6 │     namespace Loud for Purse is Printable {
+   │                        ──┬── ──────┬─────  
+   │                          ╰─────────│─────── Purse is declared in ./Coins.es
+   │                                    │       
+   │                                    ╰─────── neither Purse nor 'Printable' is declared in this Module
+   │ 
+   │ Help 1: Declare it in ./Coins.es, which declares Purse, or in the standard library, which declares 'Printable'.
+   │ Help 2: Or wrap Purse in a Record or Choice of this Module, or drop 'is Printable' and keep its Methods as plain Methods.
+   │ 
+   │ Note: A conformance travels with its Type to every Module that uses it, so a Type has at most one for each Protocol.
+───╯
+```
+
+</div>
+
+Where a type belongs is read off the `for` clause:
+
+- A choice, a record type alias and a refinement belong to the module that declares them. An alias that only renames another type, as `type Count = Integer` does, belongs where that type does.
+- A union belongs to this module only where every member does.
+- An application belongs to its type: `for Box<Purse>` is the module that declares `Box`, and `for List<Purse>` is the standard library.
+- A record shape or a function type written in the `for` clause belongs to no module. Name it with a type alias first, and make the alias conform.
+- A type parameter stands for every type, so `namespace Anything<T> for T is Printable` is refused unless the protocol is this module's.
+- A protocol that extends another counts as both, so a clause naming it is refused where the extended one is foreign.
+
+The standard library declares `Integer`, `String` and the other built-in types, and protocols such as `Printable`, so a program cannot add `namespace Shouting for String is Printable`. To give another module's type a conformance of your own, wrap it in a record or choice this module declares, and make that conform. Or drop the `is` clause: the methods still work as plain methods, which stay import-scoped.
+
+A program of one file is one module, so it may make any type it declares conform.
 
 ## Specifiers are relative paths
 
