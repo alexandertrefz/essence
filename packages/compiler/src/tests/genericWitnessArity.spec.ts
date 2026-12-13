@@ -97,15 +97,15 @@ function levelsIn(body: string): number {
 // A written `is` that reads its value. A witness handed the wrong kind of
 // value then fails in the String runtime rather than answering `true`.
 const byLength = [
-	"		namespace ByLength for NonEmptyString is Equatable {",
-	"			is(_ other: NonEmptyString) -> Boolean {",
+	"		namespace ByLength for Text is Equatable {",
+	"			is(_ other: Text) -> Boolean {",
 	"				<- @::length()::is(other::length())",
 	"			}",
 	"		}",
 	"",
-	'		constant ab: NonEmptyString = "ab"',
-	'		constant cd: NonEmptyString = "cd"',
-	'		constant c: NonEmptyString = "c"',
+	'		constant ab: Text = "ab"',
+	'		constant cd: Text = "cd"',
+	'		constant c: Text = "c"',
 ].join("\n")
 
 const distinct = [
@@ -116,8 +116,10 @@ const distinct = [
 	"	}",
 ].join("\n")
 
+// The orphan rule lets a Program conform only its own Types, so the written
+// witnesses are for a refinement it declares.
 function program(body: string): string {
-	return `implementation {\n${body}\n}`
+	return `implementation {\n\ttype Text = String where @::hasCharacters()\n\n${body}\n}`
 }
 
 function inRun(body: string): string {
@@ -332,10 +334,12 @@ describe("the witness a bound Type Parameter is handed", () => {
 							"		Bare,",
 							"	}",
 							"",
-							"	namespace Boxes<Item> for { value: Item }",
+							"	type Boxed<Item> = { value: Item }",
+							"",
+							"	namespace Boxes<Item> for Boxed<Item>",
 							"		is Equatable where Item is Equatable",
 							"	{",
-							"		is(_ other: { value: Item }) -> Boolean {",
+							"		is(_ other: Boxed<Item>) -> Boolean {",
 							"			<- @.value::is(other.value)",
 							"		}",
 							"	}",
@@ -395,27 +399,27 @@ describe("the witness a bound Type Parameter is handed", () => {
 							"",
 							inRun(
 								[
-									"		constant sameOptionals: List<Optional<NonEmptyString>> = [",
+									"		constant sameOptionals: List<Optional<Text>> = [",
 									"			Optional#Value(ab),",
 									"			Optional#Value(cd),",
 									"		]",
-									"		constant differingOptionals: List<Optional<NonEmptyString>> = [",
+									"		constant differingOptionals: List<Optional<Text>> = [",
 									"			Optional#Value(ab),",
 									"			Optional#Value(c),",
 									"		]",
-									"		constant sameResults: List<Result<NonEmptyString, String>> = [",
+									"		constant sameResults: List<Result<Text, String>> = [",
 									"			Result#Value(ab),",
 									"			Result#Value(cd),",
 									"		]",
-									"		constant differingResults: List<Result<NonEmptyString, String>> = [",
+									"		constant differingResults: List<Result<Text, String>> = [",
 									"			Result#Value(ab),",
 									"			Result#Value(c),",
 									"		]",
-									"		constant sameHolders: List<Holder<NonEmptyString>> = [",
+									"		constant sameHolders: List<Holder<Text>> = [",
 									"			Holder#Full(ab),",
 									"			Holder#Full(cd),",
 									"		]",
-									"		constant differingHolders: List<Holder<NonEmptyString>> = [",
+									"		constant differingHolders: List<Holder<Text>> = [",
 									"			Holder#Full(ab),",
 									"			Holder#Full(c),",
 									"		]",
@@ -475,7 +479,7 @@ describe("the witness a bound Type Parameter is handed", () => {
 				await outputOf(
 					program(
 						[
-							"	function rankOf(_ s: NonEmptyString) -> Integer {",
+							"	function rankOf(_ s: Text) -> Integer {",
 							'		if s::is("a") {',
 							"			<- 2",
 							"		} else {",
@@ -534,20 +538,20 @@ describe("the witness a bound Type Parameter is handed", () => {
 							"	}",
 							"",
 							"	function run() -> {} {",
-							"		namespace Backwards for NonEmptyString is Comparable {",
-							"			compare(to other: NonEmptyString) -> Ordering {",
+							"		namespace Backwards for Text is Comparable {",
+							"			compare(to other: Text) -> Ordering {",
 							"				<- rankOf(@)::compare(to rankOf(other))",
 							"			}",
 							"		}",
 							"",
-							"		namespace Shout for NonEmptyString is Printable {",
+							"		namespace Shout for Text is Printable {",
 							"			toString() -> String {",
 							"				<- @::uppercase()",
 							"			}",
 							"		}",
 							"",
-							'		constant a: NonEmptyString = "a"',
-							'		constant b: NonEmptyString = "b"',
+							'		constant a: Text = "a"',
+							'		constant b: Text = "b"',
 							"",
 							'		Terminal.print(orderedNested([[a], [b]])::join(with ","))',
 							'		Terminal.print(ordered([[a], [b]])::join(with ","))',

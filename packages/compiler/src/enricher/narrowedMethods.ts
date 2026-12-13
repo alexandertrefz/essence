@@ -3,6 +3,7 @@ import type { common, enricher } from "@essence-lang/interfaces"
 import {
 	describeParameter,
 	describeType,
+	shownNamespaceName,
 	withArticle,
 } from "../helpers/describe"
 import { printType } from "../printType"
@@ -66,7 +67,7 @@ export function narrowedMethodReport(
 		requirement,
 		new Map([["Self", binding]]),
 	) as common.SimpleMethodType
-	let owner = `'${methodName}' in '${namespace.name}'`
+	let owner = `'${methodName}' in '${shownNamespaceName(namespace.name, namespace.type)}'`
 
 	for (let index = 1; index < required.parameterTypes.length; index++) {
 		let accepted = required.parameterTypes[index]!

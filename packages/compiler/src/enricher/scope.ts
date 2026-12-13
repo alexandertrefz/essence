@@ -279,6 +279,13 @@ export function noteResolvedName(scope: enricher.Scope, name: string): void {
 	scope.resolvedNames?.add(name)
 }
 
+// Records that a conformance reached `name` without the Module writing it, as a
+// witness or a derive does. A conformance that travels anyway is no use of it.
+// See "Unused imports" in packages/compiler/src/modules/DEVELOPMENT.md.
+export function noteConformedName(scope: enricher.Scope, name: string): void {
+	scope.conformedNames?.add(name)
+}
+
 // A fresh child Scope under `parent`. A map passed in `overrides` arrives as
 // an ordinary object, so it is copied onto a map without a prototype.
 export function childScope(
@@ -289,6 +296,7 @@ export function childScope(
 		...overrides,
 		parent,
 		resolvedNames: overrides.resolvedNames ?? parent.resolvedNames,
+		conformedNames: overrides.conformedNames ?? parent.conformedNames,
 		members: scopeMap(overrides.members),
 		declarations: scopeMap(overrides.declarations),
 		constants: overrides.constants ?? new Set(),

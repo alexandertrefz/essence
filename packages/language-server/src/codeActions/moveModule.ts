@@ -104,9 +104,6 @@ type ImplicitUse = { position: common.Position } & RecordedUse
 type RecordedUse = {
 	local: string | null
 	identity: string | null
-	// Set where derived printing answers the call, which also needs the
-	// Namespace that states the Choice `is Printable`.
-	conformers?: true
 }
 
 // Everything about the move that does not depend on its destination.
@@ -935,27 +932,10 @@ function usesRecordedOn(record: Record<string, unknown>): Array<RecordedUse> {
 				uses.push({ local: null, identity: provider })
 			}
 		}
-
-		uses.push(...derivedUses(namespace.name, record["base"]))
-
-		// A branch for a split Argument alone takes the receiver whole, which
-		// its own record does not hold.
-		let dispatch = record["dispatch"] as Array<common.DispatchCase> | null
-
-		for (let branch of dispatch ?? []) {
-			if (branch.memberType === null) {
-				uses.push(...derivedUses(branch.namespaceName, record["base"]))
-			}
-		}
 	}
 
 	if (typeof record["namespaceName"] === "string") {
 		uses.push({ local: record["namespaceName"], identity: null })
-		uses.push(
-			...derivedUses(record["namespaceName"], {
-				type: record["memberType"] ?? undefined,
-			}),
-		)
 	}
 
 	if (record["kind"] === "namespace" && typeof record["name"] === "string") {
@@ -988,43 +968,13 @@ function usesRecordedOn(record: Record<string, unknown>): Array<RecordedUse> {
 	return uses
 }
 
-// A Choice's derived Methods answer through a Namespace no source names, and
-// need the Choice in scope. The receiver's Type says which Choice it is.
+// A Choice's derived Methods answer through a Namespace no source names. They
+// travel with the Choice, so a call through one needs no entry.
 const derivedNamespaces = new Set([
 	derivedEnumerableNamespaceName,
 	derivedEquatableNamespaceName,
 	derivedPrintableNamespaceName,
 ])
-
-function derivedUses(
-	namespaceName: string,
-	receiver: unknown,
-): Array<RecordedUse> {
-	if (!derivedNamespaces.has(namespaceName)) {
-		return []
-	}
-
-	let type = (receiver as { type?: common.Type } | undefined)?.type
-	let members = type?.type === "Union" ? type.types : [type]
-	let choices = new Set(
-		members.map((member) =>
-			member !== undefined && "type" in member && member.type === "Case"
-				? member.choice
-				: null,
-		),
-	)
-
-	let conformers =
-		namespaceName === derivedPrintableNamespaceName
-			? { conformers: true as const }
-			: {}
-
-	return [...choices].flatMap((choice) =>
-		choice === null
-			? []
-			: [{ local: null, identity: choice, ...conformers }],
-	)
-}
 
 function isPosition(value: unknown): value is common.Position {
 	return (
@@ -1059,9 +1009,7 @@ function importsRead(
 			use.local === local.content ||
 			(use.identity !== null &&
 				binding !== null &&
-				(binding.identities.has(use.identity) ||
-					(use.conformers === true &&
-						binding.targets.has(use.identity))))
+				binding.identities.has(use.identity))
 		let named = declarations.some(
 			(candidate) =>
 				candidate.definition !== null &&
@@ -1099,25 +1047,20 @@ function importsRead(
 	return read
 }
 
-// What an entry binds, as the identities of the declarations behind its name,
-// and of the Choices a Namespace it binds is written for. A Choice's derived
-// Methods need the Choice in scope where the typed tree records no use of it,
-// so `reachedUnseen` keeps its entry. So does an entry whose declaration is not
-// found.
+// What an entry binds, as the identities of the declarations behind its name.
+// `reachedUnseen` keeps an entry whose declaration is not found. A conformance
+// travels with its Type, a Choice's derived ones included, so none keeps one.
 function bindingOf(
 	workspace: ImportContext["workspace"],
 	filePath: string,
 	name: string,
 ): {
 	identities: Set<string>
-	targets: Set<string>
 	implicit: boolean
 	reachedUnseen: boolean
 } {
 	let identities = new Set<string>()
-	let targets = new Set<string>()
 	let implicit = false
-	let reachedUnseen = false
 
 	for (let exported of workspace.exportsOf(filePath)) {
 		let text = workspace.sourceOf(exported.declaredIn)
@@ -1133,13 +1076,6 @@ function bindingOf(
 
 		for (let node of program.implementation.nodes) {
 			if (
-				node.nodeType === "ChoiceDeclarationStatement" &&
-				node.name.content === declared
-			) {
-				reachedUnseen = true
-			}
-
-			if (
 				(node.nodeType === "ChoiceDeclarationStatement" ||
 					node.nodeType === "ProtocolDeclarationStatement" ||
 					node.nodeType === "NamespaceDefinitionStatement") &&
@@ -1147,67 +1083,14 @@ function bindingOf(
 			) {
 				implicit = true
 			}
-
-			if (
-				node.nodeType === "NamespaceDefinitionStatement" &&
-				node.name.content === declared &&
-				node.targetType?.nodeType === "IdentifierTypeDeclaration"
-			) {
-				let target = choiceNamed(
-					workspace,
-					exported.declaredIn,
-					program,
-					node.targetType.type.content,
-				)
-
-				if (target !== null) {
-					targets.add(target)
-				}
-			}
 		}
 	}
 
 	return {
 		identities,
-		targets,
 		implicit: implicit || identities.size === 0,
-		reachedUnseen: reachedUnseen || identities.size === 0,
+		reachedUnseen: identities.size === 0,
 	}
-}
-
-// The identity of the Choice a name means in a Module, declared there or
-// imported straight from its declaring Module.
-function choiceNamed(
-	workspace: ImportContext["workspace"],
-	filePath: string,
-	program: parser.Program,
-	name: string,
-): string | null {
-	if (
-		program.implementation.nodes.some(
-			(node) =>
-				node.nodeType === "ChoiceDeclarationStatement" &&
-				node.name.content === name,
-		)
-	) {
-		return `${filePath}#${name}`
-	}
-
-	let entry = program.imports?.entries.find(
-		(candidate) => (candidate.alias ?? candidate.name).content === name,
-	)
-	let dependency =
-		entry === undefined
-			? undefined
-			: workspace.dependenciesOf(filePath).get(entry.source.path)
-	let declaring =
-		dependency === undefined ? null : workspace.programOf(dependency)
-
-	if (entry === undefined || dependency === undefined || declaring === null) {
-		return null
-	}
-
-	return choiceNamed(workspace, dependency, declaring, entry.name.content)
 }
 
 // Whether anything outside the Statement reads the entry's local name.

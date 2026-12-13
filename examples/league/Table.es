@@ -1,6 +1,5 @@
 import {
 	from "./Standings.es" {
-		Outcome
 		Standing
 		Standings
 	}

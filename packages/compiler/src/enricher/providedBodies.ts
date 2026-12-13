@@ -77,7 +77,7 @@ export function providedNamespaceAnswers(
 	memberName: string,
 	scope: enricher.Scope,
 ): Array<{ type: common.MethodType; providedBy: string }> {
-	let reached = protocolsProviding(memberName, scope).filter(
+	let reached = protocolsProviding(memberName, scope, [namespace]).filter(
 		(protocol) =>
 			namespace.conformsTo?.includes(protocol.identity) === true,
 	)

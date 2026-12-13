@@ -2727,10 +2727,12 @@ describe("Validator", () => {
 			// The conformance's `where` bound puts hidden conformance Parameters
 			// on its Method, which can then not be a value.
 			let diagnostics = diagnosticsFor(`implementation {
-				namespace Wrapper<Item> for { value: Item }
+				type Wrapped<Item> = { value: Item }
+
+				namespace Wrapper<Item> for Wrapped<Item>
 					is Comparable where Item is Comparable
 				{
-					compare(to other: { value: Item }) -> Ordering {
+					compare(to other: Wrapped<Item>) -> Ordering {
 						<- @.value::compare(to other.value)
 					}
 				}
@@ -2978,12 +2980,14 @@ describe("Validator", () => {
 		// `things::sort()` emits `{ compare: Thing.compare }`.
 		it("reports a call whose conformance witness comes from a Namespace declared below it", () => {
 			let source = `implementation {
+				type Valued = { value: Integer }
+
 				constant things = [{ value = 3 }, { value = 1 }]
 
 				Terminal.inspect(things::sort()::length()::toString())
 
-				namespace Thing for { value: Integer } is Comparable {
-					compare(to other: { value: Integer }) -> Ordering {
+				namespace Thing for Valued is Comparable {
+					compare(to other: Valued) -> Ordering {
 						<- @.value::compare(to other.value)
 					}
 				}
@@ -3006,22 +3010,24 @@ describe("Validator", () => {
 			// Method off, since neither place spells the other.
 			expect(diagnostics[0].labels[0]?.kind).toBe("primary")
 			expect(diagnostics[0].labels[1]?.kind).toBe("secondary")
-			expect(diagnostics[0].labels[0]?.position.start.line).toBe(4)
+			expect(diagnostics[0].labels[0]?.position.start.line).toBe(6)
 			expect(underlinedBy(source, diagnostics[0].labels[0])).toBe("sort")
-			expect(diagnostics[0].labels[1]?.position.start.line).toBe(6)
+			expect(diagnostics[0].labels[1]?.position.start.line).toBe(8)
 			expect(underlinedBy(source, diagnostics[0].labels[1])).toBe("Thing")
 		})
 
 		it("reports a bounded Function call whose witness comes from a Namespace declared below it", () => {
 			let source = `implementation {
+				type Valued = { value: Integer }
+
 				function ordered <Item is Comparable>(_ items: List<Item>) -> List<Item> {
 					<- items::sort()
 				}
 
 				Terminal.inspect(ordered([{ value = 3 }, { value = 1 }])::length()::toString())
 
-				namespace Thing for { value: Integer } is Comparable {
-					compare(to other: { value: Integer }) -> Ordering {
+				namespace Thing for Valued is Comparable {
+					compare(to other: Valued) -> Ordering {
 						<- @.value::compare(to other.value)
 					}
 				}
@@ -3035,30 +3041,33 @@ describe("Validator", () => {
 			)
 			// The call handing the witness over is underlined, not the
 			// `items::sort()` using it, since the call is what can be moved.
-			expect(diagnostics[0].labels[0]?.position.start.line).toBe(6)
+			expect(diagnostics[0].labels[0]?.position.start.line).toBe(8)
 			expect(underlinedBy(source, diagnostics[0].labels[0])).toBe(
 				"ordered",
 			)
-			expect(diagnostics[0].labels[1]?.position.start.line).toBe(8)
+			expect(diagnostics[0].labels[1]?.position.start.line).toBe(10)
 			expect(underlinedBy(source, diagnostics[0].labels[1])).toBe("Thing")
 		})
 
 		it("reports a conditional conformance's nested witness Namespaces", () => {
 			let source = `implementation {
+				type Boxed<Item> = { item: Item }
+				type Valued = { value: Integer }
+
 				constant boxes = [{ item = { value = 3 } }, { item = { value = 1 } }]
 
 				Terminal.inspect(boxes::sort()::length()::toString())
 
-				namespace Boxes<Item> for { item: Item }
+				namespace Boxes<Item> for Boxed<Item>
 					is Comparable where Item is Comparable
 				{
-					compare(to other: { item: Item }) -> Ordering {
+					compare(to other: Boxed<Item>) -> Ordering {
 						<- @.item::compare(to other.item)
 					}
 				}
 
-				namespace Thing for { value: Integer } is Comparable {
-					compare(to other: { value: Integer }) -> Ordering {
+				namespace Thing for Valued is Comparable {
+					compare(to other: Valued) -> Ordering {
 						<- @.value::compare(to other.value)
 					}
 				}
@@ -3081,13 +3090,15 @@ describe("Validator", () => {
 					diagnostic.labels[1]?.position.start.line,
 				]),
 			).toEqual([
-				["sort", 4, "Boxes", 6],
-				["sort", 4, "Thing", 14],
+				["sort", 7, "Boxes", 9],
+				["sort", 7, "Thing", 17],
 			])
 		})
 
 		it("reports every dispatch branch whose witness comes from a Namespace declared below", () => {
 			let source = `implementation {
+				type Valued = { value: Integer }
+
 				namespace Lefts for { left: Integer } {
 					ranked <Item is Comparable>(_ item: Item) -> String {
 						<- item::compare(to item)::toString()
@@ -3104,13 +3115,13 @@ describe("Validator", () => {
 
 				Terminal.inspect(receiver::ranked({ value = 3 }))
 
-				namespace Ordered for { value: Integer } is Comparable {
-					compare(to other: { value: Integer }) -> Ordering {
+				namespace Ordered for Valued is Comparable {
+					compare(to other: Valued) -> Ordering {
 						<- @.value::compare(to other.value)
 					}
 				}
 
-				namespace Shown for { value: Integer } is Printable {
+				namespace Shown for Valued is Printable {
 					toString() -> String { <- @.value::toString() }
 				}
 			}`
@@ -3141,16 +3152,18 @@ describe("Validator", () => {
 					diagnostic.labels[1]?.position.start.line,
 				]),
 			).toEqual([
-				["ranked", 16, "Ordered", 18],
-				["ranked", 16, "Shown", 24],
+				["ranked", 18, "Ordered", 20],
+				["ranked", 18, "Shown", 26],
 			])
 		})
 
 		it("accepts a call whose conformance witness comes from a Namespace declared above it", () => {
 			expect(
 				diagnosticsFor(`implementation {
-					namespace Thing for { value: Integer } is Comparable {
-						compare(to other: { value: Integer }) -> Ordering {
+					type Valued = { value: Integer }
+
+					namespace Thing for Valued is Comparable {
+						compare(to other: Valued) -> Ordering {
 							<- @.value::compare(to other.value)
 						}
 					}
@@ -3165,12 +3178,14 @@ describe("Validator", () => {
 		it("accepts a Function body whose conformance witness comes from a Namespace declared below it", () => {
 			expect(
 				diagnosticsFor(`implementation {
+					type Valued = { value: Integer }
+
 					function ordered (_ items: List<{ value: Integer }>) -> List<{ value: Integer }> {
 						<- items::sort()
 					}
 
-					namespace Thing for { value: Integer } is Comparable {
-						compare(to other: { value: Integer }) -> Ordering {
+					namespace Thing for Valued is Comparable {
+						compare(to other: Valued) -> Ordering {
 							<- @.value::compare(to other.value)
 						}
 					}
@@ -4051,8 +4066,10 @@ describe("Validator", () => {
 
 			it("reports a conformance witness whose Method uses a Namespace declared below", () => {
 				let source = `implementation {
-					namespace Thing for { value: Integer } is Comparable {
-						compare(to other: { value: Integer }) -> Ordering {
+					type Valued = { value: Integer }
+
+					namespace Thing for Valued is Comparable {
+						compare(to other: Valued) -> Ordering {
 							<- @.value::scaled()::compare(to other.value)
 						}
 					}
@@ -4083,11 +4100,13 @@ describe("Validator", () => {
 			// `"{thing}"` emits `Shown.toString(thing)`.
 			it("reports a String hole whose Printable conformance comes from a Namespace declared below", () => {
 				let source = `implementation {
+					type Valued = { value: Integer }
+
 					constant thing = { value = 3 }
 
 					Terminal.inspect("{thing}")
 
-					namespace Shown for { value: Integer } is Printable {
+					namespace Shown for Valued is Printable {
 						toString() -> String { <- @.value::toString() }
 					}
 				}`

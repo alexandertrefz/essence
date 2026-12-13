@@ -208,6 +208,17 @@ export function isDeclaration(type: common.Type): boolean {
 	}
 }
 
+// How a report names a Namespace a Scope sees under `name`. No source can spell
+// a travelling conformance's name, so its declared name stands in.
+export function shownNamespaceName(
+	name: string,
+	namespace: common.NamespaceType,
+): string {
+	return namespace.travelsFrom === undefined
+		? name
+		: (namespace.declaredName ?? name)
+}
+
 // The name a Type was declared under, or null for one declared under none.
 export function declaredNameOf(type: common.Type): string | null {
 	let identity = choiceCarried(type)

@@ -831,10 +831,12 @@ describe("Resolvers", () => {
 				<- rank(a, b)
 			}`
 
-			let namespace = `namespace Boxes<Item> for { value: Item }
+			let namespace = `type Boxed<Item> = { value: Item }
+
+			namespace Boxes<Item> for Boxed<Item>
 				is Rankable,
 				is Comparable where Item is Comparable {
-				compare(to other: { value: Item }) -> Ordering {
+				compare(to other: Boxed<Item>) -> Ordering {
 					<- @.value::compare(to other.value)
 				}
 			}`

@@ -82,6 +82,7 @@ import {
 	memberDeclarationWasAbandoned,
 	moduleBindsName,
 	modulePathOf,
+	noteConformedName,
 	noteResolvedName,
 	protocolRegistryOf,
 	type ScopeVersions,
@@ -89,7 +90,7 @@ import {
 	scopeVersionsAreCurrent,
 } from "./scope"
 import {
-	choiceBindingIn,
+	choiceDeclarationIn,
 	type ForeignChoice,
 	foreignChoiceDeclaration,
 	suggestionData,
@@ -1554,10 +1555,12 @@ function namespaceReach(
 
 	// A static value or Method named outside its Namespace, as `Pi` for
 	// `Number.Pi`. Several declaring Namespaces are listed without a fix.
+	// A travelling conformance has no name to write in front of it.
 	let declaring = [...getAllNamespacesInScope(scope, null).entries()].flatMap(
 		([namespaceName, namespaceType]) =>
-			Object.hasOwn(namespaceType.properties, name) ||
-			isStaticMethod(namespaceType.methods[name])
+			namespaceType.travelsFrom === undefined &&
+			(Object.hasOwn(namespaceType.properties, name) ||
+				isStaticMethod(namespaceType.methods[name]))
 				? [namespaceName]
 				: [],
 	)
@@ -1837,7 +1840,7 @@ export function declaredChoiceGenerics(
 	identity: string,
 	scope: enricher.Scope,
 ): Array<common.GenericDeclaration> {
-	let declared = choiceBindingIn(identity, scope)?.type
+	let declared = choiceDeclarationIn(identity, scope)?.type
 
 	return declared?.type === "GenericAlias" ? declared.generics : []
 }
@@ -2609,12 +2612,12 @@ export function declaredChoiceAliasOf(
 		return null
 	}
 
-	// Looked up by the identity, under the declared name or an import alias,
-	// so another Module's Choice of the name does not count.
-	let binding = choiceBindingIn(identity, scope)
+	// Looked up by the identity, so another Module's Choice of the name does
+	// not count. No name need bind it, since its derive travels with it.
+	let binding = choiceDeclarationIn(identity, scope)
 	let declared = binding?.type ?? null
 
-	noteResolvedName(scope, binding?.name ?? displayChoiceName(identity))
+	noteConformedName(scope, binding?.name ?? displayChoiceName(identity))
 
 	if (declared === null || declared.type !== "GenericAlias") {
 		return null
@@ -2653,13 +2656,13 @@ export function choiceTypeOf(
 		return null
 	}
 
-	// The declared Choice, so `case #Red { @::is(c) }` takes any Colour. A
-	// shadowed Choice answers null, as in `declaredChoiceAliasOf`.
-	let binding = choiceBindingIn(identity, scope)
+	// The declared Choice, so `case #Red { @::is(c) }` takes any Colour. One
+	// no name binds is read off its own Module, as in `declaredChoiceAliasOf`.
+	let binding = choiceDeclarationIn(identity, scope)
 	let declared = binding?.type ?? null
 
 	// Recorded whatever the lookup answers, for the unused-import check.
-	noteResolvedName(scope, binding?.name ?? displayChoiceName(identity))
+	noteConformedName(scope, binding?.name ?? displayChoiceName(identity))
 
 	if (declared === null) {
 		return null

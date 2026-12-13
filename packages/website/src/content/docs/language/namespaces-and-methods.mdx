@@ -350,8 +350,8 @@ A namespace whose target is a union covers each member of it:
 implementation {
 	type Greetable = String | Integer
 
-	namespace Greetable for Greetable is Printable {
-		toString() -> String {
+	namespace Greetable for Greetable {
+		described() -> String {
 			<- match @ -> String {
 				case String  { <- @ }
 				case Integer { <- @::toString() }
@@ -359,18 +359,18 @@ implementation {
 		}
 
 		greeting() -> String {
-			<- "Hello, {@}!"
+			<- "Hello, {@::described()}!"
 		}
 	}
 
 	constant subject: Greetable = 42
-	Terminal.print(subject) § 42
+	Terminal.print(subject::described()) § 42
 	Terminal.print(subject::greeting()) § Hello, 42!
 	Terminal.print("Ada"::greeting()) § Hello, Ada!
 }
 ```
 
-A plain `String` such as `"Ada"` has `greeting()`, because `String` is a member of the target. Inside the namespace, `@` is a `Greetable`, and `match @` narrows it to one member per arm. `is Printable` declares that the namespace makes `Greetable` [`Printable`](/docs/library/protocols#Printable), which is what lets `Terminal.print(subject)` and the string hole `{@}` accept it. A union does not inherit `Printable` from its members, as Unions and type aliases showed, so `Greetable` needs its own. That clause is a protocol conformance, and [Protocols](/docs/language/protocols) covers it.
+A plain `String` such as `"Ada"` has `greeting()`, because `String` is a member of the target. Inside the namespace, `@` is a `Greetable`, and `match @` narrows it to one member per arm. A union does not inherit [`Printable`](/docs/library/protocols#Printable) from its members, as Unions and type aliases showed, so `Terminal.print(subject)` alone is refused. Nor can this file make `Greetable` printable with `is Printable`: `String`, `Integer` and `Printable` all belong to the standard library, so only it may declare that [conformance](/docs/language/protocols). The [orphan rule](/docs/language/modules#where-a-conformance-may-be-declared) explains why. A plain method such as `described()` does the job.
 
 ## Choosing between namespaces
 

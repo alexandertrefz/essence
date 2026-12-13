@@ -94,6 +94,12 @@ const MODULE_SHOWCASES: Array<{ entry: string; reports: Array<string> }> = [
 		entry: "Intruder.es",
 		reports: ["Vault.es", "Intruder.es"],
 	},
+	// A conformance for another Module's Type to a library Protocol is an
+	// orphan. `Point.es` is clean, so only the importer reports.
+	{
+		entry: "Labels.es",
+		reports: ["Point.es", "Labels.es"],
+	},
 ]
 
 describe("Module Diagnostic Showcase", () => {

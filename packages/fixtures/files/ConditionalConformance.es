@@ -1,12 +1,15 @@
 implementation {
 
+	§ A conformance travels with its Type, so only the Module that declares
+	§ the Type, or the Protocol, may declare it. A Record shape written in
+	§ place belongs to no Module, so the alias names it here.
+	type Box<Item> = { value: Item }
+
 	§ A conditional conformance — Boxes are only Comparable when their Item
 	§ is. The `where` clause supplies the bound, and the Method body leans on
 	§ it: `compare` on the Items is exactly what the condition proves.
-	namespace Boxes<Item> for { value: Item }
-		is Comparable where Item is Comparable
-	{
-		compare(to other: { value: Item }) -> Ordering {
+	namespace Boxes<Item> for Box<Item> is Comparable where Item is Comparable {
+		compare(to other: Box<Item>) -> Ordering {
 			<- @.value::compare(to other.value)
 		}
 	}

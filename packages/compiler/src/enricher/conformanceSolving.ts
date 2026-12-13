@@ -26,6 +26,7 @@ import {
 	describeParameter,
 	describeType,
 	displayGenericName,
+	shownNamespaceName,
 	withArticle,
 } from "../helpers/describe"
 import { conformanceParameterName } from "../helpers/names"
@@ -73,9 +74,10 @@ import {
 	restatementEcho,
 	specializeNamespace,
 } from "./resolvers"
-import { noteResolvedName } from "./scope"
+import { noteConformedName } from "./scope"
 import { annotateAtChoiceHelp, choiceNameIn } from "./spelling"
 import { structuralIn } from "./structuralSources"
+import { protocolsConformedBy } from "./travellingNamespaces"
 import { conformanceConditionsOf, orderConditions } from "./typeParameters"
 
 // Where a silent solve stands. Nothing it reports is kept.
@@ -709,27 +711,36 @@ export type ConformanceSourceNamespace = {
 	// The Type Parameters `selfType` still mentions, which the call binds.
 	// Unbounded, since `Self`'s witness proves the conditions.
 	openGenerics: Array<common.GenericDeclaration>
+	// Where the source is a travelling conformance, what a report names it by.
+	travelling?: { travelsFrom: string; declaredName: string }
 }
 
-// The Protocols in scope that wrote a body for this name. It runs for every
-// Method Invocation, so it asks by name alone.
+// The Protocols that wrote a body for this name, in scope or conformed to by
+// one of the conformances. It runs for every Method Invocation, so it asks by
+// name alone. See "Travelling conformances" in
+// packages/compiler/src/modules/DEVELOPMENT.md.
 
 export function protocolsProviding(
 	methodName: string,
 	scope: enricher.Scope,
+	conformances: Iterable<common.NamespaceType> = [],
 ): Array<common.ProtocolType> {
-	let providers: Array<common.ProtocolType> = []
+	let providers = new Map<string, common.ProtocolType>()
 
-	for (let protocol of allProtocolsInScope(scope)) {
+	for (let protocol of [
+		...allProtocolsInScope(scope),
+		...protocolsConformedBy(conformances, scope),
+	]) {
 		// An inherited name is offered by the Protocol that wrote it.
 		if (
+			!providers.has(protocol.identity) &&
 			providedMethodProtocol(protocol, methodName) === protocol.identity
 		) {
-			providers.push(protocol)
+			providers.set(protocol.identity, protocol)
 		}
 	}
 
-	return providers
+	return [...providers.values()]
 }
 
 // The Namespace's target as it covers this receiver. A covering Union stays
@@ -794,6 +805,15 @@ export function conformanceSourcesFor(
 			writes: new Set(Object.keys(namespace.methods)),
 			// Bound by `specializedTargetFor` already.
 			openGenerics: [],
+			...(namespace.travelsFrom === undefined
+				? {}
+				: {
+						travelling: {
+							travelsFrom: namespace.travelsFrom,
+							declaredName:
+								namespace.declaredName ?? namespace.name,
+						},
+					}),
 		})
 	}
 
@@ -877,6 +897,7 @@ export function providedMethodNamespaceFor(
 		},
 		conformsTo: [protocol.identity],
 		providedBy: protocol.identity,
+		...source.travelling,
 	}
 }
 
@@ -891,13 +912,13 @@ export function providedMethodNamespaces(
 	scope: enricher.Scope,
 	position: common.Position,
 ): Map<string, common.NamespaceType> {
-	let providers = protocolsProviding(methodName, scope)
+	let listed = [...namespaces]
+	let providers = protocolsProviding(methodName, scope, listed)
 
 	if (providers.length === 0) {
 		return new Map()
 	}
 
-	let listed = [...namespaces]
 	// Every Protocol a source reaches is gathered first, since a
 	// descendant that provides the name again answers alone.
 	let reached = new Map<
@@ -1072,6 +1093,8 @@ export function solveConformance(
 
 export type ConformanceCandidate = {
 	name: string
+	// How a report names it, which differs for a travelling conformance.
+	shownName: string
 	type: common.NamespaceType
 	// The target and Type Parameters as declared, for the specificity order;
 	// specializing erases the difference between `for List<Integer>` and
@@ -1117,6 +1140,7 @@ function solveNamespaceConformance(
 		if (targetBindings !== null) {
 			candidates.push({
 				name,
+				shownName: shownNamespaceName(name, namespace),
 				type:
 					namespace.generics.length === 0
 						? namespace
@@ -1137,7 +1161,7 @@ function solveNamespaceConformance(
 	)
 
 	for (let candidate of candidates) {
-		noteResolvedName(scope, candidate.name)
+		noteConformedName(scope, candidate.name)
 	}
 
 	if (candidates.length === 0) {
@@ -1174,7 +1198,7 @@ function solveNamespaceConformance(
 				],
 				notes: candidates.map(
 					(candidate) =>
-						`'${candidate.name}' conforms to '${describeProtocol(protocolName, scope)}'.`,
+						`'${candidate.shownName}' conforms to '${describeProtocol(protocolName, scope)}'.`,
 				),
 				// Specificity chooses, so the edit is at a declaration.
 				helps: [
@@ -1289,7 +1313,7 @@ function solveNamespaceConformance(
 						)
 
 		reportError(
-			`Namespace '${candidate.name}' does not conform to '${describeProtocol(protocolName, scope)}'`,
+			`Namespace '${candidate.shownName}' does not conform to '${describeProtocol(protocolName, scope)}'`,
 			position,
 			{
 				code: "nonconforming-namespace",
@@ -1297,7 +1321,7 @@ function solveNamespaceConformance(
 				notes: [
 					...(result.kind === "missing"
 						? missingRequirementNotes(
-								candidate.name,
+								candidate.shownName,
 								candidate.type,
 								result.methodName,
 								protocolName,
@@ -1735,7 +1759,7 @@ function providedWitnessGroup(
 					)
 
 					reportError(
-						`Namespace '${candidate.name}' does not conform to '${describeProtocol(root.protocol.identity, scope)}'`,
+						`Namespace '${candidate.shownName}' does not conform to '${describeProtocol(root.protocol.identity, scope)}'`,
 						position,
 						{
 							code: "nonconforming-namespace",
@@ -1963,7 +1987,7 @@ function unansweredReadReport(
 	if (result.kind === "conforms") {
 		return {
 			notes: [
-				`${provides}, which needs '${candidate.name}' to conform to '${describeProtocol(body.provider, scope)}' at ${at}.`,
+				`${provides}, which needs '${candidate.shownName}' to conform to '${describeProtocol(body.provider, scope)}' at ${at}.`,
 			],
 			helps,
 		}
@@ -1989,7 +2013,9 @@ function unansweredReadReport(
 
 	if (result.kind === "missing") {
 		return {
-			notes: [`${reading}, and '${candidate.name}' does not write it.`],
+			notes: [
+				`${reading}, and '${candidate.shownName}' does not write it.`,
+			],
 			helps,
 		}
 	}
@@ -1997,7 +2023,7 @@ function unansweredReadReport(
 	if (result.kind === "needs-condition") {
 		return {
 			notes: [
-				`${reading}, and '${candidate.name}' answers it only where '${result.genericName} is ${describeProtocol(result.protocolName, scope)}'.`,
+				`${reading}, and '${candidate.shownName}' answers it only where '${result.genericName} is ${describeProtocol(result.protocolName, scope)}'.`,
 			],
 			helps,
 		}
@@ -2012,10 +2038,10 @@ function unansweredReadReport(
 	return {
 		notes: [
 			mismatch === null
-				? `${reading}, and at ${at} '${candidate.name}' does not write it as '${describeProtocol(body.provider, scope)}' declares it.`
+				? `${reading}, and at ${at} '${candidate.shownName}' does not write it as '${describeProtocol(body.provider, scope)}' declares it.`
 				: mismatch.parameter === null
-					? `${reading}: at ${at} '${candidate.name}' answers it with ${withArticle(describeType(mismatch.written))}, where '${describeProtocol(body.provider, scope)}' answers ${withArticle(describeType(mismatch.required))}.`
-					: `${reading}: at ${at} '${describeProtocol(body.provider, scope)}' passes it ${withArticle(describeType(mismatch.required))} as ${mismatch.parameter}, where '${candidate.name}' takes ${withArticle(describeType(mismatch.written))}.`,
+					? `${reading}: at ${at} '${candidate.shownName}' answers it with ${withArticle(describeType(mismatch.written))}, where '${describeProtocol(body.provider, scope)}' answers ${withArticle(describeType(mismatch.required))}.`
+					: `${reading}: at ${at} '${describeProtocol(body.provider, scope)}' passes it ${withArticle(describeType(mismatch.required))} as ${mismatch.parameter}, where '${candidate.shownName}' takes ${withArticle(describeType(mismatch.written))}.`,
 		],
 		helps,
 	}

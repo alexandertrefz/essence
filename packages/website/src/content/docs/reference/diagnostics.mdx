@@ -4934,25 +4934,26 @@ Error: { x: Integer } does not conform to 'Comparable'
    │                    ─────────────────┬────────────────  
    │                                     ╰────────────────── this binds a Type Parameter bound to 'Comparable'
    │ 
-   │ Help: Declare a Namespace 'for { x: Integer } is Comparable'.
+   │ Help: Write 'type … = { x: Integer }' in this Module, and make the alias conform.
    │ 
-   │ Note: No Namespace in scope makes { x: Integer } conform to 'Comparable'.
+   │ Note 1: No Namespace in scope makes { x: Integer } conform to 'Comparable'.
+   │ Note 2: Only the standard library may make { x: Integer } conform to 'Comparable', since it declares the Protocol and no Module declares { x: Integer }.
 ───╯
 ```
 
 </div>
 
-Pass a type that conforms, or declare a namespace that makes this type conform, as the Help shows.
+Pass a type that conforms, or make this type conform, as the Help shows. A record shape belongs to no module, so the Help asks for a type alias first: `type Point = { x: Integer }`, then `namespace Points for Point is Comparable`.
 
-The Help is written for whatever the type turns out to be, and eight shapes read
+The Help is written for whatever the type turns out to be, and these shapes read
 differently:
 
 - **A bare case.** `Annotate the value at 'Colour': a bare Case binds the Case, not the Choice.` — `namespace X for Colour#Red is …` is not a spelling, so what moves is the value's annotation. That is the whole edit where the choice itself conforms. Where it does not, annotating only moves the refusal one type wider, so the choice's own Help is given in its place: declaring `namespace Doors for Door is Printable {}` makes a member written `Door#Open` print, with no annotation at all. A choice the file has no name for is judged the same way, and either Help leads with its import.
-- **A choice another module declares.** `'Problem' is declared in Parser.es — import it here, so its derived 'Equatable' is in scope.` A choice derives equality wherever it is in scope, so the edit is an import rather than a second conformance. A **Quick Fix** writes the entry.
-- **A namespace the file has not imported.** `'IntegerSized' in ./Sized.es makes Integer conform to 'Sized' — import it.` A module the file already imports from exports a namespace that makes the type conform, so the edit is an import of it. A **Quick Fix** writes the entry.
+- **A type another module declares.** `Declare a Namespace 'for Colour is Printable' in ./Colour.es, which declares Colour.` Only that module, or the protocol's, may declare the conformance, as [`orphan-conformance`](#orphan-conformance) says.
+- **A type no module of yours may make conform.** A function type or a record shape gets `Write 'type … = (_: Integer) -> Integer' in this Module, and make the alias conform.`, or `Declare a Namespace 'for Run is Equatable'.` where an alias here names it already. A standard library type, such as `String` for a standard library protocol, gets `Wrap String in a Record or Choice of this Module, and make that conform.` Either way a Note says only the standard library may declare it.
 - **A future.** `This describes work that has not run — add 'complete'.` Making futures `Printable` compiles and prints a description of the work, which is why the report never asks for it.
 - **A choice whose cases carry no payload.** The namespace's body may be empty: declaring `namespace Problems for Problem is Printable {}` is the whole of what such a choice needs.
-- **A type that mentions type parameters.** `Declare a Namespace '<T> for (_: T) -> T is Printable'.` The namespace stands outside the function that names `T`, so it declares `T` itself, inferred from the value: `namespace Shown<T> for (_: T) -> T is Printable { … }`. Where the type parameter stands in a bounded position of a choice, as `Item` in `Ranked<Item>` of `choice Ranked<Value is Equatable>`, the help adds the bound as a condition: `… is Printable where Item is Equatable`.
+- **A type that mentions type parameters.** `Declare a Namespace '<Item> for Box<Item> is Printable'.` The namespace stands outside the function that names `Item`, so it declares `Item` itself, inferred from the value: `namespace Shown<Item> for Box<Item> is Printable { … }`. Where the type parameter stands in a bounded position of a choice, as `Item` in `Ranked<Item>` of `choice Ranked<Value is Equatable>`, the help adds the bound as a condition: `… is Printable where Item is Equatable`.
 - **An overloaded function.** No type annotation can spell it, so no namespace is offered, and a note says so: `No Namespace can be declared for an overloaded Function — no Type Annotation can spell it, so no 'for' clause can name it.`
 - **An unbounded type parameter.** `Declare it as '<Item is Comparable>'`, with a **Quick Fix** that writes the bound onto a declaration in this file.
 
@@ -4971,8 +4972,8 @@ takes ONE bound, so neither edit is offered and the notes say the rule and the
 one way around it — a protocol that extends both.
 
 A bound is the protocol the function's own module resolved, so a call needs no
-import of it. What the call needs in scope is the conformance: a namespace that
-declares it, or the choice whose conformance is derived. This report spells the
+import of it. Nor does the conformance need one: it travels with its type, a
+choice's derived one included. This report spells the
 protocol the way the file does, under an import alias where it has one. Where
 the file has no name for it, an edit that writes the protocol needs its import
 as well: the Help names the module, `'Sized' is declared in Sized.es — import
@@ -5224,6 +5225,38 @@ Give the namespace a target type with `for …`, and write the methods the proto
 
 Taught on: [Protocols › Declaring a protocol](/docs/language/protocols#declaring-a-protocol)
 
+### `orphan-conformance`
+
+**Error.** A namespace declares a conformance, and this module declares neither the target type nor the protocol. A conformance travels with its type to every module that uses it, so only the type's module or the protocol's may declare it.
+
+<div class="error-output">
+
+```
+[orphan-conformance]
+Error: A conformance may only be declared beside its Type or its Protocol
+   ╭─┤ Labels.es:8:29 │
+   │
+ 8 │     namespace Points for Point is Printable {
+   │                          ──┬── ──────┬─────  
+   │                            ╰─────────│─────── Point is declared in ./Point.es
+   │                                      │       
+   │                                      ╰─────── neither Point nor 'Printable' is declared in this Module
+   │ 
+   │ Help 1: Declare it in ./Point.es, which declares Point, or in the standard library, which declares 'Printable'.
+   │ Help 2: Or wrap Point in a Record or Choice of this Module, or drop 'is Printable' and keep its Methods as plain Methods.
+   │ 
+   │ Note: A conformance travels with its Type to every Module that uses it, so a Type has at most one for each Protocol.
+───╯
+```
+
+</div>
+
+Declare the conformance in the module that declares the type, or in the one that declares the protocol. Otherwise wrap the type in a record or choice of your own and make that conform, or drop the `is` clause and keep the methods as plain methods, which stay import-scoped.
+
+The second label says where the type belongs. A record shape or a function type written in the `for` clause belongs to no module, and the Help asks for a type alias of this module, which may conform. A type of the standard library, such as `Integer`, conforms to a standard library protocol only where the standard library says so, and a Note says that. A union belongs to this module only where every member does. A type parameter stands for every type, so a blanket `namespace Anything<T> for T is Printable` is refused unless the protocol is this module's. A clause naming a protocol that extends another is refused where the extended one is foreign, since conforming to it conforms to both. A refused clause grants nothing, so no use of the type meets a second conformance.
+
+Taught on: [Modules › Where a conformance may be declared](/docs/language/modules#where-a-conformance-may-be-declared)
+
 ### `default-on-protocol-method`
 
 **Error.** A parameter of a protocol method has a default. A default belongs to each namespace's method, not to the protocol.
@@ -5316,9 +5349,9 @@ Taught on: [Functions as values › Methods and generic functions as values](/do
 ```
 [protocol-bound-namespace-generic]
 Error: A Namespace's Type Parameters can not carry Protocol bounds
-   ╭─┤ Boxes.es:2:32 │
+   ╭─┤ Boxes.es:4:32 │
    │
- 2 │     namespace Boxes<Item is Comparable> for List<Item> is Printable {
+ 4 │     namespace Boxes<Item is Comparable> for Box<Item> is Printable {
    │                                   ─────┬────  
    │                                        ╰────── this bound is not supported here
    │ 
@@ -5342,7 +5375,7 @@ the bound holds for that method alone.
 
 A method that **fulfils** a conformance can not take that edit: the conformance
 promised it unconditionally, so a bound of its own is refused. Its bound goes into a
-conditional conformance instead: `namespace Boxes<Item> for { value: Item } is Printable where Item is Printable`.
+conditional conformance instead: `namespace Boxes<Item> for Box<Item> is Printable where Item is Printable`.
 A `where` reaches the methods that fulfil that conformance and no others, so it
 bounds a whole family at once. The two Helps are not alternatives: a namespace whose
 fulfilling methods and other methods both need the bound takes both edits. The second
@@ -5366,9 +5399,9 @@ Taught on: [Protocols › Conditional conformance](/docs/language/protocols#cond
 ```
 [shadowed-type-parameter]
 Error: 'Item' is already this Namespace's Type Parameter
-    ╭─┤ Conformance.es:39:8 │
+    ╭─┤ Conformance.es:44:8 │
     │
- 39 │        held<Item>() -> Item {
+ 44 │        held<Item>() -> Item {
     │             ──┬─  
     │               ╰─── 'Shadowing' declares 'Item' already
     │ 
@@ -5400,11 +5433,11 @@ Taught on: [Protocols › Conditional conformance](/docs/language/protocols#cond
 ```
 [unknown-where-generic]
 Error: 'Other' is not a Type Parameter of this Namespace
-   ╭─┤ Pairs.es:2:84 │
+   ╭─┤ Pairs.es:4:71 │
    │
- 2 │     namespace Pairs<Item> for { first: Item, second: Other } is Printable where Other is Printable {
-   │                                                                                       ──┬──  
-   │                                                                                         ╰──── no such Type Parameter
+ 4 │     namespace Pairs<Item> for Pair<Item, Other> is Printable where Other is Printable {
+   │                                                                          ──┬──  
+   │                                                                            ╰──── no such Type Parameter
    │ 
    │ Help: Declare it in the Namespace's Generic list: '<Other>'.
 ───╯
@@ -5412,7 +5445,7 @@ Error: 'Other' is not a Type Parameter of this Namespace
 
 </div>
 
-Fix the name, or declare the parameter in the namespace's list. Declaring it is offered only where the target type names it, as `second: Other` does here. A target type that never names it could not prove the condition, which is [`unwitnessable-where-condition`](/docs/reference/diagnostics#unwitnessable-where-condition). There the help names the type parameter the name is a near miss of, as `Item` for `Itme`, and otherwise says to drop the condition.
+Fix the name, or declare the parameter in the namespace's list. Declaring it is offered only where the target type names it, as `Pair<Item, Other>` does here. A target type that never names it could not prove the condition, which is [`unwitnessable-where-condition`](/docs/reference/diagnostics#unwitnessable-where-condition). There the help names the type parameter the name is a near miss of, as `Item` for `Itme`, and otherwise says to drop the condition.
 
 Quick Fix: **Declare it as '&lt;Other&gt;'**, where the target type names it, or **Change to 'Item'** for a near miss.
 
@@ -5456,11 +5489,11 @@ Taught on: [Protocols › Conditional conformance](/docs/language/protocols#cond
 ```
 [unwitnessable-where-condition]
 Error: 'Other' does not appear in this Namespace's target Type
-   ╭─┤ Pairs.es:2:77 │
+   ╭─┤ Bags.es:4:76 │
    │
- 2 │     namespace Pairs<Item, Other> for List<Item> is Printable where Other is Printable {
-   │                                                                                ──┬──  
-   │                                                                                  ╰──── not part of the target Type
+ 4 │     namespace Pairs<Item, Other> for Bag<Item> is Printable where Other is Printable {
+   │                                                                               ──┬──  
+   │                                                                                 ╰──── not part of the target Type
    │ 
    │ Help: Mention 'Other' in the target Type, or drop the condition.
    │ 
@@ -5470,7 +5503,7 @@ Error: 'Other' does not appear in this Namespace's target Type
 
 </div>
 
-Bound a parameter the target type mentions: `namespace Pairs<Item> for List<Item> is Printable where Item is Printable`. Or drop the condition.
+Bound a parameter the target type mentions: `namespace Pairs<Item> for Bag<Item> is Printable where Item is Printable`. Or drop the condition.
 
 Taught on: [Protocols › Conditional conformance](/docs/language/protocols#conditional-conformance)
 
@@ -5489,9 +5522,10 @@ Error: List<{ x: Integer }> does not conform to 'Comparable'
    │                    ─────────────────┬────────────────  
    │                                     ╰────────────────── this binds a Type Parameter bound to 'Comparable'
    │ 
-   │ Help: Declare a Namespace 'for { x: Integer } is Comparable'.
+   │ Help: Write 'type … = { x: Integer }' in this Module, and make the alias conform.
    │ 
-   │ Note: { x: Integer } does not conform to 'Comparable'.
+   │ Note 1: { x: Integer } does not conform to 'Comparable'.
+   │ Note 2: Only the standard library may make { x: Integer } conform to 'Comparable', since it declares the Protocol and no Module declares { x: Integer }.
 ───╯
 ```
 
@@ -5499,8 +5533,8 @@ Error: List<{ x: Integer }> does not conform to 'Comparable'
 
 Make the item type conform to the protocol, as the Help shows. The Help names the
 **last** link of the chain — the type that actually has no conforming namespace,
-which the note names. A namespace declared for the outer type answers the
-one call and leaves every other list of that record unsorted.
+which the note names. A record shape belongs to no module, so the Help asks for a
+type alias of this module, and the alias conforms.
 
 A condition is solved where the call is, under the protocol its namespace
 resolved, so it needs no import of that protocol either. What has to be in
@@ -6344,7 +6378,7 @@ Warning: 'area' is imported and never used
 
 Delete `from "./Geometry.es" { area }`, or read `area` in the file.
 
-A Note says what else counts as a use, for a kind of import a file may use without spelling it: a namespace a call dispatches through, a choice whose case is written or whose derived conformance is reached, a refinement a narrowing proves. A constant, a function or a record type is used only where it is written, so it gets no Note.
+A Note says what else counts as a use, for a kind of import a file may use without spelling it: a namespace a call dispatches through, a choice whose case is written, a refinement a narrowing proves. A constant, a function or a record type is used only where it is written, so it gets no Note. A conformance travels with its type, a choice's derived ones included, so reaching one is no use of an import. A choice's derived `is` reads no entry, and neither does a witness or a call to a method a namespace's protocols declare. Such a namespace's Note says so. An entry still counts where it alone keeps the conformance's module in reach.
 
 A protocol entry is used where the file names it or calls a method it provides.
 A call to a function bounded by the protocol does not count, since the call needs
@@ -7161,7 +7195,7 @@ Error: Colour can not be recorded as a snapshot
 
 Declare the conformance, `namespace Colours for Colour is Printable {}`, or snapshot a string you build yourself.
 
-Two shapes are answered differently, because the conformance cannot be written for either. A **bare case** is not a type a namespace can target — `namespace X for Colour#Red` does not parse — so both edits are named: `Declare a 'Printable' conformance for 'Colour' and annotate the value at it — a bare Case binds the Case, not the Choice.` An **overloaded function** has no type at all, and gets the one answer that is left: `Snapshot a String you build yourself — no Namespace can be declared for an overloaded Function.` A function value is not such a shape: `namespace Shown for (_: Integer) -> Integer is Printable { … }` makes one printable, and the help says so.
+Two shapes are answered differently, because the conformance cannot be written for either. A **bare case** is not a type a namespace can target — `namespace X for Colour#Red` does not parse — so both edits are named: `Declare a 'Printable' conformance for 'Colour' and annotate the value at it — a bare Case binds the Case, not the Choice.` An **overloaded function** has no type at all, and gets the one answer that is left: `Snapshot a String you build yourself — no Namespace can be declared for an overloaded Function.` A function value is not such a shape, but its type belongs to no module, so the help asks for an alias first: `type Doubling = (_: Integer) -> Integer`, then `namespace Shown for Doubling is Printable { … }`. A type another module declares gets the help to declare the conformance there.
 
 Taught on: [Tests › Snapshots](/docs/language/tests#snapshots)
 
@@ -7236,7 +7270,7 @@ Error: Nothing can generate a (_: String) -> Integer
    │                                        ────────────────┬────────────────  
    │                                                        ╰────────────────── nothing knows how to build a (_: String) -> Integer
    │ 
-   │ Help 1: Write a Type a value can be built of, or declare a 'Generatable' conformance for this one.
+   │ Help 1: Write a Type a value can be built of, or write 'type … = (_: String) -> Integer' in this Module, and make the alias conform.
    │ Help 2: Write 'shrink' in the conformance as well: 'Generatable' provides one that answers no candidates, and a counterexample is otherwise reported as it was drawn.
    │ 
    │ Note: A property test generates a value of every Parameter's Type, once per case.
@@ -7245,7 +7279,7 @@ Error: Nothing can generate a (_: String) -> Integer
 
 </div>
 
-Use a type that can be generated, or declare a `Generatable` conformance for it.
+Use a type that can be generated, or declare a `Generatable` conformance for it. A function type belongs to no module, so the conformance goes on a type alias of this one. A type another module declares may be made `Generatable` only there, and the Help says so.
 
 Quick Fix: **Make 'T' Generatable** writes the conformance for a record alias or a choice that this file declares.
 

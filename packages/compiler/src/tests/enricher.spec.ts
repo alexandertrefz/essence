@@ -4177,25 +4177,33 @@ describe("Enricher", () => {
 			}
 		})
 
+		// The Protocol is this Module's, so both Namespaces may name `List`.
 		it("should prefer a concrete Namespace over the generic blanket", () => {
 			let { program, diagnostics } = enrichSource(`implementation {
-				namespace IntegerListEquatable for List<Integer> is Equatable {
-					is(_ other: List<Integer>) -> Boolean { <- true }
-					isNot(_ other: List<Integer>) -> Boolean { <- false }
+				protocol Same {
+					same(_ other: Self) -> Boolean
 				}
 
-				function areEqual <Value is Equatable>(_ a: Value, _ b: Value) -> Boolean {
-					<- a::is(b)
+				namespace ListSame<Item> for List<Item> is Same {
+					same(_ other: List<Item>) -> Boolean { <- false }
 				}
 
-				constant result: Boolean = areEqual([1, 2], [3, 4])
+				namespace IntegerListSame for List<Integer> is Same {
+					same(_ other: List<Integer>) -> Boolean { <- true }
+				}
+
+				function areSame <Value is Same>(_ a: Value, _ b: Value) -> Boolean {
+					<- a::same(b)
+				}
+
+				constant result: Boolean = areSame([1, 2], [3, 4])
 			}`)
 
 			expect(diagnostics).toEqual([])
 
 			let namespaceSources = collectConformances(program).filter(
 				(conformance) =>
-					conformance.protocolName === "Equatable" &&
+					conformance.protocolName === "Same" &&
 					conformance.source.kind === "namespace",
 			)
 
@@ -4204,31 +4212,38 @@ describe("Enricher", () => {
 				namespaceSources.every(
 					(conformance) =>
 						conformance.source.kind === "namespace" &&
-						conformance.source.name === "IntegerListEquatable",
+						conformance.source.name === "IntegerListSame",
 				),
 			).toBe(true)
 		})
 
 		it("should report a concrete covering Union against the generic blanket", () => {
-			// `List<Integer> | String` and `List<ItemType>` each cover the
-			// binding, and neither is narrower, so the call is ambiguous. A
-			// written `for List<Integer>` would win outright.
+			// `List<Integer> | String` and `List<Item>` each cover the binding,
+			// and neither is narrower, so the call is ambiguous. A written
+			// `for List<Integer>` would win outright.
 			let diagnostics = diagnosticsFor(`implementation {
-				namespace WideListEquatable for List<Integer> | String is Equatable {
-					is(_ other: List<Integer> | String) -> Boolean { <- true }
-					isNot(_ other: List<Integer> | String) -> Boolean { <- false }
+				protocol Same {
+					same(_ other: Self) -> Boolean
 				}
 
-				function areEqual <Value is Equatable>(_ a: Value, _ b: Value) -> Boolean {
-					<- a::is(b)
+				namespace ListSame<Item> for List<Item> is Same {
+					same(_ other: List<Item>) -> Boolean { <- false }
 				}
 
-				constant result: Boolean = areEqual([1, 2], [3, 4])
+				namespace WideListSame for List<Integer> | String is Same {
+					same(_ other: List<Integer> | String) -> Boolean { <- true }
+				}
+
+				function areSame <Value is Same>(_ a: Value, _ b: Value) -> Boolean {
+					<- a::same(b)
+				}
+
+				constant result: Boolean = areSame([1, 2], [3, 4])
 			}`)
 
-			expect(diagnostics.map((diagnostic) => diagnostic.code)).toContain(
+			expect(diagnostics.map((diagnostic) => diagnostic.code)).toEqual([
 				"ambiguous-conformance",
-			)
+			])
 		})
 
 		it("should report a Method that needs a condition", () => {
@@ -4443,10 +4458,12 @@ ${declared}
 		it("should accept a conditional clause whose body uses the bound", () => {
 			expect(
 				diagnosticsFor(`implementation {
-					namespace Wrapper<Item> for { value: Item }
+					type Wrapped<Item> = { value: Item }
+
+					namespace Wrapper<Item> for Wrapped<Item>
 						is Comparable where Item is Comparable
 					{
-						compare(to other: { value: Item }) -> Ordering {
+						compare(to other: Wrapped<Item>) -> Ordering {
 							<- @.value::compare(to other.value)
 						}
 					}
@@ -4476,10 +4493,12 @@ ${declared}
 
 		it("should reject a where condition naming an unknown Generic", () => {
 			let diagnostics = diagnosticsFor(`implementation {
-				namespace Wrapper<Item> for { value: Item }
+				type Wrapped<Item> = { value: Item }
+
+				namespace Wrapper<Item> for Wrapped<Item>
 					is Comparable where Other is Comparable
 				{
-					compare(to other: { value: Item }) -> Ordering {
+					compare(to other: Wrapped<Item>) -> Ordering {
 						<- Ordering#Equal
 					}
 				}
@@ -4519,7 +4538,9 @@ ${declared}
 		// edit.
 		it("should compile once the Generic is declared", () => {
 			let source = (generics: string) => `implementation {
-				namespace Pairs<${generics}> for { first: Item, second: Other } is Printable where Other is Printable {
+				type Pair<Item, Other> = { first: Item, second: Other }
+
+				namespace Pairs<${generics}> for Pair<Item, Other> is Printable where Other is Printable {
 					toString() -> String {
 						<- "{@.second}"
 					}
@@ -4540,7 +4561,9 @@ ${declared}
 		// on a declared `Other` either, so dropping the condition is the edit.
 		it("should drop a condition on a Generic the target never reads", () => {
 			let source = (conformance: string) => `implementation {
-				namespace Pairs<Item> for List<Item> is ${conformance} {
+				type Bag<Item> = { items: List<Item> }
+
+				namespace Pairs<Item> for Bag<Item> is ${conformance} {
 					toString() -> String {
 						<- "pairs"
 					}
@@ -4590,10 +4613,12 @@ ${declared}
 			// A phantom Generic's condition can never be witnessed at a use site,
 			// so it is refused at the Namespace.
 			let diagnostics = diagnosticsFor(`implementation {
-				namespace Weird<Ghost, Item> for { value: Item }
+				type Wrapped<Item> = { value: Item }
+
+				namespace Weird<Ghost, Item> for Wrapped<Item>
 					is Comparable where Ghost is Comparable, Item is Comparable
 				{
-					compare(to other: { value: Item }) -> Ordering {
+					compare(to other: Wrapped<Item>) -> Ordering {
 						<- @.value::compare(to other.value)
 					}
 				}
@@ -5133,10 +5158,12 @@ ${declared}
 			// `compare` uses `Item`, so it survives pruning and keeps the bound
 			// woven in by the conditional conformance.
 			let source = `implementation {
-				namespace Boxes<Item> for { value: Item }
+				type Wrapped<Item> = { value: Item }
+
+				namespace Boxes<Item> for Wrapped<Item>
 					is Comparable where Item is Comparable
 				{
-					compare(to other: { value: Item }) -> Ordering {
+					compare(to other: Wrapped<Item>) -> Ordering {
 						<- @.value::compare(to other.value)
 					}
 

@@ -6,7 +6,12 @@ import {
 	primary,
 	reportError,
 } from "../diagnostics/index"
-import { displayChoiceName, spellType, withArticle } from "../helpers/describe"
+import {
+	displayChoiceName,
+	shownNamespaceName,
+	spellType,
+	withArticle,
+} from "../helpers/describe"
 import { synthesizedName } from "../helpers/names"
 import { patternBindings } from "../helpers/patterns"
 import { printType } from "../printType"
@@ -22,6 +27,7 @@ import {
 	getAllNamespacesInScope,
 	namespacesTargeting,
 } from "./namespacesInScope"
+import { conformanceElsewhere } from "./orphanConformances"
 import {
 	findTypeInScope,
 	protocolOf,
@@ -202,7 +208,7 @@ function enrichTestProperty(
 			scope,
 			parameter.position,
 			[],
-			conformableTypeName(parameter.type, type),
+			conformableTypeName(parameter.type, type, scope),
 		) ?? {
 			kind: "boolean",
 		},
@@ -212,10 +218,11 @@ function enrichTestProperty(
 
 // The name a `Generatable` conformance could be declared under, or null. A
 // Namespace targets a named Type, and only a Record or a Choice has a shape a
-// generator can be written against.
+// generator can be written against. The orphan rule wants it this Module's.
 function conformableTypeName(
 	written: parser.TypeDeclarationNode,
 	type: common.Type,
+	scope: enricher.Scope,
 ): string | null {
 	if (written.nodeType !== "IdentifierTypeDeclaration") {
 		return null
@@ -224,7 +231,10 @@ function conformableTypeName(
 	let cases = type.type === "Union" ? flattenUnionMembers(type) : [type]
 	let isChoice = cases.length > 0 && cases.every((one) => one.type === "Case")
 
-	return type.type === "Record" || isChoice ? written.type.content : null
+	return (type.type === "Record" || isChoice) &&
+		generatableElsewhere(type, scope) === undefined
+		? written.type.content
+		: null
 }
 
 // An Identifier Node rather than a string, so a duplicate declaration, rename
@@ -403,6 +413,10 @@ export function deriveGenerator(
 				position,
 				`nothing knows how to build ${withArticle(printType(type))}`,
 				declared,
+				undefined,
+				declared === null
+					? generatableElsewhere(type, scope)
+					: undefined,
 			)
 	}
 }
@@ -490,7 +504,8 @@ function refinedGenerator(
 				`nothing knows how to hold '@::${conjunct.methodName}(…)'`,
 				null,
 				`'${type.name}' is a checked refinement, and a generated value has to satisfy its predicate.`,
-				`Declare a 'Generatable' conformance for '${type.name}': 'namespace ${type.name} for ${type.name} is Generatable { … }'.`,
+				generatableElsewhere(type, scope) ??
+					`Declare a 'Generatable' conformance for '${type.name}': 'namespace ${type.name} for ${type.name} is Generatable { … }'.`,
 			)
 		}
 
@@ -1022,7 +1037,7 @@ function refuseUnreachableConformance(
 		.join(", ")
 
 	reportError(
-		`Namespace '${namespace.name}' is generic, so its '${GENERATABLE_PROTOCOL}' conformance can not be reached`,
+		`Namespace '${shownNamespaceName(namespace.name, namespace)}' is generic, so its '${GENERATABLE_PROTOCOL}' conformance can not be reached`,
 		position,
 		{
 			code: "unreachable-conformance",
@@ -1065,6 +1080,20 @@ const GENERATABLE_PROTOCOL = "Generatable"
 const GENERATABLE_METHOD = "generate"
 const GENERATABLE_LABEL = "from"
 const GENERATABLE_SHRINK = "shrink"
+
+// The Help for a Type the orphan rule keeps this Module from making
+// `Generatable`, or undefined where it may.
+function generatableElsewhere(
+	type: common.Type,
+	scope: enricher.Scope,
+): string | undefined {
+	let help = conformanceElsewhere(type, GENERATABLE_PROTOCOL, false, scope)
+		?.helps[0]
+
+	return help === undefined
+		? undefined
+		: `Write a Type a value can be built of, or ${help[0].toLowerCase()}${help.slice(1)}`
+}
 
 function refuseUngeneratableType(
 	type: common.Type,

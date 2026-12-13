@@ -9,6 +9,18 @@ export type UnimportedNamespace = {
 	namespace: common.NamespaceType
 }
 
+// A conformance Namespace another Module of the graph declares at its top
+// level, which a Module sees without importing it. `namespace` is null until
+// the declaring Module has hoisted it.
+// See "Travelling conformances" in packages/compiler/src/modules/DEVELOPMENT.md.
+export type TravellingNamespace = {
+	// The name its calls are emitted through, which no source can spell.
+	name: string
+	declaredName: string
+	modulePath: string
+	namespace: common.NamespaceType | null
+}
+
 // A Module that publishes a Protocol under the name asked for. `declares` is
 // false where the Module declares it under another name. `exportedAs` is null
 // where the Module declares it but keeps it private.
@@ -65,6 +77,9 @@ export type Scope = {
 	// Made on the top level Scope and shared by every Scope under it, so the
 	// linker's unused-import check reads what the enricher resolved.
 	resolvedNames?: Set<string>
+	// The names a conformance reached without the Program writing them, shared
+	// like `resolvedNames`. The linker counts one only where it does not travel.
+	conformedNames?: Set<string>
 	// The canonical path of the Module, which a Choice declared in it takes
 	// its identity from. Absent for a Program that is no Module, whose Choices
 	// are identified by name alone.
@@ -73,6 +88,14 @@ export type Scope = {
 	// the answer walks every dependency's export surface. Absent for a Program
 	// that is no Module.
 	unimportedNamespaces?: () => Array<UnimportedNamespace>
+	// The conformances this Module's dependencies declare, which it sees with
+	// no import. Only `getAllNamespacesInScope` reads them, so no name resolves
+	// through them. Absent for a Program that is no Module.
+	travellingNamespaces?: ReadonlyArray<TravellingNamespace>
+	// The Module each name an import entry bound came from, by local name.
+	// `forwarded` is set where that Module re-exports it. Read by the orphan
+	// rule. Absent for a Program that is no Module.
+	importedFrom?: Map<string, { modulePath: string; forwarded: boolean }>
 	// Every Module this one reaches that publishes a Protocol of this name,
 	// asked when a bound names a Protocol out of sight. Absent for a Program
 	// that is no Module.
@@ -131,6 +154,9 @@ export type Scope = {
 	// The prelude's Protocols, which tell a standard library Protocol from one
 	// a single file declares.
 	preludeProtocols?: ReadonlySet<string>
+	// Set on the top level Scope of a standard library source compiled on its
+	// own. The library is the Prelude, so the orphan rule exempts it.
+	libraryDocument?: true
 	// What the Parser abandoned, set on the top level Scope. A read of a name
 	// whose Declaration was dropped resolves to an Error without a Diagnostic,
 	// so one syntax error reports once. Absent where the Parser dropped nothing.

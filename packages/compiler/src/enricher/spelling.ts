@@ -287,7 +287,7 @@ export function opaqueForeignChoice(
 // The declaration of a Choice no name here binds, read off its own Module,
 // where it may be private. Null where no link answers.
 export function foreignChoiceDeclaration(
-	foreign: ForeignChoice,
+	foreign: Pick<ForeignChoice, "identity" | "name" | "modulePath">,
 	scope: enricher.Scope,
 ): common.Type | null {
 	for (
@@ -308,6 +308,32 @@ export function foreignChoiceDeclaration(
 	}
 
 	return null
+}
+
+// The declaration of a Choice known by its identity: the one a name here
+// binds, or else the one its own Module holds. A Choice's derived conformances
+// travel with its values, so a derive needs no name for it.
+export function choiceDeclarationIn(
+	identity: string,
+	scope: enricher.Scope,
+): { name: string | null; type: common.Type } | null {
+	let binding = choiceBindingIn(identity, scope)
+
+	if (binding !== null) {
+		return binding
+	}
+
+	let separator = identity.lastIndexOf("#")
+	let modulePath = separator < 0 ? "" : identity.slice(0, separator)
+	let declared =
+		modulePath === ""
+			? null
+			: foreignChoiceDeclaration(
+					{ identity, name: displayChoiceName(identity), modulePath },
+					scope,
+				)
+
+	return declared === null ? null : { name: null, type: declared }
 }
 
 // The Case a Choice declares, for one an Alias of an application holds, as
@@ -335,92 +361,6 @@ export function declaredCaseOf(
 	)
 
 	return declaredCase ?? caseType
-}
-
-// What to say of a Choice no name here binds: import it under the name its
-// Module exports it as, or export it first. A Choice its Type Arguments name
-// is imported too, since its derive is found the same way. Printing also needs
-// a Namespace that states it.
-export function foreignChoiceRemedy(
-	culprit: common.Type,
-	foreigns: Array<ForeignChoice>,
-	protocol: string,
-	printing: boolean,
-	scope: enricher.Scope,
-): {
-	notes: Array<string>
-	helps: Array<string>
-	data?: common.DiagnosticData
-} {
-	let [first] = foreigns as [ForeignChoice, ...Array<ForeignChoice>]
-	let spell = spellingAfterImport(scope, foreigns)
-	let written =
-		culprit.type === "Case"
-			? spellCaseChoice(culprit, spell)
-			: spellType(culprit, spell)
-	let names = foreigns.map((foreign) => `'${foreign.name}'`).join(" or ")
-
-	return {
-		notes: [
-			`A Choice's derived '${protocol}' is found through a name for the Choice, and no name here binds ${names}.`,
-		],
-		helps: [
-			printing
-				? withImportOf(
-						foreigns,
-						`Declare a Namespace 'for ${written} is ${protocol}' — its body may be empty, since a Choice whose Cases carry no payload prints as their names.`,
-					)
-				: `${importsOf(foreigns)}, so ${foreigns.length === 1 ? "its" : "their"} derived '${protocol}' is in scope.`,
-		],
-		// The import a Quick Fix writes, naming the Module by its canonical
-		// path. The language server works out the specifier. Where a Namespace
-		// or another import is owed too, it is only the first edit.
-		...(first.exportedAs === null
-			? {}
-			: {
-					data: {
-						kind: "import-declaration" as const,
-						name: first.exportedAs,
-						modulePath: first.modulePath,
-						...(printing || foreigns.length > 1
-							? { partial: true as const }
-							: {}),
-					},
-				}),
-	}
-}
-
-// The Types the imports of these Choices would bind, under the names their
-// Modules export them as. A private one is bound under its declared name, as
-// once exported. Null where no link answers.
-export function importedChoiceTypes(
-	foreigns: Array<ForeignChoice>,
-	scope: enricher.Scope,
-): Record<string, common.Type> | null {
-	let types: Record<string, common.Type> = {}
-
-	for (let foreign of foreigns) {
-		let declared = foreignChoiceDeclaration(foreign, scope)
-
-		if (declared === null) {
-			return null
-		}
-
-		types[foreign.exportedAs ?? foreign.name] = declared
-	}
-
-	return types
-}
-
-// Every Choice of another Module that a Type's spelling names and no name here
-// binds, its Type Arguments' too. Null where there is none.
-export function foreignChoicesOf(
-	type: common.Type,
-	scope: enricher.Scope,
-): Array<ForeignChoice> | null {
-	let found = foreignChoicesSpelled((spell) => spellType(type, spell), scope)
-
-	return found.length === 0 ? null : found
 }
 
 // A Help led by the imports the Choices no name here binds need first.

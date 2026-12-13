@@ -21,6 +21,7 @@ import {
 	recordConstantValue,
 	resolveMatcher,
 } from "./enrichers"
+import { conformanceElsewhere } from "./orphanConformances"
 import { spellingIn } from "./spelling"
 
 // `expect` and `require` in a test body: the Boolean form, the form that takes
@@ -58,6 +59,17 @@ function enrichSnapshotValue(
 	)
 
 	if (!solved.ok && solved.chain.length > 0) {
+		// Neither the Type nor `Printable` may be this Module's.
+		let elsewhere =
+			expression.type.type === "Case"
+				? null
+				: conformanceElsewhere(
+						expression.type,
+						"Printable",
+						false,
+						scope,
+					)
+
 		reportError(
 			`${describeType(expression.type)} can not be recorded as a snapshot`,
 			expression.position,
@@ -72,6 +84,7 @@ function enrichSnapshotValue(
 				notes: [
 					"A snapshot records what a value LOOKS like, which is what 'Printable::toString' answers — so a value with no such answer has nothing to record.",
 					...solved.chain,
+					...(elsewhere?.notes ?? []),
 				],
 				// The conformance comes first, since it works for any value a
 				// `for` clause can name. A bare Case is named by its Choice, since
@@ -87,7 +100,9 @@ function enrichSnapshotValue(
 									"Or snapshot a String you build yourself.",
 								]
 							: [
-									`Declare a 'Printable' conformance for it — '${namespaceHead(expression.type, "namespace …", spellingIn(scope))} is Printable { … }'.`,
+									...(elsewhere?.helps ?? [
+										`Declare a 'Printable' conformance for it — '${namespaceHead(expression.type, "namespace …", spellingIn(scope))} is Printable { … }'.`,
+									]),
 									"Or snapshot a String you build yourself.",
 								],
 			},

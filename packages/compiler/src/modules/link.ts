@@ -19,7 +19,9 @@ import {
 	bindType,
 	bindValue,
 	countTypeDeclaration,
+	invalidateScopeMemos,
 } from "../enricher/scope"
+import { grantedMethodNames } from "../enricher/travellingNamespaces"
 import { isDeclaration, specifierTo } from "../helpers/describe"
 import { patternBindings } from "../helpers/patterns"
 import { sameStart } from "../helpers/positions"
@@ -83,6 +85,10 @@ export type ExportSurface = {
 	// The published names exported `opaque`, forwarded ones included. See
 	// "Opaque exports" in DEVELOPMENT.md.
 	opaque: Set<string>
+	// Every Namespace the Module declares at its top level with an `is`
+	// clause, private ones included, by declared name. Each travels to the
+	// Modules that depend on this one.
+	conformances: Record<string, common.NamespaceType>
 	// The provided Methods each exported Namespace offers a host, filled only
 	// in an `embed` compile once the Module's group is enriched.
 	exposed?: Record<string, Array<common.ExposedMethod>>
@@ -133,6 +139,7 @@ function emptySurface(): ExportSurface {
 		forwarded: new Set(),
 		moduleTypes: {},
 		opaque: new Set(),
+		conformances: {},
 	}
 }
 
@@ -274,6 +281,12 @@ type ModuleState = {
 	// host, by exported name. Set in an `embed` compile once the group is
 	// enriched.
 	exposed?: Record<string, Array<common.ExposedMethod>>
+	// The top-level Namespaces this Module declares with an `is` clause, read
+	// off the AST, so a Module of the group knows them before they hoist.
+	conformanceNames: Array<string>
+	// The conformances of the Modules this one depends on, which its Scope
+	// sees with no import. Empty for the standard library.
+	travelling: Array<enricher.TravellingNamespace>
 }
 
 // Whether the emitted JavaScript binds a published name. Type Aliases, Choices
@@ -414,6 +427,32 @@ function moduleSections(
 						position: exportSection.position,
 					},
 	}
+}
+
+// The conformances of other Modules that reached this Module's Scope, for the
+// validator and the emission. Left off where there is none.
+function travellingSection(
+	state: ModuleState,
+	inCycle: (filePath: string) => boolean,
+): { travelling?: Array<common.typed.TravellingConformance> } {
+	let travelling = state.travelling.flatMap((entry) =>
+		entry.namespace === null
+			? []
+			: [
+					{
+						name: entry.name,
+						declaredName: entry.declaredName,
+						modulePath: entry.modulePath,
+						source: specifierTo(
+							state.module.filePath,
+							entry.modulePath,
+						),
+						cyclic: inCycle(entry.modulePath),
+					},
+				],
+	)
+
+	return travelling.length === 0 ? {} : { travelling }
 }
 
 // A shallow copy carrying the local name, since an emitted Method call reads
@@ -761,6 +800,8 @@ function linkGroup(
 			imports: [],
 			diagnostics: [],
 			writtenConstantTypes: new Map(),
+			conformanceNames: conformanceNamesOf(module.program),
+			travelling: [],
 		}
 
 		// The builtins a fresh top level Scope binds join the registry
@@ -773,6 +814,7 @@ function linkGroup(
 		state.scope.programTop = true
 		// What the Module's uses resolve, for `reportUnusedImports`.
 		state.scope.resolvedNames = new Set()
+		state.scope.conformedNames = new Set()
 		state.scope.unimportedNamespaces = () =>
 			unimportedNamespacesFor(state, surfaces, dependencies)
 		state.scope.protocolDeclarations = (name) =>
@@ -808,6 +850,20 @@ function linkGroup(
 		states.set(module.filePath, state)
 	}
 
+	// The standard library is the Prelude, so its conformances reach every
+	// Module already.
+	if (options.scopeFor === undefined) {
+		for (let state of states.values()) {
+			state.travelling = travellingNamespacesOf(
+				state,
+				states,
+				surfaces,
+				dependencies,
+			)
+			state.scope.travellingNamespaces = state.travelling
+		}
+	}
+
 	let surfaceFor = (filePath: string): ExportSurface | null =>
 		surfaceOf(filePath, states, surfaces, new Set())
 
@@ -840,6 +896,8 @@ function linkGroup(
 		let bound = false
 
 		for (let state of states.values()) {
+			bound = seedTravelling(state, states, surfaces) || bound
+
 			let { diagnostics } = collectDiagnostics(() => {
 				bound =
 					seedImports(state, states, declares, surfaceFor) || bound
@@ -916,7 +974,7 @@ function linkGroup(
 	return [...states.values()].map((state, index) => {
 		let { diagnostics } = collectDiagnostics(() => {
 			reportExportProblems(state, declares, surfaceFor)
-			reportUnusedImports(state, enriched[index]!.program)
+			reportUnusedImports(state, enriched[index]!.program, dependencies)
 
 			if (group.length > 1) {
 				reportCyclicSideEffects(state, group)
@@ -924,6 +982,10 @@ function linkGroup(
 		})
 
 		let surface = surfaceFor(state.module.filePath) ?? emptySurface()
+		let inCycle = (filePath: string): boolean =>
+			group.length > 1 &&
+			filePath !== state.module.filePath &&
+			states.has(filePath)
 
 		veilSurface(surface, hiddenIdentities(state, surface))
 
@@ -931,15 +993,8 @@ function linkGroup(
 			module: state.module,
 			program: {
 				...enriched[index]!.program,
-				...moduleSections(
-					state,
-					surface,
-					surfaceFor,
-					(filePath) =>
-						group.length > 1 &&
-						filePath !== state.module.filePath &&
-						states.has(filePath),
-				),
+				...moduleSections(state, surface, surfaceFor, inCycle),
+				...travellingSection(state, inCycle),
 			},
 			diagnostics: [
 				...state.module.diagnostics,
@@ -1205,7 +1260,138 @@ function surfaceOf(
 	visiting.delete(filePath)
 	surface.moduleTypes = state.scope.types
 
+	for (let name of state.conformanceNames) {
+		let value = state.scope.members[name]
+
+		if (value?.type === "Namespace") {
+			surface.conformances[name] = value
+		}
+	}
+
 	return surface
+}
+
+// The Namespaces a Program declares at its top level with an `is` clause. Only
+// these travel, so a plain Method still needs its Namespace imported.
+function conformanceNamesOf(program: parser.Program): Array<string> {
+	return program.implementation.nodes.flatMap((node) =>
+		node.nodeType === "NamespaceDefinitionStatement" &&
+		node.conformsTo.length > 0
+			? [node.name.content]
+			: [],
+	)
+}
+
+// Every Module a Module depends on, directly or through others, itself left
+// out. A Module of its cycle is one of them.
+function dependencyClosure(
+	filePath: string,
+	dependencies: Map<string, Array<string>>,
+): Set<string> {
+	let reached = new Set<string>()
+	let pending = [...(dependencies.get(filePath) ?? [])]
+
+	while (pending.length > 0) {
+		let next = pending.pop()!
+
+		if (next !== filePath && !reached.has(next)) {
+			reached.add(next)
+			pending.push(...(dependencies.get(next) ?? []))
+		}
+	}
+
+	return reached
+}
+
+// The conformances every Module this one depends on declares, each named so
+// that no source can spell it and two Modules' `Points` stay apart. See
+// "Travelling conformances" in DEVELOPMENT.md.
+function travellingNamespacesOf(
+	state: ModuleState,
+	states: Map<string, ModuleState>,
+	surfaces: Map<string, ExportSurface>,
+	dependencies: Map<string, Array<string>>,
+): Array<enricher.TravellingNamespace> {
+	let found: Array<{ modulePath: string; declaredName: string }> = []
+
+	for (let modulePath of dependencyClosure(
+		state.module.filePath,
+		dependencies,
+	)) {
+		let names =
+			states.get(modulePath)?.conformanceNames ??
+			Object.keys(surfaces.get(modulePath)?.conformances ?? {})
+
+		for (let declaredName of names) {
+			found.push({ modulePath, declaredName })
+		}
+	}
+
+	// By name, then by path, so the names a graph gives never depend on the
+	// order it reached its Modules in.
+	found.sort((left, right) =>
+		left.declaredName !== right.declaredName
+			? left.declaredName < right.declaredName
+				? -1
+				: 1
+			: left.modulePath < right.modulePath
+				? -1
+				: 1,
+	)
+
+	let claims = new Map<string, number>()
+
+	return found.map(({ modulePath, declaredName }) => {
+		let claim = (claims.get(declaredName) ?? 0) + 1
+
+		claims.set(declaredName, claim)
+
+		return {
+			name: `${travellingNamePrefix}${declaredName}${claim === 1 ? "" : `_${claim}`}`,
+			declaredName,
+			modulePath,
+			namespace: null,
+		}
+	})
+}
+
+// No Essence name holds `_`, so a name with this prefix is one no source can
+// spell or shadow.
+const travellingNamePrefix = "$conformance_"
+
+// Takes up each travelling conformance whose declaring Module has hoisted it
+// since the last round. Answers whether any arrived, which counts as progress.
+function seedTravelling(
+	state: ModuleState,
+	states: Map<string, ModuleState>,
+	surfaces: Map<string, ExportSurface>,
+): boolean {
+	let arrived = false
+
+	for (let entry of state.travelling) {
+		if (entry.namespace !== null) {
+			continue
+		}
+
+		let declaring = states.get(entry.modulePath)
+		let value =
+			declaring === undefined
+				? surfaces.get(entry.modulePath)?.conformances[
+						entry.declaredName
+					]
+				: declaring.scope.members[entry.declaredName]
+
+		if (value?.type === "Namespace") {
+			entry.namespace = value
+			arrived = true
+		}
+	}
+
+	if (arrived) {
+		invalidateScopeMemos(state.scope)
+	}
+
+	return arrived
 }
 
 // How many tables a surface offers a name. A rise tells a bound entry that its
@@ -1329,6 +1515,13 @@ function seedImports(
 			surface,
 			exportedName,
 		)
+
+		let importedFrom = (state.scope.importedFrom ??= new Map())
+
+		importedFrom.set(localName, {
+			modulePath: dependencyPath,
+			forwarded: surface.forwarded.has(exportedName),
+		})
 		binding.state = "bound"
 		binding.boundTables = tables
 		bound = true
@@ -1762,8 +1955,16 @@ function usedNames(
 	program: common.typed.Program,
 	// The Module's own, binding each import under its local name.
 	scope: enricher.Scope,
-): Set<string> {
+): { names: Set<string>; conformedOnly: Map<string, string> } {
 	let names = new Set(scope.resolvedNames)
+	// The names only a conformance read. A Namespace or a Choice whose
+	// conformances travel here anyway is no use of them. See "Unused imports"
+	// in packages/compiler/src/modules/DEVELOPMENT.md.
+	let conformed = new Set(scope.conformedNames)
+	let travels = new Map([
+		...derivingChoices(scope),
+		...travellingImports(scope),
+	])
 	// A bare Case by `choice#name` where the typed tree resolved it. Otherwise
 	// by its name alone.
 	let bareCases = new Set<string>()
@@ -1842,10 +2043,26 @@ function usedNames(
 		}
 
 		// Nothing typed the tests or the examples, so a conformance they reach
-		// without writing a name goes unseen.
+		// without writing a name goes unseen. What travels counts as a test
+		// compile would, short of a plain Method, which needs the import.
 		if (module.program.tests !== null || examples.length > 0) {
 			for (let name of conformanceReachableNames(scope)) {
-				names.add(name)
+				let value = scope.members[name]
+				let granted =
+					value?.type === "Namespace"
+						? grantedMethodNames(value, scope)
+						: null
+				let plain =
+					value?.type === "Namespace" &&
+					Object.keys(value.methods).some(
+						(method) => granted?.has(method) !== true,
+					)
+
+				if (travels.has(name) && !plain) {
+					conformed.add(name)
+				} else {
+					names.add(name)
+				}
 			}
 		}
 	}
@@ -1872,7 +2089,97 @@ function usedNames(
 		}
 	}
 
+	// Each travelling one only a conformance read, by its declaring Module.
+	let conformedOnly = new Map<string, string>()
+
+	for (let name of conformed) {
+		let home = travels.get(name)
+
+		if (home === undefined) {
+			names.add(name)
+		} else if (!names.has(name)) {
+			conformedOnly.set(name, home)
+		}
+	}
+
+	return { names, conformedOnly }
+}
+
+// The Namespaces the Module binds by name whose conformances travel to it all
+// the same, each with the Module that declares it. Both share one `conformsTo`.
+function travellingImports(scope: enricher.Scope): Map<string, string> {
+	let travelling = new Map<Array<string>, string>()
+
+	for (let entry of scope.travellingNamespaces ?? []) {
+		if (entry.namespace?.conformsTo !== undefined) {
+			travelling.set(entry.namespace.conformsTo, entry.modulePath)
+		}
+	}
+
+	let names = new Map<string, string>()
+
+	for (let [name, value] of Object.entries(scope.members)) {
+		let home =
+			value.type === "Namespace" && value.conformsTo !== undefined
+				? travelling.get(value.conformsTo)
+				: undefined
+
+		if (home !== undefined) {
+			names.set(name, home)
+		}
+	}
+
 	return names
+}
+
+// The Choices the Module binds by name, each with the Module that declares
+// it. Their derived conformances travel with them, so reaching one is no use.
+function derivingChoices(scope: enricher.Scope): Map<string, string> {
+	let names = new Map<string, string>()
+
+	for (let [name, type] of Object.entries(scope.types)) {
+		let identity = declaredCasesOf(type)[0]?.choice ?? ""
+		let hash = identity.lastIndexOf("#")
+
+		if (hash !== -1 && isDeclaration(type)) {
+			names.set(name, identity.slice(0, hash))
+		}
+	}
+
+	return names
+}
+
+// The Modules the file still reaches once each group whose entries all go
+// unused is gone. A conformance travels only that far. A group that binds
+// nothing, or holds an entry that did not bind, stays.
+function reachKept(
+	state: ModuleState,
+	used: Set<string>,
+	dependencies: Map<string, Array<string>>,
+): Set<string> {
+	let dropped = new Set(
+		state.imports.map((binding) => binding.dependencyPath),
+	)
+
+	for (let binding of state.imports) {
+		if (binding.state !== "bound" || used.has(binding.localName)) {
+			dropped.delete(binding.dependencyPath)
+		}
+	}
+
+	let reach = new Set<string>()
+
+	for (let path of dependencies.get(state.module.filePath) ?? []) {
+		if (!dropped.has(path)) {
+			reach.add(path)
+
+			for (let reached of dependencyClosure(path, dependencies)) {
+				reach.add(reached)
+			}
+		}
+	}
+
+	return reach
 }
 
 // Whether a binding may be narrowed somewhere inside a node. A Match narrows
@@ -1914,6 +2221,7 @@ function conformanceReachableNames(scope: enricher.Scope): Array<string> {
 function reportUnusedImports(
 	state: ModuleState,
 	program: common.typed.Program,
+	dependencies: Map<string, Array<string>>,
 ): void {
 	let bound = state.imports.filter((binding) => binding.state === "bound")
 
@@ -1926,10 +2234,22 @@ function reportUnusedImports(
 		return
 	}
 
-	let used = usedNames(state.module, program, state.scope)
+	let { names: used, conformedOnly } = usedNames(
+		state.module,
+		program,
+		state.scope,
+	)
+	let reach = reachKept(state, used, dependencies)
 
 	for (let binding of bound) {
-		if (used.has(binding.localName)) {
+		let home = conformedOnly.get(binding.localName)
+
+		// An entry that alone keeps a conformance's Module in reach is a use,
+		// since the conformance travels no further.
+		if (
+			used.has(binding.localName) ||
+			(home !== undefined && !reach.has(home))
+		) {
 			continue
 		}
 
@@ -1962,16 +2282,20 @@ function unusedImportNotes(scope: enricher.Scope, name: string): Array<string> {
 			: [
 					"A Protocol counts as used where this file names it or calls a Method it provides.",
 				]),
-		...(scope.members[name]?.type === "Namespace"
-			? [
-					"A Namespace counts as used when a Method dispatches through it, even where the call never spells its name.",
-				]
-			: []),
+		...(scope.members[name]?.type !== "Namespace"
+			? []
+			: travellingImports(scope).has(name)
+				? [
+						"Its conformances travel with their Type, so it counts as used only where a Method they do not require dispatches through it, or this file names it.",
+					]
+				: [
+						"A Namespace counts as used when a Method dispatches through it, even where the call never spells its name.",
+					]),
 		...(type === undefined || declaredCasesOf(type).length === 0
 			? []
 			: isDeclaration(type)
 				? [
-						"A Choice counts as used where this file names it, writes one of its Cases, or reaches a conformance it derives.",
+						"A Choice counts as used where this file names it or writes one of its Cases. Its derived conformances travel with it.",
 					]
 				: [
 						"An Alias of a Choice counts as used where this file names it or writes one of its Cases.",

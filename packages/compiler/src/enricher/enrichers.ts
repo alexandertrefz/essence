@@ -137,6 +137,7 @@ import {
 } from "./invocations"
 import { matchAnswerType } from "./matchAnswer"
 import { valueOf } from "./namespaceValues"
+import { reportOrphanConformances } from "./orphanConformances"
 import { noteOuterRead, refuseShadowingAfterRead } from "./outerReads"
 import { reportDocumentationParameters } from "./parameterDocumentation"
 import {
@@ -4305,6 +4306,8 @@ function enrichNamespaceDefinitionStatement(
 	}
 
 	let checkedConformances = checkProtocolConformance(node, type, scope)
+
+	reportOrphanConformances(node, type, scope)
 
 	// A bound on a Namespace's own Type Parameter would apply to every Method.
 	// It belongs on a Method's `<…>`. A Method that fulfils a conformance can

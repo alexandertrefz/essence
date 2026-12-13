@@ -52,6 +52,17 @@ export const simplify = (
 		// `instrumentCoverage` fills this.
 		coverage: null,
 		exports: simplifyExportSection(program.exports),
+		...(program.travelling === undefined
+			? {}
+			: {
+					travelling: program.travelling.map(
+						({ name, declaredName, modulePath }) => ({
+							name,
+							declaredName,
+							modulePath,
+						}),
+					),
+				}),
 	})
 }
 

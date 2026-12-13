@@ -1699,25 +1699,24 @@ writes a `cases` of its own replaces the derived listing. Writing `is` or `cases
 `derivedConformanceSource` fills in for it only when it writes none of the Protocol's Methods. A witness names one
 Namespace, so half-written equality can not be half derived.
 
-A derive needs the Choice in scope. `choiceBindingIn` finds it by the identity its Cases carry, under its declared
-name or the name an import gave it, so `Box as Carton` keeps its equality. A Choice no name binds derives nothing.
-`derivesOnceImported` decides where importing it brings the derive, and the refusal then offers the import under
-the name its Module exports it as (`foreignChoiceRemedy`). Where the import brings none, as for printing, which needs
-a Namespace stating `is Printable`, or for `Comparable`, the Help that declares the Namespace leads with the import
-(`withImportOf`), since its `for` clause names the Choice. The clause may name others in its Type Arguments, as
-`for Box<Light>` names `Light`. `foreignChoicesSpelled` collects every Choice the spelling names that no name binds,
-and the Help imports each. A derive is found the same way: `Box<Light>` derives equality through both names, so the
-import the refusal offers names each Choice the culprit's spelling names (`foreignChoicesOf`). The import alone is
-offered only where it brings the derive, which a Scope binding those Choices answers (`derivesWithImports`). `Light |
-Integer` or `(_: Light) -> Integer` derives nothing even then, so its Help declares a Namespace as well. The names
-that question reaches are no uses of the file's, so an import only it reaches is still reported as `unused-import`.
+A derive travels with the Choice's values, so it needs no name for the Choice. `choiceDeclarationIn` finds the
+declaration by the identity its Cases carry. That is under its declared name, or the name an import gave it, so
+`Box as Carton` keeps its equality. Where no name binds it, the declaration is read off its own Module, private or
+not. See "Travelling conformances" in packages/compiler/src/modules/DEVELOPMENT.md.
 
-A bare Case lists no Cases of its own, so importing its Choice brings it no `Enumerable`. Where no name binds a bare
-Case's Choice, the Choice is read off its own Module, private or not (`foreignChoiceTypeOf`), and asked for the
-conformance as a bound one is, a derive counting once the import binds it. Where the Choice conforms, the Help asks
-for the import and the value's annotation together (`annotateAtChoiceRemedy`), spelled with the Case's Type
-Arguments, as `Switch<Integer>`. A Quick Fix writes the import. Where the Choice does not conform, the Help is the
-Choice's own remedy, which needs no annotation, since a Namespace for the Choice answers its Cases too.
+Printing needs a Namespace stating `is Printable`, and that Namespace travels like any conformance. Where none
+exists, the Help places one: in this file where the Choice is this Module's, and else in the Choice's own Module,
+since the orphan rule refuses it anywhere else (`conformanceElsewhere`). A Help that declares the Namespace in this
+file leads with an import where its `for` clause names a Choice no name binds (`withImportOf`). The clause may name
+others in its Type Arguments, as `for Box<Light>` names `Light`, so `foreignChoicesSpelled` collects every Choice
+the spelling names that no name binds, and the Help imports each.
+
+A bare Case lists no Cases of its own, so it has no `Enumerable`. Where no name binds its Choice, the Choice is read
+off its own Module (`foreignChoiceTypeOf`) and asked for the conformance. Where the Choice conforms, the Help asks
+for the value's annotation, with the import its spelling needs (`annotateAtChoiceRemedy`). The annotation is spelled
+with the Case's Type Arguments, as `Switch<Integer>`, and a Quick Fix writes the import. Where the Choice does not
+conform, the Help is the Choice's own remedy, which needs no annotation, since a Namespace for the Choice answers its
+Cases too.
 
 ### Derived equality for a generic Choice
 

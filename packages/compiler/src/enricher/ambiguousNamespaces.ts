@@ -2,7 +2,11 @@ import type { common, enricher, parser } from "@essence-lang/interfaces"
 
 import { primary, reportError, secondary } from "../diagnostics/index"
 import { providedMethodProtocol } from "../helpers/conformance"
-import { describeType, withArticle } from "../helpers/describe"
+import {
+	describeType,
+	shownNamespaceName,
+	withArticle,
+} from "../helpers/describe"
 import { argumentName, describeArguments } from "./argumentDispatch"
 import { joinedWithAnd } from "./invocationRefusals"
 import { type ArgumentTyper } from "./invocations"
@@ -189,7 +193,7 @@ function matchHelp(
 // What a reader writes to pick this candidate alone: its Namespace, or for a
 // provided Method the Protocol that provides it. Where other candidates reach
 // that Protocol's body too, a Protocol only this candidate's Namespace
-// conforms to is named instead, and null where there is none.
+// conforms to is named instead. A travelling conformance has no name to write.
 function specifierFor(
 	candidate: AnsweringCandidate,
 	candidates: Array<AnsweringCandidate>,
@@ -199,7 +203,9 @@ function specifierFor(
 	let body = candidate.namespaceType.providedBy
 
 	if (body === undefined) {
-		return candidate.key
+		return candidate.namespaceType.travelsFrom === undefined
+			? candidate.key
+			: null
 	}
 
 	let others = candidates.filter((other) => other !== candidate)
@@ -232,6 +238,6 @@ function candidateDeclaration(
 	scope: enricher.Scope,
 ): string {
 	return namespaceType.providedBy === undefined
-		? `'${key}' declares '${methodName}'.`
-		: `'${describeProtocol(namespaceType.providedBy, scope)}' provides '${methodName}' for '${namespaceType.name}'.`
+		? `'${shownNamespaceName(key, namespaceType)}' declares '${methodName}'.`
+		: `'${describeProtocol(namespaceType.providedBy, scope)}' provides '${methodName}' for '${shownNamespaceName(namespaceType.name, namespaceType)}'.`
 }

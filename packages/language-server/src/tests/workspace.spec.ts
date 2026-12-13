@@ -489,14 +489,18 @@ describe("Workspace", () => {
 			"}",
 			"",
 			"implementation {",
-			"\tnamespace IntegerMeasured for Integer is Measurable {",
+			"\ttype Count = { n: Integer }",
+			"",
+			"\tnamespace Counts for Count is Measurable {",
 			"\t\tsize() -> Integer {",
-			"\t\t\t<- @",
+			"\t\t\t<- @.n",
 			"\t\t}",
 			"\t}",
 			"",
-			"\tTerminal.inspect(measure(3))",
-			"\tTerminal.inspect(3::isBig())",
+			"\tconstant three: Count = { n = 3 }",
+			"",
+			"\tTerminal.inspect(measure(three))",
+			"\tTerminal.inspect(three::isBig())",
 			"}",
 			"",
 		].join("\n")
@@ -527,7 +531,7 @@ describe("Workspace", () => {
 		}
 
 		it("should spell a bound the way each file names its Protocol", () => {
-			expect(hoverIn("Main.es", main, 15, "measure")?.content).toBe(
+			expect(hoverIn("Main.es", main, 19, "measure")?.content).toBe(
 				"measure<Item is Measurable>(_ Item) -> Integer",
 			)
 			expect(hoverIn("Sized.es", sized, 10, "measure")?.content).toBe(
@@ -537,19 +541,83 @@ describe("Workspace", () => {
 
 		it("should name the Protocol that provides a Method by the file's alias", () => {
 			expect(
-				hoverIn("Main.es", main, 16, "isBig")?.documentation,
+				hoverIn("Main.es", main, 20, "isBig")?.documentation,
 			).toContain("Provided by `Measurable`.")
 		})
 
 		// The clause names the alias, which no Protocol of the file declares.
 		it("should describe a clause naming the Protocol under its alias", () => {
-			expect(hoverIn("Main.es", main, 9, "Measurable")?.content).toBe(
+			expect(hoverIn("Main.es", main, 11, "Measurable")?.content).toBe(
 				[
 					"protocol Measurable",
 					"size() -> Integer",
 					"isBig() -> Boolean",
 				].join("\n"),
 			)
+		})
+	})
+
+	// `Main.es` imports only `make`, and the call runs through the
+	// conformance that travels with `Point`, whose emitted name no source
+	// can spell.
+	describe("a travelling conformance", () => {
+		const point = [
+			"implementation {",
+			"\ttype Point = { x: Integer, y: Integer }",
+			"",
+			"\tnamespace Points for Point is Printable {",
+			"\t\ttoString() -> String {",
+			'\t\t\t<- "({@.x}, {@.y})"',
+			"\t\t}",
+			"\t}",
+			"",
+			"\tfunction make() -> Point {",
+			"\t\t<- { x = 1, y = 2 }",
+			"\t}",
+			"}",
+			"",
+			"export {",
+			"\tPoint",
+			"\tmake",
+			"}",
+			"",
+		].join("\n")
+		const main = [
+			"import {",
+			'\tfrom "./Point.es" { make }',
+			"}",
+			"",
+			"implementation {",
+			"\tTerminal.print(make()::toString())",
+			"}",
+			"",
+		].join("\n")
+
+		it("should describe a call through it by the Namespace's own name", () => {
+			let { workspace, pathOf } = makeWorkspace({
+				"Main.es": main,
+				"Point.es": point,
+			})
+			let filePath = pathOf("Main.es")
+			let document = workspace.documentOf(filePath)
+
+			expect(document?.enrichedProgram).not.toBeNull()
+
+			let hover = findHover(
+				document!.enrichedProgram!,
+				cursorAt(main, 6, "toString"),
+				document!.program,
+				workspace.annotationsOf(filePath),
+				main,
+				document!.module?.imported.protocols,
+			)
+
+			expect(
+				analyseDocument(main, filePath, { host: workspace.host })
+					.diagnostics,
+			).toEqual([])
+			expect(hover?.content).toBe("toString() -> String")
+			expect(JSON.stringify(hover)).not.toContain("$conformance_")
 		})
 	})
 
@@ -3100,9 +3168,9 @@ describe("Workspace", () => {
 			}).diagnostics.map((diagnostic) => diagnostic.code)
 		}
 
-		// Printing also needs a Namespace stating it, so the import is only the
-		// first of the Help's two edits and the fix is not preferred.
-		it("should not prefer an import that is only half of the Help", () => {
+		// Only `Signals.es` may make its Choice Printable, so the Help sends the
+		// reader there and no edit to this file is offered.
+		it("should offer no fix for a conformance only another Module may declare", () => {
 			let { workspace, pathOf } = makeWorkspace({
 				"Signals.es": [
 					"implementation {",
@@ -3131,10 +3199,21 @@ describe("Workspace", () => {
 				].join("\n"),
 			})
 			let mainPath = pathOf("Main.es")
-			let [fix] = fixesFor(workspace, mainPath, 6, "Terminal.print")
+			let source = workspace.sourceOf(mainPath) ?? ""
+			let reported = analyseDocument(source, mainPath, {
+				host: workspace.host,
+			}).diagnostics.find(
+				(diagnostic) => diagnostic.code === "unsatisfied-bound",
+			)
 
-			expect(fix.title).toBe("Import 'Signal' from ./Signals.es")
-			expect(fix.isPreferred).toBe(false)
+			expect(reported?.helps.at(-1)).toBe(
+				"Declare a Namespace 'for Signal is Printable' in ./Signals.es, which declares Signal. Its body may be empty, since a Choice whose Cases carry no payload prints as their names.",
+			)
+			expect(
+				fixesFor(workspace, mainPath, 6, "Terminal.print").map(
+					(fix) => fix.title,
+				),
+			).not.toContain("Import 'Signal' from ./Signals.es")
 		})
 
 		// `Main.es` names neither Choice. A Case is written bare where that
@@ -3276,10 +3355,9 @@ describe("Workspace", () => {
 			})
 		})
 
-		// `Problem` is a Choice another Module declares, and its derived
-		// equality is in reach only where its name is. The fix is an import of the
-		// Module the Type's nominal identity names.
-		it("should answer an unreachable derived conformance with the import", () => {
+		// `Problem` is a Choice another Module declares. Its derived equality
+		// travels with it, so a file that never names it compares it all the same.
+		it("should need no import for another Module's derived conformance", () => {
 			let { workspace, pathOf } = makeWorkspace({
 				"Parser.es": [
 					"implementation {",
@@ -3315,42 +3393,18 @@ describe("Workspace", () => {
 			})
 
 			let mainPath = pathOf("Main.es")
-			let source = workspace.sourceOf(mainPath) ?? ""
-			let reported = analyseDocument(source, mainPath, {
-				host: workspace.host,
-			}).diagnostics.find(
-				(diagnostic) => diagnostic.code === "unsatisfied-bound",
-			)
 
-			expect(reported?.helps).toEqual([
-				"'Problem' is declared in Parser.es — import it here, so its derived 'Equatable' is in scope.",
-			])
-
-			let [fix] = fixesFor(workspace, mainPath, 7, "outcome::is")
-
-			expect(fix.title).toBe("Import 'Problem' from ./Parser.es")
-			expect(fix.isPreferred).toBe(true)
-
-			let result = applyEdits(source, fix.edits)
-
-			expect(result.split("\n").slice(0, 5)).toEqual([
-				"import {",
-				'\tfrom "./Parser.es" {',
-				"\t\tProblem",
-				"\t\tparse",
-				"\t}",
-			])
-
-			// The bound is satisfied. `usedNames` counts a named Type the tree
-			// resolved to, so the entry this fix wrote is not read as unused.
-			expect(codesAfter(workspace, mainPath, result)).not.toContain(
-				"unsatisfied-bound",
-			)
+			expect(
+				codesAfter(
+					workspace,
+					mainPath,
+					workspace.sourceOf(mainPath) ?? "",
+				),
+			).toEqual([])
 		})
 
-		// `unsatisfied-bound` asks for the import, and `usedNames` counts the
-		// Type it brings in, though no name is spelled. Nothing is left to
-		// report.
+		// `usedNames` counts the Type an import brings in, though no name is
+		// spelled. So an import of `Problem` is not reported as unused.
 		it("should leave a Program with nothing left to report", () => {
 			let { workspace, pathOf } = makeWorkspace({
 				"Parser.es": [
@@ -3401,7 +3455,8 @@ describe("Workspace", () => {
 		})
 
 		// `measure` is bounded by a Protocol `Main.es` never imported, and
-		// `Sized.es` resolved it, so there is nothing to fix.
+		// `Sized.es` resolved it. Its conformance travels, so there is nothing
+		// to fix.
 		it("should leave a call bounded by a Protocol the file never imports alone", () => {
 			let { workspace, pathOf } = makeWorkspace({
 				"Sized.es": [
@@ -3431,7 +3486,6 @@ describe("Workspace", () => {
 				"Main.es": [
 					"import {",
 					'\tfrom "./Sized.es" {',
-					"\t\tIntegerSized",
 					"\t\tmeasure",
 					"\t}",
 					"}",
@@ -3450,7 +3504,7 @@ describe("Workspace", () => {
 				analyseDocument(source, mainPath, { host: workspace.host })
 					.diagnostics,
 			).toEqual([])
-			expect(fixesFor(workspace, mainPath, 9, "measure(3)")).toEqual([])
+			expect(fixesFor(workspace, mainPath, 8, "measure(3)")).toEqual([])
 		})
 
 		// `Main.es` bounds its own Function by a `Sized` it never imported.
@@ -3507,10 +3561,10 @@ describe("Workspace", () => {
 			).toEqual([])
 		})
 
-		// `Main.es` names `Sized.es` and has not imported `IntegerSized`,
-		// the Namespace the call needs. The fix writes that entry, and nothing is
-		// left to report once it stands.
-		it("should answer a refused bound with the import of the Namespace that conforms", () => {
+		// `Main.es` has not imported `IntegerSized`, the Namespace the call
+		// needs. `Sized.es` declares the Protocol, so the conformance travels to
+		// every Module the call reaches.
+		it("should need no import for a conformance the Protocol's Module declares", () => {
 			let { workspace, pathOf } = makeWorkspace({
 				"Sized.es": [
 					"implementation {",
@@ -3549,22 +3603,14 @@ describe("Workspace", () => {
 			})
 
 			let mainPath = pathOf("Main.es")
-			let source = workspace.sourceOf(mainPath) ?? ""
-			let [fix] = fixesFor(workspace, mainPath, 6, "measure(3)")
 
-			expect(fix.title).toBe("Import 'IntegerSized' from ./Sized.es")
-
-			let result = applyEdits(source, fix.edits)
-
-			expect(result.split("\n").slice(0, 6)).toEqual([
-				"import {",
-				'\tfrom "./Sized.es" {',
-				"\t\tIntegerSized",
-				"\t\tmeasure",
-				"\t}",
-				"}",
-			])
-			expect(codesAfter(workspace, mainPath, result)).toEqual([])
+			expect(
+				codesAfter(
+					workspace,
+					mainPath,
+					workspace.sourceOf(mainPath) ?? "",
+				),
+			).toEqual([])
 		})
 
 		// `Main.es` binds no name for `Sized`, so the bound and its import
@@ -6351,9 +6397,9 @@ describe("Workspace", () => {
 				expect(codesAfter(workspace, texts, pathOf("B.es"))).toEqual([])
 			})
 
-			// `is` on a Case is derived, which needs the Choice in scope though
-			// the call never writes it.
-			it("should carry the Choice a derived Method in the Declaration needs", () => {
+			// `is` on a Case is derived, and travels with the Choice, so the move
+			// brings only `pick`.
+			it("should leave behind the Choice a derived Method in the Declaration reaches", () => {
 				let { workspace, pathOf } = makeWorkspace({
 					"A.es": [
 						"import {",
@@ -6403,15 +6449,15 @@ describe("Workspace", () => {
 				let texts = appliedAcross(workspace, declaringPath, move)
 
 				expect(texts[pathOf("B.es")]?.split("\n")[1]).toBe(
-					'\tfrom "./C.es" { Suit pick }',
+					'\tfrom "./C.es" { pick }',
 				)
 				expect(codesAfter(workspace, texts, declaringPath)).toEqual([])
 				expect(codesAfter(workspace, texts, pathOf("B.es"))).toEqual([])
 			})
 
-			// Derived printing also needs the Namespace that states the Choice
-			// `is Printable`, though the call names neither.
-			it("should carry the Namespace that makes a Choice printable", () => {
+			// Derived printing, and the Namespace that states the Choice
+			// `is Printable`, travel with the Choice, so the move brings only `pick`.
+			it("should leave behind the Choice and the Namespace it prints through", () => {
 				let { workspace, pathOf } = makeWorkspace({
 					"A.es": [
 						"import {",
@@ -6465,7 +6511,7 @@ describe("Workspace", () => {
 				let texts = appliedAcross(workspace, declaringPath, move)
 
 				expect(texts[pathOf("B.es")]?.split("\n")[1]).toBe(
-					'\tfrom "./C.es" { Suit SuitShow pick }',
+					'\tfrom "./C.es" { pick }',
 				)
 				expect(codesAfter(workspace, texts, pathOf("B.es"))).toEqual([])
 			})

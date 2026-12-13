@@ -16,6 +16,7 @@ import {
 	weaveMethodBounds,
 } from "./enrichers"
 import { isConjunction } from "./flowNarrowing"
+import { orphanedProtocol } from "./orphanConformances"
 import { isOpaquePredicate, resolvedConjunct } from "./predicateAliases"
 import {
 	impliedTargetBounds,
@@ -630,6 +631,11 @@ function resolveConformanceClauses(
 		if (protocol === null) {
 			unsettled = true
 
+			continue
+		}
+
+		// An orphan clause is reported where the Namespace is, and grants nothing.
+		if (orphanedProtocol(node, protocol, scope) !== undefined) {
 			continue
 		}
 

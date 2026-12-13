@@ -168,7 +168,9 @@ describe("A bound on a Namespace's own Type Parameter", () => {
 	// second Help gives those Methods the conformance's `where`.
 	it("should send a refused Namespace bound to the Methods", () => {
 		let source = `implementation {
-			namespace Boxes<Item is Comparable> for List<Item> is Printable {
+			type Box<Item> = { items: List<Item> }
+
+			namespace Boxes<Item is Comparable> for Box<Item> is Printable {
 				toString() -> String {
 					<- "a box"
 				}
@@ -201,7 +203,9 @@ describe("A bound on a Namespace's own Type Parameter", () => {
 	it("should report a refused Namespace bound once", () => {
 		expect(
 			codesOfSource(`implementation {
-			namespace Boxes<Item is Comparable> for { items: List<Item> } is Printable {
+			type Box<Item> = { items: List<Item> }
+
+			namespace Boxes<Item is Comparable> for Box<Item> is Printable {
 				toString() -> String {
 					<- "{@.items::sort()::length()} items"
 				}
@@ -271,7 +275,9 @@ describe("A bound on a Namespace's own Type Parameter", () => {
 	// condition, so the Help spells the whole clause it becomes.
 	it("should spell the condition beside a 'where' already written", () => {
 		let source = (generics: string, clause: string) => `implementation {
-			namespace Boxes<${generics}> for { items: List<Item>, other: Other } is Printable ${clause} {
+			type Pair<Item, Other> = { items: List<Item>, other: Other }
+
+			namespace Boxes<${generics}> for Pair<Item, Other> is Printable ${clause} {
 				toString() -> String {
 					<- "{@.items::sort()::length()} items {@.other}"
 				}
@@ -303,7 +309,9 @@ describe("A bound on a Namespace's own Type Parameter", () => {
 	// own. A clause that binds it to the same Protocol has the bound already.
 	it("should send a bound a clause can not take to a Namespace of its own", () => {
 		let boxes = (generics: string, clause: string) => `implementation {
-			namespace Boxes<${generics}> for { items: List<Item> } is Printable ${clause} {
+			type Box<Item> = { items: List<Item> }
+
+			namespace Boxes<${generics}> for Box<Item> is Printable ${clause} {
 				toString() -> String {
 					<- "{@.items::sort()::length()} items"
 				}
@@ -332,12 +340,14 @@ describe("A bound on a Namespace's own Type Parameter", () => {
 		expect(
 			firstOf(
 				`implementation {
-			namespace Boxes<Item is Comparable> for { items: List<Item> } is Printable, is Equatable {
+			type Box<Item> = { items: List<Item> }
+
+			namespace Boxes<Item is Comparable> for Box<Item> is Printable, is Equatable {
 				toString() -> String {
 					<- "a box"
 				}
 
-				is(_ other: { items: List<Item> }) -> Boolean {
+				is(_ other: Box<Item>) -> Boolean {
 					<- true
 				}
 			}
@@ -353,7 +363,9 @@ describe("A bound on a Namespace's own Type Parameter", () => {
 	// takes the `where`, while `biggest` takes a bound of its own.
 	it("should compile with each Help applied to the Methods it names", () => {
 		let source = `implementation {
-			namespace Boxes<Item is Comparable> for { items: List<Item> } is Printable {
+			type Box<Item> = { items: List<Item> }
+
+			namespace Boxes<Item is Comparable> for Box<Item> is Printable {
 				toString() -> String {
 					<- "{@.items::sort()::length()} items"
 				}
@@ -822,8 +834,9 @@ describe("A Type in want of a conformance", () => {
 		).toBe(true)
 	})
 
-	// A `for` clause takes a Function Type as an annotation writes it.
-	it("should offer a Namespace for a Function value, and compile with it", () => {
+	// A Function Type belongs to no Module, so the orphan rule wants it named
+	// by an alias of this one before the alias conforms.
+	it("should offer an alias for a Function value, and compile with it", () => {
 		let source = `implementation {
 			function double(_ n: Integer) -> Integer {
 				<- n
@@ -834,7 +847,7 @@ describe("A Type in want of a conformance", () => {
 
 		expect(firstOf(source, "unsatisfied-bound").helps).toEqual([
 			"Write 'Terminal.inspect(…)' instead — it renders any value structurally and asks for no conformance.",
-			"Declare a Namespace 'for (_: Integer) -> Integer is Printable'.",
+			"Write 'type … = (_: Integer) -> Integer' in this Module, and make the alias conform.",
 		])
 
 		expect(
@@ -843,7 +856,9 @@ describe("A Type in want of a conformance", () => {
 					<- n
 				}
 
-				namespace Shown for (_: Integer) -> Integer is Printable {
+				type Doubling = (_: Integer) -> Integer
+
+				namespace Shown for Doubling is Printable {
 					toString() -> String {
 						<- "a function"
 					}
@@ -886,9 +901,9 @@ describe("A Type in want of a conformance", () => {
 		)
 	})
 
-	// A Type Parameter of the culprit is not in scope where the Namespace
-	// stands, so the Namespace declares it, inferred from the value.
-	it("should declare the Type Parameters a Function value's Type mentions", () => {
+	// A Type Parameter of the culprit is not in scope where the alias stands,
+	// so the alias declares it and the Namespace infers it.
+	it("should name a generic Function value's Type with an alias", () => {
 		let printed = `function pair<A, B>(_ a: A, _ b: B) -> A {
 				<- a
 			}
@@ -903,11 +918,13 @@ describe("A Type in want of a conformance", () => {
 				"unsatisfied-bound",
 			).helps,
 		).toContain(
-			"Declare a Namespace '<A, B> for (_: A, _: B) -> A is Printable'.",
+			"Write 'type …<A, B> = (_: A, _: B) -> A' in this Module, and make the alias conform.",
 		)
 		expect(
 			compiles(`implementation {
-				namespace Shown<A, B> for (_: A, _: B) -> A is Printable {
+				type Pairing<A, B> = (_: A, _: B) -> A
+
+				namespace Shown<A, B> for Pairing<A, B> is Printable {
 					toString() -> String {
 						<- "a pair"
 					}
@@ -1006,11 +1023,13 @@ describe("A Type in want of a conformance", () => {
 				"unsatisfied-bound",
 			).helps,
 		).toContain(
-			"Declare a Namespace '<Item> for (_: Item) -> Item is Printable'.",
+			"Write 'type …<Item> = (_: Item) -> Item' in this Module, and make the alias conform.",
 		)
 		expect(
 			compiles(`implementation {
-				namespace Shown<Item> for (_: Item) -> Item is Printable {
+				type Same<Item> = (_: Item) -> Item
+
+				namespace Shown<Item> for Same<Item> is Printable {
 					toString() -> String {
 						<- "a function"
 					}
@@ -1022,9 +1041,13 @@ describe("A Type in want of a conformance", () => {
 	})
 })
 
+// An inline Record belongs to no Module, so the Help names it with an alias of
+// this one, and the alias conforms.
 describe("A Record in want of a conformance", () => {
-	let points = `namespace Points for { x: Integer } is Comparable {
-				compare(to other: { x: Integer }) -> Ordering {
+	let points = `type Point = { x: Integer }
+
+			namespace Points for Point is Comparable {
+				compare(to other: Point) -> Ordering {
 					<- @.x::compare(to other.x)
 				}
 			}`
@@ -1041,7 +1064,7 @@ describe("A Record in want of a conformance", () => {
 		}`
 
 		expect(firstOf(largest(""), "unsatisfied-bound").helps).toEqual([
-			"Declare a Namespace 'for { x: Integer } is Comparable'.",
+			"Write 'type … = { x: Integer }' in this Module, and make the alias conform.",
 		])
 		expect(compiles(largest(points))).toBe(true)
 	})
@@ -1057,7 +1080,9 @@ describe("A Record in want of a conformance", () => {
 
 		expect(
 			firstOf(sorted(""), "unsatisfied-conformance-condition").helps,
-		).toEqual(["Declare a Namespace 'for { x: Integer } is Comparable'."])
+		).toEqual([
+			"Write 'type … = { x: Integer }' in this Module, and make the alias conform.",
+		])
 		expect(compiles(sorted(points))).toBe(true)
 	})
 })

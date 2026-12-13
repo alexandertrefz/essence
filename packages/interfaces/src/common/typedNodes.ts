@@ -36,7 +36,22 @@ export type Program = {
 	// file wrote none.
 	tests: TestsSectionNode | null
 	exports: ExportSectionNode | null
+	// The conformances of other Modules this one sees with no import, which
+	// the linker attaches. Absent outside a Module graph.
+	// See "Travelling conformances" in packages/compiler/src/modules/DEVELOPMENT.md.
+	travelling?: Array<TravellingConformance>
 	position: Position
+}
+
+// A conformance Namespace of another Module under the name this Module's
+// calls read it by. `cyclic` is set where that Module is in this one's cycle.
+export type TravellingConformance = {
+	name: string
+	declaredName: string
+	modulePath: string
+	// The declaring Module as an import here would write it, for a report.
+	source: string
+	cyclic: boolean
 }
 
 export type ImplementationSectionNode = {

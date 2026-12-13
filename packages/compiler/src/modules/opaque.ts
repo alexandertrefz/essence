@@ -69,13 +69,15 @@ export function refuseMisplacedOpaque(
 	})
 }
 
-// Every distinct Type a surface's Types and values mention whose identity is
-// hidden is replaced by its opaque view, which stands over it. Only the
-// objects on a path to one are copied, so everything else stays shared.
+// Every distinct Type a surface's Types, values and travelling conformances
+// mention whose identity is hidden is replaced by its opaque view, which stands
+// over it. Only the objects on a path to one are copied, so everything else
+// stays shared. An exported Namespace and its travelling copy stay one object.
 export function veilSurface(
 	surface: {
 		values: Record<string, common.Type>
 		types: Record<string, common.Type>
+		conformances: Record<string, common.NamespaceType>
 	},
 	hidden: ReadonlySet<string>,
 ): void {
@@ -91,6 +93,12 @@ export function veilSurface(
 
 	for (let name of Object.keys(surface.types)) {
 		surface.types[name] = veil(surface.types[name]!) as common.Type
+	}
+
+	for (let name of Object.keys(surface.conformances)) {
+		surface.conformances[name] = veil(
+			surface.conformances[name]!,
+		) as common.NamespaceType
 	}
 }
 

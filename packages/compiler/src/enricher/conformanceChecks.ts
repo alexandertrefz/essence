@@ -4,7 +4,6 @@ import { collectDiagnostics, primary, reportError } from "../diagnostics/index"
 import {
 	computeConformanceMethodMap,
 	enumerableProtocolName,
-	equatableProtocolName,
 	missingRequirements,
 	printableProtocolName,
 	providedMethodProtocol,
@@ -16,6 +15,7 @@ import {
 	displayProtocolName,
 	namespaceHead,
 	namespaceWhere,
+	shownNamespaceName,
 	specifierTo,
 	unnameableTargetNote,
 	unwaitedWorkReport,
@@ -24,11 +24,7 @@ import { eraseRefinements } from "../helpers/eraseRefinements"
 import { conformanceParameterName } from "../helpers/names"
 import { type GenericBindings, matchesType } from "../types/algebra"
 import { bindNamespaceTarget } from "../types/inference"
-import {
-	flattenUnionMembers,
-	isReportedValue,
-	typeMentionsGeneric,
-} from "../types/walks"
+import { isReportedValue, typeMentionsGeneric } from "../types/walks"
 import { oneBoundOnly } from "./bounds"
 import {
 	bodyProtocolCheck,
@@ -41,9 +37,9 @@ import {
 	withoutRepeatedHead,
 } from "./conformanceSolving"
 import { choiceCasesArePayloadFree } from "./derivedConformances"
-import { derivesWithImports } from "./derivedImports"
 import { NotHoistedYet } from "./hoisting"
 import { getAllNamespacesInScope } from "./namespacesInScope"
+import { conformanceElsewhere } from "./orphanConformances"
 import { otherConformerNotes } from "./otherApplications"
 import { conformanceProvidersIn } from "./providedBodies"
 import {
@@ -66,12 +62,9 @@ import {
 	moduleBindsName,
 	modulePathOf,
 	protocolDeclarationsOf,
-	unimportedNamespacesOf,
 } from "./scope"
 import {
 	annotateAtChoiceRemedy,
-	foreignChoiceRemedy,
-	foreignChoicesOf,
 	foreignChoicesSpelled,
 	spellingAfterImport,
 	suggestionData,
@@ -85,9 +78,8 @@ import { reportUnknownWhereGeneric } from "./whereGenerics"
 
 // What to say about a concrete Type with no conforming Namespace. A bare Case
 // needs its annotation widened to the Choice, and a Future its `complete`.
-// A Type from another Module, or a Namespace another Module exports, needs an
-// import. Anything else needs a Namespace, which for a Choice without payloads
-// may be empty.
+// Anything else needs a Namespace, which for a Choice without payloads may be
+// empty. The orphan rule says which Module may declare it.
 type ConformanceRemedy = {
 	notes: Array<string>
 	helps: Array<string>
@@ -129,42 +121,19 @@ function conformanceRemedy(
 	let spelling = protocolSpelling(protocolName, scope)
 	let protocol = describeProtocol(protocolName, scope)
 
-	// A Choice no name here binds is imported first. Printing is derived only
-	// where a Namespace states it, so that remedy declares one as well.
-	let printing =
-		protocolName === printableProtocolName && carriesNoPayload(culprit)
-	let foreigns =
-		printing || derivesOnceImported(culprit, protocolName)
-			? foreignChoicesOf(culprit, scope)
-			: null
-	let foreign =
-		foreigns !== null &&
-		(printing ||
-			derivesWithImports(
-				culprit,
-				protocolName,
-				foreigns,
-				scope,
-				position,
-			))
-			? foreigns
-			: null
-
 	// No Namespace can target a Case, so the edit is about its Choice. Where
 	// the Choice conforms, it is an annotation. Otherwise it is the Choice's own
 	// remedy, since a Namespace `for Door` answers a `Door#Open` too.
-	if (culprit.type === "Case" && foreign === null) {
+	if (culprit.type === "Case") {
 		let unbound = unboundForeignChoice(culprit, scope)
 		let choice =
 			choiceTypeOf(culprit, scope) ??
 			foreignChoiceTypeOf(culprit, unbound, scope)
-		// A Choice no name binds derives nothing until the import binds it.
 		let conforms =
 			choice !== null &&
-			((unbound !== null && derivesOnceImported(choice, protocolName)) ||
-				collectDiagnostics(() =>
-					solveConformance(choice, protocolName, scope, position),
-				).result.ok)
+			collectDiagnostics(() =>
+				solveConformance(choice, protocolName, scope, position),
+			).result.ok
 
 		if (choice === null || conforms) {
 			return { notes: [], ...annotateAtChoiceRemedy(culprit, scope) }
@@ -181,35 +150,6 @@ function conformanceRemedy(
 
 	if (unwaited !== null) {
 		return { ...unwaited, describesWork: true }
-	}
-
-	if (foreign !== null) {
-		return foreignChoiceRemedy(culprit, foreign, protocol, printing, scope)
-	}
-
-	let unimported = unimportedNamespacesOf(scope).filter((candidate) =>
-		declaresConformanceFor(candidate.namespace, protocolName, culprit),
-	)
-
-	if (unimported.length > 0) {
-		let only = unimported.length === 1 ? unimported[0] : undefined
-
-		return {
-			notes: [],
-			helps: unimported.map(
-				(candidate) =>
-					`'${candidate.name}' in ${candidate.specifier} makes ${describeType(culprit)} conform to '${protocol}' — import it.`,
-			),
-			...(only === undefined
-				? {}
-				: {
-						data: {
-							kind: "import-declaration" as const,
-							name: only.name,
-							modulePath: only.modulePath,
-						},
-					}),
-		}
 	}
 
 	// For a culprit no `for` clause can name the Help is withheld, and a Note
@@ -236,6 +176,18 @@ function conformanceRemedy(
 		scope,
 	)
 	let head = namespaceHead(culprit, "", spellingAfterImport(scope, imports))
+	let printsNames =
+		protocolName === printableProtocolName &&
+		choiceCasesArePayloadFree(culprit)
+	// Neither the Type nor the Protocol may be this Module's.
+	let elsewhere =
+		unnameable === null
+			? conformanceElsewhere(culprit, protocolName, printsNames, scope)
+			: null
+
+	if (elsewhere !== null) {
+		return elsewhere
+	}
 
 	return {
 		notes: unnameable === null ? [] : [unnameable],
@@ -254,8 +206,7 @@ function conformanceRemedy(
 					: [
 							withImportOf(
 								imports,
-								protocolName === printableProtocolName &&
-									choiceCasesArePayloadFree(culprit)
+								printsNames
 									? `Declare a Namespace '${head} is ${declaring}${where}' — its body may be empty, since a Choice whose Cases carry no payload prints as their names.`
 									: `Declare a Namespace '${head} is ${declaring}${where}'.`,
 							),
@@ -384,8 +335,8 @@ function homonymConformerNotes(
 			declaresConformanceFor(namespace, local.identity, type),
 		)
 		.map(
-			([namespaceName]) =>
-				`'${namespaceName}' conforms to the '${name}' ${declarationOf(local.identity, identity, scope)}, which is a different Protocol.`,
+			([namespaceName, namespace]) =>
+				`'${shownNamespaceName(namespaceName, namespace)}' conforms to the '${name}' ${declarationOf(local.identity, identity, scope)}, which is a different Protocol.`,
 		)
 }
 
@@ -451,30 +402,6 @@ function preludeProtocolsOf(scope: enricher.Scope): ReadonlySet<string> | null {
 	}
 
 	return null
-}
-
-// Whether importing a Choice brings it a derived conformance: equality
-// always, and listing where its Cases carry no payload. A bare Case lists no
-// Cases of its own, so it needs its annotation widened as well.
-function derivesOnceImported(
-	culprit: common.Type,
-	protocolName: string,
-): boolean {
-	return (
-		protocolName === equatableProtocolName ||
-		(protocolName === enumerableProtocolName &&
-			culprit.type !== "Case" &&
-			carriesNoPayload(culprit))
-	)
-}
-
-// Whether the Choice a Case or a Union of Cases belongs to carries no
-// payload, read off the flag every such Case carries.
-function carriesNoPayload(culprit: common.Type): boolean {
-	let first =
-		culprit.type === "Union" ? flattenUnionMembers(culprit)[0] : culprit
-
-	return first?.type === "Case" && first.unitChoice === true
 }
 
 // The Namespace whose own Type Parameters declare this name, or null where a
@@ -1168,6 +1095,7 @@ function reportSplitProvidedBodies(
 
 	let candidate: ConformanceCandidate = {
 		name: namespaceType.name,
+		shownName: namespaceType.name,
 		type: namespaceType,
 		declaredTarget: {
 			targetType: target,

@@ -28,6 +28,17 @@ export type Program = {
 	// `instrumentCoverage` fills it.
 	coverage: CoverageSectionNode | null
 	exports: ExportSectionNode | null
+	// The conformances of other Modules this one sees with no import. The
+	// emission imports each one a call reads.
+	travelling?: Array<TravellingConformance>
+}
+
+// A conformance Namespace of another Module, under the name this Module's
+// emitted calls read.
+export type TravellingConformance = {
+	name: string
+	declaredName: string
+	modulePath: string
 }
 
 export type ImplementationSectionNode = {

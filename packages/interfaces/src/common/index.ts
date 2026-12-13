@@ -437,6 +437,7 @@ export type DiagnosticCode =
 	| "nonconforming-namespace"
 	| "undeclared-conformance"
 	| "conformance-needs-target-type"
+	| "orphan-conformance"
 	| "default-on-protocol-method"
 	| "protocol-bound-function-value"
 	| "overloaded-function-value"
@@ -760,6 +761,11 @@ export type NamespaceType = {
 	// On the pseudo Namespace of a Protocol-bounded receiver, the members
 	// that are provided, each under the identity of the Protocol that wrote it.
 	providedMembers?: Record<string, string>
+	// On the copy of a conformance another Module declares, which a Module sees
+	// without an import: the declaring Module's canonical path. No source can
+	// spell its `name`.
+	// See "Travelling conformances" in packages/compiler/src/modules/DEVELOPMENT.md.
+	travelsFrom?: string
 }
 
 // Not part of `Type`, since a Protocol is only named as a bound or in an `is`

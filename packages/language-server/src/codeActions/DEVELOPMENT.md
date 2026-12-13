@@ -322,10 +322,9 @@ Method is reached through a Type rather than by name, but the Namespace declarin
 of a private Namespace refuses the move as well.
 
 Some uses write no name, and `implicitUses` reads them off the typed tree: the Namespace a call dispatches through, the
-Protocol whose body answers a provided Method, and the Choice a bare Case or a Case Matcher resolves through. A Method
-derived for a Choice, such as `is`, needs the Choice too, and derived printing needs the Namespace that states the
-Choice `is Printable`. An import entry such a use reaches travels with the Statement like one it names. A Protocol or
-Choice of this file it reaches must be published, like a name.
+Protocol whose body answers a provided Method, and the Choice a bare Case or a Case Matcher resolves through. A
+conformance travels with its Type, so a Method derived for a Choice, such as `is`, needs no entry. Nor does derived
+printing. An import entry such a use reaches travels with the Statement like one it names. A Protocol or Choice of this file it reaches must be published, like a name.
 
 A Declaration that shares its name with another of this file, as a `type X` and its `namespace X for X` do, is not
 moved. One export entry publishes both, so an importer would lose whichever half stayed behind.
@@ -372,8 +371,8 @@ The edits follow from who still names the Declaration:
 - This file stops publishing it, and imports it back where its body still reads it, by the published name with an
   `as` for its own.
 - The landing Module imports what the Statement read through this file's imports. This file drops an entry that
-  nothing outside the Statement uses, by name or by a use the typed tree records. An entry for a Choice stays, since
-  the Choice's derived Methods need it where the typed tree records nothing.
+  nothing outside the Statement uses, by name or by a use the typed tree records. An entry whose declaration is not
+  found stays.
 - Each other Module's entry is made to name the landing Module. A group holding only this name gets its specifier
   rewritten, which keeps its `as` and Comments. A shared group loses the entry, which is added to a group for
   the landing Module. So does a group of only this name whose block has a group for the landing Module already,

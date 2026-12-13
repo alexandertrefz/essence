@@ -168,6 +168,7 @@ export function topLevelScope(
 		preludeProtocols: new Set(Object.keys(protocols)),
 		protocolRegistry: protocolRegistryFor(protocols),
 		programTop: true,
+		...(shadowed === undefined ? {} : { libraryDocument: true as const }),
 	}
 }
 

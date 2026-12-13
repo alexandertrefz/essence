@@ -32,6 +32,7 @@ export function askAssertionQuestions(
 		declarations: { [asked]: position },
 		constants: new Set([asked]),
 		resolvedNames: new Set(),
+		conformedNames: new Set(),
 	})
 
 	return ASSERTION_QUESTIONS.filter((question) => {

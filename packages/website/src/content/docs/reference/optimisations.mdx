@@ -1277,16 +1277,18 @@ A key is reduced to a JavaScript primitive where one spells it exactly — a str
 
 ```essence
 implementation {
+	type Name = String where @::hasCharacters()
+
 	function nameCount() -> Integer {
-		namespace Loose for NonEmptyString is Equatable {
-			is(_ other: NonEmptyString) -> Boolean {
+		namespace Loose for Name is Equatable {
+			is(_ other: Name) -> Boolean {
 				<- true
 			}
 		}
 
-		constant ada: NonEmptyString = "Ada"
-		constant bob: NonEmptyString = "bob"
-		constant seen = Dictionary.of([
+		constant ada: Name = "Ada"
+		constant bob: Name = "bob"
+		constant seen      = Dictionary.of([
 			{ key = [ada], value = 1 },
 			{ key = [bob], value = 2 },
 		])
@@ -1301,7 +1303,7 @@ implementation {
 
 A list carries that answer up from its items. `List<ItemType> is Equatable where ItemType is Equatable` compares its items with the item type's own `is`, so a list key is found in one step exactly when its items would be, and a written `is` anywhere inside it, at any depth, puts the whole key on the scan.
 
-A generic choice carries it up from its type arguments, by the same rule. `Optional<ItemType>` compares two values by their case and then their payload with the item type's own `is`, `Result<ValueType, FailureType>` does the same with two, and a choice you declare yourself compares each payload member that names a type parameter with that argument's `is` — so `Dictionary<Optional<Integer>, …>` is found in one step, and `Dictionary<Optional<NonEmptyString>, …>` under the `Loose` namespace above takes the scan. **Every** type argument has to be found in one step, so a `Result<Integer, NonEmptyString>` key under that namespace takes the scan on the strength of its failure type alone.
+A generic choice carries it up from its type arguments, by the same rule. `Optional<ItemType>` compares two values by their case and then their payload with the item type's own `is`, `Result<ValueType, FailureType>` does the same with two, and a choice you declare yourself compares each payload member that names a type parameter with that argument's `is` — so `Dictionary<Optional<Integer>, …>` is found in one step, and `Dictionary<Optional<Name>, …>` under the `Loose` namespace above takes the scan. **Every** type argument has to be found in one step, so a `Result<Integer, Name>` key under that namespace takes the scan on the strength of its failure type alone.
 
 A dictionary used as a key is the one composite that always takes the scan, whatever it holds. Its entries are organised by a store of its own, and spelling one would cost every program that merely removes duplicates from a list the whole of that store.
 

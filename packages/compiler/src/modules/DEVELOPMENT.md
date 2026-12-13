@@ -97,6 +97,81 @@ A wait on a declaring Module that has finished means that Module's Statement nev
 reported itself. So the name is bound as an Error in silence. So is every entry still waiting once the last
 Statement is enriched.
 
+## Travelling conformances
+
+A conformance travels with its Type. A Module sees every conformance its dependencies declare, directly or not,
+with no import. A plain Method does not travel, so `make()::shifted()` still needs its Namespace imported.
+
+`surfaceOf` lists every top-level Namespace with an `is` clause in `ExportSurface.conformances`, private ones
+included. `travellingNamespacesOf` walks the Module's dependency closure and names each such Namespace
+`$conformance_<declared name>`, which no source can spell. A counter tells two of one declared name apart. The
+table goes on the Module's top level Scope as `travellingNamespaces`. A Namespace of the Module's own group has not
+hoisted when the table is built, so its entry starts empty. `seedTravelling` fills it from the group's Scopes each
+round, and an entry that arrives drops what the Scope memoised about conformances.
+
+Only `getAllNamespacesInScope` reads the table. It adds a copy of each travelling Namespace after the Module's own
+names (`addTravellingNamespaces`), so no name resolves through it and no Completion, rename or Help offers it. The
+copy:
+
+- carries the hidden name as `name`, which emitted calls and witnesses read. The declared name and `travelsFrom` sit
+  beside it. A report names it by `shownNamespaceName`, and the "Searched" lists and `Namespace.member` Helps leave
+  it out.
+- holds only the Methods its Protocols declare, read through to the Namespace, which the in-order pass still writes
+  into. The other Methods stay import-scoped.
+- is left out where the Module binds that Namespace by name too, since both share one `conformsTo` array.
+
+A Protocol's provided Methods travel with the conformance. `protocolsProviding` also asks the Protocols the
+receiver's Namespaces conform to, by identity, so a Module need not import the Protocol to call one.
+
+A Choice's derived conformances need no name for the Choice either. See "Derived conformances" in
+packages/compiler/src/enricher/DEVELOPMENT.md. The derived `Printable` still needs a Namespace that states
+`is Printable`, which travels like any other.
+
+The standard library links with `scopeFor` and builds no table. It is the Prelude, so every Program sees its
+conformances already. A Program that is no Module has no dependencies and no table.
+
+`travellingSection` attaches the bound entries to the typed Program as `travelling`. Each is marked `cyclic` where
+its Module is in this one's group, and the validator counts such a one as a name of the cycle for
+`cyclic-load-time-use`. The rewriter imports each one the emitted code names. See "Travelling conformances in a
+graph" in packages/compiler/src/rewriter/DEVELOPMENT.md.
+
+### The orphan rule
+
+A conformance travels, so a Type may have only one for each Protocol. `reportOrphanConformances` refuses an `is`
+clause as `orphan-conformance` unless this Module declares the Type or the Protocol. The standard library is exempt,
+since it is the Prelude, both in its own load and for one of its sources compiled alone (`libraryDocument`). A
+Program that is no Module counts as one Module.
+
+Where a Type belongs is read off the `for` clause as written (`writtenTargetHome`):
+
+- A Choice belongs to the Module its identity names, through an alias too.
+- A Type Alias belongs to the Module that declares it, a structural Record alias included. One that only renames a
+  Type, as `type Count = Integer` does, belongs where that Type does.
+- A refinement alias belongs to the Module that declares it.
+- A Union, aliased or written in place, belongs here where every member does. A shape written in the alias's own
+  body counts as this Module's. A Union that mixes Modules belongs to none of them.
+- An application belongs to its head. `for Box<Point>` is Box's, and `for List<Point>` is the standard library's.
+- A Record shape written in place, a Function Type and a Namespace Type Parameter belong to no Module. Only the
+  Protocol's Module may make them conform.
+- An imported name belongs to the Module the import names, or to an unnamed one where that Module only forwards it.
+  A builtin belongs to the standard library.
+
+An imported name and a declared one share the `types` table, so `importedFrom` on the top level Scope tells them
+apart. `seedImports` fills it as it binds each entry.
+
+A missing conformance this Module may not declare gets a Help that places the Namespace where it may go
+(`conformanceElsewhere`). That is the Type's Module, and else the Protocol's. The Help spells the Type by its
+declared name and each `where` bound by its Protocol's declared name, since the Namespace is written there. Where
+the standard library declares the Protocol, a Record shape or a Function Type gets a Help for a Type Alias of this
+Module, or names the one that exists (`aliasNaming`). Anything else, a Union included, gets a wrapper Type, since
+an alias of it would not be this Module's either.
+
+A Protocol that extends a foreign one counts as foreign, since conforming to it conforms to both. A refused clause
+grants nothing (`orphanedProtocol`), so no use meets a second conformance and no report follows from it.
+
+Structural typing leaves one gap. Two Modules may each alias one Record shape and make it conform. A third Module
+that depends on both then sees two conformances, and the use reports `ambiguous-conformance`.
+
 ## Unused imports
 
 `reportUnusedImports` warns about a bound entry whose local name nothing reads. A warning on a name the Module
@@ -112,12 +187,18 @@ set, which every Scope under it shares, and the enricher adds a name where it re
 - A name a use reaches without writing it (`enricher/resolvedNames.ts`). `rect::area()` never spells its
   Namespace, so the Namespace that answered counts, as do a Union branch's and the one a Lookup such as
   `Colour.cases()` was answered by. That is the local name, since `underLocalName` binds a Namespace import as
-  a copy carrying it. A provided Method counts every local name bound to the Protocol that wrote it. A Choice
-  printed through the derive counts every Namespace over it declaring `is Printable`. A `::` call that
-  resolved to no Method counts the Namespaces declaring the Method.
-- The Namespace of a conformance witness, where conformance solving picks it.
+  a copy carrying it. A provided Method counts every local name bound to the Protocol that wrote it. A `::` call
+  that resolved to no Method counts the Namespaces declaring the Method.
 
-A probe that enriches on the compiler's own behalf gives its child Scope a throwaway set, as
+What only a conformance reached goes in a second set beside it, `conformedNames` (`noteConformedName`):
+
+- The Namespace of a conformance witness, where conformance solving picks it.
+- The Namespace of a call to a Method its Protocols require or provide.
+- Every Namespace over a Choice declaring `is Printable`, where a call printed the Choice through the derive. The
+  call names neither.
+- The Choice a derive looked up (`declaredChoiceAliasOf`, `choiceTypeOf`).
+
+A probe that enriches on the compiler's own behalf gives its child Scope throwaway sets, as
 `askAssertionQuestions` does. What it reaches is not the file's.
 
 The typed tree adds what the record can not say:
@@ -138,8 +219,21 @@ stand in for them:
   Case of its name counts.
 - Such a compile cannot see a conformance the tests or the examples reach without writing a name, as comparing
   two Records asks a member's Choice for its derived `Equatable`. So where a Module has either, every Protocol,
-  Namespace, Choice and refinement in Scope counts, which only quiets the warning. A test compile records them
-  instead.
+  Namespace, Choice and refinement in Scope counts, which only quiets the warning. One whose conformances
+  travel counts only as a conformance use, unless it is a Namespace with a plain Method. A test compile records
+  them instead.
+
+A conformance travels, so a conformance use is no use of a Namespace import whose conformances reach the Module
+anyway (`travellingImports`). Nor is it a use of a Choice import, since derived conformances travel too
+(`derivingChoices`). For every other name a conformance use counts. A plain Method called through such an import,
+a Union branch, a written Case and a written name are uses of their own. So the warning asks only for an entry
+nothing but a conformance reads. A compile without the tests agrees, since it cannot tell which plain Method a test
+calls and so counts any Namespace declaring one.
+
+A conformance travels only within the Modules a file reaches. So such an entry still counts where it alone keeps
+its declaring Module in reach (`reachKept`). That is the case where every entry of its group goes unused and no
+other group's closure holds the Module. Organize Imports drops a whole group then, which would lose the
+conformance.
 
 A named Type the typed tree resolved to does not count as a use. Every Type object carries a name, so an
 import whose Type merely flows through a call would otherwise never be reported. A refinement's predicate

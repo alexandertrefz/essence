@@ -1,6 +1,11 @@
 import type { common, enricher } from "@essence-lang/interfaces"
 
-import { choiceCarried, describeType, withArticle } from "../helpers/describe"
+import {
+	choiceCarried,
+	describeType,
+	shownNamespaceName,
+	withArticle,
+} from "../helpers/describe"
 import { type GenericBindings } from "../types/algebra"
 import {
 	bindNamespaceTarget,
@@ -178,7 +183,7 @@ export function otherApplicationNotes(
 
 		for (let [index, receiver] of receivers.entries()) {
 			let notes = turnedAwayNotes(
-				`'${name}' declares '${methodName}'`,
+				`'${shownNamespaceName(name, namespace)}' declares '${methodName}'`,
 				namespace,
 				receiver,
 				targeting[index]!.has(name),
@@ -219,7 +224,7 @@ export function otherConformerNotes(
 		([name, namespace]) =>
 			namespace.conformsTo?.includes(protocolName) === true
 				? turnedAwayNotes(
-						`'${name}' conforms to '${describeProtocol(protocolName, scope)}'`,
+						`'${shownNamespaceName(name, namespace)}' conforms to '${describeProtocol(protocolName, scope)}'`,
 						namespace,
 						type,
 						bindNamespaceTarget(namespace, type) !== null,

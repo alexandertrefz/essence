@@ -98,4 +98,13 @@ implementation {
 			<- 0
 		}
 	}
+
+	§ orphan-conformance — neither String nor 'Printable' is this file's. A
+	§ conformance travels with its Type, so only the standard library may
+	§ declare this one.
+	namespace Shouting for String is Printable {
+		toString() -> String {
+			<- @::uppercase()
+		}
+	}
 }

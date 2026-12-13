@@ -434,30 +434,22 @@ describe("Property tests", () => {
 			})
 		})
 
-		// A refinement flows into its base, so the base's Namespace is offered
-		// for the refinement. Taking it whole would draw impossible values.
+		// A refinement's base is a standard library Type, so the orphan rule
+		// refuses a Program's conformance for it. None can claim the refinement.
 		it("does not let a conformance for the base claim a refinement", () => {
 			expect(
-				shapeOf(
-					generatorOf(
-						"n: EvenInteger",
-						`type EvenInteger = Integer where @::isEven()
+				codesOf(`implementation {
+					type EvenInteger = Integer where @::isEven()
 
-						namespace Counter for Integer is Generatable {
-							static generate(from source: Randomness) -> Integer {
-								<- 7
-							}
-						}`,
-					),
-				),
-			).toMatchObject({
-				kind: "refined",
-				name: "EvenInteger",
-				// The base still draws through the conformance, which suits the
-				// refinement too, and the predicate filters what it drew.
-				base: { kind: "generated", name: "Counter" },
-				checks: 1,
-			})
+					namespace Counter for Integer is Generatable {
+						static generate(from source: Randomness) -> Integer {
+							<- 7
+						}
+					}
+				}
+
+				${sectionOf("n: EvenInteger")}`),
+			).toEqual(["orphan-conformance"])
 		})
 
 		// A Program's own Namespace may mean something else by a name the
@@ -892,18 +884,20 @@ describe("Property tests", () => {
 				analyse(sectionOf("read: (_: String) -> Integer"))
 					.diagnostics[0]?.helps,
 			).toEqual([
-				"Write a Type a value can be built of, or declare a 'Generatable' conformance for this one.",
+				"Write a Type a value can be built of, or write 'type … = (_: String) -> Integer' in this Module, and make the alias conform.",
 				"Write 'shrink' in the conformance as well: 'Generatable' provides one that answers no candidates, and a counterexample is otherwise reported as it was drawn.",
 			])
 			expect(
 				compiles(
 					`implementation {
-						namespace Readers for (_: String) -> Integer is Generatable {
-							static generate(from source: Randomness) -> (_: String) -> Integer {
+						type Read = (_: String) -> Integer
+
+						namespace Readers for Read is Generatable {
+							static generate(from source: Randomness) -> Read {
 								<- (_ text: String) -> Integer { <- 1 }
 							}
 
-							shrink() -> List<(_: String) -> Integer> {
+							shrink() -> List<Read> {
 								<- []
 							}
 						}

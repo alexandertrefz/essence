@@ -33,8 +33,8 @@ export type DeclarationOrder = {
 	namespaces: TopLevelNamespaces
 	constants: Declarations
 	properties: Declarations
-	// The names bound from another Module of the import cycle, by their entry.
-	cycleMates: Map<string, common.typed.ImportNode>
+	// The names bound from another Module of the import cycle.
+	cycleMates: Map<string, CycleMate>
 	// The last Statement that declares anything code can reach too early.
 	last: number
 	reported: Set<string>
@@ -42,6 +42,17 @@ export type DeclarationOrder = {
 	// The uses the order check refused, by the Position of the Namespace's
 	// name. Such a read is that Diagnostic's to report, not `untypedReads.ts`'s.
 	refusedUses: Set<common.Position>
+}
+
+// A name another Module of the import cycle binds: an import entry, or a
+// conformance that travels from there with no entry. `shown` is how a report
+// names it. See "Travelling conformances" in
+// packages/compiler/src/modules/DEVELOPMENT.md.
+type CycleMate = {
+	shown: string
+	source: string
+	// The import entry's, or null for a travelling conformance.
+	position: common.Position | null
 }
 
 // How much the walk over what runs did, for a spec that holds it linear.
@@ -134,11 +145,23 @@ export function collectDeclarationOrder(
 		}
 	}
 
-	let cycleMates = new Map(
-		(imports?.entries ?? [])
+	let cycleMates = new Map<string, CycleMate>([
+		...(imports?.entries ?? [])
 			.filter((entry) => entry.cyclic && entry.runtime)
-			.map((entry) => [entry.alias ?? entry.name, entry] as const),
-	)
+			.map((entry) => {
+				let name = entry.alias ?? entry.name
+				let { source, position } = entry
+
+				return [name, { shown: name, source, position }] as const
+			}),
+		...(program?.travelling ?? [])
+			.filter((entry) => entry.cyclic)
+			.map(({ name, declaredName, source }) => {
+				let mate = { shown: declaredName, source, position: null }
+
+				return [name, mate] as const
+			}),
+	])
 
 	reachWork.visits = 0
 
@@ -1127,8 +1150,14 @@ function declarationOf(
 			return order.constants.get(dependency.name)
 		case "property":
 			return order.properties.get(dependency.name)
-		case "cycle":
-			return order.cycleMates.get(dependency.name)
+		case "cycle": {
+			let mate = order.cycleMates.get(dependency.name)
+
+			// Only whether it exists is read for a cycle mate.
+			return mate === undefined
+				? undefined
+				: { position: mate.position ?? dependency.position }
+		}
 	}
 }
 
@@ -1139,38 +1168,34 @@ function reportCycleUse(
 	step: Step,
 	dependency: Dependency,
 ): void {
-	let entry = order.cycleMates.get(dependency.name)!
+	let mate = order.cycleMates.get(dependency.name)!
 	let { via, path } = pathTo(step)
 	let used = secondary(dependency.position, dependency.label)
+	let bound =
+		mate.position === null
+			? []
+			: [secondary(mate.position, `bound from ${mate.source} here`)]
 
 	reportError(
-		`'${dependency.name}' is used while this Module loads, but comes from a Module of its import cycle`,
+		`'${mate.shown}' is used while this Module loads, but comes from a Module of its import cycle`,
 		via?.position ?? dependency.position,
 		{
 			code: "cyclic-load-time-use",
 			labels:
 				via === null
-					? [
-							primary(dependency.position, dependency.label),
-							secondary(
-								entry.position,
-								`bound from ${entry.source} here`,
-							),
-						]
-					: [
-							primary(via.position, via.label),
-							used,
-							secondary(
-								entry.position,
-								`bound from ${entry.source} here`,
-							),
-						],
+					? [primary(dependency.position, dependency.label), ...bound]
+					: [primary(via.position, via.label), used, ...bound],
 			notes: [
-				`${entry.source} imports this Module back, directly or through further Modules, so it may load after this one.`,
+				`${mate.source} imports this Module back, directly or through further Modules, so it may load after this one.`,
+				...(mate.position === null
+					? [
+							`'${mate.shown}' is a conformance ${mate.source} declares, which reaches this Module with its Type and needs no import.`,
+						]
+					: []),
 				...(path.length === 0
 					? []
 					: [
-							`This uses '${dependency.name}' through ${path.join(", then ")}.`,
+							`This uses '${mate.shown}' through ${path.join(", then ")}.`,
 						]),
 			],
 			helps: [

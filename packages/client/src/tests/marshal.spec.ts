@@ -551,17 +551,19 @@ describe("A Dictionary", () => {
 		await withProject(
 			{
 				"Main.es": `implementation {
+	type Name = String where @::hasCharacters()
+
 	§ No two keys are ever one key, however they are spelled.
-	namespace Apart for NonEmptyString is Equatable {
-		is(_ other: NonEmptyString) -> Boolean {
+	namespace Apart for Name is Equatable {
+		is(_ other: Name) -> Boolean {
 			<- false
 		}
 	}
 
-	constant first: NonEmptyString  = "Ada"
-	constant second: NonEmptyString = "Ada"
+	constant first: Name  = "Ada"
+	constant second: Name = "Ada"
 
-	function twice() -> Dictionary<NonEmptyString, Integer> {
+	function twice() -> Dictionary<Name, Integer> {
 		<- Dictionary.of([
 			{ key = first, value = 1 },
 			{ key = second, value = 2 },

@@ -541,14 +541,16 @@ describe("what decides that two items are one", () => {
 		).toEqual(['"[√2, √3]"', '"true"', '"[√2, √2]"'])
 	})
 
-	// The scan path. This Namespace calls two Strings equal when they differ
+	// The scan path. This Namespace calls two Names equal when they differ
 	// only in case. Its witness is not branded, so every comparison runs its
 	// body.
 	it("obeys an equality a Namespace wrote rather than the encoding", async () => {
 		expect(
 			await run(`implementation {
-				namespace Loose for NonEmptyString is Equatable {
-					is(_ other: NonEmptyString) -> Boolean {
+				type Name = String where @::hasCharacters()
+
+				namespace Loose for Name is Equatable {
+					is(_ other: Name) -> Boolean {
 						constant mine: String   = @::lowercase()
 						constant theirs: String = other::lowercase()
 
@@ -556,7 +558,7 @@ describe("what decides that two items are one", () => {
 					}
 				}
 
-				constant names: List<NonEmptyString> = ["Ada", "ada", "Bob"]
+				constant names: List<Name> = ["Ada", "ada", "Bob"]
 
 				Terminal.inspect(names::removeDuplicates()::toString())
 				Terminal.inspect(names::hasDuplicates()::toString())

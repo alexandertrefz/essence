@@ -11,6 +11,7 @@ import {
 	reportSpecifierIsNotANamespace,
 	reportSpecifierNamesNoValue,
 } from "./specifiers"
+import { addTravellingNamespaces } from "./travellingNamespaces"
 
 // The visible Namespaces each Scope answered with, kept while no version on
 // its chain moved. See "Finding the Namespaces for a receiver" in
@@ -73,7 +74,8 @@ export function getAllNamespacesInScope(
 			? EMPTY_NAMESPACES
 			: getAllNamespacesInScope(scope.parent, null)
 
-	let amends = false
+	let travelling = scope.travellingNamespaces ?? []
+	let amends = travelling.length > 0
 
 	for (let key in scope.members) {
 		if (
@@ -100,6 +102,8 @@ export function getAllNamespacesInScope(
 				result.delete(key)
 			}
 		}
+
+		addTravellingNamespaces(travelling, result, scope)
 	}
 
 	namespacesInScopeCache.set(scope, {

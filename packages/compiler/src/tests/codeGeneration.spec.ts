@@ -2222,10 +2222,12 @@ describe("Code Generation", () => {
 
 		it("should order multiple retrofitted bounds by Namespace Generic declaration", () => {
 			const code = generate(`implementation {
-				namespace Pair<Key, Value> for { key: Key, value: Value }
+				type Entry<Key, Value> = { key: Key, value: Value }
+
+				namespace Pair<Key, Value> for Entry<Key, Value>
 					is Comparable where Key is Comparable, Value is Comparable
 				{
-					compare(to other: { key: Key, value: Value }) -> Ordering {
+					compare(to other: Entry<Key, Value>) -> Ordering {
 						constant keyOrder = @.key::compare(to other.key)
 						constant valueOrder = @.value::compare(to other.value)
 						<- match keyOrder -> Ordering {

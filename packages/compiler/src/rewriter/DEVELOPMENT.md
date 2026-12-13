@@ -184,6 +184,20 @@ The prelude and the runtime wait for no user Module, so they have run by then.
 The imports add no cycle. A Module names a provided Method only where a conformance to the Protocol is in scope,
 and the conformance's Module imports the Protocol's, so the Module depends on it already.
 
+### Travelling conformances in a graph
+
+A call through a travelling conformance reads the Namespace under its hidden name, such as `$conformance_Points`,
+which no import entry binds. See "Travelling conformances" in packages/compiler/src/modules/DEVELOPMENT.md.
+`graphImports` adds an import of each hidden name the emitted code references, from the Module that declares the
+Namespace, beside the provided Methods it imports. `graphExports` has that Module export the Namespace under every
+hidden name another Module imports it by, as `export { Points as $conformance_Points }`. A Namespace no emitted code
+names is neither imported nor exported. A hidden name holds an `_`, which no Essence name does, so it can not
+collide with one, escaped or not. See "Escaped names".
+
+These imports add no cycle either. The declaring Module is in the importer's dependency closure, so it has run
+first, unless both are in one cycle. There `cyclic-load-time-use` refuses a use while the Module loads, as for any
+name of the cycle.
+
 ## Source maps
 
 `rewriteModules` emits a map per Module when asked. `locOf` turns an Essence Position into an estree `loc`:

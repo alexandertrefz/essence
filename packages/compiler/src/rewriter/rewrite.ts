@@ -74,10 +74,8 @@ import {
 	graphProvidedMethods,
 	protocolPreludeNamespaces,
 	providedMethodDeclarations,
-	providedMethodExports,
 	type ProvidedMemberIdentifiers,
 	providedMemberIdentifiers,
-	providedMethodImports,
 } from "./providedMethods"
 import {
 	coverageHead,
@@ -88,6 +86,7 @@ import {
 	testEntryPointsExport,
 	TESTING_MODULE,
 } from "./tests"
+import { graphExports, graphImports } from "./travelling"
 
 export {
 	BUNDLE_TARGET,
@@ -314,16 +313,17 @@ export function rewriteModules(
 				)
 
 				let band = constantPoolBand(pool, body)
-				let imports = providedMethodImports(
+				let imports = graphImports(
 					referencedNames([body, band]),
-					module.filePath,
+					module,
 					homes,
 				)
 
 				return { module, body, pool: band, imports }
 			})
-			let exported = providedMethodExports(
+			let exported = graphExports(
 				homes,
+				modules,
 				bodies.map(({ imports }) => imports),
 			)
 
@@ -362,9 +362,7 @@ export function rewriteModules(
 				let provides = exported.get(module.filePath) ?? []
 				let published = [
 					...moduleExports(module.program, spellings),
-					...(provides.length === 0
-						? []
-						: [namedExport(provides.map((name) => [name, name]))]),
+					...(provides.length === 0 ? [] : [namedExport(provides)]),
 					...(testRegistry && module.filePath === entryPath
 						? [testEntryPointsExport()]
 						: []),

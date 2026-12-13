@@ -256,67 +256,42 @@ describe("Protocol-provided Methods", () => {
 			).toEqual(["unknown-method"])
 		})
 
-		// A provided Method is reached through its Protocol, so a Module without
-		// the Protocol sees none of them. The report names the missing
-		// Protocol.
-		it("should name the Protocol a Module has not got", () => {
-			let directory = mkdtempSync(
-				join(tmpdir(), "essence-protocol-unimported-"),
-			)
-
-			try {
-				writeFileSync(
-					join(directory, "Shapes.es"),
-					[
+		// A conformance travels with its Type, and the Protocol's provided
+		// Methods with it. So a Module importing only the Type reaches them.
+		it("should reach a provided Method where only the Type is imported", async () => {
+			await withModules(
+				{
+					"Shapes.es": [
 						"implementation {",
 						SHAPE,
 						"}",
 						"",
 						"export {",
-						"\tShape",
 						"\tSquare",
-						"\tSquares",
 						"}",
 					].join("\n"),
-				)
-				writeFileSync(
-					join(directory, "Main.es"),
-					[
+					"Main.es": [
 						"import {",
 						'\tfrom "./Shapes.es" {',
 						"\t\tSquare",
-						"\t\tSquares",
 						"\t}",
 						"}",
 						"",
 						"implementation {",
 						"\tconstant square: Square = { side = 3/1 }",
-						"\tTerminal.inspect(square::describe())",
+						"\tTerminal.print(square::describe())",
 						"}",
 					].join("\n"),
-				)
-
-				let reported = [
-					...linkModuleGraph(
-						loadModuleGraph(
-							join(directory, "Main.es"),
-							diskModuleHost,
+				},
+				async (directory) => {
+					expect(
+						await printedBy(
+							directory,
+							emitModules(directory, "Main.es"),
 						),
-					).modules.values(),
-				].flatMap((module) => module.diagnostics)
-
-				expect(reported.map((diagnostic) => diagnostic.code)).toEqual([
-					"unknown-method",
-					"unused-import",
-				])
-				expect(
-					reported
-						.flatMap((diagnostic) => diagnostic.helps)
-						.filter((help) => help.startsWith("Import 'Shape'")),
-				).toHaveLength(1)
-			} finally {
-				rmSync(directory, { recursive: true, force: true })
-			}
+					).toBe("area 9\n")
+				},
+			)
 		})
 
 		it("should not owe a provided Method at the conformance declaration", () => {
@@ -1570,11 +1545,13 @@ describe("Protocol-provided Methods", () => {
 			])
 		})
 
+		// The orphan rule wants the Union's members this Module's, so each is a
+		// Record shape.
 		it("should run a standard library body a covering Union's Namespace fulfils with", async () => {
 			let source = (...lines: Array<string>) =>
 				[
 					"implementation {",
-					"\ttype Key = Integer | String",
+					"\ttype Key = { count: Integer } | { text: String }",
 					"",
 					"\tprotocol Ranked {",
 					"\t\tisLessThan(_ other: Key) -> Boolean",
@@ -1597,20 +1574,24 @@ describe("Protocol-provided Methods", () => {
 			expect(
 				await run(
 					source(
-						"\tconstant k: Key = 5",
-						"\tconstant l: Key = 123",
-						'\tTerminal.inspect(smaller(k, "abc"))',
-						'\tTerminal.inspect(smaller(l, "a"))',
+						"\tconstant k: Key = { count = 5 }",
+						"\tconstant l: Key = { count = 123 }",
+						'\tTerminal.inspect(smaller(k, { text = "abc" }))',
+						'\tTerminal.inspect(smaller(l, { text = "a" }))',
 					),
 				),
 			).toEqual(["true", "false"])
 			expect(
-				refusalsOf(source('\tTerminal.inspect(smaller(123, "a"))')),
+				refusalsOf(
+					source(
+						'\tTerminal.inspect(smaller({ count = 123 }, { text = "a" }))',
+					),
+				),
 			).toEqual([
 				[
 					"nonconforming-namespace",
 					"Namespace 'Keys' does not conform to 'Ranked'",
-					["this needs Integer to conform"],
+					["this needs { count: Integer } to conform"],
 				],
 			])
 		})
@@ -8476,20 +8457,24 @@ describe("two Protocols of one name", () => {
 					"}",
 					"",
 					"implementation {",
-					"\tnamespace IntegerBoth for Integer is SizedA, is SizedB {",
+					"\ttype Box = { n: Integer }",
+					"",
+					"\tnamespace Boxes for Box is SizedA, is SizedB {",
 					"\t\tsize() -> Integer {",
-					"\t\t\t<- @",
+					"\t\t\t<- @.n",
 					"\t\t}",
 					"",
 					"\t\tcount() -> Integer {",
-					"\t\t\t<- @::multiply(with 10)",
+					"\t\t\t<- @.n::multiply(with 10)",
 					"\t\t}",
 					"\t}",
 					"",
-					"\tTerminal.print(gaugeA(3))",
-					"\tTerminal.print(gaugeB(3))",
-					"\tTerminal.print(3::<SizedA>describe())",
-					"\tTerminal.print(3::<SizedB>describe())",
+					"\tconstant box: Box = { n = 3 }",
+					"",
+					"\tTerminal.print(gaugeA(box))",
+					"\tTerminal.print(gaugeB(box))",
+					"\tTerminal.print(box::<SizedA>describe())",
+					"\tTerminal.print(box::<SizedB>describe())",
 					"}",
 				].join("\n"),
 			},
@@ -8546,15 +8531,19 @@ describe("two Protocols of one name", () => {
 					"}",
 					"",
 					"implementation {",
-					"\tnamespace IntegerBoth for Integer is Tagged, is Marked {",
+					"\ttype Box = { n: Integer }",
+					"",
+					"\tnamespace Boxes for Box is Tagged, is Marked {",
 					"\t\ttag() -> String {",
 					'\t\t\t<- "i"',
 					"\t\t}",
 					"\t}",
 					"",
-					"\tTerminal.print(showA(1))",
-					"\tTerminal.print(showB(1))",
-					"\tTerminal.print(1::<Marked>describe())",
+					"\tconstant box: Box = { n = 1 }",
+					"",
+					"\tTerminal.print(showA(box))",
+					"\tTerminal.print(showB(box))",
+					"\tTerminal.print(box::<Marked>describe())",
 					"}",
 				].join("\n"),
 			},

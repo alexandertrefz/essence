@@ -352,9 +352,9 @@ Error: A generic Choice can not default a payload
 exports[`Diagnostic Showcase Conformance.es should render the same report every time 1`] = `
 "[unknown-where-generic]
 Error: 'Other' is not a Type Parameter of this Namespace
-    ╭─┤ Conformance.es:15:23 │
+    ╭─┤ Conformance.es:20:23 │
     │
- 15 │        is Comparable where Other is Comparable
+ 20 │        is Comparable where Other is Comparable
     │                            ──┬──  
     │                              ╰──── no such Type Parameter
     │ 
@@ -365,9 +365,9 @@ Error: 'Other' is not a Type Parameter of this Namespace
 
 [conflicting-where-condition]
 Error: 'Item' is bound twice in this conformance
-    ╭─┤ Conformance.es:24:43 │
+    ╭─┤ Conformance.es:29:43 │
     │
- 24 │        is Comparable where Item is Comparable, Item is Equatable
+ 29 │        is Comparable where Item is Comparable, Item is Equatable
     │                                                ──┬─  
     │                                                  ╰─── already bound to 'Comparable'
     │ 
@@ -379,22 +379,23 @@ Error: 'Item' is bound twice in this conformance
 
 [unsatisfied-conformance-condition]
 Error: List<{ x: Integer }> does not conform to 'Comparable'
-    ╭─┤ Conformance.es:34:21 │
+    ╭─┤ Conformance.es:39:21 │
     │
- 34 │     constant ordered = [[{ x = 1 }], [{ x = 2 }]]::sort()
+ 39 │     constant ordered = [[{ x = 1 }], [{ x = 2 }]]::sort()
     │                        ─────────────────┬────────────────  
     │                                         ╰────────────────── this binds a Type Parameter bound to 'Comparable'
     │ 
-    │ Help: Declare a Namespace 'for { x: Integer } is Comparable'.
+    │ Help: Write 'type … = { x: Integer }' in this Module, and make the alias conform.
     │ 
-    │ Note: { x: Integer } does not conform to 'Comparable'.
+    │ Note 1: { x: Integer } does not conform to 'Comparable'.
+    │ Note 2: Only the standard library may make { x: Integer } conform to 'Comparable', since it declares the Protocol and no Module declares { x: Integer }.
 ────╯
 
 [shadowed-type-parameter]
 Error: 'Item' is already this Namespace's Type Parameter
-    ╭─┤ Conformance.es:39:8 │
+    ╭─┤ Conformance.es:44:8 │
     │
- 39 │        held<Item>() -> Item {
+ 44 │        held<Item>() -> Item {
     │             ──┬─  
     │               ╰─── 'Shadowing' declares 'Item' already
     │ 
@@ -405,9 +406,9 @@ Error: 'Item' is already this Namespace's Type Parameter
 
 [unsatisfied-bound]
 Error: Type Parameter 'Item' does not conform to 'Comparable'
-    ╭─┤ Conformance.es:48:7 │
+    ╭─┤ Conformance.es:53:7 │
     │
- 48 │          <- @.items::sort()
+ 53 │          <- @.items::sort()
     │             ───────┬───────  
     │                    ╰───────── bound here to an unbounded Type Parameter
     │ 
@@ -419,9 +420,9 @@ Error: Type Parameter 'Item' does not conform to 'Comparable'
 
 [duplicate-type-parameter]
 Error: Type Parameter 'Item' is declared twice
-    ╭─┤ Conformance.es:56:33 │
+    ╭─┤ Conformance.es:61:33 │
     │
- 56 │        described<Item is Comparable, Item is Printable>() -> String {
+ 61 │        described<Item is Comparable, Item is Printable>() -> String {
     │                  ─────────┬────────  ────────┬────────  
     │                           ╰──────────────────│────────── first declared here
     │                                              │          
@@ -435,9 +436,9 @@ Error: Type Parameter 'Item' is declared twice
 
 [unsatisfied-bound]
 Error: Type Parameter 'Item' does not conform to 'Comparable'
-    ╭─┤ Conformance.es:57:9 │
+    ╭─┤ Conformance.es:62:9 │
     │
- 57 │          <- "{@.items::sort()}"
+ 62 │          <- "{@.items::sort()}"
     │               ───────┬───────  
     │                      ╰───────── bound here to a Type Parameter bounded by 'Printable'
     │ 
@@ -447,9 +448,9 @@ Error: Type Parameter 'Item' does not conform to 'Comparable'
 
 [unsatisfied-bound]
 Error: Type Parameter 'Item' does not conform to 'Comparable'
-    ╭─┤ Conformance.es:69:17 │
+    ╭─┤ Conformance.es:74:17 │
     │
- 69 │          <- "{@.tag} {@.items::sort()::length()}"
+ 74 │          <- "{@.tag} {@.items::sort()::length()}"
     │                       ───────┬───────  
     │                              ╰───────── bound here to an unbounded Type Parameter
     │ 
@@ -1835,9 +1836,10 @@ Error: (_: Integer) -> Integer does not conform to 'Equatable'
     │                     ────────┬───────  
     │                             ╰───────── this binds a Type Parameter bound to 'Equatable'
     │ 
-    │ Help: Declare a Namespace 'for (_: Integer) -> Integer is Equatable'.
+    │ Help: Write 'type … = (_: Integer) -> Integer' in this Module, and make the alias conform.
     │ 
-    │ Note: No Namespace in scope makes (_: Integer) -> Integer conform to 'Equatable'.
+    │ Note 1: No Namespace in scope makes (_: Integer) -> Integer conform to 'Equatable'.
+    │ Note 2: Only the standard library may make (_: Integer) -> Integer conform to 'Equatable', since it declares the Protocol and no Module declares (_: Integer) -> Integer.
 ────╯
 
 ─── 4 errors
@@ -2716,7 +2718,23 @@ Error: Protocol 'Coded' restates 'tag' with a signature 'Labelled' does not acce
     │ Note: Whatever conforms to 'Coded' conforms to 'Labelled' as well, so a call through 'Labelled' reaches this 'tag' and calls it as 'Labelled' declares it.
 ────╯
 
-─── 10 errors
+[orphan-conformance]
+Error: A conformance may only be declared beside its Type or its Protocol
+     ╭─┤ Protocols.es:105:32 │
+     │
+ 105 │     namespace Shouting for String is Printable {
+     │                            ───┬── ──────┬─────  
+     │                               ╰─────────│─────── String is declared in the standard library
+     │                                         │       
+     │                                         ╰─────── neither String nor 'Printable' is declared in this Module
+     │ 
+     │ Help: Wrap String in a Record or Choice of this Module, or drop 'is Printable' and keep its Methods as plain Methods.
+     │ 
+     │ Note 1: A conformance travels with its Type to every Module that uses it, so a Type has at most one for each Protocol.
+     │ Note 2: Only the standard library may make String conform to 'Printable', since it declares both.
+─────╯
+
+─── 11 errors
 "
 `;
 
@@ -3518,7 +3536,7 @@ Error: Nothing can generate a (_: String) -> Integer
      │                                     ──────────────┬─────────────  
      │                                                   ╰─────────────── nothing knows how to build a (_: String) -> Integer
      │ 
-     │ Help 1: Write a Type a value can be built of, or declare a 'Generatable' conformance for this one.
+     │ Help 1: Write a Type a value can be built of, or write 'type … = (_: String) -> Integer' in this Module, and make the alias conform.
      │ Help 2: Write 'shrink' in the conformance as well: 'Generatable' provides one that answers no candidates, and a counterexample is otherwise reported as it was drawn.
      │ 
      │ Note: A property test generates a value of every Parameter's Type, once per case.
@@ -4121,5 +4139,28 @@ Error: 'Clearance' keeps its Case '#High' to Vault.es
 ────╯
 
 ─── 3 errors
+"
+`;
+
+exports[`Module Diagnostic Showcase Labels.es should render the same report every time: Point.es 1`] = `""`;
+
+exports[`Module Diagnostic Showcase Labels.es should render the same report every time: Labels.es 1`] = `
+"[orphan-conformance]
+Error: A conformance may only be declared beside its Type or its Protocol
+    ╭─┤ Labels.es:10:29 │
+    │
+ 10 │     namespace Labels for Point is Printable {
+    │                          ──┬── ──────┬─────  
+    │                            ╰─────────│─────── Point is declared in ./Point.es
+    │                                      │       
+    │                                      ╰─────── neither Point nor 'Printable' is declared in this Module
+    │ 
+    │ Help 1: Declare it in ./Point.es, which declares Point, or in the standard library, which declares 'Printable'.
+    │ Help 2: Or wrap Point in a Record or Choice of this Module, or drop 'is Printable' and keep its Methods as plain Methods.
+    │ 
+    │ Note: A conformance travels with its Type to every Module that uses it, so a Type has at most one for each Protocol.
+────╯
+
+─── 1 error
 "
 `;

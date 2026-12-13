@@ -2029,15 +2029,25 @@ describe("Choices", () => {
 		})
 
 		// A concrete Type needs a Namespace declaring the conformance, which is
-		// no edit to a span, so no Parameter is named.
+		// no edit to a span, so no Parameter is named. The Protocol is this
+		// Module's, so the orphan rule lets the Namespace be declared here.
 		it("names no Parameter for a concrete Type that does not conform", () => {
 			expect(
-				diagnosticsOf(`implementation { ${boundedBox}
-					constant b: Box<(_ x: Integer) -> Integer> = #Empty
+				diagnosticsOf(`implementation {
+					protocol Sized {
+						size() -> Integer
+					}
+
+					choice Box<T is Sized> {
+						Full { value: T },
+						Empty,
+					}
+
+					constant b: Box<Integer> = #Empty
 				}`)[0].data,
 			).toEqual({
 				kind: "required-protocol",
-				protocol: "Equatable",
+				protocol: "Sized",
 				parameter: null,
 			})
 		})
@@ -3782,7 +3792,9 @@ describe("Choices", () => {
 		it("refuses a declared conformance on a Namespace over no Choice", () => {
 			expect(
 				codesOf(`implementation {
-					namespace Counter for Integer is Enumerable { }
+					type Count = { count: Integer }
+
+					namespace Counter for Count is Enumerable { }
 
 					Terminal.print("x")
 				}`),

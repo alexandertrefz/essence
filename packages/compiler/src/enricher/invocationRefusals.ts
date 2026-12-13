@@ -12,9 +12,7 @@ import {
 	describeParameter,
 	describeArity,
 	describeType,
-	displayProtocolName,
 	receiverAnnotationHelp,
-	specifierTo,
 	withArticle,
 } from "../helpers/describe"
 import { eraseRefinements } from "../helpers/eraseRefinements"
@@ -32,7 +30,6 @@ import {
 	typeContainsError,
 } from "../types/walks"
 import { argumentTypeRefusal } from "./argumentRefusals"
-import { protocolImport } from "./conformanceChecks"
 import { readLiteralsByPlace } from "./contextualParameters"
 import {
 	derivedEquatableNamespace,
@@ -51,10 +48,8 @@ import {
 	describeProtocol,
 	namespacesDeclaringMethod,
 	partitionInstanceMethodNamespaces,
-	protocolNameTaken,
 	protocolOf,
 	protocolsDeclaringMethod,
-	protocolSpelling,
 	resolveMethodLookupNamespacesForReceiverType,
 	specializedNamespacesFor,
 } from "./resolvers"
@@ -62,7 +57,6 @@ import {
 	bodyCanWait,
 	completionBarrierIn,
 	memberDeclarationWasAbandoned,
-	modulePathOf,
 	unimportedNamespacesOf,
 } from "./scope"
 import { suggestionData } from "./spelling"
@@ -432,7 +426,10 @@ export function reportUnknownMethod(
 	// The near miss is tried last, and not where the value holds the answer.
 	// Its Quick Fix would rewrite the name rather than the call.
 	let suggestion = held === null ? closestMethodName(node, namespaces) : null
-	let namespaceNames = [...namespaces.keys()]
+	// A travelling conformance is left out: its name is none a reader wrote.
+	let namespaceNames = [...namespaces]
+		.filter(([, namespace]) => namespace.travelsFrom === undefined)
+		.map(([name]) => name)
 
 	// A receiver known only by its Protocol bound, such as `@` in a provided
 	// Method, is told the Protocol's surface.
@@ -510,7 +507,6 @@ export function reportUnknownMethod(
 					baseType,
 					scope,
 				),
-				...undeclaredProtocolHelps(namespaces, scope),
 			],
 			...suggestionData(suggestion),
 		},
@@ -587,67 +583,6 @@ function callShapeFits(
 	}
 
 	return next === written.length
-}
-
-// A Protocol's provided Methods are reached through the Protocol, so a Module
-// that did not import it sees only the written Methods. Named once per Protocol
-// the searched Namespaces declare.
-function undeclaredProtocolHelps(
-	namespaces: Map<string, common.NamespaceType>,
-	scope: enricher.Scope,
-): Array<string> {
-	let missing = new Map<string, string>()
-
-	for (let namespace of namespaces.values()) {
-		for (let identity of namespace.conformsTo ?? []) {
-			let name = displayProtocolName(identity)
-
-			if (protocolSpelling(identity, scope) !== null) {
-				continue
-			}
-
-			// Under the name its Module exports it as. Where this file holds
-			// that name, the import needs a name of its own.
-			let importing = protocolImport(identity, scope)
-			let imported = importing?.exportedAs ?? name
-			let taken =
-				importing === null
-					? protocolNameTaken(identity, scope)
-					: importing.taken
-			let holder =
-				taken === "protocol"
-					? `the '${imported}' named here is a different Protocol`
-					: `this file binds '${imported}' already`
-			let importerPath = modulePathOf(scope)
-			let from =
-				importing === null || importerPath === null
-					? ""
-					: ` from ${specifierTo(importerPath, importing.modulePath)}`
-
-			if (importing !== null && importing.exportedAs === null) {
-				let { modulePath } = importing
-				let fileName = modulePath.slice(modulePath.lastIndexOf("/") + 1)
-
-				missing.set(
-					name,
-					taken === null
-						? `'${name}' is declared in ${fileName}, which does not export it — export it there and import it here, since this value conforms to it and a Protocol's provided Methods are only reachable where the Protocol is.`
-						: `'${name}' is declared in ${fileName}, which does not export it — export it there and import it under a name of its own, '${name} as …', since this value conforms to it and ${holder}.`,
-				)
-
-				continue
-			}
-
-			missing.set(
-				name,
-				taken === null
-					? `Import '${imported}'${from} — this value conforms to it, and a Protocol's provided Methods are only reachable where the Protocol is.`
-					: `Import '${imported}'${from} under a name of its own, '${imported} as …' — this value conforms to it, and ${holder}.`,
-			)
-		}
-	}
-
-	return [...missing.keys()].sort().map((name) => missing.get(name)!)
 }
 
 // One entry a refused call was measured against. `receiverParameters` is how

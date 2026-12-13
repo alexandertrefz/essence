@@ -625,8 +625,10 @@ describe("Dictionary", () => {
 		it("finds a refined String key through a written 'is'", async () => {
 			expect(
 				await run(`implementation {
-					namespace Loose for NonEmptyString is Equatable {
-						is(_ other: NonEmptyString) -> Boolean {
+					type Name = String where @::hasCharacters()
+
+					namespace Loose for Name is Equatable {
+						is(_ other: Name) -> Boolean {
 							constant mine: String   = @::lowercase()
 							constant theirs: String = other::lowercase()
 
@@ -634,9 +636,9 @@ describe("Dictionary", () => {
 						}
 					}
 
-					constant a: NonEmptyString = "Ada"
-					constant b: NonEmptyString = "ada"
-					constant c: NonEmptyString = "ADA"
+					constant a: Name = "Ada"
+					constant b: Name = "ada"
+					constant c: Name = "ADA"
 					constant loans = Dictionary.of([
 						{ key = a, value = 1 },
 						{ key = b, value = 2 },
@@ -656,15 +658,17 @@ describe("Dictionary", () => {
 			expect(
 				await run(`implementation {
 					§ Two Integers are one key when they share a parity.
-					namespace Parity for PositiveInteger is Equatable {
-						is(_ other: PositiveInteger) -> Boolean {
+					type Count = Integer where @::isPositive()
+
+					namespace Parity for Count is Equatable {
+						is(_ other: Count) -> Boolean {
 							<- @::remainder(dividingBy 2)
 								::is(other::remainder(dividingBy 2))
 						}
 					}
 
-					constant one: PositiveInteger = 1
-					constant three: PositiveInteger = 3
+					constant one: Count = 1
+					constant three: Count = 3
 					constant odds = Dictionary.of([
 						{ key = one, value = "first" },
 						{ key = three, value = "second" },
@@ -682,15 +686,17 @@ describe("Dictionary", () => {
 		// Inside that scope `String` is the shadowing Namespace.
 		it("finds a key through a written 'is' in a Namespace shadowing 'String'", async () => {
 			let source = `implementation {
+				type Name = String where @::hasCharacters()
+
 				function borrowers() -> Integer {
-					namespace String for NonEmptyString is Equatable {
-						is(_ other: NonEmptyString) -> Boolean {
+					namespace String for Name is Equatable {
+						is(_ other: Name) -> Boolean {
 							<- true
 						}
 					}
 
-					constant a: NonEmptyString = "Ada"
-					constant b: NonEmptyString = "ada"
+					constant a: Name = "Ada"
+					constant b: Name = "ada"
 					constant loans = Dictionary.of([
 						{ key = a, value = 1 },
 						{ key = b, value = 2 },
@@ -761,15 +767,17 @@ describe("Dictionary", () => {
 		// withholds it because the `Loose` item witness has none.
 		it("leaves a List key on the scan path under a written item 'is'", async () => {
 			let source = `implementation {
+				type Name = String where @::hasCharacters()
+
 				function names() -> Integer {
-					namespace Loose for NonEmptyString is Equatable {
-						is(_ other: NonEmptyString) -> Boolean {
+					namespace Loose for Name is Equatable {
+						is(_ other: Name) -> Boolean {
 							<- true
 						}
 					}
 
-					constant a: NonEmptyString = "Ada"
-					constant b: NonEmptyString = "bob"
+					constant a: Name = "Ada"
+					constant b: Name = "bob"
 					constant seen = Dictionary.of([
 						{ key = [a], value = 1 },
 						{ key = [b], value = 2 },
@@ -808,21 +816,23 @@ describe("Dictionary", () => {
 	// where every Type Argument's witness is. Each scan case hides a written
 	// `is` that calls all values equal, so only the scan path finds one key.
 	describe("Keys of a generic Choice", () => {
-		const loose = `namespace Loose for NonEmptyString is Equatable {
-						is(_ other: NonEmptyString) -> Boolean {
+		const loose = `type Name = String where @::hasCharacters()
+
+					namespace Loose for Name is Equatable {
+						is(_ other: Name) -> Boolean {
 							<- true
 						}
 					}
 
-					constant a: NonEmptyString = "Ada"
-					constant b: NonEmptyString = "bob"`
+					constant a: Name = "Ada"
+					constant b: Name = "bob"`
 
 		it("leaves an Optional key on the scan path under a written payload 'is'", async () => {
 			let source = `implementation {
 				function names() -> Integer {
 					${loose}
 
-					constant seen: Dictionary<Optional<NonEmptyString>, Integer> = [=]
+					constant seen: Dictionary<Optional<Name>, Integer> = [=]
 
 					<- seen::set(#Value(a), to 1)::set(#Value(b), to 2)::length()
 				}
@@ -841,7 +851,7 @@ describe("Dictionary", () => {
 				function names() -> Integer {
 					${loose}
 
-					constant seen: Dictionary<Optional<List<NonEmptyString>>, Integer> = [=]
+					constant seen: Dictionary<Optional<List<Name>>, Integer> = [=]
 
 					<- seen::set(#Value([a]), to 1)::set(#Value([b]), to 2)::length()
 				}
@@ -859,7 +869,7 @@ describe("Dictionary", () => {
 				function names() -> Integer {
 					${loose}
 
-					constant seen: Dictionary<Result<Integer, NonEmptyString>, Integer> = [=]
+					constant seen: Dictionary<Result<Integer, Name>, Integer> = [=]
 
 					<- seen::set(#Failure(a), to 1)::set(#Failure(b), to 2)::length()
 				}
@@ -876,7 +886,7 @@ describe("Dictionary", () => {
 				function names() -> Integer {
 					${loose}
 
-					constant seen: Dictionary<Result<NonEmptyString, Integer>, Integer> = [=]
+					constant seen: Dictionary<Result<Name, Integer>, Integer> = [=]
 
 					<- seen::set(#Value(a), to 1)::set(#Value(b), to 2)::length()
 				}
@@ -899,11 +909,11 @@ describe("Dictionary", () => {
 				function names() -> Integer {
 					${loose}
 
-					constant seen: Dictionary<Pair<NonEmptyString, Integer>, Integer> = [=]
+					constant seen: Dictionary<Pair<Name, Integer>, Integer> = [=]
 
 					<- seen
-						::set(Pair<NonEmptyString, Integer>#Both({ left = a, right = 1 }), to 1)
-						::set(Pair<NonEmptyString, Integer>#Both({ left = b, right = 1 }), to 2)
+						::set(Pair<Name, Integer>#Both({ left = a, right = 1 }), to 1)
+						::set(Pair<Name, Integer>#Both({ left = b, right = 1 }), to 2)
 						::length()
 				}
 
@@ -978,8 +988,8 @@ describe("Dictionary", () => {
 				function names() -> {} {
 					${loose}
 
-					constant looseA = Optional<NonEmptyString>#Value(a)
-					constant looseB = Optional<NonEmptyString>#Value(b)
+					constant looseA = Optional<Name>#Value(a)
+					constant looseB = Optional<Name>#Value(b)
 					constant plainA = Optional<Integer>#Value(1)
 					constant plainB = Optional<Integer>#Value(2)
 
@@ -1032,9 +1042,10 @@ describe("Dictionary", () => {
 			// dropped.
 			expect(diagnostics[0]!.notes).toEqual([
 				"(_: Integer) -> Integer does not conform to 'Printable'.",
+				"Only the standard library may make (_: Integer) -> Integer conform to 'Printable', since it declares the Protocol and no Module declares (_: Integer) -> Integer.",
 			])
 			expect(diagnostics[0]!.helps).toEqual([
-				"Declare a Namespace 'for (_: Integer) -> Integer is Printable'.",
+				"Write 'type … = (_: Integer) -> Integer' in this Module, and make the alias conform.",
 			])
 		})
 

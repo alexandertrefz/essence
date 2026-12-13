@@ -9,21 +9,26 @@
 § was showcasing no longer has a home.
 
 implementation {
+	§ The shapes a conformance targets are named here, since the orphan rule
+	§ lets a Module conform only a Type it declares.
+	type Boxed<Item> = { value: Item }
+	type Tagged<Item, Tag> = { items: List<Item>, tag: Tag }
+
 	§ unknown-where-generic — the condition names 'Other', which is not one of
 	§ this Namespace's Type Parameters.
-	namespace Unknown<Item> for { value: Item }
+	namespace Unknown<Item> for Boxed<Item>
 		is Comparable where Other is Comparable
 	{
-		compare(to other: { value: Item }) -> Ordering {
+		compare(to other: Boxed<Item>) -> Ordering {
 			<- Ordering#Equal
 		}
 	}
 
 	§ conflicting-where-condition — 'Item' is bound twice in one clause.
-	namespace Conflicting<Item> for { value: Item }
+	namespace Conflicting<Item> for Boxed<Item>
 		is Comparable where Item is Comparable, Item is Equatable
 	{
-		compare(to other: { value: Item }) -> Ordering {
+		compare(to other: Boxed<Item>) -> Ordering {
 			<- @.value::compare(to other.value)
 		}
 	}
@@ -62,7 +67,7 @@ implementation {
 	§ 'Printable', so a bound of its own would break the promise the conformance
 	§ makes — the edit belongs on the 'where', and nothing offers the per-Method
 	§ one the Help withholds.
-	namespace Fulfilling<Item, Tag> for { items: List<Item>, tag: Tag }
+	namespace Fulfilling<Item, Tag> for Tagged<Item, Tag>
 		is Printable where Tag is Printable
 	{
 		toString() -> String {

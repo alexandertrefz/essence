@@ -381,14 +381,17 @@ describe("A Record asks its declared members", () => {
 	})
 
 	// A Namespace written for the Record Type itself is more specific than the
-	// builtin Record Namespace, so its `is` decides.
+	// builtin Record Namespace, so its `is` decides. The orphan rule wants the
+	// shape named in this Module first.
 	it("leaves a written Namespace for the Record Type deciding", async () => {
 		expect(
 			await run(`implementation {
 				${tag}
 
-				namespace Holders for { tag: Tag } is Equatable {
-					is(_ other: { tag: Tag }) -> Boolean {
+				type Holder = { tag: Tag }
+
+				namespace Holders for Holder is Equatable {
+					is(_ other: Holder) -> Boolean {
 						<- false
 					}
 				}
@@ -426,7 +429,8 @@ describe("A Record asks its declared members", () => {
 	})
 
 	// No Namespace makes `Tag | Integer` Equatable, so the member refuses the
-	// Record as such an item refuses a List.
+	// Record as such an item refuses a List. An alias of the Union would not
+	// be this Module's either, so the Help asks for a wrapper.
 	it("refuses a member whose Union has no conformance, as a List is", () => {
 		let source = `implementation {
 			${tag}
@@ -444,6 +448,10 @@ describe("A Record asks its declared members", () => {
 		expect(notesOf(source)).toEqual([
 			"Its member 'either' does not conform to 'Equatable'.",
 			"Tag | Integer does not conform to 'Equatable'.",
+			"Only the standard library may make Tag | Integer conform to 'Equatable', since it declares the Protocol and Tag | Integer holds a member this Module does not declare.",
+		])
+		expect(helpsOf(source)).toEqual([
+			"Wrap Tag | Integer in a Record or Choice of this Module, and make that conform.",
 		])
 	})
 
@@ -599,9 +607,9 @@ describe("A Record asks its declared members how to print", () => {
 			Terminal.inspect(text)
 		}`
 
-		// The member's own conformance is still offered.
+		// The member's own conformance is still offered, through an alias.
 		let declare =
-			"Declare a Namespace 'for (_: Integer) -> Integer is Printable'."
+			"Write 'type … = (_: Integer) -> Integer' in this Module, and make the alias conform."
 
 		expect(codesOf(direct)).toEqual(["unsatisfied-conformance-condition"])
 		expect(helpsOf(direct)).toEqual([declare])
@@ -739,17 +747,20 @@ describe("A Record whose member can not compare", () => {
 		expect(notesOf(source)).toEqual([
 			"Its member 'run' does not conform to 'Equatable'.",
 			"(_: Integer) -> Integer does not conform to 'Equatable'.",
+			"Only the standard library may make (_: Integer) -> Integer conform to 'Equatable', since it declares the Protocol and no Module declares (_: Integer) -> Integer.",
 		])
 		expect(helpsOf(source)).toEqual([
-			"Declare a Namespace 'for (_: Integer) -> Integer is Equatable'.",
+			"Write 'type … = (_: Integer) -> Integer' in this Module, and make the alias conform.",
 		])
 	})
 
-	it("compiles once the Namespace the Help asks for is declared", () => {
+	it("compiles once the alias the Help asks for conforms", () => {
 		expect(
 			codesOf(`implementation {
-				namespace SameRun for (_: Integer) -> Integer is Equatable {
-					is(_ other: (_: Integer) -> Integer) -> Boolean {
+				type Run = (_: Integer) -> Integer
+
+				namespace SameRun for Run is Equatable {
+					is(_ other: Run) -> Boolean {
 						<- true
 					}
 				}
@@ -773,6 +784,7 @@ describe("A Record whose member can not compare", () => {
 		expect(notesOf(source)).toEqual([
 			"Its member 'inner.run' does not conform to 'Equatable'.",
 			"(_: Integer) -> Integer does not conform to 'Equatable'.",
+			"Only the standard library may make (_: Integer) -> Integer conform to 'Equatable', since it declares the Protocol and no Module declares (_: Integer) -> Integer.",
 		])
 	})
 
@@ -834,6 +846,7 @@ describe("A Record whose member can not compare", () => {
 		expect(notesOf(source)).toEqual([
 			"Its member 'name' does not conform to 'Equatable'.",
 			"String does not conform to 'Equatable'.",
+			"Only the standard library may make String conform to 'Equatable', since it declares both.",
 		])
 	})
 
@@ -1470,18 +1483,20 @@ describe("A Record member whose Choice holds a refinement", () => {
 	it("asks a refined member the conformance written for the refinement", async () => {
 		expect(
 			await run(`implementation {
-				namespace Loose for NonEmptyString is Equatable {
-					is(_ other: NonEmptyString) -> Boolean {
+				type Name = String where @::hasCharacters()
+
+				namespace Loose for Name is Equatable {
+					is(_ other: Name) -> Boolean {
 						<- true
 					}
 				}
 
-				constant ada: NonEmptyString = "Ada"
-				constant grace: NonEmptyString = "Grace"
-				constant one: { name: NonEmptyString } = { name = ada }
-				constant two: { name: NonEmptyString } = { name = grace }
-				constant many: { names: List<NonEmptyString> } = { names = [ada] }
-				constant more: { names: List<NonEmptyString> } = {
+				constant ada: Name = "Ada"
+				constant grace: Name = "Grace"
+				constant one: { name: Name } = { name = ada }
+				constant two: { name: Name } = { name = grace }
+				constant many: { names: List<Name> } = { names = [ada] }
+				constant more: { names: List<Name> } = {
 					names = [grace],
 				}
 
@@ -1510,32 +1525,43 @@ describe("A Record member whose Choice holds a refinement", () => {
 
 // The structural lists name library Namespaces. A body may declare its own
 // Namespace under one of those names, and that one writes its own answers.
+// The orphan rule leaves a body its own Types, so each targets a refinement.
 describe("A Namespace a body declares under a library name", () => {
-	const shadow = `namespace String for String is Equatable {
-					is(_ other: String) -> Boolean {
+	const label = `type Label = String where @::hasCharacters()`
+	const shadow = `namespace String for Label is Equatable {
+					is(_ other: Label) -> Boolean {
 						<- true
 					}
-				}`
+				}
+
+				constant ada: Label = "Ada"
+				constant lower: Label = "ada"`
 
 	it("answers for a Record member and a Case payload, as for a List", async () => {
 		expect(
 			await run(`implementation {
+				${label}
+
 				choice Held {
-					Name { name: String },
+					Name { name: Label },
 				}
 
 				function asked() -> List<Boolean> {
 					${shadow}
 
-					constant held: Held = #Name("Ada")
-					constant other: Held = #Name("ada")
+					constant held: Held = #Name(ada)
+					constant other: Held = #Name(lower)
+					constant one: { name: Label } = { name = ada }
+					constant two: { name: Label } = { name = lower }
+					constant many: { names: List<Label> } = { names = [ada] }
+					constant more: { names: List<Label> } = { names = [lower] }
 
 					<- [
-						"Ada"::is("ada"),
-						["Ada"]::is(["ada"]),
-						{ name = "Ada" }::is({ name = "ada" }),
-						{ name = "Ada" }::isNot({ name = "ada" }),
-						{ names = ["Ada"] }::is({ names = ["ada"] }),
+						ada::is(lower),
+						[ada]::is([lower]),
+						one::is(two),
+						one::isNot(two),
+						many::is(more),
 						held::is(other),
 					]
 				}
@@ -1548,19 +1574,23 @@ describe("A Namespace a body declares under a library name", () => {
 	it("is the comparison a Dictionary finds such a key by", async () => {
 		expect(
 			await run(`implementation {
+				${label}
+
 				choice Held {
-					Name { name: String },
+					Name { name: Label },
 				}
 
 				function found() -> List<Boolean> {
 					${shadow}
 
-					constant held: Held = #Name("Ada")
-					constant other: Held = #Name("ada")
+					constant held: Held = #Name(ada)
+					constant other: Held = #Name(lower)
+					constant one: { name: Label } = { name = ada }
+					constant two: { name: Label } = { name = lower }
 
 					<- [
-						["Ada" = 1]::hasKey("ada"),
-						[{ name = "Ada" } = 1]::hasKey({ name = "ada" }),
+						[ada = 1]::hasKey(lower),
+						[one = 1]::hasKey(two),
 						[held = 1]::hasKey(other),
 					]
 				}
@@ -1573,54 +1603,43 @@ describe("A Namespace a body declares under a library name", () => {
 	it("leaves the library's own answer structural outside that body", async () => {
 		expect(
 			await run(`implementation {
+				${label}
+
 				function asked() -> Boolean {
 					${shadow}
 
-					<- { name = "Ada" }::is({ name = "ada" })
-				}
-
-				Terminal.inspect(asked())
-				Terminal.inspect({ name = "Ada" }::is({ name = "ada" }))
-			}`),
-		).toEqual(["true", "false"])
-	})
-
-	it("answers for a refined member where it targets the refinement", async () => {
-		expect(
-			await run(`implementation {
-				function asked() -> Boolean {
-					namespace String for NonEmptyString is Equatable {
-						is(_ other: NonEmptyString) -> Boolean {
-							<- true
-						}
-					}
-
-					constant one: { name: NonEmptyString } = { name = "Ada" }
-					constant two: { name: NonEmptyString } = { name = "ada" }
+					constant one: { name: Label } = { name = ada }
+					constant two: { name: Label } = { name = lower }
 
 					<- one::is(two)
 				}
 
+				constant one: { name: Label } = { name = "Ada" }
+				constant two: { name: Label } = { name = "ada" }
+
 				Terminal.inspect(asked())
+				Terminal.inspect(one::is(two))
 			}`),
-		).toEqual(["true"])
+		).toEqual(["true", "false"])
 	})
 
 	it("prints a Record member as it prints a List's item", async () => {
 		expect(
 			await run(`implementation {
+				type Count = Integer where @::isPositive()
+
 				function printed() -> List<String> {
-					namespace Integer for Integer is Printable {
+					namespace Integer for Count is Printable {
 						toString() -> String {
 							<- "n"
 						}
 					}
 
-					<- [
-						[1]::toString(),
-						{ x = 1 }::toString(),
-						{ xs = [1] }::toString(),
-					]
+					constant one: Count = 1
+					constant held: { x: Count } = { x = one }
+					constant many: { xs: List<Count> } = { xs = [one] }
+
+					<- [[one]::toString(), held::toString(), many::toString()]
 				}
 
 				Terminal.inspect(printed())

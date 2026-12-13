@@ -1804,7 +1804,8 @@ describe("Tests Section Semantics", () => {
 			).toBe(true)
 		})
 
-		// A `for` clause names a Function Type as an annotation writes it.
+		// A Function Type belongs to no Module, so the orphan rule wants it
+		// named by an alias of this one before the alias conforms.
 		it("offers a Function value the conformance that records it", () => {
 			let double = `function double(_ n: Integer) -> Integer {
 				<- n
@@ -1822,14 +1823,16 @@ describe("Tests Section Semantics", () => {
 
 				${snapshot}`),
 			).toEqual([
-				"Declare a 'Printable' conformance for it — 'namespace … for (_: Integer) -> Integer is Printable { … }'.",
+				"Write 'type … = (_: Integer) -> Integer' in this Module, and make the alias conform.",
 				"Or snapshot a String you build yourself.",
 			])
 			expect(
 				codesOf(`implementation {
 					${double}
 
-					namespace Shown for (_: Integer) -> Integer is Printable {
+					type Doubling = (_: Integer) -> Integer
+
+					namespace Shown for Doubling is Printable {
 						toString() -> String {
 							<- "a doubler"
 						}
@@ -1840,7 +1843,8 @@ describe("Tests Section Semantics", () => {
 			).toEqual([])
 		})
 
-		// The Namespace declares the Type Parameter it can not see.
+		// The alias declares the Type Parameter it can not see, and the Namespace
+		// infers it.
 		it("offers a generic Function value a Namespace that infers its Types", () => {
 			let generic = `function generic<T>(_ x: T) -> T {
 				<- x
@@ -1858,14 +1862,16 @@ describe("Tests Section Semantics", () => {
 
 				${snapshot}`),
 			).toEqual([
-				"Declare a 'Printable' conformance for it — 'namespace …<T> for (_: T) -> T is Printable { … }'.",
+				"Write 'type …<T> = (_: T) -> T' in this Module, and make the alias conform.",
 				"Or snapshot a String you build yourself.",
 			])
 			expect(
 				codesOf(`implementation {
 					${generic}
 
-					namespace Shown<T> for (_: T) -> T is Printable {
+					type Same<T> = (_: T) -> T
+
+					namespace Shown<T> for Same<T> is Printable {
 						toString() -> String {
 							<- "generic"
 						}

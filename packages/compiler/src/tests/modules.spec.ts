@@ -4067,9 +4067,9 @@ export {
 	})
 
 	// The test compares two Rows, which asks `Outcome` for its derived
-	// `Equatable` without naming it. A compile that leaves the tests out never
-	// sees that, so it counts every Choice in Scope.
-	it("counts a Choice only a test reaches through a conformance as a use, in a compile without the tests", () => {
+	// `Equatable` without naming it. That conformance travels with `Outcome`,
+	// so neither compile counts the import, whether it types the tests or not.
+	it("counts no use of a Choice only a test reaches through a derive, with or without the tests", () => {
 		withProject(
 			{
 				"Main.es": `import {
@@ -4131,6 +4131,7 @@ export {
 						linkedAt(directory, linked, "Main.es").diagnostics,
 					)
 				let unread = [
+					["unused-import", "'Outcome' is imported and never used"],
 					["unused-import", "'unread' is imported and never used"],
 				]
 
@@ -4199,8 +4200,9 @@ export {
 	})
 
 	// A Choice prints through the derive only where a Namespace declared it
-	// `is Printable`, and the call names neither.
-	it("counts the Namespace that lets a Choice print as a use", () => {
+	// `is Printable`. Both travel with the Suit, so neither the entry for
+	// `Suit` nor the one for `SuitShow` reads anything.
+	it("reports a Namespace import only a printed Choice reads as unused", () => {
 		withProject(
 			{
 				"Main.es": `import {
@@ -4228,6 +4230,57 @@ implementation {
 export {
 	Suit
 	SuitShow
+	pick
+}
+`,
+			},
+			(directory) => {
+				expect(
+					linkedAt(
+						directory,
+						linkProject(directory, "Main.es"),
+						"Main.es",
+					).diagnostics.map((diagnostic) => diagnostic.message),
+				).toEqual([
+					"'Suit' is imported and never used",
+					"'SuitShow' is imported and never used",
+				])
+			},
+		)
+	})
+
+	// `Suits` makes `Suit` Printable, and `Main.es` calls `label`, which no
+	// Protocol declares. A plain Method needs the import, so the call reads it.
+	it("counts a plain Method called through a conforming Namespace as a use", () => {
+		withProject(
+			{
+				"Main.es": `import {
+	from "./Cards.es" { Suits pick }
+}
+
+implementation {
+	Terminal.print(pick()::label())
+}
+`,
+				"Cards.es": `implementation {
+	choice Suit {
+		Hearts,
+		Spades,
+	}
+
+	namespace Suits for Suit is Printable {
+		label() -> String {
+			<- "suit"
+		}
+	}
+
+	function pick() -> Suit {
+		<- Suit#Spades
+	}
+}
+
+export {
+	Suits
 	pick
 }
 `,
@@ -5605,14 +5658,13 @@ export {
 }
 `
 
-	// `measure`'s bound is the Protocol `Sized.es` resolved, so `Main.es`
-	// needs the Namespace that conforms to it and no name for the Protocol.
+	// `measure`'s bound is the Protocol `Sized.es` resolved. `IntegerSized`
+	// travels with the Integer, so `Main.es` names neither it nor the Protocol.
 	it("calls a Function bounded by a Protocol the calling Module never imported", async () => {
 		await withBuiltProject(
 			{
 				"Main.es": `import {
 	from "./Sized.es" {
-		IntegerSized
 		measure
 	}
 }
@@ -5642,7 +5694,6 @@ implementation {
 				"Main.es": `import {
 	from "./Slot.es" {
 		Slots
-		StringDefaults
 		StringSlot
 		empty
 	}
@@ -5695,7 +5746,6 @@ implementation {
 
 export {
 	Slots
-	StringDefaults
 	StringSlot
 	empty
 }
@@ -5719,7 +5769,6 @@ export {
 			{
 				"Main.es": `import {
 	from "./Lib.es" {
-		StringNames
 		Targets
 		Value
 		value
@@ -5766,7 +5815,6 @@ implementation {
 }
 
 export {
-	StringNames
 	Targets
 	Value
 	value
@@ -5793,7 +5841,6 @@ export {
 	from "./Box.es" {
 		Boxes
 		Options
-		StringDefaults
 		StringListBox
 		StringOptionBox
 		empty
@@ -5862,7 +5909,6 @@ implementation {
 export {
 	Boxes
 	Options
-	StringDefaults
 	StringListBox
 	StringOptionBox
 	empty
@@ -5889,7 +5935,6 @@ export {
 				"Main.es": `import {
 	from "./Tag.es" {
 		Tags
-		StringDefaults
 		StringTag
 		on
 	}
@@ -5943,7 +5988,6 @@ implementation {
 }
 
 export {
-	StringDefaults
 	StringTag
 	Tags
 	on
@@ -6027,7 +6071,6 @@ export {
 		let project = (body: string) => ({
 			"Main.es": `import {
 	from "./Pairs.es" {
-		IntegerNames
 		Mixed
 		Same
 		Sames
@@ -6065,7 +6108,6 @@ ${body}
 }
 
 export {
-	IntegerNames
 	Mixed
 	Same
 	Sames
@@ -6107,7 +6149,6 @@ export {
 		Labelled
 		Mixed
 		Same
-		Sames
 	}
 }
 
@@ -6143,7 +6184,6 @@ export {
 	Labelled
 	Mixed
 	Same
-	Sames
 }
 `,
 		})
@@ -6237,7 +6277,6 @@ export {
 			{
 				"Main.es": `import {
 	from "./Sized.es" {
-		IntegerSized
 		measure
 	}
 }
@@ -6266,7 +6305,6 @@ implementation {
 			{
 				"Main.es": `import {
 	from "./Sized.es" {
-		IntegerBig
 		gauge
 	}
 }
@@ -6305,7 +6343,6 @@ implementation {
 }
 
 export {
-	IntegerBig
 	gauge
 }
 `,
@@ -6329,7 +6366,6 @@ export {
 				"Main.es": `import {
 	from "./Sized.es" { gauge }
 	from "./Boxes.es" {
-		Boxes
 		box
 	}
 }
@@ -6397,7 +6433,6 @@ implementation {
 
 export {
 	Box
-	Boxes
 	box
 }
 `,
@@ -6462,18 +6497,22 @@ export {
 }
 
 implementation {
-	namespace IntegerB for Integer is B {
+	type Count = { n: Integer }
+
+	namespace Counts for Count is B {
 		z() -> Integer {
 			<- 7
 		}
 	}
 
+	constant three: Count = { n = 3 }
+
 	function hand <T is B>(_ t: T) -> String {
 		<- relay(t)
 	}
 
-	Terminal.print(relay(3))
-	Terminal.print(hand(3))
+	Terminal.print(relay(three))
+	Terminal.print(hand(three))
 }
 `,
 			},
@@ -6484,11 +6523,11 @@ implementation {
 					["dependency-has-errors", "./B.es has errors of its own"],
 					[
 						"nonconforming-namespace",
-						"Namespace 'IntegerB' does not conform to 'A'",
+						"Namespace 'Counts' does not conform to 'A'",
 					],
 					[
 						"nonconforming-namespace",
-						"Namespace 'IntegerB' does not conform to 'B'",
+						"Namespace 'Counts' does not conform to 'B'",
 					],
 				])
 				expect(
@@ -6498,7 +6537,7 @@ implementation {
 						"'B' restates 'z' with a signature 'A' does not accept, and is refused where B.es declares it.",
 					],
 					[
-						"'y' runs the body 'A' provides, which reads 'z': at Integer 'IntegerB' answers it with an Integer, where 'A' answers a String.",
+						"'y' runs the body 'A' provides, which reads 'z': at Count 'Counts' answers it with an Integer, where 'A' answers a String.",
 						"'B' restates 'z' with a signature 'A' does not accept, and is refused where B.es declares it.",
 					],
 				])
@@ -6519,13 +6558,17 @@ implementation {
 }
 
 implementation {
-	namespace IntegerB for Integer is B {
+	type Count = { n: Integer }
+
+	namespace Counts for Count is B {
 		z() -> Integer {
 			<- 7
 		}
 	}
 
-	Terminal.print(3::y())
+	constant three: Count = { n = 3 }
+
+	Terminal.print(three::y())
 }
 `,
 			},
@@ -6536,7 +6579,7 @@ implementation {
 					["dependency-has-errors", "./B.es has errors of its own"],
 					[
 						"nonconforming-namespace",
-						"Namespace 'IntegerB' does not conform to 'A'",
+						"Namespace 'Counts' does not conform to 'A'",
 					],
 				])
 				expect(main[1]!.notes).toEqual([
@@ -6776,7 +6819,7 @@ export {
 }
 
 implementation {
-	namespace IntegerN for Integer is ${conformances} {
+	namespace Counts for Count is ${conformances} {
 		${written}h() -> Integer {
 			<- 20
 		}
@@ -6790,7 +6833,11 @@ implementation {
 		<- viaHalved(t)
 	}
 
-	Terminal.print("{viaHalved(3)} {hand(3)}")
+	type Count = { n: Integer }
+
+	constant three: Count = { n = 3 }
+
+	Terminal.print("{viaHalved(three)} {hand(three)}")
 }
 `
 
@@ -6846,7 +6893,7 @@ implementation {
 					).toEqual([
 						[
 							"nonconforming-namespace",
-							`Namespace 'IntegerN' does not conform to '${extending}'`,
+							`Namespace 'Counts' does not conform to '${extending}'`,
 							10,
 							[
 								`Method 'z' runs one body for '${extending}' and another for 'Halved'`,
@@ -6858,7 +6905,7 @@ implementation {
 						`A value bounded by '${extending}' can be handed to a bound on 'Halved', and a bound runs one body.`,
 					])
 					expect(main[0]!.helps).toEqual([
-						`Write 'z' in 'IntegerN' as '${extending}' declares it, so one Method answers both.`,
+						`Write 'z' in 'Counts' as '${extending}' declares it, so one Method answers both.`,
 					])
 				},
 			)
@@ -6907,7 +6954,6 @@ implementation {
 `,
 				"Main.es": `import {
 	from "./Sized.es" {
-		IntegerSized
 		measure
 	}
 }
@@ -6950,16 +6996,13 @@ export {
 		)
 	})
 
-	// A `where` condition is solved in the caller's Scope under the
-	// Protocol its Namespace resolved, so `Main.es` needs `IntegerWeighed` and
-	// no name for `Weighed`.
+	// A `where` condition is solved under the Protocol its Namespace resolved.
+	// Both conformances travel, so `Main.es` names neither them nor `Weighed`.
 	it("calls a Function whose conformance has a condition the caller never names", async () => {
 		await withBuiltProject(
 			{
 				"Main.es": `import {
 	from "./Sized.es" {
-		IntegerWeighed
-		ListSized
 		measure
 	}
 }
@@ -6997,8 +7040,6 @@ implementation {
 }
 
 export {
-	IntegerWeighed
-	ListSized
 	Sized
 	Weighed
 	measure
@@ -7016,10 +7057,10 @@ export {
 		)
 	})
 
-	// `IntegerSized` is what the call needs, and `Main.es` names the Module
-	// that exports it, so importing it is the edit rather than a second Namespace.
-	it("offers the import of a Namespace that makes a refused bound hold", () => {
-		withProject(
+	// `IntegerSized` is what the call needs. `Sized.es` declares the Protocol,
+	// so the conformance travels to `Main.es` with no import.
+	it("meets a bound through a Namespace the Protocol's Module declares, unimported", async () => {
+		await withBuiltProject(
 			{
 				"Main.es": `import {
 	from "./Sized.es" { measure }
@@ -7031,26 +7072,22 @@ implementation {
 `,
 				"Sized.es": sizedModule,
 			},
-			(directory) => {
-				let refusal = analysedAt(directory, "Main.es", "Main.es").find(
-					(diagnostic) => diagnostic.code === "unsatisfied-bound",
-				)
-
-				expect(refusal?.helps).toEqual([
-					"'IntegerSized' in ./Sized.es makes Integer conform to 'Sized' — import it.",
-				])
-				expect(refusal?.data).toEqual({
-					kind: "import-declaration",
-					name: "IntegerSized",
-					modulePath: path.join(directory, "Sized.es"),
-				})
+			async (directory) => {
+				expect(analysedAt(directory, "Main.es", "Main.es")).toEqual([])
+				expect(
+					await runBundle(
+						generateModules(linkProject(directory, "Main.es")),
+						directory,
+					),
+				).toEqual(["3"])
 			},
 		)
 	})
 
-	// The call is refused for want of `IntegerWeighed`, and `ListSized` is
-	// the Namespace it would conform through, so its entry is not one to remove.
-	it("counts the Namespace a refused call would have used", () => {
+	// The call conforms through `ListSized`, and its condition through
+	// `IntegerWeighed`. Both travel with their Types, so the entry for
+	// `ListSized` reads nothing.
+	it("reports a Namespace import only a conformance reads as unused", () => {
 		withProject(
 			{
 				"Main.es": `import {
@@ -7101,8 +7138,71 @@ export {
 			},
 			(directory) => {
 				expect(
-					codesOf(analysedAt(directory, "Main.es", "Main.es")),
-				).toEqual(["unsatisfied-conformance-condition"])
+					analysedAt(directory, "Main.es", "Main.es").map(
+						(diagnostic) => [
+							diagnostic.code,
+							diagnostic.message,
+							diagnostic.helps,
+							diagnostic.notes,
+						],
+					),
+				).toEqual([
+					[
+						"unused-import",
+						"'ListSized' is imported and never used",
+						["Remove the entry."],
+						[
+							"Its conformances travel with their Type, so it counts as used only where a Method they do not require dispatches through it, or this file names it.",
+						],
+					],
+				])
+			},
+		)
+	})
+
+	// The entry is the file's one link to `Sized.es`. Without it the Module
+	// leaves the graph, and its conformance travels no further, so the entry
+	// is a use.
+	it("counts an entry that alone keeps a conformance's Module in reach", async () => {
+		await withBuiltProject(
+			{
+				"Main.es": `import {
+	from "./Sized.es" { IntegerSized }
+}
+
+implementation {
+	Terminal.inspect(3::isBig())
+}
+`,
+				"Sized.es": `implementation {
+	protocol Sized {
+		size() -> Integer
+
+		isBig() -> Boolean {
+			<- @::size()::isGreaterThan(2)
+		}
+	}
+
+	namespace IntegerSized for Integer is Sized {
+		size() -> Integer {
+			<- @
+		}
+	}
+}
+
+export {
+	IntegerSized
+}
+`,
+			},
+			async (directory) => {
+				expect(analysedAt(directory, "Main.es", "Main.es")).toEqual([])
+				expect(
+					await runBundle(
+						generateModules(linkProject(directory, "Main.es")),
+						directory,
+					),
+				).toEqual(["true"])
 			},
 		)
 	})
@@ -7204,7 +7304,7 @@ export {
 					[
 						"'Colour' is imported and never used",
 						[
-							"A Choice counts as used where this file names it, writes one of its Cases, or reaches a conformance it derives.",
+							"A Choice counts as used where this file names it or writes one of its Cases. Its derived conformances travel with it.",
 						],
 					],
 					[
@@ -7261,7 +7361,6 @@ implementation {
 			{
 				"Main.es": `import {
 	from "./Sized.es" {
-		ListSized
 		Sized
 		measure
 	}
@@ -7427,7 +7526,6 @@ export {
 			{
 				"Main.es": `import {
 	from "./Sized.es" {
-		ListSized
 		measure
 	}
 	from "./Weighed.es" { IntegerWeighed }
@@ -7456,7 +7554,6 @@ implementation {
 }
 
 export {
-	ListSized
 	Sized
 	measure
 }
@@ -7490,14 +7587,14 @@ export {
 		)
 	})
 
-	// `Measurable` is only how `Measure.es` spells the `Sized` that
-	// `Sized.es` declares, so the conformance `Main.es` holds meets the bound.
+	// `Measurable` is only how `Measure.es` spells the `Sized` that `Sized.es`
+	// declares. So `IntegerSized` meets the bound, and reaches `Main.es` through
+	// `Measure.es`.
 	it("accepts a call bounded by a Protocol the callee imported under an alias", async () => {
 		await withBuiltProject(
 			{
 				"Main.es": `import {
 	from "./Measure.es" { measure }
-	from "./Sized.es" { IntegerSized }
 }
 
 implementation {
@@ -8474,7 +8571,6 @@ implementation {
 					"P.es": `import {
 	from "./Q.es" {
 		Box
-		Boxes
 	}
 }
 
@@ -8520,7 +8616,6 @@ implementation {
 
 export {
 	Box
-	Boxes
 	box
 	early
 }
@@ -9054,10 +9149,7 @@ implementation {
 }
 `,
 	"P.es": `import {
-	from "./Q.es" {
-		Box
-		Boxes
-	}
+	from "./Q.es" { Box }
 }
 
 implementation {
@@ -9102,7 +9194,6 @@ implementation {
 
 export {
 	Box
-	Boxes
 	box
 	early
 }
@@ -9197,9 +9288,7 @@ export {
 				"Main.es": `import {
 	from "./Shape.es" { Shape }
 	from "./Square.es" { Square }
-	from "./Square.es" { Squares }
 	from "./Disc.es" { Disc }
-	from "./Disc.es" { Discs }
 }
 
 implementation {
@@ -9240,7 +9329,6 @@ implementation {
 
 export {
 	Square
-	Squares
 }
 `,
 				"Disc.es": `import {
@@ -9259,7 +9347,6 @@ implementation {
 
 export {
 	Disc
-	Discs
 }
 `,
 			},
@@ -9623,13 +9710,11 @@ implementation {
 export {
 	Box
 	Crate
-	Crates
-	LeftBoxes
 }
 `,
 				"Main.es": `import {
 	from "./Protocols.es" { Both Left }
-	from "./Boxes.es" { Box Crate Crates LeftBoxes }
+	from "./Boxes.es" { Box Crate }
 }
 
 implementation {
@@ -9743,7 +9828,6 @@ export {
 		Made
 		Echo
 		Box
-		Boxes
 		build
 	}
 }
@@ -9797,7 +9881,6 @@ export {
 	Made
 	Echo
 	Box
-	Boxes
 	build
 }
 `,
@@ -9828,7 +9911,6 @@ export {
 	from "./Tag.es" {
 		Named
 		Tag
-		Tags
 	}
 }
 
@@ -9858,7 +9940,6 @@ implementation {
 export {
 	Named
 	Tag
-	Tags
 }
 `,
 			},
@@ -9939,10 +10020,8 @@ export {
 			{
 				"Main.es": `import {
 	from "./Tag.es" {
-		IntegerLoud
 		Named
 		Tag
-		Tags
 	}
 }
 
@@ -9982,10 +10061,8 @@ implementation {
 }
 
 export {
-	IntegerLoud
 	Named
 	Tag
-	Tags
 }
 `,
 			},
@@ -10532,9 +10609,11 @@ export {
 		m() -> String
 	}
 
-	namespace IntegerAll for Integer is X, is Y, is R {
+	type Count = { n: Integer }
+
+	namespace Counts for Count is X, is Y, is R {
 		size() -> Integer {
-			<- @::add(1)
+			<- @.n::add(1)
 		}
 	}
 
@@ -10542,7 +10621,9 @@ export {
 		<- t::m()
 	}
 
-	Terminal.print(viaR(3))`
+	constant three: Count = { n = 3 }
+
+	Terminal.print(viaR(three))`
 
 	const yBody = `protocol Y {
 		size() -> Integer
@@ -11075,16 +11156,31 @@ export {
 }
 `
 
+	// `Sized.es` with no conformance, so nothing makes an Integer `Sized`.
+	const bareSizedModule = `implementation {
+	protocol Sized {
+		size() -> Integer
+	}
+
+	function measure <Item is Sized>(_ item: Item) -> Integer {
+		<- item::size()
+	}
+}
+
+export {
+	Sized
+	measure
+}
+`
+
 	it("tells an aliased Protocol from another of its name", async () => {
 		await withBuiltProject(
 			{
 				"Main.es": `import {
 	from "./Counted.es" {
-		IntegerCounted
 		Sized
 	}
 	from "./Sized.es" {
-		IntegerSized
 		Sized as Measurable
 	}
 }
@@ -11121,16 +11217,17 @@ implementation {
 			{
 				"Main.es": `import {
 	from "./Counted.es" {
-		IntegerCounted
 		Sized
 	}
 	from "./Sized.es" { Sized as Measurable }
 }
 
 implementation {
-	namespace IntegerMeasured for Integer is Measurable {
+	type Count = { n: Integer }
+
+	namespace Measured for Count is Measurable {
 		size() -> Integer {
-			<- @
+			<- @.n
 		}
 	}
 
@@ -11142,7 +11239,9 @@ implementation {
 		<- item::count()
 	}
 
-	Terminal.inspect(gauge(3))
+	constant three: Count = { n = 3 }
+
+	Terminal.inspect(gauge(three))
 	Terminal.inspect(tally(3))
 }
 `,
@@ -11192,7 +11291,7 @@ implementation {
 	Terminal.inspect(measure(3))
 }
 `,
-				"Sized.es": sizedModule,
+				"Sized.es": bareSizedModule,
 			},
 			(directory) => {
 				let refusal = analysedAt(directory, "Main.es", "Main.es").find(
@@ -11209,13 +11308,10 @@ implementation {
 					"'IntegerCounted' conforms to the 'Sized' this file declares, which is a different Protocol.",
 				])
 				expect(refusal?.helps).toEqual([
-					"'IntegerSized' in ./Sized.es makes Integer conform to 'Sized' — import it.",
+					"Declare a Namespace 'for Integer is Sized' in ./Sized.es, which declares 'Sized'.",
+					"Or wrap Integer in a Record or Choice of this Module, and make that conform.",
 				])
-				expect(refusal?.data).toEqual({
-					kind: "import-declaration",
-					name: "IntegerSized",
-					modulePath: path.join(directory, "Sized.es"),
-				})
+				expect(refusal?.data).toBeUndefined()
 			},
 		)
 	})
@@ -11390,31 +11486,24 @@ implementation {
 		isBig() -> Boolean
 	}
 
-	namespace IntegerBig for Integer is Big {
+	type Count = { n: Integer }
+
+	namespace Counts for Count is Big {
 		size() -> Integer {
-			<- @
+			<- @.n
 		}
 
 		isBig() -> Boolean {
-			<- @::isGreaterThan(2)
+			<- @.n::isGreaterThan(2)
 		}
 	}
 
-	Terminal.inspect(measure(3))
+	constant three: Count = { n = 3 }
+
+	Terminal.inspect(measure(three))
 }
 `,
-				"Sized.es": sizedModule
-					.replace(
-						`
-	namespace IntegerSized for Integer is Sized {
-		size() -> Integer {
-			<- @
-		}
-	}
-`,
-						"",
-					)
-					.replace("\tIntegerSized\n", ""),
+				"Sized.es": bareSizedModule,
 			},
 			async (directory) => {
 				expect(
@@ -11428,8 +11517,9 @@ implementation {
 	})
 
 	// `Sized.es` names `Sized` from a cycle partner, whose import is bound
-	// only after the hoist has read its clauses. `Main.es` holds the Namespaces
-	// through its own imports, which share what the settling writes.
+	// only after the hoist has read its clauses. The Namespaces travel to
+	// `Main.es`, which reads what the settling wrote. The orphan rule wants
+	// their targets `Sized.es`'s own.
 	it("settles a clause and a condition naming a Protocol from a cycle partner", async () => {
 		await withBuiltProject(
 			{
@@ -11443,8 +11533,8 @@ implementation {
 `,
 				"Main.es": `import {
 	from "./Sized.es" {
-		IntegerSized
-		ListSized
+		Bag
+		Count
 	}
 }
 
@@ -11458,7 +11548,10 @@ implementation {
 	}
 
 	function run() -> Integer {
-		<- measure(3)::add(measure([1, 2]))
+		constant three: Count = { n = 3 }
+		constant bag: Bag<Count> = { items = [three, three] }
+
+		<- measure(three)::add(measure(bag))
 	}
 }
 
@@ -11472,24 +11565,28 @@ export {
 }
 
 implementation {
-	namespace IntegerSized for Integer is Sized {
+	type Count = { n: Integer }
+
+	type Bag<Item> = { items: List<Item> }
+
+	namespace Counts for Count is Sized {
 		size() -> Integer {
-			<- @
+			<- @.n
 		}
 	}
 
-	namespace ListSized<Item> for List<Item>
+	namespace Bags<Item> for Bag<Item>
 		is Sized where Item is Sized
 	{
 		size() -> Integer {
-			<- @::length()
+			<- @.items::length()
 		}
 	}
 }
 
 export {
-	IntegerSized
-	ListSized
+	Bag
+	Count
 }
 `,
 			},
@@ -11511,7 +11608,6 @@ export {
 			{
 				"Main.es": `import {
 	from "./Sized.es" {
-		IntegerSized
 		measure
 	}
 }
@@ -11550,7 +11646,6 @@ implementation {
 				"Main.es": `import {
 	from "./Other.es" { weigh }
 	from "./Sized.es" {
-		IntegerSized
 		measure
 	}
 }
@@ -11593,7 +11688,6 @@ export {
 			{
 				"Main.es": `import {
 	from "./Sized.es" {
-		IntegerSized
 		measure
 	}
 }
@@ -11636,7 +11730,6 @@ implementation {
 }
 
 export {
-	IntegerSized
 	Sized
 	measure
 }
@@ -11764,7 +11857,9 @@ export {
 		)
 	})
 
-	it("refuses a condition no Namespace in the caller's Scope meets", () => {
+	// No Module makes an Integer `Weighed`, so the Help names the Module that
+	// may.
+	it("refuses a condition no Namespace meets", () => {
 		withProject(
 			{
 				"Main.es": `import {
@@ -11787,12 +11882,6 @@ implementation {
 		size() -> Integer
 	}
 
-	namespace IntegerWeighed for Integer is Weighed {
-		weight() -> Integer {
-			<- @
-		}
-	}
-
 	namespace ListSized<ItemType> for List<ItemType>
 		is Sized where ItemType is Weighed
 	{
@@ -11807,7 +11896,6 @@ implementation {
 }
 
 export {
-	IntegerWeighed
 	ListSized
 	measure
 }
@@ -11827,13 +11915,10 @@ export {
 					"Integer does not conform to 'Weighed'.",
 				])
 				expect(refusal?.helps).toEqual([
-					"'IntegerWeighed' in ./Sized.es makes Integer conform to 'Weighed' — import it.",
+					"Declare a Namespace 'for Integer is Weighed' in ./Sized.es, which declares 'Weighed'.",
+					"Or wrap Integer in a Record or Choice of this Module, and make that conform.",
 				])
-				expect(refusal?.data).toEqual({
-					kind: "import-declaration",
-					name: "IntegerWeighed",
-					modulePath: path.join(directory, "Sized.es"),
-				})
+				expect(refusal?.data).toBeUndefined()
 			},
 		)
 	})
@@ -11880,7 +11965,6 @@ export {
 			{
 				"Main.es": `import {
 	from "./Sized.es" {
-		IntegerSized
 		big
 	}
 }
@@ -11910,7 +11994,6 @@ implementation {
 }
 
 export {
-	IntegerSized
 	Sized
 	big
 }
@@ -11932,7 +12015,6 @@ export {
 			{
 				"Main.es": `import {
 	from "./Sized.es" {
-		IntegerSized
 		Sized
 		measure
 	}
@@ -12095,7 +12177,7 @@ implementation {
 	Terminal.inspect(measure(3))
 }
 `,
-				"Sized.es": sizedModule,
+				"Sized.es": bareSizedModule,
 				"other/Sized.es": countedModule,
 			},
 			(directory) => {
@@ -12174,7 +12256,7 @@ implementation {
 	Terminal.inspect(measure(3))
 }
 `,
-				"Sized.es": sizedModule,
+				"Sized.es": bareSizedModule,
 			},
 			(directory) => {
 				let refusal = analysedAt(directory, "Main.es", "Main.es").find(
@@ -12356,7 +12438,7 @@ implementation {
 
 		withProject(
 			{
-				"Main.es": main("IntegerSized\n\t\tmeasure", ""),
+				"Main.es": main("measure", ""),
 				"Sized.es": sized,
 			},
 			(directory) => {
@@ -12382,7 +12464,7 @@ implementation {
 
 		withProject(
 			{
-				"Main.es": main("IntegerSized\n\t\tmeasure", " is Sized"),
+				"Main.es": main("measure", " is Sized"),
 				"Sized.es": sized,
 			},
 			(directory) => {
@@ -12398,7 +12480,7 @@ implementation {
 
 		withProject(
 			{
-				"Main.es": main("IntegerSized\n\t\tmeasure", " is Measurable"),
+				"Main.es": main("measure", " is Measurable"),
 				"Sized.es": sized,
 			},
 			(directory) => {
@@ -12414,10 +12496,7 @@ implementation {
 
 		await withBuiltProject(
 			{
-				"Main.es": main(
-					"IntegerSized\n\t\tMeasurable\n\t\tmeasure",
-					" is Measurable",
-				),
+				"Main.es": main("Measurable\n\t\tmeasure", " is Measurable"),
 				"Sized.es": sized,
 			},
 			async (directory) => {
@@ -12480,20 +12559,13 @@ export {
 		)
 	})
 
+	// The culprit is a Type this file declares, so the orphan rule lets the
+	// Namespace stand here.
 	it("asks for a Namespace by the name its Protocol is exported under", async () => {
-		let sized = sizedModule
-			.replace(
-				`
-	namespace IntegerSized for Integer is Sized {
-		size() -> Integer {
-			<- @
-		}
-	}
-`,
-				"",
-			)
-			.replace("\tIntegerSized\n", "")
-			.replace("\tSized\n", "\tSized as Measurable\n")
+		let sized = bareSizedModule.replace(
+			"\tSized\n",
+			"\tSized as Measurable\n",
+		)
 
 		withProject(
 			{
@@ -12502,7 +12574,11 @@ export {
 }
 
 implementation {
-	Terminal.inspect(measure(3))
+	type Count = { n: Integer }
+
+	constant three: Count = { n = 3 }
+
+	Terminal.inspect(measure(three))
 }
 `,
 				"Sized.es": sized,
@@ -12513,7 +12589,7 @@ implementation {
 				)
 
 				expect(refusal?.helps).toEqual([
-					"Declare a Namespace 'for Integer is Measurable'.",
+					"Declare a Namespace 'for Count is Measurable'.",
 					"'Sized' is declared in Sized.es, which exports it as 'Measurable' — import 'Measurable' here.",
 				])
 				expect(refusal?.data).toEqual({
@@ -12538,13 +12614,17 @@ implementation {
 }
 
 implementation {
-	namespace IntegerMeasurable for Integer is Measurable {
+	type Count = { n: Integer }
+
+	namespace Counts for Count is Measurable {
 		size() -> Integer {
-			<- @
+			<- @.n
 		}
 	}
 
-	Terminal.inspect(measure(3))
+	constant three: Count = { n = 3 }
+
+	Terminal.inspect(measure(three))
 }
 `,
 				"Sized.es": sized,
@@ -12610,11 +12690,15 @@ export {
 implementation {
 	type Sized = { count: Integer }
 
+	type Count = { n: Integer }
+
 	function relay <Item>(_ item: Item) -> Integer {
 		<- measure(item)
 	}
 
-	Terminal.inspect(measure("abc"))
+	constant three: Count = { n = 3 }
+
+	Terminal.inspect(measure(three))
 }
 
 export {
@@ -12645,9 +12729,9 @@ export {
 						undefined,
 					],
 					[
-						"String does not conform to 'Sized'",
+						"Count does not conform to 'Sized'",
 						[
-							"'Sized' is declared in Sized.es — import it under a name of its own, 'Sized as …', and write that name in a Namespace 'for String is …', since this file binds 'Sized' already.",
+							"'Sized' is declared in Sized.es — import it under a name of its own, 'Sized as …', and write that name in a Namespace 'for Count is …', since this file binds 'Sized' already.",
 						],
 						undefined,
 					],
@@ -12705,7 +12789,11 @@ export {
 implementation {
 	type Weighed = { heft: Integer }
 
-	Terminal.inspect(measure([1, 2]))
+	type Count = { n: Integer }
+
+	constant three: Count = { n = 3 }
+
+	Terminal.inspect(measure([three]))
 }
 
 export {
@@ -12748,7 +12836,7 @@ export {
 				)
 
 				expect(refusal?.helps).toEqual([
-					"'Weighed' is declared in Sized.es — import it under a name of its own, 'Weighed as …', and write that name in a Namespace 'for Integer is …', since this file binds 'Weighed' already.",
+					"'Weighed' is declared in Sized.es — import it under a name of its own, 'Weighed as …', and write that name in a Namespace 'for Count is …', since this file binds 'Weighed' already.",
 				])
 				expect(refusal?.data).toBeUndefined()
 			},
@@ -12763,21 +12851,14 @@ export {
 }
 
 implementation {
-	Terminal.inspect(measure(3))
+	type Count = { n: Integer }
+
+	constant three: Count = { n = 3 }
+
+	Terminal.inspect(measure(three))
 }
 `,
-				"Sized.es": sizedModule
-					.replace(
-						`
-	namespace IntegerSized for Integer is Sized {
-		size() -> Integer {
-			<- @
-		}
-	}
-`,
-						"",
-					)
-					.replace("\tIntegerSized\n", ""),
+				"Sized.es": bareSizedModule,
 			},
 			(directory) => {
 				let refusal = analysedAt(directory, "Main.es", "Main.es").find(
@@ -12785,7 +12866,7 @@ implementation {
 				)
 
 				expect(refusal?.helps).toEqual([
-					"Declare a Namespace 'for Integer is Sized'.",
+					"Declare a Namespace 'for Count is Sized'.",
 					"'Sized' is declared in Sized.es — import it here.",
 				])
 				expect(refusal?.data).toEqual({
@@ -12812,7 +12893,11 @@ implementation {
 }
 
 implementation {
-	Terminal.inspect(measure("text"))
+	type Count = { n: Integer }
+
+	constant three: Count = { n = 3 }
+
+	Terminal.inspect(measure(three))
 }
 `,
 				"Sized.es": sizedModule,
@@ -12823,7 +12908,7 @@ implementation {
 				)
 
 				expect(refusal?.message).toBe(
-					"String does not conform to 'Measurable'",
+					"Count does not conform to 'Measurable'",
 				)
 				expect(refusal?.data).toEqual({
 					kind: "required-protocol",
@@ -12833,6 +12918,19 @@ implementation {
 			},
 		)
 	})
+
+	// A file that calls a provided Method of the Protocol `Sized.es` declares.
+	// Its `from` names nothing: it puts `Sized.es` in reach, so the conformance
+	// travels here.
+	const providedMain = (declared: string) => `import {
+	from "./Sized.es" { }
+}
+
+implementation {${declared}
+	Terminal.inspect(3::isBig())
+}
+`
+
 	const providingModule = `implementation {
 	protocol Sized {
 		size() -> Integer
@@ -12959,38 +13057,14 @@ implementation {
 		)
 	})
 
-	it("asks for an aliased import of a Protocol whose name the file has taken", async () => {
-		let main = (entries: string) => `import {
-	from "./Sized.es" {
-		${entries}
-	}
-}
-
-implementation {
-	protocol Sized {
-		count() -> Integer
-	}
-
-	Terminal.inspect(3::isBig())
-}
-`
-
-		withProject(
-			{ "Main.es": main("IntegerSized"), "Sized.es": providingModule },
-			(directory) => {
-				let refusal = analysedAt(directory, "Main.es", "Main.es").find(
-					(diagnostic) => diagnostic.code === "unknown-method",
-				)
-
-				expect(refusal?.helps).toEqual([
-					"Import 'Sized' from ./Sized.es under a name of its own, 'Sized as …' — this value conforms to it, and the 'Sized' named here is a different Protocol.",
-				])
-			},
-		)
-
+	// A provided Method travels with the conformance, so the file's own
+	// `Sized` takes nothing from it.
+	it("reaches a provided Method where the file's own Protocol takes its name", async () => {
 		await withBuiltProject(
 			{
-				"Main.es": main("IntegerSized\n\t\tSized as Measured"),
+				"Main.es": providedMain(
+					"\n\tprotocol Sized {\n\t\tcount() -> Integer\n\t}\n",
+				),
 				"Sized.es": providingModule,
 			},
 			async (directory) => {
@@ -13004,125 +13078,73 @@ implementation {
 		)
 	})
 
-	it("asks for an aliased import of a Protocol whose name a Type here takes", () => {
-		withProject(
+	it("reaches a provided Method where a Type of the file takes its Protocol's name", async () => {
+		await withBuiltProject(
 			{
-				"Main.es": `import {
-	from "./Sized.es" { IntegerSized }
-}
-
-implementation {
-	type Sized = { count: Integer }
-
-	Terminal.inspect(3::isBig())
-}
-`,
+				"Main.es": providedMain(
+					"\n\ttype Sized = { count: Integer }\n",
+				),
 				"Sized.es": providingModule,
 			},
-			(directory) => {
-				let refusal = analysedAt(directory, "Main.es", "Main.es").find(
-					(diagnostic) => diagnostic.code === "unknown-method",
-				)
-
-				expect(refusal?.helps).toEqual([
-					"Import 'Sized' from ./Sized.es under a name of its own, 'Sized as …' — this value conforms to it, and this file binds 'Sized' already.",
-				])
+			async (directory) => {
+				expect(
+					await runBundle(
+						generateModules(linkProject(directory, "Main.es")),
+						directory,
+					),
+				).toEqual(["true"])
 			},
 		)
 	})
 
-	// Whether the import needs a name of its own is asked of the name it binds,
-	// `Measurable`. A Type here may take the declared name without colliding.
-	it("asks for the import of a provided Method's Protocol by the name it is exported under", async () => {
-		let main = (entries: string, declared: string) => `import {
-	from "./Sized.es" {
-		${entries}
-	}
-}
-
-implementation {${declared}
-	Terminal.inspect(3::isBig())
-}
-`
+	// The call names no Protocol, so neither the name it is exported under
+	// nor a Type here taking that name matters.
+	it("reaches a provided Method whose Protocol is exported under another name", async () => {
 		let sized = providingModule.replace(
 			"\tSized\n",
 			"\tSized as Measurable\n",
 		)
-		let helpsFor = (declared: string) =>
-			withProject(
+
+		for (let declared of [
+			"",
+			"\n\ttype Sized = { count: Integer }\n",
+			"\n\ttype Measurable = { count: Integer }\n",
+		]) {
+			await withBuiltProject(
 				{
-					"Main.es": main("IntegerSized", declared),
+					"Main.es": providedMain(declared),
 					"Sized.es": sized,
 				},
-				(directory) =>
-					analysedAt(directory, "Main.es", "Main.es").find(
-						(diagnostic) => diagnostic.code === "unknown-method",
-					)?.helps,
+				async (directory) => {
+					expect(
+						await runBundle(
+							generateModules(linkProject(directory, "Main.es")),
+							directory,
+						),
+					).toEqual(["true"])
+				},
 			)
-
-		expect(helpsFor("")).toEqual([
-			"Import 'Measurable' from ./Sized.es — this value conforms to it, and a Protocol's provided Methods are only reachable where the Protocol is.",
-		])
-		expect(helpsFor("\n\ttype Sized = { count: Integer }\n")).toEqual([
-			"Import 'Measurable' from ./Sized.es — this value conforms to it, and a Protocol's provided Methods are only reachable where the Protocol is.",
-		])
-		expect(helpsFor("\n\ttype Measurable = { count: Integer }\n")).toEqual([
-			"Import 'Measurable' from ./Sized.es under a name of its own, 'Measurable as …' — this value conforms to it, and this file binds 'Measurable' already.",
-		])
-
-		await withBuiltProject(
-			{
-				"Main.es": main(
-					"IntegerSized\n\t\tMeasurable",
-					"\n\ttype Sized = { count: Integer }\n",
-				),
-				"Sized.es": sized,
-			},
-			async (directory) => {
-				expect(
-					await runBundle(
-						generateModules(linkProject(directory, "Main.es")),
-						directory,
-					),
-				).toEqual(["true"])
-			},
-		)
+		}
 	})
 
-	// No import names a Protocol its Module keeps private, so the Help
-	// asks for the export first.
-	it("asks for the export of a provided Method's Protocol its Module keeps private", async () => {
-		let main = (entries: string, declared: string) => `import {
-	from "./Sized.es" {
-		${entries}
-	}
-}
-
-implementation {${declared}
-	Terminal.inspect(3::isBig())
-}
-`
+	// The call names no Protocol, so one its Module keeps private, or one
+	// it forwards from elsewhere, answers as well.
+	it("reaches a provided Method whose Protocol its Module keeps private", async () => {
 		let hidden = providingModule.replace("\tSized\n", "")
-
-		withProject(
-			{ "Main.es": main("IntegerSized", ""), "Sized.es": hidden },
-			(directory) => {
-				let refusal = analysedAt(directory, "Main.es", "Main.es").find(
-					(diagnostic) => diagnostic.code === "unknown-method",
-				)
-
-				expect(refusal?.helps).toEqual([
-					"'Sized' is declared in Sized.es, which does not export it — export it there and import it here, since this value conforms to it and a Protocol's provided Methods are only reachable where the Protocol is.",
-				])
-			},
+		let forwarding = providingModule.replace(
+			"\tSized\n",
+			'\tfrom "./Other.es" { Other }\n',
 		)
 
-		// The Protocol `Sized.es` forwards is declared at the Position of
-		// its own, and is a different one.
-		withProject(
-			{
-				"Main.es": main("IntegerSized", ""),
-				"Other.es": `implementation {
+		for (let [sized, declared] of [
+			[hidden, ""],
+			[forwarding, ""],
+			[hidden, "\n\ttype Sized = { count: Integer }\n"],
+		] as const) {
+			await withBuiltProject(
+				{
+					"Main.es": providedMain(declared),
+					"Other.es": `implementation {
 	protocol Other {
 		weight() -> Integer
 	}
@@ -13132,55 +13154,18 @@ export {
 	Other
 }
 `,
-				"Sized.es": providingModule.replace(
-					"\tSized\n",
-					'\tfrom "./Other.es" { Other }\n',
-				),
-			},
-			(directory) => {
-				let refusal = analysedAt(directory, "Main.es", "Main.es").find(
-					(diagnostic) => diagnostic.code === "unknown-method",
-				)
-
-				expect(refusal?.helps).toEqual([
-					"'Sized' is declared in Sized.es, which does not export it — export it there and import it here, since this value conforms to it and a Protocol's provided Methods are only reachable where the Protocol is.",
-				])
-			},
-		)
-
-		withProject(
-			{
-				"Main.es": main(
-					"IntegerSized",
-					"\n\ttype Sized = { count: Integer }\n",
-				),
-				"Sized.es": hidden,
-			},
-			(directory) => {
-				let refusal = analysedAt(directory, "Main.es", "Main.es").find(
-					(diagnostic) => diagnostic.code === "unknown-method",
-				)
-
-				expect(refusal?.helps).toEqual([
-					"'Sized' is declared in Sized.es, which does not export it — export it there and import it under a name of its own, 'Sized as …', since this value conforms to it and this file binds 'Sized' already.",
-				])
-			},
-		)
-
-		await withBuiltProject(
-			{
-				"Main.es": main("IntegerSized\n\t\tSized", ""),
-				"Sized.es": providingModule,
-			},
-			async (directory) => {
-				expect(
-					await runBundle(
-						generateModules(linkProject(directory, "Main.es")),
-						directory,
-					),
-				).toEqual(["true"])
-			},
-		)
+					"Sized.es": sized,
+				},
+				async (directory) => {
+					expect(
+						await runBundle(
+							generateModules(linkProject(directory, "Main.es")),
+							directory,
+						),
+					).toEqual(["true"])
+				},
+			)
+		}
 	})
 })
 
@@ -13199,9 +13184,9 @@ export {
 }
 `
 
-	// `Box` is imported, and its Cases carry payloads, so no import of it can
-	// derive printing. The Namespace that declares it can.
-	it("offers no import of a Choice the file imports already", () => {
+	// `Box.es` declares `Box` and its printing, so `BoxShown` travels with a
+	// `Box` to `Main.es`. An import of it reads nothing.
+	it("prints a Choice through the Namespace its Module declares, unimported", () => {
 		let main = (entries: string) => `import {
 	from "./Box.es" {
 		${entries}
@@ -13221,33 +13206,34 @@ implementation {
 		withProject(
 			{ "Main.es": main("Box"), "Box.es": boxModule },
 			(directory) => {
-				let refusal = analysedAt(directory, "Main.es", "Main.es").find(
-					(diagnostic) => diagnostic.code === "unsatisfied-bound",
-				)
-
-				expect(refusal?.helps).toEqual([
-					"Write 'Terminal.inspect(…)' instead — it renders any value structurally and asks for no conformance.",
-					"'BoxShown' in ./Box.es makes Box<Item> conform to 'Printable' — import it.",
-				])
-			},
-		)
-
-		withProject(
-			{ "Main.es": main("Box\n\t\tBoxShown"), "Box.es": boxModule },
-			(directory) => {
 				expect(
 					codesOf(analysedAt(directory, "Main.es", "Main.es")),
 				).toEqual([])
 			},
 		)
+		withProject(
+			{ "Main.es": main("Box\n\t\tBoxShown"), "Box.es": boxModule },
+			(directory) => {
+				expect(
+					reportsOf(analysedAt(directory, "Main.es", "Main.es")),
+				).toEqual([
+					["unused-import", "'BoxShown' is imported and never used"],
+				])
+			},
+		)
 	})
 
-	// Printing is derived only where a Namespace states it, so importing the
-	// Choice is not enough. An import names what the Module exports.
-	it("offers each import under its exported name, with what printing needs", () => {
-		let colours = (exports: string) => `implementation {
+	// Printing is derived only where a Namespace states it, and only the
+	// Choice's Module may state it. Equality is derived, and travels with the
+	// Choice whatever the file imports.
+	it("asks the Choice's Module for printing, and derives equality unimported", () => {
+		let colours = (
+			exports: string,
+			declared: string = "",
+		) => `implementation {
 	choice Colour { Red, Green }
 	choice Box<Value> { Full { value: Value }, Empty }
+${declared}
 
 	function pick() -> Colour {
 		<- #Red
@@ -13262,13 +13248,13 @@ export {
 	${exports}
 }
 `
-		let main = (entries: string, declared: string) => `import {
+		let main = (entries: string) => `import {
 	from "./Colours.es" {
 		${entries}
 	}
 }
 
-implementation {${declared}
+implementation {
 	function same<T is Equatable>(_ a: T, _ b: T) -> Boolean {
 		<- a::is(b)
 	}
@@ -13281,7 +13267,7 @@ implementation {${declared}
 
 		withProject(
 			{
-				"Main.es": main("boxed\n\t\tpick", ""),
+				"Main.es": main("boxed\n\t\tpick"),
 				"Colours.es": colours("Colour as Hue\n\tboxed\n\tpick"),
 			},
 			(directory) => {
@@ -13293,20 +13279,18 @@ implementation {${declared}
 						)
 						.map((diagnostic) => diagnostic.helps.at(-1)),
 				).toEqual([
-					"'Colour' is declared in Colours.es, which exports it as 'Hue' — import 'Hue' here, and declare a Namespace 'for Hue is Printable' — its body may be empty, since a Choice whose Cases carry no payload prints as their names.",
-					"'Colour' is declared in Colours.es, which exports it as 'Hue' — import 'Hue' here, so its derived 'Equatable' is in scope.",
-					"'Box' is declared in Colours.es, which does not export it — export it there and import it here, so its derived 'Equatable' is in scope.",
+					"Declare a Namespace 'for Colour is Printable' in ./Colours.es, which declares Colour. Its body may be empty, since a Choice whose Cases carry no payload prints as their names.",
 				])
 			},
 		)
 
 		withProject(
 			{
-				"Main.es": main(
-					"Box\n\t\tboxed\n\t\tHue\n\t\tpick",
-					"\n\tnamespace HueShown for Hue is Printable {}\n",
+				"Main.es": main("boxed\n\t\tpick"),
+				"Colours.es": colours(
+					"Colour as Hue\n\tboxed\n\tpick",
+					"\n\tnamespace ColourShown for Colour is Printable {}\n",
 				),
-				"Colours.es": colours("Box\n\tColour as Hue\n\tboxed\n\tpick"),
 			},
 			(directory) => {
 				expect(
@@ -13316,12 +13300,13 @@ implementation {${declared}
 		)
 	})
 
-	// A Protocol no import derives still needs the Choice named, so the
-	// Namespace Help leads with the import.
-	it("leads a Namespace Help with the import a Choice needs", () => {
-		let parcels = `implementation {
+	// A Protocol no derive gives needs a Namespace, which only the Choice's
+	// Module may declare.
+	it("asks the Choice's Module for a Namespace no derive gives", () => {
+		let parcels = (declared: string) => `implementation {
 	choice Colour { Red, Green }
 	choice Box<Value> { Full { value: Value }, Empty }
+${declared}
 
 	function pick() -> Colour {
 		<- #Red
@@ -13339,13 +13324,13 @@ export {
 	pick
 }
 `
-		let main = (entries: string, declared: string) => `import {
+		let main = (entries: string) => `import {
 	from "./Parcels.es" {
 		${entries}
 	}
 }
 
-implementation {${declared}
+implementation {
 	function less<T is Comparable>(_ a: T, _ b: T) -> Boolean {
 		<- a::isLessThan(b)
 	}
@@ -13356,7 +13341,10 @@ implementation {${declared}
 `
 
 		withProject(
-			{ "Main.es": main("boxed\n\t\tpick", ""), "Parcels.es": parcels },
+			{
+				"Main.es": main("boxed\n\t\tpick"),
+				"Parcels.es": parcels(""),
+			},
 			(directory) => {
 				expect(
 					analysedAt(directory, "Main.es", "Main.es")
@@ -13366,17 +13354,16 @@ implementation {${declared}
 						)
 						.map((diagnostic) => diagnostic.helps.at(-1)),
 				).toEqual([
-					"'Box' is declared in Parcels.es — import it here, and declare a Namespace 'for Box<Integer> is Printable'.",
-					"'Colour' is declared in Parcels.es — import it here, and declare a Namespace 'for Colour is Comparable'.",
+					"Declare a Namespace 'for Box<Integer> is Printable' in ./Parcels.es, which declares Box.",
+					"Declare a Namespace 'for Colour is Comparable' in ./Parcels.es, which declares Colour.",
 				])
 			},
 		)
 
 		withProject(
 			{
-				"Main.es": main(
-					"Box\n\t\tboxed\n\t\tColour\n\t\tpick",
-					`
+				"Main.es": main("boxed\n\t\tpick"),
+				"Parcels.es": parcels(`
 	namespace BoxShown for Box<Integer> is Printable {
 		toString() -> String {
 			<- "box"
@@ -13388,9 +13375,7 @@ implementation {${declared}
 			<- Ordering#Equal
 		}
 	}
-`,
-				),
-				"Parcels.es": parcels,
+`),
 			},
 			(directory) => {
 				expect(
@@ -13400,9 +13385,9 @@ implementation {${declared}
 		)
 	})
 
-	// `for Box<Light>` names `Light` too, which `Main.es` binds no more than
-	// `Box`, so the Help imports both.
-	it("leads a Namespace Help with the import of every Choice its head names", () => {
+	// `for Box<Light>` names two Choices of `Lamps.es`, which alone may
+	// declare it. What the file imports changes nothing.
+	it("asks the Choice's Module for a Namespace whatever the file imports", () => {
 		let printed = (entries: string, declared: string) =>
 			withProject(
 				{
@@ -13412,13 +13397,14 @@ implementation {${declared}
 	}
 }
 
-implementation {${declared}
+implementation {
 	Terminal.print(make())
 }
 `,
 					"Lamps.es": `implementation {
 	choice Box<Value> { Full { value: Value }, Empty }
 	choice Light { Red, Green }
+${declared}
 
 	function make() -> Box<Light> {
 		<- #Full(#Red)
@@ -13440,15 +13426,13 @@ export {
 				?.helps.at(-1)
 
 		expect(helpOf("make")).toBe(
-			"'Box' and 'Light' are declared in Lamps.es — import them here, and declare a Namespace 'for Box<Light> is Printable'.",
+			"Declare a Namespace 'for Box<Light> is Printable' in ./Lamps.es, which declares Box.",
 		)
-		expect(helpOf("Box\n\t\tmake")).toBe(
-			"'Light' is declared in Lamps.es — import it here, and declare a Namespace 'for Box<Light> is Printable'.",
-		)
+		expect(helpOf("Box\n\t\tmake")).toBe(helpOf("make"))
 		expect(
 			codesOf(
 				printed(
-					"Box\n\t\tLight\n\t\tmake",
+					"make",
 					`
 	namespace BoxShown for Box<Light> is Printable {
 		toString() -> String {
@@ -13461,10 +13445,9 @@ export {
 		).toEqual([])
 	})
 
-	// Equality of a `Box<Light>` is derived through `Box` and through `Light`,
-	// and each derive is found through a name for its Choice. Imported, both
-	// derive it, and no Namespace is owed.
-	it("imports every Choice a derived conformance is found through", () => {
+	// Equality of a `Box<Light>` is derived through `Box` and through `Light`.
+	// Both derives travel with the value, so the file needs no name for either.
+	it("derives equality through every Choice a value holds, unimported", () => {
 		let compared = (entries: string, value: string) =>
 			withProject(
 				{
@@ -13503,30 +13486,14 @@ export {
 				},
 				(directory) => analysedAt(directory, "Main.es", "Main.es"),
 			)
-		let helpsOf = (entries: string, value: string) =>
-			compared(entries, value).map((diagnostic) => diagnostic.helps)
-
-		expect(helpsOf("make", "make()")).toEqual([
-			[
-				"'Box' is declared in Lamps.es — import it here; 'Light' is declared in Lamps.es, which exports it as 'Lamp' — import 'Lamp' here, so their derived 'Equatable' is in scope.",
-			],
-		])
-		expect(helpsOf("Box\n\t\tmake", "make()")).toEqual([
-			[
-				"'Light' is declared in Lamps.es, which exports it as 'Lamp' — import 'Lamp' here, so its derived 'Equatable' is in scope.",
-			],
-		])
-		expect(helpsOf("full", "full")).toEqual(helpsOf("make", "make()"))
-		expect(codesOf(compared("Box\n\t\tLamp\n\t\tmake", "make()"))).toEqual(
-			[],
-		)
-		expect(codesOf(compared("Box\n\t\tfull\n\t\tLamp", "full"))).toEqual([])
+		expect(codesOf(compared("make", "make()"))).toEqual([])
+		expect(codesOf(compared("full", "full"))).toEqual([])
 	})
 
-	// Imported, `Light` makes a `List<Light>` and a `{ l: Light }` equal by
-	// what they hold. A Union of `Light` and an Integer, or a Function taking
-	// a `Light`, still derives nothing, so the Help declares a Namespace too.
-	it("imports a Choice alone only where the import brings the derive", () => {
+	// `Light` makes a `List<Light>` equal by what it holds, imported or not. A
+	// Union of `Light` and an Integer, or a Function taking a `Light`, derives
+	// nothing. The Help says how this Module may make each conform.
+	it("derives through a Choice unimported, and asks for a conformance where no derive reaches", () => {
 		let compared = (entries: string, declared: string, value: string) =>
 			withProject(
 				{
@@ -13581,46 +13548,33 @@ export {
 	}
 `
 
-		expect(helpsOf("lights")).toEqual([
-			[
-				"'Light' is declared in Lamps.es — import it here, so its derived 'Equatable' is in scope.",
-			],
-		])
-		expect(helpsOf("either")).toEqual([
-			[
-				"'Light' is declared in Lamps.es — import it here, and declare a Namespace 'for Light | Integer is Equatable'.",
-			],
-		])
+		expect(codesOf(compared("lights", "", "lights"))).toEqual([])
 		expect(helpsOf("callback")).toEqual([
 			[
-				"'Light' is declared in Lamps.es — import it here, and declare a Namespace 'for (_: Light) -> Integer is Equatable'.",
+				"Write 'type … = (_: Light) -> Integer' in this Module, and make the alias conform.",
 			],
 		])
-		expect(codesOf(compared("Light\n\t\tlights", "", "lights"))).toEqual([])
-		expect(
-			codesOf(
-				compared(
-					"either\n\t\tLight",
-					equality("Light | Integer"),
-					"either",
-				),
-			),
-		).toEqual([])
 		expect(
 			codesOf(
 				compared(
 					"callback\n\t\tLight",
-					equality("(_: Light) -> Integer"),
+					`\n\ttype Callback = (_ l: Light) -> Integer\n${equality("Callback")}`,
 					"callback",
 				),
 			),
 		).toEqual([])
+		// No Module declares the Union, so no Type Alias of it may conform.
+		expect(helpsOf("either")).toEqual([
+			[
+				"Wrap Light | Integer in a Record or Choice of this Module, and make that conform.",
+			],
+		])
 	})
 
-	// Asking whether importing `Light` brings the derive reaches `FnEq`. That
-	// question is the Help's, not the file's, so `FnEq` stays unused until
-	// the import is written.
-	it("still warns about an import only a derive's question reaches", () => {
+	// `Pair<Light, Callback>` is equal through two derives and `FnEq`, and all
+	// three travel with the value. So the file needs no import for them, and
+	// an import of `FnEq` goes unused.
+	it("warns about importing a Namespace whose conformance travels with the value", () => {
 		let reports = (entries: string) =>
 			withProject(
 				{
@@ -13641,19 +13595,21 @@ implementation {
 					"Lamps.es": `implementation {
 	choice Light { Red, Green }
 	choice Pair<X, Y> { Both { x: X, y: Y }, Neither }
+	type Callback = (_ x: Integer) -> Integer
 
-	namespace FnEq for (_ x: Integer) -> Integer is Equatable {
-		is(_ other: (_ x: Integer) -> Integer) -> Boolean {
+	namespace FnEq for Callback is Equatable {
+		is(_ other: Callback) -> Boolean {
 			<- true
 		}
 	}
 
-	function pair() -> Pair<Light, (_ x: Integer) -> Integer> {
+	function pair() -> Pair<Light, Callback> {
 		<- #Neither
 	}
 }
 
 export {
+	Callback
 	FnEq
 	Light
 	Pair
@@ -13671,26 +13627,19 @@ export {
 					),
 			)
 
+		expect(reports("pair\n\t\tPair")).toEqual([])
 		expect(reports("pair\n\t\tPair\n\t\tFnEq")).toEqual([
 			[
 				"unused-import",
 				"'FnEq' is imported and never used",
 				["Remove the entry."],
 			],
-			[
-				"unsatisfied-bound",
-				expect.any(String),
-				[
-					"'Light' is declared in Lamps.es — import it here, so its derived 'Equatable' is in scope.",
-				],
-			],
 		])
-		expect(reports("pair\n\t\tPair\n\t\tFnEq\n\t\tLight")).toEqual([])
 	})
 
 	// `red` holds a bare Case of `Colour`, which `Main.es` has no name for. No
 	// annotation helps while `Colour` is not Comparable. So the Help is the
-	// Choice's own: a Namespace for it, or the import of one that exists.
+	// Choice's own: a Namespace in `Colours.es`, which travels with `red`.
 	it("offers a bare Case of an unimported Choice the Choice's own remedy", () => {
 		let compared = (colours: string, entries: string, body: string) =>
 			withProject(
@@ -13735,27 +13684,16 @@ export {
 
 		expect(helpsOf("")).toEqual([
 			[
-				"'Colour' is declared in Colours.es — import it here, and declare a Namespace 'for Colour is Comparable'.",
+				"Declare a Namespace 'for Colour is Comparable' in ./Colours.es, which declares Colour.",
 			],
 		])
-		expect(
-			codesOf(compared("", "Colour\n\t\tred", `${order}\n${call}`)),
-		).toEqual([])
-		expect(helpsOf(order)).toEqual([
-			[
-				"'ColourOrder' in ./Colours.es makes Colour conform to 'Comparable' — import it.",
-			],
-		])
-		expect(codesOf(compared(order, "ColourOrder\n\t\tred", call))).toEqual(
-			[],
-		)
+		expect(helpsOf(order)).toEqual([])
 	})
 
-	// `Colours.es` keeps `Secret` private, so the import needs an export first.
-	// The Choice is read off its own Module all the same, and it is not
-	// Comparable, so no annotation is offered.
+	// `Colours.es` keeps `Secret` private, and only it may make `Secret`
+	// Comparable. A Namespace there travels with `hidden`, exported or not.
 	it("offers a bare Case of a private Choice the Choice's own remedy", () => {
-		let compared = (exports: string, entries: string, body: string) =>
+		let compared = (declared: string, entries: string, body: string) =>
 			withProject(
 				{
 					"Main.es": `import {
@@ -13774,11 +13712,12 @@ ${body}
 					"Colours.es": `implementation {
 	choice Secret { Hidden, Shown }
 
+${declared}
 	constant hidden = Secret#Hidden
 }
 
 export {
-	hidden${exports}
+	hidden
 }
 `,
 				},
@@ -13793,32 +13732,30 @@ export {
 			).map((diagnostic) => diagnostic.helps),
 		).toEqual([
 			[
-				"'Secret' is declared in Colours.es, which does not export it — export it there and import it here, and declare a Namespace 'for Secret is Comparable'.",
+				"Declare a Namespace 'for Secret is Comparable' in ./Colours.es, which declares Secret.",
 			],
 		])
 		expect(
 			codesOf(
 				compared(
-					"\n\tSecret",
-					"hidden\n\t\tSecret",
 					`
 	namespace SecretOrder for Secret is Comparable {
 		compare(to other: Secret) -> Ordering {
 			<- Ordering#Equal
 		}
 	}
-
-	Terminal.inspect(less(hidden, hidden))`,
+`,
+					"hidden",
+					"\tTerminal.inspect(less(hidden, hidden))",
 				),
 			),
 		).toEqual([])
 	})
 
-	// A private Choice is bound from its own Module to ask whether importing
-	// it brings the derive. `Box<Integer>` derives equality then, and a Union
-	// of `Secret` and an Integer does not, so it needs a Namespace as well.
-	it("asks whether importing a private Choice brings the derive", () => {
-		let compared = (exports: string, entries: string, body: string) =>
+	// A Union of `Secret` and an Integer derives nothing, and no Module
+	// declares it. So the Help wraps it in a Type of this Module.
+	it("asks to wrap a Union that holds a private Choice", () => {
+		let compared = (entries: string, body: string) =>
 			withProject(
 				{
 					"Main.es": `import {
@@ -13843,7 +13780,7 @@ ${body}
 }
 
 export {
-	either${exports}
+	either
 }
 `,
 				},
@@ -13852,34 +13789,18 @@ export {
 		let call = "\tconstant v = either()\n\tTerminal.inspect(same(v, v))"
 
 		expect(
-			compared("", "either", call).map((diagnostic) => diagnostic.helps),
+			compared("either", call).map((diagnostic) => diagnostic.helps),
 		).toEqual([
 			[
-				"'Secret' is declared in Lib.es, which does not export it — export it there and import it here, and declare a Namespace 'for Secret | Integer is Equatable'.",
+				"Wrap Secret | Integer in a Record or Choice of this Module, and make that conform.",
 			],
 		])
-		expect(
-			codesOf(
-				compared(
-					"\n\tSecret",
-					"either\n\t\tSecret",
-					`
-	namespace Equality for Secret | Integer is Equatable {
-		is(_ other: Secret | Integer) -> Boolean {
-			<- true
-		}
-	}
-
-${call}`,
-				),
-			),
-		).toEqual([])
 	})
 
 	// `Main.es` reaches `Shades.es` only through `Mid.es`, which forwards
-	// `dark` and not `ShadeOrder`. The Namespace is offered from the Module
-	// that exports it, under a specifier written from `Main.es`.
-	it("offers a Namespace a re-exported value's own Module exports", () => {
+	// `dark` and not `ShadeOrder`. The conformance travels with the Shade all
+	// the same.
+	it("conforms a re-exported value through its own Module's Namespace", () => {
 		let compared = (entries: string) =>
 			withProject(
 				{
@@ -13925,22 +13846,7 @@ export {
 				(directory) => analysedAt(directory, "Main.es", "Main.es"),
 			)
 
-		expect(
-			compared('\tfrom "./Mid.es" { dark }').map(
-				(diagnostic) => diagnostic.helps,
-			),
-		).toEqual([
-			[
-				"'ShadeOrder' in ./Shades.es makes Shade conform to 'Comparable' — import it.",
-			],
-		])
-		expect(
-			codesOf(
-				compared(
-					'\tfrom "./Mid.es" { dark }\n\tfrom "./Shades.es" { ShadeOrder }',
-				),
-			),
-		).toEqual([])
+		expect(codesOf(compared('\tfrom "./Mid.es" { dark }'))).toEqual([])
 	})
 
 	// Importing `Colour` brings its derived listing, but `red` holds a bare
@@ -14091,7 +13997,6 @@ ${body}
 
 export {
 	Colour
-	ColourCycle
 	Cycled
 	red
 }
@@ -14100,7 +14005,7 @@ export {
 				(directory) => analysedAt(directory, "Main.es", "Main.es"),
 			)
 		let [refusal] = stepped(
-			"ColourCycle\n\t\tCycled\n\t\tred",
+			"Cycled\n\t\tred",
 			"\tTerminal.inspect(step(red))",
 		)
 
@@ -14114,7 +14019,7 @@ export {
 		expect(
 			codesOf(
 				stepped(
-					"Colour\n\t\tColourCycle\n\t\tCycled\n\t\tred",
+					"Colour\n\t\tCycled\n\t\tred",
 					"\tconstant colour: Colour = red\n\n\tTerminal.inspect(step(colour))",
 				),
 			),
@@ -14214,14 +14119,15 @@ ${body}
 		)
 
 	it("takes no Choice from a generic Alias that reorders its Type Parameters", () => {
-		// The receiver's Choice has no name here, as without the import.
+		// The receiver's Choice has no name here, but its derived equality
+		// travels with it.
 		expect(
 			reordered(
 				"Flipped",
 				`	constant pair: Flipped<Integer, String> = #Both({ first = "a", second = 1 })
 	Terminal.print(pair::is(pair))`,
 			),
-		).toEqual(["unknown-method"])
+		).toEqual([])
 
 		// `Tag` is not the Type Parameter `Sorted` bounds, so nothing proves
 		// it Comparable.
@@ -14244,7 +14150,7 @@ ${body}
 		await withBuiltProject(
 			{
 				"Main.es": importing(
-					"Box as Carton\n\t\tLight as Lamp\n\t\tLightShown",
+					"Box as Carton\n\t\tLight as Lamp",
 					`	constant box: Carton<Integer> = #Full(1)
 	Terminal.inspect(box::is(box))
 	constant lamp: Lamp = #Red
@@ -14683,7 +14589,9 @@ implementation {
 		expect(named("Boxes", "Box<Integer>", "#Full(1)")).toEqual([])
 	})
 
-	it("spells a Namespace's target and condition as the imports name them", () => {
+	// `Main.es` imports `Shown` and `Tagged` under names of its own. The Help
+	// asks `Shelf.es` for the Namespace, so it spells both as `Shelf.es` does.
+	it("spells a Namespace's target and condition as the Choice's Module names them", () => {
 		let entries = "Shown as Visible\n\t\tTagged as Label"
 		let printed = `	function show<Item is Visible>(_ tagged: Label<Item>) -> Integer {
 		Terminal.print(tagged)
@@ -14696,20 +14604,27 @@ implementation {
 
 		expect(refusal?.helps).toEqual([
 			"Write 'Terminal.inspect(…)' instead — it renders any value structurally and asks for no conformance.",
-			"Declare a Namespace '<Item> for Label<Item> is Printable where Item is Visible'.",
+			"Declare a Namespace '<Item> for Tagged<Item> is Printable where Item is Shown' in ./Shelf.es, which declares Tagged.",
 		])
-		expect(
-			codesIn(
-				importing(
-					entries,
-					`	namespace LabelShown<Item> for Label<Item> is Printable where Item is Visible {
+		withProject(
+			{
+				"Main.es": importing(entries, printed),
+				"Shelf.es": shelfModule.replace(
+					"\n\tfunction make()",
+					`
+	namespace TaggedShown<Item> for Tagged<Item> is Printable where Item is Shown {
 		toString() -> String { <- "label" }
 	}
 
-${printed}`,
+	function make()`,
 				),
-			),
-		).toEqual([])
+			},
+			(directory) => {
+				expect(
+					codesOf(analysedAt(directory, "Main.es", "Main.es")),
+				).toEqual([])
+			},
+		)
 	})
 
 	it("names the Choice a dispatch can not tell applications of as imported", () => {
@@ -15078,25 +14993,26 @@ export {
 		).toEqual([])
 	})
 
-	// The Namespace's `for` clause names the Choice as the Help's import
-	// binds it.
-	it("spells a Namespace target by the name its import binds", () => {
-		let printed = (entries: string, declared: string) =>
+	// `Parcels.es` exports `Box` as `Crate`, but the Help asks `Parcels.es`
+	// for the Namespace. So its `for` clause names the Choice as `Parcels.es`
+	// does.
+	it("spells a Namespace target as the Choice's Module names it", () => {
+		let printed = (declared: string) =>
 			withProject(
 				{
 					"Main.es": `import {
 	from "./Parcels.es" {
-		${entries}
+		boxed
 	}
 }
 
-implementation {${declared}
+implementation {
 	Terminal.print(boxed())
 }
 `,
 					"Parcels.es": `implementation {
 	choice Box<Value> { Full { value: Value }, Empty }
-
+${declared}
 	function boxed() -> Box<Integer> {
 		<- #Full(1)
 	}
@@ -15112,25 +15028,22 @@ export {
 			)
 
 		expect(
-			printed("boxed", "").find(
+			printed("").find(
 				(diagnostic) => diagnostic.code === "unsatisfied-bound",
 			)?.helps,
 		).toEqual([
 			"Write 'Terminal.inspect(…)' instead — it renders any value structurally and asks for no conformance.",
-			"'Box' is declared in Parcels.es, which exports it as 'Crate' — import 'Crate' here, and declare a Namespace 'for Crate<Integer> is Printable'.",
+			"Declare a Namespace 'for Box<Integer> is Printable' in ./Parcels.es, which declares Box.",
 		])
 		expect(
 			codesOf(
-				printed(
-					"boxed\n\t\tCrate",
-					`
-	namespace CrateShown for Crate<Integer> is Printable {
+				printed(`
+	namespace BoxShown for Box<Integer> is Printable {
 		toString() -> String {
 			<- "crate"
 		}
 	}
-`,
-				),
+`),
 			),
 		).toEqual([])
 	})

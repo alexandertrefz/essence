@@ -50,35 +50,39 @@ async function run(source: string): Promise<Array<string>> {
 	return output
 }
 
-// A Union derives no equality, so `List<Integer | String>` needs this
-// hand-written conformance to be searched.
+// A Union derives no equality, so `List<Word | Count>` needs this
+// hand-written conformance to be searched. The orphan rule wants its members
+// this Program's own.
 //
 // Each arm narrows both sides before it compares. At the Union Type, `is`
 // would resolve back to this Method and never return.
-const integersOrStrings = `namespace IntegersOrStrings for Integer | String is Equatable {
-	is(_ other: Integer | String) -> Boolean {
+const wordsOrCounts = `type Word = { text: String }
+type Count = { count: Integer }
+
+namespace WordsOrCounts for Word | Count is Equatable {
+	is(_ other: Word | Count) -> Boolean {
 		<- match @ -> Boolean {
-			case String {
+			case Word {
 				constant mine = @
 
 				<- match other -> Boolean {
-					case String { <- mine::is(@) }
-					case Integer { <- false }
+					case Word { <- mine.text::is(@.text) }
+					case Count { <- false }
 				}
 			}
 
-			case Integer {
+			case Count {
 				constant mine = @
 
 				<- match other -> Boolean {
-					case Integer { <- mine::is(@) }
-					case String { <- false }
+					case Count { <- mine.count::is(@.count) }
+					case Word { <- false }
 				}
 			}
 		}
 	}
 
-	isNot(_ other: Integer | String) -> Boolean {
+	isNot(_ other: Word | Count) -> Boolean {
 		<- @::is(other)::negate()
 	}
 }`
@@ -180,13 +184,17 @@ describe("Stdlib searching Methods", () => {
 		it("finds every item of one member of the Union", async () => {
 			expect(
 				await run(`implementation {
-					${integersOrStrings}
+					${wordsOrCounts}
 
-					constant mixed: List<Integer | String> = ["a", 1, "a"]
+					constant mixed: List<Word | Count> = [
+						{ text = "a" },
+						{ count = 1 },
+						{ text = "a" },
+					]
 
-					Terminal.inspect(mixed::firstIndex(of "a")::toString())
-					Terminal.inspect(mixed::lastIndex(of "a")::toString())
-					Terminal.inspect(mixed::count(of "a")::toString())
+					Terminal.inspect(mixed::firstIndex(of { text = "a" })::toString())
+					Terminal.inspect(mixed::lastIndex(of { text = "a" })::toString())
+					Terminal.inspect(mixed::count(of { text = "a" })::toString())
 				}`),
 			).toEqual(['"Value(0)"', '"Value(2)"', '"2"'])
 		})
@@ -194,14 +202,18 @@ describe("Stdlib searching Methods", () => {
 		it("still finds the items of the other member beside them", async () => {
 			expect(
 				await run(`implementation {
-					${integersOrStrings}
+					${wordsOrCounts}
 
-					constant mixed: List<Integer | String> = ["a", 1, "a"]
+					constant mixed: List<Word | Count> = [
+						{ text = "a" },
+						{ count = 1 },
+						{ text = "a" },
+					]
 
-					Terminal.inspect(mixed::firstIndex(of 1)::toString())
-					Terminal.inspect(mixed::lastIndex(of 1)::toString())
-					Terminal.inspect(mixed::firstIndex(of 7)::toString())
-					Terminal.inspect(mixed::lastIndex(of 7)::toString())
+					Terminal.inspect(mixed::firstIndex(of { count = 1 })::toString())
+					Terminal.inspect(mixed::lastIndex(of { count = 1 })::toString())
+					Terminal.inspect(mixed::firstIndex(of { count = 7 })::toString())
+					Terminal.inspect(mixed::lastIndex(of { count = 7 })::toString())
 				}`),
 			).toEqual(['"Value(1)"', '"Value(1)"', '"Empty"', '"Empty"'])
 		})

@@ -12,7 +12,8 @@ import {
 	namespacesDeclaringMethod,
 	resolveMethodLookupNamespacesForReceiverType,
 } from "./resolvers"
-import { noteResolvedName } from "./scope"
+import { noteConformedName, noteResolvedName } from "./scope"
+import { grantedMethodNames } from "./travellingNamespaces"
 
 // Records the names a `::` call resolved through, which it never writes, for
 // the linker's unused-import check. See "Unused imports" in
@@ -29,11 +30,18 @@ export function noteCallNamespaces(
 		return
 	}
 
-	noteNamespace(
-		scope,
-		resolved.namespace.name,
-		resolved.namespace.type.providedBy,
-	)
+	// A Method a conformance requires or provides travels with it, so its
+	// call is only a conformance use of the Namespace.
+	let { name, type } = resolved.namespace
+	let granted =
+		type.providedBy !== undefined ||
+		grantedMethodNames(type, scope).has(node.member.content)
+
+	if (granted) {
+		noteConformedName(scope, name)
+	}
+
+	noteNamespace(scope, granted ? undefined : name, type.providedBy)
 
 	for (let branch of resolved.dispatch ?? []) {
 		noteNamespace(scope, branch.namespaceName, branch.providedBy)
@@ -101,7 +109,7 @@ function notePrintingNamespaces(
 					printed.has(member.choice),
 				)
 			) {
-				noteResolvedName(scope, name)
+				noteConformedName(scope, name)
 			}
 		}
 	}

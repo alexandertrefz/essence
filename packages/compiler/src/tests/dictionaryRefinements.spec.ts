@@ -496,13 +496,15 @@ describe("The bridges from a List", () => {
 
 		// `Loose` writes its own `is`, so its witness carries no brand and the
 		// items are scanned through that `is` rather than encoded. Both sides
-		// are declared `String`: a lower-cased NonEmptyString is a
-		// NonEmptyString, and its `is` would be this very Method.
+		// are declared `String`: a lower-cased Name is a Name, and its `is`
+		// would be this very Method.
 		it("honours a written 'is' through the scan path", async () => {
 			expect(
 				await run(`implementation {
-					namespace Loose for NonEmptyString is Equatable {
-						is(_ other: NonEmptyString) -> Boolean {
+					type Name = String where @::hasCharacters()
+
+					namespace Loose for Name is Equatable {
+						is(_ other: Name) -> Boolean {
 							constant mine: String   = @::lowercase()
 							constant theirs: String = other::lowercase()
 
@@ -510,7 +512,7 @@ describe("The bridges from a List", () => {
 						}
 					}
 
-					constant names: List<NonEmptyString> = ["Ada", "ada", "Grace", "ADA", "grace"]
+					constant names: List<Name> = ["Ada", "ada", "Grace", "ADA", "grace"]
 
 					Terminal.inspect(names::removeDuplicates())
 					Terminal.inspect(names::contains("ADA"))
@@ -521,15 +523,17 @@ describe("The bridges from a List", () => {
 		it("honours a written 'is' over a refined Integer", async () => {
 			expect(
 				await run(`implementation {
+					type Count = Integer where @::isPositive()
+
 					§ Two Integers are one item when they share a parity.
-					namespace Parity for PositiveInteger is Equatable {
-						is(_ other: PositiveInteger) -> Boolean {
+					namespace Parity for Count is Equatable {
+						is(_ other: Count) -> Boolean {
 							<- @::remainder(dividingBy 2)
 								::is(other::remainder(dividingBy 2))
 						}
 					}
 
-					constant numbers: List<PositiveInteger> = [1, 4, 3, 2, 5]
+					constant numbers: List<Count> = [1, 4, 3, 2, 5]
 
 					Terminal.inspect(numbers::removeDuplicates())
 				}`),
