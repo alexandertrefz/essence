@@ -28,6 +28,7 @@ export {
 export {
 	choiceIdentity,
 	applyProtocolType,
+	composedIdentity,
 	composedParts,
 	composeProtocolTypes,
 	countOf,

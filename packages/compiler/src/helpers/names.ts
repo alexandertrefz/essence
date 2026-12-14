@@ -8,6 +8,19 @@ export function conformanceParameterName(genericName: string): string {
 	return `${genericName}__conformance`
 }
 
+// The Namespace a bounded Type Parameter's Methods resolve through, shown in a
+// report by the Type Parameter's own name, as in `C::holds`.
+export function shownConformanceName(
+	namespace: common.NamespaceType,
+): string | null {
+	let target = namespace.targetType
+
+	return target?.type === "GenericUse" &&
+		namespace.name === conformanceParameterName(target.name)
+		? target.name
+		: null
+}
+
 // The suffix the Simplifier mangles an Overload's name with. No other module
 // spells it, so every reader and writer of an overloaded name comes here.
 const OVERLOAD_SUFFIX = "__overload$"

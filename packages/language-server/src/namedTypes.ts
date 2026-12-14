@@ -2,6 +2,7 @@ import {
 	builtinProtocols,
 	builtinTypes,
 } from "@essence-lang/compiler/enricher/builtins"
+import { composedIdentity } from "@essence-lang/compiler/helpers"
 import type { ImportedNames } from "@essence-lang/compiler/modules"
 import type { common } from "@essence-lang/interfaces"
 
@@ -44,9 +45,20 @@ export function typeNamedAt(
 		}
 	}
 
-	// A typed Generic Declaration holds its bound as written, a GenericUse the
-	// Protocol's identity. Only a Protocol declared further out reaches the bound.
+	// A typed Generic Declaration holds its bound as written, as in
+	// `Sized, is Named`, and a GenericUse the identity. Each written part
+	// resolves on its own, and several compose. A part's Type Arguments are
+	// not read here, so it names its base Protocol.
 	function boundIdentity(bound: string, depth: number): string {
+		let parts = bound
+			.split(", is ")
+			.map((part) => partIdentity(part.split("<")[0]!.trim(), depth))
+
+		return parts.length === 1 ? parts[0]! : composedIdentity(parts)
+	}
+
+	// Only a Protocol declared further out reaches the bound.
+	function partIdentity(bound: string, depth: number): string {
 		let innermost: { type: common.ProtocolType; depth: number } | null =
 			null
 

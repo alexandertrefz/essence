@@ -351,3 +351,56 @@ describe("A bound that fixes an associated Type", () => {
 		).toEqual(["argument-type-mismatch"])
 	})
 })
+
+describe("A report on an associated Type", () => {
+	function textOf(body: string): Array<string> {
+		return analyseSource(program(body)).diagnostics.flatMap(
+			(diagnostic) => [
+				...(diagnostic.notes ?? []),
+				...diagnostic.labels.map((label) => label.message),
+			],
+		)
+	}
+
+	it("should name a bounded call by its Type Parameter", () => {
+		let text = textOf(`
+			function wrong<C is Container>(_ container: C) -> Boolean {
+				<- container::holds("x")
+			}
+		`)
+
+		expect(text).toContain("'C::holds' takes a C.Item as Parameter 1")
+		expect(text.join("\n")).not.toContain("__conformance")
+	})
+
+	it("should read the fixed Type where a narrower binding fails", () => {
+		let text = textOf(`
+			protocol Tagged {
+				type Label
+
+				tag(_ label: Label) -> Self
+			}
+
+			choice Colour { Red, Green }
+
+			namespace Colours for Colour is Tagged {
+				type Label = Integer
+
+				tag(_ label: Integer) -> Colour {
+					<- #Red
+				}
+			}
+
+			function retag<T is Tagged>(_ value: T, _ label: T.Label) -> T {
+				<- value::tag(label)
+			}
+
+			Terminal.inspect(retag(Colour#Green, 3))
+		`)
+
+		expect(text).toContain(
+			"'tag' in 'Colours' answers a Colour at Colour#Green, where 'Tagged' answers a Colour#Green.",
+		)
+		expect(text.join("\n")).not.toContain("Self.")
+	})
+})

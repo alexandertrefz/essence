@@ -565,6 +565,33 @@ describe("Completion", () => {
 			])
 		})
 
+		it("should list the Methods of every bound a Type Parameter carries", () => {
+			let source = [
+				"implementation {",
+				"\tprotocol Sized {",
+				"\t\tsize() -> Integer",
+				"\t}",
+				"",
+				"\tprotocol Named {",
+				"\t\tname() -> String",
+				"\t}",
+				"",
+				"\tfunction outer() -> Integer {",
+				"\t\tfunction gauge<Item is Sized, is Named>(_ item: Item) -> Integer {",
+				"\t\t\t<- item::",
+				"\t\t}",
+				"",
+				"\t\t<- 1",
+				"\t}",
+				"}",
+			].join("\n")
+
+			expect(labelsOf(source, { line: 12, column: 13 })).toEqual([
+				"name",
+				"size",
+			])
+		})
+
 		// The builtin `for List<ItemType>` is listed first, but the call
 		// dispatches to the narrower `for List<Integer>`, whose signature is
 		// shown.

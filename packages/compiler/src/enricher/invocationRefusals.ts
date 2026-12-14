@@ -17,6 +17,7 @@ import {
 	withArticle,
 } from "../helpers/describe"
 import { eraseRefinements } from "../helpers/eraseRefinements"
+import { shownConformanceName } from "../helpers/names"
 import { closestMatch, editDistance } from "../helpers/suggest"
 import { matchesType } from "../types/algebra"
 import {
@@ -1194,7 +1195,10 @@ export function candidateNamespaceName(
 	key: string,
 	namespaceType: common.NamespaceType,
 ): string {
-	return namespaceType.providedBy === undefined ? key : namespaceType.name
+	return (
+		shownConformanceName(namespaceType) ??
+		(namespaceType.providedBy === undefined ? key : namespaceType.name)
+	)
 }
 
 // A derived Method answers only where no written Namespace declares the name.

@@ -1,5 +1,6 @@
 import type { common, enricher } from "@essence-lang/interfaces"
 
+import { protocolSelfBindings } from "../helpers/conformance"
 import {
 	describeParameter,
 	describeType,
@@ -65,7 +66,11 @@ export function narrowedMethodReport(
 
 	let required = applyGenericBindings(
 		requirement,
-		new Map([["Self", binding]]),
+		protocolSelfBindings(
+			binding,
+			protocol,
+			namespace.type.associatedTypes ?? {},
+		),
 	) as common.SimpleMethodType
 	let owner = `'${methodName}' in '${shownNamespaceName(namespace.name, namespace.type)}'`
 
@@ -100,6 +105,8 @@ export function narrowedBodyReport(
 	provider: string,
 	binding: common.Type,
 	scope: enricher.Scope,
+	// What the conformer's `type Item = …` entries fix.
+	fixed: Record<string, common.Type>,
 	// The Protocol the call asks for, where a body of another reads this.
 	askedFor: string = protocol.identity,
 ): { notes: Array<string>; helps: Array<string> } {
@@ -107,7 +114,11 @@ export function narrowedBodyReport(
 	let body = protocolOf(provider, scope).methods[
 		methodName
 	] as common.SimpleMethodType
-	let bindings: GenericBindings = new Map([["Self", binding]])
+	let bindings: GenericBindings = protocolSelfBindings(
+		binding,
+		protocol,
+		fixed,
+	)
 	let required = applyGenericBindings(
 		requirement,
 		bindings,

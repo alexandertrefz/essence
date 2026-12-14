@@ -20,6 +20,7 @@ import {
 } from "./appliedProtocols"
 import { projectionName } from "./conformance"
 import { eraseRefinements } from "./eraseRefinements"
+import { shownConformanceName } from "./names"
 import { closestMatch } from "./suggest"
 import {
 	isShorthandPayload,
@@ -384,6 +385,12 @@ export function shownNamespaceName(
 ): string {
 	if (namespace.libraryConformance === true) {
 		return namespace.name
+	}
+
+	let bounded = shownConformanceName(namespace)
+
+	if (bounded !== null) {
+		return bounded
 	}
 
 	return namespace.travelsFrom === undefined

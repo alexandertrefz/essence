@@ -1623,6 +1623,7 @@ function solveNamespaceConformance(
 							result.provider,
 							binding,
 							scope,
+							candidate.type.associatedTypes ?? {},
 						)
 
 		reportError(
@@ -2318,6 +2319,7 @@ function unansweredReadReport(
 			result.provider,
 			binding,
 			scope,
+			candidate.type.associatedTypes ?? {},
 			asked,
 		)
 
