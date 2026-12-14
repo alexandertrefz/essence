@@ -773,6 +773,12 @@ clause may name its own Type Parameters, as in `namespace Boxes<Item> for Box<It
 (`resolveClauseProtocol`). The solver asks such a Namespace with its target's bindings substituted (`mayDeclare`), and
 `specializeNamespace` substitutes them into its `conformsTo`.
 
+A Type Parameter that only a bound's Type Arguments name, as `Target` there, is read off the conformance of the
+bound's binding when no Argument or expected Type bound it (`withConformanceArguments` in `conformanceArguments.ts`,
+from `probeOverload`). Every application of the Protocol the binding conforms to is matched against the bound, the
+ones its conformances imply included, and a bounded binding offers its own bound. Exactly one has to fit. A tie leaves
+the Type Parameter unbound, and `uninferable-type-parameter` names the applications that tied.
+
 Two Namespaces may each declare a Method of one name for one Type, one for each application. Where both still answer
 a call, the expected Type picks the one whose answer it takes, so `constant k: Kelvin = warm::convert()` reaches the
 conformance to `Convertible<Kelvin>`. An Argument is typed before any candidate's Parameter is known, so a call

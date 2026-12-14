@@ -182,6 +182,12 @@
   `unsatisfied-bound`, and a namespace's type parameter conforms through the
   conformance's `where`.
 
+- A type parameter that only a bound's type arguments name is read off the
+  argument's conformance: `convertTo(length)` binds `Target` in
+  `<Target, Source is Convertible<Target>>` when `length` converts to one
+  type only. Where it converts to two, `uninferable-type-parameter` names
+  both.
+
 - A `type` or a `choice` may name itself, directly or through other
   declarations: `choice Tree { Leaf, Node { left: Tree, right: Tree } }`,
   `type Json = String | Integer | List<Json> | Dictionary<String, Json>`,

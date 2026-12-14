@@ -464,3 +464,62 @@ describe("A where condition with Type Arguments", () => {
 		).toEqual(["clashing-bounds"])
 	})
 })
+
+describe("A Type Parameter read off a conformance", () => {
+	const inference = `
+		type Meters = { meters: Integer }
+		type Feet = { feet: Integer }
+
+		namespace ToFeet for Meters is Convertible<Feet> {
+			convert() -> Feet {
+				<- { feet = @.meters::multiply(with 3) }
+			}
+		}
+
+		function convertTo<Target, Source is Convertible<Target>>(_ value: Source) -> Target {
+			<- value::convert()
+		}
+
+		constant length: Meters = { meters = 2 }
+	`
+
+	it("should bind it from the one conformance that fits", async () => {
+		expect(
+			await run(`
+				${inference}
+				Terminal.inspect(convertTo(length).feet)
+			`),
+		).toEqual(["6"])
+	})
+
+	it("should bind it from a bound in a bounded body", async () => {
+		expect(
+			await run(`
+				${inference}
+				function viaInner<Out, In is Convertible<Out>>(_ value: In) -> List<Out> {
+					constant converted = convertTo(value)
+
+					<- [converted]
+				}
+
+				Terminal.inspect(viaInner(length)::firstItem()::value(defaultingTo { feet = 0 }).feet)
+			`),
+		).toEqual(["6"])
+	})
+
+	it("should name the conformances that tie", () => {
+		let diagnostics = analyseSource(
+			program(`
+				${inference}
+				Terminal.inspect(convertTo(warm))
+			`),
+		).diagnostics
+
+		expect(diagnostics.map((diagnostic) => diagnostic.code)).toEqual([
+			"uninferable-type-parameter",
+		])
+		expect(diagnostics[0]!.notes).toEqual([
+			"Celsius conforms to 'Convertible<Kelvin>' and 'Convertible<Fahrenheit>'.",
+		])
+	})
+})

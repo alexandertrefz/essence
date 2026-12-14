@@ -13,6 +13,7 @@ import { derivedEquatableNamespaceName } from "../helpers/conformance"
 import {
 	describeType,
 	displayGenericName,
+	displayProtocolName,
 	withArticle,
 	writtenValueHelps,
 } from "../helpers/describe"
@@ -68,6 +69,12 @@ import {
 	resolveCaseReference,
 	resolveCaseValueType,
 } from "./caseValues"
+import {
+	type CompetingConformances,
+	competingConformances,
+	keepCompetingConformances,
+	withConformanceArguments,
+} from "./conformanceArguments"
 import { resolveConformances } from "./conformanceChecks"
 import { routedRecordCall } from "./conformanceSolving"
 import {
@@ -1270,7 +1277,18 @@ export function probeOverload(
 			return undefined
 		}
 
-		let inferred = withAssociatedTypes(overload, found, scope, position)
+		let withArguments = withConformanceArguments(overload, found, scope)
+		let inferred = withAssociatedTypes(
+			overload,
+			withArguments,
+			scope,
+			position,
+		)
+
+		keepCompetingConformances(
+			withArguments.unboundGenerics,
+			inferred.unboundGenerics,
+		)
 
 		let { result: conformances, diagnostics } = collectDiagnostics(() =>
 			resolveConformances(
@@ -1391,6 +1409,13 @@ export function reportUnboundGenerics(
 
 	for (let name of unboundGenerics) {
 		let boundByTheLiteral = answeredNames.has(displayGenericName(name))
+		let tie = competingConformances(unboundGenerics, name)
+
+		if (tie !== null) {
+			reportTiedConformances(name, tie, position, callee)
+
+			continue
+		}
 
 		reportError(
 			`Type Parameter '${name}' could not be inferred`,
@@ -1418,6 +1443,37 @@ export function reportUnboundGenerics(
 			},
 		)
 	}
+}
+
+// A Type Parameter two conformances of a bound's binding would each bind,
+// as `Target` where Celsius is both `Convertible<Kelvin>` and
+// `Convertible<Fahrenheit>`.
+function reportTiedConformances(
+	name: string,
+	tie: CompetingConformances,
+	position: common.Position,
+	callee: parser.ExpressionNode | null,
+): void {
+	let applications = tie.applications.map(
+		(identity) => `'${displayProtocolName(identity)}'`,
+	)
+
+	reportError(`Type Parameter '${name}' could not be inferred`, position, {
+		code: "uninferable-type-parameter",
+		labels: [
+			primary(
+				position,
+				`${applications.length} conformances of ${describeType(tie.binding)} fit here`,
+			),
+		],
+		notes: [
+			`${describeType(tie.binding)} conforms to ${applications.slice(0, -1).join(", ")} and ${applications.at(-1)}.`,
+		],
+		helps: [
+			...typeArgumentHelps(callee),
+			`${callee === null || calleeSpelling(callee) === null ? "Declare" : "Or declare"} the Type the call answers, as a constant's Type, which picks the conformance.`,
+		],
+	})
 }
 
 // `emptied` or `Dictionary.of`: a callee the Help can write Type Arguments on.

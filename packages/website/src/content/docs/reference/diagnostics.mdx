@@ -5212,6 +5212,30 @@ Error: Type Parameter 'Answer' could not be inferred
 
 Write it: `step (state) -> Step<Integer, Integer> { <- #Continue(state::add(1)) }`.
 
+A type parameter that only a bound's type arguments name, as `Target` in `<Target, Source is Convertible<Target>>`, is read off the argument's conformance. Where the argument's type conforms twice, both would bind it, and the note names them.
+
+<div class="error-output">
+
+```
+[uninferable-type-parameter]
+Error: Type Parameter 'Target' could not be inferred
+    ╭─┤ Convert.es:27:23 │
+    │
+ 27 │     constant converted = convertTo(warm)
+    │                          ───────┬───────  
+    │                                 ╰───────── 2 conformances of Celsius fit here
+    │ 
+    │ Help 1: Write the Type Arguments at the call — 'convertTo<…>(…)', with the Type you mean in place of each '…'.
+    │ Help 2: Or declare the Type the call answers, as a constant's Type, which picks the conformance.
+    │ 
+    │ Note: Celsius conforms to 'Convertible<Kelvin>' and 'Convertible<Tenths>'.
+────╯
+```
+
+</div>
+
+Declare the constant, `constant converted: Kelvin = convertTo(warm)`, or write `convertTo<Kelvin, Celsius>(warm)`.
+
 Taught on: [Generics › What binds a type parameter](/docs/language/generics#what-binds-a-type-parameter)
 
 ### `uninferable-parameter-type`
