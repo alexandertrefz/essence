@@ -121,7 +121,7 @@ export function associatedTypeGenerics(
 	)
 }
 
-// The Scope entries `C.Item` resolves through, for each inferred bounded Type
+// The Scope entries `C.Item` resolves through, for each bounded Type
 // Parameter.
 export function associatedTypeScopeEntries(
 	generics: Array<parser.GenericDeclarationNode>,
@@ -131,10 +131,6 @@ export function associatedTypeScopeEntries(
 	let types: Record<string, common.Type> = {}
 
 	for (let generic of generics) {
-		if (!generic.inferred) {
-			continue
-		}
-
 		let name = generic.name.content
 		let fixed = boundFixedTypes(bounds.get(name), scope)
 		let memberBounds = boundAssociatedTypeBounds(bounds.get(name), scope)
@@ -185,6 +181,29 @@ export function resolveMemberTypeDeclarationType(
 	let constraint =
 		baseType.type === "GenericUse" ? baseType.constraint : undefined
 	let declared = Object.keys(boundAssociatedTypes(constraint, scope))
+	let bare = resolveWrittenTypeName(member, scope)
+
+	// `Self.Item` in a Protocol, whose signatures name `Item` bare.
+	if (
+		base === "Self" &&
+		bare?.type === "GenericUse" &&
+		bare.name === projectionName(base, member)
+	) {
+		reportError(
+			`'Self.${member}' is written '${member}' in a Protocol`,
+			node.position,
+			{
+				code: "unknown-associated-type",
+				labels: [primary(node.position, `write '${member}' here`)],
+				notes: [
+					"A Protocol's signatures name its associated Types bare.",
+				],
+				helps: [`Write '${member}'.`],
+			},
+		)
+
+		return bare
+	}
 
 	reportError(
 		`'${base}' has no associated Type '${member}'`,
@@ -195,7 +214,7 @@ export function resolveMemberTypeDeclarationType(
 			notes:
 				constraint === undefined
 					? [
-							`Only a Function's or a Method's Type Parameter bounded by a Protocol has associated Types, one for each 'type' its Protocol declares.`,
+							`Only a Type Parameter bounded by a Protocol has associated Types, one for each 'type' its Protocol declares.`,
 						]
 					: declared.length === 0
 						? [
@@ -207,7 +226,7 @@ export function resolveMemberTypeDeclarationType(
 									.join(", ")}.`,
 							],
 			helps:
-				declared.length === 1
+				declared.length === 1 && declared[0] !== member
 					? [`Write '${projectionName(base, declared[0]!)}'.`]
 					: [],
 		},
@@ -483,6 +502,39 @@ function fixedAssociatedType(
 	return solved.ok && solved.source.kind === "namespace"
 		? solved.source.associatedTypes?.[associatedOf.member]
 		: undefined
+}
+
+// `Picked<Shelf>` for `type Picked<C is Container> = { item: C.Item }`: each
+// `C.Item` the body names binds to what C's conformance fixes. A bound a
+// Type Argument does not meet was reported, and its projections are Errors.
+export function bindAliasProjections(
+	generics: Array<common.GenericDeclaration>,
+	bindings: GenericBindings,
+	scope: enricher.Scope,
+	position: common.Position,
+): void {
+	for (let generic of generics) {
+		let base = bindings.get(generic.name)
+
+		for (let [member, protocol] of Object.entries(
+			boundAssociatedTypes(generic.constraint, scope),
+		)) {
+			let fixed =
+				base === undefined || base.type === "Error"
+					? undefined
+					: fixedAssociatedType(
+							base,
+							{ base: generic.name, protocol, member },
+							scope,
+							position,
+						)
+
+			bindings.set(
+				projectionName(generic.name, member),
+				fixed ?? { type: "Error" },
+			)
+		}
+	}
 }
 
 // A call's hidden associated Type Parameters, each bound to what its base's

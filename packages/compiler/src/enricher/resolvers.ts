@@ -57,6 +57,7 @@ import { recordAnnotation } from "./annotations"
 import {
 	associatedTypeGenerics,
 	associatedTypeScopeEntries,
+	bindAliasProjections,
 	resolveAssociatedTypeBound,
 	resolveMemberTypeDeclarationType,
 	selfProjections,
@@ -2961,6 +2962,7 @@ function applyGenericAlias(
 	// The application must keep the bounds, so `Box<Function>` is refused
 	// here. Solved for the Diagnostic alone; a call solves its own witnesses.
 	resolveConformances(aliasType.generics, bindings, scope, position)
+	bindAliasProjections(aliasType.generics, bindings, scope, position)
 
 	let appliedType = applyGenericBindings(aliasType.aliasedType, bindings)
 

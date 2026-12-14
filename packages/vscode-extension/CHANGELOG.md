@@ -146,8 +146,10 @@
 - A protocol can declare an associated type, `type Item`, which each
   conformance fixes with `type Item = String` in its namespace. A function
   bounded by the protocol names it as `S.Item`, and a call reads it as the
-  type the binding's conformance fixes. Provided methods and extending
-  protocols see it too. The new codes are `missing-associated-type`,
+  type the binding's conformance fixes. A type alias or a choice bounded the
+  same way names it too, and `Topped<Shelf>` reads it off `Shelf`'s
+  conformance. Provided methods and extending protocols see it too. The new
+  codes are `missing-associated-type`,
   `unknown-associated-type`, `mismatched-associated-type` and
   `duplicate-associated-type`.
 

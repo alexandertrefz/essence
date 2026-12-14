@@ -718,8 +718,9 @@ In a bounded Function or Method, `C.Item` is a hidden Type Parameter of its own.
 after the written Type Parameters for each associated Type of each inferred bound, with `associatedOf` naming the base,
 the Protocol and the member. `scopeWithGenerics` puts each in Scope under its dotted name, which is what the written
 `C.Item` resolves to (`resolveMemberTypeDeclarationType`). Being an ordinary Type Parameter, it is renamed, inferred and
-substituted like any other, so no Type walk learns a new shape. Only an inferred Type Parameter has them: a Choice's
-are applied by name, and a hidden one would change the count a use site writes.
+substituted like any other, so no Type walk learns a new shape. Only an inferred Type Parameter gets hidden ones, since
+a Choice's or an alias' are applied by name, and a hidden one would change the count a use site writes. Their `C.Item`
+is in Scope all the same, and `applyGenericAlias` binds it from the Type Argument (`bindAliasProjections`).
 
 A call binds the hidden Type Parameters after the Arguments (`withAssociatedTypes`, from `probeOverload`). The base's
 binding answers: a conforming Type through the solver's `namespace` source, whose `associatedTypes` are specialized to

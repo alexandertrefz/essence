@@ -1558,7 +1558,7 @@ Error: 'S' has no associated Type 'Element'
 
 </div>
 
-Only a function's or a method's type parameter has associated types. A choice's or a type alias' type parameter is applied by its uses, so `C.Item` is refused there.
+Only a type parameter bounded by a protocol has associated types. Inside the protocol itself, its signatures write `Item`, and `Self.Item` is refused with a help to write `Item`.
 
 A bound that fixes an associated type names one its protocol declares:
 

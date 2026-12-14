@@ -272,6 +272,68 @@ describe("A refused associated Type", () => {
 	})
 })
 
+describe("An associated Type on an alias or a Choice", () => {
+	const topped = `
+		type Topped<C is Container> = { from: C, top: C.Item }
+
+		choice Found<C is Container> {
+			Some { item: C.Item },
+			Nothing,
+		}
+
+		function toppedOf<C is Container>(_ container: C, _ top: C.Item) -> Topped<C> {
+			<- { from = container, top }
+		}
+	`
+
+	it("should read it off the Type Argument's conformance", async () => {
+		expect(
+			await run(`
+				${topped}
+
+				constant boxTop: Topped<Box> = { from = box, top = 3 }
+				constant found: Found<Bag<String>> = #Some("a")
+
+				Terminal.inspect(boxTop.top::add(1))
+				Terminal.inspect(toppedOf(bag, "b").top)
+				Terminal.inspect(found)
+			`),
+		).toEqual(["4", '"b"', 'Found#Some("a")'])
+	})
+
+	it("should refuse a value the conformance does not fix", () => {
+		expect(
+			codesOf(`
+				${topped}
+
+				constant boxTop: Topped<Box> = { from = box, top = "x" }
+			`),
+		).toEqual(["assignment-type-mismatch"])
+	})
+
+	it("should refuse a Type Argument that does not conform once", () => {
+		expect(
+			codesOf(`
+				${topped}
+
+				constant wrong: Topped<Integer> = { from = 1, top = 2 }
+			`),
+		).toEqual(["unsatisfied-bound"])
+	})
+
+	it("should ask for the bare name inside a Protocol", () => {
+		expect(
+			codesOf(`
+				protocol Stack {
+					type Item
+
+					top() -> Self.Item
+				}
+			`),
+		).toEqual(["unknown-associated-type"])
+	})
+})
+
 const sumFirst = `
 	function sumFirst<C is Container<Item = Integer>>(_ container: C) -> Integer {
 		<- container::first()::value(defaultingTo 0)::add(1)
