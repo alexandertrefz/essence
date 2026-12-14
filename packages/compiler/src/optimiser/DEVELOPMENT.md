@@ -495,7 +495,8 @@ where a debugger should stop.
 
 A witness is a constant only if every name it reads is one the band can read. A condition sourced from a
 Parameter is an Identifier, a different value per call, so the witness stays. The walk is bottom-up, so a
-poolable condition is already a `pooled-reference`, and its key keys the witness that holds it. `poolableNamespace`
+poolable condition is already a `pooled-reference`, and its key keys the witness that holds it. A composed bound's
+witness, `$type.composedConformance(…)`, is pooled the same way once every part is. `poolableNamespace`
 answers which Namespaces the band can name:
 
 - Not a nested Namespace. Its class is declared inside a block, and two blocks may declare the same name.

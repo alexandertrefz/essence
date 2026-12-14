@@ -69,6 +69,12 @@ function poolKeyOf(
 			return node.value === null ? `case:${node.tag}` : null
 		case "ConformanceValue":
 			return conformanceKeyOf(node, declaredNamespaces)
+		// A composed bound's witness merges its parts, each already pooled.
+		case "ComposedConformance": {
+			let parts = conditionKeysOf(node.parts, declaredNamespaces)
+
+			return parts === null ? null : `composed:${serializeKey(parts)}`
+		}
 		case "Intrinsic":
 			// Keyed by the Type the rewriter emits, without a Record's display
 			// name, so one shape reached two ways is one constant.

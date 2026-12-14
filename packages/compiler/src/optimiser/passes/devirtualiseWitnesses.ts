@@ -6,7 +6,7 @@ import { rewriteExpressions } from "../walk"
 // Where a witness's method map is read on the spot, names the Function instead,
 // such as `Integer.toString` for `{ toString: Integer.toString }`. The only
 // such site is an interpolated String's hole. Every other witness is an
-// Argument, which `pool-constants` builds once. The two passes never contend
+// Argument, which `pool-constants` builds once, a composed one too. The two passes never contend
 // for a Node.
 
 export const devirtualiseWitnesses: OptimiserPass = {

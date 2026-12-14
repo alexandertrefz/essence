@@ -663,6 +663,16 @@ const conditionalConformances = `implementation {
 	Terminal.inspect([1, 2]::compare(to [1, 2, 3])::toString())
 }`
 
+// A composed bound, called twice with Integer.
+const composedWitness = `implementation {
+	function ordered<T is Comparable, is Printable>(_ low: T, _ high: T) -> String {
+		<- "{low} < {high}"
+	}
+
+	Terminal.inspect(ordered(1, 2))
+	Terminal.inspect(ordered(3, 4))
+}`
+
 // Derived `Enumerable` witnesses differ only by the tags their helper is
 // curried with, which `pool-constants` keys by.
 const derivedCaseListings = `implementation {
@@ -6527,6 +6537,19 @@ implementation {
 			expect(generate(conditionalConformances)).toMatch(
 				/const \$pool_\d+ = \$type\.providedConformance\(\$type\.boundConformance\(\{ compare: List\.compare \}, \[\$pool_\d+\]\), \{/,
 			)
+		})
+
+		it("pools the witness of a composed bound", async () => {
+			// One const merges the two parts, each a const of its own, rather
+			// than a merge on every call.
+			let generated = generate(composedWitness)
+
+			expect([
+				...generated.matchAll(
+					/const \$pool_\d+ = \$type\.composedConformance\(\$pool_\d+, \$pool_\d+\);/g,
+				),
+			]).toHaveLength(1)
+			expect(await outputOf(generated)).toEqual(['"1 < 2"', '"3 < 4"'])
 		})
 
 		it("tells two depths of curried witness apart", () => {
