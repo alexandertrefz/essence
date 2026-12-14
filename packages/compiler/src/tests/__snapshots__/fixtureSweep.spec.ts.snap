@@ -462,7 +462,8 @@ true
 1/3
 Less
 true
-crate: 12"
+crate: 12
+EMMA"
 `;
 
 exports[`Fixture Sweep Refinements.es should print what it printed before 1`] = `

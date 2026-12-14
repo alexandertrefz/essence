@@ -59,6 +59,8 @@ export type ParserNode =
 	| parser.StaticProtocolMethod
 	| parser.OverloadedProtocolMethod
 	| parser.OverloadedStaticProtocolMethod
+	| parser.AssociatedTypeDeclarationNode
+	| parser.AssociatedTypeDefinitionNode
 	| parser.TypeDeclarationNode
 	| parser.GenericDeclarationNode
 	| parser.FunctionTypeParameterNode
@@ -410,6 +412,7 @@ const parserTable: Table<ParserNode> = {
 		generics: "nodes",
 		targetType: "node",
 		conformsTo: "nodes",
+		associatedTypes: "nodes",
 		// Visited with `methods`, in written order.
 		properties: "skip",
 		methods: namespaceMembers,
@@ -428,8 +431,11 @@ const parserTable: Table<ParserNode> = {
 	ProtocolDeclarationStatement: {
 		name: "node",
 		conformsTo: "nodes",
+		associatedTypes: "nodes",
 		methods: "values",
 	},
+	AssociatedTypeDeclaration: { name: "node" },
+	AssociatedTypeDefinition: { name: "node", type: "node" },
 	ChoiceDeclarationStatement: {
 		name: "node",
 		generics: "nodes",
@@ -456,6 +462,7 @@ const parserTable: Table<ParserNode> = {
 		defaultType: "node",
 	},
 	IdentifierTypeDeclaration: { type: "node" },
+	MemberTypeDeclaration: { base: "node", member: "node" },
 	RecordTypeDeclaration: {
 		members: { values: { name: "node", type: "node" } },
 	},

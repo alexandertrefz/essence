@@ -60,6 +60,7 @@ import {
 	resolveArgumentDispatch,
 	type ArgumentCombination,
 } from "./argumentDispatch"
+import { withAssociatedTypes } from "./associatedTypes"
 import { wrapSingleMemberShorthand } from "./caseShorthand"
 import {
 	payloadFitsCase,
@@ -1263,11 +1264,13 @@ export function probeOverload(
 	atPrintingCall = false,
 ): ProbedOverload | undefined {
 	let { result, sawErrorArgument } = typer.probeErrorArguments(() => {
-		let inferred = inferInvocation(overload, matchableArguments, typer)
+		let found = inferInvocation(overload, matchableArguments, typer)
 
-		if (inferred === undefined) {
+		if (found === undefined) {
 			return undefined
 		}
+
+		let inferred = withAssociatedTypes(overload, found, scope, position)
 
 		let { result: conformances, diagnostics } = collectDiagnostics(() =>
 			resolveConformances(

@@ -9,6 +9,7 @@ import { parameterInternalName } from "../helpers/names"
 import { reducedRationalSpelling } from "../helpers/predicateEval"
 import { applyGenericBindings, type GenericBindings } from "../types/algebra"
 import { answersForBase, refinableBaseTag } from "../types/predicates"
+import { selfProjections } from "./associatedTypes"
 import { caseTestOf, choiceCaseNames } from "./caseTests"
 import {
 	declareVariableInScope,
@@ -479,7 +480,10 @@ export function deriveProvidedPredicateAliases(
 		}
 
 		bodyScope ??= childScope(scope, {
-			types: { Self: selfType },
+			types: {
+				Self: selfType,
+				...selfProjections(protocolType.associatedTypes),
+			},
 			providedMethodOf: protocolType.identity,
 		})
 

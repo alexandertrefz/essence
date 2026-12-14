@@ -13,6 +13,7 @@ import {
 	derivedPrintableNamespaceName,
 	enumerableMethodName,
 	enumerableProtocolName,
+	protocolSelfBindings,
 	providedMethodProtocol,
 	restatementAccepts,
 } from "../helpers/conformance"
@@ -51,6 +52,12 @@ import {
 	typeMentionsGeneric,
 } from "../types/walks"
 import { recordAnnotation } from "./annotations"
+import {
+	associatedTypeGenerics,
+	associatedTypeScopeEntries,
+	resolveMemberTypeDeclarationType,
+	selfProjections,
+} from "./associatedTypes"
 import { composedProtocol, resolveWrittenBounds } from "./bounds"
 import { reportUnknownProtocol, resolveConformances } from "./conformanceChecks"
 import { providedMethodNamespaces } from "./conformanceSolving"
@@ -135,6 +142,8 @@ function resolveTypeDeclaration(
 	switch (node.nodeType) {
 		case "IdentifierTypeDeclaration":
 			return resolveIdentifierTypeDeclarationType(node, scope)
+		case "MemberTypeDeclaration":
+			return resolveMemberTypeDeclarationType(node, scope)
 		case "UnionTypeDeclaration":
 			return resolveUnionTypeDeclarationType(node, scope)
 		case "RecordTypeDeclaration":
@@ -363,6 +372,10 @@ export function referencedTypeNames(
 	switch (node.nodeType) {
 		case "IdentifierTypeDeclaration":
 			return [node.type]
+		// `C.Item` names a Type Parameter's associated Type, never a
+		// declaration.
+		case "MemberTypeDeclaration":
+			return []
 		case "GenericTypeDeclaration":
 			return [
 				...referencedTypeNames(node.baseType),
@@ -1720,7 +1733,7 @@ export function resolveGenericDeclarations(
 	generics: Array<parser.GenericDeclarationNode>,
 	scope: enricher.Scope,
 ): Array<common.GenericDeclaration> {
-	return generics.map((generic) => {
+	let declared = generics.map((generic) => {
 		let defaultType = null
 
 		if (generic.name.content === "Self") {
@@ -1742,6 +1755,9 @@ export function resolveGenericDeclarations(
 			constraint: bound === "refused" ? null : bound,
 		}
 	})
+
+	// After the written ones, so written Type Arguments fill those in order.
+	return [...declared, ...associatedTypeGenerics(declared, scope)]
 }
 
 // Declared Type Parameters, registered as opaque GenericUses for the
@@ -1754,6 +1770,7 @@ export function scopeWithGenerics(
 	implied: Map<string, string> = new Map(),
 ): enricher.Scope {
 	let types: Record<string, common.Type> = {}
+	let bounds = new Map<string, string>()
 
 	for (let generic of generics) {
 		let name = generic.name.content
@@ -1761,6 +1778,10 @@ export function scopeWithGenerics(
 		// `resolveGenericDeclarations` reports a bound naming no Protocol;
 		// marking it keeps it from being asked again.
 		let bound = resolveWrittenBounds(generic.bounds, scope, false)
+
+		if (bound !== null && bound !== "refused") {
+			bounds.set(name, bound)
+		}
 
 		if (bound === null) {
 			let constraint = implied.get(name)
@@ -1781,7 +1802,12 @@ export function scopeWithGenerics(
 		}
 	}
 
-	return childScope(scope, { types })
+	return childScope(scope, {
+		types: {
+			...types,
+			...associatedTypeScopeEntries(generics, bounds, scope),
+		},
+	})
 }
 
 // The Type Parameters a Choice declares, with their bounds, looked up by its
@@ -1925,7 +1951,6 @@ export function resolveProtocolDeclarationStatementType(
 
 	// `Self` is a GenericUse in the signatures, substituted per conformer.
 	let selfType: common.GenericUse = { type: "GenericUse", name: "Self" }
-	let signatureScope = childScope(scope, { types: { Self: selfType } })
 
 	let methods: Record<string, common.MethodType> = {}
 	let identity = protocolIdentity(
@@ -1933,6 +1958,7 @@ export function resolveProtocolDeclarationStatementType(
 		node.name.content,
 		scope.programTop === true ? null : node.name.position,
 	)
+	let associatedTypes: Record<string, string> = {}
 	// Which Methods carry a body, and which Protocol wrote it, so a provided
 	// Method is emitted once, under its writer.
 	let providedMethods: Record<string, string> = {}
@@ -1969,8 +1995,18 @@ export function resolveProtocolDeclarationStatementType(
 			}
 
 			Object.assign(providedMethods, ancestor.providedMethods ?? {})
+			Object.assign(associatedTypes, ancestor.associatedTypes ?? {})
 		}
 	}
+
+	for (let associated of node.associatedTypes) {
+		associatedTypes[associated.name.content] = identity
+	}
+
+	// An associated Type reads as `Self.Item`, which each conformer binds.
+	let signatureScope = childScope(scope, {
+		types: { Self: selfType, ...selfProjections(associatedTypes) },
+	})
 
 	for (let [methodName, entries] of inherited) {
 		let entry = inheritedEntry(methodName, entries)
@@ -2023,6 +2059,9 @@ export function resolveProtocolDeclarationStatementType(
 			: { providedMethods }),
 		...(Object.keys(providedReads).length === 0 ? {} : { providedReads }),
 		...(conformsTo.length === 0 ? {} : { conformsTo }),
+		...(Object.keys(associatedTypes).length === 0
+			? {}
+			: { associatedTypes }),
 		documentation: node.documentation ?? undefined,
 	}
 
@@ -2354,6 +2393,18 @@ export function specializeNamespace(
 				: applyGenericBindings(namespace.targetType, bindings),
 		methods,
 		generics: [],
+		...(namespace.associatedTypes === undefined
+			? {}
+			: {
+					associatedTypes: Object.fromEntries(
+						Object.entries(namespace.associatedTypes).map(
+							([member, type]) => [
+								member,
+								applyGenericBindings(type, bindings),
+							],
+						),
+					),
+				}),
 	}
 }
 
@@ -3496,7 +3547,7 @@ export function conformanceNamespaceFor(
 	}
 
 	let protocol = protocolOf(baseType.constraint, scope)
-	let selfBindings: GenericBindings = new Map([["Self", baseType]])
+	let selfBindings = protocolSelfBindings(baseType, protocol)
 	let methods: Record<string, common.MethodType> = {}
 	let providedMembers: Record<string, string> = {}
 

@@ -79,6 +79,7 @@ import {
 	unionMembersKeepingNames,
 } from "../types/walks"
 import { enrichAssertionStatement, enrichRefutableConstant } from "./assertions"
+import { checkAssociatedTypes, selfProjections } from "./associatedTypes"
 import { wrapSingleMemberShorthand } from "./caseShorthand"
 import {
 	irrefutablePatternBindings,
@@ -4244,6 +4245,7 @@ function enrichNamespaceDefinitionStatement(
 
 	let checkedConformances = checkProtocolConformance(node, type, scope)
 
+	checkAssociatedTypes(node, type, scope)
 	reportOrphanConformances(node, type, scope)
 
 	// A bound on a Namespace's own Type Parameter would apply to every Method.
@@ -4304,8 +4306,14 @@ function enrichNamespaceDefinitionStatement(
 		"reported",
 	)
 
-	// Namespace Type Parameters are opaque GenericUses in every Method.
-	let methodScope = scopeWithGenerics(node.generics, scope)
+	// Namespace Type Parameters are opaque GenericUses in every Method, and
+	// `Item` reads as what `type Item = …` fixes.
+	let methodScope =
+		type.associatedTypes === undefined
+			? scopeWithGenerics(node.generics, scope)
+			: childScope(scopeWithGenerics(node.generics, scope), {
+					types: type.associatedTypes,
+				})
 
 	// Read by one Diagnostic. A Method body does not see the Namespace's name
 	// as a binding; `Clock.noon` resolves through the surrounding Scope. See
@@ -4856,7 +4864,10 @@ function enrichProvidedMethods(
 			constraint: protocolType.identity,
 		}
 		let bodyScope = childScope(scope, {
-			types: { Self: boundSelf },
+			types: {
+				Self: boundSelf,
+				...selfProjections(protocolType.associatedTypes),
+			},
 			providedMethodOf: protocolType.identity,
 		})
 		let type = resolveFunctionValueType(body, bodyScope)

@@ -1457,6 +1457,136 @@ that extend a shared one do not clash over what they inherit:
 
 Taught on: [Protocols › Several bounds](/docs/language/protocols#several-bounds)
 
+### `duplicate-associated-type`
+
+**Error.** One Protocol declares the same associated type twice, or one namespace fixes it twice.
+
+<div class="error-output">
+
+```
+[duplicate-associated-type]
+Error: Associated Type 'Item' is already defined
+   ╭─┤ Stacks.es:4:8 │
+   │
+ 3 │        type Item
+   │             ──┬─  
+   │               ╰─── first defined here
+ 4 │        type Item
+   │             ──┬─  
+   │               ╰─── defined a second time here
+   │ 
+   │ Help: Remove the second 'Item', or give it a name of its own.
+───╯
+```
+
+</div>
+
+Keep one `type Item`. A protocol that extends another inherits its associated types, so it does not declare them again.
+
+Taught on: [Protocols › Associated types](/docs/language/protocols#associated-types)
+
+### `missing-associated-type`
+
+**Error.** A namespace conforms to a protocol with an associated type, and its body does not say which type it is.
+
+<div class="error-output">
+
+```
+[missing-associated-type]
+Error: 'Shelves' does not fix 'Item' for 'Stack'
+    ╭─┤ Shelves.es:10:12 │
+    │
+ 10 │     namespace Shelves for Shelf is Stack {
+    │               ───┬───  
+    │                  ╰───── this conformance to 'Stack' needs 'type Item'
+    │ 
+    │ Help: Write 'type Item = …' in 'Shelves', with the Type its Methods use.
+    │ 
+    │ Note: 'Stack' declares 'type Item', and each conformance says which Type it is.
+────╯
+```
+
+</div>
+
+Write `type Item = String` in the namespace's body, with the type its methods use where the protocol says `Item`. The compiler does not work the type out from the methods.
+
+Taught on: [Protocols › Associated types](/docs/language/protocols#associated-types)
+
+### `unknown-associated-type`
+
+**Error.** A namespace fixes an associated type that no protocol it conforms to declares. Or a type annotation names `S.Element` where the bound of `S` declares no `Element`.
+
+<div class="error-output">
+
+```
+[unknown-associated-type]
+Error: No Protocol of 'Crates' declares an associated Type 'Item'
+   ╭─┤ Crates.es:5:8 │
+   │
+ 5 │        type Item = Integer
+   │             ──┬─  
+   │               ╰─── no conformance asks for this
+   │ 
+   │ Help: Remove 'type Item', or conform to the Protocol that declares it.
+   │ 
+   │ Note: 'Crates' conforms to no Protocol with associated Types.
+───╯
+```
+
+</div>
+
+A `type` entry in a namespace only answers a protocol's `type` declaration, so it is not a type alias for the body. Declare an alias outside the namespace instead.
+
+In an annotation, the name after the dot has to be one the bound declares:
+
+<div class="error-output">
+
+```
+[unknown-associated-type]
+Error: 'S' has no associated Type 'Element'
+   ╭─┤ Tops.es:8:55 │
+   │
+ 8 │     function topOf<S is Stack>(_ stack: S) -> Optional<S.Element> {
+   │                                                          ───┬───  
+   │                                                             ╰───── no such associated Type
+   │ 
+   │ Help: Write 'S.Item'.
+   │ 
+   │ Note: The bound of 'S' declares 'Item'.
+───╯
+```
+
+</div>
+
+Only a function's or a method's type parameter has associated types. A choice's or a type alias' type parameter is applied by its uses, so `C.Item` is refused there.
+
+Taught on: [Protocols › Associated types](/docs/language/protocols#associated-types)
+
+### `mismatched-associated-type`
+
+**Error.** An argument of type `S.Item` is not the type the conformance of `S`'s binding fixes.
+
+<div class="error-output">
+
+```
+[mismatched-associated-type]
+Error: Shelf fixes 'Item' as String, not Integer
+    ╭─┤ Pushes.es:24:17 │
+    │
+ 24 │     Terminal.print(holdsIt(shelf, 3))
+    │                    ────────┬────────  
+    │                            ╰────────── this binds 'S.Item' to Integer
+    │ 
+    │ Note: The conformance of Shelf to 'Stack' writes 'type Item = String'.
+────╯
+```
+
+</div>
+
+`holdsIt` takes a `S.Item`, and `Shelves` says a shelf's `Item` is a `String`. Pass a `String`.
+
+Taught on: [Protocols › Associated types](/docs/language/protocols#associated-types)
+
 ### `duplicate-property`
 
 **Error.** A namespace declares the same static property twice.

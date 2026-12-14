@@ -863,8 +863,29 @@ export interface NamespaceDefinitionStatementNode {
 	generics: Array<GenericDeclarationNode>
 	targetType: TypeDeclarationNode | null
 	conformsTo: Array<ConformanceClauseNode>
+	// The `type Item = Integer` entries, which fix the associated types of the
+	// Protocols it conforms to.
+	associatedTypes: Array<AssociatedTypeDefinitionNode>
 	properties: Record<string, NamespacePropertyNode>
 	methods: NamespaceMethods
+	position: Position
+	documentation: Documentation | null
+}
+
+// `type Item` in a Protocol's body: a Type each conformance fixes.
+export interface AssociatedTypeDeclarationNode {
+	nodeType: "AssociatedTypeDeclaration"
+	name: IdentifierNode
+	position: Position
+	documentation: Documentation | null
+}
+
+// `type Item = Integer` in a Namespace's body: the Type it fixes for an
+// associated type of a Protocol it conforms to.
+export interface AssociatedTypeDefinitionNode {
+	nodeType: "AssociatedTypeDefinition"
+	name: IdentifierNode
+	type: TypeDeclarationNode
 	position: Position
 	documentation: Documentation | null
 }
@@ -942,6 +963,7 @@ export interface ProtocolDeclarationStatementNode {
 	// conformance uses. The enricher refuses a `where` here, since a Protocol
 	// has no Type Parameters.
 	conformsTo: Array<ConformanceClauseNode>
+	associatedTypes: Array<AssociatedTypeDeclarationNode>
 	methods: ProtocolMethods
 	position: Position
 	documentation: Documentation | null
@@ -1031,6 +1053,7 @@ export type TypeDeclarationNode =
 
 export type UngenericTypeDeclarationNode =
 	| IdentifierTypeDeclarationNode
+	| MemberTypeDeclarationNode
 	| RecordTypeDeclarationNode
 	| UnionTypeDeclarationNode
 	| FunctionTypeDeclarationNode
@@ -1043,6 +1066,14 @@ export interface GenericDeclarationNode {
 	// The Protocol bounds of `<Item is Comparable>` and of
 	// `<Item is Printable, is Equatable>`, in written order.
 	bounds: Array<IdentifierNode>
+	position: Position
+}
+
+// `C.Item`: an associated type of the Protocol that bounds `C`.
+export interface MemberTypeDeclarationNode {
+	nodeType: "MemberTypeDeclaration"
+	base: IdentifierNode
+	member: IdentifierNode
 	position: Position
 }
 

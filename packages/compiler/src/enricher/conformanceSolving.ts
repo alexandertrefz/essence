@@ -18,6 +18,7 @@ import {
 	enumerableProtocolName,
 	equatableProtocolName,
 	printableProtocolName,
+	protocolSelfBindings,
 	providedBodyFulfils,
 	providedMethodProtocol,
 	type ConformanceMethodMap,
@@ -811,6 +812,9 @@ export type ConformanceSourceNamespace = {
 	openGenerics: Array<common.GenericDeclaration>
 	// Where the source is a travelling conformance, what a report names it by.
 	travelling?: { travelsFrom: string; declaredName: string }
+	// What the Namespace's `type Item = …` entries fix, specialized like
+	// `selfType`.
+	associatedTypes?: Record<string, common.Type>
 }
 
 // The Protocols that wrote a body for this name, in scope or conformed to by
@@ -871,6 +875,30 @@ function specializedTargetFor(
 		: applyGenericBindings(targetType, bindings)
 }
 
+// What a Namespace's `type Item = …` entries fix for one receiver.
+function specializedAssociatedTypes(
+	namespace: common.NamespaceType,
+	baseType: common.Type,
+): { associatedTypes?: Record<string, common.Type> } {
+	if (namespace.associatedTypes === undefined) {
+		return {}
+	}
+
+	let bindings =
+		namespace.generics.length === 0
+			? new Map()
+			: (bindNamespaceTarget(namespace, baseType) ?? new Map())
+
+	return {
+		associatedTypes: Object.fromEntries(
+			Object.entries(namespace.associatedTypes).map(([member, type]) => [
+				member,
+				applyGenericBindings(type, bindings),
+			]),
+		),
+	}
+}
+
 // The sources of a receiver's conformance to one Protocol: each Namespace
 // declaring it, or else a derive. The derive is asked silently; the call site
 // solves the witness again and reports.
@@ -892,6 +920,7 @@ export function conformanceSourcesFor(
 		sources.push({
 			name: namespace.name,
 			selfType: specializedTargetFor(namespace, baseType),
+			...specializedAssociatedTypes(namespace, baseType),
 			...(isBuiltinRecordNamespace(namespace.name, {
 				targetType: namespace.targetType,
 				generics: namespace.generics,
@@ -965,7 +994,11 @@ export function providedMethodNamespaceFor(
 		return null
 	}
 
-	let bindings: GenericBindings = new Map([["Self", source.selfType]])
+	let bindings = protocolSelfBindings(
+		source.selfType,
+		protocol,
+		source.associatedTypes,
+	)
 
 	return {
 		type: "Namespace",
@@ -1605,6 +1638,9 @@ function solveNamespaceConformance(
 			...providedMethodsOf(result),
 			...group.fields,
 			conditions,
+			...(candidate.type.associatedTypes === undefined
+				? {}
+				: { associatedTypes: candidate.type.associatedTypes }),
 		},
 	}
 }

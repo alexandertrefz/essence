@@ -143,6 +143,14 @@
   offer the declaration that carries both bounds, and the Quick Fix writes
   the second bound beside the first.
 
+- A protocol can declare an associated type, `type Item`, which each
+  conformance fixes with `type Item = String` in its namespace. A function
+  bounded by the protocol names it as `S.Item`, and a call reads it as the
+  type the binding's conformance fixes. Provided methods and extending
+  protocols see it too. The new codes are `missing-associated-type`,
+  `unknown-associated-type`, `mismatched-associated-type` and
+  `duplicate-associated-type`. An associated type takes no bound yet.
+
 - A `type` or a `choice` may name itself, directly or through other
   declarations: `choice Tree { Leaf, Node { left: Tree, right: Tree } }`,
   `type Json = String | Integer | List<Json> | Dictionary<String, Json>`,

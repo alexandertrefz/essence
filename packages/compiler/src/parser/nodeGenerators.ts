@@ -664,10 +664,18 @@ export function namespaceDefinitionStatement(
 	generics: Array<parser.GenericDeclarationNode>,
 	targetType: parser.TypeDeclarationNode | null,
 	conformsTo: Array<parser.ConformanceClauseNode>,
-	body: Array<NamespaceProperty | NamespaceMethod>,
+	body: Array<
+		| NamespaceProperty
+		| NamespaceMethod
+		| parser.AssociatedTypeDefinitionNode
+	>,
 	position: common.Position,
 	documentation: common.Documentation | null = null,
 ): parser.NamespaceDefinitionStatementNode {
+	const associatedTypes = body.filter(
+		(node): node is parser.AssociatedTypeDefinitionNode =>
+			node.nodeType === "AssociatedTypeDefinition",
+	)
 	const properties = body.reduce<NamespaceProperties>((prev, curr) => {
 		if (curr.nodeType === "NamespacePropertyNode") {
 			prev[curr.name.content] = {
@@ -682,7 +690,10 @@ export function namespaceDefinitionStatement(
 	}, {})
 
 	const methods = body.reduce<parser.NamespaceMethods>((prev, curr) => {
-		if (curr.nodeType !== "NamespacePropertyNode") {
+		if (
+			curr.nodeType !== "NamespacePropertyNode" &&
+			curr.nodeType !== "AssociatedTypeDefinition"
+		) {
 			if (curr.nodeType === "SimpleMethodNode") {
 				prev[curr.name.content] = {
 					nodeType: "SimpleMethod",
@@ -751,6 +762,7 @@ export function namespaceDefinitionStatement(
 		nodeType: "NamespaceDefinitionStatement",
 		targetType,
 		conformsTo,
+		associatedTypes,
 		name,
 		generics,
 		position,
@@ -763,20 +775,28 @@ export function namespaceDefinitionStatement(
 export function protocolDeclarationStatement(
 	name: parser.IdentifierNode,
 	conformsTo: Array<parser.ConformanceClauseNode>,
-	body: Array<parser.ProtocolMethods[string]>,
+	body: Array<
+		parser.ProtocolMethods[string] | parser.AssociatedTypeDeclarationNode
+	>,
 	position: common.Position,
 	documentation: common.Documentation | null = null,
 ): parser.ProtocolDeclarationStatementNode {
-	const methods = body.reduce<parser.ProtocolMethods>((prev, curr) => {
-		prev[curr.name.content] = curr
+	const associatedTypes: Array<parser.AssociatedTypeDeclarationNode> = []
+	const methods: parser.ProtocolMethods = {}
 
-		return prev
-	}, {})
+	for (let node of body) {
+		if (node.nodeType === "AssociatedTypeDeclaration") {
+			associatedTypes.push(node)
+		} else {
+			methods[node.name.content] = node
+		}
+	}
 
 	return {
 		nodeType: "ProtocolDeclarationStatement",
 		name,
 		conformsTo,
+		associatedTypes,
 		methods,
 		position,
 		documentation,
@@ -971,6 +991,18 @@ export function typeAliasStatement(
 // #endregion
 
 // #region Helpers
+
+export function memberTypeDeclaration(
+	base: parser.IdentifierNode,
+	member: parser.IdentifierNode,
+): parser.MemberTypeDeclarationNode {
+	return {
+		nodeType: "MemberTypeDeclaration",
+		base,
+		member,
+		position: { start: base.position.start, end: member.position.end },
+	}
+}
 
 export function identifierTypeDeclaration(
 	type: parser.IdentifierNode,

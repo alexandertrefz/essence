@@ -694,7 +694,35 @@ which the Simplifier turns into a `ComposedConformance` Node and the rewriter in
 `$type.composedConformance(...)`. At run time that merges the parts' witnesses into one object.
 
 A `where` condition still binds one Protocol per Type Parameter. Two conditions on one Parameter are
-`conflicting-where-condition`, as the next section says.
+`conflicting-where-condition`, as "Method bounds on Namespace Type Parameters" says.
+
+## Associated Types
+
+`type Item` in a Protocol's body declares an associated Type, and each conformance fixes it with `type Item = Integer`
+in its Namespace. `ProtocolType.associatedTypes` maps each name, its ancestors' included, to the Protocol that
+declares it. Inside the Protocol, `Item` reads as the GenericUse `Self.Item` (`selfProjections`), and
+`protocolSelfBindings` in `packages/compiler/src/helpers/conformance.ts` binds it with `Self`. A conforming Type binds
+it to what its Namespace fixes, and a bounded Type Parameter `C` binds it to `C.Item`. One a conformance leaves
+unfixed binds as an Error, since `missing-associated-type` reports it where the Namespace is.
+
+A Namespace's `type Item = …` entries resolve in its Type Parameters' Scope and land in `NamespaceType.associatedTypes`.
+Its signatures and bodies read `Item` as that Type. `checkAssociatedTypes` refuses an entry no conformed Protocol asks
+for (`unknown-associated-type`) and an associated Type no entry fixes (`missing-associated-type`).
+
+In a bounded Function or Method, `C.Item` is a hidden Type Parameter of its own. `associatedTypeGenerics` appends one
+after the written Type Parameters for each associated Type of each inferred bound, with `associatedOf` naming the base,
+the Protocol and the member. `scopeWithGenerics` puts each in Scope under its dotted name, which is what the written
+`C.Item` resolves to (`resolveMemberTypeDeclarationType`). Being an ordinary Type Parameter, it is renamed, inferred and
+substituted like any other, so no Type walk learns a new shape. Only an inferred Type Parameter has them: a Choice's
+are applied by name, and a hidden one would change the count a use site writes.
+
+A call binds the hidden Type Parameters after the Arguments (`withAssociatedTypes`, from `probeOverload`). The base's
+binding answers: a conforming Type through the solver's `namespace` source, whose `associatedTypes` are specialized to
+the binding, and a Type Parameter `X` bounded alike through its own `X.Item`. Where an Argument bound it already, that
+Type has to fit the fixed one (`mismatched-associated-type`), and the fixed Type is kept. A provided Method reached on
+a conforming Type reads the same answers off `ConformanceSourceNamespace.associatedTypes`.
+
+An associated Type takes no bound yet, so a body can pass a `C.Item` value along but call nothing on it.
 
 ## Method bounds on Namespace Type Parameters
 

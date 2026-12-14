@@ -2917,7 +2917,16 @@ class DescentParser {
 			"duplicate-property",
 		)
 		this.reportDuplicateNames(
-			body.filter((node) => node.nodeType !== "NamespacePropertyNode"),
+			body.filter((node) => node.nodeType === "AssociatedTypeDefinition"),
+			"Associated Type",
+			"duplicate-associated-type",
+		)
+		this.reportDuplicateNames(
+			body.filter(
+				(node) =>
+					node.nodeType !== "NamespacePropertyNode" &&
+					node.nodeType !== "AssociatedTypeDefinition",
+			),
 			"Method",
 			"duplicate-method",
 			[
@@ -3061,6 +3070,10 @@ class DescentParser {
 
 	protected parseNamespaceBodyNode(): NamespaceBodyNode {
 		let token = this.peekOrFail()
+
+		if (token.type === TokenType.KeywordType) {
+			return this.parseAssociatedTypeDefinition()
+		}
 
 		// An `overload` block and a static Property own no signature line to
 		// read Documentation from, so theirs is read here.
@@ -3300,9 +3313,23 @@ class DescentParser {
 		let closingPosition = this.parseClosingBrace(leftBrace.position)
 
 		// A Protocol's signatures are name-keyed like a Namespace's Methods.
-		this.reportDuplicateNames(body, "Method", "duplicate-method", [
-			"Write both signatures inside one 'overload' block when both are meant to exist.",
-		])
+		this.reportDuplicateNames(
+			body.filter(
+				(node) => node.nodeType !== "AssociatedTypeDeclaration",
+			),
+			"Method",
+			"duplicate-method",
+			[
+				"Write both signatures inside one 'overload' block when both are meant to exist.",
+			],
+		)
+		this.reportDuplicateNames(
+			body.filter(
+				(node) => node.nodeType === "AssociatedTypeDeclaration",
+			),
+			"Associated Type",
+			"duplicate-associated-type",
+		)
 
 		return generators.protocolDeclarationStatement(
 			name,
@@ -3316,8 +3343,14 @@ class DescentParser {
 		)
 	}
 
-	protected parseProtocolBodyNode(): parser.ProtocolMethods[string] {
+	protected parseProtocolBodyNode():
+		| parser.ProtocolMethods[string]
+		| parser.AssociatedTypeDeclarationNode {
 		let token = this.peekOrFail()
+
+		if (token.type === TokenType.KeywordType) {
+			return this.parseAssociatedTypeDeclaration()
+		}
 
 		// An `overload` block owns no signature line, so its Documentation is
 		// read here.
@@ -3390,6 +3423,65 @@ class DescentParser {
 			nodeType: "SimpleProtocolMethod",
 			name,
 			signature: this.parseProtocolMethodSignature(),
+		}
+	}
+
+	// `type Item` in a Protocol. Each conformance fixes the Type, so the
+	// Protocol writes none.
+	protected parseAssociatedTypeDeclaration(): parser.AssociatedTypeDeclarationNode {
+		let keyword = this.tokens.expect(TokenType.KeywordType)
+		let name = this.parseIdentifier()
+
+		if (this.tokens.peek()?.type === TokenType.SymbolEqual) {
+			fail(
+				"A Protocol leaves its associated Type open — write 'type " +
+					name.content +
+					"' here, and 'type " +
+					name.content +
+					" = …' in each conforming Namespace.",
+				this.tokens.peek()?.position,
+				"each conformance fixes this Type",
+			)
+		}
+
+		return {
+			nodeType: "AssociatedTypeDeclaration",
+			name,
+			position: { start: keyword.position.start, end: name.position.end },
+			documentation: this.tokens.documentationAbove(
+				keyword.position.start.line,
+			),
+		}
+	}
+
+	// `type Item = Integer` in a Namespace, fixing an associated Type of a
+	// Protocol the Namespace conforms to.
+	protected parseAssociatedTypeDefinition(): parser.AssociatedTypeDefinitionNode {
+		let keyword = this.tokens.expect(TokenType.KeywordType)
+		let name = this.parseIdentifier()
+
+		if (this.tokens.peek()?.type !== TokenType.SymbolEqual) {
+			fail(
+				"A Namespace fixes an associated Type — write 'type " +
+					name.content +
+					" = …' with the Type its conformance uses.",
+				name.position,
+				"expected '=' after this name",
+			)
+		}
+
+		this.tokens.next()
+
+		let type = this.parseType()
+
+		return {
+			nodeType: "AssociatedTypeDefinition",
+			name,
+			type,
+			position: { start: keyword.position.start, end: type.position.end },
+			documentation: this.tokens.documentationAbove(
+				keyword.position.start.line,
+			),
 		}
 	}
 
@@ -6718,12 +6810,29 @@ class DescentParser {
 
 	protected parseSimpleType():
 		| parser.IdentifierTypeDeclarationNode
+		| parser.MemberTypeDeclarationNode
 		| parser.RecordTypeDeclarationNode
 		| parser.FunctionTypeDeclarationNode {
 		let token = this.peekOrFail("a Type")
 
 		if (isIdentifierToken(token)) {
 			let name = this.parseIdentifier()
+			let dot = this.tokens.peek()
+
+			// `C.Item`, written flush, names an associated Type of `C`'s bound.
+			if (
+				dot?.type === TokenType.SymbolDot &&
+				dot.position.start.line === name.position.end.line &&
+				dot.position.start.column === name.position.end.column &&
+				isIdentifierToken(this.tokens.peek(1))
+			) {
+				this.tokens.next()
+
+				return generators.memberTypeDeclaration(
+					name,
+					this.parseIdentifier(),
+				)
+			}
 
 			return generators.identifierTypeDeclaration(name, name.position)
 		}

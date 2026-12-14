@@ -129,4 +129,32 @@ implementation {
 	}
 
 	Terminal.print(labelOf({ label = "crate", kilos = 12 }))
+
+	// A Protocol may leave a Type open for each conformance to fix. `Shelf`
+	// fixes `Item` as `String`, so `topOf` answers a String for a Shelf.
+	protocol Stack {
+		type Item
+
+		top() -> Optional<Item>
+	}
+
+	type Shelf = { books: List<String> }
+
+	namespace Shelves for Shelf is Stack {
+		type Item = String
+
+		top() -> Optional<String> {
+			<- @.books::lastItem()
+		}
+	}
+
+	function topOf<S is Stack>(_ stack: S) -> Optional<S.Item> {
+		<- stack::top()
+	}
+
+	Terminal.print(
+		topOf({ books = ["Dune", "Emma"] })
+			::value(defaultingTo "")
+			::uppercase(),
+	)
 }

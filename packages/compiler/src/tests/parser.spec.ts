@@ -2496,6 +2496,92 @@ describe("Parser", () => {
 				})
 			})
 
+			describe("Associated Types", () => {
+				let source = `implementation {
+					protocol Container {
+						type Item
+
+						first() -> Optional<Item>
+					}
+
+					namespace Boxes for Box is Container {
+						type Item = Integer
+
+						first() -> Optional<Item> {
+							<- #Empty
+						}
+					}
+
+					function firstOf<C is Container>(_ container: C) -> Optional<C.Item> {
+						<- container::first()
+					}
+				}`
+
+				it("should parse 'type Item' in a Protocol and 'type Item = …' in a Namespace", () => {
+					let [protocol, namespace] = parse(source).implementation!
+						.nodes as [
+						parser.ProtocolDeclarationStatementNode,
+						parser.NamespaceDefinitionStatementNode,
+					]
+
+					expect(
+						protocol.associatedTypes.map(
+							(entry) => entry.name.content,
+						),
+					).toEqual(["Item"])
+					expect(Object.keys(protocol.methods)).toEqual(["first"])
+					expect(
+						namespace.associatedTypes.map((entry) => [
+							entry.name.content,
+							entry.type.nodeType,
+						]),
+					).toEqual([["Item", "IdentifierTypeDeclaration"]])
+					expect(Object.keys(namespace.methods)).toEqual(["first"])
+				})
+
+				it("should parse 'C.Item' as a member Type", () => {
+					let statement = parse(source).implementation!
+						.nodes[2] as parser.FunctionStatementNode
+					let returned = statement.value.returnType
+					let argument =
+						returned?.nodeType === "GenericTypeDeclaration"
+							? returned.generics[0]
+							: null
+
+					expect(
+						argument?.nodeType === "MemberTypeDeclaration"
+							? [argument.base.content, argument.member.content]
+							: null,
+					).toEqual(["C", "Item"])
+				})
+
+				it("should refuse a Type for an associated Type in a Protocol", () => {
+					let { diagnostics } = parseWithDiagnostics(
+						"implementation { protocol Container { type Item = Integer } }",
+					)
+
+					expect(containsErrors(diagnostics)).toBe(true)
+				})
+
+				it("should refuse an associated Type without a Type in a Namespace", () => {
+					let { diagnostics } = parseWithDiagnostics(
+						"implementation { namespace Boxes for Box is Container { type Item } }",
+					)
+
+					expect(containsErrors(diagnostics)).toBe(true)
+				})
+
+				it("should refuse an associated Type declared twice", () => {
+					let { diagnostics } = parseWithDiagnostics(
+						"implementation { protocol Container { type Item\n type Item } }",
+					)
+
+					expect(
+						diagnostics.map((diagnostic) => diagnostic.code),
+					).toEqual(["duplicate-associated-type"])
+				})
+			})
+
 			describe("Conformance Clauses", () => {
 				it("should parse a Namespace with a Conformance Clause", () => {
 					let input: parser.Program = parse(

@@ -9558,6 +9558,7 @@ exports[`Parser Statements NamespaceDefinitionStatements Untyped Namespaces shou
     "nodeType": "ImplementationSection",
     "nodes": [
       {
+        "associatedTypes": [],
         "conformsTo": [],
         "documentation": null,
         "generics": [],
@@ -9626,6 +9627,7 @@ exports[`Parser Statements NamespaceDefinitionStatements Untyped Namespaces shou
     "nodeType": "ImplementationSection",
     "nodes": [
       {
+        "associatedTypes": [],
         "conformsTo": [],
         "documentation": null,
         "generics": [],
@@ -9727,6 +9729,7 @@ exports[`Parser Statements NamespaceDefinitionStatements Untyped Namespaces shou
     "nodeType": "ImplementationSection",
     "nodes": [
       {
+        "associatedTypes": [],
         "conformsTo": [],
         "documentation": null,
         "generics": [],
@@ -9860,6 +9863,7 @@ exports[`Parser Statements NamespaceDefinitionStatements Untyped Namespaces shou
     "nodeType": "ImplementationSection",
     "nodes": [
       {
+        "associatedTypes": [],
         "conformsTo": [],
         "documentation": null,
         "generics": [],
@@ -10102,6 +10106,7 @@ exports[`Parser Statements NamespaceDefinitionStatements Untyped Namespaces shou
     "nodeType": "ImplementationSection",
     "nodes": [
       {
+        "associatedTypes": [],
         "conformsTo": [],
         "documentation": null,
         "generics": [],
@@ -10517,6 +10522,7 @@ exports[`Parser Statements NamespaceDefinitionStatements Untyped Namespaces shou
     "nodeType": "ImplementationSection",
     "nodes": [
       {
+        "associatedTypes": [],
         "conformsTo": [],
         "documentation": null,
         "generics": [],
@@ -10928,6 +10934,7 @@ exports[`Parser Statements NamespaceDefinitionStatements Untyped Namespaces shou
     "nodeType": "ImplementationSection",
     "nodes": [
       {
+        "associatedTypes": [],
         "conformsTo": [],
         "documentation": null,
         "generics": [],
@@ -11495,6 +11502,7 @@ exports[`Parser Statements NamespaceDefinitionStatements Untyped Namespaces shou
     "nodeType": "ImplementationSection",
     "nodes": [
       {
+        "associatedTypes": [],
         "conformsTo": [],
         "documentation": null,
         "generics": [],
@@ -11770,6 +11778,7 @@ exports[`Parser Statements NamespaceDefinitionStatements Typed Namespaces should
     "nodeType": "ImplementationSection",
     "nodes": [
       {
+        "associatedTypes": [],
         "conformsTo": [],
         "documentation": null,
         "generics": [],
@@ -11864,6 +11873,7 @@ exports[`Parser Statements NamespaceDefinitionStatements Typed Namespaces should
     "nodeType": "ImplementationSection",
     "nodes": [
       {
+        "associatedTypes": [],
         "conformsTo": [],
         "documentation": null,
         "generics": [],
@@ -11991,6 +12001,7 @@ exports[`Parser Statements NamespaceDefinitionStatements Typed Namespaces should
     "nodeType": "ImplementationSection",
     "nodes": [
       {
+        "associatedTypes": [],
         "conformsTo": [],
         "documentation": null,
         "generics": [],
@@ -12150,6 +12161,7 @@ exports[`Parser Statements NamespaceDefinitionStatements Typed Namespaces should
     "nodeType": "ImplementationSection",
     "nodes": [
       {
+        "associatedTypes": [],
         "conformsTo": [],
         "documentation": null,
         "generics": [],
@@ -12418,6 +12430,7 @@ exports[`Parser Statements NamespaceDefinitionStatements Typed Namespaces should
     "nodeType": "ImplementationSection",
     "nodes": [
       {
+        "associatedTypes": [],
         "conformsTo": [],
         "documentation": null,
         "generics": [],
@@ -12859,6 +12872,7 @@ exports[`Parser Statements NamespaceDefinitionStatements Typed Namespaces should
     "nodeType": "ImplementationSection",
     "nodes": [
       {
+        "associatedTypes": [],
         "conformsTo": [],
         "documentation": null,
         "generics": [],
@@ -13296,6 +13310,7 @@ exports[`Parser Statements NamespaceDefinitionStatements Typed Namespaces should
     "nodeType": "ImplementationSection",
     "nodes": [
       {
+        "associatedTypes": [],
         "conformsTo": [],
         "documentation": null,
         "generics": [],
@@ -13889,6 +13904,7 @@ exports[`Parser Statements NamespaceDefinitionStatements Typed Namespaces should
     "nodeType": "ImplementationSection",
     "nodes": [
       {
+        "associatedTypes": [],
         "conformsTo": [],
         "documentation": null,
         "generics": [],
@@ -14190,6 +14206,7 @@ exports[`Parser Statements NamespaceDefinitionStatements Typed Namespaces should
     "nodeType": "ImplementationSection",
     "nodes": [
       {
+        "associatedTypes": [],
         "conformsTo": [],
         "documentation": null,
         "generics": [],
@@ -14458,6 +14475,7 @@ exports[`Parser Statements NamespaceDefinitionStatements Typed Namespaces should
     "nodeType": "ImplementationSection",
     "nodes": [
       {
+        "associatedTypes": [],
         "conformsTo": [],
         "documentation": null,
         "generics": [],
@@ -14899,6 +14917,7 @@ exports[`Parser Statements NamespaceDefinitionStatements Typed Namespaces should
     "nodeType": "ImplementationSection",
     "nodes": [
       {
+        "associatedTypes": [],
         "conformsTo": [],
         "documentation": null,
         "generics": [],
@@ -15336,6 +15355,7 @@ exports[`Parser Statements NamespaceDefinitionStatements Typed Namespaces should
     "nodeType": "ImplementationSection",
     "nodes": [
       {
+        "associatedTypes": [],
         "conformsTo": [],
         "documentation": null,
         "generics": [],
@@ -15929,6 +15949,7 @@ exports[`Parser Statements NamespaceDefinitionStatements Typed Namespaces should
     "nodeType": "ImplementationSection",
     "nodes": [
       {
+        "associatedTypes": [],
         "conformsTo": [],
         "documentation": null,
         "generics": [],
@@ -16230,6 +16251,7 @@ exports[`Parser Statements NamespaceDefinitionStatements Typed Namespaces should
     "nodeType": "ImplementationSection",
     "nodes": [
       {
+        "associatedTypes": [],
         "conformsTo": [],
         "documentation": null,
         "generics": [],
@@ -16531,6 +16553,7 @@ exports[`Parser Statements ProtocolDeclarationStatements should parse an empty P
     "nodeType": "ImplementationSection",
     "nodes": [
       {
+        "associatedTypes": [],
         "conformsTo": [],
         "documentation": null,
         "methods": {},
@@ -16596,6 +16619,7 @@ exports[`Parser Statements ProtocolDeclarationStatements should parse a Protocol
     "nodeType": "ImplementationSection",
     "nodes": [
       {
+        "associatedTypes": [],
         "conformsTo": [],
         "documentation": null,
         "methods": {
@@ -16722,6 +16746,7 @@ exports[`Parser Statements ProtocolDeclarationStatements should parse a Protocol
     "nodeType": "ImplementationSection",
     "nodes": [
       {
+        "associatedTypes": [],
         "conformsTo": [],
         "documentation": null,
         "methods": {
@@ -17024,6 +17049,7 @@ exports[`Parser Statements ProtocolDeclarationStatements should parse a Protocol
     "nodeType": "ImplementationSection",
     "nodes": [
       {
+        "associatedTypes": [],
         "conformsTo": [],
         "documentation": null,
         "methods": {
@@ -17150,6 +17176,7 @@ exports[`Parser Statements ProtocolDeclarationStatements should parse a Protocol
     "nodeType": "ImplementationSection",
     "nodes": [
       {
+        "associatedTypes": [],
         "conformsTo": [],
         "documentation": null,
         "methods": {
@@ -17490,6 +17517,7 @@ exports[`Parser Statements ProtocolDeclarationStatements should parse a Protocol
     "nodeType": "ImplementationSection",
     "nodes": [
       {
+        "associatedTypes": [],
         "conformsTo": [],
         "documentation": null,
         "methods": {
@@ -17730,6 +17758,7 @@ exports[`Parser Statements ProtocolDeclarationStatements should parse a document
     "nodeType": "ImplementationSection",
     "nodes": [
       {
+        "associatedTypes": [],
         "conformsTo": [],
         "documentation": {
           "description": "Anything that can represent itself as a String.",
@@ -17886,6 +17915,7 @@ exports[`Parser Statements ProtocolDeclarationStatements should parse a Protocol
     "nodeType": "ImplementationSection",
     "nodes": [
       {
+        "associatedTypes": [],
         "conformsTo": [],
         "documentation": null,
         "methods": {
@@ -18096,6 +18126,7 @@ exports[`Parser Statements ProtocolDeclarationStatements should parse a Protocol
     "nodeType": "ImplementationSection",
     "nodes": [
       {
+        "associatedTypes": [],
         "conformsTo": [
           {
             "conditions": [],
@@ -19518,6 +19549,7 @@ exports[`Parser Statements ProtocolDeclarationStatements Conformance Clauses sho
     "nodeType": "ImplementationSection",
     "nodes": [
       {
+        "associatedTypes": [],
         "conformsTo": [
           {
             "conditions": [],
@@ -19641,6 +19673,7 @@ exports[`Parser Statements ProtocolDeclarationStatements Conformance Clauses sho
     "nodeType": "ImplementationSection",
     "nodes": [
       {
+        "associatedTypes": [],
         "conformsTo": [
           {
             "conditions": [],
@@ -19792,6 +19825,7 @@ exports[`Parser Statements ProtocolDeclarationStatements Conformance Clauses sho
     "nodeType": "ImplementationSection",
     "nodes": [
       {
+        "associatedTypes": [],
         "conformsTo": [
           {
             "conditions": [],
@@ -19889,6 +19923,7 @@ exports[`Parser Statements ProtocolDeclarationStatements Conformance Clauses sho
     "nodeType": "ImplementationSection",
     "nodes": [
       {
+        "associatedTypes": [],
         "conformsTo": [],
         "documentation": null,
         "generics": [],
@@ -20144,6 +20179,7 @@ exports[`Parser Statements ProtocolDeclarationStatements Where Clauses should pa
     "nodeType": "ImplementationSection",
     "nodes": [
       {
+        "associatedTypes": [],
         "conformsTo": [
           {
             "conditions": [
@@ -20382,6 +20418,7 @@ exports[`Parser Statements ProtocolDeclarationStatements Where Clauses should pa
     "nodeType": "ImplementationSection",
     "nodes": [
       {
+        "associatedTypes": [],
         "conformsTo": [
           {
             "conditions": [
@@ -20723,6 +20760,7 @@ exports[`Parser Statements ProtocolDeclarationStatements Where Clauses should pa
     "nodeType": "ImplementationSection",
     "nodes": [
       {
+        "associatedTypes": [],
         "conformsTo": [
           {
             "conditions": [

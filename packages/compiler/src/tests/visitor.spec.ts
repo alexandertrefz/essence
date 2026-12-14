@@ -88,6 +88,24 @@ implementation {
 		}
 	}
 
+	protocol Holding {
+		type Item
+
+		held() -> Item
+	}
+
+	namespace Holdings for { held: Integer } is Holding {
+		type Item = Integer
+
+		held() -> Integer {
+			<- @.held
+		}
+	}
+
+	function heldBy<H is Holding>(_ holding: H) -> H.Item {
+		<- holding::held()
+	}
+
 	protocol Shaped is Sized {
 		static zero() -> Integer
 

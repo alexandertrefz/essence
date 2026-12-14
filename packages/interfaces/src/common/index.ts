@@ -324,6 +324,10 @@ export type DiagnosticCode =
 	| "duplicate-protocol"
 	| "duplicate-case"
 	| "duplicate-method"
+	| "duplicate-associated-type"
+	| "unknown-associated-type"
+	| "missing-associated-type"
+	| "mismatched-associated-type"
 	| "duplicate-property"
 	| "duplicate-member"
 	| "duplicate-type-parameter"
@@ -770,6 +774,8 @@ export type NamespaceType = {
 	methods: Record<string, MethodType>
 	// The identities of the Protocols its `is` clause names.
 	conformsTo?: Array<string>
+	// The Types its `type Item = …` entries fix, by associated Type name.
+	associatedTypes?: Record<string, Type>
 	// The `where` conditions of each conditional conformance, keyed by
 	// the Protocol's identity, each naming its Protocol by identity too, as in
 	// `{ Comparable: [{ generic: "ItemType", protocol: "Comparable" }] }`.
@@ -819,6 +825,9 @@ export type ProtocolType = {
 	providedReads?: Record<string, Array<string>>
 	// Every Protocol this one extends, directly or not, by identity.
 	conformsTo?: Array<string>
+	// The `type Item` entries, its own and its ancestors', each under the
+	// identity of the Protocol that declares it.
+	associatedTypes?: Record<string, string>
 	documentation?: Documentation
 }
 
@@ -846,6 +855,9 @@ export type GenericDeclaration = {
 	// The Namespace whose conformance gives this witness, for a Protocol pick
 	// that chose it. Other conformances of the Type in Scope are not asked.
 	witnessFrom?: string
+	// Set on the hidden Type Parameter `C.Item` stands for: the associated
+	// Type `member` that `protocol` declares, of the Type `base` binds.
+	associatedOf?: { base: GenericName; protocol: string; member: string }
 }
 
 export type GenericUse = {
@@ -1016,6 +1028,9 @@ export type ConformanceSource =
 			// Set only for a Choice's derived `Enumerable`: the Case tags its
 			// Method answers with.
 			derivedCases?: Array<string>
+			// The Types the conformance fixes for the Protocol's associated
+			// Types, under the binding's Type Arguments.
+			associatedTypes?: Record<string, Type>
 	  }
 	| { kind: "parameter"; name: string }
 	// A bound of several Protocols, one witness merged from each part's.

@@ -125,11 +125,13 @@ export function composeProtocolTypes(
 ): common.ProtocolType {
 	let methods: Record<string, common.MethodType> = {}
 	let providedMethods: Record<string, string> = {}
+	let associatedTypes: Record<string, string> = {}
 	let conformsTo = new Set<string>()
 
 	for (let part of parts) {
 		Object.assign(methods, part.methods)
 		Object.assign(providedMethods, part.providedMethods ?? {})
+		Object.assign(associatedTypes, part.associatedTypes ?? {})
 		conformsTo.add(part.identity)
 
 		for (let ancestor of part.conformsTo ?? []) {
@@ -145,6 +147,9 @@ export function composeProtocolTypes(
 		...(Object.keys(providedMethods).length === 0
 			? {}
 			: { providedMethods }),
+		...(Object.keys(associatedTypes).length === 0
+			? {}
+			: { associatedTypes }),
 		conformsTo: [...conformsTo],
 	}
 }
@@ -608,9 +613,10 @@ export function describeSignature(
 	printing: SignaturePrinting = {},
 ): SignatureDescription {
 	// A provided Method is generic over `Self`, which nobody writes and the
-	// receiver binds, so it is never shown.
+	// receiver binds, so it is never shown. Nor is an associated Type's.
 	let declaredGenerics = functionType.generics.filter(
-		(generic) => generic.name !== "Self",
+		(generic) =>
+			generic.name !== "Self" && generic.associatedOf === undefined,
 	)
 	let generics =
 		declaredGenerics.length === 0

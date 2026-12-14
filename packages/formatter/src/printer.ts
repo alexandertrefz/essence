@@ -1180,6 +1180,9 @@ export class Printer {
 			...Object.values(node.methods).map(
 				(method): NamespaceMember => ({ kind: "method", method }),
 			),
+			...node.associatedTypes.map(
+				(entry): NamespaceMember => ({ kind: "associated", entry }),
+			),
 		]
 
 		members.sort(
@@ -1334,6 +1337,10 @@ export class Printer {
 	}
 
 	private namespaceMemberEndLine(member: NamespaceMember): number {
+		if (member.kind === "associated") {
+			return member.entry.type.position.end.line
+		}
+
 		if (member.kind === "property") {
 			let property = member.property
 
@@ -1392,6 +1399,13 @@ export class Printer {
 	}
 
 	private printNamespaceMember(member: NamespaceMember): Doc {
+		if (member.kind === "associated") {
+			return concat([
+				text(`type ${member.entry.name.content} = `),
+				this.printType(member.entry.type),
+			])
+		}
+
 		if (member.kind === "property") {
 			return this.printProperty(member.property, EMPTY).doc
 		}
@@ -1452,7 +1466,10 @@ export class Printer {
 	}
 
 	private printProtocol(node: parser.ProtocolDeclarationStatementNode): Doc {
-		let methods = Object.values(node.methods)
+		let methods: Array<ProtocolEntry> = [
+			...node.associatedTypes,
+			...Object.values(node.methods),
+		]
 
 		methods.sort(
 			(left, right) =>
@@ -1469,12 +1486,22 @@ export class Printer {
 
 		let entries = this.entriesFor(
 			methods,
-			(method) => ({
-				startLine: method.name.position.start.line,
-				endLine: protocolMethodEndLine(method),
-				bodied: isBodiedProtocolMethod(method),
-			}),
-			(method) => this.printProtocolMethod(method),
+			(method) =>
+				method.nodeType === "AssociatedTypeDeclaration"
+					? {
+							startLine: method.name.position.start.line,
+							endLine: method.name.position.end.line,
+							bodied: false,
+						}
+					: {
+							startLine: method.name.position.start.line,
+							endLine: protocolMethodEndLine(method),
+							bodied: isBodiedProtocolMethod(method),
+						},
+			(method) =>
+				method.nodeType === "AssociatedTypeDeclaration"
+					? text(`type ${method.name.content}`)
+					: this.printProtocolMethod(method),
 		)
 
 		this.flushBefore(node.position.end.line, entries)
@@ -3231,6 +3258,9 @@ export class Printer {
 			case "IdentifierTypeDeclaration":
 				return text(node.type.content)
 
+			case "MemberTypeDeclaration":
+				return text(`${node.base.content}.${node.member.content}`)
+
 			case "RecordTypeDeclaration":
 				return this.printRecordType(node)
 
@@ -3581,12 +3611,23 @@ function groupHead(group: SectionGroup) {
 type NamespaceMember =
 	| { kind: "property"; property: parser.NamespacePropertyNode }
 	| { kind: "method"; method: parser.NamespaceMethods[string] }
+	| { kind: "associated"; entry: parser.AssociatedTypeDefinitionNode }
 
 function memberName(member: NamespaceMember): parser.IdentifierNode {
-	return member.kind === "property"
-		? member.property.name
-		: member.method.name
+	switch (member.kind) {
+		case "property":
+			return member.property.name
+		case "method":
+			return member.method.name
+		case "associated":
+			return member.entry.name
+	}
 }
+
+// What a Protocol's body holds, in written order once sorted.
+type ProtocolEntry =
+	| parser.ProtocolMethods[string]
+	| parser.AssociatedTypeDeclarationNode
 
 function protocolMethodEndLine(method: parser.ProtocolMethods[string]): number {
 	switch (method.nodeType) {

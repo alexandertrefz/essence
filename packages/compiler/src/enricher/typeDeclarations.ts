@@ -470,7 +470,25 @@ export function resolveNamespaceDefinitionStatementType(
 	// signature, with any bound the target Type implies; see
 	// `impliedTargetBounds`.
 	let impliedBounds = impliedTargetBounds(node, scope)
-	let genericScope = scopeWithGenerics(node.generics, scope, impliedBounds)
+	let typeParameterScope = scopeWithGenerics(
+		node.generics,
+		scope,
+		impliedBounds,
+	)
+	// `type Item = Integer` reads as `Item` in every signature of the body.
+	let associatedTypes: Record<string, common.Type> = {}
+
+	for (let associated of node.associatedTypes) {
+		associatedTypes[associated.name.content] = resolveType(
+			associated.type,
+			typeParameterScope,
+		)
+	}
+
+	let genericScope =
+		node.associatedTypes.length === 0
+			? typeParameterScope
+			: childScope(typeParameterScope, { types: associatedTypes })
 
 	let clauses = resolveConformanceClauses(node, scope)
 
@@ -494,6 +512,7 @@ export function resolveNamespaceDefinitionStatementType(
 		methods,
 		conformsTo: clauses.conformsTo,
 		conformanceConditions: clauses.conformanceConditions,
+		...(node.associatedTypes.length === 0 ? {} : { associatedTypes }),
 	}
 
 	if (clauses.unsettled && options.deferOnPendingConformance !== undefined) {

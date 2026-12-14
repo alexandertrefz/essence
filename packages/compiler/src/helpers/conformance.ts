@@ -192,6 +192,37 @@ export function providedMethodProtocol(
 }
 
 // Whether a provided body answers the requirement of its name. A body is
+// The name a Type Parameter's associated Type is known by, `C.Item`.
+export function projectionName(base: string, member: string): string {
+	return `${base}.${member}`
+}
+
+// The bindings a Protocol's signatures take for one conformer: `Self`, and
+// `Self.Item` for each associated Type. A Type Parameter answers with its own
+// `C.Item`, a conforming Type with what its conformance fixes. One it does not
+// fix is reported where the Namespace is, and binds as an Error.
+export function protocolSelfBindings(
+	self: common.Type,
+	protocol: common.ProtocolType,
+	fixed: Record<string, common.Type> = {},
+): GenericBindings {
+	let bindings: GenericBindings = new Map([["Self", self]])
+
+	for (let member of Object.keys(protocol.associatedTypes ?? {})) {
+		bindings.set(
+			projectionName("Self", member),
+			self.type === "GenericUse"
+				? {
+						type: "GenericUse",
+						name: projectionName(self.name, member),
+					}
+				: (fixed[member] ?? { type: "Error" }),
+		)
+	}
+
+	return bindings
+}
+
 // Simple, so it answers only a Simple requirement whose signature it fulfils
 // with `Self` bound to the conformer's target.
 export function providedBodyFulfils(
@@ -352,7 +383,11 @@ export function computeConformanceMethodMap(
 ): ConformanceCheckResult {
 	let methodMap: ConformanceMethodMap = {}
 	let providedMethods: ConformanceMethodMap = {}
-	let selfBindings: GenericBindings = new Map([["Self", target]])
+	let selfBindings = protocolSelfBindings(
+		target,
+		protocol,
+		namespace.associatedTypes,
+	)
 
 	for (let [methodName, requirement] of Object.entries(protocol.methods)) {
 		let substituted = applyGenericBindings(
