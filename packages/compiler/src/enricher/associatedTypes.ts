@@ -11,6 +11,7 @@ import {
 import { resolveWrittenBounds } from "./bounds"
 import { solveConformance } from "./conformanceSolving"
 import { NotHoistedYet } from "./hoisting"
+import { disagreeingMethods } from "./inferredAssociatedTypes"
 import type { InferredInvocation } from "./invocations"
 import { resolveWrittenTypeName } from "./resolvedNames"
 import {
@@ -268,7 +269,8 @@ export function checkAssociatedTypes(
 		)
 	}
 
-	let fixed = new Set(node.associatedTypes.map((entry) => entry.name.content))
+	// Written, or read off the Methods (`inferAssociatedTypes`).
+	let fixed = new Set(Object.keys(type.associatedTypes ?? {}))
 
 	for (let [member, declaring] of owed) {
 		if (fixed.has(member)) {
@@ -276,6 +278,7 @@ export function checkAssociatedTypes(
 		}
 
 		let protocol = describeProtocol(declaring, scope)
+		let disagreeing = disagreeingMethods(type, member)
 
 		reportError(
 			`'${node.name.content}' does not fix '${member}' for '${protocol}'`,
@@ -289,10 +292,22 @@ export function checkAssociatedTypes(
 					),
 				],
 				notes: [
-					`'${protocol}' declares 'type ${member}', and each conformance says which Type it is.`,
+					`'${protocol}' declares 'type ${member}', and each conformance says which Type it is, through its Methods or with 'type ${member} = …'.`,
+					...(disagreeing.length === 0
+						? []
+						: [
+								`Its Methods disagree: ${disagreeing
+									.map(
+										({ methodName, answer }) =>
+											`'${methodName}' fixes it as ${describeType(answer)}`,
+									)
+									.join(", ")}.`,
+							]),
 				],
 				helps: [
-					`Write 'type ${member} = …' in '${node.name.content}', with the Type its Methods use.`,
+					disagreeing.length === 0
+						? `Write 'type ${member} = …' in '${node.name.content}', with the Type its Methods use.`
+						: `Write 'type ${member} = …' in '${node.name.content}', and give each of those Methods that Type.`,
 				],
 			},
 		)
@@ -323,22 +338,25 @@ export function checkAssociatedTypeBounds(
 			let fixed = type.associatedTypes?.[member]
 
 			// A missing entry is `missing-associated-type`.
-			if (entry === undefined || fixed === undefined) {
+			if (fixed === undefined) {
 				continue
 			}
 
+			// One the Methods fixed is reported where the Namespace is named.
+			let position = entry?.type.position ?? node.name.position
 			let solved = collectDiagnostics(() =>
 				solveConformance(
 					applyGenericBindings(fixed, bindings),
 					bound,
 					scope,
-					entry.type.position,
+					position,
 				),
 			).result
 
 			if (!solved.ok) {
 				reportUnmetAssociatedBound(
-					entry,
+					position,
+					entry === undefined,
 					fixed,
 					{ identity, member, bound },
 					type,
@@ -381,7 +399,9 @@ function whereBindings(
 }
 
 function reportUnmetAssociatedBound(
-	entry: parser.AssociatedTypeDefinitionNode,
+	position: common.Position,
+	// Whether the Methods fixed it, with no `type Item = …` written.
+	inferred: boolean,
 	fixed: common.Type,
 	asked: { identity: string; member: string; bound: string },
 	type: common.NamespaceType,
@@ -395,13 +415,15 @@ function reportUnmetAssociatedBound(
 
 	reportError(
 		`${describeType(fixed)} does not conform to '${wanted}'`,
-		entry.type.position,
+		position,
 		{
 			code: "unsatisfied-bound",
 			labels: [
 				primary(
-					entry.type.position,
-					`'${protocol}' bounds '${asked.member}' by '${wanted}'`,
+					position,
+					inferred
+						? `its Methods fix '${asked.member}' as ${describeType(fixed)}, which '${protocol}' bounds by '${wanted}'`
+						: `'${protocol}' bounds '${asked.member}' by '${wanted}'`,
 				),
 			],
 			notes: [

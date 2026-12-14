@@ -1487,7 +1487,7 @@ Taught on: [Protocols › Associated types](/docs/language/protocols#associated-
 
 ### `missing-associated-type`
 
-**Error.** A namespace conforms to a protocol with an associated type, and its body does not say which type it is.
+**Error.** A namespace conforms to a protocol with an associated type, and neither its body nor its methods say which type it is.
 
 <div class="error-output">
 
@@ -1502,13 +1502,13 @@ Error: 'Shelves' does not fix 'Item' for 'Stack'
     │ 
     │ Help: Write 'type Item = …' in 'Shelves', with the Type its Methods use.
     │ 
-    │ Note: 'Stack' declares 'type Item', and each conformance says which Type it is.
+    │ Note: 'Stack' declares 'type Item', and each conformance says which Type it is, through its Methods or with 'type Item = …'.
 ────╯
 ```
 
 </div>
 
-Write `type Item = String` in the namespace's body, with the type its methods use where the protocol says `Item`. The compiler does not work the type out from the methods.
+Write `type Item = String` in the namespace's body, with the type its methods use where the protocol says `Item`. Where the namespace writes a method that names `Item`, the compiler reads the type off it. So this is reported where no method names it, or where two methods name different types, and a Note says which.
 
 Taught on: [Protocols › Associated types](/docs/language/protocols#associated-types)
 

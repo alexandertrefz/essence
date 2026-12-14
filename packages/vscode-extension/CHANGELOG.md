@@ -182,6 +182,10 @@
   `unsatisfied-bound`, and a namespace's type parameter conforms through the
   conformance's `where`.
 
+- A namespace may leave out `type Item = …` where its methods say what
+  `Item` is: `first() -> Optional<Integer>` fixes it as `Integer`. Methods
+  that disagree are `missing-associated-type`, with a note naming them.
+
 - A type parameter that only a bound's type arguments name is read off the
   argument's conformance: `convertTo(length)` binds `Target` in
   `<Target, Source is Convertible<Target>>` when `length` converts to one

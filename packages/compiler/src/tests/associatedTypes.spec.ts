@@ -220,15 +220,17 @@ describe("A refused associated Type", () => {
 	it("should refuse a conformance that does not fix one", () => {
 		expect(
 			codesOf(`
+				protocol Labelled {
+					type Label
+
+					describe() -> String
+				}
+
 				type Crate = { n: Integer }
 
-				namespace Crates for Crate is Container {
-					first() -> Optional<Integer> {
-						<- #Empty
-					}
-
-					holds(_ item: Integer) -> Boolean {
-						<- false
+				namespace Crates for Crate is Labelled {
+					describe() -> String {
+						<- "crate"
 					}
 				}
 			`),
@@ -556,5 +558,110 @@ describe("A bounded associated Type", () => {
 				}
 			`),
 		).toEqual(["method-not-on-protocol"])
+	})
+})
+
+describe("An associated Type read off the Methods", () => {
+	const shelf = `
+		protocol Shelved {
+			type Book is Printable
+
+			firstBook() -> Optional<Book>
+			holds(_ book: Book) -> Boolean
+		}
+
+		type Shelf = { books: List<String> }
+		type Pile<Thing> = { things: List<Thing> }
+
+		namespace Shelves for Shelf is Shelved {
+			firstBook() -> Optional<String> {
+				<- @.books::firstItem()
+			}
+
+			holds(_ book: String) -> Boolean {
+				<- @.books::contains(book)
+			}
+		}
+
+		namespace Piles<Thing> for Pile<Thing> is Shelved where Thing is Printable {
+			firstBook() -> Optional<Thing> {
+				<- @.things::firstItem()
+			}
+
+			holds(_ book: Thing) -> Boolean {
+				<- false
+			}
+		}
+
+		function firstShown<S is Shelved>(_ shelved: S) -> String {
+			<- shelved::firstBook()::map((book) { <- book::toString() })::value(defaultingTo "none")
+		}
+	`
+
+	it("should fix it as the Type the Methods use", async () => {
+		expect(
+			await run(`
+				${shelf}
+				constant shelf: Shelf = { books = ["Dune"] }
+				constant pile: Pile<Integer> = { things = [7] }
+
+				Terminal.inspect(firstShown(shelf))
+				Terminal.inspect(firstShown(pile))
+				Terminal.inspect(firstOf(box)::value(defaultingTo 0))
+			`),
+		).toEqual(['"Dune"', '"7"', "3"])
+	})
+
+	it("should name the Methods that disagree", () => {
+		let diagnostics = analyseSource(
+			program(`
+				protocol Shelved {
+					type Book
+
+					firstBook() -> Optional<Book>
+					holds(_ book: Book) -> Boolean
+				}
+
+				type Shelf = { books: List<String> }
+
+				namespace Shelves for Shelf is Shelved {
+					firstBook() -> Optional<String> {
+						<- @.books::firstItem()
+					}
+
+					holds(_ book: Integer) -> Boolean {
+						<- false
+					}
+				}
+			`),
+		).diagnostics
+
+		expect(diagnostics.map((diagnostic) => diagnostic.code)).toEqual([
+			"missing-associated-type",
+		])
+		expect(diagnostics[0]!.notes).toContain(
+			"Its Methods disagree: 'firstBook' fixes it as String, 'holds' fixes it as Integer.",
+		)
+	})
+
+	it("should hold the Type the Methods fix to the bound", () => {
+		expect(
+			codesOf(`
+				protocol Ranked {
+					type Rank is Comparable
+
+					top() -> Rank
+				}
+
+				type Point = { x: Integer }
+				type Cloud = { points: List<Point> }
+
+				namespace Clouds for Cloud is Ranked {
+					top() -> Point {
+						<- { x = 1 }
+					}
+				}
+			`),
+		).toEqual(["unsatisfied-bound"])
 	})
 })

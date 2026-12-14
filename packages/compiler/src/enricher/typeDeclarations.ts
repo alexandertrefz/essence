@@ -17,6 +17,7 @@ import {
 	weaveMethodBounds,
 } from "./enrichers"
 import { isConjunction } from "./flowNarrowing"
+import { inferAssociatedTypes } from "./inferredAssociatedTypes"
 import { orphanedProtocol } from "./orphanConformances"
 import { isOpaquePredicate, resolvedConjunct } from "./predicateAliases"
 import { resolveAppliedProtocol } from "./protocolArguments"
@@ -567,6 +568,9 @@ export function resolveNamespaceDefinitionStatementType(
 		)
 	}
 
+	// An associated Type no entry fixes is read off these signatures.
+	inferAssociatedTypes(resultType, scope)
+
 	// A Property's Type is its value's.
 	typeBodiedProperties(
 		node,
@@ -713,6 +717,7 @@ export function settleConformanceClauses(
 	}
 
 	Object.assign(conditions, settled.conformanceConditions)
+	inferAssociatedTypes(type, scope)
 
 	return true
 }

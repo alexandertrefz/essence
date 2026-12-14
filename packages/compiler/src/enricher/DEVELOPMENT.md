@@ -708,8 +708,11 @@ it to what its Namespace fixes, and a bounded Type Parameter `C` binds it to `C.
 unfixed binds as an Error, since `missing-associated-type` reports it where the Namespace is.
 
 A Namespace's `type Item = …` entries resolve in its Type Parameters' Scope and land in `NamespaceType.associatedTypes`.
-Its signatures and bodies read `Item` as that Type. `checkAssociatedTypes` refuses an entry no conformed Protocol asks
-for (`unknown-associated-type`) and an associated Type no entry fixes (`missing-associated-type`).
+Its signatures and bodies read `Item` as that Type. One no entry fixes is read off the Methods that fulfil the
+Protocol (`inferAssociatedTypes` in `inferredAssociatedTypes.ts`), once the signatures resolve and again when the
+clauses settle. Each requirement that names `Self.Item` is matched against the written Method of its name, and every
+match has to agree. `checkAssociatedTypes` refuses an entry no conformed Protocol asks for (`unknown-associated-type`)
+and an associated Type nothing fixes (`missing-associated-type`), with the Methods that disagreed as a Note.
 
 In a bounded Function or Method, `C.Item` is a hidden Type Parameter of its own. `associatedTypeGenerics` appends one
 after the written Type Parameters for each associated Type of each inferred bound, with `associatedOf` naming the base,

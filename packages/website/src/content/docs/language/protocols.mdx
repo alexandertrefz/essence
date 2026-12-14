@@ -476,11 +476,11 @@ implementation {
 }
 ```
 
-A protocol can leave a type open for each conformance to fix. `type Item` in `Stack`'s body declares an associated type, and the signatures name it as `Item`. Each conforming namespace says which type it is: `type Item = String` in `Shelves`, `type Item = Integer` in `Tallies`. Its methods then write `Item` or the type itself, as they like.
+A protocol can leave a type open for each conformance to fix. `type Item` in `Stack`'s body declares an associated type, and the signatures name it as `Item`. Each conforming namespace says which type it is: `type Item = String` in `Shelves`, `type Item = Integer` in `Tallies`. Its methods then write `Item` or the type itself, as they like. A namespace may leave the entry out where its methods already say: a `top() -> Optional<String>` fixes `Item` as `String`. Every method that names `Item` has to agree.
 
 A function bounded by the protocol names the associated type through its type parameter, as `S.Item`. At each call it is the type the binding's conformance fixes, so `topOf(shelf)` answers an `Optional<String>` and `topOf(tally)` an `Optional<Integer>`. A provided method's `Item` is fixed the same way, so `tally::topOr(0)` takes and answers an `Integer`. A protocol that extends `Stack` inherits `Item`, and a conformance to it fixes `Item` too.
 
-An argument of type `S.Item` has to be the type the conformance fixes. Passing an `Integer` where a shelf's `Item` is wanted is [`mismatched-associated-type`](/docs/reference/diagnostics#mismatched-associated-type). A namespace that leaves an associated type unfixed is [`missing-associated-type`](/docs/reference/diagnostics#missing-associated-type), and one that fixes a type no protocol of its declares is [`unknown-associated-type`](/docs/reference/diagnostics#unknown-associated-type).
+An argument of type `S.Item` has to be the type the conformance fixes. Passing an `Integer` where a shelf's `Item` is wanted is [`mismatched-associated-type`](/docs/reference/diagnostics#mismatched-associated-type). A namespace that leaves an associated type unfixed, or whose methods disagree on it, is [`missing-associated-type`](/docs/reference/diagnostics#missing-associated-type), and one that fixes a type no protocol of its declares is [`unknown-associated-type`](/docs/reference/diagnostics#unknown-associated-type).
 
 A function bounded by `S is Stack` can hold an `S.Item`, return it and pass it on. To call a method on it, the protocol bounds the associated type, or the function's bound fixes it.
 
