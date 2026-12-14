@@ -10,6 +10,8 @@ import {
 	derivedPrintableNamespaceForChoice,
 } from "@essence-lang/compiler/enricher/derivedConformances"
 import {
+	composedParts,
+	composeProtocolTypes,
 	enumerableMethodName,
 	enumerableProtocolName,
 	printableProtocolName,
@@ -589,9 +591,28 @@ function protocolsByIdentity(
 	let registry = document?.module?.context.protocols
 	let known = [...builtinProtocols(), ...collectProtocolTypes(document)]
 
-	return (identity) =>
-		registry?.get(identity) ??
-		known.find((candidate) => candidate.identity === identity)
+	let protocolFor = (identity: string): common.ProtocolType | undefined => {
+		let parts = composedParts(identity)
+
+		if (parts === null) {
+			return (
+				registry?.get(identity) ??
+				known.find((candidate) => candidate.identity === identity)
+			)
+		}
+
+		// A bound of several Protocols is built from them, as the Enricher builds it.
+		let protocols = parts.map(protocolFor)
+
+		return protocols.includes(undefined)
+			? undefined
+			: composeProtocolTypes(
+					identity,
+					protocols as Array<common.ProtocolType>,
+				)
+	}
+
+	return protocolFor
 }
 
 function collectProtocolTypes(

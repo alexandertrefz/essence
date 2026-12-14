@@ -159,6 +159,23 @@ export function boundConformance(
 	return bound
 }
 
+// The witness of a bound of several Protocols: every part's entries in one
+// map, structural only where every part is.
+export function composedConformance(
+	...parts: Array<Record<string, ((...args: Array<any>) => unknown) | true>>
+): Record<string, ((...args: Array<any>) => unknown) | true> {
+	let witness = Object.assign({}, ...parts) as Record<
+		string,
+		((...args: Array<any>) => unknown) | true
+	>
+
+	if (parts.some((part) => part.structural !== true)) {
+		delete witness.structural
+	}
+
+	return witness
+}
+
 // A witness whose provided bodies are each curried with the witness itself.
 // The `structural` brand passes through, since no Protocol provides that name.
 export function providedConformance(

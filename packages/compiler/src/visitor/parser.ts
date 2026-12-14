@@ -452,7 +452,7 @@ const parserTable: Table<ParserNode> = {
 	OverloadedFunctionStatement: { name: "node", methods: "nodes" },
 	GenericDeclarationNode: {
 		name: "node",
-		constraint: "node",
+		bounds: "nodes",
 		defaultType: "node",
 	},
 	IdentifierTypeDeclaration: { type: "node" },

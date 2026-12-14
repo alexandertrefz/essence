@@ -1900,8 +1900,15 @@ export class Printer {
 		let parts = generics.map((generic) => {
 			let inner: Array<Doc> = [text(generic.name.content)]
 
-			if (generic.constraint !== null) {
-				inner.push(text(" is " + generic.constraint.content))
+			if (generic.bounds.length > 0) {
+				inner.push(
+					text(
+						" is " +
+							generic.bounds
+								.map((bound) => bound.content)
+								.join(", is "),
+					),
+				)
 			}
 
 			if (generic.defaultType !== null) {

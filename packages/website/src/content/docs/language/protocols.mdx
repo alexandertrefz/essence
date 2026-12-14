@@ -165,25 +165,19 @@ announce(logEntry) // accepted: the shape matches
 
 TypeScript accepts `logEntry` because its shape matches. Essence needs a namespace that declares `is Describable`. `implements` becomes `is`, and you can write it for any type, not only a class you own. More on [Coming from JavaScript › Namespaces and protocols](/docs/getting-started/coming-from-javascript#namespaces-and-protocols).
 
-### One bound per type parameter
+### Several bounds
 
 ```essence
 implementation {
-	protocol Shown is Printable, is Equatable {}
-
 	type Label = { text: String }
 
-	namespace Labels for Label is Shown {
+	namespace Labels for Label is Printable {
 		toString() -> String {
 			<- @.text
 		}
-
-		is(_ other: Label) -> Boolean {
-			<- @.text::is(other.text)
-		}
 	}
 
-	function describeChange<Item is Shown>(
+	function describeChange<Item is Printable, is Equatable>(
 		from before: Item,
 		to after: Item,
 	) -> String {
@@ -199,12 +193,17 @@ implementation {
 
 	Terminal.print(describeChange(from draft, to final)) // draft became final
 	Terminal.print(describeChange(from draft, to draft)) // still draft
+	Terminal.print(describeChange(from 3, to 4)) // 3 became 4
 }
 ```
 
-A type parameter takes exactly one bound. `<Item is Printable, Equatable>` does not bound `Item` twice. The comma starts a second type parameter, named `Equatable`. `Item` is then only `Printable`, so `before::is(after)` is [`method-not-on-protocol`](/docs/reference/diagnostics#method-not-on-protocol), and each call is [`uninferable-type-parameter`](/docs/reference/diagnostics#uninferable-type-parameter). Writing the name twice — `<Item is Printable, Item is Equatable>` — is [`duplicate-type-parameter`](/docs/reference/diagnostics#duplicate-type-parameter): only the last would hold, so neither is taken. TypeScript's `A & B` has no counterpart: `<Item is Printable & Equatable>` is a [`syntax-error`](/docs/reference/diagnostics#syntax-error), `Expected '>' but found '&'.`
+A type parameter may carry several bounds, each after its own `is`: `<Item is Printable, is Equatable>`. `Item` then has every method of both protocols, and a type argument has to conform to each. Each conformance is found on its own. `Label` prints through `Labels` and compares as every record does, and `Integer` answers both from the standard library. When a type lacks one, [`unsatisfied-bound`](/docs/reference/diagnostics#unsatisfied-bound) names the protocol it lacks.
 
-To demand two protocols, declare one that extends both, as `Shown` does, and bound by that. Conforming to `Shown` is declared by name like any other. With an empty body, `Labels` is refused, "Method 'toString' is missing", even though every record already prints. An `Integer` prints and compares too, and passing one is still `unsatisfied-bound`. A combined protocol suits the types you declare. A namespace that makes `Integer` conform to `Shown` makes it `Printable` a second time, so `Terminal.print(5)` becomes [`ambiguous-conformance`](/docs/reference/diagnostics#ambiguous-conformance).
+Each bound repeats its `is`. `<Item is Printable, Equatable>` does not bound `Item` twice. The comma starts a second type parameter, named `Equatable`, so `before::is(after)` is [`method-not-on-protocol`](/docs/reference/diagnostics#method-not-on-protocol). Writing the name twice, as in `<Item is Printable, Item is Equatable>`, is [`duplicate-type-parameter`](/docs/reference/diagnostics#duplicate-type-parameter), and its Help writes the one declaration. TypeScript's `A & B` has no counterpart: `<Item is Printable & Equatable>` is a [`syntax-error`](/docs/reference/diagnostics#syntax-error).
+
+Two bounds can not both declare a method of one name. `item::label()` would not say which protocol's method is meant, so `<Item is Named, is Tagged>` is [`clashing-bounds`](/docs/reference/diagnostics#clashing-bounds) when both declare `label`. A method both inherit from one protocol is no clash: `<Item is Comparable, is Orderable>` is the same bound as `<Item is Orderable>`.
+
+The order of the bounds does not matter. `<Item is Equatable, is Printable>` is the same bound, and a function bounded one way can call one bounded the other way. A protocol that extends both, such as `protocol Shown is Printable, is Equatable {}`, is a different thing: a type conforms to it only through a namespace that declares `is Shown`.
 
 ### What a protocol is not
 

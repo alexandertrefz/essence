@@ -3750,7 +3750,7 @@ exports[`Parser Expressions Literals GenericFunctionLiterals should parse Generi
           },
           "generics": [
             {
-              "constraint": null,
+              "bounds": [],
               "defaultType": null,
               "inferred": true,
               "name": {
@@ -3911,7 +3911,7 @@ exports[`Parser Expressions Literals GenericFunctionLiterals should parse Generi
           },
           "generics": [
             {
-              "constraint": null,
+              "bounds": [],
               "defaultType": null,
               "inferred": true,
               "name": {
@@ -4143,7 +4143,7 @@ exports[`Parser Expressions Literals GenericFunctionLiterals should parse Generi
           },
           "generics": [
             {
-              "constraint": null,
+              "bounds": [],
               "defaultType": null,
               "inferred": true,
               "name": {
@@ -4375,7 +4375,7 @@ exports[`Parser Expressions Literals GenericFunctionLiterals should parse Generi
           },
           "generics": [
             {
-              "constraint": null,
+              "bounds": [],
               "defaultType": null,
               "inferred": true,
               "name": {
@@ -4594,7 +4594,7 @@ exports[`Parser Expressions Literals GenericFunctionLiterals should parse Functi
           },
           "generics": [
             {
-              "constraint": null,
+              "bounds": [],
               "defaultType": null,
               "inferred": true,
               "name": {
@@ -18980,20 +18980,22 @@ exports[`Parser Statements ProtocolDeclarationStatements Generic Bounds should p
           },
           "generics": [
             {
-              "constraint": {
-                "content": "Comparable",
-                "nodeType": "Identifier",
-                "position": {
-                  "end": {
-                    "column": 45,
-                    "line": 2,
-                  },
-                  "start": {
-                    "column": 35,
-                    "line": 2,
+              "bounds": [
+                {
+                  "content": "Comparable",
+                  "nodeType": "Identifier",
+                  "position": {
+                    "end": {
+                      "column": 45,
+                      "line": 2,
+                    },
+                    "start": {
+                      "column": 35,
+                      "line": 2,
+                    },
                   },
                 },
-              },
+              ],
               "defaultType": null,
               "inferred": true,
               "name": {
@@ -19310,20 +19312,22 @@ exports[`Parser Statements ProtocolDeclarationStatements Generic Bounds should p
           },
           "generics": [
             {
-              "constraint": {
-                "content": "Printable",
-                "nodeType": "Identifier",
-                "position": {
-                  "end": {
-                    "column": 45,
-                    "line": 2,
-                  },
-                  "start": {
-                    "column": 36,
-                    "line": 2,
+              "bounds": [
+                {
+                  "content": "Printable",
+                  "nodeType": "Identifier",
+                  "position": {
+                    "end": {
+                      "column": 45,
+                      "line": 2,
+                    },
+                    "start": {
+                      "column": 36,
+                      "line": 2,
+                    },
                   },
                 },
-              },
+              ],
               "defaultType": {
                 "nodeType": "IdentifierTypeDeclaration",
                 "position": {
@@ -20215,7 +20219,7 @@ exports[`Parser Statements ProtocolDeclarationStatements Where Clauses should pa
         "documentation": null,
         "generics": [
           {
-            "constraint": null,
+            "bounds": [],
             "defaultType": null,
             "inferred": true,
             "name": {
@@ -20494,7 +20498,7 @@ exports[`Parser Statements ProtocolDeclarationStatements Where Clauses should pa
         "documentation": null,
         "generics": [
           {
-            "constraint": null,
+            "bounds": [],
             "defaultType": null,
             "inferred": true,
             "name": {
@@ -20524,7 +20528,7 @@ exports[`Parser Statements ProtocolDeclarationStatements Where Clauses should pa
             },
           },
           {
-            "constraint": null,
+            "bounds": [],
             "defaultType": null,
             "inferred": true,
             "name": {
@@ -20864,7 +20868,7 @@ exports[`Parser Statements ProtocolDeclarationStatements Where Clauses should pa
         "documentation": null,
         "generics": [
           {
-            "constraint": null,
+            "bounds": [],
             "defaultType": null,
             "inferred": true,
             "name": {

@@ -115,7 +115,9 @@ function shapeOf(generator: common.typed.TestGenerator): unknown {
 
 				return source.kind === "namespace"
 					? `<${source.name}>`
-					: `<parameter ${source.name}>`
+					: source.kind === "parameter"
+						? `<parameter ${source.name}>`
+						: "<composition>"
 			}
 
 			return value

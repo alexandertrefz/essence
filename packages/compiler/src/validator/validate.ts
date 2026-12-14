@@ -702,6 +702,12 @@ function checkWitnessScope(
 			continue
 		}
 
+		if (conformance.source.kind === "composition") {
+			checkWitnessScope(conformance.source.parts, describeSite)
+
+			continue
+		}
+
 		let name = conformance.source.name
 
 		if (!run.witnessScopes.some((scope) => scope.has(name))) {
@@ -731,6 +737,12 @@ function checkWitnessNamespacesAreDeclared(
 
 	let collect = (candidates: Array<common.Conformance>): void => {
 		for (let conformance of candidates) {
+			if (conformance.source.kind === "composition") {
+				collect(conformance.source.parts)
+
+				continue
+			}
+
 			if (conformance.source.kind !== "namespace") {
 				continue
 			}

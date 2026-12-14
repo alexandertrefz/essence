@@ -1,24 +1,200 @@
-// The notes for "a Type Parameter carries one bound". The Enricher reports two
-// bounds in one `<…>`, and a second Protocol wanted of a bounded Parameter, with
-// these words.
-//
-// A Protocol that extends both is named in a note, not offered as a Help. It
-// needs a conformance for every Type bound to the Parameter, and a standard
-// library Type's conformance is not the reader's to write.
-export function oneBoundOnly(
-	parameter: string,
-	carried: string,
-	wanted: string,
-): Array<string> {
-	// Two Protocols spelled alike here can not both be written in one
-	// clause, so the example is left out.
-	let example =
-		carried === wanted
-			? ""
-			: ` — 'protocol Ranked is ${carried}, is ${wanted} {}' —`
+import type { common, enricher, parser } from "@essence-lang/interfaces"
 
-	return [
-		`'${parameter}' is bounded by '${carried}' already, and a Type Parameter carries ONE bound — a second would replace it rather than stand beside it.`,
-		`A Protocol that extends both${example} is how a Parameter asks for two, and only Types this Program can declare that conformance for can satisfy it.`,
-	]
+import { primary, reportError, secondary } from "../diagnostics/index"
+import {
+	composedIdentity,
+	composedParts,
+	composeProtocolTypes,
+} from "../helpers/describe"
+import { reportUnknownProtocol } from "./conformanceChecks"
+import {
+	describeProtocol,
+	knownProtocol,
+	protocolOf,
+	resolveWrittenProtocol,
+} from "./resolvers"
+import { protocolRegistryOf } from "./scope"
+
+// A Type Parameter's several bounds make one composed Protocol. See "Several
+// bounds" in packages/compiler/src/enricher/DEVELOPMENT.md.
+
+// The one bound a Type Parameter's written bounds make: `null` for none, and
+// `"refused"` where one names no Protocol or two clash. Only a caller that
+// reports passes `reporting`, so each refusal is reported once.
+export function resolveWrittenBounds(
+	written: Array<parser.IdentifierNode>,
+	scope: enricher.Scope,
+	reporting: boolean,
+): string | "refused" | null {
+	if (written.length === 0) {
+		return null
+	}
+
+	let identities: Array<string> = []
+
+	for (let identifier of written) {
+		let protocol = resolveWrittenProtocol(identifier, scope)
+
+		if (protocol === null) {
+			if (reporting) {
+				reportUnknownProtocol(identifier, scope)
+			}
+		} else {
+			identities.push(protocol.identity)
+		}
+	}
+
+	if (identities.length < written.length) {
+		return "refused"
+	}
+
+	let bound = composeBounds(identities, scope)
+	let clashes = clashingBoundMethods(bound, scope)
+
+	if (clashes.length === 0) {
+		return bound
+	}
+
+	if (reporting) {
+		reportClashingBounds(written, clashes, scope)
+	}
+
+	return "refused"
+}
+
+// Two bounds that each hold a Method of one name, which one witness can not
+// answer for both.
+function reportClashingBounds(
+	written: Array<parser.IdentifierNode>,
+	clashes: Array<{ name: string; first: string; second: string }>,
+	scope: enricher.Scope,
+): void {
+	let { name } = clashes[0]!
+	let writtenIndex = (identity: string): number =>
+		written.findIndex(
+			(identifier) =>
+				resolveWrittenProtocol(identifier, scope)?.identity ===
+				identity,
+		)
+	// The report reads in written order, the later bound the one in question.
+	let [first, second] = [clashes[0]!.first, clashes[0]!.second].sort(
+		(left, right) => writtenIndex(left) - writtenIndex(right),
+	) as [string, string]
+	let firstName = describeProtocol(first, scope)
+	let secondName = describeProtocol(second, scope)
+	let at = (identity: string): common.Position =>
+		written[writtenIndex(identity)]?.position ?? written[0]!.position
+	let firstAt = at(first)
+	let secondAt = at(second)
+
+	reportError(
+		`'${firstName}' and '${secondName}' both declare '${name}'`,
+		secondAt,
+		{
+			code: "clashing-bounds",
+			labels: [
+				primary(secondAt, `declares '${name}' too`),
+				secondary(firstAt, `declares '${name}'`),
+			],
+			notes: [
+				`A bounded Type Parameter's Methods are called by name, so '${name}' would not say which Protocol's is meant.`,
+			],
+			helps: [`Keep one of '${firstName}' and '${secondName}'.`],
+		},
+	)
+}
+
+// A composed Protocol, built from its parts and kept in the registry.
+export function composedProtocol(
+	identity: string,
+	parts: Array<string>,
+	scope: enricher.Scope,
+): common.ProtocolType | null {
+	let registry = protocolRegistryOf(scope)
+	let kept = registry?.get(identity)
+
+	if (kept !== undefined) {
+		return kept
+	}
+
+	let protocols = parts.map((part) => knownProtocol(part, scope))
+
+	if (protocols.some((protocol) => protocol === null)) {
+		return null
+	}
+
+	let composed = composeProtocolTypes(
+		identity,
+		protocols as Array<common.ProtocolType>,
+	)
+
+	registry?.set(identity, composed)
+
+	return composed
+}
+
+// The one bound several bounds make. A part another part extends adds nothing,
+// so `<Item is Comparable, is Orderable>` is bounded by `Orderable` alone.
+export function composeBounds(
+	identities: Array<string>,
+	scope: enricher.Scope,
+): string {
+	let flat = new Set(
+		identities.flatMap((identity) => composedParts(identity) ?? [identity]),
+	)
+	let kept = [...flat].filter(
+		(identity) =>
+			![...flat].some(
+				(other) =>
+					other !== identity &&
+					protocolOf(other, scope).conformsTo?.includes(identity) ===
+						true,
+			),
+	)
+
+	return kept.length === 1 ? kept[0]! : composedIdentity(kept)
+}
+
+// The Method names two parts of a bound both hold where no Protocol they both
+// extend declares it. A witness holds one entry per name, so such a pair can
+// not stand in one bound.
+export function clashingBoundMethods(
+	identity: string,
+	scope: enricher.Scope,
+): Array<{ name: string; first: string; second: string }> {
+	let parts = composedParts(identity) ?? []
+	let clashes: Array<{ name: string; first: string; second: string }> = []
+	let lineage = (part: string): Set<string> =>
+		new Set([part, ...(protocolOf(part, scope).conformsTo ?? [])])
+
+	for (let index = 0; index < parts.length; index++) {
+		for (let other = index + 1; other < parts.length; other++) {
+			let first = protocolOf(parts[index]!, scope)
+			let second = protocolOf(parts[other]!, scope)
+			let secondLine = lineage(second.identity)
+			let shared = [...lineage(first.identity)].filter((ancestor) =>
+				secondLine.has(ancestor),
+			)
+
+			for (let name of Object.keys(first.methods)) {
+				if (
+					Object.hasOwn(second.methods, name) &&
+					!shared.some((ancestor) =>
+						Object.hasOwn(
+							protocolOf(ancestor, scope).methods,
+							name,
+						),
+					)
+				) {
+					clashes.push({
+						name,
+						first: first.identity,
+						second: second.identity,
+					})
+				}
+			}
+		}
+	}
+
+	return clashes
 }

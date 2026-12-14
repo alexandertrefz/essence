@@ -668,6 +668,34 @@ Two Match Handlers that assign different item Types leave the second mismatched 
 Union. A name that holds both says so in its annotation. A reassigned Constant is already reported, so its
 assignment decides nothing.
 
+## Several bounds
+
+`<Item is Printable, is Equatable>` bounds one Type Parameter by both Protocols. The Parser keeps every written name in
+`bounds`, and `resolveWrittenBounds` turns them into the one identity the `constraint` field holds. A Type Parameter
+still carries one bound and one hidden witness, so nothing that reads `constraint` learns a second shape.
+
+That identity names a composed Protocol: `composedIdentity` in `packages/compiler/src/helpers/describe.ts` sorts the
+parts' identities and puts a mark before them that no Module path starts with. `composeBounds` flattens a part that
+is itself composed, drops a part another part extends, and answers the single part when only one is left. So
+`<Item is Comparable, is Orderable>` is `Orderable`, and the order the bounds are written in does not matter.
+`knownProtocol` builds the composed Protocol on demand from its parts, with their Methods and with `conformsTo`
+holding every part and its ancestors, and caches it in the Protocol registry. A composed Protocol is never declared,
+so a conformance can not name it.
+
+`clashingBoundMethods` refuses two parts that declare a Method of the same name, unless an ancestor both share
+declares it (`clashing-bounds`). A bounded Parameter's Methods are looked up by name, and the witness is one object,
+so two Methods of one name could not both be in it.
+
+The solver splits a composed bound (`solveComposedConformance` in `conformanceSolving.ts`). A binding whose own
+bound grants every part answers it whole. Otherwise each part is solved alone, and a failure carries the `part`
+that failed, so `unsatisfied-bound` names the missing Protocol and not the composition. When every part comes from
+one witness Parameter the answer is that Parameter. Otherwise it is a `composition` source of the parts' answers,
+which the Simplifier turns into a `ComposedConformance` Node and the rewriter into
+`$type.composedConformance(...)`. At run time that merges the parts' witnesses into one object.
+
+A `where` condition still binds one Protocol per Type Parameter. Two conditions on one Parameter are
+`conflicting-where-condition`, as the next section says.
+
 ## Method bounds on Namespace Type Parameters
 
 A Namespace's own Type Parameters carry no bound (`protocol-bound-namespace-generic`), since a bound there would
@@ -690,8 +718,8 @@ hoist keeps the whole Namespace out of Scope.
 form and reaches that form only. A `where` witness is curried onto the fulfilling Method as a whole, so a condition
 fills every Overload's map. The maps are seeded with the bounds the target Type implies (`impliedTargetBounds`) and
 with the Method's own bounds. A condition that meets a different bound on the same Type Parameter is then a
-conflict. One hidden witness can not stand for two Protocols, so the conflict reports
-`conflicting-where-condition`.
+conflict, reported as `conflicting-where-condition`. A condition does not compose with a bound the way written
+bounds do.
 
 The weave runs twice for a hoisted Namespace. While it hoists, it runs silently so that use sites before the
 Statement see the bounded Method Types. From the Statement it runs again, reporting, and builds the typed Generic

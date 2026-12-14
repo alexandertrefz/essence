@@ -55,8 +55,8 @@ implementation {
 	}
 
 	// duplicate-type-parameter — one '<…>' naming 'Item' twice. Only the last
-	// bound would take effect, so the first is thrown away; a Type Parameter
-	// carries one bound and the report says which two were written.
+	// bound would take effect, so the first is thrown away; the Help bounds one
+	// declaration by both, '<Item is Comparable, is Printable>'.
 	namespace Twice<Item> for { items: List<Item> } {
 		described<Item is Comparable, Item is Printable>() -> String {
 			<- "{@.items::sort()}"

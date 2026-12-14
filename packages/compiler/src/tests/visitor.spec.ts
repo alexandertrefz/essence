@@ -509,6 +509,10 @@ implementation {
 		<- value::size()
 	}
 
+	function shown<Value is Sized, is Printable>(_ value: Value) -> String {
+		<- "{value::size()} {value}"
+	}
+
 	function scored(_ standing: Point | Box) -> Integer {
 		<- match standing -> Integer {
 			case { x = 3 } {
@@ -572,6 +576,7 @@ implementation {
 	Terminal.inspect(both(true, false))
 	Terminal.inspect(built)
 	Terminal.inspect(full(Points.origin))
+	Terminal.inspect(shown(Points.origin))
 	Terminal.inspect(sized(Holder<Point>#Full({ item = Points.origin })))
 	Terminal.inspect(scored(Points.origin))
 	Terminal.inspect(match maybe -> Integer {

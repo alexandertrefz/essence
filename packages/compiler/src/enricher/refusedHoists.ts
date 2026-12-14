@@ -68,9 +68,7 @@ function declarationNames(
 	if (node.nodeType !== "ProtocolDeclarationStatement") {
 		return [
 			...typeNamesMentionedBy(node),
-			...node.generics.flatMap((generic) =>
-				generic.constraint === null ? [] : [generic.constraint],
-			),
+			...node.generics.flatMap((generic) => generic.bounds),
 		].map((name) => name.content)
 	}
 
@@ -261,9 +259,7 @@ function signatureTypeNames(
 		...written.flatMap((type) =>
 			type === null ? [] : referencedTypeNames(type),
 		),
-		...node.generics.flatMap((generic) =>
-			generic.constraint === null ? [] : [generic.constraint],
-		),
+		...node.generics.flatMap((generic) => generic.bounds),
 	].map((name) => name.content)
 }
 

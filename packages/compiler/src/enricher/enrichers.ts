@@ -19,6 +19,7 @@ import {
 	choiceIdentity,
 	countOf,
 	describeType,
+	joinBoundNames,
 	printSignature,
 	recordMismatchEvidence,
 	spellChoiceName,
@@ -1718,7 +1719,10 @@ function enrichGenericDeclarationNode(
 			: null,
 		name: node.name.content,
 		inferred: node.inferred,
-		constraint: node.constraint?.content ?? null,
+		constraint:
+			node.bounds.length === 0
+				? null
+				: joinBoundNames(node.bounds.map((bound) => bound.content)),
 		position: node.position,
 	}
 }
@@ -1803,6 +1807,9 @@ function withInjectedBounds(
 	scope: enricher.Scope,
 	selfType: common.Type | null,
 	injectedGenerics: Array<common.typed.GenericDeclarationNode>,
+	// The Method's `<…>` as written, whose bounds on the Namespace's Type
+	// Parameters a bound report may add to.
+	written: Array<parser.GenericDeclarationNode>,
 ): { scope: enricher.Scope; selfType: common.Type | null } {
 	if (injectedGenerics.length === 0) {
 		return { scope, selfType }
@@ -1826,6 +1833,12 @@ function withInjectedBounds(
 		types: Object.fromEntries(boundedUses.map((use) => [use.name, use])),
 		...(enclosing === null ? {} : { namespace: enclosing }),
 	})
+
+	boundedScope.methodBounds = new Set(
+		written
+			.filter((generic) => generic.bounds.length > 0)
+			.map((generic) => generic.name.content),
+	)
 
 	let bindings = new Map(boundedUses.map((use) => [use.name, use]))
 
@@ -1855,7 +1868,12 @@ function enrichMethodFunctionValue(
 	injectedGenerics: Array<common.typed.GenericDeclarationNode> = [],
 	own: Array<parser.GenericDeclarationNode> = node.method.value.generics,
 ): common.typed.FunctionValueNode {
-	let bounded = withInjectedBounds(scope, selfType, injectedGenerics)
+	let bounded = withInjectedBounds(
+		scope,
+		selfType,
+		injectedGenerics,
+		node.method.value.generics,
+	)
 	let method = methodWithOwnGenerics(node.method, own)
 
 	// The signature is resolved once and seeds the body enrichment.
@@ -1895,7 +1913,12 @@ function enrichMethodsFunctionValue(
 
 	for (let [index, entry] of Object.values(node.methods).entries()) {
 		let injected = injectedGenerics[index] ?? []
-		let bounded = withInjectedBounds(scope, selfType, injected)
+		let bounded = withInjectedBounds(
+			scope,
+			selfType,
+			injected,
+			entry.value.generics,
+		)
 		let method = methodWithOwnGenerics(
 			entry,
 			ownGenerics[index] ?? entry.value.generics,
@@ -4228,18 +4251,22 @@ function enrichNamespaceDefinitionStatement(
 	// carry no bound of its own, so its bound goes on that conformance's
 	// `where`. The Help names only conformances this Namespace declares.
 	for (let generic of node.generics) {
-		if (generic.constraint !== null) {
+		let firstBound = generic.bounds[0]
+
+		if (firstBound !== undefined) {
 			let parameter = generic.name.content
-			let protocolName = generic.constraint.content
+			let protocolName = joinBoundNames(
+				generic.bounds.map((bound) => bound.content),
+			)
 
 			reportError(
 				"A Namespace's Type Parameters can not carry Protocol bounds",
-				generic.constraint.position,
+				firstBound.position,
 				{
 					code: "protocol-bound-namespace-generic",
 					labels: [
 						primary(
-							generic.constraint.position,
+							firstBound.position,
 							"this bound is not supported here",
 						),
 					],
@@ -4249,7 +4276,14 @@ function enrichNamespaceDefinitionStatement(
 					],
 					helps: [
 						`Bound it on each Method that needs it: write '<${parameter} is ${protocolName}>' after that Method's name.`,
-						...conformanceBoundHelps(node, parameter, protocolName),
+						// A `where` condition names one Protocol.
+						...(generic.bounds.length === 1
+							? conformanceBoundHelps(
+									node,
+									parameter,
+									protocolName,
+								)
+							: []),
 					],
 				},
 			)
@@ -4354,7 +4388,7 @@ function refuseMalformedMethodBounds(
 
 			reported.add(parameter)
 
-			if (entry.constraint === null) {
+			if (entry.bounds.length === 0) {
 				// Nothing can bind this entry, since the receiver binds the
 				// Namespace's Parameter. Where the body needs a bound, dropping
 				// the entry raises `unsatisfied-bound`, which names the

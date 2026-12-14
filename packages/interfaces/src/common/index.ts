@@ -463,6 +463,7 @@ export type DiagnosticCode =
 	| "shadowed-type-parameter"
 	| "unknown-where-generic"
 	| "conflicting-where-condition"
+	| "clashing-bounds"
 	| "unwitnessable-where-condition"
 	| "unsatisfied-conformance-condition"
 	| "where-on-protocol-extension"
@@ -1017,6 +1018,8 @@ export type ConformanceSource =
 			derivedCases?: Array<string>
 	  }
 	| { kind: "parameter"; name: string }
+	// A bound of several Protocols, one witness merged from each part's.
+	| { kind: "composition"; parts: Array<Conformance> }
 
 // One more witness of a `namespace` source's conformer, for the Protocol
 // that wrote a body the source runs. Its `curriedWith` counts as the source's

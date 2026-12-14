@@ -34,7 +34,7 @@ export interface Entry {
 	signature: string
 	/** Bound to the runtime rather than written in Essence. */
 	native: boolean
-	generics: Array<{ name: string; bound: string | null }>
+	generics: Array<{ name: string; bounds: Array<string> }>
 	parameters: Parameter[]
 	returnType: string
 	documentation: Documentation | null
@@ -344,7 +344,7 @@ function readEntry(entry: Node, text: string, prefix: string): Entry {
 		native: entry.nodeType === "NativeMethodSignature",
 		generics: (definition.generics ?? []).map((generic: Node) => ({
 			name: generic.name.content,
-			bound: generic.constraint?.content ?? null,
+			bounds: generic.bounds.map((bound: Node) => bound.content),
 		})),
 		parameters: readParameters(definition, documentation, text),
 		returnType:

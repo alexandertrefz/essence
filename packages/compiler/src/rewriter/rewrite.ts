@@ -1251,6 +1251,22 @@ function rewriteExpressionByKind(
 			return rewriteDefine(node)
 		case "ConformanceValue":
 			return rewriteConformanceValue(node)
+		case "ComposedConformance":
+			return {
+				type: "CallExpression",
+				optional: false,
+				callee: {
+					type: "MemberExpression",
+					optional: false,
+					object: { type: "Identifier", name: "$type" },
+					property: {
+						type: "Identifier",
+						name: "composedConformance",
+					},
+					computed: false,
+				},
+				arguments: node.parts.map(rewriteExpression),
+			}
 		case "CaseValue":
 			return rewriteCaseValue(node)
 		case "DistinctRecord":

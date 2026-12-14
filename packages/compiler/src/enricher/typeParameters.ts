@@ -1,7 +1,7 @@
 import type { common, parser } from "@essence-lang/interfaces"
 
 import { primary, reportError, secondary } from "../diagnostics/index"
-import { oneBoundOnly } from "./bounds"
+import { joinBoundNames } from "../helpers/describe"
 
 // The Help that moves a refused Namespace bound onto the conformances it
 // declares, each clause spelled whole. A clause that has a `where` already
@@ -74,10 +74,9 @@ export function refuseDuplicateTypeParameters(
 			continue
 		}
 
-		// Two bounds on one Parameter is a different mistake: the language has
-		// no spelling for both. `oneBoundOnly` words it.
-		let carried = seen.constraint?.content ?? null
-		let wanted = entry.constraint?.content ?? null
+		// Two bounds on one Parameter are written in one declaration.
+		let carried = boundsOf(seen)
+		let wanted = boundsOf(entry)
 		let bothBounded = carried !== null && wanted !== null
 
 		reportError(
@@ -94,10 +93,14 @@ export function refuseDuplicateTypeParameters(
 					),
 					secondary(seen.position, "first declared here"),
 				],
-				notes: bothBounded ? oneBoundOnly(name, carried!, wanted!) : [],
+				notes: bothBounded
+					? [
+							`The second declaration of '${name}' replaces the first, so only '${wanted}' would hold.`,
+						]
+					: [],
 				helps: bothBounded
 					? [
-							`Keep the one the body needs: write '<${name} is ${carried}>' or '<${name} is ${wanted}>', not both.`,
+							`Bound it once by both: write '<${name} is ${carried}, is ${wanted}>'.`,
 						]
 					: [
 							`Remove the second '${name}', or give it a name of its own.`,
@@ -105,6 +108,13 @@ export function refuseDuplicateTypeParameters(
 			},
 		)
 	}
+}
+
+// A declaration's bounds as written, or `null` for none.
+function boundsOf(entry: parser.GenericDeclarationNode): string | null {
+	return entry.bounds.length === 0
+		? null
+		: joinBoundNames(entry.bounds.map((bound) => bound.content))
 }
 
 // The Namespace Type Parameters whose bound the reader wrote, which is always

@@ -1300,8 +1300,8 @@ export function staticCallActions(
 }
 
 // Writes the bound a call needs onto the Type Parameter's declaration in this
-// file: `is P` after the name, before any `= Default`. Not offered where the
-// Parameter has a bound already.
+// file. It goes after the name, before any `= Default`, or after the bounds the
+// declaration has. A declaration naming the Protocol already is another one.
 export function boundParameterAction(
 	diagnostic: common.Diagnostic & { position: common.Position },
 	program: parser.Program,
@@ -1324,14 +1324,17 @@ export function boundParameterAction(
 
 	if (
 		declared === null ||
-		declared.constraint !== null ||
-		importing === null
+		importing === null ||
+		declared.bounds.some((bound) => bound.content === protocol)
 	) {
 		return null
 	}
 
+	let last = declared.bounds.at(-1)
+	let written = [...declared.bounds.map((bound) => bound.content), protocol]
+
 	return {
-		title: `Declare it as '<${parameter} is ${protocol}>'${importing.title}`,
+		title: `Declare it as '<${parameter} is ${written.join(", is ")}>'${importing.title}`,
 		kind: "quickfix",
 		diagnosticCode: diagnostic.code,
 		diagnosticPosition: diagnostic.position,
@@ -1339,10 +1342,11 @@ export function boundParameterAction(
 		edits: [
 			{
 				range: {
-					start: declared.name.position.end,
-					end: declared.name.position.end,
+					start: (last ?? declared.name).position.end,
+					end: (last ?? declared.name).position.end,
 				},
-				newText: ` is ${protocol}`,
+				newText:
+					last === undefined ? ` is ${protocol}` : `, is ${protocol}`,
 			},
 			...importing.edits,
 		],

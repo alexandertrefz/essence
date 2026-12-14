@@ -1462,7 +1462,7 @@ export const identifierRoles: IdentifierRoles = {
 	OverloadedProtocolMethod: { name: "unscoped" },
 	OverloadedStaticProtocolMethod: { name: "unscoped" },
 	ReturnStatement: { expression: "value" },
-	GenericDeclarationNode: { name: "unscoped", constraint: "type" },
+	GenericDeclarationNode: { name: "unscoped", bounds: "type" },
 	IdentifierTypeDeclaration: { type: "type" },
 	RecordTypeDeclaration: { name: "unscoped" },
 	FunctionTypeParameter: { externalName: "unscoped" },
@@ -1568,8 +1568,8 @@ function scopeWithGenerics(
 			walkTypeDeclaration(generic.defaultType, walk)
 		}
 
-		if (generic.constraint !== null) {
-			reference(scope, "types", generic.constraint, context)
+		for (let bound of generic.bounds) {
+			reference(scope, "types", bound, context)
 		}
 
 		if (enclosing.has(generic.name.content)) {

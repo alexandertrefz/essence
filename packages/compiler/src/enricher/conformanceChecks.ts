@@ -10,6 +10,8 @@ import {
 	writtenRequirementFulfils,
 } from "../helpers/conformance"
 import {
+	composedIdentity,
+	composedParts,
 	describeType,
 	displayGenericName,
 	displayProtocolName,
@@ -25,7 +27,6 @@ import { conformanceParameterName } from "../helpers/names"
 import { type GenericBindings, matchesType } from "../types/algebra"
 import { bindNamespaceTarget } from "../types/inference"
 import { isReportedValue, typeMentionsGeneric } from "../types/walks"
-import { oneBoundOnly } from "./bounds"
 import {
 	bodyProtocolCheck,
 	ConformanceCandidate,
@@ -427,6 +428,21 @@ function namespaceDeclaringGeneric(
 	return null
 }
 
+// Whether the enclosing Method's own `<…>` bounds a Namespace Type Parameter.
+function methodBounds(name: string, scope: enricher.Scope): boolean {
+	for (
+		let current: enricher.Scope | null = scope;
+		current !== null;
+		current = current.parent
+	) {
+		if (current.methodBounds !== undefined) {
+			return current.methodBounds.has(name)
+		}
+	}
+
+	return false
+}
+
 // What to say about a Type Parameter that lacks a bound, depending on whose
 // Parameter it is. `bounded` keys the Quick Fix: where a Function declares
 // it, on the Method for a Namespace's, or `none` where neither edit works.
@@ -435,8 +451,7 @@ export function typeParameterBoundReport(
 	parameter: string,
 	protocolName: string,
 	scope: enricher.Scope,
-	// The bound the Parameter carries already. A Type Parameter takes one
-	// bound; see `oneBoundOnly`.
+	// The bound the Parameter carries already, which the wanted one joins.
 	carriedBound: string | null = null,
 	// The name a bound is written with where this Scope binds the
 	// Protocol under none, which an import alongside it binds.
@@ -448,19 +463,26 @@ export function typeParameterBoundReport(
 } {
 	let wanted = importedAs ?? describeProtocol(protocolName, scope)
 
-	if (carriedBound !== null) {
-		return {
-			notes: oneBoundOnly(
-				parameter,
-				describeProtocol(carriedBound, scope),
-				describeProtocol(protocolName, scope),
-			),
-			helps: [],
-			bounded: "none",
-		}
-	}
-
 	let namespaceType = namespaceDeclaringGeneric(parameter, scope)
+
+	if (carriedBound !== null) {
+		let carried = describeProtocol(carriedBound, scope)
+		let notes = [
+			`'${parameter}' is bounded by '${carried}' already, which does not hold '${wanted}'.`,
+		]
+
+		// A Namespace's own Parameter may carry a bound its target implies,
+		// which no declaration here writes. One the Method bounds takes more.
+		return namespaceType === null || methodBounds(parameter, scope)
+			? {
+					notes,
+					helps: [
+						`Declare it as '<${parameter} is ${carried}, is ${wanted}>'.`,
+					],
+					bounded: "declaration",
+				}
+			: { notes, helps: [], bounded: "none" }
+	}
 
 	if (namespaceType === null) {
 		return {
@@ -644,10 +666,6 @@ export function resolveConformances(
 		// is in the caller's names.
 		let binding = bound
 
-		// The callee's Module resolved the bound, so the caller needs no name
-		// for it. A bound refused where written is not carried.
-		let spelling = protocolSpelling(generic.constraint, scope)
-
 		// A Type Parameter bound to an unbounded Type Parameter gets a report
 		// of its own.
 		if (binding.type === "GenericUse") {
@@ -671,21 +689,24 @@ export function resolveConformances(
 				// Quick Fix both need it.
 				let shown = displayGenericName(binding.name)
 				let carried = binding.constraint ?? null
-				let wanted = describeProtocol(generic.constraint, scope)
+				// Of a composed bound, only the parts the carried one lacks.
+				let asked = unansweredBound(generic.constraint, carried, scope)
+				// The callee's Module resolved the bound, so the caller needs
+				// no name for it.
+				let askedSpelling = protocolSpelling(asked, scope)
+				let wanted = describeProtocol(asked, scope)
 				// Where no name here binds the Protocol, the fix writes an
 				// import too.
 				let importing =
-					spelling === null
-						? protocolImport(generic.constraint, scope)
-						: null
+					askedSpelling === null ? protocolImport(asked, scope) : null
 				let imported =
 					importing !== null && importing.taken === null
 						? importing.exportedAs
 						: null
-				let written = spelling ?? imported
+				let written = askedSpelling ?? imported
 				let bound = typeParameterBoundReport(
 					shown,
-					generic.constraint,
+					asked,
 					scope,
 					carried,
 					imported,
@@ -712,11 +733,11 @@ export function resolveConformances(
 										`'${shown}' carries no '${wanted}' bound of its own, so it can not satisfy one.`,
 									]
 								: []),
-							...homonymNotes(generic.constraint, scope, "bound"),
+							...homonymNotes(asked, scope, "bound"),
 							...bound.notes,
 						],
 						helps:
-							spelling !== null
+							askedSpelling !== null
 								? bound.helps
 								: importing === null || bound.helps.length === 0
 									? []
@@ -791,9 +812,11 @@ export function resolveConformances(
 		}
 
 		// The culprit is the chain's last link, `Problem` in a
-		// `Result<String, Problem>`, or else the binding itself.
+		// `Result<String, Problem>`, or else the binding itself. Of a composed
+		// bound, only the part that failed is named.
+		let asked = result.part ?? generic.constraint
 		let culprit = result.culprit?.type ?? binding
-		let culpritProtocol = result.culprit?.protocolName ?? generic.constraint
+		let culpritProtocol = result.culprit?.protocolName ?? asked
 		let missing = missingConformance(
 			culprit,
 			culpritProtocol,
@@ -801,7 +824,7 @@ export function resolveConformances(
 			position,
 			result.chain.length === 1 ? "bound" : "condition",
 		)
-		let wanted = describeProtocol(generic.constraint, scope)
+		let wanted = describeProtocol(asked, scope)
 		let message = `${describeType(binding)} does not conform to '${wanted}'`
 
 		// One link is `unsatisfied-bound`. More are a failed `where`, reported
@@ -821,7 +844,7 @@ export function resolveConformances(
 				],
 				helps: [
 					...printingEscapeHelps(
-						generic.constraint,
+						asked,
 						atPrintingCall && missing.describesWork !== true,
 					),
 					...missing.helps,
@@ -845,7 +868,7 @@ export function resolveConformances(
 				],
 				helps: [
 					...printingEscapeHelps(
-						generic.constraint,
+						asked,
 						atPrintingCall &&
 							(own !== undefined ||
 								missing.describesWork !== true),
@@ -860,6 +883,23 @@ export function resolveConformances(
 	}
 
 	return conformances
+}
+
+// The parts of a bound that a carried bound does not grant, as one bound.
+function unansweredBound(
+	wanted: string,
+	carried: string | null,
+	scope: enricher.Scope,
+): string {
+	let parts = composedParts(wanted)
+
+	if (parts === null || carried === null) {
+		return wanted
+	}
+
+	let missing = parts.filter((part) => !protocolGrants(carried, part, scope))
+
+	return missing.length === 1 ? missing[0]! : composedIdentity(missing)
 }
 
 // An unknown Protocol name. The Helps name the Modules declaring it, then the

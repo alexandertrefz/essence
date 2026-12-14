@@ -99,9 +99,70 @@ export function protocolIdentity(
 		: `${identity}@${nestedAt.start.line}:${nestedAt.start.column}`
 }
 
+// A bound of several Protocols, `<Item is Printable, is Equatable>`, is one
+// composed Protocol. Its identity is its parts' identities, sorted, behind a
+// mark no Module path starts with. See "Several bounds" in
+// packages/compiler/src/enricher/DEVELOPMENT.md.
+const COMPOSED_MARK = "&"
+const PART_SEPARATOR = "\u001f"
+
+export function composedIdentity(parts: Array<string>): string {
+	return COMPOSED_MARK + [...parts].sort().join(PART_SEPARATOR)
+}
+
+// A composed Protocol's parts, or `null` for any other identity.
+export function composedParts(identity: string): Array<string> | null {
+	return identity.startsWith(COMPOSED_MARK)
+		? identity.slice(COMPOSED_MARK.length).split(PART_SEPARATOR)
+		: null
+}
+
+// The Protocol a composed identity names, built from its parts. It holds every
+// part's Methods and extends every part, so it grants each of them.
+export function composeProtocolTypes(
+	identity: string,
+	parts: Array<common.ProtocolType>,
+): common.ProtocolType {
+	let methods: Record<string, common.MethodType> = {}
+	let providedMethods: Record<string, string> = {}
+	let conformsTo = new Set<string>()
+
+	for (let part of parts) {
+		Object.assign(methods, part.methods)
+		Object.assign(providedMethods, part.providedMethods ?? {})
+		conformsTo.add(part.identity)
+
+		for (let ancestor of part.conformsTo ?? []) {
+			conformsTo.add(ancestor)
+		}
+	}
+
+	return {
+		type: "Protocol",
+		name: displayProtocolName(identity),
+		identity,
+		methods,
+		...(Object.keys(providedMethods).length === 0
+			? {}
+			: { providedMethods }),
+		conformsTo: [...conformsTo],
+	}
+}
+
+// A composed Protocol reads as the bound writes it, `Printable, is Equatable`.
+export function joinBoundNames(names: Array<string>): string {
+	return names.join(", is ")
+}
+
 // The declared name inside an identity. A Module path may hold `#` or `@`
 // and a name holds neither.
 export function displayProtocolName(identity: string): string {
+	let parts = composedParts(identity)
+
+	if (parts !== null) {
+		return joinBoundNames(parts.map(displayProtocolName))
+	}
+
 	let name = identity.slice(identity.lastIndexOf("#") + 1)
 	let suffix = name.indexOf("@")
 
@@ -491,7 +552,11 @@ export function withProtocolSpellings<Value>(
 }
 
 export function spellProtocol(identity: string): string {
-	return protocolSpeller(identity)
+	let parts = composedParts(identity)
+
+	return parts === null
+		? protocolSpeller(identity)
+		: joinBoundNames(parts.map(spellProtocol))
 }
 
 // The first signature, counting the other Overloads, for where one line is

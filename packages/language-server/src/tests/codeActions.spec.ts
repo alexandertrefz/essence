@@ -4667,9 +4667,8 @@ describe("Code Actions", () => {
 			expect(codesOf(result)).toEqual([])
 		})
 
-		// `<T is A is P>` is not a spelling, and the Diagnostic cannot say
-		// which bound to keep.
-		it("should offer nothing where the Parameter is bound already", () => {
+		// A Parameter bounded already takes the wanted bound beside its own.
+		it("should add the bound beside one the Parameter carries", () => {
 			let lines = [
 				"implementation {",
 				"\tprotocol Sized {",
@@ -4680,7 +4679,7 @@ describe("Code Actions", () => {
 				"\t\tname() -> String",
 				"\t}",
 				"",
-				"\tfunction total<Item is Sized>(_ items: List<Item>) -> Integer {",
+				"\tfunction total<Item is Sized>(_: List<Item>) -> Integer {",
 				"\t\t<- 0",
 				"\t}",
 				"",
@@ -4690,7 +4689,15 @@ describe("Code Actions", () => {
 				"}",
 			]
 
-			expect(quickFixes(lines)).toEqual([])
+			let [fix] = quickFixes(lines)
+			let result = applied(lines, fix)
+
+			expect(fix.title).toBe("Declare it as '<Thing is Named, is Sized>'")
+			expect(result[13]).toBe(
+				"\tfunction wrap<Thing is Named, is Sized>(_ things: List<Thing>) -> Integer {",
+			)
+
+			expect(codesOf(result)).toEqual([])
 		})
 
 		// A concrete Type that conforms to nothing is asking for a

@@ -303,6 +303,7 @@ export type ExpressionNode =
 	| MatchNode
 	| DefineNode
 	| ConformanceValueNode
+	| ComposedConformanceNode
 	| CaseValueNode
 	| DistinctRecordNode
 	| TestTraceNode
@@ -419,6 +420,15 @@ export interface ConformanceValueNode {
 	// Set only for a Choice's derived `Enumerable`, and emitted as
 	// `$helpers.choiceCases(<tags>)`.
 	derivedCases?: Array<string>
+	type: Type
+	position?: Position
+}
+
+// The witness of a bound of several Protocols, merged from each part's
+// witness by `$type.composedConformance`.
+export interface ComposedConformanceNode {
+	nodeType: "ComposedConformance"
+	parts: Array<ExpressionNode>
 	type: Type
 	position?: Position
 }

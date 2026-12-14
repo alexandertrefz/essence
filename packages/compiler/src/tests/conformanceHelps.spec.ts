@@ -1153,12 +1153,17 @@ describe("A second bound wanted by a Method that carries one", () => {
 		Terminal.print({ items = [1] }::described())
 	}`
 
-	it("should not offer the declaration edit a Namespace Parameter refuses", () => {
+	it("should add the wanted bound beside the one it carries", () => {
 		let diagnostic = firstOf(source, "unsatisfied-bound")
 
-		expect(diagnostic.helps).toEqual([])
+		expect(diagnostic.message).toBe(
+			"Type Parameter 'Item' does not conform to 'Comparable'",
+		)
+		expect(diagnostic.helps).toEqual([
+			"Declare it as '<Item is Printable, is Comparable>'.",
+		])
 		expect(diagnostic.notes?.[0]).toBe(
-			"'Item' is bounded by 'Printable' already, and a Type Parameter carries ONE bound — a second would replace it rather than stand beside it.",
+			"'Item' is bounded by 'Printable' already, which does not hold 'Comparable'.",
 		)
 	})
 
@@ -1168,16 +1173,30 @@ describe("A second bound wanted by a Method that carries one", () => {
 		)
 	})
 
-	// `data` comes from the same decision as the Helps, so an editor offers no
-	// Quick Fix the report withheld.
-	it("should carry no Quick Fix", () => {
-		expect(firstOf(source, "unsatisfied-bound").data).toBeUndefined()
+	// `data` comes from the same decision as the Helps, so the Quick Fix writes
+	// what the Help says.
+	it("should carry the Quick Fix that writes the bound", () => {
+		expect(firstOf(source, "unsatisfied-bound").data).toEqual({
+			kind: "required-protocol",
+			protocol: "Comparable",
+			parameter: "Item",
+		})
+	})
+
+	it("should compile once the Method is bounded by both", () => {
+		expect(
+			compiles(
+				source.replace(
+					"<Item is Printable>",
+					"<Item is Printable, is Comparable>",
+				),
+			),
+		).toBe(true)
 	})
 })
 
-// A Type Parameter carries one bound, so writing two is refused rather than
-// letting the second replace the first. Keeping the bound the body needs
-// compiles. Keeping the other reports the call that needs the missing one.
+// Only the second of two declarations of one Type Parameter would hold, so
+// neither is taken. One declaration takes both bounds.
 describe("Two bounds on one Type Parameter", () => {
 	let source = `implementation {
 		namespace Boxes<Item> for { items: List<Item> } {
@@ -1189,27 +1208,26 @@ describe("Two bounds on one Type Parameter", () => {
 		Terminal.print({ items = [1] }::described())
 	}`
 
-	it("should name both bounds and ask for one of them", () => {
+	it("should write both bounds in one declaration", () => {
 		expect(firstAnalysed(source, "duplicate-type-parameter").helps).toEqual(
 			[
-				"Keep the one the body needs: write '<Item is Comparable>' or '<Item is Printable>', not both.",
+				"Bound it once by both: write '<Item is Comparable, is Printable>'.",
 			],
 		)
 	})
 
-	it("should compile with the bound the body needs", () => {
+	it("should compile with both bounds in one declaration", () => {
 		expect(
 			compiles(
 				source.replace(
 					"<Item is Comparable, Item is Printable>",
-					"<Item is Comparable>",
+					"<Item is Comparable, is Printable>",
 				),
 			),
 		).toBe(true)
 	})
 
-	// The Help says to keep the one the body needs, so keeping the other
-	// leads to a report that names the Protocol the body needs.
+	// Keeping one leads to a report that names the Protocol the body needs.
 	it("should report the missing bound where the other one is kept", () => {
 		expect(
 			firstAnalysed(

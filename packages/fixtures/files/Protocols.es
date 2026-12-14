@@ -103,4 +103,30 @@ implementation {
 	Terminal.print(smallerOf(1/2, 1/3))
 	Terminal.print(1::compare(to 2))
 	Terminal.print(Ordering#Less::is(1::compare(to 2)))
+
+	// A Type Parameter may carry several bounds. `labelOf` asks for both
+	// Protocols, and a Crate answers each from a different Namespace.
+	protocol Named {
+		name() -> String
+	}
+
+	type Crate = { label: String, kilos: Integer }
+
+	namespace CrateNames for Crate is Named {
+		name() -> String {
+			<- @.label
+		}
+	}
+
+	namespace CrateMeasures for Crate is Measurable {
+		area() -> Number {
+			<- @.kilos
+		}
+	}
+
+	function labelOf<Item is Named, is Measurable>(_ item: Item) -> String {
+		<- "{item::name()}: {describeArea(item)}"
+	}
+
+	Terminal.print(labelOf({ label = "crate", kilos = 12 }))
 }

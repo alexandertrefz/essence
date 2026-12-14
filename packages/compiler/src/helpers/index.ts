@@ -27,6 +27,8 @@ export {
 } from "./defaults"
 export {
 	choiceIdentity,
+	composedParts,
+	composeProtocolTypes,
 	countOf,
 	describeArgumentCount,
 	describeArity,

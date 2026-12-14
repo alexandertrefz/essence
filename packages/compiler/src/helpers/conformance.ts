@@ -78,7 +78,7 @@ export function conformanceIsStructural(
 	protocolName: string,
 	shadows: (namespaceName: string) => boolean,
 ): boolean {
-	if (source.kind === "parameter" || shadows(source.name)) {
+	if (source.kind !== "namespace" || shadows(source.name)) {
 		return false
 	}
 

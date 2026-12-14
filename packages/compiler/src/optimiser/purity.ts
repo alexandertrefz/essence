@@ -37,6 +37,7 @@ export function isPureExpression(
 		case "Combination":
 		// A witness is a method map of references, never calls.
 		case "ConformanceValue":
+		case "ComposedConformance":
 			return partsArePure(node, shadowed)
 		// A call. A Function value may be a native such as `loop` that runs its
 		// callbacks, and a Union dispatch is a Method call.

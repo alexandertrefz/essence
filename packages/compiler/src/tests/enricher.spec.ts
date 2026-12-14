@@ -5005,10 +5005,10 @@ ${declared}
 				],
 			])
 			expect(diagnostics[0]!.notes?.[0]).toBe(
-				"'Item' is bounded by 'Comparable' already, and a Type Parameter carries ONE bound — a second would replace it rather than stand beside it.",
+				"The second declaration of 'Item' replaces the first, so only 'Printable' would hold.",
 			)
 			expect(diagnostics[0]!.helps).toEqual([
-				"Keep the one the body needs: write '<Item is Comparable>' or '<Item is Printable>', not both.",
+				"Bound it once by both: write '<Item is Comparable, is Printable>'.",
 			])
 		})
 
@@ -10727,7 +10727,7 @@ ${declared}
 				).toBe("NonEmptyStrings")
 			})
 
-			// A conjunction answering `false` says that ONE of its questions
+			// A conjunction answering `false` says that one of its questions
 			// failed and nothing about which.
 			it("should not narrow through a conjunction", () => {
 				expect(

@@ -23,6 +23,7 @@ import {
 	type ConformanceMethodMap,
 } from "../helpers/conformance"
 import {
+	composedParts,
 	describeParameter,
 	describeType,
 	displayGenericName,
@@ -717,6 +718,12 @@ export function protocolGrants(
 		return true
 	}
 
+	let parts = composedParts(wanted)
+
+	if (parts !== null) {
+		return parts.every((part) => protocolGrants(declared, part, scope))
+	}
+
 	return protocolOf(declared, scope).conformsTo?.includes(wanted) === true
 }
 
@@ -1107,6 +1114,12 @@ export function solveConformance(
 		)
 	}
 
+	let parts = composedParts(protocolName)
+
+	if (parts !== null && !boundGrants(binding, protocolName, scope)) {
+		return solveComposedConformance(binding, parts, scope, position, only)
+	}
+
 	if (binding.type === "GenericUse") {
 		// A bound answers for every Protocol it extends too, since a
 		// descendant's witness holds its ancestors' requirements.
@@ -1210,6 +1223,61 @@ export function solveConformance(
 	} finally {
 		state.inProgress.delete(key)
 	}
+}
+
+// Whether a Type Parameter's own bound answers `protocolName` whole.
+function boundGrants(
+	binding: common.Type,
+	protocolName: string,
+	scope: enricher.Scope,
+): boolean {
+	return (
+		binding.type === "GenericUse" &&
+		binding.constraint !== undefined &&
+		protocolGrants(binding.constraint, protocolName, scope)
+	)
+}
+
+// A composed bound conforms where every part does. Its witness merges the
+// parts' witnesses, and a failure names the part that failed.
+function solveComposedConformance(
+	binding: common.Type,
+	parts: Array<string>,
+	scope: enricher.Scope,
+	position: common.Position,
+	only: string | undefined,
+): ConformanceSolveResult {
+	let solved: Array<common.Conformance> = []
+
+	for (let part of parts) {
+		let result = solveConformance(binding, part, scope, position, only)
+
+		if (!result.ok) {
+			return { ...result, part }
+		}
+
+		solved.push({
+			genericName: "",
+			protocolName: part,
+			source: result.source,
+		})
+	}
+
+	let first = solved[0]!.source
+
+	// One Type Parameter's witness for every part is that witness whole.
+	if (
+		first.kind === "parameter" &&
+		solved.every(
+			(each) =>
+				each.source.kind === "parameter" &&
+				each.source.name === first.name,
+		)
+	) {
+		return { ok: true, source: first }
+	}
+
+	return { ok: true, source: { kind: "composition", parts: solved } }
 }
 
 // The Protocols the structural walk answers, and the witness a cycle assumes

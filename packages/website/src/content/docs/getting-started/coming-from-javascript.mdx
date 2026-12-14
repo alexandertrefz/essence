@@ -263,7 +263,7 @@ Methods live in namespaces, outside the type. A protocol is a contract: a namesp
 | a concrete method on an abstract class | a method with a [body in the protocol](/docs/language/protocols) | — |
 | `interface Loud extends Named { shout(): string }` | [`protocol Loud is Named`](/docs/reference/syntax-glossary#protocol) | [`foreign-syntax`](/docs/reference/diagnostics#foreign-syntax), naming the `extends` |
 | `Named` as a type, `Named[]` | none; a protocol is a [bound or a conformance](/docs/language/protocols), and a union such as `Book \| Movie` stands in, reaching `name()` when both types conform | [`protocol-as-type`](/docs/reference/diagnostics#protocol-as-type) |
-| `T extends A & B` | one bound per parameter; [`protocol Both is A, is B`](/docs/language/protocols) combines them | [`syntax-error`](/docs/reference/diagnostics#syntax-error) |
+| `T extends A & B` | [`<T is A, is B>`](/docs/language/protocols#several-bounds), each bound after its own `is` | [`syntax-error`](/docs/reference/diagnostics#syntax-error) for `&` |
 
 ## Modules
 
@@ -392,7 +392,6 @@ Each entry names what stands in its place, where anything does.
 - **Floating point.** `Integer` and `Rational` are exact: `0.1::add(0.2)::is(0.3)` is `true`.
 - **Calling JavaScript from Essence.** An import names `.es` files only; a `.js` specifier is an `invalid-module-specifier`. JavaScript calls Essence instead, as [Calling Essence from JavaScript](/docs/guides/calling-from-javascript) shows.
 - **Type arguments on a method call.** A function's call writes them as in TypeScript, `identity<Integer>(1)`, but `list::map<String>(…)` is a `syntax-error`: a method called with `::` takes them from the receiver and the arguments.
-- **More than one protocol bound per parameter.** `<T is A, is B>` is a syntax error. Combine them through a protocol: `protocol Both is A, is B` is the one bound.
 - **Reading program arguments.** No standard-library function reads the arguments a program was started with.
 
 <SeeAlso links={[

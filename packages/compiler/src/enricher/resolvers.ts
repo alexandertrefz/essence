@@ -19,10 +19,12 @@ import {
 import { recordDefaultMembers, recordDefaultNesting } from "../helpers/defaults"
 import {
 	choiceIdentity,
+	composedParts,
 	countOf,
 	describeType,
 	displayChoiceName,
 	displayProtocolName,
+	joinBoundNames,
 	protocolIdentity,
 	undecidedSlotEvidence,
 	withArticle,
@@ -49,6 +51,7 @@ import {
 	typeMentionsGeneric,
 } from "../types/walks"
 import { recordAnnotation } from "./annotations"
+import { composedProtocol, resolveWrittenBounds } from "./bounds"
 import { reportUnknownProtocol, resolveConformances } from "./conformanceChecks"
 import { providedMethodNamespaces } from "./conformanceSolving"
 import {
@@ -1728,21 +1731,15 @@ export function resolveGenericDeclarations(
 			defaultType = resolveType(generic.defaultType, scope)
 		}
 
-		let protocol =
-			generic.constraint === null
-				? null
-				: resolveWrittenProtocol(generic.constraint, scope)
-
-		// Not carried, so that no call is refused over it a second time.
-		if (generic.constraint !== null && protocol === null) {
-			reportUnknownProtocol(generic.constraint, scope)
-		}
+		// A refused bound is not carried, so that no call is refused over it
+		// a second time.
+		let bound = resolveWrittenBounds(generic.bounds, scope, true)
 
 		return {
 			name: generic.name.content,
 			infer: generic.inferred,
 			defaultType,
-			constraint: protocol?.identity ?? null,
+			constraint: bound === "refused" ? null : bound,
 		}
 	})
 }
@@ -1763,7 +1760,9 @@ export function scopeWithGenerics(
 
 		// `resolveGenericDeclarations` reports a bound naming no Protocol;
 		// marking it keeps it from being asked again.
-		if (generic.constraint === null) {
+		let bound = resolveWrittenBounds(generic.bounds, scope, false)
+
+		if (bound === null) {
 			let constraint = implied.get(name)
 
 			types[name] = {
@@ -1772,14 +1771,12 @@ export function scopeWithGenerics(
 				...(constraint === undefined ? {} : { constraint }),
 			}
 		} else {
-			let protocol = resolveWrittenProtocol(generic.constraint, scope)
-
 			types[name] = {
 				type: "GenericUse",
 				name,
-				...(protocol === null
+				...(bound === "refused"
 					? { refusedBound: true as const }
-					: { constraint: protocol.identity }),
+					: { constraint: bound }),
 			}
 		}
 	}
@@ -2406,6 +2403,8 @@ export type ConformanceSolveResult =
 			cycle?: true
 			// Helps replacing "declare a Namespace", where none would answer.
 			helps?: Array<string>
+			// The part of a composed bound that failed, which a report names.
+			part?: string
 	  }
 
 type ScopeConformanceState = {
@@ -3356,6 +3355,12 @@ export function knownProtocol(
 	identity: string,
 	scope: enricher.Scope,
 ): common.ProtocolType | null {
+	let parts = composedParts(identity)
+
+	if (parts !== null) {
+		return composedProtocol(identity, parts, scope)
+	}
+
 	let nearest = protocolNamed(displayProtocolName(identity), scope)
 
 	if (nearest?.identity === identity) {
@@ -3371,6 +3376,16 @@ export function protocolSpelling(
 	identity: string,
 	scope: enricher.Scope,
 ): string | null {
+	let parts = composedParts(identity)
+
+	if (parts !== null) {
+		let spellings = parts.map((part) => protocolSpelling(part, scope))
+
+		return spellings.includes(null)
+			? null
+			: joinBoundNames(spellings as Array<string>)
+	}
+
 	let declared = displayProtocolName(identity)
 
 	if (protocolNamed(declared, scope)?.identity === identity) {
@@ -3417,6 +3432,14 @@ export function describeProtocol(
 	identity: string,
 	scope: enricher.Scope,
 ): string {
+	let parts = composedParts(identity)
+
+	if (parts !== null) {
+		return joinBoundNames(
+			parts.map((part) => describeProtocol(part, scope)),
+		)
+	}
+
 	return protocolSpelling(identity, scope) ?? displayProtocolName(identity)
 }
 
@@ -3841,17 +3864,11 @@ export function splitMethodGenerics(
 			continue
 		}
 
-		if (generic.constraint === null) {
-			continue
-		}
-
-		let protocol = resolveWrittenProtocol(generic.constraint, scope)
-
 		// Refused and not carried, as a Method's own bound is.
-		if (protocol === null) {
-			reportUnknownProtocol(generic.constraint, scope)
-		} else {
-			bounds.set(generic.name.content, protocol.identity)
+		let bound = resolveWrittenBounds(generic.bounds, scope, true)
+
+		if (bound !== null && bound !== "refused") {
+			bounds.set(generic.name.content, bound)
 		}
 	}
 

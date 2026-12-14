@@ -126,6 +126,7 @@ const positionRoles: PositionRoles = {
 		groupConditions: "expression",
 		providedWitnesses: "skip",
 	},
+	ComposedConformance: { parts: "expression" },
 	FunctionInvocation: { name: "expression", arguments: "through" },
 	// The base names the Namespace, and is no value.
 	MethodInvocation: { base: "skip", arguments: "through" },

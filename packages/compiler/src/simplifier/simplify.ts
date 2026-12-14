@@ -739,6 +739,14 @@ function conformanceExpression(
 		}
 	}
 
+	if (conformance.source.kind === "composition") {
+		return {
+			nodeType: "ComposedConformance",
+			parts: conformance.source.parts.map(conformanceExpression),
+			type: { type: "Unknown" },
+		}
+	}
+
 	return {
 		nodeType: "ConformanceValue",
 		namespaceName: conformance.source.name,

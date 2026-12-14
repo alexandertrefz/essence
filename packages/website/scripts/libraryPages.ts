@@ -863,9 +863,10 @@ export function buildLibrary(surface: Surface): LibraryPage[] {
 							requiredBy: uniqueByLabel(
 								index
 									.filter((indexed) =>
-										indexed.entry.generics.some(
-											(generic) =>
-												generic.bound === protocol.name,
+										indexed.entry.generics.some((generic) =>
+											generic.bounds.includes(
+												protocol.name,
+											),
 										),
 									)
 									.map((indexed) => ({

@@ -1403,12 +1403,11 @@ Error: Type Parameter 'Item' is declared twice
    │                 ─────────┬────────  ────────┬────────  
    │                          ╰──────────────────│────────── first declared here
    │                                             │          
-   │                                             ╰──────── this bound replaces the one above
+   │                                             ╰────────── this bound replaces the one above
    │ 
-   │ Help: Keep the one the body needs: write '<Item is Comparable>' or '<Item is Printable>', not both.
+   │ Help: Bound it once by both: write '<Item is Comparable, is Printable>'.
    │ 
-   │ Note 1: 'Item' is bounded by 'Comparable' already, and a Type Parameter carries ONE bound — a second would replace it rather than stand beside it.
-   │ Note 2: A Protocol that extends both — 'protocol Ranked is Comparable, is Printable {}' — is how a Parameter asks for two, and only Types this Program can declare that conformance for can satisfy it.
+   │ Note: The second declaration of 'Item' replaces the first, so only 'Printable' would hold.
 ───╯
 ```
 
@@ -1419,17 +1418,44 @@ choice's, a namespace's, a type alias'. The list still parses, so `essence
 format` keeps working on the file: this is one line that is wrong, not a file
 the toolchain stops handling.
 
-**Two bounds on one parameter** is the case worth spelling out: a type parameter
-carries ONE bound today, so `<Item is Comparable, Item is Printable>` is not a
-parameter bounded by both, it is `<Item is Printable>` with a line of the
-reader's intent thrown away. Write the one the body needs; where the body needs
-the other as well, `unsatisfied-bound` names it at the call that wants it.
+**Two bounds on one parameter** are written once, joined by a comma:
+`<Item is Comparable, is Printable>`. A second `Item` is a second declaration of
+the name, so the Help writes the one declaration that carries both.
 
-A protocol that extends both — `protocol Ranked is Comparable, is Printable {}`
-— is how a parameter asks for two. It is not offered as a Help because it only
-works for types this program can declare the conformance for: conforming a
-standard library type to it makes every other call that used the parent
-protocols ambiguous.
+Taught on: [Protocols › Several bounds](/docs/language/protocols#several-bounds)
+
+### `clashing-bounds`
+
+**Error.** Two bounds of one type parameter both declare a method of the same
+name, and neither inherits it from a protocol the other extends.
+
+<div class="error-output">
+
+```
+[clashing-bounds]
+Error: 'Named' and 'Tagged' both declare 'label'
+    ╭─┤ Clash.es:10:38 │
+    │
+ 10 │     function describe<Item is Named, is Tagged>(_ item: Item) -> String {
+    │                               ──┬──     ───┬──  
+    │                                 ╰──────────│──── declares 'label'
+    │                                            │    
+    │                                            ╰──── declares 'label' too
+    │ 
+    │ Help: Keep one of 'Named' and 'Tagged'.
+    │ 
+    │ Note: A bounded Type Parameter's Methods are called by name, so 'label' would not say which Protocol's is meant.
+────╯
+```
+
+</div>
+
+`item::label()` could be either protocol's method, and a type that conforms to
+both answers each from its own namespace. Keep one of the bounds. Two protocols
+that extend a shared one do not clash over what they inherit:
+`<Item is Comparable, is Orderable>` is fine, and is `<Item is Orderable>`.
+
+Taught on: [Protocols › Several bounds](/docs/language/protocols#several-bounds)
 
 ### `duplicate-property`
 
@@ -5237,9 +5263,11 @@ Comparable' to 'is Printable' on this Namespace.`) and no per-method edit is
 offered, because one written there is refused. See
 [`protocol-bound-namespace-generic`](#protocol-bound-namespace-generic).
 
-A parameter that already carries a bound is a third answer: a type parameter
-takes ONE bound, so neither edit is offered and the notes say the rule and the
-one way around it — a protocol that extends both.
+A parameter that already carries a bound gets the second bound beside it,
+`Declare it as '<Item is Printable, is Comparable>'`, and the **Quick Fix**
+writes `, is Comparable` after the bounds the declaration has. A namespace's own
+parameter whose bound comes from elsewhere gets no edit, since the bound is not
+written where the method can add to it.
 
 A bound is the protocol the function's own module resolved, so a call needs no
 import of it. Nor does the conformance need one: it travels with its type, a
@@ -6013,7 +6041,7 @@ Error: 'Sized' has no Method named 'toString'
 
 Declare the method on the protocol, or bound the parameter by a protocol that has it, such as `<Item is Printable>`.
 
-Taught on: [Protocols › One bound per type parameter](/docs/language/protocols#one-bound-per-type-parameter)
+Taught on: [Protocols › Several bounds](/docs/language/protocols#several-bounds)
 
 ### `provided-method-out-of-reach`
 

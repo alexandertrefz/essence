@@ -2469,6 +2469,31 @@ describe("Parser", () => {
 
 					expect(input).toMatchSnapshot()
 				})
+
+				// Each `, is` names one more bound of the same Type Parameter,
+				// and a comma without `is` starts the next Type Parameter.
+				it("should parse several bounds on one Type Parameter", () => {
+					let input: parser.Program = parse(
+						`implementation {
+							function show <Item is Printable, is Equatable, Other is Comparable>(_ item: Item, _ other: Other) -> String {
+								<- ""
+							}
+						}`,
+					)
+					let statement = input.implementation!
+						.nodes[0] as parser.FunctionStatementNode
+					let { generics } = statement.value
+
+					expect(
+						generics.map((generic) => [
+							generic.name.content,
+							generic.bounds.map((bound) => bound.content),
+						]),
+					).toEqual([
+						["Item", ["Printable", "Equatable"]],
+						["Other", ["Comparable"]],
+					])
+				})
 			})
 
 			describe("Conformance Clauses", () => {

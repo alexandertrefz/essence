@@ -6087,16 +6087,22 @@ class DescentParser {
 		let start = name.position.start
 
 		// A contextual `is` bounds the Type Parameter by a Protocol, as in
-		// `<Item is Comparable>`.
-		let constraint: parser.IdentifierNode | null = null
-		let peeked = this.tokens.peek()
-		if (
-			peeked?.type === TokenType.Identifier &&
-			peeked.value === "is" &&
-			isIdentifierToken(this.tokens.peek(1))
-		) {
+		// `<Item is Comparable>`. Each `, is` after it adds one more, as in
+		// `<Item is Printable, is Equatable>`.
+		let bounds: Array<parser.IdentifierNode> = []
+
+		if (this.boundAhead(0)) {
 			this.tokens.next()
-			constraint = this.parseIdentifier()
+			bounds.push(this.parseIdentifier())
+
+			while (
+				this.tokens.peek()?.type === TokenType.SymbolComma &&
+				this.boundAhead(1)
+			) {
+				this.tokens.next()
+				this.tokens.next()
+				bounds.push(this.parseIdentifier())
+			}
 		}
 
 		if (this.tokens.peek()?.type === TokenType.SymbolEqual) {
@@ -6108,7 +6114,7 @@ class DescentParser {
 				name,
 				type,
 				inferred,
-				constraint,
+				bounds,
 				{
 					start,
 					end: type.position.end,
@@ -6116,15 +6122,20 @@ class DescentParser {
 			)
 		}
 
-		return generators.genericDeclarationNode(
-			name,
-			null,
-			inferred,
-			constraint,
-			{
-				start,
-				end: constraint?.position.end ?? name.position.end,
-			},
+		return generators.genericDeclarationNode(name, null, inferred, bounds, {
+			start,
+			end: bounds.at(-1)?.position.end ?? name.position.end,
+		})
+	}
+
+	// Whether `is` and a Protocol's name stand `offset` Tokens ahead.
+	private boundAhead(offset: number): boolean {
+		let word = this.tokens.peek(offset)
+
+		return (
+			word?.type === TokenType.Identifier &&
+			word.value === "is" &&
+			isIdentifierToken(this.tokens.peek(offset + 1))
 		)
 	}
 

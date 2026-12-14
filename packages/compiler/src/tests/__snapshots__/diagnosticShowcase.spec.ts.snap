@@ -485,10 +485,9 @@ Error: Type Parameter 'Item' is declared twice
     │                                              │          
     │                                              ╰────────── this bound replaces the one above
     │ 
-    │ Help: Keep the one the body needs: write '<Item is Comparable>' or '<Item is Printable>', not both.
+    │ Help: Bound it once by both: write '<Item is Comparable, is Printable>'.
     │ 
-    │ Note 1: 'Item' is bounded by 'Comparable' already, and a Type Parameter carries ONE bound — a second would replace it rather than stand beside it.
-    │ Note 2: A Protocol that extends both — 'protocol Ranked is Comparable, is Printable {}' — is how a Parameter asks for two, and only Types this Program can declare that conformance for can satisfy it.
+    │ Note: The second declaration of 'Item' replaces the first, so only 'Printable' would hold.
 ────╯
 
 [unsatisfied-bound]
@@ -499,8 +498,9 @@ Error: Type Parameter 'Item' does not conform to 'Comparable'
     │               ───────┬───────  
     │                      ╰───────── bound here to a Type Parameter bounded by 'Printable'
     │ 
-    │ Note 1: 'Item' is bounded by 'Printable' already, and a Type Parameter carries ONE bound — a second would replace it rather than stand beside it.
-    │ Note 2: A Protocol that extends both — 'protocol Ranked is Printable, is Comparable {}' — is how a Parameter asks for two, and only Types this Program can declare that conformance for can satisfy it.
+    │ Help: Declare it as '<Item is Printable, is Comparable>'.
+    │ 
+    │ Note: 'Item' is bounded by 'Printable' already, which does not hold 'Comparable'.
 ────╯
 
 [unsatisfied-bound]

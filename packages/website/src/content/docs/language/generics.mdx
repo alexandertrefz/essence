@@ -257,7 +257,7 @@ There is one `Item` here, the namespace's, and the receiver decides it at every 
 Three rules follow from "it is the same parameter":
 
 - No bare name. `<Item>` adds no requirement and could only shadow, so it is [`shadowed-type-parameter`](/docs/reference/diagnostics#shadowed-type-parameter).
-- One bound. `<Item is Comparable, Item is Printable>` is [`duplicate-type-parameter`](/docs/reference/diagnostics#duplicate-type-parameter): a type parameter carries one bound, so the second would replace the first rather than stand beside it.
+- One declaration. `<Item is Comparable, Item is Printable>` is [`duplicate-type-parameter`](/docs/reference/diagnostics#duplicate-type-parameter): the second would replace the first rather than stand beside it. Write both bounds on one name: `<Item is Comparable, is Printable>`.
 - A name the namespace does NOT declare is an ordinary method type parameter, as `Target` is above.
 
 An entry of an [`overload`](/docs/reference/syntax-glossary#overload) can carry such a bound while its siblings do not, so the entry exists only for some type arguments. The library's [`sort`](/docs/library/list#sort) is declared this way. Protocols covers bounds and that error.

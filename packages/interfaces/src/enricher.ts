@@ -135,6 +135,9 @@ export type Scope = {
 	// chain. A `where` on a conformance answers a bound only for a Method that
 	// fulfils that conformance.
 	methodName?: string
+	// The Namespace Type Parameters the Method's own `<…>` bounds, on the
+	// Scope that bounds them. A report adds a wanted bound beside those.
+	methodBounds?: Set<string>
 	// A barrier for `@`. See "Barriers" in DEVELOPMENT.md.
 	isStaticMethodBody?: boolean
 	// Set on a Match Handler's body, whose `@` is the value matched rather

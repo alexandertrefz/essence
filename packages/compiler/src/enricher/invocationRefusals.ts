@@ -8,6 +8,7 @@ import {
 import {
 	asynchronyState,
 	barredCompletion,
+	composedParts,
 	countOf,
 	describeParameter,
 	describeArity,
@@ -470,7 +471,10 @@ export function reportUnknownMethod(
 					...(suggestion === null
 						? []
 						: [`Did you mean '${suggestion}'?`]),
-					`Declare '${node.member.content}' on '${bound}', or bound '${baseType.name}' by a Protocol that has it.`,
+					// A composed bound is no declaration to add a Method to.
+					composedParts(baseType.constraint) === null
+						? `Declare '${node.member.content}' on '${bound}', or bound '${baseType.name}' by a Protocol that has it.`
+						: `Bound '${baseType.name}' by a Protocol that has it as well.`,
 				],
 				...suggestionData(suggestion),
 			},

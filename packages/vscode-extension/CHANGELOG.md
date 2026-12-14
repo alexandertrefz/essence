@@ -134,6 +134,15 @@
 
 ### Language
 
+- A type parameter may carry several bounds, each after its own `is`:
+  `<Item is Printable, is Equatable>`. A type argument conforms to each,
+  through different namespaces where it must, and the order of the bounds
+  does not matter. A method's bound on its namespace's parameter takes
+  several too. Two bounds that both declare a method of one name are
+  `clashing-bounds`. `duplicate-type-parameter` and `unsatisfied-bound` now
+  offer the declaration that carries both bounds, and the Quick Fix writes
+  the second bound beside the first.
+
 - A `type` or a `choice` may name itself, directly or through other
   declarations: `choice Tree { Leaf, Node { left: Tree, right: Tree } }`,
   `type Json = String | Integer | List<Json> | Dictionary<String, Json>`,

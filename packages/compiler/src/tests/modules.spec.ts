@@ -11801,8 +11801,9 @@ export {
 	})
 
 	// `Item` carries the `Sized` that `SizedBox` demands, private to
-	// `Box.es`, and `weigh` wants a `Weighed`. The one-bound rule is what is
-	// left to say, and `Other.es`'s `Sized` has no part in it.
+	// `Box.es`, and `weigh` wants a `Weighed`. No declaration here writes the
+	// implied bound, so nothing is offered, and `Other.es`'s `Sized` has no
+	// part in it.
 	it("reports a bound a Type Parameter carrying a private bound can not meet", () => {
 		withProject(
 			{
@@ -12111,8 +12112,10 @@ export {
 				])
 				expect(refusal?.notes).toEqual([
 					"'Sized' here is the Protocol this file declares; the bound asks for the 'Sized' that Sized.es declares.",
-					"'Item' is bounded by 'Sized' already, and a Type Parameter carries ONE bound — a second would replace it rather than stand beside it.",
-					"A Protocol that extends both is how a Parameter asks for two, and only Types this Program can declare that conformance for can satisfy it.",
+					"'Item' is bounded by 'Sized' already, which does not hold 'Sized'.",
+				])
+				expect(refusal?.helps).toEqual([
+					"'Sized' is declared in Sized.es — import it under a name of its own, 'Sized as …', and bound 'Item' by that name, since this file binds 'Sized' already.",
 				])
 			},
 		)
