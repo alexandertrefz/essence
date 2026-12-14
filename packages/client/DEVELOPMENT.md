@@ -324,7 +324,7 @@ Beside `errors.ts` and `rational.ts`, its one value import is `bare-cases.ts`. T
 ### Two directions
 
 The two directions are not mirror images. Coming out, a value says what it is. Every Essence value but a Function
-carries its Type on the bundle's Type key, and `toJS` reads that tag. A Function carries nothing, so the Descriptor
+carries its Type on the bundle's Type key, and `walkJS` reads that tag. A Function carries nothing, so the Descriptor
 its position declared travels beside it, through Record members and List items. Where that Descriptor names exactly
 one signature, the Function crosses as a callable that marshals around its calls.
 
@@ -338,12 +338,36 @@ crossing in. So each direction reaches the other, and every rule is written once
 Every Descriptor is fixed when the Module is built. Each question the interpreter asks of a shape has one answer for
 the life of a binding. `compileIn` and `compileOut` ask them once per Descriptor node and keep the closure that
 answers, in a `WeakMap` keyed by the node. A call runs closures and touches no Descriptor. A Descriptor nobody holds
-any more takes its closures with it. A Descriptor is a tree, since `describe` answers a Type that reaches itself with
-a `refused` node. Compiling a node's children while compiling the node therefore terminates.
+any more takes its closures with it. A Descriptor is a tree but for its `back` nodes, and a `back` node compiles on the
+first value it meets. Compiling a node's children while compiling the node therefore terminates.
 
 An answer has a table of its own. A Future is work everywhere else and a `Promise` as an answer, and one Descriptor
 node can stand in both positions through a Type Alias. One table would hand both positions whichever rule was compiled
 first.
+
+### Walking a recursive Type
+
+A recursive Type bounds no depth, so a value can nest deeper than the engine's stack. A rule that called the rule of
+each part would overflow there. So a rule takes one of two forms. A plain rule is a function that answers at once. A
+walker, marked `walks`, answers with a generator, a `Walk`. A walk yields the walk of each part that walks too, and is
+sent back that part's answer.
+
+`driven` runs a walk and every walk it yields from one Array, so a level of the value costs no frame on the engine's
+stack. A refusal is thrown into the walk that yielded the part, so a Union's trial catches it as a plain call would.
+`apply` answers through either form, and every door into the interpreter goes through it.
+
+A shape walks exactly when the rule of a part walks, and `recursiveRule` always walks. A shape that reaches no
+recursive Type therefore compiles to plain rules, whose depth its Descriptor bounds. A walk costs a generator per
+level, about twenty nanoseconds, which only a shape reaching recursion pays.
+
+Going in, each walking shape takes the general path of its plain rule, which answers what the fast path answers. Coming
+out, a walking shape checks the tag as its plain reader does. Its parts go through `walkItems`, `walkMap`, `walkFields`
+and `walkCased`. The general walk, `walkJS`, is a walk too, and a plain reader that meets an unexpected tag settles it
+with `settledJS`. A position that declared nothing walks, since nothing bounds its depth.
+
+A plain rule starts a stack of its own through `apply`, which is safe only where its depth is bounded. So a rule whose
+parts walk must walk too. A Union walks when any arm does, a Case arm or not. A lone `Optional` Case walks when its
+item does.
 
 ### Values from the bundle
 
@@ -423,12 +447,14 @@ Two shapes are refused before any arm is compiled, since an arm that took the va
 arm could take the `undefined` an earlier one refused. A Union whose arms collide as bare Cases has nothing to decide
 with, as "Bare Cases" describes.
 
-Three shortcuts change no answer. `familiesOf` lists the JavaScript kinds each arm could take, and an arm that rules
-out the value's kind is skipped. An arm refuses by throwing, and a thrown Error captures a stack, so failing arms
-would otherwise dominate a large call. A skipped arm never recognised the value, so it could neither have taken it nor
-given the refusal worth reporting. A Union of bare Cases alone reads a string from a table built when the reader is
-compiled, under both spellings of each Case. An object whose `$case` names an arm goes to that arm alone, whose
-refusal is the one the search would report. A miss in either table falls through to the arms.
+Three shortcuts change no answer. `familiesOf` lists the JavaScript kinds each arm could take, and an arm that rules out
+the value's kind is skipped. `familyOf` sets an Array, a `Map` and `null` apart from other objects, so a `Map` never
+tries a List arm. An arm refuses by throwing. A thrown Error captures a stack and spells its whole path, so failing arms
+would otherwise dominate a large call, and a deep one by the square of its depth. A skipped arm never recognised the
+value, so it could neither have taken it nor given the refusal worth reporting. A Union of bare Cases alone reads a
+string from a table built when the reader is compiled, under both spellings of each Case. An object whose `$case` names
+an arm goes to that arm alone, whose refusal is the one the search would report. A miss in either table falls through to
+the arms.
 
 When every arm refuses, the refusal reported is the one from the arm that got inside the value, if exactly one did.
 `reachedInside` says so when the failure's path is deeper than the value's, or when the failure is marked `inside`. A
@@ -466,7 +492,7 @@ run of the Module's own work. It meets the refusal in `buildIn`.
 
 The way out is not the mirror of the way in. A value coming out says what it is, so a compiled reader only checks the
 tag against the shape its position declared. Where the two agree, nothing inside the value needs deciding. Otherwise,
-as for a value from an arm the Descriptor did not name, the reader hands the value to the general walk, `toJS`. The
+as for a value from an arm the Descriptor did not name, the reader hands the value to the general walk, `walkJS`. The
 compiled reader is an optimisation of that walk, not a second reading.
 
 An Integer always comes out as a bigint. The runtime holds an Integer as a number while it fits one and as a bigint

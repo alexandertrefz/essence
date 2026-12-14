@@ -6006,6 +6006,130 @@ exports[`A Module described describes Recursive.es 1`] = `
         "shown": "(of: { label: String, children: List<Rose> }) -> Integer",
       },
     },
+    "deepChain": {
+      "emitted": "deepChain",
+      "kind": "function",
+      "of": {
+        "kind": "function",
+        "parameters": [
+          {
+            "label": null,
+            "of": {
+              "kind": "integer",
+              "shown": "Integer",
+            },
+          },
+        ],
+        "returns": {
+          "body": {
+            "arms": [
+              {
+                "choice": "Chain",
+                "kind": "case",
+                "name": "End",
+                "optional": false,
+                "payload": {},
+                "shown": "Chain<Integer>#End",
+                "tag": "./Recursive.es#Chain#End",
+                "unitChoice": false,
+              },
+              {
+                "choice": "Chain",
+                "kind": "case",
+                "name": "Link",
+                "optional": false,
+                "payload": {
+                  "item": {
+                    "of": {
+                      "kind": "integer",
+                      "shown": "Integer",
+                    },
+                  },
+                  "rest": {
+                    "of": {
+                      "kind": "back",
+                      "name": "./Recursive.es#Chain<Integer>",
+                      "shown": "Chain<Integer>",
+                    },
+                  },
+                },
+                "shown": "Chain<Integer>#Link",
+                "tag": "./Recursive.es#Chain#Link",
+                "unitChoice": false,
+              },
+            ],
+            "kind": "union",
+            "shown": "Chain<Integer>#End | Chain<Integer>#Link",
+          },
+          "kind": "recursive",
+          "name": "./Recursive.es#Chain<Integer>",
+          "shown": "Chain<Integer>",
+        },
+        "shown": "(_ Integer) -> Chain<Integer>",
+      },
+    },
+    "first": {
+      "emitted": "first",
+      "kind": "function",
+      "of": {
+        "kind": "function",
+        "parameters": [
+          {
+            "label": "of",
+            "of": {
+              "body": {
+                "arms": [
+                  {
+                    "choice": "Chain",
+                    "kind": "case",
+                    "name": "End",
+                    "optional": false,
+                    "payload": {},
+                    "shown": "Chain<Integer>#End",
+                    "tag": "./Recursive.es#Chain#End",
+                    "unitChoice": false,
+                  },
+                  {
+                    "choice": "Chain",
+                    "kind": "case",
+                    "name": "Link",
+                    "optional": false,
+                    "payload": {
+                      "item": {
+                        "of": {
+                          "kind": "integer",
+                          "shown": "Integer",
+                        },
+                      },
+                      "rest": {
+                        "of": {
+                          "kind": "back",
+                          "name": "./Recursive.es#Chain<Integer>",
+                          "shown": "Chain<Integer>",
+                        },
+                      },
+                    },
+                    "shown": "Chain<Integer>#Link",
+                    "tag": "./Recursive.es#Chain#Link",
+                    "unitChoice": false,
+                  },
+                ],
+                "kind": "union",
+                "shown": "Chain<Integer>#End | Chain<Integer>#Link",
+              },
+              "kind": "recursive",
+              "name": "./Recursive.es#Chain<Integer>",
+              "shown": "Chain<Integer>",
+            },
+          },
+        ],
+        "returns": {
+          "kind": "integer",
+          "shown": "Integer",
+        },
+        "shown": "(of: Chain<Integer>) -> Integer",
+      },
+    },
     "mirror": {
       "emitted": "mirror",
       "kind": "function",
@@ -6109,6 +6233,101 @@ exports[`A Module described describes Recursive.es 1`] = `
           "shown": "Tree",
         },
         "shown": "(_ Tree) -> Tree",
+      },
+    },
+    "same": {
+      "emitted": "same",
+      "kind": "function",
+      "of": {
+        "kind": "function",
+        "parameters": [
+          {
+            "label": null,
+            "of": {
+              "body": {
+                "arms": [
+                  {
+                    "kind": "string",
+                    "shown": "String",
+                  },
+                  {
+                    "kind": "integer",
+                    "shown": "Integer",
+                  },
+                  {
+                    "kind": "list",
+                    "of": {
+                      "kind": "back",
+                      "name": "./Recursive.es#Json",
+                      "shown": "Json",
+                    },
+                    "shown": "List<Json>",
+                  },
+                  {
+                    "key": {
+                      "kind": "string",
+                      "shown": "String",
+                    },
+                    "kind": "dictionary",
+                    "shown": "Dictionary<String, Json>",
+                    "value": {
+                      "kind": "back",
+                      "name": "./Recursive.es#Json",
+                      "shown": "Json",
+                    },
+                  },
+                ],
+                "kind": "union",
+                "shown": "Json",
+              },
+              "kind": "recursive",
+              "name": "./Recursive.es#Json",
+              "shown": "Json",
+            },
+          },
+        ],
+        "returns": {
+          "body": {
+            "arms": [
+              {
+                "kind": "string",
+                "shown": "String",
+              },
+              {
+                "kind": "integer",
+                "shown": "Integer",
+              },
+              {
+                "kind": "list",
+                "of": {
+                  "kind": "back",
+                  "name": "./Recursive.es#Json",
+                  "shown": "Json",
+                },
+                "shown": "List<Json>",
+              },
+              {
+                "key": {
+                  "kind": "string",
+                  "shown": "String",
+                },
+                "kind": "dictionary",
+                "shown": "Dictionary<String, Json>",
+                "value": {
+                  "kind": "back",
+                  "name": "./Recursive.es#Json",
+                  "shown": "Json",
+                },
+              },
+            ],
+            "kind": "union",
+            "shown": "Json",
+          },
+          "kind": "recursive",
+          "name": "./Recursive.es#Json",
+          "shown": "Json",
+        },
+        "shown": "(_ Json) -> Json",
       },
     },
     "size": {

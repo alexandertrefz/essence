@@ -2169,6 +2169,38 @@ describe("A recursive Type", () => {
 		})
 	})
 
+	// Each level of a value is a walk on the boundary's own stack, so no depth
+	// overflows the engine's.
+	it("carries a value far deeper than the engine stack both ways", () => {
+		let depth = 100_000
+		let built = call("deepChain", BigInt(depth)) as Record<string, unknown>
+		let links = 0
+
+		for (let link = built; link.$case === "Chain#Link"; links++) {
+			link = link.rest as Record<string, unknown>
+		}
+
+		expect(links).toBe(depth)
+		expect(call("first", built)).toBe(BigInt(depth))
+
+		let nested: unknown = "core"
+
+		for (let level = 0; level < depth; level++) {
+			nested = level % 2 === 0 ? [nested] : new Map([["inner", nested]])
+		}
+
+		let answer = call("same", nested)
+
+		for (let level = 0; level < depth; level++) {
+			answer =
+				answer instanceof Map
+					? answer.get("inner")
+					: (answer as Array<unknown>)[0]
+		}
+
+		expect(answer).toBe("core")
+	})
+
 	// The refusal names the whole path down to the part that does not fit.
 	it("refuses a part deep inside by its path", () => {
 		expect(() => call("size", node(leaf, node(3, leaf)))).toThrow(

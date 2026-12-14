@@ -54,6 +54,25 @@ implementation {
 			<- #Link({ item = count, rest = chain(upTo count::subtract(1)) })
 		}
 	}
+
+	function deepChain(_ depth: Integer) -> Chain<Integer> {
+		constant empty: Chain<Integer> = #End
+
+		<- loop(from 1, through depth, startingWith empty, (index, chain) {
+			<- #Link({ item = index, rest = chain })
+		})
+	}
+
+	function first(of chain: Chain<Integer>) -> Integer {
+		<- match chain -> Integer {
+			case #Link({ item }) { <- item }
+			case #End            { <- 0 }
+		}
+	}
+
+	function same(_ json: Json) -> Json {
+		<- json
+	}
 }
 
 export {
@@ -63,7 +82,10 @@ export {
 	Tree
 	chain
 	count
+	deepChain
+	first
 	mirror
+	same
 	size
 	weight
 }

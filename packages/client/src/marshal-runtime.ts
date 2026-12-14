@@ -96,16 +96,112 @@ export type EssenceFunction = (...args: Array<EssenceValue>) => EssenceValue
 // `Map` iterates and its constructor reads.
 type Entry = [EssenceValue, EssenceValue]
 
-// One Descriptor node's rule, compiled, for each direction.
-type Inbound = (value: unknown, at: Path | null, step: Step) => EssenceValue
+// One Descriptor node's rule, compiled, for each direction. A rule is plain,
+// or a walker where its shape reaches a recursive Type. See "Walking a
+// recursive Type" in DEVELOPMENT.md.
+type Rule<Answer> = Plain<Answer> | Walker<Answer>
 
-type Outbound = (value: unknown, at: Path | null, step: Step) => unknown
+type Plain<Answer> = ((
+	value: unknown,
+	at: Path | null,
+	step: Step,
+) => Answer) & {
+	walks?: undefined
+}
+
+type Walker<Answer> = ((
+	value: unknown,
+	at: Path | null,
+	step: Step,
+) => Walk<Answer>) & { walks: true }
+
+// A walker's run. It yields the walk of each part that walks too, and is sent
+// back that part's answer by `driven`.
+type Walk<Answer> = Generator<Walk<unknown>, Answer, unknown>
+
+type Inbound = Rule<EssenceValue>
+
+type Outbound = Rule<unknown>
+
+function walker<Answer>(
+	walk: (value: unknown, at: Path | null, step: Step) => Walk<Answer>,
+): Walker<Answer> {
+	let marked = walk as Walker<Answer>
+
+	marked.walks = true
+
+	return marked
+}
+
+// A rule's answer: a plain rule's at once, and a walker's from a stack of its
+// own.
+function apply<Answer>(
+	rule: Rule<Answer>,
+	value: unknown,
+	at: Path | null,
+	step: Step,
+): Answer {
+	return rule.walks === true
+		? driven(rule(value, at, step))
+		: rule(value, at, step)
+}
+
+// Runs a walk and every walk it yields from one stack, so no depth of value
+// deepens the engine's. A refusal is thrown into the walk that yielded the
+// part, so a Union's trial catches it as a plain call would.
+function driven<Answer>(root: Walk<Answer>): Answer {
+	let walks: Array<Walk<unknown>> = [root]
+	let sent: unknown = undefined
+	let failed = false
+	let failure: unknown = undefined
+
+	for (;;) {
+		let top = walks.at(-1)!
+		let next: IteratorResult<Walk<unknown>, unknown>
+
+		try {
+			next = failed ? top.throw(failure) : top.next(sent)
+			failed = false
+		} catch (thrown) {
+			walks.pop()
+
+			if (walks.length === 0) {
+				throw thrown
+			}
+
+			failed = true
+			failure = thrown
+
+			continue
+		}
+
+		if (next.done === true) {
+			walks.pop()
+
+			if (walks.length === 0) {
+				return next.value as Answer
+			}
+
+			sent = next.value
+
+			continue
+		}
+
+		walks.push(next.value)
+	}
+}
+
+// A plain answer as a walk, for a walker whose part turned out plain.
+// oxlint-disable-next-line require-yield -- a walk that yields nothing
+function* answered<Answer>(answer: Answer): Walk<Answer> {
+	return answer
+}
 
 // A lazy Parameter's reader. The host's value is already evaluated, so the
 // Function the Module reads it through only hands it back.
 function heldIn(read: Inbound): Inbound {
 	return (value, at, step) => {
-		let held = read(value, at, step)
+		let held = apply(read, value, at, step)
 
 		return (() => held) as unknown as EssenceValue
 	}
@@ -114,15 +210,29 @@ function heldIn(read: Inbound): Inbound {
 // Releases a link that was never made, so a release needs no `null` test.
 function nothing(): void {}
 
-// A reader compiled on the first value it meets. A recursive Type's body holds
-// a `back` node of it again, which compiling at once would never finish.
-function compiledOnUse<Reader extends Inbound | Outbound>(
-	compile: () => Reader,
-): Reader {
-	let reader: Reader | null = null
+// The rules as plain ones, or `null` where one walks, which makes the shape
+// holding them walk too.
+function plainRules<Answer>(
+	rules: Array<Rule<Answer>>,
+): Array<Plain<Answer>> | null {
+	return rules.some((rule) => rule.walks === true)
+		? null
+		: (rules as Array<Plain<Answer>>)
+}
 
-	return ((value: unknown, at: Path | null, step: Step) =>
-		(reader ??= compile())(value, at, step)) as Reader
+// A recursive Type's rule, compiled on the first value it meets, since its body
+// holds a `back` node of it again. It hands back the body's own walk, so a
+// level of the value costs one walk.
+function recursiveRule<Answer>(compile: () => Rule<Answer>): Walker<Answer> {
+	let body: Rule<Answer> | null = null
+
+	return walker((value, at, step) => {
+		let rule = (body ??= compile())
+
+		return rule.walks === true
+			? rule(value, at, step)
+			: answered(rule(value, at, step))
+	})
 }
 
 // The compiled readers of a Record's or payload's members, by name and in
@@ -131,6 +241,8 @@ type Members = {
 	names: Array<string>
 	readers: Array<Outbound>
 	named: Map<string, Outbound>
+	// Whether a declared member's reader walks.
+	walks: boolean
 }
 
 // What a signature settles about a call: its labels, the readers for each
@@ -242,6 +354,36 @@ function ownRecord(
 	return fields
 }
 
+// What a walking Record, Case or Union reads by, fixed when it is compiled.
+type RecordPlan = {
+	shown: string
+	names: Array<string>
+	rules: Array<Inbound>
+	defaulted: Array<boolean>
+	declared: Set<string>
+	distinct: Array<string> | undefined
+}
+
+type CasePlan = {
+	shown: string
+	tag: string
+	bare: string
+	qualified: string
+	colliding: boolean
+	names: Array<string>
+	rules: Array<Inbound>
+	fills: Array<EssenceValue | null>
+	declared: Set<string>
+}
+
+type UnionPlan = {
+	shown: string
+	rules: Array<Inbound>
+	families: Array<Set<string> | null>
+	named: Map<string, string> | null
+	tagged: Map<string, number> | null
+}
+
 export type InterpreterOptions = {
 	// The host's stop, the root context of every run this binding starts.
 	// Aborting it stops them as `::within` and `::race` stop their losers.
@@ -336,7 +478,12 @@ export function createInterpreter(
 	let calls = new WeakMap<FunctionDescriptor, Call>()
 	// The members of a position that declared nothing, each read by the walk
 	// the value directs. It spares the loop a `null` test.
-	let noMembers: Members = { names: [], readers: [], named: new Map() }
+	let noMembers: Members = {
+		names: [],
+		readers: [],
+		named: new Map(),
+		walks: false,
+	}
 
 	function compileIn(expected: Descriptor): Inbound {
 		let compiled = inbound.get(expected)
@@ -384,9 +531,10 @@ export function createInterpreter(
 		return expected === null ? anyOut : compileOut(expected)
 	}
 
-	function anyOut(value: unknown, at: Path | null, step: Step): unknown {
-		return toJS(value, at, step, null)
-	}
+	// Walks, since a position that declared nothing bounds no depth.
+	let anyOut: Outbound = walker((value, at, step) =>
+		walkJS(value, at, step, null),
+	)
 
 	// A Record's or payload's member readers, kept per members object. A value the
 	// Module built carries its members in the declared order, so a reader is found
@@ -403,7 +551,12 @@ export function createInterpreter(
 				named.set(names[position]!, readers[position]!)
 			}
 
-			compiled = { names, readers, named }
+			compiled = {
+				names,
+				readers,
+				named,
+				walks: readers.some((reader) => reader.walks === true),
+			}
 			outboundMembers.set(members, compiled)
 		}
 
@@ -458,7 +611,8 @@ export function createInterpreter(
 		item: Descriptor,
 	): (source: Array<unknown>, at: Path) => Array<EssenceValue> {
 		let shown = item.shown
-		let read = compileIn(item)
+		// Only a shape whose items do not walk reads through here.
+		let read = compileIn(item) as Plain<EssenceValue>
 
 		if (item.kind === "integer") {
 			return (source, at) => {
@@ -603,6 +757,12 @@ export function createInterpreter(
 					return makeBoolean(value)
 				}
 			case "list": {
+				let read = compileIn(expected.of)
+
+				if (read.walks === true) {
+					return walkingList(read, shown)
+				}
+
 				let items = runIn(expected.of)
 
 				return (value, at, step) => {
@@ -627,8 +787,19 @@ export function createInterpreter(
 					}
 				}
 
-				let readKey = compileIn(expected.key)
-				let readValue = compileIn(expected.value)
+				let halves = plainRules([
+					compileIn(expected.key),
+					compileIn(expected.value),
+				])
+
+				if (halves === null) {
+					return walkingDictionary(expected, build)
+				}
+
+				let [readKey, readValue] = halves as [
+					Plain<EssenceValue>,
+					Plain<EssenceValue>,
+				]
 
 				return (value, at, step) => {
 					if (!(value instanceof Map)) {
@@ -669,7 +840,7 @@ export function createInterpreter(
 			}
 			case "record": {
 				let names = Object.keys(expected.members)
-				let readers = names.map((name) =>
+				let rules = names.map((name) =>
 					compileIn(expected.members[name]!.of),
 				)
 				// The members the callee's default fills in, which a host may
@@ -680,6 +851,20 @@ export function createInterpreter(
 				)
 				let count = names.length
 				let declared = new Set(names)
+				let readers = plainRules(rules)
+
+				if (readers === null) {
+					return walker((value, at, step) =>
+						walkRecord(value, at, step, {
+							shown,
+							names,
+							rules,
+							defaulted,
+							declared,
+							distinct: expected.distinct,
+						}),
+					)
+				}
 
 				return (value, at, step) => {
 					let given = plainObject(value)
@@ -753,14 +938,20 @@ export function createInterpreter(
 			}
 			case "optional": {
 				// `#Value(#Empty)` and `#Empty` would both be `undefined`, so
-				// the shape compiles to a refusal, as in `toJS`.
+				// the shape compiles to a refusal, as in `walkJS`.
 				if (admitsAbsence(expected.of)) {
 					return (_value, at, step) => {
 						throw nestedOptional(at, step)
 					}
 				}
 
-				let item = compileIn(expected.of)
+				let rule = compileIn(expected.of)
+
+				if (rule.walks === true) {
+					return walkingOptional(rule, shown)
+				}
+
+				let item = rule
 
 				// Spelled by absence, `undefined` or `null`. See "Reading a
 				// Union" in DEVELOPMENT.md.
@@ -807,8 +998,8 @@ export function createInterpreter(
 					}
 				}
 
-				let arms = expected.arms.map((arm) => compileIn(arm))
-				let count = arms.length
+				let rules = expected.arms.map((arm) => compileIn(arm))
+				let count = rules.length
 				// The kinds each arm could take, a table for bare Cases and a
 				// table for `$case` tags. None of them changes an answer. See
 				// "Reading a Union" in DEVELOPMENT.md.
@@ -817,11 +1008,26 @@ export function createInterpreter(
 				let named = bareCaseTable(expected)
 
 				let tagged = caseArmTable(expected)
+				let arms = plainRules(rules)
+
+				if (arms === null) {
+					let union: UnionPlan = {
+						shown,
+						rules,
+						families,
+						named,
+						tagged,
+					}
+
+					return walker((value, at, step) =>
+						walkUnion(value, at, step, union),
+					)
+				}
 
 				// The first arm in declaration order that admits the value
 				// takes it.
 				return (value, at, step) => {
-					let family = typeof value
+					let family = familyOf(value)
 
 					if (named !== null && family === "string") {
 						let tag = named.get(value as string)
@@ -831,11 +1037,7 @@ export function createInterpreter(
 						}
 					}
 
-					if (
-						tagged !== null &&
-						family === "object" &&
-						value !== null
-					) {
+					if (tagged !== null && family === "object") {
 						let spelled = (value as Record<string, unknown>).$case
 
 						if (typeof spelled === "string") {
@@ -899,7 +1101,7 @@ export function createInterpreter(
 			// A recursive Type reads as its body.
 			case "recursive":
 			case "back":
-				return compiledOnUse(() => compileIn(unfolded(expected)))
+				return recursiveRule(() => compileIn(unfolded(expected)))
 			// What has no mapping, refused in the compiler's words.
 			case "refused": {
 				let why = expected.why
@@ -948,6 +1150,20 @@ export function createInterpreter(
 
 			let held = compileIn(item.of)
 
+			if (held.walks === true) {
+				let read = held
+
+				return walker(function* (value, at, step): Walk<EssenceValue> {
+					if (value === undefined || value === null) {
+						throw mismatch(value, shown, at, step)
+					}
+
+					return makeCase(tag, {
+						item: (yield read(value, at, step)) as EssenceValue,
+					})
+				})
+			}
+
 			return (value, at, step) => {
 				if (value === undefined || value === null) {
 					throw mismatch(value, shown, at, step)
@@ -991,7 +1207,7 @@ export function createInterpreter(
 		let qualified = `${expected.choice}#${expected.name}`
 		let colliding = Object.hasOwn(expected.payload, "$case")
 		let names = Object.keys(expected.payload)
-		let readers = names.map((name) => compileIn(expected.payload[name]!.of))
+		let rules = names.map((name) => compileIn(expected.payload[name]!.of))
 		// The payload defaults, built once. A Case has no callee to fill them
 		// in. See "Values from the bundle" in DEVELOPMENT.md.
 		let fills = names.map((name) => {
@@ -1001,6 +1217,23 @@ export function createInterpreter(
 		})
 		let count = names.length
 		let declared = new Set(names)
+		let readers = plainRules(rules)
+
+		if (readers === null) {
+			let plan: CasePlan = {
+				shown,
+				tag,
+				bare,
+				qualified,
+				colliding,
+				names,
+				rules,
+				fills,
+				declared,
+			}
+
+			return walker((value, at, step) => walkCase(value, at, step, plan))
+		}
 
 		return (value, at, step) => {
 			let given = plainObject(value)
@@ -1099,6 +1332,287 @@ export function createInterpreter(
 		}
 	}
 
+	// The walking ways in, for a shape whose parts reach a recursive Type. Each
+	// takes the general path of its plain rule, which answers what the fast
+	// path answers. See "Walking a recursive Type" in DEVELOPMENT.md.
+
+	function walkingList(read: Inbound, shown: string): Inbound {
+		return walker(function* (value, at, step): Walk<EssenceValue> {
+			if (!Array.isArray(value)) {
+				throw mismatch(value, shown, at, step)
+			}
+
+			let inside: Path = { at, step }
+			let count = value.length
+			// oxlint-disable-next-line unicorn/no-new-array -- the length, as above
+			let items: Array<EssenceValue> = new Array(count)
+
+			for (let position = 0; position < count; position++) {
+				let held = value[position]
+
+				items[position] = (
+					read.walks === true
+						? yield read(held, inside, position)
+						: read(held, inside, position)
+				) as EssenceValue
+			}
+
+			return makeList(items)
+		})
+	}
+
+	function walkingDictionary(
+		expected: Extract<Descriptor, { kind: "dictionary" }>,
+		build: (entries: Array<Entry>) => EssenceValue | number,
+	): Inbound {
+		let shown = expected.shown
+		let readKey = compileIn(expected.key)
+		let readValue = compileIn(expected.value)
+
+		return walker(function* (value, at, step): Walk<EssenceValue> {
+			if (!(value instanceof Map)) {
+				throw plainObject(value) === null
+					? mismatch(value, shown, at, step)
+					: objectSpelledDictionary(shown, at, step)
+			}
+
+			let inside: Path = { at, step }
+			// oxlint-disable-next-line unicorn/no-new-array -- the length, as above
+			let entries: Array<Entry> = new Array(value.size)
+			let position = 0
+
+			for (let [key, held] of value) {
+				let where: Path = { at: inside, step: position }
+				let read = (
+					readKey.walks === true
+						? yield readKey(key, where, "key")
+						: readKey(key, where, "key")
+				) as EssenceValue
+
+				entries[position] = [
+					read,
+					(readValue.walks === true
+						? yield readValue(held, where, "value")
+						: readValue(held, where, "value")) as EssenceValue,
+				]
+				position++
+			}
+
+			let built = build(entries)
+
+			if (typeof built === "number") {
+				throw duplicateKey({ at: inside, step: built }, "key")
+			}
+
+			return built
+		})
+	}
+
+	function* walkRecord(
+		value: unknown,
+		at: Path | null,
+		step: Step,
+		plan: RecordPlan,
+	): Walk<EssenceValue> {
+		let given = plainObject(value)
+
+		if (given === null) {
+			throw mismatch(value, plan.shown, at, step)
+		}
+
+		let fields: Record<string, EssenceValue> = {}
+		let inside: Path = { at, step }
+		let { names, rules } = plan
+
+		for (let position = 0; position < names.length; position++) {
+			let name = names[position]!
+			let written = Object.hasOwn(given, name)
+
+			if (!written && plan.defaulted[position]) {
+				continue
+			}
+
+			let read = rules[position]!
+			let held = written ? given[name] : undefined
+
+			fields[name] = (
+				read.walks === true
+					? yield read(held, inside, name)
+					: read(held, inside, name)
+			) as EssenceValue
+		}
+
+		let undeclared = undeclaredOf(given, plan.declared, false)
+
+		if (undeclared !== null) {
+			throw undeclaredMembers(plan.shown, undeclared, at, step)
+		}
+
+		return ownRecord(bridge, fields, plan.distinct)
+	}
+
+	function walkingOptional(item: Inbound, shown: string): Inbound {
+		return walker(function* (value, at, step): Walk<EssenceValue> {
+			if (value === undefined || value === null) {
+				return makeCase(OPTIONAL_EMPTY)
+			}
+
+			try {
+				return makeCase(OPTIONAL_VALUE, {
+					item: (item.walks === true
+						? yield item(value, at, step)
+						: item(value, at, step)) as EssenceValue,
+				})
+			} catch (thrown) {
+				if (!(thrown instanceof EssenceMarshalError)) {
+					throw thrown
+				}
+
+				if (reachedInside(thrown, at, step)) {
+					throw thrown
+				}
+
+				throw mismatch(value, shown, at, step)
+			}
+		})
+	}
+
+	function* walkCase(
+		value: unknown,
+		at: Path | null,
+		step: Step,
+		plan: CasePlan,
+	): Walk<EssenceValue> {
+		let given = plainObject(value)
+
+		if (given === null) {
+			throw mismatch(value, plan.shown, at, step)
+		}
+
+		let named = given.$case
+
+		if (named !== plan.bare && named !== plan.qualified) {
+			throw mismatch(value, plan.shown, at, step)
+		}
+
+		if (plan.colliding) {
+			throw collidingCase(at, step, true)
+		}
+
+		let undeclared = undeclaredOf(given, plan.declared, true)
+
+		if (undeclared !== null) {
+			throw undeclaredMembers(plan.shown, undeclared, at, step, true)
+		}
+
+		let { names, rules, fills } = plan
+
+		if (names.length === 0) {
+			return makeCase(plan.tag)
+		}
+
+		let payload: Record<string, EssenceValue> = {}
+		let inside: Path = { at, step }
+
+		for (let position = 0; position < names.length; position++) {
+			let name = names[position]!
+			let written = Object.hasOwn(given, name)
+			let fill = fills[position]
+
+			if (!written && fill !== null) {
+				payload[name] = fill!
+
+				continue
+			}
+
+			let read = rules[position]!
+			let held = written ? given[name] : undefined
+
+			payload[name] = (
+				read.walks === true
+					? yield read(held, inside, name)
+					: read(held, inside, name)
+			) as EssenceValue
+		}
+
+		return ownCase(plan.tag, payload)
+	}
+
+	function* walkUnion(
+		value: unknown,
+		at: Path | null,
+		step: Step,
+		plan: UnionPlan,
+	): Walk<EssenceValue> {
+		let { rules, families, named, tagged } = plan
+		let family = familyOf(value)
+
+		if (named !== null && family === "string") {
+			let tag = named.get(value as string)
+
+			if (tag !== undefined) {
+				return makeCase(tag)
+			}
+		}
+
+		if (tagged !== null && family === "object") {
+			let spelled = (value as Record<string, unknown>).$case
+
+			if (typeof spelled === "string") {
+				let position = tagged.get(spelled)
+
+				if (position !== undefined) {
+					let read = rules[position]!
+
+					return (
+						read.walks === true
+							? yield read(value, at, step)
+							: read(value, at, step)
+					) as EssenceValue
+				}
+			}
+		}
+
+		let refused: Array<EssenceMarshalError> | null = null
+
+		for (let position = 0; position < rules.length; position++) {
+			let admits = families[position]!
+
+			if (admits !== null && !admits.has(family)) {
+				continue
+			}
+
+			let read = rules[position]!
+
+			try {
+				return (
+					read.walks === true
+						? yield read(value, at, step)
+						: read(value, at, step)
+				) as EssenceValue
+			} catch (thrown) {
+				if (!(thrown instanceof EssenceMarshalError)) {
+					throw thrown
+				}
+
+				refused ??= []
+				refused.push(thrown)
+			}
+		}
+
+		if (refused !== null) {
+			let reached = refused.filter((failure) =>
+				reachedInside(failure, at, step),
+			)
+
+			if (reached.length === 1) {
+				throw reached[0]
+			}
+		}
+
+		throw mismatch(value, plan.shown, at, step)
+	}
+
 	// A JavaScript Function as an Essence one, called by the Module. See
 	// "Callbacks" in DEVELOPMENT.md.
 	function buildCallbackIn(signature: FunctionDescriptor): Inbound {
@@ -1141,14 +1655,15 @@ export function createInterpreter(
 					let given: Array<unknown> = new Array(count)
 
 					for (let position = 0; position < count; position++) {
-						given[position] = handed[position]!(
+						given[position] = apply(
+							handed[position]!,
 							args[position],
 							null,
 							places[position]!,
 						)
 					}
 
-					return back(target(...given), null, answered)
+					return apply(back, target(...given), null, answered)
 				}
 			}
 
@@ -1161,7 +1676,8 @@ export function createInterpreter(
 				let given: Array<unknown> = new Array(count)
 
 				for (let position = 0; position < count; position++) {
-					given[position] = handed[position]!(
+					given[position] = apply(
+						handed[position]!,
 						args[position],
 						null,
 						places[position]!,
@@ -1170,7 +1686,7 @@ export function createInterpreter(
 
 				return build(() =>
 					Promise.resolve(target(...given)).then((held) =>
-						back(held, null, answered),
+						apply(back, held, null, answered),
 					),
 				)
 			}
@@ -1182,7 +1698,7 @@ export function createInterpreter(
 	// #region Out
 
 	// The way out for one shape: the tag is checked, and a value with another
-	// tag goes to `toJS`. See "The way out" in DEVELOPMENT.md.
+	// tag goes to `walkJS`. See "The way out" in DEVELOPMENT.md.
 	function buildOut(expected: Descriptor): Outbound {
 		switch (expected.kind) {
 			// Always a bigint, whichever form the runtime holds.
@@ -1190,11 +1706,11 @@ export function createInterpreter(
 				return (value, at, step) =>
 					tagged(value, "Integer")
 						? BigInt((value as { value: number | bigint }).value)
-						: toJS(value, at, step, expected)
+						: settledJS(value, at, step, expected)
 			case "rational":
 				return (value, at, step) => {
 					if (!tagged(value, "Rational")) {
-						return toJS(value, at, step, expected)
+						return settledJS(value, at, step, expected)
 					}
 
 					let parts = value as {
@@ -1211,39 +1727,92 @@ export function createInterpreter(
 				return (value, at, step) =>
 					tagged(value, "String")
 						? (value as { value: string }).value
-						: toJS(value, at, step, expected)
+						: settledJS(value, at, step, expected)
 			case "boolean":
 				return (value, at, step) =>
 					tagged(value, "Boolean")
 						? (value as { value: boolean }).value
-						: toJS(value, at, step, expected)
+						: settledJS(value, at, step, expected)
 			case "list": {
 				let item = compileOut(expected.of)
 
+				if (item.walks === true) {
+					return walker(function* (value, at, step): Walk<unknown> {
+						return tagged(value, "List")
+							? yield* walkItems(value as object, at, step, item)
+							: yield* walkJS(value, at, step, expected)
+					})
+				}
+
 				return (value, at, step) =>
 					tagged(value, "List")
-						? itemsOf(value as object, at, step, item)
-						: toJS(value, at, step, expected)
+						? itemsOf(
+								value as object,
+								at,
+								step,
+								item as Plain<unknown>,
+							)
+						: settledJS(value, at, step, expected)
 			}
 			case "dictionary": {
 				let key = compileOut(expected.key)
 				let held = compileOut(expected.value)
 
+				if (key.walks === true || held.walks === true) {
+					return walker(function* (value, at, step): Walk<unknown> {
+						return tagged(value, "Dictionary")
+							? yield* walkMap(
+									value as object,
+									at,
+									step,
+									key,
+									held,
+								)
+							: yield* walkJS(value, at, step, expected)
+					})
+				}
+
 				return (value, at, step) =>
 					tagged(value, "Dictionary")
-						? mapOf(value as object, at, step, key, held)
-						: toJS(value, at, step, expected)
+						? mapOf(
+								value as object,
+								at,
+								step,
+								key as Plain<unknown>,
+								held as Plain<unknown>,
+							)
+						: settledJS(value, at, step, expected)
 			}
 			case "record": {
 				let members = compiledMembers(expected.members)
 
+				if (members.walks) {
+					return walker(function* (value, at, step): Walk<unknown> {
+						return tagged(value, "Record")
+							? yield* walkFields(
+									value as object,
+									at,
+									step,
+									members,
+								)
+							: yield* walkJS(value, at, step, expected)
+					})
+				}
+
 				return (value, at, step) =>
 					tagged(value, "Record")
 						? fieldsOf(value as object, at, step, members)
-						: toJS(value, at, step, expected)
+						: settledJS(value, at, step, expected)
 			}
 			case "optional": {
 				let item = compileOut(expected.of)
+
+				// The walk the value directs reads an Optional as this does.
+				if (item.walks === true) {
+					return walker((value, at, step) =>
+						walkJS(value, at, step, expected),
+					)
+				}
 
 				// Transparent: no Case in the answer, and no path segment.
 				return (value, at, step) => {
@@ -1263,14 +1832,14 @@ export function createInterpreter(
 						return undefined
 					}
 
-					return toJS(value, at, step, expected)
+					return settledJS(value, at, step, expected)
 				}
 			}
 			case "case": {
-				// A lone `Optional` Case is spelled by absence, which `toJS`
+				// A lone `Optional` Case is spelled by absence, which `walkJS`
 				// owns, as `collectCases` leaves a Union's `Optional` arms.
 				if (expected.optional) {
-					return (value, at, step) => toJS(value, at, step, expected)
+					return walksBelow(expected, optionalItemOf(expected))
 				}
 
 				let tag = expected.tag
@@ -1282,17 +1851,31 @@ export function createInterpreter(
 					return (value, at, step) =>
 						tagged(value, tag)
 							? named
-							: toJS(value, at, step, expected)
+							: settledJS(value, at, step, expected)
 				}
 
 				// The Case's name, cut from the tag once.
 				let name = caseName(tag)
 				let members = compiledMembers(expected.payload)
 
+				if (members.walks) {
+					return walker(function* (value, at, step): Walk<unknown> {
+						return tagged(value, tag)
+							? yield* walkCased(
+									value as object,
+									at,
+									step,
+									members,
+									name,
+								)
+							: yield* walkJS(value, at, step, expected)
+					})
+				}
+
 				return (value, at, step) =>
 					tagged(value, tag)
 						? casedFields(value as object, at, step, members, name)
-						: toJS(value, at, step, expected)
+						: settledJS(value, at, step, expected)
 			}
 			case "union": {
 				// Refused as the way in refuses it, so a host is never handed a
@@ -1311,25 +1894,34 @@ export function createInterpreter(
 				}
 
 				// One reader per Case the Union offers, by tag. Every other arm
-				// goes through `toJS`.
+				// goes through `walkJS`.
 				let arms = new Map<string, Outbound>()
 
 				collectCases(expected, arms)
 
-				return (value, at, step) => {
-					if (typeof value === "object" && value !== null) {
-						let tag = (value as Record<symbol, unknown>)[typeKey]
+				// Any arm that walks, a Case or not, puts its levels on this walk.
+				if (
+					expected.arms.some((arm) => compileOut(arm).walks === true)
+				) {
+					return walker(function* (value, at, step): Walk<unknown> {
+						let arm = armOf(arms, value)
 
-						if (typeof tag === "string") {
-							let arm = arms.get(tag)
-
-							if (arm !== undefined) {
-								return arm(value, at, step)
-							}
+						if (arm === undefined) {
+							return yield* walkJS(value, at, step, expected)
 						}
-					}
 
-					return toJS(value, at, step, expected)
+						return arm.walks === true
+							? yield arm(value, at, step)
+							: arm(value, at, step)
+					})
+				}
+
+				return (value, at, step) => {
+					let arm = armOf(arms, value) as Plain<unknown> | undefined
+
+					return arm === undefined
+						? settledJS(value, at, step, expected)
+						: arm(value, at, step)
 				}
 			}
 			// A Function carries no tag, so its position's Descriptor decides.
@@ -1341,7 +1933,7 @@ export function createInterpreter(
 								expected,
 								spell(at, step),
 							)
-						: toJS(value, at, step, expected)
+						: settledJS(value, at, step, expected)
 			// Work anywhere but a call's answer compiles to a refusal.
 			case "future":
 			case "started":
@@ -1350,10 +1942,10 @@ export function createInterpreter(
 				}
 			// A Type the way in can not build still comes out by its tag.
 			case "refused":
-				return (value, at, step) => toJS(value, at, step, expected)
+				return (value, at, step) => settledJS(value, at, step, expected)
 			case "recursive":
 			case "back":
-				return compiledOnUse(() => compileOut(unfolded(expected)))
+				return recursiveRule(() => compileOut(unfolded(expected)))
 		}
 	}
 
@@ -1377,7 +1969,7 @@ export function createInterpreter(
 
 		return (value, at, step) => {
 			if (!tagged(value, tag)) {
-				return toJS(value, at, step, expected)
+				return settledJS(value, at, step, expected)
 			}
 
 			// An aborted host starts no Future, and gets a promise that never
@@ -1397,7 +1989,7 @@ export function createInterpreter(
 				(held) => {
 					root.release()
 
-					return item(held, at, step)
+					return apply(item, held, at, step)
 				},
 				(thrown) => {
 					root.release()
@@ -1439,9 +2031,38 @@ export function createInterpreter(
 		}
 	}
 
+	// The walk the value directs, which walks where the part it reads does. A
+	// plain rule there would start a stack of its own at every level.
+	function walksBelow(
+		expected: Descriptor,
+		part: Descriptor | null,
+	): Outbound {
+		if (part !== null && compileOut(part).walks === true) {
+			return walker((value, at, step) =>
+				walkJS(value, at, step, expected),
+			)
+		}
+
+		return (value, at, step) => settledJS(value, at, step, expected)
+	}
+
+	// The reader of the Case the value's tag names, or `undefined`.
+	function armOf(
+		arms: Map<string, Outbound>,
+		value: unknown,
+	): Outbound | undefined {
+		if (typeof value !== "object" || value === null) {
+			return undefined
+		}
+
+		let tag = (value as Record<symbol, unknown>)[typeKey]
+
+		return typeof tag === "string" ? arms.get(tag) : undefined
+	}
+
 	// Every Case a Union offers, by tag, in the order `caseFor` reads them, so
-	// the first under a tag is the arm `toJS` would find. `Optional`'s Cases are
-	// left to `toJS`, which spells them by absence.
+	// the first under a tag is the arm `walkJS` would find. `Optional`'s Cases are
+	// left to `walkJS`, which spells them by absence.
 	function collectCases(
 		descriptor: Descriptor,
 		found: Map<string, Outbound>,
@@ -1466,14 +2087,25 @@ export function createInterpreter(
 		}
 	}
 
-	// The walk a value directs, for a position that declared nothing and for a
-	// compiled reader that met an unexpected tag.
-	function toJS(
+	// The walk a value directs, settled at once, for a plain reader that met an
+	// unexpected tag.
+	function settledJS(
 		value: unknown,
 		at: Path | null,
 		step: Step,
 		expected: Descriptor | null,
 	): unknown {
+		return driven(walkJS(value, at, step, expected))
+	}
+
+	// The walk a value directs, for a position that declared nothing and for a
+	// compiled reader that met an unexpected tag.
+	function* walkJS(
+		value: unknown,
+		at: Path | null,
+		step: Step,
+		expected: Descriptor | null,
+	): Walk<unknown> {
 		// A Function, or a Namespace emitted as a class, carries no tag. It is
 		// wrapped where its position declares one signature, and passes through
 		// where it declares none.
@@ -1519,11 +2151,16 @@ export function createInterpreter(
 			case "Boolean":
 				return (value as { value: boolean }).value
 			case "List":
-				return itemsOf(value, at, step, out(listItemOf(expected)))
+				return yield* walkItems(
+					value,
+					at,
+					step,
+					out(listItemOf(expected)),
+				)
 			case "Dictionary": {
 				let parts = dictionaryPartsOf(expected)
 
-				return mapOf(
+				return yield* walkMap(
 					value,
 					at,
 					step,
@@ -1534,7 +2171,7 @@ export function createInterpreter(
 			case "Record": {
 				let members = recordMembersOf(expected)
 
-				return fieldsOf(
+				return yield* walkFields(
 					value,
 					at,
 					step,
@@ -1548,11 +2185,13 @@ export function createInterpreter(
 					throw nestedOptional(at, step)
 				}
 
-				return out(expected === null ? null : optionalItemOf(expected))(
-					item,
-					at,
-					step,
+				let read = out(
+					expected === null ? null : optionalItemOf(expected),
 				)
+
+				return read.walks === true
+					? yield read(item, at, step)
+					: read(item, at, step)
 			}
 			case OPTIONAL_EMPTY:
 				return undefined
@@ -1572,7 +2211,7 @@ export function createInterpreter(
 					return described.name
 				}
 
-				return casedFields(
+				return yield* walkCased(
 					value,
 					at,
 					step,
@@ -1589,7 +2228,7 @@ export function createInterpreter(
 				return named
 			}
 
-			return casedFields(value, at, step, noMembers, caseName(tag))
+			return yield* walkCased(value, at, step, noMembers, caseName(tag))
 		}
 
 		// This Module's value with no mapping yet, such as an Algebraic, which
@@ -1603,7 +2242,7 @@ export function createInterpreter(
 	}
 
 	// Whether the value carries this tag under this bundle's key. A value from
-	// another bundle fails, and `toJS` names it.
+	// another bundle fails, and `walkJS` names it.
 	function tagged(value: unknown, tag: string): boolean {
 		return (
 			typeof value === "object" &&
@@ -1630,7 +2269,7 @@ export function createInterpreter(
 		value: object,
 		at: Path | null,
 		step: Step,
-		item: Outbound,
+		item: Plain<unknown>,
 	): Array<unknown> {
 		let list = value as ListBox
 		let back = backRunSeenBy(list)
@@ -1663,8 +2302,8 @@ export function createInterpreter(
 		value: object,
 		at: Path | null,
 		step: Step,
-		key: Outbound,
-		held: Outbound,
+		key: Plain<unknown>,
+		held: Plain<unknown>,
 	): Map<unknown, unknown> {
 		if (dictionaryEntries === undefined) {
 			throw noDictionaryDoor(at, step)
@@ -1718,7 +2357,8 @@ export function createInterpreter(
 					? readers[position]!
 					: (named.get(name) ?? anyOut)
 
-			fields[name] = member(held[name], inside, name)
+			// A member the shape does not name may walk, so it is applied.
+			fields[name] = apply(member, held[name], inside, name)
 		}
 
 		return fields
@@ -1734,6 +2374,125 @@ export function createInterpreter(
 		name: string,
 	): Record<string, unknown> {
 		let fields = fieldsOf(value, at, step, members)
+
+		if ("$case" in fields) {
+			throw collidingCase(at, step)
+		}
+
+		fields.$case = name
+
+		return fields
+	}
+
+	// The walking twins of `itemsOf`, `mapOf`, `fieldsOf` and `casedFields`, for a
+	// shape whose parts walk. See "Walking a recursive Type" in DEVELOPMENT.md.
+
+	function* walkItems(
+		value: object,
+		at: Path | null,
+		step: Step,
+		item: Outbound,
+	): Walk<Array<unknown>> {
+		let list = value as ListBox
+		let back = backRunSeenBy(list)
+		let backCount = list.length ?? back.length
+		let front = list.front
+		let frontCount =
+			front === undefined ? 0 : (list.frontLen ?? front.length)
+		let total = frontCount + backCount
+		// oxlint-disable-next-line unicorn/no-new-array -- the length, as above
+		let items: Array<unknown> = new Array(total)
+		let inside: Path = { at, step }
+
+		for (let position = 0; position < total; position++) {
+			let held =
+				position < frontCount
+					? front![frontCount - 1 - position]
+					: back[position - frontCount]
+
+			items[position] =
+				item.walks === true
+					? yield item(held, inside, position)
+					: item(held, inside, position)
+		}
+
+		return items
+	}
+
+	function* walkMap(
+		value: object,
+		at: Path | null,
+		step: Step,
+		key: Outbound,
+		held: Outbound,
+	): Walk<Map<unknown, unknown>> {
+		if (dictionaryEntries === undefined) {
+			throw noDictionaryDoor(at, step)
+		}
+
+		let entries = dictionaryEntries(value)
+		let answer = new Map<unknown, unknown>()
+		let inside: Path = { at, step }
+
+		for (let position = 0; position < entries.length; position++) {
+			let entry = entries[position]!
+			let where: Path = { at: inside, step: position }
+			let read =
+				key.walks === true
+					? yield key(entry[0], where, "key")
+					: key(entry[0], where, "key")
+
+			answer.set(
+				read,
+				held.walks === true
+					? yield held(entry[1], where, "value")
+					: held(entry[1], where, "value"),
+			)
+		}
+
+		if (answer.size !== entries.length) {
+			throw collidingKeys(at, step, entries.length, answer.size)
+		}
+
+		return answer
+	}
+
+	function* walkFields(
+		value: object,
+		at: Path | null,
+		step: Step,
+		members: Members,
+	): Walk<Record<string, unknown>> {
+		let fields: Record<string, unknown> = {}
+		let held = value as Record<string, unknown>
+		let keys = Object.keys(value)
+		let { names, readers, named } = members
+		let inside: Path = { at, step }
+
+		for (let position = 0; position < keys.length; position++) {
+			let name = keys[position]!
+			let member =
+				name === names[position]
+					? readers[position]!
+					: (named.get(name) ?? anyOut)
+
+			fields[name] =
+				member.walks === true
+					? yield member(held[name], inside, name)
+					: member(held[name], inside, name)
+		}
+
+		return fields
+	}
+
+	function* walkCased(
+		value: object,
+		at: Path | null,
+		step: Step,
+		members: Members,
+		name: string,
+	): Walk<Record<string, unknown>> {
+		let fields = yield* walkFields(value, at, step, members)
 
 		if ("$case" in fields) {
 			throw collidingCase(at, step)
@@ -1768,7 +2527,8 @@ export function createInterpreter(
 			let read = (position: number): EssenceValue =>
 				ordered[position] === OMITTED
 					? (undefined as unknown as EssenceValue)
-					: readers[position]!(
+					: apply(
+							readers[position]!,
 							ordered[position],
 							null,
 							places[position]!,
@@ -1777,14 +2537,19 @@ export function createInterpreter(
 			// The common arities are written out, since spreading an Array
 			// builds a call frame, most of a small call's cost.
 			if (arity === 1) {
-				return answer(target(read(0)), null, "return value")
+				return apply(answer, target(read(0)), null, "return value")
 			}
 
 			if (arity === 2) {
 				let first = read(0)
 				let second = read(1)
 
-				return answer(target(first, second), null, "return value")
+				return apply(
+					answer,
+					target(first, second),
+					null,
+					"return value",
+				)
 			}
 
 			// oxlint-disable-next-line unicorn/no-new-array -- the length, as above
@@ -1794,7 +2559,7 @@ export function createInterpreter(
 				marshalled[position] = read(position)
 			}
 
-			return answer(target(...marshalled), null, "return value")
+			return apply(answer, target(...marshalled), null, "return value")
 		}
 	}
 
@@ -2113,19 +2878,19 @@ export function createInterpreter(
 		// `undefined` and `null` both mean nothing was declared.
 		toJS: (value, path = "value", expected) =>
 			expected === undefined || expected === null
-				? toJS(value, null, path, null)
-				: compileOut(expected)(value, null, path),
+				? settledJS(value, null, path, null)
+				: apply(compileOut(expected), value, null, path),
 		fromJS: (value, expected, path = "value") =>
-			compileIn(expected)(value, null, path),
+			apply(compileIn(expected), value, null, path),
 		compileIn: (expected, path = "value") => {
 			let read = compileIn(expected)
 
-			return (value) => read(value, null, path)
+			return (value) => apply(read, value, null, path)
 		},
 		compileOut: (expected, path = "value") => {
 			let read = compileOut(expected)
 
-			return (value) => read(value, null, path)
+			return (value) => apply(read, value, null, path)
 		},
 		wrapFunction,
 	}
@@ -2858,6 +3623,20 @@ function caseFor(
 // The `typeof` kinds a reader might take, or `null` where it must be tried. A
 // bare Case names `object` too, so its arm refuses a `$case` object in its own
 // words.
+// A value's kind for `familiesOf`: its `typeof`, with an Array, a `Map` and
+// `null` set apart from other objects.
+function familyOf(value: unknown): string {
+	if (value === null) {
+		return "null"
+	}
+
+	if (Array.isArray(value)) {
+		return "array"
+	}
+
+	return value instanceof Map ? "map" : typeof value
+}
+
 function familiesOf(descriptor: Descriptor): Set<string> | null {
 	switch (descriptor.kind) {
 		case "integer":
@@ -2869,7 +3648,10 @@ function familiesOf(descriptor: Descriptor): Set<string> | null {
 		case "boolean":
 			return new Set(["boolean"])
 		case "list":
+			return new Set(["array"])
+		// A Dictionary spelled as an object is tried, for its own refusal.
 		case "dictionary":
+			return new Set(["map", "object"])
 		case "record":
 			return new Set(["object"])
 		case "case":
@@ -2885,7 +3667,7 @@ function familiesOf(descriptor: Descriptor): Set<string> | null {
 				return null
 			}
 
-			return new Set([...inner, "undefined", "object"])
+			return new Set([...inner, "undefined", "null"])
 		}
 		case "union": {
 			let found = new Set<string>()
