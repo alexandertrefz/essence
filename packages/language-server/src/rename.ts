@@ -209,6 +209,12 @@ type WalkContext = {
 		position: common.Position
 	}>
 	conformances: Array<ConformanceLink>
+	// The Protocols each Type Parameter is bounded by, keyed as `siteKeyOf`
+	// keys a Protocol, so `C.Item` finds the `type Item` it names.
+	genericBounds: Map<Declaration, Array<string>>
+	// The names of associated Types written as `C.Item` or `P<Item = …>`, with
+	// the Protocols they may belong to, bound after the walk.
+	associatedTypeReferences: Array<AssociatedTypeReference>
 	dispatchedCalls: Array<DispatchedCall>
 	// Method and property references whose Namespace or Protocol this file
 	// does not declare, by the name they resolved through. The workspace join
@@ -240,6 +246,11 @@ type ExternalMemberReference = {
 	// `namespaceName` is then the Protocol's identity, which names the Module
 	// that declares it, and the workspace index looks the member up there.
 	protocol?: true
+}
+
+type AssociatedTypeReference = {
+	protocols: Array<string>
+	identifier: parser.IdentifierNode
 }
 
 // A call dispatched over the members of Union-typed values, which names one
@@ -488,6 +499,8 @@ export function indexProgram(
 		ownProtocols: new Map(),
 		protocolMemberReferences: [],
 		conformances: [],
+		genericBounds: new Map(),
+		associatedTypeReferences: [],
 		dispatchedCalls: [],
 		externalMembers: [],
 		recordSites: [],
@@ -571,6 +584,8 @@ export function indexProgram(
 	bindNamespaceMembers(context)
 
 	bindProtocolMembers(context)
+
+	bindAssociatedTypes(context)
 
 	let recordMembers = resolveRecordMembers(context)
 
@@ -1365,6 +1380,22 @@ function walkNode(node: ParserNode, walk: Walk) {
 				context.namedRecordTypes.has(node),
 			)
 			break
+		// `C.Item`: the base is referenced as any Type is, and the member
+		// is bound to an associated Type of C's bounds after the walk.
+		case "MemberTypeDeclaration": {
+			let base = lookup(scope, "types", node.base.content)
+			let protocols =
+				base === null ? undefined : context.genericBounds.get(base)
+
+			if (protocols !== undefined) {
+				context.associatedTypeReferences.push({
+					protocols,
+					identifier: node.member,
+				})
+			}
+
+			break
+		}
 	}
 
 	walkChildren(node, walk)
@@ -1572,34 +1603,86 @@ function scopeWithGenerics(
 			walkTypeDeclaration(generic.defaultType, walk)
 		}
 
-		for (let bound of generic.bounds) {
-			reference(scope, "types", bound.protocol, context)
+		let bounds = generic.bounds.map((bound) => walkBound(bound, walk, walk))
+		let declaration = enclosing.has(generic.name.content)
+			? reference(scope, "types", generic.name, context)
+			: declareInScope(
+					genericScope,
+					"types",
+					generic.name,
+					"generic",
+					context,
+					generic.name.position.end,
+				)
 
-			for (let argument of [
-				...bound.arguments,
-				...bound.fixes.map((fix) => fix.type),
-			]) {
-				walkTypeDeclaration(argument, walk)
-			}
+		if (declaration !== null) {
+			addGenericBounds(declaration, bounds, context)
 		}
-
-		if (enclosing.has(generic.name.content)) {
-			reference(scope, "types", generic.name, context)
-
-			continue
-		}
-
-		declareInScope(
-			genericScope,
-			"types",
-			generic.name,
-			"generic",
-			context,
-			generic.name.position.end,
-		)
 	}
 
 	return genericScope
+}
+
+// `P<Arg, Item = X>`: the Protocol resolves through `protocolWalk`, and the
+// Type Arguments and fixes through `argumentWalk`. Each fix names an
+// associated Type of P. Answers P's key.
+function walkBound(
+	bound: parser.BoundNode,
+	protocolWalk: Walk,
+	argumentWalk: Walk,
+): string {
+	let key = protocolReference(
+		bound.protocol,
+		protocolWalk.scope,
+		protocolWalk.context,
+	)
+
+	for (let argument of bound.arguments) {
+		walkTypeDeclaration(argument, argumentWalk)
+	}
+
+	for (let fix of bound.fixes) {
+		argumentWalk.context.associatedTypeReferences.push({
+			protocols: [key],
+			identifier: fix.name,
+		})
+		walkTypeDeclaration(fix.type, argumentWalk)
+	}
+
+	return key
+}
+
+function addGenericBounds(
+	declaration: Declaration,
+	protocols: Array<string>,
+	context: WalkContext,
+) {
+	context.genericBounds.set(declaration, [
+		...(context.genericBounds.get(declaration) ?? []),
+		...protocols,
+	])
+}
+
+// The member of a Protocol or Namespace by its name, made on first use.
+function memberDeclaration(
+	members: Map<string, Declaration>,
+	name: parser.IdentifierNode,
+	kind: DeclarationKind,
+): Declaration {
+	let declaration = members.get(name.content)
+
+	if (declaration === undefined) {
+		declaration = {
+			builtin: false,
+			kind,
+			definition: name.position,
+			visibleFrom: null,
+			occurrences: [],
+		}
+		members.set(name.content, declaration)
+	}
+
+	return declaration
 }
 
 // An explicit label is a symbol of its own, apart from the name.
@@ -1771,6 +1854,35 @@ function walkProtocolDeclaration(
 		context.protocolMembers.set(key, memberDeclarations)
 	}
 
+	// An associated Type is a member too: `C.Item`, a bare `Item` in the
+	// signatures and a conformer's `type Item = …` rename with it.
+	for (let associated of node.associatedTypes) {
+		let declaration = memberDeclaration(
+			memberDeclarations,
+			associated.name,
+			"type",
+		)
+
+		record(
+			declaration,
+			associated.name.content,
+			associated.name.position,
+			context,
+			"write",
+		)
+		linkConformances(
+			declaration,
+			associated.name.content,
+			extended,
+			context,
+		)
+		selfScope.types.set(associated.name.content, declaration)
+
+		for (let bound of associated.bounds) {
+			walkBound(bound, walk, selfWalk)
+		}
+	}
+
 	for (let member of Object.values(node.methods)) {
 		let declaration = memberDeclarations.get(member.name.content)
 
@@ -1863,14 +1975,16 @@ function walkNamespaceDefinition(
 		}
 
 		for (let condition of clause.conditions) {
-			reference(genericScope, "types", condition.generic, context)
-			reference(scope, "types", condition.bound.protocol, context)
+			let generic = reference(
+				genericScope,
+				"types",
+				condition.generic,
+				context,
+			)
+			let bound = walkBound(condition.bound, walk, genericWalk)
 
-			for (let argument of [
-				...condition.bound.arguments,
-				...condition.bound.fixes.map((fix) => fix.type),
-			]) {
-				walkTypeDeclaration(argument, genericWalk)
+			if (generic !== null) {
+				addGenericBounds(generic, [bound], context)
 			}
 		}
 	}
@@ -1934,6 +2048,30 @@ function walkNamespaceDefinition(
 		)
 
 		linkConformances(declaration, member.name.content, conformed, context)
+	}
+
+	// `type Item = Book` renames with the `type Item` it fixes.
+	for (let associated of node.associatedTypes) {
+		let declaration = memberDeclaration(
+			memberDeclarations,
+			associated.name,
+			"type",
+		)
+
+		record(
+			declaration,
+			associated.name.content,
+			associated.name.position,
+			context,
+			"write",
+		)
+		linkConformances(
+			declaration,
+			associated.name.content,
+			conformed,
+			context,
+		)
+		walkTypeDeclaration(associated.type, genericWalk)
 	}
 
 	if (node.targetType !== null) {
@@ -2963,6 +3101,31 @@ function bindProtocolMembers(context: WalkContext) {
 				protocol: true,
 			})
 		}
+	}
+}
+
+// Each `C.Item` or `P<Item = …>` joins the `type Item` of the first of its
+// Protocols that holds one here. Otherwise it stands alone, linked as a
+// conformer is, so the workspace join finds the Protocol in another file.
+function bindAssociatedTypes(context: WalkContext) {
+	for (let { protocols, identifier } of context.associatedTypeReferences) {
+		let name = identifier.content
+		let declaration = protocols
+			.map((protocol) => protocolMember(context, protocol, name))
+			.find((member) => member?.kind === "type")
+
+		if (declaration === undefined) {
+			declaration = {
+				builtin: false,
+				kind: "type",
+				definition: null,
+				visibleFrom: null,
+				occurrences: [],
+			}
+			linkConformances(declaration, name, protocols, context)
+		}
+
+		record(declaration, name, identifier.position, context)
 	}
 }
 

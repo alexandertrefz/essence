@@ -1254,6 +1254,106 @@ describe("Workspace", () => {
 
 		// A Protocol declared in a body is named by no top level entry, and may
 		// share its name with a top level one.
+		// The `type Item` a Protocol declares, a conformer's fix and a
+		// bound's `C.Item`, each in a file of its own.
+		describe("an associated Type", () => {
+			const container = [
+				"implementation {",
+				"\tprotocol Container {",
+				"\t\ttype Item",
+				"",
+				"\t\tfirst() -> Item",
+				"\t}",
+				"}",
+				"",
+				"export {",
+				"\tContainer",
+				"}",
+				"",
+			].join("\n")
+			const names = [
+				"import {",
+				'\tfrom "./Container.es" { Container }',
+				"}",
+				"",
+				"implementation {",
+				"\tnamespace Names for List<String> is Container {",
+				"\t\ttype Item = String",
+				"",
+				"\t\tfirst() -> String {",
+				'\t\t\t<- "a"',
+				"\t\t}",
+				"\t}",
+				"}",
+				"",
+				"export {",
+				"\tNames",
+				"}",
+				"",
+			].join("\n")
+			const main = [
+				"import {",
+				'\tfrom "./Container.es" { Container }',
+				"}",
+				"",
+				"implementation {",
+				"\tfunction firstOf<C is Container<Item = String>>(_ container: C) -> C.Item {",
+				"\t\t<- container::first()",
+				"\t}",
+				"}",
+				"",
+			].join("\n")
+			const files = {
+				"Container.es": container,
+				"Names.es": names,
+				"Main.es": main,
+			}
+			const moved = {
+				"Container.es": container.replaceAll("Item", "Element"),
+				"Names.es": names.replaceAll("Item", "Element"),
+				"Main.es": main.replaceAll("Item", "Element"),
+			}
+
+			it("should move every fix and use from the declaration", () => {
+				let { workspace, pathOf } = makeWorkspace(files)
+
+				expect(
+					renameAcross(
+						workspace,
+						pathOf("Container.es"),
+						cursorAt(container, 3, "Item"),
+						"Element",
+					),
+				).toEqual(moved)
+			})
+
+			it("should move the declaration from a conformer's fix", () => {
+				let { workspace, pathOf } = makeWorkspace(files)
+
+				expect(
+					renameAcross(
+						workspace,
+						pathOf("Names.es"),
+						cursorAt(names, 7, "Item"),
+						"Element",
+					),
+				).toEqual(moved)
+			})
+
+			it("should move the declaration from C.Item", () => {
+				let { workspace, pathOf } = makeWorkspace(files)
+
+				expect(
+					renameAcross(
+						workspace,
+						pathOf("Main.es"),
+						cursorAt(main, 6, "Item {"),
+						"Element",
+					),
+				).toEqual(moved)
+			})
+		})
+
 		describe("a Protocol declared in a body", () => {
 			const tagged = [
 				"\tfunction inner() -> Integer {",

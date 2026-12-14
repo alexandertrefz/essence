@@ -2503,6 +2503,80 @@ describe("Rename through where clauses", () => {
 	})
 })
 
+describe("Rename of an associated Type", () => {
+	let source = [
+		"implementation {",
+		"\tprotocol Container {",
+		"\t\ttype Item is Printable",
+		"",
+		"\t\tfirst() -> Item",
+		"\t}",
+		"",
+		"\tnamespace Names for List<String> is Container {",
+		"\t\ttype Item = String",
+		"",
+		"\t\tfirst() -> String {",
+		'\t\t\t<- "a"',
+		"\t\t}",
+		"\t}",
+		"",
+		"\tfunction shown<C is Container<Item = String>>(_ container: C) -> C.Item {",
+		"\t\t<- container::first()",
+		"\t}",
+		"",
+		"\tprotocol Labelled {",
+		"\t\tlabel() -> String",
+		"\t}",
+		"",
+		"\tnamespace Wrapped<C> for { inner: C }",
+		"\t\tis Labelled where C is Container<Item = String>",
+		"\t{",
+		"\t\tlabel() -> String {",
+		'\t\t\t<- "wrapped"',
+		"\t\t}",
+		"\t}",
+		"}",
+	].join("\n")
+	let renamed = source.replaceAll("Item", "Element")
+
+	it("should rename every site from the declaration", () => {
+		expect(rename(source, { line: 3, column: 8 }, "Element")).toBe(renamed)
+	})
+
+	it("should rename every site from a signature's Item", () => {
+		expect(rename(source, { line: 5, column: 15 }, "Element")).toBe(renamed)
+	})
+
+	it("should rename every site from a conformer's fix", () => {
+		expect(rename(source, { line: 9, column: 8 }, "Element")).toBe(renamed)
+	})
+
+	it("should rename every site from C.Item", () => {
+		expect(rename(source, { line: 16, column: 71 }, "Element")).toBe(
+			renamed,
+		)
+	})
+
+	it("should rename every site from a bound's fix", () => {
+		expect(rename(source, { line: 25, column: 36 }, "Element")).toBe(
+			renamed,
+		)
+	})
+
+	it("should rename the Type a conformer's fix names", () => {
+		let named = source
+			.replace(
+				"implementation {",
+				"implementation {\n\ttype Title = String\n",
+			)
+			.replace("type Item = String", "type Item = Title")
+
+		expect(rename(named, { line: 2, column: 7 }, "Heading")).toBe(
+			named.replaceAll("Title", "Heading"),
+		)
+	})
+})
+
 // A Pattern's bare member names the Record's member and the local it binds,
 // so renaming either end spells the other out beside it. See "Shorthand
 // edits" in packages/language-server/DEVELOPMENT.md.

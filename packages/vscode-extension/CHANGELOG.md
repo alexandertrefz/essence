@@ -401,6 +401,9 @@
   constructor shows `UserId(_ Integer) -> UserId`, and renaming the type
   renames its constructor calls.
 - `opaque` is highlighted before an export entry's name.
+- Renaming an associated type renames its declaration, each conformer's
+  `type Item = …`, every `Item` and `C.Item`, and each
+  `Container<Item = …>`, across files.
 - `lazy` is highlighted before a parameter's type, and hover and signature
   help show it.
 - The quick fixes that imported a choice or a namespace for a conformance were

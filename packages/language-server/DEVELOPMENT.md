@@ -187,6 +187,12 @@ Three more kinds keep a case. A Function call links its labels to the callee's P
 members for `resolveRecordMembers` before it descends. A Record literal walks its Type first, so the Type's members
 are the definitions its own join, and keeps the edits of a shorthand member.
 
+An associated Type is a member of its Protocol, held in `protocolMembers` beside the Methods. A conformer's
+`type Item = …` links to it as a conformer's Method does. `C.Item` and the fix in `Container<Item = …>` name it
+through a Protocol, so the walk notes the Protocols each Type Parameter is bounded by (`genericBounds`). The
+Protocol's signatures name it bare, as `first() -> Item`, so it is in their Scope. `bindAssociatedTypes` binds each such name after the walk, since the Protocol may
+be declared later. A name no Protocol here holds is linked as a conformer is, and the workspace join finds it.
+
 Every other kind descends through `forEachParserChild`, so a field the parser table learns is reached at once.
 `walkChild` reads an Identifier met there by the role `identifierRoles` gives its kind and field:
 
