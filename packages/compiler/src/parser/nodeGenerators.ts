@@ -645,10 +645,25 @@ export function variableAssignmentStatement(
 
 export function conformanceClause(
 	protocol: parser.IdentifierNode,
+	typeArguments: Array<parser.TypeDeclarationNode>,
 	conditions: Array<parser.WhereConditionNode>,
 	position: common.Position,
 ): parser.ConformanceClauseNode {
-	return { nodeType: "ConformanceClause", protocol, conditions, position }
+	return {
+		nodeType: "ConformanceClause",
+		protocol,
+		arguments: typeArguments,
+		conditions,
+		position,
+	}
+}
+
+export function bound(
+	protocol: parser.IdentifierNode,
+	typeArguments: Array<parser.TypeDeclarationNode>,
+	position: common.Position,
+): parser.BoundNode {
+	return { nodeType: "Bound", protocol, arguments: typeArguments, position }
 }
 
 export function whereCondition(
@@ -774,6 +789,7 @@ export function namespaceDefinitionStatement(
 
 export function protocolDeclarationStatement(
 	name: parser.IdentifierNode,
+	generics: Array<parser.GenericDeclarationNode>,
 	conformsTo: Array<parser.ConformanceClauseNode>,
 	body: Array<
 		parser.ProtocolMethods[string] | parser.AssociatedTypeDeclarationNode
@@ -795,6 +811,7 @@ export function protocolDeclarationStatement(
 	return {
 		nodeType: "ProtocolDeclarationStatement",
 		name,
+		generics,
 		conformsTo,
 		associatedTypes,
 		methods,
@@ -1120,7 +1137,7 @@ export function genericDeclarationNode(
 	name: parser.IdentifierNode,
 	defaultType: parser.TypeDeclarationNode | null,
 	inferred: boolean,
-	bounds: Array<parser.IdentifierNode>,
+	bounds: Array<parser.BoundNode>,
 	position: common.Position,
 ): parser.GenericDeclarationNode {
 	return {

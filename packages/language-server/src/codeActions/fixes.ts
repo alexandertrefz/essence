@@ -1,4 +1,7 @@
-import { destructuringBindings } from "@essence-lang/compiler/helpers"
+import {
+	destructuringBindings,
+	spellWrittenBound,
+} from "@essence-lang/compiler/helpers"
 import type { common, parser } from "@essence-lang/interfaces"
 
 import {
@@ -1325,13 +1328,13 @@ export function boundParameterAction(
 	if (
 		declared === null ||
 		importing === null ||
-		declared.bounds.some((bound) => bound.content === protocol)
+		declared.bounds.some((bound) => bound.protocol.content === protocol)
 	) {
 		return null
 	}
 
 	let last = declared.bounds.at(-1)
-	let written = [...declared.bounds.map((bound) => bound.content), protocol]
+	let written = [...declared.bounds.map(spellWrittenBound), protocol]
 
 	return {
 		title: `Declare it as '<${parameter} is ${written.join(", is ")}>'${importing.title}`,

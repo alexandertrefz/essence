@@ -63,6 +63,7 @@ export type ParserNode =
 	| parser.AssociatedTypeDefinitionNode
 	| parser.TypeDeclarationNode
 	| parser.GenericDeclarationNode
+	| parser.BoundNode
 	| parser.FunctionTypeParameterNode
 	| parser.FunctionDefinitionNode
 	| parser.ParameterNode
@@ -417,7 +418,11 @@ const parserTable: Table<ParserNode> = {
 		properties: "skip",
 		methods: namespaceMembers,
 	},
-	ConformanceClause: { protocol: "node", conditions: "nodes" },
+	ConformanceClause: {
+		protocol: "node",
+		arguments: "nodes",
+		conditions: "nodes",
+	},
 	WhereCondition: { generic: "node", protocol: "node" },
 	ProtocolMethodSignature: {
 		parameters: sharedWithBody,
@@ -430,6 +435,7 @@ const parserTable: Table<ParserNode> = {
 	OverloadedStaticProtocolMethod: { name: "node", signatures: "nodes" },
 	ProtocolDeclarationStatement: {
 		name: "node",
+		generics: "nodes",
 		conformsTo: "nodes",
 		associatedTypes: "nodes",
 		methods: "values",
@@ -461,6 +467,7 @@ const parserTable: Table<ParserNode> = {
 		bounds: "nodes",
 		defaultType: "node",
 	},
+	Bound: { protocol: "node", arguments: "nodes" },
 	IdentifierTypeDeclaration: { type: "node" },
 	MemberTypeDeclaration: { base: "node", member: "node" },
 	RecordTypeDeclaration: {

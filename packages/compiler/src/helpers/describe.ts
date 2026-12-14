@@ -3,7 +3,7 @@ import * as path from "node:path"
 import type { common, enricher } from "@essence-lang/interfaces"
 
 import { primary, secondary } from "../diagnostics/index"
-import { matchesType } from "../types/algebra"
+import { applyGenericBindings, matchesType } from "../types/algebra"
 import { asynchronyMismatch, type AsynchronyMismatch } from "../types/inference"
 import { exposed } from "../types/recursive"
 import {
@@ -12,6 +12,7 @@ import {
 	flattenUnionMembers,
 	genericNamesMentioned,
 } from "../types/walks"
+import { applicationOf, substituteProtocolIdentity } from "./appliedProtocols"
 import { eraseRefinements } from "./eraseRefinements"
 import { closestMatch } from "./suggest"
 import {
@@ -154,6 +155,63 @@ export function composeProtocolTypes(
 	}
 }
 
+// `base` applied to `typeArguments` under `identity`: its signatures, the
+// Protocols it extends and the writers of its bodies all take the Arguments.
+// See "Protocol parameters" in packages/compiler/src/enricher/DEVELOPMENT.md.
+export function applyProtocolType(
+	base: common.ProtocolType,
+	typeArguments: Array<common.Type>,
+	identity: string,
+): common.ProtocolType {
+	let bindings = new Map(
+		(base.generics ?? []).map((name, index) => [
+			name,
+			typeArguments[index]!,
+		]),
+	)
+	let substitute = (type: common.Type): common.Type =>
+		applyGenericBindings(type, bindings)
+	let { generics: _generics, ...rest } = base
+
+	return {
+		...rest,
+		name: displayProtocolName(identity),
+		identity,
+		methods: Object.fromEntries(
+			Object.entries(base.methods).map(([name, method]) => [
+				name,
+				substitute(method) as common.MethodType,
+			]),
+		),
+		...(base.conformsTo === undefined
+			? {}
+			: {
+					conformsTo: base.conformsTo.map((ancestor) =>
+						substituteProtocolIdentity(ancestor, substitute),
+					),
+				}),
+		// A body is checked against the writer's signatures, so each writer is
+		// named applied as this Protocol is.
+		...(base.providedMethods === undefined
+			? {}
+			: {
+					providedMethods: Object.fromEntries(
+						Object.entries(base.providedMethods).map(
+							([name, writer]) => [
+								name,
+								writer === base.identity
+									? identity
+									: substituteProtocolIdentity(
+											writer,
+											substitute,
+										),
+							],
+						),
+					),
+				}),
+	}
+}
+
 // A composed Protocol reads as the bound writes it, `Printable, is Equatable`.
 export function joinBoundNames(names: Array<string>): string {
 	return names.join(", is ")
@@ -166,6 +224,12 @@ export function displayProtocolName(identity: string): string {
 
 	if (parts !== null) {
 		return joinBoundNames(parts.map(displayProtocolName))
+	}
+
+	let application = applicationOf(identity)
+
+	if (application !== null) {
+		return `${displayProtocolName(application.base)}<${application.typeArguments.map(describeType).join(", ")}>`
 	}
 
 	let name = identity.slice(identity.lastIndexOf("#") + 1)
@@ -559,9 +623,15 @@ export function withProtocolSpellings<Value>(
 export function spellProtocol(identity: string): string {
 	let parts = composedParts(identity)
 
-	return parts === null
+	if (parts !== null) {
+		return joinBoundNames(parts.map(spellProtocol))
+	}
+
+	let application = applicationOf(identity)
+
+	return application === null
 		? protocolSpeller(identity)
-		: joinBoundNames(parts.map(spellProtocol))
+		: `${spellProtocol(application.base)}<${application.typeArguments.map(describeType).join(", ")}>`
 }
 
 // The first signature, counting the other Overloads, for where one line is

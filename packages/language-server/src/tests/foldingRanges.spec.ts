@@ -416,7 +416,7 @@ describe("Folding Ranges across the fixtures", () => {
 		"NestedRecords.es": 15,
 		"Number.es": 2,
 		"Patterns.es": 30,
-		"Protocols.es": 31,
+		"Protocols.es": 35,
 		"Refinements.es": 41,
 		"Result.es": 7,
 		"StdlibExhaustive.es": 1382,

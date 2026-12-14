@@ -373,6 +373,9 @@ export type DiagnosticCode =
 	| "duplicate-key"
 	| "partial-type-mismatch"
 	| "wrong-type-argument-count"
+	| "wrong-protocol-argument-count"
+	| "unsupported-protocol-parameter"
+	| "unsupported-protocol-argument"
 	| "type-not-generic"
 	| "zero-denominator"
 	| "invalid-refinement-predicate"
@@ -828,6 +831,10 @@ export type ProtocolType = {
 	// The `type Item` entries, its own and its ancestors', each under the
 	// identity of the Protocol that declares it.
 	associatedTypes?: Record<string, string>
+	// The Type Parameters of `protocol Convertible<Target>`, which its
+	// signatures spell as GenericUses. Absent on an applied Protocol, whose
+	// signatures carry the Type Arguments instead.
+	generics?: Array<string>
 	documentation?: Documentation
 }
 

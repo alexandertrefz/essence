@@ -151,6 +151,16 @@
   `unknown-associated-type`, `mismatched-associated-type` and
   `duplicate-associated-type`. An associated type takes no bound yet.
 
+- A protocol can take type parameters, `protocol Convertible<Target>`, which
+  each conformance fills: `is Convertible<Kelvin>`. A type conforms once per
+  type argument, so `Celsius` may conform to `Convertible<Kelvin>` and to
+  `Convertible<Fahrenheit>` through two namespaces. A bound names the one it
+  needs, `<C is Convertible<Kelvin>>`, and may name a sibling type parameter,
+  `<Target, Source is Convertible<Target>>`. Where both namespaces answer a
+  call, the expected type picks one. The new codes are
+  `wrong-protocol-argument-count`, `unsupported-protocol-parameter` and
+  `unsupported-protocol-argument`.
+
 - A `type` or a `choice` may name itself, directly or through other
   declarations: `choice Tree { Leaf, Node { left: Tree, right: Tree } }`,
   `type Json = String | Integer | List<Json> | Dictionary<String, Json>`,

@@ -43,6 +43,7 @@ import {
 	fitsWritten,
 	reducedRationalSpelling,
 } from "../helpers/predicateEval"
+import { spellWrittenBound } from "../helpers/spellWritten"
 import { undeclaredMembers } from "../helpers/undeclaredMembers"
 import { signaturesOf } from "../printType"
 import {
@@ -153,6 +154,8 @@ import {
 import { typePatternBindings } from "./patternBindings"
 import { isOneShapeMatch } from "./patternMembers"
 import { contextualFunctionTypes, discardingRecordings } from "./probes"
+import { parameterUses } from "./protocolArguments"
+import { resolveClauseProtocol } from "./protocolArguments"
 import { type InvokingCall, providedNamespaceMember } from "./providedBodies"
 import { typedBodyNamespaceReaches } from "./providedReach"
 import { readsEveryEntry, typedBodyReads } from "./providedReads"
@@ -196,7 +199,6 @@ import {
 	resolveProtocolDeclarationStatementType,
 	resolveSelfType,
 	resolveType,
-	resolveWrittenProtocol,
 	scopeWithGenerics,
 } from "./resolvers"
 import { inferringReturnType, unionOfTypes } from "./returnInference"
@@ -1723,7 +1725,7 @@ function enrichGenericDeclarationNode(
 		constraint:
 			node.bounds.length === 0
 				? null
-				: joinBoundNames(node.bounds.map((bound) => bound.content)),
+				: joinBoundNames(node.bounds.map(spellWrittenBound)),
 		position: node.position,
 	}
 }
@@ -4258,7 +4260,7 @@ function enrichNamespaceDefinitionStatement(
 		if (firstBound !== undefined) {
 			let parameter = generic.name.content
 			let protocolName = joinBoundNames(
-				generic.bounds.map((bound) => bound.content),
+				generic.bounds.map(spellWrittenBound),
 			)
 
 			reportError(
@@ -4565,8 +4567,8 @@ export function weaveMethodBounds(
 		for (let methodName of fulfillingMethods) {
 			let clause = node.conformsTo.find(
 				(candidate) =>
-					resolveWrittenProtocol(candidate.protocol, scope)
-						?.identity === conformance.protocolName,
+					resolveClauseProtocol(node, candidate, scope)?.identity ===
+					conformance.protocolName,
 			)
 
 			for (let bounds of boundsFor(methodName)) {
@@ -4866,6 +4868,7 @@ function enrichProvidedMethods(
 		let bodyScope = childScope(scope, {
 			types: {
 				Self: boundSelf,
+				...parameterUses(protocolType.generics),
 				...selfProjections(protocolType.associatedTypes),
 			},
 			providedMethodOf: protocolType.identity,

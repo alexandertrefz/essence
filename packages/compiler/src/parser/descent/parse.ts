@@ -2984,17 +2984,43 @@ class DescentParser {
 		isToken: Token,
 	): parser.ConformanceClauseNode {
 		let protocol = this.parseIdentifier()
+		let applied = this.parseProtocolArguments(protocol)
 		let conditions = this.parseOptionalWhereClause()
 
 		let end =
 			conditions.length > 0
 				? conditions[conditions.length - 1].position.end
-				: protocol.position.end
+				: applied.end
 
-		return generators.conformanceClause(protocol, conditions, {
-			start: isToken.position.start,
-			end,
-		})
+		return generators.conformanceClause(
+			protocol,
+			applied.arguments,
+			conditions,
+			{
+				start: isToken.position.start,
+				end,
+			},
+		)
+	}
+
+	// The `<Kelvin>` of `Convertible<Kelvin>`. As with a Type, a `<` applies the
+	// Protocol only on its own line.
+	protected parseProtocolArguments(protocol: parser.IdentifierNode): {
+		arguments: Array<parser.TypeDeclarationNode>
+		end: common.Position["end"]
+	} {
+		let leftAngle = this.tokens.peek()
+
+		if (
+			leftAngle?.type !== TokenType.SymbolLeftAngle ||
+			leftAngle.position.start.line !== protocol.position.end.line
+		) {
+			return { arguments: [], end: protocol.position.end }
+		}
+
+		let { typeArguments, position } = this.parseTypeArgumentList()
+
+		return { arguments: typeArguments, end: position.end }
 	}
 
 	// `where Generic is Protocol (, Generic is Protocol)*`, with `where`
@@ -3302,9 +3328,11 @@ class DescentParser {
 	protected parseProtocolDeclarationStatement(): parser.ProtocolDeclarationStatementNode {
 		let keyword = this.tokens.expect(TokenType.KeywordProtocol)
 		let name = this.parseIdentifier()
+		// `protocol Convertible<Target>` declares Type Parameters, which no
+		// call infers.
+		let { generics } = this.parseOptionalGenericListWithPosition(false)
 		// `protocol Orderable is Comparable` reads as a conformance list. The
-		// enricher refuses a `where` clause, since a Protocol has no Type
-		// Parameters.
+		// enricher refuses a `where` clause.
 		let conformsTo = this.parseConformanceClauses()
 
 		let leftBrace = this.tokens.expect(TokenType.SymbolLeftBrace)
@@ -3333,6 +3361,7 @@ class DescentParser {
 
 		return generators.protocolDeclarationStatement(
 			name,
+			generics,
 			conformsTo,
 			body,
 			{
@@ -6181,11 +6210,11 @@ class DescentParser {
 		// A contextual `is` bounds the Type Parameter by a Protocol, as in
 		// `<Item is Comparable>`. Each `, is` after it adds one more, as in
 		// `<Item is Printable, is Equatable>`.
-		let bounds: Array<parser.IdentifierNode> = []
+		let bounds: Array<parser.BoundNode> = []
 
 		if (this.boundAhead(0)) {
 			this.tokens.next()
-			bounds.push(this.parseIdentifier())
+			bounds.push(this.parseBound())
 
 			while (
 				this.tokens.peek()?.type === TokenType.SymbolComma &&
@@ -6193,7 +6222,7 @@ class DescentParser {
 			) {
 				this.tokens.next()
 				this.tokens.next()
-				bounds.push(this.parseIdentifier())
+				bounds.push(this.parseBound())
 			}
 		}
 
@@ -6217,6 +6246,17 @@ class DescentParser {
 		return generators.genericDeclarationNode(name, null, inferred, bounds, {
 			start,
 			end: bounds.at(-1)?.position.end ?? name.position.end,
+		})
+	}
+
+	// `Comparable`, or `Convertible<Kelvin>` with its Type Arguments.
+	private parseBound(): parser.BoundNode {
+		let protocol = this.parseIdentifier()
+		let applied = this.parseProtocolArguments(protocol)
+
+		return generators.bound(protocol, applied.arguments, {
+			start: protocol.position.start,
+			end: applied.end,
 		})
 	}
 

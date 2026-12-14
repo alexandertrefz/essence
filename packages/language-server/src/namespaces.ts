@@ -10,6 +10,8 @@ import {
 	derivedPrintableNamespaceForChoice,
 } from "@essence-lang/compiler/enricher/derivedConformances"
 import {
+	applicationOf,
+	applyProtocolType,
 	composedParts,
 	composeProtocolTypes,
 	enumerableMethodName,
@@ -593,6 +595,24 @@ function protocolsByIdentity(
 
 	let protocolFor = (identity: string): common.ProtocolType | undefined => {
 		let parts = composedParts(identity)
+		let application = applicationOf(identity)
+
+		// An applied bound, `Convertible<Kelvin>`, is built from its base where
+		// the registry did not keep it.
+		if (application !== null) {
+			let base = protocolFor(application.base)
+
+			return (
+				registry?.get(identity) ??
+				(base === undefined
+					? undefined
+					: applyProtocolType(
+							base,
+							application.typeArguments,
+							identity,
+						))
+			)
+		}
 
 		if (parts === null) {
 			return (

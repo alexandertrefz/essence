@@ -344,7 +344,7 @@ function readEntry(entry: Node, text: string, prefix: string): Entry {
 		native: entry.nodeType === "NativeMethodSignature",
 		generics: (definition.generics ?? []).map((generic: Node) => ({
 			name: generic.name.content,
-			bounds: generic.bounds.map((bound: Node) => bound.content),
+			bounds: generic.bounds.map((bound: Node) => bound.protocol.content),
 		})),
 		parameters: readParameters(definition, documentation, text),
 		returnType:

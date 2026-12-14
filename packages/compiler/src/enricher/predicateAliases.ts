@@ -17,6 +17,7 @@ import {
 	findDeclaringScope,
 } from "./enrichers"
 import { NotHoistedYet } from "./hoisting"
+import { parameterUses } from "./protocolArguments"
 import { protocolMethodBody } from "./resolvers"
 import { childScope } from "./scope"
 import { literalPredicateArgument } from "./typeDeclarations"
@@ -482,6 +483,7 @@ export function deriveProvidedPredicateAliases(
 		bodyScope ??= childScope(scope, {
 			types: {
 				Self: selfType,
+				...parameterUses(protocolType.generics),
 				...selfProjections(protocolType.associatedTypes),
 			},
 			providedMethodOf: protocolType.identity,

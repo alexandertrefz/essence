@@ -1899,6 +1899,21 @@ export function resolveMethodInvocation(
 		)
 	}
 
+	// Of Namespaces that still all answer, the position picks those whose
+	// answer it takes. So `constant k: Kelvin = warm::convert()` reaches the
+	// conformance to `Convertible<Kelvin>`.
+	let expectedType = typer.expectedType
+
+	if (resolvedMethods.length > 1 && expectedType !== null) {
+		let fitting = resolvedMethods.filter((method) =>
+			matchesType(expectedType, method.type),
+		)
+
+		if (fitting.length > 0) {
+			resolvedMethods = fitting
+		}
+	}
+
 	// No candidate takes a Union-typed Argument whole, so the call may
 	// dispatch on its members. Each combination reads the literals again.
 	if (resolvedMethods.length === 0 && baseType.type !== "Union") {

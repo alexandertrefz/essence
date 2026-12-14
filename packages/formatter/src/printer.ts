@@ -1315,7 +1315,7 @@ export class Printer {
 	}
 
 	private printConformanceClause(node: parser.ConformanceClauseNode): Doc {
-		let parts: Array<Doc> = [text("is " + node.protocol.content)]
+		let parts: Array<Doc> = [text("is "), this.printBound(node)]
 
 		if (node.conditions.length > 0) {
 			parts.push(
@@ -1334,6 +1334,24 @@ export class Printer {
 		}
 
 		return concat(parts)
+	}
+
+	// `Comparable`, or `Convertible<Kelvin>` with its Type Arguments.
+	private printBound(
+		node: parser.BoundNode | parser.ConformanceClauseNode,
+	): Doc {
+		if (node.arguments.length === 0) {
+			return text(node.protocol.content)
+		}
+
+		return concat([
+			text(node.protocol.content + "<"),
+			join(
+				text(", "),
+				node.arguments.map((argument) => this.printType(argument)),
+			),
+			text(">"),
+		])
 	}
 
 	private namespaceMemberEndLine(member: NamespaceMember): number {
@@ -1507,7 +1525,10 @@ export class Printer {
 		this.flushBefore(node.position.end.line, entries)
 
 		let headDoc = this.printDeclarationHead(
-			text("protocol " + node.name.content),
+			concat([
+				text("protocol " + node.name.content),
+				this.printGenericList(node.generics),
+			]),
 			null,
 			node.conformsTo.map((clause) =>
 				this.printConformanceClause(clause),
@@ -1929,11 +1950,10 @@ export class Printer {
 
 			if (generic.bounds.length > 0) {
 				inner.push(
-					text(
-						" is " +
-							generic.bounds
-								.map((bound) => bound.content)
-								.join(", is "),
+					text(" is "),
+					join(
+						text(", is "),
+						generic.bounds.map((bound) => this.printBound(bound)),
 					),
 				)
 			}

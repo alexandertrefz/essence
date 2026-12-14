@@ -724,6 +724,39 @@ a conforming Type reads the same answers off `ConformanceSourceNamespace.associa
 
 An associated Type takes no bound yet, so a body can pass a `C.Item` value along but call nothing on it.
 
+## Protocol parameters
+
+`protocol Convertible<Target>` declares Type Parameters, which each conformance and each bound fills, as in
+`is Convertible<Kelvin>`. A Protocol's Type Parameters are its inputs, and a Type conforms once per Type Argument. An
+associated Type is its output, fixed once per conformance.
+
+An applied Protocol is a Protocol of its own, with an identity of its own. `appliedIdentity` in
+`packages/compiler/src/helpers/appliedProtocols.ts` builds it from the base's identity and a key of each Type
+Argument. A Record is keyed by its members and a Case by its Choice. A Function Type has no key yet and is refused
+(`unsupported-protocol-argument`). The process remembers what each identity was built from (`applicationOf`), and
+`knownProtocol` builds the Protocol from its base on demand (`knownAppliedProtocol`). So `conformsTo`, a bound's
+`constraint`, the solver and the witnesses all keep working by identity, as they do for a composed bound.
+
+`applyProtocolType` in `packages/compiler/src/helpers/describe.ts` substitutes the Type Arguments into the base's
+signatures and into the identities of the Protocols it extends. Each provided body's writer is named applied too, since
+a body is checked against its writer's signatures. Emission asks `unappliedIdentity` for the writer, so each body is
+emitted once, under the base. Inside the Protocol, a Type Parameter is a GenericUse of its own name
+(`protocolParameterScope`), which is also what a provided body reads (`parameterUses`). A Type Parameter carries
+neither a bound nor a default (`unsupported-protocol-parameter`), since no call infers it.
+
+A written clause or bound resolves through `resolveAppliedProtocol`, which refuses a count of Type Arguments the
+Protocol does not take (`wrong-protocol-argument-count`). A bound's Type Arguments may name a sibling Type Parameter,
+as in `<Target, Source is Convertible<Target>>`. They are read in `boundArgumentScope`, and `resolveConformances`
+substitutes the call's bindings into the identity before it is solved (`substituteProtocolIdentity`). A Namespace's
+clause may name its own Type Parameters, as in `namespace Boxes<Item> for Box<Item> is Wrapping<Item>`
+(`resolveClauseProtocol`). The solver asks such a Namespace with its target's bindings substituted (`mayDeclare`), and
+`specializeNamespace` substitutes them into its `conformsTo`.
+
+Two Namespaces may each declare a Method of one name for one Type, one for each application. Where both still answer
+a call, the expected Type picks the one whose answer it takes, so `constant k: Kelvin = warm::convert()` reaches the
+conformance to `Convertible<Kelvin>`. An Argument is typed before any candidate's Parameter is known, so a call
+written as an Argument does not pick yet. A `where` condition names one Protocol without Type Arguments.
+
 ## Method bounds on Namespace Type Parameters
 
 A Namespace's own Type Parameters carry no bound (`protocol-bound-namespace-generic`), since a bound there would

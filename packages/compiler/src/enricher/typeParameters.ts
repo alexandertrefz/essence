@@ -2,6 +2,7 @@ import type { common, parser } from "@essence-lang/interfaces"
 
 import { primary, reportError, secondary } from "../diagnostics/index"
 import { joinBoundNames } from "../helpers/describe"
+import { spellWrittenBound } from "../helpers/spellWritten"
 
 // The Help that moves a refused Namespace bound onto the conformances it
 // declares, each clause spelled whole. A clause that has a `where` already
@@ -114,7 +115,7 @@ export function refuseDuplicateTypeParameters(
 function boundsOf(entry: parser.GenericDeclarationNode): string | null {
 	return entry.bounds.length === 0
 		? null
-		: joinBoundNames(entry.bounds.map((bound) => bound.content))
+		: joinBoundNames(entry.bounds.map(spellWrittenBound))
 }
 
 // The Namespace Type Parameters whose bound the reader wrote, which is always

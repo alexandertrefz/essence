@@ -484,6 +484,52 @@ An argument of type `S.Item` has to be the type the conformance fixes. Passing a
 
 An associated type takes no bound yet. A function can hold an `S.Item`, return it and pass it on, but calls no method on it.
 
+## Protocol parameters
+
+```essence
+implementation {
+	protocol Convertible<Target> {
+		convert() -> Target
+	}
+
+	type Celsius = { degrees: Integer }
+	type Kelvin = { kelvins: Integer }
+	type Tenths = { tenths: Integer }
+
+	namespace ToKelvin for Celsius is Convertible<Kelvin> {
+		convert() -> Kelvin {
+			<- { kelvins = @.degrees::add(273) }
+		}
+	}
+
+	namespace ToTenths for Celsius is Convertible<Tenths> {
+		convert() -> Tenths {
+			<- { tenths = @.degrees::multiply(with 10) }
+		}
+	}
+
+	function kelvinsOf<C is Convertible<Kelvin>>(_ value: C) -> Integer {
+		<- value::convert().kelvins
+	}
+
+	constant warm: Celsius  = { degrees = 20 }
+	constant tenths: Tenths = warm::convert()
+
+	Terminal.print(kelvinsOf(warm)) // 293
+	Terminal.print(tenths.tenths) // 200
+}
+```
+
+A protocol can take type parameters, written after its name as a generic type's are. Each conformance fills them: `ToKelvin` makes `Celsius` conform to `Convertible<Kelvin>`, and `ToTenths` makes it conform to `Convertible<Tenths>`. These are two conformances, one per type argument, so one type can convert to as many targets as it has namespaces for. A bound names the one it needs, as `kelvinsOf` asks for `Convertible<Kelvin>`.
+
+A bound's type arguments may name another type parameter of the same list: `<Target, Source is Convertible<Target>>` takes any `Source` that converts to the `Target` the call decides. A generic namespace's conformance may name its own type parameters, as in `namespace Boxes<Item> for Box<Item> is Wrapping<Item>`, so a `Box<Integer>` conforms to `Wrapping<Integer>`.
+
+Where two namespaces both answer a call, the type the position expects picks one. `warm::convert()` in a constant declared `Tenths` reaches `ToTenths`. With nothing expected the call is [`ambiguous-namespace`](/docs/reference/diagnostics#ambiguous-namespace), and `warm::<ToKelvin>convert()` names one. A call written as another call's argument does not pick yet.
+
+A type parameter and an associated type answer different questions. A protocol's type parameter is an input: each conformance chooses one, and a type conforms once per choice. An associated type is an output: a conformance fixes it once, and a bound reads it as `S.Item`.
+
+Writing too few or too many type arguments is [`wrong-protocol-argument-count`](/docs/reference/diagnostics#wrong-protocol-argument-count). A protocol's type parameter takes no bound or default ([`unsupported-protocol-parameter`](/docs/reference/diagnostics#unsupported-protocol-parameter)), and a function type is no type argument yet ([`unsupported-protocol-argument`](/docs/reference/diagnostics#unsupported-protocol-argument)). A `where` condition names a protocol without type arguments.
+
 ## Conditional conformance
 
 ```essence

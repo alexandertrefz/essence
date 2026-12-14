@@ -9,6 +9,10 @@ import {
 	reportError,
 } from "../diagnostics/index"
 import {
+	mayDeclare,
+	substituteProtocolIdentity,
+} from "../helpers/appliedProtocols"
+import {
 	computeConformanceMethodMap,
 	type ConformanceCheckResult,
 	conformanceKey,
@@ -1356,22 +1360,38 @@ function solveNamespaceConformance(
 		if (
 			(only !== undefined && name !== only) ||
 			namespace.conformsTo === undefined ||
-			!namespace.conformsTo.includes(protocolName) ||
 			namespace.targetType === null
 		) {
 			continue
 		}
 
-		let orderedConditions = conformanceConditionsOf(namespace, protocolName)
+		// A Namespace conforms where its target covers the binding, as a `::`
+		// call's lookup reads it. A generic one is then specialized against it.
+		let targetBindings = namespace.conformsTo.some((declared) =>
+			mayDeclare(declared, protocolName),
+		)
+			? conformingBindings(namespace, binding, scope)
+			: null
+		let declared =
+			targetBindings === null
+				? undefined
+				: namespace.conformsTo.find(
+						(identity) =>
+							substituteProtocolIdentity(identity, (type) =>
+								applyGenericBindings(type, targetBindings),
+							) === protocolName,
+					)
+
+		if (declared === undefined) {
+			continue
+		}
+
+		let orderedConditions = conformanceConditionsOf(namespace, declared)
 
 		let declaredTarget = {
 			targetType: namespace.targetType,
 			generics: namespace.generics,
 		}
-
-		// A Namespace conforms where its target covers the binding, as a `::`
-		// call's lookup reads it. A generic one is then specialized against it.
-		let targetBindings = conformingBindings(namespace, binding, scope)
 
 		if (targetBindings !== null) {
 			candidates.push({

@@ -4,6 +4,7 @@
 import type { common } from "@essence-lang/interfaces"
 import type * as estree from "estree"
 
+import { unappliedIdentity } from "../helpers/appliedProtocols"
 import { forEachSimpleChild, type SimpleNode } from "../visitor/typedSimple"
 import { walkEstree } from "./estreeWalk"
 import { stdlibMemberKey, stdlibMemberKeys } from "./names"
@@ -484,7 +485,9 @@ export function essenceMethodReferences(
 	}
 
 	let considerProvided = (protocolName: string, memberName: string): void => {
-		let name = provided.get(protocolName)?.get(memberName)
+		let name = provided
+			.get(unappliedIdentity(protocolName))
+			?.get(memberName)
 
 		if (name !== undefined) {
 			reach(name, "evaluated")

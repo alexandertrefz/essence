@@ -6,6 +6,7 @@ import { RUNTIME_DIRECTORY } from "@essence-lang/runtime"
 import { runtimeNamespaceNames } from "@essence-lang/runtime"
 import type * as estree from "estree"
 
+import { unappliedIdentity } from "../helpers/appliedProtocols"
 import {
 	conditionallyStructuralNamespaces,
 	derivedEnumerableNamespaceName,
@@ -3175,9 +3176,11 @@ function providedMemberIdentifier(
 	identity: string,
 	memberName: string,
 ): string {
+	let writer = unappliedIdentity(identity)
+
 	return (
-		emission.providedMembers.get(identity)?.get(memberName) ??
-		protocolMemberIdentifier(displayProtocolName(identity), memberName)
+		emission.providedMembers.get(writer)?.get(memberName) ??
+		protocolMemberIdentifier(displayProtocolName(writer), memberName)
 	)
 }
 

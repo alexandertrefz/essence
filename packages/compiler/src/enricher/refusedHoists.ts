@@ -9,6 +9,7 @@ import type {
 } from "./enrich"
 import type { HoistedTypes } from "./enrichers"
 import { derivePredicateAliases } from "./predicateAliases"
+import { writtenProtocolNames } from "./protocolArguments"
 import {
 	referencedTypeNames,
 	resolveChoiceDeclarationStatementType,
@@ -68,7 +69,9 @@ function declarationNames(
 	if (node.nodeType !== "ProtocolDeclarationStatement") {
 		return [
 			...typeNamesMentionedBy(node),
-			...node.generics.flatMap((generic) => generic.bounds),
+			...node.generics.flatMap((generic) =>
+				generic.bounds.flatMap(writtenProtocolNames),
+			),
 		].map((name) => name.content)
 	}
 
@@ -77,7 +80,7 @@ function declarationNames(
 	)
 
 	return [
-		...node.conformsTo.map((clause) => clause.protocol),
+		...node.conformsTo.flatMap(writtenProtocolNames),
 		...signatures.flatMap((signature) => [
 			...signature.parameters.flatMap((parameter) =>
 				parameter.type === null
@@ -259,7 +262,9 @@ function signatureTypeNames(
 		...written.flatMap((type) =>
 			type === null ? [] : referencedTypeNames(type),
 		),
-		...node.generics.flatMap((generic) => generic.bounds),
+		...node.generics.flatMap((generic) =>
+			generic.bounds.flatMap(writtenProtocolNames),
+		),
 	].map((name) => name.content)
 }
 

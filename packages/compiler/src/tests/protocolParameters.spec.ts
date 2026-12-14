@@ -1,0 +1,337 @@
+import { describe, expect, it } from "bun:test"
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+
+import { analyseSource } from "../analysis"
+import { containsErrors } from "../diagnostics/index"
+import { enrich } from "../enricher/index"
+import { optimise } from "../optimiser/index"
+import { parseWithDiagnostics } from "../parser/index"
+import { simplify } from "../simplifier/index"
+import { rewrite } from "../stdlib/rewrite"
+import { validate } from "../validator/index"
+
+// A Protocol's Type Parameters, as in `protocol Convertible<Target>`, which
+// each conformance and each bound fills. See "Protocol parameters" in
+// packages/compiler/src/enricher/DEVELOPMENT.md.
+
+const temperatures = `
+	protocol Convertible<Target> {
+		convert() -> Target
+
+		convertBoth() -> List<Target> {
+			<- [@::convert(), @::convert()]
+		}
+	}
+
+	protocol Lossless<Target> is Convertible<Target> {
+		restore(_ target: Target) -> Self
+	}
+
+	type Celsius = { degrees: Rational }
+	type Kelvin = { kelvins: Rational }
+	type Fahrenheit = { fahrenheits: Rational }
+
+	namespace ToKelvin for Celsius is Lossless<Kelvin> {
+		convert() -> Kelvin {
+			<- { kelvins = @.degrees::add(273) }
+		}
+
+		restore(_ target: Kelvin) -> Celsius {
+			<- { degrees = target.kelvins::subtract(273) }
+		}
+	}
+
+	namespace ToFahrenheit for Celsius is Convertible<Fahrenheit> {
+		convert() -> Fahrenheit {
+			<- { fahrenheits = @.degrees::multiply(with 2)::add(32) }
+		}
+	}
+
+	function kelvinOf<C is Convertible<Kelvin>>(_ value: C) -> Kelvin {
+		<- value::convert()
+	}
+
+	function fahrenheitOf<C is Convertible<Fahrenheit>>(_ value: C) -> Fahrenheit {
+		<- value::convert()
+	}
+
+	constant warm: Celsius = { degrees = 20 }
+`
+
+function program(body: string): string {
+	return `implementation {\n${temperatures}\n${body}\n}\n`
+}
+
+function errorsOf(body: string): Array<{ code: string; message: string }> {
+	return analyseSource(program(body))
+		.diagnostics.filter((diagnostic) => diagnostic.severity === "error")
+		.map(({ code, message }) => ({ code: code!, message }))
+}
+
+function codesOf(body: string): Array<string> {
+	return errorsOf(body).map(({ code }) => code)
+}
+
+function generate(body: string): string {
+	let parsed = parseWithDiagnostics(program(body))
+
+	expect(containsErrors(parsed.diagnostics)).toBe(false)
+
+	let enriched = enrich(parsed.program)
+
+	expect(
+		enriched.diagnostics.map((diagnostic) => diagnostic.message),
+	).toEqual([])
+	expect(containsErrors(validate(enriched.program))).toBe(false)
+
+	return rewrite(optimise(simplify(enriched.program)))
+}
+
+async function run(body: string): Promise<Array<string>> {
+	let directory = mkdtempSync(join(tmpdir(), "essence-protocol-parameters-"))
+	let file = join(directory, "program.ts")
+
+	writeFileSync(file, generate(body))
+
+	let written: Array<string> = []
+	let originalLog = console.log
+
+	console.log = (...args: Array<unknown>) => {
+		written.push(args.map((argument) => String(argument)).join(" "))
+	}
+
+	try {
+		await import(file)
+	} finally {
+		console.log = originalLog
+		rmSync(directory, { recursive: true, force: true })
+	}
+
+	return written
+}
+
+describe("A Protocol's Type Parameters", () => {
+	it("should keep one conformance per Type Argument", async () => {
+		expect(
+			await run(`
+				Terminal.inspect(kelvinOf(warm).kelvins)
+				Terminal.inspect(fahrenheitOf(warm).fahrenheits)
+			`),
+		).toEqual(["293/1", "72/1"])
+	})
+
+	it("should fill a provided body and an extended Protocol", async () => {
+		expect(
+			await run(`
+				function twice<C is Convertible<Kelvin>>(_ value: C) -> List<Kelvin> {
+					<- value::convertBoth()
+				}
+
+				function roundTrip<C is Lossless<Kelvin>>(_ value: C) -> C {
+					<- value::restore(value::convert())
+				}
+
+				Terminal.inspect(twice(warm)::length())
+				Terminal.inspect(roundTrip(warm).degrees)
+			`),
+		).toEqual(["2", "20/1"])
+	})
+
+	it("should read a sibling Type Parameter in a bound", async () => {
+		expect(
+			await run(`
+				function convertTo<Target, Source is Convertible<Target>>(_ value: Source) -> Target {
+					<- value::convert()
+				}
+
+				constant kelvin: Kelvin = convertTo(warm)
+				constant fahrenheit: Fahrenheit = convertTo(warm)
+
+				Terminal.inspect(kelvin.kelvins)
+				Terminal.inspect(fahrenheit.fahrenheits)
+			`),
+		).toEqual(["293/1", "72/1"])
+	})
+
+	it("should forward a bound through another bounded call", async () => {
+		expect(
+			await run(`
+				function convertTo<Target, Source is Convertible<Target>>(_ value: Source) -> Target {
+					<- value::convert()
+				}
+
+				function viaInner<Out, In is Convertible<Out>>(_ value: In) -> Out {
+					<- convertTo(value)
+				}
+
+				function kelvinVia<C is Convertible<Kelvin>>(_ value: C) -> Kelvin {
+					<- viaInner(value)
+				}
+
+				Terminal.inspect(kelvinVia(warm).kelvins)
+			`),
+		).toEqual(["293/1"])
+	})
+
+	it("should apply a generic Namespace's conformance to its Type Arguments", async () => {
+		expect(
+			await run(`
+				protocol Wrapping<Inner> {
+					unwrap() -> Inner
+				}
+
+				type Box<Item> = { item: Item }
+
+				namespace Boxes<Item> for Box<Item> is Wrapping<Item> {
+					unwrap() -> Item {
+						<- @.item
+					}
+				}
+
+				function inner<W is Wrapping<Integer>>(_ wrapped: W) -> Integer {
+					<- wrapped::unwrap()
+				}
+
+				constant boxed: Box<Integer> = { item = 7 }
+
+				Terminal.inspect(inner(boxed))
+			`),
+		).toEqual(["7"])
+		expect(
+			codesOf(`
+				protocol Wrapping<Inner> {
+					unwrap() -> Inner
+				}
+
+				type Box<Item> = { item: Item }
+
+				namespace Boxes<Item> for Box<Item> is Wrapping<Item> {
+					unwrap() -> Item {
+						<- @.item
+					}
+				}
+
+				function inner<W is Wrapping<Integer>>(_ wrapped: W) -> Integer {
+					<- wrapped::unwrap()
+				}
+
+				constant boxed: Box<String> = { item = "seven" }
+
+				Terminal.inspect(inner(boxed))
+			`),
+		).toEqual(["unsatisfied-bound"])
+	})
+
+	it("should let the expected Type pick between two conformances", async () => {
+		expect(
+			await run(`
+				constant kelvin: Kelvin = warm::convert()
+				constant fahrenheit: Fahrenheit = warm::convert()
+
+				Terminal.inspect(kelvin.kelvins)
+				Terminal.inspect(fahrenheit.fahrenheits)
+			`),
+		).toEqual(["293/1", "72/1"])
+		expect(codesOf("Terminal.inspect(warm::convert())")).toEqual([
+			"ambiguous-namespace",
+		])
+	})
+
+	it("should name the other application where a Type does not conform", () => {
+		let [error] = analyseSource(
+			program(`
+				type Rankine = { rankines: Rational }
+
+				function rankineOf<C is Convertible<Rankine>>(_ value: C) -> Rankine {
+					<- value::convert()
+				}
+
+				Terminal.inspect(rankineOf(warm))
+			`),
+		).diagnostics.filter((diagnostic) => diagnostic.severity === "error")
+
+		expect(error?.code).toBe("unsatisfied-bound")
+		expect(error?.message).toBe(
+			"Celsius does not conform to 'Convertible<Rankine>'",
+		)
+		expect(error?.notes).toContain(
+			"'ToFahrenheit' makes Celsius conform to 'Convertible<Fahrenheit>', which is another application of 'Convertible'.",
+		)
+	})
+
+	it("should refuse the wrong number of Type Arguments", () => {
+		expect(
+			errorsOf(`
+				protocol Plain {
+					plain() -> Integer
+				}
+
+				namespace Bare for Kelvin is Convertible {
+					convert() -> Integer {
+						<- 1
+					}
+				}
+
+				namespace Extra for Fahrenheit is Plain<Integer> {
+					plain() -> Integer {
+						<- 1
+					}
+				}
+			`),
+		).toEqual([
+			{
+				code: "wrong-protocol-argument-count",
+				message:
+					"'Convertible' was given the wrong number of Type Arguments",
+			},
+			{
+				code: "wrong-protocol-argument-count",
+				message:
+					"'Plain<Integer>' was given the wrong number of Type Arguments",
+			},
+		])
+	})
+
+	it("should refuse a bound or a default on a Protocol's Type Parameter", () => {
+		expect(
+			codesOf(`
+				protocol Bounded<Target is Printable, Other = Integer> {
+					bounded() -> Target
+				}
+			`),
+		).toEqual([
+			"unsupported-protocol-parameter",
+			"unsupported-protocol-parameter",
+		])
+	})
+
+	it("should refuse a Function Type as a Type Argument", () => {
+		expect(
+			errorsOf(`
+				function viaFunction<C is Convertible<(_: Integer) -> Integer>>(_ value: C) -> Integer {
+					<- 1
+				}
+			`),
+		).toEqual([
+			{
+				code: "unsupported-protocol-argument",
+				message:
+					"'(_: Integer) -> Integer' can not be a Protocol's Type Argument yet",
+			},
+		])
+	})
+
+	it("should check a conformance against the applied signatures", () => {
+		expect(
+			codesOf(`
+				namespace Wrong for Kelvin is Convertible<Celsius> {
+					convert() -> Kelvin {
+						<- @
+					}
+				}
+			`),
+		).toEqual(["nonconforming-namespace"])
+	})
+})

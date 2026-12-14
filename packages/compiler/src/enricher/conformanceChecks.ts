@@ -2,6 +2,10 @@ import type { common, enricher, parser } from "@essence-lang/interfaces"
 
 import { collectDiagnostics, primary, reportError } from "../diagnostics/index"
 import {
+	protocolMentionsGeneric,
+	substituteProtocolIdentity,
+} from "../helpers/appliedProtocols"
+import {
 	computeConformanceMethodMap,
 	enumerableProtocolName,
 	missingRequirements,
@@ -24,7 +28,11 @@ import {
 } from "../helpers/describe"
 import { eraseRefinements } from "../helpers/eraseRefinements"
 import { conformanceParameterName } from "../helpers/names"
-import { type GenericBindings, matchesType } from "../types/algebra"
+import {
+	applyGenericBindings,
+	type GenericBindings,
+	matchesType,
+} from "../types/algebra"
 import { bindNamespaceTarget } from "../types/inference"
 import { isReportedValue, typeMentionsGeneric } from "../types/walks"
 import {
@@ -41,7 +49,11 @@ import { choiceCasesArePayloadFree } from "./derivedConformances"
 import { NotHoistedYet } from "./hoisting"
 import { getAllNamespacesInScope } from "./namespacesInScope"
 import { conformanceElsewhere } from "./orphanConformances"
-import { otherConformerNotes } from "./otherApplications"
+import {
+	otherConformerNotes,
+	otherProtocolApplicationNotes,
+} from "./otherApplications"
+import { resolveClauseProtocol } from "./protocolArguments"
 import { conformanceProvidersIn } from "./providedBodies"
 import {
 	choiceTypeOf,
@@ -106,6 +118,7 @@ export function missingConformance(
 		...homonymNotes(protocolName, scope, asker),
 		...homonymConformerNotes(protocolName, culprit, scope),
 		...otherConformerNotes(protocolName, culprit, scope),
+		...otherProtocolApplicationNotes(protocolName, culprit, scope),
 	]
 
 	return leading.length === 0
@@ -649,6 +662,12 @@ export function resolveConformances(
 			continue
 		}
 
+		// A bound's Type Arguments may name a sibling, as in
+		// `<Target, Source is Convertible<Target>>`, which this call bound.
+		let constraint = substituteProtocolIdentity(
+			generic.constraint,
+			(type) => applyGenericBindings(type, bindings),
+		)
 		let bound = bindings.get(generic.name)
 
 		// An unbound Type Parameter, a binding naming one, or an Error was
@@ -656,7 +675,11 @@ export function resolveConformances(
 		if (
 			bound === undefined ||
 			isReportedValue(bound) ||
-			unbound.some((name) => typeMentionsGeneric(bound, name))
+			unbound.some(
+				(name) =>
+					typeMentionsGeneric(bound, name) ||
+					protocolMentionsGeneric(constraint, name),
+			)
 		) {
 			continue
 		}
@@ -673,11 +696,11 @@ export function resolveConformances(
 			// extends.
 			if (
 				binding.constraint !== undefined &&
-				protocolGrants(binding.constraint, generic.constraint, scope)
+				protocolGrants(binding.constraint, constraint, scope)
 			) {
 				conformances.push({
 					genericName: generic.name,
-					protocolName: generic.constraint,
+					protocolName: constraint,
 					source: {
 						kind: "parameter",
 						name: conformanceParameterName(binding.name),
@@ -690,7 +713,7 @@ export function resolveConformances(
 				let shown = displayGenericName(binding.name)
 				let carried = binding.constraint ?? null
 				// Of a composed bound, only the parts the carried one lacks.
-				let asked = unansweredBound(generic.constraint, carried, scope)
+				let asked = unansweredBound(constraint, carried, scope)
 				// The callee's Module resolved the bound, so the caller needs
 				// no name for it.
 				let askedSpelling = protocolSpelling(asked, scope)
@@ -790,7 +813,7 @@ export function resolveConformances(
 
 		let result = solveConformance(
 			binding,
-			generic.constraint,
+			constraint,
 			scope,
 			position,
 			generic.witnessFrom,
@@ -799,7 +822,7 @@ export function resolveConformances(
 		if (result.ok) {
 			conformances.push({
 				genericName: generic.name,
-				protocolName: generic.constraint,
+				protocolName: constraint,
 				source: result.source,
 			})
 
@@ -814,7 +837,7 @@ export function resolveConformances(
 		// The culprit is the chain's last link, `Problem` in a
 		// `Result<String, Problem>`, or else the binding itself. Of a composed
 		// bound, only the part that failed is named.
-		let asked = result.part ?? generic.constraint
+		let asked = result.part ?? constraint
 		let culprit = result.culprit?.type ?? binding
 		let culpritProtocol = result.culprit?.protocolName ?? asked
 		let missing = missingConformance(
@@ -1052,7 +1075,7 @@ function clauseBodyWriter(
 	scope: enricher.Scope,
 ): string | null {
 	for (let clause of node.conformsTo) {
-		let protocol = resolveWrittenProtocol(clause.protocol, scope)
+		let protocol = resolveClauseProtocol(node, clause, scope)
 		let writer =
 			protocol === null
 				? null
@@ -1078,7 +1101,7 @@ function clauseRefusingRequirement(
 ): { methodName: string; protocol: string } | null {
 	for (let methodName of owed) {
 		for (let clause of node.conformsTo) {
-			let protocol = resolveWrittenProtocol(clause.protocol, scope)
+			let protocol = resolveClauseProtocol(node, clause, scope)
 
 			if (
 				protocol !== null &&
@@ -1108,7 +1131,7 @@ function clauseProvidersIn(
 ): (methodName: string) => string | null {
 	return conformanceProvidersIn(
 		node.conformsTo.flatMap((clause) => {
-			let protocol = resolveWrittenProtocol(clause.protocol, scope)
+			let protocol = resolveClauseProtocol(node, clause, scope)
 
 			return protocol === null ? [] : [protocol.identity]
 		}),
@@ -1297,7 +1320,7 @@ export function silentCheckedConformances(
 	}
 
 	for (let clause of node.conformsTo) {
-		let protocol = resolveWrittenProtocol(clause.protocol, scope)
+		let protocol = resolveClauseProtocol(node, clause, scope)
 
 		if (protocol === null || namespaceType.targetType === null) {
 			continue
@@ -1367,11 +1390,9 @@ export function checkProtocolConformance(
 	)
 	for (let clause of node.conformsTo) {
 		let identifier = clause.protocol
-		let protocol = resolveWrittenProtocol(identifier, scope)
+		let protocol = resolveClauseProtocol(node, clause, scope, true)
 
 		if (protocol === null) {
-			reportUnknownProtocol(identifier, scope)
-
 			continue
 		}
 
@@ -1670,8 +1691,7 @@ function reportUndeclaredDerivedConformance(
 
 	let declared = new Set(
 		node.conformsTo.map(
-			(clause) =>
-				resolveWrittenProtocol(clause.protocol, scope)?.identity,
+			(clause) => resolveClauseProtocol(node, clause, scope)?.identity,
 		),
 	)
 

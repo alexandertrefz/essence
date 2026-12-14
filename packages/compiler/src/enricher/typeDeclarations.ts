@@ -18,6 +18,7 @@ import {
 import { isConjunction } from "./flowNarrowing"
 import { orphanedProtocol } from "./orphanConformances"
 import { isOpaquePredicate, resolvedConjunct } from "./predicateAliases"
+import { resolveAppliedProtocol } from "./protocolArguments"
 import {
 	impliedTargetBounds,
 	resolveAliasedType,
@@ -620,6 +621,9 @@ function resolveConformanceClauses(
 	// clause can not put conditions back on.
 	let unconditional = new Set<string>()
 	let unsettled = false
+	// A clause's Type Arguments may name the Namespace's Type Parameters, as in
+	// `is Wrapping<Item>`.
+	let argumentScope = scopeWithGenerics(node.generics, scope)
 
 	for (let clause of node.conformsTo) {
 		let conditions =
@@ -645,7 +649,7 @@ function resolveConformanceClauses(
 						]
 					})
 
-		let protocol = resolveWrittenProtocol(clause.protocol, scope)
+		let protocol = resolveAppliedProtocol(clause, argumentScope, false)
 
 		if (protocol === null) {
 			unsettled = true

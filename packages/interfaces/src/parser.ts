@@ -895,6 +895,9 @@ export interface AssociatedTypeDefinitionNode {
 export interface ConformanceClauseNode {
 	nodeType: "ConformanceClause"
 	protocol: IdentifierNode
+	// The Type Arguments of `is Convertible<Kelvin>`, empty for a Protocol
+	// with no Type Parameters.
+	arguments: Array<TypeDeclarationNode>
 	conditions: Array<WhereConditionNode>
 	position: Position
 }
@@ -959,9 +962,12 @@ export type ProtocolMethods = Record<
 export interface ProtocolDeclarationStatementNode {
 	nodeType: "ProtocolDeclarationStatement"
 	name: IdentifierNode
+	// The Type Parameters of `protocol Convertible<Target>`, which each
+	// conformance fills.
+	generics: Array<GenericDeclarationNode>
 	// The Protocols this one extends, in the `is A, is B` list a Namespace
-	// conformance uses. The enricher refuses a `where` here, since a Protocol
-	// has no Type Parameters.
+	// conformance uses. The enricher refuses a `where` here, since nothing
+	// infers a Protocol's Type Parameters.
 	conformsTo: Array<ConformanceClauseNode>
 	associatedTypes: Array<AssociatedTypeDeclarationNode>
 	methods: ProtocolMethods
@@ -1065,7 +1071,15 @@ export interface GenericDeclarationNode {
 	inferred: boolean
 	// The Protocol bounds of `<Item is Comparable>` and of
 	// `<Item is Printable, is Equatable>`, in written order.
-	bounds: Array<IdentifierNode>
+	bounds: Array<BoundNode>
+	position: Position
+}
+
+// One Protocol a Type Parameter is bounded by, as in `is Convertible<Kelvin>`.
+export interface BoundNode {
+	nodeType: "Bound"
+	protocol: IdentifierNode
+	arguments: Array<TypeDeclarationNode>
 	position: Position
 }
 

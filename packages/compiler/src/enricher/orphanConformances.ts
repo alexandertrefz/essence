@@ -12,11 +12,8 @@ import {
 import { matchesType } from "../types/algebra"
 import { flattenUnionMembers, genericNamesMentioned } from "../types/walks"
 import { libraryNames } from "./builtins"
-import {
-	declaredChoiceGenerics,
-	describeProtocol,
-	resolveWrittenProtocol,
-} from "./resolvers"
+import { resolveClauseProtocol } from "./protocolArguments"
+import { declaredChoiceGenerics, describeProtocol } from "./resolvers"
 import { modulePathOf } from "./scope"
 
 // Where a Type belongs, which decides who may declare its conformances. A
@@ -47,7 +44,7 @@ export function reportOrphanConformances(
 	}
 
 	for (let clause of node.conformsTo) {
-		let protocol = resolveWrittenProtocol(clause.protocol, scope)
+		let protocol = resolveClauseProtocol(node, clause, scope)
 		let orphan =
 			protocol === null
 				? undefined

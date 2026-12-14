@@ -27,6 +27,7 @@ export {
 } from "./defaults"
 export {
 	choiceIdentity,
+	applyProtocolType,
 	composedParts,
 	composeProtocolTypes,
 	countOf,
@@ -49,7 +50,9 @@ export {
 	withArticle,
 	withProtocolSpellings,
 } from "./describe"
+export { applicationOf } from "./appliedProtocols"
 export { mixedRationalSpellings } from "./mixedRational"
+export { spellWrittenBound, spellWrittenType } from "./spellWritten"
 export { samePosition, sameStart } from "./positions"
 export {
 	conformanceParameterName,

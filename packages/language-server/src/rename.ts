@@ -1456,6 +1456,7 @@ export const identifierRoles: IdentifierRoles = {
 	OverloadedMethodSignatures: { name: "unscoped" },
 	OverloadedStaticMethodSignatures: { name: "unscoped" },
 	ConformanceClause: { protocol: "type" },
+	Bound: { protocol: "type" },
 	WhereCondition: { generic: "type", protocol: "type" },
 	SimpleProtocolMethod: { name: "unscoped" },
 	StaticProtocolMethod: { name: "unscoped" },
@@ -1464,7 +1465,7 @@ export const identifierRoles: IdentifierRoles = {
 	AssociatedTypeDeclaration: { name: "unscoped" },
 	AssociatedTypeDefinition: { name: "unscoped" },
 	ReturnStatement: { expression: "value" },
-	GenericDeclarationNode: { name: "unscoped", bounds: "type" },
+	GenericDeclarationNode: { name: "unscoped" },
 	IdentifierTypeDeclaration: { type: "type" },
 	MemberTypeDeclaration: { base: "type", member: "unscoped" },
 	RecordTypeDeclaration: { name: "unscoped" },
@@ -1572,7 +1573,11 @@ function scopeWithGenerics(
 		}
 
 		for (let bound of generic.bounds) {
-			reference(scope, "types", bound, context)
+			reference(scope, "types", bound.protocol, context)
+
+			for (let argument of bound.arguments) {
+				walkTypeDeclaration(argument, walk)
+			}
 		}
 
 		if (enclosing.has(generic.name.content)) {
@@ -1718,10 +1723,19 @@ function walkProtocolDeclaration(
 		context,
 	)
 
+	// The Type Parameters of `protocol Convertible<Target>`, which the
+	// extended Protocols' Type Arguments and the signatures name.
+	let parameterScope = scopeWithGenerics(node.generics, walk)
+	let parameterWalk = inScope(walk, parameterScope)
+
 	// Each extended Protocol is a reference, which its rename moves.
-	let extended = node.conformsTo.map((clause) =>
-		protocolReference(clause.protocol, scope, context),
-	)
+	let extended = node.conformsTo.map((clause) => {
+		for (let argument of clause.arguments) {
+			walkTypeDeclaration(argument, parameterWalk)
+		}
+
+		return protocolReference(clause.protocol, scope, context)
+	})
 	let extensions = context.protocolExtensions.get(key)
 
 	if (extensions === undefined) {
@@ -1733,7 +1747,7 @@ function walkProtocolDeclaration(
 
 	// `Self` is visible inside the signatures, coloured as a Type Parameter
 	// and builtin, so never renamed.
-	let selfScope = createScope(scope)
+	let selfScope = createScope(parameterScope)
 
 	selfScope.types.set("Self", {
 		builtin: true,
@@ -1840,6 +1854,10 @@ function walkNamespaceDefinition(
 
 	for (let clause of node.conformsTo) {
 		conformed.push(protocolReference(clause.protocol, scope, context))
+
+		for (let argument of clause.arguments) {
+			walkTypeDeclaration(argument, genericWalk)
+		}
 
 		for (let condition of clause.conditions) {
 			reference(genericScope, "types", condition.generic, context)

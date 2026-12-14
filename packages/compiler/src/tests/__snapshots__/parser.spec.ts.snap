@@ -16556,6 +16556,7 @@ exports[`Parser Statements ProtocolDeclarationStatements should parse an empty P
         "associatedTypes": [],
         "conformsTo": [],
         "documentation": null,
+        "generics": [],
         "methods": {},
         "name": {
           "content": "Printable",
@@ -16622,6 +16623,7 @@ exports[`Parser Statements ProtocolDeclarationStatements should parse a Protocol
         "associatedTypes": [],
         "conformsTo": [],
         "documentation": null,
+        "generics": [],
         "methods": {
           "toString": {
             "name": {
@@ -16749,6 +16751,7 @@ exports[`Parser Statements ProtocolDeclarationStatements should parse a Protocol
         "associatedTypes": [],
         "conformsTo": [],
         "documentation": null,
+        "generics": [],
         "methods": {
           "is": {
             "name": {
@@ -17052,6 +17055,7 @@ exports[`Parser Statements ProtocolDeclarationStatements should parse a Protocol
         "associatedTypes": [],
         "conformsTo": [],
         "documentation": null,
+        "generics": [],
         "methods": {
           "create": {
             "name": {
@@ -17179,6 +17183,7 @@ exports[`Parser Statements ProtocolDeclarationStatements should parse a Protocol
         "associatedTypes": [],
         "conformsTo": [],
         "documentation": null,
+        "generics": [],
         "methods": {
           "combine": {
             "documentation": null,
@@ -17520,6 +17525,7 @@ exports[`Parser Statements ProtocolDeclarationStatements should parse a Protocol
         "associatedTypes": [],
         "conformsTo": [],
         "documentation": null,
+        "generics": [],
         "methods": {
           "create": {
             "documentation": null,
@@ -17776,6 +17782,7 @@ exports[`Parser Statements ProtocolDeclarationStatements should parse a document
           },
           "returns": null,
         },
+        "generics": [],
         "methods": {
           "toString": {
             "name": {
@@ -17918,6 +17925,7 @@ exports[`Parser Statements ProtocolDeclarationStatements should parse a Protocol
         "associatedTypes": [],
         "conformsTo": [],
         "documentation": null,
+        "generics": [],
         "methods": {
           "toString": {
             "name": {
@@ -18129,6 +18137,7 @@ exports[`Parser Statements ProtocolDeclarationStatements should parse a Protocol
         "associatedTypes": [],
         "conformsTo": [
           {
+            "arguments": [],
             "conditions": [],
             "nodeType": "ConformanceClause",
             "position": {
@@ -18157,6 +18166,7 @@ exports[`Parser Statements ProtocolDeclarationStatements should parse a Protocol
             },
           },
           {
+            "arguments": [],
             "conditions": [],
             "nodeType": "ConformanceClause",
             "position": {
@@ -18186,6 +18196,7 @@ exports[`Parser Statements ProtocolDeclarationStatements should parse a Protocol
           },
         ],
         "documentation": null,
+        "generics": [],
         "methods": {
           "isLessThan": {
             "name": {
@@ -19013,8 +19024,8 @@ exports[`Parser Statements ProtocolDeclarationStatements Generic Bounds should p
             {
               "bounds": [
                 {
-                  "content": "Comparable",
-                  "nodeType": "Identifier",
+                  "arguments": [],
+                  "nodeType": "Bound",
                   "position": {
                     "end": {
                       "column": 45,
@@ -19023,6 +19034,20 @@ exports[`Parser Statements ProtocolDeclarationStatements Generic Bounds should p
                     "start": {
                       "column": 35,
                       "line": 2,
+                    },
+                  },
+                  "protocol": {
+                    "content": "Comparable",
+                    "nodeType": "Identifier",
+                    "position": {
+                      "end": {
+                        "column": 45,
+                        "line": 2,
+                      },
+                      "start": {
+                        "column": 35,
+                        "line": 2,
+                      },
                     },
                   },
                 },
@@ -19345,8 +19370,8 @@ exports[`Parser Statements ProtocolDeclarationStatements Generic Bounds should p
             {
               "bounds": [
                 {
-                  "content": "Printable",
-                  "nodeType": "Identifier",
+                  "arguments": [],
+                  "nodeType": "Bound",
                   "position": {
                     "end": {
                       "column": 45,
@@ -19355,6 +19380,20 @@ exports[`Parser Statements ProtocolDeclarationStatements Generic Bounds should p
                     "start": {
                       "column": 36,
                       "line": 2,
+                    },
+                  },
+                  "protocol": {
+                    "content": "Printable",
+                    "nodeType": "Identifier",
+                    "position": {
+                      "end": {
+                        "column": 45,
+                        "line": 2,
+                      },
+                      "start": {
+                        "column": 36,
+                        "line": 2,
+                      },
                     },
                   },
                 },
@@ -19552,6 +19591,7 @@ exports[`Parser Statements ProtocolDeclarationStatements Conformance Clauses sho
         "associatedTypes": [],
         "conformsTo": [
           {
+            "arguments": [],
             "conditions": [],
             "nodeType": "ConformanceClause",
             "position": {
@@ -19676,6 +19716,7 @@ exports[`Parser Statements ProtocolDeclarationStatements Conformance Clauses sho
         "associatedTypes": [],
         "conformsTo": [
           {
+            "arguments": [],
             "conditions": [],
             "nodeType": "ConformanceClause",
             "position": {
@@ -19704,6 +19745,7 @@ exports[`Parser Statements ProtocolDeclarationStatements Conformance Clauses sho
             },
           },
           {
+            "arguments": [],
             "conditions": [],
             "nodeType": "ConformanceClause",
             "position": {
@@ -19828,6 +19870,7 @@ exports[`Parser Statements ProtocolDeclarationStatements Conformance Clauses sho
         "associatedTypes": [],
         "conformsTo": [
           {
+            "arguments": [],
             "conditions": [],
             "nodeType": "ConformanceClause",
             "position": {
@@ -20182,6 +20225,7 @@ exports[`Parser Statements ProtocolDeclarationStatements Where Clauses should pa
         "associatedTypes": [],
         "conformsTo": [
           {
+            "arguments": [],
             "conditions": [
               {
                 "generic": {
@@ -20421,6 +20465,7 @@ exports[`Parser Statements ProtocolDeclarationStatements Where Clauses should pa
         "associatedTypes": [],
         "conformsTo": [
           {
+            "arguments": [],
             "conditions": [
               {
                 "generic": {
@@ -20763,6 +20808,7 @@ exports[`Parser Statements ProtocolDeclarationStatements Where Clauses should pa
         "associatedTypes": [],
         "conformsTo": [
           {
+            "arguments": [],
             "conditions": [
               {
                 "generic": {
@@ -20833,6 +20879,7 @@ exports[`Parser Statements ProtocolDeclarationStatements Where Clauses should pa
             },
           },
           {
+            "arguments": [],
             "conditions": [
               {
                 "generic": {

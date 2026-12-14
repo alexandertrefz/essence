@@ -157,4 +157,25 @@ implementation {
 			::value(defaultingTo "")
 			::uppercase(),
 	)
+
+	// A Protocol may take Type Parameters, which each conformance fills. A
+	// Type conforms once per Type Argument, and a bound names the one it needs.
+	protocol Convertible<Target> {
+		convert() -> Target
+	}
+
+	type Celsius = { degrees: Integer }
+	type Kelvin = { kelvins: Integer }
+
+	namespace CelsiusToKelvin for Celsius is Convertible<Kelvin> {
+		convert() -> Kelvin {
+			<- { kelvins = @.degrees::add(273) }
+		}
+	}
+
+	function kelvinsOf<C is Convertible<Kelvin>>(_ value: C) -> Integer {
+		<- value::convert().kelvins
+	}
+
+	Terminal.print(kelvinsOf({ degrees = 20 }))
 }

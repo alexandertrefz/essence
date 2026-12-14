@@ -6,23 +6,45 @@ import {
 	composedParts,
 	composeProtocolTypes,
 } from "../helpers/describe"
-import { reportUnknownProtocol } from "./conformanceChecks"
-import {
-	describeProtocol,
-	knownProtocol,
-	protocolOf,
-	resolveWrittenProtocol,
-} from "./resolvers"
-import { protocolRegistryOf } from "./scope"
+import { resolveAppliedProtocol } from "./protocolArguments"
+import { describeProtocol, knownProtocol, protocolOf } from "./resolvers"
+import { childScope, protocolRegistryOf } from "./scope"
 
 // A Type Parameter's several bounds make one composed Protocol. See "Several
 // bounds" in packages/compiler/src/enricher/DEVELOPMENT.md.
+
+// A Scope where each Type Parameter of a `<…>` list names itself, for a
+// bound's Type Arguments, as in `<Target, Source is Convertible<Target>>`.
+export function boundArgumentScope(
+	generics: Array<parser.GenericDeclarationNode>,
+	scope: enricher.Scope,
+): enricher.Scope {
+	if (
+		generics.every((generic) =>
+			generic.bounds.every((bound) => bound.arguments.length === 0),
+		)
+	) {
+		return scope
+	}
+
+	return childScope(scope, {
+		types: Object.fromEntries(
+			generics.map((generic) => [
+				generic.name.content,
+				{
+					type: "GenericUse",
+					name: generic.name.content,
+				} satisfies common.GenericUse,
+			]),
+		),
+	})
+}
 
 // The one bound a Type Parameter's written bounds make: `null` for none, and
 // `"refused"` where one names no Protocol or two clash. Only a caller that
 // reports passes `reporting`, so each refusal is reported once.
 export function resolveWrittenBounds(
-	written: Array<parser.IdentifierNode>,
+	written: Array<parser.BoundNode>,
 	scope: enricher.Scope,
 	reporting: boolean,
 ): string | "refused" | null {
@@ -32,14 +54,10 @@ export function resolveWrittenBounds(
 
 	let identities: Array<string> = []
 
-	for (let identifier of written) {
-		let protocol = resolveWrittenProtocol(identifier, scope)
+	for (let bound of written) {
+		let protocol = resolveAppliedProtocol(bound, scope, reporting)
 
-		if (protocol === null) {
-			if (reporting) {
-				reportUnknownProtocol(identifier, scope)
-			}
-		} else {
+		if (protocol !== null) {
 			identities.push(protocol.identity)
 		}
 	}
@@ -65,15 +83,15 @@ export function resolveWrittenBounds(
 // Two bounds that each hold a Method of one name, which one witness can not
 // answer for both.
 function reportClashingBounds(
-	written: Array<parser.IdentifierNode>,
+	written: Array<parser.BoundNode>,
 	clashes: Array<{ name: string; first: string; second: string }>,
 	scope: enricher.Scope,
 ): void {
 	let { name } = clashes[0]!
 	let writtenIndex = (identity: string): number =>
 		written.findIndex(
-			(identifier) =>
-				resolveWrittenProtocol(identifier, scope)?.identity ===
+			(bound) =>
+				resolveAppliedProtocol(bound, scope, false)?.identity ===
 				identity,
 		)
 	// The report reads in written order, the later bound the one in question.

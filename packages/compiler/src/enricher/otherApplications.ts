@@ -1,12 +1,17 @@
 import type { common, enricher } from "@essence-lang/interfaces"
 
 import {
+	applicationOf,
+	substituteProtocolIdentity,
+	unappliedIdentity,
+} from "../helpers/appliedProtocols"
+import {
 	choiceCarried,
 	describeType,
 	shownNamespaceName,
 	withArticle,
 } from "../helpers/describe"
-import { type GenericBindings } from "../types/algebra"
+import { applyGenericBindings, type GenericBindings } from "../types/algebra"
 import {
 	bindNamespaceTarget,
 	coversApartFromTypeArguments,
@@ -231,6 +236,49 @@ export function otherConformerNotes(
 						scope,
 					)
 				: [],
+	)
+}
+
+// For an applied Protocol, the Namespaces that make the Type conform to
+// another application of it, as `Convertible<Fahrenheit>` is to one asking
+// for `Convertible<Kelvin>`.
+export function otherProtocolApplicationNotes(
+	protocolName: string,
+	type: common.Type,
+	scope: enricher.Scope,
+): Array<string> {
+	if (applicationOf(protocolName) === null) {
+		return []
+	}
+
+	let base = unappliedIdentity(protocolName)
+
+	return [...getAllNamespacesInScope(scope, null)].flatMap(
+		([name, namespace]) => {
+			let declared = (namespace.conformsTo ?? []).filter(
+				(identity) => unappliedIdentity(identity) === base,
+			)
+			let bindings =
+				declared.length === 0 || namespace.targetType === null
+					? null
+					: conformingBindings(namespace, type, scope)
+
+			if (bindings === null) {
+				return []
+			}
+
+			return declared.flatMap((identity) => {
+				let applied = substituteProtocolIdentity(identity, (each) =>
+					applyGenericBindings(each, bindings),
+				)
+
+				return applied === protocolName
+					? []
+					: [
+							`'${shownNamespaceName(name, namespace)}' makes ${describeType(type)} conform to '${describeProtocol(applied, scope)}', which is another application of '${describeProtocol(base, scope)}'.`,
+						]
+			})
+		},
 	)
 }
 

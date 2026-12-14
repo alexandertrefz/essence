@@ -1587,6 +1587,86 @@ Error: Shelf fixes 'Item' as String, not Integer
 
 Taught on: [Protocols › Associated types](/docs/language/protocols#associated-types)
 
+### `wrong-protocol-argument-count`
+
+**Error.** A conformance or a bound gives a protocol a different number of type arguments than it declares type parameters.
+
+<div class="error-output">
+
+```
+[wrong-protocol-argument-count]
+Error: 'Convertible' was given the wrong number of Type Arguments
+   ╭─┤ Celsius.es:8:33 │
+   │
+ 8 │     namespace Plain for Celsius is Convertible {
+   │                                    ─────┬─────  
+   │                                         ╰─────── 0 Type Arguments written here
+   │ 
+   │ Help: Write 'Convertible<Target>' with a Type in place of each name.
+   │ 
+   │ Note: 'Convertible' takes 1 Type Argument, for 'Target'.
+───╯
+```
+
+</div>
+
+Write one type for each of the protocol's type parameters, as in `is Convertible<Kelvin>`. A protocol with no type parameters takes none, so `is Printable` stands on its own.
+
+Taught on: [Protocols › Protocol parameters](/docs/language/protocols#protocol-parameters)
+
+### `unsupported-protocol-parameter`
+
+**Error.** A protocol's type parameter carries a bound or a default.
+
+<div class="error-output">
+
+```
+[unsupported-protocol-parameter]
+Error: A Protocol's Type Parameter can not carry a bound
+   ╭─┤ Ranked.es:2:26 │
+   │
+ 2 │     protocol Ranked<Rank is Comparable> {
+   │                             ─────┬────  
+   │                                  ╰────── a bound is not supported here
+   │ 
+   │ Help: Write 'Rank' on its own.
+   │ 
+   │ Note: Each conformance to 'Ranked' writes its own Type Argument for 'Rank', so nothing is left for a bound to say.
+───╯
+```
+
+</div>
+
+Each conformance writes its own type argument, so a bound or a default would never be asked. Write the type parameter on its own. A conformance whose type argument needs a protocol can say so on the methods that use it.
+
+Taught on: [Protocols › Protocol parameters](/docs/language/protocols#protocol-parameters)
+
+### `unsupported-protocol-argument`
+
+**Error.** A protocol's type argument is a function type, or holds one.
+
+<div class="error-output">
+
+```
+[unsupported-protocol-argument]
+Error: '(_: Integer) -> Integer' can not be a Protocol's Type Argument yet
+   ╭─┤ Handlers.es:6:36 │
+   │
+ 6 │     function handled<C is Convertible<(_: Integer) -> Integer>>(_ value: C) -> Integer {
+   │                                       ───────────┬───────────  
+   │                                                  ╰───────────── a Function Type is not supported here
+   │ 
+   │ Help: Wrap the Function in a Record, and pass that Record.
+   │ 
+   │ Note: A Protocol's Type Argument tells one conformance from another, and two Function Types can not be told apart yet.
+───╯
+```
+
+</div>
+
+A protocol's type argument tells one conformance from another, and two function types can not be told apart yet. Wrap the function in a record, such as `{ handle: (_: Integer) -> Integer }`, and use that record as the type argument.
+
+Taught on: [Protocols › Protocol parameters](/docs/language/protocols#protocol-parameters)
 ### `duplicate-property`
 
 **Error.** A namespace declares the same static property twice.

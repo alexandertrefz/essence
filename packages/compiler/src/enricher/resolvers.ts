@@ -8,6 +8,7 @@ import {
 	reportError,
 	secondary,
 } from "../diagnostics/index"
+import { substituteProtocolIdentity } from "../helpers/appliedProtocols"
 import {
 	derivedEquatableNamespaceName,
 	derivedPrintableNamespaceName,
@@ -58,8 +59,12 @@ import {
 	resolveMemberTypeDeclarationType,
 	selfProjections,
 } from "./associatedTypes"
-import { composedProtocol, resolveWrittenBounds } from "./bounds"
-import { reportUnknownProtocol, resolveConformances } from "./conformanceChecks"
+import {
+	boundArgumentScope,
+	composedProtocol,
+	resolveWrittenBounds,
+} from "./bounds"
+import { resolveConformances } from "./conformanceChecks"
 import { providedMethodNamespaces } from "./conformanceSolving"
 import {
 	derivedEnumerableNamespaceForChoice,
@@ -83,6 +88,11 @@ import {
 	reportDocumentationParameters,
 	parameterDocumentation,
 } from "./parameterDocumentation"
+import {
+	knownAppliedProtocol,
+	protocolParameterScope,
+	resolveAppliedProtocol,
+} from "./protocolArguments"
 import { providedMethodNamespacesNamed } from "./protocolPicks"
 import type { NamespaceReach } from "./providedReach"
 import { providedBodyReads } from "./providedReads"
@@ -1733,6 +1743,7 @@ export function resolveGenericDeclarations(
 	generics: Array<parser.GenericDeclarationNode>,
 	scope: enricher.Scope,
 ): Array<common.GenericDeclaration> {
+	let boundScope = boundArgumentScope(generics, scope)
 	let declared = generics.map((generic) => {
 		let defaultType = null
 
@@ -1746,7 +1757,7 @@ export function resolveGenericDeclarations(
 
 		// A refused bound is not carried, so that no call is refused over it
 		// a second time.
-		let bound = resolveWrittenBounds(generic.bounds, scope, true)
+		let bound = resolveWrittenBounds(generic.bounds, boundScope, true)
 
 		return {
 			name: generic.name.content,
@@ -1771,13 +1782,14 @@ export function scopeWithGenerics(
 ): enricher.Scope {
 	let types: Record<string, common.Type> = {}
 	let bounds = new Map<string, string>()
+	let boundScope = boundArgumentScope(generics, scope)
 
 	for (let generic of generics) {
 		let name = generic.name.content
 
 		// `resolveGenericDeclarations` reports a bound naming no Protocol;
 		// marking it keeps it from being asked again.
-		let bound = resolveWrittenBounds(generic.bounds, scope, false)
+		let bound = resolveWrittenBounds(generic.bounds, boundScope, false)
 
 		if (bound !== null && bound !== "refused") {
 			bounds.set(name, bound)
@@ -1965,12 +1977,17 @@ export function resolveProtocolDeclarationStatementType(
 	let conformsTo: Array<string> = []
 	let ancestors: Array<DeclaredAncestor> = []
 	let inherited = new Map<string, Array<common.MethodType>>()
+	let parameters = protocolParameterScope(node, scope, true)
 
 	// The ancestors first, so the Protocol's own entries replace inherited
 	// ones of the same name.
 	if (options.ignoreExtensions !== true) {
 		for (let clause of node.conformsTo) {
-			let ancestor = resolveExtendedProtocol(clause, scope, options)
+			let ancestor = resolveExtendedProtocol(
+				clause,
+				parameters.scope,
+				options,
+			)
 
 			if (ancestor === null) {
 				continue
@@ -2004,7 +2021,7 @@ export function resolveProtocolDeclarationStatementType(
 	}
 
 	// An associated Type reads as `Self.Item`, which each conformer binds.
-	let signatureScope = childScope(scope, {
+	let signatureScope = childScope(parameters.scope, {
 		types: { Self: selfType, ...selfProjections(associatedTypes) },
 	})
 
@@ -2062,6 +2079,9 @@ export function resolveProtocolDeclarationStatementType(
 		...(Object.keys(associatedTypes).length === 0
 			? {}
 			: { associatedTypes }),
+		...(parameters.generics.length === 0
+			? {}
+			: { generics: parameters.generics }),
 		documentation: node.documentation ?? undefined,
 	}
 
@@ -2254,17 +2274,19 @@ function resolveExtendedProtocol(
 	options: { deferOnPendingProtocols?: ReadonlySet<string> },
 ): common.ProtocolType | null {
 	let identifier = clause.protocol
-	let ancestor = resolveWrittenProtocol(identifier, scope)
+
+	if (
+		resolveWrittenProtocol(identifier, scope) === null &&
+		options.deferOnPendingProtocols?.has(identifier.content) === true
+	) {
+		throw new NotHoistedYet(
+			`Protocol '${identifier.content}' has not been hoisted yet`,
+		)
+	}
+
+	let ancestor = resolveAppliedProtocol(clause, scope, true)
 
 	if (ancestor === null) {
-		if (options.deferOnPendingProtocols?.has(identifier.content) === true) {
-			throw new NotHoistedYet(
-				`Protocol '${identifier.content}' has not been hoisted yet`,
-			)
-		}
-
-		reportUnknownProtocol(identifier, scope)
-
 		return null
 	}
 
@@ -2385,6 +2407,13 @@ export function specializeNamespace(
 		) as common.MethodType
 	}
 
+	// A conformance to `Wrapping<Item>` is to `Wrapping<Integer>` for a
+	// `Box<Integer>`.
+	let specialized = (identity: string): string =>
+		substituteProtocolIdentity(identity, (type) =>
+			applyGenericBindings(type, bindings),
+		)
+
 	return {
 		...namespace,
 		targetType:
@@ -2393,6 +2422,21 @@ export function specializeNamespace(
 				: applyGenericBindings(namespace.targetType, bindings),
 		methods,
 		generics: [],
+		...(namespace.conformsTo === undefined
+			? {}
+			: { conformsTo: namespace.conformsTo.map(specialized) }),
+		...(namespace.conformanceConditions === undefined
+			? {}
+			: {
+					conformanceConditions: Object.fromEntries(
+						Object.entries(namespace.conformanceConditions).map(
+							([identity, conditions]) => [
+								specialized(identity),
+								conditions,
+							],
+						),
+					),
+				}),
 		...(namespace.associatedTypes === undefined
 			? {}
 			: {
@@ -3410,6 +3454,12 @@ export function knownProtocol(
 
 	if (parts !== null) {
 		return composedProtocol(identity, parts, scope)
+	}
+
+	let applied = knownAppliedProtocol(identity, scope)
+
+	if (applied !== null) {
+		return applied
 	}
 
 	let nearest = protocolNamed(displayProtocolName(identity), scope)

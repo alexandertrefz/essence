@@ -2487,7 +2487,9 @@ describe("Parser", () => {
 					expect(
 						generics.map((generic) => [
 							generic.name.content,
-							generic.bounds.map((bound) => bound.content),
+							generic.bounds.map(
+								(bound) => bound.protocol.content,
+							),
 						]),
 					).toEqual([
 						["Item", ["Printable", "Equatable"]],
@@ -2579,6 +2581,73 @@ describe("Parser", () => {
 					expect(
 						diagnostics.map((diagnostic) => diagnostic.code),
 					).toEqual(["duplicate-associated-type"])
+				})
+			})
+
+			describe("Protocol Parameters", () => {
+				let source = `implementation {
+					protocol Convertible<Target> {
+						convert() -> Target
+					}
+
+					namespace ToKelvin for Celsius is Convertible<Kelvin>, is Printable {
+						convert() -> Kelvin {
+							<- { kelvins = 0 }
+						}
+					}
+
+					function kelvinOf<C is Convertible<Kelvin>, is Printable>(_ value: C) -> Kelvin {
+						<- value::convert()
+					}
+				}`
+
+				it("should parse a Protocol's Type Parameters", () => {
+					let protocol = parse(source).implementation!
+						.nodes[0] as parser.ProtocolDeclarationStatementNode
+
+					expect(
+						protocol.generics.map((generic) => [
+							generic.name.content,
+							generic.inferred,
+						]),
+					).toEqual([["Target", false]])
+				})
+
+				it("should parse a conformance's Type Arguments", () => {
+					let namespace = parse(source).implementation!
+						.nodes[1] as parser.NamespaceDefinitionStatementNode
+
+					expect(
+						namespace.conformsTo.map((clause) => [
+							clause.protocol.content,
+							clause.arguments.map(
+								(argument) => argument.nodeType,
+							),
+						]),
+					).toEqual([
+						["Convertible", ["IdentifierTypeDeclaration"]],
+						["Printable", []],
+					])
+				})
+
+				it("should parse a bound's Type Arguments", () => {
+					let statement = parse(source).implementation!
+						.nodes[2] as parser.FunctionStatementNode
+					let [generic] = statement.value.generics
+
+					expect(
+						generic!.bounds.map((bound) => [
+							bound.protocol.content,
+							bound.arguments.length,
+						]),
+					).toEqual([
+						["Convertible", 1],
+						["Printable", 0],
+					])
+					expect(generic!.bounds[0]!.position.end.column).toBe(
+						generic!.bounds[0]!.arguments[0]!.position.end.column +
+							1,
+					)
 				})
 			})
 
