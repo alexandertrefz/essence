@@ -154,14 +154,9 @@ export function protocolMentionsGeneric(
 	)
 }
 
-// Whether a Type can be a Protocol's Type Argument, which a Function Type
-// can not yet.
-export function keysProtocolArgument(type: common.Type): boolean {
-	return protocolArgumentKey(type) !== null
-}
-
 // Two Type Arguments with one key are the same Type. A Record is keyed by
-// its members, and a Case by its Choice.
+// its members, and a Case by its Choice. A Type no written Argument resolves
+// to, such as a Method's, has no key.
 function protocolArgumentKey(type: common.Type): string | null {
 	switch (type.type) {
 		case "Boolean":
@@ -208,6 +203,8 @@ function protocolArgumentKey(type: common.Type): string | null {
 				? null
 				: `(${[...(members as Array<string>)].sort().join("|")})`
 		}
+		case "Function":
+			return functionKey(type)
 		case "Refinement": {
 			let base = protocolArgumentKey(type.base)
 
@@ -222,6 +219,25 @@ function protocolArgumentKey(type: common.Type): string | null {
 		default:
 			return null
 	}
+}
+
+// A Function Type is keyed by its Parameter and return Types, since labels
+// are not part of it. A lazy Parameter is marked, as it changes the call.
+function functionKey(type: common.FunctionType): string | null {
+	if (type.generics.length > 0) {
+		return null
+	}
+
+	let parameters = type.parameterTypes.map((parameter) => {
+		let key = protocolArgumentKey(parameter.type)
+
+		return key === null || parameter.lazy !== true ? key : `lazy ${key}`
+	})
+	let returned = protocolArgumentKey(type.returnType)
+
+	return returned === null || parameters.includes(null)
+		? null
+		: `(${parameters.join(",")})->${returned}`
 }
 
 function wrapped(

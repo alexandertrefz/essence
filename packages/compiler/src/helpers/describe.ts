@@ -1192,6 +1192,17 @@ export function describeArgumentCount(required: number, total: number): string {
 	return `${required} to ${total} Arguments`
 }
 
+// The application a Type wants, with a blank per Type Parameter, such as
+// `Dictionary<…, …>`.
+export function typeApplicationHelp(
+	name: string,
+	parameterCount: number,
+): string {
+	let blanks = Array.from({ length: parameterCount }, () => "…").join(", ")
+
+	return `Write '${name}<${blanks}>', with the Type you mean in place of each '…'.`
+}
+
 // For Diagnostics: "1 Argument", not "1 Arguments".
 export function countOf(count: number, singular: string): string {
 	return count === 1 ? `1 ${singular}` : `${count} ${singular}s`

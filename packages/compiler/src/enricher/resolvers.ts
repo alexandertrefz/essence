@@ -23,6 +23,7 @@ import {
 	choiceIdentity,
 	composedParts,
 	countOf,
+	typeApplicationHelp,
 	describeType,
 	displayChoiceName,
 	displayProtocolName,
@@ -3267,14 +3268,6 @@ export function applyTypeArguments(
 	})
 
 	return { type: "Error" }
-}
-
-// The application a Type wants, with a blank per Type Parameter, such as
-// `Dictionary<…, …>`.
-function typeApplicationHelp(name: string, parameterCount: number): string {
-	let blanks = Array.from({ length: parameterCount }, () => "…").join(", ")
-
-	return `Write '${name}<${blanks}>', with the Type you mean in place of each '…'.`
 }
 
 /***********/

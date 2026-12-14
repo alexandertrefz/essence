@@ -375,7 +375,6 @@ export type DiagnosticCode =
 	| "wrong-type-argument-count"
 	| "wrong-protocol-argument-count"
 	| "unsupported-protocol-parameter"
-	| "unsupported-protocol-argument"
 	| "type-not-generic"
 	| "zero-denominator"
 	| "invalid-refinement-predicate"

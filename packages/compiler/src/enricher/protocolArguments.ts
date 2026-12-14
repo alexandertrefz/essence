@@ -1,12 +1,12 @@
 import type { common, enricher, parser } from "@essence-lang/interfaces"
 
 import { primary, reportError } from "../diagnostics/index"
+import { appliedIdentity, applicationOf } from "../helpers/appliedProtocols"
 import {
-	appliedIdentity,
-	applicationOf,
-	keysProtocolArgument,
-} from "../helpers/appliedProtocols"
-import { applyProtocolType } from "../helpers/describe"
+	applyProtocolType,
+	countOf,
+	typeApplicationHelp,
+} from "../helpers/describe"
 import { spellWrittenBound, spellWrittenType } from "../helpers/spellWritten"
 import { reportUnknownProtocol } from "./conformanceChecks"
 import {
@@ -168,40 +168,57 @@ export function resolveAppliedProtocol(
 		fixes[fix.name.content] = resolveType(fix.type, scope)
 	}
 
-	let applied = appliedProtocol(base, typeArguments, scope, fixes)
-	let refused = [
+	let bare = [
 		...written.arguments,
 		...writtenFixes.map((fix) => fix.type),
-	].find(
-		(_argument, index) =>
-			!keysProtocolArgument(
-				typeArguments[index] ??
-					fixes[
+	].filter((_argument, index) =>
+		isBareContainer(
+			index < typeArguments.length
+				? typeArguments[index]!
+				: fixes[
 						writtenFixes[index - typeArguments.length]!.name.content
 					]!,
-			),
+		),
 	)
 
-	if (applied === null && reporting && refused !== undefined) {
-		let position = refused.position
+	if (bare.length > 0) {
+		if (reporting) {
+			bare.forEach(reportBareContainer)
+		}
 
-		reportError(
-			`'${spellWrittenType(refused)}' can not be a Protocol's Type Argument yet`,
-			position,
-			{
-				code: "unsupported-protocol-argument",
-				labels: [
-					primary(position, "a Function Type is not supported here"),
-				],
-				notes: [
-					"A Protocol's Type Argument tells one conformance from another, and two Function Types can not be told apart yet.",
-				],
-				helps: ["Wrap the Function in a Record, and pass that Record."],
-			},
-		)
+		return null
 	}
 
-	return applied
+	return appliedProtocol(base, typeArguments, scope, fixes)
+}
+
+function isBareContainer(type: common.Type): boolean {
+	return type.type === "GenericList" || type.type === "GenericDictionary"
+}
+
+// `Handler<List>`: a bare container holds anything, so two conformances to
+// it could not be told apart from what they hold.
+function reportBareContainer(written: parser.TypeDeclarationNode): void {
+	let name = spellWrittenType(written)
+	let count = name === "Dictionary" ? 2 : 1
+
+	reportError(
+		`Type '${name}' was given the wrong number of Type Arguments`,
+		written.position,
+		{
+			code: "wrong-type-argument-count",
+			labels: [
+				primary(
+					written.position,
+					`${countOf(0, "Type Argument")} given`,
+				),
+			],
+			notes: [
+				`'${name}' takes ${countOf(count, "Type Parameter")} when it is a Protocol's Type Argument.`,
+			],
+			helps: [typeApplicationHelp(name, count)],
+		},
+	)
 }
 
 // `Container<Thing = Integer>` where `Container` declares no `Thing`.

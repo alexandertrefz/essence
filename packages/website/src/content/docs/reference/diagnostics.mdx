@@ -1683,32 +1683,6 @@ Each conformance writes its own type argument, so a bound or a default would nev
 
 Taught on: [Protocols › Protocol parameters](/docs/language/protocols#protocol-parameters)
 
-### `unsupported-protocol-argument`
-
-**Error.** A protocol's type argument is a function type, or holds one.
-
-<div class="error-output">
-
-```
-[unsupported-protocol-argument]
-Error: '(_: Integer) -> Integer' can not be a Protocol's Type Argument yet
-   ╭─┤ Handlers.es:6:36 │
-   │
- 6 │     function handled<C is Convertible<(_: Integer) -> Integer>>(_ value: C) -> Integer {
-   │                                       ───────────┬───────────  
-   │                                                  ╰───────────── a Function Type is not supported here
-   │ 
-   │ Help: Wrap the Function in a Record, and pass that Record.
-   │ 
-   │ Note: A Protocol's Type Argument tells one conformance from another, and two Function Types can not be told apart yet.
-───╯
-```
-
-</div>
-
-A protocol's type argument tells one conformance from another, and two function types can not be told apart yet. Wrap the function in a record, such as `{ handle: (_: Integer) -> Integer }`, and use that record as the type argument.
-
-Taught on: [Protocols › Protocol parameters](/docs/language/protocols#protocol-parameters)
 ### `duplicate-property`
 
 **Error.** A namespace declares the same static property twice.
@@ -3048,7 +3022,7 @@ Error: Type 'Optional' was given the wrong number of Type Arguments
 
 Give it as many as it declares: `List<Integer>`.
 
-Writing none at all is the same mistake, and the same code: `Optional`, `Result`, [`Future`](/docs/library/future), `Started` and every generic choice are refused when the type arguments are left off entirely. `List` and `Dictionary` are the exceptions — a bare `List` is a list of anything and says so.
+Writing none at all is the same mistake, and the same code: `Optional`, `Result`, [`Future`](/docs/library/future), `Started` and every generic choice are refused when the type arguments are left off entirely. `List` and `Dictionary` are the exceptions — a bare `List` is a list of anything and says so. As a protocol's type argument, as in `Handler<List>`, they are refused too. Two conformances to `Handler<List>` could not be told apart by what they hold.
 
 A call that writes its type arguments reports the same code when their number does not fit the function's type parameters:
 

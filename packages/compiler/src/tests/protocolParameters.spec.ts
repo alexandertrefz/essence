@@ -60,6 +60,26 @@ const temperatures = `
 	constant warm: Celsius = { degrees = 20 }
 `
 
+// Two conformances to one Protocol, applied to two Function Types. Labels are
+// not part of a Function Type, so either spelling names one.
+const handlers = `
+	protocol Handler<Callback> {
+		callback() -> Callback
+	}
+
+	namespace Doubler for Integer is Handler<(_: Integer) -> Integer> {
+		callback() -> (_: Integer) -> Integer {
+			<- (_ value: Integer) -> Integer { <- value::multiply(with @) }
+		}
+	}
+
+	namespace Shower for String is Handler<(_: Integer) -> String> {
+		callback() -> (_: Integer) -> String {
+			<- (_ value: Integer) -> String { <- @::append(value::toString()) }
+		}
+	}
+`
+
 function program(body: string): string {
 	return `implementation {\n${temperatures}\n${body}\n}\n`
 }
@@ -307,18 +327,61 @@ describe("A Protocol's Type Parameters", () => {
 		])
 	})
 
-	it("should refuse a Function Type as a Type Argument", () => {
+	it("should take a Function Type as a Type Argument", async () => {
+		expect(
+			await run(`
+				${handlers}
+
+				function doubled<H is Handler<(_: Integer) -> Integer>>(_ handler: H) -> Integer {
+					constant call = handler::callback()
+
+					<- call(21)
+				}
+
+				function shown<H is Handler<(count: Integer) -> String>>(_ handler: H) -> String {
+					constant call = handler::callback()
+
+					<- call(7)
+				}
+
+				Terminal.inspect(doubled(2))
+				Terminal.inspect(shown("n="))
+			`),
+		).toEqual(["42", '"n=7"'])
+	})
+
+	it("should tell two Function Types apart as Type Arguments", () => {
 		expect(
 			errorsOf(`
-				function viaFunction<C is Convertible<(_: Integer) -> Integer>>(_ value: C) -> Integer {
+				${handlers}
+
+				function shown<H is Handler<(_: Integer) -> String>>(_ handler: H) -> String {
+					<- "shown"
+				}
+
+				constant wrong = shown(2)
+			`),
+		).toEqual([
+			{
+				code: "unsatisfied-bound",
+				message:
+					"Integer does not conform to 'Handler<(_: Integer) -> String>'",
+			},
+		])
+	})
+
+	it("should refuse a bare container as a Type Argument", () => {
+		expect(
+			errorsOf(`
+				function listed<C is Convertible<List>>(_ value: C) -> Integer {
 					<- 1
 				}
 			`),
 		).toEqual([
 			{
-				code: "unsupported-protocol-argument",
+				code: "wrong-type-argument-count",
 				message:
-					"'(_: Integer) -> Integer' can not be a Protocol's Type Argument yet",
+					"Type 'List' was given the wrong number of Type Arguments",
 			},
 		])
 	})

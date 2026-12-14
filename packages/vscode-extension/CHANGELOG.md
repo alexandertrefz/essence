@@ -157,9 +157,10 @@
   `Convertible<Fahrenheit>` through two namespaces. A bound names the one it
   needs, `<C is Convertible<Kelvin>>`, and may name a sibling type parameter,
   `<Target, Source is Convertible<Target>>`. Where both namespaces answer a
-  call, the expected type picks one. The new codes are
-  `wrong-protocol-argument-count`, `unsupported-protocol-parameter` and
-  `unsupported-protocol-argument`.
+  call, the expected type picks one. Any type can be a type argument, a
+  function type too: `is Handler<(_: Integer) -> String>`. A bare `List` or
+  `Dictionary` is refused there as `wrong-type-argument-count`. The new codes
+  are `wrong-protocol-argument-count` and `unsupported-protocol-parameter`.
 
 - A `where` condition can take type arguments, `where From is
   Convertible<To>`, which may name the namespace's other type parameters.

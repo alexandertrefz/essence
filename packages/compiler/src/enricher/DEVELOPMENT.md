@@ -756,9 +756,9 @@ associated Type is its output, fixed once per conformance.
 
 An applied Protocol is a Protocol of its own, with an identity of its own. `appliedIdentity` in
 `packages/compiler/src/helpers/appliedProtocols.ts` builds it from the base's identity and a key of each Type
-Argument. A Record is keyed by its members and a Case by its Choice. A Function Type has no key yet and is refused
-(`unsupported-protocol-argument`). The process remembers what each identity was built from (`applicationOf`), and
-`knownProtocol` builds the Protocol from its base on demand (`knownAppliedProtocol`). So `conformsTo`, a bound's
+Argument. A Record is keyed by its members and a Case by its Choice. A Function Type is keyed by its Parameter and
+return Types, since labels are not part of it. A bare `List` or `Dictionary` is refused (`wrong-type-argument-count`),
+as it holds anything. The process remembers what each identity was built from (`applicationOf`), and `knownProtocol` builds the Protocol from its base on demand (`knownAppliedProtocol`). So `conformsTo`, a bound's
 `constraint`, the solver and the witnesses all keep working by identity, as they do for a composed bound.
 
 `applyProtocolType` in `packages/compiler/src/helpers/describe.ts` substitutes the Type Arguments into the base's
