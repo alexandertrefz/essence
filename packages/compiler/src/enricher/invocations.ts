@@ -17,6 +17,7 @@ import {
 	withArticle,
 	writtenValueHelps,
 } from "../helpers/describe"
+import { samePosition } from "../helpers/positions"
 import {
 	admittedMergeValue,
 	admittedTypeOf,
@@ -233,6 +234,11 @@ export type ArgumentTyper = {
 	// `decidedSeedBindings`, for a Type Parameter the Arguments left open, such
 	// as `List<Unknown>` from `startingWith []`, and by `namespaceCallHelps`.
 	expectedType: common.Type | null
+	// Whether a `::` call Argument that two Namespaces answer may read the
+	// Parameter Type to pick one. Off among several Overloads, where the
+	// first that fits would pick silently. A box, so every wrapper of the
+	// typer shares it.
+	picksByPosition: { on: boolean }
 }
 
 export function makeArgumentTyper(
@@ -246,6 +252,9 @@ export function makeArgumentTyper(
 		Map<string, common.Type | null>
 	>()
 	let sawErrorArgument = false
+	// Each `::` call that two Namespaces answer when read alone, with that
+	// reading. A candidate reads it under its Parameter Type instead.
+	let pickers = new Map<parser.ExpressionNode, ProbedReading>()
 
 	// A value holding an Error anywhere counts, as `Colr | Integer` does. A
 	// Function literal counts where its body was refused, which types its
@@ -305,6 +314,10 @@ export function makeArgumentTyper(
 			return enriched
 		}
 
+		if (value.nodeType === "MethodInvocation") {
+			return enrichedCall(value, scope, pickers, cache)
+		}
+
 		cached =
 			value.nodeType === "RecordValue"
 				? enrichRecordValue(value, scope, null, true)
@@ -317,9 +330,9 @@ export function makeArgumentTyper(
 	}
 
 	// What one candidate's Parameter Type makes of a written container
-	// holding a literal that reads its position. Read silently, since the
-	// committed reading reports. See "Arguments that read their position" in
-	// DEVELOPMENT.md.
+	// holding a literal that reads its position, or of a picker. Read
+	// silently, since the committed reading reports. See "Arguments that read
+	// their position" in DEVELOPMENT.md.
 	function probedContainerType(
 		value: parser.ExpressionNode,
 		expectedType: common.Type,
@@ -331,7 +344,9 @@ export function makeArgumentTyper(
 				: applyGenericBindings(expectedType, bindings)
 		let context = mentionsUnsolvedTypeParameter(decided) ? null : decided
 		let { result: node, diagnostics } = collectDiagnostics(() =>
-			enrichedContainer(value, scope, context),
+			pickers.has(value)
+				? enrichExpression(value, scope, context)
+				: enrichedContainer(value, scope, context),
 		)
 
 		// The reading is kept with the recording, so the committed candidate's
@@ -522,6 +537,7 @@ export function makeArgumentTyper(
 
 	let typer: ArgumentTyper = {
 		expectedType,
+		picksByPosition: { on: true },
 		getType(value, expectedType, bindings = null, declaredType) {
 			// A Function literal without annotations is resolved fresh per
 			// probe. `resolveFunctionDefinitionType` records the resolution and
@@ -551,8 +567,12 @@ export function makeArgumentTyper(
 				)
 			}
 
-			// So does a container holding a literal that does.
-			if (holdsPositionReader(value)) {
+			// So does a container holding a literal that does, and a `::`
+			// call that two Namespaces answer alone.
+			if (
+				holdsPositionReader(value) ||
+				isPicker(value, enrichOnce, pickers, typer.picksByPosition)
+			) {
 				return noteErrors(
 					probedContainerType(value, expectedType, bindings),
 				)
@@ -1542,15 +1562,87 @@ function readsItsPosition(value: parser.ExpressionNode): boolean {
 	)
 }
 
+// Whether a `::` call Argument is read under each candidate's Parameter
+// Type. Reading it alone first is what tells.
+function isPicker(
+	value: parser.ExpressionNode,
+	enrichOnce: (value: parser.ExpressionNode) => unknown,
+	pickers: ReadonlyMap<parser.ExpressionNode, ProbedReading>,
+	picking: { on: boolean },
+): boolean {
+	if (value.nodeType !== "MethodInvocation" || !picking.on) {
+		return false
+	}
+
+	enrichOnce(value)
+
+	return pickers.has(value)
+}
+
+// One reading of an Argument, with what it reported.
+type ProbedReading = {
+	node: common.typed.ExpressionNode
+	diagnostics: Array<common.Diagnostic>
+}
+
+// A `::` call Argument, read alone. One that two Namespaces answer then
+// is a picker, read again under the committed candidate's Parameter Type,
+// as `kelvinsIn(warm::convert())` picks the conformance to
+// `Convertible<Kelvin>`. Its reports wait for that reading.
+function enrichedCall(
+	value: parser.MethodInvocationNode,
+	scope: enricher.Scope,
+	pickers: Map<parser.ExpressionNode, ProbedReading>,
+	cache: Map<parser.ExpressionNode, common.typed.ExpressionNode>,
+): common.typed.ExpressionNode {
+	let alone = pickers.get(value)
+
+	if (alone === undefined) {
+		let { result, diagnostics } = collectDiagnostics(() =>
+			enrichExpression(value, scope),
+		)
+
+		if (
+			!diagnostics.some(
+				(diagnostic) =>
+					diagnostic.code === "ambiguous-namespace" &&
+					diagnostic.position !== null &&
+					samePosition(diagnostic.position, value.position),
+			)
+		) {
+			for (let diagnostic of diagnostics) {
+				report(diagnostic)
+			}
+
+			cache.set(value, result)
+
+			return result
+		}
+
+		pickers.set(value, { node: result, diagnostics })
+
+		return result
+	}
+
+	let recorded = contextualContainerTypes.lookup(value)
+	let reading =
+		(recorded === undefined ? undefined : probedContainers.get(recorded)) ??
+		alone
+
+	if (probeDepth() === 0) {
+		for (let diagnostic of reading.diagnostics) {
+			report(diagnostic)
+		}
+
+		cache.set(value, reading.node)
+	}
+
+	return reading.node
+}
+
 // A container's reading by one probe, kept with its recording. See
 // "Arguments that read their position" in DEVELOPMENT.md.
-let probedContainers = new WeakMap<
-	RecordedCaseValueContext,
-	{
-		node: common.typed.ExpressionNode
-		diagnostics: Array<common.Diagnostic>
-	}
->()
+let probedContainers = new WeakMap<RecordedCaseValueContext, ProbedReading>()
 
 function enrichedContainer(
 	value: parser.ExpressionNode,

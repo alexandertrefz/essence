@@ -192,6 +192,11 @@
   type only. Where it converts to two, `uninferable-type-parameter` names
   both.
 
+- A call that two namespaces answer, written as another call's argument,
+  picks by the parameter it is passed to: `kelvinsIn(warm::convert())`
+  reaches the conversion to `Kelvin`. A callee with several overloads still
+  leaves it `ambiguous-namespace`.
+
 - A `type` or a `choice` may name itself, directly or through other
   declarations: `choice Tree { Leaf, Node { left: Tree, right: Tree } }`,
   `type Json = String | Integer | List<Json> | Dictionary<String, Json>`,

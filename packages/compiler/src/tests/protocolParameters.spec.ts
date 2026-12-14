@@ -523,3 +523,67 @@ describe("A Type Parameter read off a conformance", () => {
 		])
 	})
 })
+
+describe("A call as an Argument", () => {
+	const callees = `
+		type Tenths = { tenths: Rational }
+
+		namespace ToTenths for Celsius is Convertible<Tenths> {
+			convert() -> Tenths {
+				<- { tenths = @.degrees::multiply(with 10) }
+			}
+		}
+
+		function kelvinsIn(_ value: Kelvin) -> Rational {
+			<- value.kelvins
+		}
+
+		function tenthsIn(of value: Tenths, plus extra: Rational) -> Rational {
+			<- value.tenths::add(extra)
+		}
+	`
+
+	it("should pick by the Parameter it is passed to", async () => {
+		expect(
+			await run(`
+				${callees}
+				Terminal.inspect(kelvinsIn(warm::convert()))
+				Terminal.inspect(tenthsIn(of warm::convert(), plus 1))
+			`),
+		).toEqual(["293/1", "201/1"])
+	})
+
+	it("should stay ambiguous under a generic Parameter", () => {
+		expect(
+			codesOf(`
+				${callees}
+				function shown<T is Printable>(_ value: T) -> String {
+					<- value::toString()
+				}
+
+				Terminal.print(shown(warm::convert()))
+			`),
+		).toEqual(["ambiguous-namespace"])
+	})
+
+	it("should stay ambiguous among Overloads", () => {
+		expect(
+			codesOf(`
+				${callees}
+				namespace Show {
+					overload static shown {
+						(_ value: Kelvin) -> String {
+							<- "kelvin"
+						}
+
+						(_ value: Tenths) -> String {
+							<- "tenths"
+						}
+					}
+				}
+
+				Terminal.print(Show.shown(warm::convert()))
+			`),
+		).toEqual(["ambiguous-namespace"])
+	})
+})

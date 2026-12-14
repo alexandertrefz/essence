@@ -62,11 +62,20 @@ function overloadProbeOrder(
 export function selectOverload(
 	...args: Parameters<typeof selectFittingOverload>
 ): SelectedOverload | undefined {
-	return probingCandidates(
-		() => selectPreferringExact(...args),
-		args[0],
-		args[1],
-	)
+	let [overloads, , , , typer] = args
+	let picking = typer.picksByPosition.on
+
+	typer.picksByPosition.on = picking && overloads.length === 1
+
+	try {
+		return probingCandidates(
+			() => selectPreferringExact(...args),
+			args[0],
+			args[1],
+		)
+	} finally {
+		typer.picksByPosition.on = picking
+	}
 }
 
 // An Integer widens to a Rational only where no candidate takes the Arguments

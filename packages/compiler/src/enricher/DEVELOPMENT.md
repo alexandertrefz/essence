@@ -784,8 +784,9 @@ the Type Parameter unbound, and `uninferable-type-parameter` names the applicati
 
 Two Namespaces may each declare a Method of one name for one Type, one for each application. Where both still answer
 a call, the expected Type picks the one whose answer it takes, so `constant k: Kelvin = warm::convert()` reaches the
-conformance to `Convertible<Kelvin>`. An Argument is typed before any candidate's Parameter is known, so a call
-written as an Argument does not pick yet.
+conformance to `Convertible<Kelvin>`. A call written as an Argument picks by the Parameter it lands in, as
+`kelvinsIn(warm::convert())` does, where the callee has one signature (see "Arguments that read their position" in
+this file).
 
 ## Method bounds on Namespace Type Parameters
 
@@ -1090,6 +1091,11 @@ once.
   each candidate's Parameter Type (`probedContainerType`). So is a Match without an arrow. The probe keeps its reading beside its recording
   (`contextualContainerTypes`), so the committed candidate's reading is reused rather than read again. Read again,
   a literal nested a dozen levels deep would have its body read once per path through the levels.
+- A `::` call that two Namespaces answer when read alone, as `warm::convert()` where Celsius converts to two Types
+  (`enrichedCall`). Read alone first, an unambiguous call is kept and reports at once. An ambiguous one is a
+  picker: each candidate reads it under its Parameter Type, as a container is read, and the alone reading's report
+  waits. Only a callee with one signature lets it pick (`picksByPosition`). Among Overloads the first that fits
+  would win silently, so there the call stays `ambiguous-namespace`.
 
 A prefixed construction, or a bare one without a payload, takes the position's answer. A recording is kept even
 where the payload does not fit, because a Case's members are what an Argument is matched by. That way
