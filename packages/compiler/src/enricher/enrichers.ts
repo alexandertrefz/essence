@@ -80,7 +80,11 @@ import {
 	unionMembersKeepingNames,
 } from "../types/walks"
 import { enrichAssertionStatement, enrichRefutableConstant } from "./assertions"
-import { checkAssociatedTypes, selfProjections } from "./associatedTypes"
+import {
+	checkAssociatedTypeBounds,
+	checkAssociatedTypes,
+	selfProjections,
+} from "./associatedTypes"
 import { wrapSingleMemberShorthand } from "./caseShorthand"
 import {
 	irrefutablePatternBindings,
@@ -4247,6 +4251,7 @@ function enrichNamespaceDefinitionStatement(
 	let checkedConformances = checkProtocolConformance(node, type, scope)
 
 	checkAssociatedTypes(node, type, scope)
+	checkAssociatedTypeBounds(node, type, scope)
 	reportOrphanConformances(node, type, scope)
 
 	// A bound on a Namespace's own Type Parameter would apply to every Method.

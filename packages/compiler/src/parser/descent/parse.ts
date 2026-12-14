@@ -3535,6 +3535,7 @@ class DescentParser {
 	protected parseAssociatedTypeDeclaration(): parser.AssociatedTypeDeclarationNode {
 		let keyword = this.tokens.expect(TokenType.KeywordType)
 		let name = this.parseIdentifier()
+		let bounds = this.parseBoundList()
 
 		if (this.tokens.peek()?.type === TokenType.SymbolEqual) {
 			fail(
@@ -3551,7 +3552,11 @@ class DescentParser {
 		return {
 			nodeType: "AssociatedTypeDeclaration",
 			name,
-			position: { start: keyword.position.start, end: name.position.end },
+			bounds,
+			position: {
+				start: keyword.position.start,
+				end: bounds.at(-1)?.position.end ?? name.position.end,
+			},
 			documentation: this.tokens.documentationAbove(
 				keyword.position.start.line,
 			),
@@ -6282,24 +6287,7 @@ class DescentParser {
 		let name = this.parseIdentifier()
 		let start = name.position.start
 
-		// A contextual `is` bounds the Type Parameter by a Protocol, as in
-		// `<Item is Comparable>`. Each `, is` after it adds one more, as in
-		// `<Item is Printable, is Equatable>`.
-		let bounds: Array<parser.BoundNode> = []
-
-		if (this.boundAhead(0)) {
-			this.tokens.next()
-			bounds.push(this.parseBound())
-
-			while (
-				this.tokens.peek()?.type === TokenType.SymbolComma &&
-				this.boundAhead(1)
-			) {
-				this.tokens.next()
-				this.tokens.next()
-				bounds.push(this.parseBound())
-			}
-		}
+		let bounds = this.parseBoundList()
 
 		if (this.tokens.peek()?.type === TokenType.SymbolEqual) {
 			this.tokens.next()
@@ -6322,6 +6310,29 @@ class DescentParser {
 			start,
 			end: bounds.at(-1)?.position.end ?? name.position.end,
 		})
+	}
+
+	// A contextual `is` bounds a Type Parameter or an associated Type by a
+	// Protocol, as in `<Item is Comparable>`. Each `, is` after it adds one
+	// more, as in `<Item is Printable, is Equatable>`. Empty without an `is`.
+	private parseBoundList(): Array<parser.BoundNode> {
+		let bounds: Array<parser.BoundNode> = []
+
+		if (this.boundAhead(0)) {
+			this.tokens.next()
+			bounds.push(this.parseBound())
+
+			while (
+				this.tokens.peek()?.type === TokenType.SymbolComma &&
+				this.boundAhead(1)
+			) {
+				this.tokens.next()
+				this.tokens.next()
+				bounds.push(this.parseBound())
+			}
+		}
+
+		return bounds
 	}
 
 	// `Comparable`, or `Convertible<Kelvin>` with its Type Arguments.

@@ -420,6 +420,8 @@ export interface ConformanceValueNode {
 	// Set only for a Choice's derived `Enumerable`, and emitted as
 	// `$helpers.choiceCases(<tags>)`.
 	derivedCases?: Array<string>
+	// The witness of each bounded associated Type, held as `$Item`.
+	associatedWitnesses?: Record<string, ExpressionNode>
 	type: Type
 	position?: Position
 }

@@ -1707,6 +1707,17 @@ function solveNamespaceConformance(
 		return group
 	}
 
+	let associated = solveAssociatedWitnesses(
+		protocol,
+		candidate,
+		scope,
+		position,
+	)
+
+	if (!associated.ok) {
+		return associated
+	}
+
 	return {
 		ok: true,
 		source: {
@@ -1719,7 +1730,64 @@ function solveNamespaceConformance(
 			...(candidate.type.associatedTypes === undefined
 				? {}
 				: { associatedTypes: candidate.type.associatedTypes }),
+			...associated.fields,
 		},
+	}
+}
+
+// The witness of each associated Type the Protocol bounds, solved for what the
+// conformance fixes under this binding. A bounded body reads it off the
+// conformance's own witness, so a call passes nothing more.
+function solveAssociatedWitnesses(
+	protocol: common.ProtocolType,
+	candidate: {
+		type: common.NamespaceType
+		conditionBindings: GenericBindings
+	},
+	scope: enricher.Scope,
+	position: common.Position,
+):
+	| {
+			ok: true
+			fields: { associatedWitnesses?: Record<string, common.Conformance> }
+	  }
+	| Extract<ConformanceSolveResult, { ok: false }> {
+	let witnesses: Record<string, common.Conformance> = {}
+
+	for (let [member, bound] of Object.entries(
+		protocol.associatedTypeBounds ?? {},
+	)) {
+		let fixed = candidate.type.associatedTypes?.[member]
+
+		// A missing entry is reported where the Namespace is.
+		if (fixed === undefined) {
+			continue
+		}
+
+		let solved = solveConformance(
+			applyGenericBindings(fixed, candidate.conditionBindings),
+			bound,
+			scope,
+			position,
+		)
+
+		if (!solved.ok) {
+			return solved
+		}
+
+		witnesses[member] = {
+			genericName: member,
+			protocolName: bound,
+			source: solved.source,
+		}
+	}
+
+	return {
+		ok: true,
+		fields:
+			Object.keys(witnesses).length === 0
+				? {}
+				: { associatedWitnesses: witnesses },
 	}
 }
 
@@ -2117,6 +2185,27 @@ function providedWitnessGroup(
 		}
 	}
 
+	// Each member's own associated witnesses, since two Protocols may bound
+	// one associated Type differently.
+	let associated: Array<{
+		associatedWitnesses?: Record<string, common.Conformance>
+	}> = []
+
+	for (let member of group.slice(1)) {
+		let witnesses = solveAssociatedWitnesses(
+			member.protocol,
+			candidate,
+			scope,
+			position,
+		)
+
+		if (!witnesses.ok) {
+			return witnesses
+		}
+
+		associated.push(witnesses.fields)
+	}
+
 	// The shared slots are emitted after every built one, so each slot's
 	// index is renumbered: the built ones in order, then the shared ones.
 	let conditions: Array<common.Conformance> = []
@@ -2150,7 +2239,7 @@ function providedWitnessGroup(
 			...(group.length === 1
 				? {}
 				: {
-						providedWitnesses: group.slice(1).map((member) => ({
+						providedWitnesses: group.slice(1).map((member, at) => ({
 							protocolName: member.protocol.identity,
 							name: member.name,
 							...(member.derivedDescriptor === undefined
@@ -2167,6 +2256,7 @@ function providedWitnessGroup(
 							conditionIndices: (
 								member.conditionIndices ?? []
 							).map((index) => renumbered[index]!),
+							...associated[at],
 						})),
 					}),
 			...(conditions.length === root.conditions.length

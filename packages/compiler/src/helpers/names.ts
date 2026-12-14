@@ -4,8 +4,33 @@ import type { common, parser } from "@essence-lang/interfaces"
 // emitted Function, which a call inside it forwards as its own witness. The
 // Enricher, Simplifier, Validator and native-table generator must agree on it.
 // The Lexer reads `_` as a Symbol, so no written Identifier collides with it.
+// A bounded associated Type's, as `C.Item`'s, is `C__Item__conformance`, which
+// is no Parameter but a read off `C__conformance` (`projectionWitness`).
 export function conformanceParameterName(genericName: string): string {
-	return `${genericName}__conformance`
+	return `${genericName.replaceAll(".", "__")}__conformance`
+}
+
+// The key a witness holds a bounded associated Type's witness under, as
+// `$Item`. No Method name holds a `$`.
+export function associatedWitnessKey(member: string): string {
+	return `$${member}`
+}
+
+// For a bounded associated Type's witness name, the witness Parameter it is
+// read off and the keys it is read by. Null for a witness Parameter's own.
+export function projectionWitness(
+	name: string,
+): { base: string; keys: Array<string> } | null {
+	let parts = name.split("__")
+
+	if (parts.length <= 2 || parts.at(-1) !== "conformance") {
+		return null
+	}
+
+	return {
+		base: conformanceParameterName(parts[0]!),
+		keys: parts.slice(1, -1).map(associatedWitnessKey),
+	}
 }
 
 // The Namespace a bounded Type Parameter's Methods resolve through, shown in a

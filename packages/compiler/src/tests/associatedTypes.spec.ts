@@ -404,3 +404,157 @@ describe("A report on an associated Type", () => {
 		expect(text.join("\n")).not.toContain("Self.")
 	})
 })
+
+const ranked = `
+	protocol Ranked {
+		type Rank is Printable, is Comparable
+
+		top() -> Optional<Rank>
+		bottom() -> Optional<Rank>
+
+		isSorted() -> Boolean {
+			<- @::top()::map((top) {
+				<- @::bottom()::map((bottom) { <- top::isLessThanOrEqualTo(bottom) })::value(defaultingTo true)
+			})::value(defaultingTo true)
+		}
+	}
+
+	protocol Titled is Ranked {
+		title() -> String
+
+		heading() -> String {
+			<- @::top()::map((top) { <- "{@::title()}: {top}" })::value(defaultingTo @::title())
+		}
+	}
+
+	type Tally = { counts: List<Integer> }
+
+	namespace Tallies for Tally is Titled {
+		type Rank = Integer
+
+		top() -> Optional<Integer> {
+			<- @.counts::firstItem()
+		}
+
+		bottom() -> Optional<Integer> {
+			<- @.counts::lastItem()
+		}
+
+		title() -> String {
+			<- "tally"
+		}
+	}
+
+	type Ladder<Rung> = { rungs: List<Rung> }
+
+	namespace Ladders<Rung> for Ladder<Rung> is Ranked where Rung is Printable, Rung is Comparable {
+		type Rank = Rung
+
+		top() -> Optional<Rung> {
+			<- @.rungs::firstItem()
+		}
+
+		bottom() -> Optional<Rung> {
+			<- @.rungs::lastItem()
+		}
+	}
+
+	function shown<T is Printable>(_ value: T) -> String {
+		<- "<{value}>"
+	}
+
+	function topOf<R is Ranked>(_ ranked: R) -> String {
+		<- ranked::top()::map((top) { <- shown(top) })::value(defaultingTo "none")
+	}
+
+	function forwarded<R is Ranked>(_ ranked: R) -> String {
+		<- topOf(ranked)
+	}
+
+	function sortedOf<R is Ranked>(_ ranked: R) -> Boolean {
+		<- ranked::isSorted()
+	}
+
+	constant tally: Tally = { counts = [1, 5] }
+	constant words: Ladder<String> = { rungs = ["b", "a"] }
+`
+
+describe("A bounded associated Type", () => {
+	it("should answer its bound's Methods in a bounded body", async () => {
+		expect(
+			await run(`
+				${ranked}
+				Terminal.inspect(topOf(tally))
+				Terminal.inspect(topOf(words))
+				Terminal.inspect(forwarded(tally))
+			`),
+		).toEqual(['"<1>"', '"<b>"', '"<1>"'])
+	})
+
+	it("should answer its bound's Methods in a provided body", async () => {
+		expect(
+			await run(`
+				${ranked}
+				Terminal.inspect(tally::isSorted())
+				Terminal.inspect(sortedOf(words))
+				Terminal.inspect(tally::heading())
+			`),
+		).toEqual(["true", "false", '"tally: 1"'])
+	})
+
+	it("should refuse a fixed Type that does not conform", () => {
+		expect(
+			codesOf(`
+				protocol Shown {
+					type Shape is Comparable
+				}
+
+				type Point = { x: Integer }
+				type Canvas = { points: List<Point> }
+
+				namespace Canvases for Canvas is Shown {
+					type Shape = Point
+				}
+			`),
+		).toEqual(["unsatisfied-bound"])
+	})
+
+	it("should ask a Type Parameter's conformance to add the condition", () => {
+		let diagnostics = analyseSource(
+			program(`
+				protocol Shown {
+					type Shape is Printable
+				}
+
+				type Frame<Part> = { parts: List<Part> }
+
+				namespace Frames<Part> for Frame<Part> is Shown {
+					type Shape = Part
+				}
+			`),
+		).diagnostics
+
+		expect(diagnostics.map((diagnostic) => diagnostic.code)).toEqual([
+			"unsatisfied-bound",
+		])
+		expect(diagnostics[0]!.helps).toEqual([
+			"Add 'Part is Printable' to the 'where' of 'is Shown'.",
+		])
+	})
+
+	it("should refuse a Method its bound does not declare", () => {
+		expect(
+			codesOf(`
+				protocol Shown {
+					type Shape is Printable
+
+					shape() -> Shape
+				}
+
+				function compared<S is Shown>(_ shown: S) -> Boolean {
+					<- shown::shape()::isLessThan(shown::shape())
+				}
+			`),
+		).toEqual(["method-not-on-protocol"])
+	})
+})

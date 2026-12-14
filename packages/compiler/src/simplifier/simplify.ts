@@ -725,6 +725,27 @@ function simplifyConformanceArguments(
 	}))
 }
 
+// The witness of each bounded associated Type, which the emitted witness
+// holds as `$Item`.
+function associatedWitnessesOf(source: {
+	associatedWitnesses?: Record<string, common.Conformance>
+}): {
+	associatedWitnesses?: Record<string, common.typedSimple.ExpressionNode>
+} {
+	return source.associatedWitnesses === undefined
+		? {}
+		: {
+				associatedWitnesses: Object.fromEntries(
+					Object.entries(source.associatedWitnesses).map(
+						([member, witness]) => [
+							member,
+							conformanceExpression(witness),
+						],
+					),
+				),
+			}
+}
+
 // One conformance witness. A forwarded parameter stays an Identifier; a
 // resolved Namespace becomes a `ConformanceValue`, whose `where` conditions are
 // witnessed recursively in the order the Enricher fixed.
@@ -772,6 +793,7 @@ function conformanceExpression(
 								? {}
 								: { curriedWith: witness.curriedWith }),
 							conditionIndices: witness.conditionIndices,
+							...associatedWitnessesOf(witness),
 							conditions: [],
 							derivedDescriptor: witness.derivedDescriptor,
 							type: { type: "Unknown" },
@@ -789,6 +811,7 @@ function conformanceExpression(
 			? {}
 			: { sharedConditions: conformance.source.sharedConditions }),
 		conditions: conformance.source.conditions.map(conformanceExpression),
+		...associatedWitnessesOf(conformance.source),
 		derivedDescriptor: conformance.source.derivedDescriptor,
 		// The routed member names of a Record's conditional witness. The
 		// method map names `Record.is`, and only this says to route instead.

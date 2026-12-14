@@ -440,7 +440,7 @@ const parserTable: Table<ParserNode> = {
 		associatedTypes: "nodes",
 		methods: "values",
 	},
-	AssociatedTypeDeclaration: { name: "node" },
+	AssociatedTypeDeclaration: { name: "node", bounds: "nodes" },
 	AssociatedTypeDefinition: { name: "node", type: "node" },
 	ChoiceDeclarationStatement: {
 		name: "node",

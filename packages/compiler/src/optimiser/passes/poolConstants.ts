@@ -134,7 +134,16 @@ function conformanceKeyOf(
 			? undefined
 			: conditionKeysOf(node.groupConditions, declaredNamespaces)
 
-	if (conditions === null || groupConditions === null) {
+	let associated = conditionKeysOf(
+		Object.values(node.associatedWitnesses ?? {}),
+		declaredNamespaces,
+	)
+
+	if (
+		conditions === null ||
+		groupConditions === null ||
+		associated === null
+	) {
 		return null
 	}
 
@@ -166,6 +175,14 @@ function conformanceKeyOf(
 		groupConditions,
 		shared: node.sharedConditions ?? null,
 		indices: node.conditionIndices,
+		associated:
+			node.associatedWitnesses === undefined
+				? null
+				: Object.fromEntries(
+						Object.keys(node.associatedWitnesses).map(
+							(member, at) => [member, associated[at]],
+						),
+					),
 	})}`
 }
 

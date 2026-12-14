@@ -209,12 +209,15 @@ export function protocolSelfBindings(
 	let bindings: GenericBindings = new Map([["Self", self]])
 
 	for (let member of Object.keys(protocol.associatedTypes ?? {})) {
+		let bound = protocol.associatedTypeBounds?.[member]
+
 		bindings.set(
 			projectionName("Self", member),
 			self.type === "GenericUse"
 				? {
 						type: "GenericUse",
 						name: projectionName(self.name, member),
+						...(bound === undefined ? {} : { constraint: bound }),
 					}
 				: (fixed[member] ?? { type: "Error" }),
 		)

@@ -2557,6 +2557,24 @@ describe("Parser", () => {
 					).toEqual(["C", "Item"])
 				})
 
+				it("should parse the bounds of an associated Type", () => {
+					let [protocol] = parse(
+						"implementation { protocol Ranked { type Rank is Printable, is Convertible<Integer> } }",
+					).implementation!.nodes as [
+						parser.ProtocolDeclarationStatementNode,
+					]
+
+					expect(
+						protocol.associatedTypes[0]!.bounds.map((bound) => [
+							bound.protocol.content,
+							bound.arguments.length,
+						]),
+					).toEqual([
+						["Printable", 0],
+						["Convertible", 1],
+					])
+				})
+
 				it("should refuse a Type for an associated Type in a Protocol", () => {
 					let { diagnostics } = parseWithDiagnostics(
 						"implementation { protocol Container { type Item = Integer } }",

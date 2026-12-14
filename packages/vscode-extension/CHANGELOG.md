@@ -149,7 +149,7 @@
   type the binding's conformance fixes. Provided methods and extending
   protocols see it too. The new codes are `missing-associated-type`,
   `unknown-associated-type`, `mismatched-associated-type` and
-  `duplicate-associated-type`. An associated type takes no bound yet.
+  `duplicate-associated-type`.
 
 - A protocol can take type parameters, `protocol Convertible<Target>`, which
   each conformance fills: `is Convertible<Kelvin>`. A type conforms once per
@@ -175,6 +175,12 @@
   A call whose conformance fixes `Item` as another type is
   `mismatched-associated-type`. Fixes follow the type arguments, as in
   `Keyed<Integer, Item = String>`.
+
+- A protocol can bound an associated type, `type Rank is Printable, is
+  Comparable`. A bounded function or a provided method calls the bound's
+  methods on it. A conformance that fixes a type which does not conform is
+  `unsatisfied-bound`, and a namespace's type parameter conforms through the
+  conformance's `where`.
 
 - A `type` or a `choice` may name itself, directly or through other
   declarations: `choice Tree { Leaf, Node { left: Tree, right: Tree } }`,

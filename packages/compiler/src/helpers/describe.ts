@@ -135,6 +135,7 @@ export function composeProtocolTypes(
 	let providedMethods: Record<string, string> = {}
 	let associatedTypes: Record<string, string> = {}
 	let fixedAssociatedTypes: Record<string, common.Type> = {}
+	let associatedTypeBounds: Record<string, string> = {}
 	let conformsTo = new Set<string>()
 
 	for (let part of parts) {
@@ -142,6 +143,7 @@ export function composeProtocolTypes(
 		Object.assign(providedMethods, part.providedMethods ?? {})
 		Object.assign(associatedTypes, part.associatedTypes ?? {})
 		Object.assign(fixedAssociatedTypes, part.fixedAssociatedTypes ?? {})
+		Object.assign(associatedTypeBounds, part.associatedTypeBounds ?? {})
 		conformsTo.add(part.identity)
 
 		for (let ancestor of part.conformsTo ?? []) {
@@ -163,6 +165,9 @@ export function composeProtocolTypes(
 		...(Object.keys(fixedAssociatedTypes).length === 0
 			? {}
 			: { fixedAssociatedTypes }),
+		...(Object.keys(associatedTypeBounds).length === 0
+			? {}
+			: { associatedTypeBounds }),
 		conformsTo: [...conformsTo],
 	}
 }
@@ -214,6 +219,18 @@ export function applyProtocolType(
 					],
 				}),
 		...(fixed ? { fixedAssociatedTypes: fixes } : {}),
+		...(base.associatedTypeBounds === undefined
+			? {}
+			: {
+					associatedTypeBounds: Object.fromEntries(
+						Object.entries(base.associatedTypeBounds).map(
+							([member, bound]) => [
+								member,
+								substituteProtocolIdentity(bound, substitute),
+							],
+						),
+					),
+				}),
 		// A body is checked against the writer's signatures, so each writer is
 		// named applied as this Protocol is.
 		...(base.providedMethods === undefined

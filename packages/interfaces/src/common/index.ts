@@ -830,6 +830,10 @@ export type ProtocolType = {
 	// The `type Item` entries, its own and its ancestors', each under the
 	// identity of the Protocol that declares it.
 	associatedTypes?: Record<string, string>
+	// The bound each associated Type carries, as `type Item is Printable`
+	// writes it, its ancestors' included. Every Type a conformance fixes
+	// conforms to it.
+	associatedTypeBounds?: Record<string, string>
 	// The Type Parameters of `protocol Convertible<Target>`, which its
 	// signatures spell as GenericUses. Absent on an applied Protocol, whose
 	// signatures carry the Type Arguments instead.
@@ -1040,6 +1044,9 @@ export type ConformanceSource =
 			// The Types the conformance fixes for the Protocol's associated
 			// Types, under the binding's Type Arguments.
 			associatedTypes?: Record<string, Type>
+			// The witness of each associated Type the Protocol bounds, as
+			// `type Item is Printable` does, solved for the fixed Type.
+			associatedWitnesses?: Record<string, Conformance>
 	  }
 	| { kind: "parameter"; name: string }
 	// A bound of several Protocols, one witness merged from each part's.
@@ -1061,6 +1068,8 @@ export type ProvidedWitness = {
 	// The conditions curried onto its map, by index into the source's
 	// `conditions`, then its `groupConditions`, then its `sharedConditions`.
 	conditionIndices: Array<number>
+	// As on the source, for this witness's Protocol.
+	associatedWitnesses?: Record<string, Conformance>
 }
 
 // A witness another condition's group builds: that condition's index,

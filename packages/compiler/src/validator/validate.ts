@@ -27,7 +27,7 @@ import {
 	withArticle,
 } from "../helpers/describe"
 import { eraseRefinements } from "../helpers/eraseRefinements"
-import { conformanceParameterName } from "../helpers/names"
+import { conformanceParameterName, projectionWitness } from "../helpers/names"
 import { reportPathKeyStep } from "../helpers/pathKeys"
 import {
 	parameterBase,
@@ -708,7 +708,10 @@ function checkWitnessScope(
 			continue
 		}
 
-		let name = conformance.source.name
+		// A bounded associated Type's witness is read off its base's.
+		let name =
+			projectionWitness(conformance.source.name)?.base ??
+			conformance.source.name
 
 		if (!run.witnessScopes.some((scope) => scope.has(name))) {
 			throw new Error(

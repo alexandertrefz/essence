@@ -1524,7 +1524,20 @@ export class Printer {
 						},
 			(method) =>
 				method.nodeType === "AssociatedTypeDeclaration"
-					? text(`type ${method.name.content}`)
+					? concat([
+							text(`type ${method.name.content}`),
+							...(method.bounds.length === 0
+								? []
+								: [
+										text(" is "),
+										join(
+											text(", is "),
+											method.bounds.map((bound) =>
+												this.printBound(bound),
+											),
+										),
+									]),
+						])
 					: this.printProtocolMethod(method),
 		)
 

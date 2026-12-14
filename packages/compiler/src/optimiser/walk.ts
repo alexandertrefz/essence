@@ -125,6 +125,7 @@ const positionRoles: PositionRoles = {
 		conditions: "expression",
 		groupConditions: "expression",
 		providedWitnesses: "skip",
+		associatedWitnesses: "expression",
 	},
 	ComposedConformance: { parts: "expression" },
 	FunctionInvocation: { name: "expression", arguments: "through" },

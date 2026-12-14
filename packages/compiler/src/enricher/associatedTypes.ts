@@ -1,17 +1,23 @@
 import type { common, enricher, parser } from "@essence-lang/interfaces"
 
-import { primary, reportError } from "../diagnostics/index"
+import { collectDiagnostics, primary, reportError } from "../diagnostics/index"
 import { projectionName } from "../helpers/conformance"
-import { describeType } from "../helpers/describe"
+import { composedIdentity, describeType } from "../helpers/describe"
 import {
 	applyGenericBindings,
 	type GenericBindings,
 	matchesType,
 } from "../types/algebra"
+import { resolveWrittenBounds } from "./bounds"
 import { solveConformance } from "./conformanceSolving"
+import { NotHoistedYet } from "./hoisting"
 import type { InferredInvocation } from "./invocations"
 import { resolveWrittenTypeName } from "./resolvedNames"
-import { describeProtocol, protocolOf } from "./resolvers"
+import {
+	describeProtocol,
+	protocolOf,
+	resolveWrittenProtocol,
+} from "./resolvers"
 
 // A Protocol's associated Types, and the Types a conformance fixes for them.
 // See "Associated Types" in packages/compiler/src/enricher/DEVELOPMENT.md.
@@ -38,6 +44,42 @@ export function boundAssociatedTypes(
 	return constraint == null
 		? {}
 		: (protocolOf(constraint, scope).associatedTypes ?? {})
+}
+
+// The bound each associated Type of a bound carries, as `type Item is
+// Printable` declares it. Empty for a refused bound or none.
+export function boundAssociatedTypeBounds(
+	constraint: string | null | undefined,
+	scope: enricher.Scope,
+): Record<string, string> {
+	return constraint == null
+		? {}
+		: (protocolOf(constraint, scope).associatedTypeBounds ?? {})
+}
+
+// The one bound `type Item is Printable` puts on an associated Type, read
+// where the Protocol's Type Parameters name themselves. Null for none or a
+// refused one.
+export function resolveAssociatedTypeBound(
+	associated: parser.AssociatedTypeDeclarationNode,
+	scope: enricher.Scope,
+	options: { deferOnPendingProtocols?: ReadonlySet<string> },
+): string | null {
+	for (let bound of associated.bounds) {
+		if (
+			resolveWrittenProtocol(bound.protocol, scope) === null &&
+			options.deferOnPendingProtocols?.has(bound.protocol.content) ===
+				true
+		) {
+			throw new NotHoistedYet(
+				`Protocol '${bound.protocol.content}' has not been hoisted yet`,
+			)
+		}
+	}
+
+	let bound = resolveWrittenBounds(associated.bounds, scope, true)
+
+	return bound === "refused" ? null : bound
 }
 
 // The associated Types a bound fixes, as `<C is Container<Item = Integer>>`
@@ -94,6 +136,7 @@ export function associatedTypeScopeEntries(
 
 		let name = generic.name.content
 		let fixed = boundFixedTypes(bounds.get(name), scope)
+		let memberBounds = boundAssociatedTypeBounds(bounds.get(name), scope)
 
 		for (let member of Object.keys(
 			boundAssociatedTypes(bounds.get(name), scope),
@@ -104,6 +147,9 @@ export function associatedTypeScopeEntries(
 			types[projected] = fixed[member] ?? {
 				type: "GenericUse",
 				name: projected,
+				...(memberBounds[member] === undefined
+					? {}
+					: { constraint: memberBounds[member] }),
 			}
 		}
 	}
@@ -253,6 +299,125 @@ export function checkAssociatedTypes(
 	}
 }
 
+// Each Type a conformance fixes has to meet the bound its Protocol puts on
+// that associated Type, as `type Item is Comparable` does. A Namespace's Type
+// Parameter meets it only through that conformance's `where`.
+export function checkAssociatedTypeBounds(
+	node: parser.NamespaceDefinitionStatementNode,
+	type: common.NamespaceType,
+	scope: enricher.Scope,
+): void {
+	for (let identity of type.conformsTo ?? []) {
+		let protocol = protocolOf(identity, scope)
+		let bindings = whereBindings(
+			type.generics,
+			type.conformanceConditions?.[identity] ?? [],
+		)
+
+		for (let [member, bound] of Object.entries(
+			protocol.associatedTypeBounds ?? {},
+		)) {
+			let entry = node.associatedTypes.find(
+				(candidate) => candidate.name.content === member,
+			)
+			let fixed = type.associatedTypes?.[member]
+
+			// A missing entry is `missing-associated-type`.
+			if (entry === undefined || fixed === undefined) {
+				continue
+			}
+
+			let solved = collectDiagnostics(() =>
+				solveConformance(
+					applyGenericBindings(fixed, bindings),
+					bound,
+					scope,
+					entry.type.position,
+				),
+			).result
+
+			if (!solved.ok) {
+				reportUnmetAssociatedBound(
+					entry,
+					fixed,
+					{ identity, member, bound },
+					type,
+					scope,
+				)
+			}
+		}
+	}
+}
+
+// A Namespace's Type Parameters, each bounded by what one conformance's
+// `where` asks of it.
+function whereBindings(
+	generics: Array<common.GenericDeclaration>,
+	conditions: Array<{ generic: string; protocol: string }>,
+): GenericBindings {
+	return new Map(
+		generics.map((generic) => {
+			let protocols = conditions
+				.filter((condition) => condition.generic === generic.name)
+				.map((condition) => condition.protocol)
+
+			return [
+				generic.name,
+				{
+					type: "GenericUse",
+					name: generic.name,
+					...(protocols.length === 0
+						? {}
+						: {
+								constraint:
+									protocols.length === 1
+										? protocols[0]!
+										: composedIdentity(protocols),
+							}),
+				},
+			]
+		}),
+	)
+}
+
+function reportUnmetAssociatedBound(
+	entry: parser.AssociatedTypeDefinitionNode,
+	fixed: common.Type,
+	asked: { identity: string; member: string; bound: string },
+	type: common.NamespaceType,
+	scope: enricher.Scope,
+): void {
+	let protocol = describeProtocol(asked.identity, scope)
+	let wanted = describeProtocol(asked.bound, scope)
+	let parameter =
+		fixed.type === "GenericUse" &&
+		type.generics.some((generic) => generic.name === fixed.name)
+
+	reportError(
+		`${describeType(fixed)} does not conform to '${wanted}'`,
+		entry.type.position,
+		{
+			code: "unsatisfied-bound",
+			labels: [
+				primary(
+					entry.type.position,
+					`'${protocol}' bounds '${asked.member}' by '${wanted}'`,
+				),
+			],
+			notes: [
+				`'${protocol}' declares 'type ${asked.member} is ${wanted}', so the Type each conformance fixes has to conform.`,
+			],
+			helps: parameter
+				? [
+						`Add '${describeType(fixed)} is ${wanted}' to the 'where' of 'is ${protocol}'.`,
+					]
+				: [
+						`Fix '${asked.member}' as a Type that conforms to '${wanted}', or make ${describeType(fixed)} conform.`,
+					],
+		},
+	)
+}
+
 // The Type the conformance of `binding` fixes for an associated Type, or
 // undefined where it has none. A Type Parameter answers with its own `X.Item`.
 function fixedAssociatedType(
@@ -273,10 +438,15 @@ function fixedAssociatedType(
 			return fixed
 		}
 
+		let bound = boundAssociatedTypeBounds(binding.constraint, scope)[
+			associatedOf.member
+		]
+
 		return declaring === associatedOf.protocol
 			? {
 					type: "GenericUse",
 					name: projectionName(binding.name, associatedOf.member),
+					...(bound === undefined ? {} : { constraint: bound }),
 				}
 			: undefined
 	}

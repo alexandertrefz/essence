@@ -142,6 +142,10 @@ condition's witness, so a List key is structural exactly when its items are. A n
 condition. `boundConformance` lifts the brand out rather than currying it, since a Dictionary reads it with `===
 true`.
 
+An associated Type's witness is another entry that is not a Method. Where a Protocol writes `type Item is
+Printable`, each witness holds the Printable witness of the Type its conformance fixes, under `$Item`. A bounded
+body reads it as `C__conformance.$Item`. `boundConformance` passes such an object through without currying it.
+
 `providedConformance` builds a witness for a Protocol that provides Method bodies. Each provided body is curried
 with the finished witness, so the map is built first and every body closes over it. The brand passes through,
 since a Protocol never provides a Method by that name.

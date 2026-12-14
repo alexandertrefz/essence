@@ -1646,6 +1646,24 @@ describe("formatter", () => {
 			expect(result.text).toBe(source)
 		})
 
+		it("round-trips the bounds of an associated Type", () => {
+			let source = [
+				"implementation {",
+				"	protocol Ranked {",
+				"		type Rank is Printable, is Convertible<Integer>",
+				"",
+				"		top() -> Optional<Rank>",
+				"	}",
+				"}",
+				"",
+			].join("\n")
+
+			let result = format(source)
+
+			expect(result.refusal).toBeNull()
+			expect(result.text).toBe(source)
+		})
+
 		// A Protocol of requirements alone round-trips unchanged.
 		it("leaves a Protocol of requirements alone", () => {
 			let source = [

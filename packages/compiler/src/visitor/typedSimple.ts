@@ -225,6 +225,7 @@ const simpleTable: Table<SimpleNode, ByKind> = {
 		conditions: "nodes",
 		groupConditions: "nodes",
 		providedWitnesses: "nodes",
+		associatedWitnesses: "values",
 	},
 	ComposedConformance: { parts: "nodes" },
 	FunctionInvocation: { name: "node", arguments: "nodes" },

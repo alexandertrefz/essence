@@ -16,6 +16,7 @@ import {
 } from "../helpers/conformance"
 import { openArgumentHoles } from "../helpers/defaults"
 import { displayProtocolName } from "../helpers/describe"
+import { associatedWitnessKey, projectionWitness } from "../helpers/names"
 import { finiteDescriptor } from "../types/recursive"
 import { typeContainsRefinement, withoutRecordNames } from "../types/walks"
 import {
@@ -1245,7 +1246,7 @@ function rewriteExpressionByKind(
 		case "Lookup":
 			return rewriteLookup(node)
 		case "Identifier":
-			return rewriteIdentifier(node)
+			return projectionWitnessRead(node.name) ?? rewriteIdentifier(node)
 		case "Match":
 			return rewriteMatch(node)
 		case "Define":
@@ -2222,6 +2223,22 @@ function witnessMethodMap(
 		),
 	}
 
+	// Each bounded associated Type's witness, which a bounded body reads off
+	// this one as `C__conformance.$Item`.
+	for (let [member, witness] of Object.entries(
+		node.associatedWitnesses ?? {},
+	)) {
+		methodMap.properties.push({
+			type: "Property",
+			key: memberKey(associatedWitnessKey(member)),
+			value: rewriteExpression(witness),
+			kind: "init",
+			method: false,
+			shorthand: false,
+			computed: false,
+		})
+	}
+
 	// The `structural` brand lets a Dictionary encode keys into one Map lookup,
 	// as `encodeKey` does; without it every lookup scans with `is`. It rides on
 	// the map so `providedConformance` and `boundConformance` carry it.
@@ -2450,7 +2467,10 @@ function namespaceMember(
 	}
 
 	return memberRead(
-		{ type: "Identifier", name: namespaceIdentifierName(namespaceName) },
+		projectionWitnessRead(namespaceName) ?? {
+			type: "Identifier",
+			name: namespaceIdentifierName(namespaceName),
+		},
 		isBuiltinNamespaceReference(namespaceName)
 			? memberName
 			: namespaceMemberName(memberName),
@@ -3115,6 +3135,19 @@ function rewriteLookup(node: common.typedSimple.LookupNode): estree.Expression {
 
 // The builtin Namespaces, whose names are the module's `import * as <Name>`.
 const runtimeNamespaceNameSet = new Set(runtimeNamespaceNames)
+
+// A bounded associated Type's witness, read off its base's witness as
+// `C__conformance.$Item`. Null for any other name.
+function projectionWitnessRead(name: string): estree.Expression | null {
+	let projection = projectionWitness(name)
+
+	return projection === null
+		? null
+		: projection.keys.reduce<estree.Expression>(
+				(object, key) => memberRead(object, key),
+				{ type: "Identifier", name: projection.base },
+			)
+}
 
 export function rewriteIdentifier(
 	node: common.typedSimple.IdentifierNode,

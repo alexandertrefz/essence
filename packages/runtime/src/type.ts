@@ -126,18 +126,27 @@ export function noDispatchCaseMatched(): never {
 	throw new Error("No dispatch case matched the receiver.")
 }
 
+// What a witness holds under one name: a Method, the `structural` brand, or
+// an associated Type's witness.
+type WitnessEntry = ((...args: Array<any>) => unknown) | object | true
+
 // A conditional conformance's witness: each Method curried with the witnesses
 // of the `where` conditions. The `structural` brand holds only where every
-// condition's witness has it. See "Conformance witnesses" in DEVELOPMENT.md.
+// condition's witness has it. An associated Type's witness, as `$Item`, passes
+// through. See "Conformance witnesses" in DEVELOPMENT.md.
 export function boundConformance(
 	// Typed loosely: each Method takes its own conformance Arguments, and the
 	// `true` is the `structural` brand riding in the same map.
-	methods: Record<string, ((...args: Array<any>) => unknown) | true>,
+	methods: Record<string, WitnessEntry>,
 	conditions: Array<unknown>,
-): Record<string, ((...args: Array<any>) => unknown) | true> {
-	let bound: Record<string, ((...args: Array<any>) => unknown) | true> = {}
+): Record<string, WitnessEntry> {
+	let bound: Record<string, WitnessEntry> = {}
 
 	for (let [name, method] of Object.entries(methods)) {
+		if (typeof method === "object") {
+			bound[name] = method
+		}
+
 		if (typeof method !== "function") {
 			continue
 		}
@@ -162,12 +171,9 @@ export function boundConformance(
 // The witness of a bound of several Protocols: every part's entries in one
 // map, structural only where every part is.
 export function composedConformance(
-	...parts: Array<Record<string, ((...args: Array<any>) => unknown) | true>>
-): Record<string, ((...args: Array<any>) => unknown) | true> {
-	let witness = Object.assign({}, ...parts) as Record<
-		string,
-		((...args: Array<any>) => unknown) | true
-	>
+	...parts: Array<Record<string, WitnessEntry>>
+): Record<string, WitnessEntry> {
+	let witness = Object.assign({}, ...parts) as Record<string, WitnessEntry>
 
 	if (parts.some((part) => part.structural !== true)) {
 		delete witness.structural
@@ -179,10 +185,10 @@ export function composedConformance(
 // A witness whose provided bodies are each curried with the witness itself.
 // The `structural` brand passes through, since no Protocol provides that name.
 export function providedConformance(
-	methods: Record<string, ((...args: Array<any>) => unknown) | true>,
+	methods: Record<string, WitnessEntry>,
 	provided: Record<string, (...args: Array<any>) => unknown>,
-): Record<string, ((...args: Array<any>) => unknown) | true> {
-	let witness: Record<string, ((...args: Array<any>) => unknown) | true> = {
+): Record<string, WitnessEntry> {
+	let witness: Record<string, WitnessEntry> = {
 		...methods,
 	}
 
@@ -200,21 +206,18 @@ const groups = new WeakMap<object, Array<unknown>>()
 // answer. `curried` indexes `conditions` and then the `shared` ones; every map
 // is built before a body closes over one, so bodies may call across witnesses.
 export function providedConformances(
-	methods: Array<Record<string, ((...args: Array<any>) => unknown) | true>>,
+	methods: Array<Record<string, WitnessEntry>>,
 	provided: Array<Record<string, [(...args: Array<any>) => unknown, number]>>,
 	conditions: Array<unknown> = [],
 	curried: Array<Array<number>> = [],
 	shared: Array<[number, number]> = [],
-): Record<string, ((...args: Array<any>) => unknown) | true> {
+): Record<string, WitnessEntry> {
 	let taken = [
 		...conditions,
 		...shared.map(([at, witness]) => groupOf(conditions[at])[witness]),
 	]
 	let witnesses = methods.map(
-		(
-			entries,
-			index,
-		): Record<string, ((...args: Array<any>) => unknown) | true> => {
+		(entries, index): Record<string, WitnessEntry> => {
 			let curriedOn = curried[index] ?? []
 
 			return curriedOn.length === 0

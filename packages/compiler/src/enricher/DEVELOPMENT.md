@@ -724,8 +724,26 @@ the binding, and a Type Parameter `X` bounded alike through its own `X.Item`. Wh
 Type has to fit the fixed one (`mismatched-associated-type`), and the fixed Type is kept. A provided Method reached on
 a conforming Type reads the same answers off `ConformanceSourceNamespace.associatedTypes`.
 
-An associated Type takes no bound yet, so a body can pass a `C.Item` value along but call nothing on it. A bound that
-fixes it, as in `<C is Container<Item = Integer>>`, reads it as that Type (see "Protocol parameters" in this file).
+A bound that fixes an associated Type, as in `<C is Container<Item = Integer>>`, reads it as that Type (see "Protocol
+parameters" in this file).
+
+### Bounded associated Types
+
+`type Item is Printable` bounds an associated Type. `ProtocolType.associatedTypeBounds` holds the bound's identity
+per name, its ancestors' included, and `resolveAssociatedTypeBound` resolves it as any written bound. The `C.Item`
+GenericUse a body reads carries it as its `constraint` (`associatedTypeScopeEntries`, `protocolSelfBindings`), so
+its Methods resolve through the bound as a Type Parameter's do. The hidden Type Parameter itself takes no
+`constraint`, since a call passes no witness for it.
+
+The witness travels inside the base's instead. A `namespace` source's `associatedWitnesses` holds, per bounded
+name, the bound solved for the Type the conformance fixes under the binding (`solveAssociatedWitnesses`). Each
+witness of a provided-body group gets its own, since two Protocols may bound one name differently. The emitted
+witness holds it under `$Item`. `C.Item`'s witness name is `C__Item__conformance` (`conformanceParameterName`),
+which the Rewriter emits as the read `C__conformance.$Item` (`projectionWitness`). So forwarding `C` forwards
+`C.Item`'s witness too, and a provided body reads `Self__conformance.$Item`.
+
+`checkAssociatedTypeBounds` makes each fixed Type meet its bound at the declaration (`unsatisfied-bound`). A
+Namespace's Type Parameter meets it only through the conformance's `where` conditions.
 
 ## Protocol parameters
 

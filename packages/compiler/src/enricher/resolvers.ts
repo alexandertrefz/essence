@@ -56,6 +56,7 @@ import { recordAnnotation } from "./annotations"
 import {
 	associatedTypeGenerics,
 	associatedTypeScopeEntries,
+	resolveAssociatedTypeBound,
 	resolveMemberTypeDeclarationType,
 	selfProjections,
 } from "./associatedTypes"
@@ -1971,6 +1972,7 @@ export function resolveProtocolDeclarationStatementType(
 		scope.programTop === true ? null : node.name.position,
 	)
 	let associatedTypes: Record<string, string> = {}
+	let associatedTypeBounds: Record<string, string> = {}
 	// Which Methods carry a body, and which Protocol wrote it, so a provided
 	// Method is emitted once, under its writer.
 	let providedMethods: Record<string, string> = {}
@@ -2013,11 +2015,25 @@ export function resolveProtocolDeclarationStatementType(
 
 			Object.assign(providedMethods, ancestor.providedMethods ?? {})
 			Object.assign(associatedTypes, ancestor.associatedTypes ?? {})
+			Object.assign(
+				associatedTypeBounds,
+				ancestor.associatedTypeBounds ?? {},
+			)
 		}
 	}
 
 	for (let associated of node.associatedTypes) {
 		associatedTypes[associated.name.content] = identity
+
+		let bound = resolveAssociatedTypeBound(
+			associated,
+			parameters.scope,
+			options,
+		)
+
+		if (bound !== null) {
+			associatedTypeBounds[associated.name.content] = bound
+		}
 	}
 
 	// An associated Type reads as `Self.Item`, which each conformer binds.
@@ -2079,6 +2095,9 @@ export function resolveProtocolDeclarationStatementType(
 		...(Object.keys(associatedTypes).length === 0
 			? {}
 			: { associatedTypes }),
+		...(Object.keys(associatedTypeBounds).length === 0
+			? {}
+			: { associatedTypeBounds }),
 		...(parameters.generics.length === 0
 			? {}
 			: { generics: parameters.generics }),

@@ -872,10 +872,12 @@ export interface NamespaceDefinitionStatementNode {
 	documentation: Documentation | null
 }
 
-// `type Item` in a Protocol's body: a Type each conformance fixes.
+// `type Item` in a Protocol's body: a Type each conformance fixes. Its bounds,
+// as in `type Item is Printable`, hold for every Type a conformance fixes.
 export interface AssociatedTypeDeclarationNode {
 	nodeType: "AssociatedTypeDeclaration"
 	name: IdentifierNode
+	bounds: Array<BoundNode>
 	position: Position
 	documentation: Documentation | null
 }
