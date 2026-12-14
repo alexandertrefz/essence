@@ -348,8 +348,7 @@ ${words}
 	})
 
 	// The conformance's `where` and the Method's own bound disagree. `show`
-	// fulfils `Shown`, so the conformance check refuses the bound first and
-	// `conflicting-where-condition` is never reported.
+	// fulfils `Shown`, so the conformance check refuses the bound.
 	it("refuses a bound that conflicts with a conformance condition", () => {
 		expect(
 			diagnosticsOf(`implementation {

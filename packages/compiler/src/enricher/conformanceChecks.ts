@@ -35,6 +35,7 @@ import {
 } from "../types/algebra"
 import { bindNamespaceTarget } from "../types/inference"
 import { isReportedValue, typeMentionsGeneric } from "../types/walks"
+import { resolveWrittenBounds } from "./bounds"
 import {
 	bodyProtocolCheck,
 	ConformanceCandidate,
@@ -69,6 +70,7 @@ import {
 	protocolSpelling,
 	resolveWrittenProtocol,
 	restatementEcho,
+	scopeWithGenerics,
 } from "./resolvers"
 import {
 	bodyCanWait,
@@ -88,7 +90,10 @@ import {
 	withImportOf,
 } from "./spelling"
 import { assumeRefusedBounds, conditionsOf } from "./typeParameters"
-import { reportUnknownWhereGeneric } from "./whereGenerics"
+import {
+	reportUnknownWhereGeneric,
+	whereBoundsByGeneric,
+} from "./whereGenerics"
 
 // What to say about a concrete Type with no conforming Namespace. A bare Case
 // needs its annotation widened to the Choice, and a Future its `complete`.
@@ -561,15 +566,15 @@ function namespaceParameterBound(
 	let fulfilled = declared.filter(fulfils)
 
 	if (fulfilled.length > 0) {
-		// A conformance whose `where` bounds this Parameter otherwise can take
-		// no second bound (`conflicting-where-condition`). Where every one is
-		// closed, nothing is offered.
-		let open = fulfilled.filter(
-			(name) =>
-				!conditionsOf(name).some(
-					(condition) => condition.generic === parameter,
-				),
-		)
+		// A conformance whose `where` already bounds this Parameter takes the
+		// bound as one more condition, which composes with the first.
+		let bounding = (name: string) =>
+			conditionsOf(name).find(
+				(condition) => condition.generic === parameter,
+			)
+		let open = fulfilled.filter((name) => !carrying.includes(name))
+		let bare = open.filter((name) => bounding(name) === undefined)
+		let beside = open.filter((name) => bounding(name) !== undefined)
 
 		return {
 			notes: [
@@ -584,17 +589,22 @@ function namespaceParameterBound(
 							`'is ${first} where ${parameter} is ${wanted}' is declared here already, so what is missing is the Method's own promise rather than the condition.`,
 						]),
 			],
-			helps:
-				open.length === 0
+			helps: [
+				...(bare.length === 0
 					? []
 					: [
-							`Add 'where ${parameter} is ${wanted}' to ${open
+							`Add 'where ${parameter} is ${wanted}' to ${bare
 								.map(
 									(identity) =>
 										`'is ${describeProtocol(identity, scope)}'`,
 								)
 								.join(" or ")} on this Namespace.`,
-						],
+						]),
+				...beside.map(
+					(identity) =>
+						`Add '${parameter} is ${wanted}' to the 'where' of 'is ${describeProtocol(identity, scope)}', beside '${parameter} is ${describeProtocol(bounding(identity)!.protocol, scope)}'.`,
+				),
+			],
 			bounded: "none",
 		}
 	}
@@ -1078,14 +1088,10 @@ export type CheckedConformance = {
 type WhereConditionRejection =
 	| { kind: "unknown-generic" }
 	| { kind: "unwitnessable" }
-	| { kind: "unknown-protocol" }
-	| { kind: "already-bound"; protocol: string }
 function whereConditionRejection(
 	condition: parser.WhereConditionNode,
 	targetType: common.Type,
 	declaredGenerics: ReadonlySet<string>,
-	assumptions: ReadonlyMap<string, string>,
-	scope: enricher.Scope,
 ): WhereConditionRejection | null {
 	if (!declaredGenerics.has(condition.generic.content)) {
 		return { kind: "unknown-generic" }
@@ -1097,17 +1103,81 @@ function whereConditionRejection(
 		return { kind: "unwitnessable" }
 	}
 
-	if (resolveWrittenProtocol(condition.protocol, scope) === null) {
-		return { kind: "unknown-protocol" }
-	}
-
-	let existing = assumptions.get(condition.generic.content)
-
-	if (existing !== undefined) {
-		return { kind: "already-bound", protocol: existing }
-	}
-
 	return null
+}
+
+// A condition naming no Type Parameter of the Namespace, or one its target
+// never mentions.
+function reportWhereConditionRejection(
+	rejection: WhereConditionRejection,
+	condition: parser.WhereConditionNode,
+	clause: parser.ConformanceClauseNode,
+	node: parser.NamespaceDefinitionStatementNode,
+): void {
+	if (rejection.kind === "unknown-generic") {
+		reportUnknownWhereGeneric(condition, clause, node)
+
+		return
+	}
+
+	reportError(
+		`'${condition.generic.content}' does not appear in this Namespace's target Type`,
+		condition.generic.position,
+		{
+			code: "unwitnessable-where-condition",
+			labels: [
+				primary(
+					condition.generic.position,
+					"not part of the target Type",
+				),
+			],
+			notes: [
+				"A condition is proven by the target Type at each use site — a Type Parameter the target never mentions has nothing to prove it with.",
+			],
+			helps: [
+				`Mention '${condition.generic.content}' in the target Type, or drop the condition.`,
+			],
+		},
+	)
+}
+
+// The Protocol each Type Parameter a clause's `where` conditions name is
+// assumed to conform to. Conditions on one Type Parameter compose, as
+// `where Item is Printable, Item is Equatable` does. A bound's Type Arguments
+// may name the Namespace's Type Parameters.
+function whereAssumptions(
+	node: parser.NamespaceDefinitionStatementNode,
+	clause: parser.ConformanceClauseNode,
+	targetType: common.Type,
+	declaredGenerics: ReadonlySet<string>,
+	scope: enricher.Scope,
+	reporting: boolean,
+): Map<string, string> {
+	let accepted = clause.conditions.filter((condition) => {
+		let rejection = whereConditionRejection(
+			condition,
+			targetType,
+			declaredGenerics,
+		)
+
+		if (rejection !== null && reporting) {
+			reportWhereConditionRejection(rejection, condition, clause, node)
+		}
+
+		return rejection === null
+	})
+	let argumentScope = scopeWithGenerics(node.generics, scope)
+	let assumptions = new Map<string, string>()
+
+	for (let [name, bounds] of whereBoundsByGeneric(accepted)) {
+		let bound = resolveWrittenBounds(bounds, argumentScope, reporting)
+
+		if (bound !== null && bound !== "refused") {
+			assumptions.set(name, bound)
+		}
+	}
+
+	return assumptions
 }
 
 // The Protocol that wrote a body of the name for one of a Namespace's
@@ -1349,7 +1419,7 @@ export function silentCheckedConformances(
 	for (let clause of node.conformsTo) {
 		for (let identifier of [
 			clause.protocol,
-			...clause.conditions.map((condition) => condition.protocol),
+			...clause.conditions.map((condition) => condition.bound.protocol),
 		]) {
 			if (
 				resolveWrittenProtocol(identifier, scope) === null &&
@@ -1369,28 +1439,14 @@ export function silentCheckedConformances(
 			continue
 		}
 
-		let assumptions = new Map<string, string>()
-
-		for (let condition of clause.conditions) {
-			if (
-				whereConditionRejection(
-					condition,
-					namespaceType.targetType,
-					declaredGenerics,
-					assumptions,
-					scope,
-				) !== null
-			) {
-				continue
-			}
-
-			let conditionProtocol = resolveWrittenProtocol(
-				condition.protocol,
-				scope,
-			)!.identity
-
-			assumptions.set(condition.generic.content, conditionProtocol)
-		}
+		let assumptions = whereAssumptions(
+			node,
+			clause,
+			namespaceType.targetType,
+			declaredGenerics,
+			scope,
+			false,
+		)
 
 		assumeRefusedBounds(namespaceType.generics, assumptions)
 
@@ -1464,79 +1520,14 @@ export function checkProtocolConformance(
 			continue
 		}
 
-		// Each `where` condition must name one of this Namespace's Type
-		// Parameters and a real Protocol, binding no Type Parameter twice.
-		let assumptions = new Map<string, string>()
-
-		for (let condition of clause.conditions) {
-			let rejection = whereConditionRejection(
-				condition,
-				namespaceType.targetType,
-				declaredGenerics,
-				assumptions,
-				scope,
-			)
-
-			if (rejection !== null) {
-				if (rejection.kind === "unknown-generic") {
-					reportUnknownWhereGeneric(condition, clause, node)
-				} else if (rejection.kind === "unwitnessable") {
-					reportError(
-						`'${condition.generic.content}' does not appear in this Namespace's target Type`,
-						condition.generic.position,
-						{
-							code: "unwitnessable-where-condition",
-							labels: [
-								primary(
-									condition.generic.position,
-									"not part of the target Type",
-								),
-							],
-							notes: [
-								"A condition is proven by the target Type at each use site — a Type Parameter the target never mentions has nothing to prove it with.",
-							],
-							helps: [
-								`Mention '${condition.generic.content}' in the target Type, or drop the condition.`,
-							],
-						},
-					)
-				} else if (rejection.kind === "unknown-protocol") {
-					reportUnknownProtocol(condition.protocol, scope)
-				} else {
-					// One witness per Type Parameter per conformance, so a second
-					// bound belongs to a conformance, and a Namespace, of its own.
-					reportError(
-						`'${condition.generic.content}' is bound twice in this conformance`,
-						condition.generic.position,
-						{
-							code: "conflicting-where-condition",
-							labels: [
-								primary(
-									condition.generic.position,
-									`already bound to '${describeProtocol(rejection.protocol, scope)}'`,
-								),
-							],
-							notes: [
-								`'${condition.generic.content}' is already required to conform to '${describeProtocol(rejection.protocol, scope)}'.`,
-								"A conformance threads one witness per Type Parameter into the Methods that fulfil it, and one witness can not be two Protocols.",
-							],
-							helps: [
-								`Drop this condition, or declare 'is ${identifier.content}' on a Namespace of its own where '${condition.generic.content} is ${condition.protocol.content}' is the one condition.`,
-							],
-						},
-					)
-				}
-
-				continue
-			}
-
-			let conditionProtocol = resolveWrittenProtocol(
-				condition.protocol,
-				scope,
-			)!.identity
-
-			assumptions.set(condition.generic.content, conditionProtocol)
-		}
+		let assumptions = whereAssumptions(
+			node,
+			clause,
+			namespaceType.targetType,
+			declaredGenerics,
+			scope,
+			true,
+		)
 
 		assumeRefusedBounds(namespaceType.generics, assumptions)
 
@@ -1591,9 +1582,9 @@ export function checkProtocolConformance(
 
 		if (result.kind === "needs-condition") {
 			// A condition this clause has for the same Type Parameter already.
-			// Then the conformance moves to a Namespace of its own rather than
-			// take a second bound.
+			// A second one composes with it.
 			let existing = assumptions.get(result.genericName)
+			let needed = `${result.genericName} is ${describeProtocol(result.protocolName, scope)}`
 
 			reportError(
 				`Namespace '${namespaceType.name}' does not conform to '${spelled}'`,
@@ -1609,8 +1600,8 @@ export function checkProtocolConformance(
 					helps: [
 						existing === undefined ||
 						existing === result.protocolName
-							? `Add 'where ${result.genericName} is ${describeProtocol(result.protocolName, scope)}' to this conformance.`
-							: `'${result.genericName}' already carries '${describeProtocol(existing, scope)}' here, and a Type Parameter takes one bound per conformance — declare 'is ${spelled} where ${result.genericName} is ${describeProtocol(result.protocolName, scope)}' on a Namespace of its own.`,
+							? `Add 'where ${needed}' to this conformance.`
+							: `Add '${needed}' to this conformance's 'where', beside '${result.genericName} is ${describeProtocol(existing, scope)}'.`,
 					],
 				},
 			)

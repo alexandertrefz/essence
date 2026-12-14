@@ -380,3 +380,87 @@ describe("A Protocol's Type Parameters", () => {
 		).toEqual(["unsatisfied-bound"])
 	})
 })
+
+describe("A where condition with Type Arguments", () => {
+	let pairs = `
+		type Pair<From, To> = { from: From, fallback: To }
+
+		namespace Pairs<From, To> for Pair<From, To> is Convertible<To> where From is Convertible<To> {
+			convert() -> To {
+				<- @.from::convert()
+			}
+		}
+
+		function convertTo<Out, In is Convertible<Out>>(_ value: In) -> Out {
+			<- value::convert()
+		}
+	`
+
+	it("should read the Namespace's Type Parameters at each use", async () => {
+		expect(
+			await run(`
+				${pairs}
+
+				constant pair: Pair<Celsius, Kelvin> = { from = warm, fallback = { kelvins = 0 } }
+				constant kelvins: Kelvin = convertTo(pair)
+
+				Terminal.inspect(kelvins.kelvins)
+			`),
+		).toEqual(["293/1"])
+	})
+
+	it("should refuse a binding the condition's application does not hold for", () => {
+		expect(
+			errorsOf(`
+				${pairs}
+
+				constant pair: Pair<Celsius, Celsius> = { from = warm, fallback = warm }
+				constant celsius: Celsius = convertTo(pair)
+			`).map((error) => error.code),
+		).toEqual(["unsatisfied-conformance-condition"])
+	})
+
+	it("should compose two conditions on one Type Parameter", async () => {
+		expect(
+			await run(`
+				type Box<Item> = { items: List<Item> }
+
+				namespace Boxes<Item> for Box<Item> is Convertible<List<Kelvin>>
+					where Item is Convertible<Kelvin>, Item is Equatable {
+					convert() -> List<Kelvin> {
+						<- @.items::map((item) {
+							<- define {
+								as item::convert() if item::is(item)
+								as { kelvins = 0.5 } otherwise
+							}
+						})
+					}
+				}
+
+				function convertTo<Out, In is Convertible<Out>>(_ value: In) -> Out {
+					<- value::convert()
+				}
+
+				constant box: Box<Celsius> = { items = [warm] }
+				constant kelvins: List<Kelvin> = convertTo(box)
+
+				Terminal.inspect(kelvins::length())
+			`),
+		).toEqual(["1"])
+	})
+
+	it("should refuse two conditions whose Protocols share a Method name", () => {
+		expect(
+			codesOf(`
+				type Box<Item> = { items: List<Item> }
+
+				namespace Boxes<Item> for Box<Item> is Printable
+					where Item is Convertible<Kelvin>, Item is Convertible<Fahrenheit> {
+					toString() -> String {
+						<- "box"
+					}
+				}
+			`),
+		).toEqual(["clashing-bounds"])
+	})
+})

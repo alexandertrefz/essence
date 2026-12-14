@@ -903,11 +903,12 @@ export interface ConformanceClauseNode {
 }
 
 // One `Generic is Protocol` condition of a `where` clause. `generic` names
-// one of the Namespace's own Type Parameters.
+// one of the Namespace's own Type Parameters. The bound may take Type
+// Arguments, as in `Item is Convertible<Kelvin>`.
 export interface WhereConditionNode {
 	nodeType: "WhereCondition"
 	generic: IdentifierNode
-	protocol: IdentifierNode
+	bound: BoundNode
 	position: Position
 }
 

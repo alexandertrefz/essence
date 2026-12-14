@@ -1323,11 +1323,10 @@ export class Printer {
 				join(
 					text(", "),
 					node.conditions.map((condition) =>
-						text(
-							condition.generic.content +
-								" is " +
-								condition.protocol.content,
-						),
+						concat([
+							text(condition.generic.content + " is "),
+							this.printBound(condition.bound),
+						]),
 					),
 				),
 			)

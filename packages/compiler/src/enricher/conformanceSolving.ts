@@ -1780,9 +1780,15 @@ function solveCandidateConditions(
 			}
 		}
 
+		// A condition's Type Arguments may name the Namespace's Type
+		// Parameters, as in `where From is Convertible<To>`.
+		let conditionProtocol = substituteProtocolIdentity(
+			condition.protocol,
+			(type) => applyGenericBindings(type, conditionBindings),
+		)
 		let solved = solveConformance(
 			conditionBinding,
-			condition.protocol,
+			conditionProtocol,
 			scope,
 			position,
 		)
@@ -1807,7 +1813,7 @@ function solveCandidateConditions(
 
 		conditions.push({
 			genericName: condition.generic,
-			protocolName: condition.protocol,
+			protocolName: conditionProtocol,
 			source: solved.source,
 		})
 	}

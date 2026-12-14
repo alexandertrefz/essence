@@ -161,6 +161,15 @@
   `wrong-protocol-argument-count`, `unsupported-protocol-parameter` and
   `unsupported-protocol-argument`.
 
+- A `where` condition can take type arguments, `where From is
+  Convertible<To>`, which may name the namespace's other type parameters.
+  Two conditions on one type parameter compose, `where Item is Printable,
+  Item is Equatable`. `conflicting-where-condition` is gone, and a method
+  that fulfils two conformances takes the bound both conditions grant.
+
+- A report on a call through a bounded type parameter names it as
+  `C::holds`, not the hidden conformance parameter.
+
 - A bound can fix a protocol's associated type, `<C is Container<Item =
   Integer>>`. The body reads `C.Item` as that type and can call its methods.
   A call whose conformance fixes `Item` as another type is

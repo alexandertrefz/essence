@@ -24,15 +24,6 @@ implementation {
 		}
 	}
 
-	// conflicting-where-condition — 'Item' is bound twice in one clause.
-	namespace Conflicting<Item> for Boxed<Item>
-		is Comparable where Item is Comparable, Item is Equatable
-	{
-		compare(to other: Boxed<Item>) -> Ordering {
-			<- @.value::compare(to other.value)
-		}
-	}
-
 	// unsatisfied-conformance-condition — a List of Lists of Records can not be
 	// sorted, because a Record is not Comparable. The because-chain names each
 	// level of the failure.

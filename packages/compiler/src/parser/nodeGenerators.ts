@@ -675,10 +675,10 @@ export function bound(
 
 export function whereCondition(
 	generic: parser.IdentifierNode,
-	protocol: parser.IdentifierNode,
+	bound: parser.BoundNode,
 	position: common.Position,
 ): parser.WhereConditionNode {
-	return { nodeType: "WhereCondition", generic, protocol, position }
+	return { nodeType: "WhereCondition", generic, bound, position }
 }
 
 export function namespaceDefinitionStatement(

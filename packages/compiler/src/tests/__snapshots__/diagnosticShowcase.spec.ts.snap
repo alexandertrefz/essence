@@ -420,25 +420,11 @@ Error: 'Other' is not a Type Parameter of this Namespace
     │ Note: The target Type never names 'Other', so a Type Parameter of that name would have nothing to prove the condition with.
 ────╯
 
-[conflicting-where-condition]
-Error: 'Item' is bound twice in this conformance
-    ╭─┤ Conformance.es:29:43 │
-    │
- 29 │        is Comparable where Item is Comparable, Item is Equatable
-    │                                                ──┬─  
-    │                                                  ╰─── already bound to 'Comparable'
-    │ 
-    │ Help: Drop this condition, or declare 'is Comparable' on a Namespace of its own where 'Item is Equatable' is the one condition.
-    │ 
-    │ Note 1: 'Item' is already required to conform to 'Comparable'.
-    │ Note 2: A conformance threads one witness per Type Parameter into the Methods that fulfil it, and one witness can not be two Protocols.
-────╯
-
 [unsatisfied-conformance-condition]
 Error: List<{ x: Integer }> does not conform to 'Comparable'
-    ╭─┤ Conformance.es:39:21 │
+    ╭─┤ Conformance.es:30:21 │
     │
- 39 │     constant ordered = [[{ x = 1 }], [{ x = 2 }]]::sort()
+ 30 │     constant ordered = [[{ x = 1 }], [{ x = 2 }]]::sort()
     │                        ─────────────────┬────────────────  
     │                                         ╰────────────────── this binds a Type Parameter bound to 'Comparable'
     │ 
@@ -450,9 +436,9 @@ Error: List<{ x: Integer }> does not conform to 'Comparable'
 
 [shadowed-type-parameter]
 Error: 'Item' is already this Namespace's Type Parameter
-    ╭─┤ Conformance.es:44:8 │
+    ╭─┤ Conformance.es:35:8 │
     │
- 44 │        held<Item>() -> Item {
+ 35 │        held<Item>() -> Item {
     │             ──┬─  
     │               ╰─── 'Shadowing' declares 'Item' already
     │ 
@@ -463,9 +449,9 @@ Error: 'Item' is already this Namespace's Type Parameter
 
 [unsatisfied-bound]
 Error: Type Parameter 'Item' does not conform to 'Comparable'
-    ╭─┤ Conformance.es:53:7 │
+    ╭─┤ Conformance.es:44:7 │
     │
- 53 │          <- @.items::sort()
+ 44 │          <- @.items::sort()
     │             ───────┬───────  
     │                    ╰───────── bound here to an unbounded Type Parameter
     │ 
@@ -477,9 +463,9 @@ Error: Type Parameter 'Item' does not conform to 'Comparable'
 
 [duplicate-type-parameter]
 Error: Type Parameter 'Item' is declared twice
-    ╭─┤ Conformance.es:61:33 │
+    ╭─┤ Conformance.es:52:33 │
     │
- 61 │        described<Item is Comparable, Item is Printable>() -> String {
+ 52 │        described<Item is Comparable, Item is Printable>() -> String {
     │                  ─────────┬────────  ────────┬────────  
     │                           ╰──────────────────│────────── first declared here
     │                                              │          
@@ -492,9 +478,9 @@ Error: Type Parameter 'Item' is declared twice
 
 [unsatisfied-bound]
 Error: Type Parameter 'Item' does not conform to 'Comparable'
-    ╭─┤ Conformance.es:62:9 │
+    ╭─┤ Conformance.es:53:9 │
     │
- 62 │          <- "{@.items::sort()}"
+ 53 │          <- "{@.items::sort()}"
     │               ───────┬───────  
     │                      ╰───────── bound here to a Type Parameter bounded by 'Printable'
     │ 
@@ -505,9 +491,9 @@ Error: Type Parameter 'Item' does not conform to 'Comparable'
 
 [unsatisfied-bound]
 Error: Type Parameter 'Item' does not conform to 'Comparable'
-    ╭─┤ Conformance.es:74:17 │
+    ╭─┤ Conformance.es:65:17 │
     │
- 74 │          <- "{@.tag} {@.items::sort()::length()}"
+ 65 │          <- "{@.tag} {@.items::sort()::length()}"
     │                       ───────┬───────  
     │                              ╰───────── bound here to an unbounded Type Parameter
     │ 
@@ -517,7 +503,7 @@ Error: Type Parameter 'Item' does not conform to 'Comparable'
     │ Note 2: 'Item' is 'Fulfilling's own Type Parameter, and this Method fulfils 'Printable' — so the bound belongs on the conformance, which promises the Method under it.
 ────╯
 
-─── 8 errors
+─── 7 errors
 "
 `;
 

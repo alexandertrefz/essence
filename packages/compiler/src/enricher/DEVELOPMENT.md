@@ -693,8 +693,10 @@ one witness Parameter the answer is that Parameter. Otherwise it is a `compositi
 which the Simplifier turns into a `ComposedConformance` Node and the rewriter into
 `$type.composedConformance(...)`. At run time that merges the parts' witnesses into one object.
 
-A `where` condition still binds one Protocol per Type Parameter. Two conditions on one Parameter are
-`conflicting-where-condition`, as "Method bounds on Namespace Type Parameters" says.
+Two `where` conditions on one Type Parameter compose the same way. `whereAssumptions` groups a clause's
+conditions by Type Parameter (`whereBoundsByGeneric`) and resolves each group through `resolveWrittenBounds`, so a
+clash is `clashing-bounds` there too. A condition's bound may take Type Arguments, read where the Namespace's Type
+Parameters name themselves. `solveCandidateConditions` substitutes the candidate's bindings into it before solving.
 
 ## Associated Types
 
@@ -756,7 +758,7 @@ clause may name its own Type Parameters, as in `namespace Boxes<Item> for Box<It
 Two Namespaces may each declare a Method of one name for one Type, one for each application. Where both still answer
 a call, the expected Type picks the one whose answer it takes, so `constant k: Kelvin = warm::convert()` reaches the
 conformance to `Convertible<Kelvin>`. An Argument is typed before any candidate's Parameter is known, so a call
-written as an Argument does not pick yet. A `where` condition names one Protocol without Type Arguments.
+written as an Argument does not pick yet.
 
 ## Method bounds on Namespace Type Parameters
 
@@ -779,9 +781,11 @@ hoist keeps the whole Namespace out of Scope.
 `weaveMethodBounds` collects the bounds into one map per Method and Overload. A per-Method bound is written on one
 form and reaches that form only. A `where` witness is curried onto the fulfilling Method as a whole, so a condition
 fills every Overload's map. The maps are seeded with the bounds the target Type implies (`impliedTargetBounds`) and
-with the Method's own bounds. A condition that meets a different bound on the same Type Parameter is then a
-conflict, reported as `conflicting-where-condition`. A condition does not compose with a bound the way written
-bounds do.
+with the Method's own bounds. Each conformance hands a shared Method its own condition's witness, so the Method
+takes the weakest bound every condition grants. A condition that grants the bound already there leaves it. One
+weaker than an earlier condition's replaces it, but never a bound the Method or its target carries. A conformance
+that passed its check grants every bound its Methods carry, so a pair where neither grants the other is a broken
+invariant and throws.
 
 The weave runs twice for a hoisted Namespace. While it hoists, it runs silently so that use sites before the
 Statement see the bounded Method Types. From the Statement it runs again, reporting, and builds the typed Generic

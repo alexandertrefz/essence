@@ -571,7 +571,7 @@ Where two namespaces both answer a call, the type the position expects picks one
 
 A type parameter and an associated type answer different questions. A protocol's type parameter is an input: each conformance chooses one, and a type conforms once per choice. An associated type is an output: a conformance fixes it once, and a bound reads it as `S.Item`.
 
-Writing too few or too many type arguments is [`wrong-protocol-argument-count`](/docs/reference/diagnostics#wrong-protocol-argument-count). A protocol's type parameter takes no bound or default ([`unsupported-protocol-parameter`](/docs/reference/diagnostics#unsupported-protocol-parameter)), and a function type is no type argument yet ([`unsupported-protocol-argument`](/docs/reference/diagnostics#unsupported-protocol-argument)). A `where` condition names a protocol without type arguments.
+Writing too few or too many type arguments is [`wrong-protocol-argument-count`](/docs/reference/diagnostics#wrong-protocol-argument-count). A protocol's type parameter takes no bound or default ([`unsupported-protocol-parameter`](/docs/reference/diagnostics#unsupported-protocol-parameter)), and a function type is no type argument yet ([`unsupported-protocol-argument`](/docs/reference/diagnostics#unsupported-protocol-argument)).
 
 ## Conditional conformance
 
@@ -631,11 +631,13 @@ Error: { value: { grams: Integer } } does not conform to 'Comparable'
 
 </div>
 
+Two conditions on one type parameter compose, as a function's several bounds do: `where Item is Printable, Item is Equatable` asks for both. A condition may also name a protocol with type arguments, which may name the namespace's other type parameters. `namespace Pairs<From, To> for Pair<From, To> is Convertible<To> where From is Convertible<To>` makes a pair convertible wherever its `From` converts to its `To`.
+
 A few conditions are refused:
 
 - A bound on the namespace's own type parameter, `namespace Boxes<Item is Printable>`, is [`protocol-bound-namespace-generic`](/docs/reference/diagnostics#protocol-bound-namespace-generic). It would bound every method, including the ones that do not need it. A conformance carries one for the methods that fulfil it — `is Printable where Item is Printable` — and a method beside the requirements carries its own: `biggest<Item is Comparable>()`. See [Generics › A namespace infers from its receiver](/docs/language/generics#a-namespace-infers-from-its-receiver).
 - A condition on a type parameter the namespace does not declare is [`unknown-where-generic`](/docs/reference/diagnostics#unknown-where-generic).
-- The same type parameter bound twice in one clause is [`conflicting-where-condition`](/docs/reference/diagnostics#conflicting-where-condition).
+- Two conditions on one type parameter whose protocols both declare a method of one name are [`clashing-bounds`](/docs/reference/diagnostics#clashing-bounds), as two bounds of a function are.
 - A condition on a type parameter the target type never mentions is [`unwitnessable-where-condition`](/docs/reference/diagnostics#unwitnessable-where-condition). The target type is what proves the condition at each call.
 
 ## Unions in a bound

@@ -4666,23 +4666,21 @@ ${declared}
 			)
 		})
 
-		it("should reject a Generic bound twice in one clause", () => {
+		// `Comparable` extends `Equatable`, so the two compose into `Comparable`.
+		it("should compose a Generic bound twice in one clause", () => {
 			let diagnostics = diagnosticsFor(`implementation {
-				namespace Wrapper<Item> for { value: Item }
+				type Wrapped<Item> = { value: Item }
+
+				namespace Wrapper<Item> for Wrapped<Item>
 					is Comparable where Item is Comparable, Item is Equatable
 				{
-					compare(to other: { value: Item }) -> Ordering {
+					compare(to other: Wrapped<Item>) -> Ordering {
 						<- @.value::compare(to other.value)
 					}
 				}
 			}`)
 
-			expect(
-				diagnostics.some(
-					(diagnostic) =>
-						diagnostic.code === "conflicting-where-condition",
-				),
-			).toBe(true)
+			expect(diagnostics.map((diagnostic) => diagnostic.code)).toEqual([])
 		})
 
 		// A condition naming an undeclared Protocol is refused at the Namespace

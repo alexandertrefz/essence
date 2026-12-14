@@ -423,7 +423,7 @@ const parserTable: Table<ParserNode> = {
 		arguments: "nodes",
 		conditions: "nodes",
 	},
-	WhereCondition: { generic: "node", protocol: "node" },
+	WhereCondition: { generic: "node", bound: "node" },
 	ProtocolMethodSignature: {
 		parameters: sharedWithBody,
 		returnType: sharedWithBody,

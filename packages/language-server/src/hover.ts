@@ -1,5 +1,7 @@
 import { builtinProtocols } from "@essence-lang/compiler/enricher/builtins"
 import {
+	applicationOf,
+	composedParts,
 	isSynthesizedName,
 	listStepOf,
 	parameterInternalName,
@@ -77,14 +79,27 @@ function protocolsOf(
 }
 
 // The identities of the Protocols a Namespace's clauses resolved to, its `is`
-// clauses' and its `where` conditions'.
+// clauses' and its `where` conditions'. A written name is a base Protocol's, so
+// a composed or applied identity stands for the bases it is built from.
 function clauseIdentities(type: common.NamespaceType): Array<string> {
 	return [
 		...(type.conformsTo ?? []),
 		...Object.values(type.conformanceConditions ?? {}).flatMap(
 			(conditions) => conditions.map((condition) => condition.protocol),
 		),
-	]
+	].flatMap(baseIdentities)
+}
+
+function baseIdentities(identity: string): Array<string> {
+	let parts = composedParts(identity)
+
+	if (parts !== null) {
+		return parts.flatMap(baseIdentities)
+	}
+
+	let application = applicationOf(identity)
+
+	return application === null ? [identity] : [application.base]
 }
 
 // The Protocol a clause naming `name` resolved to. Its identity tells a

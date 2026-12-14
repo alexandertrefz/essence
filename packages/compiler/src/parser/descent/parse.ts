@@ -3161,11 +3161,11 @@ class DescentParser {
 
 		this.tokens.next()
 
-		let protocol = this.parseIdentifier()
+		let bound = this.parseBound()
 
-		return generators.whereCondition(generic, protocol, {
+		return generators.whereCondition(generic, bound, {
 			start: generic.position.start,
-			end: protocol.position.end,
+			end: bound.position.end,
 		})
 	}
 

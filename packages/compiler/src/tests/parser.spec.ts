@@ -2681,6 +2681,20 @@ describe("Parser", () => {
 					expect(containsErrors(diagnostics)).toBe(true)
 				})
 
+				it("should parse a where condition's Type Arguments", () => {
+					let namespace = parse(
+						"implementation { namespace Pairs<From, To> for Pair<From, To> is Convertible<To> where From is Convertible<To> {} }",
+					).implementation!
+						.nodes[0] as parser.NamespaceDefinitionStatementNode
+					let [condition] = namespace.conformsTo[0]!.conditions
+
+					expect([
+						condition!.generic.content,
+						condition!.bound.protocol.content,
+						condition!.bound.arguments.length,
+					]).toEqual(["From", "Convertible", 1])
+				})
+
 				it("should refuse an associated Type a bound fixes twice", () => {
 					let { diagnostics } = parseWithDiagnostics(
 						"implementation { function f<C is Container<Item = Integer, Item = String>>(_ c: C) -> Integer { <- 1 } }",

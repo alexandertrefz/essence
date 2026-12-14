@@ -98,7 +98,7 @@ import {
 	resolveConformances,
 	typeParameterBoundReport,
 } from "./conformanceChecks"
-import { solveConformance } from "./conformanceSolving"
+import { protocolGrants, solveConformance } from "./conformanceSolving"
 import { enteringCall } from "./contextualParameters"
 import {
 	derivedCaseTags,
@@ -155,7 +155,6 @@ import { typePatternBindings } from "./patternBindings"
 import { isOneShapeMatch } from "./patternMembers"
 import { contextualFunctionTypes, discardingRecordings } from "./probes"
 import { parameterUses } from "./protocolArguments"
-import { resolveClauseProtocol } from "./protocolArguments"
 import { type InvokingCall, providedNamespaceMember } from "./providedBodies"
 import { typedBodyNamespaceReaches } from "./providedReach"
 import { readsEveryEntry, typedBodyReads } from "./providedReads"
@@ -4334,8 +4333,8 @@ function enrichNamespaceDefinitionStatement(
 			conditions: clause.conditions.map((condition) => ({
 				generic: condition.generic.content,
 				genericPosition: condition.generic.position,
-				protocol: condition.protocol.content,
-				protocolPosition: condition.protocol.position,
+				protocol: condition.bound.protocol.content,
+				protocolPosition: condition.bound.protocol.position,
 			})),
 		})),
 		name: enrichIdentifier(node.name, scope),
@@ -4485,6 +4484,9 @@ export function weaveMethodBounds(
 	// Overload, keyed by Method name. The Overload index orders the retained
 	// Type, the typed Node and the witness list alike.
 	let methodBounds = new Map<string, Array<Map<string, string>>>()
+	// The Type Parameters whose entry a `where` condition wrote, which a
+	// weaker condition may replace.
+	let conditionBounds = new WeakMap<Map<string, string>, Set<string>>()
 	let splitsOf = new Map<string, Array<MethodGenericSplit>>()
 
 	let boundsFor = (methodName: string): Array<Map<string, string>> => {
@@ -4521,35 +4523,22 @@ export function weaveMethodBounds(
 		boundsFor(methodName)
 	}
 
+	// A conformance that passed its check grants every bound its fulfilling
+	// Methods carry, so two bounds meeting here grant one another. A silent
+	// pass keeps the first. INVARIANT: a reporting pass never meets a pair
+	// where neither grants the other.
 	let refuseConflict = (
 		methodName: string,
 		generic: string,
 		existing: string,
 		wanted: string,
-		position: common.Position,
 	) => {
 		if (conflicts === "silent") {
 			return
 		}
 
-		reportError(
-			`Method '${methodName}' can not satisfy conflicting Protocol bounds`,
-			position,
-			{
-				code: "conflicting-where-condition",
-				labels: [
-					primary(
-						position,
-						`Method '${methodName}' would need both '${generic} is ${describeProtocol(existing, scope)}' and '${generic} is ${describeProtocol(wanted, scope)}'`,
-					),
-				],
-				notes: [
-					`One hidden conformance Argument stands for '${generic}' in '${methodName}', so it can carry one Protocol.`,
-				],
-				helps: [
-					`Write one bound for '${generic}' on '${methodName}', or split the Method in two.`,
-				],
-			},
+		throw new Error(
+			`Method '${methodName}' meets '${generic} is ${existing}' and '${generic} is ${wanted}', which the conformance check let through`,
 		)
 	}
 
@@ -4565,15 +4554,33 @@ export function weaveMethodBounds(
 		)
 
 		for (let methodName of fulfillingMethods) {
-			let clause = node.conformsTo.find(
-				(candidate) =>
-					resolveClauseProtocol(node, candidate, scope)?.identity ===
-					conformance.protocolName,
-			)
-
 			for (let bounds of boundsFor(methodName)) {
 				for (let condition of conformance.conditions) {
 					let existing = bounds.get(condition.generic)
+
+					// Each conformance hands the Method its own condition's
+					// witness, so the Method takes the weakest bound every
+					// condition grants. A bound the Method or its target
+					// carries stands as it is.
+					if (
+						existing !== undefined &&
+						existing !== condition.protocol &&
+						protocolGrants(condition.protocol, existing, scope)
+					) {
+						continue
+					}
+
+					if (
+						existing !== undefined &&
+						existing !== condition.protocol &&
+						conditionBounds.get(bounds)?.has(condition.generic) ===
+							true &&
+						protocolGrants(existing, condition.protocol, scope)
+					) {
+						bounds.set(condition.generic, condition.protocol)
+
+						continue
+					}
 
 					if (
 						existing !== undefined &&
@@ -4584,13 +4591,22 @@ export function weaveMethodBounds(
 							condition.generic,
 							existing,
 							condition.protocol,
-							clause?.position ?? node.name.position,
 						)
 
 						continue
 					}
 
 					bounds.set(condition.generic, condition.protocol)
+
+					if (existing === undefined) {
+						conditionBounds.set(
+							bounds,
+							new Set([
+								...(conditionBounds.get(bounds) ?? []),
+								condition.generic,
+							]),
+						)
+					}
 				}
 			}
 		}

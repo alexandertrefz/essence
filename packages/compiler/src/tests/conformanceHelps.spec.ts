@@ -304,10 +304,10 @@ describe("A bound on a Namespace's own Type Parameter", () => {
 		).toBe(true)
 	})
 
-	// A clause that already binds the Type Parameter takes no second bound. So
-	// the Help gives the edit the conformance check gives: a Namespace of its
-	// own. A clause that binds it to the same Protocol has the bound already.
-	it("should send a bound a clause can not take to a Namespace of its own", () => {
+	// A clause that already binds the Type Parameter takes a second condition,
+	// which composes with the first. A clause that binds it to the same
+	// Protocol has the bound already.
+	it("should add a bound to a clause that already binds the Type Parameter", () => {
 		let boxes = (generics: string, clause: string) => `implementation {
 			type Box<Item> = { items: List<Item> }
 
@@ -326,8 +326,13 @@ describe("A bound on a Namespace's own Type Parameter", () => {
 			).helps[1]
 
 		expect(refusedWith("where Item is Printable")).toBe(
-			"A Method that fulfils 'Printable' can carry no bound of its own, and 'Item' already carries 'Printable' on that conformance, which takes one bound per Type Parameter — declare 'is Printable where Item is Comparable' on a Namespace of its own.",
+			"A Method that fulfils 'Printable' can carry no bound of its own, so bound it on the conformance instead: 'is Printable where Item is Printable, Item is Comparable'.",
 		)
+		expect(
+			compiles(
+				boxes("Item", "where Item is Printable, Item is Comparable"),
+			),
+		).toBe(true)
 		expect(compiles(boxes("Item", "where Item is Comparable"))).toBe(true)
 		expect(refusedWith("where Item is Comparable")).toBe(
 			"A Method that fulfils 'Printable' can carry no bound of its own, so bound it on the conformance instead: 'is Printable where Item is Comparable'.",
@@ -450,11 +455,10 @@ describe("A bound on a Namespace's own Type Parameter", () => {
 	})
 })
 
-describe("A conformance condition that can not be added", () => {
-	// A Type Parameter takes one bound per conformance, so
-	// `nonconforming-namespace` must not ask for a `where` that
-	// `conflicting-where-condition` refuses. The second bound needs a Namespace.
-	let twoBounds = `implementation {
+describe("A conformance condition beside another", () => {
+	// `show` fulfils both conformances, so it is bounded by what both grant.
+	// The Help adds the missing condition beside the one `Told` has.
+	let twoBounds = (told: string) => `implementation {
 		type Box<Item> = { item: Item }
 
 		protocol Shown {
@@ -467,19 +471,25 @@ describe("A conformance condition that can not be added", () => {
 
 		namespace Boxes<Item> for Box<Item>
 			is Shown where Item is Printable,
-			is Told where Item is Comparable {
+			is Told where ${told} {
 			show() -> String {
-				<- "a box"
+				<- "a box of {@.item}"
 			}
 		}
 
-		Terminal.print("ok")
+		Terminal.print({ item = 1 }::show())
 	}`
 
-	it("should send the conformance to a Namespace of its own", () => {
-		expect(firstOf(twoBounds, "nonconforming-namespace").helps).toEqual([
-			"'Item' already carries 'Comparable' here, and a Type Parameter takes one bound per conformance — declare 'is Told where Item is Printable' on a Namespace of its own.",
+	it("should add the condition beside the one the clause has", () => {
+		expect(
+			firstOf(twoBounds("Item is Comparable"), "nonconforming-namespace")
+				.helps,
+		).toEqual([
+			"Add 'Item is Printable' to this conformance's 'where', beside 'Item is Comparable'.",
 		])
+		expect(
+			compiles(twoBounds("Item is Comparable, Item is Printable")),
+		).toBe(true)
 	})
 
 	it("should compile once the conformances are split apart", () => {
@@ -512,23 +522,23 @@ describe("A conformance condition that can not be added", () => {
 		).toBe(true)
 	})
 
-	it("should say where a second bound belongs", () => {
-		let source = `implementation {
+	it("should compose two conditions on one Type Parameter", () => {
+		expect(
+			compiles(`implementation {
 			type Wrapper<Item> = { item: Item }
 
 			namespace Wrappers<Item> for Wrapper<Item>
-				is Comparable where Item is Comparable, Item is Equatable {
+				is Comparable where Item is Comparable, Item is Printable {
 				compare(to other: Wrapper<Item>) -> Ordering {
-					<- Ordering#Equal
+					Terminal.print(@.item)
+
+					<- @.item::compare(to other.item)
 				}
 			}
 
-			Terminal.print("ok")
-		}`
-
-		expect(firstOf(source, "conflicting-where-condition").helps).toEqual([
-			"Drop this condition, or declare 'is Comparable' on a Namespace of its own where 'Item is Equatable' is the one condition.",
-		])
+			Terminal.print({ item = 1 }::compare(to { item = 2 }))
+		}`),
+		).toBe(true)
 	})
 })
 

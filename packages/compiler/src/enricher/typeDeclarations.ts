@@ -9,6 +9,7 @@ import {
 import { reducedRationalSpelling } from "../helpers/predicateEval"
 import { canonicalPredicateConjuncts } from "../types/predicates"
 import { typeContainsError } from "../types/walks"
+import { resolveWrittenBounds } from "./bounds"
 import { silentCheckedConformances } from "./conformanceChecks"
 import {
 	declareVariableInScope,
@@ -26,12 +27,12 @@ import {
 	resolveGenericDeclarations,
 	resolveMethodType,
 	resolveType,
-	resolveWrittenProtocol,
 	scopeWithGenerics,
 } from "./resolvers"
 import { childScope, modulePathOf } from "./scope"
 import { typeBodiedProperties } from "./staticProperties"
 import { boundNamespaceGenerics } from "./typeParameters"
+import { whereBoundsByGeneric } from "./whereGenerics"
 
 // What a Type Alias means, `where` clause included. The predicate is enriched
 // on every call and never kept, since an early hoisting round may read it
@@ -629,25 +630,23 @@ function resolveConformanceClauses(
 		let conditions =
 			clause.conditions.length === 0
 				? null
-				: clause.conditions.flatMap((condition) => {
-						let protocol = resolveWrittenProtocol(
-							condition.protocol,
-							scope,
-						)
+				: [...whereBoundsByGeneric(clause.conditions)].flatMap(
+						([generic, bounds]) => {
+							let bound = resolveWrittenBounds(
+								bounds,
+								argumentScope,
+								false,
+							)
 
-						if (protocol === null) {
-							unsettled = true
+							if (bound === null || bound === "refused") {
+								unsettled = true
 
-							return []
-						}
+								return []
+							}
 
-						return [
-							{
-								generic: condition.generic.content,
-								protocol: protocol.identity,
-							},
-						]
-					})
+							return [{ generic, protocol: bound }]
+						},
+					)
 
 		let protocol = resolveAppliedProtocol(clause, argumentScope, false)
 

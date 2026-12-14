@@ -73,3 +73,19 @@ function namesType(target: parser.TypeDeclarationNode, name: string): boolean {
 
 	return names(target) === true
 }
+
+// The bounds a clause's `where` conditions put on each Type Parameter, in the
+// order written. Two conditions on one Type Parameter compose into one bound.
+export function whereBoundsByGeneric(
+	conditions: Array<parser.WhereConditionNode>,
+): Map<string, Array<parser.BoundNode>> {
+	let bounds = new Map<string, Array<parser.BoundNode>>()
+
+	for (let condition of conditions) {
+		let name = condition.generic.content
+
+		bounds.set(name, [...(bounds.get(name) ?? []), condition.bound])
+	}
+
+	return bounds
+}

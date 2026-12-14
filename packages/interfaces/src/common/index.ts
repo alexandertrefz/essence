@@ -469,7 +469,6 @@ export type DiagnosticCode =
 	| "protocol-bound-namespace-generic"
 	| "shadowed-type-parameter"
 	| "unknown-where-generic"
-	| "conflicting-where-condition"
 	| "clashing-bounds"
 	| "unwitnessable-where-condition"
 	| "unsatisfied-conformance-condition"

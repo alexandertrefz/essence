@@ -20230,6 +20230,35 @@ exports[`Parser Statements ProtocolDeclarationStatements Where Clauses should pa
             "arguments": [],
             "conditions": [
               {
+                "bound": {
+                  "arguments": [],
+                  "fixes": [],
+                  "nodeType": "Bound",
+                  "position": {
+                    "end": {
+                      "column": 92,
+                      "line": 1,
+                    },
+                    "start": {
+                      "column": 82,
+                      "line": 1,
+                    },
+                  },
+                  "protocol": {
+                    "content": "Comparable",
+                    "nodeType": "Identifier",
+                    "position": {
+                      "end": {
+                        "column": 92,
+                        "line": 1,
+                      },
+                      "start": {
+                        "column": 82,
+                        "line": 1,
+                      },
+                    },
+                  },
+                },
                 "generic": {
                   "content": "Item",
                   "nodeType": "Identifier",
@@ -20253,20 +20282,6 @@ exports[`Parser Statements ProtocolDeclarationStatements Where Clauses should pa
                   "start": {
                     "column": 74,
                     "line": 1,
-                  },
-                },
-                "protocol": {
-                  "content": "Comparable",
-                  "nodeType": "Identifier",
-                  "position": {
-                    "end": {
-                      "column": 92,
-                      "line": 1,
-                    },
-                    "start": {
-                      "column": 82,
-                      "line": 1,
-                    },
                   },
                 },
               },
@@ -20470,6 +20485,35 @@ exports[`Parser Statements ProtocolDeclarationStatements Where Clauses should pa
             "arguments": [],
             "conditions": [
               {
+                "bound": {
+                  "arguments": [],
+                  "fixes": [],
+                  "nodeType": "Bound",
+                  "position": {
+                    "end": {
+                      "column": 113,
+                      "line": 1,
+                    },
+                    "start": {
+                      "column": 103,
+                      "line": 1,
+                    },
+                  },
+                  "protocol": {
+                    "content": "Comparable",
+                    "nodeType": "Identifier",
+                    "position": {
+                      "end": {
+                        "column": 113,
+                        "line": 1,
+                      },
+                      "start": {
+                        "column": 103,
+                        "line": 1,
+                      },
+                    },
+                  },
+                },
                 "generic": {
                   "content": "Key",
                   "nodeType": "Identifier",
@@ -20495,22 +20539,37 @@ exports[`Parser Statements ProtocolDeclarationStatements Where Clauses should pa
                     "line": 1,
                   },
                 },
-                "protocol": {
-                  "content": "Comparable",
-                  "nodeType": "Identifier",
+              },
+              {
+                "bound": {
+                  "arguments": [],
+                  "fixes": [],
+                  "nodeType": "Bound",
                   "position": {
                     "end": {
-                      "column": 113,
+                      "column": 134,
                       "line": 1,
                     },
                     "start": {
-                      "column": 103,
+                      "column": 124,
                       "line": 1,
                     },
                   },
+                  "protocol": {
+                    "content": "Comparable",
+                    "nodeType": "Identifier",
+                    "position": {
+                      "end": {
+                        "column": 134,
+                        "line": 1,
+                      },
+                      "start": {
+                        "column": 124,
+                        "line": 1,
+                      },
+                    },
+                  },
                 },
-              },
-              {
                 "generic": {
                   "content": "Value",
                   "nodeType": "Identifier",
@@ -20534,20 +20593,6 @@ exports[`Parser Statements ProtocolDeclarationStatements Where Clauses should pa
                   "start": {
                     "column": 115,
                     "line": 1,
-                  },
-                },
-                "protocol": {
-                  "content": "Comparable",
-                  "nodeType": "Identifier",
-                  "position": {
-                    "end": {
-                      "column": 134,
-                      "line": 1,
-                    },
-                    "start": {
-                      "column": 124,
-                      "line": 1,
-                    },
                   },
                 },
               },
@@ -20813,6 +20858,35 @@ exports[`Parser Statements ProtocolDeclarationStatements Where Clauses should pa
             "arguments": [],
             "conditions": [
               {
+                "bound": {
+                  "arguments": [],
+                  "fixes": [],
+                  "nodeType": "Bound",
+                  "position": {
+                    "end": {
+                      "column": 109,
+                      "line": 1,
+                    },
+                    "start": {
+                      "column": 100,
+                      "line": 1,
+                    },
+                  },
+                  "protocol": {
+                    "content": "Equatable",
+                    "nodeType": "Identifier",
+                    "position": {
+                      "end": {
+                        "column": 109,
+                        "line": 1,
+                      },
+                      "start": {
+                        "column": 100,
+                        "line": 1,
+                      },
+                    },
+                  },
+                },
                 "generic": {
                   "content": "Item",
                   "nodeType": "Identifier",
@@ -20836,20 +20910,6 @@ exports[`Parser Statements ProtocolDeclarationStatements Where Clauses should pa
                   "start": {
                     "column": 92,
                     "line": 1,
-                  },
-                },
-                "protocol": {
-                  "content": "Equatable",
-                  "nodeType": "Identifier",
-                  "position": {
-                    "end": {
-                      "column": 109,
-                      "line": 1,
-                    },
-                    "start": {
-                      "column": 100,
-                      "line": 1,
-                    },
                   },
                 },
               },
@@ -20884,6 +20944,35 @@ exports[`Parser Statements ProtocolDeclarationStatements Where Clauses should pa
             "arguments": [],
             "conditions": [
               {
+                "bound": {
+                  "arguments": [],
+                  "fixes": [],
+                  "nodeType": "Bound",
+                  "position": {
+                    "end": {
+                      "column": 149,
+                      "line": 1,
+                    },
+                    "start": {
+                      "column": 139,
+                      "line": 1,
+                    },
+                  },
+                  "protocol": {
+                    "content": "Comparable",
+                    "nodeType": "Identifier",
+                    "position": {
+                      "end": {
+                        "column": 149,
+                        "line": 1,
+                      },
+                      "start": {
+                        "column": 139,
+                        "line": 1,
+                      },
+                    },
+                  },
+                },
                 "generic": {
                   "content": "Item",
                   "nodeType": "Identifier",
@@ -20907,20 +20996,6 @@ exports[`Parser Statements ProtocolDeclarationStatements Where Clauses should pa
                   "start": {
                     "column": 131,
                     "line": 1,
-                  },
-                },
-                "protocol": {
-                  "content": "Comparable",
-                  "nodeType": "Identifier",
-                  "position": {
-                    "end": {
-                      "column": 149,
-                      "line": 1,
-                    },
-                    "start": {
-                      "column": 139,
-                      "line": 1,
-                    },
                   },
                 },
               },

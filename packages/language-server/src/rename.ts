@@ -1457,7 +1457,7 @@ export const identifierRoles: IdentifierRoles = {
 	OverloadedStaticMethodSignatures: { name: "unscoped" },
 	ConformanceClause: { protocol: "type" },
 	Bound: { protocol: "type" },
-	WhereCondition: { generic: "type", protocol: "type" },
+	WhereCondition: { generic: "type" },
 	SimpleProtocolMethod: { name: "unscoped" },
 	StaticProtocolMethod: { name: "unscoped" },
 	OverloadedProtocolMethod: { name: "unscoped" },
@@ -1864,7 +1864,14 @@ function walkNamespaceDefinition(
 
 		for (let condition of clause.conditions) {
 			reference(genericScope, "types", condition.generic, context)
-			reference(scope, "types", condition.protocol, context)
+			reference(scope, "types", condition.bound.protocol, context)
+
+			for (let argument of [
+				...condition.bound.arguments,
+				...condition.bound.fixes.map((fix) => fix.type),
+			]) {
+				walkTypeDeclaration(argument, genericWalk)
+			}
 		}
 	}
 
