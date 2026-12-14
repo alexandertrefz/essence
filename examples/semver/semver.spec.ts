@@ -218,10 +218,14 @@ describe("examples/semver/broken", () => {
 	})
 
 	// A seed draws by the file's path, and this copy has a path of its own.
-	// So the pair is read off the report, not pinned.
+	// So the pair is read off the report, not pinned. Some seeds draw a pair
+	// that is already the smallest, which the report gives unshrunk.
 	it("shrinks a failing property and replays it", async () => {
 		let first = await broken("Sorting.es")
-		let shrunk = /shrunk to: a = (\d+) {2}b = (\d+)/.exec(first.err)
+		let shrunk =
+			/(?:shrunk to|after \d+ cases?): a = (\d+) {2}b = (\d+)/.exec(
+				first.err,
+			)
 
 		expect(first.err).toContain("Help: Run it again: essence test --seed")
 		expect(shrunk).not.toBeNull()
