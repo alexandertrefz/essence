@@ -334,4 +334,49 @@ describe("A Protocol's Type Parameters", () => {
 			`),
 		).toEqual(["nonconforming-namespace"])
 	})
+
+	it("should fix an associated Type next to its Type Arguments", async () => {
+		let keyed = `
+			protocol Keyed<Key> {
+				type Item
+
+				lookup(_ key: Key) -> Optional<Item>
+			}
+
+			type Table = { names: List<String> }
+
+			namespace Tables for Table is Keyed<Integer> {
+				type Item = String
+
+				lookup(_ key: Integer) -> Optional<String> {
+					<- @.names::firstItem()
+				}
+			}
+
+			constant table: Table = { names = ["ada"] }
+		`
+
+		expect(
+			await run(`
+				${keyed}
+
+				function shout<T is Keyed<Integer, Item = String>>(_ table: T) -> String {
+					<- table::lookup(0)::value(defaultingTo "")::uppercase()
+				}
+
+				Terminal.inspect(shout(table))
+			`),
+		).toEqual(['"ADA"'])
+		expect(
+			codesOf(`
+				${keyed}
+
+				function wrongKey<T is Keyed<String, Item = String>>(_ table: T) -> String {
+					<- ""
+				}
+
+				Terminal.inspect(wrongKey(table))
+			`),
+		).toEqual(["unsatisfied-bound"])
+	})
 })

@@ -117,7 +117,7 @@
 				"max-lines": [
 					"error",
 					{
-						"max": 3301,
+						"max": 3308,
 						"skipComments": true,
 						"skipBlankLines": true
 					}
@@ -147,7 +147,7 @@
 				"max-lines": [
 					"error",
 					{
-						"max": 5672,
+						"max": 5733,
 						"skipComments": true,
 						"skipBlankLines": true
 					}

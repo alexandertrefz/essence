@@ -661,9 +661,16 @@ export function conformanceClause(
 export function bound(
 	protocol: parser.IdentifierNode,
 	typeArguments: Array<parser.TypeDeclarationNode>,
+	fixes: Array<parser.AssociatedTypeDefinitionNode>,
 	position: common.Position,
 ): parser.BoundNode {
-	return { nodeType: "Bound", protocol, arguments: typeArguments, position }
+	return {
+		nodeType: "Bound",
+		protocol,
+		arguments: typeArguments,
+		fixes,
+		position,
+	}
 }
 
 export function whereCondition(

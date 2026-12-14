@@ -269,3 +269,85 @@ describe("A refused associated Type", () => {
 		).toEqual(["mismatched-associated-type"])
 	})
 })
+
+const sumFirst = `
+	function sumFirst<C is Container<Item = Integer>>(_ container: C) -> Integer {
+		<- container::first()::value(defaultingTo 0)::add(1)
+	}
+`
+
+describe("A bound that fixes an associated Type", () => {
+	it("should read the member as the fixed Type in the body", async () => {
+		expect(
+			await run(`
+				${sumFirst}
+
+				function echo<C is Container<Item = Integer>>(_ container: C, _ item: C.Item) -> Integer {
+					<- item::add(sumFirst(container))
+				}
+
+				constant numbers: Bag<Integer> = { things = [7] }
+
+				Terminal.inspect(sumFirst(box))
+				Terminal.inspect(echo(box, 10))
+				Terminal.inspect(sumFirst(numbers))
+			`),
+		).toEqual(["4", "14", "8"])
+	})
+
+	it("should pass its Type Parameter on to an unfixed bound", async () => {
+		expect(
+			await run(`
+				function viaFixed<C is Container<Item = Integer>>(_ container: C) -> Optional<Integer> {
+					<- firstOf(container)
+				}
+
+				Terminal.inspect(viaFixed(box)::value(defaultingTo 0))
+			`),
+		).toEqual(["3"])
+	})
+
+	it("should refuse a conformance that fixes another Type", () => {
+		expect(
+			codesOf(`
+				${sumFirst}
+
+				Terminal.inspect(sumFirst(bag))
+			`),
+		).toEqual(["mismatched-associated-type"])
+	})
+
+	it("should refuse an unfixed bound where a fixed one is asked for", () => {
+		expect(
+			codesOf(`
+				${sumFirst}
+
+				function forward<D is Container>(_ container: D) -> Integer {
+					<- sumFirst(container)
+				}
+			`),
+		).toEqual(["unsatisfied-bound"])
+	})
+
+	it("should refuse a member the Protocol does not declare", () => {
+		expect(
+			codesOf(`
+				function wrong<C is Container<Thing = Integer>>(_ container: C) -> Boolean {
+					<- true
+				}
+			`),
+		).toEqual(["unknown-associated-type"])
+	})
+
+	it("should refuse an Argument of another Type", () => {
+		expect(
+			codesOf(`
+				function echo<C is Container<Item = Integer>>(_ container: C, _ item: C.Item) -> Integer {
+					<- item
+				}
+
+				Terminal.inspect(echo(box, "x"))
+			`),
+		).toEqual(["argument-type-mismatch"])
+	})
+})

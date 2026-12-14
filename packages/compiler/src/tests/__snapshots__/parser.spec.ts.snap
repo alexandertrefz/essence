@@ -19025,6 +19025,7 @@ exports[`Parser Statements ProtocolDeclarationStatements Generic Bounds should p
               "bounds": [
                 {
                   "arguments": [],
+                  "fixes": [],
                   "nodeType": "Bound",
                   "position": {
                     "end": {
@@ -19371,6 +19372,7 @@ exports[`Parser Statements ProtocolDeclarationStatements Generic Bounds should p
               "bounds": [
                 {
                   "arguments": [],
+                  "fixes": [],
                   "nodeType": "Bound",
                   "position": {
                     "end": {

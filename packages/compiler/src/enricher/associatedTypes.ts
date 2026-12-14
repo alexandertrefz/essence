@@ -40,6 +40,17 @@ export function boundAssociatedTypes(
 		: (protocolOf(constraint, scope).associatedTypes ?? {})
 }
 
+// The associated Types a bound fixes, as `<C is Container<Item = Integer>>`
+// fixes `Item`. Empty for a refused bound or none.
+export function boundFixedTypes(
+	constraint: string | null | undefined,
+	scope: enricher.Scope,
+): Record<string, common.Type> {
+	return constraint == null
+		? {}
+		: (protocolOf(constraint, scope).fixedAssociatedTypes ?? {})
+}
+
 // One hidden Type Parameter per associated Type of each bound. A call binds
 // it from an Argument, or else from the binding's conformance. Only an
 // inferred Type Parameter takes them, since a Choice's are applied by name.
@@ -49,14 +60,20 @@ export function associatedTypeGenerics(
 ): Array<common.GenericDeclaration> {
 	return generics.flatMap((generic) =>
 		generic.infer
-			? Object.entries(
-					boundAssociatedTypes(generic.constraint, scope),
-				).map(([member, protocol]) => ({
-					name: projectionName(generic.name, member),
-					infer: true,
-					defaultType: null,
-					associatedOf: { base: generic.name, protocol, member },
-				}))
+			? Object.entries(boundAssociatedTypes(generic.constraint, scope))
+					.filter(
+						([member]) =>
+							!Object.hasOwn(
+								boundFixedTypes(generic.constraint, scope),
+								member,
+							),
+					)
+					.map(([member, protocol]) => ({
+						name: projectionName(generic.name, member),
+						infer: true,
+						defaultType: null,
+						associatedOf: { base: generic.name, protocol, member },
+					}))
 			: [],
 	)
 }
@@ -76,13 +93,18 @@ export function associatedTypeScopeEntries(
 		}
 
 		let name = generic.name.content
+		let fixed = boundFixedTypes(bounds.get(name), scope)
 
 		for (let member of Object.keys(
 			boundAssociatedTypes(bounds.get(name), scope),
 		)) {
 			let projected = projectionName(name, member)
 
-			types[projected] = { type: "GenericUse", name: projected }
+			// A bound that fixes it reads it as the fixed Type.
+			types[projected] = fixed[member] ?? {
+				type: "GenericUse",
+				name: projected,
+			}
 		}
 	}
 
@@ -243,6 +265,13 @@ function fixedAssociatedType(
 		let declaring = boundAssociatedTypes(binding.constraint, scope)[
 			associatedOf.member
 		]
+		let fixed = boundFixedTypes(binding.constraint, scope)[
+			associatedOf.member
+		]
+
+		if (declaring === associatedOf.protocol && fixed !== undefined) {
+			return fixed
+		}
 
 		return declaring === associatedOf.protocol
 			? {

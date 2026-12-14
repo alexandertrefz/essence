@@ -161,6 +161,12 @@
   `wrong-protocol-argument-count`, `unsupported-protocol-parameter` and
   `unsupported-protocol-argument`.
 
+- A bound can fix a protocol's associated type, `<C is Container<Item =
+  Integer>>`. The body reads `C.Item` as that type and can call its methods.
+  A call whose conformance fixes `Item` as another type is
+  `mismatched-associated-type`. Fixes follow the type arguments, as in
+  `Keyed<Integer, Item = String>`.
+
 - A `type` or a `choice` may name itself, directly or through other
   declarations: `choice Tree { Leaf, Node { left: Tree, right: Tree } }`,
   `type Json = String | Integer | List<Json> | Dictionary<String, Json>`,

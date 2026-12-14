@@ -610,6 +610,7 @@ function protocolsByIdentity(
 							base,
 							application.typeArguments,
 							identity,
+							application.fixes,
 						))
 			)
 		}

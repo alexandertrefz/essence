@@ -62,6 +62,7 @@ import {
 	foreignChoiceTypeOf,
 	identityModulePath,
 	knownProtocol,
+	type MismatchedFix,
 	protocolNamed,
 	protocolNameTaken,
 	protocolOf,
@@ -619,6 +620,36 @@ function namespaceParameterBound(
 	}
 }
 
+// A conformance that holds, but fixes an associated Type otherwise than the
+// bound asks, as `<C is Container<Item = Integer>>` given a `Shelf`.
+function reportMismatchedFix(
+	binding: common.Type,
+	bound: string,
+	mismatch: MismatchedFix,
+	scope: enricher.Scope,
+	position: common.Position,
+): void {
+	let { member, fixed, wanted } = mismatch
+	let fixedAs = fixed === null ? "nothing" : describeType(fixed)
+
+	reportError(
+		`${describeType(binding)} fixes '${member}' as ${fixedAs}, not ${describeType(wanted)}`,
+		position,
+		{
+			code: "mismatched-associated-type",
+			labels: [
+				primary(
+					position,
+					`this binds a Type Parameter bound to '${describeProtocol(bound, scope)}'`,
+				),
+			],
+			notes: [
+				`The conformance of ${describeType(binding)} to '${describeProtocol(mismatch.protocol, scope)}' writes 'type ${member} = ${fixedAs}'.`,
+			],
+		},
+	)
+}
+
 // The Namespace Method a Diagnostic is reported from inside. See
 // `Scope.methodName`.
 function enclosingMethodName(scope: enricher.Scope): string | null {
@@ -831,6 +862,18 @@ export function resolveConformances(
 
 		// An empty chain was reported already.
 		if (result.chain.length === 0) {
+			continue
+		}
+
+		if (result.mismatchedFix !== undefined) {
+			reportMismatchedFix(
+				binding,
+				constraint,
+				result.mismatchedFix,
+				scope,
+				position,
+			)
+
 			continue
 		}
 

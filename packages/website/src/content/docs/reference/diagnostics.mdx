@@ -1514,7 +1514,7 @@ Taught on: [Protocols › Associated types](/docs/language/protocols#associated-
 
 ### `unknown-associated-type`
 
-**Error.** A namespace fixes an associated type that no protocol it conforms to declares. Or a type annotation names `S.Element` where the bound of `S` declares no `Element`.
+**Error.** A namespace fixes an associated type that no protocol it conforms to declares. Or a bound fixes one its protocol does not declare, or a type annotation names `S.Element` where the bound of `S` declares no `Element`.
 
 <div class="error-output">
 
@@ -1560,11 +1560,32 @@ Error: 'S' has no associated Type 'Element'
 
 Only a function's or a method's type parameter has associated types. A choice's or a type alias' type parameter is applied by its uses, so `C.Item` is refused there.
 
+A bound that fixes an associated type names one its protocol declares:
+
+<div class="error-output">
+
+```
+[unknown-associated-type]
+Error: 'Stack' declares no associated Type 'Element'
+    ╭─┤ Nexts.es:27:35 │
+    │
+ 27 │     function nextAfterTop<S is Stack<Element = Integer>>(_ stack: S) -> Integer {
+    │                                      ───┬───  
+    │                                         ╰───── no such associated Type
+    │ 
+    │ Help: Fix one 'Stack' declares: 'Item'.
+────╯
+```
+
+</div>
+
+The bound still holds without the fix, so `S` is a `Stack` whose `Item` stays open.
+
 Taught on: [Protocols › Associated types](/docs/language/protocols#associated-types)
 
 ### `mismatched-associated-type`
 
-**Error.** An argument of type `S.Item` is not the type the conformance of `S`'s binding fixes.
+**Error.** An argument of type `S.Item` is not the type the conformance of `S`'s binding fixes. Or a bound such as `S is Stack<Item = Integer>` binds a type whose conformance fixes `Item` as another type.
 
 <div class="error-output">
 
@@ -1584,6 +1605,27 @@ Error: Shelf fixes 'Item' as String, not Integer
 </div>
 
 `holdsIt` takes a `S.Item`, and `Shelves` says a shelf's `Item` is a `String`. Pass a `String`.
+
+A bound that fixes `Item` refuses the shelf itself:
+
+<div class="error-output">
+
+```
+[mismatched-associated-type]
+Error: Shelf fixes 'Item' as String, not Integer
+    ╭─┤ Tallies.es:35:17 │
+    │
+ 35 │     Terminal.print(nextAfterTop(shelf))
+    │                    ─────────┬─────────  
+    │                             ╰─────────── this binds a Type Parameter bound to 'Stack<Item = Integer>'
+    │ 
+    │ Note: The conformance of Shelf to 'Stack' writes 'type Item = String'.
+────╯
+```
+
+</div>
+
+Pass a stack whose conformance writes `type Item = Integer`, or drop the fix from the bound.
 
 Taught on: [Protocols › Associated types](/docs/language/protocols#associated-types)
 

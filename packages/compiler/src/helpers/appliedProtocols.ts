@@ -4,40 +4,75 @@ import { typeMentionsGeneric } from "../types/walks"
 
 // A Protocol applied to Type Arguments, as in `Convertible<Kelvin>`, is a
 // Protocol of its own. Its identity is the base's identity followed by a key
-// of each Type Argument. See "Protocol parameters" in
+// of each Type Argument, and of each associated Type a bound fixes, as in
+// `Container<Item = Integer>`. See "Protocol parameters" in
 // packages/compiler/src/enricher/DEVELOPMENT.md.
 
 const APPLIED_MARK = "\u001d"
 const ARGUMENT_SEPARATOR = "\u001e"
+const FIXES_MARK = "\u001c"
 
 export type ProtocolApplication = {
 	base: string
 	typeArguments: Array<common.Type>
+	// The associated Types a bound fixes, by name. Empty for a conformance's
+	// clause, whose Namespace body fixes them.
+	fixes: Record<string, common.Type>
 }
 
 // Each identity this process built, with what it was built from. An identity
 // is a function of its parts, so one entry serves every compile.
 let applications = new Map<string, ProtocolApplication>()
 
-// The identity of `base` applied to `typeArguments`, or null where an
-// Argument has no key, such as a Function Type.
+// The identity of `base` applied to `typeArguments` and `fixes`, or null
+// where an Argument has no key, such as a Function Type. With neither, it is
+// `base` itself.
 export function appliedIdentity(
 	base: string,
 	typeArguments: Array<common.Type>,
+	fixes: Record<string, common.Type> = {},
 ): string | null {
-	let keys = typeArguments.map(protocolArgumentKey)
+	let members = Object.keys(fixes).sort()
 
-	if (keys.includes(null)) {
+	if (typeArguments.length === 0 && members.length === 0) {
+		return base
+	}
+
+	let keys = typeArguments.map(protocolArgumentKey)
+	let fixedKeys = members.map((member) => {
+		let key = protocolArgumentKey(fixes[member]!)
+
+		return key === null ? null : `${member}=${key}`
+	})
+
+	if (keys.includes(null) || fixedKeys.includes(null)) {
 		return null
 	}
 
-	let identity = base + APPLIED_MARK + keys.join(ARGUMENT_SEPARATOR)
+	let identity =
+		base +
+		APPLIED_MARK +
+		keys.join(ARGUMENT_SEPARATOR) +
+		(members.length === 0
+			? ""
+			: FIXES_MARK + fixedKeys.join(ARGUMENT_SEPARATOR))
 
 	if (!applications.has(identity)) {
-		applications.set(identity, { base, typeArguments })
+		applications.set(identity, { base, typeArguments, fixes })
 	}
 
 	return identity
+}
+
+// The identity without the associated Types a bound fixes, which is what a
+// conformance declares.
+export function unfixedIdentity(identity: string): string {
+	let application = applicationOf(identity)
+
+	return application === null
+		? identity
+		: (appliedIdentity(application.base, application.typeArguments) ??
+				identity)
 }
 
 // The Protocol an identity applies, or the identity itself where it applies
@@ -81,17 +116,26 @@ export function substituteProtocolIdentity(
 	}
 
 	let typeArguments = application.typeArguments.map(substitute)
+	let fixes = Object.fromEntries(
+		Object.entries(application.fixes).map(([member, type]) => [
+			member,
+			substitute(type),
+		]),
+	)
 
 	if (
 		typeArguments.every(
 			(typeArgument, index) =>
 				typeArgument === application.typeArguments[index],
+		) &&
+		Object.entries(fixes).every(
+			([member, type]) => type === application.fixes[member],
 		)
 	) {
 		return identity
 	}
 
-	return appliedIdentity(application.base, typeArguments) ?? identity
+	return appliedIdentity(application.base, typeArguments, fixes) ?? identity
 }
 
 // Whether an applied identity's Type Arguments name the Type Parameter.
@@ -99,10 +143,14 @@ export function protocolMentionsGeneric(
 	identity: string,
 	name: common.GenericName,
 ): boolean {
+	let application = applicationOf(identity)
+
 	return (
-		applicationOf(identity)?.typeArguments.some((typeArgument) =>
-			typeMentionsGeneric(typeArgument, name),
-		) ?? false
+		application !== null &&
+		[
+			...application.typeArguments,
+			...Object.values(application.fixes),
+		].some((type) => typeMentionsGeneric(type, name))
 	)
 }
 

@@ -2984,7 +2984,7 @@ class DescentParser {
 		isToken: Token,
 	): parser.ConformanceClauseNode {
 		let protocol = this.parseIdentifier()
-		let applied = this.parseProtocolArguments(protocol)
+		let applied = this.parseProtocolArguments(protocol, false)
 		let conditions = this.parseOptionalWhereClause()
 
 		let end =
@@ -3005,22 +3005,97 @@ class DescentParser {
 
 	// The `<Kelvin>` of `Convertible<Kelvin>`. As with a Type, a `<` applies the
 	// Protocol only on its own line.
-	protected parseProtocolArguments(protocol: parser.IdentifierNode): {
+	// A bound may also fix an associated Type, as in `Container<Item = Integer>`,
+	// after its Type Arguments. A conformance fixes one in its body instead.
+	protected parseProtocolArguments(
+		protocol: parser.IdentifierNode,
+		fixing: boolean,
+	): {
 		arguments: Array<parser.TypeDeclarationNode>
+		fixes: Array<parser.AssociatedTypeDefinitionNode>
 		end: common.Position["end"]
 	} {
-		let leftAngle = this.tokens.peek()
+		let peeked = this.tokens.peek()
 
 		if (
-			leftAngle?.type !== TokenType.SymbolLeftAngle ||
-			leftAngle.position.start.line !== protocol.position.end.line
+			peeked?.type !== TokenType.SymbolLeftAngle ||
+			peeked.position.start.line !== protocol.position.end.line
 		) {
-			return { arguments: [], end: protocol.position.end }
+			return { arguments: [], fixes: [], end: protocol.position.end }
 		}
 
-		let { typeArguments, position } = this.parseTypeArgumentList()
+		let leftAngle = this.tokens.next()
+		let typeArguments: Array<parser.TypeDeclarationNode> = []
+		let fixes: Array<parser.AssociatedTypeDefinitionNode> = []
+		let entry = (): void => {
+			if (
+				isIdentifierToken(this.tokens.peek()) &&
+				this.tokens.peek(1)?.type === TokenType.SymbolEqual
+			) {
+				fixes.push(this.parseFixedAssociatedType(fixing))
+			} else if (fixes.length > 0) {
+				fail(
+					"A Type Argument comes before the associated Types a bound fixes",
+					this.tokens.peek()?.position,
+					"move this before the first 'Name = Type'",
+				)
+			} else {
+				typeArguments.push(this.parseType())
+			}
+		}
 
-		return { arguments: typeArguments, end: position.end }
+		entry()
+
+		while (this.tokens.peek()?.type === TokenType.SymbolComma) {
+			this.tokens.next()
+
+			if (this.tokens.peek()?.type === TokenType.SymbolRightAngle) {
+				break
+			}
+
+			this.refuseListContinuation(TokenType.SymbolRightAngle, leftAngle)
+			entry()
+		}
+
+		let rightAngle = this.tokens.expectClosing(
+			TokenType.SymbolRightAngle,
+			leftAngle,
+		)
+
+		this.reportDuplicateNames(
+			fixes,
+			"Associated Type",
+			"duplicate-associated-type",
+		)
+
+		return { arguments: typeArguments, fixes, end: rightAngle.position.end }
+	}
+
+	// `Item = Integer` in a bound's `<…>`.
+	private parseFixedAssociatedType(
+		fixing: boolean,
+	): parser.AssociatedTypeDefinitionNode {
+		let name = this.parseIdentifier()
+
+		if (!fixing) {
+			fail(
+				`A conformance fixes '${name.content}' in its Namespace's body — write 'type ${name.content} = …' there.`,
+				name.position,
+				"an associated Type is fixed in the body",
+			)
+		}
+
+		this.tokens.expect(TokenType.SymbolEqual)
+
+		let type = this.parseType()
+
+		return {
+			nodeType: "AssociatedTypeDefinition",
+			name,
+			type,
+			position: { start: name.position.start, end: type.position.end },
+			documentation: null,
+		}
 	}
 
 	// `where Generic is Protocol (, Generic is Protocol)*`, with `where`
@@ -6252,9 +6327,9 @@ class DescentParser {
 	// `Comparable`, or `Convertible<Kelvin>` with its Type Arguments.
 	private parseBound(): parser.BoundNode {
 		let protocol = this.parseIdentifier()
-		let applied = this.parseProtocolArguments(protocol)
+		let applied = this.parseProtocolArguments(protocol, true)
 
-		return generators.bound(protocol, applied.arguments, {
+		return generators.bound(protocol, applied.arguments, applied.fixes, {
 			start: protocol.position.start,
 			end: applied.end,
 		})

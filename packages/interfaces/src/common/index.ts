@@ -835,6 +835,9 @@ export type ProtocolType = {
 	// signatures spell as GenericUses. Absent on an applied Protocol, whose
 	// signatures carry the Type Arguments instead.
 	generics?: Array<string>
+	// The associated Types a bound fixes, as in `Container<Item = Integer>`.
+	// Its signatures read them as fixed, and so does a bounded `C.Item`.
+	fixedAssociatedTypes?: Record<string, Type>
 	documentation?: Documentation
 }
 

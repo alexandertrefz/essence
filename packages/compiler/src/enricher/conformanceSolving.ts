@@ -9,8 +9,10 @@ import {
 	reportError,
 } from "../diagnostics/index"
 import {
+	applicationOf,
 	mayDeclare,
 	substituteProtocolIdentity,
+	unfixedIdentity,
 } from "../helpers/appliedProtocols"
 import {
 	computeConformanceMethodMap,
@@ -1128,10 +1130,52 @@ export function providedMethodNamespaces(
 	return found
 }
 
+// A bound that fixes an associated Type, as `Container<Item = Integer>`, holds
+// where the conformance to `Container` holds and fixes `Item` as `Integer`.
+function solveFixedConformance(
+	binding: common.Type,
+	protocolName: string,
+	fixes: Record<string, common.Type>,
+	scope: enricher.Scope,
+	position: common.Position,
+	only?: string,
+): ConformanceSolveResult {
+	let unfixed = unfixedIdentity(protocolName)
+	let solved = solveConformance(binding, unfixed, scope, position, only)
+
+	if (!solved.ok) {
+		return solved
+	}
+
+	let answered =
+		solved.source.kind === "namespace"
+			? (solved.source.associatedTypes ?? {})
+			: {}
+
+	for (let [member, wanted] of Object.entries(fixes)) {
+		let fixed = answered[member] ?? null
+
+		if (
+			fixed === null ||
+			!matchesType(wanted, fixed) ||
+			!matchesType(fixed, wanted)
+		) {
+			return {
+				ok: false,
+				chain: [
+					`${describeType(binding)} does not conform to '${describeProtocol(protocolName, scope)}'.`,
+				],
+				mismatchedFix: { member, fixed, wanted, protocol: unfixed },
+			}
+		}
+	}
+
+	return solved
+}
+
 // Solves whether `binding` conforms to `protocolName`, producing the witness.
 // A GenericUse forwards the enclosing Function's conformance Parameter; a
 // concrete Type selects its conforming Namespace and solves its conditions.
-
 export function solveConformance(
 	binding: common.Type,
 	protocolName: string,
@@ -1187,6 +1231,19 @@ export function solveConformance(
 	// An Error binding, or a Function refused as a value, was already reported.
 	if (isReportedValue(binding)) {
 		return { ok: false, chain: [] }
+	}
+
+	let fixes = applicationOf(protocolName)?.fixes ?? {}
+
+	if (Object.keys(fixes).length > 0) {
+		return solveFixedConformance(
+			binding,
+			protocolName,
+			fixes,
+			scope,
+			position,
+			only,
+		)
 	}
 
 	let protocol = protocolOf(protocolName, scope)

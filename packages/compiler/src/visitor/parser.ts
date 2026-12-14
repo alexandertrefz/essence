@@ -467,7 +467,7 @@ const parserTable: Table<ParserNode> = {
 		bounds: "nodes",
 		defaultType: "node",
 	},
-	Bound: { protocol: "node", arguments: "nodes" },
+	Bound: { protocol: "node", arguments: "nodes", fixes: "nodes" },
 	IdentifierTypeDeclaration: { type: "node" },
 	MemberTypeDeclaration: { base: "node", member: "node" },
 	RecordTypeDeclaration: {

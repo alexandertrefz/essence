@@ -1080,6 +1080,9 @@ export interface BoundNode {
 	nodeType: "Bound"
 	protocol: IdentifierNode
 	arguments: Array<TypeDeclarationNode>
+	// The associated Types `<C is Container<Item = Integer>>` fixes, after the
+	// Type Arguments.
+	fixes: Array<AssociatedTypeDefinitionNode>
 	position: Position
 }
 

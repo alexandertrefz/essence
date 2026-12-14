@@ -2500,7 +2500,17 @@ export type ConformanceSolveResult =
 			helps?: Array<string>
 			// The part of a composed bound that failed, which a report names.
 			part?: string
+			// Set where the conformance holds but fixes an associated Type
+			// otherwise than the bound asks.
+			mismatchedFix?: MismatchedFix
 	  }
+
+export type MismatchedFix = {
+	member: string
+	fixed: common.Type | null
+	wanted: common.Type
+	protocol: string
+}
 
 type ScopeConformanceState = {
 	memo: Map<string, ConformanceSolveResult>

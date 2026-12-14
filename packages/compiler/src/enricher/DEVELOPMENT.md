@@ -722,7 +722,8 @@ the binding, and a Type Parameter `X` bounded alike through its own `X.Item`. Wh
 Type has to fit the fixed one (`mismatched-associated-type`), and the fixed Type is kept. A provided Method reached on
 a conforming Type reads the same answers off `ConformanceSourceNamespace.associatedTypes`.
 
-An associated Type takes no bound yet, so a body can pass a `C.Item` value along but call nothing on it.
+An associated Type takes no bound yet, so a body can pass a `C.Item` value along but call nothing on it. A bound that
+fixes it, as in `<C is Container<Item = Integer>>`, reads it as that Type (see "Protocol parameters" in this file).
 
 ## Protocol parameters
 
@@ -2167,3 +2168,12 @@ than tracking what a discarded round left behind.
 
 `applyGenericBindings` hands back a refinement whose base holds no Type Parameter as itself, before any copy. So a
 non-generic refinement such as `NonZeroInteger` in a generic Namespace's signature is never copied or registered.
+
+A bound may also fix an associated Type, as in `<C is Container<Item = Integer>>`. The fixes join the identity after
+the Type Arguments, so a fixed bound is an applied Protocol too. `applyProtocolType` binds `Self.Item` to the fixed
+Type and lists the unfixed identity in `conformsTo`, so a fixed bound meets an unfixed one. In the body,
+`associatedTypeScopeEntries` reads `C.Item` as the fixed Type and `fixedAssociatedType` does the same at a call. No
+conformance names a fixed identity, so `solveFixedConformance` solves the unfixed one (`unfixedIdentity`). It then
+compares what the conformance fixes with what the bound asks for, and `reportMismatchedFix` reports the first that
+differs (`mismatched-associated-type`). A fix the Protocol does not declare is reported and left out, so the bound
+still holds (`unknown-associated-type`). A clause fixes nothing: a conformance writes `type Item = …` in its body.

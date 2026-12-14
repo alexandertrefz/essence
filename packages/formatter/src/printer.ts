@@ -1340,16 +1340,23 @@ export class Printer {
 	private printBound(
 		node: parser.BoundNode | parser.ConformanceClauseNode,
 	): Doc {
-		if (node.arguments.length === 0) {
+		let fixes = node.nodeType === "Bound" ? node.fixes : []
+
+		if (node.arguments.length === 0 && fixes.length === 0) {
 			return text(node.protocol.content)
 		}
 
 		return concat([
 			text(node.protocol.content + "<"),
-			join(
-				text(", "),
-				node.arguments.map((argument) => this.printType(argument)),
-			),
+			join(text(", "), [
+				...node.arguments.map((argument) => this.printType(argument)),
+				...fixes.map((fix) =>
+					concat([
+						text(fix.name.content + " = "),
+						this.printType(fix.type),
+					]),
+				),
+			]),
 			text(">"),
 		])
 	}

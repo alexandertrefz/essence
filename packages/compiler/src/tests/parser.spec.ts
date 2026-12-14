@@ -2649,6 +2649,47 @@ describe("Parser", () => {
 							1,
 					)
 				})
+
+				it("should parse the associated Types a bound fixes", () => {
+					let statement = parse(
+						"implementation { function f<C is Pairing<String, Item = Integer>>(_ c: C) -> Integer { <- 1 } }",
+					).implementation!.nodes[0] as parser.FunctionStatementNode
+					let [bound] = statement.value.generics[0]!.bounds
+
+					expect([
+						bound!.arguments.length,
+						bound!.fixes.map((fix) => [
+							fix.name.content,
+							fix.type.nodeType,
+						]),
+					]).toEqual([1, [["Item", "IdentifierTypeDeclaration"]]])
+				})
+
+				it("should refuse a fixed associated Type in a conformance", () => {
+					let { diagnostics } = parseWithDiagnostics(
+						"implementation { namespace Boxes for Box is Container<Item = Integer> {} }",
+					)
+
+					expect(containsErrors(diagnostics)).toBe(true)
+				})
+
+				it("should refuse a Type Argument after a fixed associated Type", () => {
+					let { diagnostics } = parseWithDiagnostics(
+						"implementation { function f<C is Pairing<Item = Integer, String>>(_ c: C) -> Integer { <- 1 } }",
+					)
+
+					expect(containsErrors(diagnostics)).toBe(true)
+				})
+
+				it("should refuse an associated Type a bound fixes twice", () => {
+					let { diagnostics } = parseWithDiagnostics(
+						"implementation { function f<C is Container<Item = Integer, Item = String>>(_ c: C) -> Integer { <- 1 } }",
+					)
+
+					expect(
+						diagnostics.map((diagnostic) => diagnostic.code),
+					).toEqual(["duplicate-associated-type"])
+				})
 			})
 
 			describe("Conformance Clauses", () => {

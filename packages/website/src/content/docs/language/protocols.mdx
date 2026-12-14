@@ -482,7 +482,50 @@ A function bounded by the protocol names the associated type through its type pa
 
 An argument of type `S.Item` has to be the type the conformance fixes. Passing an `Integer` where a shelf's `Item` is wanted is [`mismatched-associated-type`](/docs/reference/diagnostics#mismatched-associated-type). A namespace that leaves an associated type unfixed is [`missing-associated-type`](/docs/reference/diagnostics#missing-associated-type), and one that fixes a type no protocol of its declares is [`unknown-associated-type`](/docs/reference/diagnostics#unknown-associated-type).
 
-An associated type takes no bound yet. A function can hold an `S.Item`, return it and pass it on, but calls no method on it.
+An associated type takes no bound yet. A function bounded by `S is Stack` can hold an `S.Item`, return it and pass it on, but calls no method on it. To call one, the bound fixes the associated type.
+
+### Fixing an associated type in a bound
+
+```essence
+implementation {
+	protocol Stack {
+		type Item
+
+		top() -> Optional<Item>
+	}
+
+	type Tally = { counts: List<Integer> }
+	type Shelf = { books: List<String> }
+
+	namespace Tallies for Tally is Stack {
+		type Item = Integer
+
+		top() -> Optional<Item> {
+			<- @.counts::lastItem()
+		}
+	}
+
+	namespace Shelves for Shelf is Stack {
+		type Item = String
+
+		top() -> Optional<Item> {
+			<- @.books::lastItem()
+		}
+	}
+
+	function nextAfterTop<S is Stack<Item = Integer>>(_ stack: S) -> Integer {
+		<- stack::top()::value(defaultingTo 0)::add(1)
+	}
+
+	constant tally: Tally = { counts = [3, 8] }
+
+	Terminal.print(nextAfterTop(tally)) // 9
+}
+```
+
+`S is Stack<Item = Integer>` takes only a stack whose conformance fixes `Item` as `Integer`. In the body `S.Item` is `Integer`, so `nextAfterTop` adds to the top. `Tallies` fixes `Item` as `Integer`, so a `Tally` is a fine argument. A `Shelf` is [`mismatched-associated-type`](/docs/reference/diagnostics#mismatched-associated-type), since `Shelves` fixes `Item` as `String`.
+
+A fixed bound is still a `Stack` bound, so `nextAfterTop` can pass its stack on to a function bounded by `S is Stack`. The other way round is [`unsatisfied-bound`](/docs/reference/diagnostics#unsatisfied-bound): a stack bounded by `S is Stack` says nothing of its `Item`. A fix names an associated type the protocol declares, or it is [`unknown-associated-type`](/docs/reference/diagnostics#unknown-associated-type). Fixes follow a protocol's type arguments, as in `Keyed<Integer, Item = String>`. A conformance fixes its associated types in its namespace's body, never in its `is` clause.
 
 ## Protocol parameters
 

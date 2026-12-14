@@ -1575,7 +1575,10 @@ function scopeWithGenerics(
 		for (let bound of generic.bounds) {
 			reference(scope, "types", bound.protocol, context)
 
-			for (let argument of bound.arguments) {
+			for (let argument of [
+				...bound.arguments,
+				...bound.fixes.map((fix) => fix.type),
+			]) {
 				walkTypeDeclaration(argument, walk)
 			}
 		}

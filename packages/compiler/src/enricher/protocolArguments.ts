@@ -44,7 +44,13 @@ export function resolveClauseProtocol(
 export function writtenProtocolNames(
 	written: parser.BoundNode | parser.ConformanceClauseNode,
 ): Array<parser.IdentifierNode> {
-	return [written.protocol, ...written.arguments.flatMap(referencedTypeNames)]
+	return [
+		written.protocol,
+		...written.arguments.flatMap(referencedTypeNames),
+		...(written.nodeType === "Bound" ? written.fixes : []).flatMap((fix) =>
+			referencedTypeNames(fix.type),
+		),
+	]
 }
 
 // The Scope a Protocol's signatures and extensions are read in, where each
@@ -136,16 +142,44 @@ export function resolveAppliedProtocol(
 		return null
 	}
 
-	if (expected === 0) {
+	// An unknown fix is reported and left out, so the bound still holds.
+	let writtenFixes = (
+		written.nodeType === "Bound" ? written.fixes : []
+	).filter((fix) => {
+		let known = base.associatedTypes?.[fix.name.content] !== undefined
+
+		if (!known && reporting) {
+			reportUnknownFix(fix, base)
+		}
+
+		return known
+	})
+
+	if (expected === 0 && writtenFixes.length === 0) {
 		return base
 	}
 
 	let typeArguments = written.arguments.map((argument) =>
 		resolveType(argument, scope),
 	)
-	let applied = appliedProtocol(base, typeArguments, scope)
-	let refused = written.arguments.find(
-		(_argument, index) => !keysProtocolArgument(typeArguments[index]!),
+	let fixes: Record<string, common.Type> = {}
+
+	for (let fix of writtenFixes) {
+		fixes[fix.name.content] = resolveType(fix.type, scope)
+	}
+
+	let applied = appliedProtocol(base, typeArguments, scope, fixes)
+	let refused = [
+		...written.arguments,
+		...writtenFixes.map((fix) => fix.type),
+	].find(
+		(_argument, index) =>
+			!keysProtocolArgument(
+				typeArguments[index] ??
+					fixes[
+						writtenFixes[index - typeArguments.length]!.name.content
+					]!,
+			),
 	)
 
 	if (applied === null && reporting && refused !== undefined) {
@@ -168,6 +202,29 @@ export function resolveAppliedProtocol(
 	}
 
 	return applied
+}
+
+// `Container<Thing = Integer>` where `Container` declares no `Thing`.
+function reportUnknownFix(
+	fix: parser.AssociatedTypeDefinitionNode,
+	base: common.ProtocolType,
+): void {
+	let declared = Object.keys(base.associatedTypes ?? {})
+	let member = fix.name.content
+
+	reportError(
+		`'${base.name}' declares no associated Type '${member}'`,
+		fix.name.position,
+		{
+			code: "unknown-associated-type",
+			labels: [primary(fix.name.position, "no such associated Type")],
+			helps: [
+				declared.length === 0
+					? `Write '${base.name}' without '${member} = …'.`
+					: `Fix one '${base.name}' declares: ${declared.map((name) => `'${name}'`).join(", ")}.`,
+			],
+		},
+	)
 }
 
 function reportArgumentCount(
@@ -215,11 +272,16 @@ export function appliedProtocol(
 	base: common.ProtocolType,
 	typeArguments: Array<common.Type>,
 	scope: enricher.Scope,
+	fixes: Record<string, common.Type> = {},
 ): common.ProtocolType | null {
-	let identity = appliedIdentity(base.identity, typeArguments)
+	let identity = appliedIdentity(base.identity, typeArguments, fixes)
 
 	if (identity === null) {
 		return null
+	}
+
+	if (identity === base.identity) {
+		return base
 	}
 
 	let registry = protocolRegistryOf(scope)
@@ -229,7 +291,7 @@ export function appliedProtocol(
 		return kept
 	}
 
-	let applied = applyProtocolType(base, typeArguments, identity)
+	let applied = applyProtocolType(base, typeArguments, identity, fixes)
 
 	registry?.set(identity, applied)
 
@@ -252,5 +314,10 @@ export function knownAppliedProtocol(
 
 	return base === null
 		? null
-		: appliedProtocol(base, application.typeArguments, scope)
+		: appliedProtocol(
+				base,
+				application.typeArguments,
+				scope,
+				application.fixes,
+			)
 }

@@ -12,7 +12,13 @@ import {
 	flattenUnionMembers,
 	genericNamesMentioned,
 } from "../types/walks"
-import { applicationOf, substituteProtocolIdentity } from "./appliedProtocols"
+import {
+	appliedIdentity,
+	applicationOf,
+	type ProtocolApplication,
+	substituteProtocolIdentity,
+} from "./appliedProtocols"
+import { projectionName } from "./conformance"
 import { eraseRefinements } from "./eraseRefinements"
 import { closestMatch } from "./suggest"
 import {
@@ -127,12 +133,14 @@ export function composeProtocolTypes(
 	let methods: Record<string, common.MethodType> = {}
 	let providedMethods: Record<string, string> = {}
 	let associatedTypes: Record<string, string> = {}
+	let fixedAssociatedTypes: Record<string, common.Type> = {}
 	let conformsTo = new Set<string>()
 
 	for (let part of parts) {
 		Object.assign(methods, part.methods)
 		Object.assign(providedMethods, part.providedMethods ?? {})
 		Object.assign(associatedTypes, part.associatedTypes ?? {})
+		Object.assign(fixedAssociatedTypes, part.fixedAssociatedTypes ?? {})
 		conformsTo.add(part.identity)
 
 		for (let ancestor of part.conformsTo ?? []) {
@@ -151,6 +159,9 @@ export function composeProtocolTypes(
 		...(Object.keys(associatedTypes).length === 0
 			? {}
 			: { associatedTypes }),
+		...(Object.keys(fixedAssociatedTypes).length === 0
+			? {}
+			: { fixedAssociatedTypes }),
 		conformsTo: [...conformsTo],
 	}
 }
@@ -162,13 +173,19 @@ export function applyProtocolType(
 	base: common.ProtocolType,
 	typeArguments: Array<common.Type>,
 	identity: string,
+	fixes: Record<string, common.Type> = {},
 ): common.ProtocolType {
-	let bindings = new Map(
-		(base.generics ?? []).map((name, index) => [
-			name,
-			typeArguments[index]!,
-		]),
-	)
+	let bindings = new Map<string, common.Type>([
+		...(base.generics ?? []).map(
+			(name, index) => [name, typeArguments[index]!] as const,
+		),
+		// A fixed associated Type replaces its `Self.Item` in each signature.
+		...Object.entries(fixes).map(
+			([member, type]) => [projectionName("Self", member), type] as const,
+		),
+	])
+	let fixed = Object.keys(fixes).length > 0
+	let unfixed = fixed ? appliedIdentity(base.identity, typeArguments) : null
 	let substitute = (type: common.Type): common.Type =>
 		applyGenericBindings(type, bindings)
 	let { generics: _generics, ...rest } = base
@@ -183,13 +200,19 @@ export function applyProtocolType(
 				substitute(method) as common.MethodType,
 			]),
 		),
-		...(base.conformsTo === undefined
+		// One that fixes an associated Type grants the Protocol that leaves it
+		// open, which a bound naming only that asks for.
+		...(base.conformsTo === undefined && unfixed === null
 			? {}
 			: {
-					conformsTo: base.conformsTo.map((ancestor) =>
-						substituteProtocolIdentity(ancestor, substitute),
-					),
+					conformsTo: [
+						...(unfixed === null ? [] : [unfixed]),
+						...(base.conformsTo ?? []).map((ancestor) =>
+							substituteProtocolIdentity(ancestor, substitute),
+						),
+					],
 				}),
+		...(fixed ? { fixedAssociatedTypes: fixes } : {}),
 		// A body is checked against the writer's signatures, so each writer is
 		// named applied as this Protocol is.
 		...(base.providedMethods === undefined
@@ -229,13 +252,27 @@ export function displayProtocolName(identity: string): string {
 	let application = applicationOf(identity)
 
 	if (application !== null) {
-		return `${displayProtocolName(application.base)}<${application.typeArguments.map(describeType).join(", ")}>`
+		return `${displayProtocolName(application.base)}<${describeApplication(application)}>`
 	}
 
 	let name = identity.slice(identity.lastIndexOf("#") + 1)
 	let suffix = name.indexOf("@")
 
 	return suffix === -1 ? name : name.slice(0, suffix)
+}
+
+// The Type Arguments of an applied Protocol, then each associated Type its
+// bound fixes, as in `Container<Item = Integer>`.
+function describeApplication(application: ProtocolApplication): string {
+	return [
+		...application.typeArguments.map(describeType),
+		...Object.keys(application.fixes)
+			.sort()
+			.map(
+				(member) =>
+					`${member} = ${describeType(application.fixes[member]!)}`,
+			),
+	].join(", ")
 }
 
 // How a Diagnostic names another Module: the specifier an import in this
@@ -631,7 +668,7 @@ export function spellProtocol(identity: string): string {
 
 	return application === null
 		? protocolSpeller(identity)
-		: `${spellProtocol(application.base)}<${application.typeArguments.map(describeType).join(", ")}>`
+		: `${spellProtocol(application.base)}<${describeApplication(application)}>`
 }
 
 // The first signature, counting the other Overloads, for where one line is
