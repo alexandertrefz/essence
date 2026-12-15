@@ -62,6 +62,11 @@ const OVERRIDES: Record<string, string> = {
 	// `Http.es` declares `HttpMethod` first, but a method only says how a
 	// request is sent. The file's other Types follow it to the Http page.
 	HttpMethod: "Http",
+	// `Time.es` holds one idea, exact time and the clock that reads it, so
+	// its other Namespaces follow the Instant page.
+	TimeUnit: "Instant",
+	Duration: "Instant",
+	Clock: "Instant",
 }
 
 /*

@@ -129,9 +129,11 @@ export {
 export { type ModuleWatcher, watchModule, type WatchOptions } from "./watch"
 export type {
 	HostCapabilities,
+	HostClock,
 	HostHttp,
 	HostHttpAnswer,
 	HostHttpFailure,
+	HostInstant,
 	HostRequest,
 	HostResponse,
 	HostTerminal,

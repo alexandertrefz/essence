@@ -17,6 +17,14 @@ export type HostTimer = {
 	sleep: (milliseconds: bigint) => PromiseLike<unknown> | void
 }
 
+// An `Instant` as it crosses: nanoseconds since the Unix epoch.
+export type HostInstant = { nanoseconds: bigint | number }
+
+// Answers the current time at every reading.
+export type HostClock = {
+	now: () => HostInstant
+}
+
 // An `Http.Request` as it crosses out.
 export type HostRequest = {
 	url: string
@@ -51,6 +59,7 @@ export type HostHttp = {
 
 // `"standard"` keeps the host's own. A seed makes the draws repeat.
 export type HostCapabilities = {
+	clock?: "standard" | HostClock
 	terminal?: "standard" | HostTerminal
 	timer?: "standard" | HostTimer
 	http?: "standard" | HostHttp

@@ -32,6 +32,7 @@ const LANGUAGE_TITLES: Record<string, string> = {
 	"language/protocols": "Protocols",
 	"language/tests": "Tests",
 	"language/asynchrony": "Asynchrony",
+	"language/modules": "Modules",
 }
 
 /** What a page keeps across `--sync`: the parts a person wrote. */

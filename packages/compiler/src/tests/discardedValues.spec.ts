@@ -21,6 +21,7 @@ function reportsOf(body: string) {
 // The Library Namespaces whose Methods may have an effect.
 const effectfulNamespaces = new Set([
 	"Async",
+	"Clock",
 	"Future",
 	"FutureList",
 	"Http",

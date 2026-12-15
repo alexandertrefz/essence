@@ -27,6 +27,12 @@ import {
 		Side
 	}
 	from "essence:terminal" { Stream }
+	from "essence:time" {
+		Clock
+		Duration
+		Instant
+		TimeUnit
+	}
 }
 
 implementation {
@@ -6836,4 +6842,93 @@ c"::quote())
 		"Started.within<Value>(milliseconds: Integer)",
 		complete running::within(milliseconds 10000),
 	)
+
+	// Time. The clock is a frozen one, so every line reads the same at every
+	// run.
+
+	constant second         = Duration.of(1, in #Seconds)
+	constant minute         = Duration.of(1, in #Minutes)
+	constant instant        = Instant.Epoch::add(
+		Duration.of(1500, in #Milliseconds),
+	)
+	constant noon           = Instant.Epoch::add(Duration.of(12, in #Hours))
+	constant unit: TimeUnit = #Seconds
+
+	show("TimeUnit.nanoseconds()", unit::nanoseconds())
+	show("Choice_Equatable.is(_ TimeUnit)", unit::is(#Seconds))
+	show("Choice_Equatable.isNot(_ TimeUnit)", unit::isNot(#Hours))
+	show("Duration.of(_ Integer, in: TimeUnit)", Duration.of(90, in #Minutes))
+	show(
+		"Duration.is(_ Duration)",
+		second::is(Duration.of(1000, in #Milliseconds)),
+	)
+	show("Duration.isNot(_ Duration)", second::isNot(minute))
+	show("Duration.compare(to: Duration)", second::compare(to minute))
+	show("Duration.toString()", Duration.of(1500, in #Milliseconds)::toString())
+	show(
+		"Duration.toString() [negative]",
+		Duration.of(-2, in #Seconds)::toString(),
+	)
+	show("Duration.toString() [zero]", Duration.of(0, in #Hours)::toString())
+	show("Duration.add(_ Duration)", minute::add(second))
+	show("Duration.subtract(_ Duration)", second::subtract(minute))
+	show("Duration.multiply(with: Integer)", minute::multiply(with 3))
+	show("Duration.isNegative()", second::negate()::isNegative())
+	show("Duration.isZero()", second::isZero())
+	show("Duration.isLessThan(_ Duration)", second::isLessThan(minute))
+	show(
+		"Duration.isLessThanOrEqualTo(_ Duration)",
+		second::isLessThanOrEqualTo(second),
+	)
+	show("Duration.isGreaterThan(_ Duration)", second::isGreaterThan(minute))
+	show(
+		"Duration.isGreaterThanOrEqualTo(_ Duration)",
+		minute::isGreaterThanOrEqualTo(second),
+	)
+	show(
+		"Duration.isBetween(_ Duration, and: Duration)",
+		Duration.of(30, in #Seconds)::isBetween(second, and minute),
+	)
+	show(
+		"Duration.clamp(between: Duration, and: Duration)",
+		Duration.of(2, in #Hours)::clamp(between second, and minute),
+	)
+	show(
+		"Duration.total(in: TimeUnit)",
+		Duration.of(90, in #Seconds)::total(in #Minutes),
+	)
+	show("Duration.negate()", minute::negate())
+	show("Instant.Epoch", Instant.Epoch)
+	show("Instant.is(_ Instant)", instant::is(instant))
+	show("Instant.isNot(_ Instant)", instant::isNot(noon))
+	show("Instant.compare(to: Instant)", instant::compare(to noon))
+	show("Instant.toString()", noon::toString())
+	show(
+		"Instant.toString() [before the epoch]",
+		Instant.Epoch::subtract(second)::toString(),
+	)
+	show("Instant.add(_ Duration)", instant::add(minute))
+	show("Instant.subtract(_ Duration)", instant::subtract(minute))
+	show("Instant.isLessThan(_ Instant)", instant::isLessThan(noon))
+	show(
+		"Instant.isLessThanOrEqualTo(_ Instant)",
+		noon::isLessThanOrEqualTo(instant),
+	)
+	show("Instant.isGreaterThan(_ Instant)", noon::isGreaterThan(instant))
+	show(
+		"Instant.isGreaterThanOrEqualTo(_ Instant)",
+		instant::isGreaterThanOrEqualTo(noon),
+	)
+	show(
+		"Instant.isBetween(_ Instant, and: Instant)",
+		instant::isBetween(Instant.Epoch, and noon),
+	)
+	show(
+		"Instant.clamp(between: Instant, and: Instant)",
+		Instant.Epoch::clamp(between instant, and noon),
+	)
+	show("Instant.since(_ Instant)", noon::since(instant))
+	show("Instant.until(_ Instant)", noon::until(instant))
+	show("Clock.frozen(at: Instant)", Clock.frozen(at noon)::now())
+	show("Clock.now()", Clock.frozen(at instant)::now())
 }

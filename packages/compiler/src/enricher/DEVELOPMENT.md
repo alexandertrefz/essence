@@ -1737,7 +1737,8 @@ A capability Type adds no Type kind. It is a distinct Record of Functions in the
 `Terminal` holds `write`, `readLine` and `readAll`, and only `Terminal.es` reads them. Its Methods, such as `print`
 and `ask`, are Essence bodies over those three. `Timer`, in `Async.es`, holds `sleep`. The combinators `within`,
 `race` and the pausing `attempt` wait on the host's timers without one, so a library body never needs a capability.
-The pausing `attempt` is native for that reason. `Http` holds `send`, and its six verbs are Methods written on it.
+The pausing `attempt` is native for that reason. `Clock`, in `Time.es`, holds `now`, which answers an `Instant`, and
+`Clock.frozen(at:)` builds one in Essence. `Http` holds `send`, and its six verbs are Methods written on it.
 `Http.answering` builds one in Essence, from a Function a test writes, since `Http.es` is the one Module that may.
 
 `enrichIdentifier` marks a read of a host name with `host: true`, from the declaring Scope's `hostNames`. The

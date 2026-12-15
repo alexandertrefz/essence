@@ -432,7 +432,9 @@ Given a `host`, the Module gets exactly that. A capability it names and the
 host leaves out stops the load with `missing-capability`. `"standard"` keeps
 the host's own. A host's own capability is an object of Functions, which cross
 as any callback does. A Function answering a Future, such as `send` or
-`sleep`, is called at every start. `random` takes a seed in place of Functions.
+`sleep`, is called at every start. A `clock`'s `now` answers an Instant as
+`{ nanoseconds }` since the Unix epoch. `random` takes a seed in place of
+Functions.
 
 Each host gets its own instance of the bundle, so two loads with two hosts
 stay apart. Loads that hand in the same object share one. The capabilities are

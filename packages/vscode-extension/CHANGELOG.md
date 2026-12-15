@@ -169,6 +169,15 @@
 
 ### Language
 
+- A module reads the current time through the host's clock:
+  `from host { clock }` and `clock::now()`, which answers an `Instant`.
+  `essence:time` holds the core of exact time: `Instant`, a point counted in
+  nanoseconds from the Unix epoch, `Duration`, an exact length built as
+  `Duration.of(90, in #Minutes)`, and the `TimeUnit` choice. Both print as
+  ISO 8601 (`1970-01-01T00:00:01.5Z`, `PT1H30M`). In a test, `clock` is
+  frozen at `Instant.Epoch`, and `Clock.frozen(at:)` builds another. A
+  JavaScript host hands one in as `clock: { now }`.
+
 - `any P` is a type: a value of any type that conforms to `P`, held in a box
   with its witness. `List<any Shape>` holds shapes of different types, a call
   on a box reaches the value inside, and a box passes to a function bounded

@@ -1196,6 +1196,74 @@ export const PAGES: PageDefinition[] = [
 		],
 	},
 	{
+		slug: "instant",
+		title: "Instant",
+		order: 210,
+		description:
+			"Exact points and lengths of time, and the host's `clock`, which reads the current one.",
+		taughtOn: ["language/modules"],
+		towerLabel: "Points, lengths and the clock",
+		groups: [
+			{
+				label: "Creating",
+				members: ["Duration::of", "Instant::Epoch", "Clock::frozen"],
+			},
+			{
+				label: "Comparing",
+				members: [
+					"Duration::is",
+					"Duration::compare",
+					"Instant::is",
+					"Instant::compare",
+				],
+				provided: [
+					"isNot",
+					"isLessThan",
+					"isLessThanOrEqualTo",
+					"isGreaterThan",
+					"isGreaterThanOrEqualTo",
+					"isBetween",
+					"clamp",
+				],
+			},
+			{
+				label: "Converting",
+				members: [
+					"Duration::toString",
+					"Instant::toString",
+					"Duration::total",
+				],
+			},
+			{
+				label: "Arithmetic",
+				members: [
+					"Duration::add",
+					"Duration::subtract",
+					"Duration::multiply",
+					"Duration::negate",
+					"Instant::add",
+					"Instant::subtract",
+				],
+			},
+			{
+				label: "Testing",
+				members: ["Duration::isNegative", "Duration::isZero"],
+			},
+			{
+				label: "Reading",
+				members: [
+					"TimeUnit::nanoseconds",
+					"Instant::since",
+					"Instant::until",
+				],
+			},
+			{
+				label: "Reading the clock",
+				members: ["Clock::now"],
+			},
+		],
+	},
+	{
 		slug: "protocols",
 		title: "Protocols",
 		order: 180,

@@ -35,12 +35,13 @@ describe("Completion in a test's with clause", () => {
 		let entries = offered('test "a" with {  } {', "with { ")
 
 		expect(entries.map((entry) => [entry.label, entry.detail])).toEqual([
+			["clock", "Clock"],
 			["http", "Http"],
 			["random", "Randomness"],
 			["terminal", "Terminal"],
 			["timer", "Timer"],
 		])
-		expect(entries[0]?.insertText).toBe("http = $0")
+		expect(entries[0]?.insertText).toBe("clock = $0")
 	})
 
 	it("replaces the name being typed", () => {
@@ -59,6 +60,7 @@ describe("Completion in a test's with clause", () => {
 		)
 
 		expect(entries.map((entry) => entry.label)).toEqual([
+			"clock",
 			"http",
 			"random",
 			"terminal",

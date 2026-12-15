@@ -692,14 +692,14 @@ export const fetched = status("https://example.com/")
 			"entry.js": `import { installHost } from "@essence-lang/client/host"
 import "./Capabilities.es"
 
-installHost({ clock: "standard" })
+installHost({ terminl: "standard" })
 `,
 		})
 
 		await expect(
 			built(directory, "entry.js", "misspelt.mjs"),
 		).rejects.toThrow(
-			"The host offers no 'clock'. It offers 'http', 'random', 'terminal', 'timer'.",
+			"The host offers no 'terminl'. It offers 'clock', 'http', 'random', 'terminal', 'timer'.",
 		)
 	})
 

@@ -94,6 +94,10 @@ export const builtinMemberOrder: Array<string> = [
 	// Its `toString` is written rather than derived, so it is not with the
 	// other Choices.
 	"HttpFailure",
+	"TimeUnit",
+	"Duration",
+	"Instant",
+	"Clock",
 ]
 
 // The order of the builtin Types. Each refinement follows the Type it
@@ -149,6 +153,10 @@ export const builtinTypeOrder: Array<string> = [
 	"Started",
 	"Timer",
 	"Http",
+	"TimeUnit",
+	"Duration",
+	"Instant",
+	"Clock",
 ]
 
 // The order of the builtin Protocols.

@@ -8,7 +8,13 @@ import {
 	mutate,
 	shrink,
 } from "./Generators"
-import { recordingTerminal, refusingHttp, withHost } from "./Host"
+import {
+	frozenClock,
+	hasReadHostClock,
+	recordingTerminal,
+	refusingHttp,
+	withHost,
+} from "./Host"
 import { anyIs } from "./internalHelpers"
 import { materialise } from "./List"
 import {
@@ -1987,6 +1993,7 @@ async function renderedNames(registry: Registry): Promise<Map<string, string>> {
 					),
 					// Seeded, so a setup that draws never reads the machine.
 					random: createRandomness(seedOf("names")),
+					clock: frozenClock(),
 					http: refusingHttp(),
 				},
 				() => module.run(context),
@@ -2070,6 +2077,9 @@ async function runOne(
 				// at every run and its result can be remembered. A property
 				// test is the way to draw new ones.
 				random: createRandomness(seedOf(`random/${entry.id}`)),
+				// Frozen at the epoch, so the time a test reads never moves.
+				// One that needs another builds it with `Clock.frozen(at:)`.
+				clock: frozenClock(),
 				// A test reaches no other host. One that sends a request
 				// passes in an `http` it built with `Http.answering(_:)`.
 				http: refusingHttp(),
@@ -2352,6 +2362,8 @@ export const entryPoints = {
 	// Whether the bundle drew entropy. A `run` without a seed draws one, so a
 	// runner that asks hands one over.
 	hasDrawnEntropy,
+	// Whether a Module read the host's clock as the bundle loaded.
+	hasReadHostClock,
 }
 
 // #endregion

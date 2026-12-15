@@ -6,9 +6,11 @@ import type { HostCapabilities } from "./install-host"
 
 export type {
 	HostCapabilities,
+	HostClock,
 	HostHttp,
 	HostHttpAnswer,
 	HostHttpFailure,
+	HostInstant,
 	HostRequest,
 	HostResponse,
 	HostTerminal,

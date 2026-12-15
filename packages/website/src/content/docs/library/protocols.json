@@ -607,6 +607,24 @@
 					"via": null
 				},
 				{
+					"label": "TimeUnit",
+					"href": "/docs/library/instant#TimeUnit",
+					"condition": null,
+					"via": null
+				},
+				{
+					"label": "Duration",
+					"href": "/docs/library/instant",
+					"condition": null,
+					"via": null
+				},
+				{
+					"label": "Instant",
+					"href": "/docs/library/instant",
+					"condition": null,
+					"via": null
+				},
+				{
 					"label": "Transcendental",
 					"href": "/docs/library/transcendental",
 					"condition": null,
@@ -970,6 +988,24 @@
 					"via": null
 				},
 				{
+					"label": "TimeUnit",
+					"href": "/docs/library/instant#TimeUnit",
+					"condition": null,
+					"via": null
+				},
+				{
+					"label": "Duration",
+					"href": "/docs/library/instant",
+					"condition": null,
+					"via": null
+				},
+				{
+					"label": "Instant",
+					"href": "/docs/library/instant",
+					"condition": null,
+					"via": null
+				},
+				{
 					"label": "Transcendental",
 					"href": "/docs/library/transcendental",
 					"condition": null,
@@ -1062,6 +1098,18 @@
 					"href": "/docs/library/string",
 					"condition": null,
 					"via": null
+				},
+				{
+					"label": "Duration",
+					"href": "/docs/library/instant",
+					"condition": null,
+					"via": "Orderable"
+				},
+				{
+					"label": "Instant",
+					"href": "/docs/library/instant",
+					"condition": null,
+					"via": "Orderable"
 				}
 			],
 			"derivedFor": [],
@@ -1193,6 +1241,18 @@
 					"href": "/docs/library/rational",
 					"condition": null,
 					"via": null
+				},
+				{
+					"label": "Duration",
+					"href": "/docs/library/instant",
+					"condition": null,
+					"via": null
+				},
+				{
+					"label": "Instant",
+					"href": "/docs/library/instant",
+					"condition": null,
+					"via": null
 				}
 			],
 			"derivedFor": [],
@@ -1254,6 +1314,10 @@
 				{
 					"label": "Redirects",
 					"href": "/docs/library/http#Redirects"
+				},
+				{
+					"label": "TimeUnit",
+					"href": "/docs/library/instant#TimeUnit"
 				}
 			],
 			"requiredBy": [],
@@ -1298,6 +1362,7 @@
 		"CaseSensitivity": "/docs/library/string#CaseSensitivity",
 		"NormalizationForm": "/docs/library/string#NormalizationForm",
 		"Stream": "/docs/library/terminal#Stream",
+		"TimeUnit": "/docs/library/instant#TimeUnit",
 		"Step": "/docs/library/loop#Step",
 		"Comparable": "/docs/library/protocols#Comparable",
 		"Enumerable": "/docs/library/protocols#Enumerable",

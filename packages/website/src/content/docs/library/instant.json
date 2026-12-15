@@ -1,0 +1,1350 @@
+{
+	"slug": "instant",
+	"title": "Instant",
+	"kind": "type",
+	"declaration": "namespace Instant for Instant",
+	"choice": null,
+	"namespaces": ["Instant", "Duration", "Clock", "TimeUnit"],
+	"conformsTo": [
+		{
+			"protocol": "Equatable",
+			"condition": null
+		},
+		{
+			"protocol": "Printable",
+			"condition": null
+		},
+		{
+			"protocol": "Orderable",
+			"condition": null
+		}
+	],
+	"groups": [
+		{
+			"label": "Creating",
+			"id": "creating",
+			"members": [
+				{
+					"key": "Duration::of",
+					"namespace": "Duration",
+					"name": "of",
+					"receiver": "Duration",
+					"kind": "static method",
+					"origin": "declared",
+					"protocol": null,
+					"condition": null,
+					"summary": null,
+					"returns": null,
+					"examples": [],
+					"entries": [
+						{
+							"signature": "static of(_ count: Integer, in unit: TimeUnit) -> Duration",
+							"summary": "Answers the length of a count of the given unit.",
+							"parameters": [
+								{
+									"name": "_",
+									"type": "Integer",
+									"default": null,
+									"description": "how many of the unit",
+									"href": null
+								},
+								{
+									"name": "in",
+									"type": "TimeUnit",
+									"default": null,
+									"description": "the unit counted",
+									"href": "/docs/library/instant#TimeUnit"
+								}
+							],
+							"returns": "the length.",
+							"examples": [
+								"constant pause = Duration.of(90, in #Seconds)\n\nexpect pause::is(Duration.of(3, in #Minutes)::subtract(Duration.of(90, in #Seconds)))\nexpect pause::total(in #Minutes)::is(3/2)"
+							]
+						}
+					]
+				},
+				{
+					"key": "Instant::Epoch",
+					"namespace": "Instant",
+					"name": "Epoch",
+					"receiver": "Instant",
+					"kind": "property",
+					"origin": "declared",
+					"protocol": null,
+					"condition": null,
+					"summary": null,
+					"returns": null,
+					"examples": [],
+					"entries": [
+						{
+							"signature": "static Epoch: Instant",
+							"summary": "The Unix epoch, 1970-01-01T00:00:00Z.\n\nIt is where an Instant is counted from, and the Instant a test's clock is frozen at.",
+							"parameters": [],
+							"returns": null,
+							"examples": [
+								"expect Instant.Epoch::toString()::is(\"1970-01-01T00:00:00Z\")"
+							]
+						}
+					]
+				},
+				{
+					"key": "Clock::frozen",
+					"namespace": "Clock",
+					"name": "frozen",
+					"receiver": "Clock",
+					"kind": "static method",
+					"origin": "declared",
+					"protocol": null,
+					"condition": null,
+					"summary": null,
+					"returns": null,
+					"examples": [],
+					"entries": [
+						{
+							"signature": "static frozen(at instant: Instant) -> Clock",
+							"summary": "Answers a clock that reads the same Instant at every reading.",
+							"parameters": [
+								{
+									"name": "at",
+									"type": "Instant",
+									"default": null,
+									"description": "the Instant every reading answers",
+									"href": null
+								}
+							],
+							"returns": "a clock that never moves.",
+							"examples": [
+								"constant noon = Instant.Epoch::add(Duration.of(12, in #Hours))\nconstant clock = Clock.frozen(at noon)\n\nexpect clock::now()::is(noon)"
+							]
+						}
+					]
+				}
+			]
+		},
+		{
+			"label": "Comparing",
+			"id": "comparing",
+			"members": [
+				{
+					"key": "Duration::is",
+					"namespace": "Duration",
+					"name": "is",
+					"receiver": "Duration",
+					"kind": "method",
+					"origin": "declared",
+					"protocol": null,
+					"condition": null,
+					"summary": null,
+					"returns": null,
+					"examples": [],
+					"entries": [
+						{
+							"signature": "is(_ other: Duration) -> Boolean",
+							"summary": "Answers whether both lengths are the same.",
+							"parameters": [
+								{
+									"name": "_",
+									"type": "Duration",
+									"default": null,
+									"description": "the length to compare with",
+									"href": null
+								}
+							],
+							"returns": "`true` when the lengths are equal.",
+							"examples": [
+								"expect Duration.of(1, in #Seconds)::is(Duration.of(1000, in #Milliseconds))"
+							]
+						}
+					]
+				},
+				{
+					"key": "Duration::compare",
+					"namespace": "Duration",
+					"name": "compare",
+					"receiver": "Duration",
+					"kind": "method",
+					"origin": "declared",
+					"protocol": null,
+					"condition": null,
+					"summary": null,
+					"returns": null,
+					"examples": [],
+					"entries": [
+						{
+							"signature": "compare(to other: Duration) -> Ordering",
+							"summary": "Orders the length against another.",
+							"parameters": [
+								{
+									"name": "to",
+									"type": "Duration",
+									"default": null,
+									"description": "the length to order against",
+									"href": null
+								}
+							],
+							"returns": "`Ordering#Less`, `Ordering#Equal` or `Ordering#Greater`.",
+							"examples": [
+								"constant short = Duration.of(1, in #Seconds)\n\nexpect short::compare(to Duration.of(1, in #Minutes))::is(#Less)"
+							]
+						}
+					]
+				},
+				{
+					"key": "Instant::is",
+					"namespace": "Instant",
+					"name": "is",
+					"receiver": "Instant",
+					"kind": "method",
+					"origin": "declared",
+					"protocol": null,
+					"condition": null,
+					"summary": null,
+					"returns": null,
+					"examples": [],
+					"entries": [
+						{
+							"signature": "is(_ other: Instant) -> Boolean",
+							"summary": "Answers whether both Instants are the same moment.",
+							"parameters": [
+								{
+									"name": "_",
+									"type": "Instant",
+									"default": null,
+									"description": "the Instant to compare with",
+									"href": null
+								}
+							],
+							"returns": "`true` when the moments are the same.",
+							"examples": [
+								"constant later = Instant.Epoch::add(Duration.of(1, in #Seconds))\n\nexpect later::is(Instant.Epoch::add(Duration.of(1000, in #Milliseconds)))"
+							]
+						}
+					]
+				},
+				{
+					"key": "Instant::compare",
+					"namespace": "Instant",
+					"name": "compare",
+					"receiver": "Instant",
+					"kind": "method",
+					"origin": "declared",
+					"protocol": null,
+					"condition": null,
+					"summary": null,
+					"returns": null,
+					"examples": [],
+					"entries": [
+						{
+							"signature": "compare(to other: Instant) -> Ordering",
+							"summary": "Orders the Instant against another, earlier first.",
+							"parameters": [
+								{
+									"name": "to",
+									"type": "Instant",
+									"default": null,
+									"description": "the Instant to order against",
+									"href": null
+								}
+							],
+							"returns": "`Ordering#Less` when the receiver is earlier.",
+							"examples": [
+								"constant later = Instant.Epoch::add(Duration.of(1, in #Seconds))\n\nexpect Instant.Epoch::compare(to later)::is(#Less)"
+							]
+						}
+					]
+				},
+				{
+					"key": "Duration::isNot",
+					"namespace": "Duration",
+					"name": "isNot",
+					"receiver": "Duration",
+					"kind": "method",
+					"origin": "provided",
+					"protocol": "Equatable",
+					"condition": null,
+					"summary": null,
+					"returns": null,
+					"examples": [],
+					"entries": [
+						{
+							"signature": "isNot(_ other: Duration) -> Boolean",
+							"summary": "Answers whether the values differ.",
+							"parameters": [
+								{
+									"name": "_",
+									"type": "Duration",
+									"default": null,
+									"description": "the value to compare with",
+									"href": null
+								}
+							],
+							"returns": "`true` when the values differ.",
+							"examples": [
+								"expect \"Ada\"::isNot(\"Grace\")\nexpect 3::isNot(3)::negate()"
+							]
+						}
+					]
+				},
+				{
+					"key": "Instant::isNot",
+					"namespace": "Instant",
+					"name": "isNot",
+					"receiver": "Instant",
+					"kind": "method",
+					"origin": "provided",
+					"protocol": "Equatable",
+					"condition": null,
+					"summary": null,
+					"returns": null,
+					"examples": [],
+					"entries": [
+						{
+							"signature": "isNot(_ other: Instant) -> Boolean",
+							"summary": "Answers whether the values differ.",
+							"parameters": [
+								{
+									"name": "_",
+									"type": "Instant",
+									"default": null,
+									"description": "the value to compare with",
+									"href": null
+								}
+							],
+							"returns": "`true` when the values differ.",
+							"examples": [
+								"expect \"Ada\"::isNot(\"Grace\")\nexpect 3::isNot(3)::negate()"
+							]
+						}
+					]
+				},
+				{
+					"key": "Duration::isLessThan",
+					"namespace": "Duration",
+					"name": "isLessThan",
+					"receiver": "Duration",
+					"kind": "method",
+					"origin": "provided",
+					"protocol": "Comparable",
+					"condition": null,
+					"summary": null,
+					"returns": null,
+					"examples": [],
+					"entries": [
+						{
+							"signature": "isLessThan(_ other: Duration) -> Boolean",
+							"summary": "Answers whether the value is strictly below another.",
+							"parameters": [
+								{
+									"name": "_",
+									"type": "Duration",
+									"default": null,
+									"description": "the value to compare with",
+									"href": null
+								}
+							],
+							"returns": "`true` when the value is below the given one.",
+							"examples": [
+								"expect 3::isLessThan(5)\nexpect 5::isLessThan(5)::negate()"
+							]
+						}
+					]
+				},
+				{
+					"key": "Instant::isLessThan",
+					"namespace": "Instant",
+					"name": "isLessThan",
+					"receiver": "Instant",
+					"kind": "method",
+					"origin": "provided",
+					"protocol": "Comparable",
+					"condition": null,
+					"summary": null,
+					"returns": null,
+					"examples": [],
+					"entries": [
+						{
+							"signature": "isLessThan(_ other: Instant) -> Boolean",
+							"summary": "Answers whether the value is strictly below another.",
+							"parameters": [
+								{
+									"name": "_",
+									"type": "Instant",
+									"default": null,
+									"description": "the value to compare with",
+									"href": null
+								}
+							],
+							"returns": "`true` when the value is below the given one.",
+							"examples": [
+								"expect 3::isLessThan(5)\nexpect 5::isLessThan(5)::negate()"
+							]
+						}
+					]
+				},
+				{
+					"key": "Duration::isLessThanOrEqualTo",
+					"namespace": "Duration",
+					"name": "isLessThanOrEqualTo",
+					"receiver": "Duration",
+					"kind": "method",
+					"origin": "provided",
+					"protocol": "Comparable",
+					"condition": null,
+					"summary": null,
+					"returns": null,
+					"examples": [],
+					"entries": [
+						{
+							"signature": "isLessThanOrEqualTo(_ other: Duration) -> Boolean",
+							"summary": "Answers whether the value is below another, or equal to it.",
+							"parameters": [
+								{
+									"name": "_",
+									"type": "Duration",
+									"default": null,
+									"description": "the value to compare with",
+									"href": null
+								}
+							],
+							"returns": "`true` when the value is below the given one or equal to it.",
+							"examples": [
+								"expect 3::isLessThanOrEqualTo(5)\nexpect 5::isLessThanOrEqualTo(5)"
+							]
+						}
+					]
+				},
+				{
+					"key": "Instant::isLessThanOrEqualTo",
+					"namespace": "Instant",
+					"name": "isLessThanOrEqualTo",
+					"receiver": "Instant",
+					"kind": "method",
+					"origin": "provided",
+					"protocol": "Comparable",
+					"condition": null,
+					"summary": null,
+					"returns": null,
+					"examples": [],
+					"entries": [
+						{
+							"signature": "isLessThanOrEqualTo(_ other: Instant) -> Boolean",
+							"summary": "Answers whether the value is below another, or equal to it.",
+							"parameters": [
+								{
+									"name": "_",
+									"type": "Instant",
+									"default": null,
+									"description": "the value to compare with",
+									"href": null
+								}
+							],
+							"returns": "`true` when the value is below the given one or equal to it.",
+							"examples": [
+								"expect 3::isLessThanOrEqualTo(5)\nexpect 5::isLessThanOrEqualTo(5)"
+							]
+						}
+					]
+				},
+				{
+					"key": "Duration::isGreaterThan",
+					"namespace": "Duration",
+					"name": "isGreaterThan",
+					"receiver": "Duration",
+					"kind": "method",
+					"origin": "provided",
+					"protocol": "Comparable",
+					"condition": null,
+					"summary": null,
+					"returns": null,
+					"examples": [],
+					"entries": [
+						{
+							"signature": "isGreaterThan(_ other: Duration) -> Boolean",
+							"summary": "Answers whether the value is strictly above another.",
+							"parameters": [
+								{
+									"name": "_",
+									"type": "Duration",
+									"default": null,
+									"description": "the value to compare with",
+									"href": null
+								}
+							],
+							"returns": "`true` when the value is above the given one.",
+							"examples": [
+								"expect \"pear\"::isGreaterThan(\"apple\")\nexpect \"pear\"::isGreaterThan(\"pear\")::negate()"
+							]
+						}
+					]
+				},
+				{
+					"key": "Instant::isGreaterThan",
+					"namespace": "Instant",
+					"name": "isGreaterThan",
+					"receiver": "Instant",
+					"kind": "method",
+					"origin": "provided",
+					"protocol": "Comparable",
+					"condition": null,
+					"summary": null,
+					"returns": null,
+					"examples": [],
+					"entries": [
+						{
+							"signature": "isGreaterThan(_ other: Instant) -> Boolean",
+							"summary": "Answers whether the value is strictly above another.",
+							"parameters": [
+								{
+									"name": "_",
+									"type": "Instant",
+									"default": null,
+									"description": "the value to compare with",
+									"href": null
+								}
+							],
+							"returns": "`true` when the value is above the given one.",
+							"examples": [
+								"expect \"pear\"::isGreaterThan(\"apple\")\nexpect \"pear\"::isGreaterThan(\"pear\")::negate()"
+							]
+						}
+					]
+				},
+				{
+					"key": "Duration::isGreaterThanOrEqualTo",
+					"namespace": "Duration",
+					"name": "isGreaterThanOrEqualTo",
+					"receiver": "Duration",
+					"kind": "method",
+					"origin": "provided",
+					"protocol": "Comparable",
+					"condition": null,
+					"summary": null,
+					"returns": null,
+					"examples": [],
+					"entries": [
+						{
+							"signature": "isGreaterThanOrEqualTo(_ other: Duration) -> Boolean",
+							"summary": "Answers whether the value is above another, or equal to it.",
+							"parameters": [
+								{
+									"name": "_",
+									"type": "Duration",
+									"default": null,
+									"description": "the value to compare with",
+									"href": null
+								}
+							],
+							"returns": "`true` when the value is above the given one or equal to it.",
+							"examples": [
+								"expect 5::isGreaterThanOrEqualTo(3)\nexpect 5::isGreaterThanOrEqualTo(5)"
+							]
+						}
+					]
+				},
+				{
+					"key": "Instant::isGreaterThanOrEqualTo",
+					"namespace": "Instant",
+					"name": "isGreaterThanOrEqualTo",
+					"receiver": "Instant",
+					"kind": "method",
+					"origin": "provided",
+					"protocol": "Comparable",
+					"condition": null,
+					"summary": null,
+					"returns": null,
+					"examples": [],
+					"entries": [
+						{
+							"signature": "isGreaterThanOrEqualTo(_ other: Instant) -> Boolean",
+							"summary": "Answers whether the value is above another, or equal to it.",
+							"parameters": [
+								{
+									"name": "_",
+									"type": "Instant",
+									"default": null,
+									"description": "the value to compare with",
+									"href": null
+								}
+							],
+							"returns": "`true` when the value is above the given one or equal to it.",
+							"examples": [
+								"expect 5::isGreaterThanOrEqualTo(3)\nexpect 5::isGreaterThanOrEqualTo(5)"
+							]
+						}
+					]
+				},
+				{
+					"key": "Duration::isBetween",
+					"namespace": "Duration",
+					"name": "isBetween",
+					"receiver": "Duration",
+					"kind": "method",
+					"origin": "provided",
+					"protocol": "Orderable",
+					"condition": null,
+					"summary": null,
+					"returns": null,
+					"examples": [],
+					"entries": [
+						{
+							"signature": "isBetween(_ lower: Duration, and upper: Duration) -> Boolean",
+							"summary": "Answers whether the value lies between the two given ones, both included.\n\nThe two bounds name the same range in either order: `7::isBetween(10, and 1)` is `true`, and `15::isBetween(10, and 1)` is `false`.",
+							"parameters": [
+								{
+									"name": "_",
+									"type": "Duration",
+									"default": null,
+									"description": "one bound of the range, included",
+									"href": null
+								},
+								{
+									"name": "and",
+									"type": "Duration",
+									"default": null,
+									"description": "the other bound of the range, included",
+									"href": null
+								}
+							],
+							"returns": "`true` when the value is within the bounds.",
+							"examples": [
+								"expect 7::isBetween(1, and 10)\nexpect 7::isBetween(10, and 1)\nexpect 15::isBetween(10, and 1)::negate()"
+							]
+						}
+					]
+				},
+				{
+					"key": "Instant::isBetween",
+					"namespace": "Instant",
+					"name": "isBetween",
+					"receiver": "Instant",
+					"kind": "method",
+					"origin": "provided",
+					"protocol": "Orderable",
+					"condition": null,
+					"summary": null,
+					"returns": null,
+					"examples": [],
+					"entries": [
+						{
+							"signature": "isBetween(_ lower: Instant, and upper: Instant) -> Boolean",
+							"summary": "Answers whether the value lies between the two given ones, both included.\n\nThe two bounds name the same range in either order: `7::isBetween(10, and 1)` is `true`, and `15::isBetween(10, and 1)` is `false`.",
+							"parameters": [
+								{
+									"name": "_",
+									"type": "Instant",
+									"default": null,
+									"description": "one bound of the range, included",
+									"href": null
+								},
+								{
+									"name": "and",
+									"type": "Instant",
+									"default": null,
+									"description": "the other bound of the range, included",
+									"href": null
+								}
+							],
+							"returns": "`true` when the value is within the bounds.",
+							"examples": [
+								"expect 7::isBetween(1, and 10)\nexpect 7::isBetween(10, and 1)\nexpect 15::isBetween(10, and 1)::negate()"
+							]
+						}
+					]
+				},
+				{
+					"key": "Duration::clamp",
+					"namespace": "Duration",
+					"name": "clamp",
+					"receiver": "Duration",
+					"kind": "method",
+					"origin": "provided",
+					"protocol": "Orderable",
+					"condition": null,
+					"summary": null,
+					"returns": null,
+					"examples": [],
+					"entries": [
+						{
+							"signature": "clamp(between lowest: Duration, and highest: Duration) -> Duration",
+							"summary": "Answers the value, pulled into the given bounds.\n\nThe answer is the lower bound when the value is below it. It is the upper bound when the value is above it, and the value itself otherwise. The two bounds name the same range in either order: `7::clamp(between 10, and 1)` is `7`, and `15::clamp(between 10, and 1)` is `10`.",
+							"parameters": [
+								{
+									"name": "between",
+									"type": "Duration",
+									"default": null,
+									"description": "one bound of the range",
+									"href": null
+								},
+								{
+									"name": "and",
+									"type": "Duration",
+									"default": null,
+									"description": "the other bound of the range",
+									"href": null
+								}
+							],
+							"returns": "the clamped value.",
+							"examples": [
+								"expect 7::clamp(between 1, and 10)::is(7)\nexpect 15::clamp(between 1, and 10)::is(10)\nexpect -4::clamp(between 10, and 1)::is(1)"
+							]
+						}
+					]
+				},
+				{
+					"key": "Instant::clamp",
+					"namespace": "Instant",
+					"name": "clamp",
+					"receiver": "Instant",
+					"kind": "method",
+					"origin": "provided",
+					"protocol": "Orderable",
+					"condition": null,
+					"summary": null,
+					"returns": null,
+					"examples": [],
+					"entries": [
+						{
+							"signature": "clamp(between lowest: Instant, and highest: Instant) -> Instant",
+							"summary": "Answers the value, pulled into the given bounds.\n\nThe answer is the lower bound when the value is below it. It is the upper bound when the value is above it, and the value itself otherwise. The two bounds name the same range in either order: `7::clamp(between 10, and 1)` is `7`, and `15::clamp(between 10, and 1)` is `10`.",
+							"parameters": [
+								{
+									"name": "between",
+									"type": "Instant",
+									"default": null,
+									"description": "one bound of the range",
+									"href": null
+								},
+								{
+									"name": "and",
+									"type": "Instant",
+									"default": null,
+									"description": "the other bound of the range",
+									"href": null
+								}
+							],
+							"returns": "the clamped value.",
+							"examples": [
+								"expect 7::clamp(between 1, and 10)::is(7)\nexpect 15::clamp(between 1, and 10)::is(10)\nexpect -4::clamp(between 10, and 1)::is(1)"
+							]
+						}
+					]
+				}
+			]
+		},
+		{
+			"label": "Converting",
+			"id": "converting",
+			"members": [
+				{
+					"key": "Duration::toString",
+					"namespace": "Duration",
+					"name": "toString",
+					"receiver": "Duration",
+					"kind": "method",
+					"origin": "declared",
+					"protocol": null,
+					"condition": null,
+					"summary": null,
+					"returns": null,
+					"examples": [],
+					"entries": [
+						{
+							"signature": "toString() -> String",
+							"summary": "Answers the length as ISO 8601 writes it.\n\nHours, minutes and seconds are each written where they are not zero, and the seconds carry as many decimals as they need. A zero length is `PT0S`, and a negative one starts with `-`.",
+							"parameters": [],
+							"returns": "the length, as `PT1H30M` writes one.",
+							"examples": [
+								"expect Duration.of(90, in #Minutes)::toString()::is(\"PT1H30M\")\nexpect Duration.of(1500, in #Milliseconds)::toString()::is(\"PT1.5S\")\nexpect Duration.of(-2, in #Seconds)::toString()::is(\"-PT2S\")"
+							]
+						}
+					]
+				},
+				{
+					"key": "Instant::toString",
+					"namespace": "Instant",
+					"name": "toString",
+					"receiver": "Instant",
+					"kind": "method",
+					"origin": "declared",
+					"protocol": null,
+					"condition": null,
+					"summary": null,
+					"returns": null,
+					"examples": [],
+					"entries": [
+						{
+							"signature": "toString() -> String",
+							"summary": "Answers the Instant as ISO 8601 writes it, in UTC.\n\nThe seconds carry as many decimals as they need, up to nine.",
+							"parameters": [],
+							"returns": "the Instant, as `2026-12-15T09:30:00Z` writes one.",
+							"examples": [
+								"constant moment = Instant.Epoch::add(Duration.of(1500, in #Milliseconds))\n\nexpect moment::toString()::is(\"1970-01-01T00:00:01.5Z\")"
+							]
+						}
+					]
+				},
+				{
+					"key": "Duration::total",
+					"namespace": "Duration",
+					"name": "total",
+					"receiver": "Duration",
+					"kind": "method",
+					"origin": "declared",
+					"protocol": null,
+					"condition": null,
+					"summary": null,
+					"returns": null,
+					"examples": [],
+					"entries": [
+						{
+							"signature": "total(in unit: TimeUnit) -> Rational",
+							"summary": "Answers how many of the unit the length is, exactly.\n\nA length that is not a whole number of the unit answers a fraction.",
+							"parameters": [
+								{
+									"name": "in",
+									"type": "TimeUnit",
+									"default": null,
+									"description": "the unit to count in",
+									"href": "/docs/library/instant#TimeUnit"
+								}
+							],
+							"returns": "the length in that unit.",
+							"examples": [
+								"expect Duration.of(90, in #Seconds)::total(in #Minutes)::is(3/2)\nexpect Duration.of(2, in #Hours)::total(in #Minutes)::is(120)"
+							]
+						}
+					]
+				}
+			]
+		},
+		{
+			"label": "Arithmetic",
+			"id": "arithmetic",
+			"members": [
+				{
+					"key": "Duration::add",
+					"namespace": "Duration",
+					"name": "add",
+					"receiver": "Duration",
+					"kind": "method",
+					"origin": "declared",
+					"protocol": null,
+					"condition": null,
+					"summary": null,
+					"returns": null,
+					"examples": [],
+					"entries": [
+						{
+							"signature": "add(_ other: Duration) -> Duration",
+							"summary": "Answers both lengths together.",
+							"parameters": [
+								{
+									"name": "_",
+									"type": "Duration",
+									"default": null,
+									"description": "the length to add",
+									"href": null
+								}
+							],
+							"returns": "the sum.",
+							"examples": [
+								"constant both = Duration.of(1, in #Minutes)::add(Duration.of(30, in #Seconds))\n\nexpect both::is(Duration.of(90, in #Seconds))"
+							]
+						}
+					]
+				},
+				{
+					"key": "Duration::subtract",
+					"namespace": "Duration",
+					"name": "subtract",
+					"receiver": "Duration",
+					"kind": "method",
+					"origin": "declared",
+					"protocol": null,
+					"condition": null,
+					"summary": null,
+					"returns": null,
+					"examples": [],
+					"entries": [
+						{
+							"signature": "subtract(_ other: Duration) -> Duration",
+							"summary": "Answers the length with another taken away.",
+							"parameters": [
+								{
+									"name": "_",
+									"type": "Duration",
+									"default": null,
+									"description": "the length to take away",
+									"href": null
+								}
+							],
+							"returns": "the difference, which can be negative.",
+							"examples": [
+								"constant left = Duration.of(1, in #Minutes)::subtract(Duration.of(90, in #Seconds))\n\nexpect left::is(Duration.of(-30, in #Seconds))"
+							]
+						}
+					]
+				},
+				{
+					"key": "Duration::multiply",
+					"namespace": "Duration",
+					"name": "multiply",
+					"receiver": "Duration",
+					"kind": "method",
+					"origin": "declared",
+					"protocol": null,
+					"condition": null,
+					"summary": null,
+					"returns": null,
+					"examples": [],
+					"entries": [
+						{
+							"signature": "multiply(with factor: Integer) -> Duration",
+							"summary": "Answers the length taken a number of times.",
+							"parameters": [
+								{
+									"name": "with",
+									"type": "Integer",
+									"default": null,
+									"description": "how many times to take it",
+									"href": null
+								}
+							],
+							"returns": "the product.",
+							"examples": [
+								"expect Duration.of(20, in #Minutes)::multiply(with 3)::is(Duration.of(1, in #Hours))"
+							]
+						}
+					]
+				},
+				{
+					"key": "Duration::negate",
+					"namespace": "Duration",
+					"name": "negate",
+					"receiver": "Duration",
+					"kind": "method",
+					"origin": "declared",
+					"protocol": null,
+					"condition": null,
+					"summary": null,
+					"returns": null,
+					"examples": [],
+					"entries": [
+						{
+							"signature": "negate() -> Duration",
+							"summary": "Answers the length run the other way.",
+							"parameters": [],
+							"returns": "the length with its sign turned.",
+							"examples": [
+								"expect Duration.of(5, in #Seconds)::negate()::is(Duration.of(-5, in #Seconds))"
+							]
+						}
+					]
+				},
+				{
+					"key": "Instant::add",
+					"namespace": "Instant",
+					"name": "add",
+					"receiver": "Instant",
+					"kind": "method",
+					"origin": "declared",
+					"protocol": null,
+					"condition": null,
+					"summary": null,
+					"returns": null,
+					"examples": [],
+					"entries": [
+						{
+							"signature": "add(_ duration: Duration) -> Instant",
+							"summary": "Answers the Instant a length of time later.\n\nA negative length answers an earlier Instant.",
+							"parameters": [
+								{
+									"name": "_",
+									"type": "Duration",
+									"default": null,
+									"description": "the length of time to move forward",
+									"href": null
+								}
+							],
+							"returns": "the later Instant.",
+							"examples": [
+								"constant day = Duration.of(24, in #Hours)\n\nexpect Instant.Epoch::add(day)::toString()::is(\"1970-01-02T00:00:00Z\")"
+							]
+						}
+					]
+				},
+				{
+					"key": "Instant::subtract",
+					"namespace": "Instant",
+					"name": "subtract",
+					"receiver": "Instant",
+					"kind": "method",
+					"origin": "declared",
+					"protocol": null,
+					"condition": null,
+					"summary": null,
+					"returns": null,
+					"examples": [],
+					"entries": [
+						{
+							"signature": "subtract(_ duration: Duration) -> Instant",
+							"summary": "Answers the Instant a length of time earlier.",
+							"parameters": [
+								{
+									"name": "_",
+									"type": "Duration",
+									"default": null,
+									"description": "the length of time to move back",
+									"href": null
+								}
+							],
+							"returns": "the earlier Instant.",
+							"examples": [
+								"constant before = Instant.Epoch::subtract(Duration.of(1, in #Seconds))\n\nexpect before::toString()::is(\"1969-12-31T23:59:59Z\")"
+							]
+						}
+					]
+				}
+			]
+		},
+		{
+			"label": "Testing",
+			"id": "testing",
+			"members": [
+				{
+					"key": "Duration::isNegative",
+					"namespace": "Duration",
+					"name": "isNegative",
+					"receiver": "Duration",
+					"kind": "method",
+					"origin": "declared",
+					"protocol": null,
+					"condition": null,
+					"summary": null,
+					"returns": null,
+					"examples": [],
+					"entries": [
+						{
+							"signature": "isNegative() -> Boolean",
+							"summary": "Answers whether the length runs backwards.",
+							"parameters": [],
+							"returns": "`true` when the length is below zero.",
+							"examples": [
+								"expect Duration.of(-1, in #Seconds)::isNegative()\nexpect Duration.of(0, in #Seconds)::isNegative()::negate()"
+							]
+						}
+					]
+				},
+				{
+					"key": "Duration::isZero",
+					"namespace": "Duration",
+					"name": "isZero",
+					"receiver": "Duration",
+					"kind": "method",
+					"origin": "declared",
+					"protocol": null,
+					"condition": null,
+					"summary": null,
+					"returns": null,
+					"examples": [],
+					"entries": [
+						{
+							"signature": "isZero() -> Boolean",
+							"summary": "Answers whether the length is zero.",
+							"parameters": [],
+							"returns": "`true` when no time passes in it.",
+							"examples": [
+								"expect Duration.of(0, in #Hours)::isZero()"
+							]
+						}
+					]
+				}
+			]
+		},
+		{
+			"label": "Reading",
+			"id": "reading",
+			"members": [
+				{
+					"key": "TimeUnit::nanoseconds",
+					"namespace": "TimeUnit",
+					"name": "nanoseconds",
+					"receiver": "TimeUnit",
+					"kind": "method",
+					"origin": "declared",
+					"protocol": null,
+					"condition": null,
+					"summary": null,
+					"returns": null,
+					"examples": [],
+					"entries": [
+						{
+							"signature": "nanoseconds() -> PositiveInteger",
+							"summary": "Answers how many nanoseconds one of the unit is.",
+							"parameters": [],
+							"returns": "the nanoseconds in one of the unit.",
+							"examples": [
+								"expect #Milliseconds::nanoseconds()::is(1000000)\nexpect #Minutes::nanoseconds()::is(60000000000)"
+							]
+						}
+					]
+				},
+				{
+					"key": "Instant::since",
+					"namespace": "Instant",
+					"name": "since",
+					"receiver": "Instant",
+					"kind": "method",
+					"origin": "declared",
+					"protocol": null,
+					"condition": null,
+					"summary": null,
+					"returns": null,
+					"examples": [],
+					"entries": [
+						{
+							"signature": "since(_ other: Instant) -> Duration",
+							"summary": "Answers the time from another Instant until this one.\n\nThe answer is negative when the other Instant is the later one.",
+							"parameters": [
+								{
+									"name": "_",
+									"type": "Instant",
+									"default": null,
+									"description": "the Instant to count from",
+									"href": null
+								}
+							],
+							"returns": "the length of time between them.",
+							"examples": [
+								"constant start = Instant.Epoch\nconstant end = start::add(Duration.of(90, in #Seconds))\n\nexpect end::since(start)::is(Duration.of(90, in #Seconds))"
+							]
+						}
+					]
+				},
+				{
+					"key": "Instant::until",
+					"namespace": "Instant",
+					"name": "until",
+					"receiver": "Instant",
+					"kind": "method",
+					"origin": "declared",
+					"protocol": null,
+					"condition": null,
+					"summary": null,
+					"returns": null,
+					"examples": [],
+					"entries": [
+						{
+							"signature": "until(_ other: Instant) -> Duration",
+							"summary": "Answers the time from this Instant until another.\n\nThe answer is negative when the other Instant is the earlier one.",
+							"parameters": [
+								{
+									"name": "_",
+									"type": "Instant",
+									"default": null,
+									"description": "the Instant to count to",
+									"href": null
+								}
+							],
+							"returns": "the length of time between them.",
+							"examples": [
+								"constant start = Instant.Epoch\nconstant end = start::add(Duration.of(90, in #Seconds))\n\nexpect start::until(end)::is(Duration.of(90, in #Seconds))"
+							]
+						}
+					]
+				}
+			]
+		},
+		{
+			"label": "Reading the clock",
+			"id": "reading-the-clock",
+			"members": [
+				{
+					"key": "Clock::now",
+					"namespace": "Clock",
+					"name": "now",
+					"receiver": "Clock",
+					"kind": "method",
+					"origin": "declared",
+					"protocol": null,
+					"condition": null,
+					"summary": null,
+					"returns": null,
+					"examples": [],
+					"entries": [
+						{
+							"signature": "now() -> Instant",
+							"summary": "Answers the current time.\n\nEach reading asks the host again, so two readings can answer two Instants.",
+							"parameters": [],
+							"returns": "the Instant it is now.",
+							"examples": []
+						}
+					]
+				}
+			]
+		}
+	],
+	"refinements": [],
+	"modes": [
+		{
+			"name": "TimeUnit",
+			"declaration": "choice TimeUnit {\n\tNanoseconds,\n\tMicroseconds,\n\tMilliseconds,\n\tSeconds,\n\tMinutes,\n\tHours,\n}",
+			"description": "The unit a length of time is counted in.\n\nA day is not among them. Where a zone moves its clocks, a day is not always 24 hours long, and an exact length can not say which day it means.",
+			"cases": [
+				{
+					"name": "Nanoseconds",
+					"payload": null
+				},
+				{
+					"name": "Microseconds",
+					"payload": null
+				},
+				{
+					"name": "Milliseconds",
+					"payload": null
+				},
+				{
+					"name": "Seconds",
+					"payload": null
+				},
+				{
+					"name": "Minutes",
+					"payload": null
+				},
+				{
+					"name": "Hours",
+					"payload": null
+				}
+			],
+			"payloadFree": true,
+			"takenBy": [
+				{
+					"label": "Duration.of(_:in:)",
+					"href": "/docs/library/instant#of",
+					"default": null
+				},
+				{
+					"label": "Duration::total(in:)",
+					"href": "/docs/library/instant#total",
+					"default": null
+				}
+			]
+		}
+	],
+	"tower": [
+		{
+			"name": "Duration",
+			"declaration": "type Duration = distinct { nanoseconds: Integer }",
+			"description": "An exact length of time, counted in nanoseconds.\n\nA Duration can be negative: the time from a later Instant back to an earlier one is."
+		},
+		{
+			"name": "Instant",
+			"declaration": "type Instant = distinct { nanoseconds: Integer }",
+			"description": ""
+		},
+		{
+			"name": "Clock",
+			"declaration": "type Clock = distinct { now: () -> Instant }",
+			"description": "The host's clock: how a Program reads the current time.\n\nA Module reaches it by naming it in `from host { clock }`, or by taking one as a Parameter. In a test, `clock` is frozen at `Instant.Epoch`, and `Clock.frozen(at:)` builds one frozen elsewhere."
+		}
+	],
+	"towerLabel": "Points, lengths and the clock",
+	"views": [
+		{
+			"namespace": "Duration",
+			"target": "Duration"
+		},
+		{
+			"namespace": "Clock",
+			"target": "Clock"
+		}
+	],
+	"protocols": [],
+	"seeAlso": [],
+	"links": {
+		"NonEmptyDictionary": "/docs/library/dictionary#NonEmptyDictionary",
+		"NonEmptyList": "/docs/library/list#NonEmptyList",
+		"SortOrder": "/docs/library/list#SortOrder",
+		"HttpMethod": "/docs/library/http#HttpMethod",
+		"Redirects": "/docs/library/http#Redirects",
+		"HttpFailure": "/docs/library/http#HttpFailure",
+		"NonZeroInteger": "/docs/library/integer#NonZeroInteger",
+		"NonNegativeInteger": "/docs/library/integer#NonNegativeInteger",
+		"PositiveInteger": "/docs/library/integer#PositiveInteger",
+		"Division": "/docs/library/integer#Division",
+		"NonZeroRational": "/docs/library/rational#NonZeroRational",
+		"NonNegativeRational": "/docs/library/rational#NonNegativeRational",
+		"PositiveRational": "/docs/library/rational#PositiveRational",
+		"NumberFormat": "/docs/library/rational#NumberFormat",
+		"Rounding": "/docs/library/rational#Rounding",
+		"SignStyle": "/docs/library/rational#SignStyle",
+		"NonEmptyString": "/docs/library/string#NonEmptyString",
+		"Character": "/docs/library/string#Character",
+		"Side": "/docs/library/string#Side",
+		"CaseSensitivity": "/docs/library/string#CaseSensitivity",
+		"NormalizationForm": "/docs/library/string#NormalizationForm",
+		"Stream": "/docs/library/terminal#Stream",
+		"TimeUnit": "/docs/library/instant#TimeUnit",
+		"Step": "/docs/library/loop#Step",
+		"Comparable": "/docs/library/protocols#Comparable",
+		"Enumerable": "/docs/library/protocols#Enumerable",
+		"Orderable": "/docs/library/protocols#Orderable",
+		"Equatable": "/docs/library/protocols#Equatable",
+		"Printable": "/docs/library/protocols#Printable",
+		"Generatable": "/docs/library/protocols#Generatable"
+	},
+	"anchors": [
+		"at-a-glance",
+		"points-lengths-and-the-clock",
+		"duration",
+		"Duration",
+		"instant",
+		"Instant",
+		"clock",
+		"Clock",
+		"creating",
+		"of",
+		"epoch",
+		"Epoch",
+		"frozen",
+		"comparing",
+		"is",
+		"compare",
+		"isnot",
+		"isNot",
+		"islessthan",
+		"isLessThan",
+		"islessthanorequalto",
+		"isLessThanOrEqualTo",
+		"isgreaterthan",
+		"isGreaterThan",
+		"isgreaterthanorequalto",
+		"isGreaterThanOrEqualTo",
+		"isbetween",
+		"isBetween",
+		"clamp",
+		"converting",
+		"tostring",
+		"toString",
+		"total",
+		"arithmetic",
+		"add",
+		"subtract",
+		"multiply",
+		"negate",
+		"testing",
+		"isnegative",
+		"isNegative",
+		"iszero",
+		"isZero",
+		"reading",
+		"nanoseconds",
+		"since",
+		"until",
+		"reading-the-clock",
+		"now",
+		"modes",
+		"timeunit",
+		"TimeUnit"
+	]
+}

@@ -3422,6 +3422,60 @@ describe("essence test — the result cache", () => {
 		})
 	})
 
+	const readsClockInTest = [
+		"import {",
+		"\tfrom host { clock }",
+		'\tfrom "essence:time" { Instant }',
+		"}",
+		"",
+		"tests {",
+		'\ttest "reads the frozen clock" {',
+		"\t\texpect clock::now()::is(Instant.Epoch)",
+		"\t}",
+		"}",
+		"",
+	].join("\n")
+
+	const readsClockAtLoad = [
+		"import {",
+		"\tfrom host { clock }",
+		'\tfrom "essence:time" { Instant }',
+		"}",
+		"",
+		"implementation {",
+		"\tconstant started = clock::now()",
+		"}",
+		"",
+		"tests {",
+		'\ttest "read the clock as it loaded" {',
+		"\t\texpect started::isGreaterThan(Instant.Epoch)",
+		"\t}",
+		"}",
+		"",
+	].join("\n")
+
+	// A test reads a clock frozen at the epoch, which every run reads alike. A
+	// Module's statements read the host's own as the bundle loads.
+	it("never remembers an entry whose statements read the host's clock", async () => {
+		await withResults(async (store) => {
+			await withFiles(
+				{
+					"InTest.tests.es": readsClockInTest,
+					"AtLoad.tests.es": readsClockAtLoad,
+				},
+				async (directory) => {
+					expect((await runTests(directory)).code).toBe(EXIT_SUCCESS)
+					expect(records(store)).toHaveLength(1)
+
+					let { code, out } = await runTests(directory)
+
+					expect(code).toBe(EXIT_SUCCESS)
+					expect(out).toContain("1 of 2 entries cached")
+				},
+			)
+		})
+	})
+
 	// A seeded source draws the same values for the same code, which is in the key.
 	it("remembers an entry whose tests drew from a seeded source", async () => {
 		await withResults(async (store) => {

@@ -1138,6 +1138,7 @@ describe("Standard Library Loader", () => {
 			rational: ["NumberFormat", "Rounding", "SignStyle"],
 			string: ["CaseSensitivity", "NormalizationForm", "Side"],
 			terminal: ["Stream"],
+			time: ["Clock", "Duration", "Instant", "TimeUnit"],
 		}
 
 		for (let [module, names] of Object.entries(imported)) {
@@ -1501,8 +1502,8 @@ declarations {
 			entries += flags.length
 		}
 
-		expect(stdlib.libraryNamespaces).toHaveLength(65)
-		expect(entries).toBe(750)
+		expect(stdlib.libraryNamespaces).toHaveLength(69)
+		expect(entries).toBe(771)
 	})
 
 	// `builtinMemberOrder` is the only source of order. A listed name that no
@@ -2147,6 +2148,10 @@ declarations {
 			"Dictionary::hasValue",
 			"Dictionary::is",
 			"Dictionary::isEmpty",
+			"Duration::is",
+			"Duration::isNegative",
+			"Duration::isZero",
+			"Instant::is",
 			"Integer::is",
 			"Integer::isEven",
 			"Integer::isGreaterThan",

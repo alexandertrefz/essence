@@ -125,7 +125,7 @@ describe("A capability the host hands in", () => {
 			expect(reported?.position?.start).toEqual({ line: 2, column: 14 })
 			expect(reported?.helps).toEqual(["Did you mean 'terminal'?"])
 			expect(reported?.notes).toEqual([
-				"The host offers 'http', 'random', 'terminal', 'timer'.",
+				"The host offers 'clock', 'http', 'random', 'terminal', 'timer'.",
 			])
 		})
 

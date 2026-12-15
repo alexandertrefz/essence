@@ -1,6 +1,7 @@
 import { sleep } from "./Async"
 import { type Context, of } from "./Future"
 import { unreachable } from "./HttpFailure"
+import { createInstant, Epoch, type InstantType } from "./Instant"
 import { entropySource, type RandomnessType } from "./Randomness"
 import type { RecordType } from "./Record"
 import { createFailure } from "./Result"
@@ -76,6 +77,30 @@ export let random: RandomnessType = entropySource
 // The standard timer waits on the host's own timers.
 export let timer: RecordType = /* @__PURE__ */ capability("Timer", { sleep })
 
+// The standard clock reads the host's wall clock at each reading.
+export let clock: RecordType = /* @__PURE__ */ capability("Clock", {
+	now: standardNow,
+})
+
+// Whether a reading has asked the host, which a result cache must know.
+let clockRead = false
+
+export function hasReadHostClock(): boolean {
+	return clockRead
+}
+
+function standardNow(): InstantType {
+	clockRead = true
+
+	return createInstant(BigInt(Date.now()) * 1_000_000n)
+}
+
+// The double a test runs with unless it supplies its own: frozen at the epoch,
+// so a test reads the same time at every run.
+export function frozenClock(at: InstantType = Epoch): RecordType {
+	return capability("Clock", { now: () => at })
+}
+
 // Only a double is installed here. Emitted code falls back to `standardHttp`
 // in `Http.ts`, so a bundle links that module only where a Program names
 // `http`. The test result cache reads that link as reaching the world.
@@ -99,6 +124,7 @@ export function refusingHttp(): RecordType {
 }
 
 export type Capabilities = {
+	clock?: RecordType
 	terminal?: RecordType
 	random?: RandomnessType
 	timer?: RecordType
@@ -120,6 +146,7 @@ export function installHost(capabilities: Capabilities): void {
 	terminal = tagged("Terminal", capabilities.terminal) ?? terminal
 	random = capabilities.random ?? random
 	timer = tagged("Timer", capabilities.timer) ?? timer
+	clock = tagged("Clock", capabilities.clock) ?? clock
 	http = tagged("Http", capabilities.http) ?? http
 	installTerminal(terminal === standard ? null : terminal)
 }
@@ -134,11 +161,13 @@ export function withHost<Value>(
 	let previous = terminal
 	let previousRandom = random
 	let previousTimer = timer
+	let previousClock = clock
 	let previousHttp = http
 
 	terminal = capabilities.terminal ?? terminal
 	random = capabilities.random ?? random
 	timer = capabilities.timer ?? timer
+	clock = capabilities.clock ?? clock
 	http = capabilities.http ?? http
 
 	// `inspect` writes to an installed terminal, and to `console.log` while
@@ -150,6 +179,7 @@ export function withHost<Value>(
 		terminal = previous
 		random = previousRandom
 		timer = previousTimer
+		clock = previousClock
 		http = previousHttp
 		installTerminal(previousInstalled)
 	}

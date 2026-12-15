@@ -886,6 +886,26 @@ export type HttpFailureNatives = {
 	toString: (self: HttpFailureType) => StringType
 }
 
+export type TimeUnitNatives = {
+
+}
+
+export type DurationNatives = {
+	// `toString() -> String`
+	toString: (self: RecordType & { nanoseconds: IntegerType }) => StringType
+}
+
+export type InstantNatives = {
+	// `Epoch: Instant`
+	Epoch: RecordType & { nanoseconds: IntegerType }
+	// `toString() -> String`
+	toString: (self: RecordType & { nanoseconds: IntegerType }) => StringType
+}
+
+export type ClockNatives = {
+
+}
+
 export type FunctionsNatives = {
 	// `static loop<State>(startingWith: State, while: (_: State) -> Boolean, _: (_: State) -> State) -> State`
 	loop__overload$1: <State extends AnyType>(startingWith: State, argument1: (argument0: State) => BooleanType, argument2: (argument0: State) => State) => State
@@ -1492,6 +1512,28 @@ export const $HttpFailure: HttpFailureNatives = HttpFailureModule
 export const $HttpFailureArity: AssertArities<typeof import("./HttpFailure"), {
 	toString: 1
 }> = true
+
+declare const TimeUnitModule: typeof import("./TimeUnit")
+export const $TimeUnit: TimeUnitNatives = TimeUnitModule
+export const $TimeUnitAbsent: AssertNoEssenceExports<typeof import("./TimeUnit"), "nanoseconds"> = true
+
+declare const DurationModule: typeof import("./Duration")
+export const $Duration: DurationNatives = DurationModule
+export const $DurationAbsent: AssertNoEssenceExports<typeof import("./Duration"), "of" | "is" | "compare" | "add" | "subtract" | "multiply" | "isNegative" | "isZero" | "total" | "negate"> = true
+export const $DurationArity: AssertArities<typeof import("./Duration"), {
+	toString: 1
+}> = true
+
+declare const InstantModule: typeof import("./Instant")
+export const $Instant: InstantNatives = InstantModule
+export const $InstantAbsent: AssertNoEssenceExports<typeof import("./Instant"), "is" | "compare" | "add" | "subtract" | "since" | "until"> = true
+export const $InstantArity: AssertArities<typeof import("./Instant"), {
+	toString: 1
+}> = true
+
+declare const ClockModule: typeof import("./Clock")
+export const $Clock: ClockNatives = ClockModule
+export const $ClockAbsent: AssertNoEssenceExports<typeof import("./Clock"), "frozen" | "now"> = true
 
 declare const functionsModule: typeof import("./functions")
 export const $functions: FunctionsNatives = functionsModule

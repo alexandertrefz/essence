@@ -212,7 +212,7 @@ describe("A host's own capabilities", () => {
 		await expect(
 			loaded({ terminl: "standard" } as unknown as HostCapabilities),
 		).rejects.toThrow(
-			"The host offers no 'terminl'. It offers 'http', 'random', 'terminal', 'timer'.",
+			"The host offers no 'terminl'. It offers 'clock', 'http', 'random', 'terminal', 'timer'.",
 		)
 	})
 
@@ -247,5 +247,37 @@ describe("A host's own capabilities", () => {
 		expect(first.written).toEqual([["loaded\n", "Output"]])
 		expect(second.written).toEqual([["loaded\n", "Output"]])
 		expect(second.lucky).toBe(first.lucky)
+	})
+
+	it("reads the time through the host's clock", async () => {
+		let clocked = path.join(import.meta.dirname, "files", "Clocked.es")
+		let module = await loadModule(clocked, {
+			cacheDirectory,
+			host: { clock: { now: () => ({ nanoseconds: 1_500_000_000n }) } },
+		})
+		let exports = module.exports as unknown as {
+			stamp: () => string
+			moment: () => { nanoseconds: bigint }
+		}
+
+		expect(exports.stamp()).toBe("1970-01-01T00:00:01.5Z")
+		expect(exports.moment()).toEqual({ nanoseconds: 1_500_000_000n })
+	})
+
+	it("reads the host's own clock as the standard one", async () => {
+		let clocked = path.join(import.meta.dirname, "files", "Clocked.es")
+		let module = await loadModule(clocked, {
+			cacheDirectory,
+			host: { clock: "standard" },
+		})
+		let before = BigInt(Date.now()) * 1_000_000n
+		let { nanoseconds } = (
+			module.exports as unknown as {
+				moment: () => { nanoseconds: bigint }
+			}
+		).moment()
+
+		expect(nanoseconds).toBeGreaterThanOrEqual(before)
+		expect(nanoseconds).toBeLessThanOrEqual(BigInt(Date.now()) * 1_000_000n)
 	})
 })

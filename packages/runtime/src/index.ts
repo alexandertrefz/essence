@@ -101,4 +101,8 @@ export const runtimeNamespaceNames = [
 	"HttpMethod",
 	"Redirects",
 	"HttpFailure",
+	"TimeUnit",
+	"Duration",
+	"Instant",
+	"Clock",
 ]

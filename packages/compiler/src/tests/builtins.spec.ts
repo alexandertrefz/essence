@@ -6,8 +6,10 @@ import * as algebraic from "@essence-lang/runtime/Algebraic"
 import * as async from "@essence-lang/runtime/Async"
 import * as boolean from "@essence-lang/runtime/Boolean"
 import * as caseSensitivity from "@essence-lang/runtime/CaseSensitivity"
+import * as clock from "@essence-lang/runtime/Clock"
 import * as dictionary from "@essence-lang/runtime/Dictionary"
 import * as division from "@essence-lang/runtime/Division"
+import * as duration from "@essence-lang/runtime/Duration"
 import * as exact from "@essence-lang/runtime/Exact"
 import * as functions from "@essence-lang/runtime/functions"
 import * as future from "@essence-lang/runtime/Future"
@@ -17,6 +19,7 @@ import * as groupedNonEmptyList from "@essence-lang/runtime/GroupedNonEmptyList"
 import * as http from "@essence-lang/runtime/Http"
 import * as httpFailure from "@essence-lang/runtime/HttpFailure"
 import * as httpMethod from "@essence-lang/runtime/HttpMethod"
+import * as instant from "@essence-lang/runtime/Instant"
 import * as integer from "@essence-lang/runtime/Integer"
 import * as integerList from "@essence-lang/runtime/IntegerList"
 import * as irrational from "@essence-lang/runtime/Irrational"
@@ -67,6 +70,7 @@ import * as stream from "@essence-lang/runtime/Stream"
 import * as string from "@essence-lang/runtime/String"
 import * as terminal from "@essence-lang/runtime/Terminal"
 import * as timer from "@essence-lang/runtime/Timer"
+import * as timeUnit from "@essence-lang/runtime/TimeUnit"
 import * as transcendental from "@essence-lang/runtime/Transcendental"
 
 import { builtinNamespaces } from "../enricher/builtins"
@@ -155,6 +159,13 @@ const runtimeModules: Record<string, Record<string, unknown>> = {
 	// Its Cases print in their own words, so `toString` is written rather
 	// than derived.
 	HttpFailure: httpFailure,
+	// No natives: every Method is written in Essence.
+	TimeUnit: timeUnit,
+	// Natives only for the ISO 8601 form and the epoch.
+	Duration: duration,
+	Instant: instant,
+	// No natives: the standard clock's `now` is built in `Host.ts`.
+	Clock: clock,
 }
 
 // The names the Simplifier emits for a declared Method: the bare name, or

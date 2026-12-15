@@ -27,11 +27,13 @@ export const effectFreeNamespaces = new Set([
 	"CaseSensitivity",
 	"Dictionary",
 	"Division",
+	"Duration",
 	"Exact",
 	"GroupedList",
 	"GroupedNonEmptyList",
 	"HttpFailure",
 	"HttpMethod",
+	"Instant",
 	"Integer",
 	"IntegerList",
 	"Irrational",
@@ -74,6 +76,7 @@ export const effectFreeNamespaces = new Set([
 	"SignStyle",
 	"SortOrder",
 	"String",
+	"TimeUnit",
 	"Transcendental",
 ])
 
