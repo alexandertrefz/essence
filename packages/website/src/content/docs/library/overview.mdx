@@ -65,7 +65,7 @@ console.log(1 + Math.floor(Math.random() * 6)) // 1 to 6, different on every run
 | `Map`, or an object used as a dictionary | a `Dictionary`: `["ann" = 31]`, or `[=]` when empty |
 | `Set` | a `List`, with [`removeDuplicates()`](/docs/library/list#removeDuplicates) and [`contains`](/docs/library/list#contains) |
 | `JSON.parse`, `JSON.stringify` | none in the library: the JavaScript host parses JSON and passes the values in, as [Calling Essence from JavaScript](/docs/guides/calling-from-javascript) shows |
-| `Math.random()` | [`Randomness.entropy()`](/docs/library/randomness#entropy), or [`Randomness.seeded("…")`](/docs/library/randomness#seeded) for draws that repeat |
+| `Math.random()` | `random`, named in [`from host { random }`](/docs/language/modules#the-hosts-capabilities), or [`Randomness.seeded("…")`](/docs/library/randomness#seeded) for draws that repeat |
 | `readline`, `process.stdin` | [`terminal::readLine()`](/docs/library/terminal#readLine), [`terminal::readAll()`](/docs/library/terminal#readAll), [`terminal::ask(…)`](/docs/library/terminal#ask) |
 | `console.error(value)` | `terminal::print(value, to #Error)` |
 | `Math.round(x)`, `Math.abs(x)`, `Math.sqrt(x)` | methods on the number: `x::round()`, which rounds a half away from zero, [`x::absolute()`](/docs/library/integer#absolute), [`x::squareRoot()`](/docs/library/integer#squareRoot) |

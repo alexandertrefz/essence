@@ -14,6 +14,7 @@ import {
 import {
 	addLibraryConformances,
 	addTravellingNamespaces,
+	dropImportedHostNamespaces,
 } from "./travellingNamespaces"
 
 // The visible Namespaces each Scope answered with, kept while no version on
@@ -109,6 +110,7 @@ export function getAllNamespacesInScope(
 
 		addTravellingNamespaces(travelling, result, scope)
 		addLibraryConformances(library, result, scope)
+		dropImportedHostNamespaces(result)
 	}
 
 	namespacesInScopeCache.set(scope, {

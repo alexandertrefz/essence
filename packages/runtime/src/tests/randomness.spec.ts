@@ -18,7 +18,7 @@ import {
 	drawRational__overload$1,
 	drawRational__overload$2,
 	drawString,
-	entropy,
+	entropySource,
 	fraction,
 	nextWord,
 	pick__overload$1,
@@ -891,16 +891,12 @@ describe("Randomness", () => {
 	// 10^-30, so a failure is a broken source.
 	describe("entropy", () => {
 		test("carries the Randomness tag", () => {
-			expect(entropy()[typeKeySymbol]).toBe("Randomness")
-		})
-
-		test("answers THE one source from every call", () => {
-			expect(entropy()).toBe(entropy())
+			expect(entropySource[typeKeySymbol]).toBe("Randomness")
 		})
 
 		// Two runs of 64 words agree with odds of one in 2^2048.
 		test("never answers the same run of words twice", () => {
-			let source = entropy()
+			let source = entropySource
 			let first = Array.from({ length: 64 }, () => nextWord(source))
 			let second = Array.from({ length: 64 }, () => nextWord(source))
 
@@ -910,7 +906,7 @@ describe("Randomness", () => {
 		// 2000 draws cross the edge of the 256-word buffer several times, so the
 		// refill is walked too.
 		test("stays inside the bound", () => {
-			let source = entropy()
+			let source = entropySource
 
 			for (let index = 0; index < 2000; index++) {
 				let drawn = below(source, 7)
@@ -922,7 +918,7 @@ describe("Randomness", () => {
 
 		// Some value goes unseen in 400 draws with odds below 10^-30.
 		test("reaches every value of a small bound", () => {
-			let source = entropy()
+			let source = entropySource
 			let seen = new Set<number>()
 
 			for (let index = 0; index < 400; index++) {
@@ -935,7 +931,7 @@ describe("Randomness", () => {
 		// Every native draws through `nextWord`, so one over entropy stands for
 		// all. Some value goes unseen in 400 draws with odds below 10^-49.
 		test("drives the natives as the seeded kind does", () => {
-			let source = entropy()
+			let source = entropySource
 			let seen = new Set<number | bigint>()
 
 			for (let index = 0; index < 400; index++) {

@@ -1,11 +1,11 @@
 import {
+	from host { random }
 	from "./Board.es" {
 		Board
 		Cell
 		Direction
 		Movement
 	}
-	from "essence:randomness" { Randomness }
 }
 
 implementation {
@@ -52,10 +52,11 @@ implementation {
 		<- { game with board = game.board::place(value, at cell) }
 	}
 
-	// The dice, and they are this side's. `Randomness.entropy()` is the HOST's
-	// own source: it carries nothing and reads the machine at each draw, so
-	// nothing about it is held anywhere and a Game stays exactly the plain
-	// value the page hands back through `resume` after an edit. The other
+	// The dice, and they are this side's. `random` is the HOST's own source,
+	// named in `from host { random }`. It carries nothing and reads the
+	// machine at each draw, so nothing about it is held anywhere. A Game stays
+	// exactly the plain value the page hands back through `resume` after an
+	// edit. The other
 	// source, `Randomness.seeded(_)`, is the one a run can replay — but a
 	// seeded source has to be threaded from draw to draw, which means keeping
 	// it in the Game, and a source is not a value the boundary can carry out
@@ -66,16 +67,15 @@ implementation {
 	/// original — or the game as it was, where there is no square to put one
 	/// on.
 	function withNewTile(_ game: Game) -> Game {
-		constant source = Randomness.entropy()
-		constant cells  = game.board::emptyCells()
+		constant cells = game.board::emptyCells()
 
 		// Inside the `if` the squares are proven to be a List with something
 		// in it, which is what `pick(from:)` asks for — so it answers a square
 		// rather than an Optional, and there is no empty case to handle twice.
 		if cells::hasItems() {
-			constant cell = source::pick(from cells)
+			constant cell = random::pick(from cells)
 			constant tile = define {
-				as 4 if source::drawBoolean(withProbability 1/10)
+				as 4 if random::drawBoolean(withProbability 1/10)
 				as 2 otherwise
 			}
 

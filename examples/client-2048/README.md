@@ -31,9 +31,8 @@ run Vite under Bun — `bun --bun vite`. A project installing the published
 - **A push that moves nothing is `undefined`.** `move` answers
   `Optional<Game>`; the page reads it as `Game | undefined` and simply does
   not place a tile. Not an exception, not a flag.
-- **The rules roll the dice.** `withNewTile` asks
-  [`Randomness.entropy()`](../../packages/standard-library/sources/Randomness.es)
-  for the host's own source and draws twice from it: the square, out of the
+- **The rules roll the dice.** `Game.es` names the host's own source in
+  `from host { random }`, and `withNewTile` draws twice from it: the square, out of the
   empty ones with `pick(from:)`, and the tile, a 4 one time in ten. The page
   draws nothing and knows nothing about it — `Math.random` appears nowhere.
   The entropy source carries no state, so nothing about it has to cross the

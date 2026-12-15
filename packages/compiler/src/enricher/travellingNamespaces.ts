@@ -77,6 +77,33 @@ export function addLibraryConformances(
 // No Essence name holds `$`, so no source can spell or shadow this one.
 export const libraryConformancePrefix = "$library_"
 
+// The key a capability's Namespace is listed under, where `from host { … }`
+// binds it. See "Capabilities" in DEVELOPMENT.md.
+export const hostNamespacePrefix = "$host_"
+
+// A capability's Namespace a Module also imports by name is listed once, under
+// the imported name. Both copies share the library's `methods`.
+export function dropImportedHostNamespaces(
+	result: Map<string, common.NamespaceType>,
+): void {
+	let named = new Set<object>()
+
+	for (let [key, namespace] of result) {
+		if (!key.startsWith(hostNamespacePrefix)) {
+			named.add(namespace.methods)
+		}
+	}
+
+	for (let [key, namespace] of result) {
+		if (
+			key.startsWith(hostNamespacePrefix) &&
+			named.has(namespace.methods)
+		) {
+			result.delete(key)
+		}
+	}
+}
+
 // The name a call or witness through a Scope's Namespace is emitted with. A
 // library conformance is listed under a hidden key but emitted by its own name.
 export function emittedNamespaceName(

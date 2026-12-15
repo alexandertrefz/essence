@@ -721,10 +721,21 @@ function collectProtocolTypesInBody(
 
 // The Namespaces the import block brought in, which no walk of this document
 // finds. They match on the same terms as every other Namespace.
+// A capability's Namespace is listed where the Module did not import it by
+// name, as the Enricher lists it.
 function importedNamespaces(
 	document: DocumentAnalysis | null,
 ): Array<common.NamespaceType> {
-	return Object.values(document?.module?.imported.values ?? {}).filter(
+	let imported = document?.module?.imported
+	let named = Object.values(imported?.values ?? {}).filter(
 		(type): type is common.NamespaceType => type.type === "Namespace",
 	)
+	let namedMethods = new Set(named.map((namespace) => namespace.methods))
+
+	return [
+		...named,
+		...(imported?.hostNamespaces ?? []).filter(
+			(namespace) => !namedMethods.has(namespace.methods),
+		),
+	]
 }

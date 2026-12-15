@@ -7,6 +7,7 @@ import * as runtimeHost from "../Host"
 import { recordingTerminal, withHost } from "../Host"
 import { createInteger } from "../Integer"
 import { createList } from "../List"
+import { entropySource, nextWord } from "../Randomness"
 import { createRecord } from "../Record"
 import type { StreamType } from "../Stream"
 import { createString } from "../String"
@@ -1843,6 +1844,36 @@ describe("Terminal input", () => {
 			events.find((event) => event.kind === "test-start"),
 		).toMatchObject({ name: "read nothing" })
 		expect(seen).toEqual([null, null])
+	})
+})
+
+describe("Randomness doubles", () => {
+	// Drawn through the live binding, as `random::…` reads it.
+	async function wordsDrawn(): Promise<Array<number>> {
+		let words: Array<number> = []
+		let registry = registryOf([
+			module([manifest("/a"), manifest("/b")], async (context) => {
+				entry(context, 0, null, () => {
+					words.push(nextWord(runtimeHost.random))
+				})
+				entry(context, 1, null, () => {
+					words.push(nextWord(runtimeHost.random))
+				})
+			}),
+		])
+
+		await collect(registry)
+
+		return words
+	}
+
+	test("hands each test a source seeded by its id, which replays", async () => {
+		let first = await wordsDrawn()
+		let second = await wordsDrawn()
+
+		expect(second).toEqual(first)
+		expect(first[0]).not.toBe(first[1])
+		expect(runtimeHost.random).toBe(entropySource)
 	})
 })
 

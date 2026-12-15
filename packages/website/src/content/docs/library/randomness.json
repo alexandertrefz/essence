@@ -12,28 +12,6 @@
 			"id": "creating-a-source",
 			"members": [
 				{
-					"key": "Randomness::entropy",
-					"namespace": "Randomness",
-					"name": "entropy",
-					"receiver": "Randomness",
-					"kind": "static method",
-					"origin": "declared",
-					"protocol": null,
-					"condition": null,
-					"summary": null,
-					"returns": null,
-					"examples": [],
-					"entries": [
-						{
-							"signature": "static entropy() -> Randomness",
-							"summary": "Answers the host's own source of randomness.\n\nEvery call answers the one source the whole Program draws from. It reads the host at each draw rather than carrying words of its own. So a Constant holding it answers a new value at every draw, and a run that draws from it can not be replayed. Use `seeded(_)` for a run that has to repeat.",
-							"parameters": [],
-							"returns": "the host's source of randomness.",
-							"examples": []
-						}
-					]
-				},
-				{
 					"key": "Randomness::seeded",
 					"namespace": "Randomness",
 					"name": "seeded",
@@ -452,7 +430,6 @@
 	"anchors": [
 		"at-a-glance",
 		"creating-a-source",
-		"entropy",
 		"seeded",
 		"drawing-values",
 		"drawboolean",

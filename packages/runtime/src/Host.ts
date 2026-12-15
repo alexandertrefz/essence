@@ -1,3 +1,4 @@
+import { entropySource, type RandomnessType } from "./Randomness"
 import type { RecordType } from "./Record"
 import type { StreamType } from "./Stream"
 import type { StringType } from "./String"
@@ -64,7 +65,10 @@ export function recordingTerminal(
 	})
 }
 
-export type Capabilities = { terminal?: RecordType }
+// The host's randomness reads the machine at each draw.
+export let random: RandomnessType = entropySource
+
+export type Capabilities = { terminal?: RecordType; random?: RandomnessType }
 
 // Installs the capabilities given for one call, and until the promise it
 // answers settles. The previous ones come back after. A runner that ran tests
@@ -74,8 +78,10 @@ export function withHost<Value>(
 	run: () => Value,
 ): Value {
 	let previous = terminal
+	let previousRandom = random
 
 	terminal = capabilities.terminal ?? terminal
+	random = capabilities.random ?? random
 
 	// `inspect` writes to an installed terminal, and to `console.log` while
 	// the standard one is in place.
@@ -84,6 +90,7 @@ export function withHost<Value>(
 	)
 	let restore = () => {
 		terminal = previous
+		random = previousRandom
 		installTerminal(previousInstalled)
 	}
 	let answered: Value

@@ -64,9 +64,9 @@ instead of writing it, and `terminal::write` is the raw primitive they are built
 on. The other direction is `terminal::readLine`, which answers the next line of
 the Program's input or nothing at the end of it, with `terminal::readAll` beside
 it and the `terminal::ask` that is a prompt and a line (`Terminal.es`).
-`Randomness` is the source a Program draws from, built by
-`Randomness.entropy()` for the host's own randomness or by
-`Randomness.seeded(_)` for a run that replays (`Randomness.es`).
+`Randomness` is the source a Program draws from: the host's own
+randomness, which `from host { random }` names, or `Randomness.seeded(_)`
+for a run that replays (`Randomness.es`).
 Work that has not run is a value like any other: `Future` is the
 description of it and `Started` is one run of it, `Async` is where a
 future with nothing behind it comes from — a computation to carry out

@@ -3353,12 +3353,12 @@ describe("essence test — the result cache", () => {
 
 	const drawsInTest = [
 		"import {",
-		'\tfrom "essence:randomness" { Randomness }',
+		"\tfrom host { random }",
 		"}",
 		"",
 		"tests {",
 		'\ttest "rolls a die" {',
-		"\t\texpect Randomness.entropy()::drawInteger(between 1, and 6)::isLessThanOrEqualTo(6)",
+		"\t\texpect random::drawInteger(between 1, and 6)::isLessThanOrEqualTo(6)",
 		"\t}",
 		"}",
 		"",
@@ -3366,11 +3366,11 @@ describe("essence test — the result cache", () => {
 
 	const drawsAtLoad = [
 		"import {",
-		'\tfrom "essence:randomness" { Randomness }',
+		"\tfrom host { random }",
 		"}",
 		"",
 		"implementation {",
-		"\tconstant roll = Randomness.entropy()::drawInteger(between 1, and 6)",
+		"\tconstant roll = random::drawInteger(between 1, and 6)",
 		"}",
 		"",
 		"tests {",
@@ -3394,8 +3394,10 @@ describe("essence test — the result cache", () => {
 		"",
 	].join("\n")
 
-	// Entropy is in no key, whether a test or a Module's statements drew it.
-	it("never remembers an entry that drew the machine's entropy", async () => {
+	// Entropy is in no key. A Module's statements read the host's own
+	// randomness as the bundle loads. A test reads a double seeded by its id,
+	// which draws the same values at every run.
+	it("never remembers an entry whose statements drew the machine's entropy", async () => {
 		await withResults(async (store) => {
 			await withFiles(
 				{
@@ -3405,12 +3407,12 @@ describe("essence test — the result cache", () => {
 				},
 				async (directory) => {
 					expect((await runTests(directory)).code).toBe(EXIT_SUCCESS)
-					expect(records(store)).toHaveLength(1)
+					expect(records(store)).toHaveLength(2)
 
 					let { code, out } = await runTests(directory)
 
 					expect(code).toBe(EXIT_SUCCESS)
-					expect(out).toContain("1 of 3 entries cached")
+					expect(out).toContain("2 of 3 entries cached")
 				},
 			)
 		})

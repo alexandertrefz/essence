@@ -802,8 +802,6 @@ export type GroupedNonEmptyListNatives = {
 }
 
 export type RandomnessNatives = {
-	// `static entropy() -> Randomness`
-	entropy: () => RandomnessType
 	// `static seeded(_: String) -> Randomness`
 	seeded: (argument0: StringType) => RandomnessType
 	// `drawBoolean() -> Boolean`
@@ -1415,7 +1413,6 @@ export const $GroupedNonEmptyListArity: AssertArities<typeof import("./GroupedNo
 declare const RandomnessModule: typeof import("./Randomness")
 export const $Randomness: RandomnessNatives = RandomnessModule
 export const $RandomnessArity: AssertArities<typeof import("./Randomness"), {
-	entropy: 0
 	seeded: 1
 	drawBoolean__overload$1: 1
 	drawBoolean__overload$2: 2

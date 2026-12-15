@@ -1430,7 +1430,7 @@ Taught on [Modules](/docs/language/modules).
 
 | What it is | Where it is legal | What it is not |
 | --- | --- | --- |
-| A group naming the capabilities the host hands this file: `from host { terminal }`. Each name is bound for the whole file, as a constant. | In an `import` block. | A module: `host` is not quoted and names no file. A name the host does not offer is [`unknown-capability`](/docs/reference/diagnostics#unknown-capability). Outside the group, `host` is an ordinary name. |
+| A group naming the capabilities the host hands this file: `from host { terminal }`, or `from host { random }`. Each name is bound for the whole file, as a constant. | In an `import` block. | A module: `host` is not quoted and names no file. A name the host does not offer is [`unknown-capability`](/docs/reference/diagnostics#unknown-capability). Outside the group, `host` is an ordinary name. |
 
 </div>
 

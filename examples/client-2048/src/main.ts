@@ -1,6 +1,6 @@
 // The page. Every rule of the game lives in `Game.es`, the dice included:
-// `withNewTile` draws from `Randomness.entropy()`, the host's randomness. The
-// page only draws a Game and turns keys into pushes.
+// `withNewTile` draws from `random`, the host's randomness. The page only
+// draws a Game and turns keys into pushes.
 import * as rules from "./Game.es"
 import type * as Rules from "./Game.es"
 import type { Direction, Game, Movement } from "./Game.es"

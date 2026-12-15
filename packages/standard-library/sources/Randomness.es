@@ -11,11 +11,12 @@ declarations {
 	// The Type is a bare tag rather than a `choice`. A Case carries a payload a
 	// Program can read, and what a source holds is the runner's business.
 	//
-	// Two statics build one, and they answer the two kinds the runtime holds
-	// under that one tag. A seeded source carries four words a draw advances,
-	// which is what `--seed` replays. The entropy source carries nothing and
-	// reads the host. A `Random` Namespace beside a pure `Generator` was the
-	// other shape, and it would be two names for one Type.
+	// The runtime holds two kinds under that one tag. A seeded source carries
+	// four words a draw advances, which is what `--seed` replays. The host's
+	// entropy source carries nothing and reads the machine. It is a
+	// capability, reached through `from host { random }`. A `Random` Namespace
+	// beside a pure `Generator` was the other shape, and it would be two names
+	// for one Type.
 	//
 	// The entropy source is deliberately not threaded. A draw answering
 	// `{ value, source }` would thread both kinds, and make every draw a Record
@@ -30,14 +31,9 @@ declarations {
 	/// Every draw answers a value and advances the source, so two draws answer two values. That is what a `Generatable` body needs: asking for a name and then for a score must not answer the same draw twice.
 	///
 	/// A source is carried by hand. A Method that draws takes one as a Parameter, and its caller passes the same source on. Mapping over a List with one source draws once for each item, in the order the items stand in.
+	///
+	/// The host's own source is a capability. A Module reaches it by naming it in `from host { random }`. It reads the machine at each draw, so a run that draws from it can not be replayed. In a test, `random` is a source seeded by the test itself, so the test draws the same values at every run.
 	namespace Randomness for Randomness {
-		/// Answers the host's own source of randomness.
-		///
-		/// Every call answers the one source the whole Program draws from. It reads the host at each draw rather than carrying words of its own. So a Constant holding it answers a new value at every draw, and a run that draws from it can not be replayed. Use `seeded(_)` for a run that has to repeat.
-		///
-		/// @returns — the host's source of randomness.
-		static entropy() -> Randomness
-
 		/// Answers a source that draws one sequence for one seed.
 		///
 		/// The same seed, drawn from by the same calls in the same order, answers the same values. The source carries words that every draw advances, so a caller that wants the sequence again builds a second source from the seed. Any text is a seed. A seed is hashed to 32 bits, so two different seeds almost always answer two different sequences.

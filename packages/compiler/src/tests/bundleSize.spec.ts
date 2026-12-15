@@ -173,6 +173,6 @@ implementation {
 		expect(inBundle.length).toBeGreaterThan(0)
 		expect(inBundle.length).toBeLessThanOrEqual(inPrelude.length)
 		// Kept about 500 bytes above the measurement, as the file's own rule asks.
-		expect(result.outputs[0]!.contents.byteLength).toBeLessThan(20_800)
+		expect(result.outputs[0]!.contents.byteLength).toBeLessThan(21_400)
 	})
 })

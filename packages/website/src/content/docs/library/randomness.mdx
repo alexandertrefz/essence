@@ -20,6 +20,8 @@ Every draw answers a value and advances the source, so two draws answer two valu
 
 A source is carried by hand. A Method that draws takes one as a Parameter, and its caller passes the same source on. Mapping over a List with one source draws once for each item, in the order the items stand in.
 
+The host's own source is a capability. A Module reaches it by naming it in `from host { random }`. It reads the machine at each draw, so a run that draws from it can not be replayed. In a test, `random` is a source seeded by the test itself, so the test draws the same values at every run.
+
 Taught on: [Tests](/docs/language/tests).
 
 <MemberIndex page={"randomness"} />
@@ -29,10 +31,6 @@ Taught on: [Tests](/docs/language/tests).
 <AtAGlance page={"randomness"} />
 
 ## Creating a source
-
-### entropy
-
-<MemberEntries page={"randomness"} name={"entropy"} />
 
 ### seeded
 

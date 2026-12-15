@@ -699,7 +699,7 @@ implementation {
 }
 ```
 
-[`Randomness.seeded`](/docs/library/randomness#seeded) returns a source that draws the same values for the same seed, so `dice` and `replay` both draw `3`. [`Randomness.entropy()`](/docs/library/randomness#entropy) returns the host's own source, which differs on every run, so an entry that draws from it is never replayed from the [result cache](/docs/guides/running-tests#the-result-cache). A source draws with [`drawBoolean`](/docs/library/randomness#drawBoolean), [`drawInteger(between:and:)`](/docs/library/randomness#drawInteger), [`drawRational(between:and:)`](/docs/library/randomness#drawRational) and [`drawString(upTo:)`](/docs/library/randomness#drawString). It chooses from a list with [`pick(from:)`](/docs/library/randomness#pick) and [`shuffle`](/docs/library/randomness#shuffle).
+[`Randomness.seeded`](/docs/library/randomness#seeded) returns a source that draws the same values for the same seed, so `dice` and `replay` both draw `3`. The host's own source is `random`, named in `from host { random }`. In a test, `random` is a source seeded by the test itself, so the test draws the same values at every run and its result can be [remembered](/docs/guides/running-tests#the-result-cache). A source draws with [`drawBoolean`](/docs/library/randomness#drawBoolean), [`drawInteger(between:and:)`](/docs/library/randomness#drawInteger), [`drawRational(between:and:)`](/docs/library/randomness#drawRational) and [`drawString(upTo:)`](/docs/library/randomness#drawString). It chooses from a list with [`pick(from:)`](/docs/library/randomness#pick) and [`shuffle`](/docs/library/randomness#shuffle).
 
 ## Snapshots
 

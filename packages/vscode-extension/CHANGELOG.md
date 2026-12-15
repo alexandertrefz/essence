@@ -13,6 +13,12 @@
   parameter of type `Terminal`. Writing `terminal` without the import is
   `unknown-name`, with a Help that writes it, and a name the host does not
   offer is `unknown-capability`.
+- The host's randomness is a capability too. `Randomness.entropy()` is gone.
+  A module names `from host { random }` and draws with
+  `random::drawInteger(…)` and the other methods of `Randomness`, without
+  importing `Randomness`. In a test, `random` is a source seeded by the test,
+  so the test draws the same values at every run. `Randomness.seeded(_)` is
+  unchanged.
 - A capability travels only as a parameter or a top-level constant. A list,
   dictionary, record or case that holds one is `stored-capability`, and so
   is a written type such as `List<Terminal>`. A function type may still

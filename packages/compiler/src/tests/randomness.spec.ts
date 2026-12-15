@@ -22,7 +22,7 @@ import { validate } from "../validator/index"
 //
 // Every assertion over a drawn value is about a range or a replay, never a
 // number. A seeded draw is the same at every run, so only tests over
-// `entropy()` can miss, and the odds are written beside each.
+// `random` can miss, and the odds are written beside each.
 
 function compile(source: string): string {
 	let parsed = parseWithDiagnostics(source)
@@ -192,15 +192,17 @@ implementation {
 		})
 	})
 
-	describe("entropy", () => {
+	describe("the host's randomness", () => {
 		it("answers a source every draw of which lands in its range", async () => {
 			let lines = await linesOf(`import {
-	from host { terminal }
-	from "essence:randomness" { Randomness }
+	from host {
+		random
+		terminal
+	}
 }
 
 implementation {
-				constant source = Randomness.entropy()
+				constant source = random
 				constant drawn = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]::map((_) {
 					<- source::drawInteger(between 1, and 6)
 				})
@@ -218,14 +220,16 @@ implementation {
 		// or drops either draw.
 		it("emits both draws of one expression", () => {
 			let javaScript = compile(`import {
-	from host { terminal }
-	from "essence:randomness" { Randomness }
+	from host {
+		random
+		terminal
+	}
 }
 
 implementation {
 				terminal::print(
-					Randomness.entropy()::drawInteger(between 1, and 1000000)
-						::add(Randomness.entropy()::drawInteger(between 1, and 1000000)),
+					random::drawInteger(between 1, and 1000000)
+						::add(random::drawInteger(between 1, and 1000000)),
 				)
 			}`)
 			let draws = javaScript.split(
@@ -233,19 +237,21 @@ implementation {
 			).length
 
 			expect(draws).toBe(3)
-			expect(javaScript.split("Randomness.entropy()").length).toBe(3)
+			expect(javaScript.split("$host.random").length).toBe(3)
 		})
 
 		// Run rather than read. Two draws over a span of 10^15 agree with odds
 		// of one in 10^15.
 		it("answers two values for two draws in one expression", async () => {
 			let lines = await linesOf(`import {
-	from host { terminal }
-	from "essence:randomness" { Randomness }
+	from host {
+		random
+		terminal
+	}
 }
 
 implementation {
-				constant source = Randomness.entropy()
+				constant source = random
 
 				terminal::print(
 					source::drawInteger(between 1, and 1000000000000000)

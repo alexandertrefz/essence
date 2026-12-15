@@ -1076,7 +1076,7 @@ export const PAGES: PageDefinition[] = [
 		groups: [
 			{
 				label: "Creating a source",
-				members: ["Randomness::entropy", "Randomness::seeded"],
+				members: ["Randomness::seeded"],
 			},
 			{
 				label: "Drawing values",

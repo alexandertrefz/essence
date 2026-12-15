@@ -15,7 +15,7 @@ import {
 	type RandomnessType,
 	below,
 	createRandomness,
-	entropy,
+	entropySource,
 	fraction,
 	hasDrawnEntropy,
 	nextWord,
@@ -1851,7 +1851,7 @@ export type RunSummary = {
 // A fresh seed as `--seed` reads it, so every run differs and a failed one can
 // be repeated.
 export function randomSeed(): string {
-	return nextWord(entropy()).toString(16).padStart(8, "0")
+	return nextWord(entropySource).toString(16).padStart(8, "0")
 }
 
 // One test at a time, since the output sink and the coverage span are
@@ -1985,6 +1985,8 @@ async function renderedNames(registry: Registry): Promise<Map<string, string>> {
 					terminal: recordingTerminal((text, stream) =>
 						context.output.push({ stream, text }),
 					),
+					// Seeded, so a setup that draws never reads the machine.
+					random: createRandomness(seedOf("names")),
 				},
 				() => module.run(context),
 			)
@@ -2063,6 +2065,10 @@ async function runOne(
 						context.output.push({ stream, text })
 					}
 				}),
+				// Seeded by the test's id alone, so a test draws the same values
+				// at every run and its result can be remembered. A property
+				// test is the way to draw new ones.
+				random: createRandomness(seedOf(`random/${entry.id}`)),
 			},
 			() => test.module.run(context),
 		)

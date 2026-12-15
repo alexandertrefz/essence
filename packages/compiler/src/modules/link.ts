@@ -8,7 +8,7 @@ import {
 	reportWarning,
 	secondary,
 } from "../diagnostics/index"
-import { bindHostImports } from "../enricher/capabilities"
+import { bindHostImports, hostNamespacesOf } from "../enricher/capabilities"
 import { exposedMethods } from "../enricher/exposedMethods"
 import {
 	enrichPrograms,
@@ -120,6 +120,10 @@ export type ImportedNames = {
 	values: Record<string, common.Type>
 	types: Record<string, common.Type>
 	protocols: Record<string, common.ProtocolType>
+	// The Namespaces of the capabilities `from host { … }` bound, which no
+	// name spells. See "Capabilities" in
+	// packages/compiler/src/enricher/DEVELOPMENT.md.
+	hostNamespaces: Array<common.NamespaceType>
 }
 
 export type LinkedGraph = {
@@ -1234,7 +1238,12 @@ function exposedOf(
 // Read off the Scope, so that it reports what the Module ended up with,
 // including a name a declaration of its own took.
 function importedNames(state: ModuleState): ImportedNames {
-	let imported: ImportedNames = { values: {}, types: {}, protocols: {} }
+	let imported: ImportedNames = {
+		values: {},
+		types: {},
+		protocols: {},
+		hostNamespaces: hostNamespacesOf(state.scope),
+	}
 
 	for (let binding of state.imports) {
 		if (binding.state !== "bound") {

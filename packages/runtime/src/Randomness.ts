@@ -123,8 +123,9 @@ function entropyWord(): number {
 	return word
 }
 
-// The one entropy source, since two could not be told apart.
-const ENTROPY: EntropyRandomnessType = {
+// The one entropy source, since two could not be told apart. It is what
+// `from host { random }` binds.
+export const entropySource: EntropyRandomnessType = {
 	[typeKeySymbol]: "Randomness",
 	seeded: false,
 }
@@ -198,11 +199,6 @@ export function fraction(source: RandomnessType): number {
 }
 
 // #region Natives
-
-// A Program holding this in a Constant still reads the machine at every draw.
-export function entropy(): RandomnessType {
-	return ENTROPY
-}
 
 export function seeded(seed: StringType): RandomnessType {
 	return createRandomness(seedOf(seed.value))

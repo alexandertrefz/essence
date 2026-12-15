@@ -1010,8 +1010,9 @@ Program could read, and the state is the runner's business. The Optimiser's puri
 calls it may pool, hoist or drop, and `Randomness` has no entry.
 
 One tag covers two kinds. A seeded source holds four 32-bit words, so one seed answers one sequence, which is what
-`--seed` replays. An entropy source holds nothing and reads the machine at every draw. `entropy` answers one shared
-value, since two entropy sources could not be told apart. Every draw is written once, over `nextWord`, which serves
+`--seed` replays. An entropy source holds nothing and reads the machine at every draw. `entropySource` is the one
+shared value, since two entropy sources could not be told apart. `Host.ts` binds it as `random`, and a test runs with
+a source seeded by its id instead. See "Test doubles". Every draw is written once, over `nextWord`, which serves
 both kinds.
 
 ### Seeding a source

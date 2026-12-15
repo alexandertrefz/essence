@@ -124,7 +124,9 @@ describe("A capability the host hands in", () => {
 			expect(reported?.message).toBe("The host offers no 'terminl'")
 			expect(reported?.position?.start).toEqual({ line: 2, column: 14 })
 			expect(reported?.helps).toEqual(["Did you mean 'terminal'?"])
-			expect(reported?.notes).toEqual(["The host offers 'terminal'."])
+			expect(reported?.notes).toEqual([
+				"The host offers 'random', 'terminal'.",
+			])
 		})
 
 		// The linker binds a Module's names on its own path, which once
@@ -179,6 +181,53 @@ describe("A capability the host hands in", () => {
 			expect(
 				compiles(
 					"implementation {\n\tconstant terminal = 1\n\n\tTerminal.inspect(terminal)\n}\n",
+				),
+			).toBe(true)
+		})
+	})
+
+	describe("the host's randomness", () => {
+		it("calls Randomness's Methods with no import of the Type", () => {
+			expect(
+				compiles(
+					program(
+						"\tfrom host { random }",
+						"\tconstant roll = random::drawInteger(between 1, and 6)",
+					),
+				),
+			).toBe(true)
+		})
+
+		// Both keys reach one Namespace, so the call is not ambiguous.
+		it("calls them once when the Module imports the Type too", () => {
+			let source = program(
+				'\tfrom "essence:randomness" { Randomness }\n\tfrom host { random }',
+				'\tconstant roll = random::drawInteger(between 1, and 6)\n\tconstant fixed = Randomness.seeded("x")::drawInteger(between 1, and 6)',
+			)
+
+			expect(compiles(source)).toBe(true)
+			expect(compiles({ "Main.es": source })).toBe(true)
+		})
+
+		it("reads the host's source where it is used", () => {
+			expect(
+				emitted(
+					program(
+						"\tfrom host { random }",
+						"\tconstant roll = random::drawInteger(between 1, and 6)",
+					),
+				),
+			).toContain("$host.random")
+		})
+
+		// A seeded source is a value like any other, so it may be stored.
+		it("may be stored, as a seeded source may", () => {
+			expect(
+				compiles(
+					program(
+						"\tfrom host { random }",
+						"\tconstant sources = [random]",
+					),
 				),
 			).toBe(true)
 		})

@@ -1721,10 +1721,17 @@ binds `terminal` for the whole Module. The Parser reads `from host` as a `HostGr
 `parser/descent/hostWord.ts`). `host` is an ordinary name everywhere else, so a Module may still declare one.
 
 `bindHostImports` in `capabilities.ts` binds each entry as a Constant of its capability Type. `capabilityTypes`
-says which Type each host name has. Both the single-file enrich and the linker call it, after the library imports
-and before the Module's own declarations. A name the host does not offer is `unknown-capability`, and a name bound
+says which Type each host name has, and the library Module that declares it. Both the single-file enrich and the
+linker call it before the Module's own declarations. A name the host does not offer is `unknown-capability`, and a name bound
 twice is `duplicate-import`. A capability name read in a Module that never named it is `unknown-name`, with a Help
 that writes the import (`reportUnimportedCapability` in `unknownNames.ts`).
+
+A Type a library Module declares, such as `Randomness`, comes with its Namespace. The Namespace is bound under a
+key no source can spell, `$host_Randomness`, and marked `libraryConformance`, so a call is emitted by its own name.
+So `random::drawInteger(…)` resolves in a Module that never imported `Randomness`. A Module that imports the Type
+too reaches one Namespace through two keys. `dropImportedHostNamespaces` keeps the imported one, which shares the
+hidden copy's `methods`. The linker binds the host group before the Module's imports, so this happens where the
+Namespaces are gathered rather than at binding.
 
 A capability Type adds no Type kind. It is a distinct Record of Functions in the standard library, exported opaque.
 `Terminal` holds `write`, `readLine` and `readAll`, and only `Terminal.es` reads them. Its Methods, such as `print`
