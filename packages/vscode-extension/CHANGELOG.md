@@ -397,6 +397,8 @@
 
 ### Editor
 
+- The help on `ambiguous-namespace` writes the call on its own receiver, as
+  `box::<Left>label(…)`, where it used to write `value::<Left>label(…)`.
 - An editor prints a function value's type as an annotation writes it,
   `(_: Integer) -> Integer`, where it used to print `(_ Integer) -> Integer`.
 - On a dropped `Future` that answers something, the Quick Fix that waits for

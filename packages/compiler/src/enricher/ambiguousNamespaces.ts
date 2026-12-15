@@ -59,7 +59,7 @@ export function reportAmbiguousNamespace(
 				)
 	let help =
 		specifiers.length > 0
-			? `Name it at the call, e.g. 'value::<${specifiers[0]}>${methodName}(…)'.`
+			? `Name it at the call, e.g. '${spelledReceiver(node.base)}::<${specifiers[0]}>${methodName}(…)'.`
 			: named.length > 0
 				? matchHelp(node, branch!, `<${named[0]}>`)
 				: "Drop the conformance from all but one of these Namespaces."
@@ -187,7 +187,39 @@ function matchHelp(
 		...branch.arguments.map(({ memberType }) => memberType),
 	].map((member) => withArticle(describeType(member)))
 
-	return `Match on ${joinedWithAnd(values)}, and name the Namespace at the call where ${values.length === 1 ? "it is" : "they are"} ${joinedWithAnd(members)}, e.g. 'value::${specifier}${methodName}(…)'.`
+	return `Match on ${joinedWithAnd(values)}, and name the Namespace at the call where ${values.length === 1 ? "it is" : "they are"} ${joinedWithAnd(members)}, e.g. '${spelledReceiver(node.base)}::${specifier}${methodName}(…)'.`
+}
+
+// The receiver as the call wrote it, where it is a name, `@`, a plain
+// literal or a chain of them. Anything else is spelled 'value'.
+function spelledReceiver(base: parser.ExpressionNode): string {
+	switch (base.nodeType) {
+		case "Identifier":
+			return base.content
+		case "Self":
+			return "@"
+		case "IntegerValue":
+			return base.value
+		// Only text that needs no escape is spelled back.
+		case "StringValue":
+			return /^[^"\\{}\n]*$/.test(base.value)
+				? `"${base.value}"`
+				: "value"
+		case "Lookup": {
+			let inner = spelledReceiver(base.base)
+
+			return inner === "value" ? inner : `${inner}.${base.member.content}`
+		}
+		case "MethodInvocation": {
+			let inner = spelledReceiver(base.base)
+
+			return inner === "value"
+				? inner
+				: `${inner}::${base.member.content}(…)`
+		}
+		default:
+			return "value"
+	}
 }
 
 // What a reader writes to pick this candidate alone: its Namespace, or for a

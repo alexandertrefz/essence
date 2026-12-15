@@ -541,7 +541,7 @@ describe("Protocol-provided Methods", () => {
 
 			expect(codesOf(source)).toEqual(["ambiguous-namespace"])
 			expect(helpsOf(source)).toEqual([
-				"Name it at the call, e.g. 'value::<Left>label(…)'.",
+				"Name it at the call, e.g. 'box::<Left>label(…)'.",
 			])
 			// `Boxes` declares no `label`, so each note names the Protocol that
 			// wrote the body, which the specifier has to write.
@@ -588,7 +588,7 @@ describe("Protocol-provided Methods", () => {
 
 			expect(codesOf(source)).toEqual(["ambiguous-namespace"])
 			expect(helpsOf(source)).toEqual([
-				"Name it at the call, e.g. 'value::<Left>describe(…)'.",
+				"Name it at the call, e.g. 'box::<Left>describe(…)'.",
 			])
 			expect(diagnosticsOf(source)[0].data).toEqual({
 				kind: "namespace-candidates",
@@ -669,7 +669,7 @@ describe("Protocol-provided Methods", () => {
 			expect(codesOf(source)).toEqual(["ambiguous-namespace"])
 			expect(names).toEqual(["Left"])
 			expect(helpsOf(source)).toEqual([
-				"Name it at the call, e.g. 'value::<Left>describe(…)'.",
+				"Name it at the call, e.g. 'x::<Left>describe(…)'.",
 			])
 
 			for (let name of names) {

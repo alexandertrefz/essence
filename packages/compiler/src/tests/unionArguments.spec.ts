@@ -680,13 +680,13 @@ describe("Union Arguments", () => {
 			])
 		})
 
-		// `value::<B>f(either)` would leave the Integer member without an
+		// `1::<B>f(either)` would leave the Integer member without an
 		// `f`, so the Help matches first and offers no Quick Fix.
 		it("offers a match rather than a specifier another member refuses", () => {
 			let [diagnostic] = diagnosticsFor(source)
 
 			expect(diagnostic!.helps).toEqual([
-				"Match on 'either', and name the Namespace at the call where it is a String, e.g. 'value::<B>f(…)'.",
+				"Match on 'either', and name the Namespace at the call where it is a String, e.g. '1::<B>f(…)'.",
 			])
 			expect(diagnostic!.data).toEqual({
 				kind: "namespace-candidates",
@@ -742,7 +742,7 @@ describe("Union Arguments", () => {
 				["either", "when this Integer | String is a String"],
 			])
 			expect(diagnostic!.helps).toEqual([
-				"Match on 'amount' and 'either', and name the Namespace at the call where they are an Integer and a String, e.g. 'value::<B>f(…)'.",
+				"Match on 'amount' and 'either', and name the Namespace at the call where they are an Integer and a String, e.g. 'amount::<B>f(…)'.",
 			])
 		})
 
@@ -774,7 +774,7 @@ describe("Union Arguments", () => {
 			}`)
 
 			expect(diagnostic!.helps).toEqual([
-				"Name it at the call, e.g. 'value::<B>f(…)'.",
+				"Name it at the call, e.g. '1::<B>f(…)'.",
 			])
 			expect(diagnostic!.data).toEqual({
 				kind: "namespace-candidates",
