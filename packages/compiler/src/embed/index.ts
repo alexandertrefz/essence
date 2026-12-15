@@ -70,7 +70,7 @@ export {
 } from "./describe"
 // The Type a host's own capability is marshalled to. See "Capabilities" in
 // DEVELOPMENT.md.
-export { capabilityTypeOf } from "../enricher/capabilities"
+export { capabilityNames, capabilityTypeOf } from "../enricher/capabilities"
 // Exported for a host that keeps its own bundles somewhere shared.
 export { toolchainKey } from "../cache/index"
 

@@ -455,6 +455,98 @@ describe("Code Actions", () => {
 		})
 	})
 
+	// `terminal::print(…)` in a Module that never named the terminal.
+	describe("a capability the Module never named", () => {
+		let hostFix = (lines: Array<string>) =>
+			quickFixes(lines).find((entry) =>
+				entry.title.startsWith("Add 'terminal'"),
+			)!
+
+		it("opens an import block where there is none", () => {
+			let lines = ["implementation {", '\tterminal::print("hi")', "}"]
+			let fix = hostFix(lines)
+
+			expect(fix.title).toBe("Add 'terminal' to 'from host'")
+			expect(fix.isPreferred).toBe(true)
+			expect(applied(lines, fix)).toEqual([
+				"import {",
+				"\tfrom host { terminal }",
+				"}",
+				"",
+				"implementation {",
+				'\tterminal::print("hi")',
+				"}",
+			])
+			expect(codesOf(applied(lines, fix))).toEqual([])
+		})
+
+		it("joins the host group, one name to a line", () => {
+			let lines = [
+				"import {",
+				"\tfrom host { timer }",
+				"}",
+				"",
+				"implementation {",
+				'\tterminal::print("hi")',
+				"\tconstant wait = timer",
+				"}",
+			]
+
+			expect(applied(lines, hostFix(lines)).slice(0, 6)).toEqual([
+				"import {",
+				"\tfrom host {",
+				"\t\tterminal",
+				"\t\ttimer",
+				"\t}",
+				"}",
+			])
+		})
+
+		it("joins a written-out group in its sorted place", () => {
+			let lines = [
+				"import {",
+				"\tfrom host {",
+				"\t\thttp",
+				"\t\ttimer",
+				"\t}",
+				"}",
+				"",
+				"implementation {",
+				'\tterminal::print("hi")',
+				'\tTerminal.inspect([http::get("x"), timer::sleep(milliseconds 1)])',
+				"}",
+			]
+
+			expect(applied(lines, hostFix(lines)).slice(1, 6)).toEqual([
+				"\tfrom host {",
+				"\t\thttp",
+				"\t\tterminal",
+				"\t\ttimer",
+				"\t}",
+			])
+		})
+
+		it("opens the host group first, before the Module groups", () => {
+			let lines = [
+				"import {",
+				'\tfrom "essence:async" { Async }',
+				"}",
+				"",
+				"implementation {",
+				'\tterminal::print("hi")',
+				"\tTerminal.inspect(Async)",
+				"}",
+			]
+
+			expect(applied(lines, hostFix(lines)).slice(0, 4)).toEqual([
+				"import {",
+				"\tfrom host { terminal }",
+				'\tfrom "essence:async" { Async }',
+				"}",
+			])
+		})
+	})
+
 	describe("unreachable-case", () => {
 		it("should delete the Case with its line break and indentation", () => {
 			let lines = [

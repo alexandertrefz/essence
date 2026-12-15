@@ -2,6 +2,7 @@ import { copyFile } from "node:fs/promises"
 import * as path from "node:path"
 
 import {
+	capabilityNames,
 	capabilityTypeOf,
 	type DeclaredType,
 	describe,
@@ -39,8 +40,6 @@ export type HostCapabilities = {
 	random?: "standard" | { seed: string }
 }
 
-const OFFERED = ["http", "random", "terminal", "timer"]
-
 // The names a host hands in, checked before anything compiles, since a
 // misspelt one would read as one left out.
 export function handedCapabilities(
@@ -55,9 +54,9 @@ export function handedCapabilities(
 	)
 
 	for (let name of names) {
-		if (!OFFERED.includes(name)) {
+		if (!capabilityNames.includes(name)) {
 			throw new TypeError(
-				`The host offers no '${name}'. It offers ${OFFERED.map((each) => `'${each}'`).join(", ")}.`,
+				`The host offers no '${name}'. It offers ${capabilityNames.map((each) => `'${each}'`).join(", ")}.`,
 			)
 		}
 	}

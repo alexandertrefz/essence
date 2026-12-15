@@ -194,6 +194,7 @@ function reportUnimportedCapability(node: parser.IdentifierNode): void {
 		helps: [
 			`Name it in the import block: 'from host { ${node.content} }'.`,
 		],
+		data: { kind: "capability", name: node.content },
 	})
 }
 

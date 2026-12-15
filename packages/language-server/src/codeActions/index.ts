@@ -40,6 +40,7 @@ import {
 	forwardExportActions,
 	type ImportContext,
 	declarationImportAction,
+	hostImportAction,
 	importActions,
 	missingCaseAction,
 	missingMembersAction,
@@ -414,6 +415,9 @@ const importOrSpellingFix: FixProvider = (context) => [
 // An unknown name may also be a Case written without its `#`, which the
 // Diagnostic's `data` names. That answer comes first.
 const bareCaseOrImportOrSpellingFix: FixProvider = (context) => [
+	...listed(
+		hostImportAction(context.diagnostic, context.program, context.lines),
+	),
 	...listed(essenceSpellingAction(context.diagnostic, context.lines)),
 	...importOrSpellingFix(context),
 ]

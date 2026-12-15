@@ -11,3 +11,4 @@ export {
 	type TopLevelScopeOptions,
 } from "./enrich"
 export type { LateNames } from "./turns"
+export { capabilityNames, capabilityTypeName } from "./capabilities"

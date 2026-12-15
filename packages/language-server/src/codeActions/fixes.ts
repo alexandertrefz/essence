@@ -6,6 +6,7 @@ import type { common, parser } from "@essence-lang/interfaces"
 
 import {
 	insertExportEdit,
+	insertHostImportEdit,
 	insertImportEdit,
 	relativeSpecifier,
 } from "../autoImport"
@@ -366,6 +367,32 @@ export function importActions(
 			},
 		]
 	})
+}
+
+// A capability used but never named, added to `from host { … }`. Preferred,
+// since the name can mean nothing else.
+export function hostImportAction(
+	diagnostic: common.Diagnostic & { position: common.Position },
+	program: parser.Program,
+	lines: Array<string>,
+): CodeActionEntry | null {
+	if (diagnostic.data?.kind !== "capability") {
+		return null
+	}
+
+	let name = diagnostic.data.name
+	let edit = insertHostImportEdit(lines.join("\n"), program, name)
+
+	return edit === null
+		? null
+		: {
+				title: `Add '${name}' to 'from host'`,
+				kind: "quickfix",
+				diagnosticCode: diagnostic.code,
+				diagnosticPosition: diagnostic.position,
+				isPreferred: true,
+				edits: [edit],
+			}
 }
 
 // The import the Diagnostic's `data` names, with the declaring Module, as for

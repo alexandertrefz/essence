@@ -462,6 +462,11 @@
 
 ### Editor
 
+- A capability used but never named, such as `terminal`, gets the Quick Fix
+  **Add 'terminal' to 'from host'**. Completion offers the capabilities
+  inside `from host { … }` and in a test's `with { … }`, and offers one the
+  module has not named in code, naming it in `from host` on accepting. An
+  import block without a host group is offered `from host`.
 - Stepping into a statement that starts with a method call, such as
   `terminal::print(greet(""))`, stops on that statement. The debugger used
   to step past it into the first function it ran.

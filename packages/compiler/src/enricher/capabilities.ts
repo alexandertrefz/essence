@@ -18,6 +18,17 @@ const capabilityTypes: Record<string, { type: string; module?: string }> = {
 	timer: { type: "Timer", module: "async" },
 }
 
+// The names `from host { … }` can bind, sorted, with each one's Type, as an
+// editor offers them.
+export const capabilityNames: ReadonlyArray<string> =
+	Object.keys(capabilityTypes).sort()
+
+export function capabilityTypeName(name: string): string | null {
+	return Object.hasOwn(capabilityTypes, name)
+		? capabilityTypes[name]!.type
+		: null
+}
+
 // The identities of the capability Types, which `storedCapabilities.ts` keeps
 // out of values. Only a distinct one is found there, so a Randomness, which a
 // seed also builds, may be stored.
@@ -144,7 +155,7 @@ function bindHostImport(name: parser.IdentifierNode, scope: enricher.Scope) {
 }
 
 export function reportUnknownCapability(name: parser.IdentifierNode): void {
-	let offered = Object.keys(capabilityTypes)
+	let offered = [...capabilityNames]
 	let suggestion = closestMatch(name.content, offered)
 
 	reportError(`The host offers no '${name.content}'`, name.position, {

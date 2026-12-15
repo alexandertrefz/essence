@@ -372,6 +372,89 @@ describe("Completion in the Module sections", () => {
 		})
 	})
 
+	describe("the host group", () => {
+		it("offers each capability the Module does not name yet, with its Type", () => {
+			let text = source(
+				"import {",
+				"\tfrom host {",
+				"\t\tterminal",
+				"\t\t",
+				"\t}",
+				"}",
+				"",
+				"implementation {}",
+			)
+
+			expect(
+				completions(text, { line: 4, column: 3 }).map((entry) => [
+					entry.label,
+					entry.detail,
+				]),
+			).toEqual([
+				["http", "Http"],
+				["random", "Randomness"],
+				["timer", "Timer"],
+			])
+		})
+
+		it("reads a group written flat", () => {
+			let text = source(
+				"import {",
+				"\tfrom host { ti }",
+				"}",
+				"",
+				"implementation {}",
+			)
+
+			expect(
+				moduleSectionCursor(text.split("\n"), past(text, 2, "ti")),
+			).toEqual({ at: "host" })
+		})
+
+		it("offers a capability in code, naming it in the block on accepting", () => {
+			let text = source(
+				"import {",
+				"\tfrom host { terminal }",
+				"}",
+				"",
+				"implementation {",
+				"\tti",
+				"}",
+			)
+			let timer = completions(text, { line: 6, column: 4 }).find(
+				(entry) => entry.label === "timer",
+			)
+
+			expect(timer?.detail).toBe("Timer — from host")
+			expect(timer?.additionalEdits).toEqual([
+				{
+					range: {
+						start: { line: 2, column: 2 },
+						end: { line: 2, column: 24 },
+					},
+					newText: "from host {\n\t\tterminal\n\t\ttimer\n\t}",
+				},
+			])
+		})
+
+		it("is offered once, where the block has none", () => {
+			let text = source(
+				"import {",
+				"\tfrom host { terminal }",
+				"\t",
+				"}",
+				"",
+				"implementation {}",
+			)
+
+			expect(
+				completions(text, { line: 3, column: 2 }).map(
+					(entry) => entry.label,
+				),
+			).not.toContain("from host")
+		})
+	})
+
 	describe("the block itself", () => {
 		it("offers a group for every Module not yet written", () => {
 			let text = source(
@@ -387,12 +470,13 @@ describe("Completion in the Module sections", () => {
 			// The bare `from` last is the snippet. It writes a group for a Module
 			// the workspace cannot offer, such as a file that is not there yet.
 			expect(entries.map((entry) => entry.label)).toEqual([
+				"from host",
 				'from "./Geometry.es"',
 				'from "./math/Math.es"',
 				"from",
 			])
-			expect(entries[0]?.insertText).toBe('from "./Geometry.es" { $0 }')
-			expect(entries[0]?.replaces).toEqual({
+			expect(entries[1]?.insertText).toBe('from "./Geometry.es" { $0 }')
+			expect(entries[1]?.replaces).toEqual({
 				start: { line: 3, column: 2 },
 				end: { line: 3, column: 2 },
 			})

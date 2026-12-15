@@ -119,6 +119,8 @@ export type Diagnostic = {
 export type DiagnosticData =
 	| { kind: "missing-case"; unhandled: Array<string> }
 	| { kind: "suggestion"; suggestion: string }
+	// A capability the Module uses without naming it in `from host { … }`.
+	| { kind: "capability"; name: string }
 	// The bare names of the Cases a value can be wrapped in, such as `Value`
 	// for `Optional`. A Choice may hold one Type in several Cases, and each is
 	// a different fix.

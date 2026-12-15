@@ -445,6 +445,8 @@ so which root a batch starts from does not depend on discovery order.
 
 - Inside an `import { … }` or `export { … }` block: the specifiers and names the block can hold. Nothing else is an
   answer there, so the block is handled first and on its own.
+- At a binding's name in a test's `with { … }`: the capabilities the clause does not bind yet, from
+  `src/testHostCompletion.ts`. Only a capability can stand there.
 - After `::`, optionally with a `<Namespace>` specifier: the Methods of every Namespace whose target Type matches the
   receiver. `matchingNamespaces` in `src/namespaces.ts` decides which, by the enricher's rules, and
   `resolutionAgreement.spec.ts` checks that it offers the Namespace each resolved call took.
@@ -452,7 +454,8 @@ so which root a batch starts from does not depend on discovery order.
 - After `#`: the Cases a Case reference can name there.
 - Otherwise: every name visible in the lexical Scope at the cursor, from the Scope model `src/rename.ts` builds. What
   precedes the word decides between the value and the Type space. Record members and argument labels join the names in
-  Scope, and Keywords and snippets join the value space.
+  Scope, and Keywords and snippets join the value space. A capability the Module has not named joins the value space
+  too, and accepting it adds it to `from host` through `insertHostImportEdit`.
 
 ### Probes
 

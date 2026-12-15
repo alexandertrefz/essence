@@ -1,5 +1,9 @@
 import * as path from "node:path"
 
+import {
+	capabilityNames,
+	capabilityTypeName,
+} from "@essence-lang/compiler/enricher"
 import type { common, parser } from "@essence-lang/interfaces"
 
 import type { CompletionEntry } from "./completion"
@@ -21,6 +25,8 @@ export type ModuleSectionCursor =
 	  }
 	// Inside a group's braces, where the group's Module's exports are offered.
 	| { at: "names"; section: "import" | "export"; specifier: string }
+	// Inside `from host { … }`, where the capabilities are offered.
+	| { at: "host" }
 	// Directly inside the block's braces, where a group starts, or in an export
 	// block one of the Module's own names.
 	| { at: "members"; section: "import" | "export"; replaces: common.Position }
@@ -68,6 +74,7 @@ export function moduleSectionCursor(
 	// opens.
 	let pendingSpecifier: string | null = null
 	let groupSpecifier: string | null = null
+	let inHostGroup = false
 
 	for (let line = headLine; line <= cursor.line; line++) {
 		let text = lines[line - 1] ?? ""
@@ -102,6 +109,9 @@ export function moduleSectionCursor(
 
 				if (depth === 2) {
 					groupSpecifier = pendingSpecifier
+					inHostGroup = /(?:^|\s)from\s+host\s*$/.test(
+						text.slice(0, column),
+					)
 				}
 			} else if (character === "}") {
 				depth--
@@ -143,6 +153,10 @@ export function moduleSectionCursor(
 	}
 
 	if (depth === 2) {
+		if (inHostGroup && section === "import") {
+			return { at: "host" }
+		}
+
 		return groupSpecifier === null
 			? null
 			: { at: "names", section, specifier: groupSpecifier }
@@ -161,6 +175,15 @@ export function moduleSectionCursor(
 			end: cursor,
 		},
 	}
+}
+
+// The capabilities the import block names already.
+function hostNames(program: parser.Program): Set<string> {
+	return new Set(
+		(program.imports?.host ?? []).flatMap((group) =>
+			group.entries.map((entry) => entry.name.content),
+		),
+	)
 }
 
 // `./A.es` and `././A.es` are one specifier; offers use the canonical one.
@@ -300,8 +323,23 @@ export function moduleSectionCompletions(
 				}))
 		}
 
+		// The capabilities the Module does not name yet, each with its Type.
+		case "host": {
+			let named = hostNames(program)
+
+			return capabilityNames
+				.filter((name) => !named.has(name))
+				.map((name) => ({
+					label: name,
+					kind: "constant",
+					detail: capabilityTypeName(name),
+					tier: 1,
+				}))
+		}
+
 		// A group for every Module not yet written, with the cursor in its braces,
-		// and in an export block the Module's own unlisted names.
+		// and in an export block the Module's own unlisted names. An import block
+		// without a host group is offered one too.
 		case "members": {
 			let groups: Array<CompletionEntry> = unwritten.map((specifier) => ({
 				label: `from "${specifier}"`,
@@ -313,7 +351,19 @@ export function moduleSectionCompletions(
 			}))
 
 			if (at.section === "import") {
-				return groups
+				return (program.imports?.host.length ?? 0) > 0
+					? groups
+					: [
+							{
+								label: "from host",
+								kind: "module",
+								detail: null,
+								tier: 2,
+								replaces: at.replaces,
+								insertText: "from host { $0 }",
+							},
+							...groups,
+						]
 			}
 
 			let exported = localNames(program.exports?.entries)

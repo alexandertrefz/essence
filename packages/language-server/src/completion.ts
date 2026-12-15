@@ -1,4 +1,8 @@
 import {
+	capabilityNames,
+	capabilityTypeName,
+} from "@essence-lang/compiler/enricher"
+import {
 	printSignatureSummary,
 	withProtocolSpellings,
 } from "@essence-lang/compiler/helpers"
@@ -25,7 +29,11 @@ import {
 	findArgumentContext,
 	pairedParameters,
 } from "./argumentContext"
-import { type ImportEdit, insertImportEdit } from "./autoImport"
+import {
+	type ImportEdit,
+	insertHostImportEdit,
+	insertImportEdit,
+} from "./autoImport"
 import {
 	type CallSnippet,
 	callSnippetsFor,
@@ -63,6 +71,7 @@ import {
 	type SnippetContext,
 	snippetsFor,
 } from "./snippets"
+import { testHostCompletions, testHostCursor } from "./testHostCompletion"
 import type { WorkspaceOffer } from "./workspace"
 
 // Completion's modes, told apart by the text before the cursor. A member or
@@ -242,6 +251,13 @@ function completionsAt(
 					})
 				: []),
 		]
+	}
+
+	// A binding's name in a test's `with { … }` can only be a capability.
+	let hostCursor = testHostCursor(lines, cursor)
+
+	if (hostCursor !== null) {
+		return testHostCompletions(hostCursor)
 	}
 
 	// The Workspace hands in an open document's analysis; anything else derives it
@@ -1530,6 +1546,28 @@ function scopeCompletions(
 				...(edit === null ? {} : { additionalEdits: [edit] }),
 			},
 		])
+	}
+
+	// A capability the Module does not name yet, which accepting names in
+	// `from host { … }`. One it names is in the Scope already.
+	if (space === "values") {
+		for (let name of capabilityNames) {
+			if (entries.has(name)) {
+				continue
+			}
+
+			let edit = insertHostImportEdit(documentText, program, name)
+
+			entries.set(name, [
+				{
+					label: name,
+					kind: "constant",
+					detail: `${capabilityTypeName(name)} — from host`,
+					tier: completionTiers.workspace,
+					...(edit === null ? {} : { additionalEdits: [edit] }),
+				},
+			])
+		}
 	}
 
 	return [...entries.values()].flat()

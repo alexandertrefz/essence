@@ -250,7 +250,7 @@ The server announces these capabilities when it starts. Diagnostics need none, b
 | Diagnostics | `textDocument/publishDiagnostics` | Errors and warnings, each with a code, pushed about 200 ms after the last change. Files you have not opened are included. |
 | Quick Fixes and refactorings | `textDocument/codeAction` | Quick Fixes keyed on an error's code; refactorings that extract, inline, move or rewrite; **Remove the unused imports** as the organize-imports action. |
 | Code lenses | `textDocument/codeLens` | Run and Debug above every `test` and `suite`. |
-| Completion | `textDocument/completion` | Names, members, methods, cases and snippets for the place you are typing. Typing `.`, `:`, `<` or `#` opens the list. |
+| Completion | `textDocument/completion` | Names, members, methods, cases and snippets for the place you are typing. A capability the module has not named yet is offered too, and accepting it names it in `from host`. Typing `.`, `:`, `<` or `#` opens the list. |
 | Signature help | `textDocument/signatureHelp` | The signature being called and the parameter you are on. Typing `(` or `,` opens it. |
 | Hover | `textDocument/hover` | The type of an expression, or a function's signature with its rendered `///` block. |
 | Inlay hints | `textDocument/inlayHint` | Types the source leaves out, and the values a test run recorded. |

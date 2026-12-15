@@ -223,6 +223,90 @@ export function insertImportEdit(
 	)
 }
 
+// A capability named in `from host { … }`, which the Formatter writes as the
+// block's first group, its names sorted. Null where the Module names it
+// already.
+export function insertHostImportEdit(
+	sourceText: string,
+	program: parser.Program,
+	name: string,
+): ImportEdit | null {
+	let lines = sourceText.split("\n")
+	let section = program.imports
+	let opened = `from host { ${name} }`
+
+	if (section === null) {
+		let line = program.implementation.position.start.line
+		let indentation = indentationOf(lines, line)
+
+		return insertionAt(
+			line,
+			`${indentation}import {\n${indentation}\t${opened}\n${indentation}}\n\n`,
+		)
+	}
+
+	let groups = section.host
+
+	if (
+		groups.some((group) =>
+			group.entries.some((entry) => entry.name.content === name),
+		)
+	) {
+		return null
+	}
+
+	let group = groups[0]
+
+	if (group === undefined) {
+		let first = section.groups[0]
+
+		return first === undefined
+			? insertIntoEmptyBlock(lines, section, opened)
+			: insertAmong(
+					lines,
+					opened,
+					first.position,
+					first.position,
+					section.position.end.line,
+				)
+	}
+
+	let position = group.position
+
+	if (group.entries.length === 0) {
+		return { range: position, newText: opened }
+	}
+
+	// A flat group of one name gaining a second is written one name to a line.
+	if (
+		position.start.line === position.end.line &&
+		group.entries.length === 1
+	) {
+		let indentation = indentationOf(lines, position.start.line)
+		let names = [group.entries[0]!.name.content, name]
+			.sort(compareStrings)
+			.map((each) => `${indentation}\t${each}`)
+
+		return {
+			range: position,
+			newText: ["from host {", ...names, `${indentation}}`].join("\n"),
+		}
+	}
+
+	let successor = group.entries.find(
+		(entry) => compareStrings(name, entry.name.content) < 0,
+	)
+	let last = group.entries[group.entries.length - 1]!
+
+	return insertAmong(
+		lines,
+		name,
+		successor?.position ?? null,
+		last.position,
+		position.end.line,
+	)
+}
+
 // Several entries, from one Module or several, as when a moved Declaration
 // takes along the names it reads. Separate calls would each be computed
 // against text the others had not landed in. Entries imported already are left
