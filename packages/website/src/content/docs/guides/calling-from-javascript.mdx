@@ -479,7 +479,7 @@ console.log(greeter.capabilities) // ["random", "terminal"]
 
 **Given a `host`, the module gets exactly that.** A capability the module names and `host` leaves out stops the load with [`missing-capability`](/docs/reference/diagnostics#missing-capability). An embedding can therefore be sure a module reaches no network it was not handed. A name the host does not offer, such as `terminl`, throws a `TypeError` before anything compiles.
 
-**Each host gets its own instance.** A bundle runs once per process, so a load with another host gets a copy of the bundle of its own. Loads that pass the same `host` object share one. The module's body runs before the host's capabilities are installed, and reaches the standard ones.
+**Each host gets its own instance.** A bundle runs once per process, so a load with another host gets a copy of the bundle of its own. Loads that pass the same `host` object share one. The capabilities are installed before the module's body runs, so a top-level constant such as `constant lucky = random::drawInteger(between 1, and 6)` draws from your seed.
 
 </StepItem>
 

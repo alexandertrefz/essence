@@ -1,11 +1,14 @@
+import { realpathSync } from "node:fs"
 import { copyFile } from "node:fs/promises"
 import * as path from "node:path"
+import { fileURLToPath, pathToFileURL } from "node:url"
 
 import {
 	capabilityNames,
 	capabilityTypeOf,
 	type DeclaredType,
 	describe,
+	HOST_HOOK,
 } from "@essence-lang/compiler/embed"
 
 import type { RuntimeBridge } from "./bridge"
@@ -94,4 +97,55 @@ export async function instanceFor(
 	known.push({ host, file: chosen })
 
 	return { file: chosen, fresh: true }
+}
+
+type Install = (bridge: RuntimeBridge) => void
+
+// The hook a bundle calls with its URL and bridge, shared by every copy of
+// this package in the process. It holds the installs waiting, by real path.
+function waitingInstalls(): Map<string, Install> {
+	let global = globalThis as Record<symbol, unknown>
+	let key = Symbol.for(HOST_HOOK)
+	let hook = global[key] as { waiting: Map<string, Install> } | undefined
+
+	if (hook === undefined) {
+		let waiting = new Map<string, Install>()
+
+		hook = Object.assign(
+			(url: string, bridge: RuntimeBridge) => {
+				let file = realpathSync(fileURLToPath(url))
+				let install = waiting.get(file)
+
+				waiting.delete(file)
+				install?.(bridge)
+			},
+			{ waiting },
+		)
+		global[key] = hook
+	}
+
+	return hook.waiting
+}
+
+// Imports a bundle, handing `install` its bridge before any Module body runs.
+// A bundle evaluated already is not evaluated again, so it calls nothing.
+export async function importHanded(
+	file: string,
+	install: Install | undefined,
+): Promise<Record<string, unknown>> {
+	let waiting = waitingInstalls()
+	let real = realpathSync(file)
+
+	if (install !== undefined) {
+		waiting.set(real, install)
+	}
+
+	try {
+		return (await import(pathToFileURL(file).href)) as Record<
+			string,
+			unknown
+		>
+	} finally {
+		waiting.delete(real)
+	}
 }

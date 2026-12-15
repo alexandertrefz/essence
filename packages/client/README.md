@@ -435,8 +435,9 @@ as any callback does. A Function answering a Future, such as `send` or
 `sleep`, is called at every start. `random` takes a seed in place of Functions.
 
 Each host gets its own instance of the bundle, so two loads with two hosts
-stay apart. Loads that hand in the same object share one. The Module's body
-runs before the host's capabilities are installed, with the standard ones.
+stay apart. Loads that hand in the same object share one. The capabilities are
+installed before the Module's body runs, so a top-level constant performs with
+them too.
 
 A bundled app hands them in with `installHost`; see
 [Capabilities in a bundler](#capabilities-in-a-bundler).

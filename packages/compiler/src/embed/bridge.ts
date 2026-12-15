@@ -12,6 +12,14 @@ import { MODULE_SCHEME, type ModuleSources } from "../rewriter/moduleSources"
 // spelled like it, as with the Bundler's `$prelude`.
 export const BRIDGE_SPECIFIER = `${MODULE_SCHEME}$bridge`
 
+// The bridge itself, which the entry imports ahead of the Program, so it exists
+// before any Module body runs.
+const DOOR_SPECIFIER = `${MODULE_SCHEME}$bridge-door`
+
+// What a bundle with the host door calls with its URL and its bridge, before
+// any Module body runs. `loadModule` installs a host's capabilities through it.
+export const HOST_HOOK = "essence.installHost"
+
 // An Essence value as JavaScript holds it, opaque on purpose: its Type key is
 // the bundle's, not the reading process's.
 export type EssenceValue = object
@@ -156,7 +164,7 @@ export function runtimeBridgeModules(
 
 // The bridge, named for the compiler's cache key, since bundles with and without
 // it differ over the same sources. The doors follow from the sources already.
-export const BRIDGE_KEY = `essence-embed-bridge-1:${RUNTIME_BRIDGE_MODULES.map(
+export const BRIDGE_KEY = `essence-embed-bridge-2:${RUNTIME_BRIDGE_MODULES.map(
 	([fileName, members]) =>
 		`${fileName}(${members
 			.map(([member, name]) => `${name}->${member}`)
@@ -195,17 +203,36 @@ export function withRuntimeBridge(
 				`\t${member}: ${moduleAlias(fileName)}.${name},`,
 		),
 	)
-	let source = `${[
-		`export * from "${sources.entry}"`,
+	// The hook is looked up when the bridge is built, since the host sets it
+	// just before it imports the bundle.
+	let hook =
+		options.host === true
+			? [
+					`globalThis[Symbol.for(${JSON.stringify(HOST_HOOK)})]?.(import.meta.url, $bridge)`,
+				]
+			: []
+	let door = `${[
 		...imports,
 		"",
-		"export default {",
+		"const $bridge = {",
 		...members,
 		"}",
+		"",
+		...hook,
+		"export default $bridge",
+	].join("\n")}\n`
+	// The door first, since a Module's requests are evaluated in order.
+	let source = `${[
+		`export { default } from "${DOOR_SPECIFIER}"`,
+		`export * from "${sources.entry}"`,
 	].join("\n")}\n`
 
 	return {
 		entry: BRIDGE_SPECIFIER,
-		sources: new Map([...sources.sources, [BRIDGE_SPECIFIER, source]]),
+		sources: new Map([
+			...sources.sources,
+			[DOOR_SPECIFIER, door],
+			[BRIDGE_SPECIFIER, source],
+		]),
 	}
 }

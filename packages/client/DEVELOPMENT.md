@@ -329,9 +329,13 @@ still refused there, since the Module would never wait for it. The bridge's
 Randomness is no Record a host could write.
 
 A bundle file is evaluated once per process, and Bun ignores a query on a file URL. So an instance holds one host
-for good, installed after its body ran. `instanceFor` gives each host an instance of its own: the bundle file first,
-then a copy beside it. Hosts are told apart by identity, so loads handing in one object share an instance. The
-body runs with the standard capabilities, since the bridge that marshals the host's own exists only after it ran.
+for good. `instanceFor` gives each host an instance of its own: the bundle file first, then a copy beside it. Hosts
+are told apart by identity, so loads handing in one object share an instance.
+
+The host is installed before any Module body runs. `importHanded` puts the install under the bundle's real path,
+and the bundle calls the hook with its URL as soon as its bridge is built. See "Conditional doors" in
+packages/compiler/src/embed/DEVELOPMENT.md. The hook is one global, shared by every copy of this package in the process.
+An install that throws fails the bundle's evaluation, so every later load of that instance fails alike.
 
 ### In a bundler
 
@@ -343,7 +347,8 @@ installs into the one copy of `Host.ts` they read. Bun's runtime offers no packa
 plugin answers the load of the package's `host.ts` itself.
 
 The plugin's `capabilities` joins every compile as `loadModule`'s names do, and narrows what `installHost` offers.
-Nothing installs before the app's own body runs, so a Module's top-level constants are built with the standard ones.
+An app's imports are evaluated before its own body, so `installHost` called there comes after every Module body.
+A plugin has no host before the app runs, so it can not install earlier as `loadModule` does.
 
 ## The interpreter
 

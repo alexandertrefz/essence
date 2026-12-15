@@ -40,6 +40,7 @@ export { type EmitTarget, emitTargetKey } from "../rewriter/index"
 export {
 	BRIDGE_KEY,
 	BRIDGE_SPECIFIER,
+	HOST_HOOK,
 	type BridgeOptions,
 	type EssenceValue,
 	type FutureContext,

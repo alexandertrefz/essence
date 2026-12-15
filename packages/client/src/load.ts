@@ -1,5 +1,3 @@
-import { pathToFileURL } from "node:url"
-
 import { containsErrors } from "@essence-lang/compiler/diagnostics"
 import {
 	BRIDGE_KEY,
@@ -21,6 +19,7 @@ import { bundlePath, cacheBundle, cachedBundle, cacheDirectory } from "./cache"
 import {
 	capabilityTypes,
 	handedCapabilities,
+	importHanded,
 	installHost,
 	instanceFor,
 } from "./capabilities"
@@ -200,26 +199,26 @@ async function importModule(
 ): Promise<EssenceModule> {
 	let signal = options.signal
 	let instance = await instanceFor(bundle, options.host)
-	let namespace = (await import(pathToFileURL(instance.file).href)) as Record<
-		string,
-		unknown
-	>
-	let bridge = runtimeBridgeOf(namespace)
 	// One Descriptor for both the binding and the Marshaller, so they answer
 	// alike.
 	let descriptor = describeModule(surface, entry)
-	let marshaller = createMarshaller(bridge, {
-		entryPath: entry,
-		module: descriptor,
-		signal,
-	})
+	let marshallerOf = (bridge: RuntimeBridge) =>
+		createMarshaller(bridge, {
+			entryPath: entry,
+			module: descriptor,
+			signal,
+		})
+	let host = options.host
+	// Installed as the bundle is first evaluated, before any Module body runs.
+	let namespace = await importHanded(
+		instance.file,
+		host === undefined
+			? undefined
+			: (bridge) => installHost(bridge, marshallerOf(bridge), host),
+	)
+	let bridge = runtimeBridgeOf(namespace)
+	let marshaller = marshallerOf(bridge)
 	let { exports, raw } = bind(namespace, descriptor, { bridge, signal })
-
-	// Installed once per instance. The Module's body has run by now, with
-	// the host's own capabilities.
-	if (instance.fresh && options.host !== undefined) {
-		installHost(bridge, marshaller, options.host)
-	}
 
 	return {
 		entryPath: entry,

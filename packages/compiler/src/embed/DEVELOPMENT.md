@@ -12,7 +12,9 @@ is one the bundle does not recognise.
 
 So the key and the value constructors come out of the bundle that will hold the values. `withRuntimeBridge`
 appends a synthetic Module and makes it the entry. It re-exports everything the real entry exports, and hands over
-the runtime's own Type key and constructors as its default export. One `import()` then answers with the Module's
+the runtime's own Type key and constructors as its default export. The bridge object is built in a second synthetic
+Module, the door, which the entry imports first. A Module's imports are evaluated in order, so the bridge exists
+before any Module body runs. One `import()` then answers with the Module's
 exports and with the tools to build values it accepts. No code recognises a Symbol by its description. The
 default export can not collide with an Essence export, since `export *` never carries a default.
 
@@ -50,11 +52,13 @@ every start, since that is what a description of work is. `futureContext` gives 
 holds.
 
 The host door carries `installHost` from `Host.ts` and `seededRandomness` from `Randomness.ts`. A bundle carries it
-only where its graph names a capability in `from host { … }`. A capability's Type also joins the Types the
+only where its graph names a capability in `from host { … }`. Such a bundle calls the global hook `HOST_HOOK` with
+its `import.meta.url` and its bridge, as soon as the bridge is built. `loadModule` installs the host's capabilities
+there, so a top-level Constant performs with them too. A capability's Type also joins the Types the
 Dictionary and Future doors are asked about, since a host's own `http` builds Requests and answers Futures.
 
 `BRIDGE_KEY` names the bridge in the compiler's cache key, since a bundle with the bridge and one without are
-different bytes from the same sources. The doors are not in the key: which a bundle gets follows from its sources,
+different bytes from the same sources. Its version is raised whenever the synthetic Modules change shape. The doors are not in the key: which a bundle gets follows from its sources,
 which the key already stands for.
 
 ## Capabilities

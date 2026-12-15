@@ -209,7 +209,7 @@ describe("A host's own capabilities", () => {
 	})
 
 	it("refuses a name the host does not offer, before compiling", async () => {
-		expect(
+		await expect(
 			loaded({ terminl: "standard" } as unknown as HostCapabilities),
 		).rejects.toThrow(
 			"The host offers no 'terminl'. It offers 'http', 'random', 'terminal', 'timer'.",
@@ -217,14 +217,35 @@ describe("A host's own capabilities", () => {
 	})
 
 	it("refuses a capability of the wrong shape where it is installed", async () => {
-		expect(
+		await expect(
 			loaded({
 				...everything("standard"),
 				random: { seed: 7 } as unknown as { seed: string },
 			}),
 		).rejects.toThrow('host.random takes "standard" or { seed: string }.')
-		expect(
+		await expect(
 			loaded(everything({ write: "loud" } as unknown as "standard")),
 		).rejects.toThrow("host.terminal")
+	})
+
+	// Installed before the bundle's Module bodies run, so a top-level Constant
+	// performs with the host's own too.
+	it("hands the host's capabilities to what runs as the Module loads", async () => {
+		let atLoad = path.join(import.meta.dirname, "files", "AtLoad.es")
+		let load = async () => {
+			let { written, terminal } = recording()
+			let module = await loadModule(atLoad, {
+				cacheDirectory,
+				host: { terminal, random: { seed: "fixed" } },
+			})
+
+			return { written, lucky: module.exports.lucky }
+		}
+		let first = await load()
+		let second = await load()
+
+		expect(first.written).toEqual([["loaded\n", "Output"]])
+		expect(second.written).toEqual([["loaded\n", "Output"]])
+		expect(second.lucky).toBe(first.lucky)
 	})
 })

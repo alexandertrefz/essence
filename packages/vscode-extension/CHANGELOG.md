@@ -455,8 +455,8 @@
   a `terminal`, `timer` or `http` written as an object of JavaScript
   functions, a seed for `random`, or `"standard"`. A capability the module
   names and `host` leaves out is `missing-capability`. Each host gets an
-  instance of the bundle of its own. `module.capabilities` lists what the
-  graph names.
+  instance of the bundle of its own, installed before the module's body runs.
+  `module.capabilities` lists what the graph names.
 - A JavaScript callback declared to answer `{}` may return anything but a
   promise, and what it returns is dropped.
 - A bundled app hands its modules capabilities with `installHost` from
