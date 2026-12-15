@@ -210,7 +210,7 @@ The order of the bounds does not matter. `<Item is Equatable, is Printable>` is 
 - **Not a type.** `constant shown: Printable = 5` and `List<Printable>` are [`protocol-as-type`](/docs/reference/diagnostics#protocol-as-type). A list of values of several types is a list of a [union](/docs/language/unions-and-type-aliases).
 - **Not a value.** `Equatable.isNot(3, 4)` is [`protocol-as-value`](/docs/reference/diagnostics#protocol-as-value). Outside its declaration, a protocol's name goes only after `is`, in a conformance, a bound, a condition or an extension. It also goes in a [protocol pick](/docs/reference/syntax-glossary#protocol-pick) such as `::<Equatable>`, and in an import or export block.
 
-A bounded function is not a value either. `constant say = announce` is [`protocol-bound-function-value`](/docs/reference/diagnostics#protocol-bound-function-value), and passing it, as in `books::map(announce)`, is [`no-matching-overload`](/docs/reference/diagnostics#no-matching-overload). Call it inside a function literal instead: `books::map((book) { <- announce(book) })`. The last section of this page says why.
+A bounded function is a value only where a function type is expected. `books::map(announce)` works, because `map`'s parameter decides the type parameter, and so does `constant say: (_: Book) -> String = announce`. A bare `constant say = announce` is [`protocol-bound-function-value`](/docs/reference/diagnostics#protocol-bound-function-value). The last section of this page says why.
 
 ### A bound on one overload entry
 
@@ -870,7 +870,7 @@ function lightestOf(items, Item__conformance) {
 }
 ```
 
-The witness exists only at a direct call. That is why a bounded function cannot be stored in a constant or passed as a value.
+The witness is passed at a direct call. A bounded function named where a function type is expected compiles to a function literal that makes that call, so `books::map(announce)` passes the witness inside it. With no function type, nothing says which witness to pass. That is why `constant say = announce` is refused.
 
 <SeeAlso links={[
 	{ label: "Protocols in the library", href: "/docs/library/protocols" },

@@ -5838,28 +5838,28 @@ Taught on: [Protocols › What a requirement can be](/docs/language/protocols#wh
 
 ### `protocol-bound-function-value`
 
-**Error.** A function with a protocol-bound type parameter is stored as a value. Such a function can only be called directly.
+**Error.** A function with a protocol-bound type parameter is used as a value where no function type is expected. Only a function type decides the type parameters, and with them the conformances the function is passed.
 
 <div class="error-output">
 
 ```
 [protocol-bound-function-value]
-Error: A Function with Protocol-bound Type Parameters can not be used as a value
+Error: A Function with Protocol-bound Type Parameters is a value only at a Function Type
    ╭─┤ Largest.es:6:21 │
    │
  6 │     constant measure = largest
    │                        ───┬───  
-   │                           ╰───── this Function is stored, not called
+   │                           ╰───── no Function Type here decides its Type Parameters
    │ 
-   │ Help: Invoke it, or wrap the call in a Function literal written for the Types you mean.
+   │ Help: Give it a Function Type, as a Constant annotated '(_: List<…>) -> Optional<…>' does, with the Type you mean in place of each '…'.
    │ 
-   │ Note: A bounded Function carries hidden conformance Parameters that only exist at a direct invocation.
+   │ Note: A bounded Function carries hidden conformance Parameters, and only a Function Type that decides each Type Parameter says which to pass.
 ───╯
 ```
 
 </div>
 
-Call it, or wrap the call in a function literal: `(_ items: List<Integer>) -> Integer { <- largest(of items) }`.
+Annotate the constant, as in `constant measure: (_: List<Integer>) -> Optional<Integer> = largest`, or pass the function where a parameter's function type decides it, as in `lists::map(largest)`.
 
 Taught on: [Functions as values › Methods and generic functions as values](/docs/language/functions-as-values#methods-and-generic-functions-as-values)
 

@@ -976,7 +976,6 @@ describe("Type matching", () => {
 
 			expect(diagnostics.map((diagnostic) => diagnostic.code)).toEqual([
 				"overloaded-function-value",
-				"protocol-bound-function-value",
 				"overloaded-function-value",
 				"overloaded-function-value",
 				"overloaded-function-value",

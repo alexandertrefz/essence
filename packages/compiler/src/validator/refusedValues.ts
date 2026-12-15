@@ -1,6 +1,8 @@
 import type { common } from "@essence-lang/interfaces"
 
 import { primary, reportError } from "../diagnostics/index"
+import { asFunctionValueType } from "../enricher/functionValues"
+import { describeType } from "../helpers/describe"
 import { hasLazyParameter } from "../helpers/lazyParameters"
 import {
 	holdsFunctionRefusedAsValue,
@@ -89,8 +91,9 @@ function readsRefusedValue(
 	return readsRefusedValue(node.base, refusedValues)
 }
 
-// A Function with Protocol-bounded Type Parameters can not be a value: its
-// hidden conformance Parameters exist only at a direct call.
+// A Function with Protocol-bounded Type Parameters is a value only at a
+// Function Type, which the enricher reads it as a literal against. Anywhere
+// else its hidden conformance Parameters have no call to be passed at.
 export function validateNoBoundFunctionValue(
 	node: common.typed.ExpressionNode,
 	refusedValues: RefusedValues,
@@ -129,24 +132,20 @@ export function validateNoBoundFunctionValue(
 
 	if (isBoundFunctionType(node.type)) {
 		reportError(
-			"A Function with Protocol-bound Type Parameters can not be used as a value",
+			"A Function with Protocol-bound Type Parameters is a value only at a Function Type",
 			node.position,
 			{
 				code: "protocol-bound-function-value",
 				labels: [
 					primary(
 						node.position,
-						"this Function is stored, not called",
+						"no Function Type here decides its Type Parameters",
 					),
 				],
 				notes: [
-					"A bounded Function carries hidden conformance Parameters that only exist at a direct invocation.",
+					"A bounded Function carries hidden conformance Parameters, and only a Function Type that decides each Type Parameter says which to pass.",
 				],
-				// Wrapping the call in a literal keeps a value, and the call
-				// inside it is direct.
-				helps: [
-					"Invoke it, or wrap the call in a Function literal written for the Types you mean.",
-				],
+				helps: [instantiationHelp(node.type)],
 			},
 		)
 
@@ -174,4 +173,25 @@ export function validateNoBoundFunctionValue(
 			},
 		)
 	}
+}
+
+// Where a Function Type is expected, the name is read as a literal that calls
+// it. The Help spells that Type with a blank for each Type Parameter. See
+// "Generic Functions as values" in
+// packages/compiler/src/enricher/DEVELOPMENT.md.
+function instantiationHelp(type: common.Type): string {
+	if (type.type !== "Function" && type.type !== "StaticMethod") {
+		return "Invoke it, or wrap the call in a Function literal written for the Types you mean."
+	}
+
+	let spelled = describeType(asFunctionValueType(type))
+
+	for (let generic of type.generics) {
+		spelled = spelled.replaceAll(
+			new RegExp(`\\b${generic.name}\\b`, "g"),
+			"…",
+		)
+	}
+
+	return `Give it a Function Type, as a Constant annotated '${spelled}' does, with the Type you mean in place of each '…'.`
 }

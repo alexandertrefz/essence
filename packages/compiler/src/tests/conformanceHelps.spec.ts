@@ -1114,8 +1114,8 @@ describe("A Record in want of a conformance", () => {
 })
 
 describe("A bounded Function used as a value", () => {
-	// Invoking the Function would throw the value away, so the Help also offers
-	// a wrapping Function literal, which keeps it.
+	// A Function Type decides the Type Parameters, so the Help spells one with
+	// a blank for each.
 	let source = `implementation {
 		function largest<Item is Comparable>(of items: List<Item>) -> Optional<Item> {
 			<- items::sort()::lastItem()
@@ -1126,12 +1126,25 @@ describe("A bounded Function used as a value", () => {
 		Terminal.print("{measure(of [1, 2])::value(defaultingTo 0)}")
 	}`
 
-	it("should offer the wrap that keeps the value", () => {
+	it("should spell the Function Type that makes it a value", () => {
 		expect(
 			firstAnalysed(source, "protocol-bound-function-value").helps,
 		).toEqual([
-			"Invoke it, or wrap the call in a Function literal written for the Types you mean.",
+			"Give it a Function Type, as a Constant annotated '(_: List<…>) -> Optional<…>' does, with the Type you mean in place of each '…'.",
 		])
+	})
+
+	it("should compile once the Constant is annotated", () => {
+		expect(
+			compiles(
+				source
+					.replace(
+						"constant measure = largest",
+						"constant measure: (_: List<Integer>) -> Optional<Integer> = largest",
+					)
+					.replace("measure(of [1, 2])", "measure([1, 2])"),
+			),
+		).toBe(true)
 	})
 
 	it("should compile once the call is wrapped", () => {

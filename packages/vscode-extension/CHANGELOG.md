@@ -138,6 +138,13 @@
 
 ### Language
 
+- A generic function is a value wherever a function type is expected, which
+  decides its type parameters: `[1, 2]::map(shown)`, a parameter's default
+  and `constant show: (_: Integer) -> String = shown` all work, for a bounded
+  `shown` too. A bounded function stored with no function type is still
+  `protocol-bound-function-value`, whose Help now spells the annotation to
+  add.
+
 - A type parameter may carry several bounds, each after its own `is`:
   `<Item is Printable, is Equatable>`. A type argument conforms to each,
   through different namespaces where it must, and the order of the bounds

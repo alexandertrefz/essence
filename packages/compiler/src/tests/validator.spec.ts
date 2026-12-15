@@ -2655,7 +2655,7 @@ describe("Validator", () => {
 		`
 
 		const boundValueMessage =
-			"A Function with Protocol-bound Type Parameters can not be used as a value"
+			"A Function with Protocol-bound Type Parameters is a value only at a Function Type"
 
 		it("should allow calling a bounded Function directly", () => {
 			expect(

@@ -6790,7 +6790,7 @@ implementation {
 					["dependency-has-errors", "./Mid.es has errors of its own"],
 					[
 						"protocol-bound-function-value",
-						"A Function with Protocol-bound Type Parameters can not be used as a value",
+						"A Function with Protocol-bound Type Parameters is a value only at a Function Type",
 					],
 				])
 				expect(

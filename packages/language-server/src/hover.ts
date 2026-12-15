@@ -603,8 +603,8 @@ function visitNode(node: TypedNode, state: State): void {
 			visitCaseMatchers(node, state)
 			break
 		case "FunctionValue":
-			consider(state, node.value.headPosition, node.type, null)
-			break
+			visitFunctionValue(node, state)
+			return
 		// The path answers with its signature, and each step with the member it
 		// reads.
 		case "MemberPath":
@@ -898,6 +898,25 @@ function visitProtocol(
 	)
 
 	visitProtocolBodies(node, state)
+}
+
+// A literal standing for a generic Function's name answers with that name,
+// which its one call holds. Its Parameters and Arguments were never written.
+function visitFunctionValue(
+	node: common.typed.FunctionValueNode,
+	state: State,
+) {
+	let [statement] = node.value.body
+
+	if (node.instantiation !== true) {
+		consider(state, node.value.headPosition, node.type, null)
+		forEachTypedChild(node, visitNode, state)
+	} else if (
+		statement?.nodeType === "ReturnStatement" &&
+		statement.expression.nodeType === "FunctionInvocation"
+	) {
+		visitNode(statement.expression.name, state)
+	}
 }
 
 function visitProvidedBody(child: TypedNode, state: State, field: string) {

@@ -2168,3 +2168,24 @@ describe("Hover inside a refused value", () => {
 		expect(hover(source, { line: 3, column: 37 })).toBeNull()
 	})
 })
+
+// The literal a generic Function's name is read as was never written, so the
+// name answers for itself. See "Generic Functions as values" in
+// packages/compiler/src/enricher/DEVELOPMENT.md.
+describe("Hover on a generic Function read at a Function Type", () => {
+	let source = [
+		"implementation {",
+		"\tfunction shown<T is Printable>(_ value: T) -> String {",
+		'\t\t<- "<{value}>"',
+		"\t}",
+		"",
+		"\tconstant texts = [1, 2]::map(shown)",
+		"}",
+	].join("\n")
+
+	it("should answer with the Function's own signature", () => {
+		expect(hover(source, { line: 6, column: 32 })).toBe(
+			"shown<T is Printable>(_ T) -> String",
+		)
+	})
+})

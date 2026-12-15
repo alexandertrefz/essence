@@ -387,6 +387,21 @@ describe("Inlay Hints", () => {
 				},
 			])
 		})
+		// The name stands for a literal nobody wrote, whose Parameters get
+		// no Hint.
+		it("should hint nothing for a generic Function read at a Function Type", () => {
+			let source = [
+				"implementation {",
+				"\tfunction shown<T is Printable>(_ value: T) -> String {",
+				'\t\t<- "<{value}>"',
+				"\t}",
+				"",
+				"\tconstant texts: List<String> = [1, 2]::map(shown)",
+				"}",
+			].join("\n")
+
+			expect(hintsOf(source)).toEqual([])
+		})
 	})
 
 	describe("Optional", () => {

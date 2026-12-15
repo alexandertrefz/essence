@@ -102,6 +102,12 @@ import {
 	PayloadReadings,
 } from "./enrichers"
 import {
+	decidedInstantiation,
+	instantiates,
+	instantiatingLiteral,
+	namedGenericFunction,
+} from "./genericFunctionValues"
+import {
 	candidateAccepts,
 	candidateNamespaceName,
 	overloadRefusalReport,
@@ -277,6 +283,14 @@ export function makeArgumentTyper(
 	function enrichOnce(
 		value: parser.ExpressionNode,
 	): common.typed.ExpressionNode {
+		// A generic Function's name the committed candidate read as a literal.
+		// Its plain reading may be cached already, from before the probes.
+		let instantiation = decidedInstantiation(value)
+
+		if (instantiation !== null) {
+			return enrichOnce(instantiation)
+		}
+
 		let cached = cache.get(value)
 
 		if (cached !== undefined) {
@@ -542,14 +556,13 @@ export function makeArgumentTyper(
 			// A Function literal without annotations is resolved fresh per
 			// probe. `resolveFunctionDefinitionType` records the resolution and
 			// its position for the final Node.
-			if (
-				value.nodeType === "FunctionValue" &&
-				needsContext(value.value)
-			) {
+			let literal = contextualLiteral(value, scope, expectedType)
+
+			if (literal !== null) {
 				return noteErrors(
-					readingArgumentLiteral(value.value, () =>
+					readingArgumentLiteral(literal.value, () =>
 						resolveFunctionDefinitionType(
-							value.value,
+							literal.value,
 							scope,
 							expectedType,
 							bindings,
@@ -663,6 +676,23 @@ export function makeArgumentTyper(
 	}
 
 	return typerRefusingErrorPlaces(typerReadingLiteralBodies(scope, typer))
+}
+
+// The Function literal an Argument is read as at a Parameter Type. That is
+// an unannotated literal, or a generic Function's name at a Function Type.
+// Null for any other Argument.
+function contextualLiteral(
+	value: parser.ExpressionNode,
+	scope: enricher.Scope,
+	expectedType: common.Type,
+): parser.FunctionValueNode | null {
+	if (value.nodeType === "FunctionValue") {
+		return needsContext(value.value) ? value : null
+	}
+
+	return instantiates(value, scope, expectedType)
+		? instantiatingLiteral(value, namedGenericFunction(value, scope)!)
+		: null
 }
 
 // A Function literal's Type. A fully annotated one is a plain signature. An

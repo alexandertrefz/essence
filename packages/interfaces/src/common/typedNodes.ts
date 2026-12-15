@@ -508,6 +508,11 @@ export type FunctionValueNode = {
 	value: FunctionDefinitionNode
 	position: Position
 	type: FunctionType
+	// Set where the enricher wrote the literal for a generic Function named at
+	// a Function Type, as `shown` in `[1, 2]::map(shown)`. Nothing of it is
+	// written, so no editor feature shows its Parameters. See "Generic
+	// Functions as values" in packages/compiler/src/enricher/DEVELOPMENT.md.
+	instantiation?: true
 }
 
 export type ListValueNode = {

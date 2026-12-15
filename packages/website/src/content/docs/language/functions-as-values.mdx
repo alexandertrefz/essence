@@ -526,9 +526,9 @@ A method is a value too when you reach it on its [namespace](/docs/language/name
 
 An overloaded function, one name with several signatures, cannot be a value: `constant add = Integer.add` is [`overloaded-function-value`](/docs/reference/diagnostics#overloaded-function-value), and a literal that calls the overload you mean fixes it.
 
-A generic function whose type parameter must conform to a [protocol](/docs/language/protocols), a bound like TypeScript's `<T extends Printable>`, cannot be a value either: storing one is [`protocol-bound-function-value`](/docs/reference/diagnostics#protocol-bound-function-value), and a literal that calls it for the types you mean fixes it, as it does for an overload.
+A [generic](/docs/language/generics) function is a value wherever a function type is expected, such as a parameter or an annotation. The expected type decides its type parameters: `[1, 2]::map(identity)` calls `identity` with each `Integer`. That holds for a generic whose type parameter must conform to a [protocol](/docs/language/protocols) too, a bound like TypeScript's `<T extends Printable>`: `constant show: (_: Integer) -> String = shown` works.
 
-A [generic](/docs/language/generics) function with no bound, such as an `identity` that returns its argument, can be stored but not passed to `map`: pass `(n) { <- identity(n) }`.
+Where no function type is expected, as in `constant show = shown`, a bounded function is [`protocol-bound-function-value`](/docs/reference/diagnostics#protocol-bound-function-value). Annotate the constant with the function type you mean. A generic function with no bound can be stored as it is, and each call through it decides its type parameters again.
 
 <SeeAlso
 	links={[

@@ -897,6 +897,29 @@ Function Type's, whose names then only document the Parameter. `signatureMatches
 `compareLabels` asks: for a Method fulfilling a Protocol's requirement, and between Overload sets, which a call
 reaches by name and which are never values. A report or hover therefore prints a value's Parameters as `_`.
 
+## Generic Functions as values
+
+A generic Function named where a Function Type is expected is read as a Function literal that calls it, so the call
+solves its Type Parameters and passes any witness. `constant show: (_: Integer) -> String = shown` and
+`[1, 2]::map(shown)` both work for a bounded `shown`. `instantiatingLiteral` in `genericFunctionValues.ts` writes
+`(0a) { <- shown(0a) }`, one Parameter per Parameter of the callee and every label it declares passed. A Parameter's
+name opens with a digit, so no written name collides with it, and `escapeName` mangles it on the way out. Every Node
+sits at the name's position, so a report about the call, such as `unsatisfied-bound`, labels the name.
+
+`instantiates` decides it. The name is an Identifier or a `Namespace.member` Lookup whose Type is a Function or
+static Method with Type Parameters. The expected Type is a Function Type of the same arity with none of its own. An
+expected Type mentioning the call's unsolved Type Parameters still counts, so `map`'s `(_: Integer) -> Result`
+leaves `Result` to the literal's body. A value position reads it in `enrichExpressionShape`. An Argument reads it in
+the typer's `getType` through `contextualLiteral`, as an unannotated literal is read per candidate. `enrichOnce`
+answers with the literal where the committed candidate recorded one (`decidedInstantiation`), even though the name was
+enriched as written ahead of the probes. One literal per written name keeps every probe on the same Function
+Definition and its recordings.
+
+Anywhere else the name is read as written. An unbounded generic Function stays a value of its generic Type there, as
+`constant same = identity` is. A bounded one is `protocol-bound-function-value`, whose Help spells the Function Type
+with a `…` for each Type Parameter. The typed `FunctionValueNode` carries `instantiation`, so the language server
+shows no inlay hint for the written-for-you Parameters, and hover answers with the name inside.
+
 ## Expected Types reach every literal
 
 `enrichExpression` takes the Type the position expects: an annotation, an Assignment's target, the declared return

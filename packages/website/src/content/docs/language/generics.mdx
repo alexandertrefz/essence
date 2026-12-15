@@ -141,15 +141,15 @@ implementation {
 	Terminal.print(stored(1)::add(1)) // 2
 	Terminal.print(stored("text")) // text
 	Terminal.print(twice(true)) // [true, true]
-	Terminal.print([1, 2]::map((number) { <- identity(number) })) // [1, 2]
+	Terminal.print([1, 2]::map(identity)) // [1, 2]
 }
 ```
 
 `stored` holds `identity`, and its two calls bind `Value` to `Integer` and then to `String`. A [function literal](/docs/language/functions-as-values) can declare type parameters too, in angle brackets before its parameters. `twice` is one, and its call binds `Value` to `Boolean`.
 
-A generic function, declared or written as a literal, does not fit a parameter of function type. Passed straight to [`map`](/docs/library/list#map), it is [`no-matching-overload`](/docs/reference/diagnostics#no-matching-overload). Passed to your own parameter of type `(_ value: Integer) -> Integer`, it is `argument-type-mismatch`. A function type has no spelling for type parameters. Pass a function literal that calls the generic function instead, as the last line does.
+A generic function, declared or written as a literal, fits a parameter of function type, and the parameter's type decides its type parameters. In the last line, [`map`](/docs/library/list#map) passes each `Integer`, so `identity` binds `Value` to `Integer`. A function type has no spelling for type parameters of its own, so every one has to be decided there. Where one is left open, the call inside reports it.
 
-Two kinds of function cannot be values at all. A bound requires a type parameter's argument to conform to a protocol, Essence's counterpart of an interface, and [Protocols](/docs/language/protocols) teaches bounds. Storing a generic function with a bound is [`protocol-bound-function-value`](/docs/reference/diagnostics#protocol-bound-function-value), and storing an overloaded function is [`overloaded-function-value`](/docs/reference/diagnostics#overloaded-function-value). Overloads are on Namespaces and methods.
+A bound requires a type parameter's argument to conform to a protocol, Essence's counterpart of an interface, and [Protocols](/docs/language/protocols) teaches bounds. A generic function with a bound is a value only where a function type is expected. Storing it without one, as in `constant show = shown`, is [`protocol-bound-function-value`](/docs/reference/diagnostics#protocol-bound-function-value). An overloaded function is never a value: storing one is [`overloaded-function-value`](/docs/reference/diagnostics#overloaded-function-value). Overloads are on Namespaces and methods.
 
 ## A type parameter is opaque
 

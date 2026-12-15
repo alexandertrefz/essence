@@ -145,7 +145,10 @@ function visitNode(node: TypedNode, hints: Hints) {
 
 			break
 		case "FunctionValue":
-			hintFunctionDefinition(node.value, node.type, hints)
+			if (node.instantiation !== true) {
+				hintFunctionDefinition(node.value, node.type, hints)
+			}
+
 			break
 	}
 

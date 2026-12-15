@@ -25,7 +25,6 @@ import {
 	spellChoiceName,
 	spellType,
 	undecidedSlotAnnotation,
-	unwaitedWorkReport,
 	withArticle,
 } from "../helpers/describe"
 import { eraseRefinements } from "../helpers/eraseRefinements"
@@ -100,7 +99,6 @@ import {
 	type CheckedConformance,
 	checkProtocolConformance,
 	resolveConformances,
-	typeParameterBoundReport,
 } from "./conformanceChecks"
 import { protocolGrants, solveConformance } from "./conformanceSolving"
 import { enteringCall } from "./contextualParameters"
@@ -122,6 +120,16 @@ import {
 	writtenReceiver,
 } from "./flowNarrowing"
 import { asFunctionValueType, asValue } from "./functionValues"
+import {
+	instantiates,
+	instantiatingLiteral,
+	isInstantiatingLiteral,
+	namedGenericFunction,
+} from "./genericFunctionValues"
+import {
+	interpolationAnswer,
+	reportRedundantInterpolatedToString,
+} from "./interpolationReports"
 import {
 	contextualFunctionTypeOf,
 	makeArgumentTyper,
@@ -209,7 +217,6 @@ import {
 	bindProtocol,
 	bindType,
 	bindValue,
-	bodyCanWait,
 	childScope,
 	completionBarrierIn,
 	completionContextIn,
@@ -422,13 +429,17 @@ function enrichExpressionShape(
 		case "DictionaryValue":
 			return enrichDictionaryValue(node, scope, expectedType)
 		case "Lookup":
-			return enrichLookup(node, scope, call)
+			return call === null && instantiates(node, scope, expectedType)
+				? enrichInstantiation(node, scope, expectedType)
+				: enrichLookup(node, scope, call)
 		case "MemberPath":
 			return enrichMemberPath(node, scope, expectedType)
 		case "Identifier":
-			return enrichIdentifierExpression(node, scope, {
-				applied: call !== null,
-			})
+			return call === null && instantiates(node, scope, expectedType)
+				? enrichInstantiation(node, scope, expectedType)
+				: enrichIdentifierExpression(node, scope, {
+						applied: call !== null,
+					})
 		case "Self":
 			return enrichSelf(node, scope)
 		case "Match":
@@ -2191,110 +2202,6 @@ function enrichInterpolatedStringValue(
 	}
 }
 
-// What a hole that can not print its value is told. A Future or a Started is a
-// forgotten `complete`, and a Type Parameter a missing bound. Anything else,
-// such as an Optional, is told to match it apart first.
-function interpolationAnswer(
-	type: common.Type,
-	scope: enricher.Scope,
-): {
-	notes: Array<string>
-	helps: Array<string>
-	data?: common.DiagnosticData
-} {
-	let erased = eraseRefinements(type)
-	let waiting = unwaitedWorkReport(
-		erased,
-		bodyCanWait(scope),
-		completionBarrierIn(scope),
-	)
-
-	if (waiting !== null) {
-		return waiting
-	}
-
-	if (erased.type === "GenericUse") {
-		// The bound it already carries goes with the question, since a second
-		// bound is the one-bound rule.
-		let bound = typeParameterBoundReport(
-			erased.name,
-			"Printable",
-			scope,
-			erased.constraint ?? null,
-		)
-
-		return { notes: bound.notes, helps: bound.helps }
-	}
-
-	return {
-		notes: [],
-		helps: [
-			"Interpolate only Printable values; match an Optional or a Union apart first and interpolate each Case.",
-		],
-	}
-}
-
-// A hole already renders its value through the `Printable` receiver's
-// `toString`. The call is kept when it takes an Argument, answers no String, or
-// has a receiver that is not itself Printable.
-function reportRedundantInterpolatedToString(
-	expression: common.typed.ExpressionNode,
-	scope: enricher.Scope,
-): void {
-	if (
-		expression.nodeType !== "MethodInvocation" ||
-		expression.member.name !== "toString" ||
-		expression.arguments.length > 0 ||
-		expression.type.type !== "String"
-	) {
-		return
-	}
-
-	// Solved silently: an ambiguous conformance is the receiver's Diagnostic,
-	// not the hole's.
-	let { result: receiver } = collectDiagnostics(() =>
-		solveConformance(
-			expression.base.type,
-			"Printable",
-			scope,
-			expression.base.position,
-		),
-	)
-
-	if (!receiver.ok) {
-		return
-	}
-
-	// The span runs from the end of the receiver to the end of the Invocation.
-	// The greyed range is then exactly what deleting the call removes.
-	let callPosition = {
-		start: expression.base.position.end,
-		end: expression.position.end,
-	}
-
-	reportWarning(
-		"A String Interpolation calls 'toString' on its own",
-		callPosition,
-		{
-			code: "redundant-interpolation-to-string",
-			labels: [
-				primary(callPosition, "this call is redundant"),
-				secondary(
-					expression.base.position,
-					`this is ${describeType(expression.base.type)}, which is Printable`,
-				),
-			],
-			notes: [
-				"A hole renders its value through its 'Printable' conformance — the same Method this call names.",
-			],
-			helps: [
-				"Drop the '::toString()' and interpolate the value itself.",
-			],
-			tags: ["unnecessary"],
-		},
-	)
-}
-
 function enrichIntegerValue(
 	node: parser.IntegerValueNode,
 	_scope: enricher.Scope,
@@ -2332,6 +2239,20 @@ function enrichBooleanValue(
 	}
 }
 
+// A generic Function named where a Function Type pins its Type Parameters.
+// See "Generic Functions as values" in DEVELOPMENT.md.
+function enrichInstantiation(
+	node: parser.IdentifierNode | parser.LookupNode,
+	scope: enricher.Scope,
+	expectedType: common.Type | null,
+): common.typed.FunctionValueNode {
+	return enrichFunctionValue(
+		instantiatingLiteral(node, namedGenericFunction(node, scope)!),
+		scope,
+		expectedType,
+	)
+}
+
 function enrichFunctionValue(
 	node: parser.FunctionValueNode,
 	scope: enricher.Scope,
@@ -2348,6 +2269,9 @@ function enrichFunctionValue(
 			type: asFunctionValueType(
 				resolveFunctionValueType(node, scope),
 			) as common.FunctionType,
+			...(isInstantiatingLiteral(node.value)
+				? { instantiation: true as const }
+				: {}),
 		}
 	} finally {
 		captureBoundaries.pop()
