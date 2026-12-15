@@ -836,7 +836,8 @@ export type FutureNatives = {
 }
 
 export type ResultFutureNatives = {
-
+	// `attempt<Value, Failure>(times: Integer, pausingMilliseconds: Integer) -> Future<Result<Value, Failure>>`
+	attempt__overload$2: <Value extends AnyType, Failure extends AnyType>(self: FutureType<ResultType<Value, Failure>>, times: IntegerType, pausingMilliseconds: IntegerType) => FutureType<ResultType<Value, Failure>>
 }
 
 export type FutureListNatives = {
@@ -868,8 +869,10 @@ export type StartedNatives = {
 export type AsyncNatives = {
 	// `static deferred<Value>(_: () -> Value) -> Future<Value>`
 	deferred: <Value extends AnyType>(argument0: () => Value) => FutureType<Value>
-	// `static sleep(milliseconds: Integer) -> Future<Record>`
-	sleep: (milliseconds: IntegerType) => FutureType<RecordType>
+}
+
+export type TimerNatives = {
+
 }
 
 export type HttpNatives = {
@@ -1437,7 +1440,10 @@ export const $FutureArity: AssertArities<typeof import("./Future"), {
 
 declare const ResultFutureModule: typeof import("./ResultFuture")
 export const $ResultFuture: ResultFutureNatives = ResultFutureModule
-export const $ResultFutureAbsent: AssertNoEssenceExports<typeof import("./ResultFuture"), "attempt__overload$1" | "attempt__overload$2"> = true
+export const $ResultFutureAbsent: AssertNoEssenceExports<typeof import("./ResultFuture"), "attempt__overload$1"> = true
+export const $ResultFutureArity: AssertArities<typeof import("./ResultFuture"), {
+	attempt__overload$2: 3
+}> = true
 
 declare const FutureListModule: typeof import("./FutureList")
 export const $FutureList: FutureListNatives = FutureListModule
@@ -1470,8 +1476,11 @@ declare const AsyncModule: typeof import("./Async")
 export const $Async: AsyncNatives = AsyncModule
 export const $AsyncArity: AssertArities<typeof import("./Async"), {
 	deferred: 1
-	sleep: 1
 }> = true
+
+declare const TimerModule: typeof import("./Timer")
+export const $Timer: TimerNatives = TimerModule
+export const $TimerAbsent: AssertNoEssenceExports<typeof import("./Timer"), "sleep"> = true
 
 declare const HttpModule: typeof import("./Http")
 export const $Http: HttpNatives = HttpModule

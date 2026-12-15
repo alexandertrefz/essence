@@ -1,5 +1,8 @@
 import {
-	from host { terminal }
+	from host {
+		terminal
+		timer
+	}
 	from "essence:async" { Async }
 }
 
@@ -15,7 +18,7 @@ implementation {
 		_ name: String,
 		after delay: Integer,
 	) -> Future<String> {
-		complete Async.sleep(milliseconds delay)
+		complete timer::sleep(milliseconds delay)
 
 		terminal::print("{name} finished")
 
@@ -69,7 +72,7 @@ implementation {
 
 	// Long enough for both of the stopped runs above to have announced
 	// themselves, had anything gone on running them.
-	constant settled = complete Async.sleep(milliseconds 60)
+	constant settled = complete timer::sleep(milliseconds 60)
 
 	terminal::print("nothing else ran") // nothing else ran
 

@@ -5,6 +5,7 @@
 // value, work at a Parameter, and work a constant holds.
 
 import {
+	from host { timer }
 	from "essence:async" { Async }
 }
 
@@ -28,9 +29,9 @@ implementation {
 		_ name: String,
 		after milliseconds: Integer,
 	) -> Future<String> {
-		<- complete Async.sleep(milliseconds milliseconds)::map((waited) {
-			<- name
-		})
+		<- complete timer
+			::sleep(milliseconds milliseconds)
+			::map((waited) { <- name })
 	}
 
 	// One RUN rather than a description: `start` puts the future above in flight

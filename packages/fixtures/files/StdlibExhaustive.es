@@ -1,4 +1,5 @@
 import {
+	from host { timer }
 	from "essence:async" { Async }
 	from "essence:http" {
 		HttpFailure
@@ -6749,7 +6750,8 @@ c"::quote())
 
 	constant one  = Async.deferred(() { <- 1 })
 	constant two  = Async.deferred(() { <- 2 })
-	constant slow = Async.sleep(milliseconds 10000)
+	constant slow = timer
+		::sleep(milliseconds 10000)
 		::andThen(Async.deferred(() { <- 99 }))
 	constant kept: Result<Integer, String> = #Value(7)
 	constant lost: Result<Integer, String> = #Failure("no")
@@ -6762,8 +6764,8 @@ c"::quote())
 		complete Async.deferred(() { <- 1 }),
 	)
 	show(
-		"Async.sleep(milliseconds: Integer)",
-		complete Async.sleep(milliseconds 0),
+		"Timer.sleep(milliseconds: Integer)",
+		complete timer::sleep(milliseconds 0),
 	)
 	show(
 		"Future.map<Value, Other>(_ (_: Value) -> Other)",

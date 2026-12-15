@@ -1875,7 +1875,7 @@
 "loop<State>(from: Integer, downTo: Integer, startingWith: State, step: (_: Integer, _: State) -> Step<State, State>) [count runs out] => 321"
 "loop<State>(from: Integer, downTo: Integer, startingWith: State, step: (_: Integer, _: State) -> Step<State, State>) [end above the start] => 3"
 "Async.deferred<Value>(_ () -> Value) => 1"
-"Async.sleep(milliseconds: Integer) => \{\}"
+"Timer.sleep(milliseconds: Integer) => \{\}"
 "Future.map<Value, Other>(_ (_: Value) -> Other) => 2"
 "Future.andThen<Value, Other>(_ (_: Value) -> Future<Other>) => 11"
 "Future.andThen<Value, Other>(_ Future<Other>) => 2"

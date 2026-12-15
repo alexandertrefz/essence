@@ -7,6 +7,7 @@
 	"namespaces": [
 		"Future",
 		"Async",
+		"Timer",
 		"ResultFuture",
 		"FutureList",
 		"NonEmptyFutureList",
@@ -52,11 +53,11 @@
 					]
 				},
 				{
-					"key": "Async::sleep",
-					"namespace": "Async",
+					"key": "Timer::sleep",
+					"namespace": "Timer",
 					"name": "sleep",
-					"receiver": "Async",
-					"kind": "static method",
+					"receiver": "Timer",
+					"kind": "method",
 					"origin": "declared",
 					"protocol": null,
 					"condition": null,
@@ -65,7 +66,7 @@
 					"examples": [],
 					"entries": [
 						{
-							"signature": "static sleep(milliseconds duration: Integer) -> Future<{}>",
+							"signature": "sleep(milliseconds duration: Integer) -> Future<{}>",
 							"summary": "Answers a Future that waits the given number of milliseconds.\n\nNothing waits while the Future is being built. Each start waits again, so a Future that is started twice waits twice.\n\nA wait that is stopped never answers. The runs that `within` and `race` leave behind are stopped, and what one would have answered is never read.",
 							"parameters": [
 								{
@@ -346,7 +347,7 @@
 							"parameters": [],
 							"returns": "a Future answering the first value.",
 							"examples": [
-								"constant quick = Async.deferred(() { <- \"quick\" })\nconstant slow = Async.sleep(milliseconds 60000)::map((_) {\n\t<- \"slow\"\n})\n\nconstant first = complete [slow, quick]::race()\n\nexpect first::is(\"quick\")"
+								"constant quick = Async.deferred(() { <- \"quick\" })\nconstant slow = quick::andThen(Async.deferred(() { <- \"slow\" }))\n\nconstant first = complete [slow, quick]::race()\n\nexpect first::is(\"quick\")"
 							]
 						}
 					]
@@ -450,12 +451,22 @@
 	],
 	"refinements": [],
 	"modes": [],
-	"tower": [],
-	"towerLabel": "The tower",
+	"tower": [
+		{
+			"name": "Timer",
+			"declaration": "type Timer = distinct { sleep: (_ milliseconds: Integer) -> Future<{}> }",
+			"description": "The host's timer: how a Program waits.\n\nA Module reaches it by naming it in `from host { timer }`, or by taking one as a Parameter."
+		}
+	],
+	"towerLabel": "The timer",
 	"views": [
 		{
 			"namespace": "Async",
 			"target": "Async"
+		},
+		{
+			"namespace": "Timer",
+			"target": "Timer"
 		},
 		{
 			"namespace": "ResultFuture",
@@ -513,6 +524,9 @@
 	},
 	"anchors": [
 		"at-a-glance",
+		"the-timer",
+		"timer",
+		"Timer",
 		"describing-work",
 		"deferred",
 		"sleep",

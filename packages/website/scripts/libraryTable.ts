@@ -1127,10 +1127,11 @@ export const PAGES: PageDefinition[] = [
 		description:
 			"Work that has not run: a description to start, and one run of it to wait for.",
 		taughtOn: ["language/asynchrony"],
+		towerLabel: "The timer",
 		groups: [
 			{
 				label: "Describing work",
-				members: ["Async::deferred", "Async::sleep"],
+				members: ["Async::deferred", "Timer::sleep"],
 			},
 			{
 				label: "Building on a Future",

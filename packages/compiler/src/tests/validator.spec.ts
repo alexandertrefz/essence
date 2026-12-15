@@ -4356,7 +4356,7 @@ describe("Validator", () => {
 
 implementation {
 						function slowly(_ value: Integer) -> Future<Boolean> {
-							complete Async.sleep(milliseconds 1)
+							complete Async.deferred(() { <- {} })
 
 							<- value::isEvenly()
 						}
@@ -4380,7 +4380,7 @@ implementation {
 						function slowly(_ value: Integer) -> Future<Boolean> {
 							constant even = value::isEvenly()
 
-							complete Async.sleep(milliseconds 1)
+							complete Async.deferred(() { <- {} })
 
 							<- even
 						}
@@ -4403,7 +4403,7 @@ implementation {
 					function slowly(_ value: Integer) -> Future<Boolean> {
 						constant even = value::isEvenly()
 
-						complete Async.sleep(milliseconds 1)
+						complete Async.deferred(() { <- {} })
 
 						<- even
 					}
@@ -4442,7 +4442,7 @@ implementation {
 
 implementation {
 					function slowly() -> Future<Boolean> {
-						complete Async.sleep(milliseconds 1)
+						complete Async.deferred(() { <- {} })
 
 						<- 4::isEvenly()
 					}
@@ -4470,13 +4470,13 @@ implementation {
 
 implementation {
 					function pause() -> Future<Integer> {
-						complete Async.sleep(milliseconds 1)
+						complete Async.deferred(() { <- {} })
 
 						<- 1
 					}
 
 					function later() -> Future<Boolean> {
-						complete Async.sleep(milliseconds 1)
+						complete Async.deferred(() { <- {} })
 
 						<- 4::isEvenly()
 					}
@@ -4521,7 +4521,7 @@ implementation {
 
 implementation {
 					function slowly(_ even: Boolean = 4::isEvenly()) -> Future<Boolean> {
-						complete Async.sleep(milliseconds 1)
+						complete Async.deferred(() { <- {} })
 
 						<- even
 					}
@@ -4550,7 +4550,7 @@ implementation {
 
 implementation {
 						function slowly(_ options: { even: Boolean } = { even = 4::isEvenly() }) -> Future<Boolean> {
-							complete Async.sleep(milliseconds 1)
+							complete Async.deferred(() { <- {} })
 
 							<- options.even
 						}

@@ -19,6 +19,10 @@
   importing `Randomness`. In a test, `random` is a source seeded by the test,
   so the test draws the same values at every run. `Randomness.seeded(_)` is
   unchanged.
+- Waiting is a capability. `Async.sleep` is gone: a module names
+  `from host { timer }` and writes `timer::sleep(milliseconds …)`. The timer
+  is a value of type `Timer`, from `essence:async`. `::within`, `::race` and
+  `::attempt(times:pausingMilliseconds:)` need no timer.
 - A capability travels only as a parameter or a top-level constant. A list,
   dictionary, record or case that holds one is `stored-capability`, and so
   is a written type such as `List<Terminal>`. A function type may still

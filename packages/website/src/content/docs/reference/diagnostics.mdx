@@ -6930,13 +6930,13 @@ Error: The host offers no 'terminl'
    │ 
    │ Help: Did you mean 'terminal'?
    │ 
-   │ Note: The host offers 'random', 'terminal'.
+   │ Note: The host offers 'random', 'terminal', 'timer'.
 ───╯
 ```
 
 </div>
 
-The host hands a program its capabilities, the things that reach outside it. Today it offers `random` and `terminal`. A name one edit away from it is offered as the fix.
+The host hands a program its capabilities, the things that reach outside it. Today it offers `random`, `terminal` and `timer`. A name one edit away from it is offered as the fix.
 
 Using `terminal` in a module whose import block never names it is [`unknown-name`](#unknown-name), and its Help writes the `from host { terminal }` the module is missing.
 

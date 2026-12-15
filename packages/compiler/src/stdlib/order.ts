@@ -88,6 +88,7 @@ export const builtinMemberOrder: Array<string> = [
 	"ResultFutureList",
 	"Started",
 	"Async",
+	"Timer",
 	"Http",
 	"Response",
 	// Its `toString` is written rather than derived, so it is not with the
@@ -141,10 +142,12 @@ export const builtinTypeOrder: Array<string> = [
 	"Request",
 	"Response",
 	"HttpFailure",
-	// `Randomness`, `Future` and `Started` follow the Types a value is made of.
+	// `Randomness`, `Future`, `Started` and `Timer` follow the Types a value is
+	// made of.
 	"Randomness",
 	"Future",
 	"Started",
+	"Timer",
 ]
 
 // The order of the builtin Protocols.

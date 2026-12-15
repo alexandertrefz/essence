@@ -1501,7 +1501,7 @@ declarations {
 			entries += flags.length
 		}
 
-		expect(stdlib.libraryNamespaces).toHaveLength(64)
+		expect(stdlib.libraryNamespaces).toHaveLength(65)
 		expect(entries).toBe(749)
 	})
 

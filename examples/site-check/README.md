@@ -67,7 +67,7 @@ serves it as marshalled JavaScript.
   `tests { … }` section whose four doubles are functions from an address to
   work — the same shape `Http.get` has — built with
   [`Async.deferred`](https://essencelang.org/docs/library/future#deferred) and
-  [`Async.sleep`](https://essencelang.org/docs/library/future#sleep). The whole
+  [`timer::sleep`](https://essencelang.org/docs/library/future#sleep). The whole
   survey runs against them: a page with a title, a 404, a refused connection and
   a host that dawdles past its deadline, with no host anywhere and nothing to
   wait for.

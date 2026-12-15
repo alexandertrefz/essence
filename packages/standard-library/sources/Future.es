@@ -111,10 +111,10 @@ declarations {
 	///
 	/// The Namespace holds what only a fallible answer makes sense of: running the work again while it fails.
 	namespace ResultFuture<Value, Failure> for Future<Result<Value, Failure>> {
-		// Written in Essence on `complete` and on the Method itself. A Future is
-		// a description, so running one again is starting it again. There is
-		// nothing for a runtime to hold between two attempts, which is what makes
-		// these bodies rather than natives.
+		// The plain `attempt` is written in Essence on `complete` and on the
+		// Method itself. A Future is a description, so running one again is
+		// starting it again. The pausing one is native, since a pause is a wait
+		// and a library body holds no timer.
 
 		/// Answers a Future that runs this one again while it fails, up to the given number of attempts.
 		///
@@ -162,7 +162,7 @@ declarations {
 
 			// `pausingMilliseconds` is the one label here that fuses a unit noun
 			// to a gerund. The bare word is taken by a different question:
-			// `within(milliseconds:)` and `Async.sleep(milliseconds:)` name a
+			// `within(milliseconds:)` and `timer::sleep(milliseconds:)` name a
 			// length. This names what to do between two attempts, and how long.
 			// `attempt(times 3, pausing 200)` was the alternative, with the unit
 			// left to the `@param`. It says nothing at the call about what the
@@ -190,26 +190,7 @@ declarations {
 			(
 				times count: Integer,
 				pausingMilliseconds pause: Integer,
-			) -> Future<Result<Value, Failure>> {
-				constant work     = @
-				constant answered = complete work
-
-				if count::isLessThanOrEqualTo(1) {
-					<- answered
-				} else {
-					<- match answered -> Result<Value, Failure> {
-						case #Value { <- answered }
-						case #Failure {
-							complete Async.sleep(milliseconds pause)
-
-							<- complete work::attempt(
-								times count::subtract(1),
-								pausingMilliseconds pause,
-							)
-						}
-					}
-				}
-			}
+			) -> Future<Result<Value, Failure>>
 		}
 	}
 
@@ -305,9 +286,7 @@ declarations {
 		///
 		/// @example
 		///   constant quick = Async.deferred(() { <- "quick" })
-		///   constant slow = Async.sleep(milliseconds 60000)::map((_) {
-		///   	<- "slow"
-		///   })
+		///   constant slow = quick::andThen(Async.deferred(() { <- "slow" }))
 		///
 		///   constant first = complete [slow, quick]::race()
 		///

@@ -8460,13 +8460,13 @@ export {
 			withProject(
 				{
 					"A.es": `import {
-	from "essence:async" { Async }
+	from host { timer }
 	from "./B.es" { noop }
 }
 
 implementation {
 	function wait() -> Future<Integer> {
-		complete Async.sleep(milliseconds 30)
+		complete timer::sleep(milliseconds 30)
 
 		<- 1
 	}
@@ -8488,13 +8488,13 @@ export {
 }
 `,
 					"B.es": `import {
-	from "essence:async" { Async }
+	from host { timer }
 	from "./A.es" { Doubling }
 }
 
 implementation {
 	function slowly() -> Future<Integer> {
-		complete Async.sleep(milliseconds 1)
+		complete timer::sleep(milliseconds 1)
 
 		<- 3::doubled()
 	}

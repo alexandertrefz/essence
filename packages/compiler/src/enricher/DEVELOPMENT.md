@@ -1735,7 +1735,9 @@ Namespaces are gathered rather than at binding.
 
 A capability Type adds no Type kind. It is a distinct Record of Functions in the standard library, exported opaque.
 `Terminal` holds `write`, `readLine` and `readAll`, and only `Terminal.es` reads them. Its Methods, such as `print`
-and `ask`, are Essence bodies over those three.
+and `ask`, are Essence bodies over those three. `Timer`, in `Async.es`, holds `sleep`. The combinators `within`,
+`race` and the pausing `attempt` wait on the host's timers without one, so a library body never needs a capability.
+The pausing `attempt` is native for that reason.
 
 `enrichIdentifier` marks a read of a host name with `host: true`, from the declaring Scope's `hostNames`. The
 Rewriter emits it as `$host.terminal`, a member read on the runtime module `Host`. That module's `terminal` is a

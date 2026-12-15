@@ -43,10 +43,11 @@ const PROTOCOLS = "protocols"
  */
 const OVERRIDES: Record<string, string> = {
 	Step: "loop",
-	// A Started, the Namespace building Futures and the Namespaces over
+	// A Started, the Namespaces building Futures and the Namespaces over
 	// collections of them are all about work, which the Future page explains.
 	Started: "Future",
 	Async: "Future",
+	Timer: "Future",
 	ResultFuture: "Future",
 	FutureList: "Future",
 	NonEmptyFutureList: "Future",

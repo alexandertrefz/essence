@@ -18,7 +18,7 @@ import {
 
 implementation {
 	function fetched() -> Future<Integer> {
-		complete Async.sleep(milliseconds 1)
+		complete Async.deferred(() { <- {} })
 
 		<- 41
 	}

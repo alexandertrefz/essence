@@ -741,7 +741,7 @@ describe("A payload that spells the Case's members", () => {
 describe("A Future where its value is wanted", () => {
 	const fetched = [
 		"	function fetched() -> Future<Integer> {",
-		"		complete Async.sleep(milliseconds 1)",
+		"		complete Async.deferred(() { <- {} })",
 		"",
 		"		<- 41",
 		"	}",
@@ -803,7 +803,7 @@ ${fetched}
 
 implementation {
 	function ready() -> Future<Boolean> {
-		complete Async.sleep(milliseconds 1)
+		complete Async.deferred(() { <- {} })
 
 		<- true
 	}
@@ -998,7 +998,7 @@ implementation {
 
 implementation {
 		function fetched() -> Future<Integer> {
-			complete Async.sleep(milliseconds 1)
+			complete Async.deferred(() { <- {} })
 
 			<- 41
 		}
@@ -1098,7 +1098,7 @@ implementation {
 				"check",
 			),
 			condition(
-				"function fetched() -> Future<Integer | String> {\n\t\t\tcomplete Async.sleep(milliseconds 1)\n\n\t\t\t<- 1\n\t\t}",
+				"function fetched() -> Future<Integer | String> {\n\t\t\tcomplete Async.deferred(() { <- {} })\n\n\t\t\t<- 1\n\t\t}",
 				"fetched()",
 			),
 			condition(

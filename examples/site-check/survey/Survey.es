@@ -1,4 +1,5 @@
 import {
+	from host { timer }
 	from "./Page.es" { titleOf }
 	from "essence:async" { Async }
 	from "essence:http" {
@@ -173,7 +174,7 @@ tests {
 	// A completing body: it waits, so it hands back the Future the wait is
 	// inside. Fifty milliseconds against a one-millisecond deadline.
 	function dawdling(_ url: String) -> Future<Result<Response, HttpFailure>> {
-		complete Async.sleep(milliseconds 50)
+		complete timer::sleep(milliseconds 50)
 
 		<- Result<Response, HttpFailure>#Value({
 			status = 200,

@@ -1,11 +1,10 @@
 declarations {
 
-	// The two ways to build a future out of nothing. Everything else builds one
+	// The one way to build a future out of nothing. Everything else builds one
 	// from a future it already has. A completing body wraps what it waits for,
 	// `start` runs one and `complete` reads one. So a Program with no native
-	// answering a Future could not write one down at all. These two are the base
-	// case the rest rests on: a computation to carry out later, and a length of
-	// time to wait.
+	// answering a Future could not write one down at all. `deferred` is the base
+	// case the rest rests on: a computation to carry out later, here.
 
 	/// Work a Program describes for later.
 	namespace Async {
@@ -27,7 +26,19 @@ declarations {
 		/// @param _ — the computation to run when the Future is started
 		/// @returns — a Future answering what the computation answers.
 		static deferred<Value>(_ compute: () -> Value) -> Future<Value>
+	}
 
+	// A timer is a capability, as a terminal is: a Module reaches one only
+	// through `from host { timer }` or a Parameter. Its one primitive is the
+	// wait, and the Method of the same name is written on it. See
+	// "Capabilities" in packages/compiler/src/enricher/DEVELOPMENT.md.
+
+	/// The host's timer: how a Program waits.
+	///
+	/// A Module reaches it by naming it in `from host { timer }`, or by taking one as a Parameter.
+	type Timer = distinct { sleep: (_ milliseconds: Integer) -> Future<{}> }
+
+	namespace Timer for Timer {
 		/// Answers a Future that waits the given number of milliseconds.
 		///
 		/// Nothing waits while the Future is being built. Each start waits again, so a Future that is started twice waits twice.
@@ -36,10 +47,13 @@ declarations {
 		///
 		/// @param milliseconds — how long to wait
 		/// @returns — a Future answering nothing, once the time has passed.
-		static sleep(milliseconds duration: Integer) -> Future<{}>
+		sleep(milliseconds duration: Integer) -> Future<{}> {
+			<- @.sleep(duration)
+		}
 	}
 }
 
 export {
 	Async
+	opaque Timer
 }

@@ -2110,13 +2110,15 @@ describe("essence test — snapshots", () => {
 describe("essence test — a test that waits", () => {
 	const waiting = [
 		"import {",
-		'\tfrom "essence:async" { Async }',
-		"\tfrom host { terminal }",
+		"\tfrom host {",
+		"\t\tterminal",
+		"\t\ttimer",
+		"\t}",
 		"}",
 		"",
 		"implementation {",
 		"\tfunction doubled(_ value: Integer) -> Future<Integer> {",
-		"\t\tconstant waited = complete Async.sleep(milliseconds 5)",
+		"\t\tconstant waited = complete timer::sleep(milliseconds 5)",
 		"",
 		"\t\t<- value::multiply(with 2)",
 		"\t}",
@@ -2142,7 +2144,7 @@ describe("essence test — a test that waits", () => {
 
 	const failing = [
 		"import {",
-		'\tfrom "essence:async" { Async }',
+		"\tfrom host { timer }",
 		"}",
 		"",
 		"implementation {",
@@ -2150,7 +2152,7 @@ describe("essence test — a test that waits", () => {
 		"",
 		"tests {",
 		'\ttest "fails after waiting" {',
-		"\t\tconstant waited = complete Async.sleep(milliseconds 5)",
+		"\t\tconstant waited = complete timer::sleep(milliseconds 5)",
 		"",
 		"\t\texpect 2::add(2)::is(5)",
 		"\t}",
@@ -2221,12 +2223,12 @@ describe("essence test — a test that waits", () => {
 describe("essence test — staging", () => {
 	const sleeping = [
 		"import {",
-		'\tfrom "essence:async" { Async }',
+		"\tfrom host { timer }",
 		"}",
 		"",
 		"tests {",
 		'\ttest "waits for longer than the run lasts" {',
-		"\t\tconstant waited = complete Async.sleep(milliseconds 600000)",
+		"\t\tconstant waited = complete timer::sleep(milliseconds 600000)",
 		"",
 		"\t\texpect 1::is(1)",
 		"\t}",
@@ -2299,8 +2301,10 @@ describe("essence test — staging", () => {
 describe("essence test — a test's input", () => {
 	const reading = [
 		"import {",
-		"\tfrom host { terminal }",
-		'\tfrom "essence:async" { Async }',
+		"\tfrom host {",
+		"\t\tterminal",
+		"\t\ttimer",
+		"\t}",
 		"}",
 		"",
 		"tests {",
@@ -2311,7 +2315,7 @@ describe("essence test — a test's input", () => {
 		"\t}",
 		"",
 		'\ttest "reads nothing after a wait" {',
-		"\t\tconstant waited = complete Async.sleep(milliseconds 5)",
+		"\t\tconstant waited = complete timer::sleep(milliseconds 5)",
 		"",
 		"\t\texpect terminal::readLine()::hasValue()::is(false)",
 		"\t}",

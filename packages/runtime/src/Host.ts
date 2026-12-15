@@ -1,3 +1,4 @@
+import { sleep } from "./Async"
 import { entropySource, type RandomnessType } from "./Randomness"
 import type { RecordType } from "./Record"
 import type { StreamType } from "./Stream"
@@ -38,7 +39,8 @@ function standardTerminal(): RecordType {
 	})
 }
 
-export let terminal: RecordType = standardTerminal()
+// Marked pure, so a bundle that never reads a capability drops it.
+export let terminal: RecordType = /* @__PURE__ */ standardTerminal()
 
 const standard = terminal
 
@@ -68,7 +70,14 @@ export function recordingTerminal(
 // The host's randomness reads the machine at each draw.
 export let random: RandomnessType = entropySource
 
-export type Capabilities = { terminal?: RecordType; random?: RandomnessType }
+// The standard timer waits on the host's own timers.
+export let timer: RecordType = /* @__PURE__ */ capability("Timer", { sleep })
+
+export type Capabilities = {
+	terminal?: RecordType
+	random?: RandomnessType
+	timer?: RecordType
+}
 
 // Installs the capabilities given for one call, and until the promise it
 // answers settles. The previous ones come back after. A runner that ran tests
@@ -79,9 +88,11 @@ export function withHost<Value>(
 ): Value {
 	let previous = terminal
 	let previousRandom = random
+	let previousTimer = timer
 
 	terminal = capabilities.terminal ?? terminal
 	random = capabilities.random ?? random
+	timer = capabilities.timer ?? timer
 
 	// `inspect` writes to an installed terminal, and to `console.log` while
 	// the standard one is in place.
@@ -91,6 +102,7 @@ export function withHost<Value>(
 	let restore = () => {
 		terminal = previous
 		random = previousRandom
+		timer = previousTimer
 		installTerminal(previousInstalled)
 	}
 	let answered: Value

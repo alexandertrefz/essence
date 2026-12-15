@@ -125,7 +125,7 @@ describe("A capability the host hands in", () => {
 			expect(reported?.position?.start).toEqual({ line: 2, column: 14 })
 			expect(reported?.helps).toEqual(["Did you mean 'terminal'?"])
 			expect(reported?.notes).toEqual([
-				"The host offers 'random', 'terminal'.",
+				"The host offers 'random', 'terminal', 'timer'.",
 			])
 		})
 
@@ -230,6 +230,27 @@ describe("A capability the host hands in", () => {
 					),
 				),
 			).toBe(true)
+		})
+	})
+
+	describe("the host's timer", () => {
+		it("waits through 'timer::sleep', and is stored nowhere", () => {
+			expect(
+				compiles(
+					program(
+						"\tfrom host { timer }",
+						"\tfunction later() -> Future<Integer> {\n\t\tcomplete timer::sleep(milliseconds 1)\n\n\t\t<- 1\n\t}\n\n\tconstant answer = complete later()",
+					),
+				),
+			).toBe(true)
+			expect(
+				analysedDiagnosticsFor(
+					program(
+						"\tfrom host { timer }",
+						"\tconstant timers = [timer]",
+					),
+				).map((each) => each.code),
+			).toEqual(["stored-capability"])
 		})
 	})
 

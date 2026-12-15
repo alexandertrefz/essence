@@ -66,6 +66,7 @@ import * as started from "@essence-lang/runtime/Started"
 import * as stream from "@essence-lang/runtime/Stream"
 import * as string from "@essence-lang/runtime/String"
 import * as terminal from "@essence-lang/runtime/Terminal"
+import * as timer from "@essence-lang/runtime/Timer"
 import * as transcendental from "@essence-lang/runtime/Transcendental"
 
 import { builtinNamespaces } from "../enricher/builtins"
@@ -142,6 +143,7 @@ const runtimeModules: Record<string, Record<string, unknown>> = {
 	// The Methods of a started run, as opposed to the work it describes.
 	Started: started,
 	Async: async,
+	Timer: timer,
 	// Reaches another host. `cli/src/resultCache.ts` refuses to cache a run
 	// whose bundle carries esbuild's label for this file, so its name matters.
 	Http: http,

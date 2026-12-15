@@ -1172,13 +1172,15 @@ implementation {}
 	// print into the next test or keep the runner open.
 	it("stops work a test left running when the test ends", async () => {
 		let { events, summary } = await run(`import {
-	from host { terminal }
-	from "essence:async" { Async }
+	from host {
+		terminal
+		timer
+	}
 }
 
 implementation {
 			function late(_ name: String, after milliseconds: Integer) -> Future<{}> {
-				complete Async.sleep(milliseconds milliseconds)
+				complete timer::sleep(milliseconds milliseconds)
 
 				terminal::print("{name}: printed late")
 
@@ -1198,7 +1200,7 @@ implementation {
 			test "two" {
 				terminal::print("two: printed now")
 
-				constant waited = complete Async.sleep(milliseconds 60)
+				constant waited = complete timer::sleep(milliseconds 60)
 
 				expect true
 			}
@@ -1217,14 +1219,14 @@ implementation {
 
 	it("gives a test body that starts work a context of its own", async () => {
 		let code = generate(`import {
-	from "essence:async" { Async }
+	from host { timer }
 }
 
 implementation {}
 
 		tests {
 			test "one" {
-				start Async.sleep(milliseconds 3000)
+				start timer::sleep(milliseconds 3000)
 
 				expect true
 			}

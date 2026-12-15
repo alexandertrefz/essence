@@ -14,6 +14,7 @@ import { hostNamespacePrefix } from "./travellingNamespaces"
 const capabilityTypes: Record<string, { type: string; module?: string }> = {
 	random: { type: "Randomness", module: "randomness" },
 	terminal: { type: "Terminal" },
+	timer: { type: "Timer", module: "async" },
 }
 
 // The identities of the capability Types, which `storedCapabilities.ts` keeps

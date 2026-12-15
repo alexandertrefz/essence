@@ -357,12 +357,12 @@ A function whose Essence signature answers a [`Future<T>`](/docs/library/future)
 ```essence
 // file: Reports.es
 import {
-	from "essence:async" { Async }
+	from host { timer }
 }
 
 implementation {
 	function delayed(_ label: String) -> Future<String> {
-		complete Async.sleep(milliseconds 1)
+		complete timer::sleep(milliseconds 1)
 
 		<- label
 	}
@@ -417,7 +417,7 @@ stopping.abort() // `answering` never settles
 
 Every run that call started is **signalled**, and a stopped run answers **nothing at all** — a future cannot fail, so the promise is left unsettled rather than rejected, which is what cancellation means everywhere else in the language.
 
-Stopping is cooperative, which decides what it reaches. Work suspended in a native that reads the signal stops there: [`Async.sleep`](/docs/library/future#sleep) clears its timer, a request [`Http`](/docs/library/http) made is aborted, and [`within`](/docs/library/future#within) and [`race`](/docs/library/future#race) stop their losers. Work already running to its end runs to its end and answers — nothing between two statements reads a signal.
+Stopping is cooperative, which decides what it reaches. Work suspended in a native that reads the signal stops there: [`timer::sleep`](/docs/library/future#sleep) clears its timer, a request [`Http`](/docs/library/http) made is aborted, and [`within`](/docs/library/future#within) and [`race`](/docs/library/future#race) stop their losers. Work already running to its end runs to its end and answers — nothing between two statements reads a signal.
 
 A signal that is **already** aborted is different: the call builds a future and runs none of it, so the boundary does not start it at all. Nothing runs, no host callback is called, and the promise never settles.
 

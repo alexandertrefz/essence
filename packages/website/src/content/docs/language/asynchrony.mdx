@@ -11,13 +11,15 @@ A [`Future`](/docs/library/future) is a description of work that will answer wit
 
 ```essence
 import {
-	from host { terminal }
-	from "essence:async" { Async }
+	from host {
+		terminal
+		timer
+	}
 }
 
 implementation {
 	function greeting(_ name: String) -> Future<String> {
-		complete Async.sleep(milliseconds 1)
+		complete timer::sleep(milliseconds 1)
 
 		<- "Hello, {name}"
 	}
@@ -75,7 +77,7 @@ A body that writes `complete` directly is a **completing body**. It suspends whe
 
 A body that completes nothing is an ordinary body. `doubled` here declares `-> Future<Integer>` and returns a future it built, so its `<-` takes the future itself. The two shapes are told apart by the body, never by the signature: both are called the same way, and both answer a future the caller completes in its turn.
 
-[`Async.deferred`](/docs/library/future#deferred) and [`Async.sleep`](/docs/library/future#sleep) are where a future with nothing behind it comes from — a computation to carry out later, and a length of time to wait. Everything else in the library builds one future from another.
+[`Async.deferred`](/docs/library/future#deferred) and [`timer::sleep`](/docs/library/future#sleep) are where a future with nothing behind it comes from — a computation to carry out later, and a length of time to wait. The timer is a capability, so a module that waits names it: `from host { timer }`. Everything else in the library builds one future from another.
 
 A `complete` in a body that declared something else is [`complete-outside-future`](/docs/reference/diagnostics#complete-outside-future):
 
@@ -133,13 +135,15 @@ The closure completes something, so its type is `(_: Integer) -> Future<Integer>
 
 ```essence
 import {
-	from host { terminal }
-	from "essence:async" { Async }
+	from host {
+		terminal
+		timer
+	}
 }
 
 implementation {
 	function slowly(_ value: Integer) -> Future<Integer> {
-		complete Async.sleep(milliseconds 1)
+		complete timer::sleep(milliseconds 1)
 
 		<- value
 	}
@@ -165,7 +169,7 @@ A `Future` written as a statement is different: it describes work and starts non
 ```essence
 // fragment
 function delayed(_ label: String) -> Future<String> {
-	complete Async.sleep(milliseconds 1)
+	complete timer::sleep(milliseconds 1)
 
 	<- label
 }
@@ -224,8 +228,10 @@ Word order is the whole of the difference. Where a `complete` stands between two
 
 ```essence
 import {
-	from host { terminal }
-	from "essence:async" { Async }
+	from host {
+		terminal
+		timer
+	}
 }
 
 implementation {
@@ -233,7 +239,7 @@ implementation {
 		_ label: String,
 		milliseconds pause: Integer,
 	) -> Future<String> {
-		complete Async.sleep(milliseconds pause)
+		complete timer::sleep(milliseconds pause)
 
 		<- label
 	}
@@ -259,19 +265,21 @@ Work you start runs up to its first `complete` at once. The rest goes on when th
 
 ```essence
 import {
-	from host { terminal }
-	from "essence:async" { Async }
+	from host {
+		terminal
+		timer
+	}
 }
 
 implementation {
 	function pause() -> Future<Integer> {
-		complete Async.sleep(milliseconds 1)
+		complete timer::sleep(milliseconds 1)
 
 		<- 1
 	}
 
 	function later() -> Future<Boolean> {
-		complete Async.sleep(milliseconds 1)
+		complete timer::sleep(milliseconds 1)
 
 		<- 4::isEvenly()
 	}
@@ -338,11 +346,12 @@ There is no list family for `Started`. `start [a, b]::all()` is a `Started<List<
 
 ```essence
 import {
+	from host { timer }
 	from "essence:async" { Async }
 }
 
 implementation {
-	constant slow  = Async.sleep(milliseconds 50)::map((waited) { <- "late" })
+	constant slow  = timer::sleep(milliseconds 50)::map((waited) { <- "late" })
 	constant quick = Async.deferred(() { <- "here" })
 
 	constant flaky: Future<Result<Integer, String>> = Async.deferred(() {
@@ -447,12 +456,12 @@ There is no timeout member and no retry member on a request, because [`within(mi
 ```essence
 // file: Rate.es
 import {
-	from "essence:async" { Async }
+	from host { timer }
 }
 
 implementation {
 	function rate(_ base: Integer) -> Future<Integer> {
-		complete Async.sleep(milliseconds 1)
+		complete timer::sleep(milliseconds 1)
 
 		<- base::multiply(with 3)
 	}

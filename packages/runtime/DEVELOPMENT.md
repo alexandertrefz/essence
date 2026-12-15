@@ -408,6 +408,11 @@ has nothing left to print.
 
 A promise is recognised by its `then` rather than awaited, so a synchronous run costs no turn of the microtask queue.
 
+The other capabilities get doubles too. `random` draws from a generator seeded by the test's id alone, so a test
+draws the same numbers on every run and a cached result stays true. `timer` is the real timer for now. A test that
+sleeps waits that long. Each standard capability is built under a `/* @__PURE__ */` mark, so a bundle that never
+reaches one drops it.
+
 ### Writing to the host
 
 `write` is the primitive under all output, and adds nothing to the text: `print` puts its newline in the String

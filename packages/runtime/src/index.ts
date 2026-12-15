@@ -95,6 +95,7 @@ export const runtimeNamespaceNames = [
 	"ResultFutureList",
 	"Started",
 	"Async",
+	"Timer",
 	"Http",
 	"Response",
 	"HttpMethod",

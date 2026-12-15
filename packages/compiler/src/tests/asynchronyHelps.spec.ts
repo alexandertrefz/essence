@@ -63,7 +63,7 @@ let asyncImport = 'import {\n\tfrom "essence:async" { Async }\n}\n\n'
 // in the position.
 let preamble = [
 	"	function fetched() -> Future<Integer> {",
-	"		complete Async.sleep(milliseconds 1)",
+	"		complete Async.deferred(() { <- {} })",
 	"",
 	"		<- 41",
 	"	}",
@@ -77,7 +77,7 @@ let preamble = [
 	"	}",
 	"",
 	"	function ready() -> Future<Boolean> {",
-	"		complete Async.sleep(milliseconds 1)",
+	"		complete Async.deferred(() { <- {} })",
 	"",
 	"		<- true",
 	"	}",
@@ -189,7 +189,7 @@ let positions: Array<Position> = [
 	{
 		name: "a waiting Function that has completed something",
 		wrap: (statement) =>
-			`${asyncImport}implementation {\n${preamble}\n\n\tfunction waits() -> Future<Integer> {\n\t\tcomplete Async.sleep(milliseconds 1)\n\n\t\t${statement}\n\n\t\t<- 0\n\t}\n}`,
+			`${asyncImport}implementation {\n${preamble}\n\n\tfunction waits() -> Future<Integer> {\n\t\tcomplete Async.deferred(() { <- {} })\n\n\t\t${statement}\n\n\t\t<- 0\n\t}\n}`,
 		verdict: "offered",
 	},
 	// A body that declares `-> Future<…>` but has not written `complete` yet is

@@ -31,6 +31,7 @@ const effectfulNamespaces = new Set([
 	"Started",
 	"Stream",
 	"Terminal",
+	"Timer",
 ])
 
 describe("Discarded values", () => {
