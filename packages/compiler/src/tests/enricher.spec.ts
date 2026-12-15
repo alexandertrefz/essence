@@ -4288,7 +4288,7 @@ implementation {
 				}
 
 				namespace ListRankable<Item> for List<Item> is Rankable {
-					compare<Item is Comparable>(to other: List<Item>) -> Ordering {
+					compare(to other: List<Item>) -> Ordering where Item is Comparable {
 						<- Ordering#Equal
 					}
 				}
@@ -4513,7 +4513,7 @@ ${declared}
 				}
 
 				namespace ListRankable<Item> for List<Item> is Rankable {
-					compare<Item is Comparable>(to other: List<Item>) -> Ordering {
+					compare(to other: List<Item>) -> Ordering where Item is Comparable {
 						<- Ordering#Equal
 					}
 				}
@@ -4891,7 +4891,7 @@ ${declared}
 			let method = methodTypeFor(
 				`implementation {
 					namespace Tags<Item> for Integer {
-						ranked<Item is Comparable>(_ items: List<Item>) -> List<Item> {
+						ranked(_ items: List<Item>) -> List<Item> where Item is Comparable {
 							<- items
 						}
 					}
@@ -4908,6 +4908,7 @@ ${declared}
 					infer: true,
 					defaultType: null,
 					constraint: "Comparable",
+					ofNamespace: true,
 				},
 			])
 		})
@@ -4916,7 +4917,7 @@ ${declared}
 			expect(
 				compiles(`implementation {
 					namespace Restating<Item> for { value: Item } {
-						shown<Item is Printable>() -> String {
+						shown() -> String where Item is Printable {
 							<- "{@.value}"
 						}
 					}
@@ -4971,22 +4972,34 @@ ${declared}
 			}
 		})
 
-		// A Method's list is split into its own Parameters and bounds on the
-		// Namespace's, so the repetition is caught while the list is written.
-		// Two Overloads may each name `Item`.
-		it("should refuse two bounds on one Namespace Parameter", () => {
+		// A `where` that names `Item` twice composes both bounds, so the body
+		// may sort and print.
+		it("should compose two bounds on one Namespace Parameter", () => {
 			let { diagnostics } = enrichSource(
 				`implementation {
 					namespace Boxes<Item> for { items: List<Item> } {
-						described<Item is Comparable, Item is Printable>() -> String {
-							<- "{@.items::sort()::length()}"
+						described() -> String where Item is Comparable, Item is Printable {
+							<- "{@.items::sort()}"
 						}
 					}
 				}`,
 			)
 
-			// The last bound survives, so the body's sort reports wanting
-			// `Comparable`, naming the Protocol the Help points to.
+			expect(diagnostics).toEqual([])
+		})
+
+		// The bound belongs in the `where`, which a Quick Fix moves it to.
+		it("should refuse a bound on a Namespace Parameter in the Method's list", () => {
+			let { diagnostics } = enrichSource(
+				`implementation {
+					namespace Boxes<Item> for { items: List<Item> } {
+						described<Item is Comparable, is Printable>() -> String {
+							<- "{@.items::sort()}"
+						}
+					}
+				}`,
+			)
+
 			expect(
 				diagnostics.map((diagnostic) => [
 					diagnostic.code,
@@ -4994,19 +5007,48 @@ ${declared}
 				]),
 			).toEqual([
 				[
-					"duplicate-type-parameter",
-					"Type Parameter 'Item' is declared twice",
-				],
-				[
-					"unsatisfied-bound",
-					"Type Parameter 'Item' does not conform to 'Comparable'",
+					"misplaced-method-bound",
+					"A bound on the Namespace's 'Item' is written after the return Type",
 				],
 			])
-			expect(diagnostics[0]!.notes?.[0]).toBe(
-				"The second declaration of 'Item' replaces the first, so only 'Printable' would hold.",
-			)
 			expect(diagnostics[0]!.helps).toEqual([
-				"Bound it once by both: write '<Item is Comparable, is Printable>'.",
+				"Write 'where Item is Comparable, Item is Printable' after 'described's return Type.",
+			])
+			expect(diagnostics[0]!.data).toEqual({
+				kind: "misplaced-method-bound",
+				parameter: "Item",
+			})
+		})
+
+		// A `where` names the Namespace's Type Parameters, not the Method's.
+		it("should refuse a 'where' naming no Namespace Parameter", () => {
+			let { diagnostics } = enrichSource(
+				`implementation {
+					namespace Boxes<Item> for { items: List<Item> } {
+						first() -> Integer where Iten is Comparable {
+							<- 1
+						}
+
+						second<Key>(_ key: Key) -> Integer where Other is Comparable {
+							<- 1
+						}
+					}
+				}`,
+			)
+
+			expect(
+				diagnostics.map((diagnostic) => [
+					diagnostic.code,
+					diagnostic.helps,
+				]),
+			).toEqual([
+				["unknown-where-generic", ["Did you mean 'Item'?"]],
+				[
+					"unknown-where-generic",
+					[
+						"Declare it in the Method's own list, bounded there: '<Other is Comparable>'.",
+					],
+				],
 			])
 		})
 
@@ -5015,11 +5057,11 @@ ${declared}
 				`implementation {
 					namespace Boxes<Item> for { items: List<Item> } {
 						overload described {
-							<Item is Comparable>() -> Integer {
+							() -> Integer where Item is Comparable {
 								<- @.items::sort()::length()
 							}
 
-							<Item is Printable>(_ prefix: String) -> String {
+							(_ prefix: String) -> String where Item is Printable {
 								<- "{prefix}{@.items}"
 							}
 						}
@@ -5214,6 +5256,7 @@ ${declared}
 					infer: true,
 					defaultType: null,
 					constraint: "Comparable",
+					ofNamespace: true,
 				},
 			])
 
@@ -5268,6 +5311,7 @@ ${declared}
 					infer: true,
 					defaultType: null,
 					constraint: "Comparable",
+					ofNamespace: true,
 				},
 			])
 
@@ -5691,7 +5735,7 @@ ${declared}
 					}
 
 					namespace Lists<Item> for List<Item> {
-						holds<Item is Equatable>(_ item: Item) -> Boolean {
+						holds(_ item: Item) -> Boolean where Item is Equatable {
 							<- @::contains(item)
 						}
 					}

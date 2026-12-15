@@ -275,23 +275,30 @@ function definitionOf(entry: Node): Node {
 }
 
 /*
- * One entry's signature, from its generics to its return Type. See "Signature
- * slices" in DEVELOPMENT.md.
+ * One entry's signature, from its generics to its return Type, or to the
+ * `where` after it. See "Signature slices" in DEVELOPMENT.md.
  */
 function entrySignature(entry: Node, text: string): string {
 	let definition = definitionOf(entry)
-	let generics = definition.generics ?? []
+	let generics: Node[] = definition.generics ?? []
+	let listed = generics.filter((generic) => generic.inWhereClause !== true)
+	let conditions = generics.filter(
+		(generic) => generic.inWhereClause === true,
+	)
 	let start =
-		generics.length === 0
+		listed.length === 0
 			? entry.position.start
 			: {
-					line: generics[0].position.start.line,
-					column: generics[0].position.start.column - 1,
+					line: listed[0].position.start.line,
+					column: listed[0].position.start.column - 1,
 				}
+	let lastCondition: Node | undefined = conditions.at(-1)
 	let end =
-		entry.nodeType === "NativeMethodSignature"
-			? entry.position.end
-			: definition.returnType.position.end
+		lastCondition !== undefined
+			? lastCondition.position.end
+			: entry.nodeType === "NativeMethodSignature"
+				? entry.position.end
+				: definition.returnType.position.end
 
 	return dedentContinuations(
 		sliceSource(text, { start, end }),

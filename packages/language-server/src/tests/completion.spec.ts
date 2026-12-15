@@ -2353,7 +2353,7 @@ describe("Completion through a Parameter spelled like a Namespace's", () => {
 		"\t}",
 		"",
 		"\tnamespace Pairing<Item> for { left: Item, right: Item } {",
-		"\t\tdiffering<Item is Equatable>() -> Integer {",
+		"\t\tdiffering() -> Integer where Item is Equatable {",
 		"\t\t\t<- distinct([@.left, @.right])",
 		"\t\t}",
 		"\t}",

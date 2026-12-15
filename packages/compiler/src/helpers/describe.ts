@@ -749,7 +749,9 @@ export function describeSignature(
 	// receiver binds, so it is never shown. Nor is an associated Type's.
 	let declaredGenerics = functionType.generics.filter(
 		(generic) =>
-			generic.name !== "Self" && generic.associatedOf === undefined,
+			generic.name !== "Self" &&
+			generic.associatedOf === undefined &&
+			generic.ofNamespace !== true,
 	)
 	let generics =
 		declaredGenerics.length === 0
@@ -762,6 +764,15 @@ export function describeSignature(
 							: `${generic.name} is ${spellProtocol(generic.constraint)}`,
 					)
 					.join(", ")}>`
+	// The receiver binds its Namespace's Type Parameters, so a Method bounds
+	// them after its return Type, one condition per Protocol.
+	let conditions = functionType.generics.flatMap((generic) =>
+		generic.ofNamespace === true && generic.constraint != null
+			? (composedParts(generic.constraint) ?? [generic.constraint]).map(
+					(part) => `${generic.name} is ${spellProtocol(part)}`,
+				)
+			: [],
+	)
 
 	let label = `${name}${generics}(`
 	let parameters: Array<ParameterRange> = []
@@ -778,6 +789,10 @@ export function describeSignature(
 	}
 
 	label += `) -> ${editorType(functionType.returnType)}`
+
+	if (conditions.length > 0) {
+		label += ` where ${conditions.join(", ")}`
+	}
 
 	return { label, parameters }
 }

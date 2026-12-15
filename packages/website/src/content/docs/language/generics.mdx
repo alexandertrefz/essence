@@ -258,7 +258,7 @@ implementation {
 
 `Item` belongs to `Mapper` and binds from the receiver, here to `Integer`. `Target` belongs to `transformFirst` and binds from the call's arguments. The callback returns a `String` in the first call and a `Boolean` in the second. So the same method on the same receiver returns a different type each time.
 
-A method can also NAME the namespace's type parameter, with a bound, and that bounds it for that method alone:
+A method can also bound the namespace's type parameter, in a `where` after its return type, and that bounds it for that method alone:
 
 ```essence
 import {
@@ -267,7 +267,7 @@ import {
 
 implementation {
 	namespace Boxes<Item> for { items: List<Item> } {
-		biggest<Item is Comparable>() -> Optional<Item> {
+		biggest() -> Optional<Item> where Item is Comparable {
 			<- @.items::sort()::lastItem()
 		}
 
@@ -288,9 +288,9 @@ There is one `Item` here, the namespace's, and the receiver decides it at every 
 
 Three rules follow from "it is the same parameter":
 
-- No bare name. `<Item>` adds no requirement and could only shadow, so it is [`shadowed-type-parameter`](/docs/reference/diagnostics#shadowed-type-parameter).
-- One declaration. `<Item is Comparable, Item is Printable>` is [`duplicate-type-parameter`](/docs/reference/diagnostics#duplicate-type-parameter): the second would replace the first rather than stand beside it. Write both bounds on one name: `<Item is Comparable, is Printable>`.
-- A name the namespace does NOT declare is an ordinary method type parameter, as `Target` is above.
+- Not in the method's `<…>`. That list declares the type parameters the method's calls bind, and the receiver binds `Item`. A bare `<Item>` could only shadow it, so it is [`shadowed-type-parameter`](/docs/reference/diagnostics#shadowed-type-parameter), and a bounded `<Item is Comparable>` is [`misplaced-method-bound`](/docs/reference/diagnostics#misplaced-method-bound).
+- One condition per bound. `where Item is Comparable, Item is Printable` asks for both, since a `where` declares nothing and each condition names the parameter again.
+- A name the namespace does NOT declare is an ordinary method type parameter, as `Target` is above. It is declared and bounded in the method's own `<…>`.
 
 An entry of an [`overload`](/docs/reference/syntax-glossary#overload) can carry such a bound while its siblings do not, so the entry exists only for some type arguments. The library's [`sort`](/docs/library/list#sort) is declared this way. Protocols covers bounds and that error.
 

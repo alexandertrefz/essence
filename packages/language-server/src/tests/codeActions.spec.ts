@@ -4506,10 +4506,10 @@ describe("Code Actions", () => {
 			let result = applied(lines, fix)
 
 			expect(fix.title).toBe(
-				"Bound it for this Method: '<Item is Comparable>'",
+				"Bound it for this Method: 'where Item is Comparable'",
 			)
 			expect(result[2]).toBe(
-				"\t\tordered<Item is Comparable>() -> List<Item> {",
+				"\t\tordered() -> List<Item> where Item is Comparable {",
 			)
 			expect(codesOf(result)).toEqual([])
 		})
@@ -4530,9 +4530,77 @@ describe("Code Actions", () => {
 			let result = applied(lines, quickFixes(lines)[0])
 
 			expect(result[2]).toBe(
-				"\t\tordered<Other, Item is Comparable>(_ other: Other) -> List<Item> {",
+				"\t\tordered<Other>(_ other: Other) -> List<Item> where Item is Comparable {",
 			)
 			expect(codesOf(result)).toEqual([])
+		})
+
+		it("should move a listed bound to the Method's 'where'", () => {
+			let lines = [
+				"implementation {",
+				"\tnamespace Boxes<Item> for { items: List<Item> } {",
+				"\t\tordered<Item is Comparable>() -> List<Item> {",
+				"\t\t\t<- @.items::sort()",
+				"\t\t}",
+				"\t}",
+				"",
+				"\tTerminal.inspect(1)",
+				"}",
+			]
+
+			let [fix] = quickFixes(lines)
+			let result = applied(lines, fix)
+
+			expect(fix.title).toBe("Move the bound to this Method's 'where'")
+			expect(result[2]).toBe(
+				"\t\tordered() -> List<Item> where Item is Comparable {",
+			)
+			expect(codesOf(result)).toEqual([])
+		})
+
+		it("should move each composed bound beside the Method's own Parameters", () => {
+			let lines = [
+				"implementation {",
+				"\tnamespace Boxes<Item> for { items: List<Item> } {",
+				"\t\tordered<Other, Item is Comparable, is Printable>(_ other: Other) -> List<Item> {",
+				"\t\t\t<- @.items::sort()",
+				"\t\t}",
+				"\t}",
+				"",
+				"\tTerminal.inspect(1)",
+				"}",
+			]
+
+			let result = applied(lines, quickFixes(lines)[0])
+
+			expect(result[2]).toBe(
+				"\t\tordered<Other>(_ other: Other) -> List<Item> where Item is Comparable, Item is Printable {",
+			)
+			expect(codesOf(result)).toEqual([])
+		})
+
+		it("should correct a misspelt name in a Method's 'where'", () => {
+			let lines = [
+				"implementation {",
+				"\tnamespace Boxes<Item> for { items: List<Item> } {",
+				"\t\tordered() -> List<Item> where Iten is Comparable {",
+				"\t\t\t<- @.items::sort()",
+				"\t\t}",
+				"\t}",
+				"",
+				"\tTerminal.inspect(1)",
+				"}",
+			]
+
+			let fix = quickFixes(lines).find(
+				(entry) => entry.diagnosticCode === "unknown-where-generic",
+			)!
+
+			expect(fix.title).toBe("Change to 'Item'")
+			expect(applied(lines, fix)[2]).toBe(
+				"\t\tordered() -> List<Item> where Item is Comparable {",
+			)
+			expect(codesOf(applied(lines, fix))).toEqual([])
 		})
 
 		it("should drop a re-declaration that carries no bound", () => {

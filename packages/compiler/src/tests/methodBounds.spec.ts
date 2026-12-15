@@ -103,7 +103,7 @@ describe("A per-Method bound on a Namespace's Type Parameter", () => {
 		expect(
 			await run(`implementation {
 	namespace Pairing<Item> for { left: Item, right: Item } {
-		differing<Item is Equatable>() -> Boolean {
+		differing() -> Boolean where Item is Equatable {
 			<- @.left::isNot(@.right)
 		}
 
@@ -124,7 +124,7 @@ describe("A per-Method bound on a Namespace's Type Parameter", () => {
 		expect(
 			diagnosticsOf(`implementation {
 	namespace Pairing<Item> for { left: Item, right: Item } {
-		differing<Item is Equatable>() -> Boolean {
+		differing() -> Boolean where Item is Equatable {
 			<- @.left::isNot(@.right)
 		}
 	}
@@ -146,7 +146,7 @@ describe("A per-Method bound on a Namespace's Type Parameter", () => {
 	}
 
 	namespace Pairing<Item> for { left: Item, right: Item } {
-		differing<Item is Equatable>() -> Integer {
+		differing() -> Integer where Item is Equatable {
 			<- distinct([@.left, @.right])
 		}
 	}
@@ -167,15 +167,15 @@ describe("A per-Method bound on a Namespace's Type Parameter", () => {
 			await run(`implementation {
 ${words}
 	namespace Boxes<Item> for { items: List<Item> } {
-		ordered<Item is Comparable>() -> List<Item> {
+		ordered() -> List<Item> where Item is Comparable {
 			<- @.items::sort()
 		}
 
-		shouted<Item is Printable>() -> String {
+		shouted() -> String where Item is Printable {
 			<- "{@.items}"
 		}
 
-		sameEnds<Item is Equatable>() -> Boolean {
+		sameEnds() -> Boolean where Item is Equatable {
 			<- @.items::firstItem()::is(@.items::lastItem())
 		}
 	}
@@ -202,7 +202,7 @@ ${words}
 		let javaScript = compile(`implementation {
 ${words}
 	namespace Boxes<Item> for { items: List<Item> } {
-		ordered<Item is Comparable>() -> List<Item> {
+		ordered() -> List<Item> where Item is Comparable {
 			<- @.items::sort()
 		}
 	}
@@ -224,7 +224,7 @@ ${words}
 ${words}
 	namespace Shelves<Item> for List<Item> {
 		overload arranged {
-			<Item is Comparable>() -> List<Item> {
+			() -> List<Item> where Item is Comparable {
 				<- @::sort()
 			}
 
@@ -250,7 +250,7 @@ ${words}
 		expect(
 			diagnosticsOf(`implementation {
 	namespace Boxes<Item> for List<Item> {
-		static empty<Item is Comparable>() -> Integer {
+		static empty() -> Integer where Item is Comparable {
 			<- 0
 		}
 	}
@@ -267,11 +267,11 @@ ${words}
 			await run(`implementation {
 ${words}
 	namespace Boxes<Item> for { items: List<Item> } {
-		ordered<Item is Comparable>() -> List<Item> {
+		ordered() -> List<Item> where Item is Comparable {
 			<- @.items::sort()
 		}
 
-		smallest<Item is Comparable>() -> Optional<Item> {
+		smallest() -> Optional<Item> where Item is Comparable {
 			<- @::ordered()::firstItem()
 		}
 	}
@@ -287,7 +287,7 @@ ${words}
 		expect(
 			diagnosticsOf(`implementation {
 	namespace Boxes<Item> for { items: List<Item> } {
-		ordered<Item is Comparable>() -> List<Item> {
+		ordered() -> List<Item> where Item is Comparable {
 			<- @.items::sort()
 		}
 
@@ -321,7 +321,7 @@ ${words}
 		expect(
 			diagnosticsOf(`implementation {
 	namespace Boxes<Item> for List<Item> {
-		firstSize<Item is Sizd>() -> Integer {
+		firstSize() -> Integer where Item is Sizd {
 			<- 1
 		}
 	}
@@ -337,7 +337,7 @@ ${words}
 		expect(
 			diagnosticsOf(`implementation {
 	namespace Boxes<Item> for { items: List<Item> } is Printable {
-		toString<Item is Printable>() -> String {
+		toString() -> String where Item is Printable {
 			<- "{@.items}"
 		}
 	}
@@ -359,7 +359,7 @@ ${words}
 	namespace Boxes<Item> for { items: List<Item> }
 		is Shown where Item is Printable
 	{
-		show<Item is Comparable>() -> String {
+		show() -> String where Item is Comparable {
 			<- "a box"
 		}
 	}

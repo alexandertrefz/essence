@@ -791,8 +791,9 @@ this file).
 ## Method bounds on Namespace Type Parameters
 
 A Namespace's own Type Parameters carry no bound (`protocol-bound-namespace-generic`), since a bound there would
-apply to every Method. A bound reaches Methods in two ways. A per-Method bound, `<Item is Comparable>` after a
-Method's name, bounds the Namespace's `Item` for that one form. A conditional conformance's `where` bounds it for
+apply to every Method. A bound reaches Methods in two ways. A per-Method bound, `where Item is Comparable` after a
+Method's return Type, bounds the Namespace's `Item` for that one form. The Parser merges its conditions into the
+Method's generics, one entry per name, marked `inWhereClause`. A conditional conformance's `where` bounds it for
 every Method that fulfils the conformance. `splitMethodGenerics` takes a per-Method bound out of the Method's own
 Type Parameters, so later readers see the Namespace's Parameter. A refused bound stays on the Namespace's Type
 Parameter, and every conformance check assumes it as the `where` its Help asks for (`assumeRefusedBounds`), so a
@@ -803,7 +804,8 @@ binding it does not hold for is still refused there.
 
 `refuseMalformedMethodBounds` refuses an entry a Method writes against a Namespace Type Parameter that is no bound.
 `<Item>` without a bound shadows the Namespace's `Item` with a Parameter nothing can bind
-(`shadowed-type-parameter`). It is reported once per Parameter per Method. Only the reporting pass reports them, since a Diagnostic during the
+(`shadowed-type-parameter`). `<Item is Comparable>` declares nothing either, so the bound belongs in the `where`
+(`misplaced-method-bound`). A `where` naming no Namespace Type Parameter is `unknown-where-generic`. It is reported once per Parameter per Method. Only the reporting pass reports them, since a Diagnostic during the
 hoist keeps the whole Namespace out of Scope.
 
 `weaveMethodBounds` collects the bounds into one map per Method and Overload. A per-Method bound is written on one
@@ -817,7 +819,8 @@ invariant and throws.
 
 The weave runs twice for a hoisted Namespace. While it hoists, it runs silently so that use sites before the
 Statement see the bounded Method Types. From the Statement it runs again, reporting, and builds the typed Generic
-Declarations the rewriter emits witness Parameters from. It is idempotent on the Type.
+Declarations the rewriter emits witness Parameters from. It is idempotent on the Type. The Method's copy of a
+Namespace Type Parameter is marked `ofNamespace`, so `describeSignature` prints its bound in a `where`.
 
 INVARIANT: three views of a Method's Type Parameters agree per Overload. They are the resolved Method Type, the
 typed Node the rewriter emits, and the witnesses `boundConformance` in `packages/runtime/src/type.ts` curries onto

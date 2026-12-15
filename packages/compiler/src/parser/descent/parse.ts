@@ -34,12 +34,19 @@ import { readAnyWord } from "./anyWord"
 import { callTypeArgumentsAhead } from "./callTypeArguments"
 import { readGroup, wrapsAValue } from "./groupingParentheses"
 import { hostGroupAhead } from "./hostWord"
+import {
+	type ForeignRefusal,
+	indexRefusal,
+	indexWriteRefusal,
+	writtenReceiver,
+} from "./indexRefusals"
 import { refuseInferWord } from "./inferWord"
 import {
 	attachLazyWord,
 	readLazyWord,
 	refuseFunctionTypeLazy,
 } from "./lazyWord"
+import { methodWhereEntries } from "./methodWhere"
 import {
 	type MisplacedDefault,
 	reportMisplacedDefault,
@@ -334,18 +341,6 @@ function writtenSeparatorLexeme(
 	return null
 }
 
-// A refusal of text written in another language's habit. It is coded, so it
-// survives speculation. See "Refusals of the text" in DEVELOPMENT.md.
-type ForeignRefusal = {
-	code: common.DiagnosticCode
-	message: string
-	label: string
-	position: common.Position
-	notes: Array<string>
-	helps: Array<string>
-	data?: common.DiagnosticData
-}
-
 // What a Token contributes to a foreign lexeme, or null. A Symbol such as `=`
 // is a Token of its own, while `+` or `;` arrives inside an Identifier.
 function foreignTokenLead(token: Token): string | null {
@@ -417,100 +412,6 @@ function foreignSyntaxRefusal(
 	}
 
 	return null
-}
-
-// The value before the brackets spelled back, where it is a name or a path
-// of names such as `box.items`. Null otherwise, and the Help then writes a
-// schematic name.
-function writtenReceiver(node: parser.ExpressionNode): string | null {
-	switch (node.nodeType) {
-		case "Identifier":
-			return node.content
-		case "Self":
-			return "@"
-		case "Lookup": {
-			let base = writtenReceiver(node.base)
-
-			return base === null ? null : `${base}.${node.member.content}`
-		}
-		default:
-			return null
-	}
-}
-
-// `primes[0]`: reading an item by its position in brackets, a habit that is a
-// shape rather than a lexeme. Which Method reads an item depends on a Type the
-// Parser does not know, so there is no `essence-spelling`.
-function indexRefusal(
-	receiver: string | null,
-	key: { text: string; keyed: boolean } | null,
-	position: common.Position,
-): ForeignRefusal {
-	// Not `value`, since `'value::value(at 0)'` reads like a rule rather
-	// than a name to substitute.
-	let written = receiver ?? "collection"
-	let subject =
-		receiver === null ? "the value it stands behind" : `'${receiver}'`
-	// A written String key means a Dictionary, since a List and a String
-	// are read by Integer position. The position Methods never get the key.
-	let keyed = key?.keyed === true
-	let at = keyed ? "0" : (key?.text ?? "0")
-
-	return {
-		code: "foreign-syntax",
-		message: "A value is not indexed with brackets",
-		label: "nothing reads a value with brackets",
-		position,
-		notes: [
-			`Nothing carries an Expression on into brackets: what stands here is ${subject} and then a List of its own — two Statements, and a reading of an item in neither.`,
-			"A position or a key can always name nothing, so each of these answers an Optional — and each takes a 'defaultingTo:' entry that answers a value in its place.",
-		],
-		helps: keyed
-			? [
-					`Write '${written}::value(at ${key?.text})' for a Dictionary, which is the collection a String keys.`,
-					`A List and a String are read by position instead: '${written}::item(at 0)' and '${written}::character(at 0)'.`,
-				]
-			: [
-					`Write '${written}::item(at ${at})' for a List, and '${written}::character(at ${at})' for a String.`,
-					`Write '${written}::value(at ${at})' for a Dictionary, whose keys are values of its own key Type rather than positions.`,
-					`'item(fromEnd 0)' reads the last item, and 'firstItem()' and 'lastItem()' name the two ends of a List.`,
-				],
-	}
-}
-
-// `primes[0] = 5`: writing into a collection by position. Nothing changes a
-// collection in place, so each Help reassigns the name from a Method's new
-// collection. There is no `essence-spelling`, as for `indexRefusal`.
-function indexWriteRefusal(
-	receiver: string | null,
-	key: { text: string; keyed: boolean } | null,
-	value: string | null,
-	position: common.Position,
-): ForeignRefusal {
-	let written = receiver ?? "collection"
-	let keyed = key?.keyed === true
-	let at = key?.text ?? "0"
-	let put = value ?? "…"
-
-	return {
-		code: "foreign-syntax",
-		message: "A value is not written into with brackets",
-		label: "nothing writes into a value with brackets",
-		position,
-		notes: [
-			`Nothing changes a collection in place: a Method that changes one answers a NEW collection, which is why '${written}' is written again.`,
-			`A name written again is a 'variable' — a 'constant' is bound once.`,
-		],
-		helps: keyed
-			? [
-					`Write '${written} = ${written}::set(${at}, to ${put})' for a Dictionary, which is the collection a String keys.`,
-					`Or '${written} = [${written} with ${at} = ${put}]', which is the same Dictionary spelled as a Literal.`,
-				]
-			: [
-					`Write '${written} = ${written}::replace(${put}, at ${at})' for a List.`,
-					`Write '${written} = ${written}::set(${at}, to ${put})' for a Dictionary, whose keys are values of its own key Type rather than positions.`,
-				],
-	}
 }
 
 // An Expression that can only be a value, which tells a Dictionary's key
@@ -3304,7 +3205,7 @@ class DescentParser {
 			}
 
 			let methods = this.parseStatementList(() =>
-				this.parseOptionallyGenericFunctionLiteral(),
+				this.parseOptionallyGenericFunctionLiteral("method"),
 			)
 			let closing = this.parseClosingBrace(leftBrace.position)
 			let position = {
@@ -3364,7 +3265,9 @@ class DescentParser {
 				return {
 					nodeType: "StaticMethodNode",
 					name,
-					method: this.parseOptionallyGenericFunctionLiteral(),
+					method: this.parseOptionallyGenericFunctionLiteral(
+						"method",
+					),
 				}
 			}
 
@@ -3421,7 +3324,7 @@ class DescentParser {
 		return {
 			nodeType: "SimpleMethodNode",
 			name,
-			method: this.parseOptionallyGenericFunctionLiteral(),
+			method: this.parseOptionallyGenericFunctionLiteral("method"),
 		}
 	}
 
@@ -3433,9 +3336,12 @@ class DescentParser {
 		| parser.NativeMethodSignatureNode {
 		let documentation = this.documentationHere()
 		let genericList = this.parseOptionalGenericListWithPosition()
-		let generics = genericList.generics
 		let parameterList = this.parseParameterList()
 		let returnType = this.parseReturnType()
+		let generics = [
+			...genericList.generics,
+			...this.parseMethodWhere(returnType),
+		]
 
 		if (this.tokens.peek()?.type === TokenType.SymbolLeftBrace) {
 			let { result: block, completes } = this.completingBody(() =>
@@ -6226,30 +6132,31 @@ class DescentParser {
 	// keyed by line, so such a literal would claim the block of the
 	// Declaration on its line.
 	protected parseFunctionLiteral(
-		place: "declaration" | "expression" = "declaration",
+		place: "declaration" | "expression" | "method" = "declaration",
 	): parser.FunctionValueNode {
 		let inferred = place === "expression"
 		let documentation = inferred ? null : this.documentationHere()
 		let parameterList = this.parseParameterList(inferred)
 		let returnType = this.parseOptionalReturnType(inferred)
+		let bounds = place === "method" ? this.parseMethodWhere(returnType) : []
 		let { result: block, completes } = this.parseFunctionBody(
 			parameterList.parameters,
 		)
-
-		return generators.functionValueNode(
-			generators.functionDefinition(
-				parameterList.parameters,
-				returnType,
-				block.body,
-				parameterList.position,
-				documentation,
-				completes,
-			),
-			{
-				start: parameterList.position.start,
-				end: block.position.end,
-			},
+		let definition = generators.functionDefinition(
+			parameterList.parameters,
+			returnType,
+			block.body,
+			parameterList.position,
+			documentation,
+			completes,
 		)
+
+		definition.generics.push(...bounds)
+
+		return generators.functionValueNode(definition, {
+			start: parameterList.position.start,
+			end: block.position.end,
+		})
 	}
 
 	protected parseFunctionBody(parameters: Array<parser.ParameterNode>) {
@@ -6265,18 +6172,20 @@ class DescentParser {
 
 	protected parseGenericFunctionLiteral(
 		ownsDocumentation = true,
+		place: "declaration" | "method" = "declaration",
 	): parser.FunctionValueNode {
 		let documentation = ownsDocumentation ? this.documentationHere() : null
 		let genericList = this.parseGenericList()
 		let parameterList = this.parseParameterList()
 		let returnType = this.parseReturnType()
+		let bounds = place === "method" ? this.parseMethodWhere(returnType) : []
 		let { result: block, completes } = this.parseFunctionBody(
 			parameterList.parameters,
 		)
 
 		return generators.functionValueNode(
 			generators.genericFunctionDefinition(
-				genericList.generics,
+				[...genericList.generics, ...bounds],
 				parameterList.parameters,
 				returnType,
 				block.body,
@@ -6293,13 +6202,29 @@ class DescentParser {
 	}
 
 	// Named Functions and Methods take an optional Generic list before their
-	// Parameter list.
-	protected parseOptionallyGenericFunctionLiteral(): parser.FunctionValueNode {
+	// Parameter list. A Method may bound its Namespace's Type Parameters in a
+	// `where` after its return Type.
+	protected parseOptionallyGenericFunctionLiteral(
+		place: "declaration" | "method" = "declaration",
+	): parser.FunctionValueNode {
 		if (this.tokens.peek()?.type === TokenType.SymbolLeftAngle) {
-			return this.parseGenericFunctionLiteral()
+			return this.parseGenericFunctionLiteral(true, place)
 		}
 
-		return this.parseFunctionLiteral()
+		return this.parseFunctionLiteral(place)
+	}
+
+	// `where Item is Comparable` after a Method's return Type.
+	protected parseMethodWhere(
+		returnType: parser.TypeDeclarationNode | null,
+	): Array<parser.GenericDeclarationNode> {
+		let start = this.tokens.peek()?.position
+
+		return methodWhereEntries(
+			this.parseOptionalWhereClause(),
+			returnType,
+			start,
+		)
 	}
 
 	// #endregion

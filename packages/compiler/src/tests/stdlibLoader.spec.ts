@@ -583,6 +583,7 @@ describe("Standard Library Loader", () => {
 					defaultType: null,
 					infer: true,
 					constraint: "Comparable",
+					ofNamespace: true,
 				},
 			])
 		}

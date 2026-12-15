@@ -63,9 +63,8 @@ declarations {
 		overload is {
 			/// @param _ — the Result to compare against
 			/// @returns — `true` when both are the same Case and hold equal payloads.
-			<ValueType is Equatable, FailureType is Equatable>(
-				_ other: Result<ValueType, FailureType>,
-			) -> Boolean {
+			(_ other: Result<ValueType, FailureType>) -> Boolean
+				where ValueType is Equatable, FailureType is Equatable {
 				<- match @ -> Boolean {
 					case #Value(item) {
 						<- match other -> Boolean {
@@ -86,7 +85,7 @@ declarations {
 
 			/// @param _ — the bare value to compare against
 			/// @returns — `true` when the Result holds a value equal to it; `false` when it failed.
-			<ValueType is Equatable>(_ other: ValueType) -> Boolean {
+			(_ other: ValueType) -> Boolean where ValueType is Equatable {
 				<- match @ -> Boolean {
 					case #Value(item) { <- item::is(other) }
 					case #Failure     { <- false }
@@ -112,15 +111,14 @@ declarations {
 		overload isNot {
 			/// @param _ — the Result to compare against
 			/// @returns — `true` when the two differ in Case or in payload.
-			<ValueType is Equatable, FailureType is Equatable>(
-				_ other: Result<ValueType, FailureType>,
-			) -> Boolean {
+			(_ other: Result<ValueType, FailureType>) -> Boolean
+				where ValueType is Equatable, FailureType is Equatable {
 				<- @::is(other)::negate()
 			}
 
 			/// @param _ — the bare value to compare against
 			/// @returns — `true` when the Result failed or holds a different value.
-			<ValueType is Equatable>(_ other: ValueType) -> Boolean {
+			(_ other: ValueType) -> Boolean where ValueType is Equatable {
 				<- @::is(other)::negate()
 			}
 		}
@@ -142,7 +140,8 @@ declarations {
 		///   expect failed::toString()::is("Failure(\"gone\")")
 		///
 		/// @returns — the text `Value(…)` or `Failure(…)` around the payload.
-		toString<ValueType is Printable, FailureType is Printable>() -> String
+		toString()
+			-> String where ValueType is Printable, FailureType is Printable
 
 		// The two questions a Program asks before it takes a Result apart. The
 		// quantified entry of `hasValue` stands beside the bare one as

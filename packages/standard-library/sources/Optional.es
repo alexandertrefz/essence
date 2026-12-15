@@ -64,7 +64,8 @@ declarations {
 		overload is {
 			/// @param _ — the Optional to compare against
 			/// @returns — `true` when both are empty, or both hold equal values.
-			<ItemType is Equatable>(_ other: Optional<ItemType>) -> Boolean {
+			(_ other: Optional<ItemType>) -> Boolean
+				where ItemType is Equatable {
 				<- match @ -> Boolean {
 					case #Value(item) {
 						<- match other -> Boolean {
@@ -78,7 +79,7 @@ declarations {
 
 			/// @param _ — the bare value to compare against
 			/// @returns — `true` when the Optional holds a value equal to it; `false` when it is empty.
-			<ItemType is Equatable>(_ other: ItemType) -> Boolean {
+			(_ other: ItemType) -> Boolean where ItemType is Equatable {
 				<- match @ -> Boolean {
 					case #Value(item) { <- item::is(other) }
 					case #Empty       { <- false }
@@ -105,13 +106,14 @@ declarations {
 		overload isNot {
 			/// @param _ — the Optional to compare against
 			/// @returns — `true` when the two differ in Case or in value.
-			<ItemType is Equatable>(_ other: Optional<ItemType>) -> Boolean {
+			(_ other: Optional<ItemType>) -> Boolean
+				where ItemType is Equatable {
 				<- @::is(other)::negate()
 			}
 
 			/// @param _ — the bare value to compare against
 			/// @returns — `true` when the Optional is empty or holds a different value.
-			<ItemType is Equatable>(_ other: ItemType) -> Boolean {
+			(_ other: ItemType) -> Boolean where ItemType is Equatable {
 				<- @::is(other)::negate()
 			}
 		}
@@ -134,7 +136,7 @@ declarations {
 		///   expect missing::toString()::is("Empty")
 		///
 		/// @returns — the text `Value(…)` around the payload, or `Empty`.
-		toString<ItemType is Printable>() -> String
+		toString() -> String where ItemType is Printable
 
 		// These two let a Program ask, rather than only collapse. The
 		// alternative is to match the Optional apart at the use site, or to

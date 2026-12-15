@@ -166,6 +166,12 @@
   `Optional` is (`wrong-type-argument-count`). A value of that type had no
   methods. `case List` still tests the kind, and the arm reads `@` as the
   value's own list.
+- A method bounds its namespace's type parameter in a `where` after its
+  return type: `biggest() -> Optional<Item> where Item is Comparable`. Two
+  bounds are two conditions, `where Item is Comparable, Item is Printable`.
+  The old `biggest<Item is Comparable>()` is `misplaced-method-bound`, with a
+  Quick Fix that moves the bound. Hover, signature help and the library pages
+  show the bound in the `where` too.
 
 ### Language
 

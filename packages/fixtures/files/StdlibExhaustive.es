@@ -3089,20 +3089,14 @@ c"::quote())
 	)
 
 	// ——— Optional —————————————————————————————————————————————————————————
-	show(
-		"Optional.toString<ItemType is Printable>()",
-		numbers::firstItem()::toString(),
-	)
-	show(
-		"Optional.toString<ItemType is Printable>() [empty]",
-		noNumbers::firstItem()::toString(),
-	)
+	show("Optional.toString()", numbers::firstItem()::toString())
+	show("Optional.toString() [empty]", noNumbers::firstItem()::toString())
 	// A String payload is QUOTED, because a rendering inside a structure has
 	// to be told from the text around it: without the quotes `#Value("Empty")`
 	// and `#Empty` read alike, and `#Value("")` reads as a pair of empty
 	// parentheses.
 	show(
-		"Optional.toString<ItemType is Printable>() [String payload]",
+		"Optional.toString() [String payload]",
 		greeting::characters()::firstItem()::toString(),
 	)
 	show(
@@ -3205,45 +3199,33 @@ c"::quote())
 	// Case, then the payloads through their own `is` — and against a bare
 	// item, which an empty Optional never is.
 	show(
-		"Optional.is<ItemType is Equatable>(_ Optional<ItemType>)",
+		"Optional.is(_ Optional<ItemType>)",
 		numbers::firstItem()::is(#Value(3)),
 	)
 	show(
-		"Optional.is<ItemType is Equatable>(_ Optional<ItemType>) [different payload]",
+		"Optional.is(_ Optional<ItemType>) [different payload]",
 		numbers::firstItem()::is(#Value(1)),
 	)
 	show(
-		"Optional.is<ItemType is Equatable>(_ Optional<ItemType>) [empty against value]",
+		"Optional.is(_ Optional<ItemType>) [empty against value]",
 		noNumbers::firstItem()::is(#Value(3)),
 	)
 	show(
-		"Optional.is<ItemType is Equatable>(_ Optional<ItemType>) [both empty]",
+		"Optional.is(_ Optional<ItemType>) [both empty]",
 		noNumbers::firstItem()::is(#Empty),
 	)
 	show(
-		"Optional.isNot<ItemType is Equatable>(_ Optional<ItemType>)",
+		"Optional.isNot(_ Optional<ItemType>)",
 		numbers::firstItem()::isNot(#Value(2)),
 	)
+	show("Optional.is(_ ItemType)", numbers::firstItem()::is(3))
 	show(
-		"Optional.is<ItemType is Equatable>(_ ItemType)",
-		numbers::firstItem()::is(3),
-	)
-	show(
-		"Optional.is<ItemType is Equatable>(_ ItemType) [different item]",
+		"Optional.is(_ ItemType) [different item]",
 		numbers::firstItem()::is(1),
 	)
-	show(
-		"Optional.is<ItemType is Equatable>(_ ItemType) [empty]",
-		noNumbers::firstItem()::is(3),
-	)
-	show(
-		"Optional.isNot<ItemType is Equatable>(_ ItemType)",
-		numbers::firstItem()::isNot(2),
-	)
-	show(
-		"Optional.isNot<ItemType is Equatable>(_ ItemType) [empty]",
-		noNumbers::firstItem()::isNot(3),
-	)
+	show("Optional.is(_ ItemType) [empty]", noNumbers::firstItem()::is(3))
+	show("Optional.isNot(_ ItemType)", numbers::firstItem()::isNot(2))
+	show("Optional.isNot(_ ItemType) [empty]", noNumbers::firstItem()::isNot(3))
 
 	// The nesting a Union-shaped Optional could not represent: the outer
 	// Optional says whether an item was found, the inner one what it holds.
@@ -3271,21 +3253,12 @@ c"::quote())
 	constant wrong: Result<Integer, String>   = #Failure("gone")
 	constant fineText: Result<String, String> = #Value("a")
 
-	show(
-		"Result.toString<ValueType is Printable, FailureType is Printable>()",
-		fine::toString(),
-	)
-	show(
-		"Result.toString<ValueType is Printable, FailureType is Printable>() [failed]",
-		wrong::toString(),
-	)
+	show("Result.toString()", fine::toString())
+	show("Result.toString() [failed]", wrong::toString())
 	// A String payload is QUOTED, for the reason an Optional's is: without the
 	// quotes a rendering inside a structure can not be told from the text
 	// around it.
-	show(
-		"Result.toString<ValueType is Printable, FailureType is Printable>() [String payload]",
-		fineText::toString(),
-	)
+	show("Result.toString() [String payload]", fineText::toString())
 	show("Result.hasValue<ValueType, FailureType>()", fine::hasValue())
 	show(
 		"Result.hasValue<ValueType, FailureType>() [failed]",
@@ -3388,46 +3361,28 @@ c"::quote())
 	// Equality is written, in two shapes: against a whole Result — same Case,
 	// then the payloads through their own `is` — and against a bare value,
 	// which a failed Result never is.
+	show("Result.is(_ Result<ValueType, FailureType>)", fine::is(#Value(3)))
 	show(
-		"Result.is<ValueType is Equatable, FailureType is Equatable>(_ Result<ValueType, FailureType>)",
-		fine::is(#Value(3)),
-	)
-	show(
-		"Result.is<ValueType is Equatable, FailureType is Equatable>(_ Result<ValueType, FailureType>) [different payload]",
+		"Result.is(_ Result<ValueType, FailureType>) [different payload]",
 		fine::is(#Value(1)),
 	)
 	show(
-		"Result.is<ValueType is Equatable, FailureType is Equatable>(_ Result<ValueType, FailureType>) [both failed]",
+		"Result.is(_ Result<ValueType, FailureType>) [both failed]",
 		wrong::is(#Failure("gone")),
 	)
 	show(
-		"Result.is<ValueType is Equatable, FailureType is Equatable>(_ Result<ValueType, FailureType>) [value against failure]",
+		"Result.is(_ Result<ValueType, FailureType>) [value against failure]",
 		fine::is(#Failure("gone")),
 	)
 	show(
-		"Result.isNot<ValueType is Equatable, FailureType is Equatable>(_ Result<ValueType, FailureType>)",
+		"Result.isNot(_ Result<ValueType, FailureType>)",
 		fine::isNot(#Failure("gone")),
 	)
-	show(
-		"Result.is<ValueType is Equatable, FailureType is Equatable>(_ ValueType)",
-		fine::is(3),
-	)
-	show(
-		"Result.is<ValueType is Equatable, FailureType is Equatable>(_ ValueType) [different value]",
-		fine::is(1),
-	)
-	show(
-		"Result.is<ValueType is Equatable, FailureType is Equatable>(_ ValueType) [failed]",
-		wrong::is(3),
-	)
-	show(
-		"Result.isNot<ValueType is Equatable, FailureType is Equatable>(_ ValueType)",
-		fine::isNot(2),
-	)
-	show(
-		"Result.isNot<ValueType is Equatable, FailureType is Equatable>(_ ValueType) [failed]",
-		wrong::isNot(3),
-	)
+	show("Result.is(_ ValueType)", fine::is(3))
+	show("Result.is(_ ValueType) [different value]", fine::is(1))
+	show("Result.is(_ ValueType) [failed]", wrong::is(3))
+	show("Result.isNot(_ ValueType)", fine::isNot(2))
+	show("Result.isNot(_ ValueType) [failed]", wrong::isNot(3))
 
 	// The two levels a Result of Results carries: the outer one says whether
 	// the step ran, and the inner one what it answered.
@@ -3819,32 +3774,17 @@ c"::quote())
 	show("Record.toString() [List member]", { items = [1, 2] }::toString())
 
 	// ——— List —————————————————————————————————————————————————————————————
-	show(
-		"List.is<ItemType is Equatable>(_ List<ItemType>)",
-		numbers::is([3, 1, 2, 1, 4]),
-	)
-	show(
-		"List.is<ItemType is Equatable>(_ List<ItemType>) [differing]",
-		numbers::is(singleNumber),
-	)
-	show(
-		"List.is<ItemType is Equatable>(_ List<ItemType>) [both empty]",
-		noNumbers::is([]),
-	)
+	show("List.is(_ List<ItemType>)", numbers::is([3, 1, 2, 1, 4]))
+	show("List.is(_ List<ItemType>) [differing]", numbers::is(singleNumber))
+	show("List.is(_ List<ItemType>) [both empty]", noNumbers::is([]))
 	show("List.isNot(_ List<ItemType>)", numbers::isNot(singleNumber))
 	show(
 		"List.isNot(_ List<ItemType>) [equal]",
 		numbers::isNot([3, 1, 2, 1, 4]),
 	)
-	show("List.toString<ItemType is Printable>()", numbers::toString())
-	show(
-		"List.toString<ItemType is Printable>() [empty]",
-		noNumbers::toString(),
-	)
-	show(
-		"List.toString<ItemType is Printable>() [single]",
-		singleNumber::toString(),
-	)
+	show("List.toString()", numbers::toString())
+	show("List.toString() [empty]", noNumbers::toString())
+	show("List.toString() [single]", singleNumber::toString())
 	// The rendering is the form the List was WRITTEN in, and a String item is
 	// quoted inside it: `[ a, , b ]` said nothing about how many items there
 	// were. `join(with:)` is the entry that answers the raw text.
@@ -3854,130 +3794,94 @@ c"::quote())
 	constant halves: List<Rational>        = [1/2, 2/1]
 	constant maybeWords: List<Optional<String>> = [#Value("a"), #Empty]
 
-	show("List.toString<ItemType is Printable>() [Strings]", words::toString())
-	show("List.toString<ItemType is Printable>() [nested]", nested::toString())
-	show("List.toString<ItemType is Printable>() [Records]", named::toString())
-	show(
-		"List.toString<ItemType is Printable>() [Rationals]",
-		halves::toString(),
-	)
-	show(
-		"List.toString<ItemType is Printable>() [Optionals]",
-		maybeWords::toString(),
-	)
+	show("List.toString() [Strings]", words::toString())
+	show("List.toString() [nested]", nested::toString())
+	show("List.toString() [Records]", named::toString())
+	show("List.toString() [Rationals]", halves::toString())
+	show("List.toString() [Optionals]", maybeWords::toString())
 	show("List.length<ItemType>()", numbers::length())
 	show("List.length<ItemType>() [empty]", noNumbers::length())
 	show("List.hasItems<ItemType>()", numbers::hasItems())
 	show("List.hasItems<ItemType>() [empty]", noNumbers::hasItems())
 	show("List.isEmpty<ItemType>()", noNumbers::isEmpty())
 	show("List.isEmpty<ItemType>() [populated]", numbers::isEmpty())
-	show(
-		"List.contains<ItemType is Equatable>(_ ItemType)",
-		numbers::contains(4),
-	)
-	show(
-		"List.contains<ItemType is Equatable>(_ ItemType) [absent]",
-		numbers::contains(9),
-	)
+	show("List.contains(_ ItemType)", numbers::contains(4))
+	show("List.contains(_ ItemType) [absent]", numbers::contains(9))
 	// The subset question, and the first of the set-shaped entries. How
 	// many times an item occurs is not asked, so a receiver holding one `1`
 	// contains every item of a List holding two.
 	show(
-		"List.contains<ItemType is Equatable>(everyItemOf: List<ItemType>)",
+		"List.contains(everyItemOf: List<ItemType>)",
 		numbers::contains(everyItemOf [4, 3]),
 	)
 	show(
-		"List.contains<ItemType is Equatable>(everyItemOf: List<ItemType>) [repeated]",
+		"List.contains(everyItemOf: List<ItemType>) [repeated]",
 		singleNumber::contains(everyItemOf [7, 7]),
 	)
 	show(
-		"List.contains<ItemType is Equatable>(everyItemOf: List<ItemType>) [absent]",
+		"List.contains(everyItemOf: List<ItemType>) [absent]",
 		numbers::contains(everyItemOf [4, 9]),
 	)
 	show(
-		"List.contains<ItemType is Equatable>(everyItemOf: List<ItemType>) [empty]",
+		"List.contains(everyItemOf: List<ItemType>) [empty]",
 		numbers::contains(everyItemOf noNumbers),
 	)
+	show("List.doesNotContain(_ ItemType)", numbers::doesNotContain(9))
 	show(
-		"List.doesNotContain<ItemType is Equatable>(_ ItemType)",
-		numbers::doesNotContain(9),
-	)
-	show(
-		"List.doesNotContain<ItemType is Equatable>(_ ItemType) [present]",
+		"List.doesNotContain(_ ItemType) [present]",
 		numbers::doesNotContain(4),
 	)
+	show("List.starts(with: List<ItemType>)", numbers::starts(with [3, 1]))
 	show(
-		"List.starts<ItemType is Equatable>(with: List<ItemType>)",
-		numbers::starts(with [3, 1]),
-	)
-	show(
-		"List.starts<ItemType is Equatable>(with: List<ItemType>) [other items]",
+		"List.starts(with: List<ItemType>) [other items]",
 		numbers::starts(with [1]),
 	)
 	show(
-		"List.starts<ItemType is Equatable>(with: List<ItemType>) [empty prefix]",
+		"List.starts(with: List<ItemType>) [empty prefix]",
 		numbers::starts(with noNumbers),
 	)
 	show(
-		"List.starts<ItemType is Equatable>(with: List<ItemType>) [longer than the List]",
+		"List.starts(with: List<ItemType>) [longer than the List]",
 		singleNumber::starts(with numbers),
 	)
 	show(
-		"List.doesNotStart<ItemType is Equatable>(with: List<ItemType>)",
+		"List.doesNotStart(with: List<ItemType>)",
 		numbers::doesNotStart(with [1]),
 	)
 	show(
-		"List.doesNotStart<ItemType is Equatable>(with: List<ItemType>) [it does]",
+		"List.doesNotStart(with: List<ItemType>) [it does]",
 		numbers::doesNotStart(with [3, 1]),
 	)
+	show("List.ends(with: List<ItemType>)", numbers::ends(with [1, 4]))
 	show(
-		"List.ends<ItemType is Equatable>(with: List<ItemType>)",
-		numbers::ends(with [1, 4]),
-	)
-	show(
-		"List.ends<ItemType is Equatable>(with: List<ItemType>) [other items]",
+		"List.ends(with: List<ItemType>) [other items]",
 		numbers::ends(with [1]),
 	)
 	show(
-		"List.ends<ItemType is Equatable>(with: List<ItemType>) [empty suffix]",
+		"List.ends(with: List<ItemType>) [empty suffix]",
 		numbers::ends(with noNumbers),
 	)
 	show(
-		"List.ends<ItemType is Equatable>(with: List<ItemType>) [longer than the List]",
+		"List.ends(with: List<ItemType>) [longer than the List]",
 		singleNumber::ends(with numbers),
 	)
+	show("List.doesNotEnd(with: List<ItemType>)", numbers::doesNotEnd(with [1]))
 	show(
-		"List.doesNotEnd<ItemType is Equatable>(with: List<ItemType>)",
-		numbers::doesNotEnd(with [1]),
-	)
-	show(
-		"List.doesNotEnd<ItemType is Equatable>(with: List<ItemType>) [it does]",
+		"List.doesNotEnd(with: List<ItemType>) [it does]",
 		numbers::doesNotEnd(with [1, 4]),
 	)
+	show("List.isSorted(in?: SortOrder)", numbers::isSorted())
+	show("List.isSorted(in?: SortOrder) [in order]", [1, 2, 2, 3]::isSorted())
 	show(
-		"List.isSorted<ItemType is Comparable>(in?: SortOrder)",
-		numbers::isSorted(),
-	)
-	show(
-		"List.isSorted<ItemType is Comparable>(in?: SortOrder) [in order]",
-		[1, 2, 2, 3]::isSorted(),
-	)
-	show(
-		"List.isSorted<ItemType is Comparable>(in?: SortOrder) [descending]",
+		"List.isSorted(in?: SortOrder) [descending]",
 		[3, 2, 1]::isSorted(in #Descending),
 	)
 	show(
-		"List.isSorted<ItemType is Comparable>(in?: SortOrder) [ties either way]",
+		"List.isSorted(in?: SortOrder) [ties either way]",
 		[1, 1]::isSorted(in #Descending),
 	)
-	show(
-		"List.isSorted<ItemType is Comparable>(in?: SortOrder) [empty]",
-		noNumbers::isSorted(),
-	)
-	show(
-		"List.isSorted<ItemType is Comparable>(in?: SortOrder) [single]",
-		singleNumber::isSorted(),
-	)
+	show("List.isSorted(in?: SortOrder) [empty]", noNumbers::isSorted())
+	show("List.isSorted(in?: SortOrder) [single]", singleNumber::isSorted())
 	show("List.firstItem<ItemType>()", numbers::firstItem())
 	show("List.firstItem<ItemType>() [empty]", noNumbers::firstItem())
 	show(
@@ -4098,30 +4002,24 @@ c"::quote())
 		"List.remove<ItemType>(at: Integer) [before the start]",
 		numbers::remove(at 0::subtract(99)),
 	)
+	show("List.removeEvery(_ ItemType)", numbers::removeEvery(1))
+	show("List.removeEvery(_ ItemType) [absent]", numbers::removeEvery(9))
 	show(
-		"List.removeEvery<ItemType is Equatable>(_ ItemType)",
-		numbers::removeEvery(1),
-	)
-	show(
-		"List.removeEvery<ItemType is Equatable>(_ ItemType) [absent]",
-		numbers::removeEvery(9),
-	)
-	show(
-		"List.removeEvery<ItemType>(where: (_: ItemType) -> Boolean)",
+		"List.removeEvery(where: (_: ItemType) -> Boolean)",
 		numbers::removeEvery(where (item) { <- item::isGreaterThan(2) }),
 	)
 	show(
-		"List.removeEvery<ItemType>(where: (_: ItemType) -> Boolean) [no match]",
+		"List.removeEvery(where: (_: ItemType) -> Boolean) [no match]",
 		numbers::removeEvery(where (item) { <- item::isGreaterThan(9) }),
 	)
 	// The difference. Every occurrence of an item the other List holds goes,
 	// and an item it holds that this one does not changes nothing.
 	show(
-		"List.removeEvery<ItemType is Equatable>(contentsOf: List<ItemType>)",
+		"List.removeEvery(contentsOf: List<ItemType>)",
 		numbers::removeEvery(contentsOf [1, 9]),
 	)
 	show(
-		"List.removeEvery<ItemType is Equatable>(contentsOf: List<ItemType>) [empty]",
+		"List.removeEvery(contentsOf: List<ItemType>) [empty]",
 		numbers::removeEvery(contentsOf noNumbers),
 	)
 	show(
@@ -4231,22 +4129,22 @@ c"::quote())
 			::firstItem(),
 	)
 	show(
-		"List.everyItem<ItemType>(where: (_: ItemType) -> Boolean)",
+		"List.everyItem(where: (_: ItemType) -> Boolean)",
 		numbers::everyItem(where (item) { <- item::isGreaterThan(1) }),
 	)
 	show(
-		"List.everyItem<ItemType>(where: (_: ItemType) -> Boolean) [no match]",
+		"List.everyItem(where: (_: ItemType) -> Boolean) [no match]",
 		numbers::everyItem(where (item) { <- item::isGreaterThan(9) }),
 	)
 	// The intersection, which is a filter rather than a set operation: an item
 	// the other List holds is kept every time it occurs, so the repeated `1`
 	// comes back twice.
 	show(
-		"List.everyItem<ItemType is Equatable>(alsoIn: List<ItemType>)",
+		"List.everyItem(alsoIn: List<ItemType>)",
 		numbers::everyItem(alsoIn [1, 4, 9]),
 	)
 	show(
-		"List.everyItem<ItemType is Equatable>(alsoIn: List<ItemType>) [empty]",
+		"List.everyItem(alsoIn: List<ItemType>) [empty]",
 		numbers::everyItem(alsoIn noNumbers),
 	)
 
@@ -4313,39 +4211,33 @@ c"::quote())
 		"List.item<ItemType>(at: Integer, defaultingTo: ItemType) [outside]",
 		numbers::item(at 99, defaultingTo 0),
 	)
+	show("List.firstIndex(of: ItemType)", numbers::firstIndex(of 1))
+	show("List.firstIndex(of: ItemType) [absent]", numbers::firstIndex(of 9))
 	show(
-		"List.firstIndex<ItemType is Equatable>(of: ItemType)",
-		numbers::firstIndex(of 1),
-	)
-	show(
-		"List.firstIndex<ItemType is Equatable>(of: ItemType) [absent]",
-		numbers::firstIndex(of 9),
-	)
-	show(
-		"List.firstIndex<ItemType>(where: (_: ItemType) -> Boolean)",
+		"List.firstIndex(where: (_: ItemType) -> Boolean)",
 		numbers::firstIndex(where (item) { <- item::isGreaterThan(2) }),
 	)
 	show(
-		"List.firstIndex<ItemType>(where: (_: ItemType) -> Boolean) [no match]",
+		"List.firstIndex(where: (_: ItemType) -> Boolean) [no match]",
 		numbers::firstIndex(where (item) { <- item::isGreaterThan(9) }),
 	)
 	show(
-		"List.firstIndex<ItemType is Equatable>(of: ItemType, defaultingTo: Integer)",
+		"List.firstIndex(of: ItemType, defaultingTo: Integer)",
 		numbers::firstIndex(of 1, defaultingTo -1),
 	)
 	show(
-		"List.firstIndex<ItemType is Equatable>(of: ItemType, defaultingTo: Integer) [absent]",
+		"List.firstIndex(of: ItemType, defaultingTo: Integer) [absent]",
 		numbers::firstIndex(of 9, defaultingTo -1),
 	)
 	show(
-		"List.firstIndex<ItemType>(where: (_: ItemType) -> Boolean, defaultingTo: Integer)",
+		"List.firstIndex(where: (_: ItemType) -> Boolean, defaultingTo: Integer)",
 		numbers::firstIndex(
 			where (item) { <- item::isGreaterThan(2) },
 			defaultingTo -1,
 		),
 	)
 	show(
-		"List.firstIndex<ItemType>(where: (_: ItemType) -> Boolean, defaultingTo: Integer) [no match]",
+		"List.firstIndex(where: (_: ItemType) -> Boolean, defaultingTo: Integer) [no match]",
 		numbers::firstIndex(
 			where (item) { <- item::isGreaterThan(9) },
 			defaultingTo -1,
@@ -4393,40 +4285,31 @@ c"::quote())
 	)
 	show("List.reverse<ItemType>()", numbers::reverse())
 	show("List.reverse<ItemType>() [empty]", noNumbers::reverse())
+	show("List.sort(in?: SortOrder)", threeNumbers::sort())
+	show("List.sort(in?: SortOrder) [Strings]", twoFruits::sort())
+	show("List.sort(in?: SortOrder) [empty]", noNumbers::sort())
 	show(
-		"List.sort<ItemType is Comparable>(in?: SortOrder)",
-		threeNumbers::sort(),
-	)
-	show(
-		"List.sort<ItemType is Comparable>(in?: SortOrder) [Strings]",
-		twoFruits::sort(),
-	)
-	show(
-		"List.sort<ItemType is Comparable>(in?: SortOrder) [empty]",
-		noNumbers::sort(),
-	)
-	show(
-		"List.sort<ItemType is Comparable>(in?: SortOrder) [ascending named]",
+		"List.sort(in?: SortOrder) [ascending named]",
 		threeNumbers::sort(in #Ascending),
 	)
 	show(
-		"List.sort<ItemType is Comparable>(in?: SortOrder) [descending]",
+		"List.sort(in?: SortOrder) [descending]",
 		threeNumbers::sort(in #Descending),
 	)
 	show(
-		"List.sort<ItemType is Comparable>(in?: SortOrder) [descending, Strings]",
+		"List.sort(in?: SortOrder) [descending, Strings]",
 		twoFruits::sort(in #Descending),
 	)
 	show(
-		"List.sort<ItemType is Comparable>(in?: SortOrder) [descending, empty]",
+		"List.sort(in?: SortOrder) [descending, empty]",
 		noNumbers::sort(in #Descending),
 	)
 	show(
-		"List.sort<ItemType>(by: (_: ItemType, _: ItemType) -> Ordering)",
+		"List.sort(by: (_: ItemType, _: ItemType) -> Ordering)",
 		numbers::sort(by (first, second) { <- first::compare(to second) }),
 	)
 	show(
-		"List.sort<ItemType>(by: (_: ItemType, _: ItemType) -> Ordering) [empty]",
+		"List.sort(by: (_: ItemType, _: ItemType) -> Ordering) [empty]",
 		noNumbers::sort(by (first, second) { <- first::compare(to second) }),
 	)
 
@@ -4471,110 +4354,95 @@ c"::quote())
 	]
 
 	show(
-		"List.sort<ItemType, Key is Comparable>(on: (_: ItemType) -> Key, in?: SortOrder)",
+		"List.sort<Key is Comparable>(on: (_: ItemType) -> Key, in?: SortOrder)",
 		rows::sort(on .tag)::map(.n),
 	)
 	show(
-		"List.sort<ItemType, Key is Comparable>(on: (_: ItemType) -> Key, in?: SortOrder) [empty]",
+		"List.sort<Key is Comparable>(on: (_: ItemType) -> Key, in?: SortOrder) [empty]",
 		noRows::sort(on .tag)::map(.n),
 	)
 	show(
-		"List.sort<ItemType, Key is Comparable>(on: (_: ItemType) -> Key, in?: SortOrder) [descending]",
+		"List.sort<Key is Comparable>(on: (_: ItemType) -> Key, in?: SortOrder) [descending]",
 		rows::sort(on .tag, in #Descending)::map(.n),
 	)
 	// The two lines the stability promise rests on: `a` and `c` share the
 	// lowest key and `b` and `d` the highest, so an unstable sort would put
 	// either pair the other way round in one of the two directions.
 	show(
-		"List.sort<ItemType, Key is Comparable>(on: (_: ItemType) -> Key, in?: SortOrder) [tie]",
+		"List.sort<Key is Comparable>(on: (_: ItemType) -> Key, in?: SortOrder) [tie]",
 		tiedRows::sort(on .n)::map(.tag),
 	)
 	show(
-		"List.sort<ItemType, Key is Comparable>(on: (_: ItemType) -> Key, in?: SortOrder) [descending, tie]",
+		"List.sort<Key is Comparable>(on: (_: ItemType) -> Key, in?: SortOrder) [descending, tie]",
 		tiedRows::sort(on .n, in #Descending)::map(.tag),
 	)
 	show(
-		"List.lowestItem<ItemType, Key is Comparable>(on: (_: ItemType) -> Key)",
+		"List.lowestItem<Key is Comparable>(on: (_: ItemType) -> Key)",
 		rows::lowestItem(on .n),
 	)
 	show(
-		"List.lowestItem<ItemType, Key is Comparable>(on: (_: ItemType) -> Key) [empty]",
+		"List.lowestItem<Key is Comparable>(on: (_: ItemType) -> Key) [empty]",
 		noRows::lowestItem(on .n),
 	)
 	show(
-		"List.lowestItem<ItemType, Key is Comparable>(on: (_: ItemType) -> Key, defaultingTo: ItemType)",
+		"List.lowestItem<Key is Comparable>(on: (_: ItemType) -> Key, defaultingTo: ItemType)",
 		rows::lowestItem(on .n, defaultingTo fallbackRow),
 	)
 	show(
-		"List.lowestItem<ItemType, Key is Comparable>(on: (_: ItemType) -> Key, defaultingTo: ItemType) [empty]",
+		"List.lowestItem<Key is Comparable>(on: (_: ItemType) -> Key, defaultingTo: ItemType) [empty]",
 		noRows::lowestItem(on .n, defaultingTo fallbackRow),
 	)
 	show(
-		"List.lowestItem<ItemType, Key is Comparable>(on: (_: ItemType) -> Key) [tie]",
+		"List.lowestItem<Key is Comparable>(on: (_: ItemType) -> Key) [tie]",
 		tiedRows::lowestItem(on .n),
 	)
 	show(
-		"List.highestItem<ItemType, Key is Comparable>(on: (_: ItemType) -> Key)",
+		"List.highestItem<Key is Comparable>(on: (_: ItemType) -> Key)",
 		rows::highestItem(on .n),
 	)
 	show(
-		"List.highestItem<ItemType, Key is Comparable>(on: (_: ItemType) -> Key) [empty]",
+		"List.highestItem<Key is Comparable>(on: (_: ItemType) -> Key) [empty]",
 		noRows::highestItem(on .n),
 	)
 	show(
-		"List.highestItem<ItemType, Key is Comparable>(on: (_: ItemType) -> Key, defaultingTo: ItemType)",
+		"List.highestItem<Key is Comparable>(on: (_: ItemType) -> Key, defaultingTo: ItemType)",
 		rows::highestItem(on .n, defaultingTo fallbackRow),
 	)
 	show(
-		"List.highestItem<ItemType, Key is Comparable>(on: (_: ItemType) -> Key, defaultingTo: ItemType) [empty]",
+		"List.highestItem<Key is Comparable>(on: (_: ItemType) -> Key, defaultingTo: ItemType) [empty]",
 		noRows::highestItem(on .n, defaultingTo fallbackRow),
 	)
 	show(
-		"List.highestItem<ItemType, Key is Comparable>(on: (_: ItemType) -> Key) [tie]",
+		"List.highestItem<Key is Comparable>(on: (_: ItemType) -> Key) [tie]",
 		tiedRows::highestItem(on .n),
 	)
 	// The keyless pair, on receivers nothing proved anything about: a written
 	// List reaches `NonEmptyList`'s own entries, which answer bare.
-	show("List.lowestItem<ItemType is Comparable>()", words::lowestItem())
+	show("List.lowestItem()", words::lowestItem())
+	show("List.lowestItem() [empty]", noNumbers::lowestItem())
 	show(
-		"List.lowestItem<ItemType is Comparable>() [empty]",
-		noNumbers::lowestItem(),
-	)
-	show(
-		"List.lowestItem<ItemType is Comparable>(defaultingTo: ItemType)",
+		"List.lowestItem(defaultingTo: ItemType)",
 		numbers::lowestItem(defaultingTo 0),
 	)
 	show(
-		"List.lowestItem<ItemType is Comparable>(defaultingTo: ItemType) [empty]",
+		"List.lowestItem(defaultingTo: ItemType) [empty]",
 		noNumbers::lowestItem(defaultingTo 0),
 	)
-	show("List.highestItem<ItemType is Comparable>()", words::highestItem())
+	show("List.highestItem()", words::highestItem())
+	show("List.highestItem() [empty]", noNumbers::highestItem())
 	show(
-		"List.highestItem<ItemType is Comparable>() [empty]",
-		noNumbers::highestItem(),
-	)
-	show(
-		"List.highestItem<ItemType is Comparable>(defaultingTo: ItemType)",
+		"List.highestItem(defaultingTo: ItemType)",
 		numbers::highestItem(defaultingTo 0),
 	)
 	show(
-		"List.highestItem<ItemType is Comparable>(defaultingTo: ItemType) [empty]",
+		"List.highestItem(defaultingTo: ItemType) [empty]",
 		noNumbers::highestItem(defaultingTo 0),
 	)
+	show("List.compare(to: List<ItemType>)", [1, 2]::compare(to [1, 3]))
+	show("List.compare(to: List<ItemType>) [equal]", [1, 2]::compare(to [1, 2]))
+	show("List.compare(to: List<ItemType>) [shorter]", [1]::compare(to [1, 2]))
 	show(
-		"List.compare<ItemType is Comparable>(to: List<ItemType>)",
-		[1, 2]::compare(to [1, 3]),
-	)
-	show(
-		"List.compare<ItemType is Comparable>(to: List<ItemType>) [equal]",
-		[1, 2]::compare(to [1, 2]),
-	)
-	show(
-		"List.compare<ItemType is Comparable>(to: List<ItemType>) [shorter]",
-		[1]::compare(to [1, 2]),
-	)
-	show(
-		"List.compare<ItemType is Comparable>(to: List<ItemType>) [both empty]",
+		"List.compare(to: List<ItemType>) [both empty]",
 		noNumbers::compare(to []),
 	)
 	// And the four inequalities `Comparable` provides over that `compare`,
@@ -4622,44 +4490,29 @@ c"::quote())
 		"List.hasNoItems<ItemType>(where: (_: ItemType) -> Boolean) [match]",
 		numbers::hasNoItems(where (item) { <- item::isGreaterThan(3) }),
 	)
+	show("List.hasDuplicates()", numbers::hasDuplicates())
+	show("List.hasDuplicates() [all distinct]", [1, 2, 3]::hasDuplicates())
+	show("List.hasDuplicates() [empty]", noNumbers::hasDuplicates())
 	show(
-		"List.hasDuplicates<ItemType is Equatable>()",
-		numbers::hasDuplicates(),
-	)
-	show(
-		"List.hasDuplicates<ItemType is Equatable>() [all distinct]",
-		[1, 2, 3]::hasDuplicates(),
-	)
-	show(
-		"List.hasDuplicates<ItemType is Equatable>() [empty]",
-		noNumbers::hasDuplicates(),
-	)
-	show(
-		"List.hasDuplicates<ItemType, Key is Equatable>(on: (_: ItemType) -> Key)",
+		"List.hasDuplicates<Key is Equatable>(on: (_: ItemType) -> Key)",
 		tiedRows::hasDuplicates(on .n),
 	)
 	show(
-		"List.hasDuplicates<ItemType, Key is Equatable>(on: (_: ItemType) -> Key) [distinct keys]",
+		"List.hasDuplicates<Key is Equatable>(on: (_: ItemType) -> Key) [distinct keys]",
 		tiedRows::hasDuplicates(on .tag),
 	)
 	show(
 		"List.hasNoItems<ItemType>(where: (_: ItemType) -> Boolean) [empty]",
 		noNumbers::hasNoItems(where (item) { <- item::isGreaterThan(0) }),
 	)
+	show("List.count(of: ItemType)", numbers::count(of 1))
+	show("List.count(of: ItemType) [absent]", numbers::count(of 9))
 	show(
-		"List.count<ItemType is Equatable>(of: ItemType)",
-		numbers::count(of 1),
-	)
-	show(
-		"List.count<ItemType is Equatable>(of: ItemType) [absent]",
-		numbers::count(of 9),
-	)
-	show(
-		"List.count<ItemType>(where: (_: ItemType) -> Boolean)",
+		"List.count(where: (_: ItemType) -> Boolean)",
 		numbers::count(where (item) { <- item::isGreaterThan(1) }),
 	)
 	show(
-		"List.count<ItemType>(where: (_: ItemType) -> Boolean) [no match]",
+		"List.count(where: (_: ItemType) -> Boolean) [no match]",
 		numbers::count(where (item) { <- item::isGreaterThan(9) }),
 	)
 	show(
@@ -4729,39 +4582,33 @@ c"::quote())
 		"List.replace<ItemType>(at: Integer, _ (_: ItemType) -> ItemType) [empty]",
 		noNumbers::replace(at 0, (item) { <- item::multiply(with 10) }),
 	)
+	show("List.lastIndex(of: ItemType)", numbers::lastIndex(of 1))
+	show("List.lastIndex(of: ItemType) [absent]", numbers::lastIndex(of 9))
 	show(
-		"List.lastIndex<ItemType is Equatable>(of: ItemType)",
-		numbers::lastIndex(of 1),
-	)
-	show(
-		"List.lastIndex<ItemType is Equatable>(of: ItemType) [absent]",
-		numbers::lastIndex(of 9),
-	)
-	show(
-		"List.lastIndex<ItemType is Equatable>(of: ItemType, defaultingTo: Integer)",
+		"List.lastIndex(of: ItemType, defaultingTo: Integer)",
 		numbers::lastIndex(of 1, defaultingTo -1),
 	)
 	show(
-		"List.lastIndex<ItemType is Equatable>(of: ItemType, defaultingTo: Integer) [absent]",
+		"List.lastIndex(of: ItemType, defaultingTo: Integer) [absent]",
 		numbers::lastIndex(of 9, defaultingTo -1),
 	)
 	show(
-		"List.lastIndex<ItemType>(where: (_: ItemType) -> Boolean)",
+		"List.lastIndex(where: (_: ItemType) -> Boolean)",
 		numbers::lastIndex(where (item) { <- item::isGreaterThan(2) }),
 	)
 	show(
-		"List.lastIndex<ItemType>(where: (_: ItemType) -> Boolean) [no match]",
+		"List.lastIndex(where: (_: ItemType) -> Boolean) [no match]",
 		numbers::lastIndex(where (item) { <- item::isGreaterThan(9) }),
 	)
 	show(
-		"List.lastIndex<ItemType>(where: (_: ItemType) -> Boolean, defaultingTo: Integer)",
+		"List.lastIndex(where: (_: ItemType) -> Boolean, defaultingTo: Integer)",
 		numbers::lastIndex(
 			where (item) { <- item::isGreaterThan(2) },
 			defaultingTo -1,
 		),
 	)
 	show(
-		"List.lastIndex<ItemType>(where: (_: ItemType) -> Boolean, defaultingTo: Integer) [no match]",
+		"List.lastIndex(where: (_: ItemType) -> Boolean, defaultingTo: Integer) [no match]",
 		numbers::lastIndex(
 			where (item) { <- item::isGreaterThan(9) },
 			defaultingTo -1,
@@ -4783,14 +4630,8 @@ c"::quote())
 		"List.indices<ItemType>(where: (_: ItemType) -> Boolean) [empty]",
 		noNumbers::indices(where (item) { <- item::isEven() }),
 	)
-	show(
-		"List.everyIndex<ItemType is Equatable>(of: ItemType)",
-		numbers::everyIndex(of 1),
-	)
-	show(
-		"List.everyIndex<ItemType is Equatable>(of: ItemType) [absent]",
-		numbers::everyIndex(of 9),
-	)
+	show("List.everyIndex(of: ItemType)", numbers::everyIndex(of 1))
+	show("List.everyIndex(of: ItemType) [absent]", numbers::everyIndex(of 9))
 	show("List.onlyItem<ItemType>()", singleNumber::onlyItem())
 	show("List.onlyItem<ItemType>() [several]", numbers::onlyItem())
 	show("List.onlyItem<ItemType>() [empty]", noNumbers::onlyItem())
@@ -4802,18 +4643,9 @@ c"::quote())
 		"List.onlyItem<ItemType>(defaultingTo: ItemType) [several]",
 		numbers::onlyItem(defaultingTo 0),
 	)
-	show(
-		"List.join<ItemType is Printable>(with: String)",
-		["a", "b", "c"]::join(with " + "),
-	)
-	show(
-		"List.join<ItemType is Printable>(with: String) [empty]",
-		noNumbers::join(with ", "),
-	)
-	show(
-		"List.join<ItemType is Printable>(with: String) [single]",
-		singleNumber::join(with ", "),
-	)
+	show("List.join(with: String)", ["a", "b", "c"]::join(with " + "))
+	show("List.join(with: String) [empty]", noNumbers::join(with ", "))
+	show("List.join(with: String) [single]", singleNumber::join(with ", "))
 	show(
 		"List.partition<ItemType>(where: (_: ItemType) -> Boolean)",
 		numbers::partition(where (item) { <- item::isEven() }),
@@ -4860,23 +4692,23 @@ c"::quote())
 		["a", "b"]::pair(with noNumbers),
 	)
 	show(
-		"List.split<ItemType>(intoGroupsOf: Integer)",
+		"List.split(intoGroupsOf: Integer)",
 		fiveNumbers::split(intoGroupsOf 2),
 	)
 	show(
-		"List.split<ItemType>(intoGroupsOf: Integer) [zero]",
+		"List.split(intoGroupsOf: Integer) [zero]",
 		numbers::split(intoGroupsOf 0),
 	)
 	show(
-		"List.split<ItemType>(intoGroupsOf: Integer) [negative]",
+		"List.split(intoGroupsOf: Integer) [negative]",
 		numbers::split(intoGroupsOf -1),
 	)
 	show(
-		"List.split<ItemType>(intoGroupsOf: Integer) [empty]",
+		"List.split(intoGroupsOf: Integer) [empty]",
 		noNumbers::split(intoGroupsOf 2),
 	)
 	show(
-		"List.split<ItemType>(intoGroupsOf: Integer) [empty, zero]",
+		"List.split(intoGroupsOf: Integer) [empty, zero]",
 		noNumbers::split(intoGroupsOf 0),
 	)
 	// The two entries that cut at a separator. A separator cuts BETWEEN
@@ -4885,24 +4717,15 @@ c"::quote())
 	// and the empty List answer one empty piece.
 	constant separated: List<Integer> = [0, 1, 2, 0, 0, 3]
 
+	show("List.split(on: ItemType)", separated::split(on 0))
+	show("List.split(on: ItemType) [absent]", fiveNumbers::split(on 9))
+	show("List.split(on: ItemType) [empty]", noNumbers::split(on 0))
 	show(
-		"List.split<ItemType is Equatable>(on: ItemType)",
-		separated::split(on 0),
-	)
-	show(
-		"List.split<ItemType is Equatable>(on: ItemType) [absent]",
-		fiveNumbers::split(on 9),
-	)
-	show(
-		"List.split<ItemType is Equatable>(on: ItemType) [empty]",
-		noNumbers::split(on 0),
-	)
-	show(
-		"List.split<ItemType>(where: (_: ItemType) -> Boolean)",
+		"List.split(where: (_: ItemType) -> Boolean)",
 		fiveNumbers::split(where (item) { <- item::isEven() }),
 	)
 	show(
-		"List.split<ItemType>(where: (_: ItemType) -> Boolean) [proof carried]",
+		"List.split(where: (_: ItemType) -> Boolean) [proof carried]",
 		noNumbers::split(where (item) { <- item::isEven() })::firstItem(),
 	)
 	// `repeat` tells its two entries apart by what is known about the COUNT, so
@@ -5064,29 +4887,23 @@ c"::quote())
 	// and the order the kept items stood in. The `on:` entry asks the same of
 	// a key read off each item, so the row a key was first met at is the row
 	// that survives.
-	show(
-		"List.removeDuplicates<ItemType is Equatable>()",
-		numbers::removeDuplicates(),
-	)
-	show(
-		"List.removeDuplicates<ItemType is Equatable>() [empty]",
-		noNumbers::removeDuplicates(),
-	)
+	show("List.removeDuplicates()", numbers::removeDuplicates())
+	show("List.removeDuplicates() [empty]", noNumbers::removeDuplicates())
 	// A Rational key and the whole Integer it equals are one item, which is
 	// what the covering `Number`'s own `is` says and what the encoding behind
 	// this walk has to agree with.
 	constant twoSpellings: List<Number> = [3, 3/1, 1/2]
 
 	show(
-		"List.removeDuplicates<ItemType is Equatable>() [across two numeric kinds]",
+		"List.removeDuplicates() [across two numeric kinds]",
 		twoSpellings::removeDuplicates(),
 	)
 	show(
-		"List.removeDuplicates<ItemType, Key is Equatable>(on: (_: ItemType) -> Key)",
+		"List.removeDuplicates<Key is Equatable>(on: (_: ItemType) -> Key)",
 		tiedRows::removeDuplicates(on .n),
 	)
 	show(
-		"List.removeDuplicates<ItemType, Key is Equatable>(on: (_: ItemType) -> Key) [empty]",
+		"List.removeDuplicates<Key is Equatable>(on: (_: ItemType) -> Key) [empty]",
 		noNumbers::removeDuplicates(on (item) { <- item }),
 	)
 	// Filling up to a length, which is `String::pad` over items — with the
@@ -5290,14 +5107,8 @@ c"::quote())
 		"NonEmptyList.reduce<ItemType>(_ (_: ItemType, _: ItemType) -> ItemType) [single]",
 		provenOne::reduce((running, item) { <- running::add(item) }),
 	)
-	show(
-		"NonEmptyList.lowestItem<ItemType is Comparable>()",
-		provenWords::lowestItem(),
-	)
-	show(
-		"NonEmptyList.highestItem<ItemType is Comparable>()",
-		provenWords::highestItem(),
-	)
+	show("NonEmptyList.lowestItem()", provenWords::lowestItem())
+	show("NonEmptyList.highestItem()", provenWords::highestItem())
 	show(
 		"NonEmptyList.indices<ItemType>() [proof carried]",
 		provenNumbers::indices()::lastItem(),
@@ -5352,30 +5163,27 @@ c"::quote())
 		"NonEmptyList.reverse<ItemType>() [proof carried]",
 		provenWords::reverse()::firstItem(),
 	)
+	show("NonEmptyList.sort(in?: SortOrder)", provenNumbers::sort())
 	show(
-		"NonEmptyList.sort<ItemType is Comparable>(in?: SortOrder)",
-		provenNumbers::sort(),
-	)
-	show(
-		"NonEmptyList.sort<ItemType is Comparable>(in?: SortOrder) [proof carried]",
+		"NonEmptyList.sort(in?: SortOrder) [proof carried]",
 		provenNumbers::sort()::firstItem(),
 	)
 	show(
-		"NonEmptyList.sort<ItemType is Comparable>(in?: SortOrder) [descending]",
+		"NonEmptyList.sort(in?: SortOrder) [descending]",
 		provenNumbers::sort(in #Descending),
 	)
 	show(
-		"NonEmptyList.sort<ItemType is Comparable>(in?: SortOrder) [descending, proof carried]",
+		"NonEmptyList.sort(in?: SortOrder) [descending, proof carried]",
 		provenNumbers::sort(in #Descending)::firstItem(),
 	)
 	show(
-		"NonEmptyList.sort<ItemType>(by: (_: ItemType, _: ItemType) -> Ordering)",
+		"NonEmptyList.sort(by: (_: ItemType, _: ItemType) -> Ordering)",
 		provenNumbers::sort(by (first, second) {
 			<- second::compare(to first)
 		}),
 	)
 	show(
-		"NonEmptyList.sort<ItemType>(by: (_: ItemType, _: ItemType) -> Ordering) [proof carried]",
+		"NonEmptyList.sort(by: (_: ItemType, _: ItemType) -> Ordering) [proof carried]",
 		provenNumbers
 			::sort(by (first, second) { <- second::compare(to first) })
 			::firstItem(),
@@ -5397,35 +5205,35 @@ c"::quote())
 	]
 
 	show(
-		"NonEmptyList.sort<ItemType, Key is Comparable>(on: (_: ItemType) -> Key, in?: SortOrder)",
+		"NonEmptyList.sort<Key is Comparable>(on: (_: ItemType) -> Key, in?: SortOrder)",
 		provenRows::sort(on .tag)::map(.n),
 	)
 	show(
-		"NonEmptyList.sort<ItemType, Key is Comparable>(on: (_: ItemType) -> Key, in?: SortOrder) [proof carried]",
+		"NonEmptyList.sort<Key is Comparable>(on: (_: ItemType) -> Key, in?: SortOrder) [proof carried]",
 		provenRows::sort(on .tag)::firstItem(),
 	)
 	show(
-		"NonEmptyList.sort<ItemType, Key is Comparable>(on: (_: ItemType) -> Key, in?: SortOrder) [descending]",
+		"NonEmptyList.sort<Key is Comparable>(on: (_: ItemType) -> Key, in?: SortOrder) [descending]",
 		provenRows::sort(on .tag, in #Descending)::map(.n),
 	)
 	show(
-		"NonEmptyList.sort<ItemType, Key is Comparable>(on: (_: ItemType) -> Key, in?: SortOrder) [descending, tie]",
+		"NonEmptyList.sort<Key is Comparable>(on: (_: ItemType) -> Key, in?: SortOrder) [descending, tie]",
 		tiedProvenRows::sort(on .n, in #Descending)::map(.tag),
 	)
 	show(
-		"NonEmptyList.lowestItem<ItemType, Key is Comparable>(on: (_: ItemType) -> Key)",
+		"NonEmptyList.lowestItem<Key is Comparable>(on: (_: ItemType) -> Key)",
 		provenRows::lowestItem(on .n),
 	)
 	show(
-		"NonEmptyList.highestItem<ItemType, Key is Comparable>(on: (_: ItemType) -> Key)",
+		"NonEmptyList.highestItem<Key is Comparable>(on: (_: ItemType) -> Key)",
 		provenRows::highestItem(on .n),
 	)
 	show(
-		"NonEmptyList.lowestItem<ItemType, Key is Comparable>(on: (_: ItemType) -> Key) [tie]",
+		"NonEmptyList.lowestItem<Key is Comparable>(on: (_: ItemType) -> Key) [tie]",
 		tiedProvenRows::lowestItem(on .n),
 	)
 	show(
-		"NonEmptyList.highestItem<ItemType, Key is Comparable>(on: (_: ItemType) -> Key) [tie]",
+		"NonEmptyList.highestItem<Key is Comparable>(on: (_: ItemType) -> Key) [tie]",
 		tiedProvenRows::highestItem(on .n),
 	)
 	show(
@@ -5507,20 +5315,17 @@ c"::quote())
 	// shown twice, as the transforms that carry the proof are: once for the
 	// value, which has to be the one `List`'s own entry gives, and once
 	// chained into a Method only a NonEmptyList answers.
+	show("NonEmptyList.removeDuplicates()", provenNumbers::removeDuplicates())
 	show(
-		"NonEmptyList.removeDuplicates<ItemType is Equatable>()",
-		provenNumbers::removeDuplicates(),
-	)
-	show(
-		"NonEmptyList.removeDuplicates<ItemType is Equatable>() [proof carried]",
+		"NonEmptyList.removeDuplicates() [proof carried]",
 		provenNumbers::removeDuplicates()::lastItem(),
 	)
 	show(
-		"NonEmptyList.removeDuplicates<ItemType, Key is Equatable>(on: (_: ItemType) -> Key)",
+		"NonEmptyList.removeDuplicates<Key is Equatable>(on: (_: ItemType) -> Key)",
 		tiedProvenRows::removeDuplicates(on .n),
 	)
 	show(
-		"NonEmptyList.removeDuplicates<ItemType, Key is Equatable>(on: (_: ItemType) -> Key) [proof carried]",
+		"NonEmptyList.removeDuplicates<Key is Equatable>(on: (_: ItemType) -> Key) [proof carried]",
 		tiedProvenRows::removeDuplicates(on .n)::lastItem(),
 	)
 
@@ -6030,7 +5835,7 @@ c"::quote())
 	constant codes         = Dictionary.of([{ key = "a", value = "b" }])
 
 	show(
-		"Dictionary.of<KeyType is Equatable, ValueType>(_ List<\{ key: KeyType, value: ValueType \}>)",
+		"Dictionary.of(_ List<\{ key: KeyType, value: ValueType \}>)",
 		Dictionary.of([
 			{ key = "alex", value = 39 },
 			{ key = "sam", value = 25 },
@@ -6039,7 +5844,7 @@ c"::quote())
 	// A later entry with a key already there wins, and the key keeps the place
 	// its first occurrence gave it.
 	show(
-		"Dictionary.of<KeyType is Equatable, ValueType>(_ List<\{ key: KeyType, value: ValueType \}>) [duplicate key]",
+		"Dictionary.of(_ List<\{ key: KeyType, value: ValueType \}>) [duplicate key]",
 		Dictionary.of([
 			{ key = "alex", value = 39 },
 			{ key = "sam", value = 25 },
@@ -6047,40 +5852,37 @@ c"::quote())
 		]),
 	)
 	show(
-		"Dictionary.of<KeyType is Equatable, ValueType>(_ List<\{ key: KeyType, value: ValueType \}>) [empty]",
+		"Dictionary.of(_ List<\{ key: KeyType, value: ValueType \}>) [empty]",
 		Dictionary.of(noPairs),
 	)
 	// The second entry is handed the keys alone and asks a Function for each
 	// value. A key written down twice keeps its first place and the second
 	// answer, exactly as a duplicate entry does above.
 	show(
-		"Dictionary.of<KeyType is Equatable, ValueType>(_ List<KeyType>, valuedBy: (_: KeyType) -> ValueType)",
+		"Dictionary.of(_ List<KeyType>, valuedBy: (_: KeyType) -> ValueType)",
 		Dictionary.of(["alex", "sam"], valuedBy (name) { <- name::length() }),
 	)
 	show(
-		"Dictionary.of<KeyType is Equatable, ValueType>(_ List<KeyType>, valuedBy: (_: KeyType) -> ValueType) [duplicate key]",
+		"Dictionary.of(_ List<KeyType>, valuedBy: (_: KeyType) -> ValueType) [duplicate key]",
 		Dictionary.of(["alex", "sam", "alex"], valuedBy (name) {
 			<- name::length()
 		}),
 	)
 	show(
-		"Dictionary.of<KeyType is Equatable, ValueType>(_ List<KeyType>, valuedBy: (_: KeyType) -> ValueType) [empty]",
+		"Dictionary.of(_ List<KeyType>, valuedBy: (_: KeyType) -> ValueType) [empty]",
 		Dictionary.of(noKeys, valuedBy (name) { <- name::length() }),
 	)
+	show("Dictionary.is(_ Dictionary<KeyType, ValueType>)", ages::is(ages))
 	show(
-		"Dictionary.is<KeyType is Equatable, ValueType is Equatable>(_ Dictionary<KeyType, ValueType>)",
-		ages::is(ages),
-	)
-	show(
-		"Dictionary.is<KeyType is Equatable, ValueType is Equatable>(_ Dictionary<KeyType, ValueType>) [reordered]",
+		"Dictionary.is(_ Dictionary<KeyType, ValueType>) [reordered]",
 		ages::is(agesReordered),
 	)
 	show(
-		"Dictionary.is<KeyType is Equatable, ValueType is Equatable>(_ Dictionary<KeyType, ValueType>) [differing]",
+		"Dictionary.is(_ Dictionary<KeyType, ValueType>) [differing]",
 		ages::is(raises),
 	)
 	show(
-		"Dictionary.is<KeyType is Equatable, ValueType is Equatable>(_ Dictionary<KeyType, ValueType>) [both empty]",
+		"Dictionary.is(_ Dictionary<KeyType, ValueType>) [both empty]",
 		noAges::is(Dictionary.of(noPairs)),
 	)
 	show(
@@ -6091,20 +5893,11 @@ c"::quote())
 		"Dictionary.isNot(_ Dictionary<KeyType, ValueType>) [equal]",
 		ages::isNot(agesReordered),
 	)
-	show(
-		"Dictionary.toString<KeyType is Printable, ValueType is Printable>()",
-		ages::toString(),
-	)
+	show("Dictionary.toString()", ages::toString())
 	// The empty Dictionary reads `[=]`, which is what tells it from the empty
 	// List, and a String is quoted on either side of the `=`.
-	show(
-		"Dictionary.toString<KeyType is Printable, ValueType is Printable>() [empty]",
-		noAges::toString(),
-	)
-	show(
-		"Dictionary.toString<KeyType is Printable, ValueType is Printable>() [String values]",
-		codes::toString(),
-	)
+	show("Dictionary.toString() [empty]", noAges::toString())
+	show("Dictionary.toString() [String values]", codes::toString())
 	show("Dictionary.isEmpty<KeyType, ValueType>()", ages::isEmpty())
 	show("Dictionary.isEmpty<KeyType, ValueType>() [empty]", noAges::isEmpty())
 	show("Dictionary.hasEntries<KeyType, ValueType>()", ages::hasEntries())
@@ -6132,24 +5925,12 @@ c"::quote())
 			<- value::isGreaterThan(0)
 		}),
 	)
-	show(
-		"Dictionary.hasKey<KeyType is Equatable, ValueType>(_ KeyType)",
-		ages::hasKey("alex"),
-	)
-	show(
-		"Dictionary.hasKey<KeyType is Equatable, ValueType>(_ KeyType) [absent]",
-		ages::hasKey("kim"),
-	)
+	show("Dictionary.hasKey(_ KeyType)", ages::hasKey("alex"))
+	show("Dictionary.hasKey(_ KeyType) [absent]", ages::hasKey("kim"))
 	// The same question about the other half of an entry, which walks the
 	// values where a key is found through the store.
-	show(
-		"Dictionary.hasValue<KeyType, ValueType is Equatable>(_ ValueType)",
-		ages::hasValue(25),
-	)
-	show(
-		"Dictionary.hasValue<KeyType, ValueType is Equatable>(_ ValueType) [absent]",
-		ages::hasValue(1),
-	)
+	show("Dictionary.hasValue(_ ValueType)", ages::hasValue(25))
+	show("Dictionary.hasValue(_ ValueType) [absent]", ages::hasValue(1))
 	// The universal quantifier answers `true` for the empty Dictionary, which
 	// has no entry to fail the check, and so does the empty one.
 	show(
@@ -6190,20 +5971,14 @@ c"::quote())
 	)
 	show("Dictionary.length<KeyType, ValueType>()", ages::length())
 	show("Dictionary.length<KeyType, ValueType>() [empty]", noAges::length())
+	show("Dictionary.value(at: KeyType)", ages::value(at "alex"))
+	show("Dictionary.value(at: KeyType) [absent]", ages::value(at "kim"))
 	show(
-		"Dictionary.value<KeyType is Equatable, ValueType>(at: KeyType)",
-		ages::value(at "alex"),
-	)
-	show(
-		"Dictionary.value<KeyType is Equatable, ValueType>(at: KeyType) [absent]",
-		ages::value(at "kim"),
-	)
-	show(
-		"Dictionary.value<KeyType is Equatable, ValueType>(at: KeyType, defaultingTo: ValueType)",
+		"Dictionary.value(at: KeyType, defaultingTo: ValueType)",
 		ages::value(at "alex", defaultingTo 0),
 	)
 	show(
-		"Dictionary.value<KeyType is Equatable, ValueType>(at: KeyType, defaultingTo: ValueType) [absent]",
+		"Dictionary.value(at: KeyType, defaultingTo: ValueType) [absent]",
 		ages::value(at "kim", defaultingTo 0),
 	)
 	show("Dictionary.keys<KeyType, ValueType>()", ages::keys())
@@ -6231,62 +6006,53 @@ c"::quote())
 		"Dictionary.firstEntry<KeyType, ValueType>(defaultingTo: \{ key: KeyType, value: ValueType \}) [empty]",
 		noAges::firstEntry(defaultingTo { key = "nobody", value = 0 }),
 	)
-	show(
-		"Dictionary.set<KeyType is Equatable, ValueType>(_ KeyType, to: ValueType)",
-		ages::set("kim", to 7),
-	)
+	show("Dictionary.set(_ KeyType, to: ValueType)", ages::set("kim", to 7))
 	// A key that is already there keeps the place it had, wherever the new
 	// value came from.
 	show(
-		"Dictionary.set<KeyType is Equatable, ValueType>(_ KeyType, to: ValueType) [overwrite keeps its place]",
+		"Dictionary.set(_ KeyType, to: ValueType) [overwrite keeps its place]",
 		ages::set("alex", to 40),
 	)
 	// And a key that was REMOVED lands at the end when it comes back, which is
 	// the other half of the same rule.
 	show(
-		"Dictionary.set<KeyType is Equatable, ValueType>(_ KeyType, to: ValueType) [set again after a removal]",
+		"Dictionary.set(_ KeyType, to: ValueType) [set again after a removal]",
 		ages::remove(at "alex")::set("alex", to 40),
 	)
 	show(
-		"Dictionary.update<KeyType is Equatable, ValueType>(at: KeyType, with: (_: ValueType) -> ValueType)",
+		"Dictionary.update(at: KeyType, with: (_: ValueType) -> ValueType)",
 		ages::update(at "alex", with (age) { <- age::add(1) }),
 	)
 	show(
-		"Dictionary.update<KeyType is Equatable, ValueType>(at: KeyType, with: (_: ValueType) -> ValueType) [absent]",
+		"Dictionary.update(at: KeyType, with: (_: ValueType) -> ValueType) [absent]",
 		ages::update(at "kim", with (age) { <- age::add(1) }),
 	)
 	show(
-		"Dictionary.update<KeyType is Equatable, ValueType>(at: KeyType, defaultingTo: ValueType, with: (_: ValueType) -> ValueType)",
+		"Dictionary.update(at: KeyType, defaultingTo: ValueType, with: (_: ValueType) -> ValueType)",
 		ages::update(at "alex", defaultingTo 0, with (age) { <- age::add(1) }),
 	)
 	show(
-		"Dictionary.update<KeyType is Equatable, ValueType>(at: KeyType, defaultingTo: ValueType, with: (_: ValueType) -> ValueType) [absent]",
+		"Dictionary.update(at: KeyType, defaultingTo: ValueType, with: (_: ValueType) -> ValueType) [absent]",
 		ages::update(at "kim", defaultingTo 0, with (age) { <- age::add(1) }),
 	)
-	show(
-		"Dictionary.remove<KeyType is Equatable, ValueType>(at: KeyType)",
-		ages::remove(at "alex"),
-	)
-	show(
-		"Dictionary.remove<KeyType is Equatable, ValueType>(at: KeyType) [absent]",
-		ages::remove(at "kim"),
-	)
+	show("Dictionary.remove(at: KeyType)", ages::remove(at "alex"))
+	show("Dictionary.remove(at: KeyType) [absent]", ages::remove(at "kim"))
 	// The plural entry removes a key it is handed twice once, and leaves a key
 	// nothing holds alone. The empty List is the receiver back.
 	show(
-		"Dictionary.remove<KeyType is Equatable, ValueType>(atEvery: List<KeyType>)",
+		"Dictionary.remove(atEvery: List<KeyType>)",
 		ages::remove(atEvery ["alex", "kim"]),
 	)
 	show(
-		"Dictionary.remove<KeyType is Equatable, ValueType>(atEvery: List<KeyType>) [repeated and absent]",
+		"Dictionary.remove(atEvery: List<KeyType>) [repeated and absent]",
 		ages::remove(atEvery ["alex", "alex", "kim"]),
 	)
 	show(
-		"Dictionary.remove<KeyType is Equatable, ValueType>(atEvery: List<KeyType>) [nothing named]",
+		"Dictionary.remove(atEvery: List<KeyType>) [nothing named]",
 		ages::remove(atEvery noKeys),
 	)
 	show(
-		"Dictionary.remove<KeyType is Equatable, ValueType>(atEvery: List<KeyType>) [every key]",
+		"Dictionary.remove(atEvery: List<KeyType>) [every key]",
 		ages::remove(atEvery ages::keys()),
 	)
 	// Every callback here is handed the entry Record, so a Pattern takes it
@@ -6322,17 +6088,17 @@ c"::quote())
 	// The Argument wins on a key both hold, and a key only the Argument holds
 	// is added at the end.
 	show(
-		"Dictionary.merge<KeyType is Equatable, ValueType>(with: Dictionary<KeyType, ValueType>)",
+		"Dictionary.merge(with: Dictionary<KeyType, ValueType>)",
 		ages::merge(with raises),
 	)
 	show(
-		"Dictionary.merge<KeyType is Equatable, ValueType>(with: Dictionary<KeyType, ValueType>) [empty argument]",
+		"Dictionary.merge(with: Dictionary<KeyType, ValueType>) [empty argument]",
 		ages::merge(with noAges),
 	)
 	// Unless the caller says otherwise. The Function is handed the receiver's
 	// value first and the Argument's second.
 	show(
-		"Dictionary.merge<KeyType is Equatable, ValueType>(with: Dictionary<KeyType, ValueType>, choosing: (_: ValueType, _: ValueType) -> ValueType)",
+		"Dictionary.merge(with: Dictionary<KeyType, ValueType>, choosing: (_: ValueType, _: ValueType) -> ValueType)",
 		ages::merge(with raises, choosing (mine, theirs) {
 			<- mine::add(theirs)
 		}),
@@ -6340,7 +6106,7 @@ c"::quote())
 	// Merging INTO the empty Dictionary is the Argument, entry for entry: the
 	// receiver holds no key for the Argument to lose one to.
 	show(
-		"Dictionary.merge<KeyType is Equatable, ValueType>(with: Dictionary<KeyType, ValueType>) [empty receiver]",
+		"Dictionary.merge(with: Dictionary<KeyType, ValueType>) [empty receiver]",
 		noAges::merge(with ages),
 	)
 	// A Dictionary is ordered, so ordering it is a question it can answer. The
@@ -6352,27 +6118,21 @@ c"::quote())
 		{ key = "kim", value = 25 },
 	])
 
+	show("Dictionary.sort(in?: SortOrder)", scrambled::sort())
 	show(
-		"Dictionary.sort<KeyType is Comparable, ValueType>(in?: SortOrder)",
-		scrambled::sort(),
-	)
-	show(
-		"Dictionary.sort<KeyType is Comparable, ValueType>(in?: SortOrder) [descending]",
+		"Dictionary.sort(in?: SortOrder) [descending]",
 		scrambled::sort(in #Descending),
 	)
-	show(
-		"Dictionary.sort<KeyType is Comparable, ValueType>(in?: SortOrder) [empty]",
-		noAges::sort(),
-	)
+	show("Dictionary.sort(in?: SortOrder) [empty]", noAges::sort())
 	// Two entries whose keys compare equal keep the order they had, whichever
 	// way the sort runs — `sam` stands before `kim` in the receiver and in both
 	// answers.
 	show(
-		"Dictionary.sort<KeyType, ValueType, Key is Comparable>(on: (_: \{ key: KeyType, value: ValueType \}) -> Key, in?: SortOrder)",
+		"Dictionary.sort<Key is Comparable>(on: (_: \{ key: KeyType, value: ValueType \}) -> Key, in?: SortOrder)",
 		scrambled::sort(on .value),
 	)
 	show(
-		"Dictionary.sort<KeyType, ValueType, Key is Comparable>(on: (_: \{ key: KeyType, value: ValueType \}) -> Key, in?: SortOrder) [descending]",
+		"Dictionary.sort<Key is Comparable>(on: (_: \{ key: KeyType, value: ValueType \}) -> Key, in?: SortOrder) [descending]",
 		scrambled::sort(on .value, in #Descending),
 	)
 
@@ -6408,10 +6168,7 @@ c"::quote())
 	// Dictionaries prints as the brackets it is written in, all the way down.
 	constant nestedAges = ["held" = ages, "none" = noAges]
 
-	show(
-		"Dictionary.toString<KeyType is Printable, ValueType is Printable>() [nested]",
-		nestedAges::toString(),
-	)
+	show("Dictionary.toString() [nested]", nestedAges::toString())
 
 	// Two keys are ONE key when the keys' own `is` says so, and under a
 	// covering `Number` that crosses the kinds: `3/1` is the Integer `3`, so
@@ -6419,7 +6176,7 @@ c"::quote())
 	constant threes: Dictionary<Number, String> = [3 = "integer"]
 
 	show(
-		"Dictionary.set<KeyType is Equatable, ValueType>(_ KeyType, to: ValueType) [a whole Rational is its Integer]",
+		"Dictionary.set(_ KeyType, to: ValueType) [a whole Rational is its Integer]",
 		threes::set(3/1, to "rational"),
 	)
 
@@ -6432,7 +6189,7 @@ c"::quote())
 	]
 
 	show(
-		"Dictionary.value<KeyType is Equatable, ValueType>(at: KeyType) [Record key]",
+		"Dictionary.value(at: KeyType) [Record key]",
 		seats::value(at { row = 4, seat = 1 }),
 	)
 
@@ -6493,25 +6250,25 @@ c"::quote())
 	// A reordering answers the entries it was handed, so a proven receiver
 	// comes out proven and its `length` is above zero without an `if`.
 	show(
-		"NonEmptyDictionary.sort<KeyType is Comparable, ValueType>(in?: SortOrder)",
+		"NonEmptyDictionary.sort(in?: SortOrder)",
 		provenAges::sort(in #Descending),
 	)
 	show(
-		"NonEmptyDictionary.sort<KeyType is Comparable, ValueType>(in?: SortOrder) [proof carried]",
+		"NonEmptyDictionary.sort(in?: SortOrder) [proof carried]",
 		provenAges::sort()::length(),
 	)
 	show(
-		"NonEmptyDictionary.sort<KeyType, ValueType, Key is Comparable>(on: (_: \{ key: KeyType, value: ValueType \}) -> Key, in?: SortOrder)",
+		"NonEmptyDictionary.sort<Key is Comparable>(on: (_: \{ key: KeyType, value: ValueType \}) -> Key, in?: SortOrder)",
 		provenAges::sort(on .value),
 	)
 	show(
-		"NonEmptyDictionary.sort<KeyType, ValueType, Key is Comparable>(on: (_: \{ key: KeyType, value: ValueType \}) -> Key, in?: SortOrder) [proof carried]",
+		"NonEmptyDictionary.sort<Key is Comparable>(on: (_: \{ key: KeyType, value: ValueType \}) -> Key, in?: SortOrder) [proof carried]",
 		provenAges::sort(on .value)::keys()::firstItem(),
 	)
 	// Setting a key answers this Type on `Dictionary` itself, whatever it was
 	// handed, so even the empty Dictionary answers a proven one.
 	show(
-		"Dictionary.set<KeyType is Equatable, ValueType>(_ KeyType, to: ValueType) [the answer is proven]",
+		"Dictionary.set(_ KeyType, to: ValueType) [the answer is proven]",
 		noAges::set("kim", to 7)::length(),
 	)
 
@@ -6563,8 +6320,8 @@ c"::quote())
 			::entries()
 			::map(({ key, value }) { <- { key, tags = value::map(.tag) } }),
 	)
-	show("GroupedList.tally<ItemType is Equatable>()", votes::tally())
-	show("GroupedList.tally<ItemType is Equatable>() [empty]", noVotes::tally())
+	show("GroupedList.tally()", votes::tally())
+	show("GroupedList.tally() [empty]", noVotes::tally())
 	// One item per key. A later item with the same key replaces the earlier
 	// one as the value, and the key keeps the place it was first met at, which
 	// is what the order of the keys pins.
@@ -6592,10 +6349,7 @@ c"::quote())
 		"GroupedNonEmptyList.group<ItemType, Key is Equatable>(on: (_: ItemType) -> Key)",
 		provenVotes::group(on (vote) { <- vote })::length(),
 	)
-	show(
-		"GroupedNonEmptyList.tally<ItemType is Equatable>()",
-		provenVotes::tally()::length(),
-	)
+	show("GroupedNonEmptyList.tally()", provenVotes::tally()::length())
 	show(
 		"GroupedNonEmptyList.index<ItemType, Key is Equatable>(on: (_: ItemType) -> Key)",
 		provenVotes::index(on (vote) { <- vote })::length(),

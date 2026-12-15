@@ -3820,7 +3820,7 @@ describe("Workspace", () => {
 			let [fix] = fixesFor(workspace, mainPath, 10, "measure(@.item)")
 
 			expect(fix.title).toBe(
-				"Bound it for this Method: '<Item is Sized>', importing 'Sized' from ./Sized.es",
+				"Bound it for this Method: 'where Item is Sized', importing 'Sized' from ./Sized.es",
 			)
 
 			let result = applyEdits(source, fix.edits)
@@ -3837,7 +3837,7 @@ describe("Workspace", () => {
 				"\ttype Holder<Item> = { item: Item }",
 				"",
 				"\tnamespace Holders<Item> for Holder<Item> {",
-				"\t\ttotal<Item is Sized>() -> Integer {",
+				"\t\ttotal() -> Integer where Item is Sized {",
 				"\t\t\t<- measure(@.item)",
 				"\t\t}",
 			])

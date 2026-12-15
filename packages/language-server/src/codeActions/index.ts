@@ -29,6 +29,7 @@ import {
 	binderToScrutineeAction,
 	boundParameterAction,
 	methodBoundAction,
+	misplacedBoundAction,
 	reDeclaredParameterAction,
 	choicePrefixActions,
 	declareConformanceAction,
@@ -666,6 +667,8 @@ const fixesByCode: Partial<Record<common.DiagnosticCode, FixProvider>> = {
 		...listed(methodBoundAction(diagnostic, program, imports)),
 		...listed(declarationImportAction(diagnostic, imports)),
 	],
+	"misplaced-method-bound": ({ diagnostic, program, lines }) =>
+		listed(misplacedBoundAction(diagnostic, program, lines)),
 	"shadowed-type-parameter": ({ diagnostic, program, lines }) =>
 		listed(reDeclaredParameterAction(diagnostic, program, lines)),
 	"unsatisfied-conformance-condition": ({ diagnostic, imports }) =>

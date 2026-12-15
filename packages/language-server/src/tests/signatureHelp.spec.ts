@@ -323,11 +323,11 @@ describe("Signature Help for bounded Methods", () => {
 		let signature = help?.signatures[0]
 
 		expect(signature?.label).toBe(
-			"compare<ItemType is Comparable>(to: List<ItemType>) -> Ordering",
+			"compare(to: List<ItemType>) -> Ordering where ItemType is Comparable",
 		)
 
-		// The bound widens the generics prefix, and the range must still point
-		// at the Parameter.
+		// The bound follows the return Type, and the range must still point at
+		// the Parameter.
 		let parameter = signature?.parameters[0]
 
 		expect(parameter).toBeDefined()

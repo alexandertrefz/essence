@@ -1122,6 +1122,10 @@ export interface GenericDeclarationNode {
 	// The Protocol bounds of `<Item is Comparable>` and of
 	// `<Item is Printable, is Equatable>`, in written order.
 	bounds: Array<BoundNode>
+	// A Method's bound on its Namespace's Type Parameter, written after the
+	// return Type as `where Item is Comparable`. Its conditions on one name
+	// are one entry.
+	inWhereClause?: true
 	position: Position
 }
 

@@ -38,8 +38,9 @@ names with nothing written in the body.
 
 A Method entry without a body ends at its return Type, so its own span is the signature. A bodied entry runs on into
 its implementation, so its slice is cut at the return Type. Both spans begin at the parameter list, which leaves the
-generics out, so the start is pulled back to the `<` when there is one. The generics hold the bounds:
-`contains<ItemType is Equatable>` is what tells a reader that only some Lists answer it.
+generics out, so the start is pulled back to the `<` when there is one. A Method's `where` follows its return Type, so
+the slice runs on to its last condition. The bounds are what tell a reader that only some Lists answer a Method:
+`contains(_ item: ItemType) -> Boolean where ItemType is Equatable`.
 
 A signature spanning several lines carries the indentation of its nesting inside `declarations { namespace { … } }`
 on every line but the first, which the slice starts mid-line. `dedentContinuations` takes that nesting off, leaving

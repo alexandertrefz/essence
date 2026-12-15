@@ -45,11 +45,27 @@ implementation {
 		}
 	}
 
-	// duplicate-type-parameter — one '<…>' naming 'Item' twice. Only the last
+	// duplicate-type-parameter — one '<…>' naming 'Key' twice. Only the last
 	// bound would take effect, so the first is thrown away; the Help bounds one
-	// declaration by both, '<Item is Comparable, is Printable>'.
+	// declaration by both, '<Key is Comparable, is Printable>'.
 	namespace Twice<Item> for { items: List<Item> } {
-		described<Item is Comparable, Item is Printable>() -> String {
+		described<Key is Comparable, Key is Printable>(_ key: Key) -> String {
+			<- "{key}"
+		}
+	}
+
+	// misplaced-method-bound — 'Item' is the Namespace's own, so a Method
+	// bounds it in a 'where' after its return Type, not in its '<…>'.
+	namespace Listed<Item> for { items: List<Item> } {
+		ordered<Item is Comparable>() -> List<Item> {
+			<- @.items::sort()
+		}
+	}
+
+	// unsatisfied-bound — the Method bounds 'Item' by 'Printable' already, and
+	// 'sort' needs 'Comparable'. The Help adds a second condition to its 'where'.
+	namespace Carried<Item> for { items: List<Item> } {
+		described() -> String where Item is Printable {
 			<- "{@.items::sort()}"
 		}
 	}

@@ -245,6 +245,10 @@ import {
 } from "./typeParameterSteps"
 import { markDeclaredValue, reportUndecidedBareCase } from "./undecidedCases"
 import { type NameContext } from "./unknownNames"
+import {
+	reportListedMethodBound,
+	reportUnknownMethodWhereGeneric,
+} from "./whereGenerics"
 import { withWrittenTypeArguments } from "./writtenTypeArguments"
 
 // Hoisting resolves each order-independent declaration's Type up front, keyed
@@ -4215,7 +4219,7 @@ function enrichNamespaceDefinitionStatement(
 						"A 'where' condition reaches the Methods that fulfil its conformance, which is the part a bound on the Namespace itself could never say.",
 					],
 					helps: [
-						`Bound it on each Method that needs it: write '<${parameter} is ${protocolName}>' after that Method's name.`,
+						`Bound it on each Method that needs it: write 'where ${parameter} is ${protocolName}' after that Method's return Type.`,
 						// A `where` condition names one Protocol.
 						...(generic.bounds.length === 1
 							? conformanceBoundHelps(
@@ -4312,10 +4316,6 @@ function refuseMalformedMethodBounds(
 		}
 	}
 
-	if (type.generics.length === 0) {
-		return
-	}
-
 	let declared = new Map(
 		type.generics.map((generic) => [generic.name, generic] as const),
 	)
@@ -4325,6 +4325,22 @@ function refuseMalformedMethodBounds(
 		// set and across a list that names it twice.
 		let reported = new Set<string>()
 
+		for (let form of methodGenericForms(method)) {
+			for (let entry of form) {
+				if (
+					entry.inWhereClause === true &&
+					!declared.has(entry.name.content) &&
+					!form.some(
+						(other) =>
+							other !== entry &&
+							other.name.content === entry.name.content,
+					)
+				) {
+					reportUnknownMethodWhereGeneric(entry, form, type)
+				}
+			}
+		}
+
 		for (let entry of methodGenericEntries(method)) {
 			let parameter = entry.name.content
 
@@ -4333,6 +4349,12 @@ function refuseMalformedMethodBounds(
 			}
 
 			reported.add(parameter)
+
+			if (entry.inWhereClause !== true && entry.bounds.length > 0) {
+				reportListedMethodBound(entry, methodName)
+
+				continue
+			}
 
 			if (entry.bounds.length === 0) {
 				// Nothing can bind this entry, since the receiver binds the
@@ -4683,9 +4705,11 @@ function retainNamespaceBounds(
 
 			let base = existing ?? namespaceGeneric
 
-			leading.push(
-				constraint === undefined ? base : { ...base, constraint },
-			)
+			leading.push({
+				...base,
+				...(constraint === undefined ? {} : { constraint }),
+				ofNamespace: true,
+			})
 		}
 
 		return [

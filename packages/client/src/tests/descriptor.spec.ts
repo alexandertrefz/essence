@@ -110,7 +110,7 @@ describe("A Module described", () => {
 			shout: shown,
 		})
 		expect(namespaceSignatures("Provided.es", "Taggeds")).toEqual({
-			label: "<Item is Printable>(_ { tag: Item }) -> String",
+			label: "(_ { tag: Item }) -> String where Item is Printable",
 		})
 	})
 

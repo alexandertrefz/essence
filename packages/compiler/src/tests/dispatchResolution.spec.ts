@@ -1102,7 +1102,7 @@ describe("Dispatch and Resolution", () => {
 		}
 
 		namespace Boxes<Item> for Box<Item> {
-			fallback<Item is Defaultable>() -> Item {
+			fallback() -> Item where Item is Defaultable {
 				<- Item.default()
 			}
 		}`
@@ -1315,7 +1315,7 @@ describe("Dispatch and Resolution", () => {
 				}
 
 				namespace Sames<Item> for Pair<Item, Item> {
-					label<Item is Named>() -> String {
+					label() -> String where Item is Named {
 						<- Item.label()
 					}
 				}
@@ -1517,11 +1517,11 @@ describe("Dispatch and Resolution", () => {
 					}
 
 					namespace Boxes<Item> for Box<Item> {
-						fallback<Item is Defaultable>() -> Item {
+						fallback() -> Item where Item is Defaultable {
 							<- Item.default()
 						}
 
-						again<Item is Defaultable>() -> Item {
+						again() -> Item where Item is Defaultable {
 							<- Box<Item>#Empty::fallback()
 						}
 					}
@@ -1590,7 +1590,7 @@ describe("Dispatch and Resolution", () => {
 						<- [x]
 					}
 
-					apply<Item is Named>(_ change: (_: Item) -> String) -> String {
+					apply(_ change: (_: Item) -> String) -> String where Item is Named {
 						<- Item.label()
 					}
 				}
@@ -1669,7 +1669,7 @@ describe("Dispatch and Resolution", () => {
 				}
 
 				namespace Nested<V, F> for Res<Res<V, F>, F> {
-					fallback<V is Defaultable>() -> V {
+					fallback() -> V where V is Defaultable {
 						<- V.default()
 					}
 				}
@@ -1792,7 +1792,7 @@ describe("Dispatch and Resolution", () => {
 				}
 
 				namespace Sames<Item> for Pair<Item, Item> {
-					label<Item is Named>() -> String {
+					label() -> String where Item is Named {
 						<- Item.label()
 					}
 				}

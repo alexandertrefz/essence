@@ -36,7 +36,7 @@
 					],
 					"entries": [
 						{
-							"signature": "is<ItemType is Equatable>(_ other: Optional<ItemType>) -> Boolean",
+							"signature": "is(_ other: Optional<ItemType>) -> Boolean\n\twhere ItemType is Equatable",
 							"summary": "",
 							"parameters": [
 								{
@@ -51,7 +51,7 @@
 							"examples": []
 						},
 						{
-							"signature": "is<ItemType is Equatable>(_ other: ItemType) -> Boolean",
+							"signature": "is(_ other: ItemType) -> Boolean where ItemType is Equatable",
 							"summary": "",
 							"parameters": [
 								{
@@ -83,7 +83,7 @@
 					],
 					"entries": [
 						{
-							"signature": "isNot<ItemType is Equatable>(_ other: Optional<ItemType>) -> Boolean",
+							"signature": "isNot(_ other: Optional<ItemType>) -> Boolean\n\twhere ItemType is Equatable",
 							"summary": "",
 							"parameters": [
 								{
@@ -98,7 +98,7 @@
 							"examples": []
 						},
 						{
-							"signature": "isNot<ItemType is Equatable>(_ other: ItemType) -> Boolean",
+							"signature": "isNot(_ other: ItemType) -> Boolean where ItemType is Equatable",
 							"summary": "",
 							"parameters": [
 								{
@@ -128,7 +128,7 @@
 					"examples": [],
 					"entries": [
 						{
-							"signature": "toString<ItemType is Printable>() -> String",
+							"signature": "toString() -> String where ItemType is Printable",
 							"summary": "Answers the Optional as a String, written `Value(…)` or `Empty`.\n\nThe payload renders through its own `toString`, and a String payload is quoted: `#Value(\"a\")` answers `Value(\"a\")`. A String prints bare on its own and quoted inside a structure. The Method is available whenever the payload conforms to `Printable`.",
 							"parameters": [],
 							"returns": "the text `Value(…)` around the payload, or `Empty`.",

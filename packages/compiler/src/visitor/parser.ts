@@ -135,6 +135,79 @@ const internalName = {
 	},
 }
 
+// A Method's `where` entries share `generics` with its `<…>` entries, but are
+// written after the return Type. So `generics` reaches only the listed ones,
+// and the return Type's reach visits the conditions after itself.
+const listedGenerics = {
+	custom(
+		generics: Array<parser.GenericDeclarationNode>,
+		_owner: unknown,
+		visit: Visit,
+		state: unknown,
+		stops: boolean,
+		_key: Key,
+		place: Place,
+	): unknown {
+		return visitGenerics(generics, false, visit, state, stops, place)
+	},
+}
+
+const genericsPlace: Place = { field: "generics", container: undefined }
+
+const returnTypeThenWhere = {
+	custom(
+		returnType: parser.TypeDeclarationNode | null,
+		owner: { generics: Array<parser.GenericDeclarationNode> },
+		visit: Visit,
+		state: unknown,
+		stops: boolean,
+		key: Key,
+		place: Place,
+	): unknown {
+		let result =
+			returnType === null
+				? undefined
+				: visitChild(returnType, visit, state, stops, key, place)
+
+		return (
+			result ??
+			visitGenerics(
+				owner.generics,
+				true,
+				visit,
+				state,
+				stops,
+				genericsPlace,
+			)
+		)
+	},
+}
+
+function visitGenerics(
+	generics: Array<parser.GenericDeclarationNode>,
+	inWhereClause: boolean,
+	visit: Visit,
+	state: unknown,
+	stops: boolean,
+	place: Place,
+): unknown {
+	for (let index = 0; index < generics.length; index++) {
+		let generic = generics[index]!
+
+		if ((generic.inWhereClause === true) !== inWhereClause) {
+			continue
+		}
+
+		let result = visitChild(generic, visit, state, stops, index, place)
+
+		if (result !== undefined) {
+			return result
+		}
+	}
+
+	return undefined
+}
+
 // A provided Method's body shares its signature's Parameters and return Type,
 // so they are reached through the body when there is one.
 const sharedWithBody = {
@@ -466,9 +539,9 @@ const parserTable: Table<ParserNode> = {
 	OverloadedMethod: { name: "node", methods: "nodes" },
 	OverloadedStaticMethod: { name: "node", methods: "nodes" },
 	NativeMethodSignature: {
-		generics: "nodes",
+		generics: listedGenerics,
 		parameters: "nodes",
-		returnType: "node",
+		returnType: returnTypeThenWhere,
 	},
 	SimpleMethodSignature: { name: "node", signature: "node" },
 	StaticMethodSignature: { name: "node", signature: "node" },
@@ -545,9 +618,9 @@ const parserTable: Table<ParserNode> = {
 	ExistentialTypeDeclaration: { protocol: "node" },
 	GenericTypeDeclaration: { baseType: "node", generics: "nodes" },
 	FunctionDefinition: {
-		generics: "nodes",
+		generics: listedGenerics,
 		parameters: "nodes",
-		returnType: "node",
+		returnType: returnTypeThenWhere,
 		body: "nodes",
 	},
 	Parameter: {

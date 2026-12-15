@@ -319,7 +319,7 @@ describe("Rename", () => {
 		let source = [
 			"implementation {",
 			"\tnamespace Boxes<Item> for { items: List<Item> } {",
-			"\t\tbiggest<Item is Comparable>() -> Optional<Item> {",
+			"\t\tbiggest() -> Optional<Item> where Item is Comparable {",
 			"\t\t\t<- @.items::sort()::lastItem()",
 			"\t\t}",
 			"\t}",
@@ -330,7 +330,7 @@ describe("Rename", () => {
 			[
 				"implementation {",
 				"\tnamespace Boxes<Held> for { items: List<Held> } {",
-				"\t\tbiggest<Held is Comparable>() -> Optional<Held> {",
+				"\t\tbiggest() -> Optional<Held> where Held is Comparable {",
 				"\t\t\t<- @.items::sort()::lastItem()",
 				"\t\t}",
 				"\t}",

@@ -238,7 +238,7 @@ import {
 implementation {
 	namespace Shelves<Item> for List<Item> {
 		overload arranged {
-			<Item is Comparable>() -> List<Item> {
+			() -> List<Item> where Item is Comparable {
 				<- @::sort()
 			}
 
@@ -761,7 +761,7 @@ Two conditions on one type parameter compose, as a function's several bounds do:
 
 A few conditions are refused:
 
-- A bound on the namespace's own type parameter, `namespace Boxes<Item is Printable>`, is [`protocol-bound-namespace-generic`](/docs/reference/diagnostics#protocol-bound-namespace-generic). It would bound every method, including the ones that do not need it. A conformance carries one for the methods that fulfil it — `is Printable where Item is Printable` — and a method beside the requirements carries its own: `biggest<Item is Comparable>()`. See [Generics › A namespace infers from its receiver](/docs/language/generics#a-namespace-infers-from-its-receiver).
+- A bound on the namespace's own type parameter, `namespace Boxes<Item is Printable>`, is [`protocol-bound-namespace-generic`](/docs/reference/diagnostics#protocol-bound-namespace-generic). It would bound every method, including the ones that do not need it. A conformance carries one for the methods that fulfil it — `is Printable where Item is Printable` — and a method beside the requirements carries its own: `biggest() -> Optional<Item> where Item is Comparable`. See [Generics › A namespace infers from its receiver](/docs/language/generics#a-namespace-infers-from-its-receiver).
 - A condition on a type parameter the namespace does not declare is [`unknown-where-generic`](/docs/reference/diagnostics#unknown-where-generic).
 - Two conditions on one type parameter whose protocols both declare a method of one name are [`clashing-bounds`](/docs/reference/diagnostics#clashing-bounds), as two bounds of a function are.
 - A condition on a type parameter the target type never mentions is [`unwitnessable-where-condition`](/docs/reference/diagnostics#unwitnessable-where-condition). The target type is what proves the condition at each call.

@@ -1557,6 +1557,74 @@ describe("formatter", () => {
 
 	// A Protocol's extension list and provided Method bodies print through
 	// the code that prints a Namespace's conformance list and Methods.
+	describe("A Method's 'where'", () => {
+		it("keeps a 'where' that fits on the return Type's line", () => {
+			let source = [
+				"implementation {",
+				"	namespace Boxes<Item> for { items: List<Item> } {",
+				"		ordered() -> List<Item> where Item is Comparable, Item is Printable {",
+				"			<- @.items::sort()",
+				"		}",
+				"	}",
+				"}",
+				"",
+			].join("\n")
+
+			let result = format(source)
+
+			expect(result.refusal).toBeNull()
+			expect(result.text).toBe(source)
+		})
+
+		it("breaks before the 'where' before it breaks the Parameters", () => {
+			let source = [
+				"implementation {",
+				"	namespace Boxes<Item> for { items: List<Item> } {",
+				"		described(by label: String) -> String where Item is Comparable, Item is Printable {",
+				'			<- "{label} {@.items::sort()}"',
+				"		}",
+				"	}",
+				"}",
+				"",
+			].join("\n")
+
+			let result = format(source)
+
+			expect(result.refusal).toBeNull()
+			expect(result.text).toBe(
+				[
+					"implementation {",
+					"	namespace Boxes<Item> for { items: List<Item> } {",
+					"		described(by label: String) -> String",
+					"			where Item is Comparable, Item is Printable {",
+					'			<- "{label} {@.items::sort()}"',
+					"		}",
+					"	}",
+					"}",
+					"",
+				].join("\n"),
+			)
+		})
+
+		it("keeps the Method's own list apart from its 'where'", () => {
+			let source = [
+				"implementation {",
+				"	namespace Boxes<Item> for { items: List<Item> } {",
+				"		paired<Other>(_ other: Other) -> List<Item> where Item is Comparable {",
+				"			<- @.items::sort()",
+				"		}",
+				"	}",
+				"}",
+				"",
+			].join("\n")
+
+			let result = format(source)
+
+			expect(result.refusal).toBeNull()
+			expect(result.text).toBe(source)
+		})
+	})
+
 	describe("Protocols", () => {
 		it("round-trips a provided Method", () => {
 			let source = [

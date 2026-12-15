@@ -57,7 +57,7 @@ const jobs: Array<{ name: string; job: Job }> = [
 	}
 
 	namespace Pairing<Item> for { left: Item, right: Item } {
-		differing<Item is Equatable>() -> Integer {
+		differing() -> Integer where Item is Equatable {
 			<- distinct([@.left, @.right])
 		}
 	}

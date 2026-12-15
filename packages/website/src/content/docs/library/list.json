@@ -305,7 +305,7 @@
 					"examples": [],
 					"entries": [
 						{
-							"signature": "is<ItemType is Equatable>(_ other: List<ItemType>) -> Boolean",
+							"signature": "is(_ other: List<ItemType>) -> Boolean where ItemType is Equatable",
 							"summary": "Answers whether the two Lists hold the same items in the same order.\n\nEach pair of items is compared with the items' own `is`. The Method is available whenever the items conform to `Equatable`.",
 							"parameters": [
 								{
@@ -337,7 +337,7 @@
 					"examples": [],
 					"entries": [
 						{
-							"signature": "compare<ItemType is Comparable>(to other: List<ItemType>) -> Ordering",
+							"signature": "compare(to other: List<ItemType>) -> Ordering\n\twhere ItemType is Comparable",
 							"summary": "Answers how the List orders against another one, comparing them lexicographically.\n\nThe first differing pair of items decides. On an equal prefix the shorter List comes first. The Method is available whenever the items conform to `Comparable`.",
 							"parameters": [
 								{
@@ -369,7 +369,7 @@
 					"examples": [],
 					"entries": [
 						{
-							"signature": "toString<ItemType is Printable>() -> String",
+							"signature": "toString() -> String where ItemType is Printable",
 							"summary": "Answers the List and its items as a String, in the form `[1, 2, 3]`.\n\nEach item is rendered by its own `toString`, and a String item is quoted: `[\"a\", \"b\"]` answers `[\"a\", \"b\"]`. A String prints bare on its own and quoted inside a structure. The empty List answers `[]`. The Method is available whenever the items conform to `Printable`.",
 							"parameters": [],
 							"returns": "the String representation of the List.",
@@ -694,7 +694,7 @@
 					"examples": [],
 					"entries": [
 						{
-							"signature": "hasDuplicates<ItemType is Equatable>() -> Boolean",
+							"signature": "hasDuplicates() -> Boolean where ItemType is Equatable",
 							"summary": "Answers whether any item occurs twice.\n\nThe walk stops at the first repeated item. The empty List and a List of one item answer `false`. Equality is the items' own `is`. The entry is available whenever the items conform to `Equatable`.",
 							"parameters": [],
 							"returns": "`true` when an item occurs twice.",
@@ -733,7 +733,7 @@
 					"examples": [],
 					"entries": [
 						{
-							"signature": "isSorted<ItemType is Comparable>(\n\tin order: SortOrder = #Ascending,\n) -> Boolean",
+							"signature": "isSorted(in order: SortOrder = #Ascending) -> Boolean\n\twhere ItemType is Comparable",
 							"summary": "Answers whether the items are in order.\n\nItems the order does not tell apart are in order either way. The empty List and a List of one item are both in order. The Method is available whenever the items conform to `Comparable`.",
 							"parameters": [
 								{
@@ -771,7 +771,7 @@
 					"examples": [],
 					"entries": [
 						{
-							"signature": "contains<ItemType is Equatable>(_ item: ItemType) -> Boolean",
+							"signature": "contains(_ item: ItemType) -> Boolean where ItemType is Equatable",
 							"summary": "Answers whether an item equal to the given one is in the List.\n\nEquality is the items' own `is`. The entry is available whenever the items conform to `Equatable`.",
 							"parameters": [
 								{
@@ -788,7 +788,7 @@
 							]
 						},
 						{
-							"signature": "contains<ItemType is Equatable>(\n\teveryItemOf other: List<ItemType>,\n) -> Boolean",
+							"signature": "contains(everyItemOf other: List<ItemType>) -> Boolean\n\twhere ItemType is Equatable",
 							"summary": "Answers whether every item of the given List occurs in this one.\n\nHow many times an item occurs is not asked, so a List holding one `1` contains every item of `[1, 1]`. The empty List has no item to look for, so every List contains its items. The walk stops at the first item that does not occur. Equality is the items' own `is`. The entry is available whenever the items conform to `Equatable`.",
 							"parameters": [
 								{
@@ -820,7 +820,7 @@
 					"examples": [],
 					"entries": [
 						{
-							"signature": "doesNotContain<ItemType is Equatable>(_ item: ItemType) -> Boolean",
+							"signature": "doesNotContain(_ item: ItemType) -> Boolean\n\twhere ItemType is Equatable",
 							"summary": "Answers whether no item equal to the given one is in the List.\n\nEquality is the items' own `is`. The Method is available whenever the items conform to `Equatable`.",
 							"parameters": [
 								{
@@ -852,7 +852,7 @@
 					"examples": [],
 					"entries": [
 						{
-							"signature": "starts<ItemType is Equatable>(with prefix: List<ItemType>) -> Boolean",
+							"signature": "starts(with prefix: List<ItemType>) -> Boolean\n\twhere ItemType is Equatable",
 							"summary": "Answers whether the List begins with the items of the given one.\n\nEquality is the items' own `is`. The Method is available whenever the items conform to `Equatable`. Every List begins with the empty List.",
 							"parameters": [
 								{
@@ -884,7 +884,7 @@
 					"examples": [],
 					"entries": [
 						{
-							"signature": "doesNotStart<ItemType is Equatable>(\n\twith prefix: List<ItemType>,\n) -> Boolean",
+							"signature": "doesNotStart(with prefix: List<ItemType>) -> Boolean\n\twhere ItemType is Equatable",
 							"summary": "Answers whether the List does not begin with the items of the given one.\n\nEquality is the items' own `is`. The Method is available whenever the items conform to `Equatable`.",
 							"parameters": [
 								{
@@ -916,7 +916,7 @@
 					"examples": [],
 					"entries": [
 						{
-							"signature": "ends<ItemType is Equatable>(with suffix: List<ItemType>) -> Boolean",
+							"signature": "ends(with suffix: List<ItemType>) -> Boolean\n\twhere ItemType is Equatable",
 							"summary": "Answers whether the List ends with the items of the given one.\n\nEquality is the items' own `is`. The Method is available whenever the items conform to `Equatable`. Every List ends with the empty List.",
 							"parameters": [
 								{
@@ -948,7 +948,7 @@
 					"examples": [],
 					"entries": [
 						{
-							"signature": "doesNotEnd<ItemType is Equatable>(\n\twith suffix: List<ItemType>,\n) -> Boolean",
+							"signature": "doesNotEnd(with suffix: List<ItemType>) -> Boolean\n\twhere ItemType is Equatable",
 							"summary": "Answers whether the List does not end with the items of the given one.\n\nEquality is the items' own `is`. The Method is available whenever the items conform to `Equatable`.",
 							"parameters": [
 								{
@@ -980,7 +980,7 @@
 					"examples": [],
 					"entries": [
 						{
-							"signature": "firstIndex<ItemType is Equatable>(of item: ItemType) -> Optional<Integer>",
+							"signature": "firstIndex(of item: ItemType) -> Optional<Integer>\n\twhere ItemType is Equatable",
 							"summary": "Answers the position of the first item equal to the given one.\n\nEquality is the items' own `is`. The entry is available whenever the items conform to `Equatable`.",
 							"parameters": [
 								{
@@ -1014,7 +1014,7 @@
 							]
 						},
 						{
-							"signature": "firstIndex<ItemType is Equatable>(\n\tof item: ItemType,\n\tdefaultingTo fallback: Integer,\n) -> Integer",
+							"signature": "firstIndex(of item: ItemType, defaultingTo fallback: Integer) -> Integer\n\twhere ItemType is Equatable",
 							"summary": "Answers the position of the first item equal to the given one, or the given fallback when the item is absent.\n\nEquality is the items' own `is`. The entry is available whenever the items conform to `Equatable`.",
 							"parameters": [
 								{
@@ -1077,7 +1077,7 @@
 					"examples": [],
 					"entries": [
 						{
-							"signature": "lastIndex<ItemType is Equatable>(of item: ItemType) -> Optional<Integer>",
+							"signature": "lastIndex(of item: ItemType) -> Optional<Integer>\n\twhere ItemType is Equatable",
 							"summary": "Answers the position of the last item equal to the given one.\n\nEquality is the items' own `is`. The entry is available whenever the items conform to `Equatable`.",
 							"parameters": [
 								{
@@ -1094,7 +1094,7 @@
 							]
 						},
 						{
-							"signature": "lastIndex<ItemType is Equatable>(\n\tof item: ItemType,\n\tdefaultingTo fallback: Integer,\n) -> Integer",
+							"signature": "lastIndex(of item: ItemType, defaultingTo fallback: Integer) -> Integer\n\twhere ItemType is Equatable",
 							"summary": "Answers the position of the last item equal to the given one, or the given fallback when the item is absent.\n\nEquality is the items' own `is`. The entry is available whenever the items conform to `Equatable`.",
 							"parameters": [
 								{
@@ -1174,7 +1174,7 @@
 					"examples": [],
 					"entries": [
 						{
-							"signature": "everyIndex<ItemType is Equatable>(of item: ItemType) -> List<Integer>",
+							"signature": "everyIndex(of item: ItemType) -> List<Integer>\n\twhere ItemType is Equatable",
 							"summary": "Answers the positions of every item equal to the given one, in order.\n\nEquality is the items' own `is`. The Method is available whenever the items conform to `Equatable`. A List without the item answers no positions.",
 							"parameters": [
 								{
@@ -1206,7 +1206,7 @@
 					"examples": [],
 					"entries": [
 						{
-							"signature": "count<ItemType is Equatable>(of item: ItemType) -> NonNegativeInteger",
+							"signature": "count(of item: ItemType) -> NonNegativeInteger\n\twhere ItemType is Equatable",
 							"summary": "Answers how many items equal the given one.\n\nEquality is the items' own `is`. The entry is available whenever the items conform to `Equatable`.",
 							"parameters": [
 								{
@@ -1813,7 +1813,7 @@
 							]
 						},
 						{
-							"signature": "lowestItem<ItemType is Comparable>() -> Optional<ItemType>",
+							"signature": "lowestItem() -> Optional<ItemType> where ItemType is Comparable",
 							"summary": "Answers the lowest item.\n\nTies keep the earlier item. The entry is available whenever the items conform to `Comparable`.",
 							"parameters": [],
 							"returns": "the item, or nothing for the empty List.",
@@ -1822,7 +1822,7 @@
 							]
 						},
 						{
-							"signature": "lowestItem<ItemType is Comparable>(\n\tdefaultingTo fallback: ItemType,\n) -> ItemType",
+							"signature": "lowestItem(defaultingTo fallback: ItemType) -> ItemType\n\twhere ItemType is Comparable",
 							"summary": "Answers the lowest item, or the given fallback for the empty List.\n\nThe entry is available whenever the items conform to `Comparable`.",
 							"parameters": [
 								{
@@ -1871,7 +1871,7 @@
 							]
 						},
 						{
-							"signature": "lowestItem<ItemType is Comparable>() -> ItemType",
+							"signature": "lowestItem() -> ItemType where ItemType is Comparable",
 							"summary": "Answers the lowest item, which a non-empty List always has.\n\nTies keep the earlier item. The entry is available whenever the items conform to `Comparable`.",
 							"parameters": [],
 							"returns": "the item.",
@@ -1936,7 +1936,7 @@
 							]
 						},
 						{
-							"signature": "highestItem<ItemType is Comparable>() -> Optional<ItemType>",
+							"signature": "highestItem() -> Optional<ItemType> where ItemType is Comparable",
 							"summary": "Answers the highest item.\n\nTies keep the earlier item. The entry is available whenever the items conform to `Comparable`.",
 							"parameters": [],
 							"returns": "the item, or nothing for the empty List.",
@@ -1945,7 +1945,7 @@
 							]
 						},
 						{
-							"signature": "highestItem<ItemType is Comparable>(\n\tdefaultingTo fallback: ItemType,\n) -> ItemType",
+							"signature": "highestItem(defaultingTo fallback: ItemType) -> ItemType\n\twhere ItemType is Comparable",
 							"summary": "Answers the highest item, or the given fallback for the empty List.\n\nThe entry is available whenever the items conform to `Comparable`.",
 							"parameters": [
 								{
@@ -1994,7 +1994,7 @@
 							]
 						},
 						{
-							"signature": "highestItem<ItemType is Comparable>() -> ItemType",
+							"signature": "highestItem() -> ItemType where ItemType is Comparable",
 							"summary": "Answers the highest item, which a non-empty List always has.\n\nTies keep the earlier item. The entry is available whenever the items conform to `Comparable`.",
 							"parameters": [],
 							"returns": "the item.",
@@ -2582,7 +2582,7 @@
 					"examples": [],
 					"entries": [
 						{
-							"signature": "removeEvery<ItemType is Equatable>(_ item: ItemType) -> List<ItemType>",
+							"signature": "removeEvery(_ item: ItemType) -> List<ItemType> where ItemType is Equatable",
 							"summary": "Answers a new List without every item equal to the given one.\n\nEquality is the items' own `is`. The entry is available whenever the items conform to `Equatable`.",
 							"parameters": [
 								{
@@ -2616,7 +2616,7 @@
 							]
 						},
 						{
-							"signature": "removeEvery<ItemType is Equatable>(\n\tcontentsOf other: List<ItemType>,\n) -> List<ItemType>",
+							"signature": "removeEvery(contentsOf other: List<ItemType>) -> List<ItemType>\n\twhere ItemType is Equatable",
 							"summary": "Answers a new List without any item the given List holds.\n\nEvery occurrence of such an item goes, and the rest keep their order. An item of the given List that this one does not hold changes nothing. Equality is the items' own `is`. The entry is available whenever the items conform to `Equatable`.",
 							"parameters": [
 								{
@@ -2697,7 +2697,7 @@
 					"examples": [],
 					"entries": [
 						{
-							"signature": "removeDuplicates<ItemType is Equatable>() -> List<ItemType>",
+							"signature": "removeDuplicates() -> List<ItemType> where ItemType is Equatable",
 							"summary": "Answers a new List keeping only the first occurrence of each item.\n\nThe kept items keep the order they had. Equality is the items' own `is`. The entry is available whenever the items conform to `Equatable`. The union of two Lists is `append(contentsOf other)::removeDuplicates()`.",
 							"parameters": [],
 							"returns": "the List without duplicates.",
@@ -2738,7 +2738,7 @@
 					"examples": [],
 					"entries": [
 						{
-							"signature": "removeDuplicates<ItemType is Equatable>() -> NonEmptyList<ItemType>",
+							"signature": "removeDuplicates() -> NonEmptyList<ItemType> where ItemType is Equatable",
 							"summary": "Answers a new List keeping only the first occurrence of each item.\n\nThe kept items keep the order they had. Equality is the items' own `is`. The entry is available whenever the items conform to `Equatable`.",
 							"parameters": [],
 							"returns": "the List without duplicates, which certainly has something in it.",
@@ -2961,7 +2961,7 @@
 							]
 						},
 						{
-							"signature": "everyItem<ItemType is Equatable>(\n\talsoIn other: List<ItemType>,\n) -> List<ItemType>",
+							"signature": "everyItem(alsoIn other: List<ItemType>) -> List<ItemType>\n\twhere ItemType is Equatable",
 							"summary": "Answers a new List of every item the given List holds too.\n\nThe kept items keep the order they had here, and an item kept once for every time it occurs. How many times the other List holds it is not asked. Equality is the items' own `is`. The entry is available whenever the items conform to `Equatable`.",
 							"parameters": [
 								{
@@ -3118,7 +3118,7 @@
 					"examples": [],
 					"entries": [
 						{
-							"signature": "sort<ItemType is Comparable>(\n\tin order: SortOrder = #Ascending,\n) -> List<ItemType>",
+							"signature": "sort(in order: SortOrder = #Ascending) -> List<ItemType>\n\twhere ItemType is Comparable",
 							"summary": "Answers a new List in the given direction, by the items' own ordering.\n\nThe sort is stable. The entry is available whenever the items conform to `Comparable`. The direction is `#Ascending` when a call names none. For any other order, use the `by:` entry.",
 							"parameters": [
 								{
@@ -3191,7 +3191,7 @@
 					"examples": [],
 					"entries": [
 						{
-							"signature": "sort<ItemType is Comparable>(\n\tin order: SortOrder = #Ascending,\n) -> NonEmptyList<ItemType>",
+							"signature": "sort(in order: SortOrder = #Ascending) -> NonEmptyList<ItemType>\n\twhere ItemType is Comparable",
 							"summary": "Answers a new List in the given direction, by the items' own ordering.\n\nThe sort is stable. The entry is available whenever the items conform to `Comparable`. The direction is `#Ascending` when a call names none. For any other order, use the `by:` entry.",
 							"parameters": [
 								{
@@ -3392,7 +3392,7 @@
 							]
 						},
 						{
-							"signature": "split<ItemType is Equatable>(\n\ton separator: ItemType,\n) -> NonEmptyList<List<ItemType>>",
+							"signature": "split(on separator: ItemType) -> NonEmptyList<List<ItemType>>\n\twhere ItemType is Equatable",
 							"summary": "Answers the pieces around every item equal to the given one.\n\nThe separators are not in the answer. Two separators next to each other leave the empty piece between them, and a separator at an end leaves one there. Equality is the items' own `is`. The entry is available whenever the items conform to `Equatable`.",
 							"parameters": [
 								{
@@ -3543,7 +3543,7 @@
 					"examples": [],
 					"entries": [
 						{
-							"signature": "join<ItemType is Printable>(with separator: String) -> String",
+							"signature": "join(with separator: String) -> String where ItemType is Printable",
 							"summary": "Answers the items joined into one String, with the given separator between them.\n\nEach item is rendered by its own `toString`: `[1, 2, 3]::join(with \", \")` is `\"1, 2, 3\"`. The answer is the raw text, so a String item is not quoted, which is where joining differs from `toString`. For a List of Strings the Method undoes `String::split(on:)`. It is available whenever the items conform to `Printable`.",
 							"parameters": [
 								{
@@ -3961,7 +3961,7 @@
 					"examples": [],
 					"entries": [
 						{
-							"signature": "tally<ItemType is Equatable>() -> Dictionary<ItemType, PositiveInteger>",
+							"signature": "tally()\n\t-> Dictionary<ItemType, PositiveInteger> where ItemType is Equatable",
 							"summary": "Answers how many times each item occurs.\n\nThe items stand in the order they first appear. Equality is the items' own `is`.",
 							"parameters": [],
 							"returns": "the Dictionary of counts, each of which is above zero.",
@@ -3985,7 +3985,7 @@
 					"examples": [],
 					"entries": [
 						{
-							"signature": "tally<ItemType is Equatable>()\n\t-> NonEmptyDictionary<ItemType, PositiveInteger>",
+							"signature": "tally()\n\t-> NonEmptyDictionary<ItemType, PositiveInteger>\n\t\twhere ItemType is Equatable",
 							"summary": "Answers how many times each item occurs.\n\nThe items stand in the order they first appear. Equality is the items' own `is`.",
 							"parameters": [],
 							"returns": "the Dictionary of counts, which certainly has a count in it.",

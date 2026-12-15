@@ -180,6 +180,9 @@ export type DiagnosticData =
 	// A Method's `<…>` entry that names its Namespace's own Type Parameter
 	// without a bound, which the edit removes.
 	| { kind: "shadowed-type-parameter"; parameter: string }
+	// A Method's `<…>` entry bounding its Namespace's own Type Parameter,
+	// which the edit moves to a `where` after the return Type.
+	| { kind: "misplaced-method-bound"; parameter: string }
 	// A Declaration of another Module that this one does not import, by that
 	// Module's canonical path. The language server works out the specifier.
 	| {
@@ -473,6 +476,7 @@ export type DiagnosticCode =
 	| "lazy-dispatch"
 	| "protocol-bound-namespace-generic"
 	| "shadowed-type-parameter"
+	| "misplaced-method-bound"
 	| "unknown-where-generic"
 	| "clashing-bounds"
 	| "unwitnessable-where-condition"
@@ -880,6 +884,9 @@ export type GenericDeclaration = {
 	// Set on the hidden Type Parameter `C.Item` stands for: the associated
 	// Type `member` that `protocol` declares, of the Type `base` binds.
 	associatedOf?: { base: GenericName; protocol: string; member: string }
+	// Set on a Method's copy of its Namespace's Type Parameter, which the
+	// receiver binds. A signature prints its bound in a `where`.
+	ofNamespace?: true
 }
 
 export type GenericUse = {

@@ -5875,7 +5875,7 @@ implementation {
 	choice Pair<A, B> { Both { a: A, b: B }, Neither }
 
 	namespace Targets<Item> for Pair<Integer, Item> {
-		label<Item is Named>() -> String {
+		label() -> String where Item is Named {
 			<- Item.label()
 		}
 	}
@@ -5959,13 +5959,13 @@ implementation {
 	}
 
 	namespace Boxes<Item> for Box<List<Item>> {
-		fallback<Item is Defaultable>() -> Item {
+		fallback() -> Item where Item is Defaultable {
 			<- Item.default()
 		}
 	}
 
 	namespace Options<Item> for Box<Optional<Item>> {
-		other<Item is Defaultable>() -> Item {
+		other() -> Item where Item is Defaultable {
 			<- Item.default()
 		}
 	}
@@ -6044,7 +6044,7 @@ implementation {
 	}
 
 	namespace Tags<Item> for Tag<Item> {
-		fallback<Item is Defaultable>() -> Item {
+		fallback() -> Item where Item is Defaultable {
 			<- Item.default()
 		}
 
@@ -6170,7 +6170,7 @@ ${body}
 	}
 
 	namespace Sames<Item> for Pair<Item, Item> {
-		label<Item is Named>() -> String {
+		label() -> String where Item is Named {
 			<- Item.label()
 		}
 	}
@@ -10897,7 +10897,7 @@ implementation {
 	}
 
 	namespace Lists<Item> for List<Item> {
-		tagAll<Item is Tagged>() -> String {
+		tagAll() -> String where Item is Tagged {
 			<- @::map((_ i: Item) -> String { <- i::tag() })::join(with "+")
 		}
 	}
@@ -10985,7 +10985,7 @@ implementation {
 	it("refuses a body calling a Namespace another Module declares, in a cycle or not", () => {
 		let a = (imports: string) => `${imports}implementation {
 	namespace ShowB<Item> for NonEmptyList<Item> {
-		show<Item is Printable>() -> String {
+		show() -> String where Item is Printable {
 			<- "B{@::firstItem()}"
 		}
 	}
@@ -13150,7 +13150,7 @@ implementation {
 	type Pair<A, B> = { first: A, second: B }
 
 	namespace Pairs<A, B> for Pair<A, B> {
-		pick<A is Measurable, B is Measurable>(_ value: A | B) -> Integer {
+		pick(_ value: A | B) -> Integer where A is Measurable, B is Measurable {
 			<- match value -> Integer {
 				case A { <- 1 }
 				case B { <- 2 }

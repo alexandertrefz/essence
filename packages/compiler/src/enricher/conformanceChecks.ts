@@ -491,14 +491,25 @@ export function typeParameterBoundReport(
 		]
 
 		// A Namespace's own Parameter may carry a bound its target implies,
-		// which no declaration here writes. One the Method bounds takes more.
-		return namespaceType === null || methodBounds(parameter, scope)
+		// which no declaration here writes. One the Method bounds takes more,
+		// in its `where`.
+		if (namespaceType === null) {
+			return {
+				notes,
+				helps: [
+					`Declare it as '<${parameter} is ${carried}, is ${wanted}>'.`,
+				],
+				bounded: "declaration",
+			}
+		}
+
+		return methodBounds(parameter, scope)
 			? {
 					notes,
 					helps: [
-						`Declare it as '<${parameter} is ${carried}, is ${wanted}>'.`,
+						`Add '${parameter} is ${wanted}' to this Method's 'where', beside '${parameter} is ${carried}'.`,
 					],
-					bounded: "declaration",
+					bounded: "method",
 				}
 			: { notes, helps: [], bounded: "none" }
 	}
@@ -521,7 +532,7 @@ export function typeParameterBoundReport(
 }
 
 // What to say about a bound on a Namespace's Type Parameter. It goes on the
-// Method's own `<…>`, or on a `where` of a conformance the Method fulfils.
+// Method's own `where`, or on a `where` of a conformance the Method fulfils.
 // See "Method bounds on Namespace Type Parameters" in DEVELOPMENT.md.
 function namespaceParameterBound(
 	namespaceType: common.NamespaceType,
@@ -544,7 +555,7 @@ function namespaceParameterBound(
 				protocolGrants(condition.protocol, protocolName, scope),
 		),
 	)
-	let methodHelp = `Bound it for this Method: write '<${parameter} is ${wanted}>' after the Method's name.`
+	let methodHelp = `Bound it for this Method: write 'where ${parameter} is ${wanted}' after its return Type.`
 	let first =
 		carrying[0] === undefined
 			? undefined

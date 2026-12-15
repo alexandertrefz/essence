@@ -455,45 +455,58 @@ Error: Type Parameter 'Item' does not conform to 'Comparable'
     │             ───────┬───────  
     │                    ╰───────── bound here to an unbounded Type Parameter
     │ 
-    │ Help: Bound it for this Method: write '<Item is Comparable>' after the Method's name.
+    │ Help: Bound it for this Method: write 'where Item is Comparable' after its return Type.
     │ 
     │ Note 1: 'Item' carries no 'Comparable' bound of its own, so it can not satisfy one.
     │ Note 2: 'Item' is 'Unbounded's own Type Parameter, so a bound on it belongs to the Method that needs it rather than to the Namespace.
 ────╯
 
 [duplicate-type-parameter]
-Error: Type Parameter 'Item' is declared twice
-    ╭─┤ Conformance.es:52:33 │
+Error: Type Parameter 'Key' is declared twice
+    ╭─┤ Conformance.es:52:32 │
     │
- 52 │        described<Item is Comparable, Item is Printable>() -> String {
-    │                  ─────────┬────────  ────────┬────────  
-    │                           ╰──────────────────│────────── first declared here
-    │                                              │          
-    │                                              ╰────────── this bound replaces the one above
+ 52 │        described<Key is Comparable, Key is Printable>(_ key: Key) -> String {
+    │                  ────────┬────────  ────────┬───────  
+    │                          ╰──────────────────│───────── first declared here
+    │                                             │         
+    │                                             ╰───────── this bound replaces the one above
     │ 
-    │ Help: Bound it once by both: write '<Item is Comparable, is Printable>'.
+    │ Help: Bound it once by both: write '<Key is Comparable, is Printable>'.
     │ 
-    │ Note: The second declaration of 'Item' replaces the first, so only 'Printable' would hold.
+    │ Note: The second declaration of 'Key' replaces the first, so only 'Printable' would hold.
+────╯
+
+[misplaced-method-bound]
+Error: A bound on the Namespace's 'Item' is written after the return Type
+    ╭─┤ Conformance.es:60:11 │
+    │
+ 60 │        ordered<Item is Comparable>() -> List<Item> {
+    │                ─────────┬────────  
+    │                         ╰────────── 'Item' is the Namespace's own
+    │ 
+    │ Help: Write 'where Item is Comparable' after 'ordered's return Type.
+    │ 
+    │ Note: The receiver binds 'Item' at every call to 'ordered', so the Method declares no 'Item' of its own. It only bounds the Namespace's, in a 'where'.
 ────╯
 
 [unsatisfied-bound]
 Error: Type Parameter 'Item' does not conform to 'Comparable'
-    ╭─┤ Conformance.es:53:9 │
+    ╭─┤ Conformance.es:69:9 │
     │
- 53 │          <- "{@.items::sort()}"
+ 69 │          <- "{@.items::sort()}"
     │               ───────┬───────  
     │                      ╰───────── bound here to a Type Parameter bounded by 'Printable'
     │ 
-    │ Help: Declare it as '<Item is Printable, is Comparable>'.
+    │ Help: Add 'Item is Comparable' to this Method's 'where', beside 'Item is Printable'.
     │ 
     │ Note: 'Item' is bounded by 'Printable' already, which does not hold 'Comparable'.
 ────╯
 
 [unsatisfied-bound]
 Error: Type Parameter 'Item' does not conform to 'Comparable'
-    ╭─┤ Conformance.es:65:17 │
+    ╭─┤ Conformance.es:81:17 │
     │
- 65 │          <- "{@.tag} {@.items::sort()::length()}"
+ 81 │          <- "{@.tag} {@.items::sort()::length()}"
     │                       ───────┬───────  
     │                              ╰───────── bound here to an unbounded Type Parameter
     │ 
@@ -503,7 +516,7 @@ Error: Type Parameter 'Item' does not conform to 'Comparable'
     │ Note 2: 'Item' is 'Fulfilling's own Type Parameter, and this Method fulfils 'Printable' — so the bound belongs on the conformance, which promises the Method under it.
 ────╯
 
-─── 7 errors
+─── 8 errors
 "
 `;
 

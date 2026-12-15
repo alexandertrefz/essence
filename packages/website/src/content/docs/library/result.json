@@ -36,7 +36,7 @@
 					],
 					"entries": [
 						{
-							"signature": "is<ValueType is Equatable, FailureType is Equatable>(\n\t_ other: Result<ValueType, FailureType>,\n) -> Boolean",
+							"signature": "is(_ other: Result<ValueType, FailureType>) -> Boolean\n\twhere ValueType is Equatable, FailureType is Equatable",
 							"summary": "",
 							"parameters": [
 								{
@@ -51,7 +51,7 @@
 							"examples": []
 						},
 						{
-							"signature": "is<ValueType is Equatable>(_ other: ValueType) -> Boolean",
+							"signature": "is(_ other: ValueType) -> Boolean where ValueType is Equatable",
 							"summary": "",
 							"parameters": [
 								{
@@ -83,7 +83,7 @@
 					],
 					"entries": [
 						{
-							"signature": "isNot<ValueType is Equatable, FailureType is Equatable>(\n\t_ other: Result<ValueType, FailureType>,\n) -> Boolean",
+							"signature": "isNot(_ other: Result<ValueType, FailureType>) -> Boolean\n\twhere ValueType is Equatable, FailureType is Equatable",
 							"summary": "",
 							"parameters": [
 								{
@@ -98,7 +98,7 @@
 							"examples": []
 						},
 						{
-							"signature": "isNot<ValueType is Equatable>(_ other: ValueType) -> Boolean",
+							"signature": "isNot(_ other: ValueType) -> Boolean where ValueType is Equatable",
 							"summary": "",
 							"parameters": [
 								{
@@ -128,7 +128,7 @@
 					"examples": [],
 					"entries": [
 						{
-							"signature": "toString<ValueType is Printable, FailureType is Printable>() -> String",
+							"signature": "toString()\n\t-> String where ValueType is Printable, FailureType is Printable",
 							"summary": "Answers the Result as a String, written `Value(…)` or `Failure(…)`.\n\nEach payload renders through its own `toString`, and a String payload is quoted: `#Failure(\"gone\")` answers `Failure(\"gone\")`. A String prints bare on its own and quoted inside a structure. The Method is available whenever both payloads conform to `Printable`.",
 							"parameters": [],
 							"returns": "the text `Value(…)` or `Failure(…)` around the payload.",

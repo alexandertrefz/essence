@@ -1,6 +1,7 @@
-import type { parser } from "@essence-lang/interfaces"
+import type { common, parser } from "@essence-lang/interfaces"
 
 import { primary, reportError } from "../diagnostics/index"
+import { spellWrittenBound } from "../helpers/spellWritten"
 import { closestMatch } from "../helpers/suggest"
 import { findParserChild, type ParserNode } from "../visitor/index"
 
@@ -88,4 +89,80 @@ export function whereBoundsByGeneric(
 	}
 
 	return bounds
+}
+
+// A bound on the Namespace's own Type Parameter, written in the Method's
+// `<…>`. It belongs in a `where` after the return Type, which a Quick Fix
+// moves it to.
+export function reportListedMethodBound(
+	entry: parser.GenericDeclarationNode,
+	methodName: string,
+): void {
+	let parameter = entry.name.content
+	let conditions = entry.bounds
+		.map((bound) => `${parameter} is ${spellWrittenBound(bound)}`)
+		.join(", ")
+
+	reportError(
+		`A bound on the Namespace's '${parameter}' is written after the return Type`,
+		entry.position,
+		{
+			code: "misplaced-method-bound",
+			labels: [
+				primary(
+					entry.position,
+					`'${parameter}' is the Namespace's own`,
+				),
+			],
+			notes: [
+				`The receiver binds '${parameter}' at every call to '${methodName}', so the Method declares no '${parameter}' of its own. It only bounds the Namespace's, in a 'where'.`,
+			],
+			helps: [
+				`Write 'where ${conditions}' after '${methodName}'s return Type.`,
+			],
+			data: { kind: "misplaced-method-bound" as const, parameter },
+		},
+	)
+}
+
+// A Method's `where` condition naming no Type Parameter of its Namespace.
+export function reportUnknownMethodWhereGeneric(
+	entry: parser.GenericDeclarationNode,
+	form: Array<parser.GenericDeclarationNode>,
+	type: common.NamespaceType,
+): void {
+	let name = entry.name.content
+	let suggestion = closestMatch(
+		name,
+		type.generics
+			.map((generic) => generic.name)
+			.filter(
+				(candidate) =>
+					!form.some(
+						(other) =>
+							other.inWhereClause !== true &&
+							other.name.content === candidate,
+					),
+			),
+	)
+
+	reportError(
+		`'${name}' is not a Type Parameter of this Namespace`,
+		entry.name.position,
+		{
+			code: "unknown-where-generic",
+			labels: [primary(entry.name.position, "no such Type Parameter")],
+			notes: [
+				"A Method's 'where' bounds its Namespace's Type Parameters. A Type Parameter the Method declares is bounded in its '<…>'.",
+			],
+			helps: [
+				suggestion === null
+					? `Declare it in the Method's own list, bounded there: '<${name} is ${spellWrittenBound(entry.bounds[0]!)}>'.`
+					: `Did you mean '${suggestion}'?`,
+			],
+			...(suggestion === null
+				? {}
+				: { data: { kind: "suggestion" as const, suggestion } }),
+		},
+	)
 }

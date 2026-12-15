@@ -596,6 +596,7 @@ export function genericEntryAt(
 	program: parser.Program,
 	range: common.Position,
 ): {
+	definition: parser.FunctionDefinitionNode
 	generics: Array<parser.GenericDeclarationNode>
 	index: number
 	parameterListPosition: common.Position
@@ -604,6 +605,7 @@ export function genericEntryAt(
 	genericListPosition: common.Position | null
 } | null {
 	let found: {
+		definition: parser.FunctionDefinitionNode
 		generics: Array<parser.GenericDeclarationNode>
 		index: number
 		parameterListPosition: common.Position
@@ -621,6 +623,7 @@ export function genericEntryAt(
 
 		if (index !== -1) {
 			found = {
+				definition: node.value,
 				generics: node.value.generics,
 				index,
 				parameterListPosition: node.value.parameterListPosition,

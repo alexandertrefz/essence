@@ -274,7 +274,7 @@ declarations {
 		///
 		/// @param _ — the List to compare with
 		/// @returns — `true` when the Lists are equal.
-		is<ItemType is Equatable>(_ other: List<ItemType>) -> Boolean
+		is(_ other: List<ItemType>) -> Boolean where ItemType is Equatable
 
 		// The witness behind List's conditional `Comparable` conformance.
 
@@ -288,7 +288,8 @@ declarations {
 		///
 		/// @param to — the List to compare with
 		/// @returns — `Ordering#Less`, `Ordering#Equal` or `Ordering#Greater`.
-		compare<ItemType is Comparable>(to other: List<ItemType>) -> Ordering
+		compare(to other: List<ItemType>) -> Ordering
+			where ItemType is Comparable
 
 		/// Answers the List and its items as a String, in the form `[1, 2, 3]`.
 		///
@@ -299,7 +300,7 @@ declarations {
 		///   expect ["a", "b"]::toString()::is("[\"a\", \"b\"]")
 		///
 		/// @returns — the String representation of the List.
-		toString<ItemType is Printable>() -> String
+		toString() -> String where ItemType is Printable
 
 		// Each quantified Method folds a Boolean. The alternative is
 		// `firstItem(where:)::hasValue()`, which answers the same question and
@@ -386,7 +387,7 @@ declarations {
 			///
 			/// @param _ — the item to look for
 			/// @returns — `true` when the item occurs.
-			<ItemType is Equatable>(_ item: ItemType) -> Boolean {
+			(_ item: ItemType) -> Boolean where ItemType is Equatable {
 				<- @::hasItems(where (candidate) { <- candidate::is(item) })
 			}
 
@@ -405,9 +406,8 @@ declarations {
 			///
 			/// @param everyItemOf — the List whose items to look for
 			/// @returns — `true` when every item of it occurs.
-			<ItemType is Equatable>(
-				everyItemOf other: List<ItemType>,
-			) -> Boolean
+			(everyItemOf other: List<ItemType>) -> Boolean
+				where ItemType is Equatable
 		}
 
 		/// Answers whether no item equal to the given one is in the List.
@@ -420,7 +420,8 @@ declarations {
 		///
 		/// @param _ — the item to look for
 		/// @returns — `true` when the item does not occur.
-		doesNotContain<ItemType is Equatable>(_ item: ItemType) -> Boolean {
+		doesNotContain(_ item: ItemType) -> Boolean
+			where ItemType is Equatable {
 			// This body is read as well as run. It asks `contains`
 			// negated, over whatever item the call writes. See
 			// DEVELOPMENT.md, Why bodies look the way they do.
@@ -489,7 +490,7 @@ declarations {
 			///   expect [1, 2, 1]::hasDuplicates()
 			///
 			/// @returns — `true` when an item occurs twice.
-			<ItemType is Equatable>() -> Boolean
+			() -> Boolean where ItemType is Equatable
 
 			/// Answers whether any two items share the key the given Function reads off each one.
 			///
@@ -528,7 +529,8 @@ declarations {
 		///
 		/// @param with — the leading items to look for
 		/// @returns — `true` when the List begins with those items.
-		starts<ItemType is Equatable>(with prefix: List<ItemType>) -> Boolean {
+		starts(with prefix: List<ItemType>) -> Boolean
+			where ItemType is Equatable {
 			<- @::firstItems(prefix::length())::is(prefix)
 		}
 
@@ -542,9 +544,8 @@ declarations {
 		///
 		/// @param with — the leading items to look for
 		/// @returns — `true` when the List begins with other items.
-		doesNotStart<ItemType is Equatable>(
-			with prefix: List<ItemType>,
-		) -> Boolean {
+		doesNotStart(with prefix: List<ItemType>) -> Boolean
+			where ItemType is Equatable {
 			<- @::starts(with prefix)::negate()
 		}
 
@@ -558,7 +559,8 @@ declarations {
 		///
 		/// @param with — the trailing items to look for
 		/// @returns — `true` when the List ends with those items.
-		ends<ItemType is Equatable>(with suffix: List<ItemType>) -> Boolean {
+		ends(with suffix: List<ItemType>) -> Boolean
+			where ItemType is Equatable {
 			<- @::lastItems(suffix::length())::is(suffix)
 		}
 
@@ -572,9 +574,8 @@ declarations {
 		///
 		/// @param with — the trailing items to look for
 		/// @returns — `true` when the List ends with other items.
-		doesNotEnd<ItemType is Equatable>(
-			with suffix: List<ItemType>,
-		) -> Boolean {
+		doesNotEnd(with suffix: List<ItemType>) -> Boolean
+			where ItemType is Equatable {
 			<- @::ends(with suffix)::negate()
 		}
 
@@ -605,9 +606,8 @@ declarations {
 		///
 		/// @param in — the direction to check for, `#Ascending` when it is left out
 		/// @returns — `true` when no item stands out of that order.
-		isSorted<ItemType is Comparable>(
-			in order: SortOrder = #Ascending,
-		) -> Boolean
+		isSorted(in order: SortOrder = #Ascending) -> Boolean
+			where ItemType is Comparable
 
 		/// Answers how many items the List has.
 		///
@@ -860,7 +860,8 @@ declarations {
 			///
 			/// @param of — the item to look for
 			/// @returns — the zero-based position, or nothing when the item is absent.
-			<ItemType is Equatable>(of item: ItemType) -> Optional<Integer> {
+			(of item: ItemType) -> Optional<Integer>
+				where ItemType is Equatable {
 				<- @::firstIndex(where (candidate) { <- candidate::is(item) })
 			}
 
@@ -907,10 +908,8 @@ declarations {
 			/// @param of — the item to look for
 			/// @param defaultingTo — the position to answer with when the item is absent
 			/// @returns — the zero-based position, or the fallback in its place.
-			<ItemType is Equatable>(
-				of item: ItemType,
-				defaultingTo fallback: Integer,
-			) -> Integer {
+			(of item: ItemType, defaultingTo fallback: Integer) -> Integer
+				where ItemType is Equatable {
 				<- @::firstIndex(of item)::value(defaultingTo fallback)
 			}
 
@@ -947,7 +946,8 @@ declarations {
 			///
 			/// @param of — the item to look for
 			/// @returns — the zero-based position, or nothing when the item is absent.
-			<ItemType is Equatable>(of item: ItemType) -> Optional<Integer> {
+			(of item: ItemType) -> Optional<Integer>
+				where ItemType is Equatable {
 				<- @::lastIndex(where (candidate) { <- candidate::is(item) })
 			}
 
@@ -962,10 +962,8 @@ declarations {
 			/// @param of — the item to look for
 			/// @param defaultingTo — the position to answer with when the item is absent
 			/// @returns — the zero-based position, or the fallback in its place.
-			<ItemType is Equatable>(
-				of item: ItemType,
-				defaultingTo fallback: Integer,
-			) -> Integer {
+			(of item: ItemType, defaultingTo fallback: Integer) -> Integer
+				where ItemType is Equatable {
 				<- @::lastIndex(of item)::value(defaultingTo fallback)
 			}
 
@@ -1129,7 +1127,8 @@ declarations {
 		///
 		/// @param of — the item to look for
 		/// @returns — the List of positions the item stands at.
-		everyIndex<ItemType is Equatable>(of item: ItemType) -> List<Integer> {
+		everyIndex(of item: ItemType) -> List<Integer>
+			where ItemType is Equatable {
 			<- @::indices(where (candidate) { <- candidate::is(item) })
 		}
 
@@ -1252,7 +1251,7 @@ declarations {
 			///
 			/// @param _ — the item to remove
 			/// @returns — the List of remaining items.
-			<ItemType is Equatable>(_ item: ItemType) -> List<ItemType> {
+			(_ item: ItemType) -> List<ItemType> where ItemType is Equatable {
 				<- @::removeEvery(where (candidate) { <- candidate::is(item) })
 			}
 
@@ -1283,9 +1282,8 @@ declarations {
 			///
 			/// @param contentsOf — the List whose items to remove
 			/// @returns — the List of remaining items.
-			<ItemType is Equatable>(
-				contentsOf other: List<ItemType>,
-			) -> List<ItemType>
+			(contentsOf other: List<ItemType>) -> List<ItemType>
+				where ItemType is Equatable
 		}
 
 		/// Answers a new List without the last item, without the given number of trailing items, or without the trailing items a check accepts.
@@ -1524,9 +1522,8 @@ declarations {
 			///
 			/// @param alsoIn — the List whose items to keep
 			/// @returns — the List of items both Lists hold.
-			<ItemType is Equatable>(
-				alsoIn other: List<ItemType>,
-			) -> List<ItemType>
+			(alsoIn other: List<ItemType>) -> List<ItemType>
+				where ItemType is Equatable
 		}
 
 		// Both ends are defaulted, so `slice(from n)` is the tail from `n` and
@@ -1599,9 +1596,8 @@ declarations {
 			///
 			/// @param in — the direction to order in, `#Ascending` when it is left out
 			/// @returns — the ordered List.
-			<ItemType is Comparable>(
-				in order: SortOrder = #Ascending,
-			) -> List<ItemType>
+			(in order: SortOrder = #Ascending) -> List<ItemType>
+				where ItemType is Comparable
 
 			/// Answers a new List ordered by the given comparison, applied to each pair of items.
 			///
@@ -1674,7 +1670,8 @@ declarations {
 			///
 			/// @param of — the item to look for
 			/// @returns — how many items equal it, which is never negative.
-			<ItemType is Equatable>(of item: ItemType) -> NonNegativeInteger {
+			(of item: ItemType) -> NonNegativeInteger
+				where ItemType is Equatable {
 				<- @::count(where (candidate) { <- candidate::is(item) })
 			}
 
@@ -1821,7 +1818,7 @@ declarations {
 		///
 		/// @param with — the separator to place between the items
 		/// @returns — the joined String. The empty List answers the empty String.
-		join<ItemType is Printable>(with separator: String) -> String
+		join(with separator: String) -> String where ItemType is Printable
 
 		// `flatten` is not here: it is not available on every List, and every
 		// Method of this Namespace is. `NestedList` below holds it.
@@ -1983,9 +1980,8 @@ declarations {
 			///
 			/// @param on — the item to split at
 			/// @returns — the List of pieces, which always holds at least one.
-			<ItemType is Equatable>(
-				on separator: ItemType,
-			) -> NonEmptyList<List<ItemType>> {
+			(on separator: ItemType) -> NonEmptyList<List<ItemType>>
+				where ItemType is Equatable {
 				<- @::split(where (candidate) { <- candidate::is(separator) })
 			}
 
@@ -2094,7 +2090,7 @@ declarations {
 			///   expect fruit::lowestItem()::is("apple")
 			///
 			/// @returns — the item, or nothing for the empty List.
-			<ItemType is Comparable>() -> Optional<ItemType> {
+			() -> Optional<ItemType> where ItemType is Comparable {
 				<- @::lowestItem(on (item) { <- item })
 			}
 
@@ -2111,9 +2107,8 @@ declarations {
 			///
 			/// @param defaultingTo — the item to answer with when there is none
 			/// @returns — the item, or the fallback in its place.
-			<ItemType is Comparable>(
-				defaultingTo fallback: ItemType,
-			) -> ItemType {
+			(defaultingTo fallback: ItemType) -> ItemType
+				where ItemType is Comparable {
 				<- @::lowestItem()::value(defaultingTo fallback)
 			}
 		}
@@ -2200,7 +2195,7 @@ declarations {
 			///   expect fruit::highestItem()::is("pear")
 			///
 			/// @returns — the item, or nothing for the empty List.
-			<ItemType is Comparable>() -> Optional<ItemType> {
+			() -> Optional<ItemType> where ItemType is Comparable {
 				<- @::highestItem(on (item) { <- item })
 			}
 
@@ -2217,9 +2212,8 @@ declarations {
 			///
 			/// @param defaultingTo — the item to answer with when there is none
 			/// @returns — the item, or the fallback in its place.
-			<ItemType is Comparable>(
-				defaultingTo fallback: ItemType,
-			) -> ItemType {
+			(defaultingTo fallback: ItemType) -> ItemType
+				where ItemType is Comparable {
 				<- @::highestItem()::value(defaultingTo fallback)
 			}
 		}
@@ -2441,7 +2435,7 @@ declarations {
 			///   expect ["a", "b", "a"]::removeDuplicates()::is(["a", "b"])
 			///
 			/// @returns — the List without duplicates.
-			<ItemType is Equatable>() -> List<ItemType>
+			() -> List<ItemType> where ItemType is Equatable
 
 			/// Answers a new List keeping only the first item met at each key.
 			///
@@ -3007,9 +3001,8 @@ declarations {
 			///
 			/// @param in — the direction to order in, `#Ascending` when it is left out
 			/// @returns — the ordered List, which certainly has something in it.
-			<ItemType is Comparable>(
-				in order: SortOrder = #Ascending,
-			) -> NonEmptyList<ItemType>
+			(in order: SortOrder = #Ascending) -> NonEmptyList<ItemType>
+				where ItemType is Comparable
 
 			/// Answers a new List ordered by the given comparison, applied to each pair of items.
 			///
@@ -3201,7 +3194,7 @@ declarations {
 			///   expect lowest::is(1)
 			///
 			/// @returns — the item.
-			<ItemType is Comparable>() -> ItemType {
+			() -> ItemType where ItemType is Comparable {
 				<- @::<List>lowestItem()::value(defaultingTo @::firstItem())
 			}
 		}
@@ -3242,7 +3235,7 @@ declarations {
 			///   expect highest::is(3)
 			///
 			/// @returns — the item.
-			<ItemType is Comparable>() -> ItemType {
+			() -> ItemType where ItemType is Comparable {
 				<- @::<List>highestItem()::value(defaultingTo @::firstItem())
 			}
 		}
@@ -3269,7 +3262,7 @@ declarations {
 			///   expect unique::is(["a", "b"])
 			///
 			/// @returns — the List without duplicates, which certainly has something in it.
-			<ItemType is Equatable>() -> NonEmptyList<ItemType>
+			() -> NonEmptyList<ItemType> where ItemType is Equatable
 
 			/// Answers a new List keeping only the first item met at each key.
 			///

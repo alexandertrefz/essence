@@ -84,15 +84,15 @@ implementation {
 	it("should send the reader to the Method that needs the bound", () => {
 		for (let source of [underAWhere, withoutTheWhere, noConformanceAtAll]) {
 			expect(firstOf(source, "unsatisfied-bound").helps[0]).toBe(
-				"Bound it for this Method: write '<Item is Comparable>' after the Method's name.",
+				"Bound it for this Method: write 'where Item is Comparable' after its return Type.",
 			)
 		}
 
 		expect(
 			compiles(
 				noConformanceAtAll.replace(
-					"biggest()",
-					"biggest<Item is Comparable>()",
+					"biggest() -> Optional<Item>",
+					"biggest() -> Optional<Item> where Item is Comparable",
 				),
 			),
 		).toBe(true)
@@ -100,8 +100,8 @@ implementation {
 		expect(
 			compiles(
 				underAWhere.replace(
-					"biggest()",
-					"biggest<Item is Comparable>()",
+					"biggest() -> Optional<Item>",
+					"biggest() -> Optional<Item> where Item is Comparable",
 				),
 			),
 		).toBe(true)
@@ -202,7 +202,7 @@ implementation {
 		expect(
 			firstOf(source, "protocol-bound-namespace-generic").helps,
 		).toEqual([
-			"Bound it on each Method that needs it: write '<Item is Comparable>' after that Method's name.",
+			"Bound it on each Method that needs it: write 'where Item is Comparable' after that Method's return Type.",
 			"A Method that fulfils 'Printable' can carry no bound of its own, so bound it on the conformance instead: 'is Printable where Item is Comparable'.",
 		])
 		expect(
@@ -435,14 +435,23 @@ implementation {
 						"is Printable {",
 						"is Printable where Item is Comparable {",
 					)
-					.replace("biggest()", "biggest<Item is Comparable>()"),
+					.replace(
+						"biggest() -> Optional<Item>",
+						"biggest() -> Optional<Item> where Item is Comparable",
+					),
 			),
 		).toBe(true)
 		expect(
 			codesOfSource(
 				unbounded
-					.replace("toString()", "toString<Item is Comparable>()")
-					.replace("biggest()", "biggest<Item is Comparable>()"),
+					.replace(
+						"toString() -> String",
+						"toString() -> String where Item is Comparable",
+					)
+					.replace(
+						"biggest() -> Optional<Item>",
+						"biggest() -> Optional<Item> where Item is Comparable",
+					),
 			),
 		).toContain("nonconforming-namespace")
 	})
@@ -465,14 +474,17 @@ implementation {
 		expect(
 			firstOf(source, "protocol-bound-namespace-generic").helps,
 		).toEqual([
-			"Bound it on each Method that needs it: write '<Item is Comparable>' after that Method's name.",
+			"Bound it on each Method that needs it: write 'where Item is Comparable' after that Method's return Type.",
 		])
 
 		expect(
 			compiles(
 				source
 					.replace("<Item is Comparable>", "<Item>")
-					.replace("biggest()", "biggest<Item is Comparable>()"),
+					.replace(
+						"biggest() -> Optional<Item>",
+						"biggest() -> Optional<Item> where Item is Comparable",
+					),
 			),
 		).toBe(true)
 	})
@@ -1328,7 +1340,7 @@ describe("A second bound wanted by a Method that carries one", () => {
 
 implementation {
 		namespace Boxes<Item> for { items: List<Item> } {
-			described<Item is Printable>() -> String {
+			described() -> String where Item is Printable {
 				<- "{@.items::sort()::length()}"
 			}
 		}
@@ -1343,7 +1355,7 @@ implementation {
 			"Type Parameter 'Item' does not conform to 'Comparable'",
 		)
 		expect(diagnostic.helps).toEqual([
-			"Declare it as '<Item is Printable, is Comparable>'.",
+			"Add 'Item is Comparable' to this Method's 'where', beside 'Item is Printable'.",
 		])
 		expect(diagnostic.notes?.[0]).toBe(
 			"'Item' is bounded by 'Printable' already, which does not hold 'Comparable'.",
@@ -1360,7 +1372,7 @@ implementation {
 	// what the Help says.
 	it("should carry the Quick Fix that writes the bound", () => {
 		expect(firstOf(source, "unsatisfied-bound").data).toEqual({
-			kind: "required-protocol",
+			kind: "method-bound",
 			protocol: "Comparable",
 			parameter: "Item",
 		})
@@ -1370,8 +1382,8 @@ implementation {
 		expect(
 			compiles(
 				source.replace(
-					"<Item is Printable>",
-					"<Item is Printable, is Comparable>",
+					"where Item is Printable",
+					"where Item is Printable, Item is Comparable",
 				),
 			),
 		).toBe(true)
@@ -1386,13 +1398,11 @@ describe("Two bounds on one Type Parameter", () => {
 }
 
 implementation {
-		namespace Boxes<Item> for { items: List<Item> } {
-			described<Item is Comparable, Item is Printable>() -> String {
-				<- "{@.items::sort()::length()}"
-			}
+		function described<Item is Comparable, Item is Printable>(_ items: List<Item>) -> String {
+			<- "{items::sort()::length()}"
 		}
 
-		terminal::print({ items = [1] }::described())
+		terminal::print(described([1]))
 	}`
 
 	it("should write both bounds in one declaration", () => {
@@ -1425,6 +1435,25 @@ implementation {
 				"unsatisfied-bound",
 			).message,
 		).toBe("Type Parameter 'Item' does not conform to 'Comparable'")
+	})
+
+	// A Method's `where` composes by repeating the name.
+	it("should compose a Method's 'where' by repeating the name", () => {
+		expect(
+			compiles(`import {
+	from host { terminal }
+}
+
+implementation {
+		namespace Boxes<Item> for { items: List<Item> } {
+			described() -> String where Item is Comparable, Item is Printable {
+				<- "{@.items::sort()::length()}"
+			}
+		}
+
+		terminal::print({ items = [1] }::described())
+	}`),
+		).toBe(true)
 	})
 })
 

@@ -1413,8 +1413,8 @@ function protocolImportEdit(
 }
 
 // A bound on a Namespace Type Parameter, written onto the Method the call is
-// in: after its last `<…>` entry, or as a new `<…>`. Not offered where the
-// Method already bounds that Parameter.
+// in. It adds one more condition to its `where`, or a new `where` after its
+// return Type. Not offered where the Method's `<…>` names that Parameter.
 export function methodBoundAction(
 	diagnostic: common.Diagnostic & { position: common.Position },
 	program: parser.Program,
@@ -1432,37 +1432,126 @@ export function methodBoundAction(
 	}
 
 	let { protocol, parameter } = diagnostic.data
-	let generics = found.method.value.generics
-	let written = generics.find((generic) => generic.name.content === parameter)
+	let definition = found.method.value
+	let listed = definition.generics.some(
+		(generic) =>
+			generic.inWhereClause !== true &&
+			generic.name.content === parameter,
+	)
 
-	if (written !== undefined) {
+	if (listed || definition.returnType === null) {
 		return null
 	}
 
-	let last = generics.at(-1)
 	let entry = `${parameter} is ${protocol}`
-	let edit =
-		last === undefined
-			? {
-					range: {
-						start: found.method.value.parameterListPosition.start,
-						end: found.method.value.parameterListPosition.start,
-					},
-					newText: `<${entry}>`,
-				}
-			: {
-					range: { start: last.position.end, end: last.position.end },
-					newText: `, ${entry}`,
-				}
 
 	return {
-		title: `Bound it for this Method: '<${entry}>'${importing.title}`,
+		title: `Bound it for this Method: 'where ${entry}'${importing.title}`,
 		kind: "quickfix",
 		diagnosticCode: diagnostic.code,
 		diagnosticPosition: diagnostic.position,
 		isPreferred: true,
-		edits: [edit, ...importing.edits],
+		edits: [whereEdit(definition, [entry]), ...importing.edits],
 	}
+}
+
+// Writes conditions onto a Method's `where`: after its last condition, or as
+// a new `where` after the return Type.
+function whereEdit(
+	definition: parser.FunctionDefinitionNode,
+	conditions: Array<string>,
+): CodeActionEdit {
+	let ends = definition.generics
+		.filter((generic) => generic.inWhereClause === true)
+		.map((generic) => generic.position.end)
+	let last = ends.reduce<common.Position["end"] | null>(
+		(latest, end) =>
+			latest === null ||
+			end.line > latest.line ||
+			(end.line === latest.line && end.column > latest.column)
+				? end
+				: latest,
+		null,
+	)
+	let at = last ?? definition.returnType!.position.end
+
+	return {
+		range: { start: at, end: at },
+		newText:
+			last === null
+				? ` where ${conditions.join(", ")}`
+				: `, ${conditions.join(", ")}`,
+	}
+}
+
+// Moves a bound on the Namespace's own Type Parameter out of the Method's
+// `<…>` and onto its `where`.
+export function misplacedBoundAction(
+	diagnostic: common.Diagnostic & { position: common.Position },
+	program: parser.Program,
+	lines: Array<string>,
+): CodeActionEntry | null {
+	let data = diagnostic.data
+
+	if (data?.kind !== "misplaced-method-bound") {
+		return null
+	}
+
+	let found = genericEntryAt(program, diagnostic.position)
+	let entry = found?.generics[found.index]
+
+	if (
+		found === null ||
+		entry === undefined ||
+		found.definition.returnType === null
+	) {
+		return null
+	}
+
+	let range = entryRemovalRange(found)
+
+	if (range === null || /\/\/|\/\*/.test(sliceOf(lines, range))) {
+		return null
+	}
+
+	let conditions = entry.bounds.map(
+		(bound) => `${data.parameter} is ${sliceOf(lines, bound.position)}`,
+	)
+
+	return {
+		title: `Move the bound to this Method's 'where'`,
+		kind: "quickfix",
+		diagnosticCode: diagnostic.code,
+		diagnosticPosition: diagnostic.position,
+		isPreferred: true,
+		edits: [
+			{ range, newText: "" },
+			whereEdit(found.definition, conditions),
+		],
+	}
+}
+
+// The span that removes one `<…>` entry with its separator. A lone entry takes
+// the whole `<…>`, whose span the Parser records, since `<>` is no spelling.
+function entryRemovalRange(
+	found: NonNullable<ReturnType<typeof genericEntryAt>>,
+): common.Position | null {
+	let { generics, index } = found
+	let entry = generics[index]!
+	let previous = generics[index - 1]
+	let next: parser.GenericDeclarationNode | undefined = generics[index + 1]
+
+	if (next?.inWhereClause === true) {
+		next = undefined
+	}
+
+	let listed = generics.filter((generic) => generic.inWhereClause !== true)
+
+	return listed.length === 1
+		? found.genericListPosition
+		: next !== undefined
+			? { start: entry.position.start, end: next.position.start }
+			: { start: previous!.position.end, end: entry.position.end }
 }
 
 // A Method's `<…>` entry re-declaring a Namespace Type Parameter without a
@@ -1487,20 +1576,7 @@ export function reDeclaredParameterAction(
 		return null
 	}
 
-	let previous = generics[index - 1]
-	let next = generics[index + 1]
-
-	// A lone entry takes the whole `<…>`, whose span the Parser records, since
-	// `<>` is no spelling. Otherwise the cut runs between entries.
-	let range =
-		generics.length === 1
-			? found.genericListPosition
-			: next !== undefined
-				? { start: entry.position.start, end: next.position.start }
-				: {
-						start: previous!.position.end,
-						end: entry.position.end,
-					}
+	let range = entryRemovalRange(found)
 
 	// Nothing is offered where the deletion would take a Comment.
 	if (range === null || /\/\/|\/\*/.test(sliceOf(lines, range))) {

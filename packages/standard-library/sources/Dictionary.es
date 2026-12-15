@@ -86,9 +86,9 @@ declarations {
 			///
 			/// @param _ — the entries the Dictionary holds
 			/// @returns — the Dictionary of those entries.
-			<KeyType is Equatable>(
+			(
 				_ entries: List<{ key: KeyType, value: ValueType }>,
-			) -> Dictionary<KeyType, ValueType>
+			) -> Dictionary<KeyType, ValueType> where KeyType is Equatable
 
 			/// Answers a Dictionary of the given keys, each holding what the Function answers for it.
 			///
@@ -104,10 +104,10 @@ declarations {
 			/// @param _ — the keys the Dictionary holds
 			/// @param valuedBy — the Function answering the value of each key
 			/// @returns — the Dictionary of those keys.
-			<KeyType is Equatable>(
+			(
 				_ keys: List<KeyType>,
 				valuedBy valueOf: (_: KeyType) -> ValueType,
-			) -> Dictionary<KeyType, ValueType> {
+			) -> Dictionary<KeyType, ValueType> where KeyType is Equatable {
 				<- Dictionary.of(
 					keys::map((key) { <- { key = key, value = valueOf(key) } }),
 				)
@@ -124,9 +124,8 @@ declarations {
 		///
 		/// @param _ — the Dictionary to compare with
 		/// @returns — `true` when the two hold the same entries.
-		is<KeyType is Equatable, ValueType is Equatable>(
-			_ other: Dictionary<KeyType, ValueType>,
-		) -> Boolean
+		is(_ other: Dictionary<KeyType, ValueType>) -> Boolean
+			where KeyType is Equatable, ValueType is Equatable
 
 		/// Answers the Dictionary and its entries as a String, in the form `["a" = 1, "b" = 2]`.
 		///
@@ -140,7 +139,7 @@ declarations {
 		///   expect empty::toString()::is("[=]")
 		///
 		/// @returns — the String representation of the Dictionary.
-		toString<KeyType is Printable, ValueType is Printable>() -> String
+		toString() -> String where KeyType is Printable, ValueType is Printable
 
 		/// Answers whether the Dictionary has no entries at all.
 		///
@@ -225,7 +224,7 @@ declarations {
 		///
 		/// @param _ — the key to look for
 		/// @returns — `true` when the key holds a value.
-		hasKey<KeyType is Equatable>(_ key: KeyType) -> Boolean {
+		hasKey(_ key: KeyType) -> Boolean where KeyType is Equatable {
 			// A chain rather than one call on `@`, so it stays a question of its
 			// own. See DEVELOPMENT.md, Why bodies look the way they do.
 			<- @::value(at key)::hasValue()
@@ -253,7 +252,7 @@ declarations {
 		///
 		/// @param _ — the value to look for
 		/// @returns — `true` when an entry holds the value.
-		hasValue<ValueType is Equatable>(_ value: ValueType) -> Boolean {
+		hasValue(_ value: ValueType) -> Boolean where ValueType is Equatable {
 			// A chain rather than one call on `@`, so it stays a question of its
 			// own. See DEVELOPMENT.md, Why bodies look the way they do.
 			<- @::values()::contains(value)
@@ -334,7 +333,7 @@ declarations {
 			///
 			/// @param at — the key to look for
 			/// @returns — the value in an Optional, or an empty Optional when the key holds no value.
-			<KeyType is Equatable>(at key: KeyType) -> Optional<ValueType>
+			(at key: KeyType) -> Optional<ValueType> where KeyType is Equatable
 
 			/// Answers the value the given key holds, or the given fallback when the key holds no value.
 			///
@@ -349,10 +348,8 @@ declarations {
 			/// @param at — the key to look for
 			/// @param defaultingTo — the value to answer with when the key holds no value
 			/// @returns — the value, or the fallback in its place.
-			<KeyType is Equatable>(
-				at key: KeyType,
-				defaultingTo fallback: ValueType,
-			) -> ValueType {
+			(at key: KeyType, defaultingTo fallback: ValueType) -> ValueType
+				where KeyType is Equatable {
 				<- @::value(at key)::value(defaultingTo fallback)
 			}
 		}
@@ -450,10 +447,10 @@ declarations {
 		/// @param _ — the key to set
 		/// @param to — the value the key holds
 		/// @returns — the Dictionary with that entry, which certainly has an entry.
-		set<KeyType is Equatable>(
+		set(
 			_ key: KeyType,
 			to value: ValueType,
-		) -> NonEmptyDictionary<KeyType, ValueType>
+		) -> NonEmptyDictionary<KeyType, ValueType> where KeyType is Equatable
 
 		/// Answers a new Dictionary with the given key's value transformed.
 		///
@@ -475,10 +472,10 @@ declarations {
 			/// @param at — the key whose value to transform
 			/// @param with — the transform the value is handed to
 			/// @returns — the Dictionary with the transformed value.
-			<KeyType is Equatable>(
+			(
 				at key: KeyType,
 				with transform: (_: ValueType) -> ValueType,
-			) -> Dictionary<KeyType, ValueType> {
+			) -> Dictionary<KeyType, ValueType> where KeyType is Equatable {
 				// `@` inside a `match` is the scrutinee, so the receiver is
 				// bound above it. See DEVELOPMENT.md, Why bodies look the way
 				// they do.
@@ -507,11 +504,11 @@ declarations {
 			/// @param defaultingTo — the value to transform when the key holds no value
 			/// @param with — the transform the value is handed to
 			/// @returns — the Dictionary with the transformed value.
-			<KeyType is Equatable>(
+			(
 				at key: KeyType,
 				defaultingTo start: ValueType,
 				with transform: (_: ValueType) -> ValueType,
-			) -> Dictionary<KeyType, ValueType> {
+			) -> Dictionary<KeyType, ValueType> where KeyType is Equatable {
 				<- @::set(
 					key,
 					to transform(@::value(at key, defaultingTo start)),
@@ -547,9 +544,8 @@ declarations {
 			///
 			/// @param at — the key to remove
 			/// @returns — the Dictionary without that entry.
-			<KeyType is Equatable>(
-				at key: KeyType,
-			) -> Dictionary<KeyType, ValueType>
+			(at key: KeyType) -> Dictionary<KeyType, ValueType>
+				where KeyType is Equatable
 
 			/// Answers a new Dictionary without any of the given keys.
 			///
@@ -563,9 +559,8 @@ declarations {
 			///
 			/// @param atEvery — the keys to remove
 			/// @returns — the Dictionary without those entries.
-			<KeyType is Equatable>(
-				atEvery keys: List<KeyType>,
-			) -> Dictionary<KeyType, ValueType> {
+			(atEvery keys: List<KeyType>) -> Dictionary<KeyType, ValueType>
+				where KeyType is Equatable {
 				// The fold starts from the receiver, which is already a
 				// Dictionary of the answer's Types, and `reduce` binds what it
 				// carries from there. See DEVELOPMENT.md, Why bodies look the
@@ -667,9 +662,9 @@ declarations {
 			///
 			/// @param with — the Dictionary whose entries to add
 			/// @returns — the merged Dictionary.
-			<KeyType is Equatable>(
+			(
 				with other: Dictionary<KeyType, ValueType>,
-			) -> Dictionary<KeyType, ValueType> {
+			) -> Dictionary<KeyType, ValueType> where KeyType is Equatable {
 				// The fold starts from the receiver, which is already a
 				// Dictionary of the answer's Types, and `reduce` binds `Answer`
 				// from `startingWith`. See DEVELOPMENT.md, Why bodies look the
@@ -699,10 +694,10 @@ declarations {
 			/// @param with — the Dictionary whose entries to add
 			/// @param choosing — the Function answering the value of a key both hold
 			/// @returns — the merged Dictionary.
-			<KeyType is Equatable>(
+			(
 				with other: Dictionary<KeyType, ValueType>,
 				choosing choose: (_: ValueType, _: ValueType) -> ValueType,
-			) -> Dictionary<KeyType, ValueType> {
+			) -> Dictionary<KeyType, ValueType> where KeyType is Equatable {
 				// Two Dictionaries are in reach inside the fold. The
 				// Function is asked about the one bound here: `mine` is the
 				// receiver, and `merged` is what the fold has built so far.
@@ -776,9 +771,8 @@ declarations {
 			///
 			/// @param in — the direction to order in, `#Ascending` when it is left out
 			/// @returns — the ordered Dictionary.
-			<KeyType is Comparable>(
-				in order: SortOrder = #Ascending,
-			) -> Dictionary<KeyType, ValueType>
+			(in order: SortOrder = #Ascending) -> Dictionary<KeyType, ValueType>
+				where KeyType is Comparable
 
 			/// Answers a new Dictionary in the given direction of what the key reads off each entry.
 			///
@@ -951,9 +945,10 @@ declarations {
 			///
 			/// @param in — the direction to order in, `#Ascending` when it is left out
 			/// @returns — the ordered Dictionary, which certainly has an entry.
-			<KeyType is Comparable>(
+			(
 				in order: SortOrder = #Ascending,
 			) -> NonEmptyDictionary<KeyType, ValueType>
+				where KeyType is Comparable
 
 			/// Answers a new Dictionary in the given direction of what the key reads off each entry.
 			///
@@ -1036,7 +1031,8 @@ declarations {
 		///   expect orders::tally()::keys()::is(["tea", "jam"])
 		///
 		/// @returns — the Dictionary of counts, each of which is above zero.
-		tally<ItemType is Equatable>() -> Dictionary<ItemType, PositiveInteger>
+		tally()
+			-> Dictionary<ItemType, PositiveInteger> where ItemType is Equatable
 
 		/// Answers the items under the key the given Function reads off each one, one item per key.
 		///
@@ -1096,8 +1092,9 @@ declarations {
 		///   expect value::is(2)
 		///
 		/// @returns — the Dictionary of counts, which certainly has a count in it.
-		tally<ItemType is Equatable>()
+		tally()
 			-> NonEmptyDictionary<ItemType, PositiveInteger>
+				where ItemType is Equatable
 
 		/// Answers the items under the key the given Function reads off each one, one item per key.
 		///

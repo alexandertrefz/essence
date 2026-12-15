@@ -521,8 +521,8 @@ describe("Dictionary literals", () => {
 					column: 27,
 				})?.signatures.map((signature) => signature.label),
 			).toEqual([
-				"value<KeyType is Equatable, ValueType>(at: KeyType) -> Optional<ValueType>",
-				"value<KeyType is Equatable, ValueType>(at: KeyType, defaultingTo: ValueType) -> ValueType",
+				"value(at: KeyType) -> Optional<ValueType> where KeyType is Equatable",
+				"value(at: KeyType, defaultingTo: ValueType) -> ValueType where KeyType is Equatable",
 			])
 		})
 

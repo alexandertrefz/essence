@@ -1377,7 +1377,7 @@ describe("Hover of conformance clauses", () => {
 		].join("\n")
 
 		expect(hover(source, { line: 3, column: 12 })).toBe(
-			"sort<ItemType is Comparable>(in?: SortOrder) -> List<ItemType>",
+			"sort(in?: SortOrder) -> List<ItemType> where ItemType is Comparable",
 		)
 	})
 })

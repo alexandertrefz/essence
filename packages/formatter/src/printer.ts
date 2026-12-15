@@ -1666,13 +1666,43 @@ export class Printer {
 
 	private printSignature(signature: parser.NativeMethodSignatureNode): Doc {
 		return concat([
-			this.printGenericList(signature.generics),
+			this.printGenericList(listedGenerics(signature.generics)),
 			this.printParameterList(
 				signature.parameters,
 				this.printType(signature.returnType),
 				signatureListPosition(signature),
+				false,
+				this.printMethodWhere(signature.generics),
 			),
 		])
+	}
+
+	// A Method's `where`, after its return Type. Past the line's width it takes
+	// a line of its own before the Parameter list breaks. See
+	// `GenericDeclarationNode.inWhereClause`.
+	private printMethodWhere(
+		generics: Array<parser.GenericDeclarationNode>,
+	): Doc {
+		let conditions = generics.flatMap((generic) =>
+			generic.inWhereClause === true
+				? generic.bounds.map((bound) =>
+						concat([
+							text(generic.name.content + " is "),
+							this.printBound(bound),
+						]),
+					)
+				: [],
+		)
+
+		if (conditions.length === 0) {
+			return EMPTY
+		}
+
+		return group(
+			indent(
+				concat([line, text("where "), join(text(", "), conditions)]),
+			),
+		)
 	}
 
 	// An `overload` block's entries carry no name. In a `declarations { … }`
@@ -1719,7 +1749,9 @@ export class Printer {
 		position: common.Position,
 		allowFlatBody = false,
 	): Doc {
-		let parts: Array<Doc> = [this.printGenericList(definition.generics)]
+		let parts: Array<Doc> = [
+			this.printGenericList(listedGenerics(definition.generics)),
+		]
 
 		parts.push(
 			this.printParameterList(
@@ -1729,6 +1761,7 @@ export class Printer {
 					: this.printType(definition.returnType),
 				definition.parameterListPosition,
 				true,
+				this.printMethodWhere(definition.generics),
 			),
 		)
 
@@ -1752,6 +1785,8 @@ export class Printer {
 		returnType: Doc | null = null,
 		listPosition: common.Position | null = null,
 		opensBody = false,
+		// A Method's `where`, which follows the return Type.
+		trailing: Doc = EMPTY,
 	): Doc {
 		let bodySpace = opensBody ? text(" ") : EMPTY
 
@@ -1763,7 +1798,7 @@ export class Printer {
 			return group(
 				concat([
 					text("()"),
-					indent(concat([line, text("-> "), returnType])),
+					indent(concat([line, text("-> "), returnType, trailing])),
 					opensBody ? ifBreak(hardline, text(" ")) : EMPTY,
 				]),
 			)
@@ -1814,6 +1849,7 @@ export class Printer {
 				),
 				text(")"),
 				suffix,
+				trailing,
 				bodySpace,
 			])
 		}
@@ -1829,6 +1865,7 @@ export class Printer {
 				]),
 				{ shouldBreak: commented },
 			),
+			trailing,
 			bodySpace,
 		])
 	}
@@ -3884,4 +3921,11 @@ function onlyKeyIsBare(keys: parser.RecordValueNode): boolean {
 	let members = Object.values(keys.members)
 
 	return members.length === 1 && members[0]?.shorthand === true
+}
+
+// The entries a `<…>` list holds: all but a Method's `where` conditions.
+function listedGenerics(
+	generics: Array<parser.GenericDeclarationNode>,
+): Array<parser.GenericDeclarationNode> {
+	return generics.filter((generic) => generic.inWhereClause !== true)
 }
