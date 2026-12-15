@@ -10,6 +10,10 @@ template: article
 An [`Optional`](/docs/library/optional) is a value that either holds one item or holds nothing. It has two cases: `#Value`, which carries the item, and `#Empty`, which carries nothing. Essence has no `null` and no `undefined`. A method that may find nothing returns an `Optional`, and its type makes you handle both cases before you can use the item.
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	constant input = "42"
 	constant age   = Integer.parse(input)
@@ -22,8 +26,8 @@ implementation {
 		case #Empty        { <- "not a number" }
 	}
 
-	Terminal.print(message) // 42 years old
-	Terminal.print(Integer.parse("forty")::value(defaultingTo 0)) // 0
+	terminal::print(message) // 42 years old
+	terminal::print(Integer.parse("forty")::value(defaultingTo 0)) // 0
 }
 ```
 
@@ -74,6 +78,10 @@ This is the standard library's declaration of `Optional`, word for word. It is a
 You make an Optional by writing one of its cases:
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	function discount(_ code: String) -> Optional<Integer> {
 		if code::is("SPRING") {
@@ -86,14 +94,14 @@ implementation {
 	constant nickname: Optional<String> = #Value("Sandy")
 	constant surname: Optional<String>  = #Empty
 
-	Terminal.print(discount("SPRING")) // Value(10)
-	Terminal.print(discount("WINTER")) // Empty
-	Terminal.print(nickname) // Value("Sandy")
-	Terminal.print(surname) // Empty
+	terminal::print(discount("SPRING")) // Value(10)
+	terminal::print(discount("WINTER")) // Empty
+	terminal::print(nickname) // Value("Sandy")
+	terminal::print(surname) // Empty
 }
 ```
 
-`discount` returns `Optional<Integer>`, so each `<-` returns a case: `#Value(10)` for the spring code, and `#Empty` for any other. `nickname` and `surname` are annotated, and the annotation tells each case which choice it belongs to. [`Terminal.print`](/docs/library/terminal#print) writes an Optional as `Value(10)` or `Empty`. `Terminal.inspect`, in the first program, adds the choice's name: `Optional#Value(42)`. A string [hole](/docs/reference/syntax-glossary#interpolation) writes the `print` form, so `"{nickname}"` is `Value("Sandy")`: interpolate the item, not the Optional.
+`discount` returns `Optional<Integer>`, so each `<-` returns a case: `#Value(10)` for the spring code, and `#Empty` for any other. `nickname` and `surname` are annotated, and the annotation tells each case which choice it belongs to. [`terminal::print`](/docs/library/terminal#print) writes an Optional as `Value(10)` or `Empty`. `Terminal.inspect`, in the first program, adds the choice's name: `Optional#Value(42)`. A string [hole](/docs/reference/syntax-glossary#interpolation) writes the `print` form, so `"{nickname}"` is `Value("Sandy")`: interpolate the item, not the Optional.
 
 An `Integer` is not an `Optional<Integer>`, and nothing wraps one for you. Return a plain `10` from `discount` and the compiler reports [`return-type-mismatch`](/docs/reference/diagnostics#return-type-mismatch):
 
@@ -135,6 +143,10 @@ function discount(code: string): number | undefined {
 A bare case is a case written without its choice's name, like `#Empty`. On its own, `#Empty` does not say what the Optional would hold, and `#Value` is also a case of [`Result`](/docs/library/result). So a bare case takes its choice, and its type argument, from a position that carries a type.
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	type Profile = { name: String, nickname: Optional<String> }
 
@@ -154,9 +166,9 @@ implementation {
 
 	constant grace: Profile = { name = "Grace", nickname = #Value("G") }
 
-	Terminal.print(greet("Ada")) // Hello, Ada
-	Terminal.print(greet("Grace", title #Value("Dr."))) // Hello, Dr. Grace
-	Terminal.print(label(grace)) // Grace (G)
+	terminal::print(greet("Ada")) // Hello, Ada
+	terminal::print(greet("Grace", title #Value("Dr."))) // Hello, Dr. Grace
+	terminal::print(label(grace)) // Grace (G)
 }
 ```
 
@@ -173,7 +185,7 @@ A record or list literal written straight into an argument passes nothing down t
 Error: Nothing decides the Type Arguments of '#Empty'
    ╭─┤ profile.es:8:52 │
    │
- 8 │     Terminal.print(label({ name = "Grace", nickname = #Empty }))
+ 8 │     terminal::print(label({ name = "Grace", nickname = #Empty }))
    │                                                       ───┬──
    │                                                          ╰──── no Type Arguments here, and nothing around it decides them
    │
@@ -189,6 +201,10 @@ Only `Optional` declares `#Empty` in this program, so the choice is settled. Wha
 A [`define`](/docs/language/conditions) whose arms are a bare `#Value` and a bare `#Empty` cannot take its type from its arms. Write the type on its arrow:
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	constant code = "SPRING"
 
@@ -197,7 +213,7 @@ implementation {
 		as #Empty     otherwise
 	}
 
-	Terminal.print(discount) // Value(10)
+	terminal::print(discount) // Value(10)
 }
 ```
 
@@ -206,6 +222,10 @@ Without `-> Optional<Integer>`, the compiler reports [`define-without-answer-typ
 ## Getting the item out
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	constant scores = [70, 85, 90]
 
@@ -214,12 +234,12 @@ implementation {
 		case #Empty        { <- "no scores" }
 	}
 
-	Terminal.print(first) // first score: 70
-	Terminal.print(scores::item(at 5)::value(defaultingTo 0)) // 0
-	Terminal.print(scores::item(at 5, defaultingTo 0)) // 0
-	Terminal.print(scores::firstItem(defaultingTo 0)) // 70
-	Terminal.print(Integer.parse("forty", defaultingTo 0)) // 0
-	Terminal.print("hello"::character(at 9, defaultingTo "?")) // ?
+	terminal::print(first) // first score: 70
+	terminal::print(scores::item(at 5)::value(defaultingTo 0)) // 0
+	terminal::print(scores::item(at 5, defaultingTo 0)) // 0
+	terminal::print(scores::firstItem(defaultingTo 0)) // 70
+	terminal::print(Integer.parse("forty", defaultingTo 0)) // 0
+	terminal::print("hello"::character(at 9, defaultingTo "?")) // ?
 }
 ```
 
@@ -249,6 +269,10 @@ In a test, `constant #Value(age) = Integer.parse("42")` takes an Optional apart 
 ## Asking about an Optional
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	function isLong(_ name: String) -> Boolean {
 		<- name::length()::isGreaterThan(3)
@@ -257,14 +281,14 @@ implementation {
 	constant nickname: Optional<String> = #Value("Sandy")
 	constant surname: Optional<String>  = #Empty
 
-	Terminal.print(nickname::is("Sandy")) // true
-	Terminal.print(nickname::is(#Value("Sandy"))) // true
-	Terminal.print(nickname::isNot("Sam")) // true
-	Terminal.print(surname::is("Sandy")) // false
-	Terminal.print(surname::is(#Empty)) // true
-	Terminal.print(nickname::hasValue()) // true
-	Terminal.print(nickname::hasValue(where isLong)) // true
-	Terminal.print(surname::isEmpty()) // true
+	terminal::print(nickname::is("Sandy")) // true
+	terminal::print(nickname::is(#Value("Sandy"))) // true
+	terminal::print(nickname::isNot("Sam")) // true
+	terminal::print(surname::is("Sandy")) // false
+	terminal::print(surname::is(#Empty)) // true
+	terminal::print(nickname::hasValue()) // true
+	terminal::print(nickname::hasValue(where isLong)) // true
+	terminal::print(surname::isEmpty()) // true
 }
 ```
 
@@ -275,6 +299,10 @@ implementation {
 An `if` on `hasValue()` narrows. Inside `if nickname::hasValue() { … }`, `nickname` holds the case `#Value`, so `nickname.item` reads the `String` it holds, as `@.item` does in a [`match` arm](/docs/language/choices-and-match#taking-a-choice-apart-with-match). TypeScript narrows `nickname` to `string` inside `if (nickname !== undefined)` the same way. `isEmpty()` narrows the other way, and a branch that returns early narrows the lines after it:
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	function greeting(for nickname: Optional<String>) -> String {
 		if nickname::isEmpty() {
@@ -287,11 +315,11 @@ implementation {
 	constant nickname: Optional<String> = #Value("Sandy")
 
 	if nickname::hasValue() {
-		Terminal.print(nickname.item::uppercase()) // SANDY
+		terminal::print(nickname.item::uppercase()) // SANDY
 	}
 
-	Terminal.print(greeting(for #Empty)) // Hello!
-	Terminal.print(greeting(for nickname)) // Hello, Sandy!
+	terminal::print(greeting(for #Empty)) // Hello!
+	terminal::print(greeting(for nickname)) // Hello, Sandy!
 }
 ```
 
@@ -304,7 +332,7 @@ Only a constant or a parameter narrows, as with [checked refinements](/docs/lang
 Error: No Method named 'uppercase' for Optional<String>#Value
    ╭─┤ nickname.es:8:27 │
    │
- 8 │     Terminal.print(nickname::uppercase())
+ 8 │     terminal::print(nickname::uppercase())
    │                    ────┬───  ────┬────
    │                        ╰─────────│────── this is an Optional<String>
    │                                  │
@@ -325,6 +353,10 @@ A method called on an Optional has to exist for every case, `#Value` and `#Empty
 ## Transforming an Optional
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	function shout(_ name: String) -> String {
 		<- name::uppercase()
@@ -341,7 +373,7 @@ implementation {
 	Terminal.inspect(nickname::map(shout)) // Optional#Value("SANDY")
 	Terminal.inspect(surname::map(shout)) // Optional#Empty
 	Terminal.inspect(ageField::andThen(readNumber)) // Optional#Value(42)
-	Terminal.print(surname::map(shout)::value(defaultingTo "-")) // -
+	terminal::print(surname::map(shout)::value(defaultingTo "-")) // -
 }
 ```
 

@@ -1,3 +1,7 @@
+import {
+	from host { terminal }
+}
+
 implementation {
 
 	function greet(_ greetee: String) -> String {
@@ -14,7 +18,7 @@ implementation {
 		<- message
 	}
 
-	Terminal.print(greet(""))
-	Terminal.print(greet("World"))
-	Terminal.print(greet("Universe"))
+	terminal::print(greet(""))
+	terminal::print(greet("World"))
+	terminal::print(greet("Universe"))
 }

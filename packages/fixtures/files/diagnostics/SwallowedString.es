@@ -13,6 +13,10 @@
 // Keep it broken. If a change makes this compile, the Diagnostic it was
 // showcasing no longer has a home.
 
+import {
+	from host { terminal }
+}
+
 implementation {
 	// unclosed-string — the quote missing from the end of the line below is
 	// the whole mistake, and the report says so rather than pointing at the
@@ -20,6 +24,6 @@ implementation {
 	constant greeting = "Hello
 	constant name = "Ada"
 
-	Terminal.print(greeting)
-	Terminal.print(name)
+	terminal::print(greeting)
+	terminal::print(name)
 }

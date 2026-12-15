@@ -55,14 +55,15 @@ all, in `Loop.es`, as ordinary free Functions. Its nine entries are told apart
 by their labels, and the last label is what separates the two halves of the
 family: a POSITIONAL body runs the walk to its end, and a `step:` body answers
 a `Step` and can leave it early. `List::reduce` reads the same pair the same
-way. Printing is a Namespace, and
-reading is the same one: `Terminal.print` renders through `Printable` and ends
+way. Printing and reading go through the
+Program's terminal, a capability the host hands in and a Module names in
+`from host { terminal }`: `terminal::print` renders through `Printable` and ends
 the line, `Terminal.inspect` shows a value's structure and answers with it
 unchanged, `Terminal.describe` hands that same structure back as a String
-instead of writing it, and `Terminal.write` is the raw primitive they are built
-on. The other direction is `Terminal.readLine`, which answers the next line of
-the Program's input or nothing at the end of it, with `Terminal.readAll` beside
-it and the `Terminal.ask` that is a prompt and a line (`Terminal.es`).
+instead of writing it, and `terminal::write` is the raw primitive they are built
+on. The other direction is `terminal::readLine`, which answers the next line of
+the Program's input or nothing at the end of it, with `terminal::readAll` beside
+it and the `terminal::ask` that is a prompt and a line (`Terminal.es`).
 `Randomness` is the source a Program draws from, built by
 `Randomness.entropy()` for the host's own randomness or by
 `Randomness.seeded(_)` for a run that replays (`Randomness.es`).
@@ -344,7 +345,7 @@ easy to break:
   Rational, `[]::firstItem()` is no item, `"abc"::character(at 9)` is no
   character — and each of those offers `defaultingTo:` beside it.
 - **A String prints bare on its own and quoted inside a structure** —
-  `Terminal.print("x")` writes `x`, and so does a hole, because there the String
+  `terminal::print("x")` writes `x`, and so does a hole, because there the String
   is the whole of the text. Inside a List, an Optional or a Record it is one
   piece beside others and has to be told from the text around it, so
   `["a", "b", "", "c"]::toString()` is `["a", "b", "", "c"]`,

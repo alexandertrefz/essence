@@ -65,7 +65,7 @@ const PROGRAMS: Array<TwoMistakes> = [
 		}
 	}
 
-	Terminal.print(2::doubled()::toString())
+	Terminal.inspect(2::doubled()::toString())
 }
 `,
 		expected: ["syntax-error@5", "missing-return@7"],
@@ -165,7 +165,7 @@ const PROGRAMS: Array<TwoMistakes> = [
 		<- 0
 	}
 
-	Terminal.print(shipping::toString())
+	Terminal.inspect(shipping::toString())
 }
 `,
 		expected: ["syntax-error@3", "unknown-name@7"],
@@ -325,7 +325,7 @@ const PROGRAMS: Array<TwoMistakes> = [
 		<- { x = 0 }
 	}
 
-	Terminal.print(undeclared)
+	Terminal.inspect(undeclared)
 }
 `,
 		expected: [
@@ -375,7 +375,7 @@ const PROGRAMS: Array<TwoMistakes> = [
 	constant box = { size = undeclared }
 
 	constant n: Integer = box
-	Terminal.print(box.missing::toString())
+	Terminal.inspect(box.missing::toString())
 }
 `,
 		expected: [
@@ -415,8 +415,8 @@ const PROGRAMS: Array<TwoMistakes> = [
 		}
 	}
 
-	Terminal.print(Maths.doubled(2)::toString())
-	Terminal.print(undeclared)
+	Terminal.inspect(Maths.doubled(2)::toString())
+	Terminal.inspect(undeclared)
 }
 `,
 		expected: ["untyped-namespace-method@3", "unknown-name@9"],
@@ -460,8 +460,8 @@ const PROGRAMS: Array<TwoMistakes> = [
 		static broken 20
 	}
 
-	Terminal.print(Config.broken::toString())
-	Terminal.print(Config.missing::toString())
+	Terminal.inspect(Config.broken::toString())
+	Terminal.inspect(Config.missing::toString())
 }
 `,
 		expected: ["syntax-error@4", "unknown-member@8"],
@@ -476,8 +476,8 @@ const PROGRAMS: Array<TwoMistakes> = [
 	constant right: Integer | String = "one"
 	constant ordered = left::isLessThan(right)
 
-	Terminal.print(ordered)
-	Terminal.print(undeclared)
+	Terminal.inspect(ordered)
+	Terminal.inspect(undeclared)
 }
 `,
 		expected: ["no-matching-overload@4", "unknown-name@7"],
@@ -509,7 +509,7 @@ const PROGRAMS: Array<TwoMistakes> = [
 		source: `implementation {
 	constant limit: Integer = 10
 
-	Terminal.print(limit::toString())
+	Terminal.inspect(limit::toString())
 }
 `,
 		expected: [],

@@ -53,8 +53,8 @@ describe("start and complete", () => {
 	it("writes either as an Argument", () => {
 		roundTrips(
 			block(
-				"\tTerminal.print(complete headline(url))",
-				"\tTerminal.print(start headline(url))",
+				"\tterminal::print(complete headline(url))",
+				"\tterminal::print(start headline(url))",
 			),
 		)
 	})
@@ -65,7 +65,7 @@ describe("start and complete", () => {
 			block(
 				"\tconstant start = { complete = 1 }",
 				"",
-				"\tTerminal.print(start.complete::toString())",
+				"\tterminal::print(start.complete::toString())",
 			),
 		)
 	})
@@ -78,7 +78,7 @@ describe("start and complete", () => {
 				"\tconstant start = 1",
 				"\tconstant held  = start",
 				"",
-				"\tTerminal.print(held::toString())",
+				"\tterminal::print(held::toString())",
 			),
 		)
 	})

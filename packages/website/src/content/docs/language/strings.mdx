@@ -70,7 +70,7 @@ The fallback has to be one character too. `""` has none, so the call is [`no-mat
 Error: No overload of 'character' accepts these Arguments
    ╭─┤ fallback.es:4:17 │
    │
- 4 │     Terminal.print(word::character(at 9, defaultingTo ""))
+ 4 │     terminal::print(word::character(at 9, defaultingTo ""))
    │                          ────┬────                    ─┐
    │                              ╰─────────────────────────│── 'String::character' takes a Character as Parameter 'defaultingTo'
    │                                                        │
@@ -86,6 +86,10 @@ Error: No overload of 'character' accepts these Arguments
 Note 2 names the type the fallback needs. Write a one-character fallback such as `"?"`, or take the `Optional` apart with a [`match`](/docs/language/choices-and-match).
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	function initial(of name: String) -> String {
 		if name::hasCharacters() {
@@ -100,8 +104,8 @@ implementation {
 	Terminal.inspect("lisbon"::firstCharacter()) // "l"
 	Terminal.inspect("lisbon"::lastCharacter()) // "n"
 	Terminal.inspect(city::firstCharacter()) // Optional#Value("l")
-	Terminal.print(initial(of city)) // L
-	Terminal.print(initial(of "")) // ?
+	terminal::print(initial(of city)) // L
+	terminal::print(initial(of "")) // ?
 }
 ```
 
@@ -157,7 +161,7 @@ implementation {
 
 Unicode has two spellings of `é`: the single code point 233, or `e` (101) followed by a combining accent (769). `composed` uses the first and `decomposed` the second. Every string method reads the composed form, where the accent is one code point. So the two spellings are equal under [`is`](/docs/library/string#is), have the same length and return the same code points.
 
-[`normalize(as:)`](/docs/library/string#normalize) returns the string in one of the four forms of [`NormalizationForm`](/docs/library/string#NormalizationForm): `#ComposedCanonical` (NFC, the default), `#DecomposedCanonical` (NFD), `#ComposedCompatibility` (NFKC) and `#DecomposedCompatibility` (NFKD). The two canonical forms keep the text as it reads, and every other string method treats them as the same text. The decomposed forms matter when text leaves the program: [`Terminal.print`](/docs/library/terminal#print) writes a decomposed string's code points as they are. The two compatibility forms also fold a ligature such as `ﬁ` and a superscript such as `²` onto plain letters and digits. That changes the text, so `is` does not do it: `"ﬁn"` is not `"fin"` until you normalize it.
+[`normalize(as:)`](/docs/library/string#normalize) returns the string in one of the four forms of [`NormalizationForm`](/docs/library/string#NormalizationForm): `#ComposedCanonical` (NFC, the default), `#DecomposedCanonical` (NFD), `#ComposedCompatibility` (NFKC) and `#DecomposedCompatibility` (NFKD). The two canonical forms keep the text as it reads, and every other string method treats them as the same text. The decomposed forms matter when text leaves the program: [`terminal::print`](/docs/library/terminal#print) writes a decomposed string's code points as they are. The two compatibility forms also fold a ligature such as `ﬁ` and a superscript such as `²` onto plain letters and digits. That changes the text, so `is` does not do it: `"ﬁn"` is not `"fin"` until you normalize it.
 
 **Compared with JavaScript.**
 
@@ -192,7 +196,7 @@ implementation {
 Error: No Method named 'isBetween' for this value
    ╭─┤ range.es:4:24 │
    │
- 4 │     Terminal.print(fruit::isBetween("apple", and "pear"))
+ 4 │     terminal::print(fruit::isBetween("apple", and "pear"))
    │                    ──┬──  ────┬────
    │                      ╰────────│────── this is a String
    │                               │
@@ -252,6 +256,10 @@ implementation {
 *Searching* looks for one string inside another. `contains`, [`starts(with:)`](/docs/library/string#starts) and [`ends(with:)`](/docs/library/string#ends) return a `Boolean`. Each has a twin that asks the opposite, so a test for absence reads forwards: [`doesNotContain`](/docs/library/string#doesNotContain), [`doesNotStart(with:)`](/docs/library/string#doesNotStart) and [`doesNotEnd(with:)`](/docs/library/string#doesNotEnd). `firstIndex(of:)` and [`lastIndex(of:)`](/docs/library/string#lastIndex) return an `Optional<Integer>`, which is `#Empty` when the part does not occur. [`everyIndex(of:)`](/docs/library/string#everyIndex) returns every position and `count(of:)` the number of occurrences. Neither counts overlapping ones, so `"aaa"::count(of "aa")` is `1`.
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	function domain(of email: String) -> String {
 		<- match email::firstIndex(of "@") -> String {
@@ -260,7 +268,7 @@ implementation {
 		}
 	}
 
-	Terminal.print(domain(of "ada@example.com")) // example.com
+	terminal::print(domain(of "ada@example.com")) // example.com
 	Terminal.inspect(domain(of "no address")) // ""
 }
 ```
@@ -337,6 +345,10 @@ implementation {
 *Building* makes a longer string. There is no `+`. `constant name = "Ada" + " Lovelace"` stops with [`operator-not-supported`](/docs/reference/diagnostics#operator-not-supported), `Essence has no '+' operator`, inside a call's parentheses as well. [Method calls](/docs/language/method-calls) explains it. Join strings with [`append`](/docs/library/string#append) and [`prepend`](/docs/library/string#prepend), or put them in holes. [`repeat(times:)`](/docs/library/string#repeat) joins copies of a string. [`pad(to:with:at:)`](/docs/library/string#pad) fills a string up to a length, at the start unless a `Side` says otherwise. [`separate(every:with:)`](/docs/library/string#separate) puts a separator between groups of characters, counted from the end. [`indent(by:)`](/docs/library/string#indent) moves every line in, two spaces per level unless `with:` names another unit.
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	Terminal.inspect("Straße"::uppercase()) // "STRASSE"
 	Terminal.inspect("ÉCLAIR"::lowercase()) // "éclair"
@@ -344,7 +356,7 @@ implementation {
 	Terminal.inspect("a.b.c"::replaceEvery(".", with "/")) // "a/b/c"
 	Terminal.inspect("a.b.c"::replaceFirst(".", with "/")) // "a/b.c"
 	Terminal.inspect("stressed"::reverse()) // "desserts"
-	Terminal.print("say \"hi\""::quote()) // "say \"hi\""
+	terminal::print("say \"hi\""::quote()) // "say \"hi\""
 }
 ```
 

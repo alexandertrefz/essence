@@ -228,8 +228,23 @@ const SHAPE = [
 	"\t}",
 ].join("\n")
 
+// A Program that writes to the terminal names it in its import block.
 function shapeProgram(...lines: Array<string>): string {
-	return ["implementation {", SHAPE, "", ...lines, "}"].join("\n")
+	return [
+		...terminalImportFor(lines),
+		"implementation {",
+		SHAPE,
+		"",
+		...lines,
+		"}",
+	].join("\n")
+}
+
+// The import block a Program's lines need when they write to the terminal.
+function terminalImportFor(lines: Array<string>): Array<string> {
+	return lines.some((line) => line.includes("terminal::"))
+		? ["import {", "\tfrom host { terminal }", "}", ""]
+		: []
 }
 
 // The irrational Types and their Namespaces live in a library Module.
@@ -283,11 +298,12 @@ describe("Protocol-provided Methods", () => {
 						'\tfrom "./Shapes.es" {',
 						"\t\tSquare",
 						"\t}",
+						"\tfrom host { terminal }",
 						"}",
 						"",
 						"implementation {",
 						"\tconstant square: Square = { side = 3/1 }",
-						"\tTerminal.print(square::describe())",
+						"\tterminal::print(square::describe())",
 						"}",
 					].join("\n"),
 				},
@@ -1055,6 +1071,7 @@ describe("Protocol-provided Methods", () => {
 			...lines: Array<string>
 		): string {
 			return [
+				...terminalImportFor(lines),
 				"implementation {",
 				...SIZED,
 				"",
@@ -1355,6 +1372,7 @@ describe("Protocol-provided Methods", () => {
 			...lines: Array<string>
 		): string {
 			return [
+				...terminalImportFor(lines),
 				"implementation {",
 				"\tprotocol Sized {",
 				"\t\tsize() -> Integer",
@@ -1514,6 +1532,10 @@ describe("Protocol-provided Methods", () => {
 
 		it("should say which one body refuses a narrower value, and how it narrows", () => {
 			let source = [
+				"import {",
+				"\tfrom host { terminal }",
+				"}",
+				"",
 				"implementation {",
 				"\tprotocol Sized {",
 				"\t\tsize() -> Integer",
@@ -1538,8 +1560,8 @@ describe("Protocol-provided Methods", () => {
 				"\t\t<- item::describe(2)",
 				"\t}",
 				"",
-				"\tTerminal.print(gauge(3))",
-				"\tTerminal.print(gauge(0.5))",
+				"\tterminal::print(gauge(3))",
+				"\tterminal::print(gauge(0.5))",
 				"}",
 			].join("\n")
 
@@ -1612,6 +1634,7 @@ describe("Protocol-provided Methods", () => {
 			...lines: Array<string>
 		): string {
 			return [
+				...terminalImportFor(lines),
 				"implementation {",
 				"\tprotocol Sized {",
 				"\t\tsize() -> Integer",
@@ -1662,7 +1685,7 @@ describe("Protocol-provided Methods", () => {
 						"\t}",
 						"",
 						"\tconstant r: Integer = gauge(3)",
-						'\tTerminal.print("{r} {r::is(3)}")',
+						'\tterminal::print("{r} {r::is(3)}")',
 					),
 				),
 			).toEqual([MIXED_REFUSAL])
@@ -1679,7 +1702,7 @@ describe("Protocol-provided Methods", () => {
 						"\t\t<- x::visit(f)",
 						"\t}",
 						"",
-						'\tTerminal.print(gauge(3, (n) { <- "{n::add(1)}" }))',
+						'\tterminal::print(gauge(3, (n) { <- "{n::add(1)}" }))',
 					),
 				),
 			).toEqual([MIXED_REFUSAL])
@@ -1711,7 +1734,7 @@ describe("Protocol-provided Methods", () => {
 						"\t}",
 						"",
 						"\tconstant c = Shape#Circle(2)",
-						"\tTerminal.print(gauge(c).radius::add(1))",
+						"\tterminal::print(gauge(c).radius::add(1))",
 					),
 				),
 			).toEqual([
@@ -1746,7 +1769,7 @@ describe("Protocol-provided Methods", () => {
 						"\t}",
 						"",
 						"\tconstant w: { n: Integer, m: Integer } = { n = 1, m = 2 }",
-						"\tTerminal.print(gauge(w).m::add(1))",
+						"\tterminal::print(gauge(w).m::add(1))",
 					),
 				),
 			).toEqual([
@@ -1766,6 +1789,7 @@ describe("Protocol-provided Methods", () => {
 			...lines: Array<string>
 		): string {
 			return [
+				...terminalImportFor(lines),
 				"implementation {",
 				"\tprotocol Sized {",
 				"\t\tsize() -> Integer",
@@ -1936,6 +1960,7 @@ describe("Protocol-provided Methods", () => {
 		// Namespace answers it with, so the witness being solved answers it too.
 		function madeProgram(made: string, ...lines: Array<string>): string {
 			return [
+				...terminalImportFor(lines),
 				"implementation {",
 				"\tprotocol Sized {",
 				"\t\tsize() -> Integer",
@@ -2022,7 +2047,7 @@ describe("Protocol-provided Methods", () => {
 						"\t}",
 						"",
 						"\tconstant c = Shape#Circle(2)",
-						"\tTerminal.print(gauge(c).radius::add(1))",
+						"\tterminal::print(gauge(c).radius::add(1))",
 					),
 				),
 			).toEqual([
@@ -2128,6 +2153,10 @@ describe("Protocol-provided Methods", () => {
 		// body's own Protocol holds it.
 		it("should say which entry a body reads where the bound does not require it", () => {
 			let source = [
+				"import {",
+				"\tfrom host { terminal }",
+				"}",
+				"",
 				"implementation {",
 				"\tprotocol Sized {",
 				"\t\tdescribe() -> String",
@@ -2153,8 +2182,8 @@ describe("Protocol-provided Methods", () => {
 				"\t}",
 				"",
 				"\tconstant n: Number = 3",
-				"\tTerminal.print(gauge(n))",
-				"\tTerminal.print(gauge(3))",
+				"\tterminal::print(gauge(n))",
+				"\tterminal::print(gauge(3))",
 				"}",
 			].join("\n")
 
@@ -2194,7 +2223,7 @@ describe("Protocol-provided Methods", () => {
 						"\t}",
 						"",
 						"\tconstant c = Shape#Circle(2)",
-						"\tTerminal.print(gauge(c).radius::add(1))",
+						"\tterminal::print(gauge(c).radius::add(1))",
 					),
 				),
 			).toEqual([
@@ -2630,6 +2659,7 @@ describe("Protocol-provided Methods", () => {
 			...lines: Array<string>
 		): string {
 			return [
+				...terminalImportFor(lines),
 				"implementation {",
 				"\tprotocol Labelled {",
 				"\t\tname() -> String",
@@ -2747,6 +2777,10 @@ describe("Protocol-provided Methods", () => {
 			expect(
 				refusalsOf(
 					[
+						"import {",
+						"\tfrom host { terminal }",
+						"}",
+						"",
 						"implementation {",
 						"\tprotocol Named {",
 						"\t\tname() -> String",
@@ -2774,7 +2808,7 @@ describe("Protocol-provided Methods", () => {
 						'\t\t<- "{x::show()} {x::size()::add(1)}"',
 						"\t}",
 						"",
-						"\tTerminal.print(byCoded(4))",
+						"\tterminal::print(byCoded(4))",
 						"}",
 					].join("\n"),
 				),
@@ -4168,6 +4202,10 @@ describe("Protocol-provided Methods", () => {
 		// the conforming Namespace reaches the name instead.
 		it("should compile once a requirement carries what the body reached", () => {
 			let read = [
+				"import {",
+				"\tfrom host { terminal }",
+				"}",
+				"",
 				"implementation {",
 				'\tconstant unit = " unit"',
 				"",
@@ -4185,10 +4223,14 @@ describe("Protocol-provided Methods", () => {
 				"\t\tsuffix() -> String { <- unit }",
 				"\t}",
 				"",
-				"\tTerminal.print(3::spell())",
+				"\tterminal::print(3::spell())",
 				"}",
 			].join("\n")
 			let called = [
+				"import {",
+				"\tfrom host { terminal }",
+				"}",
+				"",
 				"implementation {",
 				"\tnamespace Helpers for Integer {",
 				'\t\tshout() -> String { <- "H{@}" }',
@@ -4208,10 +4250,14 @@ describe("Protocol-provided Methods", () => {
 				"\t\tshoutedSize() -> String { <- @::size()::shout() }",
 				"\t}",
 				"",
-				"\tTerminal.print([1]::describe())",
+				"\tterminal::print([1]::describe())",
 				"}",
 			].join("\n")
 			let witnessed = [
+				"import {",
+				"\tfrom host { terminal }",
+				"}",
+				"",
 				"implementation {",
 				"\ttype Box = { n: Integer }",
 				"",
@@ -4238,7 +4284,7 @@ describe("Protocol-provided Methods", () => {
 				"\t\t}",
 				"\t}",
 				"",
-				"\tTerminal.print(3::describe())",
+				"\tterminal::print(3::describe())",
 				"}",
 			].join("\n")
 
@@ -4552,6 +4598,10 @@ describe("Protocol-provided Methods", () => {
 		it("should compile once a static or an overloaded body is a requirement", () => {
 			let creatable = (requirement: string) =>
 				[
+					"import {",
+					"\tfrom host { terminal }",
+					"}",
+					"",
 					"implementation {",
 					"\tprotocol Creatable {",
 					`\t\t${requirement}`,
@@ -4561,10 +4611,14 @@ describe("Protocol-provided Methods", () => {
 					"\t\tstatic create() -> Integer { <- 0 }",
 					"\t}",
 					"",
-					"\tTerminal.print(Counters.create())",
+					"\tterminal::print(Counters.create())",
 					"}",
 				].join("\n")
 			let sized = [
+				"import {",
+				"\tfrom host { terminal }",
+				"}",
+				"",
 				"implementation {",
 				"\tprotocol Sized {",
 				"\t\toverload size {",
@@ -4580,7 +4634,7 @@ describe("Protocol-provided Methods", () => {
 				"\t\t}",
 				"\t}",
 				"",
-				"\tTerminal.print([1]::size(2))",
+				"\tterminal::print([1]::size(2))",
 				"}",
 			].join("\n")
 
@@ -4877,6 +4931,7 @@ describe("Protocol-provided Methods", () => {
 				...lines: Array<string>
 			): string {
 				return [
+					...terminalImportFor(lines),
 					"implementation {",
 					"\tprotocol Loud {",
 					"\t\tshout() -> String",
@@ -5473,6 +5528,7 @@ describe("Protocol-provided Methods", () => {
 						`\t\t${first}`,
 						`\t\t${second}`,
 						"\t}",
+						"\tfrom host { terminal }",
 						"}",
 						"",
 						"implementation {",
@@ -5482,18 +5538,20 @@ describe("Protocol-provided Methods", () => {
 						"",
 						'\tconstant book: Book = { title = "Ficciones" }',
 						"",
-						`\tTerminal.print(${call})`,
+						`\tterminal::print(${call})`,
 						"}",
 					].join("\n"),
 				}
 			}
 
-			// The Protocols and the call in one Program.
+			// The Protocols and the call in one Program, which names the
+			// terminal as the Module did.
 			function singleFile(files: Record<string, string>): string {
 				let shapes = files["Shapes.es"]!
 				let main = files["Main.es"]!
 
 				return [
+					"import {\n\tfrom host { terminal }\n}\n\n",
 					shapes.slice(0, shapes.lastIndexOf("}\n\nexport")),
 					main.slice(main.indexOf("implementation {") + 17),
 				].join("")
@@ -5596,6 +5654,7 @@ describe("Protocol-provided Methods", () => {
 						'\tfrom "./Shapes.es" {',
 						...conformances.map((name) => `\t\t${name}`),
 						"\t}",
+						"\tfrom host { terminal }",
 						"}",
 						"",
 						"implementation {",
@@ -5605,7 +5664,7 @@ describe("Protocol-provided Methods", () => {
 						"",
 						'\tconstant book: Book = { title = "F" }',
 						"",
-						...calls.map((call) => `\tTerminal.print(${call})`),
+						...calls.map((call) => `\tterminal::print(${call})`),
 						"}",
 					].join("\n"),
 					"Shapes.es": [
@@ -5624,12 +5683,14 @@ describe("Protocol-provided Methods", () => {
 				}
 			}
 
-			// The Protocols and the calls in one Program.
+			// The Protocols and the calls in one Program, which names the
+			// terminal as the Module did.
 			function singleFile(files: Record<string, string>): string {
 				let shapes = files["Shapes.es"]!
 				let main = files["Main.es"]!
 
 				return [
+					"import {\n\tfrom host { terminal }\n}\n\n",
 					shapes.slice(0, shapes.lastIndexOf("}\n\nexport")),
 					main.slice(main.indexOf("implementation {") + 17),
 				].join("")
@@ -6891,6 +6952,10 @@ describe("Protocol-provided Methods", () => {
 			expect(
 				refusalsOf(
 					[
+						"import {",
+						"\tfrom host { terminal }",
+						"}",
+						"",
 						"implementation {",
 						"\tprotocol Sized {",
 						"\t\tsize() -> Integer",
@@ -6921,7 +6986,7 @@ describe("Protocol-provided Methods", () => {
 						"\t\t<- item::describe()",
 						"\t}",
 						"",
-						"\tTerminal.print(gauge(3))",
+						"\tterminal::print(gauge(3))",
 						"}",
 					].join("\n"),
 				),
@@ -7939,6 +8004,7 @@ describe("Protocol-provided Methods", () => {
 			...lines: Array<string>
 		): string {
 			return [
+				...terminalImportFor(lines),
 				"implementation {",
 				"\tprotocol Named {",
 				"\t\tgreet() -> String {",
@@ -8026,6 +8092,7 @@ describe("Protocol-provided Methods", () => {
 
 		function noisyProgram(...lines: Array<string>): string {
 			return [
+				...terminalImportFor(lines),
 				"implementation {",
 				"\tprotocol Loud {",
 				"\t\tstatic noise() -> String",
@@ -8135,6 +8202,10 @@ describe("two Protocols of one name", () => {
 	// A conformer and a call, since an unreached const is shaken away.
 	function taggedProviding(memberName: string): string {
 		return [
+			"import {",
+			"\tfrom host { terminal }",
+			"}",
+			"",
 			"implementation {",
 			"\tprotocol Tagged {",
 			"\t\ttag() -> String",
@@ -8152,7 +8223,7 @@ describe("two Protocols of one name", () => {
 			"\t\t}",
 			"\t}",
 			"",
-			`\tTerminal.print({ name = "x" }::${memberName}())`,
+			`\tterminal::print({ name = "x" }::${memberName}())`,
 			"}",
 		].join("\n")
 	}
@@ -8360,11 +8431,12 @@ describe("two Protocols of one name", () => {
 					"import {",
 					'\tfrom "./A.es" { loud }',
 					'\tfrom "./B.es" { quiet }',
+					"\tfrom host { terminal }",
 					"}",
 					"",
 					"implementation {",
-					"\tTerminal.print(loud())",
-					"\tTerminal.print(quiet())",
+					"\tterminal::print(loud())",
+					"\tterminal::print(quiet())",
 					"}",
 				].join("\n"),
 			},
@@ -8389,11 +8461,12 @@ describe("two Protocols of one name", () => {
 				"import {",
 				`\tfrom "${a}" { loud }`,
 				`\tfrom "${b}" { quiet }`,
+				"\tfrom host { terminal }",
 				"}",
 				"",
 				"implementation {",
-				"\tTerminal.print(loud())",
-				"\tTerminal.print(quiet())",
+				"\tterminal::print(loud())",
+				"\tterminal::print(quiet())",
 				"}",
 			].join("\n")
 
@@ -8468,6 +8541,7 @@ describe("two Protocols of one name", () => {
 					"\t\tSized as SizedB",
 					"\t\tgaugeB",
 					"\t}",
+					"\tfrom host { terminal }",
 					"}",
 					"",
 					"implementation {",
@@ -8485,10 +8559,10 @@ describe("two Protocols of one name", () => {
 					"",
 					"\tconstant box: Box = { n = 3 }",
 					"",
-					"\tTerminal.print(gaugeA(box))",
-					"\tTerminal.print(gaugeB(box))",
-					"\tTerminal.print(box::<SizedA>describe())",
-					"\tTerminal.print(box::<SizedB>describe())",
+					"\tterminal::print(gaugeA(box))",
+					"\tterminal::print(gaugeB(box))",
+					"\tterminal::print(box::<SizedA>describe())",
+					"\tterminal::print(box::<SizedB>describe())",
 					"}",
 				].join("\n"),
 			},
@@ -8542,6 +8616,7 @@ describe("two Protocols of one name", () => {
 					"\t\tTagged as Marked",
 					"\t\tshowB",
 					"\t}",
+					"\tfrom host { terminal }",
 					"}",
 					"",
 					"implementation {",
@@ -8555,9 +8630,9 @@ describe("two Protocols of one name", () => {
 					"",
 					"\tconstant box: Box = { n = 1 }",
 					"",
-					"\tTerminal.print(showA(box))",
-					"\tTerminal.print(showB(box))",
-					"\tTerminal.print(box::<Marked>describe())",
+					"\tterminal::print(showA(box))",
+					"\tterminal::print(showB(box))",
+					"\tterminal::print(box::<Marked>describe())",
 					"}",
 				].join("\n"),
 			},
@@ -8606,8 +8681,8 @@ describe("a bound through a Protocol with a body of the name", () => {
 	}
 
 	// The pick, the bounded pick and the bounded call, on one line per name.
-	function compared(name: string, print: string): string {
-		return `\tTerminal.${print}("${name} {value::<${name}>label()} {via${name}(value)} {plain${name}(value)}")`
+	function compared(name: string, writer: string): string {
+		return `\t${writer}("${name} {value::<${name}>label()} {via${name}(value)} {plain${name}(value)}")`
 	}
 
 	type Shape = {
@@ -8628,7 +8703,7 @@ describe("a bound through a Protocol with a body of the name", () => {
 			"",
 			value,
 			"",
-			...names.map((name) => compared(name, "inspect")),
+			...names.map((name) => compared(name, "Terminal.inspect")),
 			"}",
 		].join("\n")
 	}
@@ -8663,6 +8738,7 @@ describe("a bound through a Protocol with a body of the name", () => {
 				'\tfrom "./Shapes.es" {',
 				...exported.map((name) => `\t\t${name}`),
 				"\t}",
+				"\tfrom host { terminal }",
 				"}",
 				"",
 				"implementation {",
@@ -8670,7 +8746,7 @@ describe("a bound through a Protocol with a body of the name", () => {
 				"",
 				value,
 				"",
-				...names.map((name) => compared(name, "print")),
+				...names.map((name) => compared(name, "terminal::print")),
 				"}",
 			].join("\n"),
 		}

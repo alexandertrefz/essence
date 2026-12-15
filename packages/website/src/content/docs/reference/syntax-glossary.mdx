@@ -11,6 +11,10 @@ searchDepth: 3
 Essence writes several things with punctuation that other languages spell differently. `::` calls a method, `@` is the receiver (the value a method was called on) and `<-` returns. This page lists every such symbol, keyword and block, each under a fixed anchor. Look one up here when you meet it in code. Each entry says what the form is, where it is legal and what it is not. It then shows a small program and names the page that teaches it.
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	// `//` starts a comment. `::` calls a method, `@` is the receiver, `<-` returns.
 	namespace Doubling for Integer {
@@ -23,13 +27,13 @@ implementation {
 	constant rounded = 7/2::round(toward #Down)
 	constant point   = { x = 3, y = 4 }
 
-	Terminal.print(21::doubled()) // 42
-	Terminal.print(rounded) // 3
-	Terminal.print(point.x) // 3
+	terminal::print(21::doubled()) // 42
+	terminal::print(rounded) // 3
+	terminal::print(point.x) // 3
 }
 ```
 
-[`Terminal.print`](/docs/library/terminal#print) writes a value and a line break, and each `//` comment at the end of a line shows what that line prints. The entries are grouped by kind. Three sections close the page: words that look like keywords but are not, places where spacing changes the meaning, and what has no syntax at all.
+[`terminal::print`](/docs/library/terminal#print) writes a value and a line break, and each `//` comment at the end of a line shows what that line prints. The entries are grouped by kind. Three sections close the page: words that look like keywords but are not, places where spacing changes the meaning, and what has no syntax at all.
 
 ## Comments
 
@@ -44,11 +48,15 @@ implementation {
 </div>
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	// A comment runs to the end of its line.
 	constant price = 12 // It may follow code on the same line.
 
-	Terminal.print(price) // 12
+	terminal::print(price) // 12
 }
 ```
 
@@ -65,12 +73,16 @@ Taught on [Programs and values](/docs/language/programs-and-values).
 </div>
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	/* A block comment can span lines,
 	   and /* nest */ inside another. */
 	constant price = 12
 
-	Terminal.print(price) // 12
+	terminal::print(price) // 12
 }
 ```
 
@@ -87,6 +99,10 @@ Taught on [Programs and values](/docs/language/programs-and-values).
 </div>
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	/// Adds a fifth to a price.
 	///
@@ -96,7 +112,7 @@ implementation {
 		<- price::add(price::quotient(dividingBy 5))
 	}
 
-	Terminal.print(withTax(10)) // 12
+	terminal::print(withTax(10)) // 12
 }
 ```
 
@@ -113,6 +129,10 @@ Taught on [Documentation comments](/docs/language/documentation-comments).
 </div>
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	function shipping(for weight: Integer) -> Integer {
 		//! unused-name: the surcharge returns in March
@@ -121,7 +141,7 @@ implementation {
 		<- weight::multiply(with 5)
 	}
 
-	Terminal.print(shipping(for 3)) // 15
+	terminal::print(shipping(for 3)) // 15
 }
 ```
 
@@ -170,6 +190,10 @@ A sigil is a symbol with a meaning of its own: a call, a return, a case, a fract
 </div>
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	// in a refinement: the value being tested
 	type Digit = Integer where @::isBetween(0, and 9)
@@ -190,8 +214,8 @@ implementation {
 		case String  { <- @ }
 	}
 
-	Terminal.print(digit::doubled()) // 14
-	Terminal.print(text) // seven
+	terminal::print(digit::doubled()) // 14
+	terminal::print(text) // seven
 }
 ```
 
@@ -208,12 +232,16 @@ Taught on [Choices and match](/docs/language/choices-and-match), [Checked refine
 </div>
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	constant price = 250
 
-	Terminal.print(price::add(50)) // 300
-	Terminal.print(price::add(50)::multiply(with 2)) // 600
-	Terminal.print(3/4::numerator()) // 3
+	terminal::print(price::add(50)) // 300
+	terminal::print(price::add(50)::multiply(with 2)) // 600
+	terminal::print(3/4::numerator()) // 3
 }
 ```
 
@@ -230,6 +258,10 @@ Taught on [Method calls](/docs/language/method-calls).
 </div>
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	namespace Euros for Integer {
 		shown() -> String {
@@ -243,8 +275,8 @@ implementation {
 		}
 	}
 
-	Terminal.print(5::<Euros>shown()) // 5 EUR
-	Terminal.print(5::<Dollars>shown()) // 5 USD
+	terminal::print(5::<Euros>shown()) // 5 EUR
+	terminal::print(5::<Dollars>shown()) // 5 USD
 }
 ```
 
@@ -261,6 +293,10 @@ Taught on [Namespaces and methods](/docs/language/namespaces-and-methods).
 </div>
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	protocol Sized {
 		size() -> Integer
@@ -280,8 +316,8 @@ implementation {
 
 	constant shelf: Shelf = { books = 0 }
 
-	Terminal.print(shelf::<Sized>isEmpty()) // true
-	Terminal.print(5::<Equatable>isNot(3)) // true
+	terminal::print(shelf::<Sized>isEmpty()) // true
+	terminal::print(5::<Equatable>isNot(3)) // true
 }
 ```
 
@@ -298,6 +334,10 @@ Taught on [Protocols](/docs/language/protocols).
 </div>
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	function sign(_ value: Integer) -> String {
 		if value::isNegative() {
@@ -307,8 +347,8 @@ implementation {
 		<- "not negative"
 	}
 
-	Terminal.print(sign(-3)) // negative
-	Terminal.print(sign(3)) // not negative
+	terminal::print(sign(-3)) // negative
+	terminal::print(sign(3)) // not negative
 }
 ```
 
@@ -325,6 +365,10 @@ Taught on [Functions](/docs/language/functions).
 </div>
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	// the type a function returns
 	function half(_ value: Integer) -> Rational {
@@ -341,8 +385,8 @@ implementation {
 		case Rational { <- "a fraction" }
 	}
 
-	Terminal.print(halve(3)) // 3/2
-	Terminal.print(kind) // a fraction
+	terminal::print(halve(3)) // 3/2
+	terminal::print(kind) // a fraction
 }
 ```
 
@@ -354,11 +398,15 @@ Taught on [Functions](/docs/language/functions).
 
 | What it is | Where it is legal | What it is not |
 | --- | --- | --- |
-| The name of a case of a [choice](/docs/reference/syntax-glossary#choice). A bare `#Open` takes its choice from the position around it; `Door#Shut` names the choice itself. | Where a value is built, as an argument ([`round(toward #Up)`](/docs/library/rational#round), `Terminal.print(message, to #Error)`) and as a matcher (`case #Open`). | A comment. Written flush after a label, `toward#Up` reads as the case `Up` of a choice named `toward`. |
+| The name of a case of a [choice](/docs/reference/syntax-glossary#choice). A bare `#Open` takes its choice from the position around it; `Door#Shut` names the choice itself. | Where a value is built, as an argument ([`round(toward #Up)`](/docs/library/rational#round), `terminal::print(message, to #Error)`) and as a matcher (`case #Open`). | A comment. Written flush after a label, `toward#Up` reads as the case `Up` of a choice named `toward`. |
 
 </div>
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	choice Door {
 		Open,
@@ -368,9 +416,9 @@ implementation {
 	constant front: Door = #Open
 	constant back        = Door#Shut
 
-	Terminal.print(front::is(#Open)) // true
-	Terminal.print(back::is(front)) // false
-	Terminal.print(7/2::round(toward #Up)) // 4
+	terminal::print(front::is(#Open)) // true
+	terminal::print(back::is(front)) // false
+	terminal::print(7/2::round(toward #Up)) // 4
 }
 ```
 
@@ -387,6 +435,10 @@ Taught on [Choices and match](/docs/language/choices-and-match).
 </div>
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	function described(_ value: Integer | String) -> String {
 		<- match value -> String {
@@ -395,8 +447,8 @@ implementation {
 		}
 	}
 
-	Terminal.print(described(3)) // the number 3
-	Terminal.print(described("three")) // the text three
+	terminal::print(described(3)) // the number 3
+	terminal::print(described("three")) // the text three
 }
 ```
 
@@ -413,6 +465,10 @@ Taught on [Unions and type aliases](/docs/language/unions-and-type-aliases).
 </div>
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	choice Light {
 		Red,
@@ -427,8 +483,8 @@ implementation {
 		}
 	}
 
-	Terminal.print(canGo(#Yellow)) // false
-	Terminal.print(canGo(#Green)) // true
+	terminal::print(canGo(#Yellow)) // false
+	terminal::print(canGo(#Green)) // true
 }
 ```
 
@@ -445,12 +501,16 @@ Taught on [Patterns](/docs/language/patterns#alternatives).
 </div>
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	constant share = 3/4
 
-	Terminal.print(share) // 3/4
-	Terminal.print(6/8) // 3/4
-	Terminal.print(share::add(1/4)) // 1
+	terminal::print(share) // 3/4
+	terminal::print(6/8) // 3/4
+	terminal::print(share::add(1/4)) // 1
 }
 ```
 
@@ -467,6 +527,10 @@ Taught on [Programs and values](/docs/language/programs-and-values) and [Numbers
 </div>
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	// no label on a parameter
 	function double(_ value: Integer) -> Integer {
@@ -488,10 +552,10 @@ implementation {
 		case _      { <- "not text" }
 	}
 
-	Terminal.print(double(21)) // 42
-	Terminal.print([1, 2, 3]::map((_) { <- 0 })) // [0, 0, 0]
-	Terminal.print(zero(7)) // 0
-	Terminal.print(kind) // not text
+	terminal::print(double(21)) // 42
+	terminal::print([1, 2, 3]::map((_) { <- 0 })) // [0, 0, 0]
+	terminal::print(zero(7)) // 0
+	terminal::print(kind) // not text
 }
 ```
 
@@ -508,14 +572,18 @@ Taught on [Functions](/docs/language/functions) and [Choices and match](/docs/la
 </div>
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	constant point = { x = 3, y = 4 }
 	constant items = [{ price = 2 }, { price = 5 }]
 
-	Terminal.print(point.x) // 3
-	Terminal.print(Number.pi(toPlaces 2)) // 157/50
-	Terminal.print(items::map(.price)) // [2, 5]
-	Terminal.print(0.75) // 3/4
+	terminal::print(point.x) // 3
+	terminal::print(Number.pi(toPlaces 2)) // 157/50
+	terminal::print(items::map(.price)) // [2, 5]
+	terminal::print(0.75) // 3/4
 }
 ```
 
@@ -532,12 +600,16 @@ Taught on [Method calls](/docs/language/method-calls) and [Records](/docs/langua
 </div>
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	constant balance = 250
 
-	Terminal.print(-7) // -7
-	Terminal.print(-7::absolute()) // 7
-	Terminal.print(balance::negate()) // -250
+	terminal::print(-7) // -7
+	terminal::print(-7::absolute()) // 7
+	terminal::print(balance::negate()) // -250
 }
 ```
 
@@ -554,13 +626,17 @@ Taught on [Method calls](/docs/language/method-calls).
 </div>
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
-	Terminal.print("she said \"hi\"") // she said "hi"
-	Terminal.print("a \\ b") // a \ b
-	Terminal.print("\{not a hole\}") // {not a hole}
-	Terminal.print("tab\there"::length()) // 8
-	Terminal.print("\u{1F600}") // 😀
-	Terminal.print("\u{1B}"::length()) // 1
+	terminal::print("she said \"hi\"") // she said "hi"
+	terminal::print("a \\ b") // a \ b
+	terminal::print("\{not a hole\}") // {not a hole}
+	terminal::print("tab\there"::length()) // 8
+	terminal::print("\u{1F600}") // 😀
+	terminal::print("\u{1B}"::length()) // 1
 }
 ```
 
@@ -579,6 +655,10 @@ Taught on [Programs and values](/docs/language/programs-and-values).
 </div>
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	type Point = { x: Integer, y: Integer }
 
@@ -586,8 +666,8 @@ implementation {
 	constant moved         = { origin with x = 5 }
 	constant { x } = moved
 
-	Terminal.print({ x }) // { x = 5 }
-	Terminal.print("moved to {x}") // moved to 5
+	terminal::print({ x }) // { x = 5 }
+	terminal::print("moved to {x}") // moved to 5
 }
 ```
 
@@ -604,15 +684,19 @@ Taught on [Records](/docs/language/records).
 </div>
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	constant primes = [2, 3, 5]
 	constant ages   = ["ada" = 36, "alan" = 41]
 	constant nobody: Dictionary<String, Integer> = [=]
 	constant older = [ages with "ada" = 37]
 
-	Terminal.print(primes) // [2, 3, 5]
-	Terminal.print(older) // ["ada" = 37, "alan" = 41]
-	Terminal.print(nobody) // [=]
+	terminal::print(primes) // [2, 3, 5]
+	terminal::print(older) // ["ada" = 37, "alan" = 41]
+	terminal::print(nobody) // [=]
 }
 ```
 
@@ -629,6 +713,10 @@ Taught on [Programs and values](/docs/language/programs-and-values) and [Diction
 </div>
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	function add(_ a: Integer, _ b: Integer) -> Integer {
 		<- a::add(b)
@@ -639,8 +727,8 @@ implementation {
 	}
 	constant found: Optional<Integer>        = #Value(add(1, 2))
 
-	Terminal.print(double(add(1, 2))) // 6
-	Terminal.print(found) // Value(3)
+	terminal::print(double(add(1, 2))) // 6
+	terminal::print(found) // Value(3)
 }
 ```
 
@@ -657,6 +745,10 @@ Taught on [Functions](/docs/language/functions) and [Method calls](/docs/languag
 </div>
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	function firstOf<Item>(_ items: List<Item>, or fallback: Item) -> Item {
 		<- items::firstItem(defaultingTo fallback)
@@ -664,8 +756,8 @@ implementation {
 
 	constant names: List<String> = []
 
-	Terminal.print(firstOf(names, or "nobody")) // nobody
-	Terminal.print(names::firstItem()::is(Optional<String>#Empty)) // true
+	terminal::print(firstOf(names, or "nobody")) // nobody
+	terminal::print(names::firstItem()::is(Optional<String>#Empty)) // true
 }
 ```
 
@@ -682,6 +774,10 @@ Taught on [Generics](/docs/language/generics).
 </div>
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	type Point = { x: Integer, y: Integer }
 
@@ -691,7 +787,7 @@ implementation {
 		<- { point with x = point.x::add(amount) }
 	}
 
-	Terminal.print(shifted(origin, by 2)) // { x = 2, y = 0 }
+	terminal::print(shifted(origin, by 2)) // { x = 2, y = 0 }
 }
 ```
 
@@ -708,6 +804,10 @@ Taught on [Programs and values](/docs/language/programs-and-values).
 </div>
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	variable count = 0
 
@@ -717,10 +817,10 @@ implementation {
 		<- "{greeting}, {name}"
 	}
 
-	Terminal.print(count) // 1
-	Terminal.print(greet("Ada")) // Hello, Ada
-	Terminal.print({ x = 1 }) // { x = 1 }
-	Terminal.print(["ada" = 36]) // ["ada" = 36]
+	terminal::print(count) // 1
+	terminal::print(greet("Ada")) // Hello, Ada
+	terminal::print({ x = 1 }) // { x = 1 }
+	terminal::print(["ada" = 36]) // ["ada" = 36]
 }
 ```
 
@@ -737,13 +837,17 @@ Taught on [Programs and values](/docs/language/programs-and-values).
 </div>
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	constant sides  = [3, 4, 5]
 	constant corner = { x = 1, y = 2 }
 
-	Terminal.print(sides::length()) // 3
-	Terminal.print("essence"::slice(from 1, to 3)) // ss
-	Terminal.print(corner.x) // 1
+	terminal::print(sides::length()) // 3
+	terminal::print("essence"::slice(from 1, to 3)) // ss
+	terminal::print(corner.x) // 1
 }
 ```
 
@@ -762,8 +866,12 @@ Taught on [Method calls](/docs/language/method-calls).
 </div>
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
-	Terminal.print("hello") // hello
+	terminal::print("hello") // hello
 }
 ```
 
@@ -780,12 +888,16 @@ Taught on [Programs and values](/docs/language/programs-and-values).
 </div>
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	constant greeting        = "Hello"
 	constant answer: Integer = 42
 
-	Terminal.print(greeting) // Hello
-	Terminal.print(answer) // 42
+	terminal::print(greeting) // Hello
+	terminal::print(answer) // 42
 }
 ```
 
@@ -802,13 +914,17 @@ Taught on [Programs and values](/docs/language/programs-and-values).
 </div>
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	variable count = 0
 
 	count = count::add(1)
 	count = count::add(1)
 
-	Terminal.print(count) // 2
+	terminal::print(count) // 2
 }
 ```
 
@@ -825,6 +941,10 @@ Taught on [Programs and values](/docs/language/programs-and-values).
 </div>
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	type Point = { x: Integer, y: Integer }
 	type Amount = Integer | Rational
@@ -834,8 +954,8 @@ implementation {
 	constant price: Amount = 3/2
 	constant seven: Digit  = 7
 
-	Terminal.print(corner.x::add(seven)) // 8
-	Terminal.print(price) // 3/2
+	terminal::print(corner.x::add(seven)) // 8
+	terminal::print(price) // 3/2
 }
 ```
 
@@ -852,6 +972,10 @@ Taught on [Unions and type aliases](/docs/language/unions-and-type-aliases) and 
 </div>
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	type UserId = distinct Integer
 	type Meters = distinct { value: Rational }
@@ -859,8 +983,8 @@ implementation {
 	constant user   = UserId(42)
 	constant height = Meters({ value = 3/2 })
 
-	Terminal.print(user::add(1)) // 43
-	Terminal.print(height.value) // 3/2
+	terminal::print(user::add(1)) // 43
+	terminal::print(height.value) // 3/2
 }
 ```
 
@@ -877,10 +1001,14 @@ Taught on [Unions and type aliases › A distinct type is a new type](/docs/lang
 </div>
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	constant shown: List<any Printable> = [1, "two", true]
 
-	Terminal.print(shown) // [1, "two", true]
+	terminal::print(shown) // [1, "two", true]
 }
 ```
 
@@ -897,6 +1025,10 @@ Taught on [Protocols › Boxed values: `any P`](/docs/language/protocols#boxed-v
 </div>
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	choice Shape {
 		Circle { radius: Integer },
@@ -911,7 +1043,7 @@ implementation {
 		case #Point  { <- 0 }
 	}
 
-	Terminal.print(width) // 2
+	terminal::print(width) // 2
 }
 ```
 
@@ -928,6 +1060,10 @@ Taught on [Choices and match](/docs/language/choices-and-match).
 </div>
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	protocol Named {
 		name() -> String
@@ -955,8 +1091,8 @@ implementation {
 
 	constant ada: Person = { first = "Ada" }
 
-	Terminal.print(ada::greeting()) // Hello, Ada
-	Terminal.print(People.blank()::greeting()) // Hello, nobody
+	terminal::print(ada::greeting()) // Hello, Ada
+	terminal::print(People.blank()::greeting()) // Hello, nobody
 }
 ```
 
@@ -973,6 +1109,10 @@ Taught on [Protocols](/docs/language/protocols).
 </div>
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	namespace Money for Integer {
 		cents() -> Integer {
@@ -990,8 +1130,8 @@ implementation {
 
 	constant box: Box<Integer> = { value = 3 }
 
-	Terminal.print(3::cents()) // 300
-	Terminal.print(box) // Box(3)
+	terminal::print(3::cents()) // 300
+	terminal::print(box) // Box(3)
 }
 ```
 
@@ -1008,13 +1148,17 @@ Taught on [Namespaces and methods](/docs/language/namespaces-and-methods) and [P
 </div>
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	function greet(_ name: String, with greeting: String = "Hello") -> String {
 		<- "{greeting}, {name}!"
 	}
 
-	Terminal.print(greet("Ada")) // Hello, Ada!
-	Terminal.print(greet("Ada", with "Hi")) // Hi, Ada!
+	terminal::print(greet("Ada")) // Hello, Ada!
+	terminal::print(greet("Ada", with "Hi")) // Hi, Ada!
 }
 ```
 
@@ -1031,12 +1175,16 @@ Taught on [Functions](/docs/language/functions).
 </div>
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	function either(_ first: Boolean, or second: lazy Boolean) -> Boolean {
 		<- first::or(second)
 	}
 
-	Terminal.print(either(true, or Terminal.inspect(false))) // true
+	terminal::print(either(true, or Terminal.inspect(false))) // true
 }
 ```
 
@@ -1053,6 +1201,10 @@ Taught on [Functions › Lazy parameters](/docs/language/functions#lazy-paramete
 </div>
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	namespace Clock for Integer {
 		static noon = 43_200
@@ -1066,8 +1218,8 @@ implementation {
 		}
 	}
 
-	Terminal.print(Clock.noon) // 43200
-	Terminal.print(Clock.hours(13)::isAfterNoon()) // true
+	terminal::print(Clock.noon) // 43200
+	terminal::print(Clock.hours(13)::isAfterNoon()) // true
 }
 ```
 
@@ -1084,6 +1236,10 @@ Taught on [Namespaces and methods](/docs/language/namespaces-and-methods).
 </div>
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	namespace Wrapping for String {
 		overload wrapped {
@@ -1097,21 +1253,25 @@ implementation {
 		}
 	}
 
-	Terminal.print("essence"::wrapped()) // (essence)
-	Terminal.print("essence"::wrapped(in "*")) // *essence*
+	terminal::print("essence"::wrapped()) // (essence)
+	terminal::print("essence"::wrapped(in "*")) // *essence*
 }
 ```
 
 Taught on [Namespaces and methods](/docs/language/namespaces-and-methods).
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	function pair<Item>(_ first: Item, with second: Item) -> List<Item> {
 		<- [first, second]
 	}
 
-	Terminal.print(pair(1, with 2)) // [1, 2]
-	Terminal.print(pair("a", with "b")) // ["a", "b"]
+	terminal::print(pair(1, with 2)) // [1, 2]
+	terminal::print(pair("a", with "b")) // ["a", "b"]
 }
 ```
 
@@ -1165,6 +1325,7 @@ export {
 ```essence
 // file: Main.es
 import {
+	from host { terminal }
 	from "./Shapes.es" {
 		Rectangle
 		area
@@ -1174,7 +1335,7 @@ import {
 implementation {
 	constant card: Rectangle = { width = 3, height = 4 }
 
-	Terminal.print(area(of card)) // 12
+	terminal::print(area(of card)) // 12
 }
 ```
 
@@ -1249,6 +1410,7 @@ Taught on [Modules › Opaque exports](/docs/language/modules#opaque-exports).
 ```essence
 // file: Report.es
 import {
+	from host { terminal }
 	from "./Geometry.es" {
 		area
 		unit
@@ -1256,11 +1418,33 @@ import {
 }
 
 implementation {
-	Terminal.print(area(of unit)) // 1
+	terminal::print(area(of unit)) // 1
 }
 ```
 
 Taught on [Modules](/docs/language/modules).
+
+<h3 id="from-host">`from host`</h3>
+
+<div class="table-scroll">
+
+| What it is | Where it is legal | What it is not |
+| --- | --- | --- |
+| A group naming the capabilities the host hands this file: `from host { terminal }`. Each name is bound for the whole file, as a constant. | In an `import` block. | A module: `host` is not quoted and names no file. A name the host does not offer is [`unknown-capability`](/docs/reference/diagnostics#unknown-capability). Outside the group, `host` is an ordinary name. |
+
+</div>
+
+```essence
+import {
+	from host { terminal }
+}
+
+implementation {
+	terminal::print("ready") // ready
+}
+```
+
+Taught on [Modules › The host's capabilities](/docs/language/modules#the-hosts-capabilities).
 
 <h3 id="as">`as`</h3>
 
@@ -1275,6 +1459,7 @@ Taught on [Modules](/docs/language/modules).
 ```essence
 // file: Sizes.es
 import {
+	from host { terminal }
 	from "./Shapes.es" {
 		area as surface
 		unitSide as side
@@ -1282,7 +1467,7 @@ import {
 }
 
 implementation {
-	Terminal.print(surface(of { width = side, height = 5 })) // 5
+	terminal::print(surface(of { width = side, height = 5 })) // 5
 }
 ```
 
@@ -1327,15 +1512,19 @@ Taught on [Tests](/docs/language/tests).
 </div>
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	constant count = 5
 
 	if count::isZero() {
-		Terminal.print("none")
+		terminal::print("none")
 	} else if count::isGreaterThan(3) {
-		Terminal.print("many") // many
+		terminal::print("many") // many
 	} else {
-		Terminal.print("a few")
+		terminal::print("a few")
 	}
 }
 ```
@@ -1353,6 +1542,10 @@ Taught on [Conditions](/docs/language/conditions).
 </div>
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	function grade(_ score: Integer) -> String {
 		<- define {
@@ -1361,8 +1554,8 @@ implementation {
 		}
 	}
 
-	Terminal.print(grade(72)) // pass
-	Terminal.print(grade(31)) // fail
+	terminal::print(grade(72)) // pass
+	terminal::print(grade(31)) // fail
 }
 ```
 
@@ -1379,6 +1572,10 @@ Taught on [Conditions](/docs/language/conditions).
 </div>
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	constant windy  = false
 	constant jacket = define {
@@ -1386,7 +1583,7 @@ implementation {
 		as "none" otherwise
 	}
 
-	Terminal.print(jacket) // none
+	terminal::print(jacket) // none
 }
 ```
 
@@ -1403,6 +1600,10 @@ Taught on [Conditions](/docs/language/conditions).
 </div>
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	constant found: Optional<Integer> = [4, 8]::item(at 1)
 	constant item = match found -> Integer {
@@ -1410,7 +1611,7 @@ implementation {
 		case #Empty       { <- 0 }
 	}
 
-	Terminal.print(item) // 8
+	terminal::print(item) // 8
 }
 ```
 
@@ -1427,6 +1628,10 @@ Taught on [Choices and match](/docs/language/choices-and-match).
 </div>
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	function described(_ value: Integer | String) -> String {
 		<- match value -> String {
@@ -1437,9 +1642,9 @@ implementation {
 		}
 	}
 
-	Terminal.print(described(0)) // zero
-	Terminal.print(described(3)) // a number
-	Terminal.print(described("no")) // some text
+	terminal::print(described(0)) // zero
+	terminal::print(described(3)) // a number
+	terminal::print(described("no")) // some text
 }
 ```
 
@@ -1456,6 +1661,10 @@ Taught on [Choices and match](/docs/language/choices-and-match).
 </div>
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	function described(_ reading: Integer | String) -> String {
 		<- match reading -> String {
@@ -1465,8 +1674,8 @@ implementation {
 		}
 	}
 
-	Terminal.print(described(-4)) // below zero
-	Terminal.print(described(4)) // zero or more
+	terminal::print(described(-4)) // below zero
+	terminal::print(described(4)) // zero or more
 }
 ```
 
@@ -1483,6 +1692,10 @@ Taught on [Choices and match](/docs/language/choices-and-match).
 </div>
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	constant server  = {
 		host = "localhost",
@@ -1493,10 +1706,10 @@ implementation {
 	constant local   = { server with tls.{ enabled = true } }
 	constant ages    = ["ada" = 36]
 
-	Terminal.print(secured.port) // 443
-	Terminal.print(local.tls.enabled) // true
-	Terminal.print(server.port) // 80
-	Terminal.print([ages with "alan" = 41]) // ["ada" = 36, "alan" = 41]
+	terminal::print(secured.port) // 443
+	terminal::print(local.tls.enabled) // true
+	terminal::print(server.port) // 80
+	terminal::print([ages with "alan" = 41]) // ["ada" = 36, "alan" = 41]
 }
 ```
 
@@ -1514,6 +1727,7 @@ Taught on [Records](/docs/language/records) and [Dictionaries](/docs/language/di
 
 ```essence
 import {
+	from host { terminal }
 	from "essence:async" { Async }
 }
 
@@ -1526,7 +1740,7 @@ implementation {
 
 	constant running = start slowly(7)
 
-	Terminal.print(complete running) // 7
+	terminal::print(complete running) // 7
 }
 ```
 
@@ -1544,6 +1758,7 @@ Taught on [Asynchrony](/docs/language/asynchrony).
 
 ```essence
 import {
+	from host { terminal }
 	from "essence:async" { Async }
 }
 
@@ -1554,7 +1769,7 @@ implementation {
 		<- waited::multiply(with 2)
 	}
 
-	Terminal.print(complete doubled(21)) // 42
+	terminal::print(complete doubled(21)) // 42
 }
 ```
 
@@ -1571,11 +1786,15 @@ Taught on [Asynchrony](/docs/language/asynchrony).
 </div>
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	constant name  = "Ada"
 	constant count = 3
 
-	Terminal.print("Hello, {name}! You have {count::add(1)} messages.") // Hello, Ada! You have 4 messages.
+	terminal::print("Hello, {name}! You have {count::add(1)} messages.") // Hello, Ada! You have 4 messages.
 }
 ```
 
@@ -1610,17 +1829,21 @@ Taught on [Programs and values](/docs/language/programs-and-values) and [Strings
 </div>
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
-	Terminal.print(1_000) // 1000
-	Terminal.print(-3/4) // -3/4
-	Terminal.print(0.75) // 3/4
-	Terminal.print(0.1::add(0.2)::is(0.3)) // true
-	Terminal.print("text") // text
-	Terminal.print(true) // true
-	Terminal.print([1, 2]) // [1, 2]
-	Terminal.print({ x = 1 }) // { x = 1 }
-	Terminal.print(["a" = 1]) // ["a" = 1]
-	Terminal.print({}) // {}
+	terminal::print(1_000) // 1000
+	terminal::print(-3/4) // -3/4
+	terminal::print(0.75) // 3/4
+	terminal::print(0.1::add(0.2)::is(0.3)) // true
+	terminal::print("text") // text
+	terminal::print(true) // true
+	terminal::print([1, 2]) // [1, 2]
+	terminal::print({ x = 1 }) // { x = 1 }
+	terminal::print(["a" = 1]) // ["a" = 1]
+	terminal::print({}) // {}
 }
 ```
 
@@ -1637,13 +1860,17 @@ Taught on [Programs and values](/docs/language/programs-and-values), [Numbers](/
 </div>
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	function letter(of text: String, at position: Integer) -> String {
 		<- text::slice(from position, to position::add(1))
 	}
 
-	Terminal.print(letter(of "essence", at 1)) // s
-	Terminal.print(7::clamp(between 1, and 5)) // 5
+	terminal::print(letter(of "essence", at 1)) // s
+	terminal::print(7::clamp(between 1, and 5)) // 5
 }
 ```
 
@@ -1660,13 +1887,17 @@ Taught on [Method calls](/docs/language/method-calls) and [Functions](/docs/lang
 </div>
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	constant double = (_ value: Integer) -> Integer {
 		<- value::multiply(with 2)
 	}
 
-	Terminal.print([1, 2, 3]::map((n) { <- n::add(1) })) // [2, 3, 4]
-	Terminal.print(double(21)) // 42
+	terminal::print([1, 2, 3]::map((n) { <- n::add(1) })) // [2, 3, 4]
+	terminal::print(double(21)) // 42
 }
 ```
 
@@ -1683,14 +1914,18 @@ Taught on [Functions as values](/docs/language/functions-as-values).
 </div>
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	constant products = [
 		{ name = "pen", price = 3 },
 		{ name = "ink", price = 12 },
 	]
 
-	Terminal.print(products::map(.name)) // ["pen", "ink"]
-	Terminal.print(products::sort(on .price, in #Descending)::map(.name)) // ["ink", "pen"]
+	terminal::print(products::map(.name)) // ["pen", "ink"]
+	terminal::print(products::sort(on .price, in #Descending)::map(.name)) // ["ink", "pen"]
 }
 ```
 
@@ -1711,11 +1946,15 @@ A pattern names the parts of a record or the items of a list. One grammar is wri
 </div>
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	constant point = { x = 3, y = 4 }
 	constant { x, y } = point
 
-	Terminal.print(x::add(y)) // 7
+	terminal::print(x::add(y)) // 7
 }
 ```
 
@@ -1732,6 +1971,10 @@ Taught on [Patterns](/docs/language/patterns).
 </div>
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	type Click = { x: Integer, y: Integer }
 	type Key = { key: String }
@@ -1742,7 +1985,7 @@ implementation {
 		case { x, y }        { <- "clicked {x}, {y}" }
 	}
 
-	Terminal.print(shown) // pressed q
+	terminal::print(shown) // pressed q
 }
 ```
 
@@ -1759,6 +2002,10 @@ Taught on [Patterns](/docs/language/patterns).
 </div>
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	type Click = { x: Integer, y: Integer }
 	type Key = { key: String }
@@ -1770,7 +2017,7 @@ implementation {
 		case { key }      { <- "pressed {key}" }
 	}
 
-	Terminal.print(shown) // on the y axis at 7
+	terminal::print(shown) // on the y axis at 7
 }
 ```
 
@@ -1787,11 +2034,15 @@ Taught on [Patterns](/docs/language/patterns).
 </div>
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	constant line = { start = { x = 1, y = 2 }, label = "edge" }
 	constant { start as { x as startX }, label as name } = line
 
-	Terminal.print("{name} starts at {startX}") // edge starts at 1
+	terminal::print("{name} starts at {startX}") // edge starts at 1
 }
 ```
 
@@ -1808,6 +2059,10 @@ Taught on [Patterns](/docs/language/patterns).
 </div>
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	type Size = { width: Integer, height: Integer }
 
@@ -1815,7 +2070,7 @@ implementation {
 		<- "{size.width} by {size.height} is {width::multiply(with height)}"
 	}
 
-	Terminal.print(area(of { width = 3, height = 4 })) // 3 by 4 is 12
+	terminal::print(area(of { width = 3, height = 4 })) // 3 by 4 is 12
 }
 ```
 
@@ -1832,6 +2087,10 @@ Taught on [Patterns](/docs/language/patterns).
 </div>
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	function describe(_ scores: List<Integer>) -> String {
 		<- match scores {
@@ -1840,8 +2099,8 @@ implementation {
 		}
 	}
 
-	Terminal.print(describe([3, 1, 2])) // 3, then 2 more
-	Terminal.print(describe([])) // none
+	terminal::print(describe([3, 1, 2])) // 3, then 2 more
+	terminal::print(describe([])) // none
 }
 ```
 
@@ -1858,6 +2117,10 @@ Taught on [Patterns](/docs/language/patterns#list-patterns).
 </div>
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	function portIn(_ setting: Optional<Integer>) -> Integer {
 		constant #Value(port) = setting else {
@@ -1867,8 +2130,8 @@ implementation {
 		<- port
 	}
 
-	Terminal.print(portIn(#Value(8080))) // 8080
-	Terminal.print(portIn(#Empty)) // 80
+	terminal::print(portIn(#Value(8080))) // 8080
+	terminal::print(portIn(#Empty)) // 80
 }
 ```
 
@@ -2105,19 +2368,23 @@ Many of the words the forms above are written with are also ordinary names. Only
 | --- | --- |
 | `if`, `else`, `type`, `variable`, `constant`, `function`, `implementation`, `overload`, `match`, `define`, `namespace`, `protocol`, `for`, `true`, `false` | Reserved as a name you bind. `constant for = 1` is a syntax error, `Expected an Identifier but found 'for'`. Each may still name a record member, follow a `.`, and be a label. `match`, `define`, `true` and `false` open a value, so they can't be argument labels. |
 | `case`, `otherwise`, `with`, `choice`, `import`, `export`, `from`, `as`, `static`, `tests`, `test`, `suite`, `expect`, `require`, `where`, `start`, `complete` | Allowed. Each works as a keyword only where a form expects it. |
-| `is`, `across`, `any`, `matches`, `snapshot`, `declarations`, `distinct`, `opaque`, `lazy` | Allowed. These are ordinary names that a few forms read in position. |
+| `is`, `across`, `any`, `matches`, `snapshot`, `declarations`, `distinct`, `opaque`, `lazy`, `host` | Allowed. These are ordinary names that a few forms read in position. |
 
 </div>
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	constant case   = 1
 	constant where  = 2
 	constant across = 3
 	constant trip   = { from = "Oslo", to = "Rome" }
 
-	Terminal.print(case::add(where)::add(across)) // 6
-	Terminal.print(trip.from) // Oslo
+	terminal::print(case::add(where)::add(across)) // 6
+	terminal::print(trip.from) // Oslo
 }
 ```
 
@@ -2133,18 +2400,22 @@ A label and its value are separated by a space, never by `:` or `=`. `slice(from
 
 <h3 id="one-token">A fraction is one token</h3>
 
-Digits, `/` and digits written flush are one Rational literal. The same goes for `_` between digits and for the point of a decimal. `Terminal.print(3 / 4)` is [`operator-not-supported`](/docs/reference/diagnostics#operator-not-supported), `Essence has no '/' operator`, and `3/n` is a syntax error, `Expected a Number but found 'n'`. The [`/` fraction](/docs/reference/syntax-glossary#fraction) entry runs it.
+Digits, `/` and digits written flush are one Rational literal. The same goes for `_` between digits and for the point of a decimal. `terminal::print(3 / 4)` is [`operator-not-supported`](/docs/reference/diagnostics#operator-not-supported), `Essence has no '/' operator`, and `3/n` is a syntax error, `Expected a Number but found 'n'`. The [`/` fraction](/docs/reference/syntax-glossary#fraction) entry runs it.
 
 <h3 id="broken-chain">`::` leads a broken chain</h3>
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	constant total = [1, 2, 3, 4]
 		::everyItem(where (n) { <- n::isEven() })
 		::map((n) { <- n::multiply(with n) })
 		::sum()
 
-	Terminal.print(total) // 20
+	terminal::print(total) // 20
 }
 ```
 
@@ -2172,7 +2443,7 @@ Each is a keyword where an expression follows it on the same line, and an ordina
 
 | Not in the language | Write instead | What the compiler says |
 | --- | --- | --- |
-| Operators: `+`, `-`, `*`, `/`, `==`, `<`, `&&`, `\|\|`, `!` | Methods: [`a::add(b)`](/docs/library/integer#add), `a::is(b)`, `a::isLessThan(b)`, [`a::and(b)`](/docs/library/boolean#and), `flag::negate()` | `constant total = 1 + 2` and `Terminal.print(1 + 2)` both report [`operator-not-supported`](/docs/reference/diagnostics#operator-not-supported), `Essence has no '+' operator` |
+| Operators: `+`, `-`, `*`, `/`, `==`, `<`, `&&`, `\|\|`, `!` | Methods: [`a::add(b)`](/docs/library/integer#add), `a::is(b)`, `a::isLessThan(b)`, [`a::and(b)`](/docs/library/boolean#and), `flag::negate()` | `constant total = 1 + 2` and `terminal::print(1 + 2)` both report [`operator-not-supported`](/docs/reference/diagnostics#operator-not-supported), `Essence has no '+' operator` |
 | A statement separator, `;` | Nothing: statements are separated by whitespace | `1;` is [`foreign-syntax`](/docs/reference/diagnostics#foreign-syntax), `A Statement does not end with ';'` |
 | `return` | `<-` | [`foreign-syntax`](/docs/reference/diagnostics#foreign-syntax), `'return' names nothing in Essence` |
 | Hexadecimal, binary and exponent numbers: `0xFF`, `0b101`, `1e5` | Decimal digits, grouped with `_` | `invalid-number` |

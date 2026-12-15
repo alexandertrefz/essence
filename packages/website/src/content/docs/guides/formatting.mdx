@@ -43,7 +43,7 @@ implementation {
     }
 
     constant report = parts::map((part) { <- describe(part) })::sort()::join(with " / ")
-    Terminal.print(report) // bolt: only 4 left / nut: none left / washer: 30 on hand
+    terminal::print(report) // bolt: only 4 left / nut: none left / washer: 30 on hand
 }
 ```
 
@@ -91,6 +91,10 @@ That is what Prettier's `--write` does. There is no `--write` flag, and `essence
 `inventory.es` now reads:
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	type Part = { name: String, count: Integer }
 
@@ -131,7 +135,7 @@ implementation {
 		::map((part) { <- describe(part) })
 		::sort()
 		::join(with " / ")
-	Terminal.print(report) // bolt: only 4 left / nut: none left / washer: 30 on hand
+	terminal::print(report) // bolt: only 4 left / nut: none left / washer: 30 on hand
 }
 ```
 
@@ -145,13 +149,13 @@ $ echo $?
 
 Only a file that changes is written. A file that was already formatted is not touched, so its modification time stays as it was.
 
-A file that does not parse is refused. This `sketch.es` never closes its [`Terminal.print(`](/docs/library/terminal#print):
+A file that does not parse is refused. This `sketch.es` never closes its [`terminal::print(`](/docs/library/terminal#print):
 
 ```text
 implementation {
 	constant name = "world"
 
-	Terminal.print("Hello, {name}!"
+	terminal::print("Hello, {name}!"
 }
 ```
 
@@ -189,7 +193,7 @@ Your editor can run the formatter for you. The VS Code extension makes itself th
 These are the rules, and the formatted `inventory.es` shows most of them.
 
 - **Tabs, and 80 columns.** Each level of indentation is one tab. A tab counts as four columns. A line that would run past 80 columns is broken where its code allows: between list items, between arguments, before each `::` method call in a chain. A line of exactly 80 columns stays whole.
-- **A comment does not count toward the width.** The `Terminal.print` line of `inventory.es` is 84 columns with its [comment](/docs/reference/syntax-glossary#comment), and it stays on one line.
+- **A comment does not count toward the width.** The `terminal::print` line of `inventory.es` is 84 columns with its [comment](/docs/reference/syntax-glossary#comment), and it stays on one line.
 - **Adjacent bindings line up.** [`constant`](/docs/reference/syntax-glossary#constant) and [`variable`](/docs/reference/syntax-glossary#variable) lines written one after another put their `=` in one column, as `threshold` and `parts` do. A name far longer than its neighbours splits the run instead of pushing every `=` to its width. A blank line or any other statement ends the run.
 - **A list or an argument list that does not fit breaks one item per line,** and gains a trailing comma, as `parts` did. A list of numbers, Booleans or cases without a payload, such as `#Low`, fills each line with as many items as fit instead, with the same trailing comma.
 - **A long chain puts each `::` call on its own line.** `report` did not fit on its line, so each [method call](/docs/reference/syntax-glossary#method-call) in the chain got a line of its own, one level deeper than the `constant`.
@@ -198,6 +202,10 @@ These are the rules, and the formatted `inventory.es` shows most of them.
 - **`match` and `define` arms line up in columns.** The braces of the `match` arms in `describe` sit in one column. A [`define`](/docs/language/conditions) lines up its conditions the same way:
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	constant stock = 30
 
@@ -207,7 +215,7 @@ implementation {
 		as "on hand"     otherwise
 	}
 
-	Terminal.print(label) // on hand
+	terminal::print(label) // on hand
 }
 ```
 
@@ -244,6 +252,7 @@ After `essence format src`, `Main.es` and the two files it imports read:
 ```essence
 // file: Main.es
 import {
+	from host { terminal }
 	from "./Shapes.es" {
 		// The type comes along for the annotation below.
 		Rectangle
@@ -256,7 +265,7 @@ import {
 implementation {
 	constant box: Rectangle = { width = 3, height = 4 }
 
-	Terminal.print(centimetres(perimeter(box))) // 14 cm
+	terminal::print(centimetres(perimeter(box))) // 14 cm
 	Terminal.inspect(area(box)) // 12
 }
 ```

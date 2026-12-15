@@ -1,4 +1,5 @@
 import {
+	from host { terminal }
 	from "essence:async" { Async }
 }
 
@@ -16,7 +17,7 @@ implementation {
 	) -> Future<String> {
 		complete Async.sleep(milliseconds delay)
 
-		Terminal.print("{name} finished")
+		terminal::print("{name} finished")
 
 		<- name
 	}
@@ -28,7 +29,7 @@ implementation {
 		announcing("quick", after 5),
 	]::all()
 
-	Terminal.print(complete atOnce) // quick finished, slow finished, [slow, quick]
+	terminal::print(complete atOnce) // quick finished, slow finished, [slow, quick]
 
 	// `inSequence` starts each only once the one before it has answered, so the
 	// order they finish in is the order they were written in.
@@ -37,7 +38,7 @@ implementation {
 		announcing("second", after 5),
 	]::inSequence()
 
-	Terminal.print(complete oneByOne) // first finished, second finished, [first, second]
+	terminal::print(complete oneByOne) // first finished, second finished, [first, second]
 
 	// `all(atMost 1)` is the same walk with a ceiling of one, which is what
 	// makes it the sequential reading of the same Method.
@@ -46,7 +47,7 @@ implementation {
 		announcing("right", after 5),
 	]::all(atMost 1)
 
-	Terminal.print(complete oneAtATime) // left finished, right finished, [left, right]
+	terminal::print(complete oneAtATime) // left finished, right finished, [left, right]
 
 	// `race` answers the first value and STOPS every other run. The stopped one
 	// never announces itself: its wait is cleared and what it would have
@@ -56,13 +57,13 @@ implementation {
 		announcing("winner", after 5),
 	]::race()
 
-	Terminal.print(complete raced) // winner finished, then winner
+	terminal::print(complete raced) // winner finished, then winner
 
 	// `within` is the same stopping, on a deadline rather than on a rival.
-	Terminal.print(
+	terminal::print(
 		complete announcing("late", after 40)::within(milliseconds 5),
 	) // Empty
-	Terminal.print(
+	terminal::print(
 		complete announcing("intime", after 5)::within(milliseconds 40),
 	) // intime finished, then Value(intime)
 
@@ -70,23 +71,23 @@ implementation {
 	// themselves, had anything gone on running them.
 	constant settled = complete Async.sleep(milliseconds 60)
 
-	Terminal.print("nothing else ran") // nothing else ran
+	terminal::print("nothing else ran") // nothing else ran
 
 	// `attempt` runs the work again while it fails, and the count is the number
 	// of attempts in all rather than the number of retries after the first.
 	constant failing = Async.deferred(() -> Result<Integer, String> {
-		Terminal.print("attempted")
+		terminal::print("attempted")
 
 		<- #Failure("refused")
 	})
 	constant working = Async.deferred(() -> Result<Integer, String> {
-		Terminal.print("attempted")
+		terminal::print("attempted")
 
 		<- #Value(1)
 	})
 
-	Terminal.print(complete failing::attempt(times 3)) // attempted three times, then Failure("refused")
-	Terminal.print(complete working::attempt(times 3)) // attempted once, then Value(1)
+	terminal::print(complete failing::attempt(times 3)) // attempted three times, then Failure("refused")
+	terminal::print(complete working::attempt(times 3)) // attempted once, then Value(1)
 
 	// And `firstValue` is the race a fallible answer asks for: the first run
 	// that WORKED rather than the first that finished.
@@ -101,5 +102,5 @@ implementation {
 			}),
 	]::firstValue()
 
-	Terminal.print(complete answered) // refused finished, accepted finished, Value(accepted)
+	terminal::print(complete answered) // refused finished, accepted finished, Value(accepted)
 }

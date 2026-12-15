@@ -418,25 +418,25 @@ describe("Builtins", () => {
 		it("binds exactly the native entries to the runtime", () => {
 			let bindings = loadStdlib().nativeBindings["Terminal"]
 
-			// `print` and `ask` are Essence. The Stream is a default rather than
-			// an Overload, so each Method has one flag and a plain export name.
+			// Only the two author statics are native. A terminal's own Methods
+			// are Essence, calling the Functions the host hands in.
 			expect(bindings?.methods).toEqual({
-				print: [false],
-				write: [true],
 				inspect: [true],
 				describe: [true],
-				readLine: [true],
-				readAll: [true],
+				print: [false],
+				write: [false],
+				readLine: [false],
+				readAll: [false],
 				ask: [false],
 			})
 
 			let runtime = terminal as Record<string, unknown>
 
-			expect(typeof runtime["write"]).toBe("function")
 			expect(typeof runtime["inspect"]).toBe("function")
 			expect(typeof runtime["describe"]).toBe("function")
-			expect(typeof runtime["readLine"]).toBe("function")
-			expect(typeof runtime["readAll"]).toBe("function")
+			expect(runtime["write"]).toBeUndefined()
+			expect(runtime["readLine"]).toBeUndefined()
+			expect(runtime["readAll"]).toBeUndefined()
 			expect(runtime["print"]).toBeUndefined()
 			expect(runtime["ask"]).toBeUndefined()
 			expect(runtime["write__overload$1"]).toBeUndefined()

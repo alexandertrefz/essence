@@ -10,6 +10,10 @@ template: article
 An Essence program is one `implementation` block of statements. It is built from comments, printing, names bound with `constant` or `variable`, and literals for numbers, text, Booleans and lists. Data never changes: a name can move to a new value, but a number, a string or a list stays as it was.
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	constant greeting = "Hello"
 	variable count    = 0
@@ -17,29 +21,33 @@ implementation {
 	count = count::add(1)
 	count = count::add(1)
 
-	Terminal.print(greeting) // Hello
-	Terminal.print("{greeting}, you have {count} messages.") // Hello, you have 2 messages.
+	terminal::print(greeting) // Hello
+	terminal::print("{greeting}, you have {count} messages.") // Hello, you have 2 messages.
 }
 ```
 
-`constant` binds a name once. `variable` binds a name that a later `=` may point at another value. [`count::add(1)`](/docs/library/integer#add) is a method call: it returns a new [`Integer`](/docs/library/integer) and leaves `count` as it was, so the assignment is what moves the name. There are no operators, so there is no `count + 1`; [Method calls](/docs/language/method-calls) explains the `::` spelling. [`Terminal.print`](/docs/library/terminal#print) writes a value and a newline. `"{greeting}, …"` is a string with holes, and a hole takes any expression.
+`constant` binds a name once. `variable` binds a name that a later `=` may point at another value. [`count::add(1)`](/docs/library/integer#add) is a method call: it returns a new [`Integer`](/docs/library/integer) and leaves `count` as it was, so the assignment is what moves the name. There are no operators, so there is no `count + 1`; [Method calls](/docs/language/method-calls) explains the `::` spelling. [`terminal::print`](/docs/library/terminal#print) writes a value and a newline to the program's terminal. The import block names `terminal`, since a program reaches its terminal only by asking the host for it; [Modules](/docs/language/modules#the-hosts-capabilities) explains `from host`. `"{greeting}, …"` is a string with holes, and a hole takes any expression.
 
 ## The shape of a file
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	constant width  = 3
 	constant height = 4
 
-	Terminal.print(width::multiply(with height)) // 12
+	terminal::print(width::multiply(with height)) // 12
 }
 ```
 
-A file holds one [`implementation { … }`](/docs/reference/syntax-glossary#implementation) block, and the statements inside it run top to bottom. `implementation {}` with nothing inside is a valid program. A file may add an `import` block above the implementation, and `export` and `tests` blocks below it. Those belong to [Modules](/docs/language/modules) and [Tests](/docs/language/tests).
+A file holds one [`implementation { … }`](/docs/reference/syntax-glossary#implementation) block, and the statements inside it run top to bottom. `implementation {}` with nothing inside is a valid program. A file may add an `import` block above the implementation, as this one does to name its terminal, and `export` and `tests` blocks below it. Those belong to [Modules](/docs/language/modules) and [Tests](/docs/language/tests).
 
 Each statement starts on a line of its own. There is no semicolon: `constant count = 1;` is refused as [`foreign-syntax`](/docs/reference/diagnostics#foreign-syntax), `A Statement does not end with ';'`. Two statements on one line are refused as [`statements-on-one-line`](/docs/reference/diagnostics#statements-on-one-line). A statement may run over several lines, and indentation carries no meaning. `essence format` rewrites every file to one layout, indented with tabs; see [Formatting](/docs/guides/formatting).
 
-An expression may stand on its own as a statement, and its value is then dropped. [`Terminal.print`](/docs/library/terminal#print) answers `{}`, which says nothing, so dropping it loses nothing. Dropping any other value is reported. A bare [`width::multiply(with height)`](/docs/library/integer#multiply) on a line of its own computes `12` and throws it away, which is the error [`unused-value`](/docs/reference/diagnostics#unused-value). A call that has an effect and answers something nobody reads is the warning [`unused-result`](/docs/reference/diagnostics#unused-result). `constant _ = width::multiply(with height)` drops a value on purpose and is not reported.
+An expression may stand on its own as a statement, and its value is then dropped. [`terminal::print`](/docs/library/terminal#print) answers `{}`, which says nothing, so dropping it loses nothing. Dropping any other value is reported. A bare [`width::multiply(with height)`](/docs/library/integer#multiply) on a line of its own computes `12` and throws it away, which is the error [`unused-value`](/docs/reference/diagnostics#unused-value). A call that has an effect and answers something nobody reads is the warning [`unused-result`](/docs/reference/diagnostics#unused-result). `constant _ = width::multiply(with height)` drops a value on purpose and is not reported.
 
 A statement above the block is a [`syntax-error`](/docs/reference/diagnostics#syntax-error): `Expected 'implementation' but found 'constant'.` Any other code after the block, or after its `export` and `tests` blocks, is [`unexpected-token`](/docs/reference/diagnostics#unexpected-token), a second `implementation` block included.
 
@@ -48,11 +56,15 @@ A statement above the block is a [`syntax-error`](/docs/reference/diagnostics#sy
 ```essence
 // A comment runs from the sign to the end of its line.
 
+import {
+	from host { terminal }
+}
+
 implementation {
 	/// Documents the declaration below it.
 	constant greeting = "Hello"
 
-	Terminal.print(greeting) // Hello
+	terminal::print(greeting) // Hello
 }
 ```
 
@@ -63,16 +75,20 @@ A comment cannot stand inside a hole, because a `//` comment would run to the en
 ## Names
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	constant orderTotal = 12
 	constant größe      = 3
 	constant ready?     = true
 	constant case       = "a contextual word is a fine name"
 
-	Terminal.print(orderTotal) // 12
-	Terminal.print(größe) // 3
-	Terminal.print(ready?) // true
-	Terminal.print(case) // a contextual word is a fine name
+	terminal::print(orderTotal) // 12
+	terminal::print(größe) // 3
+	terminal::print(ready?) // true
+	terminal::print(case) // a contextual word is a fine name
 }
 ```
 
@@ -102,22 +118,26 @@ Fifteen words are reserved and cannot be names: `if`, `else`, `type`, `variable`
 ## Printing a value
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	constant names = ["Ada", "Grace"]
 
-	Terminal.print("Ada") // Ada
+	terminal::print("Ada") // Ada
 	Terminal.inspect("Ada") // "Ada"
-	Terminal.print(names) // ["Ada", "Grace"]
+	terminal::print(names) // ["Ada", "Grace"]
 	Terminal.inspect(names) // [ "Ada", "Grace" ]
-	Terminal.print(4/2) // 2
+	terminal::print(4/2) // 2
 	Terminal.inspect(4/2) // 2/1
-	Terminal.print(Terminal.describe(names)) // [ "Ada", "Grace" ]
+	terminal::print(Terminal.describe(names)) // [ "Ada", "Grace" ]
 }
 ```
 
-`Terminal.print` is for the reader of the program. It renders a value the way the value's [`toString()`](/docs/library/list#toString) method does: a string bare, a list as `[1, 2]` rather than JavaScript's `1,2`, and a whole fraction without its denominator. `4/2` is not a division. It is a fraction literal, a [`Rational`](/docs/library/rational), explained under Rationals below.
+`terminal::print` is for the reader of the program. It renders a value the way the value's [`toString()`](/docs/library/list#toString) method does: a string bare, a list as `[1, 2]` rather than JavaScript's `1,2`, and a whole fraction without its denominator. `4/2` is not a division. It is a fraction literal, a [`Rational`](/docs/library/rational), explained under Rationals below.
 
-[`Terminal.inspect`](/docs/library/terminal#inspect) writes the structure of a value, for the author of the program. It quotes strings, puts a space inside a list's brackets and writes a whole `Rational` as `2/1`. It breaks a long value over several lines, and it returns the value it was given. [`Terminal.describe`](/docs/library/terminal#describe) returns the text `inspect` would write, as a [`String`](/docs/library/string). `Terminal` groups these calls and `.` reaches one of them; Method calls explains `.` beside `::`.
+[`Terminal.inspect`](/docs/library/terminal#inspect) writes the structure of a value, for the author of the program. It quotes strings, puts a space inside a list's brackets and writes a whole `Rational` as `2/1`. It breaks a long value over several lines, and it returns the value it was given. [`Terminal.describe`](/docs/library/terminal#describe) returns the text `inspect` would write, as a [`String`](/docs/library/string). Neither needs the terminal: `Terminal` is a namespace, and `.` reaches one of its statics. `print` is a method of the terminal value, so `::` reaches it; Method calls explains `.` beside `::`.
 
 **Compared with JavaScript.**
 
@@ -129,13 +149,13 @@ console.log(["Ada", "Grace"]) // [ 'Ada', 'Grace' ]
 console.log(inspect("Ada")) // 'Ada'
 ```
 
-`console.log` writes a string bare and everything else in its inspected form. Here the two are separate calls, and `print` renders every value through its `toString`. `print` takes one value, so `Terminal.print("total:", total)` is refused as [`argument-label-mismatch`](/docs/reference/diagnostics#argument-label-mismatch). Put both in one string: `Terminal.print("total: {total}")`. More on [Coming from JavaScript › Tooling](/docs/getting-started/coming-from-javascript#tooling).
+`console.log` writes a string bare and everything else in its inspected form. Here the two are separate calls, and `print` renders every value through its `toString`. `print` takes one value, so `terminal::print("total:", total)` is refused as [`argument-label-mismatch`](/docs/reference/diagnostics#argument-label-mismatch). Put both in one string: `terminal::print("total: {total}")`. More on [Coming from JavaScript › Tooling](/docs/getting-started/coming-from-javascript#tooling).
 
 Every value has both renderings, and every output on this site uses them. Most of these values have their own page later.
 
 <div class="table-scroll">
 
-| Value | `Terminal.print` | `Terminal.inspect` |
+| Value | `terminal::print` | `Terminal.inspect` |
 | --- | --- | --- |
 | `"text"` | `text` | `"text"` |
 | `42` | `42` | `42` |
@@ -158,11 +178,15 @@ Every value has both renderings, and every output on this site uses them. Most o
 
 `print` takes only a value that knows how to print. A function does not. Neither does a union such as `Integer | String`, even though both members print. Both are refused as [`unsatisfied-bound`](/docs/reference/diagnostics#unsatisfied-bound), and Unions and type aliases shows how to take a union apart first. `inspect` takes anything.
 
-[`Terminal.write`](/docs/library/terminal#write) writes text exactly as given, with no newline. Both `write` and `print` take a [`Stream`](/docs/library/terminal#Stream) argument, `to #Error`, that sends the text to the error stream. `#Error` is a case, taught on [Choices and `match`](/docs/language/choices-and-match).
+[`terminal::write`](/docs/library/terminal#write) writes text exactly as given, with no newline. Both `write` and `print` take a [`Stream`](/docs/library/terminal#Stream) argument, `to #Error`, that sends the text to the error stream. `#Error` is a case, taught on [Choices and `match`](/docs/language/choices-and-match).
 
 ## Constants and variables
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	constant name: String          = "essence"
 	constant answer: Integer       = 42
@@ -170,8 +194,8 @@ implementation {
 	constant ready: Boolean        = true
 	constant primes: List<Integer> = [2, 3, 5, 7]
 
-	Terminal.print(primes) // [2, 3, 5, 7]
-	Terminal.print(name) // essence
+	terminal::print(primes) // [2, 3, 5, 7]
+	terminal::print(name) // essence
 }
 ```
 
@@ -264,16 +288,20 @@ Five kinds of value have a literal spelling on this page: `Integer`, `Rational`,
 ### Integers
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	constant answer       = 42
 	constant population   = 1_000_000
 	constant debt         = -42
 	constant beyondDouble = 9_007_199_254_740_993
 
-	Terminal.print(population) // 1000000
-	Terminal.print(debt) // -42
-	Terminal.print(beyondDouble::add(1)) // 9007199254740994
-	Terminal.print(-2::raise(to 2)) // 4
+	terminal::print(population) // 1000000
+	terminal::print(debt) // -42
+	terminal::print(beyondDouble::add(1)) // 9007199254740994
+	terminal::print(-2::raise(to 2)) // 4
 }
 ```
 
@@ -303,6 +331,10 @@ Error: '0xFF' is not a valid Number
 ### Rationals
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	constant threeQuarters = 3/4
 	constant sixEighths    = 6/8
@@ -310,13 +342,13 @@ implementation {
 	constant price         = 19.99
 	constant sum           = 0.1::add(0.2)
 
-	Terminal.print(threeQuarters) // 3/4
-	Terminal.print(sixEighths) // 3/4
-	Terminal.print(whole) // 2
+	terminal::print(threeQuarters) // 3/4
+	terminal::print(sixEighths) // 3/4
+	terminal::print(whole) // 2
 	Terminal.inspect(whole) // 2/1
-	Terminal.print(price) // 1999/100
-	Terminal.print(0.75::is(3/4)) // true
-	Terminal.print(sum::is(0.3)) // true
+	terminal::print(price) // 1999/100
+	terminal::print(0.75::is(3/4)) // true
+	terminal::print(sum::is(0.3)) // true
 }
 ```
 
@@ -339,21 +371,25 @@ console.log(9007199254740993) // 9007199254740992
 ### Strings
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	constant name  = "Ada"
 	constant count = 3
 	constant poem  = "Roses are red,
 Violets are blue."
 
-	Terminal.print("Hello, {name}! You have {count} messages.") // Hello, Ada! You have 3 messages.
-	Terminal.print("Two more makes {count::add(2)}.") // Two more makes 5.
-	Terminal.print("A list in a hole: {[1, 2]}") // A list in a hole: [1, 2]
-	Terminal.print("A string in a hole: {"Hi, {name}"}") // A string in a hole: Hi, Ada
-	Terminal.print("She said \"hi\" and wrote \{braces\} and a backslash \\") // She said "hi" and wrote {braces} and a backslash \
-	Terminal.print("An umlaut ä and an emoji 😀 are written as themselves") // An umlaut ä and an emoji 😀 are written as themselves
+	terminal::print("Hello, {name}! You have {count} messages.") // Hello, Ada! You have 3 messages.
+	terminal::print("Two more makes {count::add(2)}.") // Two more makes 5.
+	terminal::print("A list in a hole: {[1, 2]}") // A list in a hole: [1, 2]
+	terminal::print("A string in a hole: {"Hi, {name}"}") // A string in a hole: Hi, Ada
+	terminal::print("She said \"hi\" and wrote \{braces\} and a backslash \\") // She said "hi" and wrote {braces} and a backslash \
+	terminal::print("An umlaut ä and an emoji 😀 are written as themselves") // An umlaut ä and an emoji 😀 are written as themselves
 	Terminal.inspect("quoted when inspected") // "quoted when inspected"
 	Terminal.inspect(poem) // "Roses are red,\nViolets are blue."
-	Terminal.print(poem) // Roses are red,
+	terminal::print(poem) // Roses are red,
 	// Violets are blue.
 }
 ```
@@ -373,7 +409,7 @@ A [backslash](/docs/reference/syntax-glossary#backslash) escapes exactly eight t
 Error: '\d' is not a valid escape
    ╭─┤ Folder.es:2:20 │
    │
- 2 │     Terminal.print("C:\data")
+ 2 │     terminal::print("C:\data")
    │                       ─┐  
    │                        ╰── this escape is not known
    │ 
@@ -390,10 +426,14 @@ Error: '\d' is not a valid escape
 `\u{…}` names one character by its Unicode code point, written in one to six hexadecimal digits in either case. It is an escape and not a hole: `"\u{1B}[0m"` is the escape character followed by `[0m`, and `"\{u{1B}}"` still means what it meant before the escape existed.
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
-	Terminal.print("\u{1F600}") // 😀
-	Terminal.print("\u{1B}"::length()) // 1
-	Terminal.print("caf\u{e9}") // café
+	terminal::print("\u{1F600}") // 😀
+	terminal::print("\u{1B}"::length()) // 1
+	terminal::print("caf\u{e9}") // café
 }
 ```
 
@@ -418,12 +458,16 @@ Every `"…"` literal interpolates, so there is no separate template literal. A 
 ### Booleans
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	constant ready = true
 	constant done  = false
 
-	Terminal.print(ready) // true
-	Terminal.print(done) // false
+	terminal::print(ready) // true
+	terminal::print(done) // false
 }
 ```
 
@@ -432,6 +476,10 @@ A `Boolean` is `true` or `false`, and both words are reserved. No other value st
 ### Lists
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	constant primes = [2, 3, 5, 7]
 	constant names  = ["Ada", "Grace"]
@@ -447,12 +495,12 @@ implementation {
 		"Sunday",
 	]
 
-	Terminal.print(primes) // [2, 3, 5, 7]
+	terminal::print(primes) // [2, 3, 5, 7]
 	Terminal.inspect(primes) // [ 2, 3, 5, 7 ]
-	Terminal.print(grid) // [[1, 2], [3, 4]]
-	Terminal.print(nothingYet) // []
-	Terminal.print(weekdays) // ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
-	Terminal.print("The primes are {primes}.") // The primes are [2, 3, 5, 7].
+	terminal::print(grid) // [[1, 2], [3, 4]]
+	terminal::print(nothingYet) // []
+	terminal::print(weekdays) // ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+	terminal::print("The primes are {primes}.") // The primes are [2, 3, 5, 7].
 }
 ```
 
@@ -467,14 +515,18 @@ A list is a value like any other: bind it, print it, put it in a hole. What you 
 ## Data never changes
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	variable scores   = [1, 2, 3]
 	constant original = scores
 
 	scores = scores::append(4)
 
-	Terminal.print(original) // [1, 2, 3]
-	Terminal.print(scores) // [1, 2, 3, 4]
+	terminal::print(original) // [1, 2, 3]
+	terminal::print(scores) // [1, 2, 3, 4]
 }
 ```
 

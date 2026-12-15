@@ -3,9 +3,9 @@
 exports[`Diagnostic Showcase Allowances.es should render the same report every time 1`] = `
 "[malformed-allow]
 Error: A '//!' line holds only the warnings it allows
-    ╭─┤ Allowances.es:16:7 │
+    ╭─┤ Allowances.es:20:7 │
     │
- 16 │        //! the sum starts at nothing
+ 20 │        //! the sum starts at nothing
     │            ────────────┬────────────  
     │                        ╰────────────── not a list of warning codes
     │ 
@@ -16,9 +16,9 @@ Error: A '//!' line holds only the warnings it allows
 
 [malformed-allow]
 Error: This '//!' line gives no reason
-    ╭─┤ Allowances.es:20:7 │
+    ╭─┤ Allowances.es:24:7 │
     │
- 20 │        //! unused-name
+ 24 │        //! unused-name
     │            ─────┬─────  
     │                 ╰─────── the reason belongs after a ':'
     │ 
@@ -29,9 +29,9 @@ Error: This '//!' line gives no reason
 
 [unallowable-code]
 Error: 'unused-nam' is not a warning a source can draw
-    ╭─┤ Allowances.es:25:7 │
+    ╭─┤ Allowances.es:29:7 │
     │
- 25 │        //! unused-nam: the next version reads it
+ 29 │        //! unused-nam: the next version reads it
     │            ─────┬────  
     │                 ╰────── no warning by this code
     │ 
@@ -42,9 +42,9 @@ Error: 'unused-nam' is not a warning a source can draw
 
 [misplaced-allow]
 Error: This '//!' line covers nothing
-    ╭─┤ Allowances.es:32:7 │
+    ╭─┤ Allowances.es:36:7 │
     │
- 32 │        //! unused-name: kept for later
+ 36 │        //! unused-name: kept for later
     │            ─────────────┬─────────────  
     │                         ╰─────────────── nothing follows it in its block
     │ 
@@ -60,9 +60,9 @@ Error: This '//!' line covers nothing
 exports[`Diagnostic Showcase AmbiguousCase.es should render the same report every time 1`] = `
 "[ambiguous-case]
 Error: Case '#Red' is declared by more than one Choice
-    ╭─┤ AmbiguousCase.es:26:18 │
+    ╭─┤ AmbiguousCase.es:30:18 │
     │
- 26 │     constant red = #Red
+ 30 │     constant red = #Red
     │                     ─┬─  
     │                      ╰─── 2 Choices in scope declare it
     │ 
@@ -75,9 +75,9 @@ Error: Case '#Red' is declared by more than one Choice
 
 [ambiguous-case]
 Error: Case '#Value' is declared by more than one Choice
-    ╭─┤ AmbiguousCase.es:33:22 │
+    ╭─┤ AmbiguousCase.es:37:22 │
     │
- 33 │     constant carried = #Value(3)
+ 37 │     constant carried = #Value(3)
     │                         ──┬──  
     │                           ╰──── 2 Choices in scope declare it
     │ 
@@ -90,9 +90,9 @@ Error: Case '#Value' is declared by more than one Choice
 
 [ambiguous-case]
 Error: Case '#Value' is declared by more than one Choice
-    ╭─┤ AmbiguousCase.es:38:68 │
+    ╭─┤ AmbiguousCase.es:42:68 │
     │
- 38 │     constant expected: Optional<Integer> | Result<Integer, String> = #Value(1)
+ 42 │     constant expected: Optional<Integer> | Result<Integer, String> = #Value(1)
     │                                                                       ──┬──  
     │                                                                         ╰──── 2 Choices in the expected Type declare it
     │ 
@@ -105,9 +105,9 @@ Error: Case '#Value' is declared by more than one Choice
 
 [ambiguous-case]
 Error: Case '#Red' is declared by more than one Choice
-    ╭─┤ AmbiguousCase.es:44:10 │
+    ╭─┤ AmbiguousCase.es:48:10 │
     │
- 44 │          case #Red  { <- "red" }
+ 48 │          case #Red  { <- "red" }
     │                ─┬─  
     │                 ╰─── 2 Choices in the matched Union declare it
     │ 
@@ -1488,13 +1488,13 @@ Error: U+D83D and U+DE00 are the two halves of one character
 exports[`Diagnostic Showcase ForeignNames.es should render the same report every time 1`] = `
 "[method-called-with-dot]
 Error: 'length' is a Method, not a member
-    ╭─┤ ForeignNames.es:24:23 │
+    ╭─┤ ForeignNames.es:28:24 │
     │
- 24 │     Terminal.print(names.length())
-    │                    ──┬── ───┬──  
-    │                      ╰──────│──── this is a List<String>
-    │                             │    
-    │                             ╰──── a Method is reached with '::'
+ 28 │     terminal::print(names.length())
+    │                     ──┬── ───┬──  
+    │                       ╰──────│──── this is a List<String>
+    │                              │    
+    │                              ╰──── a Method is reached with '::'
     │ 
     │ Help: Write '::length' in place of '.length'.
     │ 
@@ -1503,13 +1503,13 @@ Error: 'length' is a Method, not a member
 
 [method-called-with-dot]
 Error: 'length' is a Method, not a member
-    ╭─┤ ForeignNames.es:25:23 │
+    ╭─┤ ForeignNames.es:29:24 │
     │
- 25 │     Terminal.print(names.length)
-    │                    ──┬── ───┬──  
-    │                      ╰──────│──── this is a List<String>
-    │                             │    
-    │                             ╰──── a Method is reached with '::'
+ 29 │     terminal::print(names.length)
+    │                     ──┬── ───┬──  
+    │                       ╰──────│──── this is a List<String>
+    │                              │    
+    │                              ╰──── a Method is reached with '::'
     │ 
     │ Help: Write '::length()' in place of '.length' — a Method is called, never read.
     │ 
@@ -1518,11 +1518,11 @@ Error: 'length' is a Method, not a member
 
 [type-without-members]
 Error: This value has no members to look up
-    ╭─┤ ForeignNames.es:29:17 │
+    ╭─┤ ForeignNames.es:33:18 │
     │
- 29 │     Terminal.print(names.at(0))
-    │                    ──┬──  
-    │                      ╰──── this is a List<String>
+ 33 │     terminal::print(names.at(0))
+    │                     ──┬──  
+    │                       ╰──── this is a List<String>
     │ 
     │ Note 1: Only Records, Cases and Namespaces have members.
     │ Note 2: Searched Namespaces 'List', 'KeyedNumberList', 'GroupedList'.
@@ -1530,11 +1530,11 @@ Error: This value has no members to look up
 
 [unknown-member]
 Error: { name: String } has no member 'nam'
-    ╭─┤ ForeignNames.es:33:22 │
+    ╭─┤ ForeignNames.es:37:23 │
     │
- 33 │     Terminal.print(user.nam())
-    │                         ─┬─  
-    │                          ╰─── no such member
+ 37 │     terminal::print(user.nam())
+    │                          ─┬─  
+    │                           ╰─── no such member
     │ 
     │ Help 1: Did you mean 'name'?
     │ Help 2: A Method is called with '::' rather than '.' — write '::nam(…)' if 'nam' is one.
@@ -1544,9 +1544,9 @@ Error: { name: String } has no member 'nam'
 
 [foreign-syntax]
 Error: 'null' names nothing in Essence
-    ╭─┤ ForeignNames.es:37:21 │
+    ╭─┤ ForeignNames.es:41:21 │
     │
- 37 │     constant missing = null
+ 41 │     constant missing = null
     │                        ──┬─  
     │                          ╰─── no such Variable or Constant
     │ 
@@ -1557,9 +1557,9 @@ Error: 'null' names nothing in Essence
 
 [foreign-syntax]
 Error: 'new' names nothing in Essence
-    ╭─┤ ForeignNames.es:38:21 │
+    ╭─┤ ForeignNames.es:42:21 │
     │
- 38 │     constant listed  = new
+ 42 │     constant listed  = new
     │                        ─┬─  
     │                         ╰─── no such Variable or Constant
     │ 
@@ -1570,24 +1570,24 @@ Error: 'new' names nothing in Essence
 
 [foreign-syntax]
 Error: 'console' names nothing in Essence
-    ╭─┤ ForeignNames.es:39:2 │
+    ╭─┤ ForeignNames.es:43:2 │
     │
- 39 │     console.log("hi")
+ 43 │     console.log("hi")
     │     ───┬───  
     │        ╰───── no such Variable or Constant
     │ 
-    │ Help: Write 'Terminal.print(…)' to print a value, and 'Terminal.inspect(…)' to print its structure.
+    │ Help: Write 'terminal::print(…)' to print a value, and 'Terminal.inspect(…)' to print its structure.
     │ 
-    │ Note: Printing is a static Method of the 'Terminal' Namespace, reached through its name.
+    │ Note: Printing is a Method of the Program's terminal, which 'from host { terminal }' binds.
 ────╯
 
 [foreign-syntax]
 Error: Essence has no '!' after a value
-    ╭─┤ ForeignNames.es:43:17 │
+    ╭─┤ ForeignNames.es:47:18 │
     │
- 43 │     Terminal.print(user!)
-    │                    ──┬──  
-    │                      ╰──── this is read as one name
+ 47 │     terminal::print(user!)
+    │                     ──┬──  
+    │                       ╰──── this is read as one name
     │ 
     │ Help 1: Write 'user::value(defaultingTo d)' for the value or a fallback.
     │ Help 2: Or take it apart with a 'match', which is the only way to the value itself.
@@ -1597,11 +1597,11 @@ Error: Essence has no '!' after a value
 
 [foreign-syntax]
 Error: Essence has no '?' after a value
-    ╭─┤ ForeignNames.es:44:17 │
+    ╭─┤ ForeignNames.es:48:18 │
     │
- 44 │     Terminal.print(user?.name)
-    │                    ──┬──  
-    │                      ╰──── this is read as one name
+ 48 │     terminal::print(user?.name)
+    │                     ──┬──  
+    │                       ╰──── this is read as one name
     │ 
     │ Help 1: Write 'user::map(.name)' to reach through one, and 'user::value(defaultingTo d)' for the value or a fallback.
     │ Help 2: Or take it apart with a 'match', which is the only way to the value itself.
@@ -1611,9 +1611,9 @@ Error: Essence has no '?' after a value
 
 [operator-not-supported]
 Error: Essence has no '!' operator
-    ╭─┤ ForeignNames.es:48:21 │
+    ╭─┤ ForeignNames.es:52:21 │
     │
- 48 │     constant flipped = !ready
+ 52 │     constant flipped = !ready
     │                        ───┬──  
     │                           ╰──── this is not a Method call
     │ 
@@ -1624,9 +1624,9 @@ Error: Essence has no '!' operator
 
 [unknown-name]
 Error: 'Red' is not declared
-    ╭─┤ ForeignNames.es:52:26 │
+    ╭─┤ ForeignNames.es:56:26 │
     │
- 52 │     constant light: Light = Red
+ 56 │     constant light: Light = Red
     │                             ─┬─  
     │                              ╰─── no such Variable or Constant
     │ 
@@ -1943,13 +1943,13 @@ Error: An overloaded Function can not be used as a value
 exports[`Diagnostic Showcase KnownAnswers.es should render the same report every time 1`] = `
 "[unknown-method]
 Error: No Method named 'add' for this value
-    ╭─┤ KnownAnswers.es:29:25 │
+    ╭─┤ KnownAnswers.es:30:26 │
     │
- 29 │     Terminal.print(primes::add(1)::toString())
-    │                    ───┬──  ─┬─  
-    │                       ╰─────│─── this is a List<Integer>
-    │                             │   
-    │                             ╰─── no Method of this name
+ 30 │     terminal::print(primes::add(1)::toString())
+    │                     ───┬──  ─┬─  
+    │                        ╰─────│─── this is a List<Integer>
+    │                              │   
+    │                              ╰─── no Method of this name
     │ 
     │ Help 1: Call '::add(…)' on each item — '::map((item) { <- item::add(…) })'.
     │ Help 2: Or read one out with '::item(at …, defaultingTo …)' and call '::add(…)' on it.
@@ -1960,13 +1960,13 @@ Error: No Method named 'add' for this value
 
 [unknown-method]
 Error: No Method named 'add' for Optional<Integer>#Value
-    ╭─┤ KnownAnswers.es:33:38 │
+    ╭─┤ KnownAnswers.es:34:39 │
     │
- 33 │     Terminal.print(primes::firstItem()::add(1)::toString())
-    │                    ─────────┬─────────  ─┬─  
-    │                             ╰────────────│─── this is an Optional<Integer>
-    │                                          │   
-    │                                          ╰─── Optional<Integer>#Value has no Method of this name
+ 34 │     terminal::print(primes::firstItem()::add(1)::toString())
+    │                     ─────────┬─────────  ─┬─  
+    │                              ╰────────────│─── this is an Optional<Integer>
+    │                                           │   
+    │                                           ╰─── Optional<Integer>#Value has no Method of this name
     │ 
     │ Help 1: Read the value out with '::value(defaultingTo …)' and call '::add(…)' on it, or reach through it with '::map((value) { <- value::add(…) })'.
     │ Help 2: Or take it apart with a 'match', and call '::add(…)' on the payload.
@@ -1977,13 +1977,13 @@ Error: No Method named 'add' for Optional<Integer>#Value
 
 [unknown-method]
 Error: No Method named 'add' for this value
-    ╭─┤ KnownAnswers.es:38:28 │
+    ╭─┤ KnownAnswers.es:39:29 │
     │
- 38 │     Terminal.print(fetched()::add(1)::toString())
-    │                    ────┬────  ─┬─  
-    │                        ╰───────│─── this is a Future<Integer>
-    │                                │   
-    │                                ╰─── no Method of this name
+ 39 │     terminal::print(fetched()::add(1)::toString())
+    │                     ────┬────  ─┬─  
+    │                         ╰───────│─── this is a Future<Integer>
+    │                                 │   
+    │                                 ╰─── no Method of this name
     │ 
     │ Help 1: Wait for it on a line of its own — 'constant answered = complete …' — and call '::add(…)' on 'answered'.
     │ Help 2: Or reach through it with '::map((value) { <- value::add(…) })', which answers another Future.
@@ -1995,20 +1995,20 @@ Error: No Method named 'add' for this value
 
 [unknown-case]
 Error: 'Rounding' declares no Case '#Floor'
-    ╭─┤ KnownAnswers.es:43:36 │
+    ╭─┤ KnownAnswers.es:44:37 │
     │
- 43 │     Terminal.print(7/2::round(toward #Floor)::toString())
-    │                                       ──┬──  
-    │                                         ╰──── no such Case
+ 44 │     terminal::print(7/2::round(toward #Floor)::toString())
+    │                                        ──┬──  
+    │                                          ╰──── no such Case
     │ 
     │ Note: This position takes a Rounding: '#Nearest', '#NearestEven', '#Down', '#Up', '#TowardZero'.
 ────╯
 
 [unknown-case]
 Error: No Choice in scope declares a Case '#Truncated'
-    ╭─┤ KnownAnswers.es:47:35 │
+    ╭─┤ KnownAnswers.es:48:35 │
     │
- 47 │     constant options = { division = #Truncated }
+ 48 │     constant options = { division = #Truncated }
     │                                      ────┬────  
     │                                          ╰────── no such Case
     │ 
@@ -2017,9 +2017,9 @@ Error: No Choice in scope declares a Case '#Truncated'
 
 [unknown-name]
 Error: 'noon' is not declared
-    ╭─┤ KnownAnswers.es:57:24 │
+    ╭─┤ KnownAnswers.es:58:24 │
     │
- 57 │          <- @::isGreaterThan(noon)
+ 58 │          <- @::isGreaterThan(noon)
     │                              ──┬─  
     │                                ╰─── no such Variable or Constant
     │ 
@@ -2030,9 +2030,9 @@ Error: 'noon' is not declared
 
 [unknown-name]
 Error: 'width' is not declared
-    ╭─┤ KnownAnswers.es:65:7 │
+    ╭─┤ KnownAnswers.es:66:7 │
     │
- 65 │          <- width
+ 66 │          <- width
     │             ──┬──  
     │               ╰──── no such Variable or Constant
     │ 
@@ -2496,11 +2496,11 @@ Error: More than one Overload takes what this Function answers
 exports[`Diagnostic Showcase PathKeyDefaults.es should render the same report every time 1`] = `
 "[path-key-without-default]
 Error: A path key reaches into a member no default fills in
-    ╭─┤ PathKeyDefaults.es:37:49 │
+    ╭─┤ PathKeyDefaults.es:41:50 │
     │
- 37 │     Terminal.print(connect("essence.lang", using { server.port = 1 }))
-    │                                                    ───┬──  
-    │                                                       ╰──── nothing fills in 'server'
+ 41 │     terminal::print(connect("essence.lang", using { server.port = 1 }))
+    │                                                     ───┬──  
+    │                                                        ╰──── nothing fills in 'server'
     │ 
     │ Help: Write the whole member: 'server = { … }'.
     │ 
@@ -2510,11 +2510,11 @@ Error: A path key reaches into a member no default fills in
 
 [path-key-without-default]
 Error: A path key reaches into a member the default does not write out
-    ╭─┤ PathKeyDefaults.es:41:47 │
+    ╭─┤ PathKeyDefaults.es:45:48 │
     │
- 41 │     Terminal.print(reach("essence.lang", using { server.port = 1 }))
-    │                                                  ───┬──  
-    │                                                     ╰──── 'server' is filled in whole
+ 45 │     terminal::print(reach("essence.lang", using { server.port = 1 }))
+    │                                                   ───┬──  
+    │                                                      ╰──── 'server' is filled in whole
     │ 
     │ Help 1: Write the whole member: 'server = { … }'.
     │ Help 2: Or write the default's 'server' out as a Record Literal, member by member.
@@ -2524,9 +2524,9 @@ Error: A path key reaches into a member the default does not write out
 
 [path-step-not-a-record]
 Error: A path key steps through Records only
-    ╭─┤ PathKeyDefaults.es:46:33 │
+    ╭─┤ PathKeyDefaults.es:50:33 │
     │
- 46 │        reach("essence.lang", using { retries.length = 1, server = fallback }),
+ 50 │        reach("essence.lang", using { retries.length = 1, server = fallback }),
     │                                      ───┬───  
     │                                         ╰───── this is an Integer
     │ 
@@ -2537,9 +2537,9 @@ Error: A path key steps through Records only
 
 [path-key-without-default]
 Error: A path key reaches into a member no default fills in
-    ╭─┤ PathKeyDefaults.es:57:36 │
+    ╭─┤ PathKeyDefaults.es:61:36 │
     │
- 57 │     constant reaching: Fetch = #Get({ origin.port = 3, limits.port = 2 })
+ 61 │     constant reaching: Fetch = #Get({ origin.port = 3, limits.port = 2 })
     │                                       ───┬──  
     │                                          ╰──── nothing fills in 'origin'
     │ 
@@ -2650,9 +2650,9 @@ Error: A path key updates a value it can name
 exports[`Diagnostic Showcase Patterns.es should render the same report every time 1`] = `
 "[refutable-pattern]
 Error: A Declaration can not match a value against a Pattern
-    ╭─┤ Patterns.es:21:13 │
+    ╭─┤ Patterns.es:25:13 │
     │
- 21 │     constant { width = 0, height } = rectangle
+ 25 │     constant { width = 0, height } = rectangle
     │                ────┬────  
     │                    ╰────── this can decline the value
     │ 
@@ -2664,9 +2664,9 @@ Error: A Declaration can not match a value against a Pattern
 
 [refutable-pattern]
 Error: A Declaration can not match a value against a Pattern
-    ╭─┤ Patterns.es:27:25 │
+    ╭─┤ Patterns.es:31:25 │
     │
- 27 │     constant { origin as { x = 0, y } } = nested
+ 31 │     constant { origin as { x = 0, y } } = nested
     │                            ──┬──  
     │                              ╰──── this can decline the value
     │ 
@@ -2678,9 +2678,9 @@ Error: A Declaration can not match a value against a Pattern
 
 [refutable-pattern]
 Error: A Parameter can not match a value against a Pattern
-    ╭─┤ Patterns.es:32:8 │
+    ╭─┤ Patterns.es:36:8 │
     │
- 32 │        of { width = 1, height }: { width: Integer, height: Integer },
+ 36 │        of { width = 1, height }: { width: Integer, height: Integer },
     │             ────┬────  
     │                 ╰────── this can decline the value
     │ 
@@ -2691,9 +2691,9 @@ Error: A Parameter can not match a value against a Pattern
 
 [refutable-pattern]
 Error: A Constant without 'else' can not match a value against a Matcher
-    ╭─┤ Patterns.es:41:11 │
+    ╭─┤ Patterns.es:45:11 │
     │
- 41 │     constant #Value(item) = maybe
+ 45 │     constant #Value(item) = maybe
     │              ──────┬─────  
     │                    ╰─────── this can decline the value
     │ 
@@ -2704,11 +2704,11 @@ Error: A Constant without 'else' can not match a value against a Matcher
 
 [else-must-leave]
 Error: The 'else' of a refutable Constant must leave
-    ╭─┤ Patterns.es:46:33 │
+    ╭─┤ Patterns.es:50:33 │
     │
- 46 │ ╭─▶        constant [first, ...] = items else {
- 47 │ │            Terminal.print("no items")
- 48 │ ├─▶        }
+ 50 │ ╭─▶        constant [first, ...] = items else {
+ 51 │ │            terminal::print("no items")
+ 52 │ ├─▶        }
     │ │              
     │ ╰────────────── this block can reach its end
     │ 
@@ -2719,9 +2719,9 @@ Error: The 'else' of a refutable Constant must leave
 
 [unknown-member]
 Error: { width: Integer, height: Integer } has no member 'widht'
-    ╭─┤ Patterns.es:56:13 │
+    ╭─┤ Patterns.es:60:13 │
     │
- 56 │     constant { widht } = rectangle
+ 60 │     constant { widht } = rectangle
     │                ──┬──  
     │                  ╰──── no such member
     │ 
@@ -2732,9 +2732,9 @@ Error: { width: Integer, height: Integer } has no member 'widht'
 
 [duplicate-variable]
 Error: Variable 'measure' is already declared
-    ╭─┤ Patterns.es:61:41 │
+    ╭─┤ Patterns.es:65:41 │
     │
- 61 │     constant { width as measure, height as measure } = rectangle
+ 65 │     constant { width as measure, height as measure } = rectangle
     │                         ───┬───            ───┬───  
     │                            ╰──────────────────│───── first declared here
     │                                               │     
@@ -2743,9 +2743,9 @@ Error: Variable 'measure' is already declared
 
 [unbindable-case-payload]
 Error: 'Shape#Rectangle' has no single value to bind
-    ╭─┤ Patterns.es:74:19 │
+    ╭─┤ Patterns.es:78:19 │
     │
- 74 │        case #Rectangle(box) { <- 0 }
+ 78 │        case #Rectangle(box) { <- 0 }
     │                        ─┬─  
     │                         ╰─── this Case carries 2 values
     │ 
@@ -2926,11 +2926,11 @@ Error: A conformance may only be declared beside its Type or its Protocol
 exports[`Diagnostic Showcase RecordDefaults.es should render the same report every time 1`] = `
 "[incomplete-record-argument]
 Error: This Argument is missing 2 members the default does not fill in
-    ╭─┤ RecordDefaults.es:17:47 │
+    ╭─┤ RecordDefaults.es:21:48 │
     │
- 17 │     Terminal.print(connect("essence.lang", using { retries = 1 }))
-    │                                                  ───────┬───────  
-    │                                                         ╰───────── 'host', 'tls' not written here
+ 21 │     terminal::print(connect("essence.lang", using { retries = 1 }))
+    │                                                   ───────┬───────  
+    │                                                          ╰───────── 'host', 'tls' not written here
     │ 
     │ Help: Write 'host', 'tls' into this Record.
     │ 
@@ -2940,20 +2940,20 @@ Error: This Argument is missing 2 members the default does not fill in
 
 [argument-type-mismatch]
 Error: This Argument does not fit Parameter 'using'
-    ╭─┤ RecordDefaults.es:21:56 │
+    ╭─┤ RecordDefaults.es:25:57 │
     │
- 21 │     Terminal.print(connect("essence.lang", using { host = 1, tls = true }))
-    │                                                           ▲  
-    │                                                           ╰── this is an Integer, and Options declares a String
+ 25 │     terminal::print(connect("essence.lang", using { host = 1, tls = true }))
+    │                                                            ▲  
+    │                                                            ╰── this is an Integer, and Options declares a String
     │ 
     │ Note: Parameter 'using' is Options.
 ────╯
 
 [argument-type-mismatch]
 Error: This Argument does not fit Parameter 'using'
-    ╭─┤ RecordDefaults.es:25:69 │
+    ╭─┤ RecordDefaults.es:29:69 │
     │
- 25 │        connect("essence.lang", using { host = "h", tls = true, timeout = 30 }),
+ 29 │        connect("essence.lang", using { host = "h", tls = true, timeout = 30 }),
     │                                                                          ─┐  
     │                                                                           ╰── 'timeout' is not a member of Options
     │ 
@@ -2964,11 +2964,11 @@ Error: This Argument does not fit Parameter 'using'
 
 [argument-type-mismatch]
 Error: This Argument does not fit Parameter 'using'
-    ╭─┤ RecordDefaults.es:36:47 │
+    ╭─┤ RecordDefaults.es:40:48 │
     │
- 36 │     Terminal.print(connect("essence.lang", using partial))
-    │                                                  ───┬───  
-    │                                                     ╰───── this is a { host: String, tls: Boolean }
+ 40 │     terminal::print(connect("essence.lang", using partial))
+    │                                                   ───┬───  
+    │                                                      ╰───── this is a { host: String, tls: Boolean }
     │ 
     │ Help: Write the Record at the call, or pass a value of Type Options.
     │ 
@@ -2978,9 +2978,9 @@ Error: This Argument does not fit Parameter 'using'
 
 [incomplete-record-argument]
 Error: This payload is missing 1 member the default does not fill in
-    ╭─┤ RecordDefaults.es:46:36 │
+    ╭─┤ RecordDefaults.es:50:36 │
     │
- 46 │     constant incomplete: Fetch = #Get({})
+ 50 │     constant incomplete: Fetch = #Get({})
     │                                       ─┐  
     │                                        ╰── 'url' not written here
     │ 
@@ -2992,9 +2992,9 @@ Error: This payload is missing 1 member the default does not fill in
 
 [missing-payload]
 Error: Case '#Blank' requires a payload
-    ╭─┤ RecordDefaults.es:51:25 │
+    ╭─┤ RecordDefaults.es:55:25 │
     │
- 51 │     constant bare: Fetch = #Blank
+ 55 │     constant bare: Fetch = #Blank
     │                            ───┬──  
     │                               ╰──── no payload was given
     │ 
@@ -3428,9 +3428,9 @@ Warning: This 'defaultingTo' Argument can never be read
 exports[`Diagnostic Showcase Staged.es should render the same report every time 1`] = `
 "[return-type-mismatch]
 Error: This value does not fit the declared return Type
-    ╭─┤ Staged.es:12:6 │
+    ╭─┤ Staged.es:16:6 │
     │
- 12 │        <- { x = 0 }
+ 16 │        <- { x = 0 }
     │           ────┬────  
     │               ╰────── 'y' is missing
     │ 
@@ -3439,11 +3439,11 @@ Error: This value does not fit the declared return Type
 
 [missing-return]
 Error: Not every path through this Function returns
-    ╭─┤ Staged.es:16:2 │
+    ╭─┤ Staged.es:20:2 │
     │
- 16 │ ╭─▶     function shifted(_ point: Point) -> Point {
- 17 │ │          constant moved = { point with x = point.x::add(1) }
- 18 │ ├─▶     }
+ 20 │ ╭─▶     function shifted(_ point: Point) -> Point {
+ 21 │ │          constant moved = { point with x = point.x::add(1) }
+ 22 │ ├─▶     }
     │ │           
     │ ╰─────────── this path falls off the end
     │ 
@@ -3455,11 +3455,11 @@ Error: Not every path through this Function returns
 
 [unknown-name]
 Error: 'undeclared' is not declared
-    ╭─┤ Staged.es:21:17 │
+    ╭─┤ Staged.es:25:18 │
     │
- 21 │     Terminal.print(undeclared)
-    │                    ─────┬────  
-    │                         ╰────── no such Variable or Constant
+ 25 │     terminal::print(undeclared)
+    │                     ─────┬────  
+    │                          ╰────── no such Variable or Constant
 ────╯
 
 ─── 3 errors
@@ -3469,23 +3469,23 @@ Error: 'undeclared' is not declared
 exports[`Diagnostic Showcase SwallowedString.es should render the same report every time 1`] = `
 "[unclosed-string]
 Error: This String Literal is never closed
-    ╭─┤ SwallowedString.es:20:22 │
+    ╭─┤ SwallowedString.es:24:22 │
     │
- 20 │     constant greeting = "Hello
+ 24 │     constant greeting = "Hello
     │                         ▲  
     │                         ╰── opened here
- 21 │     constant name = "Ada"
+ 25 │     constant name = "Ada"
     │                     ▲  
     │                     ╰── closed by this quote, which reads as the start of another String
     │ 
- 25 │ }
+ 29 │ }
     │  │ 
     │  ╰─ and the input ends inside that one
     │ 
-    │ Help: Add the missing '"' at the end of line 20.
+    │ Help: Add the missing '"' at the end of line 24.
     │ 
-    │ Note 1: A String Literal may span lines, and the line breaks are part of it — so the quote on line 21 closed the one opened on line 20, and the String that quote was written to open is the one that ran to the end of the input.
-    │ Note 2: One '"' is missing either way, and where it goes decides which String is which: at the end of line 20 the lines below are Statements, and at the end of the input they are text. It is reported against the String that spans lines, because a String written to span them is not usually followed, on the line it closes, by a second one that never closes at all.
+    │ Note 1: A String Literal may span lines, and the line breaks are part of it — so the quote on line 25 closed the one opened on line 24, and the String that quote was written to open is the one that ran to the end of the input.
+    │ Note 2: One '"' is missing either way, and where it goes decides which String is which: at the end of line 24 the lines below are Statements, and at the end of the input they are text. It is reported against the String that spans lines, because a String written to span them is not usually followed, on the line it closes, by a second one that never closes at all.
 ────╯
 
 ─── 1 error
@@ -4053,9 +4053,9 @@ Error: This Argument does not fit Parameter 'times'
 exports[`Diagnostic Showcase UnclosedComment.es should render the same report every time 1`] = `
 "[unclosed-comment]
 Error: This block Comment is never closed
-    ╭─┤ UnclosedComment.es:15:2 │
+    ╭─┤ UnclosedComment.es:19:2 │
     │
- 15 │     /* the greeting, /* kept short */
+ 19 │     /* the greeting, /* kept short */
     │     ─┐  
     │      ╰── opened here, and never closed
     │ 
@@ -4090,9 +4090,9 @@ Error: This String Literal is never closed
 exports[`Diagnostic Showcase UnusedAllowance.es should render the same report every time 1`] = `
 "[unused-allow]
 Warning: This '//!' line takes no 'unused-name' off
-    ╭─┤ UnusedAllowance.es:17:7 │
+    ╭─┤ UnusedAllowance.es:21:7 │
     │
- 17 │        //! unused-name: the next version reads it
+ 21 │        //! unused-name: the next version reads it
     │            ─────┬─────  
     │                 ╰─────── no such warning in what it covers
     │ 
@@ -4373,9 +4373,9 @@ Error: 'Point' can not be exported opaque
 exports[`Module Diagnostic Showcase Intruder.es should render the same report every time: Intruder.es 1`] = `
 "[opaque-internals]
 Error: 'Badge' is opaque outside Vault.es
-    ╭─┤ Intruder.es:15:20 │
+    ╭─┤ Intruder.es:16:20 │
     │
- 15 │     constant forged = Badge("guest")
+ 16 │     constant forged = Badge("guest")
     │                       ──┬──  
     │                         ╰──── this builds a 'Badge'
     │ 
@@ -4386,9 +4386,9 @@ Error: 'Badge' is opaque outside Vault.es
 
 [opaque-internals]
 Error: 'Pass' is opaque outside Vault.es
-    ╭─┤ Intruder.es:19:11 │
+    ╭─┤ Intruder.es:20:11 │
     │
- 19 │        <- pass.holder
+ 20 │        <- pass.holder
     │                ───┬──  
     │                   ╰──── this reads a member of a 'Pass'
     │ 
@@ -4399,9 +4399,9 @@ Error: 'Pass' is opaque outside Vault.es
 
 [cases-not-exported]
 Error: 'Clearance' keeps its Case '#High' to Vault.es
-    ╭─┤ Intruder.es:29:9 │
+    ╭─┤ Intruder.es:30:9 │
     │
- 29 │        case #High { <- @.level }
+ 30 │        case #High { <- @.level }
     │              ──┬─  
     │                ╰─── a Case of an opaque Choice
     │ 

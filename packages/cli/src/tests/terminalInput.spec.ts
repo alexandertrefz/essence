@@ -8,7 +8,7 @@ import { spawnAndWait } from "@essence-lang/fixtures/spawn"
 
 import { EXIT_SUCCESS } from "../actions"
 
-// `Terminal.readLine`, `readAll` and `ask` read descriptor 0, which only a real
+// `terminal::readLine`, `readAll` and `ask` read descriptor 0, which only a real
 // process has. So a compiled Program runs as a child with piped input. The line
 // rules are pinned in `packages/runtime/src/tests/reading.spec.ts`; this pins a
 // real host, and that the CLI hands its input over.
@@ -66,11 +66,15 @@ async function run(bundle: string, input: string): Promise<Run> {
 // Each line read, then the count, so a case shows the lines and where input
 // ended.
 const LINES = [
+	"import {",
+	"\tfrom host { terminal }",
+	"}",
+	"",
 	"implementation {",
 	"	function drain(_ count: Integer) -> Integer {",
-	"		<- match Terminal.readLine() -> Integer {",
+	"		<- match terminal::readLine() -> Integer {",
 	"			case #Value(line) {",
-	"				Terminal.print(Terminal.describe(line))",
+	"				terminal::print(Terminal.describe(line))",
 	"",
 	"				<- drain(count::add(1))",
 	"			}",
@@ -80,7 +84,7 @@ const LINES = [
 	"		}",
 	"	}",
 	"",
-	'	Terminal.print("lines: {drain(0)}")',
+	'	terminal::print("lines: {drain(0)}")',
 	"}",
 	"",
 ].join("\n")
@@ -141,11 +145,15 @@ describe("a Program reading everything at once", () => {
 		all = await build(
 			"All",
 			[
-				"implementation {",
-				"	constant text = Terminal.readAll()",
+				"import {",
+				"\tfrom host { terminal }",
+				"}",
 				"",
-				'	Terminal.print("length: {text::length()}")',
-				"	Terminal.write(text)",
+				"implementation {",
+				"	constant text = terminal::readAll()",
+				"",
+				'	terminal::print("length: {text::length()}")',
+				"	terminal::write(text)",
 				"}",
 				"",
 			].join("\n"),
@@ -171,10 +179,14 @@ describe("a Program asking a question", () => {
 		ask = await build(
 			"Ask",
 			[
-				"implementation {",
-				'	constant name = Terminal.ask("name? ")::value(defaultingTo "nobody")',
+				"import {",
+				"\tfrom host { terminal }",
+				"}",
 				"",
-				'	Terminal.print("hello, {name}")',
+				"implementation {",
+				'	constant name = terminal::ask("name? ")::value(defaultingTo "nobody")',
+				"",
+				'	terminal::print("hello, {name}")',
 				"}",
 				"",
 			].join("\n"),
@@ -202,12 +214,16 @@ describe("two reads in one Expression", () => {
 		twice = await build(
 			"Twice",
 			[
+				"import {",
+				"\tfrom host { terminal }",
+				"}",
+				"",
 				"implementation {",
-				'	constant joined = Terminal.readLine()::value(defaultingTo "")::append(',
-				'		Terminal.readLine()::value(defaultingTo ""),',
+				'	constant joined = terminal::readLine()::value(defaultingTo "")::append(',
+				'		terminal::readLine()::value(defaultingTo ""),',
 				"	)",
 				"",
-				"	Terminal.print(joined)",
+				"	terminal::print(joined)",
 				"}",
 				"",
 			].join("\n"),

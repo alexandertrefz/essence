@@ -464,15 +464,15 @@ describe("Selection Ranges in a half-typed body", () => {
 			'\t\t<- "Hello, {co',
 			"\t}",
 			"",
-			'\tTerminal.print(greet(first "Hello!", second "Hi"))',
+			'\tTerminal.inspect(greet(first "Hello!", second "Hi"))',
 			"}",
 		].join("\n")
 
-		expect(selectionRangesOf(source, { line: 6, column: 30 })).toEqual([
-			{ start: { line: 3, column: 6 }, end: { line: 6, column: 30 } },
-			{ start: { line: 3, column: 3 }, end: { line: 6, column: 30 } },
-			{ start: { line: 2, column: 2 }, end: { line: 6, column: 49 } },
-			{ start: { line: 1, column: 1 }, end: { line: 6, column: 49 } },
+		expect(selectionRangesOf(source, { line: 6, column: 32 })).toEqual([
+			{ start: { line: 3, column: 6 }, end: { line: 6, column: 32 } },
+			{ start: { line: 3, column: 3 }, end: { line: 6, column: 32 } },
+			{ start: { line: 2, column: 2 }, end: { line: 6, column: 51 } },
+			{ start: { line: 1, column: 1 }, end: { line: 6, column: 51 } },
 		])
 	})
 })

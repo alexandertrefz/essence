@@ -241,14 +241,14 @@ with `reservedMemberBinding`. That error says what to write instead.
 
 `opensAsynchrony` decides whether `start` or `complete` opens its prefix Expression or names a value. `complete` is
 the Keyword in `complete headline(url)`. It is a name in `complete::isEmpty()`, `complete.first`, `complete(1)`,
-`complete#Win`, `{ complete = 1 }` and `Terminal.print(complete)`. Two narrowings go beyond the assertion rule.
+`complete#Win`, `{ complete = 1 }` and `terminal::print(complete)`. Two narrowings go beyond the assertion rule.
 
 The first is the line. An operand that begins on a later line than the word is no operand. Essence ends a Statement
 at the end of its Expression, with no terminator Token, so without this rule these two Statements would read as one:
 
 ```
 constant held = start
-Terminal.print(held)
+terminal::print(held)
 ```
 
 The rule costs nothing anybody writes. Both words take the whole postfix chain after them, so an operand whose
@@ -538,7 +538,7 @@ the Argument is labelled exactly when the next Token begins an Expression and do
 - Before another language's operator the Argument is read as an Expression, so `total + tax` reports the `+` where
   the Expression ends.
 - `start` and `complete` are never a label. Where the Keyword form opens, the Keyword wins, so
-  `Terminal.print(complete headline(url))` waits. Elsewhere the word is a name, and `compute(start .price)` reads a
+  `terminal::print(complete headline(url))` waits. Elsewhere the word is a name, and `compute(start .price)` reads a
   member of a value called `start`. `parameterLabel` refuses either word as a Parameter's label.
 
 Where the label is not decided, `parseArgumentValue` tries the Expression reading first and falls back to the label

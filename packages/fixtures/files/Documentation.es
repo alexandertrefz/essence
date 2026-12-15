@@ -2,6 +2,10 @@
 // whatever is declared below it. A `///` block is Markdown, and an Editor shows
 // it on Hover, in Signature Help and next to a Completion.
 
+import {
+	from host { terminal }
+}
+
 implementation {
 
 	/// Anything this program knows how to greet.
@@ -95,12 +99,12 @@ implementation {
 		}
 	}
 
-	Terminal.print(greet(subject defaultSubject))
-	Terminal.print(greetTwice(first "Hello!", second "Hello again!"))
-	Terminal.print(shout("Look"))
-	Terminal.print(join(left "Hello, ", right "Essence!"))
-	Terminal.print(1::combine(2)::text())
-	Terminal.print(1::combine(2, 3)::text())
-	Terminal.print(Greetings.fallback)
-	Terminal.print(Greetings.forCrowd(count 3))
+	terminal::print(greet(subject defaultSubject))
+	terminal::print(greetTwice(first "Hello!", second "Hello again!"))
+	terminal::print(shout("Look"))
+	terminal::print(join(left "Hello, ", right "Essence!"))
+	terminal::print(1::combine(2)::text())
+	terminal::print(1::combine(2, 3)::text())
+	terminal::print(Greetings.fallback)
+	terminal::print(Greetings.forCrowd(count 3))
 }

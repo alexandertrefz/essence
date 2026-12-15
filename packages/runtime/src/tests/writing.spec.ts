@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test"
 
 import type { StreamType } from "../Stream"
 import { createString } from "../String"
-import { write } from "../Terminal"
+import { writeText as write } from "../Terminal"
 import { typeKeySymbol } from "../type"
 
 // Each test stages one host around a call to `write` and reads back what the

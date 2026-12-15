@@ -1505,8 +1505,8 @@ function plainReport() {
 
 // The bundle is imported rather than spawned, since a child would write to the
 // test runner's streams. Both of a Program's outputs go to one buffer in order:
-// `Terminal.inspect` writes through `console.log`, and `Terminal.print` and
-// `Terminal.write` through the stream.
+// `Terminal.inspect` writes through `console.log`, and `terminal::print` and
+// `terminal::write` through the stream.
 async function runBundle(fileName: string): Promise<Array<string>> {
 	let written = ""
 	let log = console.log
@@ -2186,7 +2186,10 @@ describe("essence run", () => {
 	// into it.
 	it("executes the bundle it wrote into an --out directory", async () => {
 		await withModules(
-			{ "Quiet.es": 'implementation {\n\tTerminal.write("")\n}\n' },
+			{
+				"Quiet.es":
+					'import {\n\tfrom host { terminal }\n}\n\nimplementation {\n\tterminal::write("")\n}\n',
+			},
 			async (directory) => {
 				let outDirectory = path.join(directory, "out")
 
@@ -2224,6 +2227,10 @@ describe("essence run", () => {
 		await withModules(
 			{
 				"Overflow.es": [
+					"import {",
+					"\tfrom host { terminal }",
+					"}",
+					"",
 					"implementation {",
 					"\tfunction deepen(_ n: Integer) -> Integer {",
 					"\t\tif n::isGreaterThan(0) {",
@@ -2233,7 +2240,7 @@ describe("essence run", () => {
 					"\t\t}",
 					"\t}",
 					"",
-					"\tTerminal.write(deepen(1)::toString())",
+					"\tterminal::write(deepen(1)::toString())",
 					"}",
 					"",
 				].join("\n"),
@@ -2274,11 +2281,12 @@ describe("essence run", () => {
 				"Store.es": [
 					"import {",
 					'\tfrom "essence:async" { Async }',
+					"\tfrom host { terminal }",
 					"}",
 					"",
 					"implementation {",
 					"\tconstant loaded = complete Async.deferred(() {",
-					'\t\tTerminal.print("the Module waited")',
+					'\t\tterminal::print("the Module waited")',
 					"",
 					"\t\t<- 7",
 					"\t})",
@@ -2296,11 +2304,12 @@ describe("essence run", () => {
 				"Main.es": [
 					"import {",
 					'\tfrom "./Store.es" { held }',
+					"\tfrom host { terminal }",
 					"}",
 					"",
 					"implementation {",
-					'\tTerminal.print("the Program starts")',
-					"\tTerminal.print(held()::toString())",
+					'\tterminal::print("the Program starts")',
+					"\tterminal::print(held()::toString())",
 					"}",
 					"",
 				].join("\n"),
@@ -2337,8 +2346,12 @@ describe("essence run", () => {
 		await withModules(
 			{
 				"Noisy.es": [
+					"import {",
+					"\tfrom host { terminal }",
+					"}",
+					"",
 					"implementation {",
-					'\tTerminal.print("hello from the program")',
+					'\tterminal::print("hello from the program")',
 					"}",
 					"",
 				].join("\n"),
@@ -2615,7 +2628,8 @@ describe("a project's build settings, end to end", () => {
 		await withModules(
 			{
 				"essence.json": `{ "build": { "out": "dist", "sourcemap": true } }`,
-				"Quiet.es": 'implementation {\n\tTerminal.write("")\n}\n',
+				"Quiet.es":
+					'import {\n\tfrom host { terminal }\n}\n\nimplementation {\n\tterminal::write("")\n}\n',
 			},
 			async (directory) => {
 				let { code, err } = await build(directory, ["Quiet.es"])
@@ -2633,7 +2647,8 @@ describe("a project's build settings, end to end", () => {
 		await withModules(
 			{
 				"essence.json": `{ "build": { "sourcemap": true } }`,
-				"Quiet.es": 'implementation {\n\tTerminal.write("")\n}\n',
+				"Quiet.es":
+					'import {\n\tfrom host { terminal }\n}\n\nimplementation {\n\tterminal::write("")\n}\n',
 			},
 			async (directory) => {
 				let { code, err } = await build(directory, [

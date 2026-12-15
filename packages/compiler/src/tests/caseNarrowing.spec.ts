@@ -256,9 +256,9 @@ describe("Case tests", () => {
 		<- 0
 	}
 
-	Terminal.print(radius(#Circle({ radius = 3 })))
-	Terminal.print(radius(#Dot))
-	Terminal.print(corner(#Dot))`),
+	Terminal.inspect(radius(#Circle({ radius = 3 })))
+	Terminal.inspect(radius(#Dot))
+	Terminal.inspect(corner(#Dot))`),
 		).toEqual(["3", "0", "0"])
 	})
 
@@ -333,7 +333,7 @@ describe("Narrowing after a guard", () => {
 			errorsOf(`
 	function f(_ o: Optional<Integer>) -> Integer {
 		if o::isEmpty() {
-			Terminal.print("empty")
+			Terminal.inspect("empty")
 		}
 
 		<- o.item
@@ -341,7 +341,7 @@ describe("Narrowing after a guard", () => {
 
 	function g(_ o: Optional<Integer>) -> Integer {
 		if o::hasValue() {
-			Terminal.print("full")
+			Terminal.inspect("full")
 		} else {
 			<- 0
 		}

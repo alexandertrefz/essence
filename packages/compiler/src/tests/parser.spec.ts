@@ -4246,7 +4246,7 @@ export { from "./Geometry.es" { Rectangle } }`,
 		<- 42
 	}}
 
-	Terminal.print(answer())
+	Terminal.inspect(answer())
 }`
 				let { diagnostics } = parseWithDiagnostics(source)
 

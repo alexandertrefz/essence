@@ -241,7 +241,7 @@ describe("formatter", () => {
 			[
 				"a Matcher",
 				block(
-					"\tTerminal.print(match input -> String {",
+					"\tterminal::print(match input -> String {",
 					'\t\tcase { x = 0, y = 0 }           { <- "the origin" }',
 					'\t\tcase { x: Integer, y: Integer } { <- "somewhere else" }',
 					'\t\tcase _                          { <- "not a point" }',
@@ -251,7 +251,7 @@ describe("formatter", () => {
 			[
 				"a Matcher read by a Guard",
 				block(
-					"\tTerminal.print(match input -> String {",
+					"\tterminal::print(match input -> String {",
 					'\t\tcase { x, y } where x::is(y) { <- "on the diagonal" }',
 					'\t\tcase _ { <- "elsewhere" }',
 					"\t})",
@@ -278,7 +278,7 @@ describe("formatter", () => {
 			[
 				"a Matcher holding Cases",
 				block(
-					"\tTerminal.print(match { light, event } -> String {",
+					"\tterminal::print(match { light, event } -> String {",
 					'\t\tcase { light = #Red, event = #Tick }     { <- "go" }',
 					'\t\tcase { light = Light#Green }             { <- "slow" }',
 					'\t\tcase { state as { light = #Yellow(2) } } { <- "wait" }',
@@ -289,7 +289,7 @@ describe("formatter", () => {
 			[
 				"a Case payload holding Cases and values",
 				block(
-					"\tTerminal.print(match outcome -> String {",
+					"\tterminal::print(match outcome -> String {",
 					'\t\tcase #Failure(#Cycle({ at }))        { <- "cycle" }',
 					'\t\tcase #Failure(#Missing)              { <- "missing" }',
 					'\t\tcase #Failure({ reason = #Missing }) { <- "missing" }',
@@ -302,7 +302,7 @@ describe("formatter", () => {
 			[
 				"a Matcher of alternatives",
 				block(
-					"\tTerminal.print(match value -> String {",
+					"\tterminal::print(match value -> String {",
 					'\t\tcase #Red | Light#Yellow     { <- "stop" }',
 					'\t\tcase 0 | 1 | -1/2            { <- "small" }',
 					'\t\tcase 2 | Integer | String    { <- "scalar" }',
@@ -314,7 +314,7 @@ describe("formatter", () => {
 			[
 				"alternatives below the top",
 				block(
-					"\tTerminal.print(match value -> String {",
+					"\tterminal::print(match value -> String {",
 					'\t\tcase { state = #Open | #Ajar, size = 1 | 2 }     { <- "open" }',
 					'\t\tcase #Failure(#Cycle({ at }) | #Missing({ at })) { <- "at" }',
 					'\t\tcase #Success(0 | 1)                             { <- "few" }',
@@ -326,7 +326,7 @@ describe("formatter", () => {
 			[
 				"a List Pattern",
 				block(
-					"\tTerminal.print(match items -> String {",
+					"\tterminal::print(match items -> String {",
 					'\t\tcase []                  { <- "none" }',
 					'\t\tcase [only]              { <- "one" }',
 					'\t\tcase [first, ...rest]    { <- "many" }',
@@ -339,7 +339,7 @@ describe("formatter", () => {
 			[
 				"a List Pattern below the top",
 				block(
-					"\tTerminal.print(match value -> String {",
+					"\tterminal::print(match value -> String {",
 					'\t\tcase #Value([first, ...])  { <- "first" }',
 					'\t\tcase { lines as [line] }   { <- "line" }',
 					'\t\tcase [#Circle(n), ...rest] { <- "circle" }',
@@ -496,7 +496,7 @@ describe("formatter", () => {
 				expect(
 					bracesOf(
 						block(
-							"\tTerminal.print(match input -> String {",
+							"\tterminal::print(match input -> String {",
 							'\t\tcase { x: Integer, y: Integer } { <- "a point" }',
 							'\t\tcase _ { <- "elsewhere" }',
 							"\t})",
@@ -510,7 +510,7 @@ describe("formatter", () => {
 			it("keeps a wide Pattern and its short sibling's on one line", () => {
 				let text = format(
 					block(
-						"\tTerminal.print(match input -> String {",
+						"\tterminal::print(match input -> String {",
 						'\t\tcase { horizontal: Integer, vertical: Integer, depth: Integer, time: Integer } { <- "in space" }',
 						'\t\tcase { x: Integer } { <- "flat" }',
 						'\t\tcase _ { <- "elsewhere" }',
@@ -528,7 +528,7 @@ describe("formatter", () => {
 			// A Union inside a Matcher's Pattern is flattened with it.
 			it("keeps a Union written inside a Matcher's Pattern flat", () => {
 				let source = block(
-					"\tTerminal.print(match input -> String {",
+					"\tterminal::print(match input -> String {",
 					'\t\tcase { value: Integer | Rational | String | Boolean, other: Integer } { <- "x" }',
 					'\t\tcase _ { <- "y" }',
 					"\t})",
@@ -544,7 +544,7 @@ describe("formatter", () => {
 			it("spaces each '|' between alternatives", () => {
 				let result = format(
 					block(
-						"\tTerminal.print(match value -> String {",
+						"\tterminal::print(match value -> String {",
 						'\t\tcase #Red|#Yellow { <- "stop" }',
 						'\t\tcase { state = #Open|#Ajar } { <- "open" }',
 						'\t\tcase _ { <- "other" }',
@@ -565,7 +565,7 @@ describe("formatter", () => {
 			it("keeps wide alternatives on one line", () => {
 				let text = format(
 					block(
-						"\tTerminal.print(match shape -> Integer {",
+						"\tterminal::print(match shape -> Integer {",
 						"\t\tcase #Circle({ radius as size }) | #Square({ side as size }) | #Rectangle({ width as size }) { <- size }",
 						"\t\tcase _ { <- 0 }",
 						"\t})",
@@ -581,7 +581,7 @@ describe("formatter", () => {
 			it("tightens a List Pattern's items and its rest", () => {
 				let result = format(
 					block(
-						"\tTerminal.print(match items -> String {",
+						"\tterminal::print(match items -> String {",
 						'\t\tcase [ first ,... rest ] { <- "many" }',
 						'\t\tcase _ { <- "other" }',
 						"\t})",
@@ -597,7 +597,7 @@ describe("formatter", () => {
 			it("is idempotent over a wide Pattern beside a short arm", () => {
 				let once = format(
 					block(
-						"\tTerminal.print(match input -> String {",
+						"\tterminal::print(match input -> String {",
 						'\t\tcase { horizontal: Integer, vertical: Integer, depth: Integer, time: Integer } { <- "in space" }',
 						'\t\tcase { x: Integer } { <- "flat" }',
 						'\t\tcase _ { <- "elsewhere" }',
@@ -3035,7 +3035,7 @@ describe("formatter", () => {
 
 		it("keeps an else block that holds a single if as a block", () => {
 			let source =
-				'implementation {\n\tconstant n = 1\n\tif n::isPositive() {\n\t\tTerminal.print("pos")\n\t} else {\n\t\tif n::is(0) {\n\t\t\tTerminal.print("zero")\n\t\t}\n\t}\n}\n'
+				'import {\n\tfrom host { terminal }\n}\n\nimplementation {\n\tconstant n = 1\n\tif n::isPositive() {\n\t\tterminal::print("pos")\n\t} else {\n\t\tif n::is(0) {\n\t\t\tterminal::print("zero")\n\t\t}\n\t}\n}\n'
 			let result = format(source)
 
 			expect(result.refusal).toBeNull()
@@ -3044,7 +3044,7 @@ describe("formatter", () => {
 
 		it("keeps a written else if as a chain", () => {
 			let source =
-				'implementation {\n\tconstant n = 1\n\tif n::isPositive() {\n\t\tTerminal.print("pos")\n\t} else if n::is(0) {\n\t\tTerminal.print("zero")\n\t}\n}\n'
+				'import {\n\tfrom host { terminal }\n}\n\nimplementation {\n\tconstant n = 1\n\tif n::isPositive() {\n\t\tterminal::print("pos")\n\t} else if n::is(0) {\n\t\tterminal::print("zero")\n\t}\n}\n'
 
 			expect(formatted(source)).toBe(source)
 		})
@@ -3651,10 +3651,10 @@ describe("formatter", () => {
 
 		it("drops a blank line written directly after a nested brace", () => {
 			let source =
-				'implementation {\n\n\tfunction double(_ n: Integer) -> Integer {\n\n\t\t<- n::multiply(with 2)\n\t}\n\n\tif true {\n\n\t\tTerminal.print("x")\n\t}\n}\n'
+				'import {\n\tfrom host { terminal }\n}\n\nimplementation {\n\n\tfunction double(_ n: Integer) -> Integer {\n\n\t\t<- n::multiply(with 2)\n\t}\n\n\tif true {\n\n\t\tterminal::print("x")\n\t}\n}\n'
 
 			expect(format(source).text).toBe(
-				'implementation {\n\n\tfunction double(_ n: Integer) -> Integer {\n\t\t<- n::multiply(with 2)\n\t}\n\n\tif true {\n\t\tTerminal.print("x")\n\t}\n}\n',
+				'import {\n\tfrom host { terminal }\n}\n\nimplementation {\n\n\tfunction double(_ n: Integer) -> Integer {\n\t\t<- n::multiply(with 2)\n\t}\n\n\tif true {\n\t\tterminal::print("x")\n\t}\n}\n',
 			)
 		})
 	})
@@ -3828,10 +3828,10 @@ describe("formatter", () => {
 
 		it("puts the brace of an if on its own line when the condition breaks", () => {
 			let source =
-				'implementation {\n\tconstant a = 1\n\tif a::isGreaterThan(0)::and(a::isLessThan(10))::and(a::isEven())::and(a::isPositive()) {\n\t\tTerminal.print("ok")\n\t}\n}\n'
+				'import {\n\tfrom host { terminal }\n}\n\nimplementation {\n\tconstant a = 1\n\tif a::isGreaterThan(0)::and(a::isLessThan(10))::and(a::isEven())::and(a::isPositive()) {\n\t\tterminal::print("ok")\n\t}\n}\n'
 
 			expect(formatted(source)).toBe(
-				'implementation {\n\tconstant a = 1\n\tif a::isGreaterThan(0)\n\t\t::and(a::isLessThan(10))\n\t\t::and(a::isEven())\n\t\t::and(a::isPositive())\n\t{\n\t\tTerminal.print("ok")\n\t}\n}\n',
+				'import {\n\tfrom host { terminal }\n}\n\nimplementation {\n\tconstant a = 1\n\tif a::isGreaterThan(0)\n\t\t::and(a::isLessThan(10))\n\t\t::and(a::isEven())\n\t\t::and(a::isPositive())\n\t{\n\t\tterminal::print("ok")\n\t}\n}\n',
 			)
 		})
 	})

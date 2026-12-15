@@ -1,3 +1,7 @@
+import {
+	from host { terminal }
+}
+
 implementation {
 
 	// A Choice declares the shapes a value can take — here, everything the keys
@@ -61,10 +65,10 @@ implementation {
 	// just an `#Empty` the tape prints as such.
 	tape::map((operation) {
 		if operation::is(#ClearAll) {
-			<- Terminal.print("AC — cleared")
+			<- terminal::print("AC — cleared")
 		}
 
-		<- Terminal.print(
+		<- terminal::print(
 			"{spelled(operation)} = {match evaluated(operation) -> String {
 				case #Value(result) { <- result::toString() }
 				case #Empty         { <- "nothing" }
@@ -108,5 +112,5 @@ implementation {
 		#Held({ key = "escape", seconds = 2, silent = true }),
 	]
 
-	entries::map((entry) { <- Terminal.print(Terminal.describe(entry)) })
+	entries::map((entry) { <- terminal::print(Terminal.describe(entry)) })
 }

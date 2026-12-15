@@ -3457,8 +3457,8 @@ implementation {
 						<- first
 					}
 
-					Terminal.print(pair(zz, 1)::add("x"))
-					Terminal.print(pair(1, zz)::add("x"))
+					Terminal.inspect(pair(zz, 1)::add("x"))
+					Terminal.inspect(pair(1, zz)::add("x"))
 				}`).map((diagnostic) => diagnostic.code),
 			).toEqual([
 				"unknown-name",
@@ -3480,9 +3480,9 @@ implementation {
 					<- cb(v)
 				}
 
-				Terminal.print(apply(zz, (x) { <- x::add("s") }, 1))
-				Terminal.print(over(zz, (x) { <- x::add("s") }, 1))
-				Terminal.print(apply(zz, (x) { <- x::add(1) }, 1))
+				Terminal.inspect(apply(zz, (x) { <- x::add("s") }, 1))
+				Terminal.inspect(over(zz, (x) { <- x::add("s") }, 1))
+				Terminal.inspect(apply(zz, (x) { <- x::add(1) }, 1))
 			}`)
 
 			expect(
@@ -3511,7 +3511,7 @@ implementation {
 					constant mapped = listed::map((c) { <- c::add(1) })
 					constant counted = [1]::map((x) { <- zz })
 
-					Terminal.print(mapped::length()::add(counted::length()))
+					Terminal.inspect(mapped::length()::add(counted::length()))
 				}`).map((diagnostic) => diagnostic.code),
 			).toEqual(["unknown-name", "unknown-name"])
 		})
@@ -3531,7 +3531,7 @@ implementation {
 					constant later = Async.deferred(() { <- column })
 					constant missed = Async.deferredLater(() { <- 1 })
 
-					Terminal.print(read::length())
+					Terminal.inspect(read::length())
 				}`).map((diagnostic) => diagnostic.code),
 			).toEqual(["unknown-name", "unknown-member"])
 		})
@@ -3956,7 +3956,7 @@ implementation {
 		// a name. The report says how to print braces.
 		it("should answer a name that is a whole String hole", () => {
 			let diagnostics = diagnosticsFor(`implementation {
-				Terminal.print("use { and } carefully")
+				Terminal.inspect("use { and } carefully")
 			}`)
 
 			expect(diagnostics).toHaveLength(1)
@@ -3973,7 +3973,7 @@ implementation {
 		it("should leave a misspelled name in a hole to the near miss", () => {
 			let diagnostics = diagnosticsFor(`implementation {
 				constant name = "Ada"
-				Terminal.print("Hello, {naem}")
+				Terminal.inspect("Hello, {naem}")
 			}`)
 
 			expect(diagnostics).toHaveLength(1)
@@ -4921,7 +4921,7 @@ ${declared}
 						}
 					}
 
-					Terminal.print({ value = 1 }::shown())
+					Terminal.inspect({ value = 1 }::shown())
 				}`),
 			).toBe(true)
 		})
@@ -5067,7 +5067,7 @@ ${declared}
 						}
 					}
 
-					Terminal.print({ value = 1 }::held())
+					Terminal.inspect({ value = 1 }::held())
 				}`),
 			).toBe(true)
 		})
@@ -5717,7 +5717,7 @@ ${declared}
 						}
 					}
 
-					Terminal.print([1]::described())
+					Terminal.inspect([1]::described())
 				}`).map((diagnostic) => diagnostic.code),
 			).toEqual([])
 		})
@@ -6472,7 +6472,7 @@ ${declared}
 					let call = (literal: string) => `implementation {
 						${picks}
 
-						Terminal.print(Picks.pick(on ${literal}))
+						Terminal.inspect(Picks.pick(on ${literal}))
 					}`
 					let source = call("(v) { <- v }")
 
@@ -8296,7 +8296,7 @@ ${declared}
 		it("should reject a standard library Namespace used as a value", () => {
 			let diagnostics = diagnosticsFor(`implementation {
 				Terminal.inspect(String)
-				Terminal.print(Integer)
+				Terminal.inspect(Integer)
 			}`)
 
 			expect(
@@ -13358,7 +13358,7 @@ ${declared}
 		// report names the Type the reader wrote.
 		it("should describe a conjunction no declared name covers as the written Type", () => {
 			let [refusal] = diagnosticsFor(`implementation {
-				Terminal.print("a"::frobnicate())
+				Terminal.inspect("a"::frobnicate())
 			}`)
 
 			expect(refusal.code).toBe("unknown-method")

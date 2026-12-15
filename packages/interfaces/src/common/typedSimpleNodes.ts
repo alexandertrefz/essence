@@ -660,6 +660,9 @@ export interface IdentifierNode {
 	name: string
 	type: Type
 	position?: Position
+	// A capability `from host { … }` bound, read off the host where it is
+	// used, so a test can hand in another.
+	host?: true
 }
 
 // The simplifier runs only on a Program without errors, so `type` is never

@@ -74,6 +74,9 @@ export type Scope = {
 	// Set on a Program's top level Scope. A Protocol declared in any other
 	// Scope carries its Position in its identity.
 	programTop?: true
+	// The names in `members` that `from host { … }` bound, each a capability
+	// read off the host at run time. Only a top level Scope has them.
+	hostNames?: Set<string>
 	// Every name a use in this Program resolved through Scope, by spelling.
 	// Made on the top level Scope and shared by every Scope under it, so the
 	// linker's unused-import check reads what the enricher resolved.

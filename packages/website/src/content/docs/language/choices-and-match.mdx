@@ -10,6 +10,10 @@ template: article
 A [`choice`](/docs/reference/syntax-glossary#choice) is a type with a fixed set of cases. Each case has a name and, optionally, a payload: a [record](/docs/language/records) the case carries. A [`match`](/docs/reference/syntax-glossary#match) takes a value apart with one arm, `case #Name { … }`, per case, and the compiler checks that no case is left out. Reach for a choice wherever a JavaScript program keeps a string flag or a `kind` field.
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	choice Route {
 		Home,
@@ -29,9 +33,9 @@ implementation {
 	constant reading: Route = #Article({ slug = "choices" })
 	constant looking: Route = #Search({ query = "match", page = 2 })
 
-	Terminal.print(path(landing)) // /
-	Terminal.print(path(reading)) // /articles/choices
-	Terminal.print(path(looking)) // /search?q=match&page=2
+	terminal::print(path(landing)) // /
+	terminal::print(path(reading)) // /articles/choices
+	terminal::print(path(looking)) // /search?q=match&page=2
 }
 ```
 
@@ -64,6 +68,10 @@ If you know TypeScript's discriminated unions, a choice is one with the tag buil
 ## Building a case
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	choice Route {
 		Home,
@@ -87,11 +95,11 @@ implementation {
 	constant short: Route = #Article("choices")
 	constant named        = Route#Search({ query = "match", page = 2 })
 
-	Terminal.print(describe(full)) // article choices
-	Terminal.print(describe(short)) // article choices
-	Terminal.print(describe(named)) // search for match, page 2
-	Terminal.print(describe(start())) // home
-	Terminal.print(describe(#Article("direct"))) // article direct
+	terminal::print(describe(full)) // article choices
+	terminal::print(describe(short)) // article choices
+	terminal::print(describe(named)) // search for match, page 2
+	terminal::print(describe(start())) // home
+	terminal::print(describe(#Article("direct"))) // article direct
 }
 ```
 
@@ -102,6 +110,10 @@ A bare `#Case` takes its choice from the position it stands in. Three positions 
 When two choices in scope declare the same case name, the lookup cannot pick one, and only a position decides. A record or list literal written as an argument is not such a position:
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	choice Route {
 		Home,
@@ -128,9 +140,9 @@ implementation {
 
 	constant visit: Visit = { route = #Home, count = 2 }
 
-	Terminal.print(describe(visit)) // home, 2 times
-	Terminal.print(describe({ route = Route#Home, count = 3 })) // home, 3 times
-	Terminal.print(total([Route#Home])) // 1
+	terminal::print(describe(visit)) // home, 2 times
+	terminal::print(describe({ route = Route#Home, count = 3 })) // home, 3 times
+	terminal::print(total([Route#Home])) // 1
 }
 ```
 
@@ -200,6 +212,10 @@ A choice can also take type parameters, as a `Box<Item>` holding one item might.
 ## Defaults for a payload
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	choice Route {
 		Home,
@@ -215,8 +231,8 @@ implementation {
 		}
 	}
 
-	Terminal.print(path(#Search({ query = "match" }))) // /search?q=match&page=1
-	Terminal.print(path(#Search({ query = "match", page = 3 }))) // /search?q=match&page=3
+	terminal::print(path(#Search({ query = "match" }))) // /search?q=match&page=1
+	terminal::print(path(#Search({ query = "match", page = 3 }))) // /search?q=match&page=3
 }
 ```
 
@@ -227,6 +243,10 @@ A case whose default fills in every member is still built with a payload, the em
 The default travels with the case type, so it has to be data the compiler can read without running the program. That means numbers, strings without `{…}` holes, booleans, and lists, records and cases built from those. A value in it may also name a constant declared above the choice in the same [module](/docs/language/modules). That constant's value must be written out the same way, and it may name another such constant.
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	constant firstPage = 1
 
@@ -248,8 +268,8 @@ implementation {
 		}
 	}
 
-	Terminal.print(path(#Search({ query = "match" }))) // /search?q=match&page=1&size=20
-	Terminal.print(path(#Search({ query = "match", paging.page = 3 }))) // /search?q=match&page=3&size=20
+	terminal::print(path(#Search({ query = "match" }))) // /search?q=match&page=1&size=20
+	terminal::print(path(#Search({ query = "match", paging.page = 3 }))) // /search?q=match&page=3&size=20
 }
 ```
 
@@ -269,6 +289,10 @@ The defaults the compiler refuses:
 ## Taking a choice apart with `match`
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	choice Route {
 		Home,
@@ -284,9 +308,9 @@ implementation {
 		}
 	}
 
-	Terminal.print(title(#Home)) // Home
-	Terminal.print(title(#Article("choices"))) // choices
-	Terminal.print(title(#Search({ query = "match", page = 2 }))) // match, page 2
+	terminal::print(title(#Home)) // Home
+	terminal::print(title(#Article("choices"))) // choices
+	terminal::print(title(#Search({ query = "match", page = 2 }))) // match, page 2
 }
 ```
 
@@ -337,6 +361,10 @@ A `match` is an expression, where a `switch` is a statement. An arm never falls 
 ## Where a `match` can stand
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	choice Route {
 		Home,
@@ -350,16 +378,16 @@ implementation {
 		case #Article { <- "Reading {@.slug}" }
 	}
 
-	Terminal.print(heading) // Reading choices
+	terminal::print(heading) // Reading choices
 
 	match reading -> {} {
-		case #Home { Terminal.print("at home") }
+		case #Home { terminal::print("at home") }
 		case #Article {
-			Terminal.print("reading {@.slug}") // reading choices
+			terminal::print("reading {@.slug}") // reading choices
 		}
 	}
 
-	Terminal.print(match reading -> Integer {
+	terminal::print(match reading -> Integer {
 		case #Home    { <- 0 }
 		case #Article { <- @.slug::length() }
 	}) // 7
@@ -392,6 +420,10 @@ Error: Not every path through this Function returns
 ## Guards, order and exhaustiveness
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	choice Route {
 		Home,
@@ -411,10 +443,10 @@ implementation {
 		}
 	}
 
-	Terminal.print(title(#Article(""))) // Untitled
-	Terminal.print(title(#Article("choices"))) // choices
-	Terminal.print(title(#Search({ query = "match", page = 2 }))) // match, page 2
-	Terminal.print(title(#Search({ query = "match", page = 1 }))) // match
+	terminal::print(title(#Article(""))) // Untitled
+	terminal::print(title(#Article("choices"))) // choices
+	terminal::print(title(#Search({ query = "match", page = 2 }))) // match, page 2
+	terminal::print(title(#Search({ query = "match", page = 1 }))) // match
 }
 ```
 
@@ -470,6 +502,10 @@ Every match that has not been updated fails the same way, so adding a case shows
 Case matchers nest. A case's parentheses may hold another case, which checks the one value the outer case carries:
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	choice Route {
 		Home,
@@ -489,8 +525,8 @@ implementation {
 		}
 	}
 
-	Terminal.print(describe(#Opened(#Article("choices")))) // opened choices
-	Terminal.print(describe(#Closed)) // closed
+	terminal::print(describe(#Opened(#Article("choices")))) // opened choices
+	terminal::print(describe(#Closed)) // closed
 }
 ```
 
@@ -503,6 +539,10 @@ A record pattern never matches a case. On a `Route` subject, `case { slug }` is 
 A method that answers which case a value holds narrows the value in an `if`, as `match` narrows `@`. Write it as one `match` on `@` that names every case once and answers `true` or `false` for each. Such a method is a case test:
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	choice Route {
 		Home,
@@ -531,11 +571,11 @@ implementation {
 	constant reading: Route = #Article({ slug = "choices" })
 
 	if reading::isArticle() {
-		Terminal.print(reading.slug) // choices
+		terminal::print(reading.slug) // choices
 	}
 
-	Terminal.print(slugOf(reading)) // choices
-	Terminal.print(slugOf(#Home)) // none
+	terminal::print(slugOf(reading)) // choices
+	terminal::print(slugOf(#Home)) // none
 }
 ```
 
@@ -548,6 +588,10 @@ The compiler reads the method's body, so only that one shape counts. A `case _` 
 ## Matching something other than a choice
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	function share(_ bill: Integer, among people: Integer) -> String {
 		<- match people -> String {
@@ -568,9 +612,9 @@ implementation {
 		}
 	}
 
-	Terminal.print(share(10, among 4)) // 2.50 each
-	Terminal.print(share(10, among 1)) // 10 for one
-	Terminal.print(share(10, among 0)) // nobody to share with
+	terminal::print(share(10, among 4)) // 2.50 each
+	terminal::print(share(10, among 1)) // 10 for one
+	terminal::print(share(10, among 0)) // nobody to share with
 	Terminal.inspect(agrees("y")) // true
 	Terminal.inspect(agrees("no")) // false
 }
@@ -595,7 +639,7 @@ Apart from those two literal shapes, a match needs a choice or a union as its su
 Error: Match Expressions require a Union Type
    ╭─┤ paid.es:4:23 │
    │
- 4 │     Terminal.print(match paid -> String {
+ 4 │     terminal::print(match paid -> String {
    │                          ──┬─
    │                            ╰─── this is a Boolean
    │
@@ -657,6 +701,10 @@ A recursive value compares with `is` and prints like any other. A [generic](/doc
 
 ```essence
 // file: routes.es
+import {
+	from host { terminal }
+}
+
 implementation {
 	choice Route {
 		Home,
@@ -675,7 +723,7 @@ implementation {
 	Terminal.inspect(reading::is(#Article("choices"))) // true
 	Terminal.inspect(reading::isNot(#Home)) // true
 	Terminal.inspect(chosen::is(#Red)) // false
-	Terminal.print(Colour.cases()::length()) // 3
+	terminal::print(Colour.cases()::length()) // 3
 	Terminal.inspect(Colour.cases()::firstItem()) // Colour#Red
 	Terminal.inspect(reading) // Route#Article("choices")
 }
@@ -687,7 +735,7 @@ The payload is compared through its own members, the same way a [record](/docs/l
 
 A choice whose cases all carry nothing is also [`Enumerable`](/docs/library/protocols#Enumerable). `Colour.cases()` returns every case, in declaration order, as a non-empty list. A choice with a payload in any case is not, and `Route.cases()` is `unknown-name`.
 
-A choice you declare does not print on its own. Passing `chosen` to [`Terminal.print`](/docs/library/terminal#print) is [`unsatisfied-bound`](/docs/reference/diagnostics#unsatisfied-bound). A choice whose cases all carry nothing prints its case names once a namespace declares it [`Printable`](/docs/library/protocols#Printable) with an empty body, `namespace Colour for Colour is Printable {}`. With that line, `Terminal.print(chosen)` prints `Green`. [Namespaces and methods](/docs/language/namespaces-and-methods) teaches namespaces. A choice with a payload writes its own `toString` in that namespace, which [Protocols](/docs/language/protocols) shows. If a namespace for a choice writes its own `is`, it must also say `is Equatable`, or the compiler reports [`undeclared-conformance`](/docs/reference/diagnostics#undeclared-conformance).
+A choice you declare does not print on its own. Passing `chosen` to [`terminal::print`](/docs/library/terminal#print) is [`unsatisfied-bound`](/docs/reference/diagnostics#unsatisfied-bound). A choice whose cases all carry nothing prints its case names once a namespace declares it [`Printable`](/docs/library/protocols#Printable) with an empty body, `namespace Colour for Colour is Printable {}`. With that line, `terminal::print(chosen)` prints `Green`. [Namespaces and methods](/docs/language/namespaces-and-methods) teaches namespaces. A choice with a payload writes its own `toString` in that namespace, which [Protocols](/docs/language/protocols) shows. If a namespace for a choice writes its own `is`, it must also say `is Equatable`, or the compiler reports [`undeclared-conformance`](/docs/reference/diagnostics#undeclared-conformance).
 
 `Terminal.inspect` takes any value. It writes a case as the choice and the case: `Route#Article("choices")`, the same form a case from the standard library is written in, such as `Ordering#Less`. Two files that both declare a `Route` are written the same way, and the two values stay distinct all the same — the file that declares a choice is part of what tells its cases apart, and no part of what is shown. That form is for you, not for the people using your program. To show them a case, print it through a `match` or a `toString`.
 
@@ -711,17 +759,21 @@ A choice whose cases carry nothing replaces an `enum`, or a union of string lite
 ## Choices in the standard library
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	constant share = 10/3
 	constant half  = 5/2
 	constant debt  = -7
 
-	Terminal.print(share::toString(as #Decimal, toPlaces 2)) // 3.33
-	Terminal.print(half::round(toward #NearestEven)) // 2
-	Terminal.print(half::round()) // 3
+	terminal::print(share::toString(as #Decimal, toPlaces 2)) // 3.33
+	terminal::print(half::round(toward #NearestEven)) // 2
+	terminal::print(half::round()) // 3
 	Terminal.inspect("  padded  "::trim(at #Start)) // "padded  "
-	Terminal.print(debt::remainder(dividingBy 3, as #Truncating)) // -1
-	Terminal.print(debt::remainder(dividingBy 3, as #Euclidean)) // 2
+	terminal::print(debt::remainder(dividingBy 3, as #Truncating)) // -1
+	terminal::print(debt::remainder(dividingBy 3, as #Euclidean)) // 2
 }
 ```
 
@@ -732,6 +784,10 @@ A misspelt mode is `unknown-case`, and `#Strat` gets "Did you mean '#Start'?" be
 [`Ordering`](/docs/library/ordering), what [`compare`](/docs/library/integer#compare) returns, and [`Step`](/docs/library/loop#Step), what a `loop` step returns, are ordinary choices too. A `match` takes them apart like any other:
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	constant order = 3::compare(to 5)
 
@@ -742,7 +798,7 @@ implementation {
 	}
 
 	Terminal.inspect(order) // Ordering#Less
-	Terminal.print(word) // below
+	terminal::print(word) // below
 }
 ```
 

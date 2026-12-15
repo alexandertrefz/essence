@@ -9,6 +9,10 @@
 // Keep it broken. If a change makes one of these compile, the Diagnostic it was
 // showcasing no longer has a home.
 
+import {
+	from host { terminal }
+}
+
 implementation {
 	choice Light {
 		Red,
@@ -21,16 +25,16 @@ implementation {
 
 	// method-called-with-dot — the Method is there and the separator is not. The
 	// first was called and the second read, which is two Helps and two fixes.
-	Terminal.print(names.length())
-	Terminal.print(names.length)
+	terminal::print(names.length())
+	terminal::print(names.length)
 
 	// type-without-members — no Method of the name or near it answers, so the
 	// report names the Namespaces it searched and spells no call.
-	Terminal.print(names.at(0))
+	terminal::print(names.at(0))
 
 	// unknown-member — a Record has members, and this is not one of them. Called,
 	// so the separator is mentioned beside the near miss.
-	Terminal.print(user.nam())
+	terminal::print(user.nam())
 
 	// foreign-syntax — words another language has. Each names what Essence writes
 	// instead, and the ones that are one word carry a fix.
@@ -40,8 +44,8 @@ implementation {
 
 	// foreign-syntax — the two postfix habits, each of them read as one name. The
 	// second is written in front of a member, so the Help names that member.
-	Terminal.print(user!)
-	Terminal.print(user?.name)
+	terminal::print(user!)
+	terminal::print(user?.name)
 
 	// operator-not-supported — a prefix operator ends no name, so it arrives
 	// inside one and the Help can name the operand.
@@ -51,5 +55,5 @@ implementation {
 	// that declares it is named, and the fix writes the sigil.
 	constant light: Light = Red
 
-	Terminal.print(light::is(#Red))
+	terminal::print(light::is(#Red))
 }

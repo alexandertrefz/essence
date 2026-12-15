@@ -643,11 +643,15 @@ describe("The simplified update", () => {
 	}
 
 	it("takes the written proof back off a simplified Dictionary update", () => {
-		let parsed = parseWithDiagnostics(`implementation {
+		let parsed = parseWithDiagnostics(`import {
+	from host { terminal }
+}
+
+implementation {
 			constant base: Dictionary<String, Integer> = [=]
 			constant counted = [base with "a" = 1]::length()
 
-			Terminal.print(counted::toString())
+			terminal::print(counted::toString())
 		}`)
 		let enriched = enrich(parsed.program)
 

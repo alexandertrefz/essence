@@ -588,7 +588,7 @@ describe("Workspace", () => {
 			"}",
 			"",
 			"implementation {",
-			"\tTerminal.print(make()::toString())",
+			"\tTerminal.inspect(make()::toString())",
 			"}",
 			"",
 		].join("\n")
@@ -2028,7 +2028,7 @@ describe("Workspace", () => {
 					"",
 					"implementation {",
 					'\tconstant box = { name = "box" }',
-					"\tTerminal.print(describe(box)::append(box.name))",
+					"\tTerminal.inspect(describe(box)::append(box.name))",
 					"}",
 					"",
 				].join("\n")
@@ -3290,10 +3290,11 @@ describe("Workspace", () => {
 				"Main.es": [
 					"import {",
 					'\tfrom "./Signals.es" { signal }',
+					"\tfrom host { terminal }",
 					"}",
 					"",
 					"implementation {",
-					"\tTerminal.print(signal())",
+					"\tterminal::print(signal())",
 					"}",
 					"",
 				].join("\n"),
@@ -3310,7 +3311,7 @@ describe("Workspace", () => {
 				"Declare a Namespace 'for Signal is Printable' in ./Signals.es, which declares Signal. Its body may be empty, since a Choice whose Cases carry no payload prints as their names.",
 			)
 			expect(
-				fixesFor(workspace, mainPath, 6, "Terminal.print").map(
+				fixesFor(workspace, mainPath, 7, "terminal::print").map(
 					(fix) => fix.title,
 				),
 			).not.toContain("Import 'Signal' from ./Signals.es")
@@ -3352,10 +3353,10 @@ describe("Workspace", () => {
 					"\tconstant boxed = boxes()",
 					"\tconstant parcel = parcels()",
 					"",
-					"\tTerminal.print(match boxed -> String {",
+					"\tTerminal.inspect(match boxed -> String {",
 					'\t\tcase #Empty { <- "empty" }',
 					"\t})",
-					"\tTerminal.print(match parcel -> String {",
+					"\tTerminal.inspect(match parcel -> String {",
 					'\t\tcase #Bare { <- "bare" }',
 					"\t})",
 					"}",
@@ -3386,7 +3387,7 @@ describe("Workspace", () => {
 						.split("\n")
 						.slice(11, 15),
 				).toEqual([
-					"\tTerminal.print(match boxed -> String {",
+					"\tTerminal.inspect(match boxed -> String {",
 					'\t\tcase #Empty { <- "empty" }',
 					"\t\tcase #Full {}",
 					"\t})",
@@ -3396,7 +3397,7 @@ describe("Workspace", () => {
 						.split("\n")
 						.slice(14, 19),
 				).toEqual([
-					"\tTerminal.print(match parcel -> String {",
+					"\tTerminal.inspect(match parcel -> String {",
 					'\t\tcase #Bare { <- "bare" }',
 					"\t\tcase #Empty {}",
 					"\t\tcase _ {}",
@@ -3486,7 +3487,7 @@ describe("Workspace", () => {
 					"",
 					"implementation {",
 					'\tconstant outcome = parse("seven")',
-					'\tTerminal.print("{outcome::is(#Failure(#NotANumber))}")',
+					'\tTerminal.inspect("{outcome::is(#Failure(#NotANumber))}")',
 					"}",
 					"",
 				].join("\n"),
@@ -3537,7 +3538,7 @@ describe("Workspace", () => {
 					"",
 					"implementation {",
 					'\tconstant outcome = parse("seven")',
-					'\tTerminal.print("{outcome::is(#Failure(#NotANumber))}")',
+					'\tTerminal.inspect("{outcome::is(#Failure(#NotANumber))}")',
 					"}",
 					"",
 				].join("\n"),
@@ -7123,7 +7124,7 @@ describe("Workspace", () => {
 				).not.toContain("Move 'cells' to ./A.es")
 			})
 
-			// Main's `Terminal.print` would run in an order the cycle does not
+			// Main's `Terminal.inspect` would run in an order the cycle does not
 			// state, which is the Warning `cyclic-side-effects`.
 			it("should offer nothing that would put a Statement with effects in a cycle", () => {
 				let { workspace, pathOf } = makeWorkspace({
@@ -7149,7 +7150,7 @@ describe("Workspace", () => {
 						"}",
 						"",
 						"implementation {",
-						'\tTerminal.print("hello")',
+						'\tTerminal.inspect("hello")',
 						"",
 						"\tfunction run() -> Integer {",
 						"\t\t<- twice(1)",

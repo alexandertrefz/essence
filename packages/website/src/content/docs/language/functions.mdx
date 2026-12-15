@@ -10,13 +10,17 @@ template: article
 A function is declared with [`function`](/docs/reference/syntax-glossary#function): a name, its parameters, and the type it returns after [`->`](/docs/reference/syntax-glossary#arrow). [`<-`](/docs/reference/syntax-glossary#return) returns a value, and the return type is always written. A parameter may carry a [label](/docs/reference/syntax-glossary#labels), a word the call writes in front of the argument. A call then says what each argument is for: `greet("World", with "Hi")`, where JavaScript writes `greet("World", "Hi")`. A function written as a value, where JavaScript would use an arrow function, is on [Functions as values](/docs/language/functions-as-values).
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	function greet(_ name: String, with greeting: String = "Hello") -> String {
 		<- "{greeting}, {name}!"
 	}
 
-	Terminal.print(greet("World")) // Hello, World!
-	Terminal.print(greet("World", with "Hi")) // Hi, World!
+	terminal::print(greet("World")) // Hello, World!
+	terminal::print(greet("World", with "Hi")) // Hi, World!
 }
 ```
 
@@ -38,6 +42,10 @@ Three things differ: the call writes the label `with`, the return type cannot be
 ## Declaring a function
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	function double(_ value: Integer) -> Integer {
 		<- value::multiply(with 2)
@@ -47,9 +55,9 @@ implementation {
 		<- text::character(at position, defaultingTo "?")
 	}
 
-	Terminal.print(double(21)) // 42
-	Terminal.print(letter(of "Essence", at 0)) // E
-	Terminal.print(letter(of "Essence", at 9)) // ?
+	terminal::print(double(21)) // 42
+	terminal::print(letter(of "Essence", at 0)) // E
+	terminal::print(letter(of "Essence", at 9)) // ?
 }
 ```
 
@@ -79,6 +87,10 @@ The message names `-`, the first character of the `->` the parser expected after
 ## Returning with `<-`
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	function sign(_ value: Integer) -> String {
 		if value::isNegative() {
@@ -92,9 +104,9 @@ implementation {
 		<- "zero"
 	}
 
-	Terminal.print(sign(-3)) // negative
-	Terminal.print(sign(0)) // zero
-	Terminal.print(sign(7)) // positive
+	terminal::print(sign(-3)) // negative
+	terminal::print(sign(0)) // zero
+	terminal::print(sign(7)) // positive
 }
 ```
 
@@ -124,6 +136,10 @@ Error: This value does not fit the declared return Type
 ## Every path returns
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	function sign(_ value: Integer) -> String {
 		if value::isNegative() {
@@ -135,9 +151,9 @@ implementation {
 		}
 	}
 
-	Terminal.print(sign(-3)) // negative
-	Terminal.print(sign(0)) // zero
-	Terminal.print(sign(7)) // positive
+	terminal::print(sign(-3)) // negative
+	terminal::print(sign(0)) // zero
+	terminal::print(sign(7)) // positive
 }
 ```
 
@@ -180,14 +196,18 @@ Delete the final `<- "zero"` from the first `sign` and the error is the same: it
 ## A function that returns nothing
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	function announce(_ text: String) -> {} {
-		Terminal.print("== {text} ==") // == Start ==
+		terminal::print("== {text} ==") // == Start ==
 		<- {}
 	}
 
 	function log(_ text: String) -> {} {
-		Terminal.print(text) // done
+		terminal::print(text) // done
 	}
 
 	announce("Start")
@@ -196,13 +216,17 @@ implementation {
 }
 ```
 
-A function called for what it does, such as printing, is declared `-> {}`. `{}` is a type with no members, and `{}` is also the value such a function returns. The `<- {}` at the end may be left out, as in `log`: a function declared `-> {}` is the one kind whose body may run to its closing brace. [`Terminal.print`](/docs/library/terminal#print) is declared `-> {}` itself.
+A function called for what it does, such as printing, is declared `-> {}`. `{}` is a type with no members, and `{}` is also the value such a function returns. The `<- {}` at the end may be left out, as in `log`: a function declared `-> {}` is the one kind whose body may run to its closing brace. [`terminal::print`](/docs/library/terminal#print) is declared `-> {}` itself.
 
 Where TypeScript writes `: void`, Essence writes `-> {}`. TypeScript's `{}` type accepts any value except `null` and `undefined`. Essence's `{}` accepts no number, string or list, so `<- 1` in a function declared `-> {}` is `return-type-mismatch`. The `{}` a call returns is a value like any other: `returned` holds one, and [`Terminal.inspect`](/docs/library/terminal#inspect) writes it as `{}`.
 
 ## Labels
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	// One name is both the label and the name the body reads.
 	function greet(subject: String) -> String {
@@ -228,10 +252,10 @@ implementation {
 		<- "{amount} to {account}: {memo}"
 	}
 
-	Terminal.print(greet(subject "World")) // Hello, World!
-	Terminal.print(letter(of "Essence", at 0)) // E
-	Terminal.print(shout("Look")) // Look!
-	Terminal.print(transfer(50, to "Ada", memo "rent")) // 50 to Ada: rent
+	terminal::print(greet(subject "World")) // Hello, World!
+	terminal::print(letter(of "Essence", at 0)) // E
+	terminal::print(shout("Look")) // Look!
+	terminal::print(transfer(50, to "Ada", memo "rent")) // 50 to Ada: rent
 }
 ```
 
@@ -254,7 +278,7 @@ Every argument a call writes carries its parameter's label, in declaration order
 Error: This Argument is not labelled 'of'
    ╭─┤ letter.es:6:24 │
    │
- 6 │     Terminal.print(letter("Essence", at 0))
+ 6 │     terminal::print(letter("Essence", at 0))
    │                           ────┬────
    │                               ╰────── this Argument carries no label
    │
@@ -275,7 +299,7 @@ The same error, [`argument-label-mismatch`](/docs/reference/diagnostics#argument
 Error: This Argument is labelled where Parameter 1 takes no label
     ╭─┤ calls.es:12:31 │
     │
- 12 │     Terminal.print(shout(message "Look"))
+ 12 │     terminal::print(shout(message "Look"))
     │                                  ───┬──
     │                                     ╰──── this is labelled 'message'
     │
@@ -294,6 +318,10 @@ A label and its value are separated by a space and nothing else. `greet(subject:
 ## Default values
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	// A default may read a parameter to its left.
 	function slice(
@@ -309,11 +337,11 @@ implementation {
 		<- value::add(amount)
 	}
 
-	Terminal.print(slice(of "essence")) // essence
-	Terminal.print(slice(of "essence", from 2)) // sence
-	Terminal.print(slice(of "essence", from 2, to 4)) // se
-	Terminal.print(increment(1)) // 2
-	Terminal.print(increment(1, 10)) // 11
+	terminal::print(slice(of "essence")) // essence
+	terminal::print(slice(of "essence", from 2)) // sence
+	terminal::print(slice(of "essence", from 2, to 4)) // se
+	terminal::print(increment(1)) // 2
+	terminal::print(increment(1, 10)) // 11
 }
 ```
 
@@ -324,6 +352,10 @@ TypeScript's optional parameter has no counterpart. `?` is a name character, so 
 The default is worked out at each call that leaves the argument out, the same as a JavaScript default parameter. What changes from one call to the next is what it reads to its left:
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	function stamp(
 		_ text: String,
@@ -332,9 +364,9 @@ implementation {
 		<- "{text}@{tick}"
 	}
 
-	Terminal.print(stamp("a")) // a@1
-	Terminal.print(stamp("abc")) // abc@3
-	Terminal.print(stamp("c", at 99)) // c@99
+	terminal::print(stamp("a")) // a@1
+	terminal::print(stamp("abc")) // abc@3
+	terminal::print(stamp("c", at 99)) // c@99
 }
 ```
 
@@ -343,6 +375,10 @@ A default reads a variable as a function body does, so it follows the same rule 
 Labels let a call skip a defaulted parameter in the middle. Arguments are matched by label, so `pad("ab", with "-")` leaves `to` at its default and still writes `with`:
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	function pad(
 		_ text: String,
@@ -352,10 +388,10 @@ implementation {
 		<- text::pad(to width, with filler)
 	}
 
-	Terminal.print(pad("ab")) // ...ab
-	Terminal.print(pad("ab", to 3)) // .ab
-	Terminal.print(pad("ab", with "-")) // ---ab
-	Terminal.print(pad("ab", to 4, with "_")) // __ab
+	terminal::print(pad("ab")) // ...ab
+	terminal::print(pad("ab", to 3)) // .ab
+	terminal::print(pad("ab", with "-")) // ---ab
+	terminal::print(pad("ab", to 4, with "_")) // __ab
 }
 ```
 
@@ -391,9 +427,13 @@ A default may also be a record, and a record default fills in the members a writ
 ## Lazy parameters
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	function loud(_ value: Integer) -> Integer {
-		Terminal.print("computing {value}")
+		terminal::print("computing {value}")
 
 		<- value
 	}
@@ -408,8 +448,8 @@ implementation {
 		}
 	}
 
-	Terminal.print(pick(true, otherwise loud(5))) // 1
-	Terminal.print(pick(false, otherwise loud(5))) // computing 5
+	terminal::print(pick(true, otherwise loud(5))) // 1
+	terminal::print(pick(false, otherwise loud(5))) // computing 5
 	// 10
 }
 ```
@@ -435,9 +475,13 @@ A [protocol](/docs/language/protocols) requirement and the method that fulfils i
 ## Scope and hoisting
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	// A function may be called above its declaration.
-	Terminal.print(later(2)) // 3
+	terminal::print(later(2)) // 3
 
 	function later(_ value: Integer) -> Integer {
 		<- value::add(1)
@@ -460,7 +504,7 @@ implementation {
 		<- isEvenNumber(n::subtract(1))
 	}
 
-	Terminal.print(isEvenNumber(10)) // true
+	terminal::print(isEvenNumber(10)) // true
 }
 ```
 
@@ -476,7 +520,7 @@ function readsConstant() -> Integer {
 
 constant base = 41
 
-Terminal.print(readsConstant())
+terminal::print(readsConstant())
 ```
 
 <div class="error-output">
@@ -511,6 +555,10 @@ This runs in JavaScript, which checks `const` (its temporal dead zone) when the 
 Functions nest and recurse, and their parameters may shadow outer names:
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	// A function may call itself.
 	function factorial(_ n: Integer) -> Integer {
@@ -537,9 +585,9 @@ implementation {
 		<- value
 	}
 
-	Terminal.print(factorial(10)) // 3628800
-	Terminal.print(scaled(21)) // 42
-	Terminal.print(shadow(1)) // 1
+	terminal::print(factorial(10)) // 3628800
+	terminal::print(scaled(21)) // 42
+	terminal::print(shadow(1)) // 1
 }
 ```
 
@@ -569,6 +617,10 @@ A function you declare carries one signature. In a program, several signatures u
 ## Documenting a function
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	/// Pads a line of text on the left, so a column of them lines up.
 	///
@@ -584,8 +636,8 @@ implementation {
 		<- text::pad(to width, with filler)
 	}
 
-	Terminal.print(padded("42", to 6)) // ....42
-	Terminal.print(padded("42", to 6, with "0")) // 000042
+	terminal::print(padded("42", to 6)) // ....42
+	terminal::print(padded("42", to 6, with "0")) // 000042
 }
 ```
 

@@ -615,6 +615,8 @@ const fixesByCode: Partial<Record<common.DiagnosticCode, FixProvider>> = {
 	],
 	// The linker's near miss among the dependency's published names.
 	"unknown-export": spellingFix,
+	// A host name one edit from a capability the host offers.
+	"unknown-capability": spellingFix,
 	// A Pattern member binding under its own name keeps that binding.
 	"unknown-member": (context) =>
 		patternMemberSpellingActions(

@@ -25,8 +25,13 @@ const declarations = `
 	type Feet = distinct { value: Rational }
 `
 
+// A body that writes to the terminal names it in its import block.
 function program(body: string): string {
-	return `implementation {\n${declarations}\n${body}\n}\n`
+	let imports = body.includes("terminal::")
+		? "import {\n\tfrom host { terminal }\n}\n\n"
+		: ""
+
+	return `${imports}implementation {\n${declarations}\n${body}\n}\n`
 }
 
 function diagnosticsOf(body: string): Array<common.Diagnostic> {
@@ -98,9 +103,9 @@ describe("Distinct Types", () => {
 
 	constant user = UserId(42)
 
-	Terminal.print(plain(user))
-	Terminal.print(user::multiply(with 2))
-	Terminal.print(user)`),
+	terminal::print(plain(user))
+	terminal::print(user::multiply(with 2))
+	terminal::print(user)`),
 			).toEqual(["43", "84", "42"])
 		})
 
@@ -108,7 +113,7 @@ describe("Distinct Types", () => {
 			let js = generate(`
 	constant user = UserId(42)
 
-	Terminal.print(user)`)
+	terminal::print(user)`)
 
 			expect(js).not.toContain("distinctRecord")
 		})
@@ -199,9 +204,9 @@ describe("Distinct Types", () => {
 	constant user = UserId(1)
 	constant raw: Integer = user
 
-	Terminal.print(user::is(UserId(1)))
-	Terminal.print(user::isLessThan(UserId(2)))
-	Terminal.print(raw::is(OrderId(1)))`),
+	terminal::print(user::is(UserId(1)))
+	terminal::print(user::isLessThan(UserId(2)))
+	terminal::print(raw::is(OrderId(1)))`),
 			).toEqual(["true", "true", "true"])
 		})
 
@@ -220,9 +225,9 @@ describe("Distinct Types", () => {
 
 	constant user = UserId(7)
 
-	Terminal.print(user)
-	Terminal.print(user::describe())
-	Terminal.print(user::add(1))`),
+	terminal::print(user)
+	terminal::print(user::describe())
+	terminal::print(user::add(1))`),
 			).toEqual(["user #7", "the user user #7", "8"])
 		})
 
@@ -250,9 +255,9 @@ describe("Distinct Types", () => {
 		<- #Empty
 	}
 
-	Terminal.print(portOf(80))
-	Terminal.print(portOf(0))
-	Terminal.print(Port(8080)::add(1))`),
+	terminal::print(portOf(80))
+	terminal::print(portOf(0))
+	terminal::print(Port(8080)::add(1))`),
 			).toEqual(["Value(80)", "Empty", "8081"])
 		})
 
@@ -288,8 +293,8 @@ describe("Distinct Types", () => {
 				await run(`${ids}
 	constant typed: Id<User> = Id(2)
 
-	Terminal.print(named(typed))
-	Terminal.print(named(Id<User>(3)))`),
+	terminal::print(named(typed))
+	terminal::print(named(Id<User>(3)))`),
 			).toEqual(["2", "3"])
 		})
 
@@ -328,9 +333,9 @@ describe("Distinct Types", () => {
 		}
 	}
 
-	Terminal.print(describe(Status(1)))
-	Terminal.print(describe(Status("a")))
-	Terminal.print(unwrap(Held(#Value(3))))`),
+	terminal::print(describe(Status(1)))
+	terminal::print(describe(Status("a")))
+	terminal::print(unwrap(Held(#Value(3))))`),
 			).toEqual(["number 1", "text a", "3"])
 		})
 	})
@@ -351,10 +356,10 @@ describe("Distinct Types", () => {
 	constant taller = { height with value = 2 }
 	constant { value } = height
 
-	Terminal.print(show(taller))
-	Terminal.print(plain(height))
-	Terminal.print(value)
-	Terminal.print(height)`),
+	terminal::print(show(taller))
+	terminal::print(plain(height))
+	terminal::print(value)
+	terminal::print(height)`),
 			).toEqual(["2", "3/2", "3/2", "{ value = 3/2 }"])
 		})
 
@@ -370,10 +375,10 @@ describe("Distinct Types", () => {
 
 	constant keys = [Meters({ value = 1 }) = "m", Feet({ value = 1 }) = "ft"]
 
-	Terminal.print(unit(Meters({ value = 1 })))
-	Terminal.print(unit(Feet({ value = 1 })))
-	Terminal.print(unit({ Feet({ value = 1 }) with value = 2 }))
-	Terminal.print(keys::length())`),
+	terminal::print(unit(Meters({ value = 1 })))
+	terminal::print(unit(Feet({ value = 1 })))
+	terminal::print(unit({ Feet({ value = 1 }) with value = 2 }))
+	terminal::print(keys::length())`),
 			).toEqual(["m", "ft", "ft", "2"])
 		})
 
@@ -391,8 +396,8 @@ describe("Distinct Types", () => {
 
 	constant lap = Track(Meters({ value = 400 }))
 
-	Terminal.print(unit(lap))
-	Terminal.print(lap.value)`),
+	terminal::print(unit(lap))
+	terminal::print(lap.value)`),
 			).toEqual(["m", "400"])
 		})
 

@@ -2219,10 +2219,14 @@ describe("Dispatch and Resolution", () => {
 // no-matching-overload report" in packages/compiler/src/enricher/DEVELOPMENT.md.
 describe("What a refused call is told", () => {
 	describe("an Argument of the wrong Type", () => {
-		let source = `implementation {
+		let source = `import {
+	from host { terminal }
+}
+
+implementation {
 			constant total = 12
 
-			Terminal.print("Total: "::append(total))
+			terminal::print("Total: "::append(total))
 		}`
 
 		it("names the Argument and what it came to", () => {
@@ -2264,13 +2268,17 @@ describe("What a refused call is told", () => {
 	// The combiner decides the accumulator, so `kept` is a `List<String>`
 	// handed to a Method over Numbers. A Label names the Type passed.
 	it("names the Type a Method over Numbers was handed instead", () => {
-		let diagnostics = diagnosticsFor(`implementation {
+		let diagnostics = diagnosticsFor(`import {
+	from host { terminal }
+}
+
+implementation {
 			constant words = ["a", "bb"]
 			constant kept = words::reduce(startingWith [], (current, word) {
 				<- current::append(word)
 			})
 
-			Terminal.print(Number.sum(kept)::toString())
+			terminal::print(Number.sum(kept)::toString())
 		}`)
 
 		expect(diagnostics.map(({ code }) => code)).toEqual([
@@ -2288,8 +2296,12 @@ describe("What a refused call is told", () => {
 	// Labels say once, so the Notes add no clause. `cappedNotes` caps the list.
 	it("says nothing more under a candidate refused the same way", () => {
 		expect(
-			diagnosticsFor(`implementation {
-				Terminal.print(5::add("one"))
+			diagnosticsFor(`import {
+	from host { terminal }
+}
+
+implementation {
+				terminal::print(5::add("one"))
 			}`)[0]!.notes,
 		).toEqual([
 			"'Integer::add' takes 1 Argument: Parameter 1 is Integer.",
@@ -2303,8 +2315,12 @@ describe("What a refused call is told", () => {
 
 	// Only five entries are listed, then a count of the rest.
 	describe("a name with more entries than a report lists", () => {
-		let source = `implementation {
-			Terminal.print(Number.highest(1))
+		let source = `import {
+	from host { terminal }
+}
+
+implementation {
+			terminal::print(Number.highest(1))
 		}`
 
 		it("lists five of them and counts the rest", () => {
@@ -2319,10 +2335,14 @@ describe("What a refused call is told", () => {
 		// The Labels are about the closest candidate, so its Note is always
 		// listed.
 		it("keeps the closest candidate's own Note in the list", () => {
-			let diagnostics = diagnosticsFor(`implementation {
+			let diagnostics = diagnosticsFor(`import {
+	from host { terminal }
+}
+
+implementation {
 				constant numbers = [1, 2]
 
-				Terminal.print(Number.highest(numbers, 3))
+				terminal::print(Number.highest(numbers, 3))
 			}`)
 			let notes = diagnostics[0]!.notes
 
@@ -2338,10 +2358,14 @@ describe("What a refused call is told", () => {
 	// A candidate that disagreed elsewhere says where in its Note. The entry
 	// taking a bare item refused the label, while the one meant refused the Type.
 	it("says where a candidate disagreed otherwise", () => {
-		let diagnostics = diagnosticsFor(`implementation {
+		let diagnostics = diagnosticsFor(`import {
+	from host { terminal }
+}
+
+implementation {
 			constant numbers = [1, 2, 3]
 
-			Terminal.print(numbers::append(contentsOf ["a"])::toString())
+			terminal::print(numbers::append(contentsOf ["a"])::toString())
 		}`)
 
 		expect(diagnostics[0]!.notes).toEqual([
@@ -2353,10 +2377,14 @@ describe("What a refused call is told", () => {
 	// Both entries stopped at the same Parameter, and the one whose label
 	// agreed got further, so it leads.
 	it("leads with the candidate whose labels agreed", () => {
-		let diagnostics = diagnosticsFor(`implementation {
+		let diagnostics = diagnosticsFor(`import {
+	from host { terminal }
+}
+
+implementation {
 			constant numbers = [1, 2, 3]
 
-			Terminal.print(numbers::append(contentsOf ["a"])::toString())
+			terminal::print(numbers::append(contentsOf ["a"])::toString())
 		}`)
 
 		expect(diagnostics[0]!.labels[0]!.message).toBe(
@@ -2370,7 +2398,11 @@ describe("What a refused call is told", () => {
 	// The closest candidate answered the most Parameters before refusing one:
 	// here the second entry, which took the String.
 	it("leads with the candidate that got furthest into the call", () => {
-		let diagnostics = diagnosticsFor(`implementation {
+		let diagnostics = diagnosticsFor(`import {
+	from host { terminal }
+}
+
+implementation {
 			namespace Shipping {
 				overload static label {
 					(_ code: Integer, to city: String) -> String {
@@ -2383,7 +2415,7 @@ describe("What a refused call is told", () => {
 				}
 			}
 
-			Terminal.print(Shipping.label("Ada", to 1/2))
+			terminal::print(Shipping.label("Ada", to 1/2))
 		}`)
 
 		expect(diagnostics.map(({ code }) => code)).toEqual([
@@ -2398,10 +2430,14 @@ describe("What a refused call is told", () => {
 	// A wrong label is what the call got wrong, so the Type behind it is never
 	// read. The Help is the Validator's own, word for word.
 	describe("an Argument labelled wrongly", () => {
-		let source = `implementation {
+		let source = `import {
+	from host { terminal }
+}
+
+implementation {
 			constant temperature = 42
 
-			Terminal.print(temperature::clamp(0, and 100)::toString())
+			terminal::print(temperature::clamp(0, and 100)::toString())
 		}`
 
 		it("says what the Argument is labelled and what was expected", () => {
@@ -2428,8 +2464,12 @@ describe("What a refused call is told", () => {
 
 	// A label written where the Parameter takes none.
 	it("says so where the Parameter takes no label at all", () => {
-		let diagnostics = diagnosticsFor(`implementation {
-			Terminal.print("essence"::append(with "!"))
+		let diagnostics = diagnosticsFor(`import {
+	from host { terminal }
+}
+
+implementation {
+			terminal::print("essence"::append(with "!"))
 		}`)
 
 		expect(diagnostics[0]!.labels[0]!.message).toBe(
@@ -2444,10 +2484,14 @@ describe("What a refused call is told", () => {
 	// A label no candidate declares leaves every count wrong. The report names
 	// the label rather than a count nobody miscounted.
 	it("names a label no candidate declares", () => {
-		let diagnostics = diagnosticsFor(`implementation {
+		let diagnostics = diagnosticsFor(`import {
+	from host { terminal }
+}
+
+implementation {
 			constant numbers = [1, 2, 3]
 
-			Terminal.print(numbers::slice(at 1)::toString())
+			terminal::print(numbers::slice(at 1)::toString())
 		}`)
 
 		expect(diagnostics.map(({ code }) => code)).toEqual([
@@ -2461,8 +2505,12 @@ describe("What a refused call is told", () => {
 	// A fold written in another language's order. The mistake is the order,
 	// not the missing label on the first Argument.
 	describe("Arguments written in the other order", () => {
-		let source = `implementation {
-			Terminal.print([1, 2, 3]::reduce((total, item) { <- total::add(item) }, 0))
+		let source = `import {
+	from host { terminal }
+}
+
+implementation {
+			terminal::print([1, 2, 3]::reduce((total, item) { <- total::add(item) }, 0))
 		}`
 
 		it("says the call passes them the other way round", () => {
@@ -2508,10 +2556,14 @@ describe("What a refused call is told", () => {
 	// Where writing the labels fixes the call, the labels are reported. Only a
 	// swap that is the whole edit is reported as one.
 	it("keeps the label report where the order is right", () => {
-		let diagnostics = diagnosticsFor(`implementation {
+		let diagnostics = diagnosticsFor(`import {
+	from host { terminal }
+}
+
+implementation {
 			constant numbers = [1, 2, 3]
 
-			Terminal.print(numbers::slice(1, 2)::length()::toString())
+			terminal::print(numbers::slice(1, 2)::length()::toString())
 		}`)
 
 		expect(diagnostics.map(({ code }) => code)).toEqual([
@@ -2525,10 +2577,14 @@ describe("What a refused call is told", () => {
 	// Where no candidate takes this many Arguments, no Argument was refused for
 	// its Type. The report says what the call passed.
 	it("names what a call of the wrong shape passed", () => {
-		let diagnostics = diagnosticsFor(`implementation {
+		let diagnostics = diagnosticsFor(`import {
+	from host { terminal }
+}
+
+implementation {
 			constant word = "essence"
 
-			Terminal.print(word::character(at 1, 2, 3))
+			terminal::print(word::character(at 1, 2, 3))
 		}`)
 
 		expect(diagnostics.map(({ code }) => code)).toEqual([
@@ -2541,8 +2597,12 @@ describe("What a refused call is told", () => {
 
 	it("leaves the list out where the call passes nothing", () => {
 		expect(
-			diagnosticsFor(`implementation {
-				Terminal.print("essence"::prepend())
+			diagnosticsFor(`import {
+	from host { terminal }
+}
+
+implementation {
+				terminal::print("essence"::prepend())
 			}`)[0]!.labels[0]!.message,
 		).toBe("this call passes 0 Arguments")
 	})
@@ -2550,10 +2610,14 @@ describe("What a refused call is told", () => {
 	// A Function literal is named by the signature it was read as, which the
 	// literal as written does not spell.
 	it("names the signature a Function literal was read as", () => {
-		let diagnostics = diagnosticsFor(`implementation {
+		let diagnostics = diagnosticsFor(`import {
+	from host { terminal }
+}
+
+implementation {
 			constant numbers = [1, 2, 3]
 
-			Terminal.print(numbers::map((item: Integer, index: Integer) -> Integer {
+			terminal::print(numbers::map((item: Integer, index: Integer) -> Integer {
 				<- item
 			})::length()::toString())
 		}`)
@@ -2569,10 +2633,14 @@ describe("What a refused call is told", () => {
 	// A literal that could not be read is reported as such, not as an Error
 	// Type. Its own Diagnostic says which Parameter has no Type.
 	it("says so where a Function literal could not be read", () => {
-		let diagnostics = diagnosticsFor(`implementation {
+		let diagnostics = diagnosticsFor(`import {
+	from host { terminal }
+}
+
+implementation {
 			constant numbers = [1, 2, 3]
 
-			Terminal.print(numbers::map((item, index) { <- item })::length()::toString())
+			terminal::print(numbers::map((item, index) { <- item })::length()::toString())
 		}`)
 
 		expect(diagnostics.map(({ code }) => code)).toEqual([
@@ -2590,11 +2658,15 @@ describe("What a refused call is told", () => {
 	// A call of the wrong shape is the one mistake. The literal reads the
 	// Parameter at its place, so the report names what it was read as.
 	it("reports no Function literal a call of the wrong shape passed", () => {
-		let diagnostics = diagnosticsFor(`implementation {
+		let diagnostics = diagnosticsFor(`import {
+	from host { terminal }
+}
+
+implementation {
 			constant numbers = [1, 2, 3]
 
-			Terminal.print(numbers::map((item) { <- item }, 5)::length()::toString())
-			Terminal.print(numbers::map(5, (item) { <- item })::length()::toString())
+			terminal::print(numbers::map((item) { <- item }, 5)::length()::toString())
+			terminal::print(numbers::map(5, (item) { <- item })::length()::toString())
 		}`)
 
 		expect(diagnostics.map(({ code }) => code)).toEqual([
@@ -2610,7 +2682,11 @@ describe("What a refused call is told", () => {
 	// as a write into the blank. The report explains the blank as every refusal
 	// over one does.
 	it("explains a blank on the expected side", () => {
-		let diagnostics = diagnosticsFor(`implementation {
+		let diagnostics = diagnosticsFor(`import {
+	from host { terminal }
+}
+
+implementation {
 			namespace Keeps {
 				overload static keep {
 					<T>(_ seed: T, _ more: T) -> T {
@@ -2625,7 +2701,7 @@ describe("What a refused call is told", () => {
 
 			constant empty = []
 
-			Terminal.print(Keeps.keep(empty, ["a"], 1)::length()::toString())
+			terminal::print(Keeps.keep(empty, ["a"], 1)::length()::toString())
 		}`)
 
 		expect(diagnostics.map(({ code }) => code)).toEqual([

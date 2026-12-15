@@ -207,7 +207,11 @@ describe("Source Maps", () => {
 	// so all of them carry its position.
 	it("maps a looped tail call back onto the call that was written", () => {
 		let filePath = join(tmpdir(), "essence-sourcemaps", "Walk.es")
-		let source = `implementation {
+		let source = `import {
+	from host { terminal }
+}
+
+implementation {
 	function total(_ rest: List<Integer>, _ sum: Integer) -> Integer {
 		<- match rest::firstItem() -> Integer {
 			case #Empty       { <- sum }
@@ -215,7 +219,7 @@ describe("Source Maps", () => {
 		}
 	}
 
-	Terminal.print(total([1, 2, 3], 0))
+	terminal::print(total([1, 2, 3], 0))
 }
 `
 		let { text, map } = optimisedModule(filePath, source)
@@ -318,7 +322,11 @@ describe("Source Maps", () => {
 	// top of the chain.
 	it("maps each arm of a define back to the arm it was written as", () => {
 		let filePath = join(tmpdir(), "essence-sourcemaps", "Grade.es")
-		let source = `implementation {
+		let source = `import {
+	from host { terminal }
+}
+
+implementation {
 	function grade(_ score: Integer) -> String {
 		<- define {
 			as "A" if score::isGreaterThanOrEqualTo(90)
@@ -327,7 +335,7 @@ describe("Source Maps", () => {
 		}
 	}
 
-	Terminal.print(grade(95))
+	terminal::print(grade(95))
 }
 `
 		let { text, map } = unoptimisedModule(filePath, source)
@@ -390,6 +398,7 @@ describe("Source Maps", () => {
 	it("maps a top-level wait back onto the Keyword that wrote it", () => {
 		let filePath = join(tmpdir(), "essence-sourcemaps", "Waiting.es")
 		let source = `import {
+	from host { terminal }
 	from "essence:async" { Async }
 }
 
@@ -402,7 +411,7 @@ implementation {
 
 	constant answered = complete doubled(21)
 
-	Terminal.print(answered)
+	terminal::print(answered)
 }
 `
 		let { text, map } = unoptimisedModule(filePath, source)

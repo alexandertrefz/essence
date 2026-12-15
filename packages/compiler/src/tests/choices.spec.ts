@@ -3223,12 +3223,16 @@ describe("Choices", () => {
 		// decides no Type Argument.
 		it("resolves a bare Case inside a Record literal Argument", () => {
 			expect(
-				messagesOf(`implementation {
+				messagesOf(`import {
+	from host { terminal }
+}
+
+implementation {
 					function sizeOf(_ order: { body: Optional<Integer> }) -> Integer {
 						<- order.body::value(defaultingTo 0)
 					}
 
-					Terminal.print(sizeOf({ body = #Empty })::toString())
+					terminal::print(sizeOf({ body = #Empty })::toString())
 				}`),
 			).toEqual([])
 		})
@@ -3441,10 +3445,14 @@ describe("Choices", () => {
 		// Without a Namespace declaring `is Printable`, nothing is derived.
 		it("derives nothing for a Choice no Namespace declares Printable", () => {
 			expect(
-				messagesOf(`implementation { ${colourChoice}
+				messagesOf(`import {
+	from host { terminal }
+}
+
+implementation { ${colourChoice}
 					constant red: Colour = #Red
 
-					Terminal.print(red)
+					terminal::print(red)
 				}`),
 			).not.toEqual([])
 		})
@@ -3453,12 +3461,16 @@ describe("Choices", () => {
 		// declaration is refused.
 		it("refuses a declared 'is Printable' on a Choice with a payload", () => {
 			expect(
-				codesOf(`implementation { ${calculatorChoice}
+				codesOf(`import {
+	from host { terminal }
+}
+
+implementation { ${calculatorChoice}
 					namespace CalculatorOperation for CalculatorOperation is Printable { }
 
 					constant sum: CalculatorOperation = #Add({ left = 1, right = 1 })
 
-					Terminal.print(sum)
+					terminal::print(sum)
 				}`),
 			).toContain("nonconforming-namespace")
 		})
@@ -3549,7 +3561,11 @@ implementation {
 		// A Choice with a payload derives no `cases`.
 		it("derives nothing for a Choice with a payload", () => {
 			expect(
-				codesOf(`implementation {
+				codesOf(`import {
+	from host { terminal }
+}
+
+implementation {
 					choice Shape {
 						Circle { radius: Integer },
 						Square { side: Integer },
@@ -3564,7 +3580,7 @@ implementation {
 						}
 					}
 
-					Terminal.print(Shape.cases()::length()::toString())
+					terminal::print(Shape.cases()::length()::toString())
 				}`),
 			).toEqual(["unknown-member"])
 		})
@@ -3638,7 +3654,11 @@ implementation {
 		// Without the clause the direct rail would read the written Method and a
 		// bound would read the derive. So the Namespace is refused.
 		it("refuses a written 'cases' the Namespace does not declare", () => {
-			let source = `implementation { ${colourChoice}
+			let source = `import {
+	from host { terminal }
+}
+
+implementation { ${colourChoice}
 				namespace Colours for Colour {
 					/// The Colours worth offering.
 					///
@@ -3648,7 +3668,7 @@ implementation {
 					}
 				}
 
-				Terminal.print("x")
+				terminal::print("x")
 			}`
 
 			expect(codesOf(source)).toEqual(["undeclared-conformance"])
@@ -3661,7 +3681,11 @@ implementation {
 		// named.
 		it("carries that Protocol as data with no Parameter", () => {
 			expect(
-				diagnosticsOf(`implementation { ${colourChoice}
+				diagnosticsOf(`import {
+	from host { terminal }
+}
+
+implementation { ${colourChoice}
 					namespace Colours for Colour {
 						/// The Colours worth offering.
 						///
@@ -3671,7 +3695,7 @@ implementation {
 						}
 					}
 
-					Terminal.print("x")
+					terminal::print("x")
 				}`)[0].data,
 			).toEqual({
 				kind: "required-protocol",
@@ -3684,7 +3708,11 @@ implementation {
 		// the wrong shape is refused too.
 		it("refuses a written 'cases' of the wrong shape", () => {
 			expect(
-				codesOf(`implementation { ${colourChoice}
+				codesOf(`import {
+	from host { terminal }
+}
+
+implementation { ${colourChoice}
 					namespace Colours for Colour {
 						/// How many Colours there are.
 						///
@@ -3694,7 +3722,7 @@ implementation {
 						}
 					}
 
-					Terminal.print("x")
+					terminal::print("x")
 				}`),
 			).toEqual(["undeclared-conformance"])
 		})
@@ -3702,7 +3730,11 @@ implementation {
 		// Equality splits the same way, so a written `is` without the clause is
 		// refused. `isNot` is provided rather than required, so it is accepted.
 		it("refuses a written 'is' the Namespace does not declare", () => {
-			let source = `implementation { ${colourChoice}
+			let source = `import {
+	from host { terminal }
+}
+
+implementation { ${colourChoice}
 				namespace Colours for Colour {
 					/// Compares two Colours.
 					///
@@ -3713,7 +3745,7 @@ implementation {
 					}
 				}
 
-				Terminal.print("x")
+				terminal::print("x")
 			}`
 
 			expect(codesOf(source)).toEqual(["undeclared-conformance"])
@@ -3724,7 +3756,11 @@ implementation {
 
 		it("accepts a written 'isNot' the Namespace does not declare", () => {
 			expect(
-				codesOf(`implementation { ${colourChoice}
+				codesOf(`import {
+	from host { terminal }
+}
+
+implementation { ${colourChoice}
 					namespace Colours for Colour {
 						/// Spells the difference.
 						///
@@ -3735,7 +3771,7 @@ implementation {
 						}
 					}
 
-					Terminal.print("x")
+					terminal::print("x")
 				}`),
 			).toEqual([])
 		})
@@ -3744,7 +3780,11 @@ implementation {
 		// `toString` without the clause replaces nothing and is accepted.
 		it("accepts a written 'toString' the Namespace does not declare", () => {
 			expect(
-				codesOf(`implementation { ${colourChoice}
+				codesOf(`import {
+	from host { terminal }
+}
+
+implementation { ${colourChoice}
 					namespace Colours for Colour {
 						/// The Colour as a String.
 						///
@@ -3754,7 +3794,7 @@ implementation {
 						}
 					}
 
-					Terminal.print("x")
+					terminal::print("x")
 				}`),
 			).toEqual([])
 		})
@@ -3763,7 +3803,11 @@ implementation {
 		// replaces nothing.
 		it("accepts a written 'cases' for a Choice that derives none", () => {
 			expect(
-				codesOf(`implementation {
+				codesOf(`import {
+	from host { terminal }
+}
+
+implementation {
 					choice Shape {
 						Circle { radius: Integer },
 					}
@@ -3777,7 +3821,7 @@ implementation {
 						}
 					}
 
-					Terminal.print("x")
+					terminal::print("x")
 				}`),
 			).toEqual([])
 		})
@@ -3786,36 +3830,48 @@ implementation {
 		// refused.
 		it("accepts a declared conformance a Choice already has", () => {
 			expect(
-				messagesOf(`implementation { ${colourChoice}
+				messagesOf(`import {
+	from host { terminal }
+}
+
+implementation { ${colourChoice}
 					namespace Colour for Colour is Enumerable { }
 
-					Terminal.print(Colour.cases()::length()::toString())
+					terminal::print(Colour.cases()::length()::toString())
 				}`),
 			).toEqual([])
 		})
 
 		it("refuses a declared conformance a Choice with a payload can not answer", () => {
 			expect(
-				codesOf(`implementation {
+				codesOf(`import {
+	from host { terminal }
+}
+
+implementation {
 					choice Shape {
 						Circle { radius: Integer },
 					}
 
 					namespace Shape for Shape is Enumerable { }
 
-					Terminal.print("x")
+					terminal::print("x")
 				}`),
 			).toEqual(["nonconforming-namespace"])
 		})
 
 		it("refuses a declared conformance on a Namespace over no Choice", () => {
 			expect(
-				codesOf(`implementation {
+				codesOf(`import {
+	from host { terminal }
+}
+
+implementation {
 					type Count = { count: Integer }
 
 					namespace Counter for Count is Enumerable { }
 
-					Terminal.print("x")
+					terminal::print("x")
 				}`),
 			).toEqual(["nonconforming-namespace"])
 		})
@@ -3876,12 +3932,16 @@ implementation { ${colourChoice}
 		// `Self` stands in the answer, so a single Case would promise a List of
 		// that Case but get the Choice's. The Case is refused.
 		it("refuses a bound bound to a single Case", () => {
-			let source = `implementation { ${colourChoice}
+			let source = `import {
+	from host { terminal }
+}
+
+implementation { ${colourChoice}
 				function countOf <T is Enumerable>(_ example: T) -> Integer {
 					<- T.cases()::length()
 				}
 
-				Terminal.print(countOf(Colour#Red)::toString())
+				terminal::print(countOf(Colour#Red)::toString())
 			}`
 
 			expect(codesOf(source)).toEqual(["unsatisfied-bound"])
@@ -3975,8 +4035,12 @@ implementation { ${colourChoice}
 			).toEqual(["2"])
 
 			expect(
-				codesOf(`implementation { ${flag}
-					Terminal.print(Flag.cases()::length()::toString())
+				codesOf(`import {
+	from host { terminal }
+}
+
+implementation { ${flag}
+					terminal::print(Flag.cases()::length()::toString())
 				}`),
 			).toEqual(["unknown-name"])
 		})
@@ -3984,8 +4048,12 @@ implementation { ${colourChoice}
 		// A static has no receiver to read the Choice from, so the helper is
 		// curried with the Case tags.
 		it("emits the helper curried with the Case tags", () => {
-			let js = generate(`implementation { ${colourChoice}
-				Terminal.print(Colour.cases()::length()::toString())
+			let js = generate(`import {
+	from host { terminal }
+}
+
+implementation { ${colourChoice}
+				terminal::print(Colour.cases()::length()::toString())
 			}`)
 
 			expect(js).toContain("$helpers.choiceCases([")
@@ -4513,15 +4581,19 @@ implementation { ${colourChoice}
 
 		// One helper serves every Choice, rather than a `match` per Choice.
 		it("emits the runtime helper for a derived 'toString'", () => {
-			let generated = generate(`implementation {
+			let generated = generate(`import {
+	from host { terminal }
+}
+
+implementation {
 				choice Colour { Red, Green }
 
 				namespace Colour for Colour is Printable { }
 
 				constant red: Colour = #Red
 
-				Terminal.print(red::toString())
-				Terminal.print(red)
+				terminal::print(red::toString())
+				terminal::print(red)
 			}`)
 
 			expect(generated).toContain("$helpers.choiceName(")

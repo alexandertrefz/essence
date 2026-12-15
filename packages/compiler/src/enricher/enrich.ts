@@ -26,6 +26,7 @@ import {
 	builtinTypes,
 	libraryNames,
 } from "./builtins"
+import { bindHostImports } from "./capabilities"
 import { CONTRACT_SUITE, contractSuite } from "./contracts"
 import {
 	enrichExpression,
@@ -239,6 +240,7 @@ export const enrich = (
 			})
 
 			bindLibraryImports(program, scope)
+			bindHostImports(program, scope)
 
 			// Conformances are asked of the Program's own Scope.
 			return underConformanceOracle(conformanceOracle(scope), () => {

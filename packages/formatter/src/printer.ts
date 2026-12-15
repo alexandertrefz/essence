@@ -764,7 +764,7 @@ export class Printer {
 	}
 
 	private sectionEntry(
-		node: parser.ImportNode | parser.ExportNode,
+		node: parser.ImportNode | parser.ExportNode | parser.HostImportNode,
 		written: number,
 	): SectionEntry {
 		let leading = this.trivia.takeBefore(node.position.start.line)
@@ -777,7 +777,10 @@ export class Printer {
 	// its own lines last. So a Comment after a flat group of one entry is the
 	// entry's, and stays on the entry's line if the group breaks.
 	private sectionGroup(
-		node: parser.ImportGroupNode | parser.ExportGroupNode,
+		node:
+			| parser.ImportGroupNode
+			| parser.ExportGroupNode
+			| parser.HostGroupNode,
 		written: number,
 	): SectionGroup {
 		let leading = this.trivia.takeBefore(node.position.start.line)
@@ -814,7 +817,13 @@ export class Printer {
 		)
 
 		let doc: Doc = concat([
-			text("from " + this.source.slice(group.node.source.position) + " "),
+			text(
+				group.node.nodeType === "HostGroup"
+					? "from host "
+					: "from " +
+							this.source.slice(group.node.source.position) +
+							" ",
+			),
 			this.block(lines, {
 				openLine: null,
 				allowFlat: true,
@@ -3586,7 +3595,7 @@ function assignmentKind(node: AssignmentNode): AssignmentKind {
 // One name of a Module section with the Comments that move with it when the
 // section is sorted. Its `written` is its place in written order.
 type SectionEntry = {
-	node: parser.ImportNode | parser.ExportNode
+	node: parser.ImportNode | parser.ExportNode | parser.HostImportNode
 	leading: Array<Comment>
 	trailing: Comment | null
 	written: number
@@ -3595,7 +3604,7 @@ type SectionEntry = {
 // One group with the Comments that move with it: before its `from` line, after
 // its `{`, after its last name, and after its `}`.
 type SectionGroup = {
-	node: parser.ImportGroupNode | parser.ExportGroupNode
+	node: parser.ImportGroupNode | parser.ExportGroupNode | parser.HostGroupNode
 	leading: Array<Comment>
 	opening: Comment | null
 	entries: Array<SectionEntry>
@@ -3612,7 +3621,13 @@ type SectionMember = {
 	doc: Doc
 }
 
-function entryHead(entry: parser.ImportNode | parser.ExportNode): string {
+function entryHead(
+	entry: parser.ImportNode | parser.ExportNode | parser.HostImportNode,
+): string {
+	if (entry.nodeType === "HostImport") {
+		return entry.name.content
+	}
+
 	let opaque = "opaque" in entry && entry.opaque === true ? "opaque " : ""
 
 	return entry.alias === null
@@ -3624,9 +3639,18 @@ function entryHead(entry: parser.ImportNode | parser.ExportNode): string {
 // Comments are claimed in. An import section has only groups, in order.
 function writtenMembers(
 	section: parser.ImportSectionNode | parser.ExportSectionNode,
-): Array<parser.ExportNode | parser.ImportGroupNode | parser.ExportGroupNode> {
+): Array<
+	| parser.ExportNode
+	| parser.ImportGroupNode
+	| parser.ExportGroupNode
+	| parser.HostGroupNode
+> {
 	if (section.nodeType === "ImportSection") {
-		return section.groups
+		return [...section.host, ...section.groups].sort(
+			(left, right) =>
+				left.position.start.line - right.position.start.line ||
+				left.position.start.column - right.position.start.column,
+		)
 	}
 
 	let members: Array<parser.ExportNode | parser.ExportGroupNode> = [
@@ -3645,7 +3669,7 @@ function writtenMembers(
 // entries are sorted by then.
 function groupHead(group: SectionGroup) {
 	return {
-		source: group.node.source,
+		source: group.node.nodeType === "HostGroup" ? null : group.node.source,
 		entries: group.entries.map((entry) => entry.node),
 	}
 }

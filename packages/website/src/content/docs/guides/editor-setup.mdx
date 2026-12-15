@@ -41,6 +41,10 @@ The bundled server is also the fallback. If the `essence.server.path` setting na
 Open a folder in VS Code and save this program in it as `lights.es`. Open the folder rather than the lone file, because references, renames and the project-wide Problems list work from the workspace folders.
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 
 	choice Light {
@@ -62,7 +66,7 @@ implementation {
 
 	constant crossing = waiting(#Red)
 
-	Terminal.print(crossing) // true
+	terminal::print(crossing) // true
 }
 ```
 
@@ -117,6 +121,10 @@ The new arm's body is empty on purpose, because the Quick Fix does not guess wha
 Write `<- true` into the new arm, then run **Format Document**. The formatter lines up the arms, and `essence run lights.es` prints `true` again:
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 
 	choice Light {
@@ -138,7 +146,7 @@ implementation {
 
 	constant crossing = waiting(#Red)
 
-	Terminal.print(crossing) // true
+	terminal::print(crossing) // true
 }
 ```
 

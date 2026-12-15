@@ -240,10 +240,14 @@ describe("Refutable constants", () => {
 		})
 
 		it("refuses an 'else' that can reach its end", () => {
-			let diagnostics = diagnosticsOf(`implementation {
+			let diagnostics = diagnosticsOf(`import {
+	from host { terminal }
+}
+
+implementation {
 				function first(_ r: Result<Integer, String>) -> Integer {
 					constant #Value(value) = r else {
-						Terminal.print("declined")
+						terminal::print("declined")
 					}
 
 					<- value
@@ -312,7 +316,11 @@ describe("Refutable constants", () => {
 
 	describe("code", () => {
 		it("tests a List's tag and count, without walking its items", () => {
-			let js = generate(`implementation {
+			let js = generate(`import {
+	from host { terminal }
+}
+
+implementation {
 				function pair(_ items: List<String>) -> String {
 					constant [first, second] = items else {
 						<- "not a pair"
@@ -321,7 +329,7 @@ describe("Refutable constants", () => {
 					<- "{first} & {second}"
 				}
 
-				Terminal.print(pair(["x", "y"]))
+				terminal::print(pair(["x", "y"]))
 			}`)
 
 			expect(js).toContain("listCount(_self) === 2")
@@ -332,12 +340,16 @@ describe("Refutable constants", () => {
 	describe("reading", () => {
 		it("leaves a plain Constant, a capitalised one included, a Declaration", () => {
 			expect(
-				codesOf(`implementation {
+				codesOf(`import {
+	from host { terminal }
+}
+
+implementation {
 					constant PI = 314/100
 					constant { width, height } = { width = 1, height = 2 }
 
-					Terminal.print(PI)
-					Terminal.print(width::add(height))
+					terminal::print(PI)
+					terminal::print(width::add(height))
 				}`),
 			).toEqual([])
 		})

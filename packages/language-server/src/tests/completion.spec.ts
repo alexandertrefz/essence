@@ -1041,16 +1041,17 @@ describe("Completion", () => {
 		it("should switch to the Type space after a colon", () => {
 			let source = [
 				"implementation {",
+				"\tconstant answer = 1",
 				"\ttype Name = String",
 				"\tconstant value: ",
 				"}",
 			].join("\n")
 
-			let labels = labelsOf(source, { line: 3, column: 18 })
+			let labels = labelsOf(source, { line: 4, column: 18 })
 
 			expect(labels).toContain("Name")
 			expect(labels).toContain("String")
-			expect(labels).not.toContain("Terminal")
+			expect(labels).not.toContain("answer")
 		})
 
 		it("should see a hoisted Function used before its declaration", () => {
@@ -1893,15 +1894,16 @@ describe("Completion", () => {
 		it("should switch after a conformance clause's 'is'", () => {
 			let source = [
 				"implementation {",
+				"\tconstant answer = 1",
 				"\ttype Name = String",
 				"\tnamespace Thing for Integer is ",
 				"}",
 			].join("\n")
 
-			let labels = labelsOf(source, { line: 3, column: 33 })
+			let labels = labelsOf(source, { line: 4, column: 33 })
 
 			expect(labels).toContain("Printable")
-			expect(labels).not.toContain("Terminal")
+			expect(labels).not.toContain("answer")
 		})
 
 		it("should switch after a Generic bound's 'is'", () => {
@@ -1921,29 +1923,31 @@ describe("Completion", () => {
 		it("should switch after a Union's pipe", () => {
 			let source = [
 				"implementation {",
+				"\tconstant answer = 1",
 				"\ttype Name = String",
 				"\tconstant value: Integer | ",
 				"}",
 			].join("\n")
 
-			let labels = labelsOf(source, { line: 3, column: 28 })
+			let labels = labelsOf(source, { line: 4, column: 28 })
 
 			expect(labels).toContain("Name")
-			expect(labels).not.toContain("Terminal")
+			expect(labels).not.toContain("answer")
 		})
 
 		it("should switch after a comma inside a Generic Argument list", () => {
 			let source = [
 				"implementation {",
+				"\tconstant answer = 1",
 				"\ttype Name = String",
 				"\tconstant pair: Dictionary<String, ",
 				"}",
 			].join("\n")
 
-			let labels = labelsOf(source, { line: 3, column: 36 })
+			let labels = labelsOf(source, { line: 4, column: 36 })
 
 			expect(labels).toContain("Name")
-			expect(labels).not.toContain("Terminal")
+			expect(labels).not.toContain("answer")
 		})
 
 		it("should stay in the value space after a comma inside an Argument list", () => {

@@ -35,7 +35,7 @@ async function run(source: string): Promise<Array<string>> {
 	writeFileSync(file, js)
 
 	// Both outputs into one buffer in writing order: `Terminal.inspect` goes
-	// through `console.log`, and `Terminal.print` writes to the stream.
+	// through `console.log`, and `terminal::print` writes to the stream.
 	let written = ""
 	let originalLog = console.log
 	let originalOut = process.stdout.write

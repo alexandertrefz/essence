@@ -1963,7 +1963,7 @@ describe("Code Generation", () => {
 		it("still reports a path a call or a body inside that call holds", () => {
 			let diagnostics = diagnosticsOf(`implementation {
 				${product}
-				constant shown = sumBy(Terminal.print(.price))
+				constant shown = sumBy(Terminal.inspect(.price))
 				constant read = sumBy((x: Integer) -> Integer {
 					constant price = .price
 					<- x

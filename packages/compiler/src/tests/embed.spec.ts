@@ -580,11 +580,12 @@ export {
 		it("is the same for the same sources and changes with them", async () => {
 			let sources = {
 				"Main.es": `import {
+	from host { terminal }
 	from "./Dep.es" { value }
 }
 
 implementation {
-	Terminal.print(value::toString())
+	terminal::print(value::toString())
 }
 `,
 				"Dep.es": `implementation {
@@ -692,8 +693,12 @@ export {
 		it("reports what a Module graph that does not link has to say", async () => {
 			await withProject(
 				{
-					"Main.es": `implementation {
-	Terminal.print(missing)
+					"Main.es": `import {
+	from host { terminal }
+}
+
+implementation {
+	terminal::print(missing)
 }
 `,
 				},

@@ -80,7 +80,7 @@ function underlinedText(source: string, label: common.DiagnosticLabel): string {
 }
 
 // What the emitted Program writes. `Terminal.inspect` goes through
-// `console.log`, and `Terminal.print` through the stream, so both are caught
+// `console.log`, and `terminal::print` through the stream, so both are caught
 // into one buffer, as `fixtureSweep.spec.ts` catches them.
 async function outputOf(
 	source: string,
@@ -152,6 +152,14 @@ const amounts = `type Amount = Integer | Rational
 // The irrational Types and their Namespaces live in a library Module, which
 // each Program that uses them imports.
 const irrationalImports = `import {
+	from "essence:irrational" { Algebraic Exact Irrational Real Transcendental }
+}
+
+`
+
+// The same, for a Program that also writes to the terminal.
+const irrationalAndTerminalImports = `import {
+	from host { terminal }
 	from "essence:irrational" { Algebraic Exact Irrational Real Transcendental }
 }
 
@@ -404,11 +412,11 @@ describe("Union Arguments", () => {
 	})
 
 	describe("a refused combination", () => {
-		let source = `${irrationalImports}implementation {
+		let source = `${irrationalAndTerminalImports}implementation {
 			constant root: Real = 2::exactSquareRoot(defaultingTo 0)
 			constant pi: Real = Irrational.Pi
 
-			Terminal.print(root::add(pi))
+			terminal::print(root::add(pi))
 		}`
 
 		// `Algebraic::add` has no entry for a Transcendental, and
@@ -1056,21 +1064,21 @@ describe("Union Arguments", () => {
 		// The Argument's effect happens once, before the test that picks the
 		// branch reads it, and after the receiver's.
 		it("evaluates every Argument once and in order", async () => {
-			let source = `${irrationalImports}implementation {
+			let source = `${irrationalAndTerminalImports}implementation {
 				function said(_ text: String) -> Number {
-					Terminal.print(text)
+					terminal::print(text)
 
 					<- 1/2
 				}
 
 				function chosen(_ text: String) -> String | Boolean {
-					Terminal.print(text)
+					terminal::print(text)
 
 					<- false
 				}
 
 				function root(_ text: String) -> Real {
-					Terminal.print(text)
+					terminal::print(text)
 
 					<- 2::exactSquareRoot(defaultingTo 0)
 				}

@@ -49,6 +49,36 @@ describe("module sections", () => {
 			)
 		})
 
+		// The host is no specifier, so its group heads the block.
+		it("puts the host group first, its comments with it", () => {
+			let written = source(
+				"import {",
+				'\tfrom "./Geometry.es" { Rectangle }',
+				"\t// The terminal, for the report.",
+				"\tfrom host { terminal }",
+				"}",
+				"",
+				"implementation {",
+				"\tterminal::print(Rectangle)",
+				"}",
+			)
+
+			expect(formatted(written)).toBe(
+				source(
+					"import {",
+					"\t// The terminal, for the report.",
+					"\tfrom host { terminal }",
+					'\tfrom "./Geometry.es" { Rectangle }',
+					"}",
+					"",
+					"implementation {",
+					"\tterminal::print(Rectangle)",
+					"}",
+				),
+			)
+			expect(anchors(formatted(written))).toBe(anchors(written))
+		})
+
 		it("sorts the names inside a group", () => {
 			expect(
 				formatted(

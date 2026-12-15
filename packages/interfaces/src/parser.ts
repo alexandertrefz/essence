@@ -182,6 +182,23 @@ export type ImportSectionNode = {
 	nodeType: "ImportSection"
 	groups: Array<ImportGroupNode>
 	entries: Array<ImportNode>
+	// `from host { … }`, the capabilities the Module performs with. Apart from
+	// `groups`, since it names no Module to load.
+	host: Array<HostGroupNode>
+	position: Position
+}
+
+// `from host { terminal, timer }`: each entry binds a capability the host
+// hands in, for the whole Module.
+export type HostGroupNode = {
+	nodeType: "HostGroup"
+	entries: Array<HostImportNode>
+	position: Position
+}
+
+export type HostImportNode = {
+	nodeType: "HostImport"
+	name: IdentifierNode
 	position: Position
 }
 

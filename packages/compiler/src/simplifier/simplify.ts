@@ -1045,6 +1045,7 @@ function simplifyIdentifier(
 		name: writtenName(node.content),
 		type: node.type,
 		position: node.position,
+		...(node.host === true ? { host: true as const } : {}),
 	}
 }
 

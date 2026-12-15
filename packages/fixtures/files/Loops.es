@@ -1,3 +1,7 @@
+import {
+	from host { terminal }
+}
+
 implementation {
 
 	// Essence has no loop Statement — a loop is a value-driven walk instead. The
@@ -13,7 +17,7 @@ implementation {
 		<- total::add(index)
 	})
 
-	Terminal.print(sum) // 55
+	terminal::print(sum) // 55
 
 	// The direction is the label. `through` counts up and answers the seed
 	// where the end is behind the start, and `downTo` counts down.
@@ -24,7 +28,7 @@ implementation {
 		(index, gathered) { <- gathered::append(index::toString()) },
 	)
 
-	Terminal.print(digits) // 321
+	terminal::print(digits) // 321
 
 	// The general loop — a Record State threaded with `{ state with … }`,
 	// stopping on the first `#Done`, which finishes with the running total. The
@@ -50,7 +54,7 @@ implementation {
 		},
 	)
 
-	Terminal.print(result) // 15
+	terminal::print(result) // 15
 
 	// The condition-driven loops — `while` steps while its predicate holds,
 	// `until` steps until its predicate holds. Both check BEFORE each step, so a
@@ -61,7 +65,7 @@ implementation {
 		(n) { <- n::multiply(with 2) },
 	)
 
-	Terminal.print(doubledWhile) // 128
+	terminal::print(doubledWhile) // 128
 
 	constant doubledUntil = loop(
 		startingWith 1,
@@ -69,7 +73,7 @@ implementation {
 		(n) { <- n::multiply(with 2) },
 	)
 
-	Terminal.print(doubledUntil) // 128
+	terminal::print(doubledUntil) // 128
 
 	// The counted loop that can leave early — the same labels as the first one
 	// with a `step` body, which answers a `Step` rather than the next State. The
@@ -90,7 +94,7 @@ implementation {
 		},
 	)
 
-	Terminal.print(firstOver) // 15
+	terminal::print(firstOver) // 15
 
 	// The early-stopping fold — `reduce`'s `step` sibling leaves the walk on the
 	// first `#Done`, where the plain fold always runs to the end. Here the
@@ -106,5 +110,5 @@ implementation {
 			<- #Continue(next)
 		})
 
-	Terminal.print(firstTwo) // 2
+	terminal::print(firstTwo) // 2
 }

@@ -1817,6 +1817,7 @@ export function resolveInvokedMethodInNamespace(
 		node.position,
 		typer,
 		1,
+		isPrintingMethod(node, resolvedNamespace),
 	)
 
 	if (selected === undefined) {
@@ -2335,16 +2336,13 @@ function describeInvocationCallee(name: parser.ExpressionNode): string {
 	return "This callee"
 }
 
-// Whether this is a `Terminal.print` call, which the `Terminal.inspect` Help is
-// an edit for. Read off the callee as written, so a renamed `Terminal` gets no
-// Help.
-function isPrintingCall(name: parser.ExpressionNode): boolean {
-	return (
-		name.nodeType === "Lookup" &&
-		name.base.nodeType === "Identifier" &&
-		name.base.content === "Terminal" &&
-		name.member.content === "print"
-	)
+// Whether this is a terminal's `print`, which the `Terminal.inspect` Help is
+// an edit for.
+function isPrintingMethod(
+	node: parser.MethodInvocationNode,
+	namespace: common.NamespaceType,
+): boolean {
+	return node.member.content === "print" && namespace.name === "Terminal"
 }
 
 export function resolveFunctionInvocation(
@@ -2388,7 +2386,6 @@ export function resolveFunctionInvocation(
 			node.position,
 			typer,
 			0,
-			isPrintingCall(node.name),
 		)
 
 		if (selected !== undefined) {
@@ -2475,7 +2472,6 @@ export function resolveFunctionInvocation(
 			node.position,
 			typer,
 			0,
-			isPrintingCall(node.name),
 		)
 
 		if (selected !== undefined) {

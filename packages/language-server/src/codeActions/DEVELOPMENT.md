@@ -273,7 +273,7 @@ too, but may be assigned between the declaration and a read. So `readsVariable` 
   `#Case` does too, and resolves against the Choices in scope there, so one is refused anywhere in the value. So is
   `@`, which means whatever the Method or Match Handler around it is about. None of these is inlined.
 - A value that calls, starts or completes anything is not inlined. It runs once where the Constant stood but once
-  per read after inlining, so `constant printed = Terminal.print("once")` read twice would print twice. A copy of
+  per read after inlining, so `constant printed = terminal::print("once")` read twice would print twice. A copy of
   `start work` would also start the work later. Nothing here can tell a call that only answers a value from one that
   does something.
 

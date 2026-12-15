@@ -9,25 +9,30 @@ template: article
 The standard library is every type, method and function a program can use without an import: numbers, text, lists, dictionaries, values that may be missing, randomness and the terminal. It is written mostly in Essence, and this reference is generated from its source files. There is no package to install for any of it.
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	constant prices = [30, 10, 20]
 	constant stock  = ["pens" = 12, "ink" = 0]
 
-	Terminal.print(prices::sort(in #Descending)) // [30, 20, 10]
-	Terminal.print(prices::sum()) // 60
-	Terminal.print(prices::firstItem()) // Value(30)
-	Terminal.print(stock::value(at "ink")) // Value(0)
-	Terminal.print(Integer.parse("42", defaultingTo 0)) // 42
-	Terminal.print(7/2::round()) // 4
+	terminal::print(prices::sort(in #Descending)) // [30, 20, 10]
+	terminal::print(prices::sum()) // 60
+	terminal::print(prices::firstItem()) // Value(30)
+	terminal::print(stock::value(at "ink")) // Value(0)
+	terminal::print(Integer.parse("42", defaultingTo 0)) // 42
+	terminal::print(7/2::round()) // 4
 }
 ```
 
-Nothing in this program is imported. [`sort`](/docs/library/list#sort), [`sum`](/docs/library/list#sum) and [`firstItem`](/docs/library/list#firstItem) are methods on lists, and [`value(at:)`](/docs/library/dictionary#value) is a method on dictionaries. [`Integer.parse`](/docs/library/integer#parse) is a [static](/docs/reference/syntax-glossary#static), a function called on the namespace `Integer` rather than on a value. [`round`](/docs/library/rational#round) rounds a fraction to a whole number. `firstItem()` and `value(at:)` can find nothing, so each returns an `Optional`, printed `Value(…)`. [`Terminal.print`](/docs/library/terminal#print) writes a value through its `toString` and [`Terminal.inspect`](/docs/library/terminal#inspect) writes its structure; [Programs and values](/docs/language/programs-and-values) shows both forms.
+Nothing in this program comes from a module: the import block only asks the host for the [terminal](/docs/language/modules#the-hosts-capabilities). [`sort`](/docs/library/list#sort), [`sum`](/docs/library/list#sum) and [`firstItem`](/docs/library/list#firstItem) are methods on lists, and [`value(at:)`](/docs/library/dictionary#value) is a method on dictionaries. [`Integer.parse`](/docs/library/integer#parse) is a [static](/docs/reference/syntax-glossary#static), a function called on the namespace `Integer` rather than on a value. [`round`](/docs/library/rational#round) rounds a fraction to a whole number. `firstItem()` and `value(at:)` can find nothing, so each returns an `Optional`, printed `Value(…)`. [`terminal::print`](/docs/library/terminal#print) writes a value through its `toString` and [`Terminal.inspect`](/docs/library/terminal#inspect) writes its structure; [Programs and values](/docs/language/programs-and-values) shows both forms.
 
 ## Where the JavaScript built-ins went
 
 ```essence
 import {
+	from host { terminal }
 	from "essence:randomness" { Randomness }
 }
 
@@ -36,10 +41,10 @@ implementation {
 	constant tags = ["new", "sale", "new"]
 	constant dice = Randomness.seeded("docs")
 
-	Terminal.print(ages::value(at "cat")) // Empty
-	Terminal.print(tags::removeDuplicates()) // ["new", "sale"]
-	Terminal.print(tags::contains("sale")) // true
-	Terminal.print(dice::drawInteger(between 1, and 6)) // 3
+	terminal::print(ages::value(at "cat")) // Empty
+	terminal::print(tags::removeDuplicates()) // ["new", "sale"]
+	terminal::print(tags::contains("sale")) // true
+	terminal::print(dice::drawInteger(between 1, and 6)) // 3
 }
 ```
 
@@ -61,8 +66,8 @@ console.log(1 + Math.floor(Math.random() * 6)) // 1 to 6, different on every run
 | `Set` | a `List`, with [`removeDuplicates()`](/docs/library/list#removeDuplicates) and [`contains`](/docs/library/list#contains) |
 | `JSON.parse`, `JSON.stringify` | none in the library: the JavaScript host parses JSON and passes the values in, as [Calling Essence from JavaScript](/docs/guides/calling-from-javascript) shows |
 | `Math.random()` | [`Randomness.entropy()`](/docs/library/randomness#entropy), or [`Randomness.seeded("…")`](/docs/library/randomness#seeded) for draws that repeat |
-| `readline`, `process.stdin` | [`Terminal.readLine()`](/docs/library/terminal#readLine), [`Terminal.readAll()`](/docs/library/terminal#readAll), [`Terminal.ask(…)`](/docs/library/terminal#ask) |
-| `console.error(value)` | `Terminal.print(value, to #Error)` |
+| `readline`, `process.stdin` | [`terminal::readLine()`](/docs/library/terminal#readLine), [`terminal::readAll()`](/docs/library/terminal#readAll), [`terminal::ask(…)`](/docs/library/terminal#ask) |
+| `console.error(value)` | `terminal::print(value, to #Error)` |
 | `Math.round(x)`, `Math.abs(x)`, `Math.sqrt(x)` | methods on the number: `x::round()`, which rounds a half away from zero, [`x::absolute()`](/docs/library/integer#absolute), [`x::squareRoot()`](/docs/library/integer#squareRoot) |
 | `Math.PI`, `Math.E` | [`Number.pi()`](/docs/library/number#pi), [`Number.e()`](/docs/library/number#e), 20 correct places or as many as you name, rather than 16 digits |
 | `Math.max(a, b)`, `Math.min(a, b)` | [`Number.highest(a, b)`](/docs/library/number#highest), [`Number.lowest(a, b)`](/docs/library/number#lowest) |
@@ -89,7 +94,7 @@ Every file starts with the names the Prelude exports. The Prelude is `Prelude.es
 
 **Dictionaries, absence and order.** [`Dictionary`](/docs/library/dictionary) maps keys to values, and [`NonEmptyDictionary`](/docs/library/dictionary#NonEmptyDictionary) holds at least one entry. [`Optional`](/docs/library/optional) is `#Value` or `#Empty`, a value that may be missing; there is no `null`. [`Result`](/docs/library/result) is `#Value` or `#Failure`, a value or the reason it is missing. [`NestedOptional`](/docs/library/optional#flatten) and [`NestedResult`](/docs/library/result#flatten) flatten one inside another. [`Record`](/docs/library/record) holds the methods every record has, such as `keys`. [`Ordering`](/docs/library/ordering) is what `compare` returns, and its `then` breaks a tie with a second comparison.
 
-**Loops, randomness and the terminal.** [`loop`](/docs/library/loop) is the one free function family, in place of a loop statement. [`Step`](/docs/library/loop#Step) is what a `loop` body labelled `step` returns: `#Continue` to go round again, `#Done` to stop. [`Randomness`](/docs/library/randomness) is a source of random values, and [`Terminal`](/docs/library/terminal) writes output and reads input.
+**Loops, randomness and the terminal.** [`loop`](/docs/library/loop) is the one free function family, in place of a loop statement. [`Step`](/docs/library/loop#Step) is what a `loop` body labelled `step` returns: `#Continue` to go round again, `#Done` to stop. [`Randomness`](/docs/library/randomness) is a source of random values, and [`Terminal`](/docs/library/terminal) is the type of the terminal a program names in `from host { terminal }`, which writes output and reads input.
 
 **Modes.** Nine names are modes. A mode is a [choice](/docs/language/choices-and-match) whose cases carry no payload, passed to a method to pick how it works. [`Rounding`](/docs/library/rational#Rounding), [`NumberFormat`](/docs/library/rational#NumberFormat) and [`SignStyle`](/docs/library/rational#SignStyle) shape how numbers round and print. [`Division`](/docs/library/integer#Division) picks how a division pairs its quotient with its remainder, and [`SortOrder`](/docs/library/list#SortOrder) the direction of a sort. [`Side`](/docs/library/string#Side), [`CaseSensitivity`](/docs/library/string#CaseSensitivity) and [`NormalizationForm`](/docs/library/string#NormalizationForm) tune string methods, and [`Stream`](/docs/library/terminal#Stream) says where written text lands. A misspelt mode is the compile error [`unknown-case`](/docs/reference/diagnostics#unknown-case), not a silent fallback.
 
@@ -101,7 +106,7 @@ Every file starts with the names the Prelude exports. The Prelude is `Prelude.es
 
 Open the List page beside this section. The library declares 64 namespaces, and with `loop` and the protocols they are published on 20 pages. A namespace is declared `namespace X for T`, and `T` is its target. Each namespace is documented on the page of its target's head type, the name before any `<…>`. `IntegerList`, a namespace for `List<Integer>`, is on the List page. `NonZeroInteger`, a refinement of `Integer`, is on the Integer page. A mode or a union alias goes to the page of the first type its file has a page for: `Division` to Integer, `Stream` to Terminal, `Real` to Irrational.
 
-On its page, a view's methods join the reader groups, the task headings such as Reading and Searching. A refinement gets an entry in the Refinements section, and a mode an entry in the Modes section. The List page holds 17 namespaces this way. `Terminal`, a namespace with no target type, has a page of its own. `loop` has one too, and the six protocols share the Protocols page.
+On its page, a view's methods join the reader groups, the task headings such as Reading and Searching. A refinement gets an entry in the Refinements section, and a mode an entry in the Modes section. The List page holds 17 namespaces this way. `loop` has a page of its own, and the six protocols share the Protocols page.
 
 A type page opens with a one-line description and a row of chips naming the protocols the type conforms to. A conditional conformance carries its condition. The List page's chip reads `Comparable where ItemType is Comparable`, so two lists of numbers compare, and two lists of records do not.
 
@@ -112,14 +117,18 @@ Inside a reader group, the members keep the order the sources declare them in. U
 After the members, a page that hosts refinements has a Refinements section, and a page that hosts modes has a Modes section. The first lists each refinement with the methods that return something tighter on it and the methods that return it. The second lists each mode with its cases and the methods that take it.
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	constant divisor = 4
 	constant ratio   = 3/4
 
-	Terminal.print(10::divide(by 4)) // 5/2
-	Terminal.print(10::divide(by divisor)) // Value(5/2)
-	Terminal.print(3/4::reciprocal()) // 4/3
-	Terminal.print(ratio::reciprocal()) // Value(4/3)
+	terminal::print(10::divide(by 4)) // 5/2
+	terminal::print(10::divide(by divisor)) // Value(5/2)
+	terminal::print(3/4::reciprocal()) // 4/3
+	terminal::print(ratio::reciprocal()) // Value(4/3)
 }
 ```
 
@@ -147,6 +156,10 @@ sort<ItemType is Comparable>(
 Each one is called like this:
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	constant prices = [30, 10, 20]
 
@@ -154,12 +167,12 @@ implementation {
 		<- price::isLessThan(15)
 	}
 
-	Terminal.print(prices::firstItem()) // Value(30)
-	Terminal.print(prices::firstItem(where isCheap)) // Value(10)
-	Terminal.print(prices::firstItem(defaultingTo 0)) // 30
-	Terminal.print(prices::contains(10)) // true
-	Terminal.print(prices::sort()) // [10, 20, 30]
-	Terminal.print(List.sort(prices, in #Descending)) // [30, 20, 10]
+	terminal::print(prices::firstItem()) // Value(30)
+	terminal::print(prices::firstItem(where isCheap)) // Value(10)
+	terminal::print(prices::firstItem(defaultingTo 0)) // 30
+	terminal::print(prices::contains(10)) // true
+	terminal::print(prices::sort()) // [10, 20, 30]
+	terminal::print(List.sort(prices, in #Descending)) // [30, 20, 10]
 }
 ```
 
@@ -176,7 +189,7 @@ implementation {
 Error: { id: Integer, price: Integer } does not conform to 'Comparable'
    ╭─┤ Orders.es:4:17 │
    │
- 4 │     Terminal.print(orders::sort())
+ 4 │     terminal::print(orders::sort())
    │                    ───────┬──────  
    │                           ╰──────── this binds a Type Parameter bound to 'Comparable'
    │ 
@@ -197,15 +210,19 @@ Error: { id: Integer, price: Integer } does not conform to 'Comparable'
 ## How the names are chosen
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	// A preposition is a label, and the verb stays bare.
-	Terminal.print("one,two,three"::split(on ",")) // ["one", "two", "three"]
-	Terminal.print("essence"::starts(with "ess")) // true
-	Terminal.print([1, 2, 3]::join(with " · ")) // 1 · 2 · 3
+	terminal::print("one,two,three"::split(on ",")) // ["one", "two", "three"]
+	terminal::print("essence"::starts(with "ess")) // true
+	terminal::print([1, 2, 3]::join(with " · ")) // 1 · 2 · 3
 
 	// A variant is an overload, and its default is a case of a choice.
-	Terminal.print(7/2::round()) // 4
-	Terminal.print(7/2::round(toward #Down)) // 3
+	terminal::print(7/2::round()) // 4
+	terminal::print(7/2::round(toward #Down)) // 3
 }
 ```
 
@@ -217,6 +234,10 @@ Four rules decide every name in the library, so that after a few methods you can
 4. A variant of one idea is an overload, not a second name. A fixed set of modes is a choice, and its default is one of its cases: `round()` is `round(toward #Nearest)`. A quantifier or a position in the name is not a variant, so `firstItem` and [`lastItem`](/docs/library/list#lastItem), [`removeFirst`](/docs/library/list#removeFirst) and [`removeLast`](/docs/library/list#removeLast) keep their names.
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	constant orders = [{ id = 1, price = 30 }, { id = 2, price = 10 }]
 	constant prices = [30, 10, 30]
@@ -231,18 +252,18 @@ implementation {
 	}
 
 	// `where` takes the check, and the name holds the quantifier.
-	Terminal.print(prices::hasItems(where isDear)) // true
-	Terminal.print(none::hasItems(where isDear)) // false
-	Terminal.print(none::hasOnlyItems(where isDear)) // true
+	terminal::print(prices::hasItems(where isDear)) // true
+	terminal::print(none::hasItems(where isDear)) // false
+	terminal::print(none::hasOnlyItems(where isDear)) // true
 
 	// `on` reads a key, `by` compares two items, `of` names a value.
-	Terminal.print(orders::sort(on .price)::map(.id)) // [2, 1]
-	Terminal.print(prices::sort(by highestFirst)) // [30, 30, 10]
-	Terminal.print(prices::count(of 30)) // 2
+	terminal::print(orders::sort(on .price)::map(.id)) // [2, 1]
+	terminal::print(prices::sort(by highestFirst)) // [30, 30, 10]
+	terminal::print(prices::count(of 30)) // 2
 
 	// A count that makes no sense is lenient; a missing value is an Optional.
-	Terminal.print(List.repeat("x", times -1)) // []
-	Terminal.print("abc"::character(at 9)) // Empty
+	terminal::print(List.repeat("x", times -1)) // []
+	terminal::print("abc"::character(at 9)) // Empty
 }
 ```
 
@@ -261,6 +282,10 @@ The rules produce a handful of conventions, each visible above:
 The library is 23 source files written in Essence. Most of its entries have an Essence body, and the rest are native: they bind to the runtime. Its protocols are ordinary protocols, so a conformance you write counts the same as one the library shipped:
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	type Point = { x: Integer, y: Integer }
 
@@ -277,9 +302,9 @@ implementation {
 		<- "{name} = {value}"
 	}
 
-	Terminal.print(label("origin", { x = 3, y = 4 })) // origin = (3, 4)
-	Terminal.print(label("answer", 42)) // answer = 42
-	Terminal.print(label("ratio", 3/4)) // ratio = 3/4
+	terminal::print(label("origin", { x = 3, y = 4 })) // origin = (3, 4)
+	terminal::print(label("answer", 42)) // answer = 42
+	terminal::print(label("ratio", 3/4)) // ratio = 3/4
 }
 ```
 

@@ -10,6 +10,10 @@ template: article
 A type parameter is a name that stands for a type in a declaration, like `ItemType` in [`List<ItemType>`](/docs/library/list). Each use of the declaration fills it with a type argument. Essence has two rules for where that argument comes from, and the kind of declaration picks the rule. [Functions](/docs/language/functions), methods and [namespaces](/docs/language/namespaces-and-methods) infer it from each call. [Choices](/docs/language/choices-and-match) and [type aliases](/docs/language/unions-and-type-aliases) apply it: each use writes it, and a choice's bare case, written without the choice's name, can also take it from where the use stands. Nothing is written to say which rule applies: where a type parameter is declared decides it. Coming from TypeScript, one thing differs: a call never writes its type arguments.
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	function paired<First, Second>(
 		_ first: First,
@@ -18,9 +22,9 @@ implementation {
 		<- { first, second }
 	}
 
-	Terminal.print(paired(1, with "one")) // { first = 1, second = "one" }
-	Terminal.print(paired("half", with 1/2)) // { first = "half", second = 1/2 }
-	Terminal.print(paired(["Ada"], with true)) // { first = ["Ada"], second = true }
+	terminal::print(paired(1, with "one")) // { first = 1, second = "one" }
+	terminal::print(paired("half", with 1/2)) // { first = "half", second = 1/2 }
+	terminal::print(paired(["Ada"], with true)) // { first = ["Ada"], second = true }
 }
 ```
 
@@ -57,6 +61,10 @@ TypeScript lets a call write its type arguments, as the second call does. It als
 ## What binds a type parameter
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	function twice<Value>(_ value: Value) -> List<Value> {
 		<- [value, value]
@@ -66,9 +74,9 @@ implementation {
 		<- items::lastItem()::value(defaultingTo fallback)
 	}
 
-	Terminal.print(twice("echo")) // ["echo", "echo"]
-	Terminal.print(lastOr([3, 4], fallback 0)) // 4
-	Terminal.print(lastOr([], fallback "none")) // none
+	terminal::print(twice("echo")) // ["echo", "echo"]
+	terminal::print(lastOr([3, 4], fallback 0)) // 4
+	terminal::print(lastOr([], fallback "none")) // none
 }
 ```
 
@@ -79,6 +87,10 @@ A type parameter is written as in TypeScript, `<Value>`, and nothing marks it as
 A parameter is not the only thing that binds a type parameter. The type expected where the call stands binds what the arguments leave open, and a call can write its type arguments:
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	function emptied<Item>() -> List<Item> {
 		<- []
@@ -94,9 +106,9 @@ implementation {
 	constant names: List<String> = emptied()
 	constant scores = emptied<Integer>()
 
-	Terminal.print(names::append("Ada")) // ["Ada"]
-	Terminal.print(scores::append(3)) // [3]
-	Terminal.print(paired<Rational, String>(1, with "one")) // { first = 1, second = "one" }
+	terminal::print(names::append("Ada")) // ["Ada"]
+	terminal::print(scores::append(3)) // [3]
+	terminal::print(paired<Rational, String>(1, with "one")) // { first = 1, second = "one" }
 }
 ```
 
@@ -128,6 +140,10 @@ Annotating the constant, `constant names: List<String> = emptied()`, binds it as
 A generic function is a value like any other function, and each call through the value binds its type parameters again:
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	function identity<Value>(_ value: Value) -> Value {
 		<- value
@@ -138,10 +154,10 @@ implementation {
 		<- [value, value]
 	}
 
-	Terminal.print(stored(1)::add(1)) // 2
-	Terminal.print(stored("text")) // text
-	Terminal.print(twice(true)) // [true, true]
-	Terminal.print([1, 2]::map(identity)) // [1, 2]
+	terminal::print(stored(1)::add(1)) // 2
+	terminal::print(stored("text")) // text
+	terminal::print(twice(true)) // [true, true]
+	terminal::print([1, 2]::map(identity)) // [1, 2]
 }
 ```
 
@@ -154,6 +170,10 @@ A bound requires a type parameter's argument to conform to a protocol, Essence's
 ## A type parameter is opaque
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	function swapped<First, Second>(
 		_ pair: { first: First, second: Second },
@@ -161,7 +181,7 @@ implementation {
 		<- { first = pair.second, second = pair.first }
 	}
 
-	Terminal.print(swapped({ first = 1, second = "one" })) // { first = "one", second = 1 }
+	terminal::print(swapped({ first = 1, second = "one" })) // { first = "one", second = 1 }
 }
 ```
 
@@ -172,6 +192,10 @@ A hole in a string asks for the same thing. `"value: {value}"` is [`interpolatio
 ## A namespace infers from its receiver
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	namespace Stack<Item> for List<Item> {
 		push(_ item: Item) -> NonEmptyList<Item> {
@@ -192,9 +216,9 @@ implementation {
 	history = history::push("Hello")
 	history = history::push("Hello, World")
 
-	Terminal.print(history::peek()) // Value("Hello, World")
-	Terminal.print([4]::push(2)::pop()::peek()) // Value(4)
-	Terminal.print(history::pop()::pop()::peek()) // Empty
+	terminal::print(history::peek()) // Value("Hello, World")
+	terminal::print([4]::push(2)::pop()::peek()) // Value(4)
+	terminal::print(history::pop()::pop()::peek()) // Empty
 }
 ```
 
@@ -203,6 +227,10 @@ A namespace can take a type parameter of its own and use it in its target type, 
 A method can declare type parameters of its own, after its name. The two levels bind from different places:
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	namespace Mapper<Item> for List<Item> {
 		transformFirst<Target>(
@@ -223,8 +251,8 @@ implementation {
 		fallback false,
 	)
 
-	Terminal.print(label) // 1
-	Terminal.print(positive) // true
+	terminal::print(label) // 1
+	terminal::print(positive) // true
 }
 ```
 
@@ -233,6 +261,10 @@ implementation {
 A method can also NAME the namespace's type parameter, with a bound, and that bounds it for that method alone:
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	namespace Boxes<Item> for { items: List<Item> } {
 		biggest<Item is Comparable>() -> Optional<Item> {
@@ -247,8 +279,8 @@ implementation {
 	constant scores = { items = [3, 1, 2] }
 	constant shapes = { items = [{ x = 1 }, { x = 2 }] }
 
-	Terminal.print(scores::biggest()::value(defaultingTo 0)) // 3
-	Terminal.print(shapes::count()) // 2
+	terminal::print(scores::biggest()::value(defaultingTo 0)) // 3
+	terminal::print(shapes::count()) // 2
 }
 ```
 
@@ -267,6 +299,10 @@ A namespace whose target is a bounded generic [choice](/docs/language/choices-an
 ## A choice applies its type arguments
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	choice Box<Value> {
 		Full { value: Value },
@@ -284,10 +320,10 @@ implementation {
 		}
 	}
 
-	Terminal.print(contents(of letter)) // a letter
-	Terminal.print(contents(of parcel)) // a parcel
-	Terminal.print(contents(of crate)) // nothing
-	Terminal.print(contents(of #Empty)) // nothing
+	terminal::print(contents(of letter)) // a letter
+	terminal::print(contents(of parcel)) // a parcel
+	terminal::print(contents(of crate)) // nothing
+	terminal::print(contents(of #Empty)) // nothing
 }
 ```
 
@@ -360,6 +396,10 @@ Error: Choice 'Tree' names itself with growing Type Arguments
 ## A type alias applies its type arguments too
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	type Pair<First, Second> = { first: First, second: Second }
 	type Table<Value> = List<Pair<String, Value>>
@@ -381,8 +421,8 @@ implementation {
 		<- pairs::map((pair) { <- pair.first })
 	}
 
-	Terminal.print(total(of scores)) // 8
-	Terminal.print(firsts(scores)) // ["ada", "grace"]
+	terminal::print(total(of scores)) // 8
+	terminal::print(firsts(scores)) // ["ada", "grace"]
 }
 ```
 
@@ -395,6 +435,10 @@ Type arguments on a type that takes none, such as `Integer<String>`, are [`type-
 A [checked refinement](/docs/language/checked-refinements) is an alias with a `where` clause, and it takes type parameters too:
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	type NonEmpty<Item> = List<Item> where @::hasItems()
 
@@ -408,9 +452,9 @@ implementation {
 
 	constant colours: NonEmptyList<String> = ["red", "green"]
 
-	Terminal.print(firstOf([5, 6])) // 5
-	Terminal.print(firstOf(colours)) // red
-	Terminal.print(firstOf(listed("only"))) // only
+	terminal::print(firstOf([5, 6])) // 5
+	terminal::print(firstOf(colours)) // red
+	terminal::print(firstOf(listed("only"))) // only
 }
 ```
 
@@ -436,6 +480,10 @@ The standard library's generic types follow the same rules. Each is applied wher
 ## Defaults for type parameters
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	type Pair<First, Second = Integer> = { first: First, second: Second }
 
@@ -455,10 +503,10 @@ implementation {
 		}
 	}
 
-	Terminal.print(scored) // { first = "ada", second = 3 }
-	Terminal.print(graded) // { first = "ada", second = "A" }
-	Terminal.print(contents(of parcel)) // a letter
-	Terminal.print(contents(of #Empty)) // nothing
+	terminal::print(scored) // { first = "ada", second = 3 }
+	terminal::print(graded) // { first = "ada", second = "A" }
+	terminal::print(contents(of parcel)) // a letter
+	terminal::print(contents(of #Empty)) // nothing
 }
 ```
 
@@ -488,6 +536,10 @@ On a function, a default stands in where nothing else binds the parameter. `func
 ## Types erase before a match
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	function unwrap<Value>(
 		_ candidate: Value | String,
@@ -499,8 +551,8 @@ implementation {
 		}
 	}
 
-	Terminal.print(unwrap("missing", fallback 7)) // 7
-	Terminal.print(unwrap(3, fallback 7)) // 3
+	terminal::print(unwrap("missing", fallback 7)) // 7
+	terminal::print(unwrap(3, fallback 7)) // 3
 }
 ```
 
@@ -545,6 +597,10 @@ TypeScript types erase too. TypeScript refuses `candidate instanceof Value`, so 
 Erasure also hides a list's item type. A list matcher, such as `case List<Integer>`, checks the items a list holds, and an empty list holds none, so it fits `List<Integer>` and `List<String>` alike:
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	function kind(of items: List<Integer> | List<String>) -> String {
 		<- match items -> String {
@@ -556,9 +612,9 @@ implementation {
 
 	constant none: List<String> = []
 
-	Terminal.print(kind(of [1, 2])) // numbers
-	Terminal.print(kind(of ["a"])) // words
-	Terminal.print(kind(of none)) // nothing
+	terminal::print(kind(of [1, 2])) // numbers
+	terminal::print(kind(of ["a"])) // words
+	terminal::print(kind(of none)) // nothing
 }
 ```
 
@@ -592,6 +648,10 @@ The fix is the one the Help names, and `kind` above has it. Both arms carry a `w
 Erasure hides a choice's type arguments too. `case Box<Integer>` checks a value's case and the payload it carries, and `#Empty` carries none, so `Box<String>#Empty` fits `case Box<Integer>` as well. Written above `case Box<String>`, it takes every empty `Box<String>`, which is the Warning [`type-argument-overlap`](/docs/reference/diagnostics#type-argument-overlap). Its Help asks for `case Box#Empty` above it. A case matcher names no type arguments, so it takes the empty box of every application:
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	choice Box<Value> {
 		Full { value: Value },
@@ -608,9 +668,9 @@ implementation {
 
 	constant crate: Box<String> = #Empty
 
-	Terminal.print(kind(of Box<Integer>#Full(1))) // a number
-	Terminal.print(kind(of Box<String>#Full("a"))) // a word
-	Terminal.print(kind(of crate)) // nothing
+	terminal::print(kind(of Box<Integer>#Full(1))) // a number
+	terminal::print(kind(of Box<String>#Full("a"))) // a word
+	terminal::print(kind(of crate)) // nothing
 }
 ```
 

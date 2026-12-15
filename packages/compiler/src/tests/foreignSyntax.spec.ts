@@ -70,10 +70,18 @@ function refusedSpan(source: string): string {
 }
 
 // One line per Statement, indented with a real tab, as a reader would write.
+// A Program that writes to the terminal names it in its import block.
 function program(...lines: Array<string>): string {
-	return ["implementation {", ...lines.map((line) => `\t${line}`), "}"].join(
-		"\n",
-	)
+	let imports = lines.some((line) => line.includes("terminal::"))
+		? ["import {", "\tfrom host { terminal }", "}", ""]
+		: []
+
+	return [
+		...imports,
+		"implementation {",
+		...lines.map((line) => `\t${line}`),
+		"}",
+	].join("\n")
 }
 
 describe("Foreign syntax", () => {
@@ -81,7 +89,7 @@ describe("Foreign syntax", () => {
 		it("names the Method rather than the missing member", () => {
 			let source = program(
 				'constant names = ["ada", "alan"]',
-				"Terminal.print(names.length())",
+				"terminal::print(names.length())",
 			)
 
 			expect(codesOf(source)).toEqual(["method-called-with-dot"])
@@ -100,7 +108,7 @@ describe("Foreign syntax", () => {
 		it("says a Method is called where the member was read", () => {
 			let source = program(
 				'constant names = ["ada"]',
-				"Terminal.print(names.length)",
+				"terminal::print(names.length)",
 			)
 
 			expect(codesOf(source)).toEqual(["method-called-with-dot"])
@@ -112,7 +120,7 @@ describe("Foreign syntax", () => {
 		// `add` takes an Argument, so the Help writes an ellipsis and the
 		// payload carries no call.
 		it("leaves the parentheses to the reader where the Method takes an Argument", () => {
-			let source = program("constant n = 1", "Terminal.print(n.add)")
+			let source = program("constant n = 1", "terminal::print(n.add)")
 
 			expect(helpsOf(source)).toEqual([
 				"Write '::add(…)' in place of '.add' — a Method is called, never read.",
@@ -124,7 +132,7 @@ describe("Foreign syntax", () => {
 		it("carries the separator and the call for a fix", () => {
 			let source = program(
 				'constant s = "ada"',
-				"Terminal.print(s.uppercase)",
+				"terminal::print(s.uppercase)",
 			)
 			let { data } = onlyDiagnostic(source)
 
@@ -146,20 +154,20 @@ describe("Foreign syntax", () => {
 				codesOf(
 					program(
 						'constant s = "ada"',
-						"Terminal.print(s.uppercase())",
+						"terminal::print(s.uppercase())",
 					),
 				),
 			).toEqual(["method-called-with-dot"])
 			expect(
 				codesOf(
-					program("constant n = 1", "Terminal.print(n.absolute())"),
+					program("constant n = 1", "terminal::print(n.absolute())"),
 				),
 			).toEqual(["method-called-with-dot"])
 			expect(
 				codesOf(
 					program(
 						'constant ages = ["ann" = 31]',
-						"Terminal.print(ages.isEmpty())",
+						"terminal::print(ages.isEmpty())",
 					),
 				),
 			).toEqual(["method-called-with-dot"])
@@ -174,7 +182,7 @@ describe("Foreign syntax", () => {
 				"\tdoubled() -> Integer { <- @.euros::multiply(with 2) }",
 				"}",
 				"constant price: Money = { euros = 3 }",
-				"Terminal.print(price.doubled())",
+				"terminal::print(price.doubled())",
 			)
 
 			expect(codesOf(source)).toEqual(["method-called-with-dot"])
@@ -185,7 +193,7 @@ describe("Foreign syntax", () => {
 				codesOf(
 					program(
 						"constant price = { euros = 3 }",
-						"Terminal.print(price.euros)",
+						"terminal::print(price.euros)",
 					),
 				),
 			).toEqual([])
@@ -202,7 +210,7 @@ describe("Foreign syntax", () => {
 		it("keeps type-without-members where no Method of the name exists", () => {
 			let source = program(
 				'constant s: String = "ada"',
-				"Terminal.print(s.charAt(0))",
+				"terminal::print(s.charAt(0))",
 			)
 
 			expect(codesOf(source)).toEqual(["type-without-members"])
@@ -220,7 +228,7 @@ describe("Foreign syntax", () => {
 			let written = (expression: string) =>
 				program(
 					'constant s: String = "ada"',
-					`Terminal.print(${expression}::toString())`,
+					`terminal::print(${expression}::toString())`,
 				)
 
 			expect(helpsOf(written("s.lenght"))).toEqual([
@@ -237,7 +245,7 @@ describe("Foreign syntax", () => {
 		it("offers no Method a call's Arguments do not fit", () => {
 			let source = program(
 				'constant s: String = "ada"',
-				"Terminal.print(s.lenght(1))",
+				"terminal::print(s.lenght(1))",
 			)
 
 			expect(helpsOf(source)).toEqual([])
@@ -294,7 +302,7 @@ describe("Foreign syntax", () => {
 		it("offers no Method for a read where none is close", () => {
 			let source = program(
 				'constant s = "ada"',
-				"Terminal.print(s.charAt)",
+				"terminal::print(s.charAt)",
 			)
 
 			expect(codesOf(source)).toEqual(["type-without-members"])
@@ -304,7 +312,7 @@ describe("Foreign syntax", () => {
 		it("adds the sentence to a Record's unknown member that was called", () => {
 			let source = program(
 				"constant price = { euros = 3 }",
-				"Terminal.print(price.dollars())",
+				"terminal::print(price.dollars())",
 			)
 
 			expect(codesOf(source)).toEqual(["unknown-member"])
@@ -318,7 +326,7 @@ describe("Foreign syntax", () => {
 		// A dropped declaration would leave the name undeclared and report every
 		// line that reads it.
 		it("reports 'const' once and declares the Constant anyway", () => {
-			let source = program("const price = 12", "Terminal.print(price)")
+			let source = program("const price = 12", "terminal::print(price)")
 
 			expect(codesOf(source)).toEqual(["foreign-syntax"])
 			expect(messagesOf(source)).toEqual([
@@ -335,7 +343,7 @@ describe("Foreign syntax", () => {
 				"var total = 0",
 				"count = 4",
 				"total = count",
-				"Terminal.print(total)",
+				"terminal::print(total)",
 			)
 
 			expect(codesOf(source)).toEqual([
@@ -357,7 +365,7 @@ describe("Foreign syntax", () => {
 			let source = program(
 				"let mut total = 0",
 				"total = total::add(1)",
-				"Terminal.print(total)",
+				"terminal::print(total)",
 			)
 
 			expect(codesOf(source)).toEqual(["foreign-syntax"])
@@ -386,7 +394,7 @@ describe("Foreign syntax", () => {
 				codesOf(
 					program(
 						"const total: Integer = 12",
-						"Terminal.print(total)",
+						"terminal::print(total)",
 					),
 				),
 			).toEqual(["foreign-syntax"])
@@ -396,14 +404,14 @@ describe("Foreign syntax", () => {
 					program(
 						"constant point = { x = 1, y = 2 }",
 						"const { x, y } = point",
-						"Terminal.print(x::add(y))",
+						"terminal::print(x::add(y))",
 					),
 				),
 			).toEqual(["foreign-syntax"])
 		})
 
 		it("carries the Keyword's own span for a fix", () => {
-			let source = program("const price = 12", "Terminal.print(price)")
+			let source = program("const price = 12", "terminal::print(price)")
 			let { data } = onlyDiagnostic(source)
 
 			expect(data).toEqual({
@@ -427,7 +435,7 @@ describe("Foreign syntax", () => {
 					program(
 						"constant const = 1",
 						"constant let = 2",
-						"Terminal.print(const::add(let))",
+						"terminal::print(const::add(let))",
 					),
 				),
 			).toEqual([])
@@ -436,7 +444,7 @@ describe("Foreign syntax", () => {
 		it("leaves a Constant named 'return' alone", () => {
 			expect(
 				codesOf(
-					program("constant return = 1", "Terminal.print(return)"),
+					program("constant return = 1", "terminal::print(return)"),
 				),
 			).toEqual([])
 		})
@@ -446,7 +454,7 @@ describe("Foreign syntax", () => {
 		it("reports 'return' and reads the value it answers with", () => {
 			let source = program(
 				"function twice(_ n: Integer) -> Integer { return n::multiply(with 2) }",
-				"Terminal.print(twice(2))",
+				"terminal::print(twice(2))",
 			)
 
 			expect(codesOf(source)).toEqual(["foreign-syntax"])
@@ -485,7 +493,7 @@ describe("Foreign syntax", () => {
 				"foreign-syntax",
 			])
 			expect(helpsOf(program('print("hi")'))).toEqual([
-				"Write 'Terminal.print(…)'.",
+				"Write 'terminal::print(…)', with 'terminal' named in 'from host { terminal }'.",
 			])
 		})
 
@@ -514,7 +522,9 @@ describe("Foreign syntax", () => {
 		// declared name is kept.
 		it("leaves a value named 'class' alone", () => {
 			expect(
-				codesOf(program("constant class = 1", "Terminal.print(class)")),
+				codesOf(
+					program("constant class = 1", "terminal::print(class)"),
+				),
 			).toEqual([])
 		})
 
@@ -522,7 +532,7 @@ describe("Foreign syntax", () => {
 		it("refuses a block whatever stands between the word and its brace", () => {
 			let blocks: Array<[Array<string>, string]> = [
 				[
-					["try {", '\tTerminal.print("hi")', "}"],
+					["try {", '\tterminal::print("hi")', "}"],
 					"'try' opens no block in Essence",
 				],
 				[
@@ -530,11 +540,11 @@ describe("Foreign syntax", () => {
 					"'switch' opens no block in Essence",
 				],
 				[
-					["while (x) {", '\tTerminal.print("hi")', "}"],
+					["while (x) {", '\tterminal::print("hi")', "}"],
 					"'while' opens no block in Essence",
 				],
 				[
-					["func main() {", '\tTerminal.print("hi")', "}"],
+					["func main() {", '\tterminal::print("hi")', "}"],
 					"'func' declares nothing in Essence",
 				],
 				[
@@ -560,7 +570,7 @@ describe("Foreign syntax", () => {
 					program(
 						"try {",
 						"\tswitch (1) {",
-						'\t\tcase 1: Terminal.print("hi")',
+						'\t\tcase 1: terminal::print("hi")',
 						"\t}",
 						"}",
 					),
@@ -574,9 +584,13 @@ describe("Foreign syntax", () => {
 			expect(
 				messagesOf(
 					[
+						"import {",
+						"\tfrom host { terminal }",
+						"}",
+						"",
 						"implementation {",
 						"\ttry {",
-						'\t\tTerminal.print("hi")',
+						'\t\tterminal::print("hi")',
 					].join("\n"),
 				),
 			).toEqual(["'try' opens no block in Essence"])
@@ -603,12 +617,21 @@ describe("Foreign syntax", () => {
 					"len",
 					"Write 'items::length()', which answers for a List, a String and a Dictionary alike.",
 				],
-				["println", "Write 'Terminal.print(…)'."],
-				["puts", "Write 'Terminal.print(…)'."],
-				["echo", "Write 'Terminal.print(…)'."],
+				[
+					"println",
+					"Write 'terminal::print(…)', with 'terminal' named in 'from host { terminal }'.",
+				],
+				[
+					"puts",
+					"Write 'terminal::print(…)', with 'terminal' named in 'from host { terminal }'.",
+				],
+				[
+					"echo",
+					"Write 'terminal::print(…)', with 'terminal' named in 'from host { terminal }'.",
+				],
 				[
 					"fmt",
-					"Write 'Terminal.print(…)' to print a value, and 'Terminal.inspect(…)' to print its structure.",
+					"Write 'terminal::print(…)' to print a value, and 'Terminal.inspect(…)' to print its structure.",
 				],
 				[
 					"guard",
@@ -619,7 +642,7 @@ describe("Foreign syntax", () => {
 			]
 
 			for (let [word, help] of words) {
-				let source = program(`Terminal.print(${word})`)
+				let source = program(`terminal::print(${word})`)
 
 				expect({ word, codes: codesOf(source) }).toEqual({
 					word,
@@ -652,8 +675,8 @@ describe("Foreign syntax", () => {
 						"constant guard = 3",
 						"constant mut = 4",
 						"constant Some = 5",
-						"Terminal.print(len::add(fmt)::add(guard))",
-						"Terminal.print(mut::add(Some))",
+						"terminal::print(len::add(fmt)::add(guard))",
+						"terminal::print(mut::add(Some))",
 					),
 				),
 			).toEqual([])
@@ -665,7 +688,7 @@ describe("Foreign syntax", () => {
 			let source = program(
 				"choice Light { Red, Green }",
 				"constant light: Light = Red",
-				"Terminal.print(light::is(#Red))",
+				"terminal::print(light::is(#Red))",
 			)
 
 			expect(codesOf(source)).toEqual(["unknown-name"])
@@ -681,7 +704,7 @@ describe("Foreign syntax", () => {
 				"choice Light { Red, Green }",
 				"choice Wine { Red, White }",
 				"constant light: Light = Red",
-				"Terminal.print(light::is(#Red))",
+				"terminal::print(light::is(#Red))",
 			)
 
 			expect(notesOf(source)).toEqual([
@@ -695,7 +718,7 @@ describe("Foreign syntax", () => {
 			let source = program(
 				"choice Light { Red, Green }",
 				"constant light: Light = Red",
-				"Terminal.print(light::is(#Red))",
+				"terminal::print(light::is(#Red))",
 			)
 			let { data } = onlyDiagnostic(source)
 
@@ -714,7 +737,7 @@ describe("Foreign syntax", () => {
 		})
 
 		it("leaves a name that is no Case to the near miss it always had", () => {
-			let source = program("constant total = 1", "Terminal.print(totla)")
+			let source = program("constant total = 1", "terminal::print(totla)")
 
 			expect(codesOf(source)).toEqual(["unknown-name"])
 			expect(helpsOf(source)).toEqual(["Did you mean 'total'?"])
@@ -724,7 +747,7 @@ describe("Foreign syntax", () => {
 		it("says nothing where an APPLIED name matches a Case that takes nothing", () => {
 			let source = program(
 				"choice Light { Red, Green }",
-				'Terminal.print(Red("dark"))',
+				'terminal::print(Red("dark"))',
 			)
 
 			expect(codesOf(source)).toEqual(["unknown-name"])
@@ -736,7 +759,7 @@ describe("Foreign syntax", () => {
 			let source = program(
 				"choice Light { Red { shade: String }, Green }",
 				"constant light: Light = Red",
-				"Terminal.print(light::is(#Green))",
+				"terminal::print(light::is(#Green))",
 			)
 
 			expect(codesOf(source)).toEqual(["unknown-name"])
@@ -754,7 +777,7 @@ describe("Foreign syntax", () => {
 			let source = program(
 				"choice Light { Red { shade: String }, Green }",
 				'constant light: Light = Red(shade "dark")',
-				"Terminal.print(light::is(#Green))",
+				"terminal::print(light::is(#Green))",
 			)
 
 			expect(helpsOf(source)).toEqual(["Write '#Red'."])
@@ -770,7 +793,7 @@ describe("Foreign syntax", () => {
 			let source = program(
 				"choice Light { Red, Green }",
 				"constant lit = { Red }",
-				"Terminal.print(lit::toString())",
+				"terminal::print(lit::toString())",
 			)
 
 			expect(helpsOf(source)).toEqual(["Write 'Red = #Red'."])
@@ -784,7 +807,7 @@ describe("Foreign syntax", () => {
 			let source = program(
 				"choice Failure { Timeout, Error }",
 				'constant f: Failure = new Error("boom")',
-				"Terminal.print(f::is(#Timeout))",
+				"terminal::print(f::is(#Timeout))",
 			)
 
 			expect(messagesOf(source)).toEqual([
@@ -882,7 +905,7 @@ describe("Foreign syntax", () => {
 						program(
 							"constant a = 1",
 							"constant b = 2",
-							`Terminal.print(${written})`,
+							`terminal::print(${written})`,
 						),
 					]
 
@@ -910,7 +933,7 @@ describe("Foreign syntax", () => {
 				codesOf(
 					program(
 						"function f(label n: Integer) -> Integer { <- n }",
-						"Terminal.print(f(label -1))",
+						"terminal::print(f(label -1))",
 					),
 				),
 			).toEqual([])
@@ -920,7 +943,7 @@ describe("Foreign syntax", () => {
 					program(
 						"function f(label n: Boolean) -> Boolean { <- n }",
 						"constant ready = true",
-						"Terminal.print(f(label !ready))",
+						"terminal::print(f(label !ready))",
 					),
 				),
 			).toEqual(["Write 'ready::negate()'."])
@@ -929,7 +952,7 @@ describe("Foreign syntax", () => {
 				helpsOf(
 					program(
 						"function f(label s: String) -> String { <- s }",
-						"Terminal.print(f(label 'hi'))",
+						"terminal::print(f(label 'hi'))",
 					),
 				),
 			).toEqual([`Write '"hi"'.`])
@@ -1132,8 +1155,8 @@ describe("Foreign syntax", () => {
 				codesOf(
 					program(
 						"constant price = 3",
-						"Terminal.print(price)",
-						"Terminal.print(-1)",
+						"terminal::print(price)",
+						"terminal::print(-1)",
 					),
 				),
 			).toEqual([])
@@ -1178,7 +1201,7 @@ describe("Foreign syntax", () => {
 			expect(messagesOf(program("constant total = 1;"))).toEqual([
 				"A Statement does not end with ';'",
 			])
-			expect(messagesOf(program('Terminal.print("hi");'))).toEqual([
+			expect(messagesOf(program('terminal::print("hi");'))).toEqual([
 				"A Statement does not end with ';'",
 			])
 		})
@@ -1188,12 +1211,12 @@ describe("Foreign syntax", () => {
 		it("answers a ';' in the same words from either stage", () => {
 			let afterNumber = program(
 				"constant total = 1;",
-				"Terminal.print(total)",
+				"terminal::print(total)",
 			)
 			let afterName = program(
 				"constant total = 1",
 				"constant doubled = total;",
-				"Terminal.print(doubled)",
+				"terminal::print(doubled)",
 			)
 
 			expect(messagesOf(afterName)).toEqual([
@@ -1212,7 +1235,7 @@ describe("Foreign syntax", () => {
 					program(
 						"constant price = 250;",
 						"constant tax = 50;",
-						"Terminal.print(price::add(tax));",
+						"terminal::print(price::add(tax));",
 					),
 				),
 			).toEqual([
@@ -1239,7 +1262,7 @@ describe("Foreign syntax", () => {
 				messagesOf(
 					program(
 						"constant price = 250 § the price",
-						"Terminal.print(price)",
+						"terminal::print(price)",
 					),
 				),
 			).toEqual(["A Comment is written with '//'"])
@@ -1252,7 +1275,7 @@ describe("Foreign syntax", () => {
 						"constant price = 250 // the price",
 						"/* a block",
 						"   /* nested */ still the block */",
-						"Terminal.print(price /* inline */)",
+						"terminal::print(price /* inline */)",
 						"//// four slashes",
 					),
 				),
@@ -1266,7 +1289,7 @@ describe("Foreign syntax", () => {
 				codesOf(
 					program(
 						"constant price = 250 /* the price",
-						"Terminal.print(price)",
+						"terminal::print(price)",
 					),
 				),
 			).toEqual(["unclosed-comment"])
@@ -1289,13 +1312,13 @@ describe("Foreign syntax", () => {
 				compiles(
 					program(
 						"function identity<T>(_ value: T) -> T { <- value }",
-						"Terminal.print(identity<Integer>(1)::toString())",
+						"terminal::print(identity<Integer>(1)::toString())",
 					),
 				),
 			).toBe(true)
 
 			let source = program(
-				'Terminal.print([1]::map<String>((n) { <- "a" }))',
+				'terminal::print([1]::map<String>((n) { <- "a" }))',
 			)
 
 			expect(codesOf(source)).toEqual(["syntax-error"])
@@ -1319,7 +1342,7 @@ describe("Foreign syntax", () => {
 			let source = program(
 				'constant name = "Ada"',
 				"constant s = `Hello ${name}`",
-				"Terminal.print(s)",
+				"terminal::print(s)",
 			)
 
 			expect(codesOf(source)).toEqual(["foreign-syntax"])
@@ -1360,7 +1383,7 @@ describe("Foreign syntax", () => {
 			let source = program(
 				"# count the items",
 				"constant items = [1, 2, 3]",
-				"Terminal.print(items)",
+				"terminal::print(items)",
 			)
 
 			expect(codesOf(source)).toEqual(["foreign-syntax"])
@@ -1376,7 +1399,7 @@ describe("Foreign syntax", () => {
 					program(
 						"choice Colour { red, green }",
 						"constant c: Colour = #red",
-						"Terminal.print(c::is(#green))",
+						"terminal::print(c::is(#green))",
 					),
 				),
 			).toEqual([])
@@ -1386,7 +1409,7 @@ describe("Foreign syntax", () => {
 					program(
 						"choice Light { Red, Green }",
 						"constant c: Light = # Red",
-						"Terminal.print(c::is(#Green))",
+						"terminal::print(c::is(#Green))",
 					),
 				),
 			).toEqual([])
@@ -1397,7 +1420,7 @@ describe("Foreign syntax", () => {
 				messagesOf(
 					program(
 						'constant user = { name = "Ada" }',
-						"Terminal.print(user!)",
+						"terminal::print(user!)",
 					),
 				),
 			).toEqual(["Essence has no '!' after a value"])
@@ -1405,7 +1428,7 @@ describe("Foreign syntax", () => {
 				messagesOf(
 					program(
 						'constant user = { name = "Ada" }',
-						"Terminal.print(user?.name)",
+						"terminal::print(user?.name)",
 					),
 				),
 			).toEqual(["Essence has no '?' after a value"])
@@ -1418,7 +1441,7 @@ describe("Foreign syntax", () => {
 				helpsOf(
 					program(
 						'constant user = { name = "Ada" }',
-						"Terminal.print(user?.name)",
+						"terminal::print(user?.name)",
 					),
 				)[0],
 			).toBe(
@@ -1432,7 +1455,7 @@ describe("Foreign syntax", () => {
 				helpsOf(
 					program(
 						'constant user = { name = "Ada" }',
-						"Terminal.print(user?)",
+						"terminal::print(user?)",
 					),
 				)[0],
 			).toBe(
@@ -1448,7 +1471,7 @@ describe("Foreign syntax", () => {
 			let source = program(
 				"constant primes = [2, 3, 5]",
 				"constant first = primes[0]",
-				"Terminal.print(first::add(1))",
+				"terminal::print(first::add(1))",
 			)
 
 			expect(codesOf(source)).toEqual(["foreign-syntax"])
@@ -1467,8 +1490,8 @@ describe("Foreign syntax", () => {
 			let source = program(
 				"constant primes = [2, 3, 5]",
 				"constant first = primes[0]",
-				"Terminal.print(first::add(1))",
-				"Terminal.print(first)",
+				"terminal::print(first::add(1))",
+				"terminal::print(first)",
 			)
 
 			expect(codesOf(source)).toEqual(["foreign-syntax"])
@@ -1480,7 +1503,7 @@ describe("Foreign syntax", () => {
 					program(
 						"constant primes = [2, 3, 5]",
 						"constant first = primes[0]",
-						"Terminal.print(first)",
+						"terminal::print(first)",
 					),
 				),
 			).toEqual([
@@ -1496,7 +1519,7 @@ describe("Foreign syntax", () => {
 			let source = program(
 				'constant ages = ["ada" = 36]',
 				'constant adasAge = ages["ada"]',
-				"Terminal.print(adasAge)",
+				"terminal::print(adasAge)",
 			)
 
 			expect(codesOf(source)).toEqual(["foreign-syntax"])
@@ -1514,7 +1537,7 @@ describe("Foreign syntax", () => {
 						"constant items = [1, 2, 3]",
 						"constant index = 1",
 						"constant one = items[index]",
-						"Terminal.print(one)",
+						"terminal::print(one)",
 					),
 				)[0],
 			).toBe(
@@ -1531,7 +1554,7 @@ describe("Foreign syntax", () => {
 					program(
 						"constant box = { items = [1, 2] }",
 						"constant first = box.items[0]",
-						"Terminal.print(first)",
+						"terminal::print(first)",
 					),
 				)[0],
 			).toBe(
@@ -1543,7 +1566,7 @@ describe("Foreign syntax", () => {
 					program(
 						"function make() -> List<Integer> { <- [1] }",
 						"constant first = make()[0]",
-						"Terminal.print(first)",
+						"terminal::print(first)",
 					),
 				)[0],
 			).toBe(
@@ -1557,7 +1580,7 @@ describe("Foreign syntax", () => {
 			let source = program(
 				"constant items = [1, 2, 3]",
 				"constant last = items[items.length - 1]",
-				"Terminal.print(last)",
+				"terminal::print(last)",
 			)
 
 			expect(codesOf(source)).toEqual(["foreign-syntax"])
@@ -1572,7 +1595,7 @@ describe("Foreign syntax", () => {
 			let source = program(
 				"constant matrix = [[1, 2], [3, 4]]",
 				"constant cell = matrix[0][1]",
-				"Terminal.print(cell)",
+				"terminal::print(cell)",
 			)
 
 			expect(codesOf(source)).toEqual(["foreign-syntax"])
@@ -1585,7 +1608,7 @@ describe("Foreign syntax", () => {
 					program(
 						"function make() -> List<Integer> { <- [1] }",
 						"constant got = make()[0]",
-						"Terminal.print(got)",
+						"terminal::print(got)",
 					),
 				),
 			).toEqual(["foreign-syntax"])
@@ -1594,7 +1617,7 @@ describe("Foreign syntax", () => {
 				codesOf(
 					program(
 						'constant letter = "abc"[0]',
-						"Terminal.print(letter)",
+						"terminal::print(letter)",
 					),
 				),
 			).toEqual(["foreign-syntax"])
@@ -1604,7 +1627,7 @@ describe("Foreign syntax", () => {
 					program(
 						'constant items = [{ name = "Ada" }]',
 						"constant who = items[0].name",
-						"Terminal.print(who)",
+						"terminal::print(who)",
 					),
 				),
 			).toEqual(["foreign-syntax"])
@@ -1615,7 +1638,7 @@ describe("Foreign syntax", () => {
 		it("refuses an index written as an Argument", () => {
 			let source = program(
 				"constant primes = [2, 3, 5]",
-				"Terminal.print(primes[0])",
+				"terminal::print(primes[0])",
 			)
 
 			expect(codesOf(source)).toEqual(["foreign-syntax"])
@@ -1628,7 +1651,7 @@ describe("Foreign syntax", () => {
 					program(
 						"constant primes = [2, 3, 5]",
 						"constant wrapped = [primes[0], 1]",
-						"Terminal.print(wrapped)",
+						"terminal::print(wrapped)",
 					),
 				),
 			).toEqual(["foreign-syntax"])
@@ -1638,7 +1661,7 @@ describe("Foreign syntax", () => {
 					program(
 						"constant primes = [2, 3, 5]",
 						"constant held = { first = primes[0] }",
-						"Terminal.print(held)",
+						"terminal::print(held)",
 					),
 				),
 			).toEqual(["foreign-syntax"])
@@ -1648,7 +1671,7 @@ describe("Foreign syntax", () => {
 					program(
 						"constant primes = [2, 3, 5]",
 						'constant keyed = ["a" = primes[0]]',
-						"Terminal.print(keyed)",
+						"terminal::print(keyed)",
 					),
 				),
 			).toEqual(["foreign-syntax"])
@@ -1657,7 +1680,7 @@ describe("Foreign syntax", () => {
 				codesOf(
 					program(
 						"constant primes = [2, 3, 5]",
-						'Terminal.print("first: {primes[0]}")',
+						'terminal::print("first: {primes[0]}")',
 					),
 				),
 			).toEqual(["foreign-syntax"])
@@ -1672,7 +1695,7 @@ describe("Foreign syntax", () => {
 						'\tcase 2 { <- "two" }',
 						'\tcase _ { <- "other" }',
 						"}",
-						"Terminal.print(named)",
+						"terminal::print(named)",
 					),
 				),
 			).toEqual(["foreign-syntax"])
@@ -1685,7 +1708,7 @@ describe("Foreign syntax", () => {
 						"\tas primes[0] if true",
 						"\tas 0 otherwise",
 						"}",
-						"Terminal.print(picked)",
+						"terminal::print(picked)",
 					),
 				),
 			).toEqual(["foreign-syntax"])
@@ -1695,9 +1718,9 @@ describe("Foreign syntax", () => {
 					program(
 						"constant primes = [2, 3, 5]",
 						"if primes[0]::isLessThan(3) {",
-						'\tTerminal.print("low")',
+						'\tterminal::print("low")',
 						"} else {",
-						'\tTerminal.print("high")',
+						'\tterminal::print("high")',
 						"}",
 					),
 				),
@@ -1716,7 +1739,7 @@ describe("Foreign syntax", () => {
 			let source = program(
 				"variable primes = [2, 3, 5]",
 				"primes[0] = 5",
-				"Terminal.print(primes)",
+				"terminal::print(primes)",
 			)
 
 			it("answers the write once, and about writing", () => {
@@ -1747,7 +1770,7 @@ describe("Foreign syntax", () => {
 						program(
 							'variable ages = ["ada" = 36]',
 							'ages["ada"] = 37',
-							"Terminal.print(ages)",
+							"terminal::print(ages)",
 						),
 					),
 				).toEqual([
@@ -1764,7 +1787,7 @@ describe("Foreign syntax", () => {
 						program(
 							"variable primes = [2, 3, 5]",
 							"primes[0] = 2::add(3)",
-							"Terminal.print(primes)",
+							"terminal::print(primes)",
 						),
 					)[0],
 				).toBe("Write 'primes = primes::replace(…, at 0)' for a List.")
@@ -1777,7 +1800,7 @@ describe("Foreign syntax", () => {
 						program(
 							"constant primes = [2, 3, 5]",
 							"constant same = primes[0] == 5",
-							"Terminal.print(same)",
+							"terminal::print(same)",
 						),
 					),
 				).toEqual(["foreign-syntax", "operator-not-supported"])
@@ -1793,9 +1816,9 @@ describe("Foreign syntax", () => {
 							'ages = ages::set("ada", to 37)',
 							'variable years = ["ada" = 36]',
 							'years = [years with "ada" = 37]',
-							"Terminal.print(primes)",
-							"Terminal.print(ages)",
-							"Terminal.print(years)",
+							"terminal::print(primes)",
+							"terminal::print(ages)",
+							"terminal::print(years)",
 						),
 					),
 				).toEqual([])
@@ -1824,7 +1847,7 @@ describe("Foreign syntax", () => {
 					program(
 						"constant readings = [1, 2]",
 						"constant more = readings::append(contentsOf[3, 4])",
-						"Terminal.print(more)",
+						"terminal::print(more)",
 					),
 				),
 			).toEqual(["foreign-syntax"])
@@ -1845,7 +1868,7 @@ describe("Foreign syntax", () => {
 						'\t\tcase #Green { <- "green" }',
 						"\t}",
 						"}",
-						"Terminal.print(name(#Red))",
+						"terminal::print(name(#Red))",
 					),
 				),
 			).toEqual([])
@@ -1859,8 +1882,8 @@ describe("Foreign syntax", () => {
 						"constant moved = { point with x = 9 }",
 						'constant ages = ["ann" = 31]',
 						'constant older = [ages with "ann" = 32]',
-						"Terminal.print(moved.x)",
-						'Terminal.print(older::value(at "ann"))',
+						"terminal::print(moved.x)",
+						'terminal::print(older::value(at "ann"))',
 					),
 				),
 			).toEqual([])
@@ -1873,8 +1896,8 @@ describe("Foreign syntax", () => {
 						"constant big = 1_000",
 						"constant half = 3/4",
 						"constant tenth = 0.1",
-						"Terminal.print(big::add(1))",
-						"Terminal.print(half::add(tenth))",
+						"terminal::print(big::add(1))",
+						"terminal::print(half::add(tenth))",
 					),
 				),
 			).toEqual([])
@@ -1890,7 +1913,7 @@ describe("Foreign syntax", () => {
 						"\tas 1 if origin.x::isZero()",
 						"\tas 2 otherwise",
 						"}",
-						"Terminal.print(n)",
+						"terminal::print(n)",
 					),
 				),
 			).toEqual([])
@@ -1902,7 +1925,7 @@ describe("Foreign syntax", () => {
 					program(
 						"constant point = { x = 1, y = 2 }",
 						"constant { x: Integer, y as row } = point",
-						"Terminal.print(x::add(row))",
+						"terminal::print(x::add(row))",
 					),
 				),
 			).toEqual([])
@@ -1916,8 +1939,8 @@ describe("Foreign syntax", () => {
 						"\t<- items::firstItem(defaultingTo fallback)",
 						"}",
 						"constant held: Optional<Integer> = #Value(1)",
-						"Terminal.print(first([1, 2], ifEmpty 0))",
-						"Terminal.print(held::hasValue())",
+						"terminal::print(first([1, 2], ifEmpty 0))",
+						"terminal::print(held::hasValue())",
 					),
 				),
 			).toEqual([])
@@ -1931,8 +1954,8 @@ describe("Foreign syntax", () => {
 					program(
 						"constant double = (_ n: Integer) -> Integer { <- n::multiply(with 2) }",
 						"constant items = [1, 2]",
-						"Terminal.print(items::map((_ n: Integer) -> Integer { <- double(n) }))",
-						"Terminal.print(double(2))",
+						"terminal::print(items::map((_ n: Integer) -> Integer { <- double(n) }))",
+						"terminal::print(double(2))",
 					),
 				),
 			).toEqual([])
@@ -1953,8 +1976,8 @@ describe("Foreign syntax", () => {
 						"\tas -1 if below::isNegative()",
 						"\tas 0 otherwise",
 						"}",
-						"Terminal.print(sign)",
-						"Terminal.print(picked::add(range::length()))",
+						"terminal::print(sign)",
+						"terminal::print(picked::add(range::length()))",
 					),
 				),
 			).toEqual([])
@@ -1972,10 +1995,10 @@ describe("Foreign syntax", () => {
 						"constant held: Optional<{ width: Integer }> = #Value({ width = 1 })",
 						"constant nested: { outer: { inner: Integer } } = { outer = { inner = 1 } }",
 						"constant shape: Shape = #Boxed({ size = { width = 2 } })",
-						"Terminal.print(widen({ width = 1 }).width)",
-						"Terminal.print(nested.outer.inner)",
-						"Terminal.print(held::hasValue())",
-						"Terminal.print(shape::is(#Bare))",
+						"terminal::print(widen({ width = 1 }).width)",
+						"terminal::print(nested.outer.inner)",
+						"terminal::print(held::hasValue())",
+						"terminal::print(shape::is(#Bare))",
 					),
 				),
 			).toEqual([])
@@ -1988,7 +2011,7 @@ describe("Foreign syntax", () => {
 					program(
 						"type Point = { x: Integer }",
 						"constant origin = Point~>{ x = 0 }",
-						"Terminal.print(origin.x)",
+						"terminal::print(origin.x)",
 					),
 				),
 			).toEqual([])
@@ -2003,8 +2026,8 @@ describe("Foreign syntax", () => {
 						"constant readings = [1, 2]",
 						"constant more = readings::append(contentsOf [3, 4])",
 						"constant shared = more::everyItem(alsoIn [1, 2])",
-						"Terminal.print(more::contains(everyItemOf [1, 3]))",
-						"Terminal.print(shared::length())",
+						"terminal::print(more::contains(everyItemOf [1, 3]))",
+						"terminal::print(shared::length())",
 					),
 				),
 			).toEqual([])
@@ -2042,9 +2065,9 @@ describe("Foreign syntax", () => {
 						"constant none: Dictionary<String, Integer> = [=]",
 						"constant items = [1, 2]",
 						"[3, 4]::map((_ n: Integer) -> Integer { <- n })",
-						'Terminal.print(older::value(at "ada"))',
-						"Terminal.print(none::isEmpty())",
-						"Terminal.print(items::length())",
+						'terminal::print(older::value(at "ada"))',
+						"terminal::print(none::isEmpty())",
+						"terminal::print(items::length())",
 					),
 				),
 			).toEqual([])
@@ -2068,9 +2091,9 @@ describe("Foreign syntax", () => {
 						"constant this = 10",
 						"constant typeof = 11",
 						"constant await = 12",
-						"Terminal.print(const::add(let)::add(var)::add(new))",
-						"Terminal.print(class::add(print)::add(Map)::add(Set))",
-						"Terminal.print(null::add(this)::add(typeof)::add(await))",
+						"terminal::print(const::add(let)::add(var)::add(new))",
+						"terminal::print(class::add(print)::add(Map)::add(Set))",
+						"terminal::print(null::add(this)::add(typeof)::add(await))",
 					),
 				),
 			).toEqual([])
@@ -2087,7 +2110,7 @@ describe("Foreign syntax", () => {
 				"\t\t<- @::add(@)",
 				"\t}",
 				"}",
-				"Terminal.print(3::double())",
+				"terminal::print(3::double())",
 			)
 
 		it("names the receiver '@' and drops the word", () => {
@@ -2110,7 +2133,7 @@ describe("Foreign syntax", () => {
 				"\t\t<- @::multiply(with factor)",
 				"\t}",
 				"}",
-				"Terminal.print(3::scaled(by 2))",
+				"terminal::print(3::scaled(by 2))",
 			)
 			let { data } = onlyDiagnostic(source)
 
@@ -2140,8 +2163,8 @@ describe("Foreign syntax", () => {
 					"\t\t<- 0",
 					"\t}",
 					"}",
-					"Terminal.print(double())",
-					"Terminal.print(Origins.origin())",
+					"terminal::print(double())",
+					"terminal::print(Origins.origin())",
 				)
 			let source = heads("double<Item>(self)", "origin(self)")
 
@@ -2165,7 +2188,7 @@ describe("Foreign syntax", () => {
 						"function twice(_ self: Integer) -> Integer {",
 						"\t<- self::multiply(with 2)",
 						"}",
-						"Terminal.print([1, 2]::map((self) { <- twice(self) }))",
+						"terminal::print([1, 2]::map((self) { <- twice(self) }))",
 					),
 				),
 			).toEqual([])
@@ -2228,8 +2251,8 @@ describe("Foreign syntax", () => {
 			["constant sum = (count::add(2))", "constant sum = count::add(2)"],
 			["constant items = [(1), 2]", "constant items = [1, 2]"],
 			[
-				"Terminal.print((1::add(2))::multiply(with 3))",
-				"Terminal.print(1::add(2)::multiply(with 3))",
+				"terminal::print((1::add(2))::multiply(with 3))",
+				"terminal::print(1::add(2)::multiply(with 3))",
 			],
 			[
 				"Terminal.inspect(Holder#Full((3)))",
@@ -2313,7 +2336,7 @@ describe("Foreign syntax", () => {
 				"constant count = 4",
 				"constant ready = true",
 				written,
-				'\tTerminal.print("yes")',
+				'\tterminal::print("yes")',
 				"}",
 			)
 

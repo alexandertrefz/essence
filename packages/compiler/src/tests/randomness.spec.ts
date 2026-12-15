@@ -39,8 +39,8 @@ function compile(source: string): string {
 	return rewrite(optimise(simplify(enriched.program)))
 }
 
-// The lines a Program printed. `Terminal.print` reaches
-// `process.stdout.write` through `Terminal.write`, so that is intercepted.
+// The lines a Program printed. `terminal::print` reaches
+// `process.stdout.write` through `terminal::write`, so that is intercepted.
 async function linesOf(source: string): Promise<Array<string>> {
 	let javaScript = compile(source)
 	let directory = mkdtempSync(join(tmpdir(), "essence-randomness-"))
@@ -126,6 +126,7 @@ describe("Randomness", () => {
 	describe("seeded", () => {
 		it("answers one sequence for one seed", async () => {
 			let lines = await linesOf(`import {
+	from host { terminal }
 	from "essence:randomness" { Randomness }
 }
 
@@ -138,8 +139,8 @@ implementation {
 					]
 				}
 
-				Terminal.print(draws(from Randomness.seeded("beef")))
-				Terminal.print(draws(from Randomness.seeded("beef")))
+				terminal::print(draws(from Randomness.seeded("beef")))
+				terminal::print(draws(from Randomness.seeded("beef")))
 			}`)
 
 			expect(lines.length).toBe(2)
@@ -150,6 +151,7 @@ implementation {
 		// one in 10^18.
 		it("answers a different sequence for a different seed", async () => {
 			let lines = await linesOf(`import {
+	from host { terminal }
 	from "essence:randomness" { Randomness }
 }
 
@@ -162,8 +164,8 @@ implementation {
 					]
 				}
 
-				Terminal.print(draws(from Randomness.seeded("beef")))
-				Terminal.print(draws(from Randomness.seeded("cafe")))
+				terminal::print(draws(from Randomness.seeded("beef")))
+				terminal::print(draws(from Randomness.seeded("cafe")))
 			}`)
 
 			expect(lines[0]).not.toBe(lines[1] as string)
@@ -173,6 +175,7 @@ implementation {
 		// items are separate draws.
 		it("draws once for each item of a mapped List", async () => {
 			let lines = await linesOf(`import {
+	from host { terminal }
 	from "essence:randomness" { Randomness }
 }
 
@@ -182,7 +185,7 @@ implementation {
 					<- source::drawInteger(between 1, and 1000000)
 				})
 
-				Terminal.print(drawn::removeDuplicates()::length())
+				terminal::print(drawn::removeDuplicates()::length())
 			}`)
 
 			expect(lines[0]).toBe("8")
@@ -192,6 +195,7 @@ implementation {
 	describe("entropy", () => {
 		it("answers a source every draw of which lands in its range", async () => {
 			let lines = await linesOf(`import {
+	from host { terminal }
 	from "essence:randomness" { Randomness }
 }
 
@@ -201,7 +205,7 @@ implementation {
 					<- source::drawInteger(between 1, and 6)
 				})
 
-				Terminal.print(drawn::hasOnlyItems(where (value) {
+				terminal::print(drawn::hasOnlyItems(where (value) {
 					<- value::isBetween(1, and 6)
 				}))
 			}`)
@@ -214,11 +218,12 @@ implementation {
 		// or drops either draw.
 		it("emits both draws of one expression", () => {
 			let javaScript = compile(`import {
+	from host { terminal }
 	from "essence:randomness" { Randomness }
 }
 
 implementation {
-				Terminal.print(
+				terminal::print(
 					Randomness.entropy()::drawInteger(between 1, and 1000000)
 						::add(Randomness.entropy()::drawInteger(between 1, and 1000000)),
 				)
@@ -235,13 +240,14 @@ implementation {
 		// of one in 10^15.
 		it("answers two values for two draws in one expression", async () => {
 			let lines = await linesOf(`import {
+	from host { terminal }
 	from "essence:randomness" { Randomness }
 }
 
 implementation {
 				constant source = Randomness.entropy()
 
-				Terminal.print(
+				terminal::print(
 					source::drawInteger(between 1, and 1000000000000000)
 						::isNot(source::drawInteger(between 1, and 1000000000000000)),
 				)
@@ -254,6 +260,7 @@ implementation {
 	describe("draws", () => {
 		it("answers a number below the bound, and the proof the bound gives", async () => {
 			let lines = await linesOf(`import {
+	from host { terminal }
 	from "essence:randomness" { Randomness }
 }
 
@@ -263,7 +270,7 @@ implementation {
 					<- source::drawInteger(below 4)
 				})
 
-				Terminal.print(drawn::sort())
+				terminal::print(drawn::sort())
 			}`)
 
 			expect(lines[0]).toMatch(/^\[[0-3](, [0-3])*\]$/)
@@ -271,13 +278,14 @@ implementation {
 
 		it("answers a fraction over the denominator it is given", async () => {
 			let lines = await linesOf(`import {
+	from host { terminal }
 	from "essence:randomness" { Randomness }
 }
 
 implementation {
 				constant source = Randomness.seeded("beef")
 
-				Terminal.print(source::drawRational(between 1/1, and 2/1, over 7)::multiply(with 7))
+				terminal::print(source::drawRational(between 1/1, and 2/1, over 7)::multiply(with 7))
 			}`)
 
 			expect(lines[0]).toMatch(/^(7|8|9|10|11|12|13|14)$/)
@@ -285,16 +293,17 @@ implementation {
 
 		it("answers only what a chance of zero or one allows", async () => {
 			let lines = await linesOf(`import {
+	from host { terminal }
 	from "essence:randomness" { Randomness }
 }
 
 implementation {
 				constant source = Randomness.seeded("beef")
 
-				Terminal.print([1, 2, 3, 4, 5]::map((_) {
+				terminal::print([1, 2, 3, 4, 5]::map((_) {
 					<- source::drawBoolean(withProbability 0/1)
 				}))
-				Terminal.print([1, 2, 3, 4, 5]::map((_) {
+				terminal::print([1, 2, 3, 4, 5]::map((_) {
 					<- source::drawBoolean(withProbability 1/1)
 				}))
 			}`)
@@ -305,6 +314,7 @@ implementation {
 
 		it("picks items of a List without drawing one twice", async () => {
 			let lines = await linesOf(`import {
+	from host { terminal }
 	from "essence:randomness" { Randomness }
 }
 
@@ -312,8 +322,8 @@ implementation {
 				constant source = Randomness.seeded("beef")
 				constant drawn = source::pick(3, from ["Lions", "Tigers", "Bears", "Wolves"])
 
-				Terminal.print(drawn::length())
-				Terminal.print(drawn::removeDuplicates()::length())
+				terminal::print(drawn::length())
+				terminal::print(drawn::removeDuplicates()::length())
 			}`)
 
 			expect(lines[0]).toBe("3")
@@ -322,13 +332,14 @@ implementation {
 
 		it("picks the item every weight is on", async () => {
 			let lines = await linesOf(`import {
+	from host { terminal }
 	from "essence:randomness" { Randomness }
 }
 
 implementation {
 				constant source = Randomness.seeded("beef")
 
-				Terminal.print([1, 2, 3, 4, 5]::map((_) {
+				terminal::print([1, 2, 3, 4, 5]::map((_) {
 					<- source::pick(
 						from ["Lions", "Tigers", "Bears"],
 						weightedBy (team) {
@@ -349,6 +360,7 @@ implementation {
 
 		it("shuffles a List into the same items in some order", async () => {
 			let lines = await linesOf(`import {
+	from host { terminal }
 	from "essence:randomness" { Randomness }
 }
 
@@ -356,8 +368,8 @@ implementation {
 				constant source = Randomness.seeded("beef")
 				constant teams = ["Lions", "Tigers", "Bears", "Wolves"]
 
-				Terminal.print(source::shuffle(teams)::sort())
-				Terminal.print(teams)
+				terminal::print(source::shuffle(teams)::sort())
+				terminal::print(teams)
 			}`)
 
 			expect(lines[0]).toBe('["Bears", "Lions", "Tigers", "Wolves"]')
@@ -368,6 +380,7 @@ implementation {
 		// where a `NonEmptyList<Integer>` is declared.
 		it("carries a proof through the shuffle and the counted pick", async () => {
 			let lines = await linesOf(`import {
+	from host { terminal }
 	from "essence:randomness" { Randomness }
 }
 
@@ -376,8 +389,8 @@ implementation {
 				constant shuffled: NonEmptyList<Integer> = source::shuffle([1, 2, 3])
 				constant drawn: NonEmptyList<Integer> = source::pick(2, from [1, 2, 3])
 
-				Terminal.print(shuffled::firstItem()::add(0))
-				Terminal.print(drawn::firstItem()::add(0))
+				terminal::print(shuffled::firstItem()::add(0))
+				terminal::print(drawn::firstItem()::add(0))
 			}`)
 
 			expect(lines[0]).toMatch(/^[123]$/)

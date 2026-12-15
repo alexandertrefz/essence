@@ -9,10 +9,14 @@
 // Keep it broken. If a change makes this compile, the Diagnostic it was
 // showcasing no longer has a home.
 
+import {
+	from host { terminal }
+}
+
 implementation {
 	// unclosed-comment — block Comments nest, so the inner '*/' closes only
 	// the inner '/*', and the outer one is still open at the end.
 	/* the greeting, /* kept short */
 	constant greeting = "hello"
-	Terminal.print(greeting)
+	terminal::print(greeting)
 }

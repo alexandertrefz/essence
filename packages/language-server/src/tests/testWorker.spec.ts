@@ -177,8 +177,12 @@ describe("The test Worker's staging directory", () => {
 // spec can not choose for itself. Over stdio it is the Server's LSP stream.
 describe("The test Worker's input", () => {
 	const readsAtLoad = [
+		"import {",
+		"\tfrom host { terminal }",
+		"}",
+		"",
 		"implementation {",
-		'\tconstant team = Terminal.readLine()::value(defaultingTo "nobody")',
+		'\tconstant team = terminal::readLine()::value(defaultingTo "nobody")',
 		"}",
 		"",
 		"tests {",

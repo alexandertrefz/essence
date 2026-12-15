@@ -12,12 +12,16 @@ tocDepth: 2
 The examples run against this file, `greeting.es`:
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	function greeting(to name: String) -> String {
 		<- "Hello, {name}!"
 	}
 
-	Terminal.print(greeting(to "world")) // Hello, world!
+	terminal::print(greeting(to "world")) // Hello, world!
 }
 
 export {

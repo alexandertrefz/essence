@@ -9,11 +9,16 @@ searchDepth: 3
 namespaces:
   - "Terminal"
   - "Stream"
-aliases: []
+aliases:
+  - "Terminal"
 conformsTo: []
 ---
 
 {/* Generated from packages/standard-library/sources by packages/website/scripts/generateStdlibDocs.ts. The description and the Taught on line are this page's own and survive --sync; everything else is rewritten by it. */}
+
+The Program's terminal: where it writes its output and reads its input.
+
+A Module reaches one by naming it in `from host { terminal }`, or by taking one as a Parameter. A Module that names none can not print, which is how a pure Module stays pure.
 
 Taught on: [Programs and values](/docs/language/programs-and-values).
 
@@ -22,6 +27,12 @@ Taught on: [Programs and values](/docs/language/programs-and-values).
 ## At a glance
 
 <AtAGlance page={"terminal"} />
+
+## The tower
+
+### <span id="Terminal">Terminal</span>
+
+<AliasEntry page={"terminal"} name={"Terminal"} />
 
 ## Writing
 

@@ -106,9 +106,9 @@ describe("every stage in one run", () => {
 				diagnostic.position?.start.line,
 			]),
 		).toEqual([
-			["return-type-mismatch", 12],
-			["missing-return", 16],
-			["unknown-name", 21],
+			["return-type-mismatch", 16],
+			["missing-return", 20],
+			["unknown-name", 25],
 		])
 		expect(outcome.ok).toBe(false)
 		// No stage refused, and a `check` writes no file, so nothing says it stopped.
@@ -124,9 +124,9 @@ describe("every stage in one run", () => {
 				],
 			),
 		).toEqual([
-			["return-type-mismatch", 12],
-			["missing-return", 16],
-			["unknown-name", 21],
+			["return-type-mismatch", 16],
+			["missing-return", 20],
+			["unknown-name", 25],
 		])
 	})
 
@@ -141,9 +141,9 @@ describe("every stage in one run", () => {
 				diagnostic.position?.start.line,
 			]),
 		).toEqual([
-			["return-type-mismatch", 12],
-			["missing-return", 16],
-			["unknown-name", 21],
+			["return-type-mismatch", 16],
+			["missing-return", 20],
+			["unknown-name", 25],
 		])
 	})
 })

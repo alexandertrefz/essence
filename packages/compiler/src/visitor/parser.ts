@@ -28,6 +28,8 @@ export type ParserNode =
 	| parser.ImportSectionNode
 	| parser.ImportGroupNode
 	| parser.ImportNode
+	| parser.HostGroupNode
+	| parser.HostImportNode
 	| parser.ExportSectionNode
 	| parser.ExportGroupNode
 	| parser.ExportNode
@@ -232,6 +234,61 @@ const exportSectionEntries = {
 	},
 }
 
+const hostPlace: Place = { field: "host", container: undefined }
+
+// A `from host { … }` group may stand before, between or after the Module
+// groups, so the two fields are visited merged by Position.
+const importSectionGroups = {
+	custom(
+		groups: Array<parser.ImportGroupNode>,
+		section: parser.ImportSectionNode,
+		visit: Visit,
+		state: unknown,
+		stops: boolean,
+	): unknown {
+		let hostIndex = 0
+
+		for (let index = 0; index <= groups.length; index++) {
+			let group = groups[index] as parser.ImportGroupNode | undefined
+
+			while (
+				hostIndex < section.host.length &&
+				(group === undefined ||
+					isAtOrBefore(
+						section.host[hostIndex].position.start,
+						group.position.start,
+					))
+			) {
+				let result = visitChild(
+					section.host[hostIndex],
+					visit,
+					state,
+					stops,
+					hostIndex,
+					hostPlace,
+				)
+
+				hostIndex++
+
+				if (result !== undefined) {
+					return result
+				}
+			}
+
+			let result =
+				group === undefined
+					? undefined
+					: visitChild(group, visit, state, stops, index, groupsPlace)
+
+			if (result !== undefined) {
+				return result
+			}
+		}
+
+		return undefined
+	},
+}
+
 const sectionsBelow = {
 	custom(
 		exports: parser.ExportSectionNode | null,
@@ -296,11 +353,15 @@ const parserTable: Table<ParserNode> = {
 	Suite: { name: "node", modifiers: "nodes", nodes: "nodes" },
 	TestModifier: { name: "node", arguments: "nodes" },
 	ImportSection: {
-		groups: "nodes",
+		groups: importSectionGroups,
 		// The same nodes the groups hold.
 		entries: "skip",
+		// Visited with `groups`, in written order.
+		host: "skip",
 	},
 	ImportGroup: { source: "node", entries: "nodes" },
+	HostGroup: { entries: "nodes" },
+	HostImport: { name: "node" },
 	// The group's specifier, reached through the group.
 	Import: { name: "node", alias: "node", source: "skip" },
 	ExportSection: {

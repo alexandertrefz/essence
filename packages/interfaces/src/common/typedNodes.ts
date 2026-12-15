@@ -584,6 +584,9 @@ export interface IdentifierNode {
 	// that resolved through Scope; absent for a builtin and on every Identifier
 	// the compiler made up.
 	declaration?: Position
+	// Set where the name is a capability `from host { … }` bound, which is
+	// read off the host at run time.
+	host?: true
 }
 
 export interface SelfNode {

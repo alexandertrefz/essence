@@ -8,6 +8,7 @@ import {
 	reportWarning,
 	secondary,
 } from "../diagnostics/index"
+import { bindHostImports } from "../enricher/capabilities"
 import { exposedMethods } from "../enricher/exposedMethods"
 import {
 	enrichPrograms,
@@ -982,6 +983,11 @@ function linkGroup(
 		state.scope.moduleTypes = (modulePath) =>
 			surfaceOf(modulePath, states, surfaces, new Set())?.moduleTypes ??
 			null
+		state.diagnostics.push(
+			...collectDiagnostics(() =>
+				bindHostImports(module.program, state.scope),
+			).diagnostics,
+		)
 
 		for (let entry of [...(module.program.imports?.entries ?? [])].sort(
 			compareEntries,

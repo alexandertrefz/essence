@@ -13,6 +13,7 @@ A library is a [module](/docs/language/modules) that other people import. They s
 ```essence
 // file: Main.es
 import {
+	from host { terminal }
 	from "./Till.es" {
 		Money
 		itemise
@@ -23,10 +24,10 @@ implementation {
 	constant lunch  = Money.of(euros 12, cents 50)
 	constant coffee = Money.of(euros 2, cents 80)
 
-	Terminal.print(itemise([lunch, coffee])) // 12.50 + 2.80 = 15.30
-	Terminal.print(lunch::split(into 3)) // [4.17, 4.17, 4.16]
-	Terminal.print([lunch, coffee]::sort()) // [2.80, 12.50]
-	Terminal.print(Money.parse("7.5", defaultingTo Money.Zero)) // 7.50
+	terminal::print(itemise([lunch, coffee])) // 12.50 + 2.80 = 15.30
+	terminal::print(lunch::split(into 3)) // [4.17, 4.17, 4.16]
+	terminal::print([lunch, coffee]::sort()) // [2.80, 12.50]
+	terminal::print(Money.parse("7.5", defaultingTo Money.Zero)) // 7.50
 }
 ```
 
@@ -306,6 +307,7 @@ A caller who knows the standard library should be able to guess your methods. Th
 ```essence
 // file: Checkout.es
 import {
+	from host { terminal }
 	from "./Till.es" { Money }
 }
 
@@ -313,11 +315,11 @@ implementation {
 	constant bill   = Money.of(euros 45, cents 10)
 	constant shares = bill::split(into 4)
 
-	Terminal.print(shares) // [11.28, 11.28, 11.27, 11.27]
-	Terminal.print(shares::firstItem()) // 11.28
-	Terminal.print(bill::round()) // 45.00
-	Terminal.print(bill::round(toward #Up)) // 46.00
-	Terminal.print(Money.parse("45,10", defaultingTo Money.Zero)) // 0.00
+	terminal::print(shares) // [11.28, 11.28, 11.27, 11.27]
+	terminal::print(shares::firstItem()) // 11.28
+	terminal::print(bill::round()) // 45.00
+	terminal::print(bill::round(toward #Up)) // 46.00
+	terminal::print(Money.parse("45,10", defaultingTo Money.Zero)) // 0.00
 }
 ```
 
@@ -394,7 +396,7 @@ The compiler checks a rule in a signature at every call it compiles. A rule in a
 Error: No overload of 'split' accepts these Arguments
    ╭─┤ Guests.es:9:17 │
    │
- 9 │     Terminal.print(bill::split(into guests))
+ 9 │     terminal::print(bill::split(into guests))
    │                          ──┬──      ───┬──
    │                            ╰───────────│──── 'Money::split' takes a PositiveInteger as Parameter 'into'
    │                                        │
@@ -411,6 +413,7 @@ An `if` that asks the refinement's question proves it inside its block:
 ```essence
 // file: Guests.es
 import {
+	from host { terminal }
 	from "./Till.es" { Money }
 }
 
@@ -419,7 +422,7 @@ implementation {
 	constant guests = Integer.parse("3", defaultingTo 0)
 
 	if guests::isPositive() {
-		Terminal.print(bill::split(into guests)) // [15.04, 15.03, 15.03]
+		terminal::print(bill::split(into guests)) // [15.04, 15.03, 15.03]
 	}
 }
 ```
@@ -431,6 +434,7 @@ The standard library has ten refinements. `PositiveInteger` is one, and [`NonEmp
 ```essence
 // file: Import.es
 import {
+	from host { terminal }
 	from "./Till.es" {
 		Money
 		ParseFailure
@@ -453,10 +457,10 @@ implementation {
 		}
 	}
 
-	Terminal.print(read("12.5")) // read 12.50
-	Terminal.print(read(" ")) // nothing was written
-	Terminal.print(read("12,50")) // that is not a number
-	Terminal.print(read("12.505")) // a cent is the smallest amount
+	terminal::print(read("12.5")) // read 12.50
+	terminal::print(read(" ")) // nothing was written
+	terminal::print(read("12,50")) // that is not a number
+	terminal::print(read("12.505")) // a cent is the smallest amount
 }
 ```
 
@@ -491,6 +495,10 @@ Protocols decide whether your values print, compare and sort. A record already c
 Declare `Equatable` yourself when two values count as equal although a member differs. [`contains`](/docs/library/list#contains), [`tally`](/docs/library/list#tally) and a dictionary's keys then use your `is`:
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	type Tag = { name: String }
 
@@ -507,9 +515,9 @@ implementation {
 	constant sale: Tag  = { name = "Sale" }
 	constant lower: Tag = { name = "sale" }
 
-	Terminal.print(sale::is(lower)) // true
-	Terminal.print([sale]::contains(lower)) // true
-	Terminal.print([sale, lower]::tally()) // [tag Sale = 2]
+	terminal::print(sale::is(lower)) // true
+	terminal::print([sale]::contains(lower)) // true
+	terminal::print([sale, lower]::tally()) // [tag Sale = 2]
 }
 ```
 

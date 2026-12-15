@@ -100,8 +100,13 @@ function memoryHost(files: Record<string, string>): ModuleHost & {
 	}
 }
 
+// A Module that writes to the terminal names it in its import block.
 function moduleProgram(nodes: string = ""): string {
-	return `implementation {\n${nodes}\n}\n`
+	let imports = nodes.includes("terminal::")
+		? "import {\n\tfrom host { terminal }\n}\n\n"
+		: ""
+
+	return `${imports}implementation {\n${nodes}\n}\n`
 }
 
 function relativePathsOf(directory: string, filePaths: Array<string>) {
@@ -696,6 +701,7 @@ ${moduleProgram()}`,
 				),
 			)
 		let importing = (specifier: string, body: string) => `import {
+	from host { terminal }
 	from "${specifier}" { area }
 }
 
@@ -709,7 +715,7 @@ ${body}
 			["./Missing.es", "module-not-found"],
 		] as const) {
 			expect(
-				codesIn(importing(specifier, "\tTerminal.print(area(2))")),
+				codesIn(importing(specifier, "\tterminal::print(area(2))")),
 			).toEqual([code])
 		}
 
@@ -717,7 +723,7 @@ ${body}
 			codesIn(
 				importing(
 					"Geometry.es",
-					"\tconstant area = 4\n\n\tTerminal.print(area::add(1))",
+					"\tconstant area = 4\n\n\tterminal::print(area::add(1))",
 				),
 			),
 		).toEqual(["invalid-module-specifier"])
@@ -783,11 +789,12 @@ export {
 			withProject(
 				{
 					"Main.es": `import {
+	from host { terminal }
 	from "./Main.es" { helper }
 }
 
 implementation {
-	Terminal.print(helper())
+	terminal::print(helper())
 }
 `,
 				},
@@ -809,11 +816,12 @@ export {
 }
 `
 		let importing = (specifier: string) => `import {
+	from host { terminal }
 	from "${specifier}" { area }
 }
 
 implementation {
-	Terminal.print(area(2))
+	terminal::print(area(2))
 }
 `
 
@@ -888,7 +896,7 @@ export {
 		<- 1
 	}
 
-	Terminal.print(${call}())
+	Terminal.inspect(${call}())
 }
 `
 		let helps = withProject(
@@ -923,7 +931,7 @@ export {
 		<- side
 	}
 
-	Terminal.print(area(helper()))
+	Terminal.inspect(area(helper()))
 }
 `
 		let helps = withProject(
@@ -959,7 +967,7 @@ export {
 		<- side::multiply(with side)
 	}
 
-	Terminal.print(area(2))
+	Terminal.inspect(area(2))
 }
 `
 
@@ -1365,6 +1373,7 @@ export {
 			withProject(
 				{
 					"Main.es": `import {
+	from host { terminal }
 	from "./Tokens.es" {
 		make
 		reveal
@@ -1372,11 +1381,11 @@ export {
 }
 
 implementation {
-	Terminal.print(reveal(#Sealed({ secret = -1 })))
-	Terminal.print(match make() -> Integer {
+	terminal::print(reveal(#Sealed({ secret = -1 })))
+	terminal::print(match make() -> Integer {
 		case #Sealed { <- @.secret }
 	})
-	Terminal.print(match make() -> Integer {
+	terminal::print(match make() -> Integer {
 		case _ { <- 0 }
 	})
 }
@@ -1489,6 +1498,7 @@ export {
 }
 `
 		const imports = `import {
+	from host { terminal }
 	from "./Library.es" {
 		Id
 		Meters
@@ -1521,10 +1531,10 @@ export {
 implementation {
 	constant token = Tokens.issue("abc")
 	constant kept: Token = token
-	Terminal.print("{kept}")
-	Terminal.print(lengthOf(measured(3/2)))
+	terminal::print("{kept}")
+	terminal::print(lengthOf(measured(3/2)))
 	constant status: Status = Statuses.opened(at 3)
-	Terminal.print(status::describe())
+	terminal::print(status::describe())
 
 	function unit(_ value: Meters | String) -> String {
 		<- match value {
@@ -1533,10 +1543,10 @@ implementation {
 		}
 	}
 
-	Terminal.print(unit(measured(1)))
+	terminal::print(unit(measured(1)))
 	constant mine: Id<String> = userId()
 	constant tokens: List<Token> = [token, kept]
-	Terminal.print(tokens::length())
+	terminal::print(tokens::length())
 }
 `,
 				},
@@ -1864,11 +1874,12 @@ ${exports}`
 }
 ${exports}`
 		let main = `import {
+	from host { terminal }
 	from "./Library.es" { area }
 }
 
 implementation {
-	Terminal.print(area(2))
+	terminal::print(area(2))
 }
 `
 
@@ -1905,11 +1916,12 @@ export {
 }
 `
 		let main = (entry: string) => `import {
+	from host { terminal }
 	from "./Library.es" { ${entry} }
 }
 
 implementation {
-	Terminal.print(area(2))
+	terminal::print(area(2))
 }
 `
 
@@ -2091,14 +2103,15 @@ export {
 }
 `
 		let main = (entry: string) => `import {
+	from host { terminal }
 	from "./Library.es" { ${entry} }
 }
 
 implementation {
 	constant area = 4
 
-	Terminal.print(area)
-	Terminal.print(tileArea(2))
+	terminal::print(area)
+	terminal::print(tileArea(2))
 }
 `
 
@@ -2501,13 +2514,14 @@ export {
 				{
 					...files,
 					"Main.es": `import {
+	from host { terminal }
 	from "./${first}" { ${first === "A.es" ? "scaled" : "shifted"} }
 	from "./${second}" { ${second === "A.es" ? "scaled" : "shifted"} }
 }
 
 implementation {
-	Terminal.print(scaled(2))
-	Terminal.print(shifted(2))
+	terminal::print(scaled(2))
+	terminal::print(shifted(2))
 }
 `,
 				},
@@ -2557,13 +2571,14 @@ export {
 }
 `,
 		"Main.es": `import {
+	from host { terminal }
 	from "./A.es" { scaled }
 	from "./B.es" { shifted }
 }
 
 implementation {
-	Terminal.print(scaled(2))
-	Terminal.print(shifted(2))
+	terminal::print(scaled(2))
+	terminal::print(shifted(2))
 }
 `,
 	})
@@ -2632,12 +2647,13 @@ implementation {
 
 	// Imports the Modules of the cycle in `order`.
 	const mainOf = (order: Array<string>) => `import {
+	from host { terminal }
 ${order.map((name) => `	from "./${name}" { ${name === "A.es" ? "f" : "g"} }`).join("\n")}
 }
 
 implementation {
-	Terminal.print(f())
-	Terminal.print(g())
+	terminal::print(f())
+	terminal::print(g())
 }
 `
 
@@ -3106,13 +3122,14 @@ export {
 }
 `,
 		"Main.es": `import {
+	from host { terminal }
 	from "./A.es" { useK }
 	from "./B.es" { useA }
 }
 
 implementation {
-	Terminal.print(useK())
-	Terminal.print(useA())
+	terminal::print(useK())
+	terminal::print(useA())
 }
 `,
 	})
@@ -3239,13 +3256,14 @@ export {
 			{
 				...files,
 				"Main.es": `import {
+	from host { terminal }
 	from "./A.es" { useK }
 	from "./B.es" { useA }
 }
 
 implementation {
-	Terminal.print(useK())
-	Terminal.print(useA())
+	terminal::print(useK())
+	terminal::print(useA())
 }
 `,
 			},
@@ -3311,13 +3329,14 @@ export {
 			{
 				...files,
 				"Main.es": `import {
+	from host { terminal }
 	from "./A.es" { useK }
 	from "./B.es" { useA }
 }
 
 implementation {
-	Terminal.print(useK(k 7))
-	Terminal.print(useA())
+	terminal::print(useK(k 7))
+	terminal::print(useA())
 }
 `,
 			},
@@ -3964,6 +3983,7 @@ export {
 		withProject(
 			{
 				"Main.es": `import {
+	from host { terminal }
 	from "./Cards.es" {
 		Suit
 		paint
@@ -3973,7 +3993,7 @@ export {
 implementation {
 	constant chosen = #Hearts
 
-	Terminal.print(paint(chosen))
+	terminal::print(paint(chosen))
 }
 `,
 				"Cards.es": `implementation {
@@ -4241,11 +4261,12 @@ export {
 		withProject(
 			{
 				"Main.es": `import {
+	from host { terminal }
 	from "./Cards.es" { Suit SuitShow pick }
 }
 
 implementation {
-	Terminal.print(pick()::toString())
+	terminal::print(pick()::toString())
 }
 `,
 				"Cards.es": `implementation {
@@ -4290,11 +4311,12 @@ export {
 		withProject(
 			{
 				"Main.es": `import {
+	from host { terminal }
 	from "./Cards.es" { Suits pick }
 }
 
 implementation {
-	Terminal.print(pick()::label())
+	terminal::print(pick()::label())
 }
 `,
 				"Cards.es": `implementation {
@@ -4338,6 +4360,7 @@ export {
 		withProject(
 			{
 				"Main.es": `import {
+	from host { terminal }
 	from "./Shapes.es" {
 		Circle
 		Square
@@ -4353,7 +4376,7 @@ implementation {
 
 	constant square: Square = { side = 3 }
 
-	Terminal.print(areaOf(square))
+	terminal::print(areaOf(square))
 }
 `,
 				"Shapes.es": `implementation {
@@ -4400,6 +4423,7 @@ export {
 		withProject(
 			{
 				"Main.es": `import {
+	from host { terminal }
 	from "./Shapes.es" {
 		Circle
 		Square
@@ -4417,7 +4441,7 @@ implementation {
 
 	constant square: Square = { side = 3 }
 
-	Terminal.print(areaOf(square))
+	terminal::print(areaOf(square))
 }
 `,
 				"Shapes.es": `implementation {
@@ -4586,6 +4610,7 @@ export {
 		withProject(
 			{
 				"Main.es": `import {
+	from host { terminal }
 	from "./Parity.es" {
 		Parity
 		Wrapper
@@ -4597,7 +4622,7 @@ implementation {
 		<- n::isWrapped()
 	}
 
-	Terminal.print(check(4))
+	terminal::print(check(4))
 }
 `,
 				"Parity.es": `implementation {
@@ -4642,6 +4667,7 @@ export {
 		withProject(
 			{
 				"Main.es": `import {
+	from host { terminal }
 	from "./Parity.es" {
 		Even
 		Parity
@@ -4658,7 +4684,7 @@ implementation {
 		<- 0
 	}
 
-	Terminal.print(halvedOrZero(4))
+	terminal::print(halvedOrZero(4))
 }
 `,
 				"Parity.es": `implementation {
@@ -4700,6 +4726,7 @@ export {
 		withProject(
 			{
 				"Main.es": `import {
+	from host { terminal }
 	from "./Filled.es" { Filled }
 }
 
@@ -4712,7 +4739,7 @@ implementation {
 		<- own::length()::add(strings::length())
 	}
 
-	Terminal.print(countOf([1, 2]))
+	terminal::print(countOf([1, 2]))
 }
 `,
 				"Filled.es": `implementation {
@@ -4819,6 +4846,7 @@ export {
 		await withBuiltProject(
 			{
 				"Main.es": `import {
+	from host { terminal }
 	from "./Shapes.es" {
 		Counted
 		Single
@@ -4833,12 +4861,12 @@ implementation {
 	constant declared: Counted = { count = 2 }
 	constant listed: List<Counted> = [{ count = 7 }]
 
-	Terminal.print(use({ count = 1 }))
-	Terminal.print(declared.count)
-	Terminal.print(apply({ rules = [someRule] }))
-	Terminal.print(listed::length())
-	Terminal.print(fullCount(Single#Full(11)))
-	Terminal.print(fullCount(#Full({ count = 12 })))
+	terminal::print(use({ count = 1 }))
+	terminal::print(declared.count)
+	terminal::print(apply({ rules = [someRule] }))
+	terminal::print(listed::length())
+	terminal::print(fullCount(Single#Full(11)))
+	terminal::print(fullCount(#Full({ count = 12 })))
 }
 `,
 				"Shapes.es": refinedShapes,
@@ -4911,6 +4939,7 @@ export {
 		withProject(
 			{
 				"Main.es": `import {
+	from host { terminal }
 	from "./Shapes.es" {
 		Single
 		fullCount
@@ -4919,8 +4948,8 @@ export {
 }
 
 implementation {
-	Terminal.print(use({ count = 0 }))
-	Terminal.print(fullCount(#Full({ count = 0 })))
+	terminal::print(use({ count = 0 }))
+	terminal::print(fullCount(#Full({ count = 0 })))
 }
 `,
 				"Shapes.es": refinedShapes,
@@ -4948,11 +4977,12 @@ implementation {
 		await withBuiltProject(
 			{
 				"Main.es": `import {
+	from host { terminal }
 	from "./Config.es" { configure }
 }
 
 implementation {
-	Terminal.print(configure({ server.port = 8080, retries = 1 }))
+	terminal::print(configure({ server.port = 8080, retries = 1 }))
 }
 `,
 				"Config.es": `implementation {
@@ -5357,12 +5387,13 @@ export {
 		withProject(
 			{
 				"Main.es": `import {
+	from host { terminal }
 	from "./Shout.es" { Shout }
 }
 
 implementation {
-	Terminal.print(5::<Shout>loud())
-	Terminal.print(5::<Nope>loud())
+	terminal::print(5::<Shout>loud())
+	terminal::print(5::<Nope>loud())
 }
 `,
 				"Shout.es": `implementation {
@@ -5389,8 +5420,8 @@ export {
 					["unknown-name", "'Nope' is not declared"],
 				])
 				expect(main.diagnostics[0]?.position?.start).toEqual({
-					line: 7,
-					column: 21,
+					line: 8,
+					column: 22,
 				})
 			},
 		)
@@ -5401,11 +5432,12 @@ export {
 		withProject(
 			{
 				"Main.es": `import {
+	from host { terminal }
 	from "./Shout.es" { Shout }
 }
 
 implementation {
-	Terminal.print(5::<Shout>loud())
+	terminal::print(5::<Shout>loud())
 }
 `,
 				"Shout.es": `implementation {
@@ -5451,6 +5483,7 @@ export {
 		withProject(
 			{
 				"Main.es": `import {
+	from host { terminal }
 	from "./Sized.es" {
 		Shelf
 		Shelves
@@ -5461,10 +5494,11 @@ export {
 implementation {
 	constant shelf: Shelf = { books = 0 }
 
-	Terminal.print(shelf::<Sized>size())
+	terminal::print(shelf::<Sized>size())
 }
 `,
 				"Aliased.es": `import {
+	from host { terminal }
 	from "./Sized.es" {
 		Shelf
 		Shelves
@@ -5475,7 +5509,7 @@ implementation {
 implementation {
 	constant shelf: Shelf = { books = 0 }
 
-	Terminal.print(shelf::<Measure>size())
+	terminal::print(shelf::<Measure>size())
 }
 `,
 				"Sized.es": `implementation {
@@ -5551,12 +5585,13 @@ export {
 		withProject(
 			{
 				"Main.es": `import {
+	from host { terminal }
 	from "./Shout.es" { quiet }
 }
 
 implementation {
-	Terminal.print(quiet)
-	Terminal.print(5::<Shout>loud())
+	terminal::print(quiet)
+	terminal::print(5::<Shout>loud())
 }
 `,
 				"Shout.es": `implementation {
@@ -5803,6 +5838,7 @@ export {
 		await withBuiltProject(
 			{
 				"Main.es": `import {
+	from host { terminal }
 	from "./Lib.es" {
 		Targets
 		Value
@@ -5821,8 +5857,8 @@ implementation {
 		<- input::label()
 	}
 
-	Terminal.print(show(value))
-	Terminal.print(value::label())
+	terminal::print(show(value))
+	terminal::print(value::label())
 }
 `,
 				"Lib.es": `implementation {
@@ -6046,6 +6082,7 @@ export {
 		withProject(
 			{
 				"Main.es": `import {
+	from host { terminal }
 	from "./Tag.es" {
 		IntegerTag
 		Lists
@@ -6064,8 +6101,8 @@ implementation {
 		<- value::describe()
 	}
 
-	Terminal.print(show(on))
-	Terminal.print(on::describe())
+	terminal::print(show(on))
+	terminal::print(on::describe())
 }
 `,
 				"Tag.es": `implementation {
@@ -6527,6 +6564,7 @@ export {
 			{
 				...restatingModules,
 				"Main.es": `import {
+	from host { terminal }
 	from "./A.es" { relay }
 	from "./B.es" { B }
 }
@@ -6546,8 +6584,8 @@ implementation {
 		<- relay(t)
 	}
 
-	Terminal.print(relay(three))
-	Terminal.print(hand(three))
+	terminal::print(relay(three))
+	terminal::print(hand(three))
 }
 `,
 			},
@@ -6588,6 +6626,7 @@ implementation {
 			{
 				...restatingModules,
 				"Main.es": `import {
+	from host { terminal }
 	from "./A.es" { A }
 	from "./B.es" { B }
 }
@@ -6603,7 +6642,7 @@ implementation {
 
 	constant three: Count = { n = 3 }
 
-	Terminal.print(three::y())
+	terminal::print(three::y())
 }
 `,
 			},
@@ -6643,10 +6682,11 @@ implementation {
 }
 `,
 				"Main.es": `implementation {
-	Terminal.print(shout(greeting))
+	terminal::print(shout(greeting))
 }
 
 import {
+	from host { terminal }
 	from "./Library.es" {
 		greeting
 		shout
@@ -6699,6 +6739,7 @@ export {
 					"never() -> Integer {\n\t\t\t<- 0\n\t\t}",
 				),
 				"Main.es": `import {
+	from host { terminal }
 	from "./Checks.es" { Checks }
 	from "./Doubling.es" { Doubling as Doubler }
 	from "./Twicing.es" { Twicing }
@@ -6708,7 +6749,7 @@ export {
 implementation {
 	type Small = Integer where @::small(@)
 
-	Terminal.print(5::twice())
+	terminal::print(5::twice())
 }
 `,
 			},
@@ -6848,6 +6889,7 @@ export {
 		extending: string,
 		written: string = "",
 	) => `import {
+	from host { terminal }
 	from "./Protocols.es" {
 		${names.join("\n\t\t")}
 	}
@@ -6872,7 +6914,7 @@ implementation {
 
 	constant three: Count = { n = 3 }
 
-	Terminal.print("{viaHalved(three)} {hand(three)}")
+	terminal::print("{viaHalved(three)} {hand(three)}")
 }
 `
 
@@ -6929,7 +6971,7 @@ implementation {
 						[
 							"nonconforming-namespace",
 							`Namespace 'Counts' does not conform to '${extending}'`,
-							10,
+							11,
 							[
 								`Method 'z' runs one body for '${extending}' and another for 'Halved'`,
 							],
@@ -8123,6 +8165,7 @@ export {
 				{
 					"Lib.es": lib,
 					"Main.es": `import {
+	from host { terminal }
 	from "./Lib.es" {
 		apply
 		run
@@ -8134,8 +8177,8 @@ implementation {
 		<- 3::isOddly()
 	}
 
-	Terminal.print(run())
-	Terminal.print(apply(check))
+	terminal::print(run())
+	terminal::print(apply(check))
 
 	namespace Oddness for Integer {
 		isOddly() -> Boolean {
@@ -8160,7 +8203,7 @@ implementation {
 					expect(main[0].labels[0]?.message).toBe(
 						"this call may run a Function that reaches it",
 					)
-					expect(main[0].labels[0]?.position.start.line).toBe(14)
+					expect(main[0].labels[0]?.position.start.line).toBe(15)
 					expect(main[0].notes[1]).toBe(
 						"This reaches 'Oddness' through 'check'.",
 					)
@@ -8176,11 +8219,12 @@ implementation {
 						"\tconstant even = run()\n\n\tnamespace Parity",
 					),
 					"Main.es": `import {
+	from host { terminal }
 	from "./Lib.es" { run }
 }
 
 implementation {
-	Terminal.print(run())
+	terminal::print(run())
 }
 `,
 				},
@@ -8202,6 +8246,7 @@ implementation {
 	// `base` reads nothing, so only `size` moves up with `Sizes`.
 	it("moves only what the Namespace reads with it in a Module that imports", () => {
 		let main = (statements: Array<string>) => `import {
+	from host { terminal }
 	from "./Lib.es" { seed }
 }
 
@@ -8227,7 +8272,7 @@ implementation {
 		expect(
 			analysed([
 				"constant base = useIt()",
-				"Terminal.print(base)",
+				"terminal::print(base)",
 				"constant size = seed",
 				sizes,
 			]).map((diagnostic) => [diagnostic.code, diagnostic.helps]),
@@ -8245,7 +8290,7 @@ implementation {
 					"constant size = seed",
 					sizes,
 					"constant base = useIt()",
-					"Terminal.print(base)",
+					"terminal::print(base)",
 				]),
 			),
 		).toEqual([])
@@ -8596,13 +8641,14 @@ export {
 			await withBuiltProject(
 				{
 					"Main.es": `import {
+	from host { terminal }
 	from "./P.es" { describeAll }
 	from "./Q.es" { early }
 }
 
 implementation {
-	Terminal.print(describeAll({ count = 5 }))
-	Terminal.print(early)
+	terminal::print(describeAll({ count = 5 }))
+	terminal::print(early)
 }
 `,
 					"P.es": `import {
@@ -8705,13 +8751,14 @@ export {
 					{
 						...files,
 						"Main.es": `import {
+	from host { terminal }
 	from "./${first}" { ${first === "A.es" ? "cells empty" : "count"} }
 	from "./${second}" { ${second === "A.es" ? "cells empty" : "count"} }
 }
 
 implementation {
-	Terminal.print(cells(empty()))
-	Terminal.print(count(empty()))
+	terminal::print(cells(empty()))
+	terminal::print(count(empty()))
 }
 `,
 					},
@@ -9176,13 +9223,14 @@ async function runBundle(
 // `P.es` provides while `Q.es` loads, before `P.es` has run.
 const cyclicProvidedCall: Record<string, string> = {
 	"Main.es": `import {
+	from host { terminal }
 	from "./P.es" { describeAll }
 	from "./Q.es" { early }
 }
 
 implementation {
-	Terminal.print(describeAll({ count = 5 }))
-	Terminal.print(early)
+	terminal::print(describeAll({ count = 5 }))
+	terminal::print(early)
 }
 `,
 	"P.es": `import {
@@ -9586,6 +9634,7 @@ export {
 		await withBuiltProject(
 			{
 				"Main.es": `import {
+	from host { terminal }
 	from "./Named.es" { Named }
 }
 
@@ -9596,8 +9645,8 @@ implementation {
 
 	constant box: Box = { size = 3 }
 
-	Terminal.print("a {box}")
-	Terminal.print(box)
+	terminal::print("a {box}")
+	terminal::print(box)
 }
 `,
 				"Named.es": `implementation {
@@ -9637,6 +9686,7 @@ export {
 		await withBuiltProject(
 			{
 				"Main.es": `import {
+	from host { terminal }
 	from "./Sizes.es" { Big }
 }
 
@@ -9655,7 +9705,7 @@ implementation {
 
 	constant box: Box = { v = 3 }
 
-	Terminal.print(box::<Big>describe())
+	terminal::print(box::<Big>describe())
 }
 `,
 				"Sizes.es": `implementation {
@@ -9797,6 +9847,7 @@ implementation {
 		await withBuiltProject(
 			{
 				"Main.es": `import {
+	from host { terminal }
 	from "./Shown.es" {
 		Shown
 		Named
@@ -9818,7 +9869,7 @@ implementation {
 
 	constant box: Box = { size = 3 }
 
-	Terminal.print(show(box))
+	terminal::print(show(box))
 }
 `,
 				"Shown.es": `implementation {
@@ -9861,6 +9912,7 @@ export {
 		await withBuiltProject(
 			{
 				"Main.es": `import {
+	from host { terminal }
 	from "./Made.es" {
 		Made
 		Echo
@@ -9880,9 +9932,9 @@ implementation {
 
 	constant box: Box = { n = 1 }
 
-	Terminal.print(build(box))
-	Terminal.print(echo(box))
-	Terminal.print(local(box))
+	terminal::print(build(box))
+	terminal::print(echo(box))
+	terminal::print(local(box))
 }
 `,
 				"Made.es": `implementation {
@@ -9945,6 +9997,7 @@ export {
 		await withBuiltProject(
 			{
 				"Main.es": `import {
+	from host { terminal }
 	from "./Tag.es" {
 		Named
 		Tag
@@ -9955,8 +10008,8 @@ implementation {
 	constant annotated: Tag<Integer> = Tag<Integer>#A
 	constant inferred = Tag<String>#B
 
-	Terminal.print(annotated::greet())
-	Terminal.print(inferred::greet())
+	terminal::print(annotated::greet())
+	terminal::print(inferred::greet())
 }
 `,
 				"Tag.es": `implementation {
@@ -10002,6 +10055,7 @@ export {
 		await withBuiltProject(
 			{
 				"Main.es": `import {
+	from host { terminal }
 	from "./Named.es" { Named }
 }
 
@@ -10015,9 +10069,9 @@ implementation {
 
 	constant red: Colour = #Red
 
-	Terminal.print(red)
-	Terminal.print(red::toString())
-	Terminal.print("{red}")
+	terminal::print(red)
+	terminal::print(red::toString())
+	terminal::print("{red}")
 }
 `,
 				"Named.es": `implementation {
@@ -10056,6 +10110,7 @@ export {
 		await withBuiltProject(
 			{
 				"Main.es": `import {
+	from host { terminal }
 	from "./Tag.es" {
 		Named
 		Tag
@@ -10066,10 +10121,10 @@ implementation {
 	constant held: Tag<Integer> = Tag<Integer>#A
 	constant unheld: Tag<String> = Tag<String>#B
 
-	Terminal.print(held)
-	Terminal.print(held::toString())
-	Terminal.print(unheld)
-	Terminal.print(unheld::toString())
+	terminal::print(held)
+	terminal::print(held::toString())
+	terminal::print(unheld)
+	terminal::print(unheld::toString())
 }
 `,
 				"Tag.es": `implementation {
@@ -10564,7 +10619,7 @@ implementation {
 					"B.es": shoutingModule,
 					"Main.es": shoutedMain(
 						'from "./B.es" { Shouted }',
-						"Terminal.print(3::describe())",
+						"terminal::print(3::describe())",
 					),
 				},
 				"B.es",
@@ -10583,7 +10638,7 @@ implementation {
 					"B.es": shoutingModule,
 					"Main.es": shoutedMain(
 						'from "./A.es" { Helpers }\n\tfrom "./B.es" { Shouted }',
-						"Terminal.print(3::describe())\n\tTerminal.print(4::shout())",
+						"terminal::print(3::describe())\n\tterminal::print(4::shout())",
 					),
 				},
 				"B.es",
@@ -10620,7 +10675,7 @@ export {
 `,
 					"Main.es": shoutedMain(
 						'from "./B.es" { Shouted }',
-						"Terminal.print(3::describe())",
+						"terminal::print(3::describe())",
 					),
 				},
 				"B.es",
@@ -10660,7 +10715,7 @@ export {
 
 	constant three: Count = { n = 3 }
 
-	Terminal.print(viaR(three))`
+	terminal::print(viaR(three))`
 
 	const yBody = `protocol Y {
 		size() -> Integer
@@ -10674,7 +10729,11 @@ export {
 		expect(
 			refusalsIn(
 				{
-					"Main.es": `implementation {
+					"Main.es": `import {
+	from host { terminal }
+}
+
+implementation {
 	namespace Helpers for Integer {
 		shout() -> String {
 			<- "H{@}"
@@ -10693,7 +10752,7 @@ export {
 			[
 				"provided-method-out-of-reach",
 				"'shout' can not be called from a provided Method",
-				12,
+				16,
 			],
 		])
 	})
@@ -10714,6 +10773,7 @@ export {
 }
 `,
 			"Main.es": `import {
+	from host { terminal }
 	from "./B.es" { Y }
 }
 
@@ -10768,6 +10828,7 @@ export {
 }
 `,
 					"Main.es": `import {
+	from host { terminal }
 	from "./B.es" { Y }
 }
 
@@ -10797,7 +10858,7 @@ implementation {
 		<- "{t::k()} {t::describe()}"
 	}
 
-	Terminal.print(viaS(3))
+	terminal::print(viaS(3))
 }
 `,
 				},
@@ -10816,7 +10877,11 @@ implementation {
 		expect(
 			refusalsIn(
 				{
-					"Main.es": `implementation {
+					"Main.es": `import {
+	from host { terminal }
+}
+
+implementation {
 	protocol Tagged {
 		tag() -> String
 	}
@@ -10847,7 +10912,7 @@ implementation {
 		<- t::describe()
 	}
 
-	Terminal.print(gauge(4))
+	terminal::print(gauge(4))
 }
 `,
 				},
@@ -10857,7 +10922,7 @@ implementation {
 			[
 				"provided-method-out-of-reach",
 				"'tagAll' can not be called from a provided Method",
-				12,
+				16,
 			],
 		])
 	})
@@ -10891,6 +10956,7 @@ export {
 }
 `,
 					"Main.es": `import {
+	from host { terminal }
 	from "./B.es" { P }
 }
 
@@ -10901,7 +10967,7 @@ implementation {
 		}
 	}
 
-	Terminal.print(3::describe())
+	terminal::print(3::describe())
 }
 `,
 				},
@@ -10948,6 +11014,7 @@ export {
 }
 `,
 			"Main.es": `import {
+	from host { terminal }
 	from "./B.es" { P }
 }
 
@@ -10961,7 +11028,7 @@ implementation {
 	}
 
 	constant b: Box = { n = 1 }
-	Terminal.print(b::describe())
+	terminal::print(b::describe())
 }
 `,
 		})
@@ -10981,10 +11048,11 @@ implementation {
 
 	// A Namespace a Function literal declares is a class of the literal's
 	// block, so the body around it still reads the Program's of that name.
-	const besideLiteral = (
-		declarations: string,
-		uses: string,
-	) => `implementation {
+	const besideLiteral = (declarations: string, uses: string) => `import {
+	from host { terminal }
+}
+
+implementation {
 	${declarations}
 
 	protocol P {
@@ -11011,7 +11079,7 @@ implementation {
 		}
 	}
 
-	Terminal.print(3::describe())
+	terminal::print(3::describe())
 }
 `
 
@@ -11034,7 +11102,7 @@ implementation {
 			[
 				"provided-method-out-of-reach",
 				"'shout' can not be called from a provided Method",
-				22,
+				26,
 			],
 		])
 	})
@@ -11060,7 +11128,7 @@ implementation {
 			[
 				"provided-method-out-of-reach",
 				"'Helpers' can not be reached from a provided Method",
-				26,
+				30,
 			],
 		])
 	})
@@ -11091,7 +11159,11 @@ implementation {
 	it("runs a body that declares its Namespace, reads a Choice or builds an all-provided witness", async () => {
 		await withBuiltProject(
 			{
-				"Main.es": `implementation {
+				"Main.es": `import {
+	from host { terminal }
+}
+
+implementation {
 	namespace Helpers for Integer {
 		shout() -> String {
 			<- "outer"
@@ -11133,7 +11205,7 @@ implementation {
 		}
 	}
 
-	Terminal.print(3::describe())
+	terminal::print(3::describe())
 }
 `,
 			},
@@ -11964,7 +12036,11 @@ export {
 	it("keeps a nested Protocol apart from a standard library one of its name", async () => {
 		await withBuiltProject(
 			{
-				"Main.es": `implementation {
+				"Main.es": `import {
+	from host { terminal }
+}
+
+implementation {
 	function inner() -> Integer {
 		protocol Printable {
 			count() -> Integer
@@ -11976,7 +12052,7 @@ export {
 			}
 		}
 
-		Terminal.print(3)
+		terminal::print(3)
 
 		<- 3::count()
 	}
@@ -13228,6 +13304,7 @@ export {
 	// `Box` to `Main.es`. An import of it reads nothing.
 	it("prints a Choice through the Namespace its Module declares, unimported", () => {
 		let main = (entries: string) => `import {
+	from host { terminal }
 	from "./Box.es" {
 		${entries}
 	}
@@ -13235,7 +13312,7 @@ export {
 
 implementation {
 	function boxed<Item>(_ b: Box<Item>) -> Integer {
-		Terminal.print(b)
+		terminal::print(b)
 		<- 1
 	}
 
@@ -13289,6 +13366,7 @@ export {
 }
 `
 		let main = (entries: string) => `import {
+	from host { terminal }
 	from "./Colours.es" {
 		${entries}
 	}
@@ -13299,7 +13377,7 @@ implementation {
 		<- a::is(b)
 	}
 
-	Terminal.print(pick())
+	terminal::print(pick())
 	Terminal.inspect(same(pick(), pick()))
 	Terminal.inspect(same(boxed(), boxed()))
 }
@@ -13365,6 +13443,7 @@ export {
 }
 `
 		let main = (entries: string) => `import {
+	from host { terminal }
 	from "./Parcels.es" {
 		${entries}
 	}
@@ -13375,7 +13454,7 @@ implementation {
 		<- a::isLessThan(b)
 	}
 
-	Terminal.print(boxed())
+	terminal::print(boxed())
 	Terminal.inspect(less(pick(), pick()))
 }
 `
@@ -13432,13 +13511,14 @@ implementation {
 			withProject(
 				{
 					"Main.es": `import {
+	from host { terminal }
 	from "./Lamps.es" {
 		${entries}
 	}
 }
 
 implementation {
-	Terminal.print(make())
+	terminal::print(make())
 }
 `,
 					"Lamps.es": `implementation {
@@ -13897,6 +13977,7 @@ export {
 			withProject(
 				{
 					"Main.es": `import {
+	from host { terminal }
 	from "./Colours.es" {
 		${entries}
 	}
@@ -13925,7 +14006,7 @@ export {
 			)
 		let [refusal] = counted(
 			"red",
-			"\tTerminal.print(countOf(red)::toString())",
+			"\tterminal::print(countOf(red)::toString())",
 		)
 
 		expect(refusal?.code).toBe("unsatisfied-bound")
@@ -13941,7 +14022,7 @@ export {
 			codesOf(
 				counted(
 					"Colour\n\t\tred",
-					"\tconstant colour: Colour = red\n\n\tTerminal.print(countOf(colour)::toString())",
+					"\tconstant colour: Colour = red\n\n\tterminal::print(countOf(colour)::toString())",
 				),
 			),
 		).toEqual([])
@@ -13953,6 +14034,7 @@ export {
 			withProject(
 				{
 					"Main.es": `import {
+	from host { terminal }
 	from "./Lamps.es" {
 		${entries}
 	}
@@ -13981,7 +14063,7 @@ export {
 			)
 
 		expect(
-			counted("on", "\tTerminal.print(countOf(on)::toString())").map(
+			counted("on", "\tterminal::print(countOf(on)::toString())").map(
 				(diagnostic) => diagnostic.helps,
 			),
 		).toEqual([
@@ -13993,7 +14075,7 @@ export {
 			codesOf(
 				counted(
 					"on\n\t\tSwitch",
-					"\tconstant switch: Switch<Integer> = on\n\n\tTerminal.print(countOf(switch)::toString())",
+					"\tconstant switch: Switch<Integer> = on\n\n\tterminal::print(countOf(switch)::toString())",
 				),
 			),
 		).toEqual([])
@@ -14094,6 +14176,7 @@ export {
 `
 
 	let importing = (entries: string, body: string) => `import {
+	from host { terminal }
 	from "./Shelf.es" {
 		${entries}
 	}
@@ -14144,6 +14227,7 @@ export {
 		withProject(
 			{
 				"Main.es": `import {
+	from host { terminal }
 	from "./Reordering.es" {
 		${entries}
 	}
@@ -14165,7 +14249,7 @@ ${body}
 			reordered(
 				"Flipped",
 				`	constant pair: Flipped<Integer, String> = #Both({ first = "a", second = 1 })
-	Terminal.print(pair::is(pair))`,
+	terminal::print(pair::is(pair))`,
 			),
 		).toEqual([])
 
@@ -14195,7 +14279,7 @@ ${body}
 	Terminal.inspect(box::is(box))
 	constant lamp: Lamp = #Red
 	Terminal.inspect(lamp::is(#Green))
-	Terminal.print(lamp)`,
+	terminal::print(lamp)`,
 				),
 				"Shelf.es": shelfModule,
 			},
@@ -14246,6 +14330,7 @@ ${body}
 			withProject(
 				{
 					"Main.es": `import {
+	from host { terminal }
 	from "./Crates.es" { Crate }
 }
 
@@ -14280,7 +14365,7 @@ export {
 		}
 	}
 
-	Terminal.print(describe(Bag#Empty))`
+	terminal::print(describe(Bag#Empty))`
 
 		expect(
 			helpsOf(
@@ -14536,7 +14621,7 @@ ${body}
 		}
 	}
 
-	Terminal.print(describe(Carton<Integer>#Empty))`,
+	terminal::print(describe(Carton<Integer>#Empty))`,
 			)
 		let refusal = reportedIn(match(""), "missing-case")
 
@@ -14558,7 +14643,7 @@ ${body}
 		let match = (handlers: string) =>
 			importing(
 				"make",
-				`	Terminal.print(match make() -> String {
+				`	terminal::print(match make() -> String {
 		case #Empty { <- "empty" }${handlers}
 	})`,
 			)
@@ -14634,7 +14719,7 @@ implementation {
 	it("spells a Namespace's target and condition as the Choice's Module names them", () => {
 		let entries = "Shown as Visible\n\t\tTagged as Label"
 		let printed = `	function show<Item is Visible>(_ tagged: Label<Item>) -> Integer {
-		Terminal.print(tagged)
+		terminal::print(tagged)
 		<- 1
 	}`
 		let refusal = reportedIn(
@@ -14958,7 +15043,7 @@ ${body}
 		}
 	}
 
-	Terminal.print(spotted("a"))`
+	Terminal.inspect(spotted("a"))`
 
 		expect(
 			renamed(matched("")).find(
@@ -14986,11 +15071,12 @@ ${body}
 			withProject(
 				{
 					"Main.es": `import {
+	from host { terminal }
 	from "./Parcels.es" { parcels }
 }
 
 implementation {
-	Terminal.print(match parcels() -> String {
+	terminal::print(match parcels() -> String {
 		case #Bare { <- "bare" }${handlers}
 	})
 }
@@ -15041,13 +15127,14 @@ export {
 			withProject(
 				{
 					"Main.es": `import {
+	from host { terminal }
 	from "./Parcels.es" {
 		boxed
 	}
 }
 
 implementation {
-	Terminal.print(boxed())
+	terminal::print(boxed())
 }
 `,
 					"Parcels.es": `implementation {
@@ -15128,6 +15215,7 @@ export {
 }
 `
 		let main = (body: string) => `import {
+	from host { terminal }
 	from "./Lib.es" {
 		spot
 		pick
@@ -15151,11 +15239,11 @@ ${body}
 
 		it("should ask a Condition's members with Matchers this file can write", () => {
 			let refusals = analysed(`	if spot() {
-		Terminal.print("a")
+		terminal::print("a")
 	}
 
 	if pick() {
-		Terminal.print("b")
+		terminal::print("b")
 	}`)
 
 			expect(codesOf(refusals)).toEqual([
@@ -15171,7 +15259,7 @@ ${body}
 			expect(
 				codesOf(
 					analysed(`	if match spot() -> Boolean { case Integer { <- @::isGreaterThan(0) } case { x: Integer } { <- @::is({ x = 1 }) } } {
-		Terminal.print("a")
+		terminal::print("a")
 	}`),
 				),
 			).toEqual([])
@@ -15205,6 +15293,7 @@ export {
 				withProject(
 					{
 						"Main.es": `import {
+	from host { terminal }
 	from "./Outcomes.es" {
 		${entries}
 	}
@@ -15222,11 +15311,11 @@ ${body}
 						),
 				)
 			let asked = `	if outcome() {
-		Terminal.print("a")
+		terminal::print("a")
 	}
 
 	if standing() {
-		Terminal.print("b")
+		terminal::print("b")
 	}`
 
 			expect(
@@ -15248,7 +15337,7 @@ ${body}
 					reading(
 						"Outcome\n\t\toutcome",
 						`	if outcome()::is(Outcome#Won) {
-		Terminal.print("a")
+		terminal::print("a")
 	}`,
 					),
 				),
@@ -15259,8 +15348,8 @@ ${body}
 			let refusals = analysed(`	constant value = made()
 	constant shape = shaped()
 
-	Terminal.print(value.x)
-	Terminal.print(shape.radius)`)
+	terminal::print(value.x)
+	terminal::print(shape.radius)`)
 
 			expect(refusals.map((refusal) => refusal.helps)).toEqual([
 				[
@@ -15275,8 +15364,8 @@ ${body}
 					analysed(`	constant value = made()
 	constant shape = shaped()
 
-	Terminal.print(match value -> Integer { case { x: Integer } { <- @.x } case { text: String } { <- 0 } })
-	Terminal.print(match shape -> Integer { case #Circle { <- @.radius } case #Dot { <- 0 } case Integer { <- @ } })`),
+	terminal::print(match value -> Integer { case { x: Integer } { <- @.x } case { text: String } { <- 0 } })
+	terminal::print(match shape -> Integer { case #Circle { <- @.radius } case #Dot { <- 0 } case Integer { <- @ } })`),
 				),
 			).toEqual([])
 		})
@@ -15360,12 +15449,13 @@ describe("Library Modules", () => {
 		await withBuiltProject(
 			{
 				"Main.es": `import {
+	from host { terminal }
 	from "essence:string" { Side }
 }
 
 implementation {
-	Terminal.print(Side.cases()::length()::toString())
-	Terminal.print("  padded  "::trim(at #Start))
+	terminal::print(Side.cases()::length()::toString())
+	terminal::print("  padded  "::trim(at #Start))
 }
 `,
 			},
@@ -15390,11 +15480,12 @@ implementation {
 	// too, since they need no file.
 	it("binds a library import in a Program enriched alone", () => {
 		let program = (specifier: string) => `import {
+	from host { terminal }
 	from "${specifier}" { Async }
 }
 
 implementation {
-	Terminal.print(complete Async.deferred(() { <- "waited" }))
+	terminal::print(complete Async.deferred(() { <- "waited" }))
 }
 `
 
@@ -15407,8 +15498,12 @@ implementation {
 	it("leaves a moved name unbound without its import", () => {
 		expect(
 			codesOf(
-				reportsOfMain(`implementation {
-	Terminal.print(Side.cases()::length()::toString())
+				reportsOfMain(`import {
+	from host { terminal }
+}
+
+implementation {
+	terminal::print(Side.cases()::length()::toString())
 }
 `),
 			),
@@ -15523,6 +15618,7 @@ implementation {
 		await withBuiltProject(
 			{
 				"Main.es": `import {
+	from host { terminal }
 	from "./Failing.es" { failure }
 }
 
@@ -15531,8 +15627,8 @@ implementation {
 		<- value::toString()
 	}
 
-	Terminal.print(failure()::toString())
-	Terminal.print(shown(failure()))
+	terminal::print(failure()::toString())
+	terminal::print(shown(failure()))
 }
 `,
 				"Failing.es": `import {

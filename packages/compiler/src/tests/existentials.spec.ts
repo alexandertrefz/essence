@@ -87,8 +87,13 @@ const declarations = `
 	}
 `
 
+// A body that writes to the terminal names it in its import block.
 function program(body: string): string {
-	return `implementation {\n${declarations}\n${body}\n}\n`
+	let imports = body.includes("terminal::")
+		? "import {\n\tfrom host { terminal }\n}\n\n"
+		: ""
+
+	return `${imports}implementation {\n${declarations}\n${body}\n}\n`
 }
 
 function errorsOf(body: string): Array<{ code: string; message: string }> {
@@ -153,8 +158,8 @@ describe("A value in an `any P` box", () => {
 			await run(`
 				constant shapes: List<any Shape> = [{ side = 3 }, { radius = 2 }]
 
-				Terminal.print(shapes::map((shape) { <- shape::area() }))
-				Terminal.print(shapes::map((shape) { <- shape::described() }))
+				terminal::print(shapes::map((shape) { <- shape::area() }))
+				terminal::print(shapes::map((shape) { <- shape::described() }))
 			`),
 		).toEqual(["[9, 12]", '["area 9", "area 12"]'])
 	})
@@ -170,9 +175,9 @@ describe("A value in an `any P` box", () => {
 				constant square: any Shape = { side = 2 }
 				constant plant: Plant = { height = 1 }
 
-				Terminal.print(square::area())
-				Terminal.print(sizeOf(plant))
-				Terminal.print(planted()::size())
+				terminal::print(square::area())
+				terminal::print(sizeOf(plant))
+				terminal::print(planted()::size())
 			`),
 		).toEqual(["4", "1", "4"])
 	})
@@ -183,7 +188,7 @@ describe("A value in an `any P` box", () => {
 				variable current: any Grower = { height = 1 }
 				current = current::grown()::grown()
 
-				Terminal.print(current::size())
+				terminal::print(current::size())
 			`),
 		).toEqual(["3"])
 	})
@@ -197,9 +202,9 @@ describe("A value in an `any P` box", () => {
 
 				constant square: any Shape = { side = 5 }
 
-				Terminal.print(areaOf(square))
-				Terminal.print(same(square)::area())
-				Terminal.print([square]::map(areaOf))
+				terminal::print(areaOf(square))
+				terminal::print(same(square)::area())
+				terminal::print([square]::map(areaOf))
 			`),
 		).toEqual(["25", "25", "[25]"])
 	})
@@ -210,9 +215,9 @@ describe("A value in an `any P` box", () => {
 				constant labelled: any Labelled = { height = 2 }
 				constant grower: any Grower = labelled
 
-				Terminal.print(labelled::label())
-				Terminal.print(sizeOf(labelled))
-				Terminal.print(grower::grown()::size())
+				terminal::print(labelled::label())
+				terminal::print(sizeOf(labelled))
+				terminal::print(grower::grown()::size())
 			`),
 		).toEqual(["plant", "2", "3"])
 	})
@@ -224,11 +229,11 @@ describe("A value in an `any P` box", () => {
 				constant either: Integer | any Grower = plant
 				constant number: Integer | any Grower = 3
 
-				Terminal.print(match either -> String {
+				terminal::print(match either -> String {
 					case Integer { <- "integer" }
 					case any Grower { <- "grower" }
 				})
-				Terminal.print(match number -> String {
+				terminal::print(match number -> String {
 					case Integer { <- "integer" }
 					case any Grower { <- "grower" }
 				})
@@ -242,7 +247,7 @@ describe("A value in an `any P` box", () => {
 				constant crate: Crate = { items = [4, 5] }
 				constant held: any Container<Item = Integer> = crate
 
-				Terminal.print(held::first()::add(1))
+				terminal::print(held::first()::add(1))
 			`),
 		).toEqual(["5"])
 	})
@@ -275,8 +280,8 @@ describe("A value in an `any P` box", () => {
 
 				constant pair: any Pair = 5
 
-				Terminal.print(pair::joined(with 4))
-				Terminal.print(both(pair))
+				terminal::print(pair::joined(with 4))
+				terminal::print(both(pair))
 			`),
 		).toEqual(["9", "11"])
 	})
@@ -287,8 +292,8 @@ describe("A value in an `any P` box", () => {
 				constant shown: List<any Printable> = [1, "two", true]
 				constant one: any Printable = "one"
 
-				Terminal.print(shown)
-				Terminal.print("{one}!")
+				terminal::print(shown)
+				terminal::print("{one}!")
 				Terminal.inspect(one)
 			`),
 		).toEqual(['[1, "two", true]', "one!", '"one"'])

@@ -854,7 +854,7 @@ describe("The guard itself", () => {
 		"\tconstant lit: Light = #Red",
 		'\tconstant greeting = "hello"',
 		"",
-		"\tTerminal.print(greetingg)",
+		"\tTerminal.inspect(greetingg)",
 		"",
 		"\tTerminal.inspect(lit)",
 		"}",
@@ -924,7 +924,7 @@ describe("The guard itself", () => {
 
 	it("catches a fix that changes nothing at all", () => {
 		expect(verdict(mutant([{ range: whole, newText: SUBJECT }]))).toEqual([
-			"(ii) left 'unknown-name 11:17 'greetingg' is not declared' where it was",
+			"(ii) left 'unknown-name 11:19 'greetingg' is not declared' where it was",
 			"(v) wrote elsewhere in the file: lines 1-15",
 			"(iv) Change to 'greeting' offered again in round 0, along Change to 'greeting'",
 		])

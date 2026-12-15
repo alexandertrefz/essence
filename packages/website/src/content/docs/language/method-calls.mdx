@@ -10,16 +10,20 @@ template: article
 A method is called on a value with [`::`](/docs/reference/syntax-glossary#method-call), and a labelled argument carries its label in front of the value: `price::multiply(with 3)`. Essence has no operators, so JavaScript's `+`, `===` and `&&` are the methods [`add`](/docs/library/integer#add), [`is`](/docs/library/integer#is) and [`and`](/docs/library/boolean#and). This page covers the call form, chaining, and the arithmetic, comparison and logic methods every later page uses.
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	constant price    = 1999
 	constant quantity = 3
 
 	constant subtotal = price::multiply(with quantity)
 
-	Terminal.print(subtotal) // 5997
-	Terminal.print(subtotal::add(500)) // 6497
-	Terminal.print(subtotal::isGreaterThan(5000)) // true
-	Terminal.print(subtotal::clamp(between 0, and 5000)) // 5000
+	terminal::print(subtotal) // 5997
+	terminal::print(subtotal::add(500)) // 6497
+	terminal::print(subtotal::isGreaterThan(5000)) // true
+	terminal::print(subtotal::clamp(between 0, and 5000)) // 5000
 }
 ```
 
@@ -30,20 +34,24 @@ implementation {
 A call is `receiver::name(arguments)`. Each argument is either positional or labelled.
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	constant temperature = 104
 
 	// one positional argument
-	Terminal.print(temperature::subtract(4)) // 100
+	terminal::print(temperature::subtract(4)) // 100
 
 	// one labelled argument: the label stands in front of its value
-	Terminal.print(temperature::multiply(with 2)) // 208
+	terminal::print(temperature::multiply(with 2)) // 208
 
 	// a positional argument, then a labelled one
-	Terminal.print(temperature::isBetween(90, and 110)) // true
+	terminal::print(temperature::isBetween(90, and 110)) // true
 
 	// two labelled arguments, in the order the method declares them
-	Terminal.print(temperature::clamp(between 0, and 100)) // 100
+	terminal::print(temperature::clamp(between 0, and 100)) // 100
 }
 ```
 
@@ -62,14 +70,18 @@ A trailing [comma](/docs/reference/syntax-glossary#comma) after the last argumen
 A call's result is a value, so it can be the receiver of the next call. A chain reads left to right, one call after another, with no precedence to remember.
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	constant fahrenheit = 212
 
 	// each result is the receiver of the next call, left to right
-	Terminal.print(fahrenheit::subtract(32)::multiply(with 5)::divide(by 9)) // 100
+	terminal::print(fahrenheit::subtract(32)::multiply(with 5)::divide(by 9)) // 100
 
 	// a long chain is broken over lines, with `::` leading each line
-	Terminal.print(
+	terminal::print(
 		fahrenheit
 			::subtract(32)
 			::multiply(with 5)
@@ -92,7 +104,7 @@ There are no grouping [parentheses](/docs/reference/syntax-glossary#parentheses)
 Error: Essence has no grouping parentheses
    ╭─┤ grouping.es:2:17 │
    │
- 2 │     Terminal.print((1::add(2))::multiply(with 3))
+ 2 │     terminal::print((1::add(2))::multiply(with 3))
    │                    ─────┬─────  
    │                         ╰─────── these parentheses group one value
    │ 
@@ -107,17 +119,21 @@ Error: Essence has no grouping parentheses
 Without precedence, grouping would only decide what is computed first. To do that, nest the part inside an argument, or bind it to a constant and continue from the constant:
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	constant price   = 80
 	constant taxRate = 1/5
 
 	// price * (1 + taxRate), with the inner part nested in the argument
-	Terminal.print(price::multiply(with 1::add(taxRate))) // 96
+	terminal::print(price::multiply(with 1::add(taxRate))) // 96
 
 	// the same, with the inner part bound to a constant first
 	constant taxFactor = 1::add(taxRate)
 
-	Terminal.print(price::multiply(with taxFactor)) // 96
+	terminal::print(price::multiply(with taxFactor)) // 96
 }
 ```
 
@@ -128,19 +144,23 @@ A nested call runs before the call it is an argument of, so `1::add(taxRate)` is
 [`.`](/docs/reference/syntax-glossary#dot) reaches a static, a member that belongs to a namespace rather than to one value. A namespace is a named group of methods and statics, as `Math` is in JavaScript: [`Number.pi()`](/docs/library/number#pi) plays the part of `Math.PI`.
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	// `Number.pi` is a static: a member reached on a namespace's name with `.`
-	Terminal.print(Number.pi(toPlaces 4)) // 3927/1250
+	terminal::print(Number.pi(toPlaces 4)) // 3927/1250
 
 	// a static takes arguments like any method
-	Terminal.print(Number.highest(3, 9)) // 9
+	terminal::print(Number.highest(3, 9)) // 9
 
 	// a static's result is a value like any other, so a chain continues with `::`
-	Terminal.print(Number.pi()::isBetween(3, and 22/7)) // true
+	terminal::print(Number.pi()::isBetween(3, and 22/7)) // true
 }
 ```
 
-[`Terminal.print`](/docs/library/terminal#print) is a static too: `Terminal` is a namespace, and `print` is one of its statics. `Number.pi()` returns π as an exact `Rational`, not a float, correct to as many places as `toPlaces` names: `3927/1250` is `3.1416`. [`Number.highest`](/docs/library/number#highest) takes its arguments positional or labelled, like any method's. A static can also hold a value with no call, as [`Irrational.Pi`](/docs/language/numbers#exact-irrationals) holds the exact π. How a namespace declares its methods and statics is on [Namespaces and methods](/docs/language/namespaces-and-methods).
+[`Terminal.inspect`](/docs/library/terminal#inspect) is a static too: `Terminal` is a namespace, and `inspect` is one of its statics. [`terminal::print`](/docs/library/terminal#print) is a method call, since `terminal` is a value: the program's terminal, which the [import block names](/docs/language/modules#the-hosts-capabilities). `Number.pi()` returns π as an exact `Rational`, not a float, correct to as many places as `toPlaces` names: `3927/1250` is `3.1416`. [`Number.highest`](/docs/library/number#highest) takes its arguments positional or labelled, like any method's. A static can also hold a value with no call, as [`Irrational.Pi`](/docs/language/numbers#exact-irrationals) holds the exact π. How a namespace declares its methods and statics is on [Namespaces and methods](/docs/language/namespaces-and-methods).
 
 The same `.` reads a member of a [record](/docs/language/records), Essence's version of a plain JavaScript object, as `order.total`. JavaScript also calls a method with `.`, so `price.multiply(with 3)` is a common slip. It is [`method-called-with-dot`](/docs/reference/diagnostics#method-called-with-dot), `'multiply' is a Method, not a member`, because a method lives in a namespace rather than among the value's members. Where the name is no method either, as in `price.frobnicate()`, it is [`type-without-members`](/docs/reference/diagnostics#type-without-members), `This value has no members to look up`, because an [`Integer`](/docs/library/integer) has no members for `.` to read.
 
@@ -149,16 +169,20 @@ The same `.` reads a member of a [record](/docs/language/records), Essence's ver
 Essence has no infix or prefix operators: no `+`, `-`, `*`, `/`, `%`, no `==`, `!=`, `<`, `>`, no `&&`, `||`, `!`, and no ternary. Every operation is a method instead:
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	constant balance = 250
 
-	Terminal.print(balance::add(50)) // 300
-	Terminal.print(balance::is(250)) // true
-	Terminal.print(balance::isGreaterThan(100)::and(balance::isLessThan(500))) // true
+	terminal::print(balance::add(50)) // 300
+	terminal::print(balance::is(250)) // true
+	terminal::print(balance::isGreaterThan(100)::and(balance::isLessThan(500))) // true
 
 	// `-` is the sign of a number literal, and nothing else
-	Terminal.print(balance::negate()) // -250
-	Terminal.print(-2::raise(to 2)) // 4
+	terminal::print(balance::negate()) // -250
+	terminal::print(-2::raise(to 2)) // 4
 }
 ```
 
@@ -196,9 +220,9 @@ Error: Essence has no '+' operator
 
 </div>
 
-Every operator is answered the same way, by name, with [`operator-not-supported`](/docs/reference/diagnostics#operator-not-supported): `*`, `%`, `&&`, `==`, `<`, `||` and `/` each get their own message, and the help writes the method for the one you typed. Spaces make no difference, so `price+1`, `count++` and `!true` are each answered about the operator inside them. Neither does an argument list: `Terminal.print(1 + 2)` reports the same `Essence has no '+' operator`.
+Every operator is answered the same way, by name, with [`operator-not-supported`](/docs/reference/diagnostics#operator-not-supported): `*`, `%`, `&&`, `==`, `<`, `||` and `/` each get their own message, and the help writes the method for the one you typed. Spaces make no difference, so `price+1`, `count++` and `!true` are each answered about the operator inside them. Neither does an argument list: `terminal::print(1 + 2)` reports the same `Essence has no '+' operator`.
 
-Apart from the arrow [`->`](/docs/reference/syntax-glossary#arrow), [`-`](/docs/reference/syntax-glossary#minus) has one job: it is the sign of a number literal. `-250` is a literal. In front of a name, `Terminal.print(-balance)` is `Essence has no '-' operator`, and the help names the operand: `Write 'balance::negate()'.`
+Apart from the arrow [`->`](/docs/reference/syntax-glossary#arrow), [`-`](/docs/reference/syntax-glossary#minus) has one job: it is the sign of a number literal. `-250` is a literal. In front of a name, `terminal::print(-balance)` is `Essence has no '-' operator`, and the help names the operand: `Write 'balance::negate()'.`
 
 Between two numbers it is refused as well. `constant difference = 10 - 4` reports `Essence has no '-' operator` rather than binding `10` and leaving `- 4` as a statement of its own. An operator is only found where the expression in front of it ended on the same line, so a statement that opens on the next line with `-4` is still the literal `-4`.
 
@@ -207,32 +231,40 @@ Between two numbers it is refused as well. `constant difference = 10 - 4` report
 The arithmetic methods on `Integer` and [`Rational`](/docs/library/rational), the exact fraction type, are `add`, `subtract`, `multiply(with:)`, [`divide(by:)`](/docs/library/integer#divide), [`quotient(dividingBy:)`](/docs/library/integer#quotient), [`remainder(dividingBy:)`](/docs/library/integer#remainder), `raise(to:)`, `negate()` and [`absolute()`](/docs/library/integer#absolute).
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	constant cents = 1999
 
-	Terminal.print(cents::add(1)) // 2000
-	Terminal.print(cents::subtract(2000)) // -1
-	Terminal.print(cents::multiply(with 3)) // 5997
-	Terminal.print(cents::divide(by 100)) // 1999/100
-	Terminal.print(cents::quotient(dividingBy 100)) // 19
-	Terminal.print(cents::remainder(dividingBy 100)) // 99
-	Terminal.print(2::raise(to 10)) // 1024
-	Terminal.print(cents::negate()) // -1999
-	Terminal.print(-1999::absolute()) // 1999
+	terminal::print(cents::add(1)) // 2000
+	terminal::print(cents::subtract(2000)) // -1
+	terminal::print(cents::multiply(with 3)) // 5997
+	terminal::print(cents::divide(by 100)) // 1999/100
+	terminal::print(cents::quotient(dividingBy 100)) // 19
+	terminal::print(cents::remainder(dividingBy 100)) // 99
+	terminal::print(2::raise(to 10)) // 1024
+	terminal::print(cents::negate()) // -1999
+	terminal::print(-1999::absolute()) // 1999
 }
 ```
 
 Dividing one `Integer` by another never truncates. `divide(by:)` returns an exact `Rational`. `quotient(dividingBy:)` and `remainder(dividingBy:)` split a division into a whole-number quotient and what is left over. Both are Euclidean, so the remainder is never negative.
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	// dividing two Integers returns a Rational, never a truncated Integer
-	Terminal.print(10::divide(by 4)) // 5/2
-	Terminal.print(10::divide(by 5)) // 2
+	terminal::print(10::divide(by 4)) // 5/2
+	terminal::print(10::divide(by 5)) // 2
 
 	// quotient and remainder are Euclidean: the remainder is never negative
-	Terminal.print(-7::quotient(dividingBy 3)) // -3
-	Terminal.print(-7::remainder(dividingBy 3)) // 2
+	terminal::print(-7::quotient(dividingBy 3)) // -3
+	terminal::print(-7::remainder(dividingBy 3)) // 2
 
 	// `toString` returns a String, which `inspect` shows in quotes
 	Terminal.inspect(10::divide(by 4)::toString()) // "5/2"
@@ -258,21 +290,25 @@ const wrapped = -7 % 3 // -1
 `is` and [`isNot`](/docs/library/integer#isNot) compare values structurally: two values are the same when they have the same content, wherever they came from.
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	constant stock = 12
 
-	Terminal.print(stock::is(12)) // true
-	Terminal.print(stock::isNot(0)) // true
-	Terminal.print(1::is(1/1)) // true
-	Terminal.print("open"::is("open")) // true
-	Terminal.print([1, 2]::is([1, 2])) // true
+	terminal::print(stock::is(12)) // true
+	terminal::print(stock::isNot(0)) // true
+	terminal::print(1::is(1/1)) // true
+	terminal::print("open"::is("open")) // true
+	terminal::print([1, 2]::is([1, 2])) // true
 
-	Terminal.print(stock::isLessThan(10)) // false
-	Terminal.print(stock::isLessThanOrEqualTo(12)) // true
-	Terminal.print(stock::isGreaterThan(10)) // true
-	Terminal.print(stock::isGreaterThanOrEqualTo(20)) // false
-	Terminal.print(stock::isBetween(12, and 20)) // true
-	Terminal.print(stock::clamp(between 1, and 10)) // 10
+	terminal::print(stock::isLessThan(10)) // false
+	terminal::print(stock::isLessThanOrEqualTo(12)) // true
+	terminal::print(stock::isGreaterThan(10)) // true
+	terminal::print(stock::isGreaterThanOrEqualTo(20)) // false
+	terminal::print(stock::isBetween(12, and 20)) // true
+	terminal::print(stock::clamp(between 1, and 10)) // 10
 }
 ```
 
@@ -285,17 +321,21 @@ Ordering is [`isLessThan`](/docs/library/integer#isLessThan), [`isLessThanOrEqua
 The logic methods on [`Boolean`](/docs/library/boolean) are `and`, `or`, [`negate`](/docs/library/boolean#negate) and [`exclusiveOr`](/docs/library/boolean#exclusiveOr).
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	constant isOpen   = true
 	constant hasStock = false
 
-	Terminal.print(isOpen::and(hasStock)) // false
-	Terminal.print(isOpen::or(hasStock)) // true
-	Terminal.print(hasStock::negate()) // true
-	Terminal.print(isOpen::exclusiveOr(hasStock)) // true
+	terminal::print(isOpen::and(hasStock)) // false
+	terminal::print(isOpen::or(hasStock)) // true
+	terminal::print(hasStock::negate()) // true
+	terminal::print(isOpen::exclusiveOr(hasStock)) // true
 
 	// `and` leaves its argument unevaluated when the receiver is false
-	Terminal.print(hasStock::and(Terminal.inspect(isOpen))) // false
+	terminal::print(hasStock::and(Terminal.inspect(isOpen))) // false
 }
 ```
 
@@ -312,7 +352,7 @@ A method the receiver's type does not have is [`unknown-method`](/docs/reference
 Error: No Method named 'plus' for this value
    ╭─┤ unknown.es:2:23 │
    │
- 2 │     Terminal.print(1999::plus(1))
+ 2 │     terminal::print(1999::plus(1))
    │                    ──┬─  ──┬─  
    │                      ╰─────│─── this is a PositiveInteger
    │                            │   
@@ -335,7 +375,7 @@ A method that exists, called with arguments it does not take, is [`no-matching-o
 Error: No overload of 'clamp' accepts these Arguments
    ╭─┤ overload.es:4:17 │
    │
- 4 │     Terminal.print(temperature::clamp(0, and 100))
+ 4 │     terminal::print(temperature::clamp(0, and 100))
    │                                 ──┬── ▲  
    │                                   ╰───│── 'Integer::clamp' takes Parameter 'between' here
    │                                       │  

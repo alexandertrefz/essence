@@ -95,7 +95,7 @@ describe("Rename", () => {
 			"implementation {",
 			"\tconstant primes = [2, 3, 5]",
 			"\tconstant first = primes[0]",
-			"\tTerminal.print(primes::length())",
+			"\tTerminal.inspect(primes::length())",
 			"}",
 		].join("\n")
 
@@ -104,7 +104,7 @@ describe("Rename", () => {
 				"implementation {",
 				"\tconstant numbers = [2, 3, 5]",
 				"\tconstant first = numbers[0]",
-				"\tTerminal.print(numbers::length())",
+				"\tTerminal.inspect(numbers::length())",
 				"}",
 			].join("\n"),
 		)
@@ -174,7 +174,7 @@ describe("Rename", () => {
 			"implementation {",
 			"\tfunction first(_ r: Result<Integer, String>) -> Integer {",
 			"\t\tconstant #Value(value) = r else {",
-			"\t\t\tTerminal.print(r.reason)",
+			"\t\t\tTerminal.inspect(r.reason)",
 			"\t\t\t<- 0",
 			"\t\t}",
 			"\t\t<- value",
@@ -189,7 +189,7 @@ describe("Rename", () => {
 		expect(rename(source, { line: 7, column: 6 }, "item")).toBe(
 			binderRenamed,
 		)
-		expect(rename(source, { line: 4, column: 19 }, "result")).toBe(
+		expect(rename(source, { line: 4, column: 21 }, "result")).toBe(
 			source
 				.replace("_ r:", "_ result:")
 				.replace("= r else", "= result else")
@@ -1591,7 +1591,7 @@ describe("Rename to an asynchrony Keyword", () => {
 			"implementation {",
 			"\tconstant seed = 1",
 			"",
-			"\tTerminal.print(seed::toString())",
+			"\tTerminal.inspect(seed::toString())",
 			"}",
 		].join("\n")
 		let renamed = rename(source, { line: 2, column: 11 }, "start")
@@ -1601,7 +1601,7 @@ describe("Rename to an asynchrony Keyword", () => {
 				"implementation {",
 				"\tconstant start = 1",
 				"",
-				"\tTerminal.print(start::toString())",
+				"\tTerminal.inspect(start::toString())",
 				"}",
 			].join("\n"),
 		)
@@ -1613,7 +1613,7 @@ describe("Rename to an asynchrony Keyword", () => {
 			"implementation {",
 			"\tconstant span = { filled = 1 }",
 			"",
-			"\tTerminal.print(span.filled::toString())",
+			"\tTerminal.inspect(span.filled::toString())",
 			"}",
 		].join("\n")
 		let renamed = rename(source, { line: 2, column: 20 }, "complete")
@@ -1623,7 +1623,7 @@ describe("Rename to an asynchrony Keyword", () => {
 				"implementation {",
 				"\tconstant span = { complete = 1 }",
 				"",
-				"\tTerminal.print(span.complete::toString())",
+				"\tTerminal.inspect(span.complete::toString())",
 				"}",
 			].join("\n"),
 		)
@@ -2614,7 +2614,7 @@ describe("Rename with Patterns", () => {
 		"",
 		"\tconstant { width, height } = box",
 		"",
-		"\tTerminal.print(width::add(height))",
+		"\tTerminal.inspect(width::add(height))",
 		"}",
 	].join("\n")
 
@@ -2626,7 +2626,7 @@ describe("Rename with Patterns", () => {
 				"",
 				"\tconstant { width as w, height } = box",
 				"",
-				"\tTerminal.print(w::add(height))",
+				"\tTerminal.inspect(w::add(height))",
 				"}",
 			].join("\n"),
 		)
@@ -2642,7 +2642,7 @@ describe("Rename with Patterns", () => {
 				"",
 				"\tconstant { breadth as width, height } = box",
 				"",
-				"\tTerminal.print(width::add(height))",
+				"\tTerminal.inspect(width::add(height))",
 				"}",
 			].join("\n"),
 		)
@@ -2658,7 +2658,7 @@ describe("Rename with Patterns", () => {
 			`\tconstant widths = [${reads}]`,
 			"\tconstant { width, height } = box",
 			"",
-			"\tTerminal.print(width::add(height))",
+			"\tTerminal.inspect(width::add(height))",
 			"}",
 		].join("\n")
 
@@ -2677,7 +2677,7 @@ describe("Rename with Patterns", () => {
 			"",
 			"\tconstant { width: Integer } = box",
 			"",
-			"\tTerminal.print(width)",
+			"\tTerminal.inspect(width)",
 			"}",
 		].join("\n")
 
@@ -2688,7 +2688,7 @@ describe("Rename with Patterns", () => {
 				"",
 				"\tconstant { width: Integer as w } = box",
 				"",
-				"\tTerminal.print(w)",
+				"\tTerminal.inspect(w)",
 				"}",
 			].join("\n"),
 		)
@@ -2701,7 +2701,7 @@ describe("Rename with Patterns", () => {
 			"",
 			"\tconstant { width as measure } = box",
 			"",
-			"\tTerminal.print(measure)",
+			"\tTerminal.inspect(measure)",
 			"}",
 		].join("\n")
 
@@ -2712,7 +2712,7 @@ describe("Rename with Patterns", () => {
 				"",
 				"\tconstant { width as size } = box",
 				"",
-				"\tTerminal.print(size)",
+				"\tTerminal.inspect(size)",
 				"}",
 			].join("\n"),
 		)
@@ -2785,7 +2785,7 @@ describe("Rename with Patterns", () => {
 			"",
 			"\tconstant { width: Integer } = box",
 			"",
-			"\tTerminal.print(width)",
+			"\tTerminal.inspect(width)",
 			"}",
 		].join("\n")
 
@@ -2796,7 +2796,7 @@ describe("Rename with Patterns", () => {
 				"",
 				"\tconstant { breadth: Integer as width } = box",
 				"",
-				"\tTerminal.print(width)",
+				"\tTerminal.inspect(width)",
 				"}",
 			].join("\n"),
 		)
@@ -2811,7 +2811,7 @@ describe("Rename with Patterns", () => {
 			"",
 			"\tconstant { origin as { x, y } } = point",
 			"",
-			"\tTerminal.print(x::add(y))",
+			"\tTerminal.inspect(x::add(y))",
 			"}",
 		].join("\n")
 
@@ -2822,7 +2822,7 @@ describe("Rename with Patterns", () => {
 				"",
 				"\tconstant { start as { x, y } } = point",
 				"",
-				"\tTerminal.print(x::add(y))",
+				"\tTerminal.inspect(x::add(y))",
 				"}",
 			].join("\n"),
 		)
@@ -2839,7 +2839,7 @@ describe("Rename with Patterns", () => {
 			"",
 			"\tconstant value: Inner | Other = { index = 1, total = 2 }",
 			"",
-			"\tTerminal.print(match value -> String {",
+			"\tTerminal.inspect(match value -> String {",
 			'\t\tcase { index, total } where index::isLessThan(total) { <- "rising" }',
 			'\t\tcase _ { <- "other" }',
 			"\t})",
@@ -2854,7 +2854,7 @@ describe("Rename with Patterns", () => {
 				"",
 				"\tconstant value: Inner | Other = { position = 1, total = 2 }",
 				"",
-				"\tTerminal.print(match value -> String {",
+				"\tTerminal.inspect(match value -> String {",
 				'\t\tcase { position as index, total } where index::isLessThan(total) { <- "rising" }',
 				'\t\tcase _ { <- "other" }',
 				"\t})",
@@ -2874,7 +2874,7 @@ describe("Rename with Patterns", () => {
 			"",
 			"\tconstant { origin as { x: Len, y } } = point",
 			"",
-			"\tTerminal.print(x::add(y))",
+			"\tTerminal.inspect(x::add(y))",
 			"}",
 		].join("\n")
 
@@ -3090,7 +3090,7 @@ describe("Rename with Record shorthand", () => {
 		"",
 		"\tconstant point: Point = { x, y }",
 		"",
-		"\tTerminal.print(point.x::add(point.y))",
+		"\tTerminal.inspect(point.x::add(point.y))",
 		"}",
 	].join("\n")
 
@@ -3105,7 +3105,7 @@ describe("Rename with Record shorthand", () => {
 				"",
 				"\tconstant point: Point = { x = across, y }",
 				"",
-				"\tTerminal.print(point.x::add(point.y))",
+				"\tTerminal.inspect(point.x::add(point.y))",
 				"}",
 			].join("\n"),
 		)
@@ -3124,7 +3124,7 @@ describe("Rename with Record shorthand", () => {
 				"",
 				"\tconstant point: Point = { across = x, y }",
 				"",
-				"\tTerminal.print(point.across::add(point.y))",
+				"\tTerminal.inspect(point.across::add(point.y))",
 				"}",
 			].join("\n"),
 		)
@@ -3139,18 +3139,18 @@ describe("Rename with Record shorthand", () => {
 			"",
 			"\tconstant box = { width }",
 			"",
-			"\tTerminal.print(width::add(box.width))",
+			"\tTerminal.inspect(width::add(box.width))",
 			"}",
 		].join("\n")
 
-		expect(rename(elsewhere, { line: 6, column: 17 }, "measure")).toBe(
+		expect(rename(elsewhere, { line: 6, column: 19 }, "measure")).toBe(
 			[
 				"implementation {",
 				"\tconstant measure = 1",
 				"",
 				"\tconstant box = { width = measure }",
 				"",
-				"\tTerminal.print(measure::add(box.width))",
+				"\tTerminal.inspect(measure::add(box.width))",
 				"}",
 			].join("\n"),
 		)
@@ -3163,7 +3163,7 @@ describe("Rename with Record shorthand", () => {
 			"",
 			"\tconstant box = { width = width }",
 			"",
-			"\tTerminal.print(box.width)",
+			"\tTerminal.inspect(box.width)",
 			"}",
 		].join("\n")
 
@@ -3174,7 +3174,7 @@ describe("Rename with Record shorthand", () => {
 				"",
 				"\tconstant box = { width = measure }",
 				"",
-				"\tTerminal.print(box.width)",
+				"\tTerminal.inspect(box.width)",
 				"}",
 			].join("\n"),
 		)
@@ -3207,7 +3207,7 @@ describe("Rename with Record shorthand", () => {
 			'\tconstant base = { host = "local", port = 80 }',
 			"\tconstant moved = { base with { port } }",
 			"",
-			"\tTerminal.print(moved.port)",
+			"\tTerminal.inspect(moved.port)",
 			"}",
 		].join("\n")
 
@@ -3219,7 +3219,7 @@ describe("Rename with Record shorthand", () => {
 				'\tconstant base = { host = "local", port = 80 }',
 				"\tconstant moved = { base with { port = chosen } }",
 				"",
-				"\tTerminal.print(moved.port)",
+				"\tTerminal.inspect(moved.port)",
 				"}",
 			].join("\n"),
 		)

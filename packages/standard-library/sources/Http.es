@@ -214,7 +214,7 @@ declarations {
 		// Each is one call of `send` with the method written
 		// in, which is what makes them Essence rather than six natives. The
 		// headers are a default rather than an Overload, for the reason the
-		// Stream on `Terminal.write` is one. Both call forms stay writable and
+		// Stream on `terminal::write` is one. Both call forms stay writable and
 		// the Namespace declares one entry rather than two.
 		//
 		// Six for seven Cases. There is no `options` here, because a Program

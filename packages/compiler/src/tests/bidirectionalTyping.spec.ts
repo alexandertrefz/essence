@@ -227,7 +227,7 @@ describe("An expected Type", () => {
 
 					constant visitor: { name: String } | { city: String } = { city = "Oslo" }
 
-					Terminal.print(label(visitor))`),
+					Terminal.inspect(label(visitor))`),
 			).toEqual(["argument-type-mismatch"])
 		})
 	})
@@ -291,7 +291,7 @@ describe("An expected Type", () => {
 
 					constant status: Status = #Open
 
-					Terminal.print(match status {
+					Terminal.inspect(match status {
 						case #Open { <- "open" }
 						case #Finished { <- "done" }
 					})`),

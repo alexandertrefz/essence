@@ -64,7 +64,7 @@ function program(...lines: Array<string>): string {
 	return `implementation {\n\t${lines.join("\n\t")}\n}`
 }
 
-// `Terminal.print` writes to the process's stream, while `Terminal.inspect`
+// `terminal::print` writes to the process's stream, while `Terminal.inspect`
 // goes through the `console.log` this file captures. `inspect` renders an
 // Optional as `Value(…)` and `Empty`.
 function show(expression: string): string {

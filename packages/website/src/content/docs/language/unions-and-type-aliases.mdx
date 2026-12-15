@@ -10,6 +10,10 @@ template: article
 A union type lists the types a value may have. A [`String | Integer`](/docs/reference/syntax-glossary#union) holds a string or an integer, and nothing else. A type alias gives a type a second name, declared with [`type`](/docs/reference/syntax-glossary#type). Both work the way they do in TypeScript. What differs is how you use a union: a [`match`](/docs/language/choices-and-match) takes it apart, and nothing else narrows it.
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	type Greetable = String | Integer
 
@@ -21,9 +25,9 @@ implementation {
 		}
 	}
 
-	Terminal.print(greet("Ada")) // Hello, Ada!
-	Terminal.print(greet("")) // Hello, whoever you are!
-	Terminal.print(greet(42)) // Hello, number 42!
+	terminal::print(greet("Ada")) // Hello, Ada!
+	terminal::print(greet("")) // Hello, whoever you are!
+	terminal::print(greet(42)) // Hello, number 42!
 }
 ```
 
@@ -47,23 +51,27 @@ function greet(subject: Greetable): string {
 ## A union is a set of types
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	constant amount: Integer | Rational = 1/2
 
-	Terminal.print(amount) // 1/2
+	terminal::print(amount) // 1/2
 
 	function isAboveZero(_ degrees: Integer | Rational) -> Boolean {
 		<- degrees::isPositive()
 	}
 
-	Terminal.print(isAboveZero(9/2)) // true
-	Terminal.print(isAboveZero(-3)) // false
+	terminal::print(isAboveZero(9/2)) // true
+	terminal::print(isAboveZero(-3)) // false
 
 	variable total: Integer | Rational = 1
 
 	total = 5/2
 
-	Terminal.print(total) // 5/2
+	terminal::print(total) // 5/2
 }
 ```
 
@@ -95,6 +103,10 @@ Error: This value does not fit Variable 'total'
 A union fits a type where every one of its members does. Here each member of `Visitor` is a record with a `name`, so the whole union fits `Named`:
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	type Named = { name: String }
 	type Visitor = { name: String, age: Integer }
@@ -106,7 +118,7 @@ implementation {
 
 	constant visitor: Visitor = { name = "Ada", age = 36 }
 
-	Terminal.print(label(visitor)) // Ada
+	terminal::print(label(visitor)) // Ada
 }
 ```
 
@@ -117,6 +129,10 @@ There is no intersection type. `type Both = Point & Named` is refused as [`opera
 ## Naming a type with `type`
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	type Point = { x: Integer, y: Integer }
 	type Greetable = String | Integer
@@ -128,10 +144,10 @@ implementation {
 	constant names: Names        = ["Ada", "Grace"]
 	constant nickname: MaybeName = #Value("Ada")
 
-	Terminal.print(here) // { x = 3, y = 4 }
-	Terminal.print(subject::toString()) // 42
-	Terminal.print(names) // ["Ada", "Grace"]
-	Terminal.print(nickname) // Value("Ada")
+	terminal::print(here) // { x = 3, y = 4 }
+	terminal::print(subject::toString()) // 42
+	terminal::print(names) // ["Ada", "Grace"]
+	terminal::print(nickname) // Value("Ada")
 }
 ```
 
@@ -146,6 +162,10 @@ The name of an alias shows up in error messages. Assign `1/2` to `subject` and t
 ## An alias is not a new type
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	type Meters = Integer
 	type Seconds = Integer
@@ -156,7 +176,7 @@ implementation {
 
 	constant wait: Seconds = 30
 
-	Terminal.print(walk(wait)) // 30 m
+	terminal::print(walk(wait)) // 30 m
 }
 ```
 
@@ -193,6 +213,10 @@ When two things must not mix, where TypeScript would brand a `number`, declare a
 ## A distinct type is a new type
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	type Meters = distinct Integer
 	type Seconds = distinct Integer
@@ -204,9 +228,9 @@ implementation {
 	constant far  = Meters(30)
 	constant wait = Seconds(30)
 
-	Terminal.print(walk(far)) // 30 m
-	Terminal.print(far::add(5)) // 35
-	Terminal.print(far::is(Meters(30))) // true
+	terminal::print(walk(far)) // 30 m
+	terminal::print(far::add(5)) // 35
+	terminal::print(far::is(Meters(30))) // true
 }
 ```
 
@@ -221,7 +245,7 @@ Nothing else turns into a `Meters`. Pass `wait` to `walk` and the call is [`argu
 Error: This Argument does not fit Parameter 1
     ╭─┤ walk.es:15:22 │
     │
- 15 │     Terminal.print(walk(wait))
+ 15 │     terminal::print(walk(wait))
     │                         ──┬─  
     │                           ╰─── this is a Seconds
     │ 
@@ -241,6 +265,10 @@ A [namespace](/docs/language/namespaces-and-methods) written for the distinct ty
 A distinct record keeps its members and is told apart at run time, so a `match` can test for it:
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	type Celsius = distinct { degrees: Rational }
 	type Fahrenheit = distinct { degrees: Rational }
@@ -255,9 +283,9 @@ implementation {
 	constant room   = Celsius({ degrees = 21 })
 	constant warmer = { room with degrees = 23 }
 
-	Terminal.print(warmer.degrees) // 23
-	Terminal.print(describe(warmer)) // 23 °C
-	Terminal.print(describe(Fahrenheit({ degrees = 70 }))) // 70 °F
+	terminal::print(warmer.degrees) // 23
+	terminal::print(describe(warmer)) // 23 °C
+	terminal::print(describe(Fahrenheit({ degrees = 70 }))) // 70 °F
 }
 ```
 
@@ -266,6 +294,10 @@ A `Celsius` reads its members and updates with `with` like any record, and the u
 A distinct type takes a [`where` clause](/docs/language/checked-refinements), and it can have type parameters that nothing in the base uses:
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	type Port = distinct Integer where @::isBetween(1, and 65535)
 	type Id<Of> = distinct Integer
@@ -287,9 +319,9 @@ implementation {
 	constant ada: Id<User>    = Id(1)
 	constant order: Id<Order> = Id(1)
 
-	Terminal.print(userName(ada)) // user 1
-	Terminal.print(Port(8080)) // 8080
-	Terminal.print(portOf(70000)) // Empty
+	terminal::print(userName(ada)) // user 1
+	terminal::print(Port(8080)) // 8080
+	terminal::print(portOf(70000)) // Empty
 }
 ```
 
@@ -300,19 +332,23 @@ Any module that can name a distinct type can call its constructor. To keep build
 ## Using a union before a match
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	type Greetable = String | Integer
 
 	constant subject: Greetable = 42
 
-	Terminal.print(subject::toString()) // 42
+	terminal::print(subject::toString()) // 42
 
 	function size(_ text: String | List<String>) -> Integer {
 		<- text::length()
 	}
 
-	Terminal.print(size("Ada")) // 3
-	Terminal.print(size(["Ada", "Grace"])) // 2
+	terminal::print(size("Ada")) // 3
+	terminal::print(size(["Ada", "Grace"])) // 2
 }
 ```
 
@@ -329,7 +365,7 @@ When one member lacks the method, the call is [`unknown-method`](/docs/reference
 Error: No Method named 'hasCharacters' for Integer
    ╭─┤ subject.es:6:26 │
    │
- 6 │     Terminal.print(subject::hasCharacters())
+ 6 │     terminal::print(subject::hasCharacters())
    │                    ───┬───  ──────┬──────  
    │                       ╰───────────│──────── this is a Greetable
    │                                   │        
@@ -345,6 +381,10 @@ Error: No Method named 'hasCharacters' for Integer
 A union can be an argument too. When no overload takes the union whole, the call is resolved once for each of its members. At run time, the member the value holds picks the overload:
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	namespace Keys for String {
 		overload described {
@@ -362,8 +402,8 @@ implementation {
 		<- "key"::described(key)
 	}
 
-	Terminal.print(label(3)) // key counted
-	Terminal.print(label("id")) // key named
+	terminal::print(label(3)) // key counted
+	terminal::print(label("id")) // key named
 }
 ```
 
@@ -378,7 +418,7 @@ Reading a member with `.` is never allowed on a union, even a member that every 
 Error: This value has no members to look up
    ╭─┤ input.es:7:17 │
    │
- 7 │     Terminal.print(input.target)
+ 7 │     terminal::print(input.target)
    │                    ──┬──  
    │                      ╰──── this is a Click | KeyPress
    │ 
@@ -390,7 +430,7 @@ Error: This value has no members to look up
 
 TypeScript accepts `input.target`, because every member of the union has `target`. Essence does not read through a union at all: match it first, and read from `@`.
 
-[`Terminal.print`](/docs/library/terminal#print) takes any value that is [`Printable`](/docs/library/protocols#Printable), the protocol for types that can be written as text. A union does not inherit that from its members. `String` and `Integer` are both `Printable`, but `Greetable` is not, so `Terminal.print(subject)` is [`unsatisfied-bound`](/docs/reference/diagnostics#unsatisfied-bound). A union of number types, like `amount` above, is the exception.
+[`terminal::print`](/docs/library/terminal#print) takes any value that is [`Printable`](/docs/library/protocols#Printable), the protocol for types that can be written as text. A union does not inherit that from its members. `String` and `Integer` are both `Printable`, but `Greetable` is not, so `terminal::print(subject)` is [`unsatisfied-bound`](/docs/reference/diagnostics#unsatisfied-bound). A union of number types, like `amount` above, is the exception.
 
 A [hole](/docs/reference/syntax-glossary#interpolation) in a string literal asks for the same protocol, so `"Hello, {subject}!"` is [`interpolation-not-printable`](/docs/reference/diagnostics#interpolation-not-printable): `Greetable can not be interpolated into a String`. `subject::toString()` works because it is a method call, resolved on every member. The fix is a namespace declared for the whole union that makes it `Printable`; [Namespaces and methods](/docs/language/namespaces-and-methods) and [Protocols](/docs/language/protocols) teach both.
 
@@ -399,6 +439,10 @@ An `if` does not narrow a union. Take [`isEmpty`](/docs/library/list#isEmpty) in
 ## Narrowing with `match`
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	type Click = { x: Integer, y: Integer }
 	type KeyPress = { key: String }
@@ -411,9 +455,9 @@ implementation {
 		}
 	}
 
-	Terminal.print(describe({ x = 3, y = 4 })) // click at 3, 4
-	Terminal.print(describe({ key = "Enter" })) // key Enter
-	Terminal.print(describe("hello")) // typed hello
+	terminal::print(describe({ x = 3, y = 4 })) // click at 3, 4
+	terminal::print(describe({ key = "Enter" })) // key Enter
+	terminal::print(describe("hello")) // typed hello
 }
 ```
 
@@ -424,6 +468,10 @@ Only `@` is narrowed. The subject's own name keeps the union type in every arm. 
 A match must handle every member. Leave `case Integer` out of `greet` and the match is [`missing-case`](/docs/reference/diagnostics#missing-case): `Unhandled: 'Integer'.`
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	type Click = { x: Integer, y: Integer }
 	type KeyPress = { key: String }
@@ -437,10 +485,10 @@ implementation {
 		}
 	}
 
-	Terminal.print(describe({ x = 0, y = 0 })) // clicked the origin
-	Terminal.print(describe({ x = 0, y = 7 })) // clicked the y axis at 7
-	Terminal.print(describe({ x = 3, y = 4 })) // clicked at 3, 4
-	Terminal.print(describe({ key = "Enter" })) // pressed Enter
+	terminal::print(describe({ x = 0, y = 0 })) // clicked the origin
+	terminal::print(describe({ x = 0, y = 7 })) // clicked the y axis at 7
+	terminal::print(describe({ x = 3, y = 4 })) // clicked at 3, 4
+	terminal::print(describe({ key = "Enter" })) // pressed Enter
 }
 ```
 
@@ -491,7 +539,7 @@ That compiles, but no union is left in it. Both aliases name `{ degrees: Integer
 Error: Match Expressions require a Union Type
    ╭─┤ reading.es:7:23 │
    │
- 7 │     Terminal.print(match reading -> String {
+ 7 │     terminal::print(match reading -> String {
    │                          ───┬───  
    │                             ╰───── this is a Celsius
    │ 
@@ -504,6 +552,10 @@ Error: Match Expressions require a Union Type
 A choice keeps the two apart by name:
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	choice Reading {
 		Celsius { degrees: Integer },
@@ -517,8 +569,8 @@ implementation {
 		}
 	}
 
-	Terminal.print(spelled(#Celsius({ degrees = 20 }))) // 20 °C
-	Terminal.print(spelled(#Fahrenheit({ degrees = 20 }))) // 20 °F
+	terminal::print(spelled(#Celsius({ degrees = 20 }))) // 20 °C
+	terminal::print(spelled(#Fahrenheit({ degrees = 20 }))) // 20 °F
 }
 ```
 

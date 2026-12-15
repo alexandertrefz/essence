@@ -479,14 +479,14 @@ describe("Hover", () => {
 			"}",
 			"",
 			"implementation {",
-			"\tTerminal.print(Side.cases()::length())",
+			"\tTerminal.inspect(Side.cases()::length())",
 			"}",
 		].join("\n")
 
-		expect(hover(source, { line: 6, column: 23 })).toBe(
+		expect(hover(source, { line: 6, column: 25 })).toBe(
 			"cases() -> NonEmptyList<Side>",
 		)
-		expect(hoverDocumentation(source, { line: 6, column: 23 })).toContain(
+		expect(hoverDocumentation(source, { line: 6, column: 25 })).toContain(
 			"Answers every value of the Type.",
 		)
 	})
@@ -502,7 +502,7 @@ describe("Hover", () => {
 			"\t\t<- Mode.cases()::length()",
 			"\t}",
 			"\tconstant red: Colour = #Red",
-			"\tTerminal.print(count(red))",
+			"\tTerminal.inspect(count(red))",
 			"}",
 		].join("\n")
 
@@ -1484,7 +1484,7 @@ describe("Hover of a Pattern", () => {
 		"\t\t<- w::multiply(with h)",
 		"\t}",
 		"",
-		"\tTerminal.print(area(of { w = width, h = height }))",
+		"\tTerminal.inspect(area(of { w = width, h = height }))",
 		"}",
 	].join("\n")
 

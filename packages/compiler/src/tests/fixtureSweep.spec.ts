@@ -80,8 +80,8 @@ function sweep(fileName: string, source: string): SweptFixture {
 // Imports the emitted Program from a throwaway module, which resolves because
 // the emitted imports are absolute paths into this repository's runtime.
 //
-// `Terminal.inspect` goes through `console.log`, and `Terminal.print` and
-// `Terminal.write` through the streams. All of them write into one buffer, so
+// `Terminal.inspect` goes through `console.log`, and `terminal::print` and
+// `terminal::write` through the streams. All of them write into one buffer, so
 // a `write` with no newline shares a line with what follows, as on a terminal.
 async function outputOf(javaScript: string): Promise<Array<string>> {
 	let directory = mkdtempSync(join(tmpdir(), "essence-sweep-"))

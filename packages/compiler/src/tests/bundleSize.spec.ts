@@ -54,10 +54,11 @@ async function bundleSizeOfSource(source: string): Promise<number> {
 
 describe("Bundle Size", () => {
 	// HelloWorld.es names no number, container or constant, so its figure is the
-	// floor every Program pays. The ceiling catches a top-level effect no bundler
-	// can prove pure.
+	// floor every Program that prints pays. The ceiling catches a top-level
+	// effect no bundler can prove pure. The terminal is one Record, so a Program
+	// that only writes still carries the reading side.
 	it("keeps the floor every Program pays", async () => {
-		expect(await bundleSizeOf("HelloWorld.es")).toBeLessThan(6_950)
+		expect(await bundleSizeOf("HelloWorld.es")).toBeLessThan(10_800)
 	})
 
 	// The ceiling catches the numeric tower arriving whole, as a reintroduced
@@ -86,34 +87,46 @@ describe("Bundle Size", () => {
 	// Dictionary store. The figure prices that reach.
 	it("charges a removeDuplicates Program for the key encoding behind it", async () => {
 		expect(
-			await bundleSizeOfSource(`implementation {
+			await bundleSizeOfSource(`import {
+	from host { terminal }
+}
+
+implementation {
 	constant names = ["ada", "bob", "ada", "cy"]
 
-	Terminal.print(names::removeDuplicates()::join(with ", "))
+	terminal::print(names::removeDuplicates()::join(with ", "))
 }`),
-		).toBeLessThan(14_700)
+		).toBeLessThan(19_500)
 	})
 
 	// `mode` counts by the key encoding rather than through a Dictionary, so a
 	// numeric aggregate pulls in no container.
 	it("charges a mode Program for the count rather than a Dictionary", async () => {
 		expect(
-			await bundleSizeOfSource(`implementation {
+			await bundleSizeOfSource(`import {
+	from host { terminal }
+}
+
+implementation {
 	constant numbers = [3, 1, 1, 3, 2]
 
-	Terminal.print(numbers::mode(defaultingTo 0)::toString())
+	terminal::print(numbers::mode(defaultingTo 0)::toString())
 }`),
-		).toBeLessThan(12_800)
+		).toBeLessThan(17_500)
 	})
 
 	// What one `Http.get` carries, mostly the Dictionary of its headers. A
 	// top-level side effect added to `Http.ts` would show here and in the floor.
 	it("charges a Program that sends one request for the request", async () => {
 		expect(
-			await bundleSizeOfSource(`implementation {
+			await bundleSizeOfSource(`import {
+	from host { terminal }
+}
+
+implementation {
 	constant answered = complete Http.get("https://example.test/")
 
-	Terminal.print(answered::hasValue())
+	terminal::print(answered::hasValue())
 }`),
 		).toBeLessThan(25_700)
 	})
@@ -160,6 +173,6 @@ describe("Bundle Size", () => {
 		expect(inBundle.length).toBeGreaterThan(0)
 		expect(inBundle.length).toBeLessThanOrEqual(inPrelude.length)
 		// Kept about 500 bytes above the measurement, as the file's own rule asks.
-		expect(result.outputs[0]!.contents.byteLength).toBeLessThan(16_800)
+		expect(result.outputs[0]!.contents.byteLength).toBeLessThan(20_800)
 	})
 })

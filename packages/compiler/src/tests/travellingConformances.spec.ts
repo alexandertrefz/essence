@@ -243,6 +243,7 @@ describe("Travelling conformances", () => {
 			{
 				"Point.es": point,
 				"Main.es": `import {
+	from host { terminal }
 	from "./Point.es" {
 		make
 		paint
@@ -250,10 +251,10 @@ describe("Travelling conformances", () => {
 }
 
 implementation {
-	Terminal.print(make()::toString())
-	Terminal.print(make())
-	Terminal.print(paint()::is(paint()))
-	Terminal.print(paint())
+	terminal::print(make()::toString())
+	terminal::print(make())
+	terminal::print(paint()::is(paint()))
+	terminal::print(paint())
 }
 `,
 			},
@@ -273,13 +274,14 @@ implementation {
 	// import it needs.
 	it("leaves a plain Method of a conforming Namespace import-scoped", async () => {
 		let main = (entries: string) => `import {
+	from host { terminal }
 	from "./Point.es" {
 ${entries}
 	}
 }
 
 implementation {
-	Terminal.print(make()::shifted())
+	terminal::print(make()::shifted())
 }
 `
 
@@ -322,11 +324,12 @@ export {
 }
 `,
 				"Main.es": `import {
+	from host { terminal }
 	from "./Coins.es" { purse }
 }
 
 implementation {
-	Terminal.print(purse())
+	terminal::print(purse())
 }
 `,
 			},
@@ -359,11 +362,12 @@ export {
 }
 `,
 				"Main.es": `import {
+	from host { terminal }
 	from "./Mid.es" { origin }
 }
 
 implementation {
-	Terminal.print(origin())
+	terminal::print(origin())
 }
 `,
 			},
@@ -400,13 +404,14 @@ export {
 				"Apple.es": shown("Apple"),
 				"Pear.es": shown("Pear"),
 				"Main.es": `import {
+	from host { terminal }
 	from "./Apple.es" { appleOf }
 	from "./Pear.es" { pearOf }
 }
 
 implementation {
-	Terminal.print(appleOf())
-	Terminal.print(pearOf())
+	terminal::print(appleOf())
+	terminal::print(pearOf())
 }
 `,
 			},
@@ -427,11 +432,12 @@ implementation {
 			{
 				"Point.es": point,
 				"Main.es": `import {
+	from host { terminal }
 	from "./Point.es" { make }
 }
 
 implementation {
-	Terminal.print(make())
+	terminal::print(make())
 }
 `,
 			},
@@ -450,14 +456,15 @@ implementation {
 			{
 				"Badge.es": badge,
 				"Main.es": `import {
+	from host { terminal }
 	from "./Badge.es" { issued }
 }
 
 implementation {
 	constant again = issued(to "ada")::renewed()
 
-	Terminal.print(again)
-	Terminal.print(again::renewed()::toString())
+	terminal::print(again)
+	terminal::print(again::renewed()::toString())
 }
 `,
 			},
@@ -477,6 +484,7 @@ implementation {
 	// pass as its base, and leaves the Namespace's plain Method behind.
 	it("leaks neither an opaque Type's base nor its plain Methods", async () => {
 		let main = (body: string) => `import {
+	from host { terminal }
 	from "./Badge.es" { issued }
 }
 
@@ -490,7 +498,7 @@ ${body}
 			{
 				"Badge.es": badge,
 				"Spelled.es": main(
-					"\tconstant spelled: String = again\n\tTerminal.print(spelled)",
+					"\tconstant spelled: String = again\n\tterminal::print(spelled)",
 				),
 				"Called.es": main(
 					"\tTerminal.inspect(again::length())\n\tTerminal.inspect(again::holder())",
@@ -554,6 +562,7 @@ implementation {
 			{
 				"Point.es": point,
 				"Sizes.es": `import {
+	from host { terminal }
 	from "./Point.es" {
 		Point
 		make
@@ -575,7 +584,7 @@ implementation {
 		<- item::size()
 	}
 
-	Terminal.print(measure(make()))
+	terminal::print(measure(make()))
 }
 `,
 			},
@@ -742,7 +751,11 @@ implementation {
 	// `Printable`. It is refused, and grants nothing, so no use of an Integer
 	// meets two conformances.
 	it("refuses a Protocol of this Module that extends a foreign one, and grants nothing", () => {
-		let diagnostics = diagnosticsOf(`implementation {
+		let diagnostics = diagnosticsOf(`import {
+	from host { terminal }
+}
+
+implementation {
 	protocol Shown is Printable {
 		shown() -> String
 	}
@@ -757,7 +770,7 @@ implementation {
 		}
 	}
 
-	Terminal.print(3)
+	terminal::print(3)
 }`)
 
 		expect(diagnostics.map((diagnostic) => diagnostic.code)).toEqual([

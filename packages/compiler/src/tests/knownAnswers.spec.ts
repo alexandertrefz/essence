@@ -25,11 +25,15 @@ const future = [
 
 describe("A Method of what the value holds", () => {
 	describe("a List", () => {
-		let source = `implementation {
+		let source = `import {
+	from host { terminal }
+}
+
+implementation {
 			constant primes = [2, 3, 5]
 			constant first = primes
 
-			Terminal.print(first::add(1)::toString())
+			terminal::print(first::add(1)::toString())
 		}`
 
 		it("should name the item Type rather than a near miss", () => {
@@ -57,12 +61,16 @@ describe("A Method of what the value holds", () => {
 
 		it("should print Helps that compile", () => {
 			expect(
-				compiles(`implementation {
+				compiles(`import {
+	from host { terminal }
+}
+
+implementation {
 					constant primes = [2, 3, 5]
 					constant first = primes
 
-					Terminal.print(first::map((item) { <- item::add(1) })::toString())
-					Terminal.print(first::item(at 0, defaultingTo 0)::add(1)::toString())
+					terminal::print(first::map((item) { <- item::add(1) })::toString())
+					terminal::print(first::item(at 0, defaultingTo 0)::add(1)::toString())
 				}`),
 			).toBe(true)
 		})
@@ -72,10 +80,14 @@ describe("A Method of what the value holds", () => {
 		// receiver.
 		it("should offer the proven List its own reading Method", () => {
 			let diagnostic = firstOf(
-				`implementation {
+				`import {
+	from host { terminal }
+}
+
+implementation {
 					constant proven: NonEmptyList<Integer> = [1, 2]
 
-					Terminal.print(proven::add(1)::toString())
+					terminal::print(proven::add(1)::toString())
 				}`,
 				"unknown-method",
 			)
@@ -88,10 +100,14 @@ describe("A Method of what the value holds", () => {
 		// A List of Lists holds a List, and `add` is a Method of neither.
 		it("should say nothing where the item Type has not got the Method", () => {
 			let diagnostic = firstOf(
-				`implementation {
+				`import {
+	from host { terminal }
+}
+
+implementation {
 					constant nested = [[1], [2]]
 
-					Terminal.print(nested::add(1)::toString())
+					terminal::print(nested::add(1)::toString())
 				}`,
 				"unknown-method",
 			)
@@ -106,10 +122,14 @@ describe("A Method of what the value holds", () => {
 	describe("a Dictionary", () => {
 		it("should name the value Type and offer the reading Method", () => {
 			let diagnostic = firstOf(
-				`implementation {
+				`import {
+	from host { terminal }
+}
+
+implementation {
 					constant lookup = ["k" = 1]
 
-					Terminal.print(lookup::add(1)::toString())
+					terminal::print(lookup::add(1)::toString())
 				}`,
 				"unknown-method",
 			)
@@ -126,20 +146,28 @@ describe("A Method of what the value holds", () => {
 
 		it("should print a Help that compiles", () => {
 			expect(
-				compiles(`implementation {
+				compiles(`import {
+	from host { terminal }
+}
+
+implementation {
 					constant lookup = ["k" = 1]
 
-					Terminal.print(lookup::value(at "k", defaultingTo 0)::add(1)::toString())
+					terminal::print(lookup::value(at "k", defaultingTo 0)::add(1)::toString())
 				}`),
 			).toBe(true)
 		})
 	})
 
 	describe("a Case's payload", () => {
-		let source = `implementation {
+		let source = `import {
+	from host { terminal }
+}
+
+implementation {
 			constant numbers = [3, 4]
 
-			Terminal.print(numbers::firstItem()::add(1)::toString())
+			terminal::print(numbers::firstItem()::add(1)::toString())
 		}`
 
 		it("should name the Case that carries the value", () => {
@@ -156,10 +184,14 @@ describe("A Method of what the value holds", () => {
 
 		it("should answer a Result the same way", () => {
 			let diagnostic = firstOf(
-				`implementation {
+				`import {
+	from host { terminal }
+}
+
+implementation {
 					function parsed() -> Result<Integer, String> { <- #Value(1) }
 
-					Terminal.print(parsed()::add(1)::toString())
+					terminal::print(parsed()::add(1)::toString())
 				}`,
 				"unknown-method",
 			)
@@ -193,15 +225,19 @@ describe("A Method of what the value holds", () => {
 
 		it("should print Helps that compile", () => {
 			expect(
-				compiles(`implementation {
+				compiles(`import {
+	from host { terminal }
+}
+
+implementation {
 					constant numbers = [3, 4]
 
-					Terminal.print(numbers::firstItem()::value(defaultingTo 0)::add(1)::toString())
-					Terminal.print(numbers::firstItem()::map((value) { <- value::add(1) })::toString())
+					terminal::print(numbers::firstItem()::value(defaultingTo 0)::add(1)::toString())
+					terminal::print(numbers::firstItem()::map((value) { <- value::add(1) })::toString())
 
 					match numbers::firstItem() -> {} {
 						case #Value(item) {
-							Terminal.print(item::add(1)::toString())
+							terminal::print(item::add(1)::toString())
 
 							<- {}
 						}
@@ -215,12 +251,16 @@ describe("A Method of what the value holds", () => {
 	describe("a Union whose members disagree", () => {
 		it("should say which members answer the name and which do not", () => {
 			let diagnostic = firstOf(
-				`implementation {
+				`import {
+	from host { terminal }
+}
+
+implementation {
 					function pick(_ flag: Boolean) -> Integer | String {
 						if flag { <- 1 } else { <- "one" }
 					}
 
-					Terminal.print(pick(true)::uppercase())
+					terminal::print(pick(true)::uppercase())
 				}`,
 				"unknown-method",
 			)
@@ -268,13 +308,14 @@ describe("A Method of what the value holds", () => {
 
 	describe("a Future", () => {
 		let source = `import {
+	from host { terminal }
 	from "essence:async" { Async }
 }
 
 implementation {
 ${future}
 
-			Terminal.print(fetched()::add(1)::toString())
+			terminal::print(fetched()::add(1)::toString())
 		}`
 
 		it("should say the work has not run and where the word goes", () => {
@@ -293,6 +334,7 @@ ${future}
 		it("should print Helps that compile", () => {
 			expect(
 				compiles(`import {
+	from host { terminal }
 	from "essence:async" { Async }
 }
 
@@ -302,8 +344,8 @@ ${future}
 					constant answered = complete fetched()
 					constant mapped   = complete fetched()::map((value) { <- value::add(1) })
 
-					Terminal.print(answered::add(1)::toString())
-					Terminal.print(mapped::toString())
+					terminal::print(answered::add(1)::toString())
+					terminal::print(mapped::toString())
 				}`),
 			).toBe(true)
 		})
@@ -312,6 +354,7 @@ ${future}
 		it("should withhold the wait where nothing here can wait", () => {
 			let diagnostic = firstOf(
 				`import {
+	from host { terminal }
 	from "essence:async" { Async }
 }
 
@@ -322,7 +365,7 @@ ${future}
 						<- fetched()::add(1)
 					}
 
-					Terminal.print(plain()::toString())
+					terminal::print(plain()::toString())
 				}`,
 				"unknown-method",
 			)
@@ -339,6 +382,7 @@ ${future}
 		it("should say a Started is in flight rather than undescribed", () => {
 			let diagnostic = firstOf(
 				`import {
+	from host { terminal }
 	from "essence:async" { Async }
 }
 
@@ -347,7 +391,7 @@ ${future}
 
 					constant run = start fetched()
 
-					Terminal.print(run::add(1)::toString())
+					terminal::print(run::add(1)::toString())
 				}`,
 				"unknown-method",
 			)
@@ -367,13 +411,14 @@ ${future}
 		it("should name the word and what the work answers with", () => {
 			let diagnostic = firstOf(
 				`import {
+	from host { terminal }
 	from "essence:async" { Async }
 }
 
 implementation {
 ${future}
 
-					Terminal.print("got {fetched()}")
+					terminal::print("got {fetched()}")
 				}`,
 				"interpolation-not-printable",
 			)
@@ -394,6 +439,7 @@ ${future}
 		it("should say a Started is in flight", () => {
 			let diagnostic = firstOf(
 				`import {
+	from host { terminal }
 	from "essence:async" { Async }
 }
 
@@ -402,7 +448,7 @@ ${future}
 
 					constant run = start fetched()
 
-					Terminal.print("got {run}")
+					terminal::print("got {run}")
 				}`,
 				"interpolation-not-printable",
 			)
@@ -415,6 +461,7 @@ ${future}
 		it("should withhold the word where nothing here can wait", () => {
 			let diagnostic = firstOf(
 				`import {
+	from host { terminal }
 	from "essence:async" { Async }
 }
 
@@ -425,7 +472,7 @@ ${future}
 						<- "got {work}"
 					}
 
-					Terminal.print(shown(fetched()))
+					terminal::print(shown(fetched()))
 				}`,
 				"interpolation-not-printable",
 			)
@@ -443,10 +490,14 @@ ${future}
 
 		it("should leave an unprintable hole that waits for nothing alone", () => {
 			let diagnostic = firstOf(
-				`implementation {
+				`import {
+	from host { terminal }
+}
+
+implementation {
 					constant greet = (subject: String) -> String { <- subject }
 
-					Terminal.print("greeting: {greet}")
+					terminal::print("greeting: {greet}")
 				}`,
 				"interpolation-not-printable",
 			)
@@ -459,6 +510,7 @@ ${future}
 		it("should print Helps that compile", () => {
 			expect(
 				compiles(`import {
+	from host { terminal }
 	from "essence:async" { Async }
 }
 
@@ -471,9 +523,9 @@ ${future}
 
 					constant run = start fetched()
 
-					Terminal.print("got {complete fetched()}")
-					Terminal.print("got {complete run}")
-					Terminal.print(complete shown(fetched()))
+					terminal::print("got {complete fetched()}")
+					terminal::print("got {complete run}")
+					terminal::print(complete shown(fetched()))
 				}`),
 			).toBe(true)
 		})
@@ -484,14 +536,18 @@ ${future}
 	describe("a Namespace the Program wrote", () => {
 		it("should find a Method a user Namespace declares for the item", () => {
 			let diagnostic = firstOf(
-				`implementation {
+				`import {
+	from host { terminal }
+}
+
+implementation {
 					namespace Doubling for Integer {
 						doubled() -> Integer { <- @::multiply(with 2) }
 					}
 
 					constant primes = [2, 3, 5]
 
-					Terminal.print(primes::doubled()::toString())
+					terminal::print(primes::doubled()::toString())
 				}`,
 				"unknown-method",
 			)
@@ -508,10 +564,14 @@ describe("A near miss that could not have been this call", () => {
 	// write. So it can not be the Method meant, and its Quick Fix would fail.
 	it("should prefer a candidate the written Arguments could pair with", () => {
 		let diagnostic = firstOf(
-			`implementation {
+			`import {
+	from host { terminal }
+}
+
+implementation {
 				constant primes = [2, 3, 5]
 
-				Terminal.print(primes::indx()::toString())
+				terminal::print(primes::indx()::toString())
 			}`,
 			"unknown-method",
 		)
@@ -523,20 +583,28 @@ describe("A near miss that could not have been this call", () => {
 	// A name the call's own shape fits is still offered.
 	it("should keep a candidate the written Arguments do pair with", () => {
 		let diagnostic = firstOf(
-			`implementation {
+			`import {
+	from host { terminal }
+}
+
+implementation {
 				constant primes = [2, 3, 5]
 
-				Terminal.print(primes::lenght()::toString())
+				terminal::print(primes::lenght()::toString())
 			}`,
 			"unknown-method",
 		)
 
 		expect(diagnostic.helps).toEqual(["Did you mean 'length'?"])
 		expect(
-			compiles(`implementation {
+			compiles(`import {
+	from host { terminal }
+}
+
+implementation {
 				constant primes = [2, 3, 5]
 
-				Terminal.print(primes::length()::toString())
+				terminal::print(primes::length()::toString())
 			}`),
 		).toBe(true)
 	})
@@ -545,10 +613,14 @@ describe("A near miss that could not have been this call", () => {
 	// then hears of any declared name one edit away.
 	it("should name the Method where the label is wrong as well", () => {
 		let diagnostic = firstOf(
-			`implementation {
+			`import {
+	from host { terminal }
+}
+
+implementation {
 				constant primes = [2, 3, 5]
 
-				Terminal.print(primes::lenght(of 1)::toString())
+				terminal::print(primes::lenght(of 1)::toString())
 			}`,
 			"unknown-method",
 		)
@@ -558,10 +630,14 @@ describe("A near miss that could not have been this call", () => {
 
 	it("should answer a String receiver the same way", () => {
 		let diagnostic = firstOf(
-			`implementation {
+			`import {
+	from host { terminal }
+}
+
+implementation {
 				constant word = "abc"
 
-				Terminal.print(word::lenght(of 1)::toString())
+				terminal::print(word::lenght(of 1)::toString())
 			}`,
 			"unknown-method",
 		)
@@ -573,10 +649,14 @@ describe("A near miss that could not have been this call", () => {
 	// name answers it.
 	it("should stay silent for a name that is two edits from a Method", () => {
 		let diagnostic = firstOf(
-			`implementation {
+			`import {
+	from host { terminal }
+}
+
+implementation {
 				constant primes = [2, 3, 5]
 
-				Terminal.print(primes::indexOf(2)::toString())
+				terminal::print(primes::indexOf(2)::toString())
 			}`,
 			"unknown-method",
 		)
@@ -625,8 +705,12 @@ describe("A Case the position decides", () => {
 	// this report is how a reader discovers what `round(toward:)` takes.
 	it("should name the Choice the Parameter takes and list its Cases", () => {
 		let diagnostic = firstOf(
-			`implementation {
-				Terminal.print(7/2::round(toward #Floor)::toString())
+			`import {
+	from host { terminal }
+}
+
+implementation {
+				terminal::print(7/2::round(toward #Floor)::toString())
 			}`,
 			"unknown-case",
 		)
@@ -639,8 +723,12 @@ describe("A Case the position decides", () => {
 
 	it("should draw the near miss from that Choice's own Cases", () => {
 		let diagnostic = firstOf(
-			`implementation {
-				Terminal.print(7/2::round(toward #Doun)::toString())
+			`import {
+	from host { terminal }
+}
+
+implementation {
+				terminal::print(7/2::round(toward #Doun)::toString())
 			}`,
 			"unknown-case",
 		)
@@ -651,8 +739,12 @@ describe("A Case the position decides", () => {
 			suggestion: "Down",
 		})
 		expect(
-			compiles(`implementation {
-				Terminal.print(7/2::round(toward #Down)::toString())
+			compiles(`import {
+	from host { terminal }
+}
+
+implementation {
+				terminal::print(7/2::round(toward #Down)::toString())
 			}`),
 		).toBe(true)
 	})
@@ -661,8 +753,12 @@ describe("A Case the position decides", () => {
 	// recorded on the name Node, which outlives every pass, so the recording
 	// is deduplicated and the report does not grow.
 	it("should answer the same way on every enrichment of one parse tree", () => {
-		let parsed = parse(`implementation {
-			Terminal.print(7/2::round(toward #Floor)::toString())
+		let parsed = parse(`import {
+	from host { terminal }
+}
+
+implementation {
+			terminal::print(7/2::round(toward #Floor)::toString())
 		}`)
 		let passes = [0, 1, 2].map(
 			() =>
@@ -907,12 +1003,16 @@ describe("A name the Namespace around it reaches", () => {
 
 	it("should name a static of the enclosing Namespace", () => {
 		let diagnostic = firstOf(
-			`implementation {
+			`import {
+	from host { terminal }
+}
+
+implementation {
 ${clock}
 				afterNoon() -> Boolean { <- @::isGreaterThan(noon) }
 			}
 
-			Terminal.print(50_000::afterNoon()::toString())
+			terminal::print(50_000::afterNoon()::toString())
 		}`,
 			"unknown-name",
 		)
@@ -930,12 +1030,16 @@ ${clock}
 
 	it("should name a static Method of the enclosing Namespace", () => {
 		let diagnostic = firstOf(
-			`implementation {
+			`import {
+	from host { terminal }
+}
+
+implementation {
 ${clock}
 				built() -> Integer { <- make(1) }
 			}
 
-			Terminal.print(50_000::built()::toString())
+			terminal::print(50_000::built()::toString())
 		}`,
 			"unknown-name",
 		)
@@ -946,12 +1050,16 @@ ${clock}
 	// Inside a Method body the value an instance Method works on is `@`.
 	it("should name an instance Method of the enclosing Namespace", () => {
 		let diagnostic = firstOf(
-			`implementation {
+			`import {
+	from host { terminal }
+}
+
+implementation {
 ${clock}
 				twice() -> Boolean { <- isAfterNoon() }
 			}
 
-			Terminal.print(50_000::twice()::toString())
+			terminal::print(50_000::twice()::toString())
 		}`,
 			"unknown-name",
 		)
@@ -966,12 +1074,16 @@ ${clock}
 
 	it("should write the parentheses for a Method that was only named", () => {
 		let diagnostic = firstOf(
-			`implementation {
+			`import {
+	from host { terminal }
+}
+
+implementation {
 ${clock}
 				twice() -> Boolean { <- isAfterNoon }
 			}
 
-			Terminal.print(50_000::twice()::toString())
+			terminal::print(50_000::twice()::toString())
 		}`,
 			"unknown-name",
 		)
@@ -981,12 +1093,16 @@ ${clock}
 
 	it("should name a member of the receiver's Record Type", () => {
 		let diagnostic = firstOf(
-			`implementation {
+			`import {
+	from host { terminal }
+}
+
+implementation {
 				namespace Sized for { width: Integer } {
 					area() -> Integer { <- width }
 				}
 
-				Terminal.print({ width = 2 }::area()::toString())
+				terminal::print({ width = 2 }::area()::toString())
 			}`,
 			"unknown-name",
 		)
@@ -999,11 +1115,15 @@ ${clock}
 
 	it("should name the one Namespace in scope that declares the static", () => {
 		let diagnostic = firstOf(
-			`implementation {
+			`import {
+	from host { terminal }
+}
+
+implementation {
 ${clock}
 			}
 
-			Terminal.print(noon::toString())
+			terminal::print(noon::toString())
 		}`,
 			"unknown-name",
 		)
@@ -1017,11 +1137,15 @@ ${clock}
 	// Which one was meant can not be decided, so no fix writes one in.
 	it("should list every Namespace and offer no fix where several declare it", () => {
 		let diagnostic = firstOf(
-			`implementation {
+			`import {
+	from host { terminal }
+}
+
+implementation {
 				namespace Clock for Integer { static noon = 1 }
 				namespace Watch for Integer { static noon = 2 }
 
-				Terminal.print(noon::toString())
+				terminal::print(noon::toString())
 			}`,
 			"unknown-name",
 		)
@@ -1037,11 +1161,12 @@ ${clock}
 	it("should reach the standard library's statics too", () => {
 		let diagnostic = firstOf(
 			`import {
+	from host { terminal }
 				from "essence:irrational" { Irrational }
 			}
 
 			implementation {
-				Terminal.print(Pi::toString())
+				terminal::print(Pi::toString())
 			}`,
 			"unknown-name",
 		)
@@ -1100,17 +1225,21 @@ ${clock}
 
 	it("should answer a name one edit from a Constant the same way", () => {
 		let diagnostic = firstOf(
-			`implementation {
-				constant writer = "w"
+			`import {
+	from host { terminal }
+}
 
-				Terminal.print(write)
+implementation {
+				constant inspector = "w"
+
+				terminal::print(inspect)
 			}`,
 			"unknown-name",
 		)
 
 		expect(diagnostic.helps).toEqual([
-			"Did you mean 'writer'?",
-			"Or write 'Terminal.write'.",
+			"Did you mean 'inspector'?",
+			"Or write 'Terminal.inspect'.",
 		])
 	})
 
@@ -1118,11 +1247,12 @@ ${clock}
 	it("should keep the reach and its fix where nothing is a near miss", () => {
 		let diagnostic = firstOf(
 			`import {
+	from host { terminal }
 				from "essence:irrational" { Irrational }
 			}
 
 			implementation {
-				Terminal.print(Pi::toString())
+				terminal::print(Pi::toString())
 			}`,
 			"unknown-name",
 		)
@@ -1139,7 +1269,11 @@ ${clock}
 	// so it keeps the first Help and the fix over any near miss.
 	it("should keep the enclosing Namespace ahead of a near miss", () => {
 		let diagnostic = firstOf(
-			`implementation {
+			`import {
+	from host { terminal }
+}
+
+implementation {
 ${clock}
 				total() -> Integer {
 					constant nook = 1
@@ -1148,7 +1282,7 @@ ${clock}
 				}
 			}
 
-			Terminal.print(1::total()::toString())
+			terminal::print(1::total()::toString())
 		}`,
 			"unknown-name",
 		)
@@ -1181,6 +1315,7 @@ ${clock}
 	it("should print Helps that compile", () => {
 		expect(
 			compiles(`import {
+	from host { terminal }
 	from "essence:http" { Http }
 	from "essence:irrational" { Irrational }
 }
@@ -1199,24 +1334,28 @@ ${clock}
 
 			constant reached = { head = Http.head }
 
-			Terminal.print(Irrational.Pi::toString())
-			Terminal.print(Clock.noon::toString())
-			Terminal.print(50_000::fixedStatic()::toString())
-			Terminal.print(50_000::fixedMake()::toString())
-			Terminal.print(50_000::fixedMethod()::toString())
+			terminal::print(Irrational.Pi::toString())
+			terminal::print(Clock.noon::toString())
+			terminal::print(50_000::fixedStatic()::toString())
+			terminal::print(50_000::fixedMake()::toString())
+			terminal::print(50_000::fixedMethod()::toString())
 			Terminal.inspect(50_000::wrapped())
 			Terminal.inspect(reached)
-			Terminal.print({ width = 2 }::area()::toString())
+			terminal::print({ width = 2 }::area()::toString())
 		}`),
 		).toBe(true)
 	})
 
 	it("should keep the near miss where no Namespace reaches the name", () => {
 		let diagnostic = firstOf(
-			`implementation {
+			`import {
+	from host { terminal }
+}
+
+implementation {
 				constant total = 1
 
-				Terminal.print(totla::toString())
+				terminal::print(totla::toString())
 			}`,
 			"unknown-name",
 		)
@@ -1240,7 +1379,11 @@ describe("A Method reached through the '@' that is in hand", () => {
 	// The `@` here is the matched Route, so `@::area()` would resolve nothing.
 	it("should not offer '@' for a Method the matched value has not got", () => {
 		let diagnostic = firstOf(
-			`implementation {
+			`import {
+	from host { terminal }
+}
+
+implementation {
 ${route}
 			namespace Sized for { width: Integer } {
 				area() -> Integer { <- @.width }
@@ -1253,7 +1396,7 @@ ${route}
 				}
 			}
 
-			Terminal.print({ width = 3 }::report(#Home))
+			terminal::print({ width = 3 }::report(#Home))
 		}`,
 			"unknown-name",
 		)
@@ -1271,7 +1414,11 @@ ${route}
 	// Namespace's own table could not tell apart.
 	it("should offer '@' for a Method the matched value has", () => {
 		let diagnostic = firstOf(
-			`implementation {
+			`import {
+	from host { terminal }
+}
+
+implementation {
 			namespace Clock for Integer {
 				named(_ hour: Integer) -> String {
 					<- match hour -> String {
@@ -1281,7 +1428,7 @@ ${route}
 				}
 			}
 
-			Terminal.print(1::named(0))
+			terminal::print(1::named(0))
 		}`,
 			"unknown-name",
 		)
@@ -1297,7 +1444,11 @@ ${route}
 	// A Function literal binds no `@` of its own, so the reach still holds.
 	it("should reach the receiver from inside a Function literal", () => {
 		let diagnostic = firstOf(
-			`implementation {
+			`import {
+	from host { terminal }
+}
+
+implementation {
 			namespace Sized for { width: Integer } {
 				area() -> Integer { <- @.width }
 
@@ -1308,7 +1459,7 @@ ${route}
 				}
 			}
 
-			Terminal.print({ width = 3 }::twice()::toString())
+			terminal::print({ width = 3 }::twice()::toString())
 		}`,
 			"unknown-name",
 		)
@@ -1320,14 +1471,18 @@ ${route}
 	// `at-in-static-method`.
 	it("should offer nothing in a static Method's body", () => {
 		let diagnostic = firstOf(
-			`implementation {
+			`import {
+	from host { terminal }
+}
+
+implementation {
 			namespace Sized for { width: Integer } {
 				area() -> Integer { <- @.width }
 
 				static biggest() -> Integer { <- area() }
 			}
 
-			Terminal.print(Sized.biggest()::toString())
+			terminal::print(Sized.biggest()::toString())
 		}`,
 			"unknown-name",
 		)
@@ -1339,7 +1494,11 @@ ${route}
 	// The Namespace's own table never holds a Protocol's provided Method.
 	it("should reach a Protocol's provided Method", () => {
 		let diagnostic = firstOf(
-			`implementation {
+			`import {
+	from host { terminal }
+}
+
+implementation {
 			protocol Greets {
 				greeting() -> String
 
@@ -1352,7 +1511,7 @@ ${route}
 				shout() -> String { <- greetTwice() }
 			}
 
-			Terminal.print({ name = "Ada" }::shout())
+			terminal::print({ name = "Ada" }::shout())
 		}`,
 			"unknown-name",
 		)
@@ -1363,7 +1522,11 @@ ${route}
 	// The enclosing Namespace's table can not see another Namespace's Method.
 	it("should reach a Method another Namespace declares for the Type", () => {
 		let diagnostic = firstOf(
-			`implementation {
+			`import {
+	from host { terminal }
+}
+
+implementation {
 			namespace Clock for Integer {
 				isAfterNoon() -> Boolean { <- @::isGreaterThan(43_200) }
 			}
@@ -1372,7 +1535,7 @@ ${route}
 				late() -> Boolean { <- isAfterNoon() }
 			}
 
-			Terminal.print(50_000::late()::toString())
+			terminal::print(50_000::late()::toString())
 		}`,
 			"unknown-name",
 		)
@@ -1382,7 +1545,11 @@ ${route}
 
 	it("should print Helps that compile", () => {
 		expect(
-			compiles(`implementation {
+			compiles(`import {
+	from host { terminal }
+}
+
+implementation {
 ${route}
 			protocol Greets {
 				greeting() -> String
@@ -1430,11 +1597,11 @@ ${route}
 
 			constant box = { width = 3 }
 
-			Terminal.print(box::report(#Home))
-			Terminal.print(box::twice()::toString())
-			Terminal.print(box::shout())
-			Terminal.print(1::named(0))
-			Terminal.print(50_000::late()::toString())
+			terminal::print(box::report(#Home))
+			terminal::print(box::twice()::toString())
+			terminal::print(box::shout())
+			terminal::print(1::named(0))
+			terminal::print(50_000::late()::toString())
 		}`),
 		).toBe(true)
 	})

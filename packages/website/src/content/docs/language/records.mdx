@@ -10,6 +10,10 @@ template: article
 A record is one value made of named members, such as `{ name = "Ada", born = 1815 }`. There is no class, no `interface` and no constructor to call: you write the value you want. Records are immutable and structurally typed. `type` gives a shape a name, and `with` builds a changed copy.
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	type Point = { x: Integer, y: Integer }
 
@@ -17,10 +21,10 @@ implementation {
 	constant here: Point = { x = 3, y = 4 }
 	constant moved       = { here with x = here.x::add(10) }
 
-	Terminal.print(here.x) // 3
-	Terminal.print(origin) // { x = 0, y = 0 }
-	Terminal.print(moved) // { x = 13, y = 4 }
-	Terminal.print(here) // { x = 3, y = 4 }
+	terminal::print(here.x) // 3
+	terminal::print(origin) // { x = 0, y = 0 }
+	terminal::print(moved) // { x = 13, y = 4 }
+	terminal::print(here) // { x = 3, y = 4 }
 }
 ```
 
@@ -41,6 +45,10 @@ In Essence a [colon](/docs/reference/syntax-glossary#colon) puts a type after a 
 ## Writing a record
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	constant ada = {
 		name = "Ada",
@@ -48,9 +56,9 @@ implementation {
 		address = { city = "London", country = "England" },
 	}
 
-	Terminal.print(ada.name) // Ada
-	Terminal.print(ada.address.city) // London
-	Terminal.print(ada.born::add(36)) // 1851
+	terminal::print(ada.name) // Ada
+	terminal::print(ada.address.city) // London
+	terminal::print(ada.born::add(36)) // 1851
 }
 ```
 
@@ -82,6 +90,10 @@ A member written twice in one literal is an error too, and so is reading a membe
 A member written as a bare name takes its value from the name in scope:
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	constant name = "Ada"
 	constant born = 1815
@@ -89,8 +101,8 @@ implementation {
 	constant person  = { name, born }
 	constant renamed = { name = "Ada Lovelace", born }
 
-	Terminal.print(person) // { name = "Ada", born = 1815 }
-	Terminal.print(renamed) // { name = "Ada Lovelace", born = 1815 }
+	terminal::print(person) // { name = "Ada", born = 1815 }
+	terminal::print(renamed) // { name = "Ada Lovelace", born = 1815 }
 }
 ```
 
@@ -99,6 +111,10 @@ implementation {
 ## Naming a shape with `type`
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	type Size = { width: Integer, height: Integer }
 
@@ -114,9 +130,9 @@ implementation {
 
 	constant screen: Size = { width = 1920, height = 1080 }
 
-	Terminal.print(area(of screen)) // 2073600
-	Terminal.print(perimeter(of screen)) // 6000
-	Terminal.print(area(of { width = 3, height = 4 })) // 12
+	terminal::print(area(of screen)) // 2073600
+	terminal::print(perimeter(of screen)) // 6000
+	terminal::print(area(of { width = 3, height = 4 })) // 12
 }
 ```
 
@@ -150,6 +166,10 @@ TypeScript's optional member has no counterpart. `?` is a name character, as it 
 ## Structural typing
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	type Point = { x: Integer, y: Integer }
 	type Coordinate = { x: Integer, y: Integer }
@@ -162,9 +182,9 @@ implementation {
 	constant labelled         = { x = 1, y = 2, label = "start" }
 	constant start: Point     = labelled
 
-	Terminal.print(describe(home)) // (5, 6)
-	Terminal.print(describe(start)) // (1, 2)
-	Terminal.print(start) // { x = 1, y = 2, label = "start" }
+	terminal::print(describe(home)) // (5, 6)
+	terminal::print(describe(start)) // (1, 2)
+	terminal::print(start) // { x = 1, y = 2, label = "start" }
 }
 ```
 
@@ -175,6 +195,10 @@ A record may also have more members than the type names. `start` holds `labelled
 The check goes down through nested records:
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	type Point = { x: Integer, y: Integer }
 	type Line = { start: Point, end: Point }
@@ -189,8 +213,8 @@ implementation {
 		colour = "red",
 	}
 
-	Terminal.print(width(of stroke)) // 3
-	Terminal.print(stroke.end) // { x = 3, y = 4, z = 5 }
+	terminal::print(width(of stroke)) // 3
+	terminal::print(stroke.end) // { x = 3, y = 4, z = 5 }
 }
 ```
 
@@ -213,6 +237,10 @@ If you know TypeScript: its `type` is structural in the same way. Its excess-pro
 You do not. `{ record with … }` reads an existing record and returns a new one with some members replaced:
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	type Order = { item: String, quantity: Integer, paid: Boolean }
 
@@ -220,9 +248,9 @@ implementation {
 	constant more         = { order with quantity = order.quantity::add(2) }
 	constant settled      = { order with quantity = 5, paid = true }
 
-	Terminal.print(more) // { item = "lamp", quantity = 3, paid = false }
-	Terminal.print(settled) // { item = "lamp", quantity = 5, paid = true }
-	Terminal.print(order) // { item = "lamp", quantity = 1, paid = false }
+	terminal::print(more) // { item = "lamp", quantity = 3, paid = false }
+	terminal::print(settled) // { item = "lamp", quantity = 5, paid = true }
+	terminal::print(order) // { item = "lamp", quantity = 1, paid = false }
 }
 ```
 
@@ -231,6 +259,10 @@ implementation {
 After `with` comes either a key list or one expression. An expression is merged whole:
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	type Server = { host: String, port: Integer }
 
@@ -238,8 +270,8 @@ implementation {
 	constant change       = { port = 8080 }
 	constant host         = "api.example.com"
 
-	Terminal.print({ base with change }) // { host = "localhost", port = 8080 }
-	Terminal.print({ base with { host } }) // { host = "api.example.com", port = 80 }
+	terminal::print({ base with change }) // { host = "localhost", port = 8080 }
+	terminal::print({ base with { host } }) // { host = "api.example.com", port = 80 }
 }
 ```
 
@@ -260,6 +292,10 @@ Spread copies and then overrides, as `with` does, and in Essence the copy is the
 ## Reaching into nested records
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	type Server = { host: String, port: Integer }
 	type Config = { name: String, server: Server }
@@ -273,10 +309,10 @@ implementation {
 	constant listening = { config with server.{ host = "0.0.0.0", port = 443 } }
 	constant replaced  = { config with server = { host = "backup", port = 81 } }
 
-	Terminal.print(moved.server) // { host = "localhost", port = 8080 }
-	Terminal.print(listening.server) // { host = "0.0.0.0", port = 443 }
-	Terminal.print(replaced.server) // { host = "backup", port = 81 }
-	Terminal.print(config.server) // { host = "localhost", port = 80 }
+	terminal::print(moved.server) // { host = "localhost", port = 8080 }
+	terminal::print(listening.server) // { host = "0.0.0.0", port = 443 }
+	terminal::print(replaced.server) // { host = "backup", port = 81 }
+	terminal::print(config.server) // { host = "localhost", port = 80 }
 }
 ```
 
@@ -343,6 +379,10 @@ Error: This is not a Partial of the value it updates
 Functions showed a parameter's default value, `= expression` after its type. A record parameter's default may leave members out:
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	type Options = { host: String, retries: Integer, timeout: Integer }
 
@@ -353,8 +393,8 @@ implementation {
 		<- "{url} {options.host} {options.retries} {options.timeout}"
 	}
 
-	Terminal.print(connect("example.com", using { host = "db" })) // example.com db 3 30
-	Terminal.print(connect("example.com", using { host = "db", retries = 5 })) // example.com db 5 30
+	terminal::print(connect("example.com", using { host = "db" })) // example.com db 3 30
+	terminal::print(connect("example.com", using { host = "db", retries = 5 })) // example.com db 5 30
 }
 ```
 
@@ -384,7 +424,7 @@ The default does not fill in `host`, so every call writes it. Leave the whole ar
 Error: This Argument is missing 1 member the default does not fill in
     ╭─┤ connect.es:11:46 │
     │
- 11 │     Terminal.print(connect("example.com", using { retries = 5 }))
+ 11 │     terminal::print(connect("example.com", using { retries = 5 }))
     │                                                 ───────┬───────
     │                                                        ╰───────── 'host' not written here
     │
@@ -402,6 +442,10 @@ A member whose type is an `Optional` is no exception: a call must write it unles
 A default that writes every member lets a call leave the whole argument out:
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	type Options = { host: String, retries: Integer, timeout: Integer }
 
@@ -415,8 +459,8 @@ implementation {
 		<- "{options.host} {options.retries} {options.timeout}"
 	}
 
-	Terminal.print(ping()) // localhost 1 5
-	Terminal.print(ping(using { retries = 9 })) // localhost 9 5
+	terminal::print(ping()) // localhost 1 5
+	terminal::print(ping(using { retries = 9 })) // localhost 9 5
 }
 ```
 
@@ -427,6 +471,10 @@ An argument is merged into the default, so it takes path keys and descends as `w
 ## What every record has
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	type Point = { x: Integer, y: Integer }
 
@@ -434,21 +482,25 @@ implementation {
 	constant labelled     = { x = 1, y = 2, label = "start" }
 	constant start: Point = labelled
 
-	Terminal.print(here::is({ y = 2, x = 1 })) // true
-	Terminal.print(here::isNot({ x = 2, y = 2 })) // true
-	Terminal.print(here::is(start)) // false
-	Terminal.print(here::toString()) // { x = 1, y = 2 }
-	Terminal.print(start::keys()) // ["x", "y", "label"]
+	terminal::print(here::is({ y = 2, x = 1 })) // true
+	terminal::print(here::isNot({ x = 2, y = 2 })) // true
+	terminal::print(here::is(start)) // false
+	terminal::print(here::toString()) // { x = 1, y = 2 }
+	terminal::print(start::keys()) // ["x", "y", "label"]
 }
 ```
 
-Every record has four methods, listed under [Record](/docs/library/record) in the library: [`is`](/docs/library/record#is), [`isNot`](/docs/library/record#isNot), [`toString`](/docs/library/record#toString) and [`keys`](/docs/library/record#keys). Two records are equal when they have the same members with equal values, in any order. A kept extra member counts, so `start` is not `here`. `toString` returns the text [`Terminal.print`](/docs/library/terminal#print) writes, and `keys()` returns the member names in the order written, like `Object.keys`, extra members included.
+Every record has four methods, listed under [Record](/docs/library/record) in the library: [`is`](/docs/library/record#is), [`isNot`](/docs/library/record#isNot), [`toString`](/docs/library/record#toString) and [`keys`](/docs/library/record#keys). Two records are equal when they have the same members with equal values, in any order. A kept extra member counts, so `start` is not `here`. `toString` returns the text [`terminal::print`](/docs/library/terminal#print) writes, and `keys()` returns the member names in the order written, like `Object.keys`, extra members included.
 
 ## A record asks its members
 
 A record compares and prints through its members. Each member the record's type *declares* is compared by that member's own [`Equatable`](/docs/library/protocols#Equatable) and written by its own [`Printable`](/docs/library/protocols#Printable), so a value that has a namespace of its own reads the same inside a record as it does outside one.
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	choice Door {
 		Open,
@@ -467,8 +519,8 @@ implementation {
 
 	constant price: Money = { cents = 1999 }
 
-	Terminal.print([price]) // [EUR 1999]
-	Terminal.print({ price = price, door = Door#Open }) // { price = EUR 1999, door = Open }
+	terminal::print([price]) // [EUR 1999]
+	terminal::print({ price = price, door = Door#Open }) // { price = EUR 1999, door = Open }
 	Terminal.inspect({ price = price, door = Door#Open }) // { price = { cents = 1999 }, door = Door#Open }
 }
 ```
@@ -492,17 +544,21 @@ console.log(here === again) // false
 The smallest record has no members:
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	function log(_ text: String) -> {} {
-		Terminal.print(text) // saved
+		terminal::print(text) // saved
 	}
 
 	constant nothing = {}
 	constant result  = log("saved")
 
 	Terminal.inspect(nothing) // {}
-	Terminal.print(result::is(nothing)) // true
-	Terminal.print(nothing::keys()::isEmpty()) // true
+	terminal::print(result::is(nothing)) // true
+	terminal::print(nothing::keys()::isEmpty()) // true
 }
 ```
 

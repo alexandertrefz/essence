@@ -46,11 +46,12 @@ export {
 ```essence
 // file: Main.es
 import {
+	from host { terminal }
 	from "./Report.es" { summary }
 }
 
 implementation {
-	Terminal.print(summary(of [3, 1, 0])) // 3 games, 4 points
+	terminal::print(summary(of [3, 1, 0])) // 3 games, 4 points
 }
 ```
 

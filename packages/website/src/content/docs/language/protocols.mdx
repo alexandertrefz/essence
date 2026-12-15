@@ -7,9 +7,13 @@ group: Abstraction
 template: article
 ---
 
-A protocol names a set of methods a type can promise to have. It is close to a TypeScript `interface`, with one difference: a type conforms only where a [namespace](/docs/language/namespaces-and-methods) declares it, never because its shape matches. The protocol you meet first is [`Printable`](/docs/library/protocols#Printable). A type that conforms to it can be passed to [`Terminal.print`](/docs/library/terminal#print) and placed in a [string hole](/docs/reference/syntax-glossary#interpolation).
+A protocol names a set of methods a type can promise to have. It is close to a TypeScript `interface`, with one difference: a type conforms only where a [namespace](/docs/language/namespaces-and-methods) declares it, never because its shape matches. The protocol you meet first is [`Printable`](/docs/library/protocols#Printable). A type that conforms to it can be passed to [`terminal::print`](/docs/library/terminal#print) and placed in a [string hole](/docs/reference/syntax-glossary#interpolation).
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	choice Route {
 		Home,
@@ -27,18 +31,22 @@ implementation {
 
 	constant reading: Route = #Article({ slug = "protocols" })
 
-	Terminal.print(reading) // /articles/protocols
-	Terminal.print("You are on {reading}") // You are on /articles/protocols
+	terminal::print(reading) // /articles/protocols
+	terminal::print("You are on {reading}") // You are on /articles/protocols
 }
 ```
 
-`Printable` requires one method, `toString()`, which returns a [`String`](/docs/library/string). The line `namespace Route for Route is Printable` does two things. It declares methods for the [choice](/docs/language/choices-and-match) `Route`, and it declares that `Route` conforms to `Printable`. To conform is to have every method a protocol requires, and to say so. `Terminal.print` and the string hole both ask for a `Printable` value, so both accept a `Route`.
+`Printable` requires one method, `toString()`, which returns a [`String`](/docs/library/string). The line `namespace Route for Route is Printable` does two things. It declares methods for the [choice](/docs/language/choices-and-match) `Route`, and it declares that `Route` conforms to `Printable`. To conform is to have every method a protocol requires, and to say so. `terminal::print` and the string hole both ask for a `Printable` value, so both accept a `Route`.
 
-Remove the namespace and both lines are refused. `Terminal.print(reading)` is [`unsatisfied-bound`](/docs/reference/diagnostics#unsatisfied-bound), "Route does not conform to 'Printable'". The hole is [`interpolation-not-printable`](/docs/reference/diagnostics#interpolation-not-printable). JavaScript gives every object a `toString`, so a template literal prints `[object Object]` until you write one. A [record](/docs/language/records) already prints, but a choice has no such fallback.
+Remove the namespace and both lines are refused. `terminal::print(reading)` is [`unsatisfied-bound`](/docs/reference/diagnostics#unsatisfied-bound), "Route does not conform to 'Printable'". The hole is [`interpolation-not-printable`](/docs/reference/diagnostics#interpolation-not-printable). JavaScript gives every object a `toString`, so a template literal prints `[object Object]` until you write one. A [record](/docs/language/records) already prints, but a choice has no such fallback.
 
 ## Declaring a protocol
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	protocol Describable {
 		describe() -> String
@@ -58,8 +66,8 @@ implementation {
 
 	constant ficciones: Book = { title = "Ficciones", pages = 224 }
 
-	Terminal.print(ficciones::describe()) // Ficciones, 224 pages
-	Terminal.print(ficciones) // Ficciones
+	terminal::print(ficciones::describe()) // Ficciones, 224 pages
+	terminal::print(ficciones) // Ficciones
 }
 ```
 
@@ -95,6 +103,10 @@ A conformance that names an undeclared protocol is [`unknown-protocol`](/docs/re
 A type parameter is the placeholder type a generic function declares, such as `Item` in `<Item>`, as [Generics](/docs/language/generics) showed. A bound limits it to the types that conform to a protocol.
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	protocol Describable {
 		describe() -> String
@@ -114,7 +126,7 @@ implementation {
 
 	constant ficciones: Book = { title = "Ficciones", pages = 224 }
 
-	Terminal.print(announce(ficciones)) // Now: Ficciones, 224 pages
+	terminal::print(announce(ficciones)) // Now: Ficciones, 224 pages
 }
 ```
 
@@ -133,7 +145,7 @@ Having the method is not conforming. Delete `is Describable` from the namespace 
 Error: { title: String, pages: Integer } does not conform to 'Describable'
     ╭─┤ announce.es:20:17 │
     │
- 20 │     Terminal.print(announce(ficciones))
+ 20 │     terminal::print(announce(ficciones))
     │                    ─────────┬─────────  
     │                             ╰─────────── this binds a Type Parameter bound to 'Describable'
     │ 
@@ -168,6 +180,10 @@ TypeScript accepts `logEntry` because its shape matches. Essence needs a namespa
 ### Several bounds
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	type Label = { text: String }
 
@@ -191,9 +207,9 @@ implementation {
 	constant draft: Label = { text = "draft" }
 	constant final: Label = { text = "final" }
 
-	Terminal.print(describeChange(from draft, to final)) // draft became final
-	Terminal.print(describeChange(from draft, to draft)) // still draft
-	Terminal.print(describeChange(from 3, to 4)) // 3 became 4
+	terminal::print(describeChange(from draft, to final)) // draft became final
+	terminal::print(describeChange(from draft, to draft)) // still draft
+	terminal::print(describeChange(from 3, to 4)) // 3 became 4
 }
 ```
 
@@ -215,6 +231,10 @@ A bounded function is a value only where a function type is expected. `books::ma
 ### A bound on one overload entry
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	namespace Shelves<Item> for List<Item> {
 		overload arranged {
@@ -232,8 +252,8 @@ implementation {
 
 	constant products = [{ price = 20 }, { price = 5 }]
 
-	Terminal.print([3, 1, 2]::arranged()) // [1, 2, 3]
-	Terminal.print(products::arranged(by .price)::map(.price)) // [5, 20]
+	terminal::print([3, 1, 2]::arranged()) // [1, 2, 3]
+	terminal::print(products::arranged(by .price)::map(.price)) // [5, 20]
 }
 ```
 
@@ -242,6 +262,10 @@ An entry of an `overload` block can carry a bound of its own. It names the names
 ## What a requirement can be
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	protocol Defaultable {
 		static default() -> Self
@@ -261,8 +285,8 @@ implementation {
 
 	constant custom: Settings = { retries = 9, verbose = true }
 
-	Terminal.print(Settings.default().retries) // 3
-	Terminal.print(reset(custom).retries) // 3
+	terminal::print(Settings.default().retries) // 3
+	terminal::print(reset(custom).retries) // 3
 }
 ```
 
@@ -278,6 +302,10 @@ A protocol cannot declare:
 ## Provided methods
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	protocol Measurable {
 		area() -> Integer
@@ -313,10 +341,10 @@ implementation {
 	constant line: Rectangle = { width = 0, height = 4 }
 	constant speck: Square   = { side = 1 }
 
-	Terminal.print(line::isEmpty()) // true
-	Terminal.print(isBlank(line)) // true
-	Terminal.print(speck::area()) // 1
-	Terminal.print(isBlank(speck)) // true
+	terminal::print(line::isEmpty()) // true
+	terminal::print(isBlank(line)) // true
+	terminal::print(speck::area()) // 1
+	terminal::print(isBlank(speck)) // true
 }
 ```
 
@@ -360,17 +388,18 @@ A protocol is exported and imported by name, like any declaration, and its provi
 
 ```essence
 import {
+	from host { terminal }
 	from "essence:irrational" { Irrational }
 }
 
 implementation {
-	Terminal.print("pear"::isNot("plum")) // true
-	Terminal.print(String.isNot("pear", "plum")) // true
-	Terminal.print("pear"::<Equatable>isNot("plum")) // true
-	Terminal.print(3::isLessThan(Irrational.Pi)) // true
-	Terminal.print(5::isBetween(1, and 3/2)) // false
-	Terminal.print(5::isLessThan(3)) // false
-	Terminal.print(5::<Orderable>isLessThan(3)) // false
+	terminal::print("pear"::isNot("plum")) // true
+	terminal::print(String.isNot("pear", "plum")) // true
+	terminal::print("pear"::<Equatable>isNot("plum")) // true
+	terminal::print(3::isLessThan(Irrational.Pi)) // true
+	terminal::print(5::isBetween(1, and 3/2)) // false
+	terminal::print(5::isLessThan(3)) // false
+	terminal::print(5::<Orderable>isLessThan(3)) // false
 }
 ```
 
@@ -387,6 +416,10 @@ A bound runs one body. Where its protocol provides the method, that is the body 
 ## Extending a protocol
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	protocol Ordered is Comparable {
 		isBefore(_ other: Self) -> Boolean {
@@ -414,10 +447,12 @@ implementation {
 		{ grams = 450 },
 	]
 
-	Terminal.print({ grams = 1 }::isBefore({ grams = 2 })) // true
-	Terminal.print({ grams = 1 }::isLessThan({ grams = 2 })) // true
-	Terminal.print(lightestOf(parcels)::value(defaultingTo { grams = 0 }).grams) // 120
-	Terminal.print(parcels::sort()::map(.grams)) // [120, 300, 450]
+	terminal::print({ grams = 1 }::isBefore({ grams = 2 })) // true
+	terminal::print({ grams = 1 }::isLessThan({ grams = 2 })) // true
+	constant lightest = lightestOf(parcels)::value(defaultingTo { grams = 0 })
+
+	terminal::print(lightest.grams) // 120
+	terminal::print(parcels::sort()::map(.grams)) // [120, 300, 450]
 }
 ```
 
@@ -433,6 +468,10 @@ A protocol can give its own body for a method that a protocol it extends provide
 ## Associated types
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	protocol Stack {
 		type Item
@@ -470,9 +509,9 @@ implementation {
 	constant shelf: Shelf = { books = ["Dune", "Emma"] }
 	constant tally: Tally = { counts = [3, 8] }
 
-	Terminal.print(topOf(shelf)::value(defaultingTo "")::uppercase()) // EMMA
-	Terminal.print(topOf(tally)::value(defaultingTo 0)::add(1)) // 9
-	Terminal.print(tally::topOr(0)) // 8
+	terminal::print(topOf(shelf)::value(defaultingTo "")::uppercase()) // EMMA
+	terminal::print(topOf(tally)::value(defaultingTo 0)::add(1)) // 9
+	terminal::print(tally::topOr(0)) // 8
 }
 ```
 
@@ -487,6 +526,10 @@ A function bounded by `S is Stack` can hold an `S.Item`, return it and pass it o
 ### Bounding an associated type
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	protocol Ranked {
 		type Rank is Printable, is Comparable
@@ -544,10 +587,10 @@ implementation {
 	constant tally: Tally           = { counts = [1, 5] }
 	constant ladder: Ladder<String> = { rungs = ["b", "a"] }
 
-	Terminal.print(topText(tally)) // 1
-	Terminal.print(topText(ladder)) // b
-	Terminal.print(tally::isSorted()) // true
-	Terminal.print(ladder::isSorted()) // false
+	terminal::print(topText(tally)) // 1
+	terminal::print(topText(ladder)) // b
+	terminal::print(tally::isSorted()) // true
+	terminal::print(ladder::isSorted()) // false
 }
 ```
 
@@ -558,6 +601,10 @@ Each type a conformance fixes has to conform, or the namespace is [`unsatisfied-
 ### Fixing an associated type in a bound
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	protocol Stack {
 		type Item
@@ -590,7 +637,7 @@ implementation {
 
 	constant tally: Tally = { counts = [3, 8] }
 
-	Terminal.print(nextAfterTop(tally)) // 9
+	terminal::print(nextAfterTop(tally)) // 9
 }
 ```
 
@@ -601,6 +648,10 @@ A fixed bound is still a `Stack` bound, so `nextAfterTop` can pass its stack on 
 ## Protocol parameters
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	protocol Convertible<Target> {
 		convert() -> Target
@@ -629,8 +680,8 @@ implementation {
 	constant warm: Celsius  = { degrees = 20 }
 	constant tenths: Tenths = warm::convert()
 
-	Terminal.print(kelvinsOf(warm)) // 293
-	Terminal.print(tenths.tenths) // 200
+	terminal::print(kelvinsOf(warm)) // 293
+	terminal::print(tenths.tenths) // 200
 }
 ```
 
@@ -647,6 +698,10 @@ Writing too few or too many type arguments is [`wrong-protocol-argument-count`](
 ## Conditional conformance
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	type Boxed<Item> = { value: Item }
 
@@ -670,9 +725,9 @@ implementation {
 	]
 	constant nested = [{ value = { value = 2 } }, { value = { value = 1 } }]
 
-	Terminal.print(boxes::sort()) // [Boxed(1), Boxed(2), Boxed(3)]
-	Terminal.print(nested::sort()) // [Boxed(Boxed(1)), Boxed(Boxed(2))]
-	Terminal.print({ value = "pear" }::isLessThan({ value = "plum" })) // true
+	terminal::print(boxes::sort()) // [Boxed(1), Boxed(2), Boxed(3)]
+	terminal::print(nested::sort()) // [Boxed(Boxed(1)), Boxed(Boxed(2))]
+	terminal::print({ value = "pear" }::isLessThan({ value = "plum" })) // true
 }
 ```
 
@@ -689,7 +744,7 @@ The compiler solves conditions at each call, one level at a time. `nested` sorts
 Error: { value: { grams: Integer } } does not conform to 'Comparable'
     ╭─┤ boxes.es:30:17 │
     │
- 30 │     Terminal.print(weights::sort())
+ 30 │     terminal::print(weights::sort())
     │                    ───────┬───────  
     │                           ╰───────── this binds a Type Parameter bound to 'Comparable'
     │ 
@@ -714,6 +769,10 @@ A few conditions are refused:
 ## Unions in a bound
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	protocol Describable {
 		describe() -> String
@@ -751,8 +810,8 @@ implementation {
 	constant work: Work = { title = "Blue in Green", seconds = 337 }
 	constant song: Song = { title = "Blue in Green", seconds = 337 }
 
-	Terminal.print(announce(work)) // Now: a song called Blue in Green
-	Terminal.print(announce(song)) // Now: Blue in Green, 337 seconds
+	terminal::print(announce(work)) // Now: a song called Blue in Green
+	terminal::print(announce(song)) // Now: Blue in Green, 337 seconds
 }
 ```
 
@@ -771,6 +830,10 @@ A derived conformance is one the compiler writes for a choice itself.
 | `Printable` | derived once a namespace declares `is Printable`, even with an empty body | written: `toString()` under `is Printable` |
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	choice Colour {
 		Red,
@@ -805,13 +868,13 @@ implementation {
 	constant chosen: Colour = #Green
 	constant drawn: Shape   = #Circle({ radius = 2 })
 
-	Terminal.print(chosen) // Green
-	Terminal.print(Colour.cases()) // [Red, Green, Blue]
-	Terminal.print(countOptions(chosen)) // 3
-	Terminal.print(drawn) // circle of 2
-	Terminal.print(Shape.cases()) // [dot, circle of 1]
-	Terminal.print(countOptions(drawn)) // 2
-	Terminal.print(drawn::is(#Dot)) // false
+	terminal::print(chosen) // Green
+	terminal::print(Colour.cases()) // [Red, Green, Blue]
+	terminal::print(countOptions(chosen)) // 3
+	terminal::print(drawn) // circle of 2
+	terminal::print(Shape.cases()) // [dot, circle of 1]
+	terminal::print(countOptions(drawn)) // 2
+	terminal::print(drawn::is(#Dot)) // false
 }
 ```
 
@@ -828,7 +891,7 @@ A bare case, written without its choice's name, binds a type parameter to that o
 Error: Colour#Red does not conform to 'Enumerable'
     ╭─┤ colours.es:44:17 │
     │
- 44 │     Terminal.print(countOptions(#Red))
+ 44 │     terminal::print(countOptions(#Red))
     │                    ─────────┬────────  
     │                             ╰────────── this binds a Type Parameter bound to 'Enumerable'
     │ 
@@ -847,6 +910,10 @@ A namespace that writes `is` for a choice must declare `is Equatable`, and one t
 ## Boxed values: `any P`
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	protocol Shape {
 		area() -> Integer
@@ -898,12 +965,12 @@ implementation {
 
 	constant shapes: List<any Shape> = [{ side = 3 }, { radius = 2 }]
 
-	Terminal.print(shapes::map((shape) { <- shape::named() })) // ["square", "circle"]
-	Terminal.print(shapes::map(areaOf)) // [9, 12]
+	terminal::print(shapes::map((shape) { <- shape::named() })) // ["square", "circle"]
+	terminal::print(shapes::map(areaOf)) // [9, 12]
 
 	constant plant: any Grower = { height = 1 }
 
-	Terminal.print(plant::grown()::grown()::size()) // 3
+	terminal::print(plant::grown()::grown()::size()) // 3
 }
 ```
 

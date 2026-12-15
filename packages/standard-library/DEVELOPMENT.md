@@ -330,7 +330,7 @@ has found their way around `String` has found their way around `List`. Six
 groups, in this order:
 
 1. **Static creators and constants** — every `static` Method and every static
-   Property. `List.of`, `Integer.parse`, `Irrational.Pi`, `Terminal.print`.
+   Property. `List.of`, `Integer.parse`, `Irrational.Pi`, `terminal::print`.
 2. **Protocol witnesses** — `is`, `isNot`, `compare`, `toString`, in that
    order. A Method a Protocol PROVIDES is in no group: the Namespace does not
    declare it, so there is no line in the file to place. A listing appends the

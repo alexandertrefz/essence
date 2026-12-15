@@ -94,7 +94,7 @@ implementation {
 		<- "area: "::append(shape::area()::multiply(with Pi)::toString())
 	}
 
-	Terminal.print(describe({ width = 3, height = 4 }))
+	terminal::print(describe({ width = 3, height = 4 }))
 }
 
 export {

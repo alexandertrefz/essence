@@ -104,8 +104,12 @@ describe("Terminal", () => {
 		// A String's `toString` is itself, so `print` writes its text, while
 		// `inspect` writes the Literal with its quotes.
 		it("writes a String's text, without the quotes a Literal carries", async () => {
-			let written = await write(`implementation {
-				Terminal.print("hello")
+			let written = await write(`import {
+	from host { terminal }
+}
+
+implementation {
+				terminal::print("hello")
 			}`)
 
 			expect(written.output).toBe("hello\n")
@@ -114,9 +118,13 @@ describe("Terminal", () => {
 
 		// `print` adds the newline in Essence, so two prints are two lines.
 		it("ends each line, and adds nothing else", async () => {
-			let written = await write(`implementation {
-				Terminal.print("one")
-				Terminal.print("two")
+			let written = await write(`import {
+	from host { terminal }
+}
+
+implementation {
+				terminal::print("one")
+				terminal::print("two")
 			}`)
 
 			expect(written.output).toBe("one\ntwo\n")
@@ -125,10 +133,14 @@ describe("Terminal", () => {
 		// A Choice prints as its Namespace's `toString` says, which for
 		// `Ordering` is the bare Case name.
 		it("renders through the value's own Printable conformance", async () => {
-			let written = await write(`implementation {
-				Terminal.print(42)
-				Terminal.print(true)
-				Terminal.print(1::compare(to 2))
+			let written = await write(`import {
+	from host { terminal }
+}
+
+implementation {
+				terminal::print(42)
+				terminal::print(true)
+				terminal::print(1::compare(to 2))
 			}`)
 
 			expect(written.output).toBe("42\ntrue\nLess\n")
@@ -137,9 +149,13 @@ describe("Terminal", () => {
 		// The `to` Argument picks the stream and changes nothing else. Left
 		// out, it defaults to `#Output`.
 		it("writes to the Stream the call names", async () => {
-			let written = await write(`implementation {
-				Terminal.print("fine", to #Output)
-				Terminal.print("broken", to #Error)
+			let written = await write(`import {
+	from host { terminal }
+}
+
+implementation {
+				terminal::print("fine", to #Output)
+				terminal::print("broken", to #Error)
 			}`)
 
 			expect(written.output).toBe("fine\n")
@@ -151,7 +167,11 @@ describe("Terminal", () => {
 		it("refuses a value that conforms to no Printable", () => {
 			// A Choice is Printable only where a Namespace declares it, and
 			// this one has none.
-			let diagnostics = diagnosticsOf(`implementation {
+			let diagnostics = diagnosticsOf(`import {
+	from host { terminal }
+}
+
+implementation {
 				choice Colour {
 					Red,
 					Blue,
@@ -159,7 +179,7 @@ describe("Terminal", () => {
 
 				constant chosen: Colour = Colour#Red
 
-				Terminal.print(chosen)
+				terminal::print(chosen)
 			}`)
 
 			expect(containsErrors(diagnostics)).toBe(true)
@@ -169,19 +189,27 @@ describe("Terminal", () => {
 	describe("write", () => {
 		// No newline, quotes or separator, so three writes make one line.
 		it("adds nothing at all to the text it is given", async () => {
-			let written = await write(`implementation {
-				Terminal.write("a")
-				Terminal.write("b")
-				Terminal.write("c")
+			let written = await write(`import {
+	from host { terminal }
+}
+
+implementation {
+				terminal::write("a")
+				terminal::write("b")
+				terminal::write("c")
 			}`)
 
 			expect(written.output).toBe("abc")
 		})
 
 		it("writes to the Stream the call names", async () => {
-			let written = await write(`implementation {
-				Terminal.write("out", to #Output)
-				Terminal.write("err", to #Error)
+			let written = await write(`import {
+	from host { terminal }
+}
+
+implementation {
+				terminal::write("out", to #Output)
+				terminal::write("err", to #Error)
 			}`)
 
 			expect(written.output).toBe("out")
@@ -190,8 +218,12 @@ describe("Terminal", () => {
 
 		// `write` takes text only. A Printable value goes through `print`.
 		it("refuses a value that is not a String", () => {
-			let diagnostics = diagnosticsOf(`implementation {
-				Terminal.write(42)
+			let diagnostics = diagnosticsOf(`import {
+	from host { terminal }
+}
+
+implementation {
+				terminal::write(42)
 			}`)
 
 			expect(containsErrors(diagnostics)).toBe(true)
@@ -228,10 +260,14 @@ describe("Terminal", () => {
 		// It answers the value it was handed, so it can wrap any Expression
 		// without changing what it evaluates to.
 		it("answers with the value it was given", async () => {
-			let written = await write(`implementation {
+			let written = await write(`import {
+	from host { terminal }
+}
+
+implementation {
 				constant total = Terminal.inspect(1)::add(Terminal.inspect(2))
 
-				Terminal.print(total)
+				terminal::print(total)
 			}`)
 
 			expect(written.output).toBe("1\n2\n3\n")
@@ -242,8 +278,12 @@ describe("Terminal", () => {
 		// The rendering `inspect` writes, answered as a String, so a message can
 		// carry a value's structure. A String keeps its Literal quotes.
 		it("answers a String's structural form, quotes included", async () => {
-			let written = await write(`implementation {
-				Terminal.print(Terminal.describe("hello"))
+			let written = await write(`import {
+	from host { terminal }
+}
+
+implementation {
+				terminal::print(Terminal.describe("hello"))
 			}`)
 
 			expect(written.output).toBe('"hello"\n')
@@ -252,10 +292,14 @@ describe("Terminal", () => {
 		// `inspect` can only write, so this is how a failure message or a log
 		// line carries a value's structure.
 		it("puts a value's structure inside a message", async () => {
-			let written = await write(`implementation {
+			let written = await write(`import {
+	from host { terminal }
+}
+
+implementation {
 				constant total = { won = 2, lost = 1 }
 
-				Terminal.print("unexpected: {Terminal.describe(total)}")
+				terminal::print("unexpected: {Terminal.describe(total)}")
 			}`)
 
 			expect(written.output).toBe("unexpected: { won = 2, lost = 1 }\n")
@@ -264,11 +308,15 @@ describe("Terminal", () => {
 		// A Record holding a List, a Dictionary and a Case, so every container
 		// the structural walk knows is rendered. The Strings inside are quoted.
 		it("lays out a Record, a List, a Dictionary and a Case", async () => {
-			let written = await write(`implementation {
-				Terminal.print(Terminal.describe({ name = "x", tags = ["a", ""] }))
-				Terminal.print(Terminal.describe(["a" = 1, "b" = 2]))
-				Terminal.print(Terminal.describe(1::compare(to 2)))
-				Terminal.print(Terminal.describe("a"::firstIndex(of "b")))
+			let written = await write(`import {
+	from host { terminal }
+}
+
+implementation {
+				terminal::print(Terminal.describe({ name = "x", tags = ["a", ""] }))
+				terminal::print(Terminal.describe(["a" = 1, "b" = 2]))
+				terminal::print(Terminal.describe(1::compare(to 2)))
+				terminal::print(Terminal.describe("a"::firstIndex(of "b")))
 			}`)
 
 			expect(written.output).toBe(
@@ -284,7 +332,11 @@ describe("Terminal", () => {
 
 		// Any value, with or without a conformance.
 		it("takes a value that conforms to no Printable", async () => {
-			let written = await write(`implementation {
+			let written = await write(`import {
+	from host { terminal }
+}
+
+implementation {
 				choice Colour {
 					Red,
 					Blue,
@@ -292,7 +344,7 @@ describe("Terminal", () => {
 
 				constant chosen: Colour = Colour#Red
 
-				Terminal.print(Terminal.describe(chosen))
+				terminal::print(Terminal.describe(chosen))
 			}`)
 
 			expect(written.output).toBe("Colour#Red\n")
@@ -300,12 +352,16 @@ describe("Terminal", () => {
 
 		// `inspect` writes exactly the String this answers.
 		it("answers exactly what inspect writes", async () => {
-			let written = await write(`implementation {
+			let written = await write(`import {
+	from host { terminal }
+}
+
+implementation {
 				constant value = { name = "x", scores = [1, 2] }
 
 				Terminal.inspect(value)
-				Terminal.write(Terminal.describe(value))
-				Terminal.write("\n")
+				terminal::write(Terminal.describe(value))
+				terminal::write("\n")
 			}`)
 
 			let lines = written.output.split("\n")
@@ -323,15 +379,19 @@ describe("Terminal", () => {
 		// The Argument of `and` is lazy, so a `false` receiver leaves the print
 		// unread, lowered to `&&` or not.
 		it("reads a print in a lazy Argument only where the receiver asks", async () => {
-			let written = await write(`implementation {
+			let written = await write(`import {
+	from host { terminal }
+}
+
+implementation {
 				function noisy () -> Boolean {
-					Terminal.print("the Argument ran")
+					terminal::print("the Argument ran")
 
 					<- true
 				}
 
-				Terminal.print(false::and(noisy()))
-				Terminal.print(true::and(noisy()))
+				terminal::print(false::and(noisy()))
+				terminal::print(true::and(noisy()))
 			}`)
 
 			expect(written.output).toBe("false\nthe Argument ran\ntrue\n")
@@ -340,15 +400,22 @@ describe("Terminal", () => {
 		// A read takes no Argument, so two reads look alike to a pass that
 		// compares Expressions. They answer different lines, so both must stay.
 		it("emits both reads of an expression that reads twice", () => {
-			let javaScript = compile(`implementation {
-				constant joined = Terminal.readLine()::value(defaultingTo "")::append(
-					Terminal.readLine()::value(defaultingTo ""),
+			let javaScript = compile(`import {
+	from host { terminal }
+}
+
+implementation {
+				constant joined = terminal::readLine()::value(defaultingTo "")::append(
+					terminal::readLine()::value(defaultingTo ""),
 				)
 
-				Terminal.write(joined)
+				terminal::write(joined)
 			}`)
 
-			expect(javaScript.split("Terminal.readLine(").length - 1).toBe(2)
+			expect(
+				javaScript.split("$es_Terminal_readLine($host.terminal)")
+					.length - 1,
+			).toBe(2)
 		})
 	})
 })

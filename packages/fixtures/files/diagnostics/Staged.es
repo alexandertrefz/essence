@@ -4,6 +4,10 @@
 // Every stage runs whatever the stage before it found, so one report holds
 // all three, in the order the lines are written.
 
+import {
+	from host { terminal }
+}
+
 implementation {
 	type Point = { x: Integer, y: Integer }
 
@@ -18,5 +22,5 @@ implementation {
 	}
 
 	// The Enricher: no such name.
-	Terminal.print(undeclared)
+	terminal::print(undeclared)
 }

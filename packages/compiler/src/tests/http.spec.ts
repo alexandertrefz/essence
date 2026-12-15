@@ -180,7 +180,7 @@ async function run(source: string): Promise<Array<string>> {
 
 	writeFileSync(file, javaScript)
 
-	// `Terminal.print` reaches `process.stdout.write` and `Terminal.inspect`
+	// `terminal::print` reaches `process.stdout.write` and `Terminal.inspect`
 	// reaches `console.log`, so both are captured.
 	let written = ""
 	let originalLog = console.log
@@ -211,6 +211,7 @@ async function run(source: string): Promise<Array<string>> {
 // The `match` over a Result that every Program here uses, written once.
 function program(body: string): string {
 	return `import {
+	from host { terminal }
 	from "essence:async" { Async }
 	from "essence:http" {
 		Http
@@ -223,9 +224,9 @@ implementation {
 	function report(_ answer: Result<Response, HttpFailure>) -> {} {
 		<- match answer -> {} {
 			case #Value(response) {
-				Terminal.print("{response.status} {response.body}")
+				terminal::print("{response.status} {response.body}")
 			}
-			case #Failure(reason) { Terminal.print(reason) }
+			case #Failure(reason) { terminal::print(reason) }
 		}
 	}
 
@@ -253,12 +254,12 @@ describe("Http", () => {
 
 	match answered -> {} {
 		case #Value(response) {
-			Terminal.print(response.status)
-			Terminal.print(response.body)
-			Terminal.print(response::isSuccessful())
-			Terminal.print(response.headers::value(at "content-type"))
+			terminal::print(response.status)
+			terminal::print(response.body)
+			terminal::print(response::isSuccessful())
+			terminal::print(response.headers::value(at "content-type"))
 		}
-		case #Failure(reason) { Terminal.print(reason) }
+		case #Failure(reason) { terminal::print(reason) }
 	}`),
 		)
 
@@ -271,13 +272,13 @@ describe("Http", () => {
 
 	match answered -> {} {
 		case #Value(response) {
-			Terminal.print(response::header(named "X-Custom"))
-			Terminal.print(response::header(named "x-custom"))
-			Terminal.print(response::header(named "X-CUSTOM"))
-			Terminal.print(response::header(named "x-nothing"))
-			Terminal.print(response.headers::keys())
+			terminal::print(response::header(named "X-Custom"))
+			terminal::print(response::header(named "x-custom"))
+			terminal::print(response::header(named "X-CUSTOM"))
+			terminal::print(response::header(named "x-nothing"))
+			terminal::print(response.headers::keys())
 		}
-		case #Failure(reason) { Terminal.print(reason) }
+		case #Failure(reason) { terminal::print(reason) }
 	}`),
 		)
 
@@ -299,10 +300,10 @@ describe("Http", () => {
 
 	match answered -> {} {
 		case #Value(response) {
-			Terminal.print(response::header(named "set-cookie"))
-			Terminal.print(response::header(named "x-repeated"))
+			terminal::print(response::header(named "set-cookie"))
+			terminal::print(response::header(named "x-repeated"))
 		}
-		case #Failure(reason) { Terminal.print(reason) }
+		case #Failure(reason) { terminal::print(reason) }
 	}`),
 		)
 
@@ -318,11 +319,11 @@ describe("Http", () => {
 
 	match answered -> {} {
 		case #Value(response) {
-			Terminal.print(response.status)
-			Terminal.print(response.body)
-			Terminal.print(response::isSuccessful())
+			terminal::print(response.status)
+			terminal::print(response.body)
+			terminal::print(response::isSuccessful())
 		}
-		case #Failure(reason) { Terminal.print(reason) }
+		case #Failure(reason) { terminal::print(reason) }
 	}`),
 		)
 
@@ -338,8 +339,8 @@ describe("Http", () => {
 	report(handed)
 
 	match handed -> {} {
-		case #Value(response) { Terminal.print(response::header(named "location")) }
-		case #Failure(reason) { Terminal.print(reason) }
+		case #Value(response) { terminal::print(response::header(named "location")) }
+		case #Failure(reason) { terminal::print(reason) }
 	}
 
 	report(complete Http.send({ url = "${base}/moved", redirects = #Refuse }))`),
@@ -457,7 +458,7 @@ describe("Http", () => {
 		let output = await run(
 			program(`	constant asked = Http.get("${base}/hello")
 
-	Terminal.print("built")
+	terminal::print("built")
 
 	report(complete asked)`),
 		)
@@ -482,7 +483,7 @@ describe("Http", () => {
 			program(`	constant answered = complete Http.get("${base}/slow")
 		::within(milliseconds 50)
 
-	Terminal.print(answered::hasValue())`),
+	terminal::print(answered::hasValue())`),
 		)
 
 		expect(output).toEqual(["false"])

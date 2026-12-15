@@ -16,7 +16,7 @@ describe("Layout errors", () => {
 		expect(
 			codesOf(`
 				constant total = 3
-				constant doubled = total::multiply(with 2) Terminal.print(doubled)`),
+				constant doubled = total::multiply(with 2) Terminal.inspect(doubled)`),
 		).toEqual(["statements-on-one-line"])
 	})
 
@@ -27,7 +27,7 @@ describe("Layout errors", () => {
 					constant doubled = n::multiply(with 2) <- doubled
 				}
 
-				Terminal.print(twice(2))`),
+				Terminal.inspect(twice(2))`),
 		).toEqual(["statements-on-one-line"])
 		expect(
 			analyseSource(
@@ -52,7 +52,7 @@ describe("Layout errors", () => {
 					case #Finished { <- "done" }
 				}
 
-				Terminal.print(label)`),
+				Terminal.inspect(label)`),
 		).toEqual([])
 	})
 
@@ -69,7 +69,7 @@ describe("Layout errors", () => {
 		expect(
 			codesOf(`
 				constant greeting = new String("hi")
-				Terminal.print(greeting)`),
+				Terminal.inspect(greeting)`),
 		).not.toContain("statements-on-one-line")
 	})
 })

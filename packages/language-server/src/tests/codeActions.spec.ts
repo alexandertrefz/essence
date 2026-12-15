@@ -662,7 +662,7 @@ describe("Code Actions", () => {
 				"\t\t}",
 				"\t}",
 				"",
-				"\tTerminal.print(area(#Square({ side = 2 })))",
+				"\tTerminal.inspect(area(#Square({ side = 2 })))",
 				"}",
 			]
 
@@ -726,7 +726,7 @@ describe("Code Actions", () => {
 				"\tconstant primes = [2, 3, 5]",
 				"\tconstant first = primes",
 				"",
-				"\tTerminal.print(first::add(1)::toString())",
+				"\tTerminal.inspect(first::add(1)::toString())",
 				"}",
 			]
 
@@ -762,7 +762,7 @@ describe("Code Actions", () => {
 				"\t\t}",
 				"\t}",
 				"",
-				"\tTerminal.print(50_000::isAfterNoon()::toString())",
+				"\tTerminal.inspect(50_000::isAfterNoon()::toString())",
 				"}",
 			]
 
@@ -787,7 +787,7 @@ describe("Code Actions", () => {
 				"\t\t}",
 				"\t}",
 				"",
-				"\tTerminal.print(50_000::twice()::toString())",
+				"\tTerminal.inspect(50_000::twice()::toString())",
 				"}",
 			]
 
@@ -808,7 +808,7 @@ describe("Code Actions", () => {
 				"\tnamespace Clock for Integer { static noon = 1 }",
 				"\tnamespace Watch for Integer { static noon = 2 }",
 				"",
-				"\tTerminal.print(noon::toString())",
+				"\tTerminal.inspect(noon::toString())",
 				"}",
 			]
 
@@ -2181,7 +2181,7 @@ describe("Code Actions", () => {
 				"\t\t<- 42",
 				"\t}}",
 				"",
-				"\tTerminal.print(answer())",
+				"\tTerminal.inspect(answer())",
 				"}",
 			]
 
@@ -2247,7 +2247,7 @@ describe("Code Actions", () => {
 				'\tconstant greeting = "Hello',
 				'\tconstant name = "Ada"',
 				"",
-				"\tTerminal.print(greeting)",
+				"\tTerminal.inspect(greeting)",
 				"}",
 			]
 
@@ -2269,7 +2269,7 @@ describe("Code Actions", () => {
 			let lines = [
 				"implementation {",
 				'\tconstant body = "{\\"a\\": 1}"',
-				"\tTerminal.print(body)",
+				"\tTerminal.inspect(body)",
 				"}",
 			]
 
@@ -2317,7 +2317,7 @@ describe("Code Actions", () => {
 				"implementation {",
 				'\tconstant names = ["a", "b"]',
 				'\tconstant s = "{names::join(with ", ")"',
-				"\tTerminal.print(s)",
+				"\tTerminal.inspect(s)",
 				"}",
 			]
 			let ended = applied(lines, quickFixes(lines)[1])
@@ -2351,7 +2351,7 @@ describe("Code Actions", () => {
 				'\tconstant b = "two',
 				'\tconstant c = "three"',
 				"",
-				"\tTerminal.print(a)",
+				"\tTerminal.inspect(a)",
 				"}",
 			]
 
@@ -5618,7 +5618,7 @@ describe("Code Actions", () => {
 		it("should move a Statement below a Namespace whose static calls a Method", () => {
 			let lines = [
 				"implementation {",
-				"\tTerminal.print(Maths.four)",
+				"\tTerminal.inspect(Maths.four)",
 				"",
 				"\tnamespace Maths {",
 				"\t\tstatic four: Integer = 2::multiply(with 2)",
@@ -5636,7 +5636,7 @@ describe("Code Actions", () => {
 				"\t\tstatic four: Integer = 2::multiply(with 2)",
 				"\t}",
 				"",
-				"\tTerminal.print(Maths.four)",
+				"\tTerminal.inspect(Maths.four)",
 				"}",
 			])
 			expect(codesOf(result)).toEqual([])
@@ -5648,14 +5648,14 @@ describe("Code Actions", () => {
 			let lines = [
 				"implementation {",
 				"\tfunction loud() -> Integer {",
-				'\t\tTerminal.print("loud")',
+				'\t\tTerminal.inspect("loud")',
 				"",
 				"\t\t<- 0",
 				"\t}",
 				"",
-				"\tTerminal.print(Maths.zero)",
+				"\tTerminal.inspect(Maths.zero)",
 				"",
-				'\tTerminal.print("b")',
+				'\tTerminal.inspect("b")',
 				"",
 				"\tnamespace Maths {",
 				"\t\tstatic zero: Integer = loud()",
@@ -5667,13 +5667,13 @@ describe("Code Actions", () => {
 			expect(titles(quickFixes(lines))).toEqual([])
 		})
 
-		// Moved past `Terminal.print("a")`, the first line would print second.
+		// Moved past `Terminal.inspect("a")`, the first line would print second.
 		it("should offer nothing where the move would pass an effect with one", () => {
 			let lines = [
 				"implementation {",
-				"\tTerminal.print(Maths.zero)",
+				"\tTerminal.inspect(Maths.zero)",
 				"",
-				'\tTerminal.print("a")',
+				'\tTerminal.inspect("a")',
 				"",
 				"\tnamespace Maths {",
 				"\t\tstatic zero: Integer = 0",
@@ -5685,7 +5685,7 @@ describe("Code Actions", () => {
 			expect(titles(quickFixes(lines))).toEqual([])
 		})
 
-		// Moved past `Terminal.print(total)`, the assignment would leave it
+		// Moved past `Terminal.inspect(total)`, the assignment would leave it
 		// printing the Variable's first value.
 		it("should offer nothing where moving an assignment would pass a read of its Variable", () => {
 			let lines = [
@@ -5694,7 +5694,7 @@ describe("Code Actions", () => {
 				"",
 				"\ttotal = Maths.zero",
 				"",
-				"\tTerminal.print(total)",
+				"\tTerminal.inspect(total)",
 				"",
 				"\tnamespace Maths {",
 				"\t\tstatic zero: Integer = 0",
@@ -5706,13 +5706,13 @@ describe("Code Actions", () => {
 			expect(titles(quickFixes(lines))).toEqual([])
 		})
 
-		// `Terminal.print(total)` would read the Variable above its Declaration.
+		// `Terminal.inspect(total)` would read the Variable above its Declaration.
 		it("should offer nothing where a Statement it would pass reads the Variable it declares", () => {
 			let lines = [
 				"implementation {",
 				"\tvariable total = Maths.zero",
 				"",
-				"\tTerminal.print(total)",
+				"\tTerminal.inspect(total)",
 				"",
 				"\tnamespace Maths {",
 				"\t\tstatic zero: Integer = 0",
@@ -5724,7 +5724,7 @@ describe("Code Actions", () => {
 			expect(titles(quickFixes(lines))).toEqual([])
 		})
 
-		// `show` reads `v`, so `Terminal.print(show())` would run it above the
+		// `show` reads `v`, so `Terminal.inspect(show())` would run it above the
 		// Declaration of `v`. The fix offers only the moves the Help offers.
 		it("should offer nothing where a Statement it would pass runs a body that reads what it declares", () => {
 			let lines = [
@@ -5735,7 +5735,7 @@ describe("Code Actions", () => {
 				"",
 				"\tconstant v = useIt()",
 				"",
-				"\tTerminal.print(show())",
+				"\tTerminal.inspect(show())",
 				"",
 				"\tnamespace Maths {",
 				"\t\tstatic zero: Integer = 0",
@@ -7059,7 +7059,7 @@ describe("Code Actions", () => {
 			let lines = [
 				"implementation {",
 				"\tfunction shout (_ text: String) -> {} {",
-				"\t\tTerminal.print(text)",
+				"\t\tTerminal.inspect(text)",
 				"\t}",
 				"}",
 			]
@@ -7665,7 +7665,7 @@ describe("Code Actions", () => {
 				"\t\t\t}",
 				"\t\t}",
 				"\t}",
-				"\tTerminal.print(1::describe())",
+				"\tTerminal.inspect(1::describe())",
 				"}",
 			]
 
@@ -7994,7 +7994,7 @@ describe("Code Actions", () => {
 			let lines = [
 				"implementation {",
 				"\tvariable total = 0",
-				"\tTerminal.print(total::toString())",
+				"\tTerminal.inspect(total::toString())",
 				"}",
 			]
 
@@ -8018,7 +8018,7 @@ describe("Code Actions", () => {
 						"implementation {",
 						"\tvariable total = 0",
 						"\ttotal = 5",
-						"\tTerminal.print(total::toString())",
+						"\tTerminal.inspect(total::toString())",
 						"}",
 					]),
 				),
@@ -8037,7 +8037,7 @@ describe("Code Actions", () => {
 						"\t\ttotal = total::add(1)",
 						"\t\t<- total",
 						"\t}",
-						"\tTerminal.print(bump()::toString())",
+						"\tTerminal.inspect(bump()::toString())",
 						"}",
 					]),
 				),
@@ -8055,8 +8055,8 @@ describe("Code Actions", () => {
 				"\t\ttotal = 2",
 				"\t\t<- total",
 				"\t}",
-				"\tTerminal.print(counted()::toString())",
-				"\tTerminal.print(total::toString())",
+				"\tTerminal.inspect(counted()::toString())",
+				"\tTerminal.inspect(total::toString())",
 				"}",
 			]
 
@@ -8074,7 +8074,7 @@ describe("Code Actions", () => {
 						"implementation {",
 						"\tconstant point = { x = 1, y = 2 }",
 						"\tvariable { x, y } = point",
-						"\tTerminal.print(x::add(y)::toString())",
+						"\tTerminal.inspect(x::add(y)::toString())",
 						"}",
 					]),
 				),
@@ -8131,7 +8131,7 @@ describe("Code Actions", () => {
 			let lines = [
 				"implementation {",
 				'\tconstant names = ["ada", "alan"]',
-				"\tTerminal.print(names.length())",
+				"\tTerminal.inspect(names.length())",
 				"}",
 			]
 			let fixes = quickFixes(lines)
@@ -8140,7 +8140,7 @@ describe("Code Actions", () => {
 
 			let result = applied(lines, fixes[0])
 
-			expect(result[2]).toBe("\tTerminal.print(names::length())")
+			expect(result[2]).toBe("\tTerminal.inspect(names::length())")
 			expect(codesOf(result)).toEqual([])
 		})
 
@@ -8150,13 +8150,13 @@ describe("Code Actions", () => {
 			let lines = [
 				"implementation {",
 				'\tconstant names = ["ada", "alan"]',
-				"\tTerminal.print(names.length)",
+				"\tTerminal.inspect(names.length)",
 				"}",
 			]
 			let fixes = quickFixes(lines)
 			let result = applied(lines, fixes[0])
 
-			expect(result[2]).toBe("\tTerminal.print(names::length())")
+			expect(result[2]).toBe("\tTerminal.inspect(names::length())")
 			expect(codesOf(result)).toEqual([])
 		})
 
@@ -8166,7 +8166,7 @@ describe("Code Actions", () => {
 			let lines = [
 				"implementation {",
 				"\tconstant n = 1",
-				"\tTerminal.print(n.add)",
+				"\tTerminal.inspect(n.add)",
 				"}",
 			]
 
@@ -8260,7 +8260,7 @@ describe("Code Actions", () => {
 			let lines = [
 				"implementation {",
 				"\tconst price = 12",
-				"\tTerminal.print(price)",
+				"\tTerminal.inspect(price)",
 				"}",
 			]
 			let fixes = quickFixes(lines)
@@ -8284,7 +8284,7 @@ describe("Code Actions", () => {
 				"\tconstant total = (",
 				"\t\titems::length()",
 				"\t)",
-				"\tTerminal.print(total)",
+				"\tTerminal.inspect(total)",
 				"}",
 			]
 			let fixes = quickFixes(lines)
@@ -8304,7 +8304,7 @@ describe("Code Actions", () => {
 				"\tconstant total = ",
 				"\t\titems::length()",
 				"\t",
-				"\tTerminal.print(total)",
+				"\tTerminal.inspect(total)",
 				"}",
 			])
 			expect(codesOf(result)).toEqual([])
@@ -8316,7 +8316,7 @@ describe("Code Actions", () => {
 				"\tfunction twice(_ n: Integer) -> Integer {",
 				"\t\treturn n::multiply(with 2)",
 				"\t}",
-				"\tTerminal.print(twice(2))",
+				"\tTerminal.inspect(twice(2))",
 				"}",
 			]
 			let fixes = quickFixes(lines)
@@ -8331,7 +8331,7 @@ describe("Code Actions", () => {
 			let lines = [
 				"implementation {",
 				"\tconstant origin = { x: 0 }",
-				"\tTerminal.print(origin.x)",
+				"\tTerminal.inspect(origin.x)",
 				"}",
 			]
 			let fixes = quickFixes(lines)
@@ -8345,14 +8345,14 @@ describe("Code Actions", () => {
 		})
 
 		it("should remove a ';' rather than write anything in its place", () => {
-			let lines = ["implementation {", '\tTerminal.print("hi");', "}"]
+			let lines = ["implementation {", '\tTerminal.inspect("hi");', "}"]
 			let fixes = quickFixes(lines)
 
 			expect(titles(fixes)).toEqual(["Remove the ';'"])
 
 			let result = applied(lines, fixes[0])
 
-			expect(result[1]).toBe('\tTerminal.print("hi")')
+			expect(result[1]).toBe('\tTerminal.inspect("hi")')
 			expect(codesOf(result)).toEqual([])
 		})
 
@@ -8369,7 +8369,7 @@ describe("Code Actions", () => {
 				"implementation {",
 				"\t§§ Doubles it.",
 				"\tfunction double(_ n: Integer) -> Integer { <- n::multiply(with 2) }",
-				"\tTerminal.print(double(2))",
+				"\tTerminal.inspect(double(2))",
 				"}",
 			]
 			let fixes = quickFixes(lines)
@@ -8383,7 +8383,7 @@ describe("Code Actions", () => {
 				"implementation {",
 				"\t# count the items",
 				"\tconstant items = [1, 2, 3]",
-				"\tTerminal.print(items)",
+				"\tTerminal.inspect(items)",
 				"}",
 			]
 			let fixes = quickFixes(lines)
@@ -8402,7 +8402,7 @@ describe("Code Actions", () => {
 				"implementation {",
 				"\tlet mut total = 0",
 				"\ttotal = total::add(1)",
-				"\tTerminal.print(total)",
+				"\tTerminal.inspect(total)",
 				"}",
 			]
 			let fixes = quickFixes(lines)
@@ -8423,7 +8423,7 @@ describe("Code Actions", () => {
 			let lines = [
 				"implementation {",
 				"\tconstant s = `Hello`",
-				"\tTerminal.print(s)",
+				"\tTerminal.inspect(s)",
 				"}",
 			]
 			let fixes = quickFixes(lines)
@@ -8479,7 +8479,7 @@ describe("Code Actions", () => {
 			"implementation {",
 			"\tchoice Light { Red, Green }",
 			"\tconstant light: Light = Red",
-			"\tTerminal.print(light::is(#Red))",
+			"\tTerminal.inspect(light::is(#Red))",
 			"}",
 		]
 
@@ -8507,7 +8507,7 @@ describe("Code Actions", () => {
 				"\tnamespace Lights for Light is Printable {}",
 				"\tconstant lit = { Red }",
 				"",
-				"\tTerminal.print(lit::toString())",
+				"\tTerminal.inspect(lit::toString())",
 				"}",
 			]
 
@@ -9184,8 +9184,7 @@ describe("Extract to a Constant", () => {
 		expectRefactored(lines, result)
 	})
 
-	// A Method taken as a value loses its defaults, and one with Protocol-bound
-	// Type Parameters is refused as a value.
+	// A Method taken as a value loses its defaults.
 	it("offers nothing for a callee, but lifts the whole call", () => {
 		let lines = [
 			"implementation {",
@@ -9195,12 +9194,11 @@ describe("Extract to a Constant", () => {
 			"\t\t}",
 			"\t}",
 			"",
-			'\tTerminal.print(Greeting.greet("kim"))',
+			'\tTerminal.inspect(Greeting.greet("kim"))',
 			"}",
 		]
 
 		expect(refactoredCodesOf(lines)).toEqual([])
-		expect(extractions(lines, rangeOf(lines, "Terminal.print"))).toEqual([])
 		expect(extractions(lines, rangeOf(lines, "Greeting.greet"))).toEqual([])
 
 		let [action] = extractions(
@@ -9211,7 +9209,7 @@ describe("Extract to a Constant", () => {
 
 		expect(result.slice(7, 9)).toEqual([
 			'\tconstant greet = Greeting.greet("kim")',
-			"\tTerminal.print(greet)",
+			"\tTerminal.inspect(greet)",
 		])
 		expectRefactored(lines, result)
 	})
@@ -9410,16 +9408,16 @@ describe("Extract to a Constant", () => {
 	it("lifts a callee that is a Function value", () => {
 		let lines = [
 			"implementation {",
-			"\tTerminal.print(Terminal.inspect([1, 2]))",
+			"\tTerminal.inspect(Terminal.describe([1, 2]))",
 			"}",
 		]
 
-		let [action] = extractions(lines, rangeOf(lines, "Terminal.inspect"))
+		let [action] = extractions(lines, rangeOf(lines, "Terminal.describe"))
 		let result = applied(lines, action)
 
 		expect(result.slice(1, 3)).toEqual([
-			"\tconstant inspect = Terminal.inspect",
-			"\tTerminal.print(inspect([1, 2]))",
+			"\tconstant describe = Terminal.describe",
+			"\tTerminal.inspect(describe([1, 2]))",
 		])
 		expectRefactored(lines, result)
 	})
@@ -10001,7 +9999,7 @@ describe("Inline a Constant", () => {
 		let lines = [
 			"implementation {",
 			"\tfunction run() -> Integer {",
-			'\t\tconstant printed = Terminal.print("once")',
+			'\t\tconstant printed = Terminal.inspect("once")',
 			"",
 			"\t\tTerminal.inspect(printed)",
 			"\t\tTerminal.inspect(printed)",
@@ -10205,8 +10203,8 @@ describe("Extract to a Function", () => {
 		let lines = [
 			"implementation {",
 			"\tfunction report(_ scored: Integer) -> Integer {",
-			"\t\tTerminal.print(scored::toString())",
-			'\t\tTerminal.print("done")',
+			"\t\tTerminal.inspect(scored::toString())",
+			'\t\tTerminal.inspect("done")',
 			"",
 			"\t\t<- scored",
 			"\t}",
@@ -10215,7 +10213,7 @@ describe("Extract to a Function", () => {
 
 		let [action] = extractions(
 			lines,
-			rangeFrom(lines, "Terminal.print(scored", '"done")'),
+			rangeFrom(lines, "Terminal.inspect(scored", '"done")'),
 		)
 		let result = applied(lines, action)
 
@@ -10228,8 +10226,8 @@ describe("Extract to a Function", () => {
 			"\t}",
 			"",
 			"\tfunction extracted(_ scored: Integer) -> {} {",
-			"\t\tTerminal.print(scored::toString())",
-			'\t\tTerminal.print("done")',
+			"\t\tTerminal.inspect(scored::toString())",
+			'\t\tTerminal.inspect("done")',
 			"\t}",
 			"}",
 		])
@@ -10355,7 +10353,7 @@ describe("Extract to a Function", () => {
 			"\t\t\t<- scored",
 			"\t\t}",
 			"",
-			'\t\tTerminal.print("none")',
+			'\t\tTerminal.inspect("none")',
 			"",
 			"\t\t<- 0",
 			"\t}",
@@ -10365,7 +10363,7 @@ describe("Extract to a Function", () => {
 		expect(
 			extractions(
 				lines,
-				rangeFrom(lines, "if scored", 'Terminal.print("none")'),
+				rangeFrom(lines, "if scored", 'Terminal.inspect("none")'),
 			),
 		).toEqual([])
 	})
@@ -10897,7 +10895,7 @@ describe("Quick Fixes for asynchrony", () => {
 				"}",
 				"",
 				"implementation {",
-				'\tAsync.deferred(() { <- Terminal.print("saved") })',
+				"\tAsync.deferred(() { <- {} })",
 				"}",
 			]
 			let [wait] = quickFixes(lines).filter(
@@ -10911,7 +10909,7 @@ describe("Quick Fixes for asynchrony", () => {
 				"}",
 				"",
 				"implementation {",
-				'\tcomplete Async.deferred(() { <- Terminal.print("saved") })',
+				"\tcomplete Async.deferred(() { <- {} })",
 				"}",
 			])
 			expect(codesOf(applied(lines, wait as CodeActionEntry))).toEqual([])
@@ -11197,7 +11195,7 @@ describe("Quick Fixes for asynchrony", () => {
 				"implementation {",
 				"\tconstant work = Async.deferred(() { <- 1 })",
 				"",
-				'\tTerminal.print("got {work}")',
+				'\tTerminal.inspect("got {work}")',
 				"}",
 			]
 
@@ -11208,7 +11206,7 @@ describe("Quick Fixes for asynchrony", () => {
 
 			expect(fix.title).toBe("Wait for it with 'complete'")
 			expect(applied(lines, fix)[7]).toBe(
-				'\tTerminal.print("got {complete work}")',
+				'\tTerminal.inspect("got {complete work}")',
 			)
 			expect(codesOf(applied(lines, fix))).toEqual([])
 		})

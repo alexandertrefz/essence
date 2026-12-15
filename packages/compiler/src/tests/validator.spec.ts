@@ -961,7 +961,7 @@ describe("Validator", () => {
 
 				constant input: Click | KeyPress = { x = 0, y = 7 }
 
-				Terminal.print(match input -> String {
+				Terminal.inspect(match input -> String {
 					case { x, y } { <- "at {x}, {y}" }
 					case { key } { <- "pressed {key}" }
 					case { x } { <- "x {x}" }
@@ -1011,7 +1011,7 @@ describe("Validator", () => {
 
 				constant light: Light = #Red
 
-				Terminal.print(match light -> String {
+				Terminal.inspect(match light -> String {
 					case #Red { <- "red" }
 					case #Green { <- "green" }
 					case _ { <- "other" }
@@ -1162,7 +1162,7 @@ describe("Validator", () => {
 					}
 				}
 
-				Terminal.print(pick({ a = "x" }))
+				Terminal.inspect(pick({ a = "x" }))
 			}`
 			let [diagnostic] = diagnosticsFor(
 				program(`case { a: Item } { <- "item" }
@@ -2858,7 +2858,7 @@ describe("Validator", () => {
 				diagnosticsFor(
 					program([
 						"constant v = Sizes.base",
-						"Terminal.print(v)",
+						"Terminal.inspect(v)",
 						sizes,
 					]),
 				).map((diagnostic) => diagnostic.helps),
@@ -2870,7 +2870,7 @@ describe("Validator", () => {
 					program([
 						sizes,
 						"constant v = Sizes.base",
-						"Terminal.print(v)",
+						"Terminal.inspect(v)",
 					]),
 				),
 			).toBe(true)
@@ -3455,7 +3455,7 @@ describe("Validator", () => {
 					`function useIt() -> Integer {
 						<- Sizes.base
 					}`,
-					"Terminal.print(useIt())",
+					"Terminal.inspect(useIt())",
 				],
 				[
 					"a Function handed on",
@@ -3508,7 +3508,7 @@ describe("Validator", () => {
 				[
 					"a Constant between that the Namespace reads",
 					[
-						"Terminal.print(useIt())",
+						"Terminal.inspect(useIt())",
 						"constant size = 4",
 						sizes("size"),
 					],
@@ -3516,20 +3516,20 @@ describe("Validator", () => {
 					[
 						"constant size = 4",
 						sizes("size"),
-						"Terminal.print(useIt())",
+						"Terminal.inspect(useIt())",
 					],
 				],
 				[
 					"a Statement between that reads what this one declares",
-					["constant v = useIt()", "Terminal.print(v)", sizes("4")],
+					["constant v = useIt()", "Terminal.inspect(v)", sizes("4")],
 					"Move the Declaration of 'Sizes' above this Statement.",
-					[sizes("4"), "constant v = useIt()", "Terminal.print(v)"],
+					[sizes("4"), "constant v = useIt()", "Terminal.inspect(v)"],
 				],
 				[
 					"both",
 					[
 						"constant v = useIt()",
-						"Terminal.print(v)",
+						"Terminal.inspect(v)",
 						"constant size = 4",
 						sizes("size"),
 					],
@@ -3538,7 +3538,7 @@ describe("Validator", () => {
 						"constant size = 4",
 						sizes("size"),
 						"constant v = useIt()",
-						"Terminal.print(v)",
+						"Terminal.inspect(v)",
 					],
 				],
 				[
@@ -3610,21 +3610,21 @@ describe("Validator", () => {
 				[
 					"an effect between that this Statement's own effect would pass",
 					[
-						"Terminal.print(useIt())",
-						'Terminal.print("a")',
+						"Terminal.inspect(useIt())",
+						'Terminal.inspect("a")',
 						sizes("4"),
 					],
 					"Move the Declaration of 'Sizes' above this Statement.",
 					[
 						sizes("4"),
-						"Terminal.print(useIt())",
-						'Terminal.print("a")',
+						"Terminal.inspect(useIt())",
+						'Terminal.inspect("a")',
 					],
 				],
 				[
 					"Declarations between that run nothing",
 					[
-						"Terminal.print(useIt())",
+						"Terminal.inspect(useIt())",
 						"type Size = Integer",
 						"function one() -> Integer { <- 1 }",
 						sizes("4"),
@@ -3634,19 +3634,19 @@ describe("Validator", () => {
 						"type Size = Integer",
 						"function one() -> Integer { <- 1 }",
 						sizes("4"),
-						"Terminal.print(useIt())",
+						"Terminal.inspect(useIt())",
 					],
 				],
 				[
 					"an effect between that a Statement running nothing passes",
 					[
 						"constant v = Sizes.base",
-						'Terminal.print("a")',
+						'Terminal.inspect("a")',
 						sizes("4"),
 					],
 					"Move the Declaration of 'Sizes' above this Statement, or this Statement below it.",
 					[
-						'Terminal.print("a")',
+						'Terminal.inspect("a")',
 						sizes("4"),
 						"constant v = Sizes.base",
 					],
@@ -3655,21 +3655,21 @@ describe("Validator", () => {
 				// that runs something weighs only against what stands between.
 				[
 					"a static that runs something with nothing between",
-					["Terminal.print(useIt())", sizes("2::multiply(with 2)")],
+					["Terminal.inspect(useIt())", sizes("2::multiply(with 2)")],
 					"Move the Declaration of 'Sizes' above this Statement, or this Statement below it.",
-					[sizes("2::multiply(with 2)"), "Terminal.print(useIt())"],
+					[sizes("2::multiply(with 2)"), "Terminal.inspect(useIt())"],
 				],
 				[
 					"a static that runs something past a Constant that runs nothing",
 					[
-						"Terminal.print(useIt())",
+						"Terminal.inspect(useIt())",
 						"constant q = 5",
 						sizes("2::multiply(with 2)"),
 					],
 					"Move the Declaration of 'Sizes' above this Statement, or this Statement below it.",
 					[
 						sizes("2::multiply(with 2)"),
-						"Terminal.print(useIt())",
+						"Terminal.inspect(useIt())",
 						"constant q = 5",
 					],
 				],
@@ -3678,17 +3678,17 @@ describe("Validator", () => {
 				[
 					"a needed Constant between that runs something",
 					[
-						'function loud() -> Integer {\n\t\t\t\t\t\tTerminal.print("loud")\n\n\t\t\t\t\t\t<- 1\n\t\t\t\t\t}',
-						"Terminal.print(useIt())",
+						'function loud() -> Integer {\n\t\t\t\t\t\tTerminal.inspect("loud")\n\n\t\t\t\t\t\t<- 1\n\t\t\t\t\t}',
+						"Terminal.inspect(useIt())",
 						"constant size = loud()",
 						sizes("size"),
 					],
 					"Move the Declarations of 'size' and 'Sizes' above this Statement, in the order they are written.",
 					[
-						'function loud() -> Integer {\n\t\t\t\t\t\tTerminal.print("loud")\n\n\t\t\t\t\t\t<- 1\n\t\t\t\t\t}',
+						'function loud() -> Integer {\n\t\t\t\t\t\tTerminal.inspect("loud")\n\n\t\t\t\t\t\t<- 1\n\t\t\t\t\t}',
 						"constant size = loud()",
 						sizes("size"),
-						"Terminal.print(useIt())",
+						"Terminal.inspect(useIt())",
 					],
 				],
 				// A Declaration whose values run something passes only Statements
@@ -3697,35 +3697,35 @@ describe("Validator", () => {
 				[
 					"effects on both sides of either move",
 					[
-						'function loud() -> Integer {\n\t\t\t\t\t\tTerminal.print("loud")\n\n\t\t\t\t\t\t<- 1\n\t\t\t\t\t}',
-						"Terminal.print(useIt())",
-						'Terminal.print("b")',
+						'function loud() -> Integer {\n\t\t\t\t\t\tTerminal.inspect("loud")\n\n\t\t\t\t\t\t<- 1\n\t\t\t\t\t}',
+						"Terminal.inspect(useIt())",
+						'Terminal.inspect("b")',
 						sizes("loud()"),
 					],
 					"Move the Declaration of 'Sizes' above this Statement; its static Properties will then run before the Statements between.",
 					[
-						'function loud() -> Integer {\n\t\t\t\t\t\tTerminal.print("loud")\n\n\t\t\t\t\t\t<- 1\n\t\t\t\t\t}',
+						'function loud() -> Integer {\n\t\t\t\t\t\tTerminal.inspect("loud")\n\n\t\t\t\t\t\t<- 1\n\t\t\t\t\t}',
 						sizes("loud()"),
-						"Terminal.print(useIt())",
-						'Terminal.print("b")',
+						"Terminal.inspect(useIt())",
+						'Terminal.inspect("b")',
 					],
 				],
 				[
 					"effects on both sides of either move of several Declarations",
 					[
-						'function loud() -> Integer {\n\t\t\t\t\t\tTerminal.print("loud")\n\n\t\t\t\t\t\t<- 1\n\t\t\t\t\t}',
-						"Terminal.print(useIt())",
-						'Terminal.print("b")',
+						'function loud() -> Integer {\n\t\t\t\t\t\tTerminal.inspect("loud")\n\n\t\t\t\t\t\t<- 1\n\t\t\t\t\t}',
+						"Terminal.inspect(useIt())",
+						'Terminal.inspect("b")',
 						"constant size = loud()",
 						sizes("size"),
 					],
 					"Move the Declarations of 'size' and 'Sizes' above this Statement, in the order they are written; they will then run before the Statements between.",
 					[
-						'function loud() -> Integer {\n\t\t\t\t\t\tTerminal.print("loud")\n\n\t\t\t\t\t\t<- 1\n\t\t\t\t\t}',
+						'function loud() -> Integer {\n\t\t\t\t\t\tTerminal.inspect("loud")\n\n\t\t\t\t\t\t<- 1\n\t\t\t\t\t}',
 						"constant size = loud()",
 						sizes("size"),
-						"Terminal.print(useIt())",
-						'Terminal.print("b")',
+						"Terminal.inspect(useIt())",
+						'Terminal.inspect("b")',
 					],
 				],
 				// An assignment stays on its side of every Statement that reads
@@ -3735,7 +3735,7 @@ describe("Validator", () => {
 					[
 						"variable v = 1",
 						"v = useIt()",
-						"Terminal.print(v)",
+						"Terminal.inspect(v)",
 						sizes("4"),
 					],
 					"Move the Declaration of 'Sizes' above this Statement.",
@@ -3743,7 +3743,7 @@ describe("Validator", () => {
 						"variable v = 1",
 						sizes("4"),
 						"v = useIt()",
-						"Terminal.print(v)",
+						"Terminal.inspect(v)",
 					],
 				],
 				[
@@ -3751,7 +3751,7 @@ describe("Validator", () => {
 					[
 						"variable v = 1",
 						"constant a = useIt()",
-						"Terminal.print(a)",
+						"Terminal.inspect(a)",
 						"v = 5",
 						sizes("v"),
 					],
@@ -3760,7 +3760,7 @@ describe("Validator", () => {
 						"variable v = 1",
 						sizes("4"),
 						"constant a = useIt()",
-						"Terminal.print(a)",
+						"Terminal.inspect(a)",
 						"v = 5",
 					],
 				],
@@ -3782,14 +3782,14 @@ describe("Validator", () => {
 						`a ${["Property", "Parameter", "Record member"][index]} named like what this Statement declares`,
 						[
 							"constant base = useIt()",
-							"Terminal.print(base)",
+							"Terminal.inspect(base)",
 							namespace,
 						],
 						"Move the Declaration of 'Sizes' above this Statement.",
 						[
 							namespace,
 							"constant base = useIt()",
-							"Terminal.print(base)",
+							"Terminal.inspect(base)",
 						],
 					],
 				),
@@ -3799,20 +3799,20 @@ describe("Validator", () => {
 						"constant v = useIt()",
 						"function show() -> Integer { <- v }",
 						sizes("4"),
-						"Terminal.print(show())",
+						"Terminal.inspect(show())",
 					],
 					"Move the Declaration of 'Sizes' above this Statement.",
 					[
 						sizes("4"),
 						"constant v = useIt()",
 						"function show() -> Integer { <- v }",
-						"Terminal.print(show())",
+						"Terminal.inspect(show())",
 					],
 				],
 				[
 					"a Constant between that a Method of the Namespace names",
 					[
-						"Terminal.print(useIt())",
+						"Terminal.inspect(useIt())",
 						"constant size = 4",
 						`namespace Sizes {
 							static base: Integer = 4
@@ -3828,7 +3828,7 @@ describe("Validator", () => {
 
 							static twice() -> Integer { <- size::multiply(with 2) }
 						}`,
-						"Terminal.print(useIt())",
+						"Terminal.inspect(useIt())",
 					],
 				],
 			])(
@@ -3890,7 +3890,7 @@ describe("Validator", () => {
 				expect(
 					diagnosticsFor(
 						program([
-							"Terminal.print(readK())",
+							"Terminal.inspect(readK())",
 							"constant q = 5",
 							"constant k = 2::multiply(with 3)",
 						]),
@@ -3904,13 +3904,13 @@ describe("Validator", () => {
 				for (let followed of [
 					[
 						"constant k = 2::multiply(with 3)",
-						"Terminal.print(readK())",
+						"Terminal.inspect(readK())",
 						"constant q = 5",
 					],
 					[
 						"constant q = 5",
 						"constant k = 2::multiply(with 3)",
-						"Terminal.print(readK())",
+						"Terminal.inspect(readK())",
 					],
 				]) {
 					expect(compiles(program(followed))).toBe(true)
@@ -3930,7 +3930,7 @@ describe("Validator", () => {
 					diagnosticsFor(
 						program([
 							"constant v = useIt()",
-							"Terminal.print(v)",
+							"Terminal.inspect(v)",
 							"constant w = 3",
 							"constant k = w",
 						]),
@@ -3946,7 +3946,7 @@ describe("Validator", () => {
 							"constant w = 3",
 							"constant k = w",
 							"constant v = useIt()",
-							"Terminal.print(v)",
+							"Terminal.inspect(v)",
 						]),
 					),
 				).toBe(true)
@@ -4694,7 +4694,7 @@ implementation {
 
 					${sizes(property)}
 
-					Terminal.print(first()::add(second()))
+					Terminal.inspect(first()::add(second()))
 				}`
 				let source = program("static base = size", false)
 				let diagnostics = analysedDiagnosticsFor(source)
@@ -4727,7 +4727,7 @@ implementation {
 
 			// Moving the Statement below the Namespace answers both.
 			it.each([
-				["a Statement", "Terminal.print(Sizes.base)"],
+				["a Statement", "Terminal.inspect(Sizes.base)"],
 				[
 					"a Function the Statement hands on",
 					"Terminal.inspect([1, 2]::map((value) { <- value::add(Sizes.base) }))",
@@ -4771,7 +4771,7 @@ implementation {
 
 							${sizes(property)}
 
-							Terminal.print(useIt())
+							Terminal.inspect(useIt())
 						}`),
 					).toEqual([code])
 				},
@@ -4791,7 +4791,7 @@ implementation {
 
 					${sizes(property)}
 
-					Terminal.print(count())
+					Terminal.inspect(count())
 				}`
 
 				expect(
@@ -4828,7 +4828,7 @@ implementation {
 						${total}
 					}
 
-					Terminal.print(show())
+					Terminal.inspect(show())
 				}`
 
 				it.each([
@@ -4883,7 +4883,7 @@ implementation {
 							}
 						}
 
-						Terminal.print({ items = [1] }::limit())
+						Terminal.inspect({ items = [1] }::limit())
 					}`),
 				).toEqual(["provided-method-out-of-reach"])
 			})
@@ -4915,7 +4915,7 @@ implementation {
 						${c}
 					}
 
-					Terminal.print(show())
+					Terminal.inspect(show())
 				}`
 
 				expect(
@@ -4939,7 +4939,7 @@ implementation {
 				expect(
 					codesOfSource(
 						`implementation {
-							Terminal.print("main")
+							Terminal.inspect("main")
 						}
 
 						tests {
@@ -6372,7 +6372,7 @@ implementation {
 						<- rows::length()
 					}
 
-					Terminal.print(nested([[1], []]))
+					Terminal.inspect(nested([[1], []]))
 				}`
 				let diagnostics = diagnosticsFor(source)
 

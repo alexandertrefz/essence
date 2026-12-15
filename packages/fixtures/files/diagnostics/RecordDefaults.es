@@ -2,6 +2,10 @@
 // Record Parameter whose default fills only some of its members in — and about
 // the payload of a Case whose default does the same.
 
+import {
+	from host { terminal }
+}
+
 implementation {
 	type Options = { host: String, retries: Integer, tls: Boolean }
 
@@ -14,14 +18,14 @@ implementation {
 		<- url
 	}
 
-	Terminal.print(connect("essence.lang", using { retries = 1 }))
+	terminal::print(connect("essence.lang", using { retries = 1 }))
 
 	// A member with the wrong Type is not a partial of the Parameter at all, so
 	// the Argument is measured whole and named whole.
-	Terminal.print(connect("essence.lang", using { host = 1, tls = true }))
+	terminal::print(connect("essence.lang", using { host = 1, tls = true }))
 
 	// And so is a member the Parameter's Type does not declare.
-	Terminal.print(
+	terminal::print(
 		connect("essence.lang", using { host = "h", tls = true, timeout = 30 }),
 	)
 
@@ -33,7 +37,7 @@ implementation {
 	constant wide = { host = "h", tls = true, retries = 1 }
 	constant partial: { host: String, tls: Boolean } = wide
 
-	Terminal.print(connect("essence.lang", using partial))
+	terminal::print(connect("essence.lang", using partial))
 
 	// A Case payload's default says the same thing about a construction: the
 	// members it fills in are the ones a payload may leave out, and every other

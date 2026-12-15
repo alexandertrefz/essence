@@ -4,6 +4,15 @@
 
 ### Breaking changes
 
+- A program reaches its terminal only through its host. A module names it in
+  its import block, `from host { terminal }`, and calls its methods:
+  `terminal::print(…)`, `terminal::write(…)`, `terminal::readLine()`,
+  `terminal::readAll()` and `terminal::ask(…)`. `Terminal.print` and the
+  other statics are gone. `Terminal.inspect` and `Terminal.describe` stay
+  statics and need no terminal. A function can take the terminal as a
+  parameter of type `Terminal`. Writing `terminal` without the import is
+  `unknown-name`, with a Help that writes it, and a name the host does not
+  offer is `unknown-capability`.
 - Comments are written with `//`, documentation with `///` and a value
   comment with `//?`, in place of `§`, `§§` and `§?`. `/* … */` is a new
   block comment, which may span lines and nests. A line that starts with
@@ -412,6 +421,11 @@
 
 ### Editor
 
+- Stepping into a statement that starts with a method call, such as
+  `terminal::print(greet(""))`, stops on that statement. The debugger used
+  to step past it into the first function it ran.
+- `unknown-capability` has a Quick Fix that writes the capability the host
+  offers.
 - The help on `ambiguous-namespace` writes the call on its own receiver, as
   `box::<Left>label(…)`, where it used to write `value::<Left>label(…)`.
 - An editor prints a function value's type as an annotation writes it,

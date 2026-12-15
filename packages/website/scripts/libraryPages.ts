@@ -55,6 +55,9 @@ const OVERRIDES: Record<string, string> = {
 	// constants, not on the Number page `Exact`'s target would choose.
 	Real: "Irrational",
 	Exact: "Irrational",
+	// `Terminal.es` declares `Stream` first, but a Stream only says where a
+	// terminal writes.
+	Stream: "Terminal",
 }
 
 /*
@@ -263,7 +266,7 @@ class Placement {
 			return this.pageOfType(namespace.targetHead)
 		}
 
-		// A Namespace with no target is its own page, as `Terminal` is.
+		// A Namespace with no target is its own page.
 		return namespace.name
 	}
 }

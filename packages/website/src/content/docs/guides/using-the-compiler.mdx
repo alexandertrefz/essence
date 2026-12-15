@@ -15,15 +15,19 @@ The commands are written as plain `essence`, which a global install puts on your
 Put this program in a file called `greeting.es`:
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	// A greeting, with the name interpolated into the String.
 	constant name = "world"
 
-	Terminal.print("Hello, {name}!") // Hello, world!
+	terminal::print("Hello, {name}!") // Hello, world!
 }
 ```
 
-[`Terminal.print`](/docs/library/terminal#print) writes a line of output, and `{name}` is a [hole](/docs/reference/syntax-glossary#interpolation) that puts the value of `name` into the string. A [`//`](/docs/reference/syntax-glossary#comment) starts a comment. These docs end a line with one to show what that line prints.
+[`terminal::print`](/docs/library/terminal#print) writes a line of output, and `{name}` is a [hole](/docs/reference/syntax-glossary#interpolation) that puts the value of `name` into the string. A [`//`](/docs/reference/syntax-glossary#comment) starts a comment. These docs end a line with one to show what that line prints.
 
 <Steps>
 
@@ -197,11 +201,12 @@ export {
 ```essence
 // file: greeting.es
 import {
+	from host { terminal }
 	from "./Settings.es" { name }
 }
 
 implementation {
-	Terminal.print("Hello, {name}!") // Hello, world!
+	terminal::print("Hello, {name}!") // Hello, world!
 }
 ```
 

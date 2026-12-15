@@ -1,3 +1,7 @@
+import {
+	from host { terminal }
+}
+
 implementation {
 
 	// A Namespace packs Methods for a Type it does not own. These two hold two
@@ -51,13 +55,13 @@ implementation {
 	constant flight = { departure = 41_400, arrival = 45_072 }
 
 	// Only Duration declares `hours`, so the bare call finds it.
-	Terminal.print(flight::duration()) // 3672
-	Terminal.print(flight::duration()::hours()) // 1
+	terminal::print(flight::duration()) // 3672
+	terminal::print(flight::duration()::hours()) // 1
 
 	// Both declare `formatted`, so the call says which reading it wants.
-	Terminal.print(flight::duration()::<Duration>formatted()) // 1h 1m 12s
-	Terminal.print(flight::duration()::<Clock>formatted()) // 01:01:12
+	terminal::print(flight::duration()::<Duration>formatted()) // 1h 1m 12s
+	terminal::print(flight::duration()::<Clock>formatted()) // 01:01:12
 
-	Terminal.print(Clock.noon::<Clock>formatted()) // 12:00:00
-	Terminal.print(flight.arrival::isGreaterThan(Clock.noon)) // true — landing after noon
+	terminal::print(Clock.noon::<Clock>formatted()) // 12:00:00
+	terminal::print(flight.arrival::isGreaterThan(Clock.noon)) // true — landing after noon
 }

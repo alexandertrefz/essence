@@ -40,7 +40,7 @@ describe("Discarded values", () => {
 				constant items = [3, 1, 2]
 				items::sort()
 				42
-				Terminal.print(items)`),
+				Terminal.inspect(items)`),
 		).toEqual([
 			["unused-value", "error"],
 			["unused-value", "error"],
@@ -51,7 +51,7 @@ describe("Discarded values", () => {
 		expect(
 			reportsOf(`
 				function logged(_ n: Integer) -> Integer {
-					Terminal.print(n)
+					Terminal.inspect(n)
 					<- n
 				}
 
@@ -76,7 +76,7 @@ describe("Discarded values", () => {
 					}
 
 					shout() -> Integer {
-						Terminal.print(@)
+						Terminal.inspect(@)
 						<- @
 					}
 				}
@@ -88,7 +88,7 @@ describe("Discarded values", () => {
 				3::shout()
 				items::map((n) { <- n::add(1) })
 				items::map((n) {
-					Terminal.print(n)
+					Terminal.inspect(n)
 					<- n
 				})`),
 		).toEqual([
@@ -104,8 +104,8 @@ describe("Discarded values", () => {
 		expect(
 			reportsOf(`
 				constant items = [3, 1, 2]
-				Terminal.print(items)
-				items::map((item) { <- Terminal.print(item) })
+				Terminal.inspect(items)
+				items::map((item) { <- {} })
 				Terminal.inspect(items::sort())
 				constant _ = items::sort()
 				constant _ = 42`),
@@ -126,7 +126,7 @@ describe("Discarded values", () => {
 				constant primes = [2, 3]
 				constant first = primes
 				[0]
-				Terminal.print(first)`),
+				Terminal.inspect(first)`),
 		).toEqual([["index-on-new-line", "error"]])
 	})
 

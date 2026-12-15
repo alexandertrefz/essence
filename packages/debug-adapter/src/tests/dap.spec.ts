@@ -119,14 +119,14 @@ describe("a debug session", () => {
 
 		await initialized
 
-		// Line 4 is `variable message = …`, the first statement of `greet`.
+		// Line 8 is `variable message = …`, the first statement of `greet`.
 		let breakpointResponse = await client.setBreakpointsRequest({
 			source: { path: programPath },
-			breakpoints: [{ line: 4 }],
+			breakpoints: [{ line: 8 }],
 		})
 
 		expect(breakpointResponse.body.breakpoints[0]!.verified).toBe(true)
-		expect(breakpointResponse.body.breakpoints[0]!.line).toBe(4)
+		expect(breakpointResponse.body.breakpoints[0]!.line).toBe(8)
 
 		// Subscribed before `configurationDone`, since the stop follows the
 		// resume at once and an event with no listener is lost.
@@ -144,7 +144,7 @@ describe("a debug session", () => {
 
 		expect(top.name).toBe("greet")
 		expect(top.source?.path).toBe(programPath)
-		expect(top.line).toBe(4)
+		expect(top.line).toBe(8)
 
 		// The paused `greet("")` shows its Parameter as a quoted String.
 		let scopes = await client.scopesRequest({ frameId: top.id })
@@ -171,7 +171,7 @@ describe("a debug session", () => {
 
 		expect(evaluated.body.result).toBe('""')
 
-		// One step over `variable message = …` lands on the `if` on line 6,
+		// One step over `variable message = …` lands on the `if` on line 10,
 		// stepping over the interpolation glue between them.
 		let steppedStop = client.waitForEvent("stopped")
 
@@ -181,7 +181,7 @@ describe("a debug session", () => {
 		let steppedStack = await client.stackTraceRequest({ threadId: 1 })
 
 		expect(steppedStack.body.stackFrames[0]!.name).toBe("greet")
-		expect(steppedStack.body.stackFrames[0]!.line).toBe(6)
+		expect(steppedStack.body.stackFrames[0]!.line).toBe(10)
 
 		// `greet` runs three times, so the breakpoint is cleared before the
 		// continue that runs to the end.
@@ -214,12 +214,12 @@ describe("a debug session", () => {
 				'\t\tconstant $type = "mine"\n' +
 				"\t\tconstant Object = amount::add(1)\n" +
 				"\n" +
-				'\t\tTerminal.print("paused")\n' +
+				'\t\tTerminal.inspect("paused")\n' +
 				"\n" +
 				'\t\t<- "{$type} {Object}"\n' +
 				"\t}\n" +
 				"\n" +
-				"\tTerminal.print(shown(41))\n" +
+				"\tTerminal.inspect(shown(41))\n" +
 				"}\n",
 		)
 
@@ -229,7 +229,7 @@ describe("a debug session", () => {
 
 			await initialized
 
-			// Line 7 is `Terminal.print("paused")`, after both bindings.
+			// Line 7 is `Terminal.inspect("paused")`, after both bindings.
 			await client.setBreakpointsRequest({
 				source: { path: programPath },
 				breakpoints: [{ line: 7 }],
@@ -282,11 +282,11 @@ describe("a debug session", () => {
 
 		expect((await stopped).body.reason).toBe("entry")
 
-		// Line 17 is `Terminal.print(greet(""))`, the program's first
+		// Line 21 is `terminal::print(greet(""))`, the program's first
 		// statement. The entry pause in runtime glue is never shown.
 		let stack = await client.stackTraceRequest({ threadId: 1 })
 
-		expect(stack.body.stackFrames[0]!.line).toBe(17)
+		expect(stack.body.stackFrames[0]!.line).toBe(21)
 		expect(stack.body.stackFrames[0]!.name).toBe("HelloWorld.es")
 
 		await Promise.all([
@@ -318,12 +318,12 @@ describe("a debug session", () => {
 				"\n" +
 				"\t\theld = held::prepend(0)\n" +
 				"\n" +
-				'\t\tTerminal.print("paused")\n' +
+				'\t\tTerminal.inspect("paused")\n' +
 				"\n" +
 				"\t\t<- grown::length()\n" +
 				"\t}\n" +
 				"\n" +
-				'\tTerminal.print("{grow([])}")\n' +
+				'\tTerminal.inspect("{grow([])}")\n' +
 				"}\n",
 		)
 
@@ -333,7 +333,7 @@ describe("a debug session", () => {
 
 			await initialized
 
-			// Line 9 is `Terminal.print("paused")`, after all three bindings
+			// Line 9 is `Terminal.inspect("paused")`, after all three bindings
 			// have their final values.
 			await client.setBreakpointsRequest({
 				source: { path: programPath },
@@ -403,13 +403,13 @@ describe("a debug session", () => {
 				'\t\tconstant older = held::set("alex", to 40)\n' +
 				'\t\tconstant fewer = held::remove(at "sam")\n' +
 				"\n" +
-				'\t\tTerminal.print("paused")\n' +
+				'\t\tTerminal.inspect("paused")\n' +
 				"\n" +
 				"\t\t<- older::length()::add(fewer::length())\n" +
 				"\t}\n" +
 				"\n" +
-				'\tTerminal.print("{shape(["alex" = 39])}")\n' +
-				'\tTerminal.print("{shape(["ada" = 1])}")\n' +
+				'\tTerminal.inspect("{shape(["alex" = 39])}")\n' +
+				'\tTerminal.inspect("{shape(["ada" = 1])}")\n' +
 				"}\n",
 		)
 
@@ -419,7 +419,7 @@ describe("a debug session", () => {
 
 			await initialized
 
-			// Line 8 is `Terminal.print("paused")`, after all four bindings
+			// Line 8 is `Terminal.inspect("paused")`, after all four bindings
 			// have their values.
 			await client.setBreakpointsRequest({
 				source: { path: programPath },

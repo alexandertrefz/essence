@@ -36,7 +36,6 @@ import type { SideType } from "./Side"
 import type { SortOrderType } from "./SortOrder"
 import type { StartedType } from "./Started"
 import type { StepType } from "./Step"
-import type { StreamType } from "./Stream"
 import type { StringType } from "./String"
 import type { TranscendentalType } from "./Transcendental"
 import type { AnyType } from "./type"
@@ -79,16 +78,10 @@ type PrintableConformance<Self extends AnyType> = {
 }
 
 export type TerminalNatives = {
-	// `static write(_: String, to: Stream) -> Record`
-	write: (argument0: StringType, to: StreamType) => RecordType
 	// `static inspect<Value>(_: Value) -> Value`
 	inspect: <Value extends AnyType>(argument0: Value) => Value
 	// `static describe<Value>(_: Value) -> String`
 	describe: <Value extends AnyType>(argument0: Value) => StringType
-	// `static readLine() -> Optional<String>`
-	readLine: () => OptionalType<StringType>
-	// `static readAll() -> String`
-	readAll: () => StringType
 }
 
 export type StringNatives = {
@@ -904,13 +897,10 @@ export type FunctionsNatives = {
 
 declare const TerminalModule: typeof import("./Terminal")
 export const $Terminal: TerminalNatives = TerminalModule
-export const $TerminalAbsent: AssertNoEssenceExports<typeof import("./Terminal"), "print" | "ask"> = true
+export const $TerminalAbsent: AssertNoEssenceExports<typeof import("./Terminal"), "print" | "write" | "readLine" | "readAll" | "ask"> = true
 export const $TerminalArity: AssertArities<typeof import("./Terminal"), {
-	write: 2
 	inspect: 1
 	describe: 1
-	readLine: 0
-	readAll: 0
 }> = true
 
 declare const StringModule: typeof import("./String")

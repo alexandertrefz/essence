@@ -18,13 +18,17 @@ A test is a named block of assertions: checks that must hold for the test to pas
 Open `hello.es` and add a `tests` block after the closing brace of `implementation`:
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	constant oneThird  = 1/3
 	constant twoThirds = 2/3
 
 	constant sum = oneThird::add(twoThirds)
 
-	Terminal.print("1/3 + 2/3 = {sum}") // 1/3 + 2/3 = 1
+	terminal::print("1/3 + 2/3 = {sum}") // 1/3 + 2/3 = 1
 }
 
 tests {
@@ -91,7 +95,7 @@ $ essence test hello.es
  1 passed  ·  0.48 ms
 ```
 
-The first line is the program's own output. The implementation's statements run when the file loads, before any test, so [`Terminal.print`](/docs/library/terminal#print) prints the same line as under [`essence run`](/docs/reference/cli#run). Below that is the report: the file, one line per test with `✓` for a pass, and a summary with the count and the time. The command exits with `0`. A failing test makes it exit with `1`.
+The first line is the program's own output. The implementation's statements run when the file loads, before any test, so [`terminal::print`](/docs/library/terminal#print) prints the same line as under [`essence run`](/docs/reference/cli#run). Below that is the report: the file, one line per test with `✓` for a pass, and a summary with the count and the time. The command exits with `0`. A failing test makes it exit with `1`.
 
 Three other commands handle the block. [`essence check hello.es`](/docs/reference/cli#check) type-checks the tests without running them, so `expect sum::is("one")` is an error before anything runs. [`essence build hello.es`](/docs/reference/cli#build) and `essence run` drop the block before they compile, and the built `hello.js` holds no trace of the test.
 
@@ -140,7 +144,7 @@ The failure is an error with the code [`test-failed`](/docs/reference/diagnostic
 - The labels put values under the expressions that produced them. `sum` held `1/1`: a name gets a label when it is a side of the outermost `is`. The label under `is` marks where the `expect` failed.
 - The Note says what `is` compared: `1/1` on the left, `2` on the right.
 
-The report writes values the way [`Terminal.inspect`](/docs/library/terminal#inspect) does. That is why a whole-number [`Rational`](/docs/library/rational) reads `1/1` here and `1` under `Terminal.print`.
+The report writes values the way [`Terminal.inspect`](/docs/library/terminal#inspect) does. That is why a whole-number [`Rational`](/docs/library/rational) reads `1/1` here and `1` under `terminal::print`.
 
 Labels also show values no name held. Write the sum out inside the assertion:
 
@@ -193,6 +197,10 @@ Vitest prints these lines whether the test wrote `sum` or `oneThird + twoThirds`
 Put the assertion back to `expect sum::is(1)`. A test usually calls a function, so add one to the implementation, and a second test that starts from text, the way a program's input arrives:
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	constant oneThird  = 1/3
 	constant twoThirds = 2/3
@@ -203,7 +211,7 @@ implementation {
 		<- oneThird::multiply(with count)
 	}
 
-	Terminal.print("1/3 + 2/3 = {sum}") // 1/3 + 2/3 = 1
+	terminal::print("1/3 + 2/3 = {sum}") // 1/3 + 2/3 = 1
 }
 
 tests {

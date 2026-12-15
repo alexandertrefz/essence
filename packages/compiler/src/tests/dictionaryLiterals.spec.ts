@@ -901,7 +901,7 @@ describe("Dictionary literals", () => {
 						'\tif ages::hasKey("alex") {',
 						'\t\tconstant _age = ages::value(at "alex", defaultingTo 0)',
 						"\t} else {",
-						'\t\tTerminal.print("nobody")',
+						'\t\tTerminal.inspect("nobody")',
 						"\t}",
 					),
 				),
@@ -937,13 +937,13 @@ describe("Dictionary literals", () => {
 			for (let lookup of [
 				[
 					'\tmatch ages::value(at "alex") -> {} {',
-					"\t\tcase #Value(age) { Terminal.print(age) }",
+					"\t\tcase #Value(age) { Terminal.inspect(age) }",
 					"\t\tcase #Empty {}",
 					"\t}",
 				],
 				[
 					'\tconstant age = ages::value(at "alex", defaultingTo 0)',
-					"\tTerminal.print(age)",
+					"\tTerminal.inspect(age)",
 				],
 				[
 					'\tconstant older = ages::update(at "alex", with (age) { <- age::add(1) })',
@@ -1050,7 +1050,7 @@ describe("Dictionary literals", () => {
 					block(
 						ages,
 						'\tif ages::hasKey("alex") {',
-						'\t\tTerminal.print("found")',
+						'\t\tTerminal.inspect("found")',
 						'\t\tconstant _age = ages::value(at "alex", defaultingTo 0)',
 						"\t}",
 					),

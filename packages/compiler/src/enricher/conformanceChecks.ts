@@ -685,7 +685,7 @@ export function resolveConformances(
 	bindings: GenericBindings,
 	scope: enricher.Scope,
 	position: common.Position,
-	// Whether the call is `Terminal.print`, which earns the
+	// Whether the call is a terminal's `print`, which earns the
 	// `Terminal.inspect` Help.
 	atPrintingCall = false,
 ): Array<common.Conformance> {

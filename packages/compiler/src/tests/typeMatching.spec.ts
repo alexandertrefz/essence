@@ -844,16 +844,20 @@ describe("Type matching", () => {
 			])
 		})
 
-		// The bound `Terminal.print` puts on its Argument is no second mistake,
+		// The bound `terminal::print` puts on its Argument is no second mistake,
 		// and the call's missing witness is no compiler bug.
 		it("should refuse a Function value passed to a bounded Parameter once", () => {
-			let errors = errorsFor(`implementation {
+			let errors = errorsFor(`import {
+	from host { terminal }
+}
+
+implementation {
 				function shown<Item is Printable>(_ item: Item) -> String {
 					<- item::toString()
 				}
 
-				Terminal.print(Integer.add)
-				Terminal.print(shown)
+				terminal::print(Integer.add)
+				terminal::print(shown)
 			}`)
 
 			expect(errors.map((error) => error.code)).toEqual([
@@ -866,7 +870,11 @@ describe("Type matching", () => {
 		// a `<-`, a `define` arm, a Case payload, an update or a receiver. The
 		// same holds inside a List or a Record.
 		it("should refuse a Function value once in every value position", () => {
-			let errors = errorsFor(`implementation {
+			let errors = errorsFor(`import {
+	from host { terminal }
+}
+
+implementation {
 				function shown<Item is Printable>(_ item: Item) -> String {
 					<- item::toString()
 				}
@@ -908,10 +916,10 @@ describe("Type matching", () => {
 				constant written = [book with "add" = Integer.add]
 				constant table = ["add" = Integer.add]
 
-				Terminal.print(take(Integer.add))
-				Terminal.print(take(shown))
-				Terminal.print([Integer.add])
-				Terminal.print({ a = shown })
+				terminal::print(take(Integer.add))
+				terminal::print(take(shown))
+				terminal::print([Integer.add])
+				terminal::print({ a = shown })
 				Terminal.inspect([[3, 1]]::map(List.sort))
 				Terminal.inspect(table::count())
 			}`)
@@ -939,7 +947,11 @@ describe("Type matching", () => {
 		// and a Case payload default are values too. The refusal is their one
 		// report, and a call of a `define` holding one adds none.
 		it("should refuse a Function value once beside the checks on its position", () => {
-			let diagnostics = diagnosticsFor(`implementation {
+			let diagnostics = diagnosticsFor(`import {
+	from host { terminal }
+}
+
+implementation {
 				function shown<Item is Printable>(_ item: Item) -> String {
 					<- item::toString()
 				}
@@ -968,10 +980,10 @@ describe("Type matching", () => {
 					as Integer.add otherwise
 				}
 
-				Terminal.print("{Integer.add} {shown}")
-				Terminal.print(Integer.add::toString())
+				terminal::print("{Integer.add} {shown}")
+				terminal::print(Integer.add::toString())
 				Terminal.inspect(start Integer.add)
-				Terminal.print(either(1, 2))
+				terminal::print(either(1, 2))
 			}`)
 
 			expect(diagnostics.map((diagnostic) => diagnostic.code)).toEqual([
@@ -989,10 +1001,14 @@ describe("Type matching", () => {
 		// A callee other than a name or a static path is walked, and a Lookup
 		// callee's base is a value. A refused Function in either is reported.
 		it("should refuse a Function value written inside a callee", () => {
-			let errors = errorsFor(`implementation {
-				Terminal.print({ rule = Integer.add }(1, 2))
-				Terminal.print([Integer.add](1, 2))
-				Terminal.print({ rule = Integer.add }.rule(1, 2))
+			let errors = errorsFor(`import {
+	from host { terminal }
+}
+
+implementation {
+				terminal::print({ rule = Integer.add }(1, 2))
+				terminal::print([Integer.add](1, 2))
+				terminal::print({ rule = Integer.add }.rule(1, 2))
 			}`)
 
 			expect(errors.map((error) => error.code)).toEqual([
@@ -1020,7 +1036,11 @@ describe("Type matching", () => {
 		// Function was reported at its value, so reading it reports nothing
 		// more. A Function's own name is written where it is read.
 		it("should refuse a Function value where it is written, not where it is read", () => {
-			let errors = errorsFor(`implementation {
+			let errors = errorsFor(`import {
+	from host { terminal }
+}
+
+implementation {
 				function shown<Item is Printable>(_ item: Item) -> String {
 					<- item::toString()
 				}
@@ -1039,8 +1059,8 @@ describe("Type matching", () => {
 
 				Terminal.inspect({ a = bounded })
 				Terminal.inspect(added)
-				Terminal.print(added::toString())
-				Terminal.print("{added}")
+				terminal::print(added::toString())
+				terminal::print("{added}")
 				Terminal.inspect([kept])
 				Terminal.inspect(record.rule)
 				Terminal.inspect(rule)
@@ -1076,7 +1096,11 @@ describe("Type matching", () => {
 		// A remembered Constant is matched by its value's Type as well as its
 		// name. A Function of that name read elsewhere is still refused.
 		it("should refuse a Function named like a remembered Constant", () => {
-			let errors = errorsFor(`implementation {
+			let errors = errorsFor(`import {
+	from host { terminal }
+}
+
+implementation {
 				function early() -> Integer {
 					constant shown = Integer.add
 					<- shown(1, 2)
@@ -1086,7 +1110,7 @@ describe("Type matching", () => {
 					<- item::toString()
 				}
 
-				Terminal.print(early())
+				terminal::print(early())
 				Terminal.inspect([shown])
 			}`)
 

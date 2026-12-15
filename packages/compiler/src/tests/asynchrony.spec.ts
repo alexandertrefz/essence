@@ -183,31 +183,43 @@ implementation {
 		// packages/compiler/src/parser/DEVELOPMENT.md.
 		it("reads either word as a name a Declaration binds", () => {
 			expect(
-				codesOf(`implementation {
+				codesOf(`import {
+	from host { terminal }
+}
+
+implementation {
 	constant start = 1
 	variable complete = start::add(1)
 
 	complete = complete::add(start)
 
-	Terminal.print(complete::toString())
+	terminal::print(complete::toString())
 }`),
 			).toEqual([])
 		})
 
 		it("reads either word as a Record member", () => {
 			expect(
-				codesOf(`implementation {
+				codesOf(`import {
+	from host { terminal }
+}
+
+implementation {
 	constant span = { start = 1, complete = 2 }
 	constant { start, complete } = span
 
-	Terminal.print(span.start::add(complete)::toString())
+	terminal::print(span.start::add(complete)::toString())
 }`),
 			).toEqual([])
 		})
 
 		it("reads either word as a Function and as a Method", () => {
 			expect(
-				codesOf(`implementation {
+				codesOf(`import {
+	from host { terminal }
+}
+
+implementation {
 	namespace Game for Integer {
 		start() -> Integer {
 			<- @
@@ -218,25 +230,29 @@ implementation {
 		<- game::start()
 	}
 
-	Terminal.print(complete(of 2)::toString())
+	terminal::print(complete(of 2)::toString())
 }`),
 			).toEqual([])
 		})
 
 		it("reads either word as a Parameter's name behind a label", () => {
 			expect(
-				codesOf(`implementation {
+				codesOf(`import {
+	from host { terminal }
+}
+
+implementation {
 	function span(from start: Integer, to complete: Integer) -> Integer {
 		<- complete::subtract(start)
 	}
 
-	Terminal.print(span(from 1, to 4)::toString())
+	terminal::print(span(from 1, to 4)::toString())
 }`),
 			).toEqual([])
 		})
 
 		// An Argument's label stands where the prefix form opens, so the
-		// Keyword wins there. `Terminal.print(complete headline(url))` waits.
+		// Keyword wins there. `terminal::print(complete headline(url))` waits.
 		it("reads an Argument that opens with either word as the Keyword", () => {
 			let program = parse(`implementation {
 	constant answer = compute(start 1)
@@ -260,21 +276,29 @@ implementation {
 		// `start` of `1`. So the signature refuses it once.
 		it("refuses either word as a Parameter's label", () => {
 			expect(
-				codesOf(`implementation {
+				codesOf(`import {
+	from host { terminal }
+}
+
+implementation {
 	function compute(start value: Integer) -> Integer {
 		<- value
 	}
 
-	Terminal.print(compute(1)::toString())
+	terminal::print(compute(1)::toString())
 }`),
 			).toEqual(["reserved-parameter-label"])
 			expect(
-				codesOf(`implementation {
+				codesOf(`import {
+	from host { terminal }
+}
+
+implementation {
 	function compute(complete value: Integer) -> Integer {
 		<- value
 	}
 
-	Terminal.print(compute(1)::toString())
+	terminal::print(compute(1)::toString())
 }`),
 			).toEqual(["reserved-parameter-label"])
 		})
@@ -286,12 +310,16 @@ implementation {
 				["_", "1"],
 			]) {
 				expect(
-					compiles(`implementation {
+					compiles(`import {
+	from host { terminal }
+}
+
+implementation {
 	function compute(${label} value: Integer) -> Integer {
 		<- value
 	}
 
-	Terminal.print(compute(${argument})::toString())
+	terminal::print(compute(${argument})::toString())
 }`),
 				).toBe(true)
 			}
@@ -301,12 +329,16 @@ implementation {
 		// fine, since the caller writes only the label.
 		it("reads either word as a Parameter's name behind '_'", () => {
 			expect(
-				codesOf(`implementation {
+				codesOf(`import {
+	from host { terminal }
+}
+
+implementation {
 	function doubled(_ start: Integer) -> Integer {
 		<- start::multiply(with 2)
 	}
 
-	Terminal.print(doubled(21)::toString())
+	terminal::print(doubled(21)::toString())
 }`),
 			).toEqual([])
 		})
@@ -335,10 +367,14 @@ implementation {
 		// word is a name. So a Statement ending on the word and the next one
 		// stay two.
 		it("leaves the Statement below alone where a name ends a line", () => {
-			let program = parse(`implementation {
+			let program = parse(`import {
+	from host { terminal }
+}
+
+implementation {
 	constant start = 1
 	constant held = start
-	Terminal.print(held::toString())
+	terminal::print(held::toString())
 }`)
 			let nodes = program.implementation.nodes
 			let held = nodes[1]
@@ -374,7 +410,11 @@ implementation {
 		// so a value named `start` or `complete` may stand before them.
 		it("leaves either word a name where the Token behind it ends an Expression", () => {
 			expect(
-				codesOf(`implementation {
+				codesOf(`import {
+	from host { terminal }
+}
+
+implementation {
 	type Point = { x: Integer, y: Integer }
 
 	constant start = true
@@ -382,9 +422,9 @@ implementation {
 	constant flag = false
 
 	if start {
-		Terminal.print("yes")
+		terminal::print("yes")
 	} else {
-		Terminal.print("no")
+		terminal::print("no")
 	}
 
 	constant chosen = define {
@@ -419,9 +459,9 @@ implementation {
 		}
 	}
 
-	Terminal.print(chosen::add(moved.x)::add(corner.y)::toString())
-	Terminal.print(named)
-	Terminal.print(label(2))
+	terminal::print(chosen::add(moved.x)::add(corner.y)::toString())
+	terminal::print(named)
+	terminal::print(label(2))
 }`),
 			).toEqual([])
 		})
@@ -723,6 +763,7 @@ implementation {
 		it("refuses the laundering a bare Future used to allow", () => {
 			expect(
 				codesOf(`import {
+	from host { terminal }
 	from "essence:async" { Async }
 }
 
@@ -733,7 +774,7 @@ implementation {
 
 	constant got: List<String> = [complete work()]
 
-	Terminal.print(got::join(with " "))
+	terminal::print(got::join(with " "))
 }`),
 			).toEqual(["wrong-type-argument-count"])
 		})

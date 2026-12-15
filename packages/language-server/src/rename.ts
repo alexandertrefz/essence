@@ -660,6 +660,27 @@ function declareImports(
 
 		record(declaration, local.content, local.position, context, "write")
 	}
+
+	// `from host { terminal }` binds a value, as an import does.
+	for (let group of program.imports?.host ?? []) {
+		for (let entry of group.entries) {
+			let name = entry.name
+			let declaration: Declaration = {
+				builtin: false,
+				kind: "import",
+				definition: name.position,
+				visibleFrom: null,
+				occurrences: [],
+			}
+
+			if (!declared.has(name.content) && !imported.has(name.content)) {
+				imported.add(name.content)
+				scope.values.set(name.content, declaration)
+			}
+
+			record(declaration, name.content, name.position, context, "write")
+		}
+	}
 }
 
 // What the implementation declares at its top level, asked before the walk.
@@ -1489,6 +1510,7 @@ export const identifierRoles: IdentifierRoles = {
 	ConformanceClause: { protocol: "type" },
 	Bound: { protocol: "type" },
 	WhereCondition: { generic: "type" },
+	HostImport: { name: "unscoped" },
 	SimpleProtocolMethod: { name: "unscoped" },
 	StaticProtocolMethod: { name: "unscoped" },
 	OverloadedProtocolMethod: { name: "unscoped" },

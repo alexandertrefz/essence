@@ -46,7 +46,7 @@ describe("Parser recovery", () => {
 		expect(
 			parseWithDiagnostics(`implementation {
 	constant limit: Integer = 10
-	Terminal.print("{limit}")
+	Terminal.inspect("{limit}")
 }`).program.recovery,
 		).toBeUndefined()
 	})
@@ -151,7 +151,7 @@ describe("Reads of a dropped Declaration", () => {
 			enricherCodesOf(`implementation {
 	constant limit Integer = 10
 	constant doubled = limit::multiplyWith(2)
-	Terminal.print("{limit}")
+	Terminal.inspect("{limit}")
 }`),
 		).toEqual([])
 	})
@@ -176,7 +176,7 @@ describe("Reads of a dropped Declaration", () => {
 		}
 	}
 
-	Terminal.print("{3600::seconds()}")
+	Terminal.inspect("{3600::seconds()}")
 }`),
 		).toEqual([])
 	})
@@ -210,7 +210,7 @@ describe("A Program that abandoned a Statement and a binder", () => {
 
 	constant point: { x: Integer, y: Integer } | String = { x = 1, y = 2 }
 
-	Terminal.print(match point -> String {
+	Terminal.inspect(match point -> String {
 		case { x, y } as whole { <- "{whole.x} and {y} under {limit}" }
 		case String { <- "a string" }
 	})
@@ -269,7 +269,7 @@ describe("Where a dropped Declaration's silence reaches", () => {
 		<- 0
 	}
 
-	Terminal.print(shipping::toString())
+	Terminal.inspect(shipping::toString())
 }`),
 		).toEqual(["unknown-name"])
 	})
@@ -336,7 +336,7 @@ describe("Where a dropped Declaration's silence reaches", () => {
 		}
 	}
 
-	Terminal.print("{3600::seconds()}")
+	Terminal.inspect("{3600::seconds()}")
 }`),
 		).toEqual([])
 	})

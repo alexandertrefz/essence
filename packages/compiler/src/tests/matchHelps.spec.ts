@@ -12,7 +12,11 @@ import {
 // The Validator reports all of these, so the whole pipeline runs.
 
 describe("A Case an earlier one answers for", () => {
-	let twice = `implementation {
+	let twice = `import {
+	from host { terminal }
+}
+
+implementation {
 		choice Colour {
 			Red,
 			Green,
@@ -26,7 +30,7 @@ describe("A Case an earlier one answers for", () => {
 			}
 		}
 
-		Terminal.print(name(Colour#Red))
+		terminal::print(name(Colour#Red))
 	}`
 
 	// Two Matchers asking the same question swallow each other in either
@@ -39,7 +43,11 @@ describe("A Case an earlier one answers for", () => {
 
 	it("should compile once the duplicate is removed", () => {
 		expect(
-			compiles(`implementation {
+			compiles(`import {
+	from host { terminal }
+}
+
+implementation {
 				choice Colour {
 					Red,
 					Green,
@@ -52,7 +60,7 @@ describe("A Case an earlier one answers for", () => {
 					}
 				}
 
-				Terminal.print(name(Colour#Red))
+				terminal::print(name(Colour#Red))
 			}`),
 		).toBe(true)
 	})
@@ -60,7 +68,11 @@ describe("A Case an earlier one answers for", () => {
 	// A Case covered by a wider one, rather than repeated, is fixed by
 	// reordering.
 	it("should keep the reorder where the covered Case is narrower", () => {
-		let source = `implementation {
+		let source = `import {
+	from host { terminal }
+}
+
+implementation {
 			function describe(_ value: Integer | String) -> String {
 				<- match value -> String {
 					case _ { <- "anything" }
@@ -68,7 +80,7 @@ describe("A Case an earlier one answers for", () => {
 				}
 			}
 
-			Terminal.print(describe(1))
+			terminal::print(describe(1))
 		}`
 
 		expect(firstAnalysed(source, "unreachable-case").helps).toEqual([
@@ -76,7 +88,11 @@ describe("A Case an earlier one answers for", () => {
 		])
 
 		expect(
-			compiles(`implementation {
+			compiles(`import {
+	from host { terminal }
+}
+
+implementation {
 				function describe(_ value: Integer | String) -> String {
 					<- match value -> String {
 						case Integer { <- "a number" }
@@ -84,7 +100,7 @@ describe("A Case an earlier one answers for", () => {
 					}
 				}
 
-				Terminal.print(describe(1))
+				terminal::print(describe(1))
 			}`),
 		).toBe(true)
 	})
@@ -94,7 +110,11 @@ describe("Two Cases a Signature can not tell apart", () => {
 	// No Guard is offered. On the later Case it changes nothing, and on the
 	// earlier one it leads to `missing-case`. Two Matchers asking one erased
 	// question admit no exhaustive Match at all.
-	let source = `implementation {
+	let source = `import {
+	from host { terminal }
+}
+
+implementation {
 		type Handler = { run: (_ value: Integer) -> Integer }
 		type Logger = { run: (_ value: String) -> String }
 
@@ -105,7 +125,7 @@ describe("Two Cases a Signature can not tell apart", () => {
 			}
 		}
 
-		Terminal.print(show({ run = (_ value: String) -> String { <- value } }))
+		terminal::print(show({ run = (_ value: String) -> String { <- value } }))
 	}`
 
 	it("should offer no Guard, in either position", () => {
@@ -116,7 +136,11 @@ describe("Two Cases a Signature can not tell apart", () => {
 
 	it("should compile once a member tells the two apart", () => {
 		expect(
-			compiles(`implementation {
+			compiles(`import {
+	from host { terminal }
+}
+
+implementation {
 				type Handler = { kind: String, run: (_ value: Integer) -> Integer }
 				type Logger = { label: String, run: (_ value: String) -> String }
 
@@ -127,7 +151,7 @@ describe("Two Cases a Signature can not tell apart", () => {
 					}
 				}
 
-				Terminal.print(show({ label = "l", run = (_ value: String) -> String { <- value } }))
+				terminal::print(show({ label = "l", run = (_ value: String) -> String { <- value } }))
 			}`),
 		).toBe(true)
 	})
@@ -135,7 +159,11 @@ describe("Two Cases a Signature can not tell apart", () => {
 	// A Guard on the Case that decides first leads to `missing-case`, whose
 	// Helps lead back here.
 	it("should not survive a Guard on the Case that decides first", () => {
-		let guarded = `implementation {
+		let guarded = `import {
+	from host { terminal }
+}
+
+implementation {
 			type Handler = { run: (_ value: Integer) -> Integer }
 			type Logger = { run: (_ value: String) -> String }
 
@@ -146,7 +174,7 @@ describe("Two Cases a Signature can not tell apart", () => {
 				}
 			}
 
-			Terminal.print(show({ run = (_ value: String) -> String { <- value } }))
+			terminal::print(show({ run = (_ value: String) -> String { <- value } }))
 		}`
 
 		expect(
@@ -159,7 +187,11 @@ describe("Two Cases a Signature can not tell apart", () => {
 	// A dispatch branch is picked the way a Case is, so a Match over the same
 	// member Types would report the same conflict.
 	it("should not send a dispatch conflict into a Match", () => {
-		let dispatched = `implementation {
+		let dispatched = `import {
+	from host { terminal }
+}
+
+implementation {
 			type Handler = { run: (_ value: Integer) -> Integer }
 			type Logger = { run: (_ value: String) -> String }
 
@@ -179,7 +211,7 @@ describe("Two Cases a Signature can not tell apart", () => {
 				<- value::describe()
 			}
 
-			Terminal.print(show({ run = (_ value: String) -> String { <- value } }))
+			terminal::print(show({ run = (_ value: String) -> String { <- value } }))
 		}`
 
 		expect(firstAnalysed(dispatched, "erased-case-conflict").helps).toEqual(
@@ -284,7 +316,11 @@ describe("Two Cases naming Type Parameters", () => {
 describe("A Case an empty container crosses into", () => {
 	// A Match's Cases ask the same erased question as the dispatch branches,
 	// so only a Guard decides an empty container. The Help spells it whole.
-	let dispatched = `implementation {
+	let dispatched = `import {
+	from host { terminal }
+}
+
+implementation {
 		namespace Strings for List<String> {
 			describe() -> String {
 				<- "strings"
@@ -301,7 +337,7 @@ describe("A Case an empty container crosses into", () => {
 			<- value::describe()
 		}
 
-		Terminal.print(show([1]))
+		terminal::print(show([1]))
 	}`
 
 	it("should ask for the Guard rather than for a Match", () => {
@@ -312,7 +348,11 @@ describe("A Case an empty container crosses into", () => {
 
 	it("should compile with the guarded Match the Help spells", () => {
 		expect(
-			compiles(`implementation {
+			compiles(`import {
+	from host { terminal }
+}
+
+implementation {
 				namespace Strings for List<String> {
 					describe() -> String {
 						<- "strings"
@@ -333,7 +373,7 @@ describe("A Case an empty container crosses into", () => {
 					}
 				}
 
-				Terminal.print(show([1]))
+				terminal::print(show([1]))
 			}`),
 		).toBe(true)
 	})
@@ -343,10 +383,14 @@ describe("A Case an empty container crosses into", () => {
 	it("should compile the guarded List Cases a Match is asked for", () => {
 		expect(
 			firstAnalysed(
-				`implementation {
+				`import {
+	from host { terminal }
+}
+
+implementation {
 					constant items: List<Integer> | List<String> = [1]
 
-					Terminal.print(match items -> String {
+					terminal::print(match items -> String {
 						case List<String> { <- "strings" }
 						case List<Integer> { <- "integers" }
 					})
@@ -357,10 +401,14 @@ describe("A Case an empty container crosses into", () => {
 			"Guard the Cases with 'where @::hasItems()' and answer for the empty List in a Case of its own.",
 		])
 
-		let followed = `implementation {
+		let followed = `import {
+	from host { terminal }
+}
+
+implementation {
 			constant items: List<Integer> | List<String> = [1]
 
-			Terminal.print(match items -> String {
+			terminal::print(match items -> String {
 				case List<String> where @::hasItems() { <- "strings" }
 				case List<Integer> where @::hasItems() { <- "integers" }
 				case _ { <- "empty" }
@@ -374,10 +422,14 @@ describe("A Case an empty container crosses into", () => {
 	it("should compile the guarded Dictionary Cases a Match is asked for", () => {
 		expect(
 			firstAnalysed(
-				`implementation {
+				`import {
+	from host { terminal }
+}
+
+implementation {
 					constant ages: Dictionary<String, Integer> | Dictionary<Integer, String> = ["a" = 1]
 
-					Terminal.print(match ages -> String {
+					terminal::print(match ages -> String {
 						case Dictionary<Integer, String> { <- "names" }
 						case Dictionary<String, Integer> { <- "ages" }
 					})
@@ -388,10 +440,14 @@ describe("A Case an empty container crosses into", () => {
 			"Guard the Cases with 'where @::hasEntries()' and answer for the empty Dictionary in a Case of its own.",
 		])
 
-		let followed = `implementation {
+		let followed = `import {
+	from host { terminal }
+}
+
+implementation {
 			constant ages: Dictionary<String, Integer> | Dictionary<Integer, String> = ["a" = 1]
 
-			Terminal.print(match ages -> String {
+			terminal::print(match ages -> String {
 				case Dictionary<Integer, String> where @::hasEntries() { <- "names" }
 				case Dictionary<String, Integer> where @::hasEntries() { <- "ages" }
 				case _ { <- "empty" }
@@ -712,7 +768,11 @@ describe("A Case another application's Case crosses into", () => {
 describe("Dispatch branches that share values", () => {
 	// The receiver as one application leaves one branch to call.
 	it("should compile once a member's Choice is one application", () => {
-		let held = (receiver: string) => `implementation {
+		let held = (receiver: string) => `import {
+	from host { terminal }
+}
+
+implementation {
 			choice Box<Item> {
 				Full { item: Item },
 				Empty,
@@ -732,7 +792,7 @@ describe("Dispatch branches that share values", () => {
 
 			constant held: ${receiver} = { box = Box<String>#Empty }
 
-			Terminal.print(held::describe())
+			terminal::print(held::describe())
 		}`
 
 		expect(
@@ -1032,7 +1092,11 @@ describe("A Case another application's Case crosses into at a member", () => {
 })
 
 describe("A Case of a Match on values", () => {
-	let alreadyEnded = `implementation {
+	let alreadyEnded = `import {
+	from host { terminal }
+}
+
+implementation {
 		function describe(_ count: Integer) -> String {
 			<- match count -> String {
 				case 0 { <- "none" }
@@ -1041,13 +1105,17 @@ describe("A Case of a Match on values", () => {
 			}
 		}
 
-		Terminal.print(describe(1))
+		terminal::print(describe(1))
 	}`
 
 	// An example value such as `'case 0'` would be refused in a Match over
 	// Strings, and the value meant is the reader's to know.
 	it("should name no literal of its own", () => {
-		let overStrings = `implementation {
+		let overStrings = `import {
+	from host { terminal }
+}
+
+implementation {
 			function describe(_ word: String) -> String {
 				<- match word -> String {
 					case "a" { <- "the letter a" }
@@ -1056,7 +1124,7 @@ describe("A Case of a Match on values", () => {
 				}
 			}
 
-			Terminal.print(describe("a"))
+			terminal::print(describe("a"))
 		}`
 
 		for (let source of [alreadyEnded, overStrings]) {
@@ -1076,7 +1144,11 @@ describe("A Case of a Match on values", () => {
 		])
 
 		expect(
-			compiles(`implementation {
+			compiles(`import {
+	from host { terminal }
+}
+
+implementation {
 				function describe(_ count: Integer) -> String {
 					<- match count -> String {
 						case 0 { <- "none" }
@@ -1084,13 +1156,17 @@ describe("A Case of a Match on values", () => {
 					}
 				}
 
-				Terminal.print(describe(1))
+				terminal::print(describe(1))
 			}`),
 		).toBe(true)
 	})
 
 	it("should ask for the move where the Match has no end", () => {
-		let noEnd = `implementation {
+		let noEnd = `import {
+	from host { terminal }
+}
+
+implementation {
 			function describe(_ count: Integer) -> String {
 				<- match count -> String {
 					case Integer { <- "some" }
@@ -1098,7 +1174,7 @@ describe("A Case of a Match on values", () => {
 				}
 			}
 
-			Terminal.print(describe(1))
+			terminal::print(describe(1))
 		}`
 
 		// The Match without a last Case reports `literal-match-shape` too, so
@@ -1113,7 +1189,11 @@ describe("A Case of a Match on values", () => {
 		])
 
 		expect(
-			compiles(`implementation {
+			compiles(`import {
+	from host { terminal }
+}
+
+implementation {
 				function describe(_ count: Integer) -> String {
 					<- match count -> String {
 						case 0 { <- "none" }
@@ -1121,17 +1201,21 @@ describe("A Case of a Match on values", () => {
 					}
 				}
 
-				Terminal.print(describe(1))
+				terminal::print(describe(1))
 			}`),
 		).toBe(true)
 	})
 })
 
 describe("A Pattern that names the whole value", () => {
-	let source = `implementation {
+	let source = `import {
+	from host { terminal }
+}
+
+implementation {
 		constant point: { x: Integer, y: Integer } | String = { x = 1, y = 2 }
 
-		Terminal.print(match point -> String {
+		terminal::print(match point -> String {
 			case { x, y } as whole { <- "{whole.x} and {y}" }
 			case String { <- "a string" }
 		})
@@ -1154,10 +1238,14 @@ describe("A Pattern that names the whole value", () => {
 
 	it("should compile once both edits are made", () => {
 		expect(
-			compiles(`implementation {
+			compiles(`import {
+	from host { terminal }
+}
+
+implementation {
 				constant point: { x: Integer, y: Integer } | String = { x = 1, y = 2 }
 
-				Terminal.print(match point -> String {
+				terminal::print(match point -> String {
 					case { x, y } { <- "{@.x} and {y}" }
 					case String { <- "a string" }
 				})
@@ -1167,7 +1255,11 @@ describe("A Pattern that names the whole value", () => {
 })
 
 describe("A Match that leaves a member out", () => {
-	let colours = (arms: string) => `implementation {
+	let colours = (arms: string) => `import {
+	from host { terminal }
+}
+
+implementation {
 		choice Colour { Red, Green, Blue }
 
 		function name(_ colour: Colour) -> String {
@@ -1178,7 +1270,7 @@ describe("A Match that leaves a member out", () => {
 			}
 		}
 
-		Terminal.print(name(#Red))
+		terminal::print(name(#Red))
 	}`
 
 	it("should name the Case it leaves out and the catch-all", () => {
@@ -1195,7 +1287,11 @@ describe("A Match that leaves a member out", () => {
 	// A Union of Types is matched by its members' Types, which the Help
 	// spells as Matchers.
 	it("should spell a Union member's Type as its Matcher", () => {
-		let kinds = (arms: string) => `implementation {
+		let kinds = (arms: string) => `import {
+	from host { terminal }
+}
+
+implementation {
 			function kind(_ value: Integer | String | Boolean) -> String {
 				<- match value -> String {
 					case Integer { <- "a number" }
@@ -1203,7 +1299,7 @@ describe("A Match that leaves a member out", () => {
 				}
 			}
 
-			Terminal.print(kind(1))
+			terminal::print(kind(1))
 		}`
 
 		expect(firstAnalysed(kinds(""), "missing-case").helps).toEqual([

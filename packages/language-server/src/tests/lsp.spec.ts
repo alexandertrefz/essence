@@ -134,16 +134,16 @@ describe("LSP", () => {
 			expect(
 				analyse(`implementation {
 					constant price = 250;
-					Terminal.print(price)
-					Terminal.print(price::add(1))
+					Terminal.inspect(price)
+					Terminal.inspect(price::add(1))
 				}`).map((diagnostic) => diagnostic.message),
 			).toEqual(["A Statement does not end with ';'"])
 
 			expect(
 				analyse(`implementation {
 					constant price = 250 § the price
-					Terminal.print(price)
-					Terminal.print(price::add(1))
+					Terminal.inspect(price)
+					Terminal.inspect(price::add(1))
 				}`).map((diagnostic) => diagnostic.message),
 			).toEqual(["A Comment is written with '//'"])
 		})
@@ -156,8 +156,8 @@ describe("LSP", () => {
 				analyse(`implementation {
 					constant primes = [2, 3, 5]
 					constant first = primes[0]
-					Terminal.print(first::add(1))
-					Terminal.print(first)
+					Terminal.inspect(first::add(1))
+					Terminal.inspect(first)
 				}`).map((diagnostic) => diagnostic.message),
 			).toEqual(["A value is not indexed with brackets"])
 		})

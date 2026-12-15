@@ -133,14 +133,27 @@ export function testModifier(
 
 export function importSection(
 	groups: Array<parser.ImportGroupNode>,
+	host: Array<parser.HostGroupNode>,
 	position: common.Position,
 ): parser.ImportSectionNode {
 	return {
 		nodeType: "ImportSection",
 		groups,
 		entries: groups.flatMap((group) => group.entries),
+		host,
 		position,
 	}
+}
+
+export function hostGroup(
+	entries: Array<parser.HostImportNode>,
+	position: common.Position,
+): parser.HostGroupNode {
+	return { nodeType: "HostGroup", entries, position }
+}
+
+export function hostImport(name: parser.IdentifierNode): parser.HostImportNode {
+	return { nodeType: "HostImport", name, position: name.position }
 }
 
 export function importGroup(

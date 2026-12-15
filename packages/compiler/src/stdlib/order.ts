@@ -135,6 +135,7 @@ export const builtinTypeOrder: Array<string> = [
 	"Division",
 	"SortOrder",
 	"Stream",
+	"Terminal",
 	"HttpMethod",
 	"Redirects",
 	"Request",

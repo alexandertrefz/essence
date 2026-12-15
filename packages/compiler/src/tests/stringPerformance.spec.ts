@@ -114,23 +114,31 @@ const CONTAINS_LENGTHS = [20_000, 80_000, 320_000]
 const CONTAINS_TURNS = 2_000
 
 function containsSource(length: number): string {
-	return `implementation {
+	return `import {
+	from host { terminal }
+}
+
+implementation {
 	constant text = "abcdefghij"::repeat(times ${length / 10})
 	constant found = loop(from 1, through ${CONTAINS_TURNS}, startingWith 0, (
 		_,
 		count,
 	) { <- count::add(define { as 1 if text::contains("cde") as 0 otherwise }) })
 
-	Terminal.print(found)
+	terminal::print(found)
 }`
 }
 
 // One call per Program, so the grouping of one String is timed.
 function groupingSource(length: number): string {
-	return `implementation {
+	return `import {
+	from host { terminal }
+}
+
+implementation {
 	constant text = "1234567890"::repeat(times ${length / 10})
 
-	Terminal.print(text::separate(every ${GROUP_WIDTH}, with ",")::length())
+	terminal::print(text::separate(every ${GROUP_WIDTH}, with ",")::length())
 }`
 }
 

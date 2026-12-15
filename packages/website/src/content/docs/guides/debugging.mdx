@@ -18,6 +18,10 @@ The Essence debugger stops a running program on a line of your `.es` file. It sh
 This program has two [functions](/docs/language/functions), a call from one into the other, and a [list](/docs/language/lists) of [records](/docs/language/records) to look at. That is enough to give the call stack a shape.
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 
 	type Reading = { day: String, degrees: Integer }
@@ -46,7 +50,7 @@ implementation {
 		{ day = "Wednesday", degrees = 5 },
 	]
 
-	Terminal.print(warmest(week)) // Tuesday at 9°
+	terminal::print(warmest(week)) // Tuesday at 9°
 }
 ```
 
@@ -66,7 +70,7 @@ Save it as `Weather.es` and keep it exactly as shown. The rest of the guide refe
 | 18 | the `reduce` call |
 | 20 | the string `warmest` returns |
 | 23 | `constant week` |
-| 29 | [`Terminal.print`](/docs/library/terminal#print) |
+| 29 | [`terminal::print`](/docs/library/terminal#print) |
 
 </div>
 
@@ -87,7 +91,7 @@ This writes `Weather.js` and `Weather.js.map` beside the source. `Weather.js` is
 ```
 
 - `sources` names your file by its absolute path.
-- `names` holds the names in your source, plus `$es_Terminal_print`, the name the compiler emitted for `Terminal.print`.
+- `names` holds the names in your source, plus `$es_Terminal_print`, the name the compiler emitted for `terminal::print`.
 - `mappings` pairs each position in the bundle with a line and column of `Weather.es`.
 - `sourcesContent`, further on, holds the source text itself.
 
@@ -225,6 +229,10 @@ In TypeScript, `readings` is an Array and `degrees` a number. In the Essence con
 A [dictionary](/docs/language/dictionaries) and a [method](/docs/language/namespaces-and-methods) read a little differently. This program counts the days of a forecast into a [`Dictionary`](/docs/library/dictionary), from inside a method:
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	type Forecast = { days: List<String> }
 
@@ -238,7 +246,7 @@ implementation {
 
 	constant forecast: Forecast = { days = ["sun", "rain", "sun"] }
 
-	Terminal.print(forecast::tallied()) // ["sun" = 2, "rain" = 1]
+	terminal::print(forecast::tallied()) // ["sun" = 2, "rain" = 1]
 }
 ```
 
@@ -294,6 +302,10 @@ Run Without Debugging (Ctrl+F5) goes through the same adapter and the same compi
 Add a [`tests` block](/docs/language/tests) below the implementation:
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 
 	type Reading = { day: String, degrees: Integer }
@@ -322,7 +334,7 @@ implementation {
 		{ day = "Wednesday", degrees = 5 },
 	]
 
-	Terminal.print(warmest(week)) // Tuesday at 9°
+	terminal::print(warmest(week)) // Tuesday at 9°
 }
 
 tests {
@@ -443,6 +455,10 @@ VS Code blocks debug sessions in a workspace you have not trusted, which it call
 **A callback sees only what it captured.** A [function literal](/docs/language/functions-as-values) closes over the names its body uses, and no others:
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	function warmDays(
 		_ degrees: List<Integer>,
@@ -457,7 +473,7 @@ implementation {
 		<- "{label}: {warm}"
 	}
 
-	Terminal.print(warmDays([3, 9, 5], above 4)) // warm days: [9, 5]
+	terminal::print(warmDays([3, 9, 5], above 4)) // warm days: [9, 5]
 }
 ```
 

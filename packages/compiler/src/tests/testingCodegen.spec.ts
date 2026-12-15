@@ -859,12 +859,16 @@ describe("Test codegen — running what was emitted", () => {
 	})
 
 	it("evaluates the setup afresh for every test", async () => {
-		let { events } = await run(`implementation {}
+		let { events } = await run(`import {
+	from host { terminal }
+}
+
+implementation {}
 
 		tests {
 			// Printing is the one thing in the setup that can SEE how often the
 			// setup ran — the values are immutable, so nothing else could tell.
-			constant greeting = Terminal.print("setup")
+			constant greeting = terminal::print("setup")
 
 			test "one" {
 				expect true
@@ -885,13 +889,17 @@ describe("Test codegen — running what was emitted", () => {
 	// A test evaluates afresh only the bindings it can see, so a suite's setup
 	// does not run for a test beside the suite. Printing shows which ran.
 	it("evaluates the setup of the suites a test is in, and no others", async () => {
-		let { events } = await run(`implementation {}
+		let { events } = await run(`import {
+	from host { terminal }
+}
+
+implementation {}
 
 		tests {
-			constant section = Terminal.print("section")
+			constant section = terminal::print("section")
 
 			suite "inner" {
-				constant inner = Terminal.print("inner")
+				constant inner = terminal::print("inner")
 
 				test "one" {
 					expect true
@@ -964,11 +972,15 @@ describe("Test codegen — running what was emitted", () => {
 	})
 
 	it("keeps what a test wrote to itself", async () => {
-		let { events } = await run(`implementation {}
+		let { events } = await run(`import {
+	from host { terminal }
+}
+
+implementation {}
 
 		tests {
 			test "one" {
-				Terminal.print("from the test")
+				terminal::print("from the test")
 
 				expect true
 			}
@@ -1059,6 +1071,7 @@ implementation {
 
 	it("keeps the output a test writes after a wait", async () => {
 		let { events } = await run(`import {
+	from host { terminal }
 	from "essence:async" { Async }
 }
 
@@ -1066,16 +1079,16 @@ implementation {}
 
 		tests {
 			test "first" {
-				Terminal.print("before")
+				terminal::print("before")
 
 				constant waited = complete Async.deferred(() { <- 1 })
 
-				Terminal.print("after")
+				terminal::print("after")
 				expect waited::is(1)
 			}
 
 			test "second" {
-				Terminal.print("beside")
+				terminal::print("beside")
 				expect true
 			}
 		}`)
@@ -1159,6 +1172,7 @@ implementation {}
 	// print into the next test or keep the runner open.
 	it("stops work a test left running when the test ends", async () => {
 		let { events, summary } = await run(`import {
+	from host { terminal }
 	from "essence:async" { Async }
 }
 
@@ -1166,7 +1180,7 @@ implementation {
 			function late(_ name: String, after milliseconds: Integer) -> Future<{}> {
 				complete Async.sleep(milliseconds milliseconds)
 
-				Terminal.print("{name}: printed late")
+				terminal::print("{name}: printed late")
 
 				<- {}
 			}
@@ -1174,7 +1188,7 @@ implementation {
 
 		tests {
 			test "one" {
-				Terminal.print("one: printed now")
+				terminal::print("one: printed now")
 
 				start late("one", after 10)
 
@@ -1182,7 +1196,7 @@ implementation {
 			}
 
 			test "two" {
-				Terminal.print("two: printed now")
+				terminal::print("two: printed now")
 
 				constant waited = complete Async.sleep(milliseconds 60)
 
@@ -1741,7 +1755,11 @@ tests {
 	// The body is one closure, so a row that is not running costs only its own
 	// value.
 	it("evaluates one row's body per test", async () => {
-		let { events } = await run(`implementation {
+		let { events } = await run(`import {
+	from host { terminal }
+}
+
+implementation {
 	function twice(_ n: Integer) -> Integer {
 		<- n::multiply(with 2)
 	}
@@ -1749,7 +1767,7 @@ tests {
 
 tests {
 	test "{n} doubled" across [1, 2, 3] (n: Integer) {
-		Terminal.print("ran {n}")
+		terminal::print("ran {n}")
 
 		expect twice(n)::isGreaterThan(0)
 	}

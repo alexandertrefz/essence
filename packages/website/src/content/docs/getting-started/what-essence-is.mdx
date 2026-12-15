@@ -15,6 +15,10 @@ Essence is a small compiled language for the pure part of a program: the rules, 
 An order is priced, or refused with a reason. The test sits in the same file as the code. Save the program as `Pricing.es`:
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	choice Zone {
 		Domestic,
@@ -53,8 +57,8 @@ implementation {
 		discount = #Empty,
 	}
 
-	Terminal.print(total(of beans, price 1_290)) // Value(5070)
-	Terminal.print(total(of { beans with quantity = 0 }, price 1_290)) // Failure("Beans: the quantity must be at least 1")
+	terminal::print(total(of beans, price 1_290)) // Value(5070)
+	terminal::print(total(of { beans with quantity = 0 }, price 1_290)) // Failure("Beans: the quantity must be at least 1")
 }
 
 tests {
@@ -114,7 +118,7 @@ Three things in it do not exist in Essence. `Pricing.es` uses an exact [`Integer
 
 [Your first program](/docs/getting-started/your-first-program) builds a smaller program one step at a time. Each construct in this one has its own page:
 
-- [Programs and values](/docs/language/programs-and-values): `implementation { … }` around the statements, `constant` with its `: Order` annotation, `//` comments, number literals such as `1_290`, and strings with a `{order.item}` hole. [`Terminal.print`](/docs/library/terminal#print) writes a value and a newline.
+- [Programs and values](/docs/language/programs-and-values): `implementation { … }` around the statements, `constant` with its `: Order` annotation, `//` comments, number literals such as `1_290`, and strings with a `{order.item}` hole. [`terminal::print`](/docs/library/terminal#print) writes a value and a newline.
 - [Method calls](/docs/language/method-calls): `::` calls a method on a value, as in [`order.quantity::isLessThan(1)`](/docs/library/integer#isLessThan). The argument's label is written at the call: [`price::multiply(with order.quantity)`](/docs/library/integer#multiply).
 - [Conditions](/docs/language/conditions): the `if` that refuses a quantity below one.
 - [Functions](/docs/language/functions): `function total(of order: Order, price: Integer) -> …` with its labelled parameters, the call `total(of beans, price 1_290)`, and `<-`, which returns a value from the function.
@@ -126,7 +130,7 @@ Three things in it do not exist in Essence. `Pricing.es` uses an exact [`Integer
 
 ## What Essence does not have
 
-- **No I/O beyond [`Terminal`](/docs/library/terminal), [`Http`](/docs/library/http) and [`Async`](/docs/library/future).** `Terminal` has seven functions, each called like `Terminal.print(…)`: `print`, [`write`](/docs/library/terminal#write), [`inspect`](/docs/library/terminal#inspect), [`describe`](/docs/library/terminal#describe), [`readLine`](/docs/library/terminal#readLine), [`readAll`](/docs/library/terminal#readAll) and [`ask`](/docs/library/terminal#ask). `Http` sends a request, and `Async` is the timer and the way to describe a computation for later; both answer work rather than blocking on it. There is no JSON, no file and no environment variable. Beside them, [`Randomness.entropy()`](/docs/library/randomness#entropy) reads random values from the host, the JavaScript runtime that runs the program. `essence run Main.es -- alpha beta` hands `alpha beta` to the process, and nothing in the language reads them.
+- **No I/O beyond [`Terminal`](/docs/library/terminal), [`Http`](/docs/library/http) and [`Async`](/docs/library/future).** A program reaches its terminal only by naming it, `from host { terminal }`, and then calls its methods: `terminal::print(…)`, [`write`](/docs/library/terminal#write), [`readLine`](/docs/library/terminal#readLine), [`readAll`](/docs/library/terminal#readAll) and [`ask`](/docs/library/terminal#ask). [`Terminal.inspect`](/docs/library/terminal#inspect) and [`Terminal.describe`](/docs/library/terminal#describe) need no terminal. `Http` sends a request, and `Async` is the timer and the way to describe a computation for later; both answer work rather than blocking on it. There is no JSON, no file and no environment variable. Beside them, [`Randomness.entropy()`](/docs/library/randomness#entropy) reads random values from the host, the JavaScript runtime that runs the program. `essence run Main.es -- alpha beta` hands `alpha beta` to the process, and nothing in the language reads them.
 - **No `async`, `await` or `Promise`.** Work that has not run is a value instead: a [`Future`](/docs/library/future). `complete` waits for what one answers with, `start` puts one in flight, and a function is marked by writing `complete` in its body rather than by a word in front of it. [Asynchrony](/docs/language/asynchrony) has it.
 - **No exceptions.** There is no `throw`, `try` or `catch`. A function that can fail says so in its return type, as `total` does with its `Result`.
 - **No `null` or `undefined`.** A value that may be absent is an `Optional`. The value inside cannot be used until the program says what happens when it is empty.

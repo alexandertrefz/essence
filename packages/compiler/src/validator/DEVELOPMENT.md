@@ -216,7 +216,7 @@ before it can never be decided at all.
 
 A Statement that is a bare Expression drops its value. `discardedValues.ts` reports one whose value says something,
 over every Statement list of the typed tree: a section, a suite, a test, a body, a Match arm and both halves of an `if`.
-A value of `{}` says nothing, and neither does a List of `{}`. `items::map((item) { <- Terminal.print(item) })` is how
+A value of `{}` says nothing, and neither does a List of `{}`. `items::map((item) { <- terminal::print(item) })` is how
 a Program runs an effect per item, and its answer is such a List. Two codes split the rest by what computing the
 value does:
 

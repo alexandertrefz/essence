@@ -33,6 +33,7 @@ import { readDistinctWord, readWhereWord } from "./aliasWords"
 import { readAnyWord } from "./anyWord"
 import { callTypeArgumentsAhead } from "./callTypeArguments"
 import { readGroup, wrapsAValue } from "./groupingParentheses"
+import { hostGroupAhead } from "./hostWord"
 import { refuseInferWord } from "./inferWord"
 import {
 	attachLazyWord,
@@ -903,21 +904,49 @@ class DescentParser {
 		let keyword = this.tokens.next()
 		let leftBrace = this.tokens.next()
 
-		let groups = this.parseStatementList(() =>
-			this.parseModuleGroup((source) => this.parseImportEntry(source)),
+		let members = this.parseStatementList(
+			(): parser.ImportGroupNode | parser.HostGroupNode => {
+				if (hostGroupAhead(this.tokens)) {
+					return this.parseHostGroup()
+				}
+
+				let group = this.parseModuleGroup((source) =>
+					this.parseImportEntry(source),
+				)
+
+				return generators.importGroup(
+					group.source,
+					group.entries,
+					group.position,
+				)
+			},
 		)
 		let closingPosition = this.parseClosingBrace(leftBrace.position)
 
 		return generators.importSection(
-			groups.map((group) =>
-				generators.importGroup(
-					group.source,
-					group.entries,
-					group.position,
-				),
-			),
+			members.filter((member) => member.nodeType === "ImportGroup"),
+			members.filter((member) => member.nodeType === "HostGroup"),
 			{ start: keyword.position.start, end: closingPosition.end },
 		)
+	}
+
+	// `from host { terminal }`: `host` is a word only after `from`, where a
+	// Module's specifier would stand.
+	protected parseHostGroup(): parser.HostGroupNode {
+		let keyword = this.tokens.next()
+
+		this.tokens.next()
+
+		let leftBrace = this.tokens.expect(TokenType.SymbolLeftBrace)
+		let entries = this.parseStatementList(() =>
+			generators.hostImport(this.parseIdentifier()),
+		)
+		let closingPosition = this.parseClosingBrace(leftBrace.position)
+
+		return generators.hostGroup(entries, {
+			start: keyword.position.start,
+			end: closingPosition.end,
+		})
 	}
 
 	// An export block lists what the Module declares bare, and what it

@@ -98,24 +98,24 @@ type Site = {
 let sites: Array<Site> = [
 	{
 		code: "unknown-method",
-		written: "Terminal.print(fetched()::is(1))",
+		written: "Terminal.inspect(fetched()::is(1))",
 		followed: [
 			"constant answered = complete fetched()",
 			"",
-			"		Terminal.print(answered::is(1))",
+			"		Terminal.inspect(answered::is(1))",
 		].join("\n"),
 		asDefault: "fetched()::is(1)",
 	},
 	{
 		code: "no-matching-overload",
-		written: "Terminal.print(1::add(fetched()))",
-		followed: "Terminal.print(1::add(complete fetched()))",
+		written: "Terminal.inspect(1::add(fetched()))",
+		followed: "Terminal.inspect(1::add(complete fetched()))",
 		asDefault: "1::add(fetched())",
 	},
 	{
 		code: "argument-type-mismatch",
-		written: "Terminal.print(takes(fetched()))",
-		followed: "Terminal.print(takes(complete fetched()))",
+		written: "Terminal.inspect(takes(fetched()))",
+		followed: "Terminal.inspect(takes(complete fetched()))",
 		asDefault: "takes(fetched())",
 	},
 	{
@@ -134,31 +134,32 @@ let sites: Array<Site> = [
 	},
 	{
 		code: "interpolation-not-printable",
-		written: 'Terminal.print("{fetched()}")',
-		followed: 'Terminal.print("{complete fetched()}")',
+		written: 'Terminal.inspect("{fetched()}")',
+		followed: 'Terminal.inspect("{complete fetched()}")',
 		asDefault: '"{fetched()}"::length()',
 	},
 	{
 		code: "unsatisfied-bound",
-		written: "Terminal.print(shown(fetched()))",
-		followed: "Terminal.print(shown(complete fetched()))",
+		written: "Terminal.inspect(shown(fetched()))",
+		followed: "Terminal.inspect(shown(complete fetched()))",
 		asDefault: "shown(fetched())",
 	},
 	{
 		code: "condition-not-boolean",
-		written: "Terminal.print(define { as 1 if fetched() as 0 otherwise })",
+		written:
+			"Terminal.inspect(define { as 1 if fetched() as 0 otherwise })",
 		followed: [
 			"constant answered = complete fetched()",
 			"",
-			"		Terminal.print(define { as 1 if answered::isGreaterThan(0) as 0 otherwise })",
+			"		Terminal.inspect(define { as 1 if answered::isGreaterThan(0) as 0 otherwise })",
 		].join("\n"),
 		asDefault: "define { as 1 if fetched() as 0 otherwise }",
 	},
 	{
 		code: "condition-not-boolean",
-		written: "Terminal.print(define { as 1 if ready() as 0 otherwise })",
+		written: "Terminal.inspect(define { as 1 if ready() as 0 otherwise })",
 		followed:
-			"Terminal.print(define { as 1 if complete ready() as 0 otherwise })",
+			"Terminal.inspect(define { as 1 if complete ready() as 0 otherwise })",
 		asDefault: "define { as 1 if ready() as 0 otherwise }",
 	},
 ]
@@ -182,7 +183,7 @@ let positions: Array<Position> = [
 	{
 		name: "a plain Function",
 		wrap: (statement) =>
-			`${asyncImport}implementation {\n${preamble}\n\n\tfunction plain() -> Integer {\n\t\t${statement}\n\n\t\t<- 0\n\t}\n\n\tTerminal.print(plain())\n}`,
+			`${asyncImport}implementation {\n${preamble}\n\n\tfunction plain() -> Integer {\n\t\t${statement}\n\n\t\t<- 0\n\t}\n\n\tTerminal.inspect(plain())\n}`,
 		verdict: "two-step",
 	},
 	{
@@ -348,7 +349,7 @@ implementation {
 				<- "{count}"
 			}
 
-			Terminal.print(shown())
+			Terminal.inspect(shown())
 		}`
 
 		expect(helpsOf(shown("", "complete fetched()"))).toEqual([

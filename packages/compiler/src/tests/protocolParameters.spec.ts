@@ -624,7 +624,7 @@ describe("A call as an Argument", () => {
 					<- value::toString()
 				}
 
-				Terminal.print(shown(warm::convert()))
+				Terminal.inspect(shown(warm::convert()))
 			`),
 		).toEqual(["ambiguous-namespace"])
 	})
@@ -645,7 +645,7 @@ describe("A call as an Argument", () => {
 					}
 				}
 
-				Terminal.print(Show.shown(warm::convert()))
+				Terminal.inspect(Show.shown(warm::convert()))
 			`),
 		).toEqual(["ambiguous-namespace"])
 	})

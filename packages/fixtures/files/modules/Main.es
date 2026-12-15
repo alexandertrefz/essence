@@ -1,4 +1,5 @@
 import {
+	from host { terminal }
 	from "./A.es" {
 		Amount
 		averaged
@@ -25,9 +26,9 @@ implementation {
 		<- cents::multiply(with Pi)
 	}
 
-	Terminal.print(describe(Rectangle.of(width 3, height 4))) // area: 12
-	Terminal.print(square(5)) // 25
-	Terminal.print(scaled(averaged({ cents = 50 }))) // 157
+	terminal::print(describe(Rectangle.of(width 3, height 4))) // area: 12
+	terminal::print(square(5)) // 25
+	terminal::print(scaled(averaged({ cents = 50 }))) // 157
 }
 
 export {

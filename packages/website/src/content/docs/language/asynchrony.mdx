@@ -11,6 +11,7 @@ A [`Future`](/docs/library/future) is a description of work that will answer wit
 
 ```essence
 import {
+	from host { terminal }
 	from "essence:async" { Async }
 }
 
@@ -23,9 +24,9 @@ implementation {
 
 	constant work = greeting("Ada")
 
-	Terminal.print("nothing has run") // nothing has run
-	Terminal.print(complete work) // Hello, Ada
-	Terminal.print(complete work) // Hello, Ada
+	terminal::print("nothing has run") // nothing has run
+	terminal::print(complete work) // Hello, Ada
+	terminal::print(complete work) // Hello, Ada
 }
 ```
 
@@ -54,6 +55,7 @@ There is no `async`. A function is marked by what its body does, not by a word i
 
 ```essence
 import {
+	from host { terminal }
 	from "essence:async" { Async }
 }
 
@@ -64,8 +66,8 @@ implementation {
 
 	constant number = Async.deferred(() { <- 21 })
 
-	Terminal.print(complete number::map((value) { <- value::add(1) })) // 22
-	Terminal.print(complete number::andThen(doubled)) // 42
+	terminal::print(complete number::map((value) { <- value::add(1) })) // 22
+	terminal::print(complete number::andThen(doubled)) // 42
 }
 ```
 
@@ -131,6 +133,7 @@ The closure completes something, so its type is `(_: Integer) -> Future<Integer>
 
 ```essence
 import {
+	from host { terminal }
 	from "essence:async" { Async }
 }
 
@@ -144,7 +147,7 @@ implementation {
 	constant running = start slowly(7)
 	constant doubled = running::map((value) { <- value::multiply(with 2) })
 
-	Terminal.print(complete doubled) // 14
+	terminal::print(complete doubled) // 14
 	Terminal.inspect(complete running::within(milliseconds 1000)) // Optional#Value(7)
 }
 ```
@@ -221,6 +224,7 @@ Word order is the whole of the difference. Where a `complete` stands between two
 
 ```essence
 import {
+	from host { terminal }
 	from "essence:async" { Async }
 }
 
@@ -243,7 +247,7 @@ implementation {
 	constant third  = complete left
 	constant fourth = complete right
 
-	Terminal.print("{first}{second}{third}{fourth}") // abcd
+	terminal::print("{first}{second}{third}{fourth}") // abcd
 }
 ```
 
@@ -255,6 +259,7 @@ Work you start runs up to its first `complete` at once. The rest goes on when th
 
 ```essence
 import {
+	from host { terminal }
 	from "essence:async" { Async }
 }
 
@@ -284,7 +289,7 @@ implementation {
 		}
 	}
 
-	Terminal.print(complete running) // true
+	terminal::print(complete running) // true
 }
 ```
 
@@ -384,6 +389,7 @@ Reach for `map` and `andThen` where you are assembling a description to hand som
 
 ```essence
 import {
+	from host { terminal }
 	from "essence:http" { Http }
 }
 
@@ -409,7 +415,7 @@ implementation {
 	constant urls    = ["https://essencelang.org", "https://example.com"]
 	constant reports = complete urls::map(status)::all(atMost 2)
 
-	Terminal.print(reports::join(with "\n"))
+	terminal::print(reports::join(with "\n"))
 }
 ```
 
@@ -483,13 +489,17 @@ Tests run one at a time and each is awaited before the next begins, so what a te
 `start` and `complete` are keywords only where an expression follows them on the same line. Everywhere else they are ordinary names:
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	constant start    = 1
 	constant complete = 2
 	constant span     = { start = 3, complete = 4 }
 
-	Terminal.print(start::add(complete)) // 3
-	Terminal.print(span.start::add(span.complete)) // 7
+	terminal::print(start::add(complete)) // 3
+	terminal::print(span.start::add(span.complete)) // 7
 }
 ```
 
@@ -504,7 +514,7 @@ Essence has no grouping parentheses, and both keywords take the whole [postfix c
 // fragment
 constant answered = complete work
 
-Terminal.print(answered::toString())
+terminal::print(answered::toString())
 ```
 
 `complete work::toString()` would look for `toString` on the `Future`, and report [`unknown-method`](/docs/reference/diagnostics#unknown-method). That report says so: its Note names `toString` as a method of the value the future answers with, and says that `complete` takes the whole chain — which is why the word cannot simply move to the front of the call.
@@ -517,7 +527,7 @@ Three consequences are worth holding on to:
 
 - **A future with no wait inside it runs to its end the moment it is started.** `Async.deferred(…)` is exactly that: at `start` the computation runs from beginning to end, with nothing in between. That is why `race()` over three deferred computations answers the first of them, every time.
 - **`Async.deferred` does not move work off the thread.** It describes a computation as work rather than carrying one out somewhere else. There is no worker and no thread pool.
-- **Asynchrony is not an effect.** Nothing about `Future` changes what a function may do. [`Terminal.print`](/docs/library/terminal#print) is a plain call inside a completing body, as it is anywhere else.
+- **Asynchrony is not an effect.** Nothing about `Future` changes what a function may do. [`terminal::print`](/docs/library/terminal#print) is a plain call inside a completing body, as it is anywhere else.
 
 ## What there is not
 

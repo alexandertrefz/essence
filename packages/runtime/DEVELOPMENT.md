@@ -362,8 +362,11 @@ sit on no half step, but nothing here proves the nearer case away.
 
 ## Terminal
 
-`Terminal.ts` holds the natives of the `Terminal` Namespace: `write`, `inspect`, `describe`, `readLine` and `readAll`.
-`print` and `ask` are written in Essence on those.
+`Terminal.ts` holds the natives `inspect` and `describe`, and the three primitives a terminal is built from:
+`writeText`, `readInputLine` and `readInputRest`. `Host.ts` builds the standard terminal from those three, as a
+distinct Record the Program reads through `from host { terminal }`. The `Terminal` Methods, `print`, `write`,
+`readLine`, `readAll` and `ask`, are written in Essence on that Record. See "Capabilities" in
+packages/compiler/src/enricher/DEVELOPMENT.md.
 
 ### The structural rendering
 
@@ -663,7 +666,7 @@ can only arrive from a JavaScript host, since no Essence String holds one. Its o
 refuses. So it is written as the replacement character's, which is what encoding it as UTF-8 produces anyway.
 
 `itemText` holds the rule for a value inside a structure: a String is quoted there and bare on its own.
-`Terminal.print("x")` writes `x`, but `["a", "", "b"]` has to be told apart from `[a, , b]`. The tag is read rather
+`terminal::print("x")` writes `x`, but `["a", "", "b"]` has to be told apart from `[a, , b]`. The tag is read rather
 than the `Printable` witness, since `String.toString` is the identity and says nothing about the kind.
 
 ### String characters

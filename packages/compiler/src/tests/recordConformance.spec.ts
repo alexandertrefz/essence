@@ -559,22 +559,30 @@ describe("A Record asks its declared members how to print", () => {
 	// A Record that routes nothing prints through the plain native. The answer
 	// is the same either way, so this reads the emission.
 	it("emits the plain native where every member is structural", () => {
-		let js = generate(`implementation {
-			Terminal.print({ x = 1, name = "a" }::toString())
+		let js = generate(`import {
+	from host { terminal }
+}
+
+implementation {
+			terminal::print({ x = 1, name = "a" }::toString())
 		}`)
 
 		expect(js).not.toContain("boundRecordToString")
 		expect(js).toContain("Record.toString")
 	})
 
-	// The `inspect` Help is offered only at a `Terminal.print`, where it is an
+	// The `inspect` Help is offered only at a `terminal::print`, where it is an
 	// edit that compiles. It follows the call, not the Type, so a List of
 	// Records gets it too.
 	it("offers the inspect escape wherever a print is refused", () => {
-		let printed = `implementation {
+		let printed = `import {
+	from host { terminal }
+}
+
+implementation {
 			constant run = (_ value: Integer) -> Integer { <- value }
 
-			Terminal.print([{ run = run }])
+			terminal::print([{ run = run }])
 		}`
 
 		expect(codesOf(printed)).toEqual(["unsatisfied-conformance-condition"])
@@ -620,14 +628,18 @@ describe("A Record asks its declared members how to print", () => {
 	// A member whose Choice is not Printable takes the Record's printing away,
 	// though the structural walk could print it.
 	it("is refused where a member's Choice is not Printable", () => {
-		let source = `implementation {
+		let source = `import {
+	from host { terminal }
+}
+
+implementation {
 			choice Door { Open, Shut }
 
 			function narrow(_ value: { door: Door }) -> { door: Door } {
 				<- value
 			}
 
-			Terminal.print(narrow({ door = Door#Open }))
+			terminal::print(narrow({ door = Door#Open }))
 		}`
 
 		expect(codesOf(source)).toEqual(["unsatisfied-conformance-condition"])
@@ -643,10 +655,14 @@ describe("A Record asks its declared members how to print", () => {
 	// annotating at `Door` would not help, and the Help offers the Namespace,
 	// which works with no annotation.
 	it("offers the one edit a Case-typed member needs", () => {
-		let source = `implementation {
+		let source = `import {
+	from host { terminal }
+}
+
+implementation {
 			choice Door { Open, Shut }
 
-			Terminal.print({ door = Door#Open })
+			terminal::print({ door = Door#Open })
 		}`
 
 		expect(helpsOf(source)).toEqual([
@@ -654,12 +670,16 @@ describe("A Record asks its declared members how to print", () => {
 			"Declare a Namespace 'for Door is Printable' — its body may be empty, since a Choice whose Cases carry no payload prints as their names.",
 		])
 		expect(
-			compiles(`implementation {
+			compiles(`import {
+	from host { terminal }
+}
+
+implementation {
 				choice Door { Open, Shut }
 
 				namespace Doors for Door is Printable {}
 
-				Terminal.print({ door = Door#Open })
+				terminal::print({ door = Door#Open })
 			}`),
 		).toBe(true)
 	})
@@ -667,14 +687,18 @@ describe("A Record asks its declared members how to print", () => {
 	// Where the Choice already conforms, the annotation is the whole edit. A
 	// payload-free Choice derives `Enumerable`, which a bare Case does not.
 	it("keeps the annotation where the Choice already conforms", () => {
-		let source = `implementation {
+		let source = `import {
+	from host { terminal }
+}
+
+implementation {
 			choice Colour { Red, Green }
 
 			function countOf<T is Enumerable>(_ example: T) -> Integer {
 				<- T.cases()::length()
 			}
 
-			Terminal.print(countOf(Colour#Red)::toString())
+			terminal::print(countOf(Colour#Red)::toString())
 		}`
 
 		expect(helpsOf(source)).toEqual([
@@ -1052,7 +1076,11 @@ describe("A Case payload asks its members", () => {
 	it("emits the flat helper where no payload member routes", () => {
 		// Through a Parameter, so `lower-unit-case-equality` has nothing
 		// constant to fold and the helper stays in the emission.
-		let js = generate(`implementation {
+		let js = generate(`import {
+	from host { terminal }
+}
+
+implementation {
 			choice Note {
 				Text { body: String },
 				Empty,
@@ -1064,7 +1092,7 @@ describe("A Case payload asks its members", () => {
 				<- a::is(b)
 			}
 
-			Terminal.print(same(Note#Text({ body = "a" }), Note#Empty))
+			terminal::print(same(Note#Text({ body = "a" }), Note#Empty))
 		}`)
 
 		expect(js).not.toContain("boundChoiceIs")
@@ -1075,7 +1103,11 @@ describe("A Case payload asks its members", () => {
 	// Namespace is refused where it is written, and the call after it. The
 	// second report is a cascade of the first.
 	it("refuses a call whose payload member can not compare", () => {
-		let source = `implementation {
+		let source = `import {
+	from host { terminal }
+}
+
+implementation {
 			choice Handler {
 				On { run: (_ value: Integer) -> Integer },
 				Off,
@@ -1087,7 +1119,7 @@ describe("A Case payload asks its members", () => {
 				<- a::is(b)
 			}
 
-			Terminal.print(same(Handler#Off, Handler#Off))
+			terminal::print(same(Handler#Off, Handler#Off))
 		}`
 
 		expect(codesOf(source)).toEqual([
@@ -1098,7 +1130,11 @@ describe("A Case payload asks its members", () => {
 
 	// The derive is withheld, so a bounded call finds the Choice not Equatable.
 	it("refuses a bounded call over such a Choice too", () => {
-		let source = `implementation {
+		let source = `import {
+	from host { terminal }
+}
+
+implementation {
 			choice Handler {
 				On { run: (_ value: Integer) -> Integer },
 				Off,
@@ -1106,7 +1142,7 @@ describe("A Case payload asks its members", () => {
 
 			namespace Handlers for Handler is Equatable {}
 
-			Terminal.print([Handler#Off]::contains(Handler#Off))
+			terminal::print([Handler#Off]::contains(Handler#Off))
 		}`
 
 		expect(codesOf(source)).toEqual([
@@ -1119,13 +1155,17 @@ describe("A Case payload asks its members", () => {
 	// walk, so the cycle routes nothing.
 	it("compares a recursive Choice structurally", () => {
 		expect(
-			codesOf(`implementation {
+			codesOf(`import {
+	from host { terminal }
+}
+
+implementation {
 				choice Tree {
 					Node { children: List<Tree> },
 					Leaf,
 				}
 
-				Terminal.print(Tree#Leaf::is(Tree#Leaf))
+				terminal::print(Tree#Leaf::is(Tree#Leaf))
 			}`),
 		).toEqual([])
 	})
@@ -1134,7 +1174,11 @@ describe("A Case payload asks its members", () => {
 	// Printing has none, so a member that prints itself would have to route
 	// through the Record, which no witness value can do yet.
 	it("refuses to print a recursive Record that routes a member", () => {
-		let source = `implementation {
+		let source = `import {
+	from host { terminal }
+}
+
+implementation {
 				type Id = { raw: Integer }
 
 				namespace Ids for Id is Equatable, is Printable {
@@ -1146,7 +1190,7 @@ describe("A Case payload asks its members", () => {
 
 				constant node: Node = { id = { raw = 1 }, children = [] }
 				Terminal.inspect(node::is(node))
-				Terminal.print(node::toString())
+				terminal::print(node::toString())
 			}`
 
 		expect(codesOf(source)).toEqual(["unsatisfied-conformance-condition"])
@@ -1266,16 +1310,24 @@ describe("A routed key and the comparison agree", () => {
 	// An all-structural Record key is still branded and encoded. Both paths
 	// answer alike, so this reads the emission.
 	it("keeps an all-structural Record key branded and encoded", () => {
-		let structural = generate(`implementation {
-			Terminal.print([{ x = 1, name = "a" } = 1]::hasKey({ x = 1, name = "a" }))
+		let structural = generate(`import {
+	from host { terminal }
+}
+
+implementation {
+			terminal::print([{ x = 1, name = "a" } = 1]::hasKey({ x = 1, name = "a" }))
 		}`)
 
 		expect(structural).toContain("structural: true")
 
-		let routed = generate(`implementation {
+		let routed = generate(`import {
+	from host { terminal }
+}
+
+implementation {
 			${tag}
 
-			Terminal.print([{ tag = news } = 1]::hasKey({ tag = lower }))
+			terminal::print([{ tag = news } = 1]::hasKey({ tag = lower }))
 		}`)
 
 		expect(routed).not.toContain("structural: true")
@@ -1362,7 +1414,11 @@ describe("Two Record Types routing the same member Type", () => {
 	// The answers would also pass with the pool switched off, so the emission
 	// is read: one pooled witness per member list.
 	it("declares one pooled witness per routed member list", () => {
-		let emitted = generate(`implementation {
+		let emitted = generate(`import {
+	from host { terminal }
+}
+
+implementation {
 			${tag}
 
 			function same<T is Equatable>(_ x: T, _ y: T) -> Boolean {
@@ -1375,8 +1431,8 @@ describe("Two Record Types routing the same member Type", () => {
 			constant fig: Figged = { fig = news }
 			constant zebra: Zebraed = { zebra = news }
 
-			Terminal.print(same(fig, { fig = lower }))
-			Terminal.print(same(zebra, { zebra = lower }))
+			terminal::print(same(fig, { fig = lower }))
+			terminal::print(same(zebra, { zebra = lower }))
 		}`)
 
 		expect(emitted).toContain(`boundRecordIs(["fig"])`)

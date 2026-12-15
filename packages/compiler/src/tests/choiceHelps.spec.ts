@@ -9,7 +9,11 @@ describe("A hole holding a Type Parameter", () => {
 	// The Union Help does not fit a Type Parameter: `Item` is no Union to
 	// match apart and no Optional to unwrap. It wants a bound, and whose
 	// Parameter it is decides where the bound goes.
-	let source = `implementation {
+	let source = `import {
+	from host { terminal }
+}
+
+implementation {
 		type Box<Item> = { item: Item }
 
 		namespace Boxes<Item> for Box<Item> is Printable {
@@ -18,7 +22,7 @@ describe("A hole holding a Type Parameter", () => {
 			}
 		}
 
-		Terminal.print("{{ item = 1 }}")
+		terminal::print("{{ item = 1 }}")
 	}`
 
 	// `toString` fulfils this Namespace's `Printable`, so a bound of its own is
@@ -41,7 +45,11 @@ describe("A hole holding a Type Parameter", () => {
 
 	it("should compile with the condition the Help names", () => {
 		expect(
-			compiles(`implementation {
+			compiles(`import {
+	from host { terminal }
+}
+
+implementation {
 				type Box<Item> = { item: Item }
 
 				namespace Boxes<Item> for Box<Item> is Printable where Item is Printable {
@@ -50,17 +58,21 @@ describe("A hole holding a Type Parameter", () => {
 					}
 				}
 
-				Terminal.print("{{ item = 1 }}")
+				terminal::print("{{ item = 1 }}")
 			}`),
 		).toBe(true)
 	})
 
 	// A hole that holds neither work nor a Type Parameter keeps the Union Help.
 	it("should leave an unprintable Union alone", () => {
-		let union = `implementation {
+		let union = `import {
+	from host { terminal }
+}
+
+implementation {
 			constant value: Integer | String = 1
 
-			Terminal.print("{value}")
+			terminal::print("{value}")
 		}`
 
 		expect(firstOf(union, "interpolation-not-printable").helps).toEqual([
@@ -71,6 +83,7 @@ describe("A hole holding a Type Parameter", () => {
 
 describe("A Match written on a Future", () => {
 	let source = `import {
+	from host { terminal }
 	from "essence:async" { Async }
 }
 
@@ -93,7 +106,7 @@ implementation {
 			}
 		}
 
-		Terminal.print(name())
+		terminal::print(name())
 	}`
 
 	// The subject is one mistake, so it is reported once rather than once per
@@ -118,6 +131,7 @@ implementation {
 	// edit.
 	it("should name one step where the position waits outright", () => {
 		let waits = `import {
+	from host { terminal }
 	from "essence:async" { Async }
 }
 
@@ -136,7 +150,7 @@ implementation {
 				case #Green { <- "green" }
 			}
 
-			Terminal.print(named)
+			terminal::print(named)
 		}`
 
 		expect(firstOf(waits, "unknown-case").helps).toEqual([
@@ -147,6 +161,7 @@ implementation {
 	it("should compile once both steps are taken", () => {
 		expect(
 			compiles(`import {
+	from host { terminal }
 	from "essence:async" { Async }
 }
 
@@ -169,7 +184,7 @@ implementation {
 					}
 				}
 
-				Terminal.print(complete name())
+				terminal::print(complete name())
 			}`),
 		).toBe(true)
 	})
@@ -179,6 +194,7 @@ describe("A 'start' on work already in flight", () => {
 	// A Started is work, so its Note must not say the value describes no work.
 	it("should say what a Started is", () => {
 		let source = `import {
+	from host { terminal }
 	from "essence:async" { Async }
 }
 
@@ -190,7 +206,7 @@ implementation {
 			constant running = start fetched()
 			constant again = start running
 
-			Terminal.print(complete again)
+			terminal::print(complete again)
 		}`
 
 		expect(firstOf(source, "needless-start").notes).toEqual([
@@ -199,10 +215,14 @@ implementation {
 	})
 
 	it("should keep the other wording for a value that is no Future", () => {
-		let source = `implementation {
+		let source = `import {
+	from host { terminal }
+}
+
+implementation {
 			constant started = start 1
 
-			Terminal.print("{started}")
+			terminal::print("{started}")
 		}`
 
 		expect(firstOf(source, "needless-start").notes).toEqual([
@@ -214,7 +234,11 @@ implementation {
 describe("A payload default a generic Choice can not take", () => {
 	// What admits the default is a Choice that abstracts over nothing, not a
 	// Choice of the member's Type.
-	let source = `implementation {
+	let source = `import {
+	from host { terminal }
+}
+
+implementation {
 		choice Holder<Item> {
 			Full { item: Item, count: Integer } = { count = 1 },
 			Bare,
@@ -222,7 +246,7 @@ describe("A payload default a generic Choice can not take", () => {
 
 		constant held: Holder<Integer> = Holder<Integer>#Full({ item = 2, count = 4 })
 
-		Terminal.print("ok")
+		terminal::print("ok")
 	}`
 
 	it("should name a Choice that takes no Type Parameters", () => {
@@ -235,7 +259,11 @@ describe("A payload default a generic Choice can not take", () => {
 
 	it("should compile as a Choice with its payload Types written out", () => {
 		expect(
-			compiles(`implementation {
+			compiles(`import {
+	from host { terminal }
+}
+
+implementation {
 				choice Holder {
 					Full { item: Integer, count: Integer } = { count = 1 },
 					Bare,
@@ -243,7 +271,7 @@ describe("A payload default a generic Choice can not take", () => {
 
 				constant held: Holder = Holder#Full({ item = 2 })
 
-				Terminal.print("ok")
+				terminal::print("ok")
 			}`),
 		).toBe(true)
 	})
@@ -252,7 +280,11 @@ describe("A payload default a generic Choice can not take", () => {
 describe("A payload default that names a value", () => {
 	// The Help spells the member names, which the report site knows. The
 	// values it does not know stay `…`.
-	let source = `implementation {
+	let source = `import {
+	from host { terminal }
+}
+
+implementation {
 		constant defaults = { retries = 3 }
 
 		choice Attempt {
@@ -262,7 +294,7 @@ describe("A payload default that names a value", () => {
 
 		constant attempt: Attempt = #Get({ url = "https://example.com", retries = 1 })
 
-		Terminal.print("ok")
+		terminal::print("ok")
 	}`
 
 	it("should spell the members it is about", () => {
@@ -273,7 +305,11 @@ describe("A payload default that names a value", () => {
 
 	it("should compile with the members written out", () => {
 		expect(
-			compiles(`implementation {
+			compiles(`import {
+	from host { terminal }
+}
+
+implementation {
 				choice Attempt {
 					Get { url: String, retries: Integer } = { retries = 3 },
 					Post { url: String },
@@ -281,7 +317,7 @@ describe("A payload default that names a value", () => {
 
 				constant attempt: Attempt = #Get({ url = "https://example.com" })
 
-				Terminal.print("ok")
+				terminal::print("ok")
 			}`),
 		).toBe(true)
 	})
@@ -289,11 +325,15 @@ describe("A payload default that names a value", () => {
 
 describe("The codes that knew the fix and said nothing", () => {
 	it("should answer an empty Choice", () => {
-		let source = `implementation {
+		let source = `import {
+	from host { terminal }
+}
+
+implementation {
 			choice Blank {
 			}
 
-			Terminal.print("ok")
+			terminal::print("ok")
 		}`
 
 		expect(firstOf(source, "empty-choice").helps).toEqual([
@@ -301,25 +341,33 @@ describe("The codes that knew the fix and said nothing", () => {
 		])
 
 		expect(
-			compiles(`implementation {
+			compiles(`import {
+	from host { terminal }
+}
+
+implementation {
 				choice Blank {
 					First,
 				}
 
-				Terminal.print("ok")
+				terminal::print("ok")
 			}`),
 		).toBe(true)
 	})
 
 	it("should answer a conformance with no target Type", () => {
-		let source = `implementation {
+		let source = `import {
+	from host { terminal }
+}
+
+implementation {
 			namespace Tools is Printable {
 				static greet() -> String {
 					<- "hello"
 				}
 			}
 
-			Terminal.print(Tools.greet())
+			terminal::print(Tools.greet())
 		}`
 
 		expect(firstOf(source, "conformance-needs-target-type").helps).toEqual([
@@ -328,12 +376,16 @@ describe("The codes that knew the fix and said nothing", () => {
 	})
 
 	it("should answer a Protocol written where a Type goes", () => {
-		let source = `implementation {
+		let source = `import {
+	from host { terminal }
+}
+
+implementation {
 			function largest(of items: List<Comparable>) -> Integer {
 				<- 1
 			}
 
-			Terminal.print("{largest(of [1])}")
+			terminal::print("{largest(of [1])}")
 		}`
 
 		expect(firstOf(source, "protocol-as-type").helps).toEqual([
@@ -341,12 +393,16 @@ describe("The codes that knew the fix and said nothing", () => {
 		])
 
 		expect(
-			compiles(`implementation {
+			compiles(`import {
+	from host { terminal }
+}
+
+implementation {
 				function largest<T is Comparable>(of items: List<T>) -> Integer {
 					<- 1
 				}
 
-				Terminal.print("{largest(of [1])}")
+				terminal::print("{largest(of [1])}")
 			}`),
 		).toBe(true)
 	})

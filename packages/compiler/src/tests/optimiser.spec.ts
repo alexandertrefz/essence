@@ -603,7 +603,11 @@ const witnesses = `implementation {
 
 // A hole whose witness writes no `toString`: another Protocol the
 // Namespace conforms to provides the body `Printable` requires.
-const providedToString = `implementation {
+const providedToString = `import {
+	from host { terminal }
+}
+
+implementation {
 	protocol Named {
 		toString() -> String {
 			<- "named"
@@ -616,7 +620,7 @@ const providedToString = `implementation {
 
 	constant box: Box = { size = 3 }
 
-	Terminal.print("a {box}")
+	terminal::print("a {box}")
 }`
 
 // The shapes `collapse-construction` rewrites, in one Program that prints what
@@ -5382,7 +5386,11 @@ describe("Optimiser", () => {
 	describe("loop-self-tail-calls", () => {
 		// The recursive walk the language teaches. See "Self tail calls" in
 		// packages/compiler/src/rewriter/DEVELOPMENT.md.
-		const walk = `implementation {
+		const walk = `import {
+	from host { terminal }
+}
+
+implementation {
 	function total(_ rest: List<Integer>, _ sum: Integer) -> Integer {
 		<- match rest::firstItem() -> Integer {
 			case #Empty       { <- sum }
@@ -5390,7 +5398,7 @@ describe("Optimiser", () => {
 		}
 	}
 
-	Terminal.print(total([1, 2, 3, 4], 0))
+	terminal::print(total([1, 2, 3, 4], 0))
 }`
 
 		it("takes a tail call back to the top of the body", async () => {
@@ -5407,7 +5415,11 @@ describe("Optimiser", () => {
 
 		it("leaves a non-tail self call a call", async () => {
 			// Both of `fib`'s calls are Arguments of an addition, so nothing is looped.
-			let source = `implementation {
+			let source = `import {
+	from host { terminal }
+}
+
+implementation {
 	function fib(_ n: Integer) -> Integer {
 		if n::isLessThan(2) {
 			<- n
@@ -5416,7 +5428,7 @@ describe("Optimiser", () => {
 		}
 	}
 
-	Terminal.print(fib(10))
+	terminal::print(fib(10))
 }`
 			let generated = generate(source)
 
@@ -5426,7 +5438,11 @@ describe("Optimiser", () => {
 
 		it("loops the tail call of a body that also recurses", async () => {
 			// The answering call becomes a turn, and the Argument call stays a call.
-			let source = `implementation {
+			let source = `import {
+	from host { terminal }
+}
+
+implementation {
 	function counted(_ n: Integer, _ seen: Integer) -> Integer {
 		if n::isLessThan(1) {
 			<- seen
@@ -5439,7 +5455,7 @@ describe("Optimiser", () => {
 		}
 	}
 
-	Terminal.print(counted(5, 0))
+	terminal::print(counted(5, 0))
 }`
 			let generated = generate(source)
 
@@ -5458,7 +5474,11 @@ describe("Optimiser", () => {
 		it("loops a provided Method and leaves each conformer the body it runs", async () => {
 			// The self call through `@` goes through the conformance, which runs a
 			// replacement or a re-provided body where the conformer has one.
-			let source = `implementation {
+			let source = `import {
+	from host { terminal }
+}
+
+implementation {
 	protocol Counting {
 		size() -> Integer
 
@@ -5509,13 +5529,13 @@ describe("Optimiser", () => {
 	constant replaced: Replaced = { replaced = 1 }
 	constant extended: Extended = { extended = 1 }
 
-	Terminal.print(plain::trail(from 3, ""))
-	Terminal.print(trailed(plain))
-	Terminal.print(replaced::trail(from 3, ""))
-	Terminal.print(trailed(replaced))
-	Terminal.print(extended::trail(from 3, ""))
-	Terminal.print(extended::<Counting>trail(from 3, ""))
-	Terminal.print(trailed(extended))
+	terminal::print(plain::trail(from 3, ""))
+	terminal::print(trailed(plain))
+	terminal::print(replaced::trail(from 3, ""))
+	terminal::print(trailed(replaced))
+	terminal::print(extended::trail(from 3, ""))
+	terminal::print(extended::<Counting>trail(from 3, ""))
+	terminal::print(trailed(extended))
 }`
 
 			expect(generate(source)).toContain("continue $tail_")
@@ -5525,7 +5545,11 @@ describe("Optimiser", () => {
 
 			// Two unrelated Protocols provide the name. A pick and a bound each run
 			// the body of the Protocol they name, whichever clause comes first.
-			let unrelated = `implementation {
+			let unrelated = `import {
+	from host { terminal }
+}
+
+implementation {
 	protocol Stepping {
 		size() -> Integer
 
@@ -5570,14 +5594,14 @@ describe("Optimiser", () => {
 	constant first: First = { first = 1 }
 	constant second: Second = { second = 1 }
 
-	Terminal.print(first::<Stepping>walk(3, ""))
-	Terminal.print(first::<Other>walk(3, ""))
-	Terminal.print(viaStepping(first))
-	Terminal.print(viaOther(first))
-	Terminal.print(second::<Stepping>walk(3, ""))
-	Terminal.print(second::<Other>walk(3, ""))
-	Terminal.print(viaStepping(second))
-	Terminal.print(viaOther(second))
+	terminal::print(first::<Stepping>walk(3, ""))
+	terminal::print(first::<Other>walk(3, ""))
+	terminal::print(viaStepping(first))
+	terminal::print(viaOther(first))
+	terminal::print(second::<Stepping>walk(3, ""))
+	terminal::print(second::<Other>walk(3, ""))
+	terminal::print(viaStepping(second))
+	terminal::print(viaOther(second))
 }`
 
 			expect(generate(unrelated)).toContain("continue $tail_")
@@ -5591,7 +5615,11 @@ describe("Optimiser", () => {
 
 		it("rebinds every Parameter at once", async () => {
 			// `<- swap(b, a)` must not write `b` over `a` before reading `a`.
-			let source = `implementation {
+			let source = `import {
+	from host { terminal }
+}
+
+implementation {
 	function swap(_ a: Integer, _ b: Integer, _ turns: Integer) -> Integer {
 		if turns::isLessThan(1) {
 			<- a
@@ -5600,8 +5628,8 @@ describe("Optimiser", () => {
 		}
 	}
 
-	Terminal.print(swap(1, 2, 1))
-	Terminal.print(swap(1, 2, 2))
+	terminal::print(swap(1, 2, 1))
+	terminal::print(swap(1, 2, 2))
 }`
 
 			expect(
@@ -5611,7 +5639,11 @@ describe("Optimiser", () => {
 
 		it("holds nothing where no Argument can read what a turn assigns", () => {
 			// Arguments that read nothing a turn rebinds need no held names.
-			let source = `implementation {
+			let source = `import {
+	from host { terminal }
+}
+
+implementation {
 	function countdown(_ n: Integer, _ limit: Integer) -> Integer {
 		if n::isLessThan(1) {
 			<- limit
@@ -5620,7 +5652,7 @@ describe("Optimiser", () => {
 		}
 	}
 
-	Terminal.print(countdown(3, 7))
+	terminal::print(countdown(3, 7))
 }`
 
 			expect(generate(source)).not.toContain("$tail_0_t")
@@ -5629,9 +5661,13 @@ describe("Optimiser", () => {
 		it("evaluates every Argument of a turn before it assigns any", async () => {
 			// A call evaluates its written Arguments left to right, then the defaults.
 			// Printing Arguments show the order.
-			let source = `implementation {
+			let source = `import {
+	from host { terminal }
+}
+
+implementation {
 	function note(_ tag: String, _ value: Integer) -> Integer {
-		Terminal.print(tag)
+		terminal::print(tag)
 
 		<- value
 	}
@@ -5649,7 +5685,7 @@ describe("Optimiser", () => {
 		}
 	}
 
-	Terminal.print(walk(2))
+	terminal::print(walk(2))
 }`
 
 			expect(
@@ -5673,7 +5709,11 @@ describe("Optimiser", () => {
 		it("rebinds each labelled Argument's own Parameter", async () => {
 			// Labels must follow declaration order, so an Argument's position is its
 			// Parameter.
-			let source = `implementation {
+			let source = `import {
+	from host { terminal }
+}
+
+implementation {
 	function span(_ turns: Integer, from low: Integer, to high: Integer) -> Integer {
 		if turns::isLessThan(1) {
 			<- high::subtract(low)
@@ -5682,8 +5722,8 @@ describe("Optimiser", () => {
 		}
 	}
 
-	Terminal.print(span(0, from 1, to 10))
-	Terminal.print(span(3, from 1, to 10))
+	terminal::print(span(0, from 1, to 10))
+	terminal::print(span(3, from 1, to 10))
 }`
 
 			expect(
@@ -5694,7 +5734,11 @@ describe("Optimiser", () => {
 		it("takes a default again in the turn that left it out", async () => {
 			// `by` defaults to `n`, so a turn leaving it out reads the `n` that turn
 			// bound.
-			let source = `implementation {
+			let source = `import {
+	from host { terminal }
+}
+
+implementation {
 	function stepping(_ n: Integer, by step: Integer = n, sum total: Integer) -> Integer {
 		if n::isLessThan(1) {
 			<- total
@@ -5703,8 +5747,8 @@ describe("Optimiser", () => {
 		}
 	}
 
-	Terminal.print(stepping(4, sum 0))
-	Terminal.print(stepping(4, by 10, sum 0))
+	terminal::print(stepping(4, sum 0))
+	terminal::print(stepping(4, by 10, sum 0))
 }`
 			let generated = generate(source)
 
@@ -5718,9 +5762,13 @@ describe("Optimiser", () => {
 		it("holds a written Argument that stands after one a turn left out", async () => {
 			// The omitted `first` stands before the written `second`, so the turn holds
 			// `arg-b` and takes the default after.
-			let source = `implementation {
+			let source = `import {
+	from host { terminal }
+}
+
+implementation {
 	function note(_ tag: String, _ value: Integer) -> Integer {
-		Terminal.print(tag)
+		terminal::print(tag)
 
 		<- value
 	}
@@ -5741,7 +5789,7 @@ describe("Optimiser", () => {
 		}
 	}
 
-	Terminal.print(walk(2))
+	terminal::print(walk(2))
 }`
 			let generated = generate(source)
 
@@ -5762,7 +5810,11 @@ describe("Optimiser", () => {
 		it("renames the Parameter a default reads and not the member", async () => {
 			// Slotting renames the Parameter `n`, not the member `opts.n` spelled
 			// alike.
-			let source = `implementation {
+			let source = `import {
+	from host { terminal }
+}
+
+implementation {
 	function one(_ f: () -> Integer) -> Integer {
 		<- f()
 	}
@@ -5779,7 +5831,7 @@ describe("Optimiser", () => {
 		}
 	}
 
-	Terminal.print(walk(3, { n = 7 }))
+	terminal::print(walk(3, { n = 7 }))
 }`
 			let generated = generate(source)
 
@@ -5792,7 +5844,11 @@ describe("Optimiser", () => {
 		it("rebuilds a Record-defaulted Parameter per turn", async () => {
 			// A Record default is rebuilt in a prologue the loop runs again, so a turn
 			// leaving it out gets the default afresh.
-			let source = `implementation {
+			let source = `import {
+	from host { terminal }
+}
+
+implementation {
 	function defaulted(_ n: Integer, options: { retries: Integer } = { retries = 2 }) -> Integer {
 		if n::isLessThan(1) {
 			<- options.retries
@@ -5801,8 +5857,8 @@ describe("Optimiser", () => {
 		}
 	}
 
-	Terminal.print(defaulted(3, options { retries = 9 }))
-	Terminal.print(defaulted(0, options { retries = 9 }))
+	terminal::print(defaulted(3, options { retries = 9 }))
+	terminal::print(defaulted(0, options { retries = 9 }))
 }`
 
 			expect(generate(source)).toContain("options = void 0")
@@ -5814,7 +5870,11 @@ describe("Optimiser", () => {
 		it("binds a Parameter Pattern again per turn", async () => {
 			// The loop goes around the whole body, so a Parameter Pattern binds again
 			// each turn.
-			let source = `implementation {
+			let source = `import {
+	from host { terminal }
+}
+
+implementation {
 	function patterned(
 		{ left, right }: { left: Integer, right: Integer },
 		_ turns: Integer,
@@ -5826,8 +5886,8 @@ describe("Optimiser", () => {
 		}
 	}
 
-	Terminal.print(patterned({ left = 1, right = 2 }, 1))
-	Terminal.print(patterned({ left = 1, right = 2 }, 2))
+	terminal::print(patterned({ left = 1, right = 2 }, 1))
+	terminal::print(patterned({ left = 1, right = 2 }, 2))
 }`
 
 			expect(
@@ -5837,7 +5897,11 @@ describe("Optimiser", () => {
 
 		it("carries the hidden conformance Argument", async () => {
 			// The hidden witness is a Parameter, and a turn rebinds it like any other.
-			let source = `implementation {
+			let source = `import {
+	from host { terminal }
+}
+
+implementation {
 	function indexOf<Item is Equatable>(
 		_ rest: List<Item>,
 		seeking needle: Item,
@@ -5855,8 +5919,8 @@ describe("Optimiser", () => {
 		}
 	}
 
-	Terminal.print(indexOf([1, 2, 3], seeking 3))
-	Terminal.print(indexOf(["a", "b"], seeking "z"))
+	terminal::print(indexOf([1, 2, 3], seeking 3))
+	terminal::print(indexOf(["a", "b"], seeking "z"))
 }`
 			let generated = generate(source)
 
@@ -5869,7 +5933,11 @@ describe("Optimiser", () => {
 		it("is not a self call to another Overload of the same name", async () => {
 			// Each Overload is a member of its own, so the call names a different Method.
 			// The entries share an arity, so only the name comparison tells them apart.
-			let source = `implementation {
+			let source = `import {
+	from host { terminal }
+}
+
+implementation {
 	namespace Steps for Integer {
 		overload stepped {
 			(_ by: Integer) -> Integer {
@@ -5882,7 +5950,7 @@ describe("Optimiser", () => {
 		}
 	}
 
-	Terminal.print(3::stepped(4))
+	terminal::print(3::stepped(4))
 }`
 			let generated = generate(source)
 
@@ -5893,7 +5961,11 @@ describe("Optimiser", () => {
 		it("rebinds a Parameter a Handler shadows", async () => {
 			// The Handler's `sum` is the item, not the Parameter of that name, so the
 			// turn must assign it.
-			let source = `implementation {
+			let source = `import {
+	from host { terminal }
+}
+
+implementation {
 	namespace Walker for List<Integer> {
 		walked(_ sum: Integer) -> Integer {
 			constant items = @
@@ -5905,7 +5977,7 @@ describe("Optimiser", () => {
 		}
 	}
 
-	Terminal.print([5, 6, 7]::walked(0))
+	terminal::print([5, 6, 7]::walked(0))
 }`
 			let generated = generate(source)
 
@@ -5917,7 +5989,11 @@ describe("Optimiser", () => {
 
 		it("declines a Function whose name a Constant shadows", async () => {
 			// `total` inside the body is the Constant, not the Function.
-			let source = `implementation {
+			let source = `import {
+	from host { terminal }
+}
+
+implementation {
 	function total(_ n: Integer) -> Integer {
 		constant total = 7
 
@@ -5928,7 +6004,7 @@ describe("Optimiser", () => {
 		}
 	}
 
-	Terminal.print(total(3))
+	terminal::print(total(3))
 }`
 			let generated = generate(source)
 
@@ -6039,7 +6115,11 @@ describe("Optimiser", () => {
 		it("walks on the same receiver and on another", async () => {
 			// `sameReceiver` hands `@` on unchanged, so `_self` is not assigned. `total`
 			// walks another value from inside a Handler, so the receiver is slotted.
-			let source = `implementation {
+			let source = `import {
+	from host { terminal }
+}
+
+implementation {
 	namespace Walker for List<Integer> {
 		sameReceiver(_ turns: Integer) -> Integer {
 			if turns::isLessThan(1) {
@@ -6059,8 +6139,8 @@ describe("Optimiser", () => {
 		}
 	}
 
-	Terminal.print([1, 2, 3]::sameReceiver(4))
-	Terminal.print([1, 2, 3]::total(0))
+	terminal::print([1, 2, 3]::sameReceiver(4))
+	terminal::print([1, 2, 3]::total(0))
 }`
 			let generated = generate(source)
 
@@ -6077,7 +6157,11 @@ describe("Optimiser", () => {
 		it("writes a define's arms out as a ladder", async () => {
 			// In Return position a `define` is written as a ladder, so arms answering
 			// with a tail call become turns.
-			let source = `implementation {
+			let source = `import {
+	from host { terminal }
+}
+
+implementation {
 	function ladder(_ n: Integer, _ seen: Integer) -> Integer {
 		<- define {
 			as seen                                 if n::isLessThan(1)
@@ -6086,7 +6170,7 @@ describe("Optimiser", () => {
 		}
 	}
 
-	Terminal.print(ladder(25, 0))
+	terminal::print(ladder(25, 0))
 }`
 			let generated = generate(source)
 
@@ -6099,12 +6183,16 @@ describe("Optimiser", () => {
 		it("never sees a Function that recurses on every path", () => {
 			// `infinite-recursion` is decided by the Validator on the source, so no loop
 			// can hide it.
-			let diagnostics = validatedDiagnostics(`implementation {
+			let diagnostics = validatedDiagnostics(`import {
+	from host { terminal }
+}
+
+implementation {
 	namespace Looping for Integer {
 		forever(_ n: Integer) -> Integer { <- @::forever(n::add(1)) }
 	}
 
-	Terminal.print(1::forever(0))
+	terminal::print(1::forever(0))
 }`)
 
 			expect(diagnostics.map((diagnostic) => diagnostic.code)).toContain(
@@ -6116,6 +6204,7 @@ describe("Optimiser", () => {
 			// In a completing body the call is inside the wait, so there is no tail
 			// call. A turn there would inherit the run's cancellation.
 			let source = `import {
+	from host { terminal }
 	from "essence:async" { Async }
 }
 
@@ -6130,7 +6219,7 @@ implementation {
 		}
 	}
 
-	Terminal.print(complete counted(3, 0))
+	terminal::print(complete counted(3, 0))
 }`
 			let generated = generate(source)
 
@@ -6216,12 +6305,16 @@ implementation {
 
 		it("keeps one whose hole is answered by a Namespace with no entry", async () => {
 			// A written Namespace may print, and the purity table is an allowlist.
-			let generated = generate(`implementation {
+			let generated = generate(`import {
+	from host { terminal }
+}
+
+implementation {
 				choice Mood { Loud }
 
 				namespace Mood for Mood is Printable {
 					toString() -> String {
-						Terminal.print("rendered")
+						terminal::print("rendered")
 
 						<- "loud"
 					}

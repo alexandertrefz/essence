@@ -31,24 +31,24 @@ const SLIPS: Array<Slip> = [
 	{
 		name: "a call missing its ')'",
 		source: `implementation {
-	Terminal.print("hello"
-	Terminal.print("after")
+	Terminal.inspect("hello"
+	Terminal.inspect("after")
 }`,
 		code: "syntax-error",
 		message: "Expected ')' but found 'Terminal'.",
 		at: { line: 3, column: 2 },
-		openedAt: { line: 2, column: 16 },
+		openedAt: { line: 2, column: 18 },
 	},
 	{
 		name: "a nested call missing its ')'",
 		source: `implementation {
-	Terminal.print(names::map((name) { <- name::length() })
-	Terminal.print("after")
+	Terminal.inspect(names::map((name) { <- name::length() })
+	Terminal.inspect("after")
 }`,
 		code: "syntax-error",
 		message: "Expected ')' but found 'Terminal'.",
 		at: { line: 3, column: 2 },
-		openedAt: { line: 2, column: 16 },
+		openedAt: { line: 2, column: 18 },
 	},
 	{
 		name: "a call missing its ')' in front of the next Statement",
@@ -65,7 +65,7 @@ const SLIPS: Array<Slip> = [
 		name: "a List missing its ']'",
 		source: `implementation {
 	constant names = ["ada", "alan"
-	Terminal.print(names)
+	Terminal.inspect(names)
 }`,
 		code: "syntax-error",
 		message: "Expected ']' but found 'Terminal'.",
@@ -76,7 +76,7 @@ const SLIPS: Array<Slip> = [
 		name: "a Record missing its '}'",
 		source: `implementation {
 	constant point = { x = 1, y = 2
-	Terminal.print(point)
+	Terminal.inspect(point)
 }`,
 		code: "syntax-error",
 		message: "Expected '}' but found 'Terminal'.",
@@ -89,7 +89,7 @@ const SLIPS: Array<Slip> = [
 	function f() -> Integer {
 		<- 1
 
-	Terminal.print(2)
+	Terminal.inspect(2)
 }`,
 		code: "unclosed-block",
 		message: "This block is never closed",
@@ -100,7 +100,7 @@ const SLIPS: Array<Slip> = [
 		name: "a ')' where a ']' belongs",
 		source: `implementation {
 	constant names = ["ada", "alan")
-	Terminal.print(names)
+	Terminal.inspect(names)
 }`,
 		code: "syntax-error",
 		message: "Expected ']' but found ')'.",
@@ -109,11 +109,11 @@ const SLIPS: Array<Slip> = [
 	{
 		name: "a ')' too many",
 		source: `implementation {
-	Terminal.print("hello"))
+	Terminal.inspect("hello"))
 }`,
 		code: "syntax-error",
 		message: "Expected an Expression but found ')'.",
-		at: { line: 2, column: 25 },
+		at: { line: 2, column: 27 },
 	},
 	{
 		name: "a '}' after the end of the Program",
@@ -137,7 +137,7 @@ const SLIPS: Array<Slip> = [
 		name: "a missing '{' after an 'if'",
 		source: `implementation {
 	if flag
-		Terminal.print(1)
+		Terminal.inspect(1)
 }`,
 		code: "syntax-error",
 		message: "Expected '{' but found 'Terminal'.",
@@ -146,11 +146,11 @@ const SLIPS: Array<Slip> = [
 	{
 		name: "a missing '{' after an 'else'",
 		source: `implementation {
-	if flag { Terminal.print(1) } else Terminal.print(2)
+	if flag { Terminal.inspect(1) } else Terminal.inspect(2)
 }`,
 		code: "syntax-error",
 		message: "Expected '{' but found 'Terminal'.",
-		at: { line: 2, column: 37 },
+		at: { line: 2, column: 39 },
 	},
 	{
 		name: "a '<-' with no value behind it",
@@ -167,7 +167,7 @@ const SLIPS: Array<Slip> = [
 		name: "a String that is never closed",
 		source: `implementation {
 	constant greeting = "Hello
-	Terminal.print(greeting)
+	Terminal.inspect(greeting)
 }`,
 		code: "unclosed-string",
 		message: "This String Literal is never closed",
@@ -177,11 +177,11 @@ const SLIPS: Array<Slip> = [
 	{
 		name: "an '=' written into a call",
 		source: `implementation {
-	Terminal.print(greeting = "hi")
+	Terminal.inspect(greeting = "hi")
 }`,
 		code: "syntax-error",
 		message: "Expected an Expression but found '='.",
-		at: { line: 2, column: 26 },
+		at: { line: 2, column: 28 },
 	},
 ]
 
@@ -245,9 +245,9 @@ describe("Syntax slips", () => {
 	constant count = 5
 
 	if count::isGreaterThan(3) {
-		Terminal.print("many")
+		Terminal.inspect("many")
 
-	Terminal.print("done")
+	Terminal.inspect("done")
 }`,
 				{ line: 4, column: 29 },
 				{ line: 8, column: 1 },
@@ -263,7 +263,7 @@ describe("Syntax slips", () => {
 		<- 0
 	}
 
-	Terminal.print(outer(2))
+	Terminal.inspect(outer(2))
 }`,
 				{ line: 4, column: 19 },
 				{ line: 8, column: 2 },
@@ -282,7 +282,7 @@ describe("Syntax slips", () => {
 		}
 	}
 
-	Terminal.print(name(#Red))
+	Terminal.inspect(name(#Red))
 }`,
 				{ line: 6, column: 14 },
 				{ line: 10, column: 3 },
@@ -322,10 +322,10 @@ describe("Syntax slips", () => {
 	constant count = 5
 
 	if count::isGreaterThan(3) {
-		Terminal.print("many")
+		Terminal.inspect("many")
 	}
 
-	Terminal.print("done")
+	Terminal.inspect("done")
 }`),
 			).toBe(true)
 		})
@@ -355,9 +355,9 @@ describe("Syntax slips", () => {
 			],
 			[
 				"an Argument list",
-				"implementation {\n\tTerminal.print(\n\t\t1,\n\t\t2,\n\t]\n}",
+				"implementation {\n\tTerminal.inspect(\n\t\t1,\n\t\t2,\n\t]\n}",
 				"Expected ')' but found ']'.",
-				{ line: 2, column: 16 },
+				{ line: 2, column: 18 },
 			],
 			[
 				"a Parameter list",
@@ -403,13 +403,13 @@ describe("Syntax slips", () => {
 
 		it("should keep a trailing comma in front of the right bracket", () => {
 			let sources = [
-				"implementation {\n\tconstant point = {\n\t\tx = 1,\n\t\ty = 2,\n\t}\n\tTerminal.print(point.x)\n}",
-				"implementation {\n\tconstant items = [\n\t\t1,\n\t\t2,\n\t]\n\tTerminal.print(items)\n}",
+				"implementation {\n\tconstant point = {\n\t\tx = 1,\n\t\ty = 2,\n\t}\n\tTerminal.inspect(point.x)\n}",
+				"implementation {\n\tconstant items = [\n\t\t1,\n\t\t2,\n\t]\n\tTerminal.inspect(items)\n}",
 				'implementation {\n\tconstant ages = [\n\t\t"a" = 1,\n\t\t"b" = 2,\n\t]\n\tTerminal.inspect(ages)\n}',
-				"implementation {\n\tTerminal.print(\n\t\t1,\n\t)\n}",
-				"implementation {\n\tfunction f(\n\t\t_ a: Integer,\n\t) -> Integer { <- a }\n\tTerminal.print(f(1))\n}",
-				"implementation {\n\ttype P = {\n\t\tx: Integer,\n\t}\n\tconstant p: P = { x = 1 }\n\tTerminal.print(p.x)\n}",
-				"implementation {\n\tchoice C {\n\t\tRed,\n\t\tGreen,\n\t}\n\tconstant c: C = #Red\n\tTerminal.print(c::is(#Red))\n}",
+				"implementation {\n\tTerminal.inspect(\n\t\t1,\n\t)\n}",
+				"implementation {\n\tfunction f(\n\t\t_ a: Integer,\n\t) -> Integer { <- a }\n\tTerminal.inspect(f(1))\n}",
+				"implementation {\n\ttype P = {\n\t\tx: Integer,\n\t}\n\tconstant p: P = { x = 1 }\n\tTerminal.inspect(p.x)\n}",
+				"implementation {\n\tchoice C {\n\t\tRed,\n\t\tGreen,\n\t}\n\tconstant c: C = #Red\n\tTerminal.inspect(c::is(#Red))\n}",
 			]
 
 			for (let source of sources) {
@@ -422,10 +422,10 @@ describe("Syntax slips", () => {
 	it("should end a '//' Comment at its line and never leave one open", () => {
 		let sources = [
 			`implementation {
-	Terminal.print(1) // a note
+	Terminal.inspect(1) // a note
 }`,
 			`implementation {
-	Terminal.print(1)
+	Terminal.inspect(1)
 }
 // a trailing note`,
 		]

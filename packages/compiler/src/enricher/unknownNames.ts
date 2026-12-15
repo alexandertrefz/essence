@@ -10,6 +10,7 @@ import {
 	type ForeignWord,
 	semicolonAccount,
 } from "../helpers/foreign"
+import { isCapabilityName } from "./capabilities"
 import { findCaseTypesInScope, memberSpelling } from "./resolvers"
 
 // What an undeclared name is told where it looks like something else. That may
@@ -28,6 +29,12 @@ export function reportForeignName(
 	// The word table goes first, for `println!`, which the postfix rule would
 	// otherwise take apart.
 	if (reportForeignWord(node, foreignWord(name))) {
+		return true
+	}
+
+	if (isCapabilityName(name)) {
+		reportUnimportedCapability(node)
+
 		return true
 	}
 
@@ -172,6 +179,21 @@ function reportForeignString(node: parser.IdentifierNode, name: string): void {
 					},
 				}
 			: {}),
+	})
+}
+
+// `terminal::print(…)` in a Module that never named the terminal. A
+// capability is only in scope where the import block names it.
+function reportUnimportedCapability(node: parser.IdentifierNode): void {
+	reportError(`'${node.content}' is not declared`, node.position, {
+		code: "unknown-name",
+		labels: [primary(node.position, "no such Variable or Constant")],
+		notes: [
+			`'${node.content}' is a capability the host hands in, and a Module reaches one only by naming it.`,
+		],
+		helps: [
+			`Name it in the import block: 'from host { ${node.content} }'.`,
+		],
 	})
 }
 

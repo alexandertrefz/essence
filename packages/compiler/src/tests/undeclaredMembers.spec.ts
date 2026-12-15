@@ -354,10 +354,10 @@ describe("Undeclared members", () => {
 						"at = labelled",
 						"constant points: List<Point> = [labelled]",
 						'constant server = { host = "h", port = 1, extra = 2 }',
-						"Terminal.print(describe(start))",
-						'Terminal.print(serve({ name = "n", server }))',
+						"Terminal.inspect(describe(start))",
+						'Terminal.inspect(serve({ name = "n", server }))',
 						'Terminal.inspect(Call#Bound({ label = "l", server }))',
-						'Terminal.print(anything({ name = "Ada" }))',
+						'Terminal.inspect(anything({ name = "Ada" }))',
 						"Terminal.inspect(points)",
 					].join("\n\t"),
 				),
@@ -390,10 +390,10 @@ describe("Undeclared members of a written Union", () => {
 	constant circle: Shape = { kind = "circle", radius = 2 }
 	constant moved = { held with b = { x = 2, y = 3 } }
 
-	Terminal.print(kindOf({ kind = "circle", radius = 2 }))
-	Terminal.print(aOf({ a = 1, b = { x = 2, y = 3 } }))
-	Terminal.print(kindOf(circle))
-	Terminal.print(moved.a)
+	Terminal.inspect(kindOf({ kind = "circle", radius = 2 }))
+	Terminal.inspect(aOf({ a = 1, b = { x = 2, y = 3 } }))
+	Terminal.inspect(kindOf(circle))
+	Terminal.inspect(moved.a)
 }`),
 		).toBe(true)
 	})
@@ -411,7 +411,7 @@ describe("Undeclared members of a written Union", () => {
 
 	constant circle: Again = { kind = "c", radius = 2 }
 
-	Terminal.print(circle.kind)
+	Terminal.inspect(circle.kind)
 }`),
 		).toBe(true)
 	})

@@ -10,6 +10,10 @@ template: article
 A documentation comment is a block of [`///`](/docs/reference/syntax-glossary#doc-comment) lines directly above a declaration, doing the job JSDoc's `/** */` does in TypeScript. Its text is Markdown, and an editor shows it on hover, in signature help and beside a completion. Tags inside the block document each parameter and the return value. An `@example` tag holds code that runs as a test.
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	/// Builds a greeting for a subject.
 	///
@@ -25,8 +29,8 @@ implementation {
 		<- "{greeting}, {subject}!"
 	}
 
-	Terminal.print(greet("World")) // Hello, World!
-	Terminal.print(greet("Ada", with "Hi")) // Hi, Ada!
+	terminal::print(greet("World")) // Hello, World!
+	terminal::print(greet("Ada", with "Hi")) // Hi, Ada!
 }
 ```
 
@@ -49,6 +53,10 @@ The `?` in `with?:` marks a parameter a call may leave out, because it has a def
 ## Where a block goes
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	/// A price in whole cents.
 	type Cents = Integer
@@ -89,9 +97,9 @@ implementation {
 		}
 	}
 
-	Terminal.print(shipping) // 495
-	Terminal.print(OrderState.initial::describe()) // placed
-	Terminal.print(OrderState#Shipped::announce()) // on its way!
+	terminal::print(shipping) // 495
+	terminal::print(OrderState.initial::describe()) // placed
+	terminal::print(OrderState#Shipped::announce()) // on its way!
 }
 ```
 
@@ -110,6 +118,10 @@ A blank line between the block and the declaration detaches the block, and it th
 ## Documenting parameters
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	/// The price of several items at one price, in cents.
 	///
@@ -120,7 +132,7 @@ implementation {
 		<- price::multiply(with quantity)
 	}
 
-	Terminal.print(total(of 250, times 3)) // 750
+	terminal::print(total(of 250, times 3)) // 750
 }
 ```
 
@@ -152,6 +164,10 @@ JSDoc's `@param` names the parameter by the name the function body uses. Here a 
 ### Text on the lines below a tag
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	/// Describes when a parcel can arrive.
 	///
@@ -169,7 +185,7 @@ implementation {
 		<- "Arrives in {earliest} to {latest} days"
 	}
 
-	Terminal.print(deliveryWindow(from 2, to 5)) // Arrives in 2 to 5 days
+	terminal::print(deliveryWindow(from 2, to 5)) // Arrives in 2 to 5 days
 }
 ```
 
@@ -178,6 +194,10 @@ A tag may leave its text to the lines below it. The text then runs on until the 
 ### A block on the parameter's own line
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	/// Describes when a parcel can arrive.
 	function deliveryWindow(
@@ -189,7 +209,7 @@ implementation {
 		<- "Arrives in {earliest} to {latest} days"
 	}
 
-	Terminal.print(deliveryWindow(from 2, to 5)) // Arrives in 2 to 5 days
+	terminal::print(deliveryWindow(from 2, to 5)) // Arrives in 2 to 5 days
 }
 ```
 
@@ -198,6 +218,10 @@ A parameter written on a line of its own may carry its own `///` block, directly
 ## Overload sets
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	/// Charges added to an amount in cents.
 	namespace Charges for Integer {
@@ -221,8 +245,8 @@ implementation {
 		}
 	}
 
-	Terminal.print(250::withFees(50)) // 300
-	Terminal.print(250::withFees(50, 25)) // 325
+	terminal::print(250::withFees(50)) // 300
+	terminal::print(250::withFees(50, 25)) // 325
 }
 ```
 
@@ -233,6 +257,10 @@ Inside an entry's block, `@param` lines go by position, as before. The set's blo
 ## Examples that run
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	/// The price of several items at one price, in cents.
 	///
@@ -261,7 +289,7 @@ implementation {
 		}
 	}
 
-	Terminal.print(total(of 250, times 3)::dollars()) // $750
+	terminal::print(total(of 250, times 3)::dollars()) // $750
 }
 ```
 
@@ -287,6 +315,10 @@ The lines are usually indented two spaces, which sets them apart from the prose.
 When an example fails, the report points at the line inside the comment:
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	/// The price of several items at one price, in cents.
 	///
@@ -296,7 +328,7 @@ implementation {
 		<- price::multiply(with quantity)
 	}
 
-	Terminal.print(total(of 250, times 3)) // 750
+	terminal::print(total(of 250, times 3)) // 750
 }
 ```
 
@@ -324,6 +356,10 @@ The failure is [`test-failed`](/docs/reference/diagnostics#test-failed), and `es
 ## Warnings on tag lines
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	/// Adds a fee to a price, in cents.
 	///
@@ -356,10 +392,10 @@ implementation {
 		<- price::multiply(with 2)
 	}
 
-	Terminal.print(charged(250, plus 50)) // 300
-	Terminal.print(total(of 250, times 3)) // 750
-	Terminal.print(discounted(250, by 50)) // 200
-	Terminal.print(doubled(250)) // 500
+	terminal::print(charged(250, plus 50)) // 300
+	terminal::print(total(of 250, times 3)) // 750
+	terminal::print(discounted(250, by 50)) // 200
+	terminal::print(doubled(250)) // 500
 }
 ```
 

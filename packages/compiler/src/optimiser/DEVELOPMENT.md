@@ -157,7 +157,7 @@ drop a test, or part a row's bindings from the row. Each test's own body is.
 A lowering asks it before it moves an Expression out of the order Essence evaluates it in. A wrong answer is silent, since an effect that stops happening leaves
 no Diagnostic and no crash. So the answer is conservative: `true` means the compiler can name every reason the
 Expression could matter and none applies. A missing rule costs an optimisation, and a wrong one costs a
-`Terminal.print`.
+`terminal::print`.
 
 An Expression matters when it does any of these:
 

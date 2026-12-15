@@ -1610,9 +1610,9 @@ describe("Parser AST", () => {
 				`implementation {
 	constant names = ["ada", "alan"]
 
-	Terminal.print(names::map((name) { <- name::length() })
+	Terminal.inspect(names::map((name) { <- name::length() })
 
-	Terminal.print("after")
+	Terminal.inspect("after")
 }`,
 			)
 
@@ -1627,8 +1627,8 @@ describe("Parser AST", () => {
 			})
 			expect(diagnostics[0].labels[1]?.message).toBe("opened here")
 			expect(diagnostics[0].labels[1]?.position).toEqual({
-				start: { line: 4, column: 16 },
-				end: { line: 4, column: 17 },
+				start: { line: 4, column: 18 },
+				end: { line: 4, column: 19 },
 			})
 		})
 
@@ -1787,7 +1787,7 @@ describe("Parser AST", () => {
 	constant total = Math.sum(
 		1,
 		2
-	Terminal.print(total)
+	Terminal.inspect(total)
 }`,
 			)
 
@@ -1811,7 +1811,7 @@ describe("Parser AST", () => {
 	constant names = [
 		"ada",
 		"alan"
-	Terminal.print(names)
+	Terminal.inspect(names)
 }`,
 			)
 
@@ -1830,7 +1830,7 @@ describe("Parser AST", () => {
 		// comma, since `1 + 2` would be `operator-not-supported`.
 		it("should stay silent about a bracket on the line of the mistake", () => {
 			let { diagnostics } = parseWithDiagnostics(
-				"implementation { Terminal.print(1 2) }",
+				"implementation { Terminal.inspect(1 2) }",
 			)
 
 			expect(diagnostics).toHaveLength(1)

@@ -118,8 +118,13 @@ const distinct = [
 
 // The orphan rule lets a Program conform only its own Types, so the written
 // witnesses are for a refinement it declares.
+// A body that writes to the terminal names it in its import block.
 function program(body: string): string {
-	return `implementation {\n\ttype Text = String where @::hasCharacters()\n\n${body}\n}`
+	let imports = body.includes("terminal::")
+		? "import {\n\tfrom host { terminal }\n}\n\n"
+		: ""
+
+	return `${imports}implementation {\n\ttype Text = String where @::hasCharacters()\n\n${body}\n}`
 }
 
 function inRun(body: string): string {
@@ -553,20 +558,20 @@ describe("the witness a bound Type Parameter is handed", () => {
 							'		constant a: Text = "a"',
 							'		constant b: Text = "b"',
 							"",
-							'		Terminal.print(orderedNested([[a], [b]])::join(with ","))',
-							'		Terminal.print(ordered([[a], [b]])::join(with ","))',
-							"		Terminal.print(",
+							'		terminal::print(orderedNested([[a], [b]])::join(with ","))',
+							'		terminal::print(ordered([[a], [b]])::join(with ","))',
+							"		terminal::print(",
 							'			highestNested([[a], [b]], defaultingTo [a])::join(with ","),',
 							"		)",
-							"		Terminal.print(",
+							"		terminal::print(",
 							'			highest([[a], [b]], defaultingTo [a])::join(with ","),',
 							"		)",
-							"		Terminal.print(spelledNested([[a], [b]]))",
-							"		Terminal.print(spelled([[a], [b]]))",
-							"		Terminal.print(interpolatedNested([a, b]))",
-							"		Terminal.print(interpolated([a, b]))",
-							'		Terminal.print([[a], [b]]::sort()::join(with ","))',
-							'		Terminal.print([[a], [b]]::join(with "|"))',
+							"		terminal::print(spelledNested([[a], [b]]))",
+							"		terminal::print(spelled([[a], [b]]))",
+							"		terminal::print(interpolatedNested([a, b]))",
+							"		terminal::print(interpolated([a, b]))",
+							'		terminal::print([[a], [b]]::sort()::join(with ","))',
+							'		terminal::print([[a], [b]]::join(with "|"))',
 							"	}",
 							"",
 							"	run()",

@@ -10,6 +10,10 @@ template: article
 A [`List`](/docs/library/list) holds values in order. You read it through methods that return an [`Optional`](/docs/language/optional) where an item might be missing: `#Value` holding the item, or `#Empty`. You change it by asking for a new list. There is no indexing and no mutation. A list written with items in it is proven non-empty, so its first item needs no fallback.
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	constant basket = [
 		{ name = "tea", price = 3 },
@@ -19,11 +23,11 @@ implementation {
 
 	constant withMilk = basket::append({ name = "milk", price = 2 })
 
-	Terminal.print(withMilk::sort(on .price)::map(.name)) // ["milk", "tea", "jam", "cake"]
-	Terminal.print(withMilk::map(.price)::sum()) // 14
-	Terminal.print(basket::length()) // 3
-	Terminal.print(basket::item(at 5)) // Empty
-	Terminal.print([3, 1, 2]::firstItem()) // 3
+	terminal::print(withMilk::sort(on .price)::map(.name)) // ["milk", "tea", "jam", "cake"]
+	terminal::print(withMilk::map(.price)::sum()) // 14
+	terminal::print(basket::length()) // 3
+	terminal::print(basket::item(at 5)) // Empty
+	terminal::print([3, 1, 2]::firstItem()) // 3
 }
 ```
 
@@ -82,22 +86,26 @@ More on [Coming from JavaScript › Collections](/docs/getting-started/coming-fr
 ## Writing a list and reading a position
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	constant scores = [3, 1, 2]
 	constant labels = [1, "two", 3]
 
-	Terminal.print(scores) // [3, 1, 2]
+	terminal::print(scores) // [3, 1, 2]
 	Terminal.inspect(scores) // [ 3, 1, 2 ]
 	Terminal.inspect(labels) // [ 1, "two", 3 ]
-	Terminal.print(scores::item(at 0)) // Value(3)
-	Terminal.print(scores::item(fromEnd 0)) // Value(2)
-	Terminal.print(scores::item(at 3)) // Empty
+	terminal::print(scores::item(at 0)) // Value(3)
+	terminal::print(scores::item(fromEnd 0)) // Value(2)
+	terminal::print(scores::item(at 3)) // Empty
 }
 ```
 
 The literal is on [Programs and values](/docs/language/programs-and-values): items go in square brackets, the type is written `List<Integer>`, and an empty `[]` needs something to decide its item type — an annotation, or the first write into the variable it was declared as. The items need not share a type. `labels` is a `List<Integer | String>`: each item is an [`Integer`](/docs/library/integer) or a [`String`](/docs/library/string), a [union](/docs/language/unions-and-type-aliases) of the two types.
 
-`Terminal.print(labels)` is refused as [`unsatisfied-conformance-condition`](/docs/reference/diagnostics#unsatisfied-conformance-condition): [`print`](/docs/library/terminal#print) needs items that are [`Printable`](/docs/library/protocols#Printable), and a union is not. [`inspect`](/docs/library/terminal#inspect) prints any value. `print` writes `[3, 1, 2]`. `inspect` writes `[ 3, 1, 2 ]`, with spaces inside the brackets, as Node's `console.log` spaces an array. Both quote the strings in a list. Only a bare string differs: `print("two")` writes `two`, and `inspect("two")` writes `"two"`.
+`terminal::print(labels)` is refused as [`unsatisfied-conformance-condition`](/docs/reference/diagnostics#unsatisfied-conformance-condition): [`print`](/docs/library/terminal#print) needs items that are [`Printable`](/docs/library/protocols#Printable), and a union is not. [`inspect`](/docs/library/terminal#inspect) prints any value. `print` writes `[3, 1, 2]`. `inspect` writes `[ 3, 1, 2 ]`, with spaces inside the brackets, as Node's `console.log` spaces an array. Both quote the strings in a list. Only a bare string differs: `print("two")` writes `two`, and `inspect("two")` writes `"two"`.
 
 There is no indexing. `item(at:)` reads a position, counting from 0, and `item(fromEnd:)` counts back from the last item, also from 0. `item(at 0)` prints `Value(3)`, the `#Value` case without its `#`. A position never counts back on its own: a written `item(at -1)` is [`negative-position`](/docs/reference/diagnostics#negative-position), and a computed negative position names no item, so it answers `#Empty`. `scores[0]` is refused at the brackets, wherever it is written, as [`foreign-syntax`](/docs/reference/diagnostics#foreign-syntax):
 
@@ -108,7 +116,7 @@ There is no indexing. `item(at:)` reads a position, counting from 0, and `item(f
 Error: A value is not indexed with brackets
    ╭─┤ podium.es:4:23 │
    │
- 4 │     Terminal.print(scores[0])
+ 4 │     terminal::print(scores[0])
    │                          ─┬─
    │                           ╰─── nothing reads a value with brackets
    │
@@ -155,14 +163,18 @@ A list is taken apart by position with a [list pattern](/docs/language/patterns#
 ## A written list with items is never empty
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	constant scores = [3, 1, 2]
 	constant podium: NonEmptyList<Integer> = [3, 1, 2]
 
-	Terminal.print([3, 1, 2]::firstItem()) // 3
-	Terminal.print(scores::firstItem()) // Value(3)
-	Terminal.print(podium::firstItem()) // 3
-	Terminal.print(podium::lastItem()) // 2
+	terminal::print([3, 1, 2]::firstItem()) // 3
+	terminal::print(scores::firstItem()) // Value(3)
+	terminal::print(podium::firstItem()) // 3
+	terminal::print(podium::lastItem()) // 2
 }
 ```
 
@@ -171,18 +183,22 @@ A list written with at least one item is a [`NonEmptyList`](/docs/library/list#N
 A constant bound to a written list has the type `List`, not `NonEmptyList`. `scores` holds the same three items, but its type is `List<Integer>`, so `scores::firstItem()` returns an `Optional<Integer>`. Annotate the constant as `NonEmptyList<Integer>` to keep the proof, as `podium` does. An `if` that checks `hasItems()` proves it too; Checked refinements lists every way a value is proven.
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	constant podium: NonEmptyList<Integer> = [3, 1, 2]
 	constant noScores: List<Integer>       = []
 
-	Terminal.print(podium::sort()::firstItem()) // 1
-	Terminal.print(podium::map((score) { <- score::add(1) })::lastItem()) // 3
-	Terminal.print(noScores::append(4)::firstItem()) // 4
-	Terminal.print(podium::removeFirst()::firstItem()) // Value(1)
+	terminal::print(podium::sort()::firstItem()) // 1
+	terminal::print(podium::map((score) { <- score::add(1) })::lastItem()) // 3
+	terminal::print(noScores::append(4)::firstItem()) // 4
+	terminal::print(podium::removeFirst()::firstItem()) // Value(1)
 
 	constant odd = podium::everyItem(where (score) { <- score::isOdd() })
 
-	Terminal.print(odd::firstItem()) // Value(3)
+	terminal::print(odd::firstItem()) // Value(3)
 }
 ```
 
@@ -197,7 +213,7 @@ On a proven list, `firstItem()`, `lastItem()` and the number statistics can neve
 Warning: This 'defaultingTo' Argument can never be read
    ╭─┤ winner.es:2:38 │
    │
- 2 │     Terminal.print([3, 1, 2]::firstItem(defaultingTo 0))
+ 2 │     terminal::print([3, 1, 2]::firstItem(defaultingTo 0))
    │                                         ───────┬──────
    │                                                ╰──────── this fallback can never be read
    │
@@ -218,14 +234,18 @@ Each family below shows the members you reach for first; the List reference list
 ### Creating
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
-	Terminal.print(List.of(integersFrom 1, through 5)) // [1, 2, 3, 4, 5]
-	Terminal.print(List.of(integersFrom 1, upTo 5)) // [1, 2, 3, 4]
-	Terminal.print(List.of(integersFrom 0, through 10, by 5)) // [0, 5, 10]
-	Terminal.print(List.of(integersFrom 5, downTo 1)) // [5, 4, 3, 2, 1]
-	Terminal.print(List.of(integersFrom 5, through 1)) // []
-	Terminal.print(List.of(integersFrom 1, downTo 5)) // [1]
-	Terminal.print(List.repeat("-", times 3)) // ["-", "-", "-"]
+	terminal::print(List.of(integersFrom 1, through 5)) // [1, 2, 3, 4, 5]
+	terminal::print(List.of(integersFrom 1, upTo 5)) // [1, 2, 3, 4]
+	terminal::print(List.of(integersFrom 0, through 10, by 5)) // [0, 5, 10]
+	terminal::print(List.of(integersFrom 5, downTo 1)) // [5, 4, 3, 2, 1]
+	terminal::print(List.of(integersFrom 5, through 1)) // []
+	terminal::print(List.of(integersFrom 1, downTo 5)) // [1]
+	terminal::print(List.repeat("-", times 3)) // ["-", "-", "-"]
 }
 ```
 
@@ -234,6 +254,10 @@ implementation {
 ### Reading
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	constant scores   = [3, 1, 2, 2]
 	constant products = [
@@ -241,16 +265,16 @@ implementation {
 		{ name = "cake", price = 5 },
 	]
 
-	Terminal.print(scores::length()) // 4
-	Terminal.print(scores::firstItem()) // Value(3)
-	Terminal.print(scores::lastItem(defaultingTo 0)) // 2
-	Terminal.print(scores::item(at 9, defaultingTo 0)) // 0
-	Terminal.print(scores::onlyItem()) // Empty
-	Terminal.print(scores::indices()) // [0, 1, 2, 3]
-	Terminal.print(scores::firstItems(2)) // [3, 1]
-	Terminal.print(scores::lastItems(2)) // [2, 2]
-	Terminal.print(products::highestItem(on .price)) // Value({ name = "cake", price = 5 })
-	Terminal.print(["tea", "jam"]::enumerate()) // [{ index = 0, item = "tea" }, { index = 1, item = "jam" }]
+	terminal::print(scores::length()) // 4
+	terminal::print(scores::firstItem()) // Value(3)
+	terminal::print(scores::lastItem(defaultingTo 0)) // 2
+	terminal::print(scores::item(at 9, defaultingTo 0)) // 0
+	terminal::print(scores::onlyItem()) // Empty
+	terminal::print(scores::indices()) // [0, 1, 2, 3]
+	terminal::print(scores::firstItems(2)) // [3, 1]
+	terminal::print(scores::lastItems(2)) // [2, 2]
+	terminal::print(products::highestItem(on .price)) // Value({ name = "cake", price = 5 })
+	terminal::print(["tea", "jam"]::enumerate()) // [{ index = 0, item = "tea" }, { index = 1, item = "jam" }]
 }
 ```
 
@@ -259,16 +283,20 @@ implementation {
 ### Testing
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	constant scores = [3, 1, 2, 2]
 
-	Terminal.print(scores::hasItems()) // true
-	Terminal.print(scores::isEmpty()) // false
-	Terminal.print(scores::hasItems(where (score) { <- score::isEven() })) // true
-	Terminal.print(scores::hasOnlyItems(where (score) { <- score::isEven() })) // false
-	Terminal.print(scores::hasNoItems(where (score) { <- score::is(0) })) // true
-	Terminal.print(scores::hasDuplicates()) // true
-	Terminal.print(scores::isSorted()) // false
+	terminal::print(scores::hasItems()) // true
+	terminal::print(scores::isEmpty()) // false
+	terminal::print(scores::hasItems(where (score) { <- score::isEven() })) // true
+	terminal::print(scores::hasOnlyItems(where (score) { <- score::isEven() })) // false
+	terminal::print(scores::hasNoItems(where (score) { <- score::is(0) })) // true
+	terminal::print(scores::hasDuplicates()) // true
+	terminal::print(scores::isSorted()) // false
 }
 ```
 
@@ -277,17 +305,21 @@ implementation {
 ### Searching
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	constant scores = [3, 1, 2, 2]
 
-	Terminal.print(scores::contains(2)) // true
-	Terminal.print(scores::doesNotContain(9)) // true
-	Terminal.print(scores::firstIndex(of 2)) // Value(2)
-	Terminal.print(scores::lastIndex(of 2)) // Value(3)
-	Terminal.print(scores::everyIndex(of 2)) // [2, 3]
-	Terminal.print(scores::count(of 2)) // 2
-	Terminal.print(scores::starts(with [3, 1])) // true
-	Terminal.print(scores::ends(with [2])) // true
+	terminal::print(scores::contains(2)) // true
+	terminal::print(scores::doesNotContain(9)) // true
+	terminal::print(scores::firstIndex(of 2)) // Value(2)
+	terminal::print(scores::lastIndex(of 2)) // Value(3)
+	terminal::print(scores::everyIndex(of 2)) // [2, 3]
+	terminal::print(scores::count(of 2)) // 2
+	terminal::print(scores::starts(with [3, 1])) // true
+	terminal::print(scores::ends(with [2])) // true
 }
 ```
 
@@ -296,17 +328,21 @@ implementation {
 ### Adding and replacing
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	constant queue = ["Ada", "Grace"]
 
-	Terminal.print(queue::append("Linus")) // ["Ada", "Grace", "Linus"]
-	Terminal.print(queue::prepend("Barbara")) // ["Barbara", "Ada", "Grace"]
-	Terminal.print(queue::append(contentsOf ["Linus", "Ken"])) // ["Ada", "Grace", "Linus", "Ken"]
-	Terminal.print(queue::insert("Edsger", at 1)) // ["Ada", "Edsger", "Grace"]
-	Terminal.print(queue::replace("Alan", at 0)) // ["Alan", "Grace"]
-	Terminal.print(queue::replace("Alan", at 9)) // ["Ada", "Grace"]
-	Terminal.print(queue::pad(to 4, with "-")) // ["Ada", "Grace", "-", "-"]
-	Terminal.print(queue) // ["Ada", "Grace"]
+	terminal::print(queue::append("Linus")) // ["Ada", "Grace", "Linus"]
+	terminal::print(queue::prepend("Barbara")) // ["Barbara", "Ada", "Grace"]
+	terminal::print(queue::append(contentsOf ["Linus", "Ken"])) // ["Ada", "Grace", "Linus", "Ken"]
+	terminal::print(queue::insert("Edsger", at 1)) // ["Ada", "Edsger", "Grace"]
+	terminal::print(queue::replace("Alan", at 0)) // ["Alan", "Grace"]
+	terminal::print(queue::replace("Alan", at 9)) // ["Ada", "Grace"]
+	terminal::print(queue::pad(to 4, with "-")) // ["Ada", "Grace", "-", "-"]
+	terminal::print(queue) // ["Ada", "Grace"]
 }
 ```
 
@@ -315,16 +351,20 @@ implementation {
 ### Removing
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	constant scores = [3, 1, 2, 2, 5]
 
-	Terminal.print(scores::removeFirst()) // [1, 2, 2, 5]
-	Terminal.print(scores::removeFirst(2)) // [2, 2, 5]
-	Terminal.print(scores::removeLast()) // [3, 1, 2, 2]
-	Terminal.print(scores::remove(at 1)) // [3, 2, 2, 5]
-	Terminal.print(scores::removeEvery(2)) // [3, 1, 5]
-	Terminal.print(scores::removeEvery(where (score) { <- score::isOdd() })) // [2, 2]
-	Terminal.print(scores::removeDuplicates()) // [3, 1, 2, 5]
+	terminal::print(scores::removeFirst()) // [1, 2, 2, 5]
+	terminal::print(scores::removeFirst(2)) // [2, 2, 5]
+	terminal::print(scores::removeLast()) // [3, 1, 2, 2]
+	terminal::print(scores::remove(at 1)) // [3, 2, 2, 5]
+	terminal::print(scores::removeEvery(2)) // [3, 1, 5]
+	terminal::print(scores::removeEvery(where (score) { <- score::isOdd() })) // [2, 2]
+	terminal::print(scores::removeDuplicates()) // [3, 1, 2, 5]
 }
 ```
 
@@ -333,6 +373,10 @@ implementation {
 ### Transforming
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	constant prices = [4, 1, 3]
 	constant typed  = ["4", "x", "3"]
@@ -341,11 +385,11 @@ implementation {
 		<- total::add(price)
 	}
 
-	Terminal.print(prices::map((price) { <- price::multiply(with 2) })) // [8, 2, 6]
-	Terminal.print(prices::everyItem(where (price) { <- price::isOdd() })) // [1, 3]
-	Terminal.print(prices::reduce(startingWith 0, addUp)) // 8
-	Terminal.print(prices::accumulate(startingWith 0, addUp)) // [0, 4, 5, 8]
-	Terminal.print(typed::everyValue(from (text) { <- Integer.parse(text) })) // [4, 3]
+	terminal::print(prices::map((price) { <- price::multiply(with 2) })) // [8, 2, 6]
+	terminal::print(prices::everyItem(where (price) { <- price::isOdd() })) // [1, 3]
+	terminal::print(prices::reduce(startingWith 0, addUp)) // 8
+	terminal::print(prices::accumulate(startingWith 0, addUp)) // [0, 4, 5, 8]
+	terminal::print(typed::everyValue(from (text) { <- Integer.parse(text) })) // [4, 3]
 }
 ```
 
@@ -356,6 +400,10 @@ There is no `forEach`. To print every item, build the text with `join(with:)` an
 ### Ordering
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	constant scores    = [3, 1, 2]
 	constant standings = [
@@ -364,11 +412,11 @@ implementation {
 		{ team = "City", points = 7 },
 	]
 
-	Terminal.print(scores::sort()) // [1, 2, 3]
-	Terminal.print(scores::sort(in #Descending)) // [3, 2, 1]
-	Terminal.print(scores::sort(by (a, b) { <- b::compare(to a) })) // [3, 2, 1]
-	Terminal.print(scores::reverse()) // [2, 1, 3]
-	Terminal.print(standings::sort(on .points, in #Descending)::map(.team)) // ["United", "Rovers", "City"]
+	terminal::print(scores::sort()) // [1, 2, 3]
+	terminal::print(scores::sort(in #Descending)) // [3, 2, 1]
+	terminal::print(scores::sort(by (a, b) { <- b::compare(to a) })) // [3, 2, 1]
+	terminal::print(scores::reverse()) // [2, 1, 3]
+	terminal::print(standings::sort(on .points, in #Descending)::map(.team)) // ["United", "Rovers", "City"]
 }
 ```
 
@@ -385,7 +433,7 @@ A record has no order of its own, so `sort()` on a list of records is refused as
 Error: { name: String, price: Integer } does not conform to 'Comparable'
    ╭─┤ cheapest.es:7:17 │
    │
- 7 │     Terminal.print(products::sort())
+ 7 │     terminal::print(products::sort())
    │                    ────────┬───────
    │                            ╰───────── this binds a Type Parameter bound to 'Comparable'
    │
@@ -402,19 +450,23 @@ Following the Help makes the record type `Comparable`, which Protocols covers. S
 ### Slicing and splitting
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	constant scores = [3, 1, 2, 2, 5]
 	constant evens  = scores::partition(where (score) { <- score::isEven() })
 
-	Terminal.print(scores::slice(from 1, to 3)) // [1, 2]
-	Terminal.print(scores::slice(from 3)) // [2, 5]
-	Terminal.print(evens) // { accepted = [2, 2], refused = [3, 1, 5] }
-	Terminal.print(evens.refused) // [3, 1, 5]
-	Terminal.print(scores::partition(while (score) { <- score::isOdd() })) // { leading = [3, 1], trailing = [2, 2, 5] }
-	Terminal.print(scores::partition(at 2)) // { leading = [3, 1], trailing = [2, 2, 5] }
-	Terminal.print(scores::split(intoGroupsOf 2)) // [[3, 1], [2, 2], [5]]
-	Terminal.print(scores::windows(of 2)) // [[3, 1], [1, 2], [2, 2], [2, 5]]
-	Terminal.print(scores::runs(where (score) { <- score::isEven() })) // [[2, 2]]
+	terminal::print(scores::slice(from 1, to 3)) // [1, 2]
+	terminal::print(scores::slice(from 3)) // [2, 5]
+	terminal::print(evens) // { accepted = [2, 2], refused = [3, 1, 5] }
+	terminal::print(evens.refused) // [3, 1, 5]
+	terminal::print(scores::partition(while (score) { <- score::isOdd() })) // { leading = [3, 1], trailing = [2, 2, 5] }
+	terminal::print(scores::partition(at 2)) // { leading = [3, 1], trailing = [2, 2, 5] }
+	terminal::print(scores::split(intoGroupsOf 2)) // [[3, 1], [2, 2], [5]]
+	terminal::print(scores::windows(of 2)) // [[3, 1], [1, 2], [2, 2], [2, 5]]
+	terminal::print(scores::runs(where (score) { <- score::isEven() })) // [[2, 2]]
 }
 ```
 
@@ -423,12 +475,16 @@ implementation {
 ### Combining
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	constant names  = ["tea", "cake", "jam"]
 	constant prices = [3, 5]
 
-	Terminal.print(prices::join(with ", ")) // 3, 5
-	Terminal.print(names::pair(with prices)) // [{ first = "tea", second = 3 }, { first = "cake", second = 5 }]
+	terminal::print(prices::join(with ", ")) // 3, 5
+	terminal::print(names::pair(with prices)) // [{ first = "tea", second = 3 }, { first = "cake", second = 5 }]
 }
 ```
 
@@ -437,11 +493,15 @@ implementation {
 ### Nested lists
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	constant grid = [[1, 2], [3, 4]]
 
-	Terminal.print(grid::flatten()) // [1, 2, 3, 4]
-	Terminal.print(grid::transpose()) // [[1, 3], [2, 4]]
+	terminal::print(grid::flatten()) // [1, 2, 3, 4]
+	terminal::print(grid::transpose()) // [[1, 3], [2, 4]]
 }
 ```
 
@@ -450,22 +510,26 @@ implementation {
 ## Lists of numbers
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	constant scores = [4, 1, 3]
 	constant noScores: List<Integer> = []
 
-	Terminal.print([4, 1, 3]::sum()) // 8
-	Terminal.print([4, 1, 3]::product()) // 12
-	Terminal.print([4, 1, 3]::average()) // 8/3
-	Terminal.print([4, 1, 3]::median()) // 3
-	Terminal.print([4, 1, 3]::lowestNumber()) // 1
-	Terminal.print([4, 1, 3]::highestNumber()) // 4
-	Terminal.print(scores::average()) // Value(8/3)
-	Terminal.print(scores::highestNumber()) // Value(4)
-	Terminal.print(noScores::sum()) // 0
-	Terminal.print(noScores::average()) // Empty
-	Terminal.print([1, 1/2]::sum()) // 3/2
-	Terminal.print(Number.sum([1, 1/2])) // 3/2
+	terminal::print([4, 1, 3]::sum()) // 8
+	terminal::print([4, 1, 3]::product()) // 12
+	terminal::print([4, 1, 3]::average()) // 8/3
+	terminal::print([4, 1, 3]::median()) // 3
+	terminal::print([4, 1, 3]::lowestNumber()) // 1
+	terminal::print([4, 1, 3]::highestNumber()) // 4
+	terminal::print(scores::average()) // Value(8/3)
+	terminal::print(scores::highestNumber()) // Value(4)
+	terminal::print(noScores::sum()) // 0
+	terminal::print(noScores::average()) // Empty
+	terminal::print([1, 1/2]::sum()) // 3/2
+	terminal::print(Number.sum([1, 1/2])) // 3/2
 }
 ```
 
@@ -476,6 +540,10 @@ A list mixing the two kinds, such as `[1, 1/2]`, is a `List<Integer | Rational>`
 ## Lists of Optionals and Results
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	constant typed   = ["36", "x", "45", "y"]
 	constant numbers = typed::map((text) { <- Integer.parse(text) })
@@ -483,13 +551,13 @@ implementation {
 		<- Integer.parse(text)::toResult(failingWith text)
 	})
 
-	Terminal.print(numbers::values()) // [36, 45]
-	Terminal.print(numbers::firstValue()) // Value(36)
-	Terminal.print(numbers::allValues()) // Empty
-	Terminal.print(ages::values()) // [36, 45]
-	Terminal.print(ages::reasons()) // ["x", "y"]
-	Terminal.print(ages::partition()) // { values = [36, 45], reasons = ["x", "y"] }
-	Terminal.print(ages::allValues()) // Failure(["x", "y"])
+	terminal::print(numbers::values()) // [36, 45]
+	terminal::print(numbers::firstValue()) // Value(36)
+	terminal::print(numbers::allValues()) // Empty
+	terminal::print(ages::values()) // [36, 45]
+	terminal::print(ages::reasons()) // ["x", "y"]
+	terminal::print(ages::partition()) // { values = [36, 45], reasons = ["x", "y"] }
+	terminal::print(ages::allValues()) // Failure(["x", "y"])
 }
 ```
 
@@ -500,13 +568,17 @@ implementation {
 ## Equality, order and grouping
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
-	Terminal.print([1, 2]::is([1, 2])) // true
-	Terminal.print([1, 2]::is([2, 1])) // false
-	Terminal.print([{ name = "tea" }]::contains({ name = "tea" })) // true
-	Terminal.print([1, 2]::isLessThan([1, 3])) // true
-	Terminal.print([1, 2]::isLessThan([1, 2, 0])) // true
-	Terminal.print([[2, 1], [1, 5], [1, 2]]::sort()) // [[1, 2], [1, 5], [2, 1]]
+	terminal::print([1, 2]::is([1, 2])) // true
+	terminal::print([1, 2]::is([2, 1])) // false
+	terminal::print([{ name = "tea" }]::contains({ name = "tea" })) // true
+	terminal::print([1, 2]::isLessThan([1, 3])) // true
+	terminal::print([1, 2]::isLessThan([1, 2, 0])) // true
+	terminal::print([[2, 1], [1, 5], [1, 2]]::sort()) // [[1, 2], [1, 5], [2, 1]]
 }
 ```
 
@@ -522,6 +594,10 @@ console.log([{ name: "tea" }].includes({ name: "tea" })) // false
 JavaScript compares arrays and objects by identity. `is`, `contains`, `firstIndex(of:)` and `removeDuplicates()` compare by value, so an equal record is found.
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	constant orders = [
 		{ customer = "Ada", total = 12 },
@@ -529,9 +605,9 @@ implementation {
 		{ customer = "Ada", total = 7 },
 	]
 
-	Terminal.print(orders::map(.customer)::tally()) // ["Ada" = 2, "Grace" = 1]
-	Terminal.print(orders::index(on .customer)) // ["Ada" = { customer = "Ada", total = 7 }, "Grace" = { customer = "Grace", total = 5 }]
-	Terminal.print(orders::group(on .customer)) // ["Ada" = [{ customer = "Ada", total = 12 }, { customer = "Ada", total = 7 }], "Grace" = [{ customer = "Grace", total = 5 }]]
+	terminal::print(orders::map(.customer)::tally()) // ["Ada" = 2, "Grace" = 1]
+	terminal::print(orders::index(on .customer)) // ["Ada" = { customer = "Ada", total = 7 }, "Grace" = { customer = "Grace", total = 5 }]
+	terminal::print(orders::group(on .customer)) // ["Ada" = [{ customer = "Ada", total = 12 }, { customer = "Ada", total = 7 }], "Grace" = [{ customer = "Grace", total = 5 }]]
 }
 ```
 

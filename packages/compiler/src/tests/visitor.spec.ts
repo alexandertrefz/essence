@@ -61,6 +61,7 @@ export {
 `
 
 const mainSource = `import {
+	from host { terminal }
 	from "essence:async" { Async }
 	from "./Shapes.es" {
 		Shape as Figure
@@ -252,13 +253,13 @@ implementation {
 	constant chosen = Points.from(1)::<Points>shifted(by 2)
 
 	if flag {
-		Terminal.print(describe(circle))
+		terminal::print(describe(circle))
 	}
 
 	if total::isGreaterThan(3) {
-		Terminal.print(grade(total))
+		terminal::print(grade(total))
 	} else {
-		Terminal.print(classify(total))
+		terminal::print(classify(total))
 	}
 
 	function firstOf(_ items: List<Integer>) -> Integer {
@@ -377,6 +378,7 @@ const duplicateMethodSource = [
 // coverage, between them hold every kind. The optimiser writes the intrinsics,
 // the loop turns and the counters. It imports `shapesSource`.
 const simpleSource = `import {
+	from host { terminal }
 	from "essence:async" { Async }
 	from "essence:randomness" {
 		Generatable
@@ -468,14 +470,14 @@ implementation {
 
 	constant measured = Meters({ value = 3 })
 
-	Terminal.print(measured.value)
+	terminal::print(measured.value)
 
 	function identityOf(_ value: Integer | Boolean) -> Integer | Boolean {
 		<- value
 	}
 
 	function flip() -> String {
-		Terminal.print("flipped")
+		terminal::print("flipped")
 
 		<- "!"
 	}

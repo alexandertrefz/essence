@@ -1,4 +1,5 @@
 import {
+	from host { terminal }
 	from "./Season.es" {
 		Fixture
 		fixtures
@@ -30,8 +31,8 @@ implementation {
 	constant standings = Standings.compute(from fixtures, among teams)
 	constant table     = Standings.ranked(standings)
 
-	Terminal.print(Table.render(table, titled "After round 7"))
-	Terminal.print("")
+	terminal::print(Table.render(table, titled "After round 7"))
+	terminal::print("")
 
 	// The top of the table. `leader(of:)` answers a Standing, not an Optional:
 	// the table's Type says it has rows. The second row is asked for by index,
@@ -41,7 +42,7 @@ implementation {
 	constant leader = Standings.leader(of table)
 	constant second = table::item(at 1, defaultingTo leader)
 
-	Terminal.print(
+	terminal::print(
 		"{leader.team.name} lead {second.team.name} by {
 			counted(leader.points::subtract(second.points), "point")
 		}.",
@@ -53,14 +54,14 @@ implementation {
 	// writes the whole number with no point at all.
 	constant rate = leader::pointsPerGame()
 
-	Terminal.print(
+	terminal::print(
 		"They average {rate} points a game — {
 			rate::toString(as #Decimal, toPlaces 2)
 		} to two places — and have won {
 			leader::winRate()::multiply(with 100)::toString(as #Decimal, toPlaces 0)
 		}% of their matches.",
 	)
-	Terminal.print("")
+	terminal::print("")
 
 	// The biggest win of the season. Only a played match has a margin, so the
 	// Match answers one where there is one and nothing where there is not, and
@@ -86,7 +87,7 @@ implementation {
 
 	constant widest = margins::highestItem(on .margin)
 
-	Terminal.print(match widest -> String {
+	terminal::print(match widest -> String {
 		case #Value({ fixture, margin }) {
 			<- "Biggest win: {fixture}, by {counted(margin, "goal")}."
 		}
@@ -100,17 +101,17 @@ implementation {
 		<- standing::unbeatenRun()
 	})
 
-	Terminal.print(
+	terminal::print(
 		"Longest unbeaten run: {longestRun.team.name}, {
 			counted(longestRun::unbeatenRun(), "game")
 		}.",
 	)
-	Terminal.print("")
+	terminal::print("")
 
 	// Head to head between the top two. `involves` is a Method of the Fixture
 	// Choice, so it reads the same whichever Case the fixture is; and a
 	// Fixture is Printable, so the matches print themselves.
-	Terminal.print("{leader.team.name} v {second.team.name} this season:")
+	terminal::print("{leader.team.name} v {second.team.name} this season:")
 
 	fixtures
 		::everyItem(where (fixture) {
@@ -118,9 +119,9 @@ implementation {
 				::involves(leader.team)
 				::and(fixture::involves(second.team))
 		})
-		::map((fixture) { <- Terminal.print("  {fixture}") })
+		::map((fixture) { <- terminal::print("  {fixture}") })
 
-	Terminal.print("")
+	terminal::print("")
 
 	// What if. One fixture is still to be played; suppose Kestrel Town win it
 	// 2–0. The supposed season is a NEW List — the postponed entry mapped to
@@ -141,16 +142,16 @@ implementation {
 		Standings.compute(from supposed, among teams),
 	)
 
-	Terminal.print(Table.render(supposedTable, titled "If Kestrel win 2–0"))
-	Terminal.print("")
+	terminal::print(Table.render(supposedTable, titled "If Kestrel win 2–0"))
+	terminal::print("")
 
 	// Both leaders exist at once; comparing them is comparing two values.
 	constant supposedLeader = Standings.leader(of supposedTable)
 
 	if supposedLeader::is(leader) {
-		Terminal.print("{leader.team.name} would still lead.")
+		terminal::print("{leader.team.name} would still lead.")
 	} else {
-		Terminal.print(
+		terminal::print(
 			"{supposedLeader.team.name} would lead instead of {leader.team.name}.",
 		)
 	}
@@ -161,7 +162,7 @@ implementation {
 		::pair(with supposedTable)
 		::count(where ({ first, second }) { <- first.team::isNot(second.team) })
 
-	Terminal.print("{counted(moved, "row")} would change hands.")
+	terminal::print("{counted(moved, "row")} would change hands.")
 
 	// The whole league's mean points per game — an exact aggregate over exact
 	// rates. The mean of an empty List has no answer, but the table is a
@@ -171,5 +172,5 @@ implementation {
 		::map((standing) { <- standing::pointsPerGame() })
 		::average()
 
-	Terminal.print("League-wide points per game: {meanRate}.")
+	terminal::print("League-wide points per game: {meanRate}.")
 }

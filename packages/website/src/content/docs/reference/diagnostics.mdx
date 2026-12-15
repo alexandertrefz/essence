@@ -11,8 +11,12 @@ searchDepth: 3
 Every error and warning the Essence compiler reports starts with a code in square brackets, such as `[missing-return]`. This page has one entry per code. Each entry gives the severity, a report the compiler printed, and the fix. Where a page teaches the code, the entry links that section. An entry's address is its code: `/docs/reference/diagnostics#missing-return`.
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
-	Terminal.print([3, 1, 2]::firstItem(defaultingTo 0)) // 3
+	terminal::print([3, 1, 2]::firstItem(defaultingTo 0)) // 3
 }
 ```
 
@@ -23,11 +27,11 @@ This program runs and prints `3`. `essence check` still reports a warning about 
 ```
 [fallback-never-used]
 Warning: This 'defaultingTo' Argument can never be read
-   ╭─┤ First.es:2:38 │
+   ╭─┤ First.es:2:39 │
    │
- 2 │     Terminal.print([3, 1, 2]::firstItem(defaultingTo 0)) // 3
-   │                                         ───────┬──────  
-   │                                                ╰──────── this fallback can never be read
+ 2 │     terminal::print([3, 1, 2]::firstItem(defaultingTo 0)) // 3
+   │                                          ───────┬──────  
+   │                                                 ╰──────── this fallback can never be read
    │ 
    │ Help: Drop the 'defaultingTo' Argument; the call already answers an Integer.
    │ 
@@ -150,7 +154,7 @@ Error: This '}' ends the implementation block early
    │      ▲  
    │      ╰── the implementation block ends here
    │ 
- 6 │     Terminal.print(answer())
+ 6 │     terminal::print(answer())
    │     ────┬───  
    │         ╰───── so this stands after the end of the Program
  7 │ }
@@ -463,11 +467,11 @@ Taught on: [Programs and values › Strings](/docs/language/programs-and-values#
 ```
 [unbraced-unicode-escape]
 Error: '\u00e9' is missing the braces around its code point
-   ╭─┤ cafe.es:2:21 │
+   ╭─┤ cafe.es:2:22 │
    │
- 2 │     Terminal.print("caf\u00e9")
-   │                        ───┬──  
-   │                           ╰──── a code point is written in braces
+ 2 │     terminal::print("caf\u00e9")
+   │                         ───┬──  
+   │                            ╰──── a code point is written in braces
    │ 
    │ Help: Write it in braces: '\u{e9}'.
    │ 
@@ -492,11 +496,11 @@ Taught on: [Programs and values › Strings](/docs/language/programs-and-values#
 ```
 [malformed-unicode-escape]
 Error: 'G' is not a hexadecimal digit
-   ╭─┤ Digits.es:2:18 │
+   ╭─┤ Digits.es:2:19 │
    │
- 2 │     Terminal.print("\u{1G}")
-   │                     ───┬──  
-   │                        ╰──── a code point is written in hexadecimal
+ 2 │     terminal::print("\u{1G}")
+   │                      ───┬──  
+   │                         ╰──── a code point is written in hexadecimal
    │ 
    │ Help: Write the code point in hexadecimal: '\u{1B}' is the escape character, '\u{1F600}' a grinning face.
    │ 
@@ -521,11 +525,11 @@ Taught on: [Programs and values › Strings](/docs/language/programs-and-values#
 ```
 [unicode-escape-out-of-range]
 Error: U+128512 is above the highest character
-   ╭─┤ Chart.es:2:18 │
+   ╭─┤ Chart.es:2:19 │
    │
- 2 │     Terminal.print("\u{128512}")
-   │                     ─────┬────  
-   │                          ╰────── no character has this code point
+ 2 │     terminal::print("\u{128512}")
+   │                      ─────┬────  
+   │                           ╰────── no character has this code point
    │ 
    │ Help: The digits are read as hexadecimal — write '\u{1F600}' where the character numbered 128512 was meant.
    │ 
@@ -550,11 +554,11 @@ Taught on: [Programs and values › Strings](/docs/language/programs-and-values#
 ```
 [surrogate-unicode-escape]
 Error: U+D83D is a surrogate, which names no character
-   ╭─┤ Half.es:2:18 │
+   ╭─┤ Half.es:2:19 │
    │
- 2 │     Terminal.print("\u{D83D}")
-   │                     ────┬───  
-   │                         ╰───── this is half of a character, not one
+ 2 │     terminal::print("\u{D83D}")
+   │                      ────┬───  
+   │                          ╰───── this is half of a character, not one
    │ 
    │ Note: U+D800 through U+DFFF are the halves UTF-16 writes a character above U+FFFF in; a String holds characters, so an escape names one of those directly.
 ───╯
@@ -571,11 +575,11 @@ Where the other half stands directly behind it, the two are one mistake and are 
 ```
 [surrogate-unicode-escape]
 Error: U+D83D and U+DE00 are the two halves of one character
-   ╭─┤ Halves.es:2:18 │
+   ╭─┤ Halves.es:2:19 │
    │
- 2 │     Terminal.print("\u{D83D}\u{DE00}")
-   │                     ────────┬───────  
-   │                             ╰───────── one character, written as the units it is stored in
+ 2 │     terminal::print("\u{D83D}\u{DE00}")
+   │                      ────────┬───────  
+   │                              ╰───────── one character, written as the units it is stored in
    │ 
    │ Help: Write the character as one escape: '\u{1F600}'.
    │ 
@@ -1131,7 +1135,7 @@ Taught on: [Method calls](/docs/language/method-calls)
 Error: Two Statements stand on one line
    ╭─┤ Total.es:3:45 │
    │
- 3 │     constant doubled = total::multiply(with 2) Terminal.print(doubled)
+ 3 │     constant doubled = total::multiply(with 2) terminal::print(doubled)
    │                                              ▲ ────┬───  
    │                                              ╰─────│───── that Statement ends here
    │                                                    │     
@@ -1145,7 +1149,7 @@ Error: Two Statements stand on one line
 
 </div>
 
-Put `Terminal.print(doubled)` on a line of its own. A block written on one line, such as `case #Open { <- "open" }`, holds one statement and is fine.
+Put `terminal::print(doubled)` on a line of its own. A block written on one line, such as `case #Open { <- "open" }`, holds one statement and is fine.
 
 ### `index-on-new-line`
 
@@ -1177,7 +1181,7 @@ Read the item with a method: `constant first = primes::item(at 0)`.
 
 ### `unused-value`
 
-**Error.** A statement computes a value and drops it, and computing it has no effect. The statement does nothing. A value of `{}`, such as what [`Terminal.print`](/docs/library/terminal#print) answers, is never reported, and neither is a list of `{}`.
+**Error.** A statement computes a value and drops it, and computing it has no effect. The statement does nothing. A value of `{}`, such as what [`terminal::print`](/docs/library/terminal#print) answers, is never reported, and neither is a list of `{}`.
 
 <div class="error-output">
 
@@ -1592,11 +1596,11 @@ Taught on: [Protocols › Associated types](/docs/language/protocols#associated-
 ```
 [mismatched-associated-type]
 Error: Shelf fixes 'Item' as String, not Integer
-    ╭─┤ Pushes.es:24:17 │
+    ╭─┤ Pushes.es:24:18 │
     │
- 24 │     Terminal.print(holdsIt(shelf, 3))
-    │                    ────────┬────────  
-    │                            ╰────────── this binds 'S.Item' to Integer
+ 24 │     terminal::print(holdsIt(shelf, 3))
+    │                     ────────┬────────  
+    │                             ╰────────── this binds 'S.Item' to Integer
     │ 
     │ Note: The conformance of Shelf to 'Stack' writes 'type Item = String'.
 ────╯
@@ -1613,11 +1617,11 @@ A bound that fixes `Item` refuses the shelf itself:
 ```
 [mismatched-associated-type]
 Error: Shelf fixes 'Item' as String, not Integer
-    ╭─┤ Tallies.es:35:17 │
+    ╭─┤ Tallies.es:35:18 │
     │
- 35 │     Terminal.print(nextAfterTop(shelf))
-    │                    ─────────┬─────────  
-    │                             ╰─────────── this binds a Type Parameter bound to 'Stack<Item = Integer>'
+ 35 │     terminal::print(nextAfterTop(shelf))
+    │                     ─────────┬─────────  
+    │                              ╰─────────── this binds a Type Parameter bound to 'Stack<Item = Integer>'
     │ 
     │ Note: The conformance of Shelf to 'Stack' writes 'type Item = String'.
 ────╯
@@ -1770,11 +1774,11 @@ Choose another name. Every form that declares a TYPE is held to this: a type ali
 ```
 [use-before-declaration]
 Error: Namespace 'Loud' is used before it is declared
-   ╭─┤ Loud.es:2:26 │
+   ╭─┤ Loud.es:2:27 │
    │
- 2 │     Terminal.print("hello"::shout())
-   │                             ──┬──  
-   │                               ╰──── this Method comes from it
+ 2 │     terminal::print("hello"::shout())
+   │                              ──┬──  
+   │                                ╰──── this Method comes from it
    │ 
  4 │     namespace Loud for String {
    │               ──┬─  
@@ -1867,11 +1871,11 @@ Outside every namespace, one namespace in scope declaring the static is named wi
 ```
 [unknown-name]
 Error: 'nmae' is not declared
-   ╭─┤ Greeting.es:4:17 │
+   ╭─┤ Greeting.es:4:18 │
    │
- 4 │     Terminal.print(nmae)
-   │                    ──┬─  
-   │                      ╰─── no such Variable or Constant
+ 4 │     terminal::print(nmae)
+   │                     ──┬─  
+   │                       ╰─── no such Variable or Constant
    │ 
    │ Help: Did you mean 'name'?
 ───╯
@@ -2043,11 +2047,11 @@ Taught on: [Protocols › Declaring a protocol](/docs/language/protocols#declari
 ```
 [unknown-member]
 Error: { x: Integer, y: Integer } has no member 'z'
-   ╭─┤ Point.es:4:23 │
+   ╭─┤ Point.es:4:24 │
    │
- 4 │     Terminal.print(point.z)
-   │                          ▲  
-   │                          ╰── no such member
+ 4 │     terminal::print(point.z)
+   │                           ▲  
+   │                           ╰── no such member
    │ 
    │ Note: { x: Integer, y: Integer } has 'x', 'y'.
 ───╯
@@ -2074,11 +2078,11 @@ Taught on: [Records › When the compiler refuses a record](/docs/language/recor
 ```
 [type-without-members]
 Error: This value has no members to look up
-   ╭─┤ Character.es:4:17 │
+   ╭─┤ Character.es:4:18 │
    │
- 4 │     Terminal.print(text.charAt(0))
-   │                    ──┬─  
-   │                      ╰─── this is a String
+ 4 │     terminal::print(text.charAt(0))
+   │                     ──┬─  
+   │                       ╰─── this is a String
    │ 
    │ Note 1: Only Records, Cases and Namespaces have members.
    │ Note 2: Searched Namespace 'String'.
@@ -2094,11 +2098,11 @@ A value with no members at all has nothing behind the `.`, so a method is what t
 ```
 [type-without-members]
 Error: This value has no members to look up
-   ╭─┤ Spelling.es:4:17 │
+   ╭─┤ Spelling.es:4:18 │
    │
- 4 │     Terminal.print(text.lenght)
-   │                    ──┬─  
-   │                      ╰─── this is a String
+ 4 │     terminal::print(text.lenght)
+   │                     ──┬─  
+   │                       ╰─── this is a String
    │ 
    │ Help: Write '::length()' in place of '.lenght' — a Method is called, never read.
    │ 
@@ -2123,13 +2127,13 @@ Taught on: [Method calls › Statics and the dot](/docs/language/method-calls#st
 ```
 [method-called-with-dot]
 Error: 'length' is a Method, not a member
-   ╭─┤ Length.es:4:22 │
+   ╭─┤ Length.es:4:23 │
    │
- 4 │     Terminal.print(text.length)
-   │                    ──┬─ ───┬──  
-   │                      ╰─────│──── this is a String
-   │                            │    
-   │                            ╰──── a Method is reached with '::'
+ 4 │     terminal::print(text.length)
+   │                     ──┬─ ───┬──  
+   │                       ╰─────│──── this is a String
+   │                             │    
+   │                             ╰──── a Method is reached with '::'
    │ 
    │ Help: Write '::length()' in place of '.length' — a Method is called, never read.
    │ 
@@ -2224,11 +2228,11 @@ Taught on: [Programs and values › Constants and variables](/docs/language/prog
 ```
 [argument-type-mismatch]
 Error: This Argument does not fit Parameter 1
-   ╭─┤ Greet.es:6:23 │
+   ╭─┤ Greet.es:6:24 │
    │
- 6 │     Terminal.print(greet(42))
-   │                          ─┐  
-   │                           ╰── this is an Integer
+ 6 │     terminal::print(greet(42))
+   │                           ─┐  
+   │                            ╰── this is an Integer
    │ 
    │ Note: Parameter 1 is String.
 ───╯
@@ -2255,11 +2259,11 @@ Taught on: [Functions › Labels](/docs/language/functions#labels)
 ```
 [incomplete-record-argument]
 Error: This Argument is missing 1 member the default does not fill in
-   ╭─┤ Connect.es:8:31 │
+   ╭─┤ Connect.es:8:32 │
    │
- 8 │     Terminal.print(connect(using { host = "example.com" }))
-   │                                  ────────────┬───────────  
-   │                                              ╰───────────── 'port' not written here
+ 8 │     terminal::print(connect(using { host = "example.com" }))
+   │                                   ────────────┬───────────  
+   │                                               ╰───────────── 'port' not written here
    │ 
    │ Help: Write 'port' into this Record.
    │ 
@@ -2285,11 +2289,11 @@ Taught on: [Records › Record parameters with defaults](/docs/language/records#
 ```
 [argument-label-mismatch]
 Error: This Argument is labelled where Parameter 1 takes no label
-   ╭─┤ Greet.es:6:26 │
+   ╭─┤ Greet.es:6:27 │
    │
- 6 │     Terminal.print(greet(to "Ada"))
-   │                             ──┬──  
-   │                               ╰──── this is labelled 'to'
+ 6 │     terminal::print(greet(to "Ada"))
+   │                              ──┬──  
+   │                                ╰──── this is labelled 'to'
    │ 
    │ Help: Pass the value with no label.
    │ 
@@ -2299,7 +2303,7 @@ Error: This Argument is labelled where Parameter 1 takes no label
 
 </div>
 
-Write the labels the signature declares, in its order. The Note lists the signature. `Terminal.print(items[0])` used to land here, since `items` read as a label and `[0]` as the list it labelled; it is [`foreign-syntax`](/docs/reference/diagnostics#foreign-syntax) now, reported at the brackets.
+Write the labels the signature declares, in its order. The Note lists the signature. `terminal::print(items[0])` used to land here, since `items` read as a label and `[0]` as the list it labelled; it is [`foreign-syntax`](/docs/reference/diagnostics#foreign-syntax) now, reported at the brackets.
 
 Quick Fix: **Remove the label**. A missing or a different label gets the fix that writes or changes it.
 
@@ -2314,11 +2318,11 @@ Taught on: [Functions › Labels](/docs/language/functions#labels)
 ```
 [argument-count-mismatch]
 Error: This call passes the wrong number of Arguments
-   ╭─┤ Greet.es:6:17 │
+   ╭─┤ Greet.es:6:18 │
    │
- 6 │     Terminal.print(greet("Ada", "Grace"))
-   │                    ──────────┬──────────  
-   │                              ╰──────────── passes 2 Arguments
+ 6 │     terminal::print(greet("Ada", "Grace"))
+   │                     ──────────┬──────────  
+   │                               ╰──────────── passes 2 Arguments
    │ 
    │ Note: The signature takes 1 Argument: Parameter 1 is String.
 ───╯
@@ -2735,11 +2739,11 @@ Taught on: [Functions › Returning with `<-`](/docs/language/functions#returnin
 ```
 [not-a-function]
 Error: This Expression is not a Function
-   ╭─┤ Total.es:4:17 │
+   ╭─┤ Total.es:4:18 │
    │
- 4 │     Terminal.print(total())
-   │                    ──┬──  
-   │                      ╰──── this is an Integer
+ 4 │     terminal::print(total())
+   │                     ──┬──  
+   │                       ╰──── this is an Integer
    │ 
    │ Help 1: Remove the '()' — the name already reads the value.
    │ Help 2: Or call a Method on it with '::', which is how a Method is reached.
@@ -2816,11 +2820,11 @@ Taught on: [Records › When the compiler refuses a record](/docs/language/recor
 ```
 [path-key-without-default]
 Error: A path key reaches into a member no default fills in
-   ╭─┤ Connect.es:9:33 │
+   ╭─┤ Connect.es:9:34 │
    │
- 9 │     Terminal.print(connect(using { server.port = 1 }))
-   │                                    ───┬──  
-   │                                       ╰──── nothing fills in 'server'
+ 9 │     terminal::print(connect(using { server.port = 1 }))
+   │                                     ───┬──  
+   │                                        ╰──── nothing fills in 'server'
    │ 
    │ Help: Write the whole member: 'server = { … }'.
    │ 
@@ -3194,13 +3198,13 @@ Which method or overload a call reaches, and what its arguments ask of it.
 ```
 [no-matching-overload]
 Error: No overload of 'add' accepts these Arguments
-   ╭─┤ Add.es:2:17 │
+   ╭─┤ Add.es:2:18 │
    │
- 2 │     Terminal.print(5::add("one"))
-   │                       ─┬─ ──┬──  
-   │                        ╰────│──── 'Integer::add' takes an Integer as Parameter 1
-   │                             │    
-   │                             ╰──── this is a String
+ 2 │     terminal::print(5::add("one"))
+   │                        ─┬─ ──┬──  
+   │                         ╰────│──── 'Integer::add' takes an Integer as Parameter 1
+   │                              │    
+   │                              ╰──── this is a String
    │ 
    │ Note 1: 'Integer::add' takes 1 Argument: Parameter 1 is Integer.
    │ Note 2: 'Integer::add' takes 1 Argument: Parameter 1 is Rational.
@@ -3258,11 +3262,11 @@ Taught on: [Method calls › When a call fails](/docs/language/method-calls#when
 ```
 [ambiguous-namespace]
 Error: 'shout' is provided by more than one Namespace
-    ╭─┤ Loud.es:14:17 │
+    ╭─┤ Loud.es:14:18 │
     │
- 14 │     Terminal.print("hello"::shout())
-    │                             ──┬──  
-    │                               ╰──── these Arguments match all of them
+ 14 │     terminal::print("hello"::shout())
+    │                              ──┬──  
+    │                                ╰──── these Arguments match all of them
     │ 
     │ Help: Name it at the call, e.g. '"hello"::<Loud>shout(…)'.
     │ 
@@ -3290,13 +3294,13 @@ Taught on: [Namespaces and methods › Choosing between namespaces](/docs/langua
 ```
 [undecided-receiver-type]
 Error: 'tag' is called on a value whose Type is not fully known here
-    ╭─┤ Tag.es:14:17 │
+    ╭─┤ Tag.es:14:18 │
     │
- 14 │     Terminal.print([]::tag())
-    │                    ─┐  ─┬─  
-    │                     ╰───│─── this is a List<Unknown>
-    │                         │   
-    │                         ╰─── 'tag' is looked up in its Namespaces
+ 14 │     terminal::print([]::tag())
+    │                     ─┐  ─┬─  
+    │                      ╰───│─── this is a List<Unknown>
+    │                          │   
+    │                          ╰─── 'tag' is looked up in its Namespaces
     │ 
     │ Help: Annotate what the receiver comes from with 'List<Integer>', for instance, so its Type is decided before the call.
     │ 
@@ -3319,13 +3323,13 @@ Annotate the value first, `constant numbers: List<Integer> = []`, and call the m
 ```
 [unknown-method]
 Error: No Method named 'shout' for this value
-   ╭─┤ Shout.es:2:26 │
+   ╭─┤ Shout.es:2:27 │
    │
- 2 │     Terminal.print("hello"::shout())
-   │                    ───┬───  ──┬──  
-   │                       ╰───────│──── this is a NonEmptyString
-   │                               │    
-   │                               ╰──── no Method of this name
+ 2 │     terminal::print("hello"::shout())
+   │                     ───┬───  ──┬──  
+   │                        ╰───────│──── this is a NonEmptyString
+   │                                │    
+   │                                ╰──── no Method of this name
    │ 
    │ Note: Searched Namespaces 'String', 'NonEmptyString'.
 ───╯
@@ -3342,13 +3346,13 @@ When the value **holds** something that does have the method, the report says so
 ```
 [unknown-method]
 Error: No Method named 'add' for this value
-   ╭─┤ Totals.es:4:25 │
+   ╭─┤ Totals.es:4:26 │
    │
- 4 │     Terminal.print(prices::add(1)::toString())
-   │                    ───┬──  ─┬─  
-   │                       ╰─────│─── this is a List<Integer>
-   │                             │   
-   │                             ╰─── no Method of this name
+ 4 │     terminal::print(prices::add(1)::toString())
+   │                     ───┬──  ─┬─  
+   │                        ╰─────│─── this is a List<Integer>
+   │                              │   
+   │                              ╰─── no Method of this name
    │ 
    │ Help 1: Call '::add(…)' on each item — '::map((item) { <- item::add(…) })'.
    │ Help 2: Or read one out with '::item(at …, defaultingTo …)' and call '::add(…)' on it.
@@ -3369,13 +3373,13 @@ A forgotten [`complete`](/docs/language/asynchrony) is the same mistake with a d
 ```
 [unknown-method]
 Error: No Method named 'add' for this value
-   ╭─┤ Report.es:8:28 │
+   ╭─┤ Report.es:8:29 │
    │
- 8 │     Terminal.print(fetched()::add(1)::toString())
-   │                    ────┬────  ─┬─  
-   │                        ╰───────│─── this is a Future<Integer>
-   │                                │   
-   │                                ╰─── no Method of this name
+ 8 │     terminal::print(fetched()::add(1)::toString())
+   │                     ────┬────  ─┬─  
+   │                         ╰───────│─── this is a Future<Integer>
+   │                                 │   
+   │                                 ╰─── no Method of this name
    │ 
    │ Help 1: Wait for it on a line of its own — 'constant answered = complete …' — and call '::add(…)' on 'answered'.
    │ Help 2: Or reach through it with '::map((value) { <- value::add(…) })', which answers another Future.
@@ -3438,15 +3442,15 @@ Taught on: [Generics › A type parameter is opaque](/docs/language/generics#a-t
 ```
 [not-a-namespace]
 Error: 'total' is not a Namespace
-   ╭─┤ Loud.es:4:27 │
+   ╭─┤ Loud.es:4:28 │
    │
  2 │     constant total = 1
    │              ──┬──  
    │                ╰──── declared here
    │ 
- 4 │     Terminal.print("hello"::<total>append("!"))
-   │                              ──┬──  
-   │                                ╰──── this is an Integer
+ 4 │     terminal::print("hello"::<total>append("!"))
+   │                               ──┬──  
+   │                                 ╰──── this is an Integer
    │ 
    │ Help: Drop the Namespace specifier, or rename whatever shadows the Namespace.
    │ 
@@ -3469,13 +3473,13 @@ A specifier that names a type lands here too, labelled `this names a Type`: a ty
 ```
 [picked-requirement]
 Error: 'Equatable' has no body for 'is'
-   ╭─┤ Fruit.es:2:26 │
+   ╭─┤ Fruit.es:2:27 │
    │
- 2 │     Terminal.print("pear"::<Equatable>is("plum"))
-   │                             ────┬──── ─┐  
-   │                                 ╰──────│── this picks 'Equatable'
-   │                                        │  
-   │                                        ╰── 'Equatable' declares this without a body
+ 2 │     terminal::print("pear"::<Equatable>is("plum"))
+   │                              ────┬──── ─┐  
+   │                                  ╰──────│── this picks 'Equatable'
+   │                                         │  
+   │                                         ╰── 'Equatable' declares this without a body
    │ 
    │ Help: Drop the pick, or pick the Namespace that writes 'is': '::<String>is(…)'.
    │ 
@@ -3608,13 +3612,13 @@ Taught on: [Namespaces and methods › Statics and the dot](/docs/language/names
 ```
 [static-method-on-value]
 Error: 'origin' is a static Method
-    ╭─┤ Point.es:12:23 │
+    ╭─┤ Point.es:12:24 │
     │
- 12 │     Terminal.print(here::origin())
-    │                    ──┬─  ───┬──  
-    │                      ╰──────│──── this is a Point
-    │                             │    
-    │                             ╰──── a static Method is called on its Namespace, not on a value
+ 12 │     terminal::print(here::origin())
+    │                     ──┬─  ───┬──  
+    │                       ╰──────│──── this is a Point
+    │                              │    
+    │                              ╰──── a static Method is called on its Namespace, not on a value
     │ 
     │ Help: Write 'Points.origin(…)' without the value — the signature takes no receiver.
     │ 
@@ -3727,11 +3731,11 @@ Write the answer type the entry you mean takes: `Picks.pick(on (v) -> Integer | 
 ```
 [fallback-never-used]
 Warning: This 'defaultingTo' Argument can never be read
-   ╭─┤ First.es:2:38 │
+   ╭─┤ First.es:2:39 │
    │
- 2 │     Terminal.print([3, 1, 2]::firstItem(defaultingTo 0))
-   │                                         ───────┬──────  
-   │                                                ╰──────── this fallback can never be read
+ 2 │     terminal::print([3, 1, 2]::firstItem(defaultingTo 0))
+   │                                          ───────┬──────  
+   │                                                 ╰──────── this fallback can never be read
    │ 
    │ Help: Drop the 'defaultingTo' Argument; the call already answers an Integer.
    │ 
@@ -3784,13 +3788,13 @@ Look the key up once and match the `Optional`: `match ages::value(at "kim") -> {
 ```
 [ambiguous-nesting-level]
 Warning: This Argument fits the receiver and what it holds
-   ╭─┤ Nested.es:4:28 │
+   ╭─┤ Nested.es:4:29 │
    │
- 4 │     Terminal.print(nested::is(#Empty))
-   │                            ─┐ ───┬──  
-   │                             ╰────│──── this takes an Optional<Integer> as well
-   │                                  │    
-   │                                  ╰──── read as an Optional<Optional<Integer>> here
+ 4 │     terminal::print(nested::is(#Empty))
+   │                             ─┐ ───┬──  
+   │                              ╰────│──── this takes an Optional<Integer> as well
+   │                                   │    
+   │                                   ╰──── read as an Optional<Optional<Integer>> here
    │ 
    │ Help 1: Write '#Value(…)' around the Argument to ask whether the receiver holds it.
    │ Help 2: Name it in a Constant annotated 'Optional<Optional<Integer>>' to go on asking about the receiver.
@@ -3968,11 +3972,11 @@ Taught on: [Choices and `match` › Building a case](/docs/language/choices-and-
 ```
 [cases-not-exported]
 Error: 'Token' keeps its Case '#Sealed' to Tokens.es
-   ╭─┤ Main.es:6:25 │
+   ╭─┤ Main.es:6:26 │
    │
- 6 │     Terminal.print(reveal(#Sealed({ secret = -1 })))
-   │                            ───┬──  
-   │                               ╰──── a Case of a private Choice
+ 6 │     terminal::print(reveal(#Sealed({ secret = -1 })))
+   │                             ───┬──  
+   │                                ╰──── a Case of a private Choice
    │ 
    │ Help: Export 'Token' from Tokens.es to share its Cases, or call a Function Tokens.es exports to build or read the value.
    │ 
@@ -4923,7 +4927,7 @@ Error: The 'else' of a refutable Constant must leave
    ╭─┤ winner.es:3:34 │
    │
  3 │ ╭─▶        constant [first, ...] = scores else {
- 4 │ │            Terminal.print("nobody played")
+ 4 │ │            terminal::print("nobody played")
  5 │ ├─▶        }
    │ │              
    │ ╰────────────── this block can reach its end
@@ -5503,11 +5507,11 @@ Taught on: [Protocols › Boxed values: `any P`](/docs/language/protocols#boxed-
 ```
 [unsatisfied-bound]
 Error: { x: Integer } does not conform to 'Comparable'
-   ╭─┤ Largest.es:6:17 │
+   ╭─┤ Largest.es:6:18 │
    │
- 6 │     Terminal.print(largest(of [{ x = 1 }, { x = 2 }]))
-   │                    ─────────────────┬────────────────  
-   │                                     ╰────────────────── this binds a Type Parameter bound to 'Comparable'
+ 6 │     terminal::print(largest(of [{ x = 1 }, { x = 2 }]))
+   │                     ─────────────────┬────────────────  
+   │                                      ╰────────────────── this binds a Type Parameter bound to 'Comparable'
    │ 
    │ Help: Write 'type … = { x: Integer }' in this Module, and make the alias conform.
    │ 
@@ -5605,11 +5609,11 @@ A hole holding a [future](/docs/language/asynchrony) is a forgotten `complete` r
 ```
 [interpolation-not-printable]
 Error: Future<Integer> can not be interpolated into a String
-   ╭─┤ Report.es:8:27 │
+   ╭─┤ Report.es:8:28 │
    │
- 8 │     Terminal.print("answer: {fetched()}")
-   │                              ────┬────  
-   │                                  ╰────── this is Future<Integer>, which is not Printable
+ 8 │     terminal::print("answer: {fetched()}")
+   │                               ────┬────  
+   │                                   ╰────── this is Future<Integer>, which is not Printable
    │ 
    │ Help: This describes work that has not run — add 'complete'.
    │ 
@@ -5662,13 +5666,13 @@ Taught on: [Unions and type aliases › Using a union before a match](/docs/lang
 ```
 [redundant-interpolation-to-string]
 Warning: A String Interpolation calls 'toString' on its own
-   ╭─┤ Count.es:4:24 │
+   ╭─┤ Count.es:4:25 │
    │
- 4 │     Terminal.print("{count::toString()} items")
-   │                      ──┬────────┬─────  
-   │                        ╰────────│─────── this is Integer, which is Printable
-   │                                 │       
-   │                                 ╰─────── this call is redundant
+ 4 │     terminal::print("{count::toString()} items")
+   │                       ──┬────────┬─────  
+   │                         ╰────────│─────── this is Integer, which is Printable
+   │                                  │       
+   │                                  ╰─────── this call is redundant
    │ 
    │ Help: Drop the '::toString()' and interpolate the value itself.
    │ 
@@ -5693,11 +5697,11 @@ Taught on: [Programs and values › Strings](/docs/language/programs-and-values#
 ```
 [ambiguous-conformance]
 Error: More than one Namespace makes { x: Integer, y: Integer } conform to 'Printable'
-    ╭─┤ Point.es:18:19 │
+    ╭─┤ Point.es:18:20 │
     │
- 18 │     Terminal.print("{here}")
-    │                      ──┬─  
-    │                        ╰─── the conformance can not be chosen here
+ 18 │     terminal::print("{here}")
+    │                       ──┬─  
+    │                         ╰─── the conformance can not be chosen here
     │ 
     │ Note 1: 'Plain' conforms to 'Printable'.
     │ Note 2: 'Fancy' conforms to 'Printable'.
@@ -6118,11 +6122,11 @@ Taught on: [Protocols › Conditional conformance](/docs/language/protocols#cond
 ```
 [unsatisfied-conformance-condition]
 Error: List<{ x: Integer }> does not conform to 'Comparable'
-   ╭─┤ Sort.es:2:17 │
+   ╭─┤ Sort.es:2:18 │
    │
- 2 │     Terminal.print([[{ x = 1 }], [{ x = 2 }]]::sort())
-   │                    ─────────────────┬────────────────  
-   │                                     ╰────────────────── this binds a Type Parameter bound to 'Comparable'
+ 2 │     terminal::print([[{ x = 1 }], [{ x = 2 }]]::sort())
+   │                     ─────────────────┬────────────────  
+   │                                      ╰────────────────── this binds a Type Parameter bound to 'Comparable'
    │ 
    │ Help: Write 'type … = { x: Integer }' in this Module, and make the alias conform.
    │ 
@@ -6486,6 +6490,10 @@ Taught on: [Documentation comments › Examples that run](/docs/language/documen
 A [`//!`](/docs/reference/syntax-glossary#allow-comment) line takes the warnings it names off the element that starts on the next line: a statement, a declaration, a parameter, a match arm or a record member. It names each warning by its code, and it gives a reason after a `:`, since a warning allowed for good needs one for the next reader.
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	/// Answers what shipping costs.
 	//! unused-name: weight is priced from next quarter
@@ -6496,7 +6504,7 @@ implementation {
 		<- 5
 	}
 
-	Terminal.print(shipping(for 3)) // 5
+	terminal::print(shipping(for 3)) // 5
 }
 ```
 
@@ -6513,9 +6521,9 @@ Only a warning can be allowed. Separate several codes with commas, as in `//! un
 ```
 [malformed-allow]
 Error: A '//!' line holds only the warnings it allows
-    ╭─┤ Allowances.es:16:7 │
+    ╭─┤ Allowances.es:20:7 │
     │
- 16 │        //! the sum starts at nothing
+ 20 │        //! the sum starts at nothing
     │            ────────────┬────────────  
     │                        ╰────────────── not a list of warning codes
     │ 
@@ -6532,9 +6540,9 @@ Error: A '//!' line holds only the warnings it allows
 ```
 [malformed-allow]
 Error: This '//!' line gives no reason
-    ╭─┤ Allowances.es:20:7 │
+    ╭─┤ Allowances.es:24:7 │
     │
- 20 │        //! unused-name
+ 24 │        //! unused-name
     │            ─────┬─────  
     │                 ╰─────── the reason belongs after a ':'
     │ 
@@ -6557,9 +6565,9 @@ Write a note for a reader as a `//` comment. Give every `//!` line its codes and
 ```
 [unallowable-code]
 Error: 'unused-nam' is not a warning a source can draw
-    ╭─┤ Allowances.es:25:7 │
+    ╭─┤ Allowances.es:29:7 │
     │
- 25 │        //! unused-nam: the next version reads it
+ 29 │        //! unused-nam: the next version reads it
     │            ─────┬────  
     │                 ╰────── no warning by this code
     │ 
@@ -6582,9 +6590,9 @@ Write the code as the warning prints it, between the square brackets. The Quick 
 ```
 [misplaced-allow]
 Error: This '//!' line covers nothing
-    ╭─┤ Allowances.es:32:7 │
+    ╭─┤ Allowances.es:36:7 │
     │
- 32 │        //! unused-name: kept for later
+ 36 │        //! unused-name: kept for later
     │            ─────────────┬─────────────  
     │                         ╰─────────────── nothing follows it in its block
     │ 
@@ -6656,9 +6664,9 @@ Taught on: [Functions › Lazy parameters](/docs/language/functions#lazy-paramet
 ```
 [unused-allow]
 Warning: This '//!' line takes no 'unused-name' off
-    ╭─┤ UnusedAllowance.es:17:7 │
+    ╭─┤ UnusedAllowance.es:21:7 │
     │
- 17 │        //! unused-name: the next version reads it
+ 21 │        //! unused-name: the next version reads it
     │            ─────┬─────  
     │                 ╰─────── no such warning in what it covers
     │ 
@@ -6905,6 +6913,37 @@ Quick Fix: **Change to 'area'**.
 
 Taught on: [Modules › Exporting names](/docs/language/modules#exporting-names)
 
+### `unknown-capability`
+
+**Error.** A `from host { … }` group names something the host does not offer.
+
+<div class="error-output">
+
+```
+[unknown-capability]
+Error: The host offers no 'terminl'
+   ╭─┤ Main.es:2:14 │
+   │
+ 2 │     from host { terminl }
+   │                 ───┬───  
+   │                    ╰───── no capability of this name
+   │ 
+   │ Help: Did you mean 'terminal'?
+   │ 
+   │ Note: The host offers 'terminal'.
+───╯
+```
+
+</div>
+
+The host hands a program its capabilities, the things that reach outside it. Today it offers one, `terminal`. A name one edit away from it is offered as the fix.
+
+Using `terminal` in a module whose import block never names it is [`unknown-name`](#unknown-name), and its Help writes the `from host { terminal }` the module is missing.
+
+Quick Fix: **Change to 'terminal'**, when one name is that close.
+
+Taught on: [Modules › The host's capabilities](/docs/language/modules#the-hosts-capabilities)
+
 ### `duplicate-import`
 
 **Error.** An import binds a name that is already taken in this module.
@@ -7135,9 +7174,9 @@ Taught on: [Modules › Run order and cycles](/docs/language/modules#run-order-a
 Warning: This Statement runs in an order the cycle does not state
     ╭─┤ Ping.es:10:2 │
     │
- 10 │     Terminal.print("Ping.es runs")
-    │     ───────────────┬──────────────  
-    │                    ╰──────────────── this runs when the Module body runs
+ 10 │     terminal::print("Ping.es runs")
+    │     ────────────────┬──────────────  
+    │                     ╰──────────────── this runs when the Module body runs
     │ 
     │ Help: Break the cycle, or move the Statement into a Module outside it.
     │ 

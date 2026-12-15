@@ -10,17 +10,21 @@ template: article
 Essence has no floating point. An [`Integer`](/docs/library/integer) is a whole number of any size, and a [`Rational`](/docs/library/rational) is an exact fraction. A decimal such as `0.1` is a `Rational`, so `0.1::add(0.2)::is(0.3)` is `true`.
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	constant price    = 19.99
 	constant quantity = 3
 
 	constant total = price::multiply(with quantity)
 
-	Terminal.print(total) // 5997/100
-	Terminal.print(total::toString(as #Decimal, toPlaces 2)) // 59.97
-	Terminal.print(0.1::add(0.2)::is(0.3)) // true
-	Terminal.print(10::divide(by 4)) // 5/2
-	Terminal.print(2::raise(to 64)) // 18446744073709551616
+	terminal::print(total) // 5997/100
+	terminal::print(total::toString(as #Decimal, toPlaces 2)) // 59.97
+	terminal::print(0.1::add(0.2)::is(0.3)) // true
+	terminal::print(10::divide(by 4)) // 5/2
+	terminal::print(2::raise(to 64)) // 18446744073709551616
 }
 ```
 
@@ -29,14 +33,18 @@ implementation {
 ## Integers and rationals
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	constant third = 1/3
 
-	Terminal.print(6/8) // 3/4
-	Terminal.print(3/-4) // -3/4
-	Terminal.print(0.75::is(3/4)) // true
-	Terminal.print(1.50::is(1.5)) // true
-	Terminal.print(third::add(third)::add(third)) // 1
+	terminal::print(6/8) // 3/4
+	terminal::print(3/-4) // -3/4
+	terminal::print(0.75::is(3/4)) // true
+	terminal::print(1.50::is(1.5)) // true
+	terminal::print(third::add(third)::add(third)) // 1
 }
 ```
 
@@ -47,6 +55,10 @@ A [fraction literal](/docs/reference/syntax-glossary#fraction) such as `3/4` and
 `1::is(1/1)` is `true`, because the two are the same number. They are still two types. An `Integer` fits wherever a `Rational` is declared, and is converted to one there:
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	type Price = { amount: Rational, label: String }
 
@@ -61,9 +73,9 @@ implementation {
 	constant tag: Price            = { amount = 3, label = "pen" }
 	constant rates: List<Rational> = [seats, 1/2]
 
-	Terminal.print(price) // 20
-	Terminal.print(capacity::is(seats)) // true
-	Terminal.print(half(of seats)) // 10
+	terminal::print(price) // 20
+	terminal::print(capacity::is(seats)) // true
+	terminal::print(half(of seats)) // 10
 	Terminal.inspect(tag) // { amount = 3/1, label = "pen" }
 	Terminal.inspect(rates) // [ 20/1, 1/2 ]
 }
@@ -89,14 +101,18 @@ A JavaScript `number` is a binary float, and neither Essence type is one. An `In
 ## Number
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	constant count: Number = 3
 	constant share: Number = 1/2
 
-	Terminal.print(count::add(share)) // 7/2
-	Terminal.print(count::multiply(with share)) // 3/2
-	Terminal.print(count::is(6/2)) // true
-	Terminal.print(share::isLessThan(count)) // true
+	terminal::print(count::add(share)) // 7/2
+	terminal::print(count::multiply(with share)) // 3/2
+	terminal::print(count::is(6/2)) // true
+	terminal::print(share::isLessThan(count)) // true
 }
 ```
 
@@ -115,6 +131,10 @@ implementation {
 Where a result can be of either kind, the method's return type is a [union](/docs/language/unions-and-type-aliases) of them. To work with the member a union holds, [`match`](/docs/language/choices-and-match) on its types:
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	function described(_ text: String) -> String {
 		<- match Number.parse(text, defaultingTo 0/1) -> String {
@@ -123,8 +143,8 @@ implementation {
 		}
 	}
 
-	Terminal.print(described("42")) // a whole number: 42
-	Terminal.print(described("2.5")) // a fraction: 5/2
+	terminal::print(described("42")) // a whole number: 42
+	terminal::print(described("2.5")) // a fraction: 5/2
 }
 ```
 
@@ -133,11 +153,15 @@ implementation {
 Arithmetic needs no `match`. A call on a union runs the method of the member the value holds. A union argument is resolved the same way when no overload takes it whole: the call is tried with each of its members, and with each member of the receiver.
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	constant half: Number = 1/2
 
-	Terminal.print(5::subtract(half)) // 9/2
-	Terminal.print(half::subtract(5)) // -9/2
+	terminal::print(5::subtract(half)) // 9/2
+	terminal::print(half::subtract(5)) // -9/2
 }
 ```
 
@@ -146,19 +170,23 @@ A pair of members no overload takes is refused. With `left` and `right` both dec
 ## Division that can fail
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	constant bill   = 90
 	constant guests = 4
 
 	// a divisor written as a literal is proven not to be zero
-	Terminal.print(bill::divide(by 4)) // 45/2
+	terminal::print(bill::divide(by 4)) // 45/2
 
 	// a constant is a plain Integer, so the result is an Optional
-	Terminal.print(bill::divide(by guests)) // Value(45/2)
-	Terminal.print(bill::divide(by 0)) // Empty
+	terminal::print(bill::divide(by guests)) // Value(45/2)
+	terminal::print(bill::divide(by 0)) // Empty
 
 	// the defaultingTo: twin returns the fallback for a zero divisor
-	Terminal.print(bill::divide(by guests, defaultingTo 0/1)) // 45/2
+	terminal::print(bill::divide(by guests, defaultingTo 0/1)) // 45/2
 }
 ```
 
@@ -190,6 +218,10 @@ Error: This value does not fit the declared Type of Constant 'share'
 Take the `Optional` apart with `match` or [`value(defaultingTo:)`](/docs/library/optional#value), or prove the divisor first. An [`if`](/docs/language/conditions) that checks [`isNot(0)`](/docs/library/integer#isNot) proves it inside its block. A constant annotated `NonZeroInteger` keeps the proof of the literal it is bound to:
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	function share(of bill: Integer, among guests: Integer) -> Rational {
 		if guests::isNot(0) {
@@ -201,21 +233,25 @@ implementation {
 
 	constant tables: NonZeroInteger = 4
 
-	Terminal.print(share(of 90, among 4)) // 45/2
-	Terminal.print(share(of 90, among 0)) // 0
-	Terminal.print(90::divide(by tables)) // 45/2
+	terminal::print(share(of 90, among 4)) // 45/2
+	terminal::print(share(of 90, among 0)) // 0
+	terminal::print(90::divide(by tables)) // 45/2
 }
 ```
 
 Inside the `if`, `guests` is a `NonZeroInteger`, so `divide(by:)` returns a plain `Rational` and no `Optional` appears. This is the pattern for a divisor that arrives from outside.
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	constant slices = 8
 
-	Terminal.print(Rational.of(3, over 8)) // 3/8
-	Terminal.print(Rational.of(3, over slices)) // Value(3/8)
-	Terminal.print(Rational.of(3, over slices, defaultingTo 0/1)) // 3/8
+	terminal::print(Rational.of(3, over 8)) // 3/8
+	terminal::print(Rational.of(3, over slices)) // Value(3/8)
+	terminal::print(Rational.of(3, over slices, defaultingTo 0/1)) // 3/8
 }
 ```
 
@@ -234,17 +270,21 @@ JavaScript divides by zero and carries on with `Infinity` or `NaN`; Essence has 
 ## Quotient and remainder
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
-	Terminal.print(-7::quotient(dividingBy 3)) // -3
-	Terminal.print(-7::remainder(dividingBy 3)) // 2
-	Terminal.print(7::remainder(dividingBy -3)) // 1
+	terminal::print(-7::quotient(dividingBy 3)) // -3
+	terminal::print(-7::remainder(dividingBy 3)) // 2
+	terminal::print(7::remainder(dividingBy -3)) // 1
 
 	// the day before day 0 of a seven-day week
-	Terminal.print(-1::remainder(dividingBy 7)) // 6
+	terminal::print(-1::remainder(dividingBy 7)) // 6
 
 	// what JavaScript's `%` and `Math.trunc` return
-	Terminal.print(-7::remainder(dividingBy 3, as #Truncating)) // -1
-	Terminal.print(-7::quotient(dividingBy 3, toward #TowardZero)) // -2
+	terminal::print(-7::remainder(dividingBy 3, as #Truncating)) // -1
+	terminal::print(-7::quotient(dividingBy 3, toward #TowardZero)) // -2
 }
 ```
 
@@ -255,40 +295,52 @@ implementation {
 ## Powers and roots
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	constant stock    = 0
 	constant exponent = -1
 
-	Terminal.print(2::raise(to 10)) // 1024
-	Terminal.print(stock::raise(to 2)) // 0
-	Terminal.print(stock::raise(to exponent)) // Empty
-	Terminal.print(2::raise(to -2)) // 1/4
+	terminal::print(2::raise(to 10)) // 1024
+	terminal::print(stock::raise(to 2)) // 0
+	terminal::print(stock::raise(to exponent)) // Empty
+	terminal::print(2::raise(to -2)) // 1/4
 }
 ```
 
 `raise(to:)` returns an `Integer` when the exponent is proven not to be negative, as the literal `10` is. A negative exponent makes a fraction, and zero has no negative power. So a plain `Integer` raised to an unproven exponent returns an `Optional<Integer | Rational>`. A receiver proven not to be zero, such as the literal `2`, always has a result: `2::raise(to -2)` is `1/4`, and the call returns `Integer | Rational`, with no `Optional`.
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	constant area = 9
 	constant debt = -4
 
-	Terminal.print(9::squareRoot()) // 3
-	Terminal.print(2::squareRoot(toPlaces 5)) // 141421/100000
-	Terminal.print(2::squareRoot()::toString(as #Decimal)) // 1.4142135623730950488
-	Terminal.print(area::squareRoot()) // Value(3)
-	Terminal.print(debt::squareRoot()) // Empty
+	terminal::print(9::squareRoot()) // 3
+	terminal::print(2::squareRoot(toPlaces 5)) // 141421/100000
+	terminal::print(2::squareRoot()::toString(as #Decimal)) // 1.4142135623730950488
+	terminal::print(area::squareRoot()) // Value(3)
+	terminal::print(debt::squareRoot()) // Empty
 }
 ```
 
 [`squareRoot()`](/docs/library/integer#squareRoot) returns a `Rational`. A perfect square, or a ratio of two, returns its exact root. Any other root is the nearest step of a grid 20 decimal places wide, or as many places as `toPlaces` names. The literal `9` is proven positive, so `9::squareRoot()` returns a [`PositiveRational`](/docs/library/rational#PositiveRational) directly. A constant is a plain `Integer`, which may be negative, so `area::squareRoot()` returns an `Optional`, and the root of `-4` is `#Empty`.
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
-	Terminal.print(Number.pi(toPlaces 5)) // 314159/100000
-	Terminal.print(Number.pi()::toString(as #Decimal)) // 3.14159265358979323846
-	Terminal.print(Number.e(toPlaces 3)::toString(as #Decimal)) // 2.718
-	Terminal.print(Number.pi()::isBetween(3, and 22/7)) // true
+	terminal::print(Number.pi(toPlaces 5)) // 314159/100000
+	terminal::print(Number.pi()::toString(as #Decimal)) // 3.14159265358979323846
+	terminal::print(Number.e(toPlaces 3)::toString(as #Decimal)) // 2.718
+	terminal::print(Number.pi()::isBetween(3, and 22/7)) // true
 }
 ```
 
@@ -298,6 +350,7 @@ implementation {
 
 ```essence
 import {
+	from host { terminal }
 	from "essence:irrational" {
 		Exact
 		Irrational
@@ -307,11 +360,11 @@ import {
 implementation {
 	constant rootTwo = 2::exactSquareRoot(defaultingTo 0)
 
-	Terminal.print(rootTwo) // √2
-	Terminal.print(8::exactSquareRoot(defaultingTo 0)) // 2·√2
-	Terminal.print(Irrational.Pi) // π
-	Terminal.print(1::add(Irrational.Pi)) // 1 + π
-	Terminal.print(3::isLessThan(Irrational.Pi)) // true
+	terminal::print(rootTwo) // √2
+	terminal::print(8::exactSquareRoot(defaultingTo 0)) // 2·√2
+	terminal::print(Irrational.Pi) // π
+	terminal::print(1::add(Irrational.Pi)) // 1 + π
+	terminal::print(3::isLessThan(Irrational.Pi)) // true
 }
 ```
 
@@ -334,20 +387,24 @@ A root or a constant can also stay exact. The library module `essence:irrational
 ## Formatting numbers as text
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	constant third = 1/3
 
-	Terminal.print(third::toString()) // 1/3
-	Terminal.print(third::toString(as #Decimal)) // 0.33333333333333333333333333333333333333333333333333333333333333333333333333333333
-	Terminal.print(third::toString(as #Decimal, toPlaces 4)) // 0.3333
-	Terminal.print(27531/100::toString(as #Decimal, toPlaces 2)) // 275.31
-	Terminal.print(2/3::toString(as #Decimal, toPlaces 2, toward #Down)) // 0.66
-	Terminal.print(1234567/100::toString(as #Decimal, groupingWith ",")) // 12,345.67
-	Terminal.print(3/4::toString(as #Percent)) // 75%
-	Terminal.print(1234::toString(as #Scientific)) // 1.234e3
-	Terminal.print(42::toString(showingSign #Always)) // +42
-	Terminal.print(255::toString(inBase 16)) // ff
-	Terminal.print(27531::toString(scaledBy 2)) // 275.31
+	terminal::print(third::toString()) // 1/3
+	terminal::print(third::toString(as #Decimal)) // 0.33333333333333333333333333333333333333333333333333333333333333333333333333333333
+	terminal::print(third::toString(as #Decimal, toPlaces 4)) // 0.3333
+	terminal::print(27531/100::toString(as #Decimal, toPlaces 2)) // 275.31
+	terminal::print(2/3::toString(as #Decimal, toPlaces 2, toward #Down)) // 0.66
+	terminal::print(1234567/100::toString(as #Decimal, groupingWith ",")) // 12,345.67
+	terminal::print(3/4::toString(as #Percent)) // 75%
+	terminal::print(1234::toString(as #Scientific)) // 1.234e3
+	terminal::print(42::toString(showingSign #Always)) // +42
+	terminal::print(255::toString(inBase 16)) // ff
+	terminal::print(27531::toString(scaledBy 2)) // 275.31
 }
 ```
 
@@ -368,16 +425,20 @@ implementation {
 JavaScript's `(1.005).toFixed(2)` returns `"1.00"`, because the float stored for `1.005` is slightly below it. `1.005::toString(as #Decimal, toPlaces 2)` returns `1.01`.
 
 ```essence
-implementation {
-	Terminal.print(7/2::round()) // 4
-	Terminal.print(-7/2::round()) // -4
-	Terminal.print(5/2::round(toward #NearestEven)) // 2
-	Terminal.print(7/2::round(toward #Down)) // 3
-	Terminal.print(-7/2::round(toward #Up)) // -3
-	Terminal.print(-7/2::round(toward #TowardZero)) // -3
+import {
+	from host { terminal }
+}
 
-	Terminal.print(2/3::round(toPlaces 2)) // 67/100
-	Terminal.print(Number.pi()::round(toPlaces 4)) // 3927/1250
+implementation {
+	terminal::print(7/2::round()) // 4
+	terminal::print(-7/2::round()) // -4
+	terminal::print(5/2::round(toward #NearestEven)) // 2
+	terminal::print(7/2::round(toward #Down)) // 3
+	terminal::print(-7/2::round(toward #Up)) // -3
+	terminal::print(-7/2::round(toward #TowardZero)) // -3
+
+	terminal::print(2/3::round(toPlaces 2)) // 67/100
+	terminal::print(Number.pi()::round(toPlaces 4)) // 3927/1250
 }
 ```
 
@@ -399,15 +460,19 @@ Math.trunc(-3.5) // -3
 ## Reading numbers from text
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
-	Terminal.print(Integer.parse("42")) // Value(42)
-	Terminal.print(Integer.parse("12abc")) // Empty
-	Terminal.print(Integer.parse(" 42")) // Empty
-	Terminal.print(Integer.parse("ff", inBase 16)) // Value(255)
-	Terminal.print(Rational.parse("0.75")) // Value(3/4)
-	Terminal.print(Rational.parse("3/4")) // Value(3/4)
-	Terminal.print(Number.parse("1.25")) // Value(5/4)
-	Terminal.print(Integer.parse("nope", defaultingTo 0)) // 0
+	terminal::print(Integer.parse("42")) // Value(42)
+	terminal::print(Integer.parse("12abc")) // Empty
+	terminal::print(Integer.parse(" 42")) // Empty
+	terminal::print(Integer.parse("ff", inBase 16)) // Value(255)
+	terminal::print(Rational.parse("0.75")) // Value(3/4)
+	terminal::print(Rational.parse("3/4")) // Value(3/4)
+	terminal::print(Number.parse("1.25")) // Value(5/4)
+	terminal::print(Integer.parse("nope", defaultingTo 0)) // 0
 }
 ```
 
@@ -429,24 +494,28 @@ JavaScript reads a prefix, skips spaces, turns empty text into `0` and returns `
 ## Predicates, bounds and totals
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	constant score = 97
 
-	Terminal.print(score::isOdd()) // true
-	Terminal.print(score::isEven()) // false
-	Terminal.print(score::isPrime()) // true
-	Terminal.print(score::isMultiple(of 3)) // false
-	Terminal.print(score::isPositive()) // true
-	Terminal.print(-3/4::isNegative()) // true
-	Terminal.print(0::isZero()) // true
-	Terminal.print(4/2::isWholeNumber()) // true
+	terminal::print(score::isOdd()) // true
+	terminal::print(score::isEven()) // false
+	terminal::print(score::isPrime()) // true
+	terminal::print(score::isMultiple(of 3)) // false
+	terminal::print(score::isPositive()) // true
+	terminal::print(-3/4::isNegative()) // true
+	terminal::print(0::isZero()) // true
+	terminal::print(4/2::isWholeNumber()) // true
 
-	Terminal.print(score::isBetween(100, and 90)) // true
-	Terminal.print(score::clamp(between 0, and 90)) // 90
-	Terminal.print(-5::absolute()) // 5
-	Terminal.print(score::negate()) // -97
+	terminal::print(score::isBetween(100, and 90)) // true
+	terminal::print(score::clamp(between 0, and 90)) // 90
+	terminal::print(-5::absolute()) // 5
+	terminal::print(score::negate()) // -97
 
-	Terminal.print([1, 2, 3]::sum()) // 6
+	terminal::print([1, 2, 3]::sum()) // 6
 }
 ```
 

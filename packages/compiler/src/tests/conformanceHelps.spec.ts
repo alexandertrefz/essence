@@ -15,7 +15,11 @@ import {
 // pair, `unsatisfied-bound` and `protocol-bound-namespace-generic`, are here.
 
 describe("A bound on a Namespace's own Type Parameter", () => {
-	let underAWhere = `implementation {
+	let underAWhere = `import {
+	from host { terminal }
+}
+
+implementation {
 		type Box<Item> = { items: List<Item> }
 
 		namespace Boxes<Item> for Box<Item> is Printable where Item is Comparable {
@@ -28,10 +32,14 @@ describe("A bound on a Namespace's own Type Parameter", () => {
 			}
 		}
 
-		Terminal.print("{{ items = [3, 1, 2] }}")
+		terminal::print("{{ items = [3, 1, 2] }}")
 	}`
 
-	let withoutTheWhere = `implementation {
+	let withoutTheWhere = `import {
+	from host { terminal }
+}
+
+implementation {
 		type Box<Item> = { items: List<Item> }
 
 		namespace Boxes<Item> for Box<Item> is Printable {
@@ -44,10 +52,14 @@ describe("A bound on a Namespace's own Type Parameter", () => {
 			}
 		}
 
-		Terminal.print("{{ items = [3, 1, 2] }}")
+		terminal::print("{{ items = [3, 1, 2] }}")
 	}`
 
-	let noConformanceAtAll = `implementation {
+	let noConformanceAtAll = `import {
+	from host { terminal }
+}
+
+implementation {
 		type Box<Item> = { items: List<Item> }
 
 		namespace Boxes<Item> for Box<Item> {
@@ -56,7 +68,7 @@ describe("A bound on a Namespace's own Type Parameter", () => {
 			}
 		}
 
-		Terminal.print("ok")
+		terminal::print("ok")
 	}`
 
 	it("should never ask for the spelling a Namespace can not carry", () => {
@@ -115,7 +127,11 @@ describe("A bound on a Namespace's own Type Parameter", () => {
 	// since the conformance promised it without one. So the `where` is the only
 	// edit offered.
 	it("should offer the 'where' to a Method the conformance reaches", () => {
-		let fulfilling = `implementation {
+		let fulfilling = `import {
+	from host { terminal }
+}
+
+implementation {
 			type Box<Item> = { item: Item }
 
 			namespace Boxes<Item> for Box<Item> is Printable {
@@ -124,7 +140,7 @@ describe("A bound on a Namespace's own Type Parameter", () => {
 				}
 			}
 
-			Terminal.print("{{ item = 1 }}")
+			terminal::print("{{ item = 1 }}")
 		}`
 
 		expect(
@@ -167,7 +183,11 @@ describe("A bound on a Namespace's own Type Parameter", () => {
 	// A Method that fulfils a conformance can carry no bound of its own, so the
 	// second Help gives those Methods the conformance's `where`.
 	it("should send a refused Namespace bound to the Methods", () => {
-		let source = `implementation {
+		let source = `import {
+	from host { terminal }
+}
+
+implementation {
 			type Box<Item> = { items: List<Item> }
 
 			namespace Boxes<Item is Comparable> for Box<Item> is Printable {
@@ -176,7 +196,7 @@ describe("A bound on a Namespace's own Type Parameter", () => {
 				}
 			}
 
-			Terminal.print("ok")
+			terminal::print("ok")
 		}`
 
 		expect(
@@ -202,7 +222,11 @@ describe("A bound on a Namespace's own Type Parameter", () => {
 	// neither at the declaration nor at the call.
 	it("should report a refused Namespace bound once", () => {
 		expect(
-			codesOfSource(`implementation {
+			codesOfSource(`import {
+	from host { terminal }
+}
+
+implementation {
 			type Box<Item> = { items: List<Item> }
 
 			namespace Boxes<Item is Comparable> for Box<Item> is Printable {
@@ -211,7 +235,7 @@ describe("A bound on a Namespace's own Type Parameter", () => {
 				}
 			}
 
-			Terminal.print({ items = [3, 1] })
+			terminal::print({ items = [3, 1] })
 		}`),
 		).toEqual(["protocol-bound-namespace-generic"])
 	})
@@ -219,7 +243,11 @@ describe("A bound on a Namespace's own Type Parameter", () => {
 	// A use site solves the refused bound as the `where` its Help asks for. So
 	// a binding it does not hold for is still refused there.
 	it("should solve a refused Namespace bound where the Namespace is used", () => {
-		let source = `implementation {
+		let source = `import {
+	from host { terminal }
+}
+
+implementation {
 			type Bag<Item> = { items: List<Item> }
 
 			namespace Bags<Item is Comparable> for Bag<Item> is Printable {
@@ -230,8 +258,8 @@ describe("A bound on a Namespace's own Type Parameter", () => {
 
 			constant bag: Bag<Integer> = { items = [3, 1] }
 
-			Terminal.print(bag)
-			Terminal.print({ items = [(n: Integer) -> Integer { <- n }] })
+			terminal::print(bag)
+			terminal::print({ items = [(n: Integer) -> Integer { <- n }] })
 		}`
 
 		expect(codesOfSource(source)).toEqual([
@@ -241,14 +269,18 @@ describe("A bound on a Namespace's own Type Parameter", () => {
 		expect(
 			firstAnalysed(source, "unsatisfied-conformance-condition").position
 				?.start.line,
-		).toBe(13)
+		).toBe(17)
 	})
 
 	// Only a bound the reader wrote is refused and assumed. A bound the target
 	// implies, as a bounded Choice's does, is assumed by no conformance, so the
 	// `where` it needs is still asked for.
 	it("should assume no bound the target Type only implies", () => {
-		let boxes = (body: string) => `implementation {
+		let boxes = (body: string) => `import {
+	from host { terminal }
+}
+
+implementation {
 			choice SortedBox<Item is Comparable> {
 				Box { items: List<Item> },
 			}
@@ -261,7 +293,7 @@ describe("A bound on a Namespace's own Type Parameter", () => {
 				}
 			}
 
-			Terminal.print(SortedBox<Integer>#Box({ items = [3, 1, 2] }))
+			terminal::print(SortedBox<Integer>#Box({ items = [3, 1, 2] }))
 		}`
 
 		for (let body of ["items::sort()", "items"]) {
@@ -274,7 +306,11 @@ describe("A bound on a Namespace's own Type Parameter", () => {
 	// A conformance that already carries a `where` takes the bound as one more
 	// condition, so the Help spells the whole clause it becomes.
 	it("should spell the condition beside a 'where' already written", () => {
-		let source = (generics: string, clause: string) => `implementation {
+		let source = (generics: string, clause: string) => `import {
+	from host { terminal }
+}
+
+implementation {
 			type Pair<Item, Other> = { items: List<Item>, other: Other }
 
 			namespace Boxes<${generics}> for Pair<Item, Other> is Printable ${clause} {
@@ -283,7 +319,7 @@ describe("A bound on a Namespace's own Type Parameter", () => {
 				}
 			}
 
-			Terminal.print({ items = [3, 1], other = 1 })
+			terminal::print({ items = [3, 1], other = 1 })
 		}`
 
 		expect(
@@ -308,7 +344,11 @@ describe("A bound on a Namespace's own Type Parameter", () => {
 	// which composes with the first. A clause that binds it to the same
 	// Protocol has the bound already.
 	it("should add a bound to a clause that already binds the Type Parameter", () => {
-		let boxes = (generics: string, clause: string) => `implementation {
+		let boxes = (generics: string, clause: string) => `import {
+	from host { terminal }
+}
+
+implementation {
 			type Box<Item> = { items: List<Item> }
 
 			namespace Boxes<${generics}> for Box<Item> is Printable ${clause} {
@@ -317,7 +357,7 @@ describe("A bound on a Namespace's own Type Parameter", () => {
 				}
 			}
 
-			Terminal.print({ items = [3, 1] })
+			terminal::print({ items = [3, 1] })
 		}`
 		let refusedWith = (clause: string) =>
 			firstOf(
@@ -367,7 +407,11 @@ describe("A bound on a Namespace's own Type Parameter", () => {
 	// The two Helps complement each other: `toString` fulfils 'Printable' and
 	// takes the `where`, while `biggest` takes a bound of its own.
 	it("should compile with each Help applied to the Methods it names", () => {
-		let source = `implementation {
+		let source = `import {
+	from host { terminal }
+}
+
+implementation {
 			type Box<Item> = { items: List<Item> }
 
 			namespace Boxes<Item is Comparable> for Box<Item> is Printable {
@@ -380,7 +424,7 @@ describe("A bound on a Namespace's own Type Parameter", () => {
 				}
 			}
 
-			Terminal.print({ items = [3, 1] })
+			terminal::print({ items = [3, 1] })
 		}`
 		let unbounded = source.replace("<Item is Comparable>", "<Item>")
 
@@ -404,14 +448,18 @@ describe("A bound on a Namespace's own Type Parameter", () => {
 	})
 
 	it("should offer the per-Method edit where nothing is declared", () => {
-		let source = `implementation {
+		let source = `import {
+	from host { terminal }
+}
+
+implementation {
 			namespace Boxes<Item is Comparable> for List<Item> {
 				biggest() -> Optional<Item> {
 					<- @::sort()::lastItem()
 				}
 			}
 
-			Terminal.print("ok")
+			terminal::print("ok")
 		}`
 
 		expect(
@@ -431,12 +479,16 @@ describe("A bound on a Namespace's own Type Parameter", () => {
 
 	// A Function's own Type Parameter can carry the bound, so the Help says so.
 	it("should still bound a Function's own Type Parameter", () => {
-		let source = `implementation {
+		let source = `import {
+	from host { terminal }
+}
+
+implementation {
 			function biggest<Item>(of items: List<Item>) -> Optional<Item> {
 				<- items::sort()::lastItem()
 			}
 
-			Terminal.print("{biggest(of [3, 1])::value(defaultingTo 0)}")
+			terminal::print("{biggest(of [3, 1])::value(defaultingTo 0)}")
 		}`
 
 		expect(firstOf(source, "unsatisfied-bound").helps).toEqual([
@@ -444,12 +496,16 @@ describe("A bound on a Namespace's own Type Parameter", () => {
 		])
 
 		expect(
-			compiles(`implementation {
+			compiles(`import {
+	from host { terminal }
+}
+
+implementation {
 				function biggest<Item is Comparable>(of items: List<Item>) -> Optional<Item> {
 					<- items::sort()::lastItem()
 				}
 
-				Terminal.print("{biggest(of [3, 1])::value(defaultingTo 0)}")
+				terminal::print("{biggest(of [3, 1])::value(defaultingTo 0)}")
 			}`),
 		).toBe(true)
 	})
@@ -458,7 +514,11 @@ describe("A bound on a Namespace's own Type Parameter", () => {
 describe("A conformance condition beside another", () => {
 	// `show` fulfils both conformances, so it is bounded by what both grant.
 	// The Help adds the missing condition beside the one `Told` has.
-	let twoBounds = (told: string) => `implementation {
+	let twoBounds = (told: string) => `import {
+	from host { terminal }
+}
+
+implementation {
 		type Box<Item> = { item: Item }
 
 		protocol Shown {
@@ -477,7 +537,7 @@ describe("A conformance condition beside another", () => {
 			}
 		}
 
-		Terminal.print({ item = 1 }::show())
+		terminal::print({ item = 1 }::show())
 	}`
 
 	it("should add the condition beside the one the clause has", () => {
@@ -494,7 +554,11 @@ describe("A conformance condition beside another", () => {
 
 	it("should compile once the conformances are split apart", () => {
 		expect(
-			compiles(`implementation {
+			compiles(`import {
+	from host { terminal }
+}
+
+implementation {
 				type Box<Item> = { item: Item }
 
 				protocol Shown {
@@ -517,26 +581,30 @@ describe("A conformance condition beside another", () => {
 					}
 				}
 
-				Terminal.print({ item = 1 }::show())
+				terminal::print({ item = 1 }::show())
 			}`),
 		).toBe(true)
 	})
 
 	it("should compose two conditions on one Type Parameter", () => {
 		expect(
-			compiles(`implementation {
+			compiles(`import {
+	from host { terminal }
+}
+
+implementation {
 			type Wrapper<Item> = { item: Item }
 
 			namespace Wrappers<Item> for Wrapper<Item>
 				is Comparable where Item is Comparable, Item is Printable {
 				compare(to other: Wrapper<Item>) -> Ordering {
-					Terminal.print(@.item)
+					terminal::print(@.item)
 
 					<- @.item::compare(to other.item)
 				}
 			}
 
-			Terminal.print({ item = 1 }::compare(to { item = 2 }))
+			terminal::print({ item = 1 }::compare(to { item = 2 }))
 		}`),
 		).toBe(true)
 	})
@@ -546,7 +614,11 @@ describe("A conformance a Namespace does not fulfil", () => {
 	// The Label names the requirement the check stopped at. The Help names every
 	// one owed, for a reader in a terminal with no Quick Fix.
 	it("should name every requirement the conformance owes", () => {
-		let source = `implementation {
+		let source = `import {
+	from host { terminal }
+}
+
+implementation {
 			protocol Measured {
 				size() -> Integer
 				name() -> String
@@ -556,7 +628,7 @@ describe("A conformance a Namespace does not fulfil", () => {
 
 			namespace Boxes for Box is Measured {}
 
-			Terminal.print("ok")
+			terminal::print("ok")
 		}`
 
 		expect(firstOf(source, "nonconforming-namespace").helps).toEqual([
@@ -564,7 +636,11 @@ describe("A conformance a Namespace does not fulfil", () => {
 		])
 
 		expect(
-			compiles(`implementation {
+			compiles(`import {
+	from host { terminal }
+}
+
+implementation {
 				protocol Measured {
 					size() -> Integer
 					name() -> String
@@ -582,7 +658,7 @@ describe("A conformance a Namespace does not fulfil", () => {
 					}
 				}
 
-				Terminal.print("ok")
+				terminal::print("ok")
 			}`),
 		).toBe(true)
 	})
@@ -590,7 +666,11 @@ describe("A conformance a Namespace does not fulfil", () => {
 	// The Method exists and needs correcting, so no stub is named. The Help
 	// says where its signature is declared.
 	it("should send a mismatched signature to the Protocol", () => {
-		let source = `implementation {
+		let source = `import {
+	from host { terminal }
+}
+
+implementation {
 			type Point = { x: Integer }
 
 			namespace Points for Point is Printable {
@@ -599,7 +679,7 @@ describe("A conformance a Namespace does not fulfil", () => {
 				}
 			}
 
-			Terminal.print("ok")
+			terminal::print("ok")
 		}`
 
 		expect(firstOf(source, "nonconforming-namespace").helps).toEqual([
@@ -616,7 +696,11 @@ describe("A requirement another conformance provides a body for", () => {
 		described: string,
 		counted: string,
 		...namespaces: Array<string>
-	) => `implementation {
+	) => `import {
+	from host { terminal }
+}
+
+implementation {
 		protocol Described {
 			describe() -> ${described}
 		}
@@ -637,7 +721,7 @@ describe("A requirement another conformance provides a body for", () => {
 			<- item::describe()
 		}
 
-		Terminal.print("ok")
+		terminal::print("ok")
 	}`
 	let apart = (...namespaces: Array<string>) =>
 		conforming("String", "Integer", ...namespaces)
@@ -675,7 +759,7 @@ describe("A requirement another conformance provides a body for", () => {
 				apart(
 					"namespace IntegerCounted for Integer is Counted {}",
 					'namespace IntegerDescribed for Integer is Described {\n\t\t\tdescribe() -> String {\n\t\t\t\t<- "three"\n\t\t\t}\n\t\t}',
-				).replace('Terminal.print("ok")', "Terminal.print(show(3))"),
+				).replace('terminal::print("ok")', "terminal::print(show(3))"),
 			),
 		).toBe(true)
 	})
@@ -701,7 +785,7 @@ describe("A requirement another conformance provides a body for", () => {
 			compiles(
 				accepted(
 					"namespace IntegerBoth for Integer is Described, is Counted {\n\t\t\tdescribe() -> Integer {\n\t\t\t\t<- 3\n\t\t\t}\n\t\t}",
-				).replace('Terminal.print("ok")', "Terminal.print(show(3))"),
+				).replace('terminal::print("ok")', "terminal::print(show(3))"),
 			),
 		).toBe(true)
 	})
@@ -711,7 +795,11 @@ describe("A Type in want of a conformance", () => {
 	// The Help names the last link of the chain, not the Type the bound was on.
 	// A Namespace `for Result<String, Problem>` would leave every other Result
 	// unprintable.
-	let resultOfAChoice = `implementation {
+	let resultOfAChoice = `import {
+	from host { terminal }
+}
+
+implementation {
 		choice Problem {
 			NotANumber,
 		}
@@ -724,7 +812,7 @@ describe("A Type in want of a conformance", () => {
 			<- Result<String, Problem>#Value(text)
 		}
 
-		Terminal.print(parse("3"))
+		terminal::print(parse("3"))
 	}`
 
 	// `Terminal.inspect` comes first because it takes any value and needs no
@@ -761,7 +849,11 @@ describe("A Type in want of a conformance", () => {
 
 	it("should compile with the empty body it promises", () => {
 		expect(
-			compiles(`implementation {
+			compiles(`import {
+	from host { terminal }
+}
+
+implementation {
 				choice Problem {
 					NotANumber,
 				}
@@ -776,7 +868,7 @@ describe("A Type in want of a conformance", () => {
 					<- Result<String, Problem>#Value(text)
 				}
 
-				Terminal.print(parse("3"))
+				terminal::print(parse("3"))
 			}`),
 		).toBe(true)
 	})
@@ -786,6 +878,7 @@ describe("A Type in want of a conformance", () => {
 	// of the work, so the Help asks for `complete`.
 	it("should never send a reader to make Futures Printable", () => {
 		let source = `import {
+	from host { terminal }
 	from "essence:async" { Async }
 }
 
@@ -794,7 +887,7 @@ implementation {
 				<- complete Async.deferred(() { <- url })
 			}
 
-			Terminal.print(headline("a"))
+			terminal::print(headline("a"))
 		}`
 
 		expect(firstOf(source, "unsatisfied-bound").helps).toEqual([
@@ -803,6 +896,7 @@ implementation {
 
 		expect(
 			compiles(`import {
+	from host { terminal }
 	from "essence:async" { Async }
 }
 
@@ -811,7 +905,7 @@ implementation {
 					<- complete Async.deferred(() { <- url })
 				}
 
-				Terminal.print(complete headline("a"))
+				terminal::print(complete headline("a"))
 			}`),
 		).toBe(true)
 	})
@@ -820,6 +914,7 @@ implementation {
 	// first asks for a body that can wait.
 	it("should ask for the declaration where the body can not wait", () => {
 		let source = `import {
+	from host { terminal }
 	from "essence:async" { Async }
 }
 
@@ -832,7 +927,7 @@ implementation {
 				<- "{fetched()}"
 			}
 
-			Terminal.print(show())
+			terminal::print(show())
 		}`
 
 		let diagnostic = firstOf(source, "interpolation-not-printable")
@@ -843,6 +938,7 @@ implementation {
 
 		expect(
 			compiles(`import {
+	from host { terminal }
 	from "essence:async" { Async }
 }
 
@@ -855,7 +951,7 @@ implementation {
 					<- "{complete fetched()}"
 				}
 
-				Terminal.print(complete show())
+				terminal::print(complete show())
 			}`),
 		).toBe(true)
 	})
@@ -863,12 +959,16 @@ implementation {
 	// A Function Type belongs to no Module, so the orphan rule wants it named
 	// by an alias of this one before the alias conforms.
 	it("should offer an alias for a Function value, and compile with it", () => {
-		let source = `implementation {
+		let source = `import {
+	from host { terminal }
+}
+
+implementation {
 			function double(_ n: Integer) -> Integer {
 				<- n
 			}
 
-			Terminal.print(double)
+			terminal::print(double)
 		}`
 
 		expect(firstOf(source, "unsatisfied-bound").helps).toEqual([
@@ -877,7 +977,11 @@ implementation {
 		])
 
 		expect(
-			compiles(`implementation {
+			compiles(`import {
+	from host { terminal }
+}
+
+implementation {
 				function double(_ n: Integer) -> Integer {
 					<- n
 				}
@@ -890,7 +994,7 @@ implementation {
 					}
 				}
 
-				Terminal.print(double)
+				terminal::print(double)
 			}`),
 		).toBe(true)
 	})
@@ -899,12 +1003,16 @@ implementation {
 	// conformance.
 	it("should ask no conformance of a Namespace read as a value", () => {
 		expect(
-			codesOfSource(`implementation {
+			codesOfSource(`import {
+	from host { terminal }
+}
+
+implementation {
 				namespace Clock for Integer {
 					static noon = 43_200
 				}
 
-				Terminal.print(Clock)
+				terminal::print(Clock)
 			}`),
 		).toEqual(["namespace-as-value"])
 	})
@@ -934,11 +1042,15 @@ implementation {
 				<- a
 			}
 
-			Terminal.print(pair)`
+			terminal::print(pair)`
 
 		expect(
 			firstOf(
-				`implementation {
+				`import {
+	from host { terminal }
+}
+
+implementation {
 				${printed}
 			}`,
 				"unsatisfied-bound",
@@ -947,7 +1059,11 @@ implementation {
 			"Write 'type …<A, B> = (_: A, _: B) -> A' in this Module, and make the alias conform.",
 		)
 		expect(
-			compiles(`implementation {
+			compiles(`import {
+	from host { terminal }
+}
+
+implementation {
 				type Pairing<A, B> = (_: A, _: B) -> A
 
 				namespace Shown<A, B> for Pairing<A, B> is Printable {
@@ -968,21 +1084,29 @@ implementation {
 			}
 
 			function show<Item>(_ box: Box<Item>) -> String {
-				Terminal.print(box)
+				terminal::print(box)
 
 				<- ""
 			}`
 
 		expect(
 			firstOf(
-				`implementation {
+				`import {
+	from host { terminal }
+}
+
+implementation {
 				${printing}
 			}`,
 				"unsatisfied-bound",
 			).helps,
 		).toContain("Declare a Namespace '<Item> for Box<Item> is Printable'.")
 		expect(
-			compiles(`implementation {
+			compiles(`import {
+	from host { terminal }
+}
+
+implementation {
 				namespace Shown<Item> for Box<Item> is Printable {
 					toString() -> String {
 						<- "a box"
@@ -1003,14 +1127,18 @@ implementation {
 			}
 
 			function show<Item is Equatable>(_ ranked: Ranked<Item>) -> Integer {
-				Terminal.print(ranked)
+				terminal::print(ranked)
 
 				<- 1
 			}`
 
 		expect(
 			firstOf(
-				`implementation {
+				`import {
+	from host { terminal }
+}
+
+implementation {
 				${printing}
 			}`,
 				"unsatisfied-bound",
@@ -1019,7 +1147,11 @@ implementation {
 			"Declare a Namespace '<Item> for Ranked<Item> is Printable where Item is Equatable'.",
 		)
 		expect(
-			compiles(`implementation {
+			compiles(`import {
+	from host { terminal }
+}
+
+implementation {
 				namespace Shown<Item> for Ranked<Item> is Printable where Item is Equatable {
 					toString() -> String {
 						<- "ranked"
@@ -1036,14 +1168,18 @@ implementation {
 		let printing = `function show<Item is Printable>(_ x: Item) -> Integer {
 				constant same = (_ y: Item) -> Item { <- y }
 
-				Terminal.print(same)
+				terminal::print(same)
 
 				<- 1
 			}`
 
 		expect(
 			firstOf(
-				`implementation {
+				`import {
+	from host { terminal }
+}
+
+implementation {
 				${printing}
 			}`,
 				"unsatisfied-bound",
@@ -1052,7 +1188,11 @@ implementation {
 			"Write 'type …<Item> = (_: Item) -> Item' in this Module, and make the alias conform.",
 		)
 		expect(
-			compiles(`implementation {
+			compiles(`import {
+	from host { terminal }
+}
+
+implementation {
 				type Same<Item> = (_: Item) -> Item
 
 				namespace Shown<Item> for Same<Item> is Printable {
@@ -1079,14 +1219,18 @@ describe("A Record in want of a conformance", () => {
 			}`
 
 	it("should compile a bound with the Namespace it asks for", () => {
-		let largest = (declared: string) => `implementation {
+		let largest = (declared: string) => `import {
+	from host { terminal }
+}
+
+implementation {
 			function largest<Item is Comparable>(of items: List<Item>) -> Optional<Item> {
 				<- items::sort()::lastItem()
 			}
 
 			${declared}
 
-			Terminal.print(largest(of [{ x = 1 }, { x = 2 }]))
+			terminal::print(largest(of [{ x = 1 }, { x = 2 }]))
 		}`
 
 		expect(firstOf(largest(""), "unsatisfied-bound").helps).toEqual([
@@ -1098,10 +1242,14 @@ describe("A Record in want of a conformance", () => {
 	// The Help names the Record at the end of the chain, so the Namespace is
 	// declared for it rather than for the List around it.
 	it("should compile a condition with the Namespace it asks for", () => {
-		let sorted = (declared: string) => `implementation {
+		let sorted = (declared: string) => `import {
+	from host { terminal }
+}
+
+implementation {
 			${declared}
 
-			Terminal.print([[{ x = 1 }], [{ x = 2 }]]::sort())
+			terminal::print([[{ x = 1 }], [{ x = 2 }]]::sort())
 		}`
 
 		expect(
@@ -1116,14 +1264,18 @@ describe("A Record in want of a conformance", () => {
 describe("A bounded Function used as a value", () => {
 	// A Function Type decides the Type Parameters, so the Help spells one with
 	// a blank for each.
-	let source = `implementation {
+	let source = `import {
+	from host { terminal }
+}
+
+implementation {
 		function largest<Item is Comparable>(of items: List<Item>) -> Optional<Item> {
 			<- items::sort()::lastItem()
 		}
 
 		constant measure = largest
 
-		Terminal.print("{measure(of [1, 2])::value(defaultingTo 0)}")
+		terminal::print("{measure(of [1, 2])::value(defaultingTo 0)}")
 	}`
 
 	it("should spell the Function Type that makes it a value", () => {
@@ -1149,14 +1301,18 @@ describe("A bounded Function used as a value", () => {
 
 	it("should compile once the call is wrapped", () => {
 		expect(
-			compiles(`implementation {
+			compiles(`import {
+	from host { terminal }
+}
+
+implementation {
 				function largest<Item is Comparable>(of items: List<Item>) -> Optional<Item> {
 					<- items::sort()::lastItem()
 				}
 
 				constant measure = (_ items: List<Integer>) -> Optional<Integer> { <- largest(of items) }
 
-				Terminal.print("{measure([1, 2])::value(defaultingTo 0)}")
+				terminal::print("{measure([1, 2])::value(defaultingTo 0)}")
 			}`),
 		).toBe(true)
 	})
@@ -1166,14 +1322,18 @@ describe("A bounded Function used as a value", () => {
 // Protocol. The bound reaches the body through a Scope of its own, which must
 // still answer that the Parameter is the Namespace's and is bounded.
 describe("A second bound wanted by a Method that carries one", () => {
-	let source = `implementation {
+	let source = `import {
+	from host { terminal }
+}
+
+implementation {
 		namespace Boxes<Item> for { items: List<Item> } {
 			described<Item is Printable>() -> String {
 				<- "{@.items::sort()::length()}"
 			}
 		}
 
-		Terminal.print({ items = [1] }::described())
+		terminal::print({ items = [1] }::described())
 	}`
 
 	it("should add the wanted bound beside the one it carries", () => {
@@ -1221,14 +1381,18 @@ describe("A second bound wanted by a Method that carries one", () => {
 // Only the second of two declarations of one Type Parameter would hold, so
 // neither is taken. One declaration takes both bounds.
 describe("Two bounds on one Type Parameter", () => {
-	let source = `implementation {
+	let source = `import {
+	from host { terminal }
+}
+
+implementation {
 		namespace Boxes<Item> for { items: List<Item> } {
 			described<Item is Comparable, Item is Printable>() -> String {
 				<- "{@.items::sort()::length()}"
 			}
 		}
 
-		Terminal.print({ items = [1] }::described())
+		terminal::print({ items = [1] }::described())
 	}`
 
 	it("should write both bounds in one declaration", () => {
@@ -1265,7 +1429,11 @@ describe("Two bounds on one Type Parameter", () => {
 })
 
 describe("A Protocol restating a Method it extends", () => {
-	let restating = (...restated: Array<string>) => `implementation {
+	let restating = (...restated: Array<string>) => `import {
+	from host { terminal }
+}
+
+implementation {
 		protocol Labelled {
 			tag() -> String
 		}
@@ -1284,7 +1452,7 @@ describe("A Protocol restating a Method it extends", () => {
 			<- t::tag()
 		}
 
-		Terminal.print(label(3))
+		terminal::print(label(3))
 	}`
 
 	it("should ask for the signature the extended Protocol declares", () => {
@@ -1334,9 +1502,13 @@ describe("A Protocol restating a Method it extends", () => {
 // A pick runs a body the Protocol provides, and a requirement has none. The
 // Namespace that writes it is what the Help names.
 describe("A Protocol pick of a requirement", () => {
-	let picked = `implementation {
-		Terminal.print(5::<Equatable>is(5))
-		Terminal.print(5::<Printable>toString())
+	let picked = `import {
+	from host { terminal }
+}
+
+implementation {
+		terminal::print(5::<Equatable>is(5))
+		terminal::print(5::<Printable>toString())
 	}`
 
 	it("should label the pick and say the requirement has no body", () => {
@@ -1349,8 +1521,8 @@ describe("A Protocol pick of a requirement", () => {
 				label.position.start.column,
 			]),
 		).toEqual([
-			["this picks 'Equatable'", 22],
-			["'Equatable' declares this without a body", 32],
+			["this picks 'Equatable'", 23],
+			["'Equatable' declares this without a body", 33],
 		])
 		expect(reported.notes).toEqual([
 			"A pick through a Protocol calls a body the Protocol provides, and 'Equatable' declares 'is' without one: each conforming Namespace writes its own.",
@@ -1374,16 +1546,24 @@ describe("A Protocol pick of a requirement", () => {
 
 	it("should compile with the pick dropped or naming the Namespace", () => {
 		expect(
-			compiles(`implementation {
-				Terminal.print(5::is(5))
-				Terminal.print(5::<Integer>is(5))
-				Terminal.print(5::toString())
-				Terminal.print(5::<Integer>toString())
+			compiles(`import {
+	from host { terminal }
+}
+
+implementation {
+				terminal::print(5::is(5))
+				terminal::print(5::<Integer>is(5))
+				terminal::print(5::toString())
+				terminal::print(5::<Integer>toString())
 			}`),
 		).toBe(true)
 	})
 
-	let shelves = (call: string) => `implementation {
+	let shelves = (call: string) => `import {
+	from host { terminal }
+}
+
+implementation {
 		protocol Sized {
 			size() -> Integer
 
@@ -1402,7 +1582,7 @@ describe("A Protocol pick of a requirement", () => {
 
 		constant shelf: Shelf = { books = 0 }
 
-		Terminal.print(${call})
+		terminal::print(${call})
 	}`
 
 	it("should name the Namespace that writes a Program's requirement", () => {
@@ -1433,7 +1613,11 @@ describe("A Protocol pick of a requirement", () => {
 	// through it. Without a bound there is nothing to pick from, which the
 	// bound's Help answers.
 	it("should leave a pick on a Type Parameter to its bound", () => {
-		let generic = (bound: string) => `implementation {
+		let generic = (bound: string) => `import {
+	from host { terminal }
+}
+
+implementation {
 			protocol Shape {
 				area() -> Integer
 			}
@@ -1448,7 +1632,7 @@ describe("A Protocol pick of a requirement", () => {
 				<- x::<Shape>area()
 			}
 
-			Terminal.print(measured(5))
+			terminal::print(measured(5))
 		}`
 
 		expect(compiles(generic(" is Shape"))).toBe(true)
@@ -1470,7 +1654,11 @@ describe("A Protocol pick of a requirement", () => {
 	// its own Type, so dropping the pick from the Union's call does not
 	// compile.
 	it("should report a pick on a Union or a Choice receiver as a pick", () => {
-		let source = `implementation {
+		let source = `import {
+	from host { terminal }
+}
+
+implementation {
 			choice Light {
 				Red, Green
 			}
@@ -1481,7 +1669,7 @@ describe("A Protocol pick of a requirement", () => {
 
 			constant light: Light = #Red
 
-			Terminal.print(light::<Equatable>is(#Red))
+			terminal::print(light::<Equatable>is(#Red))
 		}`
 		let reported = enrich(parse(source)).diagnostics
 
@@ -1497,7 +1685,11 @@ describe("A Protocol pick of a requirement", () => {
 			["picked-requirement", ["Drop the pick."]],
 		])
 		expect(
-			compiles(`implementation {
+			compiles(`import {
+	from host { terminal }
+}
+
+implementation {
 				choice Light {
 					Red, Green
 				}
@@ -1511,7 +1703,7 @@ describe("A Protocol pick of a requirement", () => {
 
 				constant light: Light = #Red
 
-				Terminal.print(light::is(#Red))
+				terminal::print(light::is(#Red))
 			}`),
 		).toBe(true)
 	})
@@ -1520,9 +1712,13 @@ describe("A Protocol pick of a requirement", () => {
 	// own Diagnostics to the call. An Argument that is an Error still fits.
 	it("should report an Argument's own mistake beside the pick", () => {
 		let reported = enrich(
-			parse(`implementation {
-				Terminal.print(5::<Equatable>is(nowhere))
-				Terminal.print(5::<Equatable>is([1, 2]::map((n) { <- n::add(missing) })::count()))
+			parse(`import {
+	from host { terminal }
+}
+
+implementation {
+				terminal::print(5::<Equatable>is(nowhere))
+				terminal::print(5::<Equatable>is([1, 2]::map((n) { <- n::add(missing) })::count()))
 			}`),
 		).diagnostics
 
@@ -1532,11 +1728,11 @@ describe("A Protocol pick of a requirement", () => {
 				diagnostic.position?.start.line,
 			]),
 		).toEqual([
-			["unknown-name", 2],
-			["picked-requirement", 2],
-			["unknown-name", 3],
-			["no-matching-overload", 3],
-			["picked-requirement", 3],
+			["unknown-name", 6],
+			["picked-requirement", 6],
+			["unknown-name", 7],
+			["no-matching-overload", 7],
+			["picked-requirement", 7],
 		])
 		expect(reported[1]?.helps).toEqual([
 			"Drop the pick, or pick the Namespace that writes 'is': '::<Integer>is(…)'.",
@@ -1548,8 +1744,12 @@ describe("A Protocol pick of a requirement", () => {
 	it("should offer to drop a pick only where the call then compiles", () => {
 		expect(
 			firstOf(
-				`implementation {
-				Terminal.print(5::<Equatable>is("a"))
+				`import {
+	from host { terminal }
+}
+
+implementation {
+				terminal::print(5::<Equatable>is("a"))
 			}`,
 				"picked-requirement",
 			).helps,
@@ -1557,8 +1757,12 @@ describe("A Protocol pick of a requirement", () => {
 			"Drop the pick, and pass 'is' the Arguments 'Integer::is' takes.",
 		])
 		expect(
-			compiles(`implementation {
-				Terminal.print(5::is(5))
+			compiles(`import {
+	from host { terminal }
+}
+
+implementation {
+				terminal::print(5::is(5))
 			}`),
 		).toBe(true)
 	})
@@ -1569,7 +1773,11 @@ describe("A Protocol pick of a requirement", () => {
 	let trails = (
 		call: string,
 		clauses: string = "is Requiring, is Other, is Counting",
-	) => `implementation {
+	) => `import {
+	from host { terminal }
+}
+
+implementation {
 		protocol Requiring {
 			trail(_ n: Integer) -> String
 		}
@@ -1596,8 +1804,8 @@ describe("A Protocol pick of a requirement", () => {
 
 		constant thing: Thing = { value = 1 }
 
-		Terminal.print(viaRequiring(thing))
-		Terminal.print(${call})
+		terminal::print(viaRequiring(thing))
+		terminal::print(${call})
 	}`
 
 	it("should pick the Protocol whose body the conformance runs where two bodies tie", () => {
@@ -1638,8 +1846,12 @@ describe("A Protocol pick of a requirement", () => {
 
 	it("should name the Protocol that declares an inherited requirement", () => {
 		let reported = firstOf(
-			`implementation {
-				Terminal.print(5::<Orderable>compare(to 3))
+			`import {
+	from host { terminal }
+}
+
+implementation {
+				terminal::print(5::<Orderable>compare(to 3))
 			}`,
 			"picked-requirement",
 		)
@@ -1660,17 +1872,25 @@ describe("A Protocol pick of a requirement", () => {
 describe("A Protocol pick of a name its Protocol inherits", () => {
 	it("should compile a pick of a body an ancestor provides", () => {
 		expect(
-			compiles(`implementation {
-				Terminal.print(5::<Orderable>isLessThan(3))
-				Terminal.print(5::<Orderable>isGreaterThanOrEqualTo(3))
+			compiles(`import {
+	from host { terminal }
+}
+
+implementation {
+				terminal::print(5::<Orderable>isLessThan(3))
+				terminal::print(5::<Orderable>isGreaterThanOrEqualTo(3))
 			}`),
 		).toBe(true)
 	})
 
 	it("should refuse a name the Protocol has not got, and compile without the pick", () => {
 		let reported = firstOf(
-			`implementation {
-				Terminal.print(5::<Orderable>is(3))
+			`import {
+	from host { terminal }
+}
+
+implementation {
+				terminal::print(5::<Orderable>is(3))
 			}`,
 			"no-namespace-for-value",
 		)
@@ -1680,8 +1900,12 @@ describe("A Protocol pick of a name its Protocol inherits", () => {
 		])
 		expect(reported.helps).toEqual(["Drop the Namespace specifier."])
 		expect(
-			compiles(`implementation {
-				Terminal.print(5::is(3))
+			compiles(`import {
+	from host { terminal }
+}
+
+implementation {
+				terminal::print(5::is(3))
 			}`),
 		).toBe(true)
 	})
@@ -1691,10 +1915,14 @@ describe("A Protocol pick of a name its Protocol inherits", () => {
 	// `isLessThan`, so the Help asks for a `match`.
 	it("should report a Union member the pick leaves without the Method", () => {
 		let reported = firstOf(
-			`implementation {
+			`import {
+	from host { terminal }
+}
+
+implementation {
 				constant x: Integer | String = 5
 
-				Terminal.print(x::<Orderable>isLessThan(3))
+				terminal::print(x::<Orderable>isLessThan(3))
 			}`,
 			"no-namespace-for-value",
 		)
@@ -1706,10 +1934,14 @@ describe("A Protocol pick of a name its Protocol inherits", () => {
 			"Match on the value, and call 'isLessThan' on '@' in each arm, with Arguments of that arm's Type.",
 		])
 		expect(
-			compiles(`implementation {
+			compiles(`import {
+	from host { terminal }
+}
+
+implementation {
 				constant x: Integer | String = 5
 
-				Terminal.print(match x -> Boolean {
+				terminal::print(match x -> Boolean {
 					case Integer { <- @::<Orderable>isLessThan(3) }
 					case String  { <- @::isLessThan("b") }
 				})
@@ -1720,19 +1952,27 @@ describe("A Protocol pick of a name its Protocol inherits", () => {
 	it("should offer to drop a specifier that leaves a Union member out where the call then compiles", () => {
 		expect(
 			firstOf(
-				`implementation {
+				`import {
+	from host { terminal }
+}
+
+implementation {
 				constant x: Integer | Rational = 5
 
-				Terminal.print(x::<Integer>isLessThan(3))
+				terminal::print(x::<Integer>isLessThan(3))
 			}`,
 				"no-namespace-for-value",
 			).helps,
 		).toEqual(["Drop the Namespace specifier."])
 		expect(
-			compiles(`implementation {
+			compiles(`import {
+	from host { terminal }
+}
+
+implementation {
 				constant x: Integer | Rational = 5
 
-				Terminal.print(x::isLessThan(3))
+				terminal::print(x::isLessThan(3))
 			}`),
 		).toBe(true)
 	})
@@ -1741,9 +1981,13 @@ describe("A Protocol pick of a name its Protocol inherits", () => {
 	// so the Help names the Method whose Arguments to pass.
 	it("should offer to drop a pick of a name it has not got only where the call then compiles", () => {
 		let reported = enrich(
-			parse(`implementation {
-				Terminal.print(5::<Orderable>is("a"))
-				Terminal.print("abc"::<Orderable>isLessThan(5))
+			parse(`import {
+	from host { terminal }
+}
+
+implementation {
+				terminal::print(5::<Orderable>is("a"))
+				terminal::print("abc"::<Orderable>isLessThan(5))
 			}`),
 		).diagnostics
 
@@ -1764,9 +2008,13 @@ describe("A Protocol pick of a name its Protocol inherits", () => {
 			],
 		])
 		expect(
-			compiles(`implementation {
-				Terminal.print(5::is(5))
-				Terminal.print("abc"::isLessThan("b"))
+			compiles(`import {
+	from host { terminal }
+}
+
+implementation {
+				terminal::print(5::is(5))
+				terminal::print("abc"::isLessThan("b"))
 			}`),
 		).toBe(true)
 	})
@@ -1775,16 +2023,24 @@ describe("A Protocol pick of a name its Protocol inherits", () => {
 	// inherits is not offered for it.
 	it("should refuse a value that does not conform to the picked Protocol", () => {
 		let reported = firstOf(
-			`implementation {
-				Terminal.print("abc"::<Orderable>isLessThan("b"))
+			`import {
+	from host { terminal }
+}
+
+implementation {
+				terminal::print("abc"::<Orderable>isLessThan("b"))
 			}`,
 			"no-namespace-for-value",
 		)
 
 		expect(reported.helps).toEqual(["Drop the Namespace specifier."])
 		expect(
-			compiles(`implementation {
-				Terminal.print("abc"::isLessThan("b"))
+			compiles(`import {
+	from host { terminal }
+}
+
+implementation {
+				terminal::print("abc"::isLessThan("b"))
 			}`),
 		).toBe(true)
 	})

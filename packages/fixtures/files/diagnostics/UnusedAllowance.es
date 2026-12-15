@@ -8,6 +8,10 @@
 // Keep the warning. If a change takes it away, the Diagnostic it was
 // showcasing no longer has a home.
 
+import {
+	from host { terminal }
+}
+
 implementation {
 	/// Counts the prices.
 	//! unused-name: callers pass a currency the next version converts
@@ -20,5 +24,5 @@ implementation {
 		<- start::add(prices::length())
 	}
 
-	Terminal.print(count(of [1, 2, 3], in "EUR"))
+	terminal::print(count(of [1, 2, 3], in "EUR"))
 }

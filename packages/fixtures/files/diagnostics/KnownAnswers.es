@@ -12,6 +12,7 @@
 // showcasing no longer has a home.
 
 import {
+	from host { terminal }
 	from "essence:async" { Async }
 }
 
@@ -26,21 +27,21 @@ implementation {
 
 	// unknown-method — 'add' is a Method of Integer, which is what the List
 	// holds. This is the report that offered 'pad'.
-	Terminal.print(primes::add(1)::toString())
+	terminal::print(primes::add(1)::toString())
 
 	// unknown-method — the same Method one level inside an Optional, where a
 	// Case's payload is what carries it.
-	Terminal.print(primes::firstItem()::add(1)::toString())
+	terminal::print(primes::firstItem()::add(1)::toString())
 
 	// unknown-method — a Future DESCRIBES the Integer rather than being one, and
 	// 'complete' takes the whole chain behind it, so the word can not go in
 	// front of this call.
-	Terminal.print(fetched()::add(1)::toString())
+	terminal::print(fetched()::add(1)::toString())
 
 	// unknown-case — the Parameter takes a Rounding and nothing else, so the
 	// report is about that Choice and lists what it declares. Every mode in the
 	// library is a bare Case at a Parameter, and this is how a reader finds one.
-	Terminal.print(7/2::round(toward #Floor)::toString())
+	terminal::print(7/2::round(toward #Floor)::toString())
 
 	// unknown-case — and where no position decides, the Choice that declares the
 	// near miss is named instead, because that is the half nobody can look up.

@@ -999,7 +999,7 @@
 					"href": "/docs/library/result#toString"
 				},
 				{
-					"label": "Terminal.print(_:to:)",
+					"label": "Terminal::print(_:to:)",
 					"href": "/docs/library/terminal#print"
 				}
 			],

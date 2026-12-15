@@ -1,4 +1,4 @@
-import type { parser } from "@essence-lang/interfaces"
+import type { common, parser } from "@essence-lang/interfaces"
 
 import type { SectionSpan } from "./trivia"
 
@@ -29,15 +29,22 @@ function compareKeys(left: Array<string>, right: Array<string>): number {
 
 // Tells apart two entries that name one thing from one file, which only `as`
 // can write. They still have to come out in the same order every time.
-function localName(entry: parser.ImportNode | parser.ExportNode): string {
-	return entry.alias === null ? "" : entry.alias.content
+type SectionEntryNode =
+	| parser.ImportNode
+	| parser.ExportNode
+	| parser.HostImportNode
+
+function localName(entry: SectionEntryNode): string {
+	return !("alias" in entry) || entry.alias === null
+		? ""
+		: entry.alias.content
 }
 
 // The order of the names in a group, and of the bare names of an export
 // block.
 export function compareEntries(
-	left: parser.ImportNode | parser.ExportNode,
-	right: parser.ImportNode | parser.ExportNode,
+	left: SectionEntryNode,
+	right: SectionEntryNode,
 ): number {
 	return compareKeys(
 		[left.name.content, localName(left)],
@@ -45,9 +52,10 @@ export function compareEntries(
 	)
 }
 
-// A group node, or what the Printer holds while it lays one out.
+// A group node, or what the Printer holds while it lays one out. A null
+// `source` is `from host`, which goes first.
 type GroupHead = {
-	source: parser.ModuleSpecifierNode
+	source: parser.ModuleSpecifierNode | null
 	entries: Array<{ name: parser.IdentifierNode }>
 }
 
@@ -55,8 +63,8 @@ type GroupHead = {
 // entries have to be sorted first.
 export function compareGroups(left: GroupHead, right: GroupHead): number {
 	return compareKeys(
-		[left.source.path, left.entries[0]?.name.content ?? ""],
-		[right.source.path, right.entries[0]?.name.content ?? ""],
+		[left.source?.path ?? "", left.entries[0]?.name.content ?? ""],
+		[right.source?.path ?? "", right.entries[0]?.name.content ?? ""],
 	)
 }
 
@@ -86,6 +94,10 @@ export function canonicalSections(program: parser.Program): parser.Program {
 			...imports,
 			groups,
 			entries: groups.flatMap((group) => group.entries),
+			host: imports.host.map((group) => ({
+				...group,
+				entries: [...group.entries].sort(compareEntries),
+			})),
 		}
 	}
 
@@ -116,15 +128,44 @@ export function sectionSpans(program: parser.Program): Array<SectionSpan> {
 			continue
 		}
 
+		let entries = section.entries.map((entry) => ({
+			position: entry.position,
+			key: entry.source === null ? "" : entry.source.path,
+		}))
+		let groups = section.groups.map((group) => group.position)
+
+		// A host group moves like any other, so it is a chunk too. Its
+		// entries have no specifier, so they take the key `host`.
+		if (section.nodeType === "ImportSection") {
+			for (let group of section.host) {
+				groups.push(group.position)
+				entries.push(
+					...group.entries.map((entry) => ({
+						position: entry.position,
+						key: "host",
+					})),
+				)
+			}
+		}
+
 		spans.push({
 			position: section.position,
-			groups: section.groups.map((group) => group.position),
-			entries: section.entries.map((entry) => ({
-				position: entry.position,
-				key: entry.source === null ? "" : entry.source.path,
-			})),
+			groups: groups.sort(comparePositions),
+			entries: entries.sort((left, right) =>
+				comparePositions(left.position, right.position),
+			),
 		})
 	}
 
 	return spans
+}
+
+function comparePositions(
+	left: common.Position,
+	right: common.Position,
+): number {
+	return (
+		left.start.line - right.start.line ||
+		left.start.column - right.start.column
+	)
 }

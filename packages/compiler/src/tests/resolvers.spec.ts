@@ -527,8 +527,12 @@ describe("Resolvers", () => {
 
 		// The receiver is fine, so nothing is reported about its Namespaces.
 		it("should report a specifier nothing declares where it is written", () => {
-			let diagnostics = diagnosticsFor(`implementation {
-				Terminal.print(5::<Nope>toString())
+			let diagnostics = diagnosticsFor(`import {
+	from host { terminal }
+}
+
+implementation {
+				terminal::print(5::<Nope>toString())
 			}`)
 
 			expect(diagnostics.map((diagnostic) => diagnostic.code)).toEqual([
@@ -536,8 +540,8 @@ describe("Resolvers", () => {
 			])
 			expect(diagnostics[0]?.message).toBe("'Nope' is not declared")
 			expect(diagnostics[0]?.position?.start).toEqual({
-				line: 2,
-				column: 24,
+				line: 6,
+				column: 25,
 			})
 			expect(diagnostics[0]?.helps).toEqual([
 				"Drop the Namespace specifier.",
@@ -545,14 +549,18 @@ describe("Resolvers", () => {
 		})
 
 		it("should offer the closest Namespace for a misspelled specifier", () => {
-			let diagnostics = diagnosticsFor(`implementation {
+			let diagnostics = diagnosticsFor(`import {
+	from host { terminal }
+}
+
+implementation {
 				namespace Shout for Integer {
 					loud() -> String {
 						<- @::toString()::append("!")
 					}
 				}
 
-				Terminal.print(5::<Shuot>loud())
+				terminal::print(5::<Shuot>loud())
 			}`)
 
 			expect(diagnostics.map((diagnostic) => diagnostic.code)).toEqual([
@@ -570,11 +578,15 @@ describe("Resolvers", () => {
 
 		// The control: a Protocol's name is a pick, and the call resolves.
 		it("should report a specifier that names a Type", () => {
-			let diagnostics = diagnosticsFor(`implementation {
+			let diagnostics = diagnosticsFor(`import {
+	from host { terminal }
+}
+
+implementation {
 				type Click = { x: Integer }
 
-				Terminal.print(5::<Click>toString())
-				Terminal.print("pear"::<Equatable>isNot("plum"))
+				terminal::print(5::<Click>toString())
+				terminal::print("pear"::<Equatable>isNot("plum"))
 			}`)
 
 			expect(
@@ -622,24 +634,28 @@ describe("Resolvers", () => {
 		// Dropping the specifier helps only where another Namespace writes the
 		// Method for the value.
 		it("should say what a specifier's Namespace targets where the value is not one", () => {
-			let source = `implementation {
+			let source = `import {
+	from host { terminal }
+}
+
+implementation {
 				namespace Shout for String {
 					loud() -> String {
 						<- @::append("!")
 					}
 				}
 
-				Terminal.print(5::<Shout>loud())
+				terminal::print(5::<Shout>loud())
 			}`
 			let elsewhere = source.replace(
-				"Terminal.print",
+				"terminal::print",
 				`namespace Loud for Integer {
 					loud() -> String {
 						<- @::toString()::append("!")
 					}
 				}
 
-				Terminal.print`,
+				terminal::print`,
 			)
 
 			expect(
@@ -678,14 +694,18 @@ describe("Resolvers", () => {
 		// `Orderable` provides `isBetween`, so the call answers without the
 		// specifier though no Namespace writes it.
 		it("should offer to drop a specifier where a provided Method answers", () => {
-			let source = `implementation {
+			let source = `import {
+	from host { terminal }
+}
+
+implementation {
 				namespace Shout for String {
 					loud() -> String {
 						<- @::append("!")
 					}
 				}
 
-				Terminal.print(5::<Shout>isBetween(1, and 9))
+				terminal::print(5::<Shout>isBetween(1, and 9))
 			}`
 
 			expect(

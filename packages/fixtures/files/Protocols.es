@@ -1,3 +1,7 @@
+import {
+	from host { terminal }
+}
+
 implementation {
 
 	/// Anything with an area to measure.
@@ -40,13 +44,13 @@ implementation {
 		}
 	}
 
-	Terminal.print(describeArea({ width = 3, height = 4 }))
-	Terminal.print(describeArea({ radius = 2 }))
+	terminal::print(describeArea({ width = 3, height = 4 }))
+	terminal::print(describeArea({ radius = 2 }))
 
 	// `isEmpty` is nobody's Method and everybody's — neither Namespace above
 	// writes it, and both answer it.
-	Terminal.print({ width = 0, height = 4 }::isEmpty())
-	Terminal.print({ radius = 2 }::isEmpty())
+	terminal::print({ width = 0, height = 4 }::isEmpty())
+	terminal::print({ radius = 2 }::isEmpty())
 
 	// A Protocol may EXTEND others. Conforming to `Ordered` owes every
 	// requirement of `Comparable` too, and grants conformance to it — so a
@@ -77,8 +81,8 @@ implementation {
 		<- items::sort()::firstItem()
 	}
 
-	Terminal.print({ grams = 1 }::isBefore({ grams = 2 }))
-	Terminal.print(
+	terminal::print({ grams = 1 }::isBefore({ grams = 2 }))
+	terminal::print(
 		lightestOf([{ grams = 3 }, { grams = 1 }])
 			::value(defaultingTo { grams = 0 }).grams,
 	)
@@ -99,10 +103,10 @@ implementation {
 		}
 	}
 
-	Terminal.print(smallerOf(5, 3))
-	Terminal.print(smallerOf(1/2, 1/3))
-	Terminal.print(1::compare(to 2))
-	Terminal.print(Ordering#Less::is(1::compare(to 2)))
+	terminal::print(smallerOf(5, 3))
+	terminal::print(smallerOf(1/2, 1/3))
+	terminal::print(1::compare(to 2))
+	terminal::print(Ordering#Less::is(1::compare(to 2)))
 
 	// A Type Parameter may carry several bounds. `labelOf` asks for both
 	// Protocols, and a Crate answers each from a different Namespace.
@@ -128,7 +132,7 @@ implementation {
 		<- "{item::name()}: {describeArea(item)}"
 	}
 
-	Terminal.print(labelOf({ label = "crate", kilos = 12 }))
+	terminal::print(labelOf({ label = "crate", kilos = 12 }))
 
 	// A Protocol may leave a Type open for each conformance to fix. `Shelf`
 	// fixes `Item` as `String`, so `topOf` answers a String for a Shelf.
@@ -152,7 +156,7 @@ implementation {
 		<- stack::top()
 	}
 
-	Terminal.print(
+	terminal::print(
 		topOf({ books = ["Dune", "Emma"] })
 			::value(defaultingTo "")
 			::uppercase(),
@@ -177,5 +181,5 @@ implementation {
 		<- value::convert().kelvins
 	}
 
-	Terminal.print(kelvinsOf({ degrees = 20 }))
+	terminal::print(kelvinsOf({ degrees = 20 }))
 }

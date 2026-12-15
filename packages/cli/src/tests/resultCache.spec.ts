@@ -507,13 +507,14 @@ describe("a bundle that reaches the world", () => {
 	it("refuses the store for a bundle a Program reaching the world produced", async () => {
 		await withBundle(
 			await bundled(`import {
+	from host { terminal }
 	from "essence:http" { Http }
 }
 
 implementation {
 	constant answered = complete Http.get("http://127.0.0.1:1/")
 
-	Terminal.print(answered::hasValue())
+	terminal::print(answered::hasValue())
 }`),
 			async (file) => {
 				expect(await linksEffectfulRuntime(file)).toBe(true)
@@ -524,13 +525,14 @@ implementation {
 	it("keeps the store for a bundle a Program that reaches none produced", async () => {
 		await withBundle(
 			await bundled(`import {
+	from host { terminal }
 	from "essence:async" { Async }
 }
 
 implementation {
 	constant answered = complete Async.deferred(() { <- 1 })
 
-	Terminal.print(answered)
+	terminal::print(answered)
 }`),
 			async (file) => {
 				expect(await linksEffectfulRuntime(file)).toBe(false)

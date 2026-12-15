@@ -17,6 +17,10 @@ A single file is a program. You write one, check it, run it, and then break it t
 Put this in a file called `hello.es`, in any directory:
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	// Two exact thirds. There is no floating point in this program.
 	constant oneThird  = 1/3
@@ -25,21 +29,22 @@ implementation {
 	constant sum = oneThird::add(twoThirds)
 
 	// A hole in a string holds an expression and prints its value.
-	Terminal.print("1/3 + 2/3 = {sum}") // 1/3 + 2/3 = 1
+	terminal::print("1/3 + 2/3 = {sum}") // 1/3 + 2/3 = 1
 }
 ```
 
 A program needs no project file around it; [Projects and essence.json](/docs/guides/projects) covers the optional one a directory of files can carry.
 
-The layout is the one [`essence format`](/docs/reference/cli#format) writes: tabs for indentation, and the two adjacent `constant` lines aligned on their `=`. The `// 1/3 + 2/3 = 1` at the end of the `Terminal.print` line is a comment. These docs end a line with such a comment to show what it prints.
+The layout is the one [`essence format`](/docs/reference/cli#format) writes: tabs for indentation, and the two adjacent `constant` lines aligned on their `=`. The `// 1/3 + 2/3 = 1` at the end of the `terminal::print` line is a comment. These docs end a line with such a comment to show what it prints.
 
-Six things in this file, each linked:
+Seven things in this file, each linked:
 
+- **`from host { terminal }` asks the host for the program's terminal.** A program prints and reads only through what its host hands in, and the import block says what that is. A program that names nothing cannot print. [Modules](/docs/language/modules#the-hosts-capabilities) explains the host.
 - **[`implementation { … }`](/docs/reference/syntax-glossary#implementation) holds the program's statements**, which run top to bottom, like a module's top level. It is the only block a program needs. A file can hold others, such as the `tests` block that [Your first test](/docs/getting-started/your-first-test) adds to this file.
 - **`//` starts a [comment](/docs/reference/syntax-glossary#comment)** that runs to the end of the line, and `///` starts a [documentation comment](/docs/language/documentation-comments). `/* … */` wraps a comment that spans lines. With the extension from [Editor setup](/docs/guides/editor-setup) installed, the Toggle Line Comment command writes the `//` for you.
 - **`constant sum = …` binds a name once, like `const`.** Assigning to `sum` again is a [`constant-reassignment`](/docs/reference/diagnostics#constant-reassignment) error, and a name that changes is declared `variable`, JavaScript's `let`. The compiler infers the type, and an annotation writes it after the name as in TypeScript: `constant sum: Rational = oneThird::add(twoThirds)` is the same binding. [Programs and values](/docs/language/programs-and-values) covers the shape of a file, comments, bindings, annotations and the literals, holes included.
 - **`1/3` is a literal, not a division.** It is a [`Rational`](/docs/library/rational): an exact fraction, kept in lowest terms, so `2/4` is `1/2`. A decimal such as `0.75` is another way to write a Rational: it is exactly `3/4`, and it prints as `3/4`. The slash belongs to the literal, so `1 / 3` with spaces is [`operator-not-supported`](/docs/reference/diagnostics#operator-not-supported), and dividing two values is a method call. [Numbers](/docs/language/numbers) covers the whole family, division included.
-- **`::` calls a method on a value, and `.` reaches a member of a namespace.** A namespace is a named group of methods and statics, such as `Rational`, and a static belongs to the namespace rather than to a value. A call written `value::method(argument)` passes the value as the first argument, so [`oneThird::add(twoThirds)`](/docs/library/rational#add) is the same call as `Rational.add(oneThird, twoThirds)`. In JavaScript terms, `::` is the `.` in `items.map(…)`, and [`Terminal.print`](/docs/library/terminal#print), a static of `Terminal`, is like `Math.max`. The JavaScript spelling `oneThird.add(twoThirds)` is a [`method-called-with-dot`](/docs/reference/diagnostics#method-called-with-dot) error. [Method calls](/docs/language/method-calls) has the rules.
+- **`::` calls a method on a value, and `.` reaches a member of a namespace.** A namespace is a named group of methods and statics, such as `Rational`, and a static belongs to the namespace rather than to a value. A call written `value::method(argument)` passes the value as the first argument, so [`oneThird::add(twoThirds)`](/docs/library/rational#add) is the same call as `Rational.add(oneThird, twoThirds)`. In JavaScript terms, `::` is the `.` in `items.map(…)`, so [`terminal::print`](/docs/library/terminal#print) is a method of the `terminal` value. [`Terminal.inspect`](/docs/library/terminal#inspect), a static of `Terminal`, is like `Math.max`. The JavaScript spelling `oneThird.add(twoThirds)` is a [`method-called-with-dot`](/docs/reference/diagnostics#method-called-with-dot) error. [Method calls](/docs/language/method-calls) has the rules.
 - **`{sum}` is a hole.** Every `"…"` string [interpolates](/docs/reference/syntax-glossary#interpolation), and a hole holds any expression whose value can be printed, not only a name. `"1/3 + 2/3 = {oneThird::add(twoThirds)}"` prints the same line. Write `\{` for a brace that is not a hole.
 
 </StepItem>
@@ -116,17 +121,21 @@ const sum = oneThird + twoThirds
 console.log(`1/3 + 2/3 = ${sum}`) // 1/3 + 2/3 = 1
 ```
 
-The three spellings to learn first: `Terminal.print` for `console.log`, `::add` for `+`, and `{sum}` inside any `"…"` string for a template literal's `${sum}`. The [strings comparison](/docs/getting-started/coming-from-javascript#strings) covers the other string differences.
+The three spellings to learn first: `terminal::print` for `console.log`, `::add` for `+`, and `{sum}` inside any `"…"` string for a template literal's `${sum}`. The [strings comparison](/docs/getting-started/coming-from-javascript#strings) covers the other string differences.
 
 The TypeScript version prints `1` as well, but only because its rounded sum lands back on `1`. Its `1 / 3` is already rounded to `0.3333333333333333`. Tenths show the difference:
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	constant total = 0.1::add(0.2)
 
-	Terminal.print("0.1 + 0.2 = {total}") // 0.1 + 0.2 = 3/10
-	Terminal.print(total::is(0.3)) // true
-	Terminal.print(1/3) // 1/3
+	terminal::print("0.1 + 0.2 = {total}") // 0.1 + 0.2 = 3/10
+	terminal::print(total::is(0.3)) // true
+	terminal::print(1/3) // 1/3
 }
 ```
 
@@ -211,7 +220,7 @@ Three JavaScript habits to leave behind:
 
 - **No operators.** Every operation is a method call: `a + b` is `a::add(b)`, and `a === b` is `a::is(b)`, which compares lists and records by content.
 - **No semicolons.** A statement needs no terminator, and a `;` at the end of one is an error.
-- **`Terminal.print` is `console.log`.** There is no `console`, and `console.log("hi")` is a `foreign-syntax` error too.
+- **`terminal::print` is `console.log`.** There is no `console`, and `console.log("hi")` is a `foreign-syntax` error too. `terminal` is in scope only where the import block names it.
 
 [What the compiler says when you type JavaScript](/docs/getting-started/coming-from-javascript#if-you-typed-javascript) lists the other habits and the error each one produces. Put line 6 back to `constant sum = oneThird::add(twoThirds)`, and `hello.es` runs again.
 

@@ -10,17 +10,21 @@ template: article
 Essence has no `for` or `while`. You repeat work by computing a value. [`map`](/docs/library/list#map) and [`reduce`](/docs/library/list#reduce) walk a list. The [`loop`](/docs/library/loop) function runs a body until a condition or a count says stop. A [`Step`](/docs/library/loop#Step) value stops a loop early. A function can also call itself, which is recursion. This page shows each, in the order you reach for them.
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	constant total = List.of(integersFrom 1, through 10)
 		::reduce(startingWith 0, (sum, n) { <- sum::add(n) })
 
-	Terminal.print(total) // 55
+	terminal::print(total) // 55
 
 	constant counted = loop(from 1, through 10, startingWith 0, (index, sum) {
 		<- sum::add(index)
 	})
 
-	Terminal.print(counted) // 55
+	terminal::print(counted) // 55
 }
 ```
 
@@ -57,31 +61,35 @@ Error: Expected an Expression but found 'for'.
 
 </div>
 
-`while`, `do`, `break` and `continue` are not keywords, so the error depends on the code around them. `while n::isLessThan(100) { n = n::multiply(with 2) }` is a [`foreign-syntax`](/docs/reference/diagnostics#foreign-syntax) error, `'while' names nothing in Essence`, because its braces parse as a record. A body that is not record-shaped, such as `{ Terminal.print(n) }`, is a `syntax-error` instead. Written as JavaScript, `while (n < 100) {` is `foreign-syntax` again, `'while' opens no block in Essence`, reported at the word itself whatever the body holds.
+`while`, `do`, `break` and `continue` are not keywords, so the error depends on the code around them. `while n::isLessThan(100) { n = n::multiply(with 2) }` is a [`foreign-syntax`](/docs/reference/diagnostics#foreign-syntax) error, `'while' names nothing in Essence`, because its braces parse as a record. A body that is not record-shaped, such as `{ terminal::print(n) }`, is a `syntax-error` instead. Written as JavaScript, `while (n < 100) {` is `foreign-syntax` again, `'while' opens no block in Essence`, reported at the word itself whatever the body holds.
 
 Iteration is an expression instead. `reduce` and `loop` each take a function and call it once per turn. They pass in the value so far and take the next value back, and the whole call returns the value the last turn produced. `map` calls its function once per item and returns a list of every result.
 
 ## Mapping and reducing a list
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	constant prices = [12, 30, 8]
 
 	constant doubled = prices::map((price) { <- price::multiply(with 2) })
 
-	Terminal.print(doubled) // [24, 60, 16]
+	terminal::print(doubled) // [24, 60, 16]
 
 	constant total = prices::reduce(startingWith 0, (sum, price) {
 		<- sum::add(price)
 	})
 
-	Terminal.print(total) // 50
+	terminal::print(total) // 50
 
 	constant receipt = prices::reduce(startingWith "Prices:", (text, price) {
 		<- "{text} {price}"
 	})
 
-	Terminal.print(receipt) // Prices: 12 30 8
+	terminal::print(receipt) // Prices: 12 30 8
 }
 ```
 
@@ -94,12 +102,16 @@ The accumulator can have any type. `receipt` starts from a [`String`](/docs/libr
 A range of integers is a list too. `List.of(integersFrom 1, through 5)` returns `[1, 2, 3, 4, 5]`, so `map` over it runs a function once per number:
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	constant squares = List.of(integersFrom 1, through 5)::map((n) {
 		<- n::multiply(with n)
 	})
 
-	Terminal.print(squares) // [1, 4, 9, 16, 25]
+	terminal::print(squares) // [1, 4, 9, 16, 25]
 }
 ```
 
@@ -118,10 +130,14 @@ The callback takes the accumulator first and the item second, the same as JavaSc
 ## Doing something for each item
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	constant names = ["Ada", "Grace", "Linus"]
 
-	Terminal.print(names::join(with "\n")) // Ada
+	terminal::print(names::join(with "\n")) // Ada
 	// Grace
 	// Linus
 }
@@ -129,7 +145,7 @@ implementation {
 
 A list has no `forEach`: `names::forEach(…)` is [`unknown-method`](/docs/reference/diagnostics#unknown-method). To print every item, build the text with [`join(with:)`](/docs/library/list#join) and print it once.
 
-Some Essence code prints each item with `names::map((name) { <- Terminal.print(name) })`. It prints the same three lines: `map` calls the function for every item, and the list of results is thrown away. Prefer the joined string. It is one call, and it builds no list only to discard it.
+Some Essence code prints each item with `names::map((name) { <- terminal::print(name) })`. It prints the same three lines: `map` calls the function for every item, and the list of results is thrown away. Prefer the joined string. It is one call, and it builds no list only to discard it.
 
 **Compared with JavaScript.**
 
@@ -138,11 +154,15 @@ const names = ["Ada", "Grace", "Linus"]
 names.forEach((name) => console.log(name))
 ```
 
-`forEach` runs a function for its effect on each item. Essence builds the whole text first, and the one effect is the single [`Terminal.print`](/docs/library/terminal#print). More on [Coming from JavaScript › Control flow](/docs/getting-started/coming-from-javascript#control-flow).
+`forEach` runs a function for its effect on each item. Essence builds the whole text first, and the one effect is the single [`terminal::print`](/docs/library/terminal#print). More on [Coming from JavaScript › Control flow](/docs/getting-started/coming-from-javascript#control-flow).
 
 ## Loops that check a condition
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	constant doubled = loop(
 		startingWith 1,
@@ -150,7 +170,7 @@ implementation {
 		(n) { <- n::multiply(with 2) },
 	)
 
-	Terminal.print(doubled) // 128
+	terminal::print(doubled) // 128
 
 	constant tripled = loop(
 		startingWith 1,
@@ -158,7 +178,7 @@ implementation {
 		(n) { <- n::multiply(with 3) },
 	)
 
-	Terminal.print(tripled) // 243
+	terminal::print(tripled) // 243
 
 	constant unchanged = loop(
 		startingWith 500,
@@ -166,7 +186,7 @@ implementation {
 		(n) { <- n::multiply(with 2) },
 	)
 
-	Terminal.print(unchanged) // 500
+	terminal::print(unchanged) // 500
 }
 ```
 
@@ -193,6 +213,10 @@ As in JavaScript, the condition is checked before every turn, the first one incl
 ## Loops that count
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	constant throughFour = loop(
 		from 1,
@@ -201,19 +225,19 @@ implementation {
 		(index, text) { <- "{text}{index}" },
 	)
 
-	Terminal.print(throughFour) // 1234
+	terminal::print(throughFour) // 1234
 
 	constant upToFour = loop(from 1, upTo 4, startingWith "", (index, text) {
 		<- "{text}{index}"
 	})
 
-	Terminal.print(upToFour) // 123
+	terminal::print(upToFour) // 123
 
 	constant downToOne = loop(from 3, downTo 1, startingWith "", (index, text) {
 		<- "{text}{index}"
 	})
 
-	Terminal.print(downToOne) // 321
+	terminal::print(downToOne) // 321
 }
 ```
 
@@ -228,6 +252,10 @@ The count moves by one each turn. To count by two, walk `List.of(integersFrom 0,
 `through` and `upTo` only count up. An end below the start runs the body zero times, and the loop returns the starting state unchanged. `downTo` always runs the body for its first number, even when the end is above the start:
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	constant backwards = loop(
 		from 3,
@@ -236,19 +264,23 @@ implementation {
 		(index, text) { <- "{text}{index}" },
 	)
 
-	Terminal.print(backwards) // none
+	terminal::print(backwards) // none
 
 	constant once = loop(from 1, downTo 3, startingWith "", (index, text) {
 		<- "{text}{index}"
 	})
 
-	Terminal.print(once) // 1
+	terminal::print(once) // 1
 }
 ```
 
 ## Stopping early with Step
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	constant answer = loop(startingWith 1, step (n) {
 		if n::isGreaterThan(50) {
@@ -258,7 +290,7 @@ implementation {
 		<- #Continue(n::multiply(with 2))
 	})
 
-	Terminal.print(answer) // the first power of two over 50 is 64
+	terminal::print(answer) // the first power of two over 50 is 64
 }
 ```
 
@@ -266,7 +298,7 @@ A body labelled `step` returns a `Step` instead of the next state. `Step<State, 
 
 The state and the answer can have different types. Here the state is an `Integer` and the answer is a `String`. `Step<Integer, String>` names that pair: a `Step` whose state is an `Integer` and whose answer is a `String`.
 
-Each case carries a record. `#Continue` has a `state` member and `#Done` a `value` member, so `#Done("found")` is short for `#Done({ value = "found" })`. `Step` has no [namespace](/docs/language/namespaces-and-methods) of its own, the declaration that would make it printable, so `Terminal.print` refuses one with [`unsatisfied-bound`](/docs/reference/diagnostics#unsatisfied-bound). [`Terminal.inspect`](/docs/library/terminal#inspect) shows it:
+Each case carries a record. `#Continue` has a `state` member and `#Done` a `value` member, so `#Done("found")` is short for `#Done({ value = "found" })`. `Step` has no [namespace](/docs/language/namespaces-and-methods) of its own, the declaration that would make it printable, so `terminal::print` refuses one with [`unsatisfied-bound`](/docs/reference/diagnostics#unsatisfied-bound). [`Terminal.inspect`](/docs/library/terminal#inspect) shows it:
 
 ```essence
 implementation {
@@ -283,6 +315,10 @@ implementation {
 ### A record as the state
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	constant answer = loop(startingWith { index = 1, total = 0 }, step (state) {
 		constant next = state.total::add(state.index)
@@ -294,7 +330,7 @@ implementation {
 		<- #Continue({ state with index = state.index::add(1), total = next })
 	})
 
-	Terminal.print(answer) // 1 to 14 adds up to 105
+	terminal::print(answer) // 1 to 14 adds up to 105
 }
 ```
 
@@ -305,6 +341,10 @@ A step can also take the record apart in its parameter list, as in `step ({ inde
 ### Counted loops that stop
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	constant firstOver = loop(
 		from 1,
@@ -321,7 +361,7 @@ implementation {
 		},
 	)
 
-	Terminal.print(firstOver) // 15
+	terminal::print(firstOver) // 15
 }
 ```
 
@@ -351,6 +391,10 @@ To stop with a different type, use the entry without a count, `loop(startingWith
 ### Stopping a reduce
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	function describeBudget(_ prices: List<Integer>, limit: Integer) -> String {
 		constant spent = prices::reduce(startingWith 0, step (total, price) {
@@ -366,7 +410,7 @@ implementation {
 		<- "spent {spent} of {limit}"
 	}
 
-	Terminal.print(describeBudget([12, 30, 8, 50], limit 45)) // spent 42 of 45
+	terminal::print(describeBudget([12, 30, 8, 50], limit 45)) // spent 42 of 45
 }
 ```
 
@@ -410,6 +454,10 @@ The labels a call writes pick the entry. Each row links to its full signature.
 ## Recursion
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	function countdown(from start: Integer) -> String {
 		if start::isLessThanOrEqualTo(0) {
@@ -419,13 +467,13 @@ implementation {
 		<- "{start} {countdown(from start::subtract(1))}"
 	}
 
-	Terminal.print(countdown(from 3)) // 3 2 1 liftoff
+	terminal::print(countdown(from 3)) // 3 2 1 liftoff
 
 	constant counted = loop(from 3, downTo 1, startingWith "", (index, text) {
 		<- "{text}{index} "
 	})
 
-	Terminal.print("{counted}liftoff") // 3 2 1 liftoff
+	terminal::print("{counted}liftoff") // 3 2 1 liftoff
 }
 ```
 
@@ -438,6 +486,10 @@ Recursion is the general tool. It fits work that is not a count or a walk over o
 A **tail call** is one whose answer is the function's own answer, with nothing left to do with it. A function's tail calls to *itself* are compiled into a loop over its parameters, on every host, by the [`loop-self-tail-calls`](/docs/reference/optimisations#loop-self-tail-calls) pass. So this walks a list of any length:
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	function total(_ rest: List<Integer>, _ sum: Integer) -> Integer {
 		<- match rest::firstItem() -> Integer {
@@ -446,7 +498,7 @@ implementation {
 		}
 	}
 
-	Terminal.print(total(List.of(integersFrom 1, through 100000), 0)) // 5000050000
+	terminal::print(total(List.of(integersFrom 1, through 100000), 0)) // 5000050000
 }
 ```
 

@@ -600,7 +600,7 @@ it last said.
 
 The session compiles and runs tests in a Worker rather than in the server, for three reasons:
 
-1. A Program writes to `process.stdout`, and the server's stdout carries the protocol. One `Terminal.print` would
+1. A Program writes to `process.stdout`, and the server's stdout carries the protocol. One `terminal::print` would
    corrupt the connection.
 2. The Compiler collects Diagnostics into module-level state, which is safe only while no two compilations interleave.
    A test compile suspends inside itself, since bundling is asynchronous, so it cannot run beside the analysis.

@@ -10,10 +10,10 @@ import type { StreamType } from "../Stream"
 import { createString } from "../String"
 import {
 	inspect,
-	readLine,
+	readInputLine as readLine,
 	withInputSource,
 	withOutputSink,
-	write,
+	writeText as write,
 } from "../Terminal"
 import {
 	beginCoverageRun,

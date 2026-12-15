@@ -13,6 +13,10 @@
 // Keep it broken. If a change makes one of these compile, the Diagnostic it
 // was showcasing no longer has a home.
 
+import {
+	from host { terminal }
+}
+
 implementation {
 	constant rectangle = { width = 3, height = 4 }
 
@@ -44,7 +48,7 @@ implementation {
 	// so an `else` that carries on would reach them with no value.
 	function firstOf(_ items: List<Integer>) -> Integer {
 		constant [first, ...] = items else {
-			Terminal.print("no items")
+			terminal::print("no items")
 		}
 
 		<- first

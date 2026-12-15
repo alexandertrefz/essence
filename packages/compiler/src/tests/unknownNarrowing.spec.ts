@@ -201,12 +201,16 @@ describe("Unknown Slot Narrowing", () => {
 		// of Numbers. A decided one fits no Overload.
 		it("keeps the decided items out of a Method that wanted Numbers", () => {
 			expect(
-				codesFor(`implementation {
+				codesFor(`import {
+	from host { terminal }
+}
+
+implementation {
 					variable items = []
 
 					items = items::append("a")
 
-					Terminal.print(Number.sum(items))
+					terminal::print(Number.sum(items))
 				}`),
 			).toEqual(["no-matching-overload"])
 		})

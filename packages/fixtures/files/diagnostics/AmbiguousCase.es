@@ -10,6 +10,10 @@
 // Keep it broken. If a change makes one of these compile, the Diagnostic it was
 // showcasing no longer has a home.
 
+import {
+	from host { terminal }
+}
+
 implementation {
 	choice Colour {
 		Red,
@@ -47,5 +51,5 @@ implementation {
 		}
 	}
 
-	Terminal.print(describe(Colour#Blue))
+	terminal::print(describe(Colour#Blue))
 }

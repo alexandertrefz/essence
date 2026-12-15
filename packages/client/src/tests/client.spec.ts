@@ -409,11 +409,12 @@ describe("A Module that does not compile", () => {
 		await withProject(
 			{
 				"Main.es": `import {
+	from host { terminal }
 	from "./Dep.es" { broken }
 }
 
 implementation {
-	Terminal.print(broken())
+	terminal::print(broken())
 }
 `,
 				"Dep.es": `implementation {

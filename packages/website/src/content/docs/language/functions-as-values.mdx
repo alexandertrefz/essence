@@ -10,6 +10,10 @@ template: article
 A function is a value, the same as in JavaScript. You can pass one to another function, store one in a [constant](/docs/reference/syntax-glossary#constant) or a [record](/docs/language/records), and return one from a call. Two things differ. A function value has no [labels](/docs/reference/syntax-glossary#labels): a call through one passes its arguments by position, whatever labels its declaration has. A [member path](/docs/reference/syntax-glossary#member-path) such as `.price` stands in for `(product) => product.price`. A [function literal](/docs/reference/syntax-glossary#function-literal) takes its types from a function type expected where it stands, as a TypeScript arrow function does. Declaring a named function is on [Functions](/docs/language/functions).
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	function applyTwice(
 		_ transform: (_: Integer) -> Integer,
@@ -22,8 +26,8 @@ implementation {
 		<- value::multiply(with value)
 	}
 
-	Terminal.print(applyTwice(square, to 3)) // 81
-	Terminal.print(applyTwice((n) { <- n::add(10) }, to 1)) // 21
+	terminal::print(applyTwice(square, to 3)) // 81
+	terminal::print(applyTwice((n) { <- n::add(10) }, to 1)) // 21
 }
 ```
 
@@ -34,6 +38,10 @@ The first call passes `square`, a declared function, by its name. The second pas
 ## Function types
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	// One positional parameter.
 	function adjust(
@@ -60,10 +68,10 @@ implementation {
 		report("sale starts")
 	}
 
-	Terminal.print(adjust(40, using (price) { <- price::add(5) })) // 45
-	Terminal.print(discount(using (price) { <- price::subtract(10) })) // 90
-	Terminal.print(total(using (first, second) { <- first::add(second) })) // 42
-	announce(using (text) { Terminal.print(text) }) // sale starts
+	terminal::print(adjust(40, using (price) { <- price::add(5) })) // 45
+	terminal::print(discount(using (price) { <- price::subtract(10) })) // 90
+	terminal::print(total(using (first, second) { <- first::add(second) })) // 42
+	announce(using (text) { terminal::print(text) }) // sale starts
 }
 ```
 
@@ -93,6 +101,10 @@ In TypeScript, the name in `(price: number) => number` is documentation only, an
 ## Function literals
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	constant increment = (_ value: Integer) -> Integer { <- value::add(1) }
 
@@ -104,12 +116,12 @@ implementation {
 		<- "{price} {currency}"
 	}
 
-	Terminal.print(increment(41)) // 42
-	Terminal.print(describe(0, "CHF")) // free
-	Terminal.print(describe(12, "CHF")) // 12 CHF
+	terminal::print(increment(41)) // 42
+	terminal::print(describe(0, "CHF")) // free
+	terminal::print(describe(12, "CHF")) // 12 CHF
 
 	constant log = (_ text: String) -> {} {
-		Terminal.print("log: {text}") // log: done
+		terminal::print("log: {text}") // log: done
 	}
 
 	log("done")
@@ -127,12 +139,16 @@ A literal cannot carry a default value. `(_ value: Integer, by step: Integer = 1
 A parameter the body never reads can go without a name:
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	constant zero = (_: Integer) -> Integer { <- 0 }
 	constant flat = (on _: Integer) -> Integer { <- 1 }
 
-	Terminal.print(zero(41)) // 0
-	Terminal.print(flat(41)) // 1
+	terminal::print(zero(41)) // 0
+	terminal::print(flat(41)) // 1
 }
 ```
 
@@ -157,6 +173,10 @@ There is no `=>`. TypeScript infers the return type of each arrow function, whil
 ## Literals that take their types from context
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	function applyTwice(
 		_ transform: (_: Integer) -> Integer,
@@ -165,9 +185,9 @@ implementation {
 		<- transform(transform(value))
 	}
 
-	Terminal.print(applyTwice((n) { <- n::multiply(with 10) }, to 1)) // 100
-	Terminal.print([1, 2, 3]::map((n) { <- n::add(1) })) // [2, 3, 4]
-	Terminal.print([1, 2, 3, 4]::everyItem(where (n) { <- n::isEven() })) // [2, 4]
+	terminal::print(applyTwice((n) { <- n::multiply(with 10) }, to 1)) // 100
+	terminal::print([1, 2, 3]::map((n) { <- n::add(1) })) // [2, 3, 4]
+	terminal::print([1, 2, 3, 4]::everyItem(where (n) { <- n::isEven() })) // [2, 4]
 }
 ```
 
@@ -178,6 +198,10 @@ A literal passed after a label works the same way, as `where (n) { … }` shows.
 An argument is one of several places that expect a function type. A literal takes its types from any of them: an annotation, a declared return type, a record member's type, and a list item or dictionary value whose type is written:
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	constant increment: (_: Integer) -> Integer = (value) { <- value::add(1) }
 
@@ -193,10 +217,10 @@ implementation {
 		<- (value) { <- value::add(amount) }
 	}
 
-	Terminal.print(increment(1)) // 2
-	Terminal.print(operations.double(4)) // 8
-	Terminal.print(steps::length()) // 1
-	Terminal.print(adder(of 5)(1)) // 6
+	terminal::print(increment(1)) // 2
+	terminal::print(operations.double(4)) // 8
+	terminal::print(steps::length()) // 1
+	terminal::print(adder(of 5)(1)) // 6
 }
 ```
 
@@ -240,6 +264,10 @@ TypeScript types a literal from the annotation on its constant, from its functio
 ## Writing some of a literal's types
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	function applyTwice(
 		_ transform: (_: Integer) -> Integer,
@@ -249,17 +277,17 @@ implementation {
 	}
 
 	// A type on a positional parameter keeps its underscore.
-	Terminal.print(applyTwice((_ n: Integer) { <- n::add(1) }, to 1)) // 3
+	terminal::print(applyTwice((_ n: Integer) { <- n::add(1) }, to 1)) // 3
 
 	// A written type may be wider than the one expected.
 	constant labels = [1, 2, 3]::map((_ item: Integer | Rational) {
 		<- item::toString()
 	})
 
-	Terminal.print(labels) // ["1", "2", "3"]
+	terminal::print(labels) // ["1", "2", "3"]
 
 	// An underscore alone ignores the parameter.
-	Terminal.print([1, 2, 3]::map((_) { <- 0 })) // [0, 0, 0]
+	terminal::print([1, 2, 3]::map((_) { <- 0 })) // [0, 0, 0]
 }
 ```
 
@@ -276,6 +304,10 @@ A literal's parameter may also be a pattern that takes a record apart. [Patterns
 ## Storing and returning functions
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	// A type alias. The name `price` documents the parameter.
 	type PriceRule = (_ price: Integer) -> Integer
@@ -294,11 +326,11 @@ implementation {
 
 	constant checkout: List<PriceRule> = [summerSale.rule, addShipping]
 
-	Terminal.print(addShipping(40)) // 45
-	Terminal.print(takeOff(5)(50)) // 45
-	Terminal.print(summerSale.rule(50)) // 40
-	Terminal.print(summerSale.rule(50)::add(5)) // 45
-	Terminal.print(checkout::map((rule) { <- rule(100) })) // [90, 105]
+	terminal::print(addShipping(40)) // 45
+	terminal::print(takeOff(5)(50)) // 45
+	terminal::print(summerSale.rule(50)) // 40
+	terminal::print(summerSale.rule(50)::add(5)) // 45
+	terminal::print(checkout::map((rule) { <- rule(100) })) // [90, 105]
 }
 ```
 
@@ -328,7 +360,7 @@ Calling a value that is not a function is [`not-a-function`](/docs/reference/dia
 Error: This Expression is not a Function
    ╭─┤ promotion.es:9:17 │
    │
- 9 │     Terminal.print(summerSale.name(50))
+ 9 │     terminal::print(summerSale.name(50))
    │                    ───────┬───────
    │                           ╰───────── this is a String
 ───╯
@@ -339,6 +371,10 @@ Error: This Expression is not a Function
 ## Declared functions and closures
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	function greet(_ name: String, with greeting: String = "Hello") -> String {
 		<- "{greeting}, {name}!"
@@ -346,8 +382,8 @@ implementation {
 
 	constant welcome = greet
 
-	Terminal.print(greet("Ada")) // Hello, Ada!
-	Terminal.print(welcome("Ada", "Hi")) // Hi, Ada!
+	terminal::print(greet("Ada")) // Hello, Ada!
+	terminal::print(welcome("Ada", "Hi")) // Hi, Ada!
 }
 ```
 
@@ -370,6 +406,10 @@ In JavaScript, `welcome` is the same function object as `greet`, so it keeps the
 A literal can also read a variable from the place it was written, as long as nothing assigns that variable once the function exists:
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	variable taxRate = 8
 
@@ -379,7 +419,7 @@ implementation {
 		<- price::add(price::multiply(with taxRate)::quotient(dividingBy 100))
 	}
 
-	Terminal.print(withTax(100)) // 120
+	terminal::print(withTax(100)) // 120
 }
 ```
 
@@ -390,6 +430,10 @@ implementation {
 ## Member paths
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	type Maker = { town: String }
 
@@ -400,13 +444,13 @@ implementation {
 		{ name = "ink", price = 12, maker = { town = "Basel" } },
 	]
 
-	Terminal.print(products::map(.price)) // [3, 12]
-	Terminal.print(products::map(.maker.town)) // ["Bern", "Basel"]
-	Terminal.print(products::sort(on .price, in #Descending)::map(.name)) // ["ink", "pen"]
-	Terminal.print(products::map(.name)::join(with ", ")) // pen, ink
+	terminal::print(products::map(.price)) // [3, 12]
+	terminal::print(products::map(.maker.town)) // ["Bern", "Basel"]
+	terminal::print(products::sort(on .price, in #Descending)::map(.name)) // ["ink", "pen"]
+	terminal::print(products::map(.name)::join(with ", ")) // pen, ink
 
 	// The same as the first line, written as a literal.
-	Terminal.print(products::map((product) { <- product.price })) // [3, 12]
+	terminal::print(products::map((product) { <- product.price })) // [3, 12]
 }
 ```
 
@@ -425,6 +469,10 @@ products.toSorted((a, b) => b.price - a.price).map((product) => product.name)
 JavaScript has no bare path, so it writes the arrow function each time. Its `toSorted` takes a comparator, which is `sort(by:)` here. A path fits `sort(on:)`, which takes a key instead. More on [Coming from JavaScript › Functions](/docs/getting-started/coming-from-javascript#functions).
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	type Maker = { town: String }
 
@@ -445,8 +493,8 @@ implementation {
 
 	constant townOf: (_: Product) -> String = .maker.town
 
-	Terminal.print(describe(pen, using .maker.town)) // pen: Bern
-	Terminal.print(townOf(pen)) // Bern
+	terminal::print(describe(pen, using .maker.town)) // pen: Bern
+	terminal::print(townOf(pen)) // Bern
 }
 ```
 
@@ -461,7 +509,7 @@ A path needs that expected type to know what it reads. Where there is none, it i
 Error: A member path stands where no Function is expected
    ╭─┤ products.es:9:35 │
    │
- 9 │     Terminal.print(products::sort(by .price))
+ 9 │     terminal::print(products::sort(by .price))
    │                                      ───┬──
    │                                         ╰──── this path names no value
    │
@@ -483,7 +531,7 @@ A path steps through records, and a case counts as one. A member that holds an [
 Error: A member path steps through Records only
     ╭─┤ customers.es:13:44 │
     │
- 13 │     Terminal.print([ada, grace]::map(.address.town))
+ 13 │     terminal::print([ada, grace]::map(.address.town))
     │                                               ──┬─
     │                                                 ╰─── read off an Optional<{ town: String }>
     │
@@ -498,6 +546,10 @@ Error: A member path steps through Records only
 There is no `?.`, as [Optional](/docs/language/optional) showed. Write a literal, and decide the `Optional` inside it. A path still fits the one-parameter function that [`Optional::map`](/docs/library/optional#map) takes:
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	type Address = { town: String }
 
@@ -514,7 +566,7 @@ implementation {
 		<- customer.address::map(.town)::value(defaultingTo "unknown")
 	})
 
-	Terminal.print(towns) // ["Bern", "unknown"]
+	terminal::print(towns) // ["Bern", "unknown"]
 }
 ```
 

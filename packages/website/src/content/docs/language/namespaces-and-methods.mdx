@@ -10,6 +10,10 @@ template: article
 A type in Essence carries no methods. [`Integer`](/docs/library/integer) has none of its own, and neither does a [record](/docs/language/records) type you declare. Every method lives in a [namespace](/docs/reference/syntax-glossary#namespace): a named block that declares methods for a type from the outside. `2::add(3)` works because the standard library's namespaces for integers declare [`add`](/docs/library/integer#add): `namespace Integer for Integer`, and the namespaces for its [refinements](/docs/language/checked-refinements). Your own namespaces work the same way, for any type, including types you did not write.
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	namespace Currency {
 		static symbol = "EUR"
@@ -41,17 +45,17 @@ implementation {
 	}
 
 	constant price = Money.of(euros 12, and 5)
-	Terminal.print(price) // 1205
-	Terminal.print(price::euros()) // 12
-	Terminal.print(price::formatted()) // 12.05 EUR
-	Terminal.print({ subtotal = 1_200, tax = 228 }::total()::formatted()) // 14.28 EUR
-	Terminal.print([1_200, 599, 25]::sum()::formatted()) // 18.24 EUR
+	terminal::print(price) // 1205
+	terminal::print(price::euros()) // 12
+	terminal::print(price::formatted()) // 12.05 EUR
+	terminal::print({ subtotal = 1_200, tax = 228 }::total()::formatted()) // 14.28 EUR
+	terminal::print([1_200, 599, 25]::sum()::formatted()) // 18.24 EUR
 }
 ```
 
 `namespace Money for Integer` declares methods for every `Integer`. `Money` is not a type. `price` is a plain `Integer`, which is why it prints `1205`, and an annotation `price: Money` is [`unknown-type`](/docs/reference/diagnostics#unknown-type), "Type 'Money' is not declared". Here an amount of money is a count of cents, and `Money` holds the methods that read it that way. Inside a method, [`@`](/docs/reference/syntax-glossary#at) is the receiver: the value in front of `::`. `price::formatted()` runs `formatted` with `price` as `@`, and `formatted` calls the namespace's other methods on `@`.
 
-`Money.of(…)` is a [static](/docs/reference/syntax-glossary#static): it belongs to the namespace rather than to a value, so it is reached with a dot. [`Terminal.print`](/docs/library/terminal#print) is the same form: `Terminal` is a library namespace with no `for`, and `print` is one of its static methods. `Currency` has no `for` either, so it holds statics only. `Invoice` targets a record shape, so any record with those two members has a `total()`. The [standard library](/docs/library/overview)'s methods live in namespaces like these. The last line chains the library's [`sum`](/docs/library/list#sum) into your `formatted`, and the two calls look the same.
+`Money.of(…)` is a [static](/docs/reference/syntax-glossary#static): it belongs to the namespace rather than to a value, so it is reached with a dot. [`Terminal.inspect`](/docs/library/terminal#inspect) is the same form, a static of the library's `Terminal` namespace. `Currency` has no `for`, so it holds statics only. `Invoice` targets a record shape, so any record with those two members has a `total()`. The [standard library](/docs/library/overview)'s methods live in namespaces like these. The last line chains the library's [`sum`](/docs/library/list#sum) into your `formatted`, and the two calls look the same.
 
 **Compared with JavaScript.** The compiler turns a namespace into a class that has only static members. This is what it emits for `Money`, with the bodies left out:
 
@@ -69,6 +73,10 @@ Each method becomes a static function that takes the receiver first, so `price::
 ## Declaring a namespace
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	namespace Clock for Integer {
 		static noon: Integer = 43_200
@@ -88,10 +96,10 @@ implementation {
 	}
 
 	constant meeting = Clock.at(hour 14, minute 30)
-	Terminal.print(meeting) // 52200
-	Terminal.print(meeting::hour()) // 14
-	Terminal.print(meeting::isAfterNoon()) // true
-	Terminal.print(Clock.midnight::isAfterNoon()) // false
+	terminal::print(meeting) // 52200
+	terminal::print(meeting::hour()) // 14
+	terminal::print(meeting::isAfterNoon()) // true
+	terminal::print(Clock.midnight::isAfterNoon()) // false
 }
 ```
 
@@ -112,6 +120,10 @@ The name in front of `for` is the namespace's own. The type after `for` is its t
 A parameter of a method or a static method may be a [pattern](/docs/language/patterns). The pattern stands where the parameter's name would, and takes the argument apart:
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	type Point = { x: Integer, y: Integer }
 
@@ -126,9 +138,9 @@ implementation {
 	}
 
 	constant step: Point = { x = 3, y = -4 }
-	Terminal.print({ x = 1, y = 2 }::plus(step)) // { x = 4, y = -2 }
-	Terminal.print(Points.gridDistance(to step)) // 7
-	Terminal.print(Points.gridDistance()) // 0
+	terminal::print({ x = 1, y = 2 }::plus(step)) // { x = 4, y = -2 }
+	terminal::print(Points.gridDistance(to step)) // 7
+	terminal::print(Points.gridDistance()) // 0
 }
 ```
 
@@ -137,6 +149,10 @@ implementation {
 ## The receiver, `@`
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	type Order = { item: String, quantity: Integer, price: Integer }
 
@@ -159,10 +175,10 @@ implementation {
 	}
 
 	constant order: Order = { item = "pen", quantity = 3, price = 150 }
-	Terminal.print(order::summary()) // pen: 3 for 450
-	Terminal.print(order::doubled()::summary()) // pen: 6 for 900
-	Terminal.print(order.quantity) // 3
-	Terminal.print(order::labels(["Ada", "Grace"])) // ["Ada: pen", "Grace: pen"]
+	terminal::print(order::summary()) // pen: 3 for 450
+	terminal::print(order::doubled()::summary()) // pen: 6 for 900
+	terminal::print(order.quantity) // 3
+	terminal::print(order::labels(["Ada", "Grace"])) // ["Ada: pen", "Grace: pen"]
 }
 ```
 
@@ -193,6 +209,10 @@ A static method has no receiver, so `@` in its body is [`at-in-static-method`](/
 ## Statics and the dot
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	namespace Shop {
 		static name       = "Corner Shop"
@@ -207,10 +227,10 @@ implementation {
 		}
 	}
 
-	Terminal.print(Shop.welcome("Ada")) // Welcome to Corner Shop, Ada!
-	Terminal.print(Shop.opening.hour) // 9
-	Terminal.print(Shop.days::length()) // 3
-	Terminal.print([1_000, 250]::map(Shop.discounted)) // [900, 225]
+	terminal::print(Shop.welcome("Ada")) // Welcome to Corner Shop, Ada!
+	terminal::print(Shop.opening.hour) // 9
+	terminal::print(Shop.days::length()) // 3
+	terminal::print([1_000, 250]::map(Shop.discounted)) // [900, 225]
 }
 ```
 
@@ -225,7 +245,7 @@ A static method called on a value with `::` is [`static-method-on-value`](/docs/
 Error: 'of' is a static Method
    ╭─┤ dot.es:8:23 │
    │
- 8 │     Terminal.print(1205::of(euros 12, and 5))
+ 8 │     terminal::print(1205::of(euros 12, and 5))
    │                    ──┬─  ─┐  
    │                      ╰────│── this is a PositiveInteger
    │                           │  
@@ -244,6 +264,10 @@ A misspelt static is `unknown-member`: `Money.off(euros 3)` reports "Namespace '
 A method reached on its namespace with a dot is a function. Its first positional parameter is the receiver:
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	namespace Money for Integer {
 		euros() -> Integer {
@@ -255,11 +279,11 @@ implementation {
 		}
 	}
 
-	Terminal.print(Money.euros(1234)) // 12
-	Terminal.print(Money.scaled(1234, by 2)) // 2468
-	Terminal.print([100, 250, 1234]::map(Money.euros)) // [1, 2, 12]
-	Terminal.print(["ada", "grace"]::map(String.uppercase)) // ["ADA", "GRACE"]
-	Terminal.print(Integer.isEven(4)) // true
+	terminal::print(Money.euros(1234)) // 12
+	terminal::print(Money.scaled(1234, by 2)) // 2468
+	terminal::print([100, 250, 1234]::map(Money.euros)) // [1, 2, 12]
+	terminal::print(["ada", "grace"]::map(String.uppercase)) // ["ADA", "GRACE"]
+	terminal::print(Integer.isEven(4)) // true
 }
 ```
 
@@ -283,6 +307,10 @@ Here is every `::` and `.` form in one place:
 ## What a namespace can target
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	choice Light {
 		Red,
@@ -324,11 +352,11 @@ implementation {
 	constant light: Light          = #Green
 	constant scores: List<Integer> = [12, 7, 30]
 	constant today: Celsius        = -3
-	Terminal.print(light::advice()) // go
-	Terminal.print("essence"::initial()) // e
-	Terminal.print(scores::spread()) // 23
-	Terminal.print(today::isFreezing()) // true
-	Terminal.print(5::isFreezing()) // false
+	terminal::print(light::advice()) // go
+	terminal::print("essence"::initial()) // e
+	terminal::print(scores::spread()) // 23
+	terminal::print(today::isFreezing()) // true
+	terminal::print(5::isFreezing()) // false
 }
 ```
 
@@ -347,6 +375,10 @@ A namespace can also declare a type parameter of its own, as in `namespace Stack
 A namespace whose target is a union covers each member of it:
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	type Greetable = String | Integer
 
@@ -364,13 +396,13 @@ implementation {
 	}
 
 	constant subject: Greetable = 42
-	Terminal.print(subject::described()) // 42
-	Terminal.print(subject::greeting()) // Hello, 42!
-	Terminal.print("Ada"::greeting()) // Hello, Ada!
+	terminal::print(subject::described()) // 42
+	terminal::print(subject::greeting()) // Hello, 42!
+	terminal::print("Ada"::greeting()) // Hello, Ada!
 }
 ```
 
-A plain `String` such as `"Ada"` has `greeting()`, because `String` is a member of the target. Inside the namespace, `@` is a `Greetable`, and `match @` narrows it to one member per arm. A union does not inherit [`Printable`](/docs/library/protocols#Printable) from its members, as Unions and type aliases showed, so `Terminal.print(subject)` alone is refused. Nor can this file make `Greetable` printable with `is Printable`: `String`, `Integer` and `Printable` all belong to the standard library, so only it may declare that [conformance](/docs/language/protocols). The [orphan rule](/docs/language/modules#where-a-conformance-may-be-declared) explains why. A plain method such as `described()` does the job.
+A plain `String` such as `"Ada"` has `greeting()`, because `String` is a member of the target. Inside the namespace, `@` is a `Greetable`, and `match @` narrows it to one member per arm. A union does not inherit [`Printable`](/docs/library/protocols#Printable) from its members, as Unions and type aliases showed, so `terminal::print(subject)` alone is refused. Nor can this file make `Greetable` printable with `is Printable`: `String`, `Integer` and `Printable` all belong to the standard library, so only it may declare that [conformance](/docs/language/protocols). The [orphan rule](/docs/language/modules#where-a-conformance-may-be-declared) explains why. A plain method such as `described()` does the job.
 
 ## Choosing between namespaces
 
@@ -379,6 +411,10 @@ Any number of namespaces may target the same type, so a call can find a method's
 **The arguments decide.** A namespace whose method does not accept the call's arguments is out:
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	namespace Whole for Integer {
 		scaled(by factor: Integer) -> Integer {
@@ -392,14 +428,18 @@ implementation {
 		}
 	}
 
-	Terminal.print(1234::scaled(by 2)) // 2468
-	Terminal.print(1234::scaled(by 1/4)) // 617/2
+	terminal::print(1234::scaled(by 2)) // 2468
+	terminal::print(1234::scaled(by 1/4)) // 617/2
 }
 ```
 
 **The narrower target wins.** When several namespaces accept the call, the one whose target is narrower runs:
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	namespace Amount for Integer | Rational {
 		formatted() -> String {
@@ -433,11 +473,11 @@ implementation {
 
 	constant share: Rational     = 3/4
 	constant none: List<Integer> = []
-	Terminal.print(1234::formatted()) // 12 EUR
-	Terminal.print(share::formatted()) // 3/4 units
-	Terminal.print({ name = "pen" }::describe()) // pen
-	Terminal.print({ name = "pen", price = 3 }::describe()) // pen at 3
-	Terminal.print(none::lastItem()) // 0
+	terminal::print(1234::formatted()) // 12 EUR
+	terminal::print(share::formatted()) // 3/4 units
+	terminal::print({ name = "pen" }::describe()) // pen
+	terminal::print({ name = "pen", price = 3 }::describe()) // pen at 3
+	terminal::print(none::lastItem()) // 0
 }
 ```
 
@@ -452,7 +492,7 @@ implementation {
 Error: 'described' is provided by more than one Namespace
     ╭─┤ ambiguous.es:14:17 │
     │
- 14 │     Terminal.print(1234::described())
+ 14 │     terminal::print(1234::described())
     │                          ────┬────  
     │                              ╰────── these Arguments match all of them
     │ 
@@ -468,6 +508,10 @@ Error: 'described' is provided by more than one Namespace
 Write the namespace between the `::` and the method's name, as [`::<Money>`](/docs/reference/syntax-glossary#namespace-pick):
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	namespace Money for Integer {
 		described() -> String {
@@ -486,8 +530,8 @@ implementation {
 	}
 
 	constant refund = 0::subtract(1234)
-	Terminal.print(1234::<Money>described()) // 12 EUR
-	Terminal.print(refund::<Accounting>described()) // (12 EUR)
+	terminal::print(1234::<Money>described()) // 12 EUR
+	terminal::print(refund::<Accounting>described()) // (12 EUR)
 }
 ```
 
@@ -502,6 +546,10 @@ When no namespace has the method at all, `unknown-method` lists every namespace 
 ## Overloads
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	namespace Wrapping for String {
 		overload wrap {
@@ -529,11 +577,11 @@ implementation {
 		}
 	}
 
-	Terminal.print("essence"::wrap()) // (essence)
-	Terminal.print("essence"::wrap(in "*")) // *essence*
-	Terminal.print("essence"::wrap(between "<", and ">")) // <essence>
-	Terminal.print(Wrapping.of("x")) // x
-	Terminal.print(Wrapping.of(repeating "ab", times 3)) // ababab
+	terminal::print("essence"::wrap()) // (essence)
+	terminal::print("essence"::wrap(in "*")) // *essence*
+	terminal::print("essence"::wrap(between "<", and ">")) // <essence>
+	terminal::print(Wrapping.of("x")) // x
+	terminal::print(Wrapping.of(repeating "ab", times 3)) // ababab
 }
 ```
 
@@ -557,6 +605,10 @@ TypeScript checks a call against several signatures but runs one body, which sor
 When labels cannot tell entries apart, the argument types do, and each entry may return a different type:
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	namespace Scaling for Integer {
 		overload scaled {
@@ -570,8 +622,8 @@ implementation {
 		}
 	}
 
-	Terminal.print(4::scaled(by 3)) // 12
-	Terminal.print(4::scaled(by 1/8)) // 1/2
+	terminal::print(4::scaled(by 3)) // 12
+	terminal::print(4::scaled(by 1/8)) // 1/2
 }
 ```
 
@@ -584,7 +636,7 @@ This is the `Whole` and `Exact` pair from above, kept under one name in one name
 Error: No overload of 'wrap' accepts these Arguments
     ╭─┤ wrap.es:18:17 │
     │
- 18 │     Terminal.print("essence"::wrap(around "*"))
+ 18 │     terminal::print("essence"::wrap(around "*"))
     │                               ──┬─        ─┬─  
     │                                 ╰──────────│─── 'Wrapping::wrap' takes Parameter 'in' here
     │                                            │   
@@ -611,6 +663,10 @@ A `///` documentation comment may stand above a namespace, above an `overload` b
 ## Where a namespace can be used
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	function quadrupled(_ amount: Integer) -> Integer {
 		<- amount::doubled()::doubled()
@@ -622,11 +678,11 @@ implementation {
 		}
 	}
 
-	Terminal.print(quadrupled(3)) // 12
+	terminal::print(quadrupled(3)) // 12
 }
 ```
 
-A function body runs only when the function is called, so it may use a namespace declared below it. A statement runs where it is written, so it may not: `Terminal.print(21::doubled())` above the namespace is [`use-before-declaration`](/docs/reference/diagnostics#use-before-declaration):
+A function body runs only when the function is called, so it may use a namespace declared below it. A statement runs where it is written, so it may not: `terminal::print(21::doubled())` above the namespace is [`use-before-declaration`](/docs/reference/diagnostics#use-before-declaration):
 
 <div class="error-output">
 
@@ -635,7 +691,7 @@ A function body runs only when the function is called, so it may use a namespace
 Error: Namespace 'Doubling' is used before it is declared
    ╭─┤ order.es:2:21 │
    │
- 2 │     Terminal.print(21::doubled())
+ 2 │     terminal::print(21::doubled())
    │                        ───┬───  
    │                           ╰───── this Method comes from it
    │ 
@@ -652,13 +708,17 @@ Error: Namespace 'Doubling' is used before it is declared
 
 </div>
 
-A statement can use a namespace only below its declaration, the same as a JavaScript `class` declaration. That covers what the statement runs: `Terminal.print(quadrupled(3))` above `Doubling` is `use-before-declaration` at the call, because the call runs the body there.
+A statement can use a namespace only below its declaration, the same as a JavaScript `class` declaration. That covers what the statement runs: `terminal::print(quadrupled(3))` above `Doubling` is `use-before-declaration` at the call, because the call runs the body there.
 
 A body above a namespace can call its methods even when one of its statics reads a constant declared further down. A static without an annotation takes its value's type, though, so a body can read it only where that value can be typed. With `static side = width` in a namespace `Square`, a function above `constant width` that reads `Square.side` is [`uninferable-property-type`](/docs/reference/diagnostics#uninferable-property-type). Annotate the static, `static side: Integer = width`, or declare `width` above the function.
 
 A namespace may be declared inside a function body. Its methods then exist only inside that body:
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	function total(of prices: List<Integer>) -> String {
 		namespace Money for Integer {
@@ -670,7 +730,7 @@ implementation {
 		<- prices::sum()::formatted()
 	}
 
-	Terminal.print(total(of [1_200, 599, 25])) // 18 EUR
+	terminal::print(total(of [1_200, 599, 25])) // 18 EUR
 }
 ```
 
@@ -681,6 +741,10 @@ A namespace's name shares one scope with constants and functions, and the standa
 ## Your own refinement predicates
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	namespace Stock for Integer {
 		isAtLeast(_ count: Integer) -> Boolean {
@@ -712,9 +776,9 @@ implementation {
 	}
 
 	constant stocked: Healthy = 20
-	Terminal.print(shipped(stocked)) // 19
-	Terminal.print(restocked(12)) // 11
-	Terminal.print(restocked(3)) // 8
+	terminal::print(shipped(stocked)) // 19
+	terminal::print(restocked(12)) // 11
+	terminal::print(restocked(3)) // 8
 }
 ```
 

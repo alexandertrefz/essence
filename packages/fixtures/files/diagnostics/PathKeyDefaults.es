@@ -2,6 +2,10 @@
 // default — an Argument and a Case payload — reaching into members that default
 // does not merge into.
 
+import {
+	from host { terminal }
+}
+
 implementation {
 	type Server = { host: String, port: Integer }
 	type Options = { retries: Integer, server: Server }
@@ -34,15 +38,15 @@ implementation {
 
 	// This default fills in `retries` alone, so there is no `server` under the
 	// key to merge with — every call writes that member for itself.
-	Terminal.print(connect("essence.lang", using { server.port = 1 }))
+	terminal::print(connect("essence.lang", using { server.port = 1 }))
 
 	// This one does fill `server` in, but NAMES a value for it rather than
 	// writing its members out, so the member is filled in whole or not at all.
-	Terminal.print(reach("essence.lang", using { server.port = 1 }))
+	terminal::print(reach("essence.lang", using { server.port = 1 }))
 
 	// Every step but the last names the value the step after it reaches into,
 	// and a String has no members to reach.
-	Terminal.print(
+	terminal::print(
 		reach("essence.lang", using { retries.length = 1, server = fallback }),
 	)
 

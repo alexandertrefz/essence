@@ -412,9 +412,11 @@ const foreignWords: ReadonlyMap<string, ForeignWord> = new Map([
 	[
 		"print",
 		{
-			spelling: "Terminal.print",
-			note: "Printing is a static Method of the 'Terminal' Namespace, reached through its name.",
-			helps: ["Write 'Terminal.print(…)'."],
+			spelling: "terminal::print",
+			note: "Printing is a Method of the Program's terminal, which 'from host { terminal }' binds.",
+			helps: [
+				"Write 'terminal::print(…)', with 'terminal' named in 'from host { terminal }'.",
+			],
 		},
 	],
 	// `println!` is keyed with its `!`, since a `!` ends no name and the
@@ -422,46 +424,51 @@ const foreignWords: ReadonlyMap<string, ForeignWord> = new Map([
 	[
 		"println",
 		{
-			spelling: "Terminal.print",
-			note: "Printing is a static Method of the 'Terminal' Namespace, reached through its name.",
-			helps: ["Write 'Terminal.print(…)'."],
+			spelling: "terminal::print",
+			note: "Printing is a Method of the Program's terminal, which 'from host { terminal }' binds.",
+			helps: [
+				"Write 'terminal::print(…)', with 'terminal' named in 'from host { terminal }'.",
+			],
 		},
 	],
 	[
 		"println!",
 		{
-			spelling: "Terminal.print",
-			note: "Printing is a static Method of the 'Terminal' Namespace, reached through its name — there are no macros, so nothing is spelled with a '!'.",
+			spelling: "terminal::print",
+			note: "Printing is a Method of the Program's terminal, which 'from host { terminal }' binds — there are no macros, so nothing is spelled with a '!'.",
 			helps: [
-				"Write 'Terminal.print(\"count: {n}\")' — every String interpolates, so there is no format String to pass.",
+				"Write 'terminal::print(\"count: {n}\")' — every String interpolates, so there is no format String to pass.",
 			],
 		},
 	],
 	[
 		"puts",
 		{
-			spelling: "Terminal.print",
-			note: "Printing is a static Method of the 'Terminal' Namespace, reached through its name.",
-			helps: ["Write 'Terminal.print(…)'."],
+			spelling: "terminal::print",
+			note: "Printing is a Method of the Program's terminal, which 'from host { terminal }' binds.",
+			helps: [
+				"Write 'terminal::print(…)', with 'terminal' named in 'from host { terminal }'.",
+			],
 		},
 	],
 	[
 		"echo",
 		{
-			spelling: "Terminal.print",
-			note: "Printing is a static Method of the 'Terminal' Namespace, reached through its name.",
-			helps: ["Write 'Terminal.print(…)'."],
+			spelling: "terminal::print",
+			note: "Printing is a Method of the Program's terminal, which 'from host { terminal }' binds.",
+			helps: [
+				"Write 'terminal::print(…)', with 'terminal' named in 'from host { terminal }'.",
+			],
 		},
 	],
-	// No spelling, since `fmt.Println(…)` would become `Terminal.Println(…)`,
-	// which the Namespace does not declare.
+	// No spelling, since `fmt.Println(…)` names no Method a terminal declares.
 	[
 		"fmt",
 		{
 			spelling: null,
-			note: "Printing is a static Method of the 'Terminal' Namespace, reached through its name.",
+			note: "Printing is a Method of the Program's terminal, which 'from host { terminal }' binds.",
 			helps: [
-				"Write 'Terminal.print(…)' to print a value, and 'Terminal.inspect(…)' to print its structure.",
+				"Write 'terminal::print(…)' to print a value, and 'Terminal.inspect(…)' to print its structure.",
 			],
 		},
 	],
@@ -479,9 +486,9 @@ const foreignWords: ReadonlyMap<string, ForeignWord> = new Map([
 		"console",
 		{
 			spelling: null,
-			note: "Printing is a static Method of the 'Terminal' Namespace, reached through its name.",
+			note: "Printing is a Method of the Program's terminal, which 'from host { terminal }' binds.",
 			helps: [
-				"Write 'Terminal.print(…)' to print a value, and 'Terminal.inspect(…)' to print its structure.",
+				"Write 'terminal::print(…)' to print a value, and 'Terminal.inspect(…)' to print its structure.",
 			],
 		},
 	],

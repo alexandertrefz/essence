@@ -210,12 +210,12 @@ describe("Patterns", () => {
 
 				Terminal.inspect(match input -> String {
 					case { zq as column } {
-						Terminal.print(column)
-						Terminal.print(column::toString())
+						Terminal.inspect(column)
+						Terminal.inspect(column::toString())
 						constant n: Integer = column
-						Terminal.print(twice(column))
+						Terminal.inspect(twice(column))
 						if column {
-							Terminal.print("yes")
+							Terminal.inspect("yes")
 						}
 						<- "{column}"
 					}
@@ -251,12 +251,12 @@ describe("Patterns", () => {
 
 				constant point = { x = 1, y = 2 }
 
-				Terminal.print(match point -> Integer {
+				Terminal.inspect(match point -> Integer {
 					case { z }          { <- z }
 					case { x as { w } } { <- w }
 					case _              { <- 0 }
 				})
-				Terminal.print(first(1))
+				Terminal.inspect(first(1))
 			}`)
 
 			expect(diagnostics.map((diagnostic) => diagnostic.code)).toEqual([
@@ -282,7 +282,7 @@ describe("Patterns", () => {
 					case _     { <- 0 }
 				}
 
-				Terminal.print(first::add(second))
+				Terminal.inspect(first::add(second))
 			}`),
 			).toEqual(["unknown-member", "unknown-member"])
 		})
@@ -304,7 +304,7 @@ describe("Patterns", () => {
 					case _      { <- 0 }
 				}
 
-				Terminal.print(first::add(second))
+				Terminal.inspect(first::add(second))
 			}`),
 			).toEqual(["unknown-case", "unknown-case"])
 		})
@@ -1108,7 +1108,7 @@ describe("Patterns", () => {
 					}
 				}
 
-				Terminal.print(area(#Square({ side = 2 })))
+				Terminal.inspect(area(#Square({ side = 2 })))
 			}`
 			let [refusal] = diagnosticsOf(program("radus"))
 
@@ -1141,7 +1141,7 @@ describe("Patterns", () => {
 					}
 				}
 
-				Terminal.print(px(#Square({ side = 2 })))
+				Terminal.inspect(px(#Square({ side = 2 })))
 			}`
 			let [shorthand] = diagnosticsOf(program("xx", "xx"))
 			let [payload] = diagnosticsOf(program("centr", "1"))

@@ -1,6 +1,10 @@
 import { describe, expect, test } from "bun:test"
 
-import { readAll, readLine, withInputSource } from "../Terminal"
+import {
+	readInputLine as readLine,
+	readInputRest as readAll,
+	withInputSource,
+} from "../Terminal"
 import { typeKeySymbol } from "../type"
 
 // `withInputSource(text, …)` stages the whole input and pins the line rules. A

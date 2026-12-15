@@ -66,8 +66,13 @@ async function outputOf(source: string): Promise<Array<string>> {
 	return written === "" ? [] : written.replace(/\n$/, "").split("\n")
 }
 
+// A body that writes to the terminal names it in its import block.
 function program(body: string): string {
-	return `implementation {\n${body}\n}`
+	let imports = body.includes("terminal::")
+		? "import {\n\tfrom host { terminal }\n}\n\n"
+		: ""
+
+	return `${imports}implementation {\n${body}\n}`
 }
 
 // Every emitted line mentioning a walk's State slot outside a raw slot's
@@ -98,7 +103,7 @@ describe("the bound the emitted guard is written against", () => {
 		<- left::add(right)
 	}
 
-	Terminal.print(total(1, 2))`),
+	terminal::print(total(1, 2))`),
 		)
 
 		expect(generated).toContain(String(Number.MAX_SAFE_INTEGER))
@@ -113,7 +118,7 @@ describe("an emitted operation", () => {
 		<- left::add(right)
 	}
 
-	Terminal.print(total(1, 2))`),
+	terminal::print(total(1, 2))`),
 		)
 
 		expect(generated).toContain(
@@ -131,12 +136,12 @@ describe("an emitted operation", () => {
 	///
 	/// @returns — two.
 	function noisy() -> Integer {
-		Terminal.print("evaluated")
+		terminal::print("evaluated")
 
 		<- 2
 	}
 
-	Terminal.print(3::add(noisy()))`),
+	terminal::print(3::add(noisy()))`),
 		)
 
 		expect(generated).toContain("Integer.sum($pool_")
@@ -150,12 +155,12 @@ describe("an emitted operation", () => {
 	///
 	/// @returns — two.
 	function noisy() -> Integer {
-		Terminal.print("evaluated")
+		terminal::print("evaluated")
 
 		<- 2
 	}
 
-	Terminal.print(3::add(noisy()))`),
+	terminal::print(3::add(noisy()))`),
 			),
 		).toEqual(["evaluated", "5"])
 	})
@@ -170,8 +175,8 @@ describe("an emitted operation", () => {
 		<- left::multiply(with right)
 	}
 
-	Terminal.print(apart(3, 1))
-	Terminal.print(times(3, 2))`),
+	terminal::print(apart(3, 1))
+	terminal::print(times(3, 2))`),
 		)
 
 		expect(generated).toContain(
@@ -204,10 +209,10 @@ describe("an emitted operation", () => {
 		if carried::add(index)::isGreaterThan(2) { <- carried::add(10) } else { <- carried::add(index) }
 	})
 
-	Terminal.print(triple(9007199254740990))
-	Terminal.print(chained)
-	Terminal.print(chained::is(9007199254741002))
-	Terminal.print(compared)`)
+	terminal::print(triple(9007199254740990))
+	terminal::print(chained)
+	terminal::print(chained::is(9007199254741002))
+	terminal::print(compared)`)
 
 		// Every answer here is read for its value, so no Integer is built. The
 		// walks cross 2⁵³, where an arm read wrongly would show.
@@ -228,9 +233,9 @@ describe("an emitted literal", () => {
 	// converts nothing and a pooled constant has the shape comparisons expect.
 	it("is a number inside safe range and a bigint outside it", () => {
 		let generated = generate(
-			program(`	Terminal.print(9007199254740991)
-	Terminal.print(9007199254740992)
-	Terminal.print(-9007199254740992)`),
+			program(`	terminal::print(9007199254740991)
+	terminal::print(9007199254740992)
+	terminal::print(-9007199254740992)`),
 		)
 
 		expect(generated).toContain("Integer.createInteger(9007199254740991)")
@@ -241,10 +246,10 @@ describe("an emitted literal", () => {
 	it("prints every crossing exactly", async () => {
 		expect(
 			await outputOf(
-				program(`	Terminal.print(9007199254740991)
-	Terminal.print(9007199254740992)
-	Terminal.print(-9007199254740993)
-	Terminal.print(170141183460469231731687303715884105728)`),
+				program(`	terminal::print(9007199254740991)
+	terminal::print(9007199254740992)
+	terminal::print(-9007199254740993)
+	terminal::print(170141183460469231731687303715884105728)`),
 			),
 		).toEqual([
 			"9007199254740991",
@@ -260,8 +265,8 @@ describe("a folded operation", () => {
 	// `IntegerValue` as the same value written by hand.
 	it("writes its answer in the canonical representation", () => {
 		let generated = generate(
-			program(`	Terminal.print(4503599627370496::multiply(with 2))
-	Terminal.print(4503599627370495::multiply(with 2))`),
+			program(`	terminal::print(4503599627370496::multiply(with 2))
+	terminal::print(4503599627370495::multiply(with 2))`),
 		)
 
 		expect(generated).toContain("Integer.createInteger(9007199254740992n)")
@@ -271,10 +276,10 @@ describe("a folded operation", () => {
 	it("prints what the unfolded operation prints", async () => {
 		expect(
 			await outputOf(
-				program(`	Terminal.print(9007199254740991::add(1))
-	Terminal.print(9007199254740992::subtract(1))
-	Terminal.print(94906266::multiply(with 94906266))
-	Terminal.print(2::raise(to 200))`),
+				program(`	terminal::print(9007199254740991::add(1))
+	terminal::print(9007199254740992::subtract(1))
+	terminal::print(94906266::multiply(with 94906266))
+	terminal::print(2::raise(to 200))`),
 			),
 		).toEqual([
 			"9007199254740992",
@@ -295,7 +300,7 @@ describe("a counted walk", () => {
 		total,
 	) { <- total::add(index) })
 
-	Terminal.print(sum)`),
+	terminal::print(sum)`),
 		)
 
 		expect(generated).not.toContain("$loop_0_big")
@@ -312,7 +317,7 @@ describe("a counted walk", () => {
 		) { <- total::add(index) })
 	}
 
-	Terminal.print(upTo(10))`),
+	terminal::print(upTo(10))`),
 		)
 
 		expect(generated).toContain(
@@ -337,9 +342,9 @@ describe("a counted walk", () => {
 	constant down = loop(from 9007199254740994, downTo 9007199254740990,
 		startingWith 0, (index, _total) { <- index })
 
-	Terminal.print(crossed)
-	Terminal.print(last)
-	Terminal.print(down)`),
+	terminal::print(crossed)
+	terminal::print(last)
+	terminal::print(down)`),
 			),
 		).toEqual(["5", "9007199254740994", "9007199254740990"])
 	})
@@ -362,8 +367,8 @@ describe("a counted walk", () => {
 		})
 	})
 
-	Terminal.print(gathered::length())
-	Terminal.print(nested)`),
+	terminal::print(gathered::length())
+	terminal::print(nested)`),
 			),
 		).toEqual(["3", "36"])
 	})
@@ -376,7 +381,7 @@ describe("a counted walk", () => {
 		<- gathered::append(index::toString())::append(" ")
 	})
 
-	Terminal.print(seen)`),
+	terminal::print(seen)`),
 			),
 		).toEqual(["9007199254740991 9007199254740992 9007199254740993 "])
 	})
@@ -402,9 +407,9 @@ describe("a counted walk", () => {
 		if index::is(-9007199254740990) { <- found::add(1) } else { <- found }
 	})
 
-	Terminal.print(hits)
-	Terminal.print(misses)
-	Terminal.print(below)`),
+	terminal::print(hits)
+	terminal::print(misses)
+	terminal::print(below)`),
 			),
 		).toEqual(["1", "2", "1"])
 	})
@@ -428,9 +433,9 @@ describe("a counted walk", () => {
 		})
 	})
 
-	Terminal.print(matches(9007199254740990, upTo 9007199254740992))
-	Terminal.print(matches(9007199254740990, upTo 9007199254740991))
-	Terminal.print(paired)`),
+	terminal::print(matches(9007199254740990, upTo 9007199254740992))
+	terminal::print(matches(9007199254740990, upTo 9007199254740991))
+	terminal::print(paired)`),
 			),
 		).toEqual(["1", "1", "2"])
 	})
@@ -452,13 +457,13 @@ describe("what a Program computes across the boundary", () => {
 		<- left::multiply(with right)
 	}
 
-	Terminal.print(total(9007199254740991, 1))
-	Terminal.print(total(9007199254740992, -1))
-	Terminal.print(apart(9007199254740992, 9007199254740992))
-	Terminal.print(times(94906266, 94906266))
-	Terminal.print(times(94906265, 94906265))
-	Terminal.print(times(9007199254740992, 0))
-	Terminal.print(9007199254740992::negate())`),
+	terminal::print(total(9007199254740991, 1))
+	terminal::print(total(9007199254740992, -1))
+	terminal::print(apart(9007199254740992, 9007199254740992))
+	terminal::print(times(94906266, 94906266))
+	terminal::print(times(94906265, 94906265))
+	terminal::print(times(9007199254740992, 0))
+	terminal::print(9007199254740992::negate())`),
 			),
 		).toEqual([
 			"9007199254740992",
@@ -482,12 +487,12 @@ describe("what a Program computes across the boundary", () => {
 		<- left::isLessThan(right)
 	}
 
-	Terminal.print(same(9007199254740992, 9007199254740992))
-	Terminal.print(same(9007199254740991, 9007199254740992))
-	Terminal.print(same(0, 0))
-	Terminal.print(below(9007199254740991, 9007199254740992))
-	Terminal.print(below(9007199254740992, 9007199254740991))
-	Terminal.print(below(-9007199254740992, 0))`),
+	terminal::print(same(9007199254740992, 9007199254740992))
+	terminal::print(same(9007199254740991, 9007199254740992))
+	terminal::print(same(0, 0))
+	terminal::print(below(9007199254740991, 9007199254740992))
+	terminal::print(below(9007199254740992, 9007199254740991))
+	terminal::print(below(-9007199254740992, 0))`),
 			),
 		).toEqual(["true", "false", "true", "true", "false", "true"])
 	})
@@ -501,8 +506,8 @@ describe("what a Program computes across the boundary", () => {
 	constant boxed: List<Number> = [1]
 	constant others: List<Number> = [1/1]
 
-	Terminal.print(one::is(over))
-	Terminal.print(boxed::is(others))`),
+	terminal::print(one::is(over))
+	terminal::print(boxed::is(others))`),
 			),
 		).toEqual(["true", "true"])
 	})
@@ -518,12 +523,12 @@ describe("what a Program computes across the boundary", () => {
 		<- value::remainder(dividingBy by)::value(defaultingTo 0)
 	}
 
-	Terminal.print(ratio(9007199254740992, 2))
-	Terminal.print(ratio(-9007199254740992, 3))
-	Terminal.print(left(9007199254740992, 3))
-	Terminal.print(left(-9007199254740993, 1000000007))
-	Terminal.print(2::raise(to 53))
-	Terminal.print(1::divide(by 9007199254740992))`),
+	terminal::print(ratio(9007199254740992, 2))
+	terminal::print(ratio(-9007199254740992, 3))
+	terminal::print(left(9007199254740992, 3))
+	terminal::print(left(-9007199254740993, 1000000007))
+	terminal::print(2::raise(to 53))
+	terminal::print(1::divide(by 9007199254740992))`),
 			),
 		).toEqual([
 			"4503599627370496",
@@ -540,12 +545,12 @@ describe("what a Program computes across the boundary", () => {
 			await outputOf(
 				program(`	constant items = [10, 20, 30]
 
-	Terminal.print(items::length())
-	Terminal.print(items::item(at 9007199254740992)::value(defaultingTo 0))
-	Terminal.print(items::item(at 0::subtract(9007199254740992))::value(defaultingTo 0))
-	Terminal.print(items::item(at 0::subtract(1))::value(defaultingTo 0))
-	Terminal.print("abc"::length())
-	Terminal.print("abc"::character(at 9007199254740992)::value(defaultingTo "-"))`),
+	terminal::print(items::length())
+	terminal::print(items::item(at 9007199254740992)::value(defaultingTo 0))
+	terminal::print(items::item(at 0::subtract(9007199254740992))::value(defaultingTo 0))
+	terminal::print(items::item(at 0::subtract(1))::value(defaultingTo 0))
+	terminal::print("abc"::length())
+	terminal::print("abc"::character(at 9007199254740992)::value(defaultingTo "-"))`),
 			),
 		).toEqual(["3", "0", "0", "0", "3", "-"])
 	})
@@ -575,9 +580,9 @@ describe("a walk's carried State", () => {
 		seen,
 	) { <- seen::append("x") })
 
-	Terminal.print(summed)
-	Terminal.print(built.total)
-	Terminal.print(text)`)
+	terminal::print(summed)
+	terminal::print(built.total)
+	terminal::print(text)`)
 		let generated = generate(source)
 
 		expect(generated).toMatch(/let \$loop_0_state = \$pool_\d+\.value;/)
@@ -621,10 +626,10 @@ describe("a walk's carried State", () => {
 		if carried::isEven() { <- carried::add(1) } else { <- carried::add(2) }
 	})
 
-	Terminal.print(handed)
-	Terminal.print(spelled)
-	Terminal.print(listed)
-	Terminal.print(asked)`)
+	terminal::print(handed)
+	terminal::print(spelled)
+	terminal::print(listed)
+	terminal::print(asked)`)
 		let generated = generate(source)
 
 		for (let walk of ["$loop_0", "$loop_1", "$loop_2", "$loop_3"]) {
@@ -652,8 +657,8 @@ describe("a walk's carried State", () => {
 		<- n::isLessThan(30)
 	}, (n) { <- n::add(7) })
 
-	Terminal.print(asked)
-	Terminal.print(read)`)
+	terminal::print(asked)
+	terminal::print(read)`)
 		let generated = generate(source)
 
 		expect(generated).not.toMatch(/let \$loop_0_state = .*\.value;/)
@@ -673,7 +678,7 @@ describe("a walk's carried State", () => {
 		<- carried::append(() -> Integer { <- carried::length() })
 	})
 
-	Terminal.print(counters::map((counter) { <- counter() }))`)
+	terminal::print(counters::map((counter) { <- counter() }))`)
 
 		expect(generate(source)).toContain("const carried = $loop_0_state;")
 		// Each closure answers the length of the List its own turn was handed,
@@ -699,7 +704,7 @@ describe("a walk's carried State", () => {
 		<- answer
 	})
 
-	Terminal.print(held)`),
+	terminal::print(held)`),
 		)
 
 		expect(generated).toMatch(/let \$loop_0_state = \$pool_\d+\.value;/)
@@ -739,12 +744,12 @@ describe("a walk's carried State", () => {
 		})
 	})
 
-	Terminal.print(conditioned)
-	Terminal.print(counted)
-	Terminal.print(stepped)
-	Terminal.print(folded)
-	Terminal.print(early)
-	Terminal.print(nested)`),
+	terminal::print(conditioned)
+	terminal::print(counted)
+	terminal::print(stepped)
+	terminal::print(folded)
+	terminal::print(early)
+	terminal::print(nested)`),
 		)
 
 		for (let walk of [0, 1, 2, 3, 4, 5, 6]) {
@@ -761,7 +766,7 @@ describe("a walk's carried State", () => {
 		total,
 	) { <- total::add(index) })
 
-	Terminal.print(sum)`),
+	terminal::print(sum)`),
 		)
 		let turn = generated.slice(
 			generated.indexOf("for (let $loop_0_index"),
@@ -803,13 +808,13 @@ describe("a walk's carried State", () => {
 		carried,
 	) { <- carried::multiply(with 1606938044258990275541962092341162602522202993782792835301376) })
 
-	Terminal.print(up)
-	Terminal.print(up::is(9007199254740993))
-	Terminal.print(down)
-	Terminal.print(down::is(9007199254740991))
-	Terminal.print(both)
-	Terminal.print(both::is(9007199254740990))
-	Terminal.print(far::is(4149515568880992958512407863691161151012446232242436899995657329690652811412908146399707048947103794288197886611300789182395151075411775307886874834113963687061181803401509523685376))`),
+	terminal::print(up)
+	terminal::print(up::is(9007199254740993))
+	terminal::print(down)
+	terminal::print(down::is(9007199254740991))
+	terminal::print(both)
+	terminal::print(both::is(9007199254740990))
+	terminal::print(far::is(4149515568880992958512407863691161151012446232242436899995657329690652811412908146399707048947103794288197886611300789182395151075411775307886874834113963687061181803401509523685376))`),
 			),
 		).toEqual([
 			"9007199254740993",
@@ -839,9 +844,9 @@ describe("a walk's carried State", () => {
 		if carried::is(9007199254740991) { <- carried::add(index) } else { <- carried }
 	})
 
-	Terminal.print(hits)
-	Terminal.print(kept)
-	Terminal.print(kept::is(9007199254740992))`)
+	terminal::print(hits)
+	terminal::print(kept)
+	terminal::print(kept::is(9007199254740992))`)
 
 		expect(generate(source)).toMatch(
 			/let \$loop_0_state = \$pool_\d+\.value;/,
@@ -869,10 +874,10 @@ describe("a walk's carried State", () => {
 		if carried::isGreaterThan(9007199254740992) { <- #Done(carried) } else { <- #Continue(carried::add(item)) }
 	})
 
-	Terminal.print(stepped)
-	Terminal.print(stepped::is(9007199254740994))
-	Terminal.print(folded)
-	Terminal.print(folded::is(9007199254740993))`)
+	terminal::print(stepped)
+	terminal::print(stepped::is(9007199254740994))
+	terminal::print(folded)
+	terminal::print(folded::is(9007199254740993))`)
 		let generated = generate(source)
 
 		expect(generated).toMatch(/let \$loop_0_state = \$pool_\d+\.value;/)
@@ -913,9 +918,9 @@ describe("a walk's carried State", () => {
 		<- carried::add(index::toString()::length())
 	})
 
-	Terminal.print(nested)
-	Terminal.print(nested::is(9007199254741006))
-	Terminal.print(spelled)`)
+	terminal::print(nested)
+	terminal::print(nested::is(9007199254741006))
+	terminal::print(spelled)`)
 		let generated = generate(source)
 
 		expect(generated).toContain("$loop_1_state = $loop_0_state;")
@@ -943,7 +948,7 @@ describe("a walk's carried State", () => {
 		carried,
 	) { <- carried::add(carried) })
 
-	Terminal.print(answer)`)
+	terminal::print(answer)`)
 
 		expect(generate(source)).toContain("let $loop_0_state = start.value;")
 		expect(await outputOf(source)).toEqual(["16"])
@@ -978,11 +983,11 @@ describe("a walk's carried State", () => {
 		if carried::isLessThan(9007199254740999) { <- #Continue(carried::add(item)) } else { <- #Done(0) }
 	})
 
-	Terminal.print(conditioned)
-	Terminal.print(counted)
-	Terminal.print(stepped)
-	Terminal.print(folded)
-	Terminal.print(early)`)
+	terminal::print(conditioned)
+	terminal::print(counted)
+	terminal::print(stepped)
+	terminal::print(folded)
+	terminal::print(early)`)
 		let generated = generate(source)
 
 		for (let walk of [
@@ -1028,9 +1033,9 @@ describe("a walk's carried State", () => {
 		})
 	})
 
-	Terminal.print(nested)
-	Terminal.print(nested::is(9007199254741006))
-	Terminal.print(escapes)`),
+	terminal::print(nested)
+	terminal::print(nested::is(9007199254741006))
+	terminal::print(escapes)`),
 			),
 		).toEqual(["9007199254741006", "true", "43"])
 	})
@@ -1049,8 +1054,8 @@ describe("a walk's carried State", () => {
 		})
 	})
 
-	Terminal.print(seeded)
-	Terminal.print(seeded::is(9007199254741086))`)
+	terminal::print(seeded)
+	terminal::print(seeded::is(9007199254741086))`)
 		let generated = generate(source)
 
 		expect(generated).toMatch(/let \$loop_1_state = \$pool_\d+;/)
@@ -1064,8 +1069,8 @@ describe("the pooled constants", () => {
 	// would reach every comparison against it.
 	it("are canonical", async () => {
 		let generated = generate(
-			program(`	Terminal.print(7::add(7))
-	Terminal.print(9007199254740992::add(9007199254740992))`),
+			program(`	terminal::print(7::add(7))
+	terminal::print(9007199254740992::add(9007199254740992))`),
 		)
 		let pooled = [
 			...generated.matchAll(

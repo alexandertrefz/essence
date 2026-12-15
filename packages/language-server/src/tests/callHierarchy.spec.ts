@@ -643,7 +643,7 @@ describe("Call Hierarchy inside a Parameter's default", () => {
 		"\t\t<- f()",
 		"\t}",
 		"",
-		"\tTerminal.print(run())",
+		"\tTerminal.inspect(run())",
 		"}",
 	].join("\n")
 

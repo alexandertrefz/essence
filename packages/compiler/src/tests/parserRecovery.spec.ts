@@ -188,7 +188,7 @@ describe("Parser Recovery", () => {
 						first + 1,
 						second,
 					)
-					Terminal.print(total)
+					Terminal.inspect(total)
 				}`,
 			)
 
@@ -227,7 +227,7 @@ describe("Parser Recovery", () => {
 					"\t\tstartingWith 0,",
 					"\t\tstep (sum, tile) { <- sum::add(tile) },",
 					"\t)",
-					"\tTerminal.print(total)",
+					"\tTerminal.inspect(total)",
 					"}",
 				].join("\n"),
 			)
@@ -243,7 +243,7 @@ describe("Parser Recovery", () => {
 					constant scores = ["kim" = 1]
 					constant updated = [scores +
 					with "kim" = 7]
-					Terminal.print(updated)
+					Terminal.inspect(updated)
 				}`,
 			)
 
@@ -260,7 +260,7 @@ describe("Parser Recovery", () => {
 				`implementation {
 					if a::isGreaterThan(1)
 					&& b {
-						Terminal.print(1)
+						Terminal.inspect(1)
 					}
 					$total = 2
 				}`,
@@ -410,8 +410,8 @@ describe("Parser Recovery", () => {
 	constant greeting = "Hello
 	constant name = "Ada"
 
-	Terminal.print(greeting)
-	Terminal.print(name)
+	Terminal.inspect(greeting)
+	Terminal.inspect(name)
 }`,
 		)
 
@@ -453,7 +453,7 @@ describe("Parser Recovery", () => {
 		let { diagnostics } = parseWithDiagnostics(
 			`implementation {
 	constant body = "{\\"a\\": 1}"
-	Terminal.print(body)
+	Terminal.inspect(body)
 }`,
 		)
 
@@ -474,7 +474,7 @@ describe("Parser Recovery", () => {
 	it("should answer a quote that stands in a hole", () => {
 		let source = `implementation {
 	constant s = "a } b { c"
-	Terminal.print(s)
+	Terminal.inspect(s)
 }`
 		let { diagnostics } = parseWithDiagnostics(source)
 
@@ -505,7 +505,7 @@ describe("Parser Recovery", () => {
 		let name = `implementation {
 	constant name = "Ada"
 	constant greeting = "Hello, {name"
-	Terminal.print("{greeting}!")
+	Terminal.inspect("{greeting}!")
 }`
 		let [missingBrace] = parseWithDiagnostics(name).diagnostics
 
@@ -524,7 +524,7 @@ describe("Parser Recovery", () => {
 		let source = `implementation {
 	constant names = ["a", "b"]
 	constant s = "{names::join(with ", ")"
-	Terminal.print(s)
+	Terminal.inspect(s)
 }`
 		let [report] = parseWithDiagnostics(source).diagnostics
 
@@ -558,7 +558,7 @@ describe("Parser Recovery", () => {
 	it("should name the line the missing quote goes on", () => {
 		let source = `implementation {
 	constant greeting = "Hello
-	Terminal.print(greeting)
+	Terminal.inspect(greeting)
 }`
 
 		expect(parseWithDiagnostics(source).diagnostics[0]?.helps).toEqual([
@@ -577,7 +577,7 @@ describe("Parser Recovery", () => {
 	constant b = "two
 	constant c = "three"
 
-	Terminal.print(a)
+	Terminal.inspect(a)
 }`,
 		)
 
@@ -608,20 +608,20 @@ describe("Parser Recovery", () => {
 	constant poem = "Roses
 are red"
 
-	Terminal.print(poem)
+	Terminal.inspect(poem)
 }`,
 			`implementation {
 	constant poem = "Roses
 are red"::append("!")
 
-	Terminal.print(poem)
+	Terminal.inspect(poem)
 }`,
 			`implementation {
 	constant poem = "Roses
 are red"
 	constant name = "Ada"
 
-	Terminal.print(poem::append(name))
+	Terminal.inspect(poem::append(name))
 }`,
 		]
 
@@ -680,7 +680,7 @@ are red"::append("x")
 		let { program, diagnostics } = parseWithDiagnostics(
 			`implementation {
 	variable u: Integer | String = 1
-	Terminal.print(99)
+	Terminal.inspect(99)
 	constant x = f(g(match u -> Integer { case Integer { <- 1 } case String { <- 2`,
 		)
 
@@ -1130,7 +1130,7 @@ are red"::append("x")
 						as { a = 1 if flag
 						as 2 otherwise
 					}
-					Terminal.print("after")
+					Terminal.inspect("after")
 				}`,
 			)
 
@@ -1150,7 +1150,7 @@ are red"::append("x")
 						as 2 otherwise
 						{
 					}
-					Terminal.print("after")
+					Terminal.inspect("after")
 				}`,
 			)
 

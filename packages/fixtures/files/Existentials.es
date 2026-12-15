@@ -5,6 +5,10 @@
 // Method answering `Self` answers another box. A box passes where a Type
 // Parameter bounded by `P` is wanted.
 
+import {
+	from host { terminal }
+}
+
 implementation {
 	protocol Shape {
 		area() -> Integer
@@ -64,19 +68,19 @@ implementation {
 
 	constant shapes: List<any Shape> = [{ side = 3 }, { width = 2, height = 5 }]
 
-	Terminal.print(shapes::map((shape) { <- shape::area() })) // [9, 10]
-	Terminal.print(shapes::map((shape) { <- shape::described() })) // ["square of 9", "rectangle of 10"]
+	terminal::print(shapes::map((shape) { <- shape::area() })) // [9, 10]
+	terminal::print(shapes::map((shape) { <- shape::described() })) // ["square of 9", "rectangle of 10"]
 
 	constant first: any Shape = { side = 4 }
 
-	Terminal.print(areaOf(first)) // 16
+	terminal::print(areaOf(first)) // 16
 
 	constant plant: any Grower = { height = 1 }
 
-	Terminal.print(grownTwice(plant)::size()) // 3
+	terminal::print(grownTwice(plant)::size()) // 3
 
 	// `Printable` boxes, so a List can hold values of any Printable Types.
 	constant shown: List<any Printable> = [1, "two", true]
 
-	Terminal.print(shown) // [1, "two", true]
+	terminal::print(shown) // [1, "two", true]
 }

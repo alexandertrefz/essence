@@ -10,6 +10,10 @@ template: article
 A [`Result`](/docs/library/result) is what a function returns when it can fail and has a reason to give. It is a [choice](/docs/language/choices-and-match), a type with a fixed set of cases: `#Value` holds the value, and `#Failure` holds the reason there is no value. Essence has no exceptions: a failure is a return value like any other, and the caller takes it apart. A `Result` is an [`Optional`](/docs/language/optional) with a reason.
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	choice Problem {
 		NotANumber,
@@ -43,9 +47,9 @@ implementation {
 		}
 	}
 
-	Terminal.print(report("42")) // got 42
-	Terminal.print(report("x")) // x: not a number
-	Terminal.print(report("500")) // 500: more than 100
+	terminal::print(report("42")) // got 42
+	terminal::print(report("x")) // x: not a number
+	terminal::print(report("500")) // 500: more than 100
 }
 ```
 
@@ -92,6 +96,10 @@ choice Result<ValueType, FailureType> {
 This is the declaration from the standard library, and every program has it in scope. `ValueType` and `FailureType` are its type parameters, and `Result<Integer, Problem>` fills them with [`Integer`](/docs/library/integer) and `Problem`. Declaring a choice with type parameters of your own is on [Generics](/docs/language/generics). `#Value` holds the value in a member named `item`, spelled exactly as in `Optional`. `#Failure` holds the reason in a member named `reason`. Where an `Optional` has `#Empty`, which says there is nothing, a `Result` has `#Failure`, which says why.
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	function checkAge(_ age: Integer) -> Result<Integer, String> {
 		if age::isNegative() {
@@ -101,8 +109,8 @@ implementation {
 		<- #Value(age)
 	}
 
-	Terminal.print(checkAge(36)) // Value(36)
-	Terminal.print(checkAge(-1)) // Failure("an age can not be negative")
+	terminal::print(checkAge(36)) // Value(36)
+	terminal::print(checkAge(-1)) // Failure("an age can not be negative")
 }
 ```
 
@@ -143,6 +151,10 @@ Error: This Match Expression does not handle every Case
 ## Which choice a bare `#Value` belongs to
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	type Reading = { label: String, value: Result<Integer, String> }
 
@@ -169,7 +181,7 @@ implementation {
 	Terminal.inspect(results) // [ Result#Value(4), Result#Failure("gone") ]
 	Terminal.inspect(qualified) // Result#Value(5)
 	Terminal.inspect(nickname) // Optional#Value("Sandy")
-	Terminal.print(show(#Value(6))) // Value(6)
+	terminal::print(show(#Value(6))) // Value(6)
 }
 ```
 
@@ -223,18 +235,22 @@ Where no position decides, write the choice and its type arguments in front of t
 [`inspect`](/docs/library/terminal#inspect) always names the choice, and for `#Value` that is the only way to tell the two apart:
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	constant fromResult: Result<Integer, String> = #Value(1)
 	constant fromOptional: Optional<Integer>     = #Value(1)
 
-	Terminal.print(fromResult) // Value(1)
-	Terminal.print(fromOptional) // Value(1)
+	terminal::print(fromResult) // Value(1)
+	terminal::print(fromOptional) // Value(1)
 	Terminal.inspect(fromResult) // Result#Value(1)
 	Terminal.inspect(fromOptional) // Optional#Value(1)
 }
 ```
 
-[`Terminal.print`](/docs/library/terminal#print) writes the case alone, so the two values look the same. `Terminal.inspect` writes the structure of a value, with the choice's name in front of the case.
+[`terminal::print`](/docs/library/terminal#print) writes the case alone, so the two values look the same. `Terminal.inspect` writes the structure of a value, with the choice's name in front of the case.
 
 The JavaScript boundary uses the same tag. A `Result` crosses as `{ $case: "Result#Value", item }` or `{ $case: "Result#Failure", reason }`. An `Optional` crosses as its value or `undefined`. [Calling Essence from JavaScript](/docs/guides/calling-from-javascript) has the full mapping.
 
@@ -352,6 +368,10 @@ Give the `Result` its full type before you chain onto it. Return it from a funct
 ## Transforming and recovering
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	choice Problem {
 		NotANumber,
@@ -382,7 +402,7 @@ implementation {
 
 	Terminal.inspect(found::map(double)) // Result#Value(84)
 	Terminal.inspect(missing::mapFailure(describe)) // Result#Failure("not a number")
-	Terminal.print(missing::map(double)::mapFailure(describe)) // Failure("not a number")
+	terminal::print(missing::map(double)::mapFailure(describe)) // Failure("not a number")
 	Terminal.inspect(found::recover(with fallbackFor)) // 42
 	Terminal.inspect(missing::recover(with fallbackFor)) // 0
 	Terminal.inspect(tooBig::recover(with fallbackFor)) // 100
@@ -481,12 +501,16 @@ fetchUser(id).then(loadOrders) // skips loadOrders when fetchUser rejects
 ## Printing a Result
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	constant found: Result<Integer, String>  = #Value(42)
 	constant failed: Result<Integer, String> = #Failure("gone")
 
-	Terminal.print(found) // Value(42)
-	Terminal.print(failed) // Failure("gone")
+	terminal::print(found) // Value(42)
+	terminal::print(failed) // Failure("gone")
 	Terminal.inspect(failed) // Result#Failure("gone")
 }
 ```
@@ -497,7 +521,7 @@ implementation {
 
 ```essence
 // fragment
-Terminal.print(readNumber("42"))
+terminal::print(readNumber("42"))
 ```
 
 <div class="error-output">
@@ -507,7 +531,7 @@ Terminal.print(readNumber("42"))
 Error: Result<Integer, Problem> does not conform to 'Printable'
     ╭─┤ print.es:11:2 │
     │
- 11 │     Terminal.print(readNumber("42"))
+ 11 │     terminal::print(readNumber("42"))
     │     ────────────────┬───────────────
     │                     ╰───────────────── this binds a Type Parameter bound to 'Printable'
     │

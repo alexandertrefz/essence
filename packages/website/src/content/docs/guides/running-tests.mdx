@@ -19,6 +19,10 @@ The project is a directory, `league/`, with two files. `Points.es` scores a matc
 
 ```essence
 // file: Points.es
+import {
+	from host { terminal }
+}
+
 implementation {
 	choice Outcome {
 		Win,
@@ -55,7 +59,7 @@ implementation {
 		<- "{results::length()} played, {total} points"
 	}
 
-	Terminal.print(summary([#Win])) // 1 played, 3 points
+	terminal::print(summary([#Win])) // 1 played, 3 points
 }
 
 export {
@@ -144,7 +148,7 @@ The runner compiles and runs each entry on its own. An entry is a file with a `t
 
 The first two lines are the program's own output. The runner loads each entry the way [`essence run`](/docs/reference/cli#run) loads a program, so a module's statements run before its tests. The line prints twice because two entries load `Points.es`: `Points.es` itself, and `Season.tests.es`, which imports it.
 
-A module's statements also read the run's input, as they do under `essence run`. A test reads an empty input, whatever is piped to `essence test`: in a test, [`Terminal.readLine()`](/docs/library/terminal#readLine) returns nothing and [`Terminal.readAll()`](/docs/library/terminal#readAll) returns `""`.
+A module's statements also read the run's input, as they do under `essence run`. A test reads an empty input, whatever is piped to `essence test`: in a test, [`terminal::readLine()`](/docs/library/terminal#readLine) returns nothing and [`terminal::readAll()`](/docs/library/terminal#readAll) returns `""`.
 
 The report lists each file, then its suites, then its tests. A suite is a named group of tests:
 

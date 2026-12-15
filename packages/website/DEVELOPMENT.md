@@ -54,14 +54,15 @@ what it is for:
    `IntegerList for List<Integer>` both go to List.
 2. A head that is a checked refinement stands for its base: `NonEmptyList` is a List, `NonZeroInteger` an Integer.
 3. A Choice, and any alias that is not a refinement, goes to the page of the first Type its file declares a page for.
-   So `Division` goes to Integer, `Stream` to Terminal and `Real` to Irrational. One that is itself that first Type heads
+   So `Division` goes to Integer and `Real` to Irrational. One that is itself that first Type heads
    its own page, as Optional, Result, Ordering and Number do.
-4. A Namespace with no target gets a page named after itself, such as Terminal.
+4. A Namespace with no target gets a page named after itself.
 5. A free Function family gets a page named after itself, such as `loop`. Every Protocol goes to the Protocols page,
    Generatable too, though `Randomness.es` declares it.
 6. `OVERRIDES` places the rest by hand. `Step.es` declares the Choice and nothing a page could hang from, so `Step`
    goes to `loop`, whose `step` forms take a callback returning one. `Started` and the Namespaces about work, such as
-   `Async` and `FutureList`, go to Future, since a Future and its run are learned together.
+   `Async` and `FutureList`, go to Future, since a Future and its run are learned together. `Stream` goes to
+   Terminal, though `Terminal.es` declares it first, since a Stream only says where a terminal writes.
 
 The first Type a file declares a page for comes from its first Namespace over one of three targets. The target is a
 Type no file declares, such as `Integer` or `List`, a refinement of one, or nothing. Failing that, it is the first

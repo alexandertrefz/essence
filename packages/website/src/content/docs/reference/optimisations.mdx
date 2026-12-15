@@ -11,10 +11,14 @@ searchDepth: 3
 The compiler improves a program after it has checked it and before it writes JavaScript. The part that does this is the optimiser, and every change it makes is a named pass. This page lists every pass under that name. [`--no-optimise`](/docs/reference/cli#build--no-optimise) turns the optimiser off, and [`--without-optimisation`](/docs/reference/cli#build--without-optimisation) turns one pass off. A build that behaves differently with the optimiser off has hit a compiler bug, and turning passes off one at a time names the pass responsible. After the passes, the page lists the shapes the compiler emits and the improvements to the runtime, the support code every build includes. No flag turns those off.
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	constant secondsPerDay = 60::multiply(with 60)::multiply(with 24)
 
-	Terminal.print(secondsPerDay) // 86400
+	terminal::print(secondsPerDay) // 86400
 }
 ```
 
@@ -552,6 +556,10 @@ Only literals fold, never a name bound to a constant. A binding is a place a deb
 Drops a `match` arm that can never run.
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	function describe(_ value: Integer | String) -> String {
 		<- match value -> String {
@@ -561,8 +569,8 @@ implementation {
 		}
 	}
 
-	Terminal.print(describe(1)) // an Integer
-	Terminal.print(describe("one")) // a String
+	terminal::print(describe(1)) // an Integer
+	terminal::print(describe("one")) // a String
 }
 ```
 
@@ -799,10 +807,14 @@ On Bun the frame was already free, so the figures are parity — the one real ga
 Drops a constant nothing reads.
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	constant secondsPerHour = 60::multiply(with 60)
 
-	Terminal.print("done") // done
+	terminal::print("done") // done
 }
 ```
 
@@ -1041,6 +1053,10 @@ Its **text** is one slice of the text the clusters were cut from, between the tw
 This is what makes consuming a string from the front linear:
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	constant text = "café café café "
 
@@ -1058,7 +1074,7 @@ implementation {
 		},
 	)
 
-	Terminal.print(consumed) // 15
+	terminal::print(consumed) // 15
 }
 ```
 
@@ -1145,6 +1161,10 @@ The runs are shared between the lists of one chain. Appending asks one question:
 **Every walk fixes its count before its first turn.** A callback may append to the list being walked:
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	constant list = [1, 2, 3]
 
@@ -1152,7 +1172,7 @@ implementation {
 		<- accumulated::append(item)
 	})
 
-	Terminal.print(doubled) // [1, 2, 3, 1, 2, 3]
+	terminal::print(doubled) // [1, 2, 3, 1, 2, 3]
 }
 ```
 
@@ -1179,6 +1199,10 @@ A list that views less than the array it holds is keeping that whole array alive
 The rule is what keeps a chain of shrinking lists linear. [`removeFirst()`](/docs/library/list#removeFirst) answers a window one item shorter, and the canonical functional walk reads each of those windows once:
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	function total(_ rest: List<Integer>, _ sum: Integer) -> Integer {
 		<- match rest::firstItem() -> Integer {
@@ -1187,7 +1211,7 @@ implementation {
 		}
 	}
 
-	Terminal.print(total(List.of(integersFrom 1, through 50_000), 0))
+	terminal::print(total(List.of(integersFrom 1, through 50_000), 0))
 }
 ```
 
@@ -1210,6 +1234,10 @@ Writing one cell of a list — [`replace(_:at:)`](/docs/library/list#replace) �
 **The newest list of a chain owns its array, and writes into it.** Behind every written run is an undo log: the writer records what stood at the position, writes over it, and counts the log one version up. The answer views the new version and the receiver is left viewing the old one. Every list sharing that array says which version it views, so a list left behind can still say exactly what it holds — the first time anything reads it, it copies the array and undoes the writes made since it looked. That is the copy `replace` used to make, deferred to whoever actually reads, and never made at all for the receiver a loop throws away.
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	constant size  = 40_000
 	constant zeros = List.repeat(0, times size)
@@ -1221,7 +1249,7 @@ implementation {
 		(index, cells) { <- cells::replace(index, at index) },
 	)
 
-	Terminal.print(filled::lastItem())
+	terminal::print(filled::lastItem())
 }
 ```
 
@@ -1232,6 +1260,10 @@ Forty thousand cells measured 2,739 ms before and 26 ms after, and the fill is f
 **A walk seals the run it is reading.** A list's items are read by handing a run array to the method walking it, and that method calls code the program wrote — a transform, a check, a comparison, an item's own equality. That code can reach the list being walked:
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	// One write mints the log. A literal carries none, so a list that has
 	// never been written takes the copying path and would show nothing about
@@ -1242,7 +1274,7 @@ implementation {
 		<- accumulated::replace(0, at 4)
 	})
 
-	Terminal.print(cells) // [1, 2, 3, 4, 5]
+	terminal::print(cells) // [1, 2, 3, 4, 5]
 }
 ```
 
@@ -1273,6 +1305,10 @@ A key is reduced to a JavaScript primitive where one spells it exactly — a str
 **The encoding is used only where it is the equality the key is compared by.** A namespace that writes an `is` of its own replaces the standard library's, and its keys are then found by asking that `is` about every live slot:
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	type Name = String where @::hasCharacters()
 
@@ -1294,7 +1330,7 @@ implementation {
 	}
 
 	// One entry, because the written `is` decides and not the text.
-	Terminal.print(nameCount()) // 1
+	terminal::print(nameCount()) // 1
 }
 ```
 

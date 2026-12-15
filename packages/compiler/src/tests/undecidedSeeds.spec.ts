@@ -143,13 +143,17 @@ describe("Undecided Seeds", () => {
 
 		it("refuses reading the decided answer as something else", () => {
 			expect(
-				codesFor(`implementation {
+				codesFor(`import {
+	from host { terminal }
+}
+
+implementation {
 					constant words = ["a", "bb"]
 					constant kept = words::reduce(startingWith [], (current, word) {
 						<- current::append(word)
 					})
 
-					Terminal.print(Number.sum(kept))
+					terminal::print(Number.sum(kept))
 				}`),
 			).toEqual(["no-matching-overload"])
 		})

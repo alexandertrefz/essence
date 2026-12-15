@@ -37,7 +37,11 @@ const ANSWER = String((TURNS * (TURNS + 1)) / 2)
 
 // The walk the documentation teaches: a `match` over `firstItem` decides when
 // to stop, and the tail is walked next.
-const headAndTail = `implementation {
+const headAndTail = `import {
+	from host { terminal }
+}
+
+implementation {
 	function total(_ rest: List<Integer>, _ sum: Integer) -> Integer {
 		<- match rest::firstItem() -> Integer {
 			case #Empty       { <- sum }
@@ -45,12 +49,16 @@ const headAndTail = `implementation {
 		}
 	}
 
-	Terminal.print(total(List.of(integersFrom 1, through ${TURNS}), 0))
+	terminal::print(total(List.of(integersFrom 1, through ${TURNS}), 0))
 }`
 
 // Only two Integers, so the turn is measured rather than a walk of a
 // structure.
-const accumulator = `implementation {
+const accumulator = `import {
+	from host { terminal }
+}
+
+implementation {
 	function countdown(_ n: Integer, _ sum: Integer) -> Integer {
 		if n::isLessThan(1) {
 			<- sum
@@ -59,11 +67,15 @@ const accumulator = `implementation {
 		}
 	}
 
-	Terminal.print(countdown(${TURNS}, 0))
+	terminal::print(countdown(${TURNS}, 0))
 }`
 
 // The `match` is over an `Optional` the walk built, not one a native answered.
-const optionalWalk = `implementation {
+const optionalWalk = `import {
+	from host { terminal }
+}
+
+implementation {
 	function drain(_ next: Optional<Integer>, _ sum: Integer) -> Integer {
 		<- match next -> Integer {
 			case #Empty { <- sum }
@@ -77,13 +89,17 @@ const optionalWalk = `implementation {
 		}
 	}
 
-	Terminal.print(drain(#Value(${TURNS}), 0))
+	terminal::print(drain(#Value(${TURNS}), 0))
 }`
 
 // The receiver is Parameter zero, and `@` inside a Handler means the matched
 // value. So the walk binds the receiver outside the chain, and the loop
 // rebinds it through a slot.
-const methodWalk = `implementation {
+const methodWalk = `import {
+	from host { terminal }
+}
+
+implementation {
 	namespace Walker for List<Integer> {
 		walked(_ sum: Integer) -> Integer {
 			constant items = @
@@ -95,12 +111,16 @@ const methodWalk = `implementation {
 		}
 	}
 
-	Terminal.print(List.of(integersFrom 1, through ${TURNS})::walked(0))
+	terminal::print(List.of(integersFrom 1, through ${TURNS})::walked(0))
 }`
 
 // A provided body calls itself through `@`, so the call goes through the
 // conformance the witness handed it.
-const providedWalk = `implementation {
+const providedWalk = `import {
+	from host { terminal }
+}
+
+implementation {
 	protocol Walking {
 		step() -> Integer
 
@@ -123,7 +143,7 @@ const providedWalk = `implementation {
 
 	constant walker: Walker = { stride = 1 }
 
-	Terminal.print(walker::walked(${TURNS}, 0))
+	terminal::print(walker::walked(${TURNS}, 0))
 }`
 
 // `looped` is what a self call names, and `emitted` the Function's own name
@@ -518,14 +538,14 @@ describe("self tail calls", () => {
 		}
 	}
 
-	Terminal.print(doubled(${turns}))
+	terminal::print(doubled(${turns}))
 `
 				: ""
 
 			// Declared only for `noisy` Programs.
 			let helper = noisy
 				? `	function note(_ tag: String, _ value: Integer) -> Integer {
-		Terminal.print(tag)
+		terminal::print(tag)
 
 		<- value
 	}
@@ -570,9 +590,13 @@ ${body}
 	}
 `
 
-			return `implementation {
+			return `import {
+	from host { terminal }
+}
+
+implementation {
 ${choice}${helper}${declared}
-${extra}	Terminal.print(${provided ? "walker::" : ""}${called(
+${extra}	terminal::print(${provided ? "walker::" : ""}${called(
 				String(start),
 				"0",
 				[String(turns), String(step)],

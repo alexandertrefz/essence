@@ -370,8 +370,8 @@ export function enrichExpression(
 }
 
 // The same Expression read where it is called, the one position where a default
-// still applies. `Terminal.print("…")` and `constant print = Terminal.print`
-// hold the same Lookup.
+// still applies. `Terminal.describe("…")` and
+// `constant describe = Terminal.describe` hold the same Lookup.
 function enrichCalleeExpression(
 	node: parser.ExpressionNode,
 	scope: enricher.Scope,
@@ -3029,6 +3029,11 @@ function enrichIdentifier(
 		content: node.content,
 		position: node.position,
 		type,
+		...(findDeclaringScope(node.content, scope)?.hostNames?.has(
+			node.content,
+		) === true
+			? { host: true as const }
+			: {}),
 	}
 }
 

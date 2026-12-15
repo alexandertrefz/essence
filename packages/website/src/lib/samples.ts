@@ -10,7 +10,7 @@
  *                    it import by that name.
  *
  * The published page hides the line and captions a named file. A `// …` comment
- * ending a `Terminal.print` line stays, since it shows the output.
+ * ending a `terminal::print` line stays, since it shows the output.
  *
  * Nothing here imports Astro or Shiki, so the root `tsc` program can check it
  * on a fresh clone.
@@ -33,7 +33,7 @@ export interface Sample extends SampleMarker {
 	/** The page line the opening fence is on, counted from 1. */
 	line: number
 	/**
-	 * What the program prints, one entry per `Terminal.print(…)` or
+	 * What the program prints, one entry per `terminal::print(…)` or
 	 * `Terminal.inspect(…)` line that ends in a `// …` comment, in source order.
 	 */
 	expected: Array<string>
@@ -60,7 +60,8 @@ export function readSampleMarker(code: string): SampleMarker {
 // The pages open every Essence fence at a line's start with no meta string.
 const ESSENCE_FENCE = /```essence[^\n]*\n([\s\S]*?)```/g
 
-const EXPECTED_OUTPUT = /Terminal\.(?:print|inspect)\(.*\)\s*\/\/ (.*)$/
+const EXPECTED_OUTPUT =
+	/(?:terminal::print|Terminal\.inspect)\(.*\)\s*\/\/ (.*)$/
 
 export function essenceSamples(page: string): Array<Sample> {
 	return [...page.matchAll(ESSENCE_FENCE)].map((match) => {

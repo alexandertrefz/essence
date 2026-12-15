@@ -23,6 +23,10 @@ console.log(greeting([])) // Hello, nobody
 ```
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	function greeting(to names: List<String>) -> String {
 		constant known = names::everyItem(where (name) {
@@ -36,14 +40,14 @@ implementation {
 		<- "Hello, {known::join(with " and ")}"
 	}
 
-	Terminal.print(greeting(to ["Ada", "", "Grace"])) // Hello, Ada and Grace
-	Terminal.print(greeting(to [])) // Hello, nobody
+	terminal::print(greeting(to ["Ada", "", "Grace"])) // Hello, Ada and Grace
+	terminal::print(greeting(to [])) // Hello, nobody
 }
 ```
 
-This program uses parts the language pages teach later. [Programs and values](/docs/language/programs-and-values) teaches `implementation`, the `//` comments, `constant`, string and list literals, `List<String>` and the `{…}` interpolation. [Method calls](/docs/language/method-calls) teaches `::` calls and their labels, and [Conditions](/docs/language/conditions) teaches `if`. [Functions](/docs/language/functions) teaches `function`, the `to` label, `-> String` and `<-`, and [Functions as values](/docs/language/functions-as-values) teaches the `(name) { … }` literal. The library calls are [`everyItem(where:)`](/docs/library/list#everyItem), [`isEmpty()`](/docs/library/list#isEmpty), [`join(with:)`](/docs/library/list#join), [`hasCharacters()`](/docs/library/string#hasCharacters) and [`Terminal.print`](/docs/library/terminal#print).
+This program uses parts the language pages teach later. [Programs and values](/docs/language/programs-and-values) teaches `implementation`, the `//` comments, `constant`, string and list literals, `List<String>` and the `{…}` interpolation. [Method calls](/docs/language/method-calls) teaches `::` calls and their labels, and [Conditions](/docs/language/conditions) teaches `if`. [Functions](/docs/language/functions) teaches `function`, the `to` label, `-> String` and `<-`, and [Functions as values](/docs/language/functions-as-values) teaches the `(name) { … }` literal. The library calls are [`everyItem(where:)`](/docs/library/list#everyItem), [`isEmpty()`](/docs/library/list#isEmpty), [`join(with:)`](/docs/library/list#join), [`hasCharacters()`](/docs/library/string#hasCharacters) and [`terminal::print`](/docs/library/terminal#print).
 
-Five differences show at once. A method is called with `::`, and `.` calls a static such as `Terminal.print`. A function's return type is required, where TypeScript would infer it. `<-` returns, inside the callback too. Each call writes its labels: `to`, `where`, `with`. And the comparisons `> 0` and `=== 0` are the methods `hasCharacters()` and `isEmpty()`.
+Five differences show at once. A method is called with `::`, as in `terminal::print`, and `.` calls a static such as `Terminal.inspect`. A function's return type is required, where TypeScript would infer it. `<-` returns, inside the callback too. Each call writes its labels: `to`, `where`, `with`. And the comparisons `> 0` and `=== 0` are the methods `hasCharacters()` and `isEmpty()`.
 
 ## Bindings
 
@@ -220,7 +224,7 @@ A function declaration writes the type of every parameter and its return type. A
 | `switch (x) { case …: }` | [`match x -> T { case … }`](/docs/language/choices-and-match), exhaustive, with its result type written, `-> T` | [`foreign-syntax`](/docs/reference/diagnostics#foreign-syntax) for `switch`; [`missing-case`](/docs/reference/diagnostics#missing-case) when a case is left out |
 | `default:` | [`case _`](/docs/reference/syntax-glossary#underscore) | — |
 | `for (const item of items)` | [`items::map(f)`](/docs/language/iteration), `reduce`, or [`loop(from 1, through 10, startingWith 0, f)`](/docs/library/loop#through) | [`syntax-error`](/docs/reference/diagnostics#syntax-error); [`uninferable-return-type`](/docs/reference/diagnostics#uninferable-return-type) for a function passed to `map` with no `<-` |
-| `items.forEach(f)` | none; to print each item, print [`items::join(with "\n")`](/docs/language/iteration) once, or `map` with a function that returns: `items::map((item) { <- Terminal.print(item) })` | [`type-without-members`](/docs/reference/diagnostics#type-without-members) for `items.forEach(f)`; [`unknown-method`](/docs/reference/diagnostics#unknown-method) for `items::forEach(f)`; [`uninferable-return-type`](/docs/reference/diagnostics#uninferable-return-type) for a function with no `<-` |
+| `items.forEach(f)` | none; to print each item, print [`items::join(with "\n")`](/docs/language/iteration) once, or `map` with a function that returns: `items::map((item) { <- terminal::print(item) })` | [`type-without-members`](/docs/reference/diagnostics#type-without-members) for `items.forEach(f)`; [`unknown-method`](/docs/reference/diagnostics#unknown-method) for `items::forEach(f)`; [`uninferable-return-type`](/docs/reference/diagnostics#uninferable-return-type) for a function with no `<-` |
 | `while (c) { … }` | [`loop(startingWith s, while p, f)`](/docs/library/loop#while), where `p` is a function from the state to a `Boolean` | [`foreign-syntax`](/docs/reference/diagnostics#foreign-syntax), whatever the body holds |
 | `break`, `continue` | [`loop(startingWith s, step f)`](/docs/library/loop#step), where `f` returns `#Done(value)` to stop and `#Continue(next)` to go round again | [`foreign-syntax`](/docs/reference/diagnostics#foreign-syntax) |
 
@@ -294,7 +298,7 @@ One `essence` command does the work of several tools, and tests live in the sour
 | `describe`, `it`, `expect(x).toBe(y)` | [`suite "…"`](/docs/reference/syntax-glossary#suite), [`test "…"`](/docs/reference/syntax-glossary#test), [`expect x::is(y)`](/docs/reference/syntax-glossary#expect) | [`foreign-syntax`](/docs/reference/diagnostics#foreign-syntax) at the `=>` of `describe("…", () => …)`; [`unknown-name`](/docs/reference/diagnostics#unknown-name) for `expect(x).toBe(y)` |
 | `tsconfig.json` | [`essence.json`](/docs/guides/projects), optional, written by [`essence init`](/docs/reference/cli#init) | — |
 | `prettier` | [`essence format`](/docs/reference/cli#format), with nothing to configure | — |
-| `console.log(x)` | [`Terminal.print(x)`](/docs/library/terminal#print) | [`foreign-syntax`](/docs/reference/diagnostics#foreign-syntax) |
+| `console.log(x)` | [`terminal::print(x)`](/docs/library/terminal#print) | [`foreign-syntax`](/docs/reference/diagnostics#foreign-syntax) |
 | `console.dir(x)` | [`Terminal.inspect(x)`](/docs/library/terminal#inspect) | [`foreign-syntax`](/docs/reference/diagnostics#foreign-syntax) |
 
 <a id="if-you-typed-javascript"></a>
@@ -335,7 +339,7 @@ The table lists the errors you are likely to hit first: what you typed, the erro
 | <span id="typed-and"></span>`true && false` | [`operator-not-supported`](/docs/reference/diagnostics#operator-not-supported): `Essence has no '&&' operator` | `true::and(false)` |
 | <span id="typed-not"></span>`!true` | [`operator-not-supported`](/docs/reference/diagnostics#operator-not-supported): `Essence has no '!' operator` | `true::negate()` |
 | <span id="typed-negate"></span>`-price` | [`operator-not-supported`](/docs/reference/diagnostics#operator-not-supported): `Essence has no '-' operator` | `price::negate()` |
-| <span id="typed-index"></span>`Terminal.print(items[0])` | [`foreign-syntax`](/docs/reference/diagnostics#foreign-syntax): `A value is not indexed with brackets` | `Terminal.print(items::item(at 0))` |
+| <span id="typed-index"></span>`terminal::print(items[0])` | [`foreign-syntax`](/docs/reference/diagnostics#foreign-syntax): `A value is not indexed with brackets` | `terminal::print(items::item(at 0))` |
 | <span id="typed-length"></span>`text.length` | [`method-called-with-dot`](/docs/reference/diagnostics#method-called-with-dot): `'length' is a Method, not a member` | `text::length()` |
 | <span id="typed-charat"></span>`text.charAt(0)` | [`type-without-members`](/docs/reference/diagnostics#type-without-members): `This value has no members to look up` | `text::character(at 0)` |
 | <span id="typed-const"></span>`const total = 1` | [`foreign-syntax`](/docs/reference/diagnostics#foreign-syntax): `'const' is not how Essence declares a binding` | `constant total = 1` |
@@ -353,7 +357,7 @@ The table lists the errors you are likely to hit first: what you typed, the erro
 | <span id="typed-if-parentheses-name"></span>`if (ready) {` | [`syntax-error`](/docs/reference/diagnostics#syntax-error): `Expected '{' but found '}'.` | `if ready {` |
 | <span id="typed-backtick"></span>`` `hi` `` | [`foreign-syntax`](/docs/reference/diagnostics#foreign-syntax): `A String is written in double quotes` | `"hi"` |
 | <span id="typed-single-quote"></span>`'hi'` | [`foreign-syntax`](/docs/reference/diagnostics#foreign-syntax): `A String is written in double quotes` | `"hi"` |
-| <span id="typed-console-log"></span>`console.log("hi")` | [`foreign-syntax`](/docs/reference/diagnostics#foreign-syntax): `'console' names nothing in Essence` | `Terminal.print("hi")` |
+| <span id="typed-console-log"></span>`console.log("hi")` | [`foreign-syntax`](/docs/reference/diagnostics#foreign-syntax): `'console' names nothing in Essence` | `terminal::print("hi")` |
 | <span id="typed-null"></span>`null` | [`foreign-syntax`](/docs/reference/diagnostics#foreign-syntax): `'null' names nothing in Essence` | `#Empty`, in an `Optional` |
 | <span id="typed-bare-case"></span>`Red`, for a case of `choice Light` | [`unknown-name`](/docs/reference/diagnostics#unknown-name): `'Red' is not declared`, with a note naming `Light` | `#Red` |
 | <span id="typed-number-type"></span>`number` as a type | [`unknown-type`](/docs/reference/diagnostics#unknown-type): `Type 'number' is not declared` | `Integer` or `Rational` |

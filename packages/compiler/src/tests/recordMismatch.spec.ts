@@ -211,7 +211,7 @@ describe("a Record that does not fit another", () => {
 		<- options.host
 	}
 
-	Terminal.print(connect(using { host = 1 }))`),
+	Terminal.inspect(connect(using { host = 1 }))`),
 			)
 
 			expect(error.code).toBe("argument-type-mismatch")

@@ -1,3 +1,7 @@
+import {
+	from host { terminal }
+}
+
 implementation {
 
 	// A call no Overload takes a Union-typed Argument for runs once per member
@@ -61,13 +65,13 @@ implementation {
 	// Overload, and in the order it is written: the receiver, then "first",
 	// then "second".
 	function said(_ text: String) -> Number {
-		Terminal.print(text)
+		terminal::print(text)
 
 		<- 1/4
 	}
 
 	function receiver() -> Integer {
-		Terminal.print("receiver")
+		terminal::print("receiver")
 
 		<- 1
 	}

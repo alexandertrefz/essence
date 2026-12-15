@@ -9,6 +9,10 @@
 // Keep it broken. If a change makes this compile, the Diagnostic it was
 // showcasing no longer has a home.
 
+import {
+	from host { terminal }
+}
+
 implementation {
 	function count(of prices: List<Integer>) -> Integer {
 		// malformed-allow — a '//!' line holds only the warnings it allows. A
@@ -32,5 +36,5 @@ implementation {
 		//! unused-name: kept for later
 	}
 
-	Terminal.print(count(of [1, 2, 3]))
+	terminal::print(count(of [1, 2, 3]))
 }

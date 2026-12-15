@@ -414,7 +414,7 @@ Handler to it. Unlike `define`, a Match never settles its Type off its arms. Tho
 through Handler bodies, so the arrow or the position must speak first.
 
 A Type Parameter of the callee says nothing yet, because the call decides it, so a Match passed to
-`Terminal.print<Value is Printable>` still writes its arrow. One the surrounding body declares is a Type there, and
+`terminal::print<Value is Printable>` still writes its arrow. One the surrounding body declares is a Type there, and
 counts. Without a Type from either, the Match is `match-without-type`, typed as an Error so nothing cascades. Return
 Type inference reads a body with no expected Type, so it drops that code as it drops `ambiguous-case`.
 
@@ -1714,6 +1714,29 @@ constructor tags the value with the same list (`DistinctRecord` in the Simplifie
 while `case UserId` is refused by `refinement-as-matcher`: every `Integer` would pass. A Match on a distinct Type
 of a Union sorts the value by the base's members (`matchedView`), since that is what reaches run time.
 
+## Capabilities
+
+A capability is something a host hands a Program, such as its terminal. `from host { terminal }` in the import block
+binds `terminal` for the whole Module. The Parser reads `from host` as a `HostGroup` (`hostGroupAhead` in
+`parser/descent/hostWord.ts`). `host` is an ordinary name everywhere else, so a Module may still declare one.
+
+`bindHostImports` in `capabilities.ts` binds each entry as a Constant of its capability Type. `capabilityTypes`
+says which Type each host name has. Both the single-file enrich and the linker call it, after the library imports
+and before the Module's own declarations. A name the host does not offer is `unknown-capability`, and a name bound
+twice is `duplicate-import`. A capability name read in a Module that never named it is `unknown-name`, with a Help
+that writes the import (`reportUnimportedCapability` in `unknownNames.ts`).
+
+A capability Type adds no Type kind. It is a distinct Record of Functions in the standard library, exported opaque.
+`Terminal` holds `write`, `readLine` and `readAll`, and only `Terminal.es` reads them. Its Methods, such as `print`
+and `ask`, are Essence bodies over those three.
+
+`enrichIdentifier` marks a read of a host name with `host: true`, from the declaring Scope's `hostNames`. The
+Rewriter emits it as `$host.terminal`, a member read on the runtime module `Host`. That module's `terminal` is a
+live binding, which `withHost` swaps for the length of one call. So another terminal can be handed in without
+compiling again. The standard one writes through `writeText` and reads through `readInputLine` and
+`readInputRest`, which honour `withOutputSink` and `withInputSource`. A Module that names no capability never
+reads `$host`, so its bundle carries no `Host` module.
+
 ## Contract goals
 
 `essence test --contracts` turns each Method a Module's Namespaces declare into a property test, a goal.
@@ -2115,7 +2138,7 @@ structural. The mistake keeps its Diagnostic where it was made. An `ambiguous-co
 Note naming the member, because nothing else would report it. A refusal travels up as a dotted member path, such as
 `inner.run`.
 
-A bounded call, such as `Terminal.print(r)`, reaches the routing through `solveConformance`. A direct call, such as
+A bounded call, such as `terminal::print(r)`, reaches the routing through `solveConformance`. A direct call, such as
 `r::is(other)`, resolves its Method off the standard library's `Record` Namespace, which has no `where` clause to
 solve. `routedRecordCall` asks for it there, and the answer becomes the call's conformance Arguments. `isNot` is
 provided by `Equatable` over the Record's own witness, so the direct rail leaves it alone. A dispatch branch that

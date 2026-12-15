@@ -10,19 +10,23 @@ template: article
 An [`if`](/docs/reference/syntax-glossary#if) runs a block of statements when a condition holds. A [`define`](/docs/reference/syntax-glossary#define) is an expression that picks a value by condition, the job a ternary does in JavaScript. Both take a [`Boolean`](/docs/library/boolean) and nothing else. Essence has no truthiness, so a number, a string or a list cannot stand where a condition stands.
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	constant guests = 5
 
 	if guests::isGreaterThan(4) {
-		Terminal.print("book the long table") // book the long table
+		terminal::print("book the long table") // book the long table
 	}
 
 	if guests::isZero() {
-		Terminal.print("no table needed")
+		terminal::print("no table needed")
 	} else if guests::isLessThanOrEqualTo(2) {
-		Terminal.print("a table for two")
+		terminal::print("a table for two")
 	} else {
-		Terminal.print("a table for {guests}") // a table for 5
+		terminal::print("a table for {guests}") // a table for 5
 	}
 
 	constant size = define {
@@ -30,7 +34,7 @@ implementation {
 		as "large" otherwise
 	}
 
-	Terminal.print("a {size} party") // a large party
+	terminal::print("a {size} party") // a large party
 }
 ```
 
@@ -40,7 +44,7 @@ The shape is JavaScript's, with three differences: the condition has no parenthe
 
 ## Braces, not parentheses
 
-The braces around a block are required, even around a single statement. Without them, `if guests::isGreaterThan(4) Terminal.print("book the long table")` is a syntax error: `Expected '{' but found 'Terminal'.`
+The braces around a block are required, even around a single statement. Without them, `if guests::isGreaterThan(4) terminal::print("book the long table")` is a syntax error: `Expected '{' but found 'Terminal'.`
 
 The condition is written bare. Parentheses around it are refused, because an opening [parenthesis](/docs/reference/syntax-glossary#parentheses) where a value is expected starts the parameter list of a [function literal](/docs/language/functions-as-values), Essence's arrow function:
 
@@ -66,17 +70,21 @@ A name alone in parentheses fails later. In `if (ready) { … }`, the parser rea
 ## The condition is a Boolean
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	constant guests   = 5
 	constant outdoors = true
 	constant raining  = false
 
 	if guests::isGreaterThan(4)::and(outdoors) {
-		Terminal.print("set up the garden") // set up the garden
+		terminal::print("set up the garden") // set up the garden
 	}
 
 	if raining::negate() {
-		Terminal.print("leave the umbrellas") // leave the umbrellas
+		terminal::print("leave the umbrellas") // leave the umbrellas
 	}
 }
 ```
@@ -123,6 +131,10 @@ As in JavaScript, an `if` is a statement: it runs statements and has no value. `
 To pick a value by condition, write a `define`, which the second half of this page covers. The other way is to declare a [`variable`](/docs/reference/syntax-glossary#variable) before the `if` and assign it in every branch:
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	constant guests = 4
 
@@ -136,7 +148,7 @@ implementation {
 		label = "an odd table"
 	}
 
-	Terminal.print(label) // an even table
+	terminal::print(label) // an even table
 }
 ```
 
@@ -145,16 +157,20 @@ implementation {
 ## A block is a scope
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	constant guests = 5
 	constant table  = "a table"
 
 	if guests::isGreaterThan(4) {
 		constant table = "the long table"
-		Terminal.print(table) // the long table
+		terminal::print(table) // the long table
 	}
 
-	Terminal.print(table) // a table
+	terminal::print(table) // a table
 }
 ```
 
@@ -167,6 +183,10 @@ A name declared only inside a branch does not exist after it: reading it past th
 ## Choosing a value with `define`
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	constant score = 72
 
@@ -176,7 +196,7 @@ implementation {
 		as "fail"        otherwise
 	}
 
-	Terminal.print(grade) // pass
+	terminal::print(grade) // pass
 }
 ```
 
@@ -198,6 +218,10 @@ Arms are separated by whitespace, not commas: `as "gusty" if windy, as "calm" ot
 A `define` is an expression, so it stands wherever a value stands: on the right of a [`constant`](/docs/reference/syntax-glossary#constant), as the value of another arm, or as an argument.
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	constant guests     = 5
 	constant vegetarian = true
@@ -211,9 +235,9 @@ implementation {
 		as "pasta" otherwise
 	}
 
-	Terminal.print(menu) // a big vegetable stew
+	terminal::print(menu) // a big vegetable stew
 
-	Terminal.print(define {
+	terminal::print(define {
 		as "a table for two" if guests::isLessThanOrEqualTo(2)
 		as "the long table"  otherwise
 	}) // the long table
@@ -225,6 +249,10 @@ An arm declares nothing and binds nothing. Its value and its condition are ordin
 ## Arms are tried in order
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	constant score = 95
 
@@ -234,7 +262,7 @@ implementation {
 		as "fail"        otherwise
 	}
 
-	Terminal.print(grade) // pass
+	terminal::print(grade) // pass
 }
 ```
 
@@ -266,6 +294,10 @@ An arm is reached only when every condition above it was `false`. The compiler c
 Evaluation follows the same order. The conditions are evaluated one at a time until one holds, and then only the chosen arm's value is evaluated. In JavaScript, `isOpen && check()` never calls `check()` when `isOpen` is false. `and` behaves the same way, because its argument is a [lazy parameter](/docs/language/functions#lazy-parameters):
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	constant isOpen = false
 
@@ -278,8 +310,8 @@ implementation {
 		as Terminal.inspect(true) otherwise
 	}
 
-	Terminal.print(guarded) // false
-	Terminal.print(picked) // false
+	terminal::print(guarded) // false
+	terminal::print(picked) // false
 }
 ```
 
@@ -315,6 +347,10 @@ A `define` whose only arm is `otherwise` asks nothing. It compiles and runs with
 ## What a `define` returns
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	constant windy = true
 
@@ -333,8 +369,8 @@ implementation {
 		as 7      otherwise
 	}
 
-	Terminal.print(fromArrow) // hold on to your hat
-	Terminal.print(fromPosition) // hold on to your hat
+	terminal::print(fromArrow) // hold on to your hat
+	terminal::print(fromPosition) // hold on to your hat
 	Terminal.inspect(fromArms) // "none"
 }
 ```
@@ -345,7 +381,7 @@ The type a `define` returns comes from one of three places, tried in this order:
 2. The position the `define` stands in. `constant fromPosition: String = define { … }` takes `String` from the annotation.
 3. The arms, when neither of the others says anything. `fromArms` has a `String` arm and an [`Integer`](/docs/library/integer) arm, so its type is the [union](/docs/language/unions-and-type-aliases) `String | Integer`: either a `String` or an `Integer`, as in TypeScript.
 
-[`Terminal.print`](/docs/library/terminal#print) refuses a union such as `String | Integer`, so the sample inspects `fromArms` instead.
+[`terminal::print`](/docs/library/terminal#print) refuses a union such as `String | Integer`, so the sample inspects `fromArms` instead.
 
 When the arrow or the position decides the type, every arm is held to it, the `otherwise` arm included. An arm of another type is [`return-type-mismatch`](/docs/reference/diagnostics#return-type-mismatch):
 
@@ -368,7 +404,7 @@ Error: This arm does not answer with the Type this 'define' has
 
 The arrow wins over the position. `constant count: Integer = define -> String { … }` makes the `define` a `String`, and the annotation then refuses it as [`assignment-type-mismatch`](/docs/reference/diagnostics#assignment-type-mismatch).
 
-A `define` gets no type from an argument position, even when the method has only one signature. So a `define` written straight into an argument, like the `Terminal.print(define { … })` above, takes its type from its arrow or its arms. A bare case such as `#Empty`, an `Optional` case written without its type, does not decide its own type. When no arm decides one, the compiler reports [`define-without-answer-type`](/docs/reference/diagnostics#define-without-answer-type) and asks for `define -> Type { … }`, as [Optional](/docs/language/optional) shows.
+A `define` gets no type from an argument position, even when the method has only one signature. So a `define` written straight into an argument, like the `terminal::print(define { … })` above, takes its type from its arrow or its arms. A bare case such as `#Empty`, an `Optional` case written without its type, does not decide its own type. When no arm decides one, the compiler reports [`define-without-answer-type`](/docs/reference/diagnostics#define-without-answer-type) and asks for `define -> Type { … }`, as [Optional](/docs/language/optional) shows.
 
 <SeeAlso links={[
 	{ label: "Functions", href: "/docs/language/functions" },

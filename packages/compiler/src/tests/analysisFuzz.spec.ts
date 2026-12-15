@@ -447,7 +447,20 @@ function readsAName(tokens: Array<Token>, index: number): boolean {
 		declaresATypeParameter,
 		startsAMemberPath,
 		listsAnExport,
+		bindsInAListPattern,
 	].some((shape) => shape(tokens, index))
+}
+
+// A name in a List Pattern, as in `case [first, ...rest]`, binds what it
+// matches.
+function bindsInAListPattern(tokens: Array<Token>, index: number): boolean {
+	let opener = enclosingOpener(tokens, index)
+
+	return (
+		opener !== null &&
+		tokens[opener]?.type === TokenType.SymbolLeftBracket &&
+		tokens[opener - 1]?.type === TokenType.KeywordCase
+	)
 }
 
 // A name in `export { … }`, which the Module linker checks. `analyseSource`
@@ -695,6 +708,8 @@ describe("a name nothing declares, in a Program that parsed", () => {
 	const NAME_CODES = new Set([
 		// An import entry names what its library Module exports.
 		"unknown-export",
+		// A `from host { … }` entry names a capability the host gives.
+		"unknown-capability",
 		"unknown-name",
 		"unknown-type",
 		"unknown-method",

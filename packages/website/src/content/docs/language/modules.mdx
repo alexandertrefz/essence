@@ -33,6 +33,7 @@ export {
 ```essence
 // file: Checkout.es
 import {
+	from host { terminal }
 	from "./Pricing.es" {
 		vatPercent
 		withVat
@@ -40,8 +41,8 @@ import {
 }
 
 implementation {
-	Terminal.print(withVat(1000)) // 1190
-	Terminal.print("VAT is {vatPercent}%") // VAT is 19%
+	terminal::print(withVat(1000)) // 1190
+	terminal::print("VAT is {vatPercent}%") // VAT is 19%
 }
 ```
 
@@ -207,6 +208,7 @@ export {
 ```essence
 // file: Basket.es
 import {
+	from host { terminal }
 	from "./Coupon.es" {
 		Coupon
 		Coupons
@@ -218,7 +220,7 @@ implementation {
 		<- "{coupon}: {coupon::percentOff()}% off"
 	}
 
-	Terminal.print(describe(Coupons.issued(code "SPRING"))) // SPRING: 10% off
+	terminal::print(describe(Coupons.issued(code "SPRING"))) // SPRING: 10% off
 }
 ```
 
@@ -280,6 +282,7 @@ export {
 ```essence
 // file: Shop.es
 import {
+	from host { terminal }
 	from "./Catalogue.es" {
 		Money
 		MoneyFormatting
@@ -292,8 +295,8 @@ implementation {
 	constant basket = [Money.of(euros 4, cents 50), Money.of(euros 12, cents 5)]
 	constant sale   = discounted(Money.of(euros 20, cents 0), byPercent 15)
 
-	Terminal.print(sale::format()) // 17.00
-	Terminal.print(basketSummary(of basket)) // 2 items, 16.55
+	terminal::print(sale::format()) // 17.00
+	terminal::print(basketSummary(of basket)) // 2 items, 16.55
 }
 ```
 
@@ -351,6 +354,38 @@ An entry that nothing reads is the Warning [`unused-import`](/docs/reference/dia
 
 `Report.es` imports `Money` from `Money.es`, and `Shop.es` imports it through `Catalogue.es`. Both get the same type, because a module is identified by its file, not by the route taken to it. `Money` is a [record](/docs/language/records) type, which would match by shape anyway. For a choice, the file decides. A choice reached through a facade is the one its file declares. A choice with the same cases, declared in another file, is a different type.
 
+## The host's capabilities
+
+A program reaches outside itself only through what its host hands in. The host is whatever runs the program: `essence run`, the test runner, or a JavaScript program that embeds a build. What it hands in are capabilities, and today there is one, `terminal`.
+
+A module names the capabilities it uses in its import block, in a `from host { … }` group:
+
+```essence
+import {
+	from host { terminal }
+}
+
+implementation {
+	function greet(_ name: String, on screen: Terminal) -> {} {
+		screen::print("Hello, {name}!")
+	}
+
+	function shout(_ name: String) -> String {
+		<- name::uppercase()
+	}
+
+	terminal::print(shout("grace")) // GRACE
+	Terminal.inspect(shout("alan")) // "ALAN"
+	greet("Ada", on terminal) // Hello, Ada!
+}
+```
+
+The entry binds `terminal` for the whole module, as a constant. Its type is [`Terminal`](/docs/library/terminal), and its methods are `print`, `write`, `readLine`, `readAll` and `ask`. A function that prints can take the terminal as a parameter, as `greet` does. A capability can be a parameter or a constant. It cannot be stored in a record, a list or a case.
+
+A module that names no capability cannot print or read, so a pure module says so in its imports. [`Terminal.inspect`](/docs/library/terminal#inspect) and [`Terminal.describe`](/docs/library/terminal#describe) need no terminal. They are for the author of the program, and any module may call them.
+
+A name the host does not offer is [`unknown-capability`](/docs/reference/diagnostics#unknown-capability). Writing `terminal` in a module that never names it is [`unknown-name`](/docs/reference/diagnostics#unknown-name), and the Help writes the missing `from host { terminal }`. `essence format` puts the `from host` group first.
+
 ## Namespaces are imported by name
 
 Importing a type does not import the namespaces written for it. `Money.of` works in `Shop.es` because the entry `Money` also brings the namespace named `Money`. `format` lives in `MoneyFormatting`, which needs its own entry. Remove the entry from `Shop.es` and the call is [`unknown-method`](/docs/reference/diagnostics#unknown-method):
@@ -362,7 +397,7 @@ Importing a type does not import the namespaces written for it. `Money.of` works
 Error: No Method named 'format' for this value
     ╭─┤ Shop.es:13:23 │
     │
- 13 │     Terminal.print(sale::format())
+ 13 │     terminal::print(sale::format())
     │                    ──┬─  ───┬──
     │                      ╰──────│──── this is a Money
     │                             │
@@ -428,6 +463,7 @@ A file that imports both namespaces and calls `price::format()` gets [`ambiguous
 ```essence
 // file: Receipt.es
 import {
+	from host { terminal }
 	from "./Money.es" {
 		Money
 		MoneyFormatting
@@ -438,8 +474,8 @@ import {
 implementation {
 	constant price = Money.of(euros 1, cents 5)
 
-	Terminal.print(price::<MoneyFormatting>format()) // 1.05
-	Terminal.print(price::<MoneyPlain>format()) // 105 cents
+	terminal::print(price::<MoneyFormatting>format()) // 1.05
+	terminal::print(price::<MoneyPlain>format()) // 105 cents
 }
 ```
 
@@ -486,12 +522,13 @@ export {
 ```essence
 // file: Till.es
 import {
+	from host { terminal }
 	from "./Coins.es" { purse }
 }
 
 implementation {
-	Terminal.print(purse()) // 2 coins
-	Terminal.print(purse().coins::is(purse().coins)) // true
+	terminal::print(purse()) // 2 coins
+	terminal::print(purse().coins::is(purse().coins)) // true
 }
 ```
 
@@ -583,12 +620,13 @@ Every file of the standard library is a module, and a program imports one by nam
 
 ```essence
 import {
+	from host { terminal }
 	from "essence:string" { Side }
 }
 
 implementation {
-	Terminal.print("  padded"::trim(at #Start)) // padded
-	Terminal.print(Side.cases()::length()) // 3
+	terminal::print("  padded"::trim(at #Start)) // padded
+	terminal::print(Side.cases()::length()) // 3
 }
 ```
 
@@ -660,10 +698,14 @@ A module's body is the statements in its `implementation`. It runs at most once,
 
 ```essence
 // file: Settings.es
+import {
+	from host { terminal }
+}
+
 implementation {
 	constant shopName = "Corner Shop"
 
-	Terminal.print("Settings.es runs")
+	terminal::print("Settings.es runs")
 }
 
 export {
@@ -674,6 +716,7 @@ export {
 ```essence
 // file: Banner.es
 import {
+	from host { terminal }
 	from "./Settings.es" { shopName }
 }
 
@@ -682,7 +725,7 @@ implementation {
 		<- "Welcome to {shopName}"
 	}
 
-	Terminal.print("Banner.es runs")
+	terminal::print("Banner.es runs")
 }
 
 export {
@@ -693,14 +736,15 @@ export {
 ```essence
 // file: Storefront.es
 import {
+	from host { terminal }
 	from "./Banner.es" { banner }
 	from "./Settings.es" { shopName }
 }
 
 implementation {
-	Terminal.print("Storefront.es runs")
-	Terminal.print(banner())
-	Terminal.print("{shopName} is open")
+	terminal::print("Storefront.es runs")
+	terminal::print(banner())
+	terminal::print("{shopName} is open")
 }
 ```
 
@@ -758,21 +802,22 @@ export {
 ```essence
 // file: Invoice.es
 import {
+	from host { terminal }
 	from "./Totals.es" { withTax }
 }
 
 implementation {
-	Terminal.print(withTax({ cents = 1000 }).cents) // 1190
+	terminal::print(withTax({ cents = 1000 }).cents) // 1190
 }
 ```
 
-`Totals.es` imports the function `rounded`, and `Rounding.es` imports the type `Amount` back. `Invoice.es` runs the program from outside the cycle, because a `Terminal.print` inside `Totals.es` would be the Warning below.
+`Totals.es` imports the function `rounded`, and `Rounding.es` imports the type `Amount` back. `Invoice.es` runs the program from outside the cycle, because a `terminal::print` inside `Totals.es` would be the Warning below.
 
 A constant can cross a cycle too. Suppose `Rounding.es` also exported `constant taxPercent = 119`, and `withTax` imported it and multiplied by `taxPercent`. That compiles, since nothing calls `withTax` until both modules have loaded. A constant's type comes from its value, so the compiler reads `withTax` only once it has read `Rounding.es` down to `taxPercent`. Written with its type, as `constant taxPercent: Integer = 119`, the constant is known up front and nothing waits for it. Two modules that each wait for a constant the other declares further down without its type are refused with [`cyclic-constant-import`](/docs/reference/diagnostics#cyclic-constant-import).
 
 Code that runs while a module loads may not use a name from another module of its cycle. That code is a constant's value, a static property's value and a top-level statement, and the functions they call. The other module may load later, so its constants may hold no value and its namespaces may not exist yet. Suppose `Rounding.es` also imported `withTax` and wrote `constant sample = withTax({ cents = 100 })`. That call runs into `Totals.es` while `Rounding.es` loads, and the compiler refuses it with [`cyclic-load-time-use`](/docs/reference/diagnostics#cyclic-load-time-use). The same call inside a function body is fine, since nothing calls it until the modules have loaded.
 
-A top-level statement in a module inside a cycle, such as a `Terminal.print` in the body of `Rounding.es`, is the Warning [`cyclic-side-effects`](/docs/reference/diagnostics#cyclic-side-effects). The program compiles. Whether that statement runs before or after the other module's body depends on which module the entry file reaches first.
+A top-level statement in a module inside a cycle, such as a `terminal::print` in the body of `Rounding.es`, is the Warning [`cyclic-side-effects`](/docs/reference/diagnostics#cyclic-side-effects). The program compiles. Whether that statement runs before or after the other module's body depends on which module the entry file reaches first.
 
 **Compared with JavaScript.**
 

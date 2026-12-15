@@ -525,18 +525,26 @@ describe("A Namespace specifier that names something else", () => {
 	// A refused specifier must not also report that no Namespace targets the
 	// value, since the call without the specifier compiles.
 	it("reports once and does not deny the receiver its Namespace", () => {
-		let source = `implementation {
+		let source = `import {
+	from host { terminal }
+}
+
+implementation {
 		constant total = 1
 
-		Terminal.print("hello"::<total>append("!"))
+		terminal::print("hello"::<total>append("!"))
 	}`
 
 		expect(codesOfSource(source)).toEqual(["not-a-namespace"])
 		expect(
-			compiles(`implementation {
+			compiles(`import {
+	from host { terminal }
+}
+
+implementation {
 		constant total = 1
 
-		Terminal.print("hello"::append("!"))
+		terminal::print("hello"::append("!"))
 	}`),
 		).toBe(true)
 	})
@@ -615,12 +623,12 @@ describe("A Namespace written as a value", () => {
 			),
 		).toEqual([
 			["Read a member off it, as in 'List.isEmpty'."],
-			["Read a member off it, as in 'Terminal.write'."],
+			["Read a member off it, as in 'Terminal.inspect'."],
 		])
 		expect(
 			compiles(
 				withClock(`Terminal.inspect(List.isEmpty)
-		Terminal.inspect(Terminal.write)`),
+		Terminal.inspect(Terminal.inspect)`),
 			),
 		).toBe(true)
 	})
@@ -875,10 +883,14 @@ describe("One mistake, one report", () => {
 
 	it("reports a call on a value once", () => {
 		expect(
-			codesOfSource(`implementation {
+			codesOfSource(`import {
+	from host { terminal }
+}
+
+implementation {
 		constant total = 1
 
-		Terminal.print(total())
+		terminal::print(total())
 	}`),
 		).toEqual(["not-a-function"])
 	})
@@ -914,11 +926,15 @@ describe("Reports that knew the fix and said nothing", () => {
 	// Each report knows the edit from the value's Type, the Type's arity or the
 	// declared return Type, so its Help names it.
 	it("names the question an Optional answers", () => {
-		let source = `implementation {
+		let source = `import {
+	from host { terminal }
+}
+
+implementation {
 		constant found: Optional<Integer> = #Value(1)
 
 		if found {
-			Terminal.print("yes")
+			terminal::print("yes")
 		}
 	}`
 
@@ -926,11 +942,15 @@ describe("Reports that knew the fix and said nothing", () => {
 			"Ask a question that answers a Boolean — '::hasValue()' reads an Optional<Integer>.",
 		])
 		expect(
-			compiles(`implementation {
+			compiles(`import {
+	from host { terminal }
+}
+
+implementation {
 		constant found: Optional<Integer> = #Value(1)
 
 		if found::hasValue() {
-			Terminal.print("yes")
+			terminal::print("yes")
 		}
 	}`),
 		).toBe(true)
@@ -939,14 +959,15 @@ describe("Reports that knew the fix and said nothing", () => {
 	// A Function has no `::is`, so the question is asked of what it answers.
 	// One that answers a Boolean is the Condition once called.
 	it("names the call a Function in a Condition is missing", () => {
-		let checked = (
-			declaration: string,
-			condition: string,
-		) => `implementation {
+		let checked = (declaration: string, condition: string) => `import {
+	from host { terminal }
+}
+
+implementation {
 		${declaration}
 
 		if ${condition} {
-			Terminal.print("yes")
+			terminal::print("yes")
 		}
 	}`
 		let ready = "function ready() -> Boolean {\n\t\t\t<- true\n\t\t}"
@@ -971,6 +992,7 @@ describe("Reports that knew the fix and said nothing", () => {
 	// behind it, so the value is waited for on a line of its own.
 	it("waits for a Future before asking what it answers", () => {
 		let checked = (statements: string) => `import {
+	from host { terminal }
 	from "essence:async" { Async }
 }
 
@@ -986,7 +1008,7 @@ implementation {
 
 		expect(
 			helpsOfCode(
-				checked('if fetched() {\n\t\t\tTerminal.print("yes")\n\t\t}'),
+				checked('if fetched() {\n\t\t\tterminal::print("yes")\n\t\t}'),
 				"condition-not-boolean",
 			),
 		).toEqual([
@@ -995,7 +1017,7 @@ implementation {
 		expect(
 			compiles(
 				checked(
-					'constant answered = complete fetched()\n\n\t\tif answered::isGreaterThan(0) {\n\t\t\tTerminal.print("yes")\n\t\t}',
+					'constant answered = complete fetched()\n\n\t\tif answered::isGreaterThan(0) {\n\t\t\tterminal::print("yes")\n\t\t}',
 				),
 			),
 		).toBe(true)
@@ -1031,11 +1053,15 @@ implementation {
 	// No one question fits every member of a Union of different Types, so
 	// each member is asked its own in a Match.
 	it("asks each member of a Union its own question", () => {
-		let checked = (condition: string) => `implementation {
+		let checked = (condition: string) => `import {
+	from host { terminal }
+}
+
+implementation {
 		constant value: Integer | String = 1
 
 		if ${condition} {
-			Terminal.print("yes")
+			terminal::print("yes")
 		}
 	}`
 
@@ -1058,11 +1084,11 @@ implementation {
 		let condition = (
 			declarations: string,
 			value: string,
-		) => `${declarations.includes("Async.") ? 'import {\n\tfrom "essence:async" {\n\t\tAsync\n\t}\n}\n\n' : ""}implementation {
+		) => `import {\n\tfrom host { terminal }${declarations.includes("Async.") ? '\n\tfrom "essence:async" {\n\t\tAsync\n\t}' : ""}\n}\n\nimplementation {
 		${declarations}
 
 		if ${value} {
-			Terminal.print("yes")
+			terminal::print("yes")
 		}
 	}`
 
@@ -1092,7 +1118,11 @@ implementation {
 	// A static Method and a member holding a Function are called by the name
 	// the Condition wrote.
 	it("calls a Function the Condition reads off a Namespace or a Record", () => {
-		let condition = (value: string) => `implementation {
+		let condition = (value: string) => `import {
+	from host { terminal }
+}
+
+implementation {
 		namespace Checks for Integer {
 			static ready() -> Boolean {
 				<- true
@@ -1106,7 +1136,7 @@ implementation {
 		constant checks = { ready = yes }
 
 		if ${value} {
-			Terminal.print("yes")
+			terminal::print("yes")
 		}
 	}`
 
@@ -1134,10 +1164,14 @@ implementation {
 	})
 
 	it("names the brackets to take off a call that is not one", () => {
-		let source = `implementation {
+		let source = `import {
+	from host { terminal }
+}
+
+implementation {
 		constant total = 1
 
-		Terminal.print(total())
+		terminal::print(total())
 	}`
 
 		expect(helpsOfCode(source, "not-a-function")).toEqual([
@@ -1145,11 +1179,15 @@ implementation {
 			"Or call a Method on it with '::', which is how a Method is reached.",
 		])
 		expect(
-			compiles(`implementation {
+			compiles(`import {
+	from host { terminal }
+}
+
+implementation {
 		constant total = 1
 
-		Terminal.print(total)
-		Terminal.print(total::add(1))
+		terminal::print(total)
+		terminal::print(total::add(1))
 	}`),
 		).toBe(true)
 	})
@@ -1233,12 +1271,6 @@ implementation {
 				": Boolean",
 				"Write a value of Type Boolean in its place.",
 				"true",
-			],
-			[
-				"Terminal(1)",
-				"",
-				"Read one of its members, as in 'Terminal.…'.",
-				"Terminal.inspect(1)",
 			],
 		]) {
 			expect(

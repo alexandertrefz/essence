@@ -10,6 +10,10 @@ template: article
 A checked refinement is a type made of a base type and a predicate, a condition every value of the type is proven to meet. A value is proven when it is written down, when an [`if`](/docs/language/conditions) or a [`match`](/docs/language/choices-and-match) has checked it, or when it already has the refined type. The compiler refuses any other value. In return, an operation that had to allow for the bad value no longer does. The library's [`NonZeroInteger`](/docs/library/integer#NonZeroInteger) is `Integer where @::isNot(0)`, and dividing by one returns a [`Rational`](/docs/library/rational), not an [`Optional`](/docs/language/optional). The nearest TypeScript idea is a branded type, but here the compiler derives the type guard from the predicate.
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	type NonZero = Integer where @::isNot(0)
 
@@ -25,9 +29,9 @@ implementation {
 		<- 0/1
 	}
 
-	Terminal.print(perGuest(12, 4)) // 3
-	Terminal.print(split(12, among 5)) // 12/5
-	Terminal.print(split(12, among 0)) // 0
+	terminal::print(perGuest(12, 4)) // 3
+	terminal::print(split(12, among 5)) // 12/5
+	terminal::print(split(12, among 0)) // 0
 }
 ```
 
@@ -65,6 +69,10 @@ A branded type needs a type guard you write yourself, and TypeScript trusts the 
 ## Declaring a refinement
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	type Digit = Integer where @::isBetween(0, and 9)
 	type Discount = Rational where @::isGreaterThan(0)::and(@::isLessThan(1))
@@ -76,10 +84,10 @@ implementation {
 	constant answer: Answer     = "yes"
 	constant guests: GuestList  = ["Ada", "Grace"]
 
-	Terminal.print(digit) // 7
-	Terminal.print(discount) // 1/4
-	Terminal.print(answer) // yes
-	Terminal.print(guests::firstItem()) // Ada
+	terminal::print(digit) // 7
+	terminal::print(discount) // 1/4
+	terminal::print(answer) // yes
+	terminal::print(guests::firstItem()) // Ada
 }
 ```
 
@@ -171,6 +179,10 @@ What counts as one character is on [Strings](/docs/language/strings). Which list
 ## Refinements are compared by what they prove
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	type NonZero = Integer where @::isNot(0)
 	type SmallOdd = Integer where @::isOdd()::and(@::isLessThan(10))
@@ -187,10 +199,10 @@ implementation {
 	constant seven: OddAndSmall = 7
 	constant odd: Odd           = seven
 
-	Terminal.print(12::quotient(dividingBy four)) // 3
-	Terminal.print(fromLibrary) // 4
-	Terminal.print(tripled(seven)) // 21
-	Terminal.print(odd) // 7
+	terminal::print(12::quotient(dividingBy four)) // 3
+	terminal::print(fromLibrary) // 4
+	terminal::print(tripled(seven)) // 21
+	terminal::print(odd) // 7
 }
 ```
 
@@ -201,6 +213,10 @@ The order of the calls in an `::and(…)` chain does not matter: `SmallOdd` and 
 The library's refinements also imply each other. A `PositiveInteger` is accepted wherever a `NonZeroInteger` or a `NonNegativeInteger` is wanted, and a `PositiveRational` works the same way for the two rational refinements. A refined value has every method its base has, and it is accepted wherever its base is:
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	function perGuest(_ total: Integer, _ guests: NonZeroInteger) -> Rational {
 		<- total::divide(by guests)
@@ -216,10 +232,10 @@ implementation {
 
 	constant tableSize: PositiveInteger = 6
 
-	Terminal.print(perGuest(60, tableSize)) // 10
-	Terminal.print(seatsLeft(tableSize)) // 6 seats left
-	Terminal.print(doubled(tableSize)) // 12
-	Terminal.print(tableSize::isEven()) // true
+	terminal::print(perGuest(60, tableSize)) // 10
+	terminal::print(seatsLeft(tableSize)) // 6 seats left
+	terminal::print(doubled(tableSize)) // 12
+	terminal::print(tableSize::isEven()) // true
 }
 ```
 
@@ -256,15 +272,19 @@ A value of another type entirely gets no such Help, since no check would make it
 ### A written value is its own proof
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	constant share: Rational    = 12::divide(by 4)
 	constant initial: Character = "essence"::firstCharacter()
 	constant first: String      = ["a", "b"]::firstItem()
 
-	Terminal.print(share) // 3
-	Terminal.print(initial) // e
-	Terminal.print(first) // a
-	Terminal.print(9::squareRoot()) // 3
+	terminal::print(share) // 3
+	terminal::print(initial) // e
+	terminal::print(first) // a
+	terminal::print(9::squareRoot()) // 3
 }
 ```
 
@@ -273,14 +293,18 @@ A written value, or literal, is checked while compiling. It counts as proof wher
 The proof belongs to the written value, not to a name. A `constant` bound to a literal without a type annotation holds the base type, and the proof is lost:
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	constant nine   = 9
 	constant scores = [1, 2]
 	constant proven: NonEmptyList<Integer> = [1, 2]
 
-	Terminal.print(nine::squareRoot()) // Value(3)
-	Terminal.print(scores::firstItem()) // Value(1)
-	Terminal.print(proven::firstItem()) // 1
+	terminal::print(nine::squareRoot()) // Value(3)
+	terminal::print(scores::firstItem()) // Value(1)
+	terminal::print(proven::firstItem()) // 1
 }
 ```
 
@@ -302,6 +326,10 @@ TypeScript keeps the literal type of `const nine = 9`, but widens `[1, 2]` to `n
 ### An `if` or a `define` proves its condition
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	function exclaimed(_ text: NonEmptyString) -> String {
 		<- text::append("!")
@@ -329,11 +357,11 @@ implementation {
 		}
 	}
 
-	Terminal.print(shout("essence")) // essence!
-	Terminal.print(shout("")) // …
-	Terminal.print(shareOf(12, over 4)) // 3
-	Terminal.print(shared(12, over 5)) // 12/5
-	Terminal.print(shared(12, over 0)) // 0
+	terminal::print(shout("essence")) // essence!
+	terminal::print(shout("")) // …
+	terminal::print(shareOf(12, over 4)) // 3
+	terminal::print(shared(12, over 5)) // 12/5
+	terminal::print(shared(12, over 0)) // 0
 }
 ```
 
@@ -346,6 +374,10 @@ A [`define`](/docs/reference/syntax-glossary#define) arm, one `as …` line, rea
 A constant bound to the narrowed name inside the branch keeps the proof: inside `if count::isNot(0)`, `constant proven = count` is a `NonZeroInteger`. The proof ends with the branch, except where the branch always leaves. Then the lines after the `if` hold the complement. `share` returns `0/1` early when `guests::isZero()`, so after the `if`, `guests` is a `NonZeroInteger` and `divide(by:)` returns a `Rational`:
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	function share(of total: Integer, among guests: Integer) -> Rational {
 		if guests::isZero() {
@@ -355,8 +387,8 @@ implementation {
 		<- total::divide(by guests)
 	}
 
-	Terminal.print(share(of 12, among 4)) // 3
-	Terminal.print(share(of 12, among 0)) // 0
+	terminal::print(share(of 12, among 4)) // 3
+	terminal::print(share(of 12, among 0)) // 0
 }
 ```
 
@@ -378,6 +410,10 @@ TypeScript narrows `guests` after the early return too, and it narrows a `let` t
 A [`variable`](/docs/reference/syntax-glossary#variable) is never narrowed. `if guests::isNot(0)` compiles, and passing `guests` to `perGuest` inside it is the same `argument-type-mismatch` as above. Its Help suggests the `if` you already wrote. Bind the variable to a constant, and check the constant:
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	function perGuest(_ total: Integer, _ guests: NonZeroInteger) -> Rational {
 		<- total::divide(by guests)
@@ -390,7 +426,7 @@ implementation {
 	constant current = guests
 
 	if current::isNot(0) {
-		Terminal.print(perGuest(12, current)) // 3
+		terminal::print(perGuest(12, current)) // 3
 	}
 }
 ```
@@ -400,6 +436,10 @@ An `if` on a union does not narrow either. After `if value::isEmpty()` on a `Str
 ### A `match` proves its cases
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	function inverse(_ n: Integer) -> Rational {
 		<- match n -> Rational {
@@ -417,11 +457,11 @@ implementation {
 		}
 	}
 
-	Terminal.print(inverse(4)) // 1/4
-	Terminal.print(inverse(0)) // 0
-	Terminal.print(perHead(12, #Value(4))) // 3
-	Terminal.print(perHead(12, #Value(0))) // 12
-	Terminal.print(perHead(12, #Empty)) // 12
+	terminal::print(inverse(4)) // 1/4
+	terminal::print(inverse(0)) // 0
+	terminal::print(perHead(12, #Value(4))) // 3
+	terminal::print(perHead(12, #Value(0))) // 12
+	terminal::print(perHead(12, #Empty)) // 12
 }
 ```
 
@@ -453,11 +493,15 @@ Error: A Matcher can not test for 'NonZeroInteger'
 ## What a proof changes
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	constant guests: NonZeroInteger = 4
 	constant seats: NonZeroInteger  = guests::multiply(with 3)
 
-	Terminal.print(seats) // 12
+	terminal::print(seats) // 12
 }
 ```
 
@@ -482,7 +526,7 @@ When a proof makes a fallback unreachable, the compiler warns. `divide(by:defaul
 Warning: This 'defaultingTo' Argument can never be read
    ╭─┤ bill.es:4:39 │
    │
- 4 │     Terminal.print(12::divide(by guests, defaultingTo 0/1))
+ 4 │     terminal::print(12::divide(by guests, defaultingTo 0/1))
    │                                          ────────┬───────  
    │                                                  ╰───────── this fallback can never be read
    │ 

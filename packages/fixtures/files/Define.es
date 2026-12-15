@@ -1,3 +1,7 @@
+import {
+	from host { terminal }
+}
+
 implementation {
 
 	// A `define` is a definition by cases. Every arm is `as VALUE if
@@ -13,16 +17,16 @@ implementation {
 		}
 	}
 
-	Terminal.print(grade(95)) // A
-	Terminal.print(grade(85)) // B
-	Terminal.print(grade(20)) // F
+	terminal::print(grade(95)) // A
+	terminal::print(grade(85)) // B
+	terminal::print(grade(20)) // F
 
 	// Nothing inside a `define` declares or binds, and every half of every
 	// arm is an Expression — so it answers where it stands, and an Argument
 	// is somewhere it stands as happily as anywhere else.
 	constant windy = true
 
-	Terminal.print(define {
+	terminal::print(define {
 		as "hold on to your hat" if windy
 		as "a fine day"          otherwise
 	}) // hold on to your hat
@@ -38,8 +42,8 @@ implementation {
 		}
 	}
 
-	Terminal.print(reading("7")::toString()) // Value(7)
-	Terminal.print(reading("")::toString()) // Empty
+	terminal::print(reading("7")::toString()) // Value(7)
+	terminal::print(reading("")::toString()) // Empty
 
 	// An arm's answer is an Expression, so a `define` written inside one is
 	// an arm's answer like any other. The inner ladder is asked only where
@@ -54,9 +58,9 @@ implementation {
 		}
 	}
 
-	Terminal.print(describe(1)) // exactly one
-	Terminal.print(describe(7)) // several
-	Terminal.print(describe(0)) // none at all
+	terminal::print(describe(1)) // exactly one
+	terminal::print(describe(7)) // several
+	terminal::print(describe(0)) // none at all
 
 	// Every arm below the first is read behind the COMPLEMENT of every
 	// Condition above it. `separator::isEmpty()` proves nothing about the
@@ -70,6 +74,6 @@ implementation {
 		}
 	}
 
-	Terminal.print(pieces("a-b-c", on "-")::toString()) // ["a", "b", "c"]
-	Terminal.print(pieces("a-b-c", on "")::toString()) // ["a-b-c"]
+	terminal::print(pieces("a-b-c", on "-")::toString()) // ["a", "b", "c"]
+	terminal::print(pieces("a-b-c", on "")::toString()) // ["a-b-c"]
 }

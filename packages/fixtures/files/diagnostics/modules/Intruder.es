@@ -1,4 +1,5 @@
 import {
+	from host { terminal }
 	from "./Vault.es" {
 		Badge
 		Badges
@@ -30,5 +31,5 @@ implementation {
 		case _     { <- 0 }
 	}
 
-	Terminal.print(holderOf(admitted("ada")))
+	terminal::print(holderOf(admitted("ada")))
 }

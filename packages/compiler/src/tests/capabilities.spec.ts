@@ -1,0 +1,186 @@
+import { describe, expect, it } from "bun:test"
+import { tmpdir } from "node:os"
+import * as path from "node:path"
+
+import type { common } from "@essence-lang/interfaces"
+
+import { analyseLinkedModules } from "../analysis"
+import { enrich } from "../enricher/index"
+import { loadModuleGraph } from "../modules/graph"
+import { linkModuleGraph } from "../modules/link"
+import { canonicalPath } from "../modules/resolve"
+import { optimise } from "../optimiser/index"
+import { parseWithDiagnostics } from "../parser/index"
+import { simplify } from "../simplifier/index"
+import { rewrite } from "../stdlib/rewrite"
+import { analysedDiagnosticsFor, compiles } from "./followedHelps"
+
+// `from host { terminal }` binds a capability the host hands in. See
+// "Capabilities" in packages/compiler/src/enricher/DEVELOPMENT.md.
+
+function program(imports: string, body: string): string {
+	return `import {\n${imports}\n}\n\nimplementation {\n${body}\n}\n`
+}
+
+function reportsOf(
+	diagnostics: Array<common.Diagnostic>,
+): Array<[string, string]> {
+	return diagnostics.map((diagnostic) => [
+		diagnostic.code,
+		diagnostic.message,
+	])
+}
+
+// A Module graph read from memory, as the linker reads a project.
+function graphDiagnosticsFor(
+	files: Record<string, string>,
+): Array<common.Diagnostic> {
+	let directory = canonicalPath(path.join(tmpdir(), "essence-capabilities"))
+	let entry = Object.keys(files)[0]!
+	let graph = loadModuleGraph(path.join(directory, entry), {
+		readFile: (filePath) => files[path.relative(directory, filePath)],
+	})
+	let linked = linkModuleGraph(graph)
+	let analyses = analyseLinkedModules([...linked.modules.values()])
+
+	return [...linked.diagnostics, ...[...(analyses?.values() ?? [])].flat()]
+}
+
+function emitted(source: string): string {
+	let parsed = parseWithDiagnostics(source)
+
+	return rewrite(optimise(simplify(enrich(parsed.program).program)))
+}
+
+describe("A capability the host hands in", () => {
+	it("parses a host group beside the Module groups, in written order", () => {
+		let { program: parsed, diagnostics } = parseWithDiagnostics(
+			program(
+				'\tfrom "essence:async" { Async }\n\tfrom host { terminal }',
+				"\tTerminal.inspect(Async)",
+			),
+		)
+
+		expect(diagnostics).toEqual([])
+		expect(parsed.imports?.groups).toHaveLength(1)
+		expect(
+			parsed.imports?.host.flatMap((group) =>
+				group.entries.map((entry) => entry.name.content),
+			),
+		).toEqual(["terminal"])
+	})
+
+	it("leaves 'host' an ordinary name outside the import block", () => {
+		expect(
+			compiles(
+				program(
+					"\tfrom host { terminal }",
+					"\tconstant host = 1\n\n\tterminal::print(host)",
+				),
+			),
+		).toBe(true)
+	})
+
+	it("binds the terminal for the whole Module, a Parameter included", () => {
+		expect(
+			compiles(
+				program(
+					"\tfrom host { terminal }",
+					[
+						"\tfunction greet(_ name: String, on screen: Terminal) -> {} {",
+						'\t\tscreen::print("Hello, {name}!")',
+						"\t}",
+						"",
+						'\tgreet("Ada", on terminal)',
+						"\tterminal::write(terminal::readAll())",
+					].join("\n"),
+				),
+			),
+		).toBe(true)
+	})
+
+	// A Module that reads no capability may still import the runtime's `Host`,
+	// which the bundler drops.
+	it("reads the host's terminal where it is used, and nowhere else", () => {
+		let printing = emitted(
+			program("\tfrom host { terminal }", '\tterminal::print("hi")'),
+		)
+		let pure = emitted('implementation {\n\tTerminal.inspect("hi")\n}\n')
+
+		expect(printing).toContain("$host.terminal")
+		expect(pure).not.toContain("$host.terminal")
+	})
+
+	describe("a name the host does not offer", () => {
+		let misspelled = program(
+			"\tfrom host { terminl }",
+			"\tTerminal.inspect(1)",
+		)
+
+		it("is reported where it is written, with the name it is near", () => {
+			let [reported] = analysedDiagnosticsFor(misspelled)
+
+			expect(reported?.code).toBe("unknown-capability")
+			expect(reported?.message).toBe("The host offers no 'terminl'")
+			expect(reported?.position?.start).toEqual({ line: 2, column: 14 })
+			expect(reported?.helps).toEqual(["Did you mean 'terminal'?"])
+			expect(reported?.notes).toEqual(["The host offers 'terminal'."])
+		})
+
+		// The linker binds a Module's names on its own path, which once
+		// dropped this report.
+		it("is reported by the linker too", () => {
+			expect(
+				reportsOf(graphDiagnosticsFor({ "Main.es": misspelled })),
+			).toEqual([["unknown-capability", "The host offers no 'terminl'"]])
+		})
+	})
+
+	it("refuses a host name bound a second time", () => {
+		let codesOf = (imports: string, body: string) =>
+			analysedDiagnosticsFor(program(imports, body)).map(
+				(diagnostic) => diagnostic.code,
+			)
+
+		expect(
+			codesOf(
+				"\tfrom host { terminal }\n\tfrom host { terminal }",
+				'\tterminal::print("hi")',
+			),
+		).toEqual(["duplicate-import"])
+		expect(
+			codesOf(
+				"\tfrom host { terminal }",
+				"\tconstant terminal = 1\n\n\tTerminal.inspect(terminal)",
+			),
+		).toEqual(["duplicate-variable"])
+	})
+
+	describe("a capability the Module never named", () => {
+		let unnamed = 'implementation {\n\tterminal::print("hi")\n}\n'
+
+		it("asks for the import that names it", () => {
+			let [reported] = analysedDiagnosticsFor(unnamed)
+
+			expect(reported?.code).toBe("unknown-name")
+			expect(reported?.helps).toEqual([
+				"Name it in the import block: 'from host { terminal }'.",
+			])
+		})
+
+		it("is reported by the linker the same way", () => {
+			expect(
+				reportsOf(graphDiagnosticsFor({ "Main.es": unnamed })),
+			).toEqual([["unknown-name", "'terminal' is not declared"]])
+		})
+
+		// The name is the Module's own once it declares it.
+		it("leaves a Module's own 'terminal' alone", () => {
+			expect(
+				compiles(
+					"implementation {\n\tconstant terminal = 1\n\n\tTerminal.inspect(terminal)\n}\n",
+				),
+			).toBe(true)
+		})
+	})
+})

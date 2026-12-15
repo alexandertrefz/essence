@@ -122,7 +122,7 @@ describe("Allowances", () => {
 		<- 5
 	}
 
-	Terminal.print(shipping(for 3))
+	Terminal.inspect(shipping(for 3))
 }`),
 			).toEqual([])
 		})
@@ -138,7 +138,7 @@ describe("Allowances", () => {
 		<- 5
 	}
 
-	Terminal.print(shipping(for 3))
+	Terminal.inspect(shipping(for 3))
 }`
 		let above = `implementation {
 	//! unused-name, missing-documentation-separator: priced from next quarter
@@ -149,7 +149,7 @@ describe("Allowances", () => {
 		<- 5
 	}
 
-	Terminal.print(shipping(for 3))
+	Terminal.inspect(shipping(for 3))
 }`
 
 		function descriptionOf(source: string): string | undefined {
@@ -186,7 +186,7 @@ describe("Allowances", () => {
 
 		it("is not judged inside tests that were not analysed", () => {
 			let source = `implementation {
-	Terminal.print(1)
+	Terminal.inspect(1)
 }
 
 tests {
@@ -315,7 +315,7 @@ tests {
 		it("refuses a line at the end of the input", () => {
 			expect(
 				codesOf(
-					"implementation {\n\tTerminal.print(1)\n}\n//! unused-name: a reason",
+					"implementation {\n\tTerminal.inspect(1)\n}\n//! unused-name: a reason",
 				),
 			).toEqual(["4 misplaced-allow"])
 		})

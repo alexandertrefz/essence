@@ -333,9 +333,9 @@ function isPending(value: unknown): value is Promise<unknown> {
 	)
 }
 
-// `write(_ text: String, to stream: Stream)`, the primitive under all output.
+// What a terminal's `write` does on the host, the primitive under all output.
 // It writes exactly the text. See "Writing to the host" in DEVELOPMENT.md.
-export function write(text: StringType, stream: StreamType): RecordType {
+export function writeText(text: StringType, stream: StreamType): RecordType {
 	let toError = stream[typeKeySymbol] === "Stream#Error"
 
 	// A sink takes the text before any host does.
@@ -620,7 +620,7 @@ function firstBreakIn(text: string, from: number): number {
 
 // The next line without its break, or `#Empty` at the end of the input. A
 // final `\r` waits for the next byte, which may make it `\r\n`.
-export function readLine(): OptionalType<StringType> {
+export function readInputLine(): OptionalType<StringType> {
 	while (true) {
 		let breakAt = firstBreakIn(input.pending, input.scanned)
 
@@ -667,7 +667,7 @@ export function readLine(): OptionalType<StringType> {
 }
 
 // Everything left, final break included, so echoing input writes it unchanged.
-export function readAll(): StringType {
+export function readInputRest(): StringType {
 	while (!input.ended) {
 		pull()
 	}

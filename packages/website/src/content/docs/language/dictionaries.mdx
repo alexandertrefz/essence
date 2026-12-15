@@ -10,15 +10,19 @@ template: article
 A [`Dictionary`](/docs/library/dictionary) holds values under keys, like a JavaScript `Map`. `Dictionary<String, Integer>` is a dictionary with [`String`](/docs/library/string) keys and [`Integer`](/docs/library/integer) values. Keys compare by value, so a [record](/docs/language/records) works as a key where a `Map` compares objects by identity. Like every Essence value, a dictionary never changes: an update returns a new dictionary and leaves the old one as it was.
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	constant prices    = ["tea" = 3, "cake" = 4]
 	constant newPrices = [prices with "tea" = 5]
 
-	Terminal.print(prices) // ["tea" = 3, "cake" = 4]
-	Terminal.print(newPrices) // ["tea" = 5, "cake" = 4]
-	Terminal.print(prices::value(at "cake")) // Value(4)
-	Terminal.print(prices::value(at "soup", defaultingTo 0)) // 0
-	Terminal.print(prices::keys()) // ["tea", "cake"]
+	terminal::print(prices) // ["tea" = 3, "cake" = 4]
+	terminal::print(newPrices) // ["tea" = 5, "cake" = 4]
+	terminal::print(prices::value(at "cake")) // Value(4)
+	terminal::print(prices::value(at "soup", defaultingTo 0)) // 0
+	terminal::print(prices::keys()) // ["tea", "cake"]
 }
 ```
 
@@ -27,6 +31,10 @@ implementation {
 ## Writing a dictionary
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	constant prices: Dictionary<String, Integer>   = ["tea" = 3, "cake" = 4]
 	constant noPrices: Dictionary<String, Integer> = [=]
@@ -36,10 +44,10 @@ implementation {
 		"table {table::add(1)}" = "Grace",
 	]
 
-	Terminal.print(prices) // ["tea" = 3, "cake" = 4]
-	Terminal.print(noPrices) // [=]
-	Terminal.print(bookings) // ["table 4" = "Ada", "table 5" = "Grace"]
-	Terminal.print(["tea", "cake"]) // ["tea", "cake"]
+	terminal::print(prices) // ["tea" = 3, "cake" = 4]
+	terminal::print(noPrices) // [=]
+	terminal::print(bookings) // ["table 4" = "Ada", "table 5" = "Grace"]
+	terminal::print(["tea", "cake"]) // ["tea", "cake"]
 }
 ```
 
@@ -104,6 +112,10 @@ In JavaScript you choose between a `Map` and a plain object, typed `Record<strin
 ## What a key can be
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	constant rooms = [101 = "Ada", 102 = "Grace"]
 	constant seats = [
@@ -111,8 +123,8 @@ implementation {
 		{ row = 4, seat = 1 } = "Grace",
 	]
 
-	Terminal.print(rooms::value(at 102)) // Value("Grace")
-	Terminal.print(seats::value(at { row = 4, seat = 1 })) // Value("Grace")
+	terminal::print(rooms::value(at 102)) // Value("Grace")
+	terminal::print(seats::value(at { row = 4, seat = 1 })) // Value("Grace")
 }
 ```
 
@@ -154,18 +166,22 @@ A `Map` compares object keys by identity, so a second object with the same membe
 ## Reading a dictionary
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	constant stock = ["apples" = 4, "pears" = 0]
 
-	Terminal.print(stock::value(at "pears")) // Value(0)
-	Terminal.print(stock::value(at "kiwis")) // Empty
-	Terminal.print(stock::value(at "kiwis", defaultingTo 0)) // 0
-	Terminal.print(stock::keys()) // ["apples", "pears"]
-	Terminal.print(stock::values()) // [4, 0]
-	Terminal.print(stock::entries()) // [{ key = "apples", value = 4 }, { key = "pears", value = 0 }]
-	Terminal.print(stock::firstEntry()) // Value({ key = "apples", value = 4 })
-	Terminal.print(stock::length()) // 2
-	Terminal.print(["apples" = 4]::firstEntry()) // { key = "apples", value = 4 }
+	terminal::print(stock::value(at "pears")) // Value(0)
+	terminal::print(stock::value(at "kiwis")) // Empty
+	terminal::print(stock::value(at "kiwis", defaultingTo 0)) // 0
+	terminal::print(stock::keys()) // ["apples", "pears"]
+	terminal::print(stock::values()) // [4, 0]
+	terminal::print(stock::entries()) // [{ key = "apples", value = 4 }, { key = "pears", value = 0 }]
+	terminal::print(stock::firstEntry()) // Value({ key = "apples", value = 4 })
+	terminal::print(stock::length()) // 2
+	terminal::print(["apples" = 4]::firstEntry()) // { key = "apples", value = 4 }
 }
 ```
 
@@ -174,6 +190,10 @@ Looking up a key that holds `0` returns `#Value(0)`, so a zero is never mistaken
 A dictionary written with at least one entry is a [`NonEmptyDictionary`](/docs/library/dictionary#NonEmptyDictionary), as is the result of [`set(_:to:)`](/docs/library/dictionary#set). Reading one needs no Optional: `["apples" = 4]::firstEntry()` returns the entry itself. `stock` is a constant bound to a literal with no annotation, so it holds a plain `Dictionary` and `stock::firstEntry()` returns an Optional. [Checked refinements](/docs/language/checked-refinements) explains why.
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	type Entry = { key: String, value: Integer }
 
@@ -183,13 +203,13 @@ implementation {
 
 	constant stock = ["apples" = 4, "pears" = 0]
 
-	Terminal.print(stock::isEmpty()) // false
-	Terminal.print(stock::hasEntries()) // true
-	Terminal.print(stock::hasKey("pears")) // true
-	Terminal.print(stock::hasValue(7)) // false
-	Terminal.print(stock::hasEntries(where isSoldOut)) // true
-	Terminal.print(stock::hasOnlyEntries(where isSoldOut)) // false
-	Terminal.print(stock::hasNoEntries(where isSoldOut)) // false
+	terminal::print(stock::isEmpty()) // false
+	terminal::print(stock::hasEntries()) // true
+	terminal::print(stock::hasKey("pears")) // true
+	terminal::print(stock::hasValue(7)) // false
+	terminal::print(stock::hasEntries(where isSoldOut)) // true
+	terminal::print(stock::hasOnlyEntries(where isSoldOut)) // false
+	terminal::print(stock::hasNoEntries(where isSoldOut)) // false
 }
 ```
 
@@ -213,14 +233,18 @@ There is no `stock["kiwis"]` and no `stock.kiwis`. `stock.kiwis` is refused as [
 ## Setting and removing entries
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	constant stock    = ["apples" = 4, "pears" = 0]
 	constant delivery = ["pears" = 12, "plums" = 6]
 
-	Terminal.print([stock with "apples" = 3]) // ["apples" = 3, "pears" = 0]
-	Terminal.print([stock with "apples" = 3, "kiwis" = 9]) // ["apples" = 3, "pears" = 0, "kiwis" = 9]
-	Terminal.print([stock with delivery]) // ["apples" = 4, "pears" = 12, "plums" = 6]
-	Terminal.print(stock) // ["apples" = 4, "pears" = 0]
+	terminal::print([stock with "apples" = 3]) // ["apples" = 3, "pears" = 0]
+	terminal::print([stock with "apples" = 3, "kiwis" = 9]) // ["apples" = 3, "pears" = 0, "kiwis" = 9]
+	terminal::print([stock with delivery]) // ["apples" = 4, "pears" = 12, "plums" = 6]
+	terminal::print(stock) // ["apples" = 4, "pears" = 0]
 }
 ```
 
@@ -251,6 +275,10 @@ Error: A key that is a value belongs to a Dictionary
 The reverse, a record updated in brackets like `[order with paid = true]`, is the same code with the message "A Record is updated in braces".
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	function addOne(_ count: Integer) -> Integer {
 		<- count::add(1)
@@ -258,13 +286,13 @@ implementation {
 
 	constant stock = ["apples" = 4, "pears" = 0]
 
-	Terminal.print(stock::set("plums", to 6)) // ["apples" = 4, "pears" = 0, "plums" = 6]
-	Terminal.print(stock::update(at "apples", with addOne)) // ["apples" = 5, "pears" = 0]
-	Terminal.print(stock::update(at "kiwis", with addOne)) // ["apples" = 4, "pears" = 0]
-	Terminal.print(stock::update(at "kiwis", defaultingTo 0, with addOne)) // ["apples" = 4, "pears" = 0, "kiwis" = 1]
-	Terminal.print(stock::remove(at "pears")) // ["apples" = 4]
-	Terminal.print(stock::remove(atEvery ["apples", "pears"])) // [=]
-	Terminal.print(stock::removeEvery(where (entry) { <- entry.value::is(0) })) // ["apples" = 4]
+	terminal::print(stock::set("plums", to 6)) // ["apples" = 4, "pears" = 0, "plums" = 6]
+	terminal::print(stock::update(at "apples", with addOne)) // ["apples" = 5, "pears" = 0]
+	terminal::print(stock::update(at "kiwis", with addOne)) // ["apples" = 4, "pears" = 0]
+	terminal::print(stock::update(at "kiwis", defaultingTo 0, with addOne)) // ["apples" = 4, "pears" = 0, "kiwis" = 1]
+	terminal::print(stock::remove(at "pears")) // ["apples" = 4]
+	terminal::print(stock::remove(atEvery ["apples", "pears"])) // [=]
+	terminal::print(stock::removeEvery(where (entry) { <- entry.value::is(0) })) // ["apples" = 4]
 }
 ```
 
@@ -285,6 +313,10 @@ stock.set("plums", 6) // changes stock itself
 ## Transforming a dictionary
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	type Entry = { key: String, value: Integer }
 
@@ -300,13 +332,13 @@ implementation {
 		<- Number.lowest(price, offer)
 	})
 
-	Terminal.print(prices::everyEntry(where isCheap)) // ["tea" = 3, "cake" = 4]
-	Terminal.print(prices::count(where isCheap)) // 2
-	Terminal.print(labels) // ["tea" = "tea: 3", "cake" = "cake: 4", "soup" = "soup: 6"]
-	Terminal.print(prices::merge(with offers)) // ["tea" = 3, "cake" = 5, "soup" = 6, "bread" = 2]
-	Terminal.print(lowest) // ["tea" = 3, "cake" = 4, "soup" = 6, "bread" = 2]
-	Terminal.print(prices::sort()) // ["cake" = 4, "soup" = 6, "tea" = 3]
-	Terminal.print(prices::sort(on .value, in #Descending)) // ["soup" = 6, "cake" = 4, "tea" = 3]
+	terminal::print(prices::everyEntry(where isCheap)) // ["tea" = 3, "cake" = 4]
+	terminal::print(prices::count(where isCheap)) // 2
+	terminal::print(labels) // ["tea" = "tea: 3", "cake" = "cake: 4", "soup" = "soup: 6"]
+	terminal::print(prices::merge(with offers)) // ["tea" = 3, "cake" = 5, "soup" = 6, "bread" = 2]
+	terminal::print(lowest) // ["tea" = 3, "cake" = 4, "soup" = 6, "bread" = 2]
+	terminal::print(prices::sort()) // ["cake" = 4, "soup" = 6, "tea" = 3]
+	terminal::print(prices::sort(on .value, in #Descending)) // ["soup" = 6, "cake" = 4, "tea" = 3]
 }
 ```
 
@@ -317,12 +349,16 @@ implementation {
 [`sort()`](/docs/library/dictionary#sort) orders the entries by key. `sort(on:)` orders them by what a function reads off each entry. `.value` is a [member path](/docs/reference/syntax-glossary#member-path), a short function that reads the `value` member. `in #Descending` sorts from highest to lowest.
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	constant rows  = [{ key = "tea", value = 3 }, { key = "cake", value = 4 }]
 	constant names = ["tea", "coffee"]
 
-	Terminal.print(Dictionary.of(rows)) // ["tea" = 3, "cake" = 4]
-	Terminal.print(Dictionary.of(names, valuedBy (name) { <- name::length() })) // ["tea" = 3, "coffee" = 6]
+	terminal::print(Dictionary.of(rows)) // ["tea" = 3, "cake" = 4]
+	terminal::print(Dictionary.of(names, valuedBy (name) { <- name::length() })) // ["tea" = 3, "coffee" = 6]
 }
 ```
 
@@ -331,16 +367,20 @@ implementation {
 ## Order, equality and printing
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	constant stock = ["apples" = 4, "pears" = 2]
 
-	Terminal.print(stock::set("apples", to 9)) // ["apples" = 9, "pears" = 2]
-	Terminal.print(stock::set("plums", to 1)) // ["apples" = 4, "pears" = 2, "plums" = 1]
-	Terminal.print(stock::remove(at "apples")::set("apples", to 9)) // ["pears" = 2, "apples" = 9]
-	Terminal.print(stock::is(["pears" = 2, "apples" = 4])) // true
-	Terminal.print(stock) // ["apples" = 4, "pears" = 2]
+	terminal::print(stock::set("apples", to 9)) // ["apples" = 9, "pears" = 2]
+	terminal::print(stock::set("plums", to 1)) // ["apples" = 4, "pears" = 2, "plums" = 1]
+	terminal::print(stock::remove(at "apples")::set("apples", to 9)) // ["pears" = 2, "apples" = 9]
+	terminal::print(stock::is(["pears" = 2, "apples" = 4])) // true
+	terminal::print(stock) // ["apples" = 4, "pears" = 2]
 	Terminal.inspect(stock) // [ "apples" = 4, "pears" = 2 ]
-	Terminal.print("in stock: {stock}") // in stock: ["apples" = 4, "pears" = 2]
+	terminal::print("in stock: {stock}") // in stock: ["apples" = 4, "pears" = 2]
 }
 ```
 
@@ -348,11 +388,15 @@ A dictionary keeps its entries in the order their keys were first set. Setting a
 
 `is` finds two dictionaries equal when they hold the same keys with equal values, in any order. Two JavaScript `Map`s are `===` only when they are the same object.
 
-[`Terminal.print`](/docs/library/terminal#print) writes a dictionary the way you write one, with quotes around strings. [`Terminal.inspect`](/docs/library/terminal#inspect) adds a space inside the brackets, and breaks a long dictionary over lines. A string hole uses the `print` form. An empty dictionary whose types are decided, such as `noPrices`, prints as `[=]`.
+[`terminal::print`](/docs/library/terminal#print) writes a dictionary the way you write one, with quotes around strings. [`Terminal.inspect`](/docs/library/terminal#inspect) adds a space inside the brackets, and breaks a long dictionary over lines. A string hole uses the `print` form. An empty dictionary whose types are decided, such as `noPrices`, prints as `[=]`.
 
 ## From a list to a dictionary
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	type Order = { id: Integer, customer: String, total: Integer }
 
@@ -369,10 +413,10 @@ implementation {
 	constant orderCounts = orders::map(.customer)::tally()
 	constant byId        = orders::index(on .id)
 
-	Terminal.print(byCustomer::keys()) // ["alex", "sam"]
-	Terminal.print(totals) // ["alex" = 38, "sam" = 12]
-	Terminal.print(orderCounts) // ["alex" = 2, "sam" = 1]
-	Terminal.print(byId::value(at 2)) // Value({ id = 2, customer = "sam", total = 12 })
+	terminal::print(byCustomer::keys()) // ["alex", "sam"]
+	terminal::print(totals) // ["alex" = 38, "sam" = 12]
+	terminal::print(orderCounts) // ["alex" = 2, "sam" = 1]
+	terminal::print(byId::value(at 2)) // Value({ id = 2, customer = "sam", total = 12 })
 }
 ```
 
@@ -418,6 +462,10 @@ Error: This value does not fit the declared Type of Constant 'users'
 The label shows the two shapes: one whose `email` is `#Value` and one whose `email` is `#Empty`. Each alone fits `User`, but a value that may be either does not. Annotate each record instead, then build the dictionary from the annotated constants:
 
 ```essence
+import {
+	from host { terminal }
+}
+
 implementation {
 	type User = { name: String, email: Optional<String> }
 
@@ -425,7 +473,7 @@ implementation {
 	constant sam: User  = { name = "Sam", email = #Empty }
 	constant users: Dictionary<String, User> = ["alex" = alex, "sam" = sam]
 
-	Terminal.print(users::length()) // 2
+	terminal::print(users::length()) // 2
 }
 ```
 

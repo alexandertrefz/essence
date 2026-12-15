@@ -134,7 +134,7 @@ implementation {
 		<- averaged(amount)::halved()
 	}
 
-	Terminal.print(describe(start).cents::toString())
+	Terminal.inspect(describe(start).cents::toString())
 }
 `
 
@@ -528,7 +528,7 @@ describe("the analysis cache", () => {
 	// packages/language-server/DEVELOPMENT.md.
 	it("should invalidate an importer once the file its specifier names appears", () => {
 		let { workspace, root, pathOf } = workspaceOf({
-			"Importer.es": `import {\n\tfrom "./Base.es" { thing }\n}\n\nimplementation {\n\tTerminal.print(thing::toString())\n}\n`,
+			"Importer.es": `import {\n\tfrom "./Base.es" { thing }\n}\n\nimplementation {\n\tTerminal.inspect(thing::toString())\n}\n`,
 		})
 
 		expect(
@@ -554,8 +554,8 @@ describe("the analysis cache", () => {
 	it("should reach a file's dependents without reaching its siblings", () => {
 		let { workspace, pathOf } = workspaceOf({
 			"Shared.es": `implementation {\n\tconstant shared = 1\n}\n\nexport {\n\tshared\n}\n`,
-			"Left.es": `import {\n\tfrom "./Shared.es" { shared }\n}\n\nimplementation {\n\tTerminal.print(shared::toString())\n}\n`,
-			"Right.es": `import {\n\tfrom "./Shared.es" { shared }\n}\n\nimplementation {\n\tTerminal.print(shared::toString())\n}\n`,
+			"Left.es": `import {\n\tfrom "./Shared.es" { shared }\n}\n\nimplementation {\n\tTerminal.inspect(shared::toString())\n}\n`,
+			"Right.es": `import {\n\tfrom "./Shared.es" { shared }\n}\n\nimplementation {\n\tTerminal.inspect(shared::toString())\n}\n`,
 		})
 
 		expect(workspace.dependentsOf(pathOf("Shared.es")).sort()).toEqual(
@@ -600,8 +600,8 @@ describe("the analysis cache", () => {
 	it("should answer with the roots reaching a file rather than every root", () => {
 		let { workspace, pathOf } = workspaceOf({
 			"Shared.es": `implementation {\n\tconstant shared = 1\n}\n\nexport {\n\tshared\n}\n`,
-			"Left.es": `import {\n\tfrom "./Shared.es" { shared }\n}\n\nimplementation {\n\tTerminal.print(shared::toString())\n}\n`,
-			"Right.es": `import {\n\tfrom "./Shared.es" { shared }\n}\n\nimplementation {\n\tTerminal.print(shared::toString())\n}\n`,
+			"Left.es": `import {\n\tfrom "./Shared.es" { shared }\n}\n\nimplementation {\n\tTerminal.inspect(shared::toString())\n}\n`,
+			"Right.es": `import {\n\tfrom "./Shared.es" { shared }\n}\n\nimplementation {\n\tTerminal.inspect(shared::toString())\n}\n`,
 			"Solo.es": soloSource,
 		})
 
@@ -682,7 +682,7 @@ describe("the analysis cache", () => {
 	it("should cache the answer for a document whose analysis threw", () => {
 		let { workspace, pathOf } = workspaceOf({
 			"Deep.es": `${unparseableSource}\nexport {\n\ta\n}\n`,
-			"Uses.es": `import {\n\tfrom "./Deep.es" { a }\n}\n\nimplementation {\n\tTerminal.print(a)\n}\n`,
+			"Uses.es": `import {\n\tfrom "./Deep.es" { a }\n}\n\nimplementation {\n\tTerminal.inspect(a)\n}\n`,
 		})
 
 		resetCompilationCounts()
@@ -1096,7 +1096,7 @@ describe("the Server's request loop", () => {
 	// Writing the import before creating the file is the ordinary order. Both
 	// the publish and the Hover's answer must follow the new file.
 	it("should re-answer an importer once the Module it names is created", async () => {
-		let importerSource = `import {\n\tfrom "./Base.es" { thing }\n}\n\nimplementation {\n\tTerminal.print(thing::toString())\n}\n`
+		let importerSource = `import {\n\tfrom "./Base.es" { thing }\n}\n\nimplementation {\n\tTerminal.inspect(thing::toString())\n}\n`
 		let files = makeSessionWorkspace({ "Importer.es": importerSource })
 		let session = startSession()
 
@@ -1449,7 +1449,7 @@ describe("the Server's request loop", () => {
 	// again so the file's text reaches the Editor. A close clears nothing.
 	it("should keep a closed Module's Diagnostics through the documents importing it", async () => {
 		let broken = `implementation {\n\tconstant amount: Integer = "two"\n}\n\nexport {\n\tamount\n}\n`
-		let importer = `import {\n\tfrom "./Broken.es" { amount }\n}\n\nimplementation {\n\tTerminal.print(amount::toString())\n}\n`
+		let importer = `import {\n\tfrom "./Broken.es" { amount }\n}\n\nimplementation {\n\tTerminal.inspect(amount::toString())\n}\n`
 		let files = makeSessionWorkspace({
 			"Broken.es": broken,
 			"Importer.es": importer,
@@ -1484,7 +1484,7 @@ describe("the Server's request loop", () => {
 	it("should report on the entry a broken Module it reaches through a re-export", async () => {
 		let measure = `implementation {\n\tconstant amount: Integer = "two"\n}\n\nexport {\n\tamount\n}\n`
 		let facade = `implementation {}\n\nexport {\n\tfrom "./Measure.es" { amount }\n}\n`
-		let main = `import {\n\tfrom "./Facade.es" { amount }\n}\n\nimplementation {\n\tTerminal.print(amount::toString())\n}\n`
+		let main = `import {\n\tfrom "./Facade.es" { amount }\n}\n\nimplementation {\n\tTerminal.inspect(amount::toString())\n}\n`
 		let files = makeSessionWorkspace({
 			"Facade.es": facade,
 			"Main.es": main,
@@ -2136,7 +2136,7 @@ describe("the Server's request loop", () => {
 	// A keystroke refreshes every root that imports what changed, open or not.
 	it("should refresh an unopened dependent root when a shared Module changes", async () => {
 		let shared = `implementation {\n\tconstant shared = 1\n}\n\nexport {\n\tshared\n}\n`
-		let reader = `import {\n\tfrom "./Shared.es" { shared }\n}\n\nimplementation {\n\tTerminal.print(shared::toString())\n}\n`
+		let reader = `import {\n\tfrom "./Shared.es" { shared }\n}\n\nimplementation {\n\tTerminal.inspect(shared::toString())\n}\n`
 		let files = makeSessionWorkspace({
 			"Shared.es": shared,
 			"Reader.es": reader,
@@ -2536,7 +2536,7 @@ describe("the Server's request loop", () => {
 	// analyses the files the batch should have covered and did not.
 	it("should report on the files beneath a root that could not be read", async () => {
 		let deep = `${unparseableSource}\nexport {\n\ta\n}\n`
-		let uses = `import {\n\tfrom "./Deep.es" { a }\n}\n\nimplementation {\n\tTerminal.print(a)\n}\n`
+		let uses = `import {\n\tfrom "./Deep.es" { a }\n}\n\nimplementation {\n\tTerminal.inspect(a)\n}\n`
 		let files = makeSessionWorkspace({ "Deep.es": deep, "Uses.es": uses })
 		let session = startSession()
 

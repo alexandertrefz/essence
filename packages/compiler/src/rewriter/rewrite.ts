@@ -480,6 +480,8 @@ const runtimeModuleAliases = [
 	// Also the `Future` Namespace's runtime module. `start` and `complete`
 	// emit through this alias.
 	["$future", "Future"],
+	// The capabilities `from host { … }` binds, each read where it is used.
+	["$host", "Host"],
 ] as const
 
 // What a lone Program's head imports: every runtime module, and the test
@@ -1247,7 +1249,15 @@ function rewriteExpressionByKind(
 		case "Lookup":
 			return rewriteLookup(node)
 		case "Identifier":
-			return projectionWitnessRead(node.name) ?? rewriteIdentifier(node)
+			return (
+				projectionWitnessRead(node.name) ??
+				(node.host === true
+					? memberRead(
+							{ type: "Identifier", name: "$host" },
+							node.name,
+						)
+					: rewriteIdentifier(node))
+			)
 		case "Match":
 			return rewriteMatch(node)
 		case "Define":
@@ -2485,18 +2495,27 @@ function namespaceMember(
 function rewriteMethodInvocation(
 	node: common.typedSimple.MethodInvocationNode,
 ): estree.CallExpression {
+	let callee = namespaceMember(
+		node.base.name,
+		node.member.name,
+		node.derivedDescriptor,
+		node.omitsArguments === true,
+		node.providedBy,
+		undefined,
+		node.derivedMembers,
+	)
+	// The callee stands first in the emitted call, so without a `loc` a
+	// debugger stepping in would find nothing mapped and step past the call.
+	let loc = locOf(node.position)
+
+	if (loc !== undefined) {
+		callee.loc = loc
+	}
+
 	return {
 		type: "CallExpression",
 		optional: false,
-		callee: namespaceMember(
-			node.base.name,
-			node.member.name,
-			node.derivedDescriptor,
-			node.omitsArguments === true,
-			node.providedBy,
-			undefined,
-			node.derivedMembers,
-		),
+		callee,
 		arguments: node.arguments.map((arg) => rewriteArgument(arg)),
 	}
 }
