@@ -252,6 +252,20 @@ describe("A capability the host hands in", () => {
 				).map((each) => each.code),
 			).toEqual(["stored-capability"])
 		})
+
+		// The Namespace is kept under a hidden key, which no report shows.
+		it("is named 'Timer' where a call to it is refused", () => {
+			let diagnostic = analysedDiagnosticsFor(
+				program(
+					"\tfrom host { timer }",
+					"\tconstant waited = timer::sleep(1)",
+				),
+			)[0]!
+
+			expect(diagnostic.notes).toEqual([
+				"'Timer::sleep' takes 1 Argument: Parameter 'milliseconds' is Integer.",
+			])
+		})
 	})
 
 	describe("the host's http", () => {

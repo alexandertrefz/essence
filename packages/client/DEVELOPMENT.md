@@ -313,6 +313,26 @@ exactly where `labelsOf` lets the interpreter answer a labelled call.
 A Parameter is named by its label. A `_` Parameter has none, and a label TypeScript would misread, such as `first?`,
 is no better. Both fall back to `p` and the position, prefixed with `_` until no other Parameter has that name.
 
+## Capabilities
+
+`loadModule(entry, { host })` hands a Module its capabilities. Each named one is `"standard"` or the host's own.
+`handedCapabilities` checks the names before anything compiles, since a misspelt one would otherwise read as one
+left out. The names join the compile as `capabilities`, which makes a capability the Module names and the host leaves
+out a `missing-capability`. See "Capabilities" in
+[packages/compiler/src/embed/DEVELOPMENT.md](../compiler/src/embed/DEVELOPMENT.md).
+
+A capability the host wrote is a plain object of Functions, built against the capability's Type by the marshaller.
+Each member is a callback, so `send` answering a Promise becomes the Future the Module starts. A callback declared to
+answer `{}` has nothing to read in its answer, so what a Function that only acts returns is dropped. A Promise is
+still refused there, since the Module would never wait for it. The bridge's
+`installHost` tags each Record with its capability's identity and installs it. `random` takes a seed instead, since a
+Randomness is no Record a host could write.
+
+A bundle file is evaluated once per process, and Bun ignores a query on a file URL. So an instance holds one host
+for good, installed after its body ran. `instanceFor` gives each host an instance of its own: the bundle file first,
+then a copy beside it. Hosts are told apart by identity, so loads handing in one object share an instance. The
+body runs with the standard capabilities, since the bridge that marshals the host's own exists only after it ran.
+
 ## The interpreter
 
 `marshal-runtime.ts` is the run-time half of the boundary: every conversion, refusal and call, over Descriptors rather

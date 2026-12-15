@@ -4,6 +4,9 @@
 
 ### Breaking changes
 
+- `loadModule`, `attemptLoad`, `watchModule` and the bundler plugins take the
+  reader of unsaved sources as `sources`. `host` now names the capabilities a
+  JavaScript host hands a module.
 - A program reaches its terminal only through its host. A module names it in
   its import block, `from host { terminal }`, and calls its methods:
   `terminal::print(…)`, `terminal::write(…)`, `terminal::readLine()`,
@@ -420,6 +423,8 @@
 - A method no member of a union provides, such as `failure()` on a
   `Result<Integer, String>`, is reported against the whole union. The report
   no longer names the first case as the receiver.
+- A refused call to a capability's method names the capability's namespace,
+  as in `'Timer::sleep' takes 1 Argument`, where it showed a hidden name.
 
 ### CLI and test runner
 
@@ -446,6 +451,14 @@
   plugins and `--embed`) at any depth without overflowing the stack. A
   generated declaration file declares it as a type alias that names itself,
   and gives one with type arguments, such as `Chain<Integer>`, a local alias.
+- `loadModule(path, { host })` hands a module the host's own capabilities:
+  a `terminal`, `timer` or `http` written as an object of JavaScript
+  functions, a seed for `random`, or `"standard"`. A capability the module
+  names and `host` leaves out is `missing-capability`. Each host gets an
+  instance of the bundle of its own. `module.capabilities` lists what the
+  graph names.
+- A JavaScript callback declared to answer `{}` may return anything but a
+  promise, and what it returns is dropped.
 
 ### Editor
 

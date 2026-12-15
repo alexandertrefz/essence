@@ -25,6 +25,13 @@ import {
 	describeTypes,
 	type Marshaller,
 } from "./descriptor"
+import {
+	capabilityTypes,
+	handedCapabilities,
+	type HostCapabilities,
+	installHost,
+	instanceFor,
+} from "./host"
 import { bind } from "./marshal-runtime"
 
 // Essence from JavaScript in one call: a path to a `.es` file goes in, and its
@@ -33,7 +40,11 @@ import { bind } from "./marshal-runtime"
 export type LoadOptions = {
 	// Where the sources are read from. The default reads disk, and a host
 	// holding unsaved text answers out of memory.
-	host?: ModuleHost
+	sources?: ModuleHost
+	// The capabilities the Module may perform with. Left out, it has the
+	// host's own. Given, a capability it names and this leaves out is
+	// `missing-capability`. See "Capabilities" in DEVELOPMENT.md.
+	host?: HostCapabilities
 	optimisation?: OptimiserOptions
 	// Overrides both the default location and `ESSENCE_CLIENT_CACHE`.
 	cacheDirectory?: string
@@ -67,6 +78,8 @@ export type EssenceModule = {
 	// The boundary bound to that bridge and this entry, for a host that calls
 	// through `raw`.
 	marshaller: Marshaller
+	// The capabilities the graph's Modules name in `from host { … }`, sorted.
+	capabilities: Array<string>
 }
 
 export async function loadModule(
@@ -98,7 +111,8 @@ export async function attemptLoad(
 	let entry = canonicalPath(entryPath)
 	let directory = options.cacheDirectory ?? cacheDirectory()
 	let embedding = {
-		host: options.host,
+		host: options.sources,
+		capabilities: handedCapabilities(options.host),
 		optimisation: options.optimisation,
 		// The bundle carries the runtime bridge, which its sources do not
 		// say. The key keeps its hash apart from a plain bundle's.
@@ -116,11 +130,10 @@ export async function attemptLoad(
 		if (cached !== null) {
 			return {
 				module: await importModule(
-					entry,
-					linked.surface,
-					linked.files,
+					{ entry, surface: linked.surface, files: linked.files },
 					cached,
-					options.signal,
+					linked.capabilities,
+					options,
 				),
 				error: null,
 				files: linked.files,
@@ -135,12 +148,17 @@ export async function attemptLoad(
 		// asked of the Module's Descriptors, so it follows from the sources.
 		// A load that finds its bundle cached never asks.
 		transformSources: (sources) => {
+			// A host's own capability crosses the boundary too.
 			let described = describeModule(linked.surface, entry)
-			let declared = describeTypes(linked.surface, entry)
+			let declared = [
+				...describeTypes(linked.surface, entry),
+				...capabilityTypes(linked.capabilities, entry),
+			]
 
 			return withRuntimeBridge(sources, {
 				dictionary: carriesDictionary(described, declared),
 				future: carriesFuture(described, declared),
+				host: linked.capabilities.length > 0,
 			})
 		},
 		// The source map spells the `.es` sources relative to the bundle's
@@ -160,11 +178,10 @@ export async function attemptLoad(
 
 	return {
 		module: await importModule(
-			entry,
-			compiled.surface,
-			compiled.files,
+			{ entry, surface: compiled.surface, files: compiled.files },
 			await cacheBundle(directory, compiled.bundleHash, compiled.code),
-			options.signal,
+			compiled.capabilities,
+			options,
 		),
 		error: null,
 		files: compiled.files,
@@ -174,14 +191,16 @@ export async function attemptLoad(
 
 // A URL, because a Windows path is not a specifier. The host's Module cache
 // keys off it, so a second load of unchanged sources evaluates nothing again.
+// A load handing in another host gets an instance of its own.
 async function importModule(
-	entry: string,
-	surface: ExportSurface,
-	files: Array<string>,
-	file: string,
-	signal: AbortSignal | undefined,
+	{ entry, surface, files }: GraphFacts,
+	bundle: string,
+	capabilities: Array<string>,
+	options: LoadOptions,
 ): Promise<EssenceModule> {
-	let namespace = (await import(pathToFileURL(file).href)) as Record<
+	let signal = options.signal
+	let instance = await instanceFor(bundle, options.host)
+	let namespace = (await import(pathToFileURL(instance.file).href)) as Record<
 		string,
 		unknown
 	>
@@ -196,6 +215,12 @@ async function importModule(
 	})
 	let { exports, raw } = bind(namespace, descriptor, { bridge, signal })
 
+	// Installed once per instance. The Module's body has run by now, with
+	// the host's own capabilities.
+	if (instance.fresh && options.host !== undefined) {
+		installHost(bridge, marshaller, options.host)
+	}
+
 	return {
 		entryPath: entry,
 		surface,
@@ -204,5 +229,13 @@ async function importModule(
 		raw,
 		bridge,
 		marshaller,
+		capabilities,
 	}
+}
+
+// What linking established about the entry and its graph.
+type GraphFacts = {
+	entry: string
+	surface: ExportSurface
+	files: Array<string>
 }

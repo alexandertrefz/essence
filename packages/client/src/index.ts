@@ -127,3 +127,9 @@ export {
 	type LoadOptions,
 } from "./load"
 export { type ModuleWatcher, watchModule, type WatchOptions } from "./watch"
+export type {
+	HostCapabilities,
+	HostHttp,
+	HostTerminal,
+	HostTimer,
+} from "./host"

@@ -48,7 +48,7 @@ export type WrapperOptions = {
 
 export type PluginOptions = WrapperOptions & {
 	// Where the sources are read from. The default reads disk.
-	host?: ModuleHost
+	sources?: ModuleHost
 	optimisation?: OptimiserOptions
 	// Whether a `<Name>.d.es.ts` is written beside each compiled `.es` file.
 	// On by default only while Vite's dev server is serving, since a build
@@ -204,7 +204,7 @@ export function createCompiler(
 	async function compileEntry(entry: string): Promise<Compiled> {
 		let startedAt = invalidations
 		let result = await emitToMemory(entry, {
-			host: options.host,
+			host: options.sources,
 			optimisation: options.optimisation,
 			emit: target,
 			embed: true,

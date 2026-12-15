@@ -427,6 +427,62 @@ A `Started` is left alone in every case: one run belongs to whoever started it, 
 
 </StepItem>
 
+<StepItem title="Hand the module its capabilities">
+
+A module reaches the world only through the [capabilities](/docs/language/modules#the-hosts-capabilities) its `from host { … }` names. `loadModule` gives it the host's own by default. Pass `host` to decide what it gets instead:
+
+```essence
+// file: Greeter.es
+import {
+	from host {
+		random
+		terminal
+	}
+}
+
+implementation {
+	function greet(_ name: String) -> {} {
+		constant lucky = random::drawInteger(between 1, and 100)
+
+		terminal::print("Hello, {name}! Your number is {lucky}.")
+
+		<- {}
+	}
+}
+
+export {
+	greet
+}
+```
+
+```js
+import { loadModule } from "@essence-lang/client"
+
+let written = []
+let greeter = await loadModule("./Greeter.es", {
+	host: {
+		terminal: {
+			write: (text, stream) => written.push([stream, text]),
+			readLine: () => undefined,
+			readAll: () => "",
+		},
+		random: { seed: "docs" },
+	},
+})
+
+greeter.exports.greet("Ada")
+console.log(written) // [["Output", "Hello, Ada! Your number is 67.\n"]]
+console.log(greeter.capabilities) // ["random", "terminal"]
+```
+
+**A host's own capability is an object of functions.** Each function crosses as a callback does. `terminal` takes `write(text, stream)`, `readLine()` and `readAll()`, and `stream` is `"Output"` or `"Error"`. `timer` takes `sleep(milliseconds)`, and `http` takes `send(request)`. Both answer a promise and are called at every start, like any work the host does. `send` answers a `Result`, such as `{ $case: "Result#Value", item: { status: 200n, headers: new Map(), body: "…" } }`. `random` takes a seed rather than functions, so the draws repeat from one load to the next. `"standard"` keeps the host's own capability.
+
+**Given a `host`, the module gets exactly that.** A capability the module names and `host` leaves out stops the load with [`missing-capability`](/docs/reference/diagnostics#missing-capability). An embedding can therefore be sure a module reaches no network it was not handed. A name the host does not offer, such as `terminl`, throws a `TypeError` before anything compiles.
+
+**Each host gets its own instance.** A bundle runs once per process, so a load with another host gets a copy of the bundle of its own. Loads that pass the same `host` object share one. The module's body runs before the host's capabilities are installed, and reaches the standard ones.
+
+</StepItem>
+
 <StepItem title="Read the refusals">
 
 Five calls that go wrong:

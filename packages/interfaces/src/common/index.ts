@@ -328,6 +328,7 @@ export type DiagnosticCode =
 	| "unknown-associated-type"
 	| "unknown-capability"
 	| "stored-capability"
+	| "missing-capability"
 	| "missing-associated-type"
 	| "mismatched-associated-type"
 	| "duplicate-property"

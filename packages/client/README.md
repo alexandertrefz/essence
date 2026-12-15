@@ -400,6 +400,44 @@ A `Started` is left alone in every case: one run belongs to whoever started it
 and may be waited for from anywhere, so a stop written by one holder may not
 take the answer away from the others.
 
+## Capabilities
+
+A Module performs through the capabilities its `from host { … }` names. By
+default it gets the host's own: the process's streams, its timers, its network
+and the machine's randomness. `module.capabilities` lists what the graph
+names. A host that wants to decide hands them in itself:
+
+```ts
+let written: Array<string> = []
+let greeter = await loadModule("./Greeter.es", {
+	host: {
+		terminal: {
+			write: (text, stream) => { written.push(text) },
+			readLine: () => undefined,
+			readAll: () => "",
+		},
+		timer: "standard",
+		random: { seed: "fixed" },
+		http: {
+			send: async (request) => ({
+				$case: "Result#Value",
+				item: { status: 200n, headers: new Map(), body: "hi" },
+			}),
+		},
+	},
+})
+```
+
+Given a `host`, the Module gets exactly that. A capability it names and the
+host leaves out stops the load with `missing-capability`. `"standard"` keeps
+the host's own. A host's own capability is an object of Functions, which cross
+as any callback does. A Function answering a Future, such as `send` or
+`sleep`, is called at every start. `random` takes a seed in place of Functions.
+
+Each host gets its own instance of the bundle, so two loads with two hosts
+stay apart. Loads that hand in the same object share one. The Module's body
+runs before the host's capabilities are installed, with the standard ones.
+
 ## Types
 
 `generateDeclarations` turns a Module's Descriptor into a TypeScript

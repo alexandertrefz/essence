@@ -415,6 +415,13 @@ sleeps waits that long. `http` is `refusingHttp`, whose every request fails with
 runner's, so its capabilities cover the body and the runner's come back after it. Each standard capability is built under a `/* @__PURE__ */` mark, so a bundle that never
 reaches one drops it.
 
+### A JavaScript host's capabilities
+
+`installHost` is how `loadModule` hands a bundle the host's own capabilities, through the bridge's host door. It
+installs them for good, unlike `withHost`, since a bundle instance serves one host. Each Record the host built is
+tagged with its capability's identity through `capability`, as the standard ones are. A capability left out keeps
+the standard one. See "Capabilities" in [packages/client/DEVELOPMENT.md](../client/DEVELOPMENT.md).
+
 ### Writing to the host
 
 `write` is the primitive under all output, and adds nothing to the text: `print` puts its newline in the String

@@ -30,7 +30,7 @@ export const capabilityTypeNames: ReadonlySet<string> = new Set(
 // Module need not import the Type to hold the capability and call its Methods.
 export function capabilityOf(
 	name: string,
-	scope: enricher.Scope,
+	scope: Pick<enricher.Scope, "types">,
 ): { type: common.Type; namespace: common.NamespaceType | null } | null {
 	let declared = Object.hasOwn(capabilityTypes, name)
 		? capabilityTypes[name]!
@@ -56,6 +56,12 @@ export function capabilityOf(
 				type,
 				namespace: namespace?.type === "Namespace" ? namespace : null,
 			}
+}
+
+// A capability's Type read off the library alone, as a JavaScript host
+// building one is told it.
+export function capabilityTypeOf(name: string): common.Type | null {
+	return capabilityOf(name, { types: loadStdlib().types })?.type ?? null
 }
 
 // Whether a name is one `from host { … }` can bind.

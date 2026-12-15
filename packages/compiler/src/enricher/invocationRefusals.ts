@@ -1194,13 +1194,18 @@ export function overloadRefusalReport(
 
 // What a candidate is called in a report. A provided Method's pseudo Namespace
 // is keyed by its conformance source; the reader sees the Namespace's own name.
+// So does a library conformance or a capability's Namespace, kept under a
+// hidden key.
 export function candidateNamespaceName(
 	key: string,
 	namespaceType: common.NamespaceType,
 ): string {
 	return (
 		shownConformanceName(namespaceType) ??
-		(namespaceType.providedBy === undefined ? key : namespaceType.name)
+		(namespaceType.providedBy === undefined &&
+		namespaceType.libraryConformance !== true
+			? key
+			: namespaceType.name)
 	)
 }
 

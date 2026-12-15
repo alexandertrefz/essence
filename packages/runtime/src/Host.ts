@@ -105,6 +105,25 @@ export type Capabilities = {
 	http?: RecordType
 }
 
+// Installs a JavaScript host's capabilities for good, as `loadModule` hands
+// them in. A Record the host built is tagged with its capability's identity.
+// A capability left out keeps the standard one.
+export function installHost(capabilities: Capabilities): void {
+	let tagged = (identity: string, given: RecordType | undefined) =>
+		given === undefined
+			? undefined
+			: capability(
+					identity,
+					given as unknown as Record<string, () => unknown>,
+				)
+
+	terminal = tagged("Terminal", capabilities.terminal) ?? terminal
+	random = capabilities.random ?? random
+	timer = tagged("Timer", capabilities.timer) ?? timer
+	http = tagged("Http", capabilities.http) ?? http
+	installTerminal(terminal === standard ? null : terminal)
+}
+
 // Installs the capabilities given for one call, and until the promise it
 // answers settles. The previous ones come back after. A runner that ran tests
 // in parallel in one realm would need `AsyncLocalStorage` here.

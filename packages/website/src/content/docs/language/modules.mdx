@@ -386,6 +386,8 @@ The entry binds `terminal` for the whole module, as a constant. Its type is [`Te
 
 A module that names no capability cannot print or read, so a pure module says so in its imports. [`Terminal.inspect`](/docs/library/terminal#inspect) and [`Terminal.describe`](/docs/library/terminal#describe) need no terminal. They are for the author of the program, and any module may call them.
 
+A module loaded from JavaScript gets the host's own capabilities, unless `loadModule` is handed its own. [Calling Essence from JavaScript](/docs/guides/calling-from-javascript) shows how.
+
 A name the host does not offer is [`unknown-capability`](/docs/reference/diagnostics#unknown-capability). Writing `terminal` in a module that never names it is [`unknown-name`](/docs/reference/diagnostics#unknown-name), and the Help writes the missing `from host { terminal }`. `essence format` puts the `from host` group first.
 
 ## Namespaces are imported by name

@@ -49,9 +49,27 @@ every start, since that is what a description of work is. `futureContext` gives 
 `futureAnswer` starts a Future under a context and answers its promise, or answers the promise a Started already
 holds.
 
+The host door carries `installHost` from `Host.ts` and `seededRandomness` from `Randomness.ts`. A bundle carries it
+only where its graph names a capability in `from host { … }`. A capability's Type also joins the Types the
+Dictionary and Future doors are asked about, since a host's own `http` builds Requests and answers Futures.
+
 `BRIDGE_KEY` names the bridge in the compiler's cache key, since a bundle with the bridge and one without are
 different bytes from the same sources. The doors are not in the key: which a bundle gets follows from its sources,
 which the key already stands for.
+
+## Capabilities
+
+A Module names what it performs with in `from host { … }`. `capabilityNeeds` reads those names off the parsed graph,
+so a host learns them before anything is emitted, and every result carries them as `capabilities`. A host that
+hands in its own capabilities names them in `EmbedOptions.capabilities`. `missingCapabilities` then reports
+`missing-capability` at each entry naming one left out. The report joins that Module's own Diagnostics, so the
+compile stops as for any Error there. Left out, the option stands for the standard host, which has every capability.
+
+The check reads the sources alone, so a bundle's hash does not depend on which host loads it. A cached bundle is
+still refused, because linking reports the missing capability before the cache is read.
+
+`capabilityTypeOf` answers a capability's Type without a Scope, which is what a host marshals its own capability
+against. See "Capabilities" in [packages/compiler/src/enricher/DEVELOPMENT.md](../enricher/DEVELOPMENT.md).
 
 ## Descriptors
 

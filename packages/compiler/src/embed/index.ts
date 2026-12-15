@@ -19,6 +19,7 @@ import {
 	emitTargetKey,
 } from "../rewriter/index"
 import { type ModuleSources } from "../rewriter/moduleSources"
+import { capabilityNeeds, missingCapabilities } from "./capabilities"
 import { emitBundle, type EmitModule, generateModules } from "./emit"
 import { hashGraph } from "./hash"
 
@@ -67,6 +68,9 @@ export {
 	type NamespaceMethod,
 	type OverloadDescriptor,
 } from "./describe"
+// The Type a host's own capability is marshalled to. See "Capabilities" in
+// DEVELOPMENT.md.
+export { capabilityTypeOf } from "../enricher/capabilities"
 // Exported for a host that keeps its own bundles somewhere shared.
 export { toolchainKey } from "../cache/index"
 
@@ -88,6 +92,9 @@ export type EmbedOptions = CompileMode & {
 	// Nothing is written there. The source map spells its `.es` sources relative to
 	// it, so a host writing the bundle names where it will write.
 	outputFileName?: string
+	// The capabilities the host hands in. A Module naming another is
+	// `missing-capability`. Left out, the standard host hands in every one.
+	capabilities?: ReadonlyArray<string>
 }
 
 // One file's Diagnostics with its text, since a Diagnostic carries no file.
@@ -112,6 +119,8 @@ export type MemoryCompileResult = {
 	// What this bundle is, from its sources, options, toolchain and injections.
 	// See "Bundle hashes" in DEVELOPMENT.md.
 	bundleHash: string
+	// The capabilities the graph's Modules name in `from host { … }`, sorted.
+	capabilities: Array<string>
 }
 
 // The front half alone: sources read, hashed and linked, for a host with a
@@ -123,6 +132,7 @@ export type MemoryLinkResult = {
 	diagnostics: Array<common.Diagnostic>
 	diagnosticGroups: Array<DiagnosticGroup>
 	bundleHash: string
+	capabilities: Array<string>
 }
 
 // A compile's answer with the graph as Modules in place of the bundle's text.
@@ -149,6 +159,7 @@ export function linkToMemory(
 			diagnostics: diagnosticGroups.flatMap((group) => group.diagnostics),
 			diagnosticGroups,
 			bundleHash: front.bundleHash,
+			capabilities: front.capabilities,
 		}
 	}
 
@@ -274,6 +285,7 @@ function validateGraph(
 			diagnostics: diagnosticGroups.flatMap((group) => group.diagnostics),
 			diagnosticGroups,
 			bundleHash: front.bundleHash,
+			capabilities: front.capabilities,
 		}
 	}
 
@@ -342,6 +354,7 @@ type ReadSources = {
 	graph: ModuleGraph
 	bundleHash: string
 	files: Array<string>
+	capabilities: Array<string>
 	group: (
 		perModule: Array<ModuleDiagnostics>,
 		own: Array<common.Diagnostic>,
@@ -358,6 +371,7 @@ function readSources(entryPath: string, options: EmbedOptions): ReadSources {
 			module.sourceText,
 		]),
 	)
+	let missing = missingCapabilities(graph, options.capabilities)
 
 	return {
 		entry,
@@ -378,9 +392,41 @@ function readSources(entryPath: string, options: EmbedOptions): ReadSources {
 				.join("|"),
 		}),
 		files: [...graph.modules.keys()].sort(),
+		capabilities: capabilityNeeds(graph),
+		// The host's verdict joins each Module's own, so a missing capability
+		// stops the compile as an Error in that Module would.
 		group: (perModule, own) =>
-			groupDiagnostics(entry, sourceTexts, perModule, own),
+			groupDiagnostics(
+				entry,
+				sourceTexts,
+				withMissingCapabilities(perModule, missing),
+				own,
+			),
 	}
+}
+
+function withMissingCapabilities(
+	perModule: Array<ModuleDiagnostics>,
+	missing: ReadonlyMap<string, Array<common.Diagnostic>>,
+): Array<ModuleDiagnostics> {
+	if (missing.size === 0) {
+		return perModule
+	}
+
+	let listed = new Set(perModule.map((module) => module.filePath))
+
+	return [
+		...perModule.map((module) => ({
+			filePath: module.filePath,
+			diagnostics: [
+				...module.diagnostics,
+				...(missing.get(module.filePath) ?? []),
+			],
+		})),
+		...[...missing]
+			.filter(([filePath]) => !listed.has(filePath))
+			.map(([filePath, diagnostics]) => ({ filePath, diagnostics })),
+	]
 }
 
 // Empty groups are dropped, so a host renders every group it is handed.

@@ -43,6 +43,10 @@ export type RuntimeBridge = {
 	future?: (run: (context: FutureContext) => unknown) => EssenceValue
 	futureContext?: () => FutureContext
 	futureAnswer?: (work: EssenceValue, context: FutureContext) => unknown
+	// Present only where the graph names a capability. `installHost` takes
+	// capabilities built as plain Records, and `seededRandomness` a String.
+	installHost?: (capabilities: Record<string, EssenceValue>) => void
+	seededRandomness?: (seed: EssenceValue) => EssenceValue
 }
 
 // The context one run of a Future belongs to, as `Future.ts` declares it. Spelled
@@ -57,11 +61,12 @@ type BridgeMember = keyof RuntimeBridge
 // One runtime Module and the members a bridge takes out of it.
 type BridgeModule = [string, Array<[BridgeMember, string]>]
 
-// Which conditional doors a bridge carries, from `carriesDictionary` and
-// `carriesFuture`.
+// Which conditional doors a bridge carries, from `carriesDictionary`,
+// `carriesFuture` and the capabilities a graph names.
 export type BridgeOptions = {
 	dictionary?: boolean
 	future?: boolean
+	host?: boolean
 }
 
 // What a `RuntimeBridge` is made of: each member, its runtime module and its
@@ -103,6 +108,12 @@ const FUTURE_BRIDGE_MODULES: Array<BridgeModule> = [
 	],
 ]
 
+// The host door, through which `loadModule` installs a host's capabilities.
+const HOST_BRIDGE_MODULES: Array<BridgeModule> = [
+	["Host", [["installHost", "installHost"]]],
+	["Randomness", [["seededRandomness", "seeded"]]],
+]
+
 // The bridge table with each door it carries merged in by runtime module, since
 // two entries for one module would not parse.
 export function runtimeBridgeModules(
@@ -116,6 +127,10 @@ export function runtimeBridgeModules(
 
 	if (options.future === true) {
 		doors.push(FUTURE_BRIDGE_MODULES)
+	}
+
+	if (options.host === true) {
+		doors.push(HOST_BRIDGE_MODULES)
 	}
 
 	if (doors.length === 0) {

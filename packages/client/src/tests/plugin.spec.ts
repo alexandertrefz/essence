@@ -1015,7 +1015,7 @@ export {
 				return readFileSync(filePath, "utf8")
 			},
 		}
-		let plugin = essence({ declarations: false, host })
+		let plugin = essence({ declarations: false, sources: host })
 		let one = path.join(directory, "One.es")
 		let two = path.join(directory, "Two.es")
 

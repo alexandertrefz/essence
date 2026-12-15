@@ -207,6 +207,26 @@ function heldIn(read: Inbound): Inbound {
 	}
 }
 
+// A callback declared to answer `{}` has nothing in its answer to read, so
+// what a JavaScript Function that only acts returns is dropped. A Promise is
+// still refused, since it is work the Module would never wait for.
+function answeringNothing(
+	compileIn: (expected: Descriptor) => Inbound,
+	expected: Descriptor,
+): Inbound {
+	let read = compileIn(expected)
+
+	if (
+		expected.kind !== "record" ||
+		Object.keys(expected.members).length > 0
+	) {
+		return read
+	}
+
+	return (value, at, step) =>
+		apply(read, value instanceof Promise ? value : {}, at, step)
+}
+
 // Releases a link that was never made, so a release needs no `null` test.
 function nothing(): void {}
 
@@ -1625,7 +1645,7 @@ export function createInterpreter(
 		// every start of the work.
 		let work =
 			signature.returns.kind === "future" ? signature.returns : null
-		let back = compileIn(work === null ? signature.returns : work.of)
+		let back = answeringNothing(compileIn, work?.of ?? signature.returns)
 		let makeWork = makeFuture
 
 		return (value, at, step) => {

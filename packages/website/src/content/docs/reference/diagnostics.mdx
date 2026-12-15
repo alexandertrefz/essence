@@ -6951,7 +6951,18 @@ Taught on: [Modules › The host's capabilities](/docs/language/modules#the-host
 <div class="error-output">
 
 ```
-  ✖ Main.es 1 error
+[stored-capability]
+Error: A List can not hold a capability
+   ╭─┤ Main.es:6:20 │
+   │
+ 6 │     constant sinks = [terminal]
+   │                       ────┬───  
+   │                           ╰───── this is a Terminal
+   │ 
+   │ Help: Pass the Terminal as a Parameter to each Function that needs it.
+   │ 
+   │ Note: A capability travels only as a Parameter or a top-level Constant, so a Function's signature shows what it can reach.
+───╯
 ```
 
 </div>
@@ -6961,6 +6972,33 @@ A capability is a parameter or a top-level constant, and nothing else holds one.
 Pass the capability to each function that needs it instead.
 
 Taught on: [Modules › The host's capabilities](/docs/language/modules#the-hosts-capabilities)
+
+### `missing-capability`
+
+**Error.** A JavaScript host loads a module with a `host` that leaves out a capability the module names.
+
+<div class="error-output">
+
+```
+[missing-capability]
+Error: The host hands in no 'http'
+   ╭─┤ Main.es:3:3 │
+   │
+ 3 │        http
+   │        ──┬─  
+   │          ╰─── this Module performs with 'http'
+   │ 
+   │ Help: Hand in 'http' with the host, or "standard" for the host's own.
+   │ 
+   │ Note: The host hands in 'terminal'.
+───╯
+```
+
+</div>
+
+`loadModule(path, { host })` gives a module exactly the capabilities `host` names. So a module that names `http` in `from host { … }` is refused before it runs, rather than reaching a network the host never handed it. Name the capability in `host`, with the host's own function or `"standard"`. Without a `host`, every capability is the host's own and nothing is missing.
+
+Taught on: [Calling Essence from JavaScript › Hand the module its capabilities](/docs/guides/calling-from-javascript)
 
 ### `duplicate-import`
 
