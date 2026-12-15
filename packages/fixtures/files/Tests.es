@@ -1,4 +1,5 @@
 import {
+	from host { random }
 	from "essence:randomness" {
 		Generatable
 		Randomness
@@ -306,6 +307,23 @@ tests {
 		// what a case is drawn from.
 		test "a supported team is one of ours" for any (team: Supported) {
 			expect ["Lions", "Tigers", "Bears"]::contains(team.name)
+		}
+	}
+
+	// A test runs with doubles of the host's capabilities, and `random` is
+	// seeded by the test. `with` hands in one of the test's own instead. On a
+	// suite it covers the setup and every test inside, and a test's own wins.
+	suite "a seeded draw" with { random = Randomness.seeded("league") } {
+		constant drawn = random::drawInteger(between 1, and 6)
+
+		test "replays the suite's seed" {
+			expect drawn::is(
+				Randomness.seeded("league")::drawInteger(between 1, and 6),
+			)
+		}
+
+		test "draws from its own" with { random = Randomness.seeded("cup") } {
+			expect random::drawInteger(between 1, and 6)::isBetween(1, and 6)
 		}
 	}
 }

@@ -288,6 +288,75 @@ describe("A capability the host hands in", () => {
 		})
 	})
 
+	describe("a test's 'with'", () => {
+		function hostedTest(written: string): string {
+			return [
+				"import {",
+				'\tfrom "essence:async" { Async }',
+				'\tfrom "essence:http" { Http }',
+				"}",
+				"",
+				"tests {",
+				"\tconstant teapot = Http.answering((request) {",
+				"\t\t<- #Value({ status = 418, headers = [=], body = request.url })",
+				"\t})",
+				"",
+				`\ttest "hands one in" with { ${written} } {`,
+				"\t\texpect true",
+				"\t}",
+				"}",
+				"",
+			].join("\n")
+		}
+
+		it("takes a capability the Module never named", () => {
+			expect(compiles(hostedTest("http = teapot"), { tests: true })).toBe(
+				true,
+			)
+		})
+
+		it("refuses a name the host does not offer, a second binding and a wrong value", () => {
+			expect(
+				reportsOf(
+					analysedDiagnosticsFor(hostedTest("htp = teapot"), {
+						tests: true,
+					}),
+				),
+			).toEqual([["unknown-capability", "The host offers no 'htp'"]])
+			expect(
+				reportsOf(
+					analysedDiagnosticsFor(
+						hostedTest("http = teapot, http = teapot"),
+						{ tests: true },
+					),
+				),
+			).toEqual([
+				["duplicate-member", "Member 'http' is already defined"],
+			])
+			expect(
+				reportsOf(
+					analysedDiagnosticsFor(hostedTest("http = 5"), {
+						tests: true,
+					}),
+				),
+			).toEqual([
+				["assignment-type-mismatch", "This value does not fit 'http'"],
+			])
+		})
+
+		it("waits for nothing, since the host has it before the body runs", () => {
+			let [report] = analysedDiagnosticsFor(
+				hostedTest("http = complete Async.deferred(() { <- teapot })"),
+				{ tests: true },
+			)
+
+			expect(report?.code).toBe("complete-outside-future")
+			expect(report?.helps).toEqual([
+				"Complete the work above this test, into a Constant the 'with' reads.",
+			])
+		})
+	})
+
 	// D3: a capability is a Parameter or a top-level Constant, never a part
 	// of a value.
 	describe("a capability stored in a value", () => {

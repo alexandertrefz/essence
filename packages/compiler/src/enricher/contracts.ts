@@ -101,6 +101,7 @@ export function contractSuite(
 		tags: [],
 		skipped: null,
 		focused: null,
+		host: [],
 		nodes: goals,
 		keywordPosition: position,
 		position,
@@ -303,6 +304,7 @@ function goalOf(
 		tags: [],
 		skipped: null,
 		focused: null,
+		host: [],
 		table: null,
 		// With nothing to generate, the goal is a plain test that runs once,
 		// since a property test needs a Parameter.

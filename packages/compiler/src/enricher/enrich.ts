@@ -81,6 +81,7 @@ import {
 	unbindType,
 } from "./scope"
 import { hoistStalls } from "./staticProperties"
+import { enrichTestHost } from "./testHost"
 import {
 	mergedModifiers,
 	noModifiers,
@@ -2016,6 +2017,8 @@ const enrichTest = (
 		refuseGeneratedBenchmark(node)
 	}
 
+	// Read where the test stands, since the host has it before the body runs.
+	let host = enrichTestHost(node.host, scope)
 	let body = node.body.flatMap((child) =>
 		guarded(child.position, () => enrichNode(child, bodyScope)),
 	)
@@ -2048,6 +2051,7 @@ const enrichTest = (
 		table,
 		properties,
 		cases: null,
+		host,
 		body,
 		keywordPosition: node.keywordPosition,
 		position: node.position,
@@ -2086,6 +2090,8 @@ const enrichSuite = (
 		tags: modifiers.tags,
 		skipped: modifiers.skipped,
 		focused: modifiers.focused,
+		// Read outside the suite, since it covers the suite's own setup.
+		host: enrichTestHost(node.host, scope),
 		nodes: enrichTestsNodes(node.nodes, bodyScope, {
 			suitePath: [...context.suitePath, name],
 			covering: modifiers,

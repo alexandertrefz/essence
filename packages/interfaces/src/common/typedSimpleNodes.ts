@@ -150,9 +150,13 @@ export interface TestEntryNode {
 	name: ExpressionNode | null
 	// A benchmark's body is timed rather than judged.
 	benchmark: boolean
+	host: Array<TestHostBinding>
 	body: Array<ImplementationNode>
 	position?: Position
 }
+
+// One capability of a `with`, handed to the host around the body.
+export type TestHostBinding = { name: string; value: ExpressionNode }
 
 // A table test: one manifest entry per row, sharing one body and one name,
 // which read the row under `binding`. The rows are a JavaScript Array. Row N
@@ -169,6 +173,7 @@ export interface TestRowsNode {
 	// row.
 	name: ExpressionNode | null
 	benchmark: boolean
+	host: Array<TestHostBinding>
 	body: Array<ImplementationNode>
 	position?: Position
 }
@@ -182,6 +187,7 @@ export interface TestPropertiesNode {
 	// where the test was written, not in the body.
 	name: ExpressionNode | null
 	parameters: Array<TestPropertyParameter>
+	host: Array<TestHostBinding>
 	body: Array<ImplementationNode>
 	position?: Position
 }
@@ -244,6 +250,8 @@ export interface TestScopeNode {
 	nodeType: "TestScope"
 	first: number
 	last: number
+	// The suite's `with`, around its setup and every test inside it.
+	host: Array<TestHostBinding>
 	nodes: Array<TestsNode>
 	position?: Position
 }

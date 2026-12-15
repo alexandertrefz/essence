@@ -8306,7 +8306,7 @@ Error: 'complete' waits, and nothing here can wait
 
 </div>
 
-Declare the return type a future of what the body answers with. The positions that can not suspend are a parameter's default, a test's name, a `benchmark` body, a property body, `test … for any (…)`, and an argument to a [lazy parameter](/docs/language/functions#lazy-parameters); each reports the same code, under one label that says the position can not suspend, and a Note that says why. There the fix is to complete the work above the position, into a constant it reads.
+Declare the return type a future of what the body answers with. The positions that can not suspend are a parameter's default, a test's name, a value in a test's [`with`](/docs/language/tests#the-host-in-a-test), a `benchmark` body, a property body, `test … for any (…)`, and an argument to a [lazy parameter](/docs/language/functions#lazy-parameters); each reports the same code, under one label that says the position can not suspend, and a Note that says why. There the fix is to complete the work above the position, into a constant it reads.
 
 Where the value after `complete` is no work at all, as in `<- complete x` with `x` an `Integer`, the word itself is the mistake. The help is then `Drop the 'complete'.`, in either shape, and [`needless-complete`](#needless-complete) is not reported as well.
 

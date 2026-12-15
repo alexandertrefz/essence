@@ -805,6 +805,11 @@ hands out `$ctx`, and `testBody` reads it to decide. Both live in `rewrite.ts`, 
 `finally`, but restores `contextTaken` only after a body that did not throw. Every reader resets `contextTaken` before
 reading it, so a value left by a throw is never read.
 
+A test's or a suite's `with` wraps the Function it registers in `$host.withHost({ … }, run)`, through `hosted`.
+The wrapper takes the Function's Parameters, so the row of a table test still reaches the body. The values are read
+at each call, inside the test's run. Registration asks the inner Function whether it waits, so a body that completes
+nothing still runs synchronously.
+
 `awaitedRegistration` makes a registration call `async` and awaits it only where the Function it registers
 awaits. A test that completes nothing is emitted, called and reported synchronously, and a body that throws
 still throws where the runner catches it.

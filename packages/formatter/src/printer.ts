@@ -507,13 +507,7 @@ export class Printer {
 		switch (node.nodeType) {
 			case "Test":
 				return concat([
-					this.printItemHead(
-						node.form,
-						node.name,
-						node.modifiers,
-						node.table,
-						node.properties,
-					),
+					this.printItemHead(node.form, node.name, node),
 					this.bodyBlock(
 						node.body,
 						node.position.start.line,
@@ -523,13 +517,12 @@ export class Printer {
 
 			case "Suite":
 				return concat([
-					this.printItemHead(
-						"suite",
-						node.name,
-						node.modifiers,
-						null,
-						null,
-					),
+					this.printItemHead("suite", node.name, {
+						modifiers: node.modifiers,
+						host: node.host,
+						table: null,
+						properties: null,
+					}),
 					this.bodyBlock(
 						node.nodes,
 						node.position.start.line,
@@ -549,21 +542,32 @@ export class Printer {
 	private printItemHead(
 		keyword: string,
 		name: parser.TestNode["name"],
-		modifiers: Array<parser.TestModifierNode>,
-		table: parser.TestTableNode | null,
-		properties: parser.TestPropertiesNode | null,
+		clauses: Pick<
+			parser.TestNode,
+			"modifiers" | "host" | "table" | "properties"
+		>,
 	): Doc {
+		let { modifiers, host, table, properties } = clauses
 		let head: Array<Doc> = [text(keyword + " "), this.printValue(name)]
 
-		if (modifiers.length === 0 && table === null && properties === null) {
+		if (
+			modifiers.length === 0 &&
+			host === null &&
+			table === null &&
+			properties === null
+		) {
 			return concat([...head, text(" ")])
 		}
 
-		// The table and the property list stand outside the group. They break
-		// over lines of their own, which would put every Modifier on its own
-		// line too. A test that writes both is refused as
-		// `contradictory-test-forms`, but printing both keeps what it says.
+		// The `with`, the table and the property list stand outside the group.
+		// They break over lines of their own, which would put every Modifier on
+		// its own line too. A test that writes both a table and a property list
+		// is refused as `contradictory-test-forms`, but printing both keeps
+		// what it says.
 		let tail: Doc = concat([
+			host === null
+				? EMPTY
+				: concat([this.printTestHost(host), text(" ")]),
 			table === null
 				? EMPTY
 				: concat([this.printTestTable(table), text(" ")]),
@@ -593,6 +597,39 @@ export class Printer {
 			),
 			tail,
 		])
+	}
+
+	// `with { http = fake }`, laid out as a Record literal is, with a member
+	// per capability.
+	private printTestHost(node: parser.TestHostNode): Doc {
+		if (node.bindings.length === 0) {
+			return text("with {}")
+		}
+
+		let items = this.listItems(
+			node.bindings,
+			(binding) => binding.position,
+			(binding) =>
+				concat([
+					text(binding.name.content + " = "),
+					this.printExpression(binding.value),
+				]),
+		)
+		let { interior, commented } = this.listInterior(
+			items,
+			this.trivia.takeBefore(node.position.end.line),
+			line,
+		)
+
+		return group(
+			concat([
+				text("with {"),
+				indent(concat([line, interior])),
+				line,
+				text("}"),
+			]),
+			{ shouldBreak: commented, expandable: true },
+		)
 	}
 
 	// `across [ … ] (row: Row)`, between the Modifiers and the body. The rows

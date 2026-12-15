@@ -89,14 +89,17 @@ const positionRoles: PositionRoles = {
 	ExportSection: { entries: "skip" },
 	// Not `body`, so no hook can drop a test. Each test's own body is one.
 	TestsSection: { nodes: "tests" },
-	TestScope: { nodes: "tests" },
-	TestEntry: { name: "expression", body: "body" },
+	// A `with`'s values, read as the container's own `value`, are Expressions
+	// of the Module.
+	TestScope: { value: "expression", nodes: "tests" },
+	TestEntry: { name: "expression", value: "expression", body: "body" },
 	// The bindings are Statements, but not a body, which could part them from
 	// their row.
 	TestRows: {
 		name: "expression",
 		rows: "expression",
 		bindings: "statement",
+		value: "expression",
 		body: "body",
 	},
 	// A generator's Expressions are ordinary Expressions of the Module.
@@ -106,6 +109,7 @@ const positionRoles: PositionRoles = {
 		checks: "expression",
 		call: "expression",
 		shrink: "expression",
+		value: "expression",
 		body: "body",
 	},
 	Start: { expression: "expression" },

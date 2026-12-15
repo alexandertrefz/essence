@@ -258,6 +258,12 @@ function reportInternalError(error: unknown, position: common.Position): void {
 }
 
 function validateTestsNode(node: common.typed.TestsNode): void {
+	if (node.nodeType === "Test" || node.nodeType === "Suite") {
+		for (let binding of node.host) {
+			validateExpression(binding.value)
+		}
+	}
+
 	if (node.nodeType === "Test") {
 		// The rows and what a Pattern Parameter binds off them are part of
 		// the test like its body.

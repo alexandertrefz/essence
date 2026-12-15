@@ -125,7 +125,7 @@ function rewriteTestsNodes(
 									testContext(),
 									numberLiteral(node.index),
 									name,
-									body,
+									hosted(node.host, body),
 								],
 							),
 							body,
@@ -173,7 +173,7 @@ function rewriteTestsNodes(
 									numberLiteral(node.first),
 									rows,
 									rowName,
-									rowBody,
+									hosted(node.host, rowBody),
 								],
 							),
 							rowBody,
@@ -211,7 +211,7 @@ function rewriteTestsNodes(
 									],
 								})),
 							},
-							{
+							hosted(node.host, {
 								type: "ArrowFunctionExpression",
 								expression: false,
 								params: node.parameters.map((parameter) => ({
@@ -221,7 +221,7 @@ function rewriteTestsNodes(
 									),
 								})),
 								body: rewriteBlockStatement(node.body),
-							},
+							}),
 						]),
 					},
 				],
@@ -252,7 +252,7 @@ function rewriteTestsNodes(
 							testContext(),
 							numberLiteral(node.first),
 							numberLiteral(node.last),
-							held,
+							hosted(node.host, held),
 						]),
 						held,
 					),
@@ -451,6 +451,49 @@ function testName(
 	return name === null
 		? { type: "Literal", value: null }
 		: rewriteExpression(name)
+}
+
+// A test's or a suite's Function run under the capabilities its `with` gave,
+// through `withHost`. The values are read at each call, and the wrapper takes
+// the Parameters, so the Function it hands on closes over them. Registration
+// still asks the inner Function whether it waits.
+function hosted(
+	host: Array<common.typedSimple.TestHostBinding>,
+	run: estree.ArrowFunctionExpression,
+): estree.ArrowFunctionExpression {
+	if (host.length === 0) {
+		return run
+	}
+
+	let params = run.params
+
+	run.params = []
+
+	return {
+		type: "ArrowFunctionExpression",
+		expression: true,
+		params,
+		body: {
+			type: "CallExpression",
+			optional: false,
+			callee: memberRead(
+				{ type: "Identifier", name: "$host" },
+				"withHost",
+			),
+			arguments: [
+				{
+					type: "ObjectExpression",
+					properties: host.map((binding) =>
+						property(
+							binding.name,
+							rewriteExpression(binding.value),
+						),
+					),
+				},
+				run,
+			],
+		},
+	}
 }
 
 // A test body with a context of its own, aborted when the body settles,

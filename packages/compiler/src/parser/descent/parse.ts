@@ -1271,6 +1271,7 @@ class DescentParser {
 				: ("test" as const)
 		let name = this.parseTestName(form)
 		let modifiers = this.parseTestModifiers()
+		let host = this.startsTestHost() ? this.parseTestHost() : null
 		let table = this.startsTestTable() ? this.parseTestTable() : null
 		let properties = this.startsTestProperties()
 			? this.parseTestProperties()
@@ -1282,13 +1283,56 @@ class DescentParser {
 			return generators.test(
 				form,
 				name,
-				modifiers,
-				table,
-				properties,
+				{ modifiers, host, table, properties },
 				block.body,
 				keyword.position,
 				{ start: keyword.position.start, end: block.position.end },
 			)
+		})
+	}
+
+	// `with` opens the clause only before a `{`, since it is also a name.
+	protected startsTestHost(): boolean {
+		return (
+			this.tokens.peek()?.type === TokenType.KeywordWith &&
+			this.tokens.peek(1)?.type === TokenType.SymbolLeftBrace
+		)
+	}
+
+	// `with { http = fake, random = seeded }`: the capabilities the host hands
+	// the test in place of its own. Each is a name and an Expression, written
+	// as a Record's members are.
+	protected parseTestHost(): parser.TestHostNode {
+		let keyword = this.tokens.next()
+		let leftBrace = this.tokens.expect(TokenType.SymbolLeftBrace)
+		let bindings: Array<parser.TestHostBindingNode> = []
+
+		while (this.tokens.peek()?.type !== TokenType.SymbolRightBrace) {
+			let name = this.parseIdentifier()
+
+			this.tokens.expect(TokenType.SymbolEqual)
+
+			let value = this.parseExpression(true)
+
+			bindings.push(
+				generators.testHostBinding(name, value, {
+					start: name.position.start,
+					end: value.position.end,
+				}),
+			)
+
+			if (this.tokens.peek()?.type !== TokenType.SymbolComma) {
+				break
+			}
+
+			this.tokens.next()
+		}
+
+		let closing = this.parseClosingBrace(leftBrace.position)
+
+		return generators.testHost(bindings, keyword.position, {
+			start: keyword.position.start,
+			end: closing.end,
 		})
 	}
 
@@ -1355,6 +1399,7 @@ class DescentParser {
 		let keyword = this.tokens.expect(TokenType.KeywordSuite)
 		let name = this.parseTestName("suite")
 		let modifiers = this.parseTestModifiers()
+		let host = this.startsTestHost() ? this.parseTestHost() : null
 
 		// A suite's own Statements are shared setup, not a test body.
 		let read = () => {
@@ -1366,10 +1411,16 @@ class DescentParser {
 			)
 			let closingPosition = this.parseClosingBrace(leftBrace.position)
 
-			return generators.suite(name, modifiers, nodes, keyword.position, {
-				start: keyword.position.start,
-				end: closingPosition.end,
-			})
+			return generators.suite(
+				name,
+				{ modifiers, host },
+				nodes,
+				keyword.position,
+				{
+					start: keyword.position.start,
+					end: closingPosition.end,
+				},
+			)
 		}
 
 		return this.within({ insideTestBody: false }, () => this.nested(read))
@@ -1407,7 +1458,8 @@ class DescentParser {
 
 		while (
 			isIdentifierToken(this.tokens.peek()) &&
-			!this.startsTestTable()
+			!this.startsTestTable() &&
+			!this.startsTestHost()
 		) {
 			let name = this.parseIdentifier()
 			let modifierArguments: Array<parser.TestModifierArgumentNode> = []
@@ -1445,18 +1497,19 @@ class DescentParser {
 			return true
 		}
 
-		if (!isIdentifierToken(token)) {
+		if (!isIdentifierToken(token) || this.startsTestHost()) {
 			return false
 		}
 
 		let following = this.tokens.peek(1)
 
-		// `across` and `for` open where the body would, so a bare name before
-		// either is an argument as before a `{`.
+		// `with`, `across` and `for` open where the body would, so a bare name
+		// before any of them is an argument as before a `{`.
 		return (
 			following?.type === TokenType.SymbolComma ||
 			following?.type === TokenType.SymbolLeftBrace ||
 			following?.type === TokenType.KeywordFor ||
+			following?.type === TokenType.KeywordWith ||
 			(following?.type === TokenType.Identifier &&
 				following.value === ACROSS)
 		)

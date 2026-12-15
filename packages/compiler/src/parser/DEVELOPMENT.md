@@ -376,7 +376,11 @@ to the enricher, so a new Modifier such as `within 2s` needs no parser work.
 
 A literal always belongs to the Modifier before it. A bare name is the one shape a Modifier and its argument share.
 `opensTestModifierArguments` reads it as an argument only where a comma or the start of the body follows it. That
-start is a `{`, or the `across` or `for` of a table or a property list.
+start is a `{`, the `with` of a host clause, or the `across` or `for` of a table or a property list.
+
+`with { http = fake }` stands after the Modifiers, as a `TestHost`. `with` names a Record update everywhere else and
+is an ordinary name too, so `startsTestHost` opens the clause only where a `{` follows it. That also keeps `tagged
+with { … }` from reading `with` as the argument of `tagged`.
 
 - `tagged slow { … }`: the body settles it, and `slow` is the argument of `tagged`.
 - `tagged slow, network`: the comma does, and both names are arguments.

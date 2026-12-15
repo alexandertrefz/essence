@@ -2124,6 +2124,7 @@ function simplifyTestsNodes(
 					bindings: node.table.bindings.flatMap(simplifyStatements),
 					name: interpolated ? simplifyExpression(node.name) : null,
 					benchmark: node.form === "benchmark",
+					host: simplifyTestHost(node.host),
 					body: probeTestBody(node.body),
 					position: node.position,
 				}
@@ -2147,6 +2148,7 @@ function simplifyTestsNodes(
 						name: parameter.name,
 						generator: simplifyTestGenerator(parameter.generator),
 					})),
+					host: simplifyTestHost(node.host),
 					body: probeTestBody(node.body),
 					position: node.position,
 				}
@@ -2158,6 +2160,7 @@ function simplifyTestsNodes(
 				// Only an interpolated name; a plain one is in the manifest.
 				name: interpolated ? simplifyExpression(node.name) : null,
 				benchmark: node.form === "benchmark",
+				host: simplifyTestHost(node.host),
 				body: probeTestBody(node.body),
 				position: node.position,
 			}
@@ -2173,6 +2176,7 @@ function simplifyTestsNodes(
 				nodeType: "TestScope" as const,
 				first,
 				last: tests.length,
+				host: simplifyTestHost(node.host),
 				nodes,
 				position: node.position,
 			}
@@ -2182,6 +2186,15 @@ function simplifyTestsNodes(
 			probeStatement(statement),
 		)
 	})
+}
+
+function simplifyTestHost(
+	host: Array<common.typed.TestHostBinding>,
+): Array<common.typedSimple.TestHostBinding> {
+	return host.map((binding) => ({
+		name: binding.name,
+		value: simplifyExpression(binding.value),
+	}))
 }
 
 // A Constant the test wrote is probed even without a `//?`, so an editor can

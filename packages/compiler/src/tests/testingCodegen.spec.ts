@@ -1263,6 +1263,80 @@ implementation {}
 	})
 })
 
+// A `with` hands the host a capability for one test, or for a suite's setup
+// and every test inside it. The innermost one wins.
+const hostedTests = `import {
+	from host { http }
+	from "essence:http" { Http }
+}
+
+implementation {
+	function statusOf(_ url: String) -> Future<Integer> {
+		constant answered = complete http::get(url)
+
+		<- answered
+			::map((response) { <- response.status })
+			::value(defaultingTo 0)
+	}
+}
+
+tests {
+	constant teapot = Http.answering((request) {
+		<- #Value({ status = 418, headers = [=], body = request.url })
+	})
+
+	test "reaches no host by default" {
+		constant status = complete statusOf("https://example.test/")
+
+		expect status::is(0)
+	}
+
+	test "hands in its own" with { http = teapot } {
+		constant status = complete statusOf("https://example.test/")
+
+		expect status::is(418)
+	}
+
+	suite "covers its setup" with {
+		http = Http.answering((request) {
+			<- #Value({ status = 201, headers = [=], body = "" })
+		}),
+	} {
+		constant early = complete statusOf("x")
+
+		test "setup saw it" {
+			expect early::is(201)
+		}
+
+		test "an inner one wins" with { http = teapot } {
+			constant status = complete statusOf("y")
+
+			expect status::is(418)
+		}
+	}
+
+	test "rows {n}" with { http = teapot } across [1, 2] (n: Integer) {
+		constant status = complete statusOf("{n}")
+
+		expect status::is(418)
+	}
+}`
+
+describe("Test codegen — a test that hands in capabilities", () => {
+	it("wraps what it runs in 'withHost', reading the value at each call", () => {
+		let code = generate(hostedTests)
+
+		expect(code).toContain("$host.withHost({")
+		expect(code).toContain("http: teapot")
+	})
+
+	it("runs each test and setup under the capability it was handed", async () => {
+		let { summary } = await run(hostedTests)
+
+		expect(summary).toMatchObject({ passed: 6, failed: 0 })
+	})
+})
+
 describe("Test codegen — a graph of Modules", () => {
 	it("publishes one way in for every Module of the bundle", async () => {
 		let directory = mkdtempSync(join(tmpdir(), "essence-graph-"))
@@ -1455,7 +1529,7 @@ describe("Test codegen — the Tests.es fixture", () => {
 			passed: 1,
 			failed: 0,
 			skipped: 1,
-			deselected: 21,
+			deselected: 23,
 			focused: true,
 		})
 		expect(
@@ -1474,7 +1548,7 @@ describe("Test codegen — the Tests.es fixture", () => {
 		let { summary } = await run(source.replace(" focused {", " {"))
 
 		expect(summary).toMatchObject({
-			passed: 22,
+			passed: 24,
 			failed: 0,
 			skipped: 1,
 			deselected: 0,

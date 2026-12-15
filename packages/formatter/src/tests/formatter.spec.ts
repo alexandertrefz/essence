@@ -1729,6 +1729,37 @@ describe("formatter", () => {
 			expect(result.text).toBe(source)
 		})
 
+		it("writes the with clause of a test as a Record is written", () => {
+			let source = [
+				"tests {",
+				'\ttest "asks" tagged slow with { http = fake } {',
+				"\t\texpect true",
+				"\t}",
+				"",
+				'\tsuite "asks again" with {',
+				"\t\thttp = Http.answering((request) {",
+				'\t\t\t<- #Value({ status = 200, headers = [=], body = "" })',
+				"\t\t}),",
+				"\t} {",
+				'\t\ttest "rows" with { http = fake } across [1, 2] (n: Integer) {',
+				"\t\t\texpect n::isGreaterThan(0)",
+				"\t\t}",
+				"\t}",
+				"}",
+				"",
+			].join("\n")
+
+			let result = format(source)
+
+			expect(result.refusal).toBeNull()
+			expect(result.text).toBe(source)
+			expect(
+				format(
+					source.replace("with { http = fake }", "with {http=fake}"),
+				).text,
+			).toBe(source)
+		})
+
 		it("writes a property test's Parameters", () => {
 			let source = [
 				"implementation {",

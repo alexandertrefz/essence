@@ -2193,6 +2193,13 @@ export function barredCompletion(barrier: enricher.CompletionBarrier | null): {
 					"Complete the work above this test, into a Constant the name reads.",
 				],
 			}
+		case "test-host":
+			return {
+				note: "A test's 'with' is handed to the host before the body starts, so it has nothing to wait in.",
+				helps: [
+					"Complete the work above this test, into a Constant the 'with' reads.",
+				],
+			}
 		case "benchmark-body":
 			return {
 				note: "A benchmark body is timed over many runs, and waiting for work inside it would time the waiting.",

@@ -1476,6 +1476,8 @@ export const identifierRoles: IdentifierRoles = {
 	Suite: { nodes: "value" },
 	TestTable: { value: "value" },
 	TestModifier: { name: "unscoped", arguments: "unscoped" },
+	// The host fixes the name, so no rename reaches it.
+	TestHostBinding: { name: "unscoped", value: "value" },
 	Import: { name: "unscoped", alias: "unscoped" },
 	Export: { name: "unscoped", alias: "unscoped" },
 	MethodInvocation: {

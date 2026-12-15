@@ -94,7 +94,7 @@ function collectItems(
 		} else if (node.nodeType === "Suite") {
 			let suite: ParserSection = {
 				kind: "suite",
-				head: [node.name],
+				head: [...hostValues(node.host), node.name],
 				nodes: node.nodes.filter(isStatement),
 				parameters: [],
 				modifiers: node.modifiers,
@@ -108,6 +108,13 @@ function collectItems(
 	}
 }
 
+// A `with`'s values, read where the item stands rather than in its body.
+function hostValues(
+	host: parser.TestHostNode | null,
+): Array<parser.ExpressionNode> {
+	return host?.bindings.map((binding) => binding.value) ?? []
+}
+
 function testSection(
 	node: parser.TestNode,
 	parent: ParserSection,
@@ -118,7 +125,10 @@ function testSection(
 		kind: "test",
 		// A table's rows are read outside the body; its name is read where the row
 		// is bound. Every other test's name is read outside.
-		head: table === null ? [node.name] : [table.value],
+		head: [
+			...hostValues(node.host),
+			...(table === null ? [node.name] : [table.value]),
+		],
 		nodes: table === null ? node.body : [node.name, ...node.body],
 		parameters: [
 			...(table?.parameters ?? []),
@@ -182,7 +192,7 @@ function collectTypedItems(
 		} else if (node.nodeType === "Suite") {
 			let suite: TypedSection = {
 				kind: "suite",
-				head: [node.name],
+				head: [...node.host.map((binding) => binding.value), node.name],
 				nodes: node.nodes.filter(isTypedStatement),
 				properties: [],
 				position: node.position,
@@ -203,7 +213,10 @@ function typedTestSection(
 
 	return {
 		kind: "test",
-		head: table === null ? [node.name] : table.rows,
+		head: [
+			...node.host.map((binding) => binding.value),
+			...(table === null ? [node.name] : table.rows),
+		],
 		// What a Pattern row Parameter binds is read before the name and body, since
 		// both read it.
 		nodes:

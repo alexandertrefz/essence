@@ -2253,6 +2253,39 @@ tests {
 
 Taught on [Tests](/docs/language/tests).
 
+<h3 id="test-with">`with` on a test</h3>
+
+<div class="table-scroll">
+
+| What it is | Where it is legal | What it is not |
+| --- | --- | --- |
+| The capabilities the host hands a test in place of its doubles, written `name = value` as a record's members are. On a suite it covers the suite's statements and every test inside it. | After a test's or suite's name and modifiers, before `across` or `for any`. | A record update, which `with` is everywhere else. A name the host does not offer is [`unknown-capability`](/docs/reference/diagnostics#unknown-capability), and a value can not `complete` anything ([`complete-outside-future`](/docs/reference/diagnostics#complete-outside-future)). |
+
+</div>
+
+```essence
+import {
+	from host { random }
+	from "essence:randomness" { Randomness }
+}
+
+implementation {
+	function roll() -> Integer {
+		<- random::drawInteger(between 1, and 6)
+	}
+}
+
+tests {
+	test "rolls a die" with { random = Randomness.seeded("seven") } {
+		constant first = roll()
+
+		expect first::isBetween(1, and 6)
+	}
+}
+```
+
+Taught on [Tests](/docs/language/tests#the-host-in-a-test).
+
 <h3 id="across">`across`</h3>
 
 <div class="table-scroll">
@@ -2338,7 +2371,7 @@ Taught on [Tests](/docs/language/tests).
 
 | What it is | Where it is legal | What it is not |
 | --- | --- | --- |
-| Words after a test's or suite's name. `skipped "reason"` reports the test as skipped with its reason, `focused` runs only the focused tests, and `tagged fast, slow` names tags that [`--tag`](/docs/reference/cli#test--tag) and [`--skip-tag`](/docs/reference/cli#test--skip-tag) select by. | After the name, before `across` or `for any`. On a suite they cover every test inside it. | Free-form: `skipped` needs its reason ([`skipped-without-reason`](/docs/reference/diagnostics#skipped-without-reason)). A `focused` test left in a run that nothing narrowed fails that run with exit code 2 ([`focused-tests-remain`](/docs/reference/diagnostics#focused-tests-remain)). |
+| Words after a test's or suite's name. `skipped "reason"` reports the test as skipped with its reason, `focused` runs only the focused tests, and `tagged fast, slow` names tags that [`--tag`](/docs/reference/cli#test--tag) and [`--skip-tag`](/docs/reference/cli#test--skip-tag) select by. | After the name, before `with`, `across` or `for any`. On a suite they cover every test inside it. | Free-form: `skipped` needs its reason ([`skipped-without-reason`](/docs/reference/diagnostics#skipped-without-reason)). A `focused` test left in a run that nothing narrowed fails that run with exit code 2 ([`focused-tests-remain`](/docs/reference/diagnostics#focused-tests-remain)). |
 
 </div>
 

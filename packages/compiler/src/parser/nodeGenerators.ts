@@ -46,12 +46,16 @@ export function testsSection(
 	}
 }
 
+// What stands between a test's name and its body, in written order.
+export type TestClauses = Pick<
+	parser.TestNode,
+	"modifiers" | "host" | "table" | "properties"
+>
+
 export function test(
 	form: parser.TestNode["form"],
 	name: parser.TestNode["name"],
-	modifiers: Array<parser.TestModifierNode>,
-	table: parser.TestTableNode | null,
-	properties: parser.TestPropertiesNode | null,
+	clauses: TestClauses,
 	body: Array<parser.ImplementationNode>,
 	keywordPosition: common.Position,
 	position: common.Position,
@@ -60,9 +64,7 @@ export function test(
 		nodeType: "Test",
 		form,
 		name,
-		modifiers,
-		table,
-		properties,
+		...clauses,
 		body,
 		keywordPosition,
 		position,
@@ -103,7 +105,7 @@ export function testProperties(
 
 export function suite(
 	name: parser.SuiteNode["name"],
-	modifiers: Array<parser.TestModifierNode>,
+	clauses: Pick<parser.SuiteNode, "modifiers" | "host">,
 	nodes: Array<parser.TestsNode>,
 	keywordPosition: common.Position,
 	position: common.Position,
@@ -111,11 +113,27 @@ export function suite(
 	return {
 		nodeType: "Suite",
 		name,
-		modifiers,
+		...clauses,
 		nodes,
 		keywordPosition,
 		position,
 	}
+}
+
+export function testHost(
+	bindings: Array<parser.TestHostBindingNode>,
+	keywordPosition: common.Position,
+	position: common.Position,
+): parser.TestHostNode {
+	return { nodeType: "TestHost", bindings, keywordPosition, position }
+}
+
+export function testHostBinding(
+	name: parser.IdentifierNode,
+	value: parser.ExpressionNode,
+	position: common.Position,
+): parser.TestHostBindingNode {
+	return { nodeType: "TestHostBinding", name, value, position }
 }
 
 export function testModifier(

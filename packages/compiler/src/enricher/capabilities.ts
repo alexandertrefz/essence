@@ -28,7 +28,7 @@ export const capabilityTypeNames: ReadonlySet<string> = new Set(
 // What a host name binds: its capability Type, and the Namespace of a Type a
 // library Module declares. Both are read off that Module's exports, so a
 // Module need not import the Type to hold the capability and call its Methods.
-function capabilityOf(
+export function capabilityOf(
 	name: string,
 	scope: enricher.Scope,
 ): { type: common.Type; namespace: common.NamespaceType | null } | null {
@@ -137,7 +137,7 @@ function bindHostImport(name: parser.IdentifierNode, scope: enricher.Scope) {
 	scope.hostNames.add(name.content)
 }
 
-function reportUnknownCapability(name: parser.IdentifierNode): void {
+export function reportUnknownCapability(name: parser.IdentifierNode): void {
 	let offered = Object.keys(capabilityTypes)
 	let suggestion = closestMatch(name.content, offered)
 

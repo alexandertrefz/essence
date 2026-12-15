@@ -113,6 +113,9 @@ export interface TestNode {
 	form: "test" | "benchmark"
 	name: StringValueNode | InterpolatedStringValueNode
 	modifiers: Array<TestModifierNode>
+	// `with { http = fake }`, the capabilities the test runs with, written
+	// after the Modifiers.
+	host: TestHostNode | null
 	// `across ROWS (row: Row)`, written between the Modifiers and the body.
 	table: TestTableNode | null
 	// `for any (a: T, b: U)`, in the same slot. The enricher refuses a test
@@ -145,12 +148,30 @@ export interface TestPropertiesNode {
 	position: Position
 }
 
+// `with { http = fake, random = seeded }`: a capability of the host given
+// for one test, or for a suite's setup and every test inside it.
+export interface TestHostNode {
+	nodeType: "TestHost"
+	bindings: Array<TestHostBindingNode>
+	keywordPosition: Position
+	position: Position
+}
+
+// One `name = value` of a `with`. The name is a host name, such as `http`.
+export interface TestHostBindingNode {
+	nodeType: "TestHostBinding"
+	name: IdentifierNode
+	value: ExpressionNode
+	position: Position
+}
+
 // `suite "name" MODIFIER* { … }`, a group of tests sharing a scope. Its
 // Modifiers cover every test inside it.
 export interface SuiteNode {
 	nodeType: "Suite"
 	name: StringValueNode | InterpolatedStringValueNode
 	modifiers: Array<TestModifierNode>
+	host: TestHostNode | null
 	nodes: Array<TestsNode>
 	keywordPosition: Position
 	position: Position

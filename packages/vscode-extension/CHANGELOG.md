@@ -420,6 +420,12 @@
 
 ### CLI and test runner
 
+- A test or a suite hands the host capabilities of its own with `with`:
+  `test "asks" with { http = fake } { … }`. On a suite it covers the
+  suite's statements and every test inside it, and an inner one wins. A
+  test's `http` otherwise reaches no host, and `Http.answering(_:)` builds
+  one that answers from a function.
+
 - `essence.json` can weigh a project's warnings. `diagnostics.severity` sets a
   warning code to `"off"`, `"warning"` or `"error"`, and
   `diagnostics.denyWarnings` counts every warning as an Error. An Error is

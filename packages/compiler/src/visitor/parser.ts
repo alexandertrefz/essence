@@ -25,6 +25,8 @@ export type ParserNode =
 	| parser.TestPropertiesNode
 	| parser.SuiteNode
 	| parser.TestModifierNode
+	| parser.TestHostNode
+	| parser.TestHostBindingNode
 	| parser.ImportSectionNode
 	| parser.ImportGroupNode
 	| parser.ImportNode
@@ -344,14 +346,17 @@ const parserTable: Table<ParserNode> = {
 	Test: {
 		name: "node",
 		modifiers: "nodes",
+		host: "node",
 		table: "node",
 		properties: "node",
 		body: "nodes",
 	},
 	TestTable: { value: "node", parameters: "nodes" },
 	TestProperties: { parameters: "nodes" },
-	Suite: { name: "node", modifiers: "nodes", nodes: "nodes" },
+	Suite: { name: "node", modifiers: "nodes", host: "node", nodes: "nodes" },
 	TestModifier: { name: "node", arguments: "nodes" },
+	TestHost: { bindings: "nodes" },
+	TestHostBinding: { name: "node", value: "node" },
 	ImportSection: {
 		groups: importSectionGroups,
 		// The same nodes the groups hold.

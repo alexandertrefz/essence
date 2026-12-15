@@ -411,7 +411,8 @@ A promise is recognised by its `then` rather than awaited, so a synchronous run 
 The other capabilities get doubles too. `random` draws from a generator seeded by the test's id alone, so a test
 draws the same numbers on every run and a cached result stays true. `timer` is the real timer for now. A test that
 sleeps waits that long. `http` is `refusingHttp`, whose every request fails with a reason that names
-`Http.answering(_:)`, the way a test builds one of its own. Each standard capability is built under a `/* @__PURE__ */` mark, so a bundle that never
+`Http.answering(_:)`, the way a test builds one of its own. A test's `with` calls `withHost` again inside the
+runner's, so its capabilities cover the body and the runner's come back after it. Each standard capability is built under a `/* @__PURE__ */` mark, so a bundle that never
 reaches one drops it.
 
 ### Writing to the host

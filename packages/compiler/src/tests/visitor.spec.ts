@@ -63,6 +63,7 @@ export {
 const mainSource = `import {
 	from host { terminal }
 	from "essence:async" { Async }
+	from "essence:randomness" { Randomness }
 	from "./Shapes.es" {
 		Shape as Figure
 		unit
@@ -290,8 +291,10 @@ tests {
 		expect base matches snapshot "2"
 	}
 
-	suite "tables" skipped "later" {
-		test "row {row}" across [1, 2] (row: Integer) {
+	suite "tables" skipped "later" with { random = Randomness.seeded("x") } {
+		test "row {row}" with { random = Randomness.seeded("y") } across [1, 2] (
+			row: Integer,
+		) {
 			expect row::isGreaterThan(0)
 		}
 

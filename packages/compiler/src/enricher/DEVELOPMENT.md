@@ -1748,6 +1748,15 @@ compiling again. The standard one writes through `writeText` and reads through `
 packages/runtime/DEVELOPMENT.md. A Module that names no capability never reads `$host`, so its bundle carries no
 `Host` module.
 
+A test or a suite hands the host a capability of its own with `with { http = fake }`. `enrichTestHost` in
+`testHost.ts` reads each value in the Scope the item stands in, behind the `test-host` barrier, and holds it to the
+Type the name binds. A Module need not name the capability itself, since the code that reads it may be in a Module it
+imports. The Rewriter emits the item's Function inside `withHost`, so every read of `$host` during the run sees it.
+
+A Module reads the standard `http` as `$host.http ?? Http.standardHttp`. `Host.ts` holds only a double for it. So
+a bundle links `Http.ts` only where a Program names `http`, which keeps the test result cache's check of that link
+true.
+
 A capability travels only as a Parameter or a top-level Constant. `storedCapabilities.ts` refuses a List,
 Dictionary, Record or Case literal with one among its own parts, as `stored-capability`. A part that is itself a
 container was refused where it was built, so a nested literal is reported once. A call whose answer holds a

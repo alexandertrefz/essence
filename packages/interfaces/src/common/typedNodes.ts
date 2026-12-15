@@ -118,6 +118,8 @@ export type TestNode = {
 	cases: number | null
 	// Set on a goal the compiler wrote for a declaration's contract.
 	contract?: true
+	// The capabilities its `with` hands the host for the body.
+	host: Array<TestHostBinding>
 	body: Array<ImplementationNode>
 	keywordPosition: Position
 	position: Position
@@ -218,6 +220,14 @@ export type TestNarrowing = {
 	maximumLength?: number
 }
 
+// One `name = value` of a test's or a suite's `with`, its value typed against
+// the capability the name binds.
+export type TestHostBinding = {
+	name: string
+	value: ExpressionNode
+	position: Position
+}
+
 // `suite "name" MODIFIER* { … }`, with its Modifiers read as a test's are.
 export type SuiteNode = {
 	nodeType: "Suite"
@@ -226,6 +236,8 @@ export type SuiteNode = {
 	tags: Array<string>
 	skipped: TestSkip | null
 	focused: Position | null
+	// Its `with`, which covers its setup and every test inside it.
+	host: Array<TestHostBinding>
 	nodes: Array<TestsNode>
 	keywordPosition: Position
 	position: Position

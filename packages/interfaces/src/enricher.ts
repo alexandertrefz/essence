@@ -45,6 +45,7 @@ export type AbandonedDeclaration = {
 export type CompletionBarrier =
 	| "parameter-default"
 	| "test-name"
+	| "test-host"
 	| "benchmark-body"
 	| "property-body"
 	| "lazy-argument"

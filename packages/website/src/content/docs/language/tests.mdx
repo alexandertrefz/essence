@@ -318,6 +318,60 @@ A run that `--filter` or `--tag` did not narrow exits with `2` and reports [`foc
 
 The last row matters for the two forms below. Modifiers come before [`across`](/docs/reference/syntax-glossary#across) and [`for any`](/docs/reference/syntax-glossary#for-any): `test "adds zero" tagged slow for any (n: Integer) { … }`.
 
+### The host in a test
+
+A test runs with doubles of the host's [capabilities](/docs/language/modules#the-hosts-capabilities). Its `terminal` records what it prints into the report and reads an empty input. Its `random` is seeded by the test, and its `http` reaches no host: every request answers `#Unreachable`. `timer` is the real one.
+
+`with` after the modifiers hands the host a capability of the test's own, for that test:
+
+```essence
+import {
+	from host { http }
+	from "essence:http" { Http }
+}
+
+implementation {
+	function statusOf(_ url: String) -> Future<Integer> {
+		constant answered = complete http::get(url)
+
+		<- answered
+			::map((response) { <- response.status })
+			::value(defaultingTo 0)
+	}
+}
+
+tests {
+	constant teapot = Http.answering((request) {
+		<- #Value({ status = 418, headers = [=], body = request.url })
+	})
+
+	test "reaches no host" {
+		constant status = complete statusOf("https://example.com")
+
+		expect status::is(0)
+	}
+
+	test "answers from a double" with { http = teapot } {
+		constant status = complete statusOf("https://example.com")
+
+		expect status::is(418)
+	}
+}
+```
+
+`statusOf` reads `http` where it runs, so it sees the `teapot` the test handed in. That holds for a function in another module too: the test's own module need not name `http` to hand one in. [`Http.answering(_:)`](/docs/library/http#answering) builds an `Http` from a function that answers each request, and [`Randomness.seeded(_:)`](/docs/library/randomness#seeded) builds a `random` from a string.
+
+On a suite, `with` covers the suite's own statements and every test inside it. A `with` on a test inside overrides it for that test. Each value is read when the test starts, in the scope the test stands in, so it may name the setup above it but cannot `complete` anything.
+
+| Written | Error |
+|---|---|
+| `with { htp = teapot }` | [`unknown-capability`](/docs/reference/diagnostics#unknown-capability), with the Help `Did you mean 'http'?` |
+| `with { http = teapot, http = teapot }` | [`duplicate-member`](/docs/reference/diagnostics#duplicate-member) |
+| `with { http = 5 }` | [`assignment-type-mismatch`](/docs/reference/diagnostics#assignment-type-mismatch) |
+| `with { http = complete … }` | [`complete-outside-future`](/docs/reference/diagnostics#complete-outside-future) |
+
+`with` comes after the modifiers and before `across` or `for any`: `test "rows" tagged slow with { http = teapot } across [1, 2] (n: Integer) { … }`.
+
 ## Assertions
 
 Essence has two assertions, `expect` and `require`, and both take any `Boolean` expression, or a value and a type, as in `require entry: Integer`. Every test needs at least one, or a `constant` that [takes a value apart](#taking-a-value-apart). A test without any would pass whatever the code does, so it is refused as [`test-without-assertion`](/docs/reference/diagnostics#test-without-assertion). A `benchmark` and a `skipped` test are exempt.
