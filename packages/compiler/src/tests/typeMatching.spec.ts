@@ -174,28 +174,32 @@ describe("Type matching", () => {
 		})
 	})
 
-	// A bare `List` accepts every List, but does not satisfy `List<String>`,
-	// which promises something a bare `List` never said. An empty List Literal
-	// has a rule of its own.
+	// A bare `List` would accept every List, and no Method could read its
+	// items. So only a Matcher may write it, where it tests the kind alone.
 	describe("Bare List annotations", () => {
-		it("should accept a List of anything", () => {
+		it("should refuse a bare List or Dictionary annotation", () => {
 			expect(
 				errorsFor(`implementation {
 					constant integers: List = [1, 2]
-					constant copied: List = integers
-					constant empty: List = []
-				}`),
-			).toEqual([])
+					constant entries: Dictionary = ["a" = 1]
+				}`).map((error) => error.code),
+			).toEqual([
+				"wrong-type-argument-count",
+				"wrong-type-argument-count",
+			])
 		})
 
-		it("should not satisfy a List of something", () => {
-			let errors = errorsFor(`implementation {
-				constant integers: List = [1, 2]
-				constant strings: List<String> = integers
-			}`)
-
-			expect(errors).toHaveLength(1)
-			expect(errors[0].code).toBe("assignment-type-mismatch")
+		it("should test the kind with a bare List Matcher", () => {
+			expect(
+				errorsFor(`implementation {
+					function size(_ value: Integer | List<Integer>) -> Integer {
+						<- match value {
+							case Integer { <- 1 }
+							case List { <- @::firstItem()::value(defaultingTo 0) }
+						}
+					}
+				}`),
+			).toEqual([])
 		})
 	})
 
@@ -238,35 +242,6 @@ describe("Type matching", () => {
 				}
 
 				function pass(_ entries: Dictionary<String, Integer>) -> Boolean {
-					<- keep(entries)
-				}
-			}`)
-
-			expect(errors).toHaveLength(1)
-			expect(errors[0].code).toBe("argument-type-mismatch")
-		})
-
-		it("should accept a Dictionary of anything where a bare one is asked for", () => {
-			expect(
-				errorsFor(`implementation {
-					function keep(_ entries: Dictionary) -> Boolean {
-						<- true
-					}
-
-					function pass(_ entries: Dictionary<String, Integer>) -> Boolean {
-						<- keep(entries)
-					}
-				}`),
-			).toEqual([])
-		})
-
-		it("should not let a bare Dictionary satisfy a Dictionary of something", () => {
-			let errors = errorsFor(`implementation {
-				function keep(_ entries: Dictionary<String, Integer>) -> Boolean {
-					<- true
-				}
-
-				function pass(_ entries: Dictionary) -> Boolean {
 					<- keep(entries)
 				}
 			}`)

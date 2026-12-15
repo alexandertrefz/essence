@@ -91,6 +91,7 @@ import {
 	reportDocumentationParameters,
 	parameterDocumentation,
 } from "./parameterDocumentation"
+import { appliedContainer } from "./primitives"
 import {
 	knownAppliedProtocol,
 	protocolParameterScope,
@@ -241,21 +242,6 @@ function describeTypesForCombination(type: common.Type): string {
 	}
 }
 
-// The Help for updating a container without Type Arguments, such as the
-// `Dictionary` of `constant d: Dictionary = ["a" = 1]`: the Arguments are what
-// would make it updatable.
-function unappliedGenericHelps(type: common.Type): Array<string> {
-	if (type.type === "GenericDictionary") {
-		return ["Write the Types it holds: 'Dictionary<String, Integer>'."]
-	}
-
-	if (type.type === "GenericList") {
-		return ["Write the Type it holds: 'List<Integer>'."]
-	}
-
-	return []
-}
-
 // The result Type of a Combination, from its operands' enriched Types. The
 // right operand's Node, where there is one, lets a refusal point at the member
 // that caused it.
@@ -293,7 +279,6 @@ export function combinationTypeOf(
 				notes: [
 					"Only Records, Namespaces and Dictionaries can be combined.",
 				],
-				helps: unappliedGenericHelps(lhsType),
 			},
 		)
 
@@ -315,7 +300,6 @@ export function combinationTypeOf(
 				notes: [
 					"Only Records, Namespaces and Dictionaries can be combined.",
 				],
-				helps: unappliedGenericHelps(rhsType),
 			},
 		)
 
@@ -3053,15 +3037,17 @@ function resolveIdentifierTypeDeclarationType(
 		return applyGenericAlias(result, [], scope, node.position)
 	}
 
-	// A bare `Future` or `Started` is refused, as a bare `Optional` is, since
-	// its Unknown slot would accept any value. It recovers as the container
-	// holding an Error, so `complete` still reads it.
-	if (
-		(result.type === "Future" || result.type === "Started") &&
-		result.valueType.type === "Unknown"
-	) {
+	let recovered = appliedContainer(result)
+
+	// A bare container is refused, as a bare `Optional` is. Its Unknown slots
+	// would accept any value, and no Method reads them. It recovers as the
+	// container holding Errors. A Matcher still tests the bare kind
+	// (`resolveMatcherType`).
+	if (recovered !== null) {
+		let count = result.type === "GenericDictionary" ? 2 : 1
+
 		reportError(
-			`Type '${result.type}' was given the wrong number of Type Arguments`,
+			`Type '${name}' was given the wrong number of Type Arguments`,
 			node.position,
 			{
 				code: "wrong-type-argument-count",
@@ -3071,14 +3057,12 @@ function resolveIdentifierTypeDeclarationType(
 						`${countOf(0, "Type Argument")} given`,
 					),
 				],
-				notes: [`'${result.type}' takes 1 Type Parameter.`],
-				helps: [typeApplicationHelp(result.type, 1)],
+				notes: [`'${name}' takes ${countOf(count, "Type Parameter")}.`],
+				helps: [typeApplicationHelp(name, count)],
 			},
 		)
 
-		return result.type === "Future"
-			? { type: "Future", valueType: { type: "Error" } }
-			: { type: "Started", valueType: { type: "Error" } }
+		return recovered
 	}
 
 	return result

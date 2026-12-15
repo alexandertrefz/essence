@@ -758,8 +758,7 @@ associated Type is its output, fixed once per conformance.
 An applied Protocol is a Protocol of its own, with an identity of its own. `appliedIdentity` in
 `packages/compiler/src/helpers/appliedProtocols.ts` builds it from the base's identity and a key of each Type
 Argument. A Record is keyed by its members and a Case by its Choice. A Function Type is keyed by its Parameter and
-return Types, since labels are not part of it. A bare `List` or `Dictionary` is refused (`wrong-type-argument-count`),
-as it holds anything. The process remembers what each identity was built from (`applicationOf`), and `knownProtocol` builds the Protocol from its base on demand (`knownAppliedProtocol`). So `conformsTo`, a bound's
+return Types, since labels are not part of it. The process remembers what each identity was built from (`applicationOf`), and `knownProtocol` builds the Protocol from its base on demand (`knownAppliedProtocol`). So `conformsTo`, a bound's
 `constraint`, the solver and the witnesses all keep working by identity, as they do for a composed bound.
 
 `applyProtocolType` in `packages/compiler/src/helpers/describe.ts` substitutes the Type Arguments into the base's
@@ -1555,7 +1554,7 @@ early round is kept, since that round may report `unknown-method` for a Namespac
 refused clause leaves the Alias meaning what it would without one, keeping a generic Alias' wrapper.
 
 A refinement may be written on an Integer, a Rational, a String, an applied List or an applied Dictionary
-(`isRefinableBase`). A bare `List` is refused, since nothing has decided its items. Each base is a promise, because
+(`isRefinableBase`). A bare `List` never reaches it, since an annotation refuses it (`wrong-type-argument-count`). Each base is a promise, because
 every Method the base answers a refinement of it answers too.
 
 A predicate is a conjunction of leaves, flattened: `@::isPositive()::and(@::isNot(1))` is two conjuncts, and so is

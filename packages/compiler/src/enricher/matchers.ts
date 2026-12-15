@@ -13,6 +13,7 @@ import {
 } from "../helpers/alternatives"
 import type { ListLength } from "../helpers/listSteps"
 import { buildUnion } from "../types/algebra"
+import { recordAnnotation } from "./annotations"
 import {
 	emptyPatternTests,
 	literalPattern,
@@ -29,6 +30,7 @@ import {
 	resolveWildcardMatcherType,
 } from "./enrichers"
 import { resolveListPattern } from "./listPatterns"
+import { resolveWrittenTypeName } from "./resolvedNames"
 import { resolveType } from "./resolvers"
 
 // What one Matcher, or one alternative of it, establishes about its value.
@@ -228,7 +230,7 @@ function resolveTest(
 	}
 
 	let matcher = refuseRefinementMatcher(
-		resolveType(node, scope),
+		resolveMatcherType(node, valueType, scope),
 		node.position,
 	)
 
@@ -274,4 +276,43 @@ function reportTooManyAlternatives(position: common.Position): void {
 			"Split the Case into several, or match the members one at a time with a nested 'match'.",
 		],
 	})
+}
+
+// `case List` tests the kind alone, so a Matcher keeps the bare container an
+// annotation refuses. It matches the value's own Lists, so `@` is one of
+// those, whose Methods read its items.
+function resolveMatcherType(
+	node: parser.TypeDeclarationNode,
+	valueType: common.Type,
+	scope: enricher.Scope,
+): common.Type {
+	if (node.nodeType === "IdentifierTypeDeclaration") {
+		let bare = resolveWrittenTypeName(node.type.content, scope)
+
+		if (
+			bare?.type === "GenericList" ||
+			bare?.type === "GenericDictionary"
+		) {
+			let kind = bare.type === "GenericList" ? "List" : "Dictionary"
+			let held = (
+				valueType.type === "Union" ? valueType.types : [valueType]
+			).filter((member) => containerKindOf(member) === kind)
+			let matcher = held.length === 0 ? bare : buildUnion(held)
+
+			recordAnnotation(node, matcher, scope)
+
+			return matcher
+		}
+	}
+
+	return resolveType(node, scope)
+}
+
+// "List" or "Dictionary" for a container, a refined one included.
+function containerKindOf(type: common.Type): string | null {
+	if (type.type === "Refinement") {
+		return containerKindOf(type.base)
+	}
+
+	return type.type === "List" || type.type === "Dictionary" ? type.type : null
 }

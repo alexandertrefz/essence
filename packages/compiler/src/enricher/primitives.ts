@@ -34,8 +34,8 @@ const startedType: common.StartedType = {
 // nothing useful promises. See `isUnitType`.
 export const recordType: common.RecordType = { type: "Record", members: {} }
 
-// `List` names the unapplied List Type, which `List<Item>` applies. The
-// default keeps a bare `List` annotation meaningful.
+// `List` names the unapplied List Type, which `List<Item>` applies. Only a
+// Matcher may write it bare, as `case List`, which tests the kind alone.
 const genericListType: common.GenericListType = {
 	type: "GenericList",
 	generics: [{ name: "ItemType", defaultType: { type: "Unknown" } }],
@@ -49,6 +49,28 @@ const genericDictionaryType: common.GenericDictionaryType = {
 		{ name: "KeyType", defaultType: { type: "Unknown" } },
 		{ name: "ValueType", defaultType: { type: "Unknown" } },
 	],
+}
+
+// The container a bare name stands for, holding Errors, or null where the
+// Type is no bare container.
+export function appliedContainer(type: common.Type): common.Type | null {
+	switch (type.type) {
+		case "GenericList":
+			return { type: "List", itemType: { type: "Error" } }
+		case "GenericDictionary":
+			return {
+				type: "Dictionary",
+				keyType: { type: "Error" },
+				valueType: { type: "Error" },
+			}
+		case "Future":
+		case "Started":
+			return type.valueType.type === "Unknown"
+				? { type: type.type, valueType: { type: "Error" } }
+				: null
+		default:
+			return null
+	}
 }
 
 // The Type Scope a standard library file starts from.

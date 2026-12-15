@@ -24,8 +24,8 @@ implementation {
 	// refinement may be written on.
 	type Yes = Boolean where @::is(true)
 
-	// invalid-refinement-predicate — nor is a bare List, whose item Type
-	// nothing has decided.
+	// wrong-type-argument-count — nor is a bare List, which no annotation may
+	// write, since nothing has decided its item Type.
 	type Several = List where @::hasItems()
 
 	// invalid-refinement-predicate — the receiver is not '@'. A refinement is

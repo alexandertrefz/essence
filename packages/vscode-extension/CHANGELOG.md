@@ -131,6 +131,10 @@
   answer open, as `&&` and `||` do. `Ordering::then(computedBy:)` is gone:
   `then` holds its argument back. `value(defaultingTo:)` on an `Optional` or a
   `Result` computes the fallback only where it is needed.
+- A bare `List` or `Dictionary` is refused in a type annotation, as a bare
+  `Optional` is (`wrong-type-argument-count`). A value of that type had no
+  methods. `case List` still tests the kind, and the arm reads `@` as the
+  value's own list.
 
 ### Language
 
@@ -160,8 +164,7 @@
   needs, `<C is Convertible<Kelvin>>`, and may name a sibling type parameter,
   `<Target, Source is Convertible<Target>>`. Where both namespaces answer a
   call, the expected type picks one. Any type can be a type argument, a
-  function type too: `is Handler<(_: Integer) -> String>`. A bare `List` or
-  `Dictionary` is refused there as `wrong-type-argument-count`. The new codes
+  function type too: `is Handler<(_: Integer) -> String>`. The new codes
   are `wrong-protocol-argument-count` and `unsupported-protocol-parameter`.
 
 - A `where` condition can take type arguments, `where From is

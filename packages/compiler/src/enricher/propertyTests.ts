@@ -294,9 +294,6 @@ export function deriveGenerator(
 
 			return item === null ? null : { kind: "list", item }
 		}
-		// A List with no Type Argument holds what a Type Parameter admits.
-		case "GenericList":
-			return { kind: "list", item: anyValueGenerator() }
 		case "Dictionary": {
 			let key = deriveGenerator(
 				type.keyType,
@@ -344,14 +341,6 @@ export function deriveGenerator(
 					: { keyConformance }),
 			}
 		}
-		// Both slots of a Dictionary with no Type Arguments hold what a Type
-		// Parameter admits.
-		case "GenericDictionary":
-			return {
-				kind: "dictionary",
-				key: anyValueGenerator(),
-				value: anyValueGenerator(),
-			}
 		// A Type Parameter draws an Integer, a String and a small Record, which
 		// exercise a scalar, a sequence and a structure.
 		case "GenericUse":

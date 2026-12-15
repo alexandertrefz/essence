@@ -278,8 +278,8 @@ decided. A `List<Unknown>` refuses a List whose item Type decides the slot. Acce
 open to the next write of another Type. The owner of the slot decides it first, by assignment, update or
 seed. In the other direction, an empty List's `List<Unknown>` fits any List. A Dictionary applies both rules to
 each slot separately, so `Dictionary<Unknown, Integer>` fits `Dictionary<String, Integer>` and not
-`Dictionary<String, String>`. A bare `List` or `Dictionary` accepts every List or Dictionary, but does not satisfy
-a decided one. A Future and a Started are covariant in their slot, since nothing writes into one.
+`Dictionary<String, String>`. A bare `List` or `Dictionary` is written only as a Matcher, as `case List`, and an
+annotation refuses it. Where the value holds no List to narrow to, the bare Matcher accepts every List. A Future and a Started are covariant in their slot, since nothing writes into one.
 
 ### Unions
 

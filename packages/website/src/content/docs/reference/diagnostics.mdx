@@ -3022,7 +3022,7 @@ Error: Type 'Optional' was given the wrong number of Type Arguments
 
 Give it as many as it declares: `List<Integer>`.
 
-Writing none at all is the same mistake, and the same code: `Optional`, `Result`, [`Future`](/docs/library/future), `Started` and every generic choice are refused when the type arguments are left off entirely. `List` and `Dictionary` are the exceptions — a bare `List` is a list of anything and says so. As a protocol's type argument, as in `Handler<List>`, they are refused too. Two conformances to `Handler<List>` could not be told apart by what they hold.
+Writing none at all is the same mistake, and the same code: `Optional`, `Result`, [`Future`](/docs/library/future), `Started` and every generic choice are refused when the type arguments are left off entirely. So are a bare `List` and `Dictionary`, since no method could read what they hold. Only a matcher writes them bare: `case List` tests that the value is one of its lists, and the arm reads `@` as that list.
 
 A call that writes its type arguments reports the same code when their number does not fit the function's type parameters:
 
@@ -3123,7 +3123,7 @@ Error: A 'where' clause can not refine Boolean
 
 Refine one of those bases with a method called on `@`: `type Small = Integer where @::isLessThan(10)`. Dropping the clause compiles, and it answers a different declaration — "a `Boolean` that is true" becomes "any `Boolean`" — so the help says what that costs and names the bases the intent survives on.
 
-A `where` clause that is not one call on `@` is a different message under the same code — `This is not a predicate a refinement can be checked by`, with `Call the Method on '@' directly.` as its help — and a bare `List` or `Dictionary` base is a third wording, `A 'where' clause can not refine List`.
+A `where` clause that is not one call on `@` is a different message under the same code — `This is not a predicate a refinement can be checked by`, with `Call the Method on '@' directly.` as its help.
 
 Taught on: [Checked refinements › What the predicate may say](/docs/language/checked-refinements#what-the-predicate-may-say)
 

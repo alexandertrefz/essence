@@ -733,23 +733,6 @@ describe("Dictionary literals", () => {
 				"Only Records and Namespaces can be combined.",
 			)
 		})
-
-		// A bare `Dictionary` can not be updated, so the Help names the Type
-		// Arguments that would make it updatable.
-		it("says which Type Arguments a bare Dictionary is missing", () => {
-			let diagnostics = diagnosticsFor(
-				block(
-					'\tconstant d: Dictionary = ["a" = 1]',
-					'\tconstant e = [d with "b" = 2]',
-				),
-			)
-
-			expect(diagnostics).toHaveLength(1)
-			expect(diagnostics[0].code).toBe("uncombinable-types")
-			expect(diagnostics[0].helps).toContain(
-				"Write the Types it holds: 'Dictionary<String, Integer>'.",
-			)
-		})
 	})
 
 	// `[=]` decides neither slot, so a later line settles its Type. Its

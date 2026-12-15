@@ -9860,7 +9860,7 @@ ${declared}
 						"implementation { type Several = List where @::hasItems() }",
 					),
 				).toEqual({
-					code: "invalid-refinement-predicate",
+					code: "wrong-type-argument-count",
 					underlined: "List",
 				})
 			})
@@ -14306,21 +14306,6 @@ ${declared}
 					"count",
 				),
 			).toBe("Dictionary<String, List<Dictionary<Integer, Boolean>>>")
-		})
-
-		it("should resolve a bare Dictionary annotation", () => {
-			expect(
-				parameterTypeOf(
-					`implementation {
-						namespace Ages for Integer {
-							count(_ entries: Dictionary) -> Integer {
-								<- 0
-							}
-						}
-					}`,
-					"count",
-				),
-			).toBe("Dictionary")
 		})
 
 		// Two Type Arguments exactly, reported as `List` reports one, with a Type

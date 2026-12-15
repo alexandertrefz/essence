@@ -233,31 +233,6 @@ describe("Property tests", () => {
 			})
 		})
 
-		// A bare Dictionary decides neither slot, so both take the ladder of
-		// "instantiates an unapplied generic over Integer, String and a Record".
-		it("derives a bare Dictionary as that ladder in both slots", () => {
-			let ladder = {
-				kind: "union",
-				members: [
-					{ kind: "integer" },
-					{ kind: "string" },
-					{
-						kind: "record",
-						members: [
-							{ name: "name", generator: { kind: "string" } },
-							{ name: "count", generator: { kind: "integer" } },
-						],
-					},
-				],
-			}
-
-			expect(shapeOf(generatorOf("entries: Dictionary"))).toEqual({
-				kind: "dictionary",
-				key: ladder,
-				value: ladder,
-			})
-		})
-
 		it("derives a Record member by member", () => {
 			expect(
 				shapeOf(generatorOf("row: { name: String, score: Integer }")),
@@ -353,34 +328,6 @@ describe("Property tests", () => {
 										kind: "recurse",
 										name: "Chain/0",
 									},
-								},
-							],
-						},
-					],
-				},
-			})
-		})
-
-		// An unapplied Type Parameter draws a scalar, a String or a Record,
-		// standing for what a use site could instantiate it with.
-		it("instantiates an unapplied generic over Integer, String and a Record", () => {
-			expect(shapeOf(generatorOf("items: List"))).toEqual({
-				kind: "list",
-				item: {
-					kind: "union",
-					members: [
-						{ kind: "integer" },
-						{ kind: "string" },
-						{
-							kind: "record",
-							members: [
-								{
-									name: "name",
-									generator: { kind: "string" },
-								},
-								{
-									name: "count",
-									generator: { kind: "integer" },
 								},
 							],
 						},

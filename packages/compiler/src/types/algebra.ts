@@ -1147,7 +1147,7 @@ export function matchTypes(
 		)
 	}
 
-	// A bare `List` accepts every List, but does not satisfy a decided one.
+	// A bare `List` Matcher accepts every List. Only a Matcher writes one.
 	if (
 		expected.type === "GenericList" &&
 		(actual.type === "GenericList" || actual.type === "List")
@@ -1173,7 +1173,7 @@ export function matchTypes(
 		return matchTypes(expected.itemType, actual.itemType, context, NESTED)
 	}
 
-	// A bare `Dictionary` accepts every Dictionary.
+	// A bare `Dictionary` Matcher accepts every Dictionary.
 	if (
 		expected.type === "GenericDictionary" &&
 		(actual.type === "GenericDictionary" || actual.type === "Dictionary")

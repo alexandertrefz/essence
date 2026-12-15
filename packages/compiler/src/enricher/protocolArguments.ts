@@ -2,12 +2,8 @@ import type { common, enricher, parser } from "@essence-lang/interfaces"
 
 import { primary, reportError } from "../diagnostics/index"
 import { appliedIdentity, applicationOf } from "../helpers/appliedProtocols"
-import {
-	applyProtocolType,
-	countOf,
-	typeApplicationHelp,
-} from "../helpers/describe"
-import { spellWrittenBound, spellWrittenType } from "../helpers/spellWritten"
+import { applyProtocolType } from "../helpers/describe"
+import { spellWrittenBound } from "../helpers/spellWritten"
 import { reportUnknownProtocol } from "./conformanceChecks"
 import {
 	knownProtocol,
@@ -168,57 +164,7 @@ export function resolveAppliedProtocol(
 		fixes[fix.name.content] = resolveType(fix.type, scope)
 	}
 
-	let bare = [
-		...written.arguments,
-		...writtenFixes.map((fix) => fix.type),
-	].filter((_argument, index) =>
-		isBareContainer(
-			index < typeArguments.length
-				? typeArguments[index]!
-				: fixes[
-						writtenFixes[index - typeArguments.length]!.name.content
-					]!,
-		),
-	)
-
-	if (bare.length > 0) {
-		if (reporting) {
-			bare.forEach(reportBareContainer)
-		}
-
-		return null
-	}
-
 	return appliedProtocol(base, typeArguments, scope, fixes)
-}
-
-function isBareContainer(type: common.Type): boolean {
-	return type.type === "GenericList" || type.type === "GenericDictionary"
-}
-
-// `Handler<List>`: a bare container holds anything, so two conformances to
-// it could not be told apart from what they hold.
-function reportBareContainer(written: parser.TypeDeclarationNode): void {
-	let name = spellWrittenType(written)
-	let count = name === "Dictionary" ? 2 : 1
-
-	reportError(
-		`Type '${name}' was given the wrong number of Type Arguments`,
-		written.position,
-		{
-			code: "wrong-type-argument-count",
-			labels: [
-				primary(
-					written.position,
-					`${countOf(0, "Type Argument")} given`,
-				),
-			],
-			notes: [
-				`'${name}' takes ${countOf(count, "Type Parameter")} when it is a Protocol's Type Argument.`,
-			],
-			helps: [typeApplicationHelp(name, count)],
-		},
-	)
 }
 
 // `Container<Thing = Integer>` where `Container` declares no `Thing`.

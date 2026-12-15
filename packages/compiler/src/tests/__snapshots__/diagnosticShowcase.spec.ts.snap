@@ -3291,18 +3291,17 @@ Error: A 'where' clause can not refine Boolean
     │ Note: A checked refinement is written on an Integer, a Rational, a String, an applied List or an applied Dictionary — 'List<String>', never a bare 'List'.
 ────╯
 
-[invalid-refinement-predicate]
-Error: A 'where' clause can not refine List
+[wrong-type-argument-count]
+Error: Type 'List' was given the wrong number of Type Arguments
     ╭─┤ Refinements.es:29:17 │
     │
  29 │     type Several = List where @::hasItems()
     │                    ──┬─  
-    │                      ╰─── this is List
+    │                      ╰─── 0 Type Arguments given
     │ 
-    │ Help 1: Drop the 'where' clause from 'Several', which leaves the Alias naming List and nothing more.
-    │ Help 2: Or write the refinement on a base one can be checked against — an Integer, a Rational, a String, an applied List or an applied Dictionary.
+    │ Help: Write 'List<…>', with the Type you mean in place of each '…'.
     │ 
-    │ Note: A checked refinement is written on an Integer, a Rational, a String, an applied List or an applied Dictionary — 'List<String>', never a bare 'List'.
+    │ Note: 'List' takes 1 Type Parameter.
 ────╯
 
 [invalid-refinement-predicate]

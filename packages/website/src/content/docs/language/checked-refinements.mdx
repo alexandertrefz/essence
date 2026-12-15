@@ -93,7 +93,7 @@ A refinement is a [type alias](/docs/language/unions-and-type-aliases) with a `w
 
 The first four appear above. [`firstItem()`](/docs/library/list#firstItem) on `guests` prints `Ada`, not `Value("Ada")`: `GuestList` proves the list has items, so there is no `Optional` to unwrap.
 
-Every other base is refused as [`invalid-refinement-predicate`](/docs/reference/diagnostics#invalid-refinement-predicate). That covers a [`Boolean`](/docs/library/boolean), a record, an `Optional`, a bare `List`, and a refinement of another refinement:
+Every other base is refused as [`invalid-refinement-predicate`](/docs/reference/diagnostics#invalid-refinement-predicate). That covers a [`Boolean`](/docs/library/boolean), a record, an `Optional` and a refinement of another refinement:
 
 <div class="error-output">
 
@@ -114,7 +114,7 @@ Error: A 'where' clause can not refine NonEmptyString
 
 </div>
 
-Write the predicate on the base instead: `String where @::hasCharacters()::and(@::isOneCharacter())` compiles.
+Write the predicate on the base instead: `String where @::hasCharacters()::and(@::isOneCharacter())` compiles. A bare `List` never gets this far, since it is refused as [`wrong-type-argument-count`](/docs/reference/diagnostics#wrong-type-argument-count) wherever a type is written.
 
 A refinement can take a type parameter, as in `type NonEmpty<Item> = List<Item> where @::hasItems()`. The library's [`NonEmptyList`](/docs/library/list#NonEmptyList) is declared this way, and declaring your own is on [Generics](/docs/language/generics).
 
