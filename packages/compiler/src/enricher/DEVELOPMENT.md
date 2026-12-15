@@ -1734,8 +1734,16 @@ and `ask`, are Essence bodies over those three.
 Rewriter emits it as `$host.terminal`, a member read on the runtime module `Host`. That module's `terminal` is a
 live binding, which `withHost` swaps for the length of one call. So another terminal can be handed in without
 compiling again. The standard one writes through `writeText` and reads through `readInputLine` and
-`readInputRest`, which honour `withOutputSink` and `withInputSource`. A Module that names no capability never
-reads `$host`, so its bundle carries no `Host` module.
+`readInputRest`. The test runtime hands each test a recording terminal. See "Test doubles" in
+packages/runtime/DEVELOPMENT.md. A Module that names no capability never reads `$host`, so its bundle carries no
+`Host` module.
+
+A capability travels only as a Parameter or a top-level Constant. `storedCapabilities.ts` refuses a List,
+Dictionary, Record or Case literal with one among its own parts, as `stored-capability`. A part that is itself a
+container was refused where it was built, so a nested literal is reported once. A call whose answer holds a
+capability none of its inputs held is refused too, which catches a generic Function that wraps its Argument.
+`resolveType` refuses a written Type the same way: a Record member, a Case payload member or a Type Argument
+naming a capability. A Function Type's Parameters hold no value, so `(_: Terminal) -> {}` stays free.
 
 ## Contract goals
 

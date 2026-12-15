@@ -13,6 +13,10 @@
   parameter of type `Terminal`. Writing `terminal` without the import is
   `unknown-name`, with a Help that writes it, and a name the host does not
   offer is `unknown-capability`.
+- A capability travels only as a parameter or a top-level constant. A list,
+  dictionary, record or case that holds one is `stored-capability`, and so
+  is a written type such as `List<Terminal>`. A function type may still
+  take one as a parameter.
 - Comments are written with `//`, documentation with `///` and a value
   comment with `//?`, in place of `§`, `§§` and `§?`. `/* … */` is a new
   block comment, which may span lines and nests. A line that starts with

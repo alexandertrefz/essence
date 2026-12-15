@@ -3,18 +3,14 @@ import { describe, expect, test } from "bun:test"
 import { createBoolean } from "../Boolean"
 import { createDictionary } from "../Dictionary"
 import { decode, type Generator } from "../Generators"
+import * as runtimeHost from "../Host"
+import { recordingTerminal, withHost } from "../Host"
 import { createInteger } from "../Integer"
 import { createList } from "../List"
 import { createRecord } from "../Record"
 import type { StreamType } from "../Stream"
 import { createString } from "../String"
-import {
-	inspect,
-	readInputLine as readLine,
-	withInputSource,
-	withOutputSink,
-	writeText as write,
-} from "../Terminal"
+import { inspect, type readInputLine, type writeText } from "../Terminal"
 import {
 	beginCoverageRun,
 	benchmark,
@@ -1716,14 +1712,25 @@ describe("The coverage counters", () => {
 	})
 })
 
-describe("Terminal capture", () => {
-	test("hands what a Program writes to the sink installed around it", () => {
+describe("Terminal doubles", () => {
+	// Through the live binding, as an emitted `$host.terminal` reads it.
+	function hostWrite(text: string) {
+		let write = runtimeHost.terminal.write as unknown as typeof writeText
+
+		write(string(text), outputStream)
+	}
+
+	test("hands what a Program writes to the terminal installed around it", () => {
 		let captured: Array<[string, string]> = []
 
-		withOutputSink(
-			(text, stream) => captured.push([stream, text]),
+		withHost(
+			{
+				terminal: recordingTerminal((text, stream) =>
+					captured.push([stream, text]),
+				),
+			},
 			() => {
-				write(string("hello"), outputStream)
+				hostWrite("hello")
 				inspect(createBoolean(true))
 			},
 		)
@@ -1735,17 +1742,21 @@ describe("Terminal capture", () => {
 	})
 
 	test("puts the binding back when the call it wrapped is over", () => {
-		let captured: Array<string> = []
+		let outer: Array<string> = []
+		let inner: Array<string> = []
 
-		withOutputSink(
-			(text) => captured.push(text),
+		withHost(
+			{ terminal: recordingTerminal((text) => outer.push(text)) },
 			() => {
-				withOutputSink(null, () => {})
-				write(string("inner"), outputStream)
+				withHost(
+					{ terminal: recordingTerminal((text) => inner.push(text)) },
+					() => hostWrite("first"),
+				)
+				hostWrite("second")
 			},
 		)
 
-		expect(captured).toEqual(["inner"])
+		expect([outer, inner]).toEqual([["second"], ["first"]])
 	})
 })
 
@@ -1777,7 +1788,7 @@ async function withHostInput<Value>(
 	}
 
 	try {
-		return await withInputSource(null, run)
+		return await run()
 	} finally {
 		if (previous === undefined) {
 			delete host.Deno
@@ -1787,8 +1798,15 @@ async function withHostInput<Value>(
 	}
 }
 
-function lineOf(answer: ReturnType<typeof readLine>): string | null {
+function lineOf(answer: ReturnType<typeof readInputLine>): string | null {
 	return answer[typeKeySymbol] === "Optional#Empty" ? null : answer.item.value
+}
+
+// A read through the live binding, as `terminal::readLine()` emits it.
+function readLine(): ReturnType<typeof readInputLine> {
+	let read = runtimeHost.terminal.readLine as unknown as typeof readInputLine
+
+	return read()
 }
 
 describe("Terminal input", () => {

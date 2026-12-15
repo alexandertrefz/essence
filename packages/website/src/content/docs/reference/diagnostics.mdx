@@ -6944,6 +6944,24 @@ Quick Fix: **Change to 'terminal'**, when one name is that close.
 
 Taught on: [Modules › The host's capabilities](/docs/language/modules#the-hosts-capabilities)
 
+### `stored-capability`
+
+**Error.** A list, dictionary, record or case holds a capability.
+
+<div class="error-output">
+
+```
+  ✖ Main.es 1 error
+```
+
+</div>
+
+A capability is a parameter or a top-level constant, and nothing else holds one. So a function's signature shows everything it can reach, and a test's doubles reach every use. A written type that holds one is refused too, such as `List<Terminal>` or a record member of type `Terminal`. A function type may still take one as a parameter.
+
+Pass the capability to each function that needs it instead.
+
+Taught on: [Modules › The host's capabilities](/docs/language/modules#the-hosts-capabilities)
+
 ### `duplicate-import`
 
 **Error.** An import binds a name that is already taken in this module.

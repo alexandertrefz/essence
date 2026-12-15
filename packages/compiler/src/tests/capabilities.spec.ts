@@ -183,4 +183,83 @@ describe("A capability the host hands in", () => {
 			).toBe(true)
 		})
 	})
+
+	// D3: a capability is a Parameter or a top-level Constant, never a part
+	// of a value.
+	describe("a capability stored in a value", () => {
+		function storedAt(body: string, declarations = ""): Array<string> {
+			let source = `import {\n\tfrom host { terminal }\n}\n\nimplementation {\n${declarations}${body}\n}\n`
+
+			return analysedDiagnosticsFor(source)
+				.filter((each) => each.code === "stored-capability")
+				.map((each) => {
+					let start = each.position!.start
+					let line = source.split("\n")[start.line - 1] ?? ""
+
+					return line.slice(start.column - 1).split(/[ ,\]})>]/)[0]!
+				})
+		}
+
+		it("is refused in a List, a Dictionary, a Record and a Case", () => {
+			expect(storedAt("\tconstant all = [terminal]")).toEqual([
+				"terminal",
+			])
+			expect(storedAt('\tconstant byName = ["main" = terminal]')).toEqual(
+				["terminal"],
+			)
+			expect(storedAt("\tconstant held = { screen = terminal }")).toEqual(
+				["terminal"],
+			)
+			expect(
+				storedAt("\tconstant some = Optional#Value(terminal)"),
+			).toEqual(["terminal"])
+		})
+
+		it("is refused once, where the innermost value holds it", () => {
+			expect(storedAt("\tconstant nested = [[terminal]]")).toEqual([
+				"terminal",
+			])
+		})
+
+		it("is refused in a written Type, but not as a Function's Parameter", () => {
+			expect(
+				storedAt(
+					"",
+					"\ttype Held = { screen: Terminal, run: (_: Terminal) -> {} }\n",
+				),
+			).toEqual(["Terminal"])
+			expect(
+				storedAt(
+					"",
+					"\tfunction all(screens: List<Terminal>) -> {} {}\n",
+				),
+			).toEqual(["Terminal"])
+			expect(
+				storedAt(
+					"",
+					"\tchoice Output {\n\t\tScreen { on: Terminal },\n\t\tNowhere,\n\t}\n",
+				),
+			).toEqual(["Terminal"])
+		})
+
+		it("is refused where a generic call would answer one inside a List", () => {
+			expect(
+				storedAt(
+					"\tconstant all = wrapped(terminal)",
+					"\tfunction wrapped<Item>(_ item: Item) -> List<Item> {\n\t\t<- [item]\n\t}\n\n",
+				),
+			).toEqual(["wrapped(terminal"])
+		})
+
+		it("stays free as a Parameter, a Constant and a capture", () => {
+			expect(
+				compiles(
+					program(
+						"\tfrom host { terminal }",
+						'\tfunction greet(on screen: Terminal) -> {} {\n\t\tscreen::print("hi")\n\t}\n\n\tconstant screen = terminal\n\tconstant later = () -> {} {\n\t\tgreet(on screen)\n\t}\n\n\tlater()',
+					),
+				),
+			).toBe(true)
+		})
+	})
 })

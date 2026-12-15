@@ -227,6 +227,7 @@ import {
 } from "./scope"
 import { spellingIn } from "./spelling"
 import { settleProperty } from "./staticProperties"
+import { refuseStoredCapability } from "./storedCapabilities"
 import {
 	refinementPredicateScope,
 	resolveNamespaceDefinitionStatementType,
@@ -383,11 +384,13 @@ function enrichCalleeExpression(
 	// A back edge expects, and holds, what a value of it holds. A member, a
 	// payload or an item read out of a recursive Type is such a value.
 	return exposedNode(
-		enrichExpressionShape(
-			node,
-			scope,
-			expectedType && exposed(expectedType),
-			call,
+		refuseStoredCapability(
+			enrichExpressionShape(
+				node,
+				scope,
+				expectedType && exposed(expectedType),
+				call,
+			),
 		),
 	)
 }

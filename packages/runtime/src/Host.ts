@@ -1,5 +1,14 @@
 import type { RecordType } from "./Record"
-import { readInputLine, readInputRest, writeText } from "./Terminal"
+import type { StreamType } from "./Stream"
+import type { StringType } from "./String"
+import {
+	inputReaders,
+	installTerminal,
+	type OutputStream,
+	readInputLine,
+	readInputRest,
+	writeText,
+} from "./Terminal"
 import { type AnyType, distinctRecord, typeKeySymbol } from "./type"
 
 // The capabilities `from host { … }` binds. Emitted code reads each one off
@@ -19,9 +28,7 @@ function capability(
 	})
 }
 
-// The standard terminal writes through `writeText` and reads through
-// `readInputLine` and `readInputRest`, which honour the sink and the input a
-// runner stages.
+// The standard terminal writes to the host's streams and reads its input.
 function standardTerminal(): RecordType {
 	return capability("Terminal", {
 		write: writeText,
@@ -32,10 +39,36 @@ function standardTerminal(): RecordType {
 
 export let terminal: RecordType = standardTerminal()
 
+const standard = terminal
+
+// The double a test runs with: it hands each write to `record` and reads
+// `input`, so a test never reaches the host's streams.
+export function recordingTerminal(
+	record: (text: string, stream: OutputStream) => void,
+	input = "",
+): RecordType {
+	let readers = inputReaders(input)
+	let unit: RecordType = { [typeKeySymbol]: "Record" }
+
+	return capability("Terminal", {
+		write: (text: StringType, stream: StreamType) => {
+			record(
+				text.value,
+				stream[typeKeySymbol] === "Stream#Error" ? "error" : "output",
+			)
+
+			return unit
+		},
+		readLine: readers.readLine,
+		readAll: readers.readAll,
+	})
+}
+
 export type Capabilities = { terminal?: RecordType }
 
-// Installs the capabilities given for the length of one call, and puts the
-// previous ones back after it, as `withOutputSink` scopes a sink.
+// Installs the capabilities given for one call, and until the promise it
+// answers settles. The previous ones come back after. A runner that ran tests
+// in parallel in one realm would need `AsyncLocalStorage` here.
 export function withHost<Value>(
 	capabilities: Capabilities,
 	run: () => Value,
@@ -44,9 +77,50 @@ export function withHost<Value>(
 
 	terminal = capabilities.terminal ?? terminal
 
-	try {
-		return run()
-	} finally {
+	// `inspect` writes to an installed terminal, and to `console.log` while
+	// the standard one is in place.
+	let previousInstalled = installTerminal(
+		terminal === standard ? null : terminal,
+	)
+	let restore = () => {
 		terminal = previous
+		installTerminal(previousInstalled)
 	}
+	let answered: Value
+
+	try {
+		answered = run()
+	} catch (thrown) {
+		restore()
+
+		throw thrown
+	}
+
+	if (!isPending(answered)) {
+		restore()
+
+		return answered
+	}
+
+	return answered.then(
+		(value: unknown) => {
+			restore()
+
+			return value
+		},
+		(thrown: unknown) => {
+			restore()
+
+			throw thrown
+		},
+	) as Value
+}
+
+// A `then` is the whole test, since an `async` emitted Function answers a
+// real promise.
+function isPending(value: unknown): value is Promise<unknown> {
+	return (
+		typeof (value as { then?: unknown } | null | undefined)?.then ===
+		"function"
+	)
 }

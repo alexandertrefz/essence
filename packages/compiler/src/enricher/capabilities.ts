@@ -12,6 +12,12 @@ const capabilityTypes: Record<string, string> = {
 	terminal: "Terminal",
 }
 
+// The identities of the capability Types, which `storedCapabilities.ts` keeps
+// out of values.
+export const capabilityTypeNames: ReadonlySet<string> = new Set(
+	Object.values(capabilityTypes),
+)
+
 // Whether a name is one `from host { … }` can bind.
 export function isCapabilityName(name: string): boolean {
 	return Object.hasOwn(capabilityTypes, name)

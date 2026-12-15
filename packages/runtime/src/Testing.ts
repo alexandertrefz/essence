@@ -8,6 +8,7 @@ import {
 	mutate,
 	shrink,
 } from "./Generators"
+import { recordingTerminal, withHost } from "./Host"
 import { anyIs } from "./internalHelpers"
 import { materialise } from "./List"
 import {
@@ -26,8 +27,6 @@ import {
 	getStringRepresentation,
 	hasReadHostInput,
 	type OutputStream,
-	withInputSource,
-	withOutputSink,
 } from "./Terminal"
 import { type AnyType, typeKeySymbol } from "./type"
 
@@ -1981,9 +1980,13 @@ async function renderedNames(registry: Registry): Promise<Map<string, string>> {
 		try {
 			// A setup that completes something writes the names after the
 			// wait.
-			await withOutputSink(
-				(text, stream) => context.output.push({ stream, text }),
-				() => withInputSource("", () => module.run(context)),
+			await withHost(
+				{
+					terminal: recordingTerminal((text, stream) =>
+						context.output.push({ stream, text }),
+					),
+				},
+				() => module.run(context),
 			)
 		} catch {
 			continue
@@ -2051,14 +2054,17 @@ async function runOne(
 
 	try {
 		// Awaited inside the `try`, so a throw after a wait is reported as one
-		// before it. The input is empty, so a runner's own input is never read.
-		await withOutputSink(
-			(text, stream) => {
-				if (context.recording) {
-					context.output.push({ stream, text })
-				}
+		// before it. The test runs with a recording terminal whose input is
+		// empty, so a runner's own input is never read.
+		await withHost(
+			{
+				terminal: recordingTerminal((text, stream) => {
+					if (context.recording) {
+						context.output.push({ stream, text })
+					}
+				}),
 			},
-			() => withInputSource("", () => test.module.run(context)),
+			() => test.module.run(context),
 		)
 	} catch (thrown) {
 		// A failed `require` is not an error. Its recording is on the context.

@@ -277,74 +277,26 @@ const unit: RecordType = { [typeKeySymbol]: "Record" }
 // The stream a piece of output went to, as a plain word.
 export type OutputStream = "output" | "error"
 
-// Where a Program's output goes when the test runtime captures it.
-export type OutputSink = (text: string, stream: OutputStream) => void
+// The terminal a host installed with `withHost` in Host.ts, which `inspect`
+// writes to. Null while the standard terminal is in place, so a Program that
+// only inspects never links the host.
+let installedTerminal: RecordType | null = null
 
-// Installed for the length of one call by `withOutputSink`. A runner that ran
-// tests in parallel in one realm would need `AsyncLocalStorage` here.
-let outputSink: OutputSink | null = null
+// Answers the terminal it replaced, which the caller puts back.
+export function installTerminal(next: RecordType | null): RecordType | null {
+	let previous = installedTerminal
 
-// Installs the sink for one call, and until the promise it answers settles.
-// See "Output sinks and input sources" in DEVELOPMENT.md.
-export function withOutputSink<Value>(
-	sink: OutputSink | null,
-	run: () => Value,
-): Value {
-	let previous = outputSink
+	installedTerminal = next
 
-	outputSink = sink
-
-	let answered: Value
-
-	try {
-		answered = run()
-	} catch (thrown) {
-		outputSink = previous
-
-		throw thrown
-	}
-
-	if (!isPending(answered)) {
-		outputSink = previous
-
-		return answered
-	}
-
-	return answered.then(
-		(value: unknown) => {
-			outputSink = previous
-
-			return value
-		},
-		(thrown: unknown) => {
-			outputSink = previous
-
-			throw thrown
-		},
-	) as Value
+	return previous
 }
 
-// A `then` is the whole test, since an `async` emitted Function answers a
-// real promise.
-function isPending(value: unknown): value is Promise<unknown> {
-	return (
-		typeof (value as { then?: unknown } | null | undefined)?.then ===
-		"function"
-	)
-}
+const outputStream: StreamType = { [typeKeySymbol]: "Stream#Output" }
 
 // What a terminal's `write` does on the host, the primitive under all output.
 // It writes exactly the text. See "Writing to the host" in DEVELOPMENT.md.
 export function writeText(text: StringType, stream: StreamType): RecordType {
 	let toError = stream[typeKeySymbol] === "Stream#Error"
-
-	// A sink takes the text before any host does.
-	if (outputSink !== null) {
-		outputSink(text.value, toError ? "error" : "output")
-
-		return unit
-	}
-
 	let host = hostStream(toError)
 
 	if (host !== undefined) {
@@ -380,14 +332,17 @@ function asConsoleLine(text: string): string {
 }
 
 // `inspect` answers the value it was handed, so it can wrap any Expression.
-// It writes through `console.log`, where the harnesses capture it.
+// It writes to the terminal a host installed, or else through `console.log`,
+// where the harnesses capture it.
 export function inspect<Value extends AnyType>(value: Value): Value {
 	let rendering = getStringRepresentation(value)
 
-	if (outputSink !== null) {
-		outputSink(`${rendering}\n`, "output")
-	} else {
+	if (installedTerminal === null) {
 		console.log(rendering)
+	} else {
+		let write = installedTerminal.write as unknown as typeof writeText
+
+		write(createString(`${rendering}\n`), outputStream)
 	}
 
 	return value
@@ -399,7 +354,7 @@ export function describe<Value extends AnyType>(value: Value): StringType {
 	return createString(getStringRepresentation(value))
 }
 
-// The one buffer over the input. See "Reading input" in DEVELOPMENT.md.
+// One buffer over an input. See "Reading input" in DEVELOPMENT.md.
 type InputState = {
 	pending: string
 	ended: boolean
@@ -407,56 +362,42 @@ type InputState = {
 	decoder: TextDecoder | null
 }
 
-let input: InputState = {
-	pending: "",
-	ended: false,
-	scanned: 0,
-	decoder: null,
+// Reads a line and the rest off one buffer.
+export type InputReaders = {
+	readLine: () => OptionalType<StringType>
+	readAll: () => StringType
 }
 
-// Stages the input for one call, scoped as `withOutputSink` is. `null` reads
-// the host's own input from the start.
-export function withInputSource<Value>(
-	text: string | null,
-	run: () => Value,
-): Value {
-	let previous = input
-
-	input = {
+// Readers over a buffer of their own. `text` stages the whole input, as a test
+// double does, and `null` reads the host's input.
+export function inputReaders(text: string | null): InputReaders {
+	let input: InputState = {
 		pending: text ?? "",
 		ended: text !== null,
 		scanned: 0,
 		decoder: null,
 	}
 
-	let answered: Value
-
-	try {
-		answered = run()
-	} catch (thrown) {
-		input = previous
-
-		throw thrown
+	return {
+		readLine: () => readLineFrom(input),
+		readAll: () => readRestFrom(input),
 	}
+}
 
-	if (!isPending(answered)) {
-		input = previous
+// The host has one input, so the standard terminal reads one buffer. It is
+// built at the first read, so a bundle that never reads can shake it out.
+let hostInput: InputReaders | null = null
 
-		return answered
-	}
+export function readInputLine(): OptionalType<StringType> {
+	hostInput ??= inputReaders(null)
 
-	return answered.then(
-		(value: unknown) => {
-			input = previous
+	return hostInput.readLine()
+}
 
-			return value
-		},
-		(thrown: unknown) => {
-			input = previous
+export function readInputRest(): StringType {
+	hostInput ??= inputReaders(null)
 
-			throw thrown
-		},
-	) as Value
+	return hostInput.readAll()
 }
 
 // Reads some bytes into the buffer, answering how many, and zero at the end.
@@ -572,7 +513,7 @@ export function hasReadHostInput(): boolean {
 
 // One read into the buffer. A chunk ending mid-character adds nothing, so
 // callers ask again rather than assume progress.
-function pull(): void {
+function pull(input: InputState): void {
 	let reader = hostReader()
 
 	if (reader === undefined) {
@@ -620,7 +561,7 @@ function firstBreakIn(text: string, from: number): number {
 
 // The next line without its break, or `#Empty` at the end of the input. A
 // final `\r` waits for the next byte, which may make it `\r\n`.
-export function readInputLine(): OptionalType<StringType> {
+function readLineFrom(input: InputState): OptionalType<StringType> {
 	while (true) {
 		let breakAt = firstBreakIn(input.pending, input.scanned)
 
@@ -632,7 +573,7 @@ export function readInputLine(): OptionalType<StringType> {
 				breakAt === input.pending.length - 1 &&
 				!input.ended
 			) {
-				pull()
+				pull(input)
 
 				continue
 			}
@@ -662,14 +603,14 @@ export function readInputLine(): OptionalType<StringType> {
 
 		input.scanned = input.pending.length
 
-		pull()
+		pull(input)
 	}
 }
 
 // Everything left, final break included, so echoing input writes it unchanged.
-export function readInputRest(): StringType {
+function readRestFrom(input: InputState): StringType {
 	while (!input.ended) {
-		pull()
+		pull(input)
 	}
 
 	let text = input.pending

@@ -396,28 +396,31 @@ as a Record. A Function and a source of randomness render as one fixed word, sin
 could use. A value no arm knows asks the kind registry, and failing that renders as `<unknown value: tag>` rather
 than throwing.
 
-### Output sinks and input sources
+### Test doubles
 
-`withOutputSink` sends a Program's output somewhere other than the host for the length of one call. The test runtime
-uses it to show what a test wrote with that test's report. The binding is dynamically scoped: it is installed for the
-call and put back after. Where the call answers a promise, it is put back when the promise settles. So output written
-after a test's first `complete` still belongs to that test. The runner runs one test at a time, so one test's output
-can not reach another's capture. A test body runs under a context of its own, stopped when the body settles. So
-work a test walked away from has nothing left to print. `withInputSource` stages a test's input the same way.
+The test runtime runs each test under `withHost` from `Host.ts`, with a recording terminal. `recordingTerminal` hands
+each write to the test's report and reads an empty input, so a test never reaches the host's streams. `withHost` is
+dynamically scoped: it installs the capabilities for the call and puts the previous ones back after. Where the call
+answers a promise, they are put back when the promise settles. So output written after a test's first `complete`
+still belongs to that test. The runner runs one test at a time, so one test's output can not reach another's
+report. A test body runs under a context of its own, stopped when the body settles. So work a test walked away from
+has nothing left to print.
 
 A promise is recognised by its `then` rather than awaited, so a synchronous run costs no turn of the microtask queue.
 
 ### Writing to the host
 
 `write` is the primitive under all output, and adds nothing to the text: `print` puts its newline in the String
-itself. A sink takes the text first. Otherwise `write` uses `process.stdout.write` or `process.stderr.write`, since
+itself. It uses `process.stdout.write` or `process.stderr.write`, since
 `console.log` always appends a newline of its own. A host without streams, such as a browser, gets the console
 instead, with one trailing newline taken off for the one the console adds back. Text that ends without a newline
 still becomes a line of its own there, since a console can not continue a line.
 
-`inspect` writes through `console.log`, since a structural rendering is always a whole line. The golden and sweep
-harnesses capture `inspect` output from the console. A sink is handed the newline `console.log` would add, so a
-capture holds what a terminal would have shown.
+`inspect` is no capability, so it needs no `from host`. It writes through `console.log`, since a structural rendering
+is always a whole line. The golden and sweep harnesses capture `inspect` output from the console. While `withHost`
+has installed another terminal, `inspect` writes to that one instead, so a test's report holds it too.
+`installTerminal` tells `Terminal.ts` which one, so a Program that only inspects links no `Host` module. The
+terminal is handed the newline `console.log` would add, so it holds what a terminal would have shown.
 
 The host's streams and reader are looked up on every call rather than once at load. A top-level read of `process`
 is a statement esbuild can not shake, and the specs swap the host's streams around a single call. The checks use
@@ -426,10 +429,11 @@ bundler's `process` shim may carry an empty `stdout`.
 
 ### Reading input
 
-A Program reads a line at a time, and a host answers bytes at whatever boundary it has them. So `Terminal.ts` keeps
-one buffer over the input. `pending` is text no call has taken yet, and `ended` says the host has no more. `scanned`
-is how far a search for a break has already looked. One buffer only, since a second over the same descriptor would
-take bytes the first one needs. A streaming `TextDecoder` holds a character split across two reads until the rest
+A Program reads a line at a time, and a host answers bytes at whatever boundary it has them. So `inputReaders` in
+`Terminal.ts` reads off a buffer. `pending` is text no call has taken yet, and `ended` says the input has no more.
+`scanned` is how far a search for a break has already looked. The standard terminal reads one buffer over the host's
+input, since a second over the same descriptor would take bytes the first one needs. A test double stages its whole
+input in a buffer of its own, which is ended from the start. A streaming `TextDecoder` holds a character split across two reads until the rest
 arrives. It is built on the first read, so a Program that never reads constructs none.
 
 Every host is reduced to a `ByteReader`. Deno has `Deno.stdin.readSync`, which answers `null` at the end. Bun and

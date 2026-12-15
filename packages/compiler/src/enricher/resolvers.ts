@@ -129,6 +129,10 @@ import {
 } from "./spelling"
 import { namespaceMemberType } from "./staticProperties"
 import {
+	refuseStoredCapabilityType,
+	refuseStoredCasePayload,
+} from "./storedCapabilities"
+import {
 	NameContext,
 	reportForeignName,
 	reportOperatorNotSupported,
@@ -150,6 +154,7 @@ export function resolveType(
 	let type = resolveTypeDeclaration(node, scope)
 
 	recordAnnotation(node, type, scope)
+	refuseStoredCapabilityType(node, type, scope)
 
 	return type
 }
@@ -520,14 +525,17 @@ export function resolveChoiceDeclarationStatementType(
 				)
 			}
 
+			let members = resolveGenericCaseMembers(
+				choiceCase.type,
+				genericScope,
+			)
+
+			refuseStoredCasePayload(choiceCase, members, genericScope)
 			caseTypes.push({
 				type: "Case",
 				choice: identity,
 				name: choiceCase.name.content,
-				members: resolveGenericCaseMembers(
-					choiceCase.type,
-					genericScope,
-				),
+				members,
 				choiceGenerics: generics,
 			})
 		} else {
@@ -536,6 +544,8 @@ export function resolveChoiceDeclarationStatementType(
 					? {}
 					: resolveRecordTypeDeclarationType(choiceCase.type, scope)
 							.members
+
+			refuseStoredCasePayload(choiceCase, members, scope)
 
 			caseTypes.push({
 				type: "Case",

@@ -1,40 +1,35 @@
 import { describe, expect, test } from "bun:test"
 
-import {
-	readInputLine as readLine,
-	readInputRest as readAll,
-	withInputSource,
-} from "../Terminal"
+import { inputReaders, type InputReaders } from "../Terminal"
 import { typeKeySymbol } from "../type"
 
-// `withInputSource(text, …)` stages the whole input and pins the line rules. A
-// staged `Deno` stages the host and pins the chunking and decoding under them.
+// `inputReaders(text)` stages the whole input and pins the line rules. A staged
+// `Deno` stages the host and pins the chunking and decoding under them.
 // `packages/cli/src/tests/terminalInput.spec.ts` reads a pipe end to end. See
 // "Reading input" in packages/runtime/DEVELOPMENT.md.
 
 // An answer read back as plain JavaScript, with `null` for `#Empty`.
-function lineOf(answer: ReturnType<typeof readLine>): string | null {
+function lineOf(answer: ReturnType<InputReaders["readLine"]>): string | null {
 	return answer[typeKeySymbol] === "Optional#Empty" ? null : answer.item.value
 }
 
 function linesOf(text: string): Array<string | null> {
-	return withInputSource(text, () => {
-		let seen: Array<string | null> = []
+	let { readLine } = inputReaders(text)
+	let seen: Array<string | null> = []
 
-		// One read past the end, since the end must stay the end rather than
-		// become an empty line.
-		while (seen.length < 40) {
-			let line = lineOf(readLine())
+	// One read past the end, since the end must stay the end rather than
+	// become an empty line.
+	while (seen.length < 40) {
+		let line = lineOf(readLine())
 
-			seen.push(line)
+		seen.push(line)
 
-			if (line === null) {
-				return seen
-			}
+		if (line === null) {
+			return seen
 		}
+	}
 
-		return seen
-	})
+	return seen
 }
 
 describe("reading lines from a staged input", () => {
@@ -71,19 +66,26 @@ describe("reading lines from a staged input", () => {
 	})
 })
 
+function staged<Value>(
+	text: string,
+	run: (readers: InputReaders) => Value,
+): Value {
+	return run(inputReaders(text))
+}
+
 describe("reading everything left", () => {
 	// So a Program that echoes its input writes back what it was given.
 	test("answers the text exactly, break at the end included", () => {
-		expect(withInputSource("alpha\nbeta\n", () => readAll().value)).toBe(
+		expect(staged("alpha\nbeta\n", ({ readAll }) => readAll().value)).toBe(
 			"alpha\nbeta\n",
 		)
 	})
 
 	test("answers the empty String at the end of the input", () => {
-		expect(withInputSource("", () => readAll().value)).toBe("")
+		expect(staged("", ({ readAll }) => readAll().value)).toBe("")
 
 		expect(
-			withInputSource("one\n", () => {
+			staged("one\n", ({ readLine, readAll }) => {
 				readLine()
 
 				return readAll().value
@@ -93,7 +95,7 @@ describe("reading everything left", () => {
 
 	test("answers what the lines already read left behind", () => {
 		expect(
-			withInputSource("alpha\nbeta\ngamma", () => {
+			staged("alpha\nbeta\ngamma", ({ readLine, readAll }) => {
 				readLine()
 
 				return readAll().value
@@ -103,7 +105,7 @@ describe("reading everything left", () => {
 
 	test("hands the rest to a line read after it", () => {
 		expect(
-			withInputSource("alpha\nbeta\n", () => {
+			staged("alpha\nbeta\n", ({ readLine, readAll }) => {
 				readAll()
 
 				return lineOf(readLine())
@@ -112,27 +114,14 @@ describe("reading everything left", () => {
 	})
 })
 
-// The staged source is scoped to the call, as an output sink is, since a caller
-// can not reach the buffer otherwise.
-describe("the staged source", () => {
-	test("puts the buffer back when the call it wrapped is over", () => {
-		let outer = withInputSource("outer\n", () => {
-			let inner = withInputSource("inner\n", () => lineOf(readLine()))
-
-			expect(inner).toBe("inner")
-
-			return lineOf(readLine())
-		})
-
-		expect(outer).toBe("outer")
-	})
-})
-
 // A host that answers bytes, staged as Deno's. A read answers what the host has,
 // so a line may arrive in several pieces and a character across two.
 type Reader = (into: Uint8Array) => number | null
 
-function withHostReader<Value>(read: Reader | null, run: () => Value): Value {
+function withHostReader<Value>(
+	read: Reader | null,
+	run: (readers: InputReaders) => Value,
+): Value {
 	let host = globalThis as { Deno?: unknown }
 	let previous = Object.getOwnPropertyDescriptor(host, "Deno")
 
@@ -143,9 +132,9 @@ function withHostReader<Value>(read: Reader | null, run: () => Value): Value {
 	}
 
 	try {
-		// `null` reads the host's input from the start, so each test begins
-		// with an empty buffer.
-		return withInputSource(null, run)
+		// Fresh readers over the host, so each test begins with an empty
+		// buffer.
+		return run(inputReaders(null))
 	} finally {
 		if (previous === undefined) {
 			delete host.Deno
@@ -181,7 +170,11 @@ describe("reading from a host that answers bytes", () => {
 	test("joins the pieces a line arrived in", () => {
 		let seen = withHostReader(
 			chunkedReader([bytesOf("al"), bytesOf("pha\nbe"), bytesOf("ta\n")]),
-			() => [lineOf(readLine()), lineOf(readLine()), lineOf(readLine())],
+			({ readLine }) => [
+				lineOf(readLine()),
+				lineOf(readLine()),
+				lineOf(readLine()),
+			],
 		)
 
 		expect(seen).toEqual(["alpha", "beta", null])
@@ -195,7 +188,7 @@ describe("reading from a host that answers bytes", () => {
 				new Uint8Array([bytes[1]!, bytes[2]!]),
 				bytesOf("\n"),
 			]),
-			() => lineOf(readLine()),
+			({ readLine }) => lineOf(readLine()),
 		)
 
 		expect(seen).toBe("中")
@@ -206,7 +199,11 @@ describe("reading from a host that answers bytes", () => {
 	test("waits for the other half of a Windows break", () => {
 		let seen = withHostReader(
 			chunkedReader([bytesOf("alpha\r"), bytesOf("\nbeta\n")]),
-			() => [lineOf(readLine()), lineOf(readLine()), lineOf(readLine())],
+			({ readLine }) => [
+				lineOf(readLine()),
+				lineOf(readLine()),
+				lineOf(readLine()),
+			],
 		)
 
 		expect(seen).toEqual(["alpha", "beta", null])
@@ -215,7 +212,7 @@ describe("reading from a host that answers bytes", () => {
 	test("reads until the host has nothing left", () => {
 		let seen = withHostReader(
 			chunkedReader([bytesOf("alpha\n"), bytesOf("beta")]),
-			() => readAll().value,
+			({ readAll }) => readAll().value,
 		)
 
 		expect(seen).toBe("alpha\nbeta")
@@ -232,7 +229,7 @@ describe("reading on a host with no input", () => {
 		host.process = undefined
 
 		try {
-			let seen = withHostReader(null, () => [
+			let seen = withHostReader(null, ({ readLine, readAll }) => [
 				lineOf(readLine()),
 				readAll().value,
 			])
