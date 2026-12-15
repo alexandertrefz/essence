@@ -356,7 +356,7 @@ An entry that nothing reads is the Warning [`unused-import`](/docs/reference/dia
 
 ## The host's capabilities
 
-A program reaches outside itself only through what its host hands in. The host is whatever runs the program: `essence run`, the test runner, or a JavaScript program that embeds a build. What it hands in are capabilities. Today there are three: `terminal`, for printing and reading, `random`, the host's own randomness, and `timer`, for waiting.
+A program reaches outside itself only through what its host hands in. The host is whatever runs the program: `essence run`, the test runner, or a JavaScript program that embeds a build. What it hands in are capabilities. Today there are four: `terminal`, for printing and reading, `random`, the host's own randomness, `timer`, for waiting, and `http`, for requests to other hosts.
 
 A module names the capabilities it uses in its import block, in a `from host { … }` group:
 
@@ -382,7 +382,7 @@ implementation {
 
 The entry binds `terminal` for the whole module, as a constant. Its type is [`Terminal`](/docs/library/terminal), and its methods are `print`, `write`, `readLine`, `readAll` and `ask`. A function that prints can take the terminal as a parameter, as `greet` does. A capability can be a parameter or a constant. It cannot be stored in a record, a list or a case.
 
-`random` is a [`Randomness`](/docs/library/randomness) source that reads the machine at each draw, so `random::drawInteger(between 1, and 6)` rolls a die. A module that names `random` calls its methods without importing `Randomness`. In a test, `random` is a source seeded by the test, so the test draws the same values at every run. `timer` is a [`Timer`](/docs/library/future#Timer), and `timer::sleep(milliseconds 50)` answers a future that waits.
+`random` is a [`Randomness`](/docs/library/randomness) source that reads the machine at each draw, so `random::drawInteger(between 1, and 6)` rolls a die. A module that names `random` calls its methods without importing `Randomness`. In a test, `random` is a source seeded by the test, so the test draws the same values at every run. `timer` is a [`Timer`](/docs/library/future#Timer), and `timer::sleep(milliseconds 50)` answers a future that waits. `http` is an [`Http`](/docs/library/http#Http), and `http::get("https://example.com")` answers a future that asks a host. In a test, `http` reaches no host, and every request fails; a test builds its own with [`Http.answering(_:)`](/docs/library/http#answering).
 
 A module that names no capability cannot print or read, so a pure module says so in its imports. [`Terminal.inspect`](/docs/library/terminal#inspect) and [`Terminal.describe`](/docs/library/terminal#describe) need no terminal. They are for the author of the program, and any module may call them.
 

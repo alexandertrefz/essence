@@ -387,7 +387,7 @@ rejected, which is what cancellation means everywhere else in the language.
 
 Stopping is cooperative, which decides what it reaches. Work suspended in a
 native that reads the signal stops there: `timer::sleep` clears its timer,
-`Http.send` aborts the request, and `::within` and `::race` stop their losers
+`http::send` aborts the request, and `::within` and `::race` stop their losers
 through a child of the same context. Work that is already running to its end
 runs to its end and answers — nothing between two statements reads a signal, so
 there is no point at which it could be taken away.

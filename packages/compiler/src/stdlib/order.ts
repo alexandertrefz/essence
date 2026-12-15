@@ -142,12 +142,13 @@ export const builtinTypeOrder: Array<string> = [
 	"Request",
 	"Response",
 	"HttpFailure",
-	// `Randomness`, `Future`, `Started` and `Timer` follow the Types a value is
-	// made of.
+	// `Randomness`, `Future`, `Started`, `Timer` and `Http` follow the Types a
+	// value is made of.
 	"Randomness",
 	"Future",
 	"Started",
 	"Timer",
+	"Http",
 ]
 
 // The order of the builtin Protocols.

@@ -507,12 +507,14 @@ describe("a bundle that reaches the world", () => {
 	it("refuses the store for a bundle a Program reaching the world produced", async () => {
 		await withBundle(
 			await bundled(`import {
-	from host { terminal }
-	from "essence:http" { Http }
+	from host {
+		http
+		terminal
+	}
 }
 
 implementation {
-	constant answered = complete Http.get("http://127.0.0.1:1/")
+	constant answered = complete http::get("http://127.0.0.1:1/")
 
 	terminal::print(answered::hasValue())
 }`),

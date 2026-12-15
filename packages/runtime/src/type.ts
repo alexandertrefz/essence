@@ -368,9 +368,9 @@ export type AnyType =
 	// `Future.ts`. See "The kind registry" in DEVELOPMENT.md.
 	| FutureType<any>
 	| StartedType<any>
-	// Most Cases reach no native and stay out of this union. `Http.send`
-	// answers a `Result<Response, HttpFailure>`, and the generated native
-	// contract renders it against `ResultType`, which this union bounds.
+	// Most Cases reach no native and stay out of this union. The host's `send`
+	// answers a `Result<Response, HttpFailure>` inside a Future, and `ResultType`
+	// is bounded by this union.
 	| HttpFailureType
 
 // The one Dictionary type the readers outside `Dictionary.ts` share.

@@ -394,17 +394,19 @@ Reach for `map` and `andThen` where you are assembling a description to hand som
 
 ## Requests to a host
 
-[`Http`](/docs/library/http) is the one namespace in the standard library that reaches another host — `Terminal` and `Randomness` reach this one, its streams and its entropy. Every entry answers a future, so a request is a description until something starts it.
+A module reaches other hosts through the host's [`http`](/docs/library/http), named in `from host { http }` as `terminal` and `random` are. Every request answers a future, so it is a description until something starts it.
 
 ```essence
 import {
-	from host { terminal }
-	from "essence:http" { Http }
+	from host {
+		http
+		terminal
+	}
 }
 
 implementation {
 	function status(_ url: String) -> Future<String> {
-		constant answered = complete Http.get(url)::within(milliseconds 5000)
+		constant answered = complete http::get(url)::within(milliseconds 5000)
 
 		<- match answered -> String {
 			case #Value(result) {
@@ -432,9 +434,34 @@ This sample reaches the network, so nothing is written beside its lines: what it
 
 There are two levels to the answer, and they say different things. The `Future` is work that has not run. The [`Result`](/docs/library/result) is whether the run reached a host at all: [`#Failure`](/docs/library/http#HttpFailure) is `#InvalidUrl`, `#Unreachable` or `#InvalidBody`, and nothing else. **A status is not a failure.** A host that answered 404 answered, and 404 is a [`Response`](/docs/library/http#Response) whose [`isSuccessful()`](/docs/library/http#isSuccessful) is `false`.
 
-[`Http.send`](/docs/library/http#send) takes the whole [`Request`](/docs/library/http#Request) — `url`, `method`, `headers`, `body` and `redirects` — and every member but the address has a default, so `Http.send({ url = "…" })` is a whole request. The six verbs [`get`](/docs/library/http#get), [`post`](/docs/library/http#post), [`put`](/docs/library/http#put), [`patch`](/docs/library/http#patch), [`delete`](/docs/library/http#delete) and [`head`](/docs/library/http#head) are one call of `send` each, with a `headers:` argument where you want one. There is no `options` verb; `#Options` is reachable through `send`.
+[`send`](/docs/library/http#send) takes the whole [`Request`](/docs/library/http#Request) — `url`, `method`, `headers`, `body` and `redirects` — and every member but the address has a default, so `http::send({ url = "…" })` is a whole request. The six verbs [`get`](/docs/library/http#get), [`post`](/docs/library/http#post), [`put`](/docs/library/http#put), [`patch`](/docs/library/http#patch), [`delete`](/docs/library/http#delete) and [`head`](/docs/library/http#head) are one call of `send` each, with a `headers:` argument where you want one. There is no `options` verb; `#Options` is reachable through `send`.
 
 A `Response` is `{ status, headers, body }`, its header keys lowercase, and [`header(named:)`](/docs/library/http#header) reads one under any spelling. Bodies are text.
+
+A test reaches no host. Its `http` answers every request with `#Unreachable`, and the reason says to build one with [`Http.answering(_:)`](/docs/library/http#answering). That takes a function from a `Request` to what the host would answer, and gives back an [`Http`](/docs/library/http#Http) a function can take as a parameter:
+
+```essence
+import {
+	from host { terminal }
+	from "essence:http" { Http }
+}
+
+implementation {
+	function statusOf(_ url: String, using client: Http) -> Future<Integer> {
+		constant answered = complete client::get(url)
+
+		<- answered
+			::map((response) { <- response.status })
+			::value(defaultingTo 0)
+	}
+
+	constant teapot = Http.answering((request) {
+		<- #Value({ status = 418, headers = [=], body = request.url })
+	})
+
+	terminal::print(complete statusOf("https://example.com", using teapot)) // 418
+}
+```
 
 There is no timeout member and no retry member on a request, because [`within(milliseconds:)`](/docs/library/future#within) and [`attempt(times:)`](/docs/library/future#attempt) already say both, on any work at all. That is the whole reason a request is a future rather than a call that blocks.
 

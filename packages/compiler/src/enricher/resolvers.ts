@@ -1375,8 +1375,8 @@ export function resolveIdentifierType(
 		} else if (!reportForeignName(node, scope, context)) {
 			// A member of the enclosing Namespace, or of one in scope, written
 			// without its Namespace. For a Namespace merely in scope, a near miss
-			// leads, since `head` under `constant heads` is likelier a misspelling
-			// than `Http.head`.
+			// leads, since `seeded` under `constant seeder` is likelier a
+			// misspelling than `Randomness.seeded`.
 			let reached = namespaceReach(node, scope, context)
 			let suggestion =
 				reached === null || reached.inScope === true
@@ -1590,8 +1590,8 @@ function following(help: string): string {
 	return `Or ${(help[0] as string).toLowerCase()}${help.slice(1)}`
 }
 
-// A reach as written where it stands. In a shorthand member `{ head }` it is
-// `{ head = Http.head }`, since `{ Http.head }` is refused.
+// A reach as written where it stands. In a shorthand member `{ seeded }` it is
+// `{ seeded = Randomness.seeded }`, since `{ Randomness.seeded }` is refused.
 export function memberSpelling(
 	name: string,
 	reach: string,

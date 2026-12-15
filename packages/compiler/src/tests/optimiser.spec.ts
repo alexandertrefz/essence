@@ -2149,37 +2149,72 @@ describe("Optimiser", () => {
 		}
 
 		// A shim's prologue merges a Record default into the written Argument,
-		// so it is a body like the one a bodied Method's default opens.
-		it("walks the prologue of a native Method's shim as a body", () => {
-			let http = stdlibPrelude().namespaces.find(
-				(namespace) => namespace.name === "Http",
-			)
-			let shim = http?.node.nativeShims.find(
-				(each) => each.prologue.length > 0,
-			)
-			let program = simplifiedSource(`implementation {}`)
-			let offered: Array<unknown> = []
+		// so it is a body like the one a bodied Method's default opens. No
+		// native of the library declares one, so `Http::send` loses its body
+		// in a library of this spec's own.
+		describe("over a native Method that declares a Record default", () => {
+			const bodied = `) -> Future<Result<Response, HttpFailure>> {
+			<- @.send(request)
+		}`
+			let replacedStdlib: Stdlib | null = null
 
-			expect(shim).toBeDefined()
+			beforeAll(() => {
+				let sources = readStdlibFiles().map(
+					({ filePath, sourceText }) => {
+						if (!filePath.endsWith("/Http.es")) {
+							return parseStdlibSource(filePath, sourceText)
+						}
 
-			rewriteNodes(
-				{
-					...program,
-					implementation: {
-						...program.implementation,
-						nodes: [http!.node],
+						expect(sourceText).toContain(bodied)
+
+						return parseStdlibSource(
+							filePath,
+							sourceText.replace(
+								bodied,
+								") -> Future<Result<Response, HttpFailure>>",
+							),
+						)
 					},
-				},
-				{
-					body: (nodes) => {
-						offered.push(nodes)
+				)
 
-						return nodes
+				replacedStdlib = useStdlib(loadStdlibFrom(sources))
+			})
+
+			afterAll(() => {
+				useStdlib(replacedStdlib)
+			})
+
+			it("walks the prologue of a native Method's shim as a body", () => {
+				let http = stdlibPrelude().namespaces.find(
+					(namespace) => namespace.name === "Http",
+				)
+				let shim = http?.node.nativeShims.find(
+					(each) => each.prologue.length > 0,
+				)
+				let program = simplifiedSource(`implementation {}`)
+				let offered: Array<unknown> = []
+
+				expect(shim).toBeDefined()
+
+				rewriteNodes(
+					{
+						...program,
+						implementation: {
+							...program.implementation,
+							nodes: [http!.node],
+						},
 					},
-				},
-			)
+					{
+						body: (nodes) => {
+							offered.push(nodes)
 
-			expect(offered.includes(shim!.prologue)).toBe(true)
+							return nodes
+						},
+					},
+				)
+
+				expect(offered.includes(shim!.prologue)).toBe(true)
+			})
 		})
 
 		it("offers a Statement after the Expressions below it", () => {

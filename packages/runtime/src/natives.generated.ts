@@ -18,7 +18,6 @@ import type { CaseSensitivityType } from "./CaseSensitivity"
 import type { DictionaryType } from "./Dictionary"
 import type { FutureType } from "./Future"
 import type { HttpFailureType } from "./HttpFailure"
-import type { HttpMethodType } from "./HttpMethod"
 import type { IntegerType } from "./Integer"
 import type { ListType } from "./List"
 import type { NormalizationFormType } from "./NormalizationForm"
@@ -29,7 +28,6 @@ import type { OrderingType } from "./Ordering"
 import type { RandomnessType } from "./Randomness"
 import type { RationalType } from "./Rational"
 import type { RecordType } from "./Record"
-import type { RedirectsType } from "./Redirects"
 import type { ResultType } from "./Result"
 import type { RoundingType } from "./Rounding"
 import type { SideType } from "./Side"
@@ -876,8 +874,7 @@ export type TimerNatives = {
 }
 
 export type HttpNatives = {
-	// `static send(_: { url: String, method: HttpMethod, headers: Dictionary<String, String>, body: Optional<String>, redirects: Redirects }) -> Future<Result<{ status: Integer, headers: Dictionary<String, String>, body: String }, HttpFailure>>`
-	send: (argument0: RecordType & { url: StringType; method: HttpMethodType; headers: DictionaryType<StringType, StringType>; body: OptionalType<StringType>; redirects: RedirectsType }) => FutureType<ResultType<RecordType & { status: IntegerType; headers: DictionaryType<StringType, StringType>; body: StringType }, HttpFailureType>>
+
 }
 
 export type ResponseNatives = {
@@ -1484,10 +1481,7 @@ export const $TimerAbsent: AssertNoEssenceExports<typeof import("./Timer"), "sle
 
 declare const HttpModule: typeof import("./Http")
 export const $Http: HttpNatives = HttpModule
-export const $HttpAbsent: AssertNoEssenceExports<typeof import("./Http"), "get" | "post" | "put" | "patch" | "delete" | "head"> = true
-export const $HttpArity: AssertArities<typeof import("./Http"), {
-	send: 1
-}> = true
+export const $HttpAbsent: AssertNoEssenceExports<typeof import("./Http"), "answering" | "send" | "get" | "post" | "put" | "patch" | "delete" | "head"> = true
 
 declare const ResponseModule: typeof import("./Response")
 export const $Response: ResponseNatives = ResponseModule

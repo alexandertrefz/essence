@@ -410,7 +410,8 @@ A promise is recognised by its `then` rather than awaited, so a synchronous run 
 
 The other capabilities get doubles too. `random` draws from a generator seeded by the test's id alone, so a test
 draws the same numbers on every run and a cached result stays true. `timer` is the real timer for now. A test that
-sleeps waits that long. Each standard capability is built under a `/* @__PURE__ */` mark, so a bundle that never
+sleeps waits that long. `http` is `refusingHttp`, whose every request fails with a reason that names
+`Http.answering(_:)`, the way a test builds one of its own. Each standard capability is built under a `/* @__PURE__ */` mark, so a bundle that never
 reaches one drops it.
 
 ### Writing to the host
@@ -907,8 +908,9 @@ the List being walked.
 `Http.ts` is the one runtime module that reaches another machine, and what comes back is not a function of the
 inputs. The test result cache refuses to store a run whose bundle links it. It finds the module by the label esbuild
 writes for the file, `// Http.ts`, which `EFFECTFUL_RUNTIME_LABELS` in `packages/cli/src/resultCache.ts` names. So
-the file keeps that name. The Optimiser leaves `Http` out of its purity table, as it does every asynchronous
-Namespace.
+the file keeps that name. `Host.ts` links it into every bundle that names `http`, and a test runs with a double
+that reaches no host. The cache still refuses such a bundle, since its module statements run against the real one.
+The Optimiser leaves `Http` out of its purity table, as it does every asynchronous Namespace.
 
 A request is a description. `send` builds a Future and sends nothing. The `fetch` runs each time the Future is
 started, under the context that start made. So `::within(milliseconds:)` and `::attempt(times:)` apply to a request

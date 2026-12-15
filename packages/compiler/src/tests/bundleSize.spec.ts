@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs"
 import { fixturePath } from "@essence-lang/fixtures"
 
 import { bundle } from "../bundler/index"
+import { containsErrors } from "../diagnostics/index"
 import { enrich } from "../enricher/index"
 import { loadModuleGraph } from "../modules/graph"
 import { diskModuleHost } from "../modules/host"
@@ -33,12 +34,15 @@ async function bundleSizeOf(fixtureName: string): Promise<number> {
 }
 
 // The same measurement over a Program written here, for a claim about one
-// Method next to a Program that does everything but call it.
+// Method next to a Program that does everything but call it. A Program with an
+// error is refused, since its bundle measures nothing it claims to.
 async function bundleSizeOfSource(source: string): Promise<number> {
 	let parsed = parseWithDiagnostics(source)
 	let enriched = enrich(parsed.program)
 
-	validate(enriched.program)
+	expect(containsErrors(parsed.diagnostics)).toBe(false)
+	expect(containsErrors(enriched.diagnostics)).toBe(false)
+	expect(containsErrors(validate(enriched.program))).toBe(false)
 
 	let code = rewrite(optimise(simplify(enriched.program)))
 
@@ -115,20 +119,23 @@ implementation {
 		).toBeLessThan(17_500)
 	})
 
-	// What one `Http.get` carries, mostly the Dictionary of its headers. A
+	// What one `http::get` carries, mostly the Dictionary of its headers. A
 	// top-level side effect added to `Http.ts` would show here and in the floor.
 	it("charges a Program that sends one request for the request", async () => {
 		expect(
 			await bundleSizeOfSource(`import {
-	from host { terminal }
+	from host {
+		http
+		terminal
+	}
 }
 
 implementation {
-	constant answered = complete Http.get("https://example.test/")
+	constant answered = complete http::get("https://example.test/")
 
 	terminal::print(answered::hasValue())
 }`),
-		).toBeLessThan(25_700)
+		).toBeLessThan(30_300)
 	})
 
 	// A bundle of several Modules carries one copy of each prelude Method. The

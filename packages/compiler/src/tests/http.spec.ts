@@ -11,8 +11,8 @@ import { simplify } from "../simplifier/index"
 import { rewrite } from "../stdlib/rewrite"
 import { validate } from "../validator/index"
 
-// The `Http` Namespace end to end, against a server started in this file. A
-// golden line would record what some host answered on one day, so `Http.send`
+// The host's `http` end to end, against a server started in this file. A
+// golden line would record what some host answered on one day, so `send`
 // and its verbs are asserted here. That covers the status, the body, header
 // case, redirect modes, what each verb sends, the failures, and stopping a
 // request at the server.
@@ -211,10 +211,12 @@ async function run(source: string): Promise<Array<string>> {
 // The `match` over a Result that every Program here uses, written once.
 function program(body: string): string {
 	return `import {
-	from host { terminal }
+	from host {
+		http
+		terminal
+	}
 	from "essence:async" { Async }
 	from "essence:http" {
-		Http
 		HttpFailure
 		Response
 	}
@@ -250,7 +252,7 @@ async function until(
 describe("Http", () => {
 	it("answers the status, the body and the headers a host sent", async () => {
 		let output = await run(
-			program(`	constant answered = complete Http.get("${base}/hello")
+			program(`	constant answered = complete http::get("${base}/hello")
 
 	match answered -> {} {
 		case #Value(response) {
@@ -268,7 +270,7 @@ describe("Http", () => {
 
 	it("reads a header under any case, because its keys are lowercase", async () => {
 		let output = await run(
-			program(`	constant answered = complete Http.get("${base}/hello")
+			program(`	constant answered = complete http::get("${base}/hello")
 
 	match answered -> {} {
 		case #Value(response) {
@@ -296,7 +298,7 @@ describe("Http", () => {
 	// otherwise overwrite the first.
 	it("folds a header a host sent twice, cookies included", async () => {
 		let output = await run(
-			program(`	constant answered = complete Http.get("${base}/repeated")
+			program(`	constant answered = complete http::get("${base}/repeated")
 
 	match answered -> {} {
 		case #Value(response) {
@@ -315,7 +317,7 @@ describe("Http", () => {
 
 	it("answers a status that failed as a Response rather than a failure", async () => {
 		let output = await run(
-			program(`	constant answered = complete Http.get("${base}/missing")
+			program(`	constant answered = complete http::get("${base}/missing")
 
 	match answered -> {} {
 		case #Value(response) {
@@ -332,9 +334,9 @@ describe("Http", () => {
 
 	it("follows a redirect, hands one back, and refuses one", async () => {
 		let output = await run(
-			program(`	report(complete Http.get("${base}/moved"))
+			program(`	report(complete http::get("${base}/moved"))
 
-	constant handed = complete Http.send({ url = "${base}/moved", redirects = #Manual })
+	constant handed = complete http::send({ url = "${base}/moved", redirects = #Manual })
 
 	report(handed)
 
@@ -343,7 +345,7 @@ describe("Http", () => {
 		case #Failure(reason) { terminal::print(reason) }
 	}
 
-	report(complete Http.send({ url = "${base}/moved", redirects = #Refuse }))`),
+	report(complete http::send({ url = "${base}/moved", redirects = #Refuse }))`),
 		)
 
 		expect(output[0]).toBe("200 hello")
@@ -362,7 +364,7 @@ describe("Http", () => {
 	it("hands back a 3xx that is no redirect even where redirects are refused", async () => {
 		let output = await run(
 			program(
-				`	report(complete Http.send({ url = "${base}/unchanged", redirects = #Refuse }))`,
+				`	report(complete http::send({ url = "${base}/unchanged", redirects = #Refuse }))`,
 			),
 		)
 
@@ -373,9 +375,9 @@ describe("Http", () => {
 	// reach, so this library refuses these itself.
 	it("refuses a request it can decide about itself, in its own words", async () => {
 		let output = await run(
-			program(`	report(complete Http.send({ url = "${base}/hello", body = Optional<String>#Value("payload") }))
-	report(complete Http.send({ url = "${base}/hello", method = #Head, body = Optional<String>#Value("payload") }))
-	report(complete Http.get("${base}/hello", headers ["bad name" = "x"]))`),
+			program(`	report(complete http::send({ url = "${base}/hello", body = Optional<String>#Value("payload") }))
+	report(complete http::send({ url = "${base}/hello", method = #Head, body = Optional<String>#Value("payload") }))
+	report(complete http::get("${base}/hello", headers ["bad name" = "x"]))`),
 		)
 
 		expect(output).toEqual([
@@ -388,12 +390,12 @@ describe("Http", () => {
 
 	it("sends the method each verb names, and the body the ones that take one", async () => {
 		let output = await run(
-			program(`	report(complete Http.get("${base}/echo"))
-	report(complete Http.post("${base}/echo", body "posted"))
-	report(complete Http.put("${base}/echo", body "put"))
-	report(complete Http.patch("${base}/echo", body "patched"))
-	report(complete Http.delete("${base}/echo"))
-	report(complete Http.head("${base}/echo"))`),
+			program(`	report(complete http::get("${base}/echo"))
+	report(complete http::post("${base}/echo", body "posted"))
+	report(complete http::put("${base}/echo", body "put"))
+	report(complete http::patch("${base}/echo", body "patched"))
+	report(complete http::delete("${base}/echo"))
+	report(complete http::head("${base}/echo"))`),
 		)
 
 		expect(seen.methods).toEqual([
@@ -421,7 +423,7 @@ describe("Http", () => {
 	it("fills in every member of a request but the address", async () => {
 		let output = await run(
 			program(
-				`	report(complete Http.send({ url = "${base}/moved" }))`,
+				`	report(complete http::send({ url = "${base}/moved" }))`,
 			),
 		)
 
@@ -435,13 +437,13 @@ describe("Http", () => {
 	it("sends the headers a call writes", async () => {
 		await run(
 			program(`	report(
-		complete Http.get(
+		complete http::get(
 			"${base}/hello",
 			headers ["X-Asked" = "yes", "Accept" = "text/plain"],
 		),
 	)
 	report(
-		complete Http.post(
+		complete http::post(
 			"${base}/echo",
 			body "[1]",
 			headers ["Content-Type" = "application/json"],
@@ -456,7 +458,7 @@ describe("Http", () => {
 
 	it("sends nothing until the future is started", async () => {
 		let output = await run(
-			program(`	constant asked = Http.get("${base}/hello")
+			program(`	constant asked = http::get("${base}/hello")
 
 	terminal::print("built")
 
@@ -469,7 +471,7 @@ describe("Http", () => {
 
 	it("sends again at every start, because a request is a description", async () => {
 		await run(
-			program(`	constant asked = Http.get("${base}/hello")
+			program(`	constant asked = http::get("${base}/hello")
 
 	report(complete asked)
 	report(complete asked)`),
@@ -480,7 +482,7 @@ describe("Http", () => {
 
 	it("gives up on a slow host, and the host sees the request stop", async () => {
 		let output = await run(
-			program(`	constant answered = complete Http.get("${base}/slow")
+			program(`	constant answered = complete http::get("${base}/slow")
 		::within(milliseconds 50)
 
 	terminal::print(answered::hasValue())`),
@@ -495,8 +497,8 @@ describe("Http", () => {
 
 	it("answers #InvalidUrl for an address it does not send to", async () => {
 		let output = await run(
-			program(`	report(complete Http.get("not a url"))
-	report(complete Http.get("file:///etc/hosts"))`),
+			program(`	report(complete http::get("not a url"))
+	report(complete http::get("file:///etc/hosts"))`),
 		)
 
 		expect(output).toEqual([
@@ -508,7 +510,7 @@ describe("Http", () => {
 
 	it("answers #Unreachable for a host that is not there", async () => {
 		let output = await run(
-			program(`	report(complete Http.get("http://127.0.0.1:1/"))`),
+			program(`	report(complete http::get("http://127.0.0.1:1/"))`),
 		)
 
 		expect(output).toHaveLength(1)

@@ -7,7 +7,7 @@ import { spawnAndWait } from "@essence-lang/fixtures/spawn"
 import type { Server } from "bun"
 
 // The survey's own tests use `Async.deferred` doubles, so they need no host.
-// This spec makes real requests. `Http.get` reaches a host, and a status and
+// This spec makes real requests. `http::get` reaches a host, and a status and
 // title cross the boundary as a `$case` object and a string.
 const EXAMPLE = import.meta.dirname
 const REPOSITORY = path.join(EXAMPLE, "..", "..")

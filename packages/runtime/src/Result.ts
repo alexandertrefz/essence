@@ -3,7 +3,7 @@ import { type AnyType, typeKeySymbol } from "./type"
 
 // A builtin generic Choice, mostly written in Essence in `Result.es`. An
 // Essence body builds a Case through `createCase`; the constructors here are
-// for `Http.send`, the native that answers a Result.
+// for the host's `send`, which answers a Result.
 export type ValueType<Value extends AnyType> = {
 	[typeKeySymbol]: "Result#Value"
 	item: Value

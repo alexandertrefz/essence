@@ -824,11 +824,11 @@ describe("Code Actions", () => {
 		it("should spell out the member where the name is a shorthand", () => {
 			let lines = [
 				"import {",
-				'\tfrom "essence:http" { Http }',
+				'\tfrom "essence:randomness" { Randomness }',
 				"}",
 				"",
 				"implementation {",
-				"\tconstant r = { head }",
+				"\tconstant r = { seeded }",
 				"",
 				"\tTerminal.inspect(r)",
 				"}",
@@ -838,9 +838,11 @@ describe("Code Actions", () => {
 				(entry) => entry.diagnosticCode !== "unused-import",
 			)
 
-			expect(fix.title).toBe("Write 'head = Http.head' instead of 'head'")
+			expect(fix.title).toBe(
+				"Write 'seeded = Randomness.seeded' instead of 'seeded'",
+			)
 			expect(applied(lines, fix)[5]).toBe(
-				"\tconstant r = { head = Http.head }",
+				"\tconstant r = { seeded = Randomness.seeded }",
 			)
 			expect(codesOf(applied(lines, fix))).toEqual([])
 		})

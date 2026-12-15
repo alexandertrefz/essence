@@ -1196,30 +1196,30 @@ ${clock}
 		})
 	})
 
-	// Plain lowercase names such as `head` and `write` are prelude statics. A
-	// `head` under a Constant called `heads` is far more likely a misspelling
-	// than `Http.head` without its Namespace.
+	// Plain lowercase names such as `seeded` are library statics. A `seeded`
+	// under a Constant called `seeder` is far more likely a misspelling than
+	// `Randomness.seeded` without its Namespace.
 	it("should let a near miss lead a Namespace that is merely in scope", () => {
 		let diagnostic = firstOf(
 			`import {
-				from "essence:http" { Http }
+				from "essence:randomness" { Randomness }
 			}
 
 			implementation {
-				constant heads = [1, 2]
+				constant seeder = [1, 2]
 
-				Terminal.inspect(head)
+				Terminal.inspect(seeded)
 			}`,
 			"unknown-name",
 		)
 
 		expect(diagnostic.helps).toEqual([
-			"Did you mean 'heads'?",
-			"Or write 'Http.head'.",
+			"Did you mean 'seeder'?",
+			"Or write 'Randomness.seeded'.",
 		])
 		expect(diagnostic.data).toEqual({
 			kind: "suggestion",
-			suggestion: "heads",
+			suggestion: "seeder",
 		})
 	})
 
@@ -1298,26 +1298,28 @@ ${clock}
 	it("should spell a Namespace in scope out the same way", () => {
 		let diagnostic = firstOf(
 			`import {
-				from "essence:http" { Http }
+				from "essence:randomness" { Randomness }
 			}
 
 			implementation {
-				constant r = { head }
+				constant r = { seeded }
 
 				Terminal.inspect(r)
 			}`,
 			"unknown-name",
 		)
 
-		expect(diagnostic.helps).toEqual(["Write 'head = Http.head'."])
+		expect(diagnostic.helps).toEqual([
+			"Write 'seeded = Randomness.seeded'.",
+		])
 	})
 
 	it("should print Helps that compile", () => {
 		expect(
 			compiles(`import {
 	from host { terminal }
-	from "essence:http" { Http }
 	from "essence:irrational" { Irrational }
+	from "essence:randomness" { Randomness }
 }
 
 implementation {
@@ -1332,7 +1334,7 @@ ${clock}
 				area() -> Integer { <- @.width }
 			}
 
-			constant reached = { head = Http.head }
+			constant reached = { seeded = Randomness.seeded }
 
 			terminal::print(Irrational.Pi::toString())
 			terminal::print(Clock.noon::toString())

@@ -28,7 +28,7 @@ serves it as marshalled JavaScript.
 
 ## What it shows
 
-- **Work is a value.** [`Http.get`](https://essencelang.org/docs/library/http#get)
+- **Work is a value.** [`http::get`](https://essencelang.org/docs/library/http#get)
   answers a `Future`, a description of a request that has not been made. Asking
   twenty addresses is therefore an ordinary `map` over twenty addresses, and
   what comes out is a `List<Future<Report>>` — twenty descriptions, none of them
@@ -65,7 +65,7 @@ serves it as marshalled JavaScript.
 
 - **The doubles are `Async.deferred`.** [`Survey.es`](survey/Survey.es) ends in a
   `tests { … }` section whose four doubles are functions from an address to
-  work — the same shape `Http.get` has — built with
+  work — the same shape `http::get` has — built with
   [`Async.deferred`](https://essencelang.org/docs/library/future#deferred) and
   [`timer::sleep`](https://essencelang.org/docs/library/future#sleep). The whole
   survey runs against them: a page with a title, a 404, a refused connection and

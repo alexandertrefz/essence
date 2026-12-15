@@ -162,7 +162,7 @@ Expression could matter and none applies. A missing rule costs an optimisation, 
 An Expression matters when it does any of these:
 
 - It prints or starts work. `Terminal` reads and writes the host's streams, and started work, such as an
-  `Http.send`, reaches the host too.
+  `http::send`, reaches the host too.
 - It assigns or draws. An assignment is an Expression as well as a Statement, and a draw advances the
   `Randomness` it reads.
 - It diverges or throws. A call may do either, and recursion may never come back.

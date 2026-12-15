@@ -74,9 +74,10 @@ later, or a length of time to wait — and four narrower targets hold the
 combinators. `ResultFuture` is a future answering a Result, `FutureList`
 and `ResultFutureList` are Lists of futures, and `NonEmptyFutureList` is
 the List a race needs (`Future.es`, `Async.es`).
-`Http` is the one Namespace that reaches another host, and it
-answers work like everything above: `Http.send` is its one native and the six
-verbs are written on it, `Request` and `Response` are the Records either side
+`Http` is the capability that reaches other hosts, named in
+`from host { http }`, and it answers work like everything above: `send` is
+the one Function a host hands in and the six verbs are written on it,
+`Http.answering` builds one a test can use, `Request` and `Response` are the Records either side
 of a request, `HttpMethod` and `Redirects` are the modes it takes, and
 `HttpFailure` is the three ways a request produces no Response. A deadline and
 a second attempt are `Future`'s `within` and `attempt`, and neither is repeated

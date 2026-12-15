@@ -85,8 +85,7 @@ const UNION_NAME_ALIASES: Record<string, string> = {
 	CaseSensitivity: "CaseSensitivityType",
 	Number: "NumberType",
 	Stream: "StreamType",
-	// `Http.send` takes the first two inside its Request and answers a
-	// `#Failure` with the third.
+	// A Request carries the first two, and a failed one answers the third.
 	HttpMethod: "HttpMethodType",
 	Redirects: "RedirectsType",
 	HttpFailure: "HttpFailureType",

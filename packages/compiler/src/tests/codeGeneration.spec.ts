@@ -4877,23 +4877,27 @@ declarations {
 			})
 		})
 
-		// A native's Record default is merged into the Argument the call wrote,
-		// which may leave members out. `Http.send` is the library's own case.
-		describe("a native Method that declares a Record default", () => {
+		// A Record default is merged into the Argument the call wrote, which may
+		// leave members out. `http::send` is the library's own case.
+		describe("a Method that declares a Record default", () => {
 			it("fronts a call that wrote its Argument with the shim all the same", () => {
 				let code = generate(`import {
-	from "essence:http" { Http }
+	from host { http }
 }
 
 implementation {
-	constant answered = complete Http.send({ url = "http://x.test/" })
+	constant answered = complete http::send({ url = "http://x.test/" })
 
 	Terminal.inspect(answered::hasValue())
 }`)
 
-				expect(code).toContain("const $es_Http_send = request =>")
-				expect(code).toContain("$es_Http_send({")
-				expect(code).not.toContain("Http.send({")
+				expect(code).toContain(
+					"const $es_Http_send = function (_self, request)",
+				)
+				expect(code).toContain(
+					"$es_Http_send($host.http ?? Http.standardHttp, {",
+				)
+				expect(code).not.toContain("http.send({")
 			})
 
 			// Each default member is merged with `??`, so a member the call wrote
@@ -4901,11 +4905,11 @@ implementation {
 			// prologue is optimised like any body, so each default is pooled.
 			it("merges every member the default fills in", () => {
 				let code = generate(`import {
-	from "essence:http" { Http }
+	from host { http }
 }
 
 implementation {
-	constant answered = complete Http.send({ url = "http://x.test/" })
+	constant answered = complete http::send({ url = "http://x.test/" })
 
 	Terminal.inspect(answered::hasValue())
 }`)
@@ -4928,22 +4932,24 @@ implementation {
 				}
 			})
 
-			// `Http.get` calls `Http.send({ url, method = #Get, headers })` and omits
+			// `http::get` calls `@::send({ url, method = #Get, headers })` and omits
 			// no Argument, so reachability has to draw the edge to the merging shim.
 			// See "Prelude reachability" in packages/compiler/src/rewriter/DEVELOPMENT.md.
 			it("pulls the shim in from an Essence body that calls it at full arity", () => {
 				let code = generate(`import {
-	from "essence:http" { Http }
+	from host { http }
 }
 
 implementation {
-	constant answered = complete Http.get("http://x.test/")
+	constant answered = complete http::get("http://x.test/")
 
 	Terminal.inspect(answered::hasValue())
 }`)
 
-				expect(code).toContain("const $es_Http_send = request =>")
-				expect(code).toContain("return $es_Http_send({")
+				expect(code).toContain(
+					"const $es_Http_send = function (_self, request)",
+				)
+				expect(code).toContain("return $es_Http_send(_self, {")
 			})
 		})
 

@@ -1,4 +1,5 @@
 import {
+	from "./Async.es" { Async }
 	from "./Boolean.es" { Boolean }
 	from "./Dictionary.es" { Dictionary }
 	from "./Future.es" { Future }
@@ -15,14 +16,15 @@ import {
 
 declarations {
 
-	// The one Namespace of this library that reaches another host. It
-	// answers a Future, so a request is a description until something starts
-	// it, and the waiting is written with `complete` like any other wait.
+	// The one capability of this library, and the one door to another host.
+	// It answers a Future, so a request is a description until something
+	// starts it, and the waiting is written with `complete` like any other
+	// wait.
 	//
-	// One native, `send`. The six verbs are written in Essence on it. Each
-	// builds a Request and hands it over, and none knows anything the record
-	// does not say. So the surface a Program reads is Essence, and what
-	// crosses to the host is one Function taking one value.
+	// A host hands in one Function, `send`. The six verbs are written in
+	// Essence on it. Each builds a Request and hands it over, and none knows
+	// anything the record does not say. So the surface a Program reads is
+	// Essence, and what crosses to the host is one Function taking one value.
 	//
 	// A deadline is `::within(milliseconds:)` and a second attempt is
 	// `::attempt(times:)`. Both are Methods of `Future`, and neither is
@@ -100,14 +102,14 @@ declarations {
 	}
 
 	// The request is a Record rather than a builder. Every member but the
-	// address has a default. So `Http.send({ url = "…" })` is a whole request,
+	// address has a default. So `http::send({ url = "…" })` is a whole request,
 	// and a member a call cares about is written by name beside it. The
 	// defaults live on `send`'s Parameter, which is where a Record's defaults
 	// are written in this language.
 
 	/// A request to send.
 	///
-	/// Only `url` has to be written. The default on `Http.send` fills in a `#Get` with no headers, no body and `#Follow`.
+	/// Only `url` has to be written. The default on `send` fills in a `#Get` with no headers, no body and `#Follow`.
 	///
 	/// The body is a String or nothing. A request carrying one names its own `content-type` in the headers, because this library adds none.
 	type Request = {
@@ -175,14 +177,46 @@ declarations {
 		}
 	}
 
-	/// Requests to a host, as work that has not run.
-	namespace Http {
-		// The one native, and the one door to the host. Everything below it
-		// builds a Request and calls it.
-		//
-		// The answer is a `Result` inside a `Future`, and the two levels say
-		// different things. The Future is work that has not run. The Result is
-		// whether the run reached a host at all.
+	// A capability, as `Terminal` is: a Module reaches one only through
+	// `from host { http }` or a Parameter. It is exported opaque, so the one
+	// way to build another is `answering`. See "Capabilities" in
+	// packages/compiler/src/enricher/DEVELOPMENT.md.
+
+	/// A way to send requests to other hosts.
+	///
+	/// A Module reaches the host's own by naming it in `from host { http }`, or by taking one as a Parameter. A test builds one with `Http.answering(_:)`, which answers without reaching any host.
+	type Http = distinct {
+		send: (_ request: Request) -> Future<Result<Response, HttpFailure>>,
+	}
+
+	// The answer is a `Result` inside a `Future`, and the two levels say
+	// different things. The Future is work that has not run. The Result is
+	// whether the run reached a host at all.
+	namespace Http for Http {
+		/// Answers a way to send requests that hands each one to the given Function, and reaches no host.
+		///
+		/// Each start of a request calls the Function again. A test uses one as the `http` it runs with, so what it reads is what the Function answered.
+		///
+		/// @example
+		///   constant http = Http.answering((request) {
+		///     <- #Value({ status = 200, headers = [=], body = request.url })
+		///   })
+		///   constant answered = complete http::get("https://example.com")
+		///   constant body = answered::map((response) { <- response.body })
+		///
+		///   expect body::value(defaultingTo "")::is("https://example.com")
+		///
+		/// @param _ — answers each request, as the host would
+		/// @returns — the way to send requests through it.
+		static answering(
+			_ respond: (_ request: Request) -> Result<Response, HttpFailure>,
+		) -> Http {
+			<- Http({
+				send = (request) {
+					<- Async.deferred(() { <- respond(request) })
+				},
+			})
+		}
 
 		/// Answers work that sends the given request and answers with what the host said.
 		///
@@ -194,31 +228,32 @@ declarations {
 		///
 		/// @param _ — the request to send; every member but `url` has a default
 		/// @returns — work answering the Response, or the reason there is none.
-		static send(
+		send(
 			_ request: Request = {
 				method = #Get,
 				headers = [=],
 				body = #Empty,
 				redirects = #Follow,
 			},
-		) -> Future<Result<Response, HttpFailure>>
+		) -> Future<Result<Response, HttpFailure>> {
+			<- @.send(request)
+		}
 
 		// The six verbs. Six names for one call with the mode written in, where
-		// rule 4 would have `Http.request(url, method #Post, body …)` take the
+		// rule 4 would have `http::request(url, method #Post, body …)` take the
 		// `HttpMethod` Choice declared above. They were taken anyway because
 		// HTTP's own vocabulary is the verb. Every reader arrives knowing the
 		// six, and a mode Argument would spell what the name already says. The
 		// general entry for whoever wants it is `send`, and the seventh method
 		// is reached through it.
 		//
-		// Each is one call of `send` with the method written
-		// in, which is what makes them Essence rather than six natives. The
+		// Each is one call of `send` with the method written in. The
 		// headers are a default rather than an Overload, for the reason the
 		// Stream on `terminal::write` is one. Both call forms stay writable and
 		// the Namespace declares one entry rather than two.
 		//
 		// Six for seven Cases. There is no `options` here, because a Program
-		// asking what a host answers writes `Http.send({ url, method =
+		// asking what a host answers writes `http::send({ url, method =
 		// #Options })` and asks for nothing else. The Case is reachable and the
 		// verb would be a name for one call.
 
@@ -227,11 +262,11 @@ declarations {
 		/// @param _ — the address to ask
 		/// @param headers — the headers to send; none when it is left out
 		/// @returns — work answering the Response, or the reason there is none.
-		static get(
+		get(
 			_ url: String,
 			headers: Dictionary<String, String> = [=],
 		) -> Future<Result<Response, HttpFailure>> {
-			<- Http.send({ url, method = #Get, headers })
+			<- @::send({ url, method = #Get, headers })
 		}
 
 		/// Answers work that sends the given body to the address.
@@ -240,12 +275,12 @@ declarations {
 		/// @param body — the body to send
 		/// @param headers — the headers to send; none when it is left out
 		/// @returns — work answering the Response, or the reason there is none.
-		static post(
+		post(
 			_ url: String,
 			body: String,
 			headers: Dictionary<String, String> = [=],
 		) -> Future<Result<Response, HttpFailure>> {
-			<- Http.send({
+			<- @::send({
 				url,
 				method = #Post,
 				headers,
@@ -259,12 +294,12 @@ declarations {
 		/// @param body — the body to send
 		/// @param headers — the headers to send; none when it is left out
 		/// @returns — work answering the Response, or the reason there is none.
-		static put(
+		put(
 			_ url: String,
 			body: String,
 			headers: Dictionary<String, String> = [=],
 		) -> Future<Result<Response, HttpFailure>> {
-			<- Http.send({
+			<- @::send({
 				url,
 				method = #Put,
 				headers,
@@ -278,12 +313,12 @@ declarations {
 		/// @param body — the body to send
 		/// @param headers — the headers to send; none when it is left out
 		/// @returns — work answering the Response, or the reason there is none.
-		static patch(
+		patch(
 			_ url: String,
 			body: String,
 			headers: Dictionary<String, String> = [=],
 		) -> Future<Result<Response, HttpFailure>> {
-			<- Http.send({
+			<- @::send({
 				url,
 				method = #Patch,
 				headers,
@@ -296,11 +331,11 @@ declarations {
 		/// @param _ — the address to ask
 		/// @param headers — the headers to send; none when it is left out
 		/// @returns — work answering the Response, or the reason there is none.
-		static delete(
+		delete(
 			_ url: String,
 			headers: Dictionary<String, String> = [=],
 		) -> Future<Result<Response, HttpFailure>> {
-			<- Http.send({ url, method = #Delete, headers })
+			<- @::send({ url, method = #Delete, headers })
 		}
 
 		/// Answers work that asks the address for the headers alone.
@@ -310,17 +345,17 @@ declarations {
 		/// @param _ — the address to ask
 		/// @param headers — the headers to send; none when it is left out
 		/// @returns — work answering the Response, or the reason there is none.
-		static head(
+		head(
 			_ url: String,
 			headers: Dictionary<String, String> = [=],
 		) -> Future<Result<Response, HttpFailure>> {
-			<- Http.send({ url, method = #Head, headers })
+			<- @::send({ url, method = #Head, headers })
 		}
 	}
 }
 
 export {
-	Http
+	opaque Http
 	HttpFailure
 	HttpMethod
 	Redirects

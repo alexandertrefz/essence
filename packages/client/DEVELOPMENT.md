@@ -531,5 +531,5 @@ a listener per call would outlive each call. The runtime's `childOf` keeps the s
 already aborted aborts the context before anything runs under it.
 
 A mid-run abort is cooperative. Work suspended in a native that reads the signal stops there and answers nothing. Such
-natives are the timer's `sleep` and `Http.send`, and `::within` and `::race` over either. Work already running continues to
+natives are the timer's `sleep` and the host's `send`, and `::within` and `::race` over either. Work already running continues to
 its end and answers, since nothing between two Statements reads a signal.

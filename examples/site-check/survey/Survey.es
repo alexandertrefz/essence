@@ -1,9 +1,11 @@
 import {
-	from host { timer }
+	from host {
+		http
+		timer
+	}
 	from "./Page.es" { titleOf }
 	from "essence:async" { Async }
 	from "essence:http" {
-		Http
 		HttpFailure
 		Response
 	}
@@ -11,7 +13,7 @@ import {
 
 implementation {
 
-	// The survey itself. `Http.get` answers a Future, so asking one address is
+	// The survey itself. `http::get` answers a Future, so asking one address is
 	// a description of work rather than a wait, and asking twenty is a List of
 	// descriptions. `all(atMost:)` is what turns that List into one description
 	// that keeps a few of them in flight at a time.
@@ -122,7 +124,7 @@ implementation {
 	) -> Future<Survey> {
 		<- collected(
 			urls,
-			asking (url) { <- Http.get(url) },
+			asking (url) { <- http::get(url) },
 			atMost bound,
 			within 5_000,
 		)

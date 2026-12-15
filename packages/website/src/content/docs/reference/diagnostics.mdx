@@ -1864,7 +1864,7 @@ Error: 'noon' is not declared
 
 The same holds for a static method called bare (`make(1)` is `Clock.make(1)`), for a method the value in hand answers (`isAfterNoon()` is `@::isAfterNoon()`, and a protocol's provided method is reached the same way), and for a member of the receiver's record type (`width` is `@.width`). Each of those is read off the `@` that is actually in hand: inside a `match` arm that is the value matched, so a method of the enclosing namespace is not offered through it there.
 
-Outside every namespace, one namespace in scope declaring the static is named with a fix, and several are listed with none — [`Irrational.Pi`](/docs/library/irrational#Pi), once imported, answers a bare `Pi` this way. A name that is also one edit from something in scope is answered with that name first, and the namespace second: `head`, written under a constant `heads`, is `Did you mean 'heads'?` and then `Or write 'Http.head'.`
+Outside every namespace, one namespace in scope declaring the static is named with a fix, and several are listed with none — [`Irrational.Pi`](/docs/library/irrational#Pi), once imported, answers a bare `Pi` this way. A name that is also one edit from something in scope is answered with that name first, and the namespace second: `seeded`, written under a constant `seeder`, is `Did you mean 'seeder'?` and then `Or write 'Randomness.seeded'.`
 
 <div class="error-output">
 
@@ -1887,7 +1887,7 @@ Fix the spelling, declare the name, or import it.
 
 A [namespace specifier](/docs/reference/diagnostics#not-a-namespace) that names nothing in scope, the `Name` of `value::<Name>method()`, lands here too, at the specifier. Its label reads `no such Namespace`. Its help offers the import of a namespace another module exports under that name, or else the closest namespace in scope, and dropping the specifier is the other help.
 
-Quick Fix: **Change to 'name'**. A name that a module in the workspace exports also gets a fix that imports it, and one that names a case gets **Write '#Red' instead of 'Red'** above both. A name a namespace reaches gets **Write 'Clock.noon' instead of 'noon'** and no spelling fix: the name is not what went wrong. Where the name is a [record literal's shorthand](/docs/language/records#writing-a-record) it is the member as well as its value, so those fixes spell the member out — **Write 'head = Http.head' instead of 'head'**, **Write 'Red = #Red' instead of 'Red'** — because `{ Http.head }` and `{ #Red }` are not records.
+Quick Fix: **Change to 'name'**. A name that a module in the workspace exports also gets a fix that imports it, and one that names a case gets **Write '#Red' instead of 'Red'** above both. A name a namespace reaches gets **Write 'Clock.noon' instead of 'noon'** and no spelling fix: the name is not what went wrong. Where the name is a [record literal's shorthand](/docs/language/records#writing-a-record) it is the member as well as its value, so those fixes spell the member out — **Write 'seeded = Randomness.seeded' instead of 'seeded'**, **Write 'Red = #Red' instead of 'Red'** — because `{ Randomness.seeded }` and `{ #Red }` are not records.
 
 Taught on: [Functions › Scope and hoisting](/docs/language/functions#scope-and-hoisting)
 
@@ -4180,7 +4180,7 @@ names every member of '#Get', and a default may fill in any of them.` — and le
 the values as the `…` they are.
 
 The choice above is named `Attempt` rather than `Request`, which the standard
-library's `Http` already declares: a program that reuses the name reports
+library's `essence:http` already declares: a program that reuses the name reports
 [`duplicate-type`](#duplicate-type) before it reaches this.
 
 Taught on: [Choices and `match` › Defaults for a payload](/docs/language/choices-and-match#defaults-for-a-payload)
@@ -6930,13 +6930,13 @@ Error: The host offers no 'terminl'
    │ 
    │ Help: Did you mean 'terminal'?
    │ 
-   │ Note: The host offers 'random', 'terminal', 'timer'.
+   │ Note: The host offers 'http', 'random', 'terminal', 'timer'.
 ───╯
 ```
 
 </div>
 
-The host hands a program its capabilities, the things that reach outside it. Today it offers `random`, `terminal` and `timer`. A name one edit away from it is offered as the fix.
+The host hands a program its capabilities, the things that reach outside it. Today it offers `http`, `random`, `terminal` and `timer`. A name one edit away from it is offered as the fix.
 
 Using `terminal` in a module whose import block never names it is [`unknown-name`](#unknown-name), and its Help writes the `from host { terminal }` the module is missing.
 

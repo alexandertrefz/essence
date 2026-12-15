@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test"
 
 import { createBoolean } from "../Boolean"
 import { createDictionary } from "../Dictionary"
+import { complete, type FutureType, root } from "../Future"
 import { decode, type Generator } from "../Generators"
 import * as runtimeHost from "../Host"
 import { recordingTerminal, withHost } from "../Host"
@@ -11,7 +12,12 @@ import { entropySource, nextWord } from "../Randomness"
 import { createRecord } from "../Record"
 import type { StreamType } from "../Stream"
 import { createString } from "../String"
-import { inspect, type readInputLine, type writeText } from "../Terminal"
+import {
+	describe as describeValue,
+	inspect,
+	type readInputLine,
+	type writeText,
+} from "../Terminal"
 import {
 	beginCoverageRun,
 	benchmark,
@@ -1874,6 +1880,37 @@ describe("Randomness doubles", () => {
 		expect(second).toEqual(first)
 		expect(first[0]).not.toBe(first[1])
 		expect(runtimeHost.random).toBe(entropySource)
+	})
+})
+
+describe("Http doubles", () => {
+	// Sent through the live binding, as `http::send` reads it.
+	async function sentInATest(): Promise<unknown> {
+		let answered: unknown = null
+		let registry = registryOf([
+			module([manifest("/a")], async (context) => {
+				await entry(context, 0, null, async () => {
+					let send = runtimeHost.http!.send as unknown as (
+						request: unknown,
+					) => FutureType<unknown>
+
+					answered = await complete(send({}), root())
+				})
+			}),
+		])
+
+		await collect(registry)
+
+		return answered
+	}
+
+	test("fails every request a test sends, and names the way to a double", async () => {
+		expect(describeValue((await sentInATest()) as AnyType).value).toBe(
+			"Result#Failure(HttpFailure#Unreachable(\"a test reaches no host; build one with 'Http.answering(_:)' and pass it in\"))",
+		)
+		// Outside a test no double is installed, and emitted code reads the
+		// standard one from `Http.ts`.
+		expect(runtimeHost.http).toBeUndefined()
 	})
 })
 

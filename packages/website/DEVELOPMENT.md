@@ -62,7 +62,8 @@ what it is for:
 6. `OVERRIDES` places the rest by hand. `Step.es` declares the Choice and nothing a page could hang from, so `Step`
    goes to `loop`, whose `step` forms take a callback returning one. `Started` and the Namespaces about work, such as
    `Async` and `FutureList`, go to Future, since a Future and its run are learned together. `Stream` goes to
-   Terminal, though `Terminal.es` declares it first, since a Stream only says where a terminal writes.
+   Terminal, though `Terminal.es` declares it first, since a Stream only says where a terminal writes. `HttpMethod`
+   goes to Http for the same reason, and the other Types of `Http.es` follow it there.
 
 The first Type a file declares a page for comes from its first Namespace over one of three targets. The target is a
 Type no file declares, such as `Integer` or `List`, a refinement of one, or nothing. Failing that, it is the first

@@ -59,6 +59,9 @@ const OVERRIDES: Record<string, string> = {
 	// `Terminal.es` declares `Stream` first, but a Stream only says where a
 	// terminal writes.
 	Stream: "Terminal",
+	// `Http.es` declares `HttpMethod` first, but a method only says how a
+	// request is sent. The file's other Types follow it to the Http page.
+	HttpMethod: "Http",
 }
 
 /*

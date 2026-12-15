@@ -1,6 +1,7 @@
 import { createBoolean } from "./Boolean"
 import { createDictionary, type DictionaryType } from "./Dictionary"
 import { type Context, type FutureType, of } from "./Future"
+import { capability } from "./Host"
 import type { HttpFailureType } from "./HttpFailure"
 import { invalidBody, invalidUrl, unreachable } from "./HttpFailure"
 import type { HttpMethodType } from "./HttpMethod"
@@ -52,7 +53,7 @@ const METHOD_NAMES: Record<HttpMethodType[typeof typeKeySymbol], string> = {
 	"HttpMethod#Options": "OPTIONS",
 }
 
-// `#Refuse` is sent as `"manual"` and refused by `send`, so the reason a
+// `#Refuse` is sent as `"manual"` and refused by `sendRequest`, so the reason a
 // Program reads is this library's own.
 const REDIRECT_MODES: Record<
 	RedirectsType[typeof typeKeySymbol],
@@ -109,8 +110,14 @@ function neverAnswers<Value>(): Promise<Value> {
 	return new Promise<Value>(() => {})
 }
 
-// The one native of the Namespace. Every verb in `Http.es` is written on it.
-export function send(
+// The host's own `http`, which emitted code reads where no double is
+// installed. Marked pure, so a bundle that never reads it drops it.
+export const standardHttp: RecordType = /* @__PURE__ */ capability("Http", {
+	send: sendRequest,
+})
+
+// The standard capability's `send`. Every verb in `Http.es` is written on it.
+export function sendRequest(
 	request: RequestType,
 ): FutureType<ResultType<ResponseType, HttpFailureType>> {
 	return of(async (context: Context) => {

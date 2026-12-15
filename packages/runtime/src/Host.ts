@@ -1,6 +1,9 @@
 import { sleep } from "./Async"
+import { type Context, of } from "./Future"
+import { unreachable } from "./HttpFailure"
 import { entropySource, type RandomnessType } from "./Randomness"
 import type { RecordType } from "./Record"
+import { createFailure } from "./Result"
 import type { StreamType } from "./Stream"
 import type { StringType } from "./String"
 import {
@@ -18,9 +21,9 @@ import { type AnyType, distinctRecord, typeKeySymbol } from "./type"
 // what the next read sees. See "Capabilities" in
 // packages/compiler/src/enricher/DEVELOPMENT.md.
 
-// A capability is a distinct Record of Functions, built here because no
-// Essence Module may build one.
-function capability(
+// A capability is a distinct Record of Functions. The standard ones are built
+// in TypeScript, over the host's own primitives.
+export function capability(
 	identity: string,
 	members: Record<string, (...args: Array<never>) => unknown>,
 ): RecordType {
@@ -73,10 +76,33 @@ export let random: RandomnessType = entropySource
 // The standard timer waits on the host's own timers.
 export let timer: RecordType = /* @__PURE__ */ capability("Timer", { sleep })
 
+// Only a double is installed here. Emitted code falls back to `standardHttp`
+// in `Http.ts`, so a bundle links that module only where a Program names
+// `http`. The test result cache reads that link as reaching the world.
+export let http: RecordType | undefined
+
+// The double a test runs with unless it supplies its own. Every request fails,
+// with a reason that says how a test hands in an `http` of its own.
+export function refusingHttp(): RecordType {
+	return capability("Http", {
+		send: () =>
+			of((context: Context) =>
+				context.signal.aborted
+					? new Promise<never>(() => {})
+					: createFailure(
+							unreachable(
+								"a test reaches no host; build one with 'Http.answering(_:)' and pass it in",
+							),
+						),
+			),
+	})
+}
+
 export type Capabilities = {
 	terminal?: RecordType
 	random?: RandomnessType
 	timer?: RecordType
+	http?: RecordType
 }
 
 // Installs the capabilities given for one call, and until the promise it
@@ -89,10 +115,12 @@ export function withHost<Value>(
 	let previous = terminal
 	let previousRandom = random
 	let previousTimer = timer
+	let previousHttp = http
 
 	terminal = capabilities.terminal ?? terminal
 	random = capabilities.random ?? random
 	timer = capabilities.timer ?? timer
+	http = capabilities.http ?? http
 
 	// `inspect` writes to an installed terminal, and to `console.log` while
 	// the standard one is in place.
@@ -103,6 +131,7 @@ export function withHost<Value>(
 		terminal = previous
 		random = previousRandom
 		timer = previousTimer
+		http = previousHttp
 		installTerminal(previousInstalled)
 	}
 	let answered: Value

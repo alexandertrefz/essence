@@ -1162,13 +1162,17 @@ export const PAGES: PageDefinition[] = [
 		title: "Http",
 		order: 200,
 		description:
-			"Requests to a host, as work that has not run: what to send, what comes back, and why sometimes nothing does.",
+			"Requests to other hosts through the host's `http`, as work that has not run: what to send, what comes back, and why sometimes nothing does.",
 		taughtOn: ["language/asynchrony"],
 		towerLabel: "Either side of a request",
 		groups: [
 			{
 				label: "Sending a request",
 				members: ["Http::send"],
+			},
+			{
+				label: "Answering without a host",
+				members: ["Http::answering"],
 			},
 			{
 				label: "The verbs",

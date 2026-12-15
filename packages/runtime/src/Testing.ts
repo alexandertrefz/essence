@@ -8,7 +8,7 @@ import {
 	mutate,
 	shrink,
 } from "./Generators"
-import { recordingTerminal, withHost } from "./Host"
+import { recordingTerminal, refusingHttp, withHost } from "./Host"
 import { anyIs } from "./internalHelpers"
 import { materialise } from "./List"
 import {
@@ -1987,6 +1987,7 @@ async function renderedNames(registry: Registry): Promise<Map<string, string>> {
 					),
 					// Seeded, so a setup that draws never reads the machine.
 					random: createRandomness(seedOf("names")),
+					http: refusingHttp(),
 				},
 				() => module.run(context),
 			)
@@ -2069,6 +2070,9 @@ async function runOne(
 				// at every run and its result can be remembered. A property
 				// test is the way to draw new ones.
 				random: createRandomness(seedOf(`random/${entry.id}`)),
+				// A test reaches no other host. One that sends a request
+				// passes in an `http` it built with `Http.answering(_:)`.
+				http: refusingHttp(),
 			},
 			() => test.module.run(context),
 		)

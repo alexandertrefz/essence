@@ -67,7 +67,7 @@ Five larger programs, each with a README saying what it shows and a test keeping
 * [examples/client-2048](examples/client-2048) — 2048 in the browser: the game is Essence, the page is
   TypeScript, Vite serves both; undo falls out of immutability, `.d.es.ts` types the import.
   `cd examples/client-2048 && bun run dev`
-* [examples/site-check](examples/site-check) — several addresses asked for their pages at once: `Http.get`
+* [examples/site-check](examples/site-check) — several addresses asked for their pages at once: `http::get`
   answers work, `all(atMost:)` bounds how much of it runs together, and the command awaits the one
   Promise the Module hands back. `cd examples/site-check && bun check.ts <address>…`
 * [examples/semver](examples/semver) — a semantic-versioning library whose subject is its tests: properties

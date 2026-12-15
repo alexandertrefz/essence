@@ -125,7 +125,7 @@ describe("A capability the host hands in", () => {
 			expect(reported?.position?.start).toEqual({ line: 2, column: 14 })
 			expect(reported?.helps).toEqual(["Did you mean 'terminal'?"])
 			expect(reported?.notes).toEqual([
-				"The host offers 'random', 'terminal', 'timer'.",
+				"The host offers 'http', 'random', 'terminal', 'timer'.",
 			])
 		})
 
@@ -251,6 +251,40 @@ describe("A capability the host hands in", () => {
 					),
 				).map((each) => each.code),
 			).toEqual(["stored-capability"])
+		})
+	})
+
+	describe("the host's http", () => {
+		it("sends through 'http::get', and is stored nowhere", () => {
+			expect(
+				compiles(
+					program(
+						"\tfrom host { http }",
+						'\tfunction ask() -> Future<Boolean> {\n\t\tconstant answered = complete http::get("https://example.test/")\n\n\t\t<- answered::hasValue()\n\t}',
+					),
+				),
+			).toBe(true)
+			expect(
+				analysedDiagnosticsFor(
+					program(
+						"\tfrom host { http }",
+						"\tconstant clients = [http]",
+					),
+				).map((each) => each.code),
+			).toEqual(["stored-capability"])
+		})
+
+		// The one way to build an Http outside `Http.es`, and what a test
+		// hands in to reach no host.
+		it("builds one that answers from a Function", () => {
+			expect(
+				compiles(
+					program(
+						'\tfrom "essence:http" { Http }',
+						"\tconstant fake = Http.answering((request) {\n\t\t<- #Value({ status = 200, headers = [=], body = request.url })\n\t})",
+					),
+				),
+			).toBe(true)
 		})
 	})
 

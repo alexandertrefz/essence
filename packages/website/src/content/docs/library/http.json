@@ -1,8 +1,8 @@
 {
 	"slug": "http",
 	"title": "Http",
-	"kind": "namespace",
-	"declaration": "namespace Http",
+	"kind": "type",
+	"declaration": "namespace Http for Http",
 	"choice": null,
 	"namespaces": [
 		"Http",
@@ -22,7 +22,7 @@
 					"namespace": "Http",
 					"name": "send",
 					"receiver": "Http",
-					"kind": "static method",
+					"kind": "method",
 					"origin": "declared",
 					"protocol": null,
 					"condition": null,
@@ -31,7 +31,7 @@
 					"examples": [],
 					"entries": [
 						{
-							"signature": "static send(\n\t_ request: Request = {\n\t\tmethod = #Get,\n\t\theaders = [=],\n\t\tbody = #Empty,\n\t\tredirects = #Follow,\n\t},\n) -> Future<Result<Response, HttpFailure>>",
+							"signature": "send(\n\t_ request: Request = {\n\t\tmethod = #Get,\n\t\theaders = [=],\n\t\tbody = #Empty,\n\t\tredirects = #Follow,\n\t},\n) -> Future<Result<Response, HttpFailure>>",
 							"summary": "Answers work that sends the given request and answers with what the host said.\n\nNothing is sent while the answer is being built. Each start sends the request again, so a request that is started twice is made twice.\n\nA request that reaches a host answers `#Value` with its Response, whatever the status is. A request that reaches none answers `#Failure` with the reason.\n\nA run that is stopped never answers. The runs that `within` and `race` leave behind are stopped, and what one would have answered is never read.",
 							"parameters": [
 								{
@@ -50,13 +50,13 @@
 			]
 		},
 		{
-			"label": "The verbs",
-			"id": "the-verbs",
+			"label": "Answering without a host",
+			"id": "answering-without-a-host",
 			"members": [
 				{
-					"key": "Http::get",
+					"key": "Http::answering",
 					"namespace": "Http",
-					"name": "get",
+					"name": "answering",
 					"receiver": "Http",
 					"kind": "static method",
 					"origin": "declared",
@@ -67,7 +67,45 @@
 					"examples": [],
 					"entries": [
 						{
-							"signature": "static get(\n\t_ url: String,\n\theaders: Dictionary<String, String> = [=],\n) -> Future<Result<Response, HttpFailure>>",
+							"signature": "static answering(\n\t_ respond: (_ request: Request) -> Result<Response, HttpFailure>,\n) -> Http",
+							"summary": "Answers a way to send requests that hands each one to the given Function, and reaches no host.\n\nEach start of a request calls the Function again. A test uses one as the `http` it runs with, so what it reads is what the Function answered.",
+							"parameters": [
+								{
+									"name": "_",
+									"type": "(_ request: Request) -> Result<Response, HttpFailure>",
+									"default": null,
+									"description": "answers each request, as the host would",
+									"href": null
+								}
+							],
+							"returns": "the way to send requests through it.",
+							"examples": [
+								"constant http = Http.answering((request) {\n  <- #Value({ status = 200, headers = [=], body = request.url })\n})\nconstant answered = complete http::get(\"https://example.com\")\nconstant body = answered::map((response) { <- response.body })\n\nexpect body::value(defaultingTo \"\")::is(\"https://example.com\")"
+							]
+						}
+					]
+				}
+			]
+		},
+		{
+			"label": "The verbs",
+			"id": "the-verbs",
+			"members": [
+				{
+					"key": "Http::get",
+					"namespace": "Http",
+					"name": "get",
+					"receiver": "Http",
+					"kind": "method",
+					"origin": "declared",
+					"protocol": null,
+					"condition": null,
+					"summary": null,
+					"returns": null,
+					"examples": [],
+					"entries": [
+						{
+							"signature": "get(\n\t_ url: String,\n\theaders: Dictionary<String, String> = [=],\n) -> Future<Result<Response, HttpFailure>>",
 							"summary": "Answers work that asks the given address for what it holds.",
 							"parameters": [
 								{
@@ -95,7 +133,7 @@
 					"namespace": "Http",
 					"name": "post",
 					"receiver": "Http",
-					"kind": "static method",
+					"kind": "method",
 					"origin": "declared",
 					"protocol": null,
 					"condition": null,
@@ -104,7 +142,7 @@
 					"examples": [],
 					"entries": [
 						{
-							"signature": "static post(\n\t_ url: String,\n\tbody: String,\n\theaders: Dictionary<String, String> = [=],\n) -> Future<Result<Response, HttpFailure>>",
+							"signature": "post(\n\t_ url: String,\n\tbody: String,\n\theaders: Dictionary<String, String> = [=],\n) -> Future<Result<Response, HttpFailure>>",
 							"summary": "Answers work that sends the given body to the address.",
 							"parameters": [
 								{
@@ -139,7 +177,7 @@
 					"namespace": "Http",
 					"name": "put",
 					"receiver": "Http",
-					"kind": "static method",
+					"kind": "method",
 					"origin": "declared",
 					"protocol": null,
 					"condition": null,
@@ -148,7 +186,7 @@
 					"examples": [],
 					"entries": [
 						{
-							"signature": "static put(\n\t_ url: String,\n\tbody: String,\n\theaders: Dictionary<String, String> = [=],\n) -> Future<Result<Response, HttpFailure>>",
+							"signature": "put(\n\t_ url: String,\n\tbody: String,\n\theaders: Dictionary<String, String> = [=],\n) -> Future<Result<Response, HttpFailure>>",
 							"summary": "Answers work that puts the given body at the address.",
 							"parameters": [
 								{
@@ -183,7 +221,7 @@
 					"namespace": "Http",
 					"name": "patch",
 					"receiver": "Http",
-					"kind": "static method",
+					"kind": "method",
 					"origin": "declared",
 					"protocol": null,
 					"condition": null,
@@ -192,7 +230,7 @@
 					"examples": [],
 					"entries": [
 						{
-							"signature": "static patch(\n\t_ url: String,\n\tbody: String,\n\theaders: Dictionary<String, String> = [=],\n) -> Future<Result<Response, HttpFailure>>",
+							"signature": "patch(\n\t_ url: String,\n\tbody: String,\n\theaders: Dictionary<String, String> = [=],\n) -> Future<Result<Response, HttpFailure>>",
 							"summary": "Answers work that sends the given body as a change to what the address holds.",
 							"parameters": [
 								{
@@ -227,7 +265,7 @@
 					"namespace": "Http",
 					"name": "delete",
 					"receiver": "Http",
-					"kind": "static method",
+					"kind": "method",
 					"origin": "declared",
 					"protocol": null,
 					"condition": null,
@@ -236,7 +274,7 @@
 					"examples": [],
 					"entries": [
 						{
-							"signature": "static delete(\n\t_ url: String,\n\theaders: Dictionary<String, String> = [=],\n) -> Future<Result<Response, HttpFailure>>",
+							"signature": "delete(\n\t_ url: String,\n\theaders: Dictionary<String, String> = [=],\n) -> Future<Result<Response, HttpFailure>>",
 							"summary": "Answers work that asks the address to remove what it holds.",
 							"parameters": [
 								{
@@ -264,7 +302,7 @@
 					"namespace": "Http",
 					"name": "head",
 					"receiver": "Http",
-					"kind": "static method",
+					"kind": "method",
 					"origin": "declared",
 					"protocol": null,
 					"condition": null,
@@ -273,7 +311,7 @@
 					"examples": [],
 					"entries": [
 						{
-							"signature": "static head(\n\t_ url: String,\n\theaders: Dictionary<String, String> = [=],\n) -> Future<Result<Response, HttpFailure>>",
+							"signature": "head(\n\t_ url: String,\n\theaders: Dictionary<String, String> = [=],\n) -> Future<Result<Response, HttpFailure>>",
 							"summary": "Answers work that asks the address for the headers alone.\n\nThe answer carries the headers a `get` would answer with, and an empty body.",
 							"parameters": [
 								{
@@ -470,19 +508,30 @@
 				}
 			],
 			"payloadFree": false,
-			"takenBy": []
+			"takenBy": [
+				{
+					"label": "Http.answering(_:)",
+					"href": "/docs/library/http#answering",
+					"default": null
+				}
+			]
 		}
 	],
 	"tower": [
 		{
 			"name": "Request",
 			"declaration": "type Request = {\n\turl: String,\n\tmethod: HttpMethod,\n\theaders: Dictionary<String, String>,\n\tbody: Optional<String>,\n\tredirects: Redirects,\n}",
-			"description": "A request to send.\n\nOnly `url` has to be written. The default on `Http.send` fills in a `#Get` with no headers, no body and `#Follow`.\n\nThe body is a String or nothing. A request carrying one names its own `content-type` in the headers, because this library adds none."
+			"description": "A request to send.\n\nOnly `url` has to be written. The default on `send` fills in a `#Get` with no headers, no body and `#Follow`.\n\nThe body is a String or nothing. A request carrying one names its own `content-type` in the headers, because this library adds none."
 		},
 		{
 			"name": "Response",
 			"declaration": "type Response = {\n\tstatus: Integer,\n\theaders: Dictionary<String, String>,\n\tbody: String,\n}",
 			"description": "What a host answered with.\n\nThe header keys are lowercase, which is what makes a Dictionary the right shape for them. HTTP header names do not differ by case, and `header(named:)` reads one under any spelling.\n\nA name a host sent twice is one entry, with its values joined by `, `. That is what a host does to every other header name, and `set-cookie` is joined the same way here. Two cookies joined like that can not be read apart again, because a cookie's `Expires` holds a comma.\n\nThe body is text, decoded as UTF-8. Bytes that are not text are read as replacement characters, so an answer that is not text is a Response with a lossy body."
+		},
+		{
+			"name": "Http",
+			"declaration": "type Http = distinct {\n\tsend: (_ request: Request) -> Future<Result<Response, HttpFailure>>,\n}",
+			"description": ""
 		}
 	],
 	"towerLabel": "Either side of a request",
@@ -532,8 +581,12 @@
 		"Request",
 		"response",
 		"Response",
+		"http",
+		"Http",
 		"sending-a-request",
 		"send",
+		"answering-without-a-host",
+		"answering",
 		"the-verbs",
 		"get",
 		"post",

@@ -23,6 +23,11 @@
   `from host { timer }` and writes `timer::sleep(milliseconds …)`. The timer
   is a value of type `Timer`, from `essence:async`. `::within`, `::race` and
   `::attempt(times:pausingMilliseconds:)` need no timer.
+- Requests go through the host too. `Http.get` and the other statics are
+  gone: a module names `from host { http }` and writes `http::get(…)`,
+  `http::send(…)` and the other verbs. A function can take an `Http` as a
+  parameter. In a test, every request fails with `#Unreachable`, and
+  `Http.answering(_:)` builds an `Http` that answers from a function.
 - A capability travels only as a parameter or a top-level constant. A list,
   dictionary, record or case that holds one is `stored-capability`, and so
   is a written type such as `List<Terminal>`. A function type may still

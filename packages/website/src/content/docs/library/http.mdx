@@ -15,12 +15,15 @@ namespaces:
 aliases:
   - "Request"
   - "Response"
+  - "Http"
 conformsTo: []
 ---
 
 {/* Generated from packages/standard-library/sources by packages/website/scripts/generateStdlibDocs.ts. The description and the Taught on line are this page's own and survive --sync; everything else is rewritten by it. */}
 
-Requests to a host, as work that has not run.
+A way to send requests to other hosts.
+
+A Module reaches the host's own by naming it in `from host { http }`, or by taking one as a Parameter. A test builds one with `Http.answering(_:)`, which answers without reaching any host.
 
 Taught on: [Asynchrony](/docs/language/asynchrony).
 
@@ -40,11 +43,21 @@ Taught on: [Asynchrony](/docs/language/asynchrony).
 
 <AliasEntry page={"http"} name={"Response"} />
 
+### <span id="Http">Http</span>
+
+<AliasEntry page={"http"} name={"Http"} />
+
 ## Sending a request
 
 ### send
 
 <MemberEntries page={"http"} name={"send"} />
+
+## Answering without a host
+
+### answering
+
+<MemberEntries page={"http"} name={"answering"} />
 
 ## The verbs
 

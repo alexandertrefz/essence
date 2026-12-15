@@ -12,6 +12,7 @@ import { hostNamespacePrefix } from "./travellingNamespaces"
 // Each name the host offers, with the Type of the capability it binds and the
 // library Module declaring it. A Prelude Type names no Module.
 const capabilityTypes: Record<string, { type: string; module?: string }> = {
+	http: { type: "Http", module: "http" },
 	random: { type: "Randomness", module: "randomness" },
 	terminal: { type: "Terminal" },
 	timer: { type: "Timer", module: "async" },

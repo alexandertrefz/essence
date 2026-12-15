@@ -1252,10 +1252,7 @@ function rewriteExpressionByKind(
 			return (
 				projectionWitnessRead(node.name) ??
 				(node.host === true
-					? memberRead(
-							{ type: "Identifier", name: "$host" },
-							node.name,
-						)
+					? rewriteHostRead(node.name)
 					: rewriteIdentifier(node))
 			)
 		case "Match":
@@ -3269,6 +3266,35 @@ export function namespaceMemberName(name: string): string {
 }
 
 // One member read, bracketed where the key had to become a Literal.
+// The standard capabilities whose module reaches the world, by host name: the
+// runtime module and its export. `Host.ts` holds only a double for one, so a
+// bundle links the module only where a Program names it. See "Capabilities"
+// in packages/compiler/src/enricher/DEVELOPMENT.md.
+const standardCapabilityFallbacks: Record<string, [string, string]> = {
+	http: ["Http", "standardHttp"],
+}
+
+// `$host.terminal`, a live binding `withHost` swaps. A capability with a
+// fallback reads `$host.http ?? Http.standardHttp`.
+function rewriteHostRead(name: string): estree.Expression {
+	let read = memberRead({ type: "Identifier", name: "$host" }, name)
+	let fallback = standardCapabilityFallbacks[name]
+
+	if (fallback === undefined) {
+		return read
+	}
+
+	return {
+		type: "LogicalExpression",
+		operator: "??",
+		left: read,
+		right: memberRead(
+			{ type: "Identifier", name: fallback[0] },
+			fallback[1],
+		),
+	}
+}
+
 export function memberRead(
 	object: estree.Expression,
 	name: string,

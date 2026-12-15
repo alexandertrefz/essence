@@ -1,7 +1,7 @@
 import { createString, quotedText, type StringType } from "./String"
 import { typeKeySymbol } from "./type"
 
-// A builtin Choice whose Cases each carry a reason. `Http.send` builds them.
+// A builtin Choice whose Cases each carry a reason. The host's `send` builds them.
 export type InvalidUrlType = {
 	[typeKeySymbol]: "HttpFailure#InvalidUrl"
 	url: StringType
