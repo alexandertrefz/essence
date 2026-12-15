@@ -459,6 +459,16 @@
   graph names.
 - A JavaScript callback declared to answer `{}` may return anything but a
   promise, and what it returns is dropped.
+- A bundled app hands its modules capabilities with `installHost` from
+  `@essence-lang/client/host`, which takes what `loadModule`'s `host` takes.
+  The Vite, esbuild and Bun plugins serve it. Their `capabilities` option says
+  what the app hands in, and a module that names another fails the build with
+  `missing-capability`.
+- A generated declaration file types a capability a function takes, such as
+  `terminal: Terminal`, as the host's own (`HostTerminal`, `HostTimer`,
+  `HostHttp`), and a callback that answers `{}` as answering `unknown`. The
+  client exports `HostRequest`, `HostResponse`, `HostHttpFailure` and
+  `HostHttpAnswer`, which type `http.send`.
 
 ### Editor
 

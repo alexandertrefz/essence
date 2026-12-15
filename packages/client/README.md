@@ -438,6 +438,9 @@ Each host gets its own instance of the bundle, so two loads with two hosts
 stay apart. Loads that hand in the same object share one. The Module's body
 runs before the host's capabilities are installed, with the standard ones.
 
+A bundled app hands them in with `installHost`; see
+[Capabilities in a bundler](#capabilities-in-a-bundler).
+
 ## Types
 
 `generateDeclarations` turns a Module's Descriptor into a TypeScript
@@ -674,6 +677,39 @@ The `root` option is the directory everything served is spelled against and the
 two packages are resolved from. `Bun.build` says which; the runtime does not,
 and takes the working directory — right for `bun run` at the root of a project,
 and `root` is the override for anything else.
+
+### Capabilities in a bundler
+
+A bundled Module gets the host's own capabilities too. `installHost` hands in
+others, for every Module of the build at once. It takes what `loadModule`'s
+`host` takes:
+
+```js
+import { installHost } from "@essence-lang/client/host"
+
+installHost({
+	terminal: {
+		write: (text) => { document.body.append(text) },
+		readLine: () => undefined,
+		readAll: () => "",
+	},
+	random: { seed: "fixed" },
+})
+```
+
+Each plugin serves a module of its own for that import, built for the build.
+Outside a plugin's build `installHost` throws. A capability it leaves out stays
+the host's own. `capabilities` on the plugin says what the app hands in, so a
+Module performing with another fails the build with `missing-capability`:
+
+```js
+essenceEsbuild({ capabilities: ["random", "terminal"] })
+```
+
+`installHost` then refuses any other name. It installs for good, and only
+what runs after it sees the result. An app's imports are evaluated before its
+own body, so a Module's constants are built with the standard ones. Call it in
+a module of its own, imported ahead of the `.es` files, where that matters.
 
 ## Following the editor
 

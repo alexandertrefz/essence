@@ -425,13 +425,9 @@ type Walker = {
 	recursionDeclarations: () => Array<string>
 }
 
-function createWalker(
-	types: ReadonlyArray<DeclaredType>,
-	borrower: Borrower,
-): Walker {
-	let borrow = borrower.borrow
-	// The Types the Module exports by name, keyed by `shown`. See "Naming" in
-	// DEVELOPMENT.md.
+// The Types the Module exports by name, keyed by `shown`. See "Naming" in
+// DEVELOPMENT.md.
+function namedTypes(types: ReadonlyArray<DeclaredType>): Map<string, string> {
 	let named = new Map<string, string>()
 
 	for (let declared of types) {
@@ -440,6 +436,25 @@ function createWalker(
 		}
 	}
 
+	return named
+}
+
+// A host's Function answering `{}` may answer anything but a promise, and what
+// it answers is dropped.
+function answersNothing(node: Descriptor, direction: Direction): boolean {
+	return (
+		direction === "in" &&
+		node.kind === "record" &&
+		Object.keys(node.members).length === 0
+	)
+}
+
+function createWalker(
+	types: ReadonlyArray<DeclaredType>,
+	borrower: Borrower,
+): Walker {
+	let borrow = borrower.borrow
+	let named = namedTypes(types)
 	let recursions = createRecursionNames(named, borrower, borrow)
 
 	function print(node: Descriptor, direction: Direction): string {
@@ -494,7 +509,9 @@ function createWalker(
 					direction,
 				)}>`
 			case "record":
-				return inlined(recordEntries(node.members, direction))
+				return node.capability === undefined
+					? inlined(recordEntries(node.members, direction))
+					: borrow(`Host${node.capability}`)
 			case "case":
 				return printCase(node, direction)
 			case "optional":
@@ -619,6 +636,10 @@ function createWalker(
 	// What a call answers with, the one position work crosses at, as
 	// `compileAnswerOut` marshals it. See "Work" in DEVELOPMENT.md.
 	function printAnswer(node: Descriptor, direction: Direction): string {
+		if (answersNothing(node, direction)) {
+			return "unknown"
+		}
+
 		if (
 			node.kind === "future" ||
 			(node.kind === "started" && direction === "out")

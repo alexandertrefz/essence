@@ -1,5 +1,6 @@
 import type { common } from "@essence-lang/interfaces"
 
+import { capabilityTypeNames } from "../enricher/capabilities"
 import { displayChoiceName, printSignature } from "../helpers/describe"
 import { overloadName } from "../helpers/names"
 import type { ExportSurface } from "../modules/link"
@@ -34,11 +35,13 @@ export type Descriptor =
 	// A `Map`'s two slots, described independently.
 	| { kind: "dictionary"; key: Descriptor; value: Descriptor; shown: string }
 	// `distinct` holds a distinct Record's identities as the emitted JavaScript
-	// spells them, which a Record built at the boundary carries.
+	// spells them, which a Record built at the boundary carries. `capability`
+	// names a capability's Type, which a declaration file names too.
 	| {
 			kind: "record"
 			members: Members
 			distinct?: Array<string>
+			capability?: string
 			shown: string
 	  }
 	// `Optional`'s two Cases, which JavaScript spells `T | undefined`.
@@ -395,6 +398,15 @@ function withDistinctIdentities(
 	described: Descriptor,
 	context: DescribeContext,
 ): Descriptor {
+	// A capability's Type is opaque, and is named rather than spelled.
+	if (
+		type.distinct !== undefined &&
+		described.kind === "record" &&
+		capabilityTypeNames.has(type.distinct.identity)
+	) {
+		return { ...described, capability: type.distinct.identity }
+	}
+
 	if (
 		type.distinct === undefined ||
 		type.distinct.opaque === true ||

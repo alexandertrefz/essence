@@ -4,7 +4,7 @@ import { tmpdir } from "node:os"
 import * as path from "node:path"
 
 import { EssenceCompileError } from "../compile-error"
-import { type HostCapabilities, loadModule } from "../index"
+import { type HostCapabilities, type HostRequest, loadModule } from "../index"
 
 // A JavaScript host hands a Module its capabilities through `loadModule`. See
 // "Capabilities" in packages/client/DEVELOPMENT.md.
@@ -114,7 +114,7 @@ describe("A host's own capabilities", () => {
 	})
 
 	it("sends through the host's http, a Result answering", async () => {
-		let requests: Array<Record<string, unknown>> = []
+		let requests: Array<HostRequest> = []
 		let exported = await loaded({
 			...everything("standard"),
 			http: {
@@ -139,6 +139,22 @@ describe("A host's own capabilities", () => {
 				redirects: "Follow",
 			},
 		])
+	})
+
+	it("hands the Module a failure the host's http answers", async () => {
+		let exported = await loaded({
+			...everything("standard"),
+			http: {
+				send: () => ({
+					$case: "Result#Failure",
+					reason: { $case: "Unreachable", reason: "offline" },
+				}),
+			},
+		})
+
+		expect(await exported.status("https://example.com")).toBe(
+			'Unreachable("offline")',
+		)
 	})
 
 	// Each bundle file is one instance per process, so another host gets a

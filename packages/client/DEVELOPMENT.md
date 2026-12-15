@@ -333,6 +333,18 @@ for good, installed after its body ran. `instanceFor` gives each host an instanc
 then a copy beside it. Hosts are told apart by identity, so loads handing in one object share an instance. The
 body runs with the standard capabilities, since the bridge that marshals the host's own exists only after it ran.
 
+### In a bundler
+
+`installCapabilities` in `install-host.ts` builds and installs what a host wrote, and needs no compiler. `loadModule`
+hands it the marshaller. A plugin serves `HOST_SPECIFIER`, `@essence-lang/client/host`, with `hostModule` instead
+of the package's file, whose `installHost` only refuses. The served module holds each capability's Descriptor, written
+down at build time against the host target. It builds its own bridge from the runtime the build's Modules import, so it
+installs into the one copy of `Host.ts` they read. Bun's runtime offers no package import to a resolver, so there the
+plugin answers the load of the package's `host.ts` itself.
+
+The plugin's `capabilities` joins every compile as `loadModule`'s names do, and narrows what `installHost` offers.
+Nothing installs before the app's own body runs, so a Module's top-level constants are built with the standard ones.
+
 ## The interpreter
 
 `marshal-runtime.ts` is the run-time half of the boundary: every conversion, refusal and call, over Descriptors rather

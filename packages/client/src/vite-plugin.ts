@@ -9,6 +9,9 @@ import {
 	createCompiler,
 	essenceFile,
 	type EssenceCompiler,
+	HOST_ID,
+	hostModule,
+	hostRequested,
 	type PluginOptions,
 	PRELUDE_ID,
 	preludeRequested,
@@ -120,7 +123,9 @@ export function essence(options: PluginOptions = {}): VitePlugin {
 			// holds no module for, such as a raw Module an edit invalidated. It is
 			// answered as itself, since a second `\0` would hide the raw id from `load`.
 			if (source.startsWith("\0")) {
-				return rawFile(source) !== null || source === `\0${PRELUDE_ID}`
+				return rawFile(source) !== null ||
+					source === `\0${PRELUDE_ID}` ||
+					source === `\0${HOST_ID}`
 					? source
 					: null
 			}
@@ -135,6 +140,11 @@ export function essence(options: PluginOptions = {}): VitePlugin {
 			// per file" in DEVELOPMENT.md.
 			if (preludeRequested(source)) {
 				return `\0${PRELUDE_ID}`
+			}
+
+			// The app's `installHost`, built for this build.
+			if (hostRequested(source)) {
+				return `\0${HOST_ID}`
 			}
 
 			let sibling = servedFile(source, root)
@@ -181,6 +191,10 @@ export function essence(options: PluginOptions = {}): VitePlugin {
 		async load(id) {
 			if (id === `\0${PRELUDE_ID}`) {
 				return compiler.prelude()
+			}
+
+			if (id === `\0${HOST_ID}`) {
+				return hostModule(options, root)
 			}
 
 			let raw = rawFile(id)

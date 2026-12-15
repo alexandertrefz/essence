@@ -443,8 +443,12 @@ describe("The runtime half", () => {
 	const MARSHALLER = sourceOf("marshal-runtime.ts")
 	const SHARED_RULE = sourceOf("bare-cases.ts")
 	const RECURSION = sourceOf("recursion.ts")
-	const BUNDLED = bundledFrom(
-		path.join(import.meta.dirname, "..", "marshal-runtime.ts"),
+	// The install of a host's capabilities ships beside it, and so does the
+	// package's own `host.ts` in a build no plugin serves.
+	const BUNDLED = new Map(
+		["marshal-runtime.ts", "install-host.ts", "host.ts"].flatMap((name) => [
+			...bundledFrom(path.join(import.meta.dirname, "..", name)),
+		]),
 	)
 
 	it("reads its own imports and follows them", () => {

@@ -8,6 +8,10 @@ import { MODULE_SCHEME } from "@essence-lang/compiler/rewriter/moduleSources"
 import {
 	createCompiler,
 	ESSENCE_FILE,
+	HOST_ID,
+	HOST_IMPORT,
+	HOST_SPECIFIER,
+	hostModule,
 	type PluginOptions,
 	PRELUDE_ID,
 	preludeRequested,
@@ -77,6 +81,7 @@ export type BunPluginOptions = PluginOptions & {
 // namespace `essence-raw`.
 const RAW_NAMESPACE = "essence-raw"
 const PRELUDE_NAMESPACE = "essence-prelude"
+const HOST_NAMESPACE = "essence-host"
 
 // The namespace the runtime offers `essence:` imports under. Nothing is served
 // in it.
@@ -91,7 +96,7 @@ const SOURCE_QUERY = "?source"
 
 // What a served module and the wrapper import by name, and nothing else.
 const BY_NAME =
-	/(["'])(@essence-lang\/(?:runtime\/[^"']+|client\/marshal-runtime))\1/g
+	/(["'])(@essence-lang\/(?:runtime\/[^"']+|client\/(?:marshal-runtime|install-host)))\1/g
 
 // The bundler offers a specifier with its scheme and the runtime without.
 function withScheme(specifier: string, scheme: string): string {
@@ -241,6 +246,31 @@ export function essenceBun(options: BunPluginOptions = {}): BunPlugin {
 
 				return rawModule(file)
 			})
+
+			// The app's `installHost`, built for this build. The runtime offers
+			// no package import to a resolver, so it answers the file's load.
+			let host = async (): Promise<BunLoadResult> => ({
+				contents: asFiles(hostModule(options, root)),
+				loader: "js",
+			})
+
+			if (runtime) {
+				let file = canonicalPath(resolve(HOST_SPECIFIER, root))
+
+				build.onLoad(
+					{
+						filter: new RegExp(`^${RegExp.escape(file)}$`),
+						namespace: "file",
+					},
+					host,
+				)
+			} else {
+				build.onResolve({ filter: HOST_IMPORT }, () => ({
+					path: HOST_ID,
+					namespace: HOST_NAMESPACE,
+				}))
+				build.onLoad({ filter: ANY, namespace: HOST_NAMESPACE }, host)
+			}
 
 			build.onLoad(
 				{ filter: ANY, namespace: PRELUDE_NAMESPACE },

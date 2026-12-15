@@ -6,6 +6,9 @@ import { canonicalPath } from "@essence-lang/compiler/modules"
 import {
 	createCompiler,
 	ESSENCE_FILE,
+	HOST_ID,
+	HOST_IMPORT,
+	hostModule,
 	type PluginOptions,
 	PRELUDE_ID,
 	preludeRequested,
@@ -67,6 +70,9 @@ const RAW_NAMESPACE = "essence-raw"
 // The prelude is no file, so it gets a namespace of its own, where no path can
 // be mistaken for a `.es` file.
 const PRELUDE_NAMESPACE = "essence-prelude"
+
+// The app's `installHost`, built for this build.
+const HOST_NAMESPACE = "essence-host"
 
 // Every path in a namespace of this plugin is one it put there.
 const ANY = /.*/
@@ -141,6 +147,21 @@ export function essenceEsbuild(options: PluginOptions = {}): EsbuildPlugin {
 
 				return { path: file, namespace: RAW_NAMESPACE }
 			})
+
+			build.onResolve({ filter: HOST_IMPORT }, () => ({
+				path: HOST_ID,
+				namespace: HOST_NAMESPACE,
+			}))
+
+			build.onLoad(
+				{ filter: ANY, namespace: HOST_NAMESPACE },
+				async () => ({
+					contents: hostModule(options, root),
+					loader: "js",
+					resolveDir: root,
+					watchFiles: [],
+				}),
+			)
 
 			build.onLoad(
 				{ filter: ANY, namespace: PRELUDE_NAMESPACE },

@@ -18,7 +18,12 @@ import * as esbuild from "esbuild"
 
 import { EssenceCompileError } from "../compile-error"
 import { essenceEsbuild } from "../esbuild-plugin"
-import { declarationsPath, PRELUDE_ID, rawSpecifier } from "../plugin-core"
+import {
+	declarationsPath,
+	HOST_ID,
+	PRELUDE_ID,
+	rawSpecifier,
+} from "../plugin-core"
 import { essence, type PluginContext } from "../vite-plugin"
 import { REPOSITORY, typecheck } from "./typecheck"
 
@@ -164,13 +169,15 @@ function context(): PluginContext & { watched: Array<string> } {
 async function build(
 	directory: string,
 	entry: string,
+	options: Parameters<typeof essenceEsbuild>[0] = {},
 ): Promise<esbuild.BuildResult> {
 	return await esbuild.build({
 		entryPoints: [path.join(directory, entry)],
 		bundle: true,
 		write: false,
 		format: "esm",
-		plugins: [essenceEsbuild()],
+		logLevel: "silent",
+		plugins: [essenceEsbuild(options)],
 	})
 }
 
@@ -615,6 +622,138 @@ export const trebled = tripled(4n)
 
 		expect(bundle.squared).toBe(144n)
 		expect(bundle.trebled).toBe(12n)
+	})
+})
+
+describe("A bundled app's capabilities", () => {
+	const CAPABILITIES = readFileSync(
+		path.join(import.meta.dirname, "files", "Capabilities.es"),
+		"utf8",
+	)
+
+	// `installHost` runs after the Module's body, and before any call.
+	const ENTRY = `import { installHost } from "@essence-lang/client/host"
+import { greet, roll, status } from "./Capabilities.es"
+
+export const written = []
+
+installHost({
+	terminal: {
+		write: (text, stream) => { written.push([text, stream]) },
+		readLine: () => undefined,
+		readAll: () => "",
+	},
+	http: {
+		send: async (request) => ({
+			$case: "Result#Value",
+			item: { status: 200, headers: new Map(), body: request.url },
+		}),
+	},
+	random: { seed: "fixed" },
+})
+
+greet("Ada")
+
+export const rolled = [roll(), roll()]
+export const fetched = status("https://example.com/")
+`
+
+	it("installs what the app hands in for every Module of the build", async () => {
+		let directory = project({
+			"Capabilities.es": CAPABILITIES,
+			"entry.js": ENTRY,
+		})
+		let bundle = await built(directory, "entry.js", "handed.mjs")
+
+		expect(bundle.written).toEqual([
+			["Hello, Ada!\n", "Output"],
+			["done", "Error"],
+		])
+		expect(await (bundle.fetched as Promise<string>)).toBe(
+			"200 https://example.com/",
+		)
+	})
+
+	// The same seed draws the same numbers in another build.
+	it("draws from the seed the app hands in", async () => {
+		let directory = project({
+			"Capabilities.es": CAPABILITIES,
+			"entry.js": ENTRY,
+		})
+		let first = await built(directory, "entry.js", "seeded.mjs")
+		let second = await built(directory, "entry.js", "reseeded.mjs")
+
+		expect(first.rolled).toEqual(second.rolled)
+	})
+
+	it("refuses a capability no Module could perform with", async () => {
+		let directory = project({
+			"Capabilities.es": CAPABILITIES,
+			"entry.js": `import { installHost } from "@essence-lang/client/host"
+import "./Capabilities.es"
+
+installHost({ clock: "standard" })
+`,
+		})
+
+		await expect(
+			built(directory, "entry.js", "misspelt.mjs"),
+		).rejects.toThrow(
+			"The host offers no 'clock'. It offers 'http', 'random', 'terminal', 'timer'.",
+		)
+	})
+
+	// The plugin's `capabilities` is what the app hands in, so a Module
+	// performing with another fails the build.
+	it("fails a build whose Modules perform with one it does not hand in", async () => {
+		let directory = project({
+			"Capabilities.es": CAPABILITIES,
+			"entry.js": `import "./Capabilities.es"\n`,
+		})
+		let result = await build(directory, "entry.js", {
+			capabilities: ["random", "terminal", "timer"],
+		}).catch((error: esbuild.BuildFailure) => error)
+
+		expect(String(result.errors[0]?.text)).toContain(
+			"The host hands in no 'http'",
+		)
+	})
+
+	it("offers only the capabilities the plugin names", async () => {
+		let directory = project({
+			"Greeter.es": `import {
+	from host { terminal }
+}
+
+implementation {
+	function greet() -> {} {
+		terminal::print("hi")
+
+		<- {}
+	}
+}
+
+export {
+	greet
+}
+`,
+			"entry.js": `import { installHost } from "@essence-lang/client/host"
+import "./Greeter.es"
+
+installHost({ http: "standard" })
+`,
+		})
+
+		await expect(
+			build(directory, "entry.js", { capabilities: ["terminal"] }).then(
+				async (result) => {
+					let output = path.join(directory, "narrow.mjs")
+
+					await writeFile(output, result.outputFiles![0]!.text)
+					await import(pathToFileURL(output).href)
+				},
+			),
+		).rejects.toThrow("The host offers no 'http'. It offers 'terminal'.")
 	})
 })
 
@@ -1147,6 +1286,27 @@ export {
 
 		expect(prelude).toContain("$es_Integer_multiply__overload$2")
 		expect(prelude).toContain('from "@essence-lang/runtime/Integer"')
+	})
+
+	it("serves the app's `installHost` under one id", async () => {
+		let directory = project({ "Math.es": MATH_MODULE })
+		let plugin = essence({ declarations: false })
+
+		plugin.configResolved({ command: "serve", root: directory })
+
+		let id = plugin.resolveId.call(
+			context(),
+			"@essence-lang/client/host",
+			path.join(directory, "main.js"),
+		)
+
+		expect(id).toBe(`\0${HOST_ID}`)
+		expect(plugin.resolveId.call(context(), id!, undefined)).toBe(id)
+
+		let host = await plugin.load.call(context(), id!)
+
+		expect(host).toContain("export function installHost(host)")
+		expect(host).toContain('from "@essence-lang/runtime/Host"')
 	})
 })
 

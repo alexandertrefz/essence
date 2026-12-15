@@ -18,6 +18,12 @@ import type { OptimiserOptions } from "@essence-lang/compiler/optimiser"
 
 import { type RuntimeBridge, runtimeBridgeOf } from "./bridge"
 import { bundlePath, cacheBundle, cachedBundle, cacheDirectory } from "./cache"
+import {
+	capabilityTypes,
+	handedCapabilities,
+	installHost,
+	instanceFor,
+} from "./capabilities"
 import { EssenceCompileError } from "./compile-error"
 import {
 	createMarshaller,
@@ -25,13 +31,7 @@ import {
 	describeTypes,
 	type Marshaller,
 } from "./descriptor"
-import {
-	capabilityTypes,
-	handedCapabilities,
-	type HostCapabilities,
-	installHost,
-	instanceFor,
-} from "./host"
+import type { HostCapabilities } from "./install-host"
 import { bind } from "./marshal-runtime"
 
 // Essence from JavaScript in one call: a path to a `.es` file goes in, and its

@@ -641,6 +641,42 @@ export async function tried(): Promise<string> {
 		expect(run.code).toBe(0)
 	})
 
+	// A capability is named, and a Function that only acts may answer nothing.
+	it("hands in a capability and a callback that answers nothing", async () => {
+		let declarations = await declarationsFor(clientFixture("Handed.es"))
+
+		expect(declarations).toContain("on: HostTerminal")
+		expect(declarations).toContain("using: HostHttp")
+		expect(declarations).toContain("(p0: bigint) => unknown")
+
+		let run = await typecheck({
+			"Handed.d.es.ts": declarations,
+			"consumer.ts": `import { each, fetched, shout } from "./Handed.es"
+
+let written: Array<string> = []
+
+shout("ada", {
+	write: (text) => {
+		written.push(text)
+	},
+	readLine: () => undefined,
+	readAll: () => "",
+})
+each(1n, (item) => written.push(String(item)))
+
+export let failed: Promise<boolean> = fetched({
+	send: async () => ({
+		$case: "Result#Failure",
+		reason: { $case: "Unreachable", reason: "offline" },
+	}),
+})
+`,
+		})
+
+		expect(run.output).toBe("")
+		expect(run.code).toBe(0)
+	})
+
 	// A refused position fails to typecheck at the line that writes it.
 	it("is refused work handed in", async () => {
 		let declarations = await declarationsFor(clientFixture("Async.es"))

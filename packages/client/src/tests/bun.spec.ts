@@ -33,6 +33,40 @@ export {
 }
 `
 
+// A Module whose greeting the app's own terminal receives.
+const GREETER_MODULE = `import {
+	from host { terminal }
+}
+
+implementation {
+	function greet(_ name: String) -> {} {
+		terminal::print("Hello, {name}!")
+
+		<- {}
+	}
+}
+
+export {
+	greet
+}
+`
+
+const GREETING_APP = `import { installHost } from "@essence-lang/client/host"
+import { greet } from "./Greeter.es"
+
+export const written = []
+
+installHost({
+	terminal: {
+		write: (text) => { written.push(text) },
+		readLine: () => undefined,
+		readAll: () => "",
+	},
+})
+
+greet("Ada")
+`
+
 const MAIN_MODULE = `import {
 	from "./Math.es" { square }
 }
@@ -474,6 +508,38 @@ export const both = [f(), g()]
 			let { module } = await built(directory, "entry.js")
 
 			expect(module.both).toEqual([2n, 1n])
+		}
+	})
+})
+
+describe("The Bun plugin's `installHost`", () => {
+	it("installs the app's terminal under Bun.build", async () => {
+		let directory = project({
+			"Greeter.es": GREETER_MODULE,
+			"entry.js": GREETING_APP,
+		})
+		let { module } = await built(directory, "entry.js")
+
+		expect(module.written).toEqual(["Hello, Ada!\n"])
+	})
+
+	it("installs the app's terminal under the runtime", async () => {
+		let directory = project({
+			"Greeter.es": GREETER_MODULE,
+			"app.js": GREETING_APP,
+			"main.ts": `import { written } from "./app.js"
+
+console.log("written", JSON.stringify(written))
+`,
+		})
+		let process = running(directory, "main.ts")
+
+		try {
+			expect(await process.next(/^written/)).toBe(
+				'written ["Hello, Ada!\\n"]',
+			)
+		} finally {
+			process.stop()
 		}
 	})
 })

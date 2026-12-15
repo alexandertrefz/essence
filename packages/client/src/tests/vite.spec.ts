@@ -378,3 +378,38 @@ export {
 		}
 	})
 })
+
+describe("The app's `installHost` under a Vite dev server", () => {
+	it("serves the module the plugin builds in place of the package's", async () => {
+		let root = squaringProject({
+			"src/app.js": `import { installHost } from "@essence-lang/client/host"
+import { answer } from "./Main.es"
+
+installHost({ random: { seed: "fixed" } })
+
+export { answer }
+`,
+		})
+		let server = await serve(root)
+
+		try {
+			await transformed(server, "/src/app.js")
+
+			let graph = server.environments.client.moduleGraph
+			let importedIds = [
+				...graph.getModuleById(path.join(root, "src", "app.js"))!
+					.importedModules,
+			].map((node) => node.id)
+
+			expect(importedIds).toContain("\0essence-host")
+
+			let host = await transformed(server, "\0essence-host")
+
+			// The runtime and the install, resolved as the Modules' own are.
+			expect(host).toContain("/runtime/src/Host.ts")
+			expect(host).toContain("/client/src/install-host.ts")
+		} finally {
+			await server.close()
+		}
+	})
+})

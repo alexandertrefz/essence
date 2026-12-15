@@ -904,6 +904,23 @@ EssenceMarshalError: argument 1 → [0].cents: expected Integer, got the string 
 EssenceMarshalError: argument 1 → [0].cents: expected , got the string "199".
 ```
 
+**Capabilities.** A bundled module gets the host's own [capabilities](/docs/language/modules#the-hosts-capabilities) too. `installHost` from `@essence-lang/client/host` hands in others, and takes what `loadModule`'s `host` takes. It installs them for every module of the build:
+
+```js
+import { installHost } from "@essence-lang/client/host"
+
+installHost({
+	terminal: {
+		write: (text) => document.body.append(text),
+		readLine: () => undefined,
+		readAll: () => "",
+	},
+	random: { seed: "docs" },
+})
+```
+
+Each plugin serves that import itself, so `installHost` throws in a program no plugin built. A capability you leave out stays the host's own. `essenceEsbuild({ capabilities: ["random", "terminal"] })` says what the app hands in: a module that names another fails the build with [`missing-capability`](/docs/reference/diagnostics#missing-capability), and `installHost` refuses any other name. Imports run before the code that imports them, so a module's constants are built with the standard capabilities. Call `installHost` in a module of its own, imported ahead of the `.es` files, when that matters.
+
 **`?raw`.** `import * as raw from "./Pricing.es?raw"` imports the compiled module without the conversion: Essence's own values, under the names the module exports. Vite uses `?raw` for a file's text; here it means the module's unconverted values. Step 7 shows what those look like.
 
 </StepItem>

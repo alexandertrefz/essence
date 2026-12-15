@@ -130,6 +130,10 @@ export { type ModuleWatcher, watchModule, type WatchOptions } from "./watch"
 export type {
 	HostCapabilities,
 	HostHttp,
+	HostHttpAnswer,
+	HostHttpFailure,
+	HostRequest,
+	HostResponse,
 	HostTerminal,
 	HostTimer,
-} from "./host"
+} from "./install-host"
