@@ -1905,6 +1905,33 @@ describe("identifierPattern", () => {
 			)
 		})
 
+		it("should rename a Protocol where a box names it", () => {
+			let source = [
+				"implementation {",
+				"\tprotocol Sizable {",
+				"\t\tsize() -> Integer",
+				"\t}",
+				"\tnamespace Sizes for Integer is Sizable {",
+				"\t\tsize() -> Integer {",
+				"\t\t\t<- 1",
+				"\t\t}",
+				"\t}",
+				"\tconstant sized: List<any Sizable> = [1]",
+				"\tfunction measure(_ value: any Sizable) -> Integer {",
+				"\t\t<- value::size()",
+				"\t}",
+				"}",
+			].join("\n")
+			let renamed = source.replaceAll("Sizable", "Measurable")
+
+			expect(rename(source, { line: 2, column: 12 }, "Measurable")).toBe(
+				renamed,
+			)
+			expect(rename(source, { line: 10, column: 27 }, "Measurable")).toBe(
+				renamed,
+			)
+		})
+
 		it("should rename a Protocol through an extension list", () => {
 			let source = [
 				"implementation {",

@@ -171,6 +171,8 @@ function protocolArgumentKey(type: common.Type): string | null {
 			return type.type
 		case "GenericUse":
 			return `'${type.name}`
+		case "Existential":
+			return `any ${type.constraint}`
 		case "List":
 			return wrapped("List", [type.itemType])
 		case "Future":

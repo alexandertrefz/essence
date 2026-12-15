@@ -8,7 +8,7 @@ import { caseText, kindOf, singleLineMaxLength } from "./registry"
 import type { StreamType } from "./Stream"
 import { createString, quotedText, type StringType } from "./String"
 import { toString as transcendentalToString } from "./Transcendental"
-import { type AnyType, typeKeySymbol } from "./type"
+import { type AnyType, Existential, typeKeySymbol } from "./type"
 
 // The natives of `Terminal`, and the renderer behind `inspect`. See "Terminal"
 // in DEVELOPMENT.md.
@@ -51,6 +51,8 @@ export function getStringRepresentation(
 	// an empty rendering, which is not nullish.
 	memberRenderers?: Record<string, (value: AnyType) => string>,
 ): string {
+	obj = unboxed(obj)
+
 	let style: Style = { rationalForm, listPadding }
 	let leaf = leafText(obj, style)
 
@@ -138,7 +140,16 @@ function leafText(obj: AnyType, style: Style): string | null {
 
 // A part's text, from `leafText` or else rendered by the driver.
 function* partText(value: AnyType, level: number, style: Style): Rendering {
+	value = unboxed(value)
+
 	return leafText(value, style) ?? (yield { value, level })
+}
+
+// An `any P` box renders as the value it holds.
+function unboxed(value: AnyType): AnyType {
+	return (value as unknown) instanceof Existential
+		? ((value as unknown as Existential).value as AnyType)
+		: value
 }
 
 function* renderComposite(

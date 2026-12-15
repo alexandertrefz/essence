@@ -88,6 +88,9 @@ export function isSpellableType(
 			)
 		case "GenericUse":
 			return at?.typeParameters?.has(type.name) === true
+		// Spelled by its Protocol's name, as a bound is.
+		case "Existential":
+			return true
 		default:
 			return false
 	}

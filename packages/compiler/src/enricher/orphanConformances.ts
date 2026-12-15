@@ -570,6 +570,7 @@ function resolvedHome(
 		case "GenericUse":
 		case "Function":
 		case "Namespace":
+		case "Existential":
 			return nowhere
 		default:
 			return library

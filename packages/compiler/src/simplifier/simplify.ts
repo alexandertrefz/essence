@@ -260,6 +260,7 @@ function simplifyImplementationNode(
 		case "Complete":
 		case "RefusedValue":
 		case "MemberPath":
+		case "ExistentialValue":
 			return simplifyExpression(node)
 		// `constant _ = value` is the value evaluated for nothing, as a
 		// written Expression Statement is.
@@ -324,6 +325,14 @@ function simplifyExpression(
 			return simplifyDictionaryValue(node)
 		case "Lookup":
 			return simplifyLookup(node)
+		case "ExistentialValue":
+			return {
+				nodeType: "ExistentialValue",
+				value: simplifyExpression(node.value),
+				witness: conformanceExpression(node.conformance),
+				type: node.type,
+				position: node.position,
+			}
 		case "Identifier":
 			return lazyRead(node) ?? simplifyIdentifier(node)
 		case "Self":
@@ -547,7 +556,8 @@ function simplifyMethodInvocation(
 	node: common.typed.MethodInvocationNode,
 ):
 	| common.typedSimple.MethodInvocationNode
-	| common.typedSimple.UnionMethodInvocationNode {
+	| common.typedSimple.UnionMethodInvocationNode
+	| common.typedSimple.OpenedMethodInvocationNode {
 	if (node.dispatch !== null) {
 		return simplifyUnionMethodInvocation(node, node.dispatch)
 	}
@@ -558,6 +568,20 @@ function simplifyMethodInvocation(
 		node.overloadedMethodIndex === null
 			? node.member.name
 			: overloadName(node.member.name, node.overloadedMethodIndex)
+	let existential = node.namespace.type.existential
+
+	// The receiver is the box, and the witness in it answers the call.
+	if (existential !== undefined) {
+		return {
+			nodeType: "OpenedMethodInvocation",
+			receiver: simplifyExpression(node.base),
+			member: memberName,
+			rewraps: existential.rewraps.includes(memberName),
+			arguments: node.arguments.map((arg) => simplifyArgument(arg)),
+			type: node.type,
+			position: node.position,
+		}
+	}
 
 	return {
 		nodeType: "MethodInvocation",
@@ -764,6 +788,15 @@ function conformanceExpression(
 		return {
 			nodeType: "ComposedConformance",
 			parts: conformance.source.parts.map(conformanceExpression),
+			type: { type: "Unknown" },
+		}
+	}
+
+	if (conformance.source.kind === "existential") {
+		return {
+			nodeType: "OpenedConformance",
+			methods: conformance.source.methods,
+			rewraps: conformance.source.rewraps,
 			type: { type: "Unknown" },
 		}
 	}

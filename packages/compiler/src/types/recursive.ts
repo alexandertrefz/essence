@@ -29,6 +29,8 @@ export function typeKey(type: common.Type | common.GenericUse): string {
 			return `${type.definition.identity}<${type.typeArguments.map(typeKey).join(",")}>`
 		case "GenericUse":
 			return `'${type.name}`
+		case "Existential":
+			return `any ${type.constraint}`
 		case "List":
 			return `List<${typeKey(type.itemType)}>`
 		case "Dictionary":

@@ -452,6 +452,7 @@ export type DiagnosticCode =
 	| "protocol-as-value"
 	| "namespace-as-value"
 	| "protocol-as-type"
+	| "unboxable-protocol"
 	| "unsatisfied-bound"
 	| "interpolation-not-printable"
 	| "redundant-interpolation-to-string"
@@ -801,6 +802,10 @@ export type NamespaceType = {
 	// name for the Type. It keeps the library's `name`, so calls emit as any
 	// library call does.
 	libraryConformance?: true
+	// On the pseudo Namespace an `any P` receiver's Methods are reached
+	// through, which reads the witness off the box. `rewraps` names the
+	// Methods that answer `Self`, whose answer goes back in the box.
+	existential?: { rewraps: Array<string> }
 }
 
 // Not part of `Type`, since a Protocol is only named as a bound or in an `is`
@@ -1050,6 +1055,10 @@ export type ConformanceSource =
 	| { kind: "parameter"; name: string }
 	// A bound of several Protocols, one witness merged from each part's.
 	| { kind: "composition"; parts: Array<Conformance> }
+	// An `any P` standing for a Type bounded by `P`. Each Method of the
+	// witness opens the box and calls the witness inside it. Those in
+	// `rewraps` answer `Self`, so their answer goes back in a box.
+	| { kind: "existential"; methods: Array<string>; rewraps: Array<string> }
 
 // One more witness of a `namespace` source's conformer, for the Protocol
 // that wrote a body the source runs. Its `curriedWith` counts as the source's
@@ -1149,6 +1158,16 @@ export type Type =
 	| GenericUse
 	| RefinementType
 	| RecursiveType
+	| ExistentialType
+
+// `any Printable`: a value of any Type that conforms to the Protocol, held in a
+// box with its witness. See "Existentials" in
+// packages/compiler/src/enricher/DEVELOPMENT.md.
+export type ExistentialType = {
+	type: "Existential"
+	// The identity of the Protocol, as a bound's.
+	constraint: string
+}
 
 export type RecursiveType = {
 	type: "Recursive"

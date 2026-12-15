@@ -5721,6 +5721,8 @@ function writtenKeyLookup(
 			)
 		case "Lookup":
 			return writtenKeyLookup(node.base, check)
+		case "ExistentialValue":
+			return writtenKeyLookup(node.value, check)
 		case "Combination":
 			return firstWrittenKeyLookup([node.lhs, node.rhs], check)
 		case "CaseValue":

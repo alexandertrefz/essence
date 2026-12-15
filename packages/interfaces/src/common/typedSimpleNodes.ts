@@ -312,6 +312,42 @@ export type ExpressionNode =
 	| StartNode
 	| CompleteNode
 	| LazyArgumentNode
+	| ExistentialValueNode
+	| OpenedConformanceNode
+	| OpenedMethodInvocationNode
+
+// The witness an `any P` passes for a Type bounded by `P`, emitted as
+// `$type.openedConformance(methods, rewraps)`. Each Method opens the box it
+// is called on. Those in `rewraps` answer `Self`, which goes back in the box.
+export interface OpenedConformanceNode {
+	nodeType: "OpenedConformance"
+	methods: Array<string>
+	rewraps: Array<string>
+	type: Type
+	position?: Position
+}
+
+// A call on an `any P` receiver, emitted as
+// `$type.openedCall(receiver, "member", rewraps, …arguments)`. It calls the
+// witness in the box on the value in it, and puts a `Self` answer back.
+export interface OpenedMethodInvocationNode {
+	nodeType: "OpenedMethodInvocation"
+	receiver: ExpressionNode
+	member: string
+	rewraps: boolean
+	arguments: Array<ArgumentNode>
+	type: Type
+	position?: Position
+}
+
+// A value in an `any P` box, emitted as `$type.existential(value, witness)`.
+export interface ExistentialValueNode {
+	nodeType: "ExistentialValue"
+	value: ExpressionNode
+	witness: ExpressionNode
+	type: Type
+	position?: Position
+}
 
 // The Argument a call passes for a lazy Parameter. The rewriter emits a
 // Function that evaluates `expression` the first time it is called and answers

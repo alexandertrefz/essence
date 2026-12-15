@@ -3300,6 +3300,9 @@ export class Printer {
 			case "MemberTypeDeclaration":
 				return text(`${node.base.content}.${node.member.content}`)
 
+			case "ExistentialTypeDeclaration":
+				return concat([text("any "), this.printBound(node.protocol)])
+
 			case "RecordTypeDeclaration":
 				return this.printRecordType(node)
 

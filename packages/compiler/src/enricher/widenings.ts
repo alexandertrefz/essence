@@ -7,22 +7,29 @@ import {
 	type GenericBindings,
 	matchesTypeWithBindings,
 } from "../types/algebra"
+import { boxedExistentialType } from "../types/existentialAdmission"
 import { genericNamesMentioned, returnedTypeOf } from "../types/walks"
 import { isIntegerKind, widenedIntegerType } from "../types/widening"
 import { forEachTypedChild, type TypedNode } from "../visitor/typed"
 import { findDeclaringScope } from "./enrichers"
+import { boxedValue } from "./existentials"
 
-// An Integer admitted where a Rational is declared is converted where it is
-// admitted, so the runtime only ever holds a Rational there. A written Integer
-// becomes a written Rational, and any other value is wrapped in a call to
+// A value admitted at a Type it is not is converted where it is admitted. An
+// Integer where a Rational is declared becomes a Rational. A written Integer
+// becomes a written Rational. Any other value is wrapped in a call to
 // `Integer::toRational`. See "Integers where a Rational is declared" in
-// DEVELOPMENT.md.
-export function widenAdmittedIntegers(
+// DEVELOPMENT.md. A value where an `any P` is declared goes in a box. See
+// "Existentials" in DEVELOPMENT.md.
+export function convertAdmittedValues(
 	program: common.typed.Program,
 	scope: enricher.Scope,
 ): void {
 	let member = findDeclaringScope("Integer", scope)?.members.Integer
 	let integers = member?.type === "Namespace" ? member : null
+	let convert: Converter = {
+		integers,
+		box: (value, existential) => boxedValue(value, existential, scope),
+	}
 
 	let widen = (
 		value: common.typed.ExpressionNode,
@@ -33,7 +40,7 @@ export function widenAdmittedIntegers(
 		expected.type === "GenericUse" ||
 		genericNamesMentioned(expected).size > 0
 			? value
-			: widenedValue(value, expected, integers)
+			: widenedValue(value, expected, convert)
 
 	let visit = (node: TypedNode, returns: common.Type | null): void => {
 		switch (node.nodeType) {
@@ -253,19 +260,36 @@ function signatureOf(
 	return "parameterTypes" in type ? type : null
 }
 
-// The value converted where an Integer meets a Rational, and a written List,
-// Dictionary, Record or `define` looked into part by part.
+// What a leaf is converted with: the Namespace `Integer::toRational` is read
+// off, and the boxing of a value admitted at an `any P`.
+type Converter = {
+	integers: common.NamespaceType | null
+	box: (
+		value: common.typed.ExpressionNode,
+		existential: common.ExistentialType,
+	) => common.typed.ExpressionNode
+}
+
+// The value converted where an Integer meets a Rational or a value meets an
+// `any P`. A written List, Dictionary, Record or `define` is converted part by
+// part.
 function widenedValue(
 	value: common.typed.ExpressionNode,
 	expected: common.Type,
-	integers: common.NamespaceType | null,
+	convert: Converter,
 ): common.typed.ExpressionNode {
 	let rational =
 		widenedIntegerType(expected, value.type) ??
 		refinedRational(expected, value)
 
 	if (rational !== null) {
-		return convertedInteger(value, rational, integers)
+		return convertedInteger(value, rational, convert.integers)
+	}
+
+	let existential = boxedExistentialType(expected, value.type)
+
+	if (existential !== null) {
+		return convert.box(value, existential)
 	}
 
 	let shape = expected.type === "Refinement" ? expected.base : expected
@@ -275,7 +299,7 @@ function widenedValue(
 	) =>
 		type === undefined || type.type === "GenericUse"
 			? part
-			: widenedValue(part, type, integers)
+			: widenedValue(part, type, convert)
 
 	switch (value.nodeType) {
 		case "ListValue": {

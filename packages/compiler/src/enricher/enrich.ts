@@ -16,6 +16,7 @@ import { bindLibraryImports } from "../modules/link"
 import { exampleSuite, exampleTestsOf } from "../parser/examples"
 import { VALUE_COMMENT } from "../parser/valueComments"
 import { nameTemplate } from "../testing/identity"
+import { underConformanceOracle } from "../types/existentialAdmission"
 import { forEachTypedChild, type TypedNode } from "../visitor/index"
 import { collectAnnotations } from "./annotations"
 import {
@@ -33,6 +34,7 @@ import {
 	type HoistedTypes,
 	typedProvidedReads,
 } from "./enrichers"
+import { conformanceOracle } from "./existentials"
 import {
 	closePendingRefinementCopies,
 	NotHoistedYet,
@@ -98,7 +100,7 @@ import {
 	resolveTypeAliasStatementType,
 	settleConformanceClauses,
 } from "./typeDeclarations"
-import { widenAdmittedIntegers } from "./widenings"
+import { convertAdmittedValues } from "./widenings"
 
 // Names to leave out of the top level Scope, per table. A standard library
 // source edited as a document declares names the builtin tables already hold,
@@ -238,50 +240,53 @@ export const enrich = (
 
 			bindLibraryImports(program, scope)
 
-			// The tests section is enriched after the implementation, in
-			// the Scope it filled: a test names what the file declares.
-			let enrichSections = (): {
-				implementation: common.typed.ImplementationSectionNode
-				tests: common.typed.TestsSectionNode | null
-			} => ({
-				implementation: enrichImplementation(
-					program.implementation,
-					scope,
-				),
-				tests: testsSectionOf(
-					program,
-					scope,
-					options,
-					options.source,
-					options.testsPath,
-				),
+			// Conformances are asked of the Program's own Scope.
+			return underConformanceOracle(conformanceOracle(scope), () => {
+				// The tests section is enriched after the implementation, in
+				// the Scope it filled: a test names what the file declares.
+				let enrichSections = (): {
+					implementation: common.typed.ImplementationSectionNode
+					tests: common.typed.TestsSectionNode | null
+				} => ({
+					implementation: enrichImplementation(
+						program.implementation,
+						scope,
+					),
+					tests: testsSectionOf(
+						program,
+						scope,
+						options,
+						options.source,
+						options.testsPath,
+					),
+				})
+
+				let sections: ReturnType<typeof enrichSections>
+
+				if (options.annotations === true) {
+					// The collector opens after the builtin tables are built, since
+					// the first build loads the library and would record its
+					// annotations.
+					let collected = collectAnnotations(enrichSections)
+
+					annotations = collected.annotations
+					sections = collected.result
+				} else {
+					sections = enrichSections()
+				}
+
+				let enriched: common.typed.Program = {
+					nodeType: "Program",
+					imports: null,
+					...sections,
+					exports: null,
+					position: program.position,
+				}
+
+				convertAdmittedValues(enriched, scope)
+
+				return enriched
 			})
-
-			let sections: ReturnType<typeof enrichSections>
-
-			if (options.annotations === true) {
-				// The collector opens after the builtin tables are built, since
-				// the first build loads the library and would record its
-				// annotations.
-				let collected = collectAnnotations(enrichSections)
-
-				annotations = collected.annotations
-				sections = collected.result
-			} else {
-				sections = enrichSections()
-			}
-
-			let enriched: common.typed.Program = {
-				nodeType: "Program",
-				imports: null,
-				...sections,
-				exports: null,
-				position: program.position,
-			}
-
-			widenAdmittedIntegers(enriched, scope)
-
-			return enriched
 		},
 	)
 
@@ -495,9 +500,12 @@ const enrichProgramsInner = (
 
 	let enriched = inputs.map((input) => {
 		let diagnostics: Array<common.Diagnostic> = []
-		// Each turn reports into the Program's one collection.
+		// Each turn reports into the Program's one collection, and asks its
+		// conformances of the Module's own Scope.
 		let within = <Result>(work: () => Result): Result =>
-			collectDiagnosticsInto(diagnostics, work)
+			collectDiagnosticsInto(diagnostics, () =>
+				underConformanceOracle(conformanceOracle(input.scope), work),
+			)
 
 		within(() => {
 			for (let node of input.program.implementation.nodes) {
@@ -554,7 +562,9 @@ const enrichProgramsInner = (
 			position: entry.program.position,
 		}
 
-		widenAdmittedIntegers(program, entry.scope)
+		underConformanceOracle(conformanceOracle(entry.scope), () =>
+			convertAdmittedValues(program, entry.scope),
+		)
 
 		return { program, diagnostics: entry.diagnostics }
 	})

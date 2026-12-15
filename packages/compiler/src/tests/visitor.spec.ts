@@ -120,6 +120,11 @@ implementation {
 		}
 	}
 
+	function boxedSize(_ point: Point) -> Integer {
+		constant boxed: any Sized = point
+		<- boxed::size()
+	}
+
 	namespace Points for Point is Sized {
 		static origin = Point ~> { x = 0, y = 0 }
 
@@ -422,6 +427,15 @@ implementation {
 		size() -> Integer {
 			<- 1
 		}
+	}
+
+	function sizeOf<S is Sized>(_ sized: S) -> Integer {
+		<- sized::size()
+	}
+
+	function boxedSize(_ point: Point) -> Integer {
+		constant boxed: any Sized = point
+		<- boxed::size()::add(sizeOf(boxed))
 	}
 
 	namespace Points for Point is Shaped {

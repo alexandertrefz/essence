@@ -537,6 +537,29 @@ describe("Completion", () => {
 			expect(labels).toContain("describe")
 		})
 
+		it("should list a Protocol's Methods on an `any P` box", () => {
+			let source = [
+				"implementation {",
+				"\tprotocol Shape {",
+				"\t\tarea() -> Rational",
+				"",
+				"\t\tdescribe() -> String {",
+				'\t\t\t<- "area {@::area()}"',
+				"\t\t}",
+				"\t}",
+				"",
+				"\tfunction say(_ item: any Shape) -> String {",
+				"\t\t<- item::",
+				"\t}",
+				"}",
+			].join("\n")
+
+			expect(labelsOf(source, { line: 11, column: 12 }).sort()).toEqual([
+				"area",
+				"describe",
+			])
+		})
+
 		// The nested `Sized` shadows the top-level one and is another
 		// Protocol, so its bound reaches its own Methods and none of the other's.
 		it("should list the Methods of a bound on a Protocol declared in a body", () => {

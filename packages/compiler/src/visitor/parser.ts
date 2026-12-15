@@ -476,6 +476,7 @@ const parserTable: Table<ParserNode> = {
 	UnionTypeDeclaration: { types: "nodes" },
 	FunctionTypeParameter: { externalName: "node", type: "node" },
 	FunctionTypeDeclaration: { parameterTypes: "nodes", returnType: "node" },
+	ExistentialTypeDeclaration: { protocol: "node" },
 	GenericTypeDeclaration: { baseType: "node", generics: "nodes" },
 	FunctionDefinition: {
 		generics: "nodes",

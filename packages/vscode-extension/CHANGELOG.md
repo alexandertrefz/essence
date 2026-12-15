@@ -138,6 +138,14 @@
 
 ### Language
 
+- `any P` is a type: a value of any type that conforms to `P`, held in a box
+  with its witness. `List<any Shape>` holds shapes of different types, a call
+  on a box reaches the value inside, and a box passes to a function bounded
+  by `P`. A protocol whose methods take a `Self`, a static method, or an
+  unfixed associated type can not be boxed, which is `unboxable-protocol`;
+  fix the associated type as in `any Container<Item = Integer>`.
+  `protocol-as-type` now offers `any P` first where the protocol boxes.
+
 - A generic function is a value wherever a function type is expected, which
   decides its type parameters: `[1, 2]::map(shown)`, a parameter's default
   and `constant show: (_: Integer) -> String = shown` all work, for a bounded

@@ -128,6 +128,8 @@ const positionRoles: PositionRoles = {
 		associatedWitnesses: "expression",
 	},
 	ComposedConformance: { parts: "expression" },
+	ExistentialValue: { value: "expression", witness: "expression" },
+	OpenedMethodInvocation: { receiver: "expression", arguments: "through" },
 	FunctionInvocation: { name: "expression", arguments: "through" },
 	// The base names the Namespace, and is no value.
 	MethodInvocation: { base: "skip", arguments: "through" },

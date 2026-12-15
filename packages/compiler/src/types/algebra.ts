@@ -12,6 +12,7 @@ import {
 	isOpaque,
 	provenAlongChain,
 } from "./distinct"
+import { conformsNow } from "./existentialAdmission"
 import { trackedRefinementCopy } from "./pendingRefinements"
 import {
 	impliedConjunctKeys,
@@ -1137,6 +1138,21 @@ export function matchTypes(
 	// write, so it accepts everything. A container's `Unknown` slot has its own rules.
 	if (expected.type === "Unknown") {
 		return true
+	}
+
+	// An `any P` holds a box of its own Protocol, or of one that extends it.
+	// Any other value is boxed where it is admitted, not matched here. See
+	// "Existentials" in packages/compiler/src/enricher/DEVELOPMENT.md.
+	if (expected.type === "Existential") {
+		return (
+			actual.type === "Existential" &&
+			(actual.constraint === expected.constraint ||
+				conformsNow(actual, expected.constraint))
+		)
+	}
+
+	if (actual.type === "Existential" && expected.type !== "Union") {
+		return false
 	}
 
 	// A Union fits a Type that is no Union where every member fits it, so

@@ -586,3 +586,11 @@ first
 second
 1/1"
 `;
+
+exports[`Fixture Sweep Existentials.es should print what it printed before 1`] = `
+"[9, 10]
+["square of 9", "rectangle of 10"]
+16
+3
+[1, "two", true]"
+`;

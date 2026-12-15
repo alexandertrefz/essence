@@ -74,6 +74,11 @@ import {
 	derivedEquatableNamespace,
 	derivedPrintableNamespace,
 } from "./derivedConformances"
+import {
+	existentialNamespaceFor,
+	protocolAsTypeRemedy,
+	resolveExistentialTypeDeclarationType,
+} from "./existentials"
 import { NotHoistedYet } from "./hoisting"
 import { reportTypeWithoutMembers } from "./memberHelps"
 import {
@@ -166,6 +171,8 @@ function resolveTypeDeclaration(
 			return resolveGenericTypeDeclarationType(node, scope)
 		case "FunctionTypeDeclaration":
 			return resolveFunctionTypeDeclarationType(node, scope)
+		case "ExistentialTypeDeclaration":
+			return resolveExistentialTypeDeclarationType(node, scope)
 	}
 }
 
@@ -239,6 +246,8 @@ function describeTypesForCombination(type: common.Type): string {
 			return `'${type.name}' values`
 		case "Recursive":
 			return `'${type.name}' values`
+		case "Existential":
+			return `'${describeType(type)}' values`
 	}
 }
 
@@ -393,6 +402,12 @@ export function referencedTypeNames(
 				),
 				...referencedTypeNames(node.returnType),
 			]
+		// The Protocol is no Type, but its Type Arguments and fixes are.
+		case "ExistentialTypeDeclaration":
+			return [
+				...node.protocol.arguments,
+				...node.protocol.fixes.map((fix) => fix.type),
+			].flatMap(referencedTypeNames)
 	}
 }
 
@@ -3003,21 +3018,16 @@ function resolveIdentifierTypeDeclarationType(
 			return { type: "Error" }
 		}
 
-		if (resolveWrittenProtocol(node.type, scope) !== null) {
+		let protocol = resolveWrittenProtocol(node.type, scope)
+
+		if (protocol !== null) {
 			reportError(
 				`Protocol '${name}' can not be used as a Type`,
 				node.position,
 				{
 					code: "protocol-as-type",
 					labels: [primary(node.position, "this names a Protocol")],
-					notes: [
-						`A Protocol is only usable as a Generic bound ('<T is ${name}>') or in a conformance clause ('is ${name}').`,
-					],
-					// A Protocol in a Type position usually meant a Type
-					// Parameter bounded by it.
-					helps: [
-						`Write a Type Parameter bounded by it — '<T is ${name}>' — and name 'T' here.`,
-					],
+					...protocolAsTypeRemedy(name, protocol),
 				},
 			)
 		} else {
@@ -3747,6 +3757,15 @@ export function resolveMethodLookupNamespacesForReceiverType(
 	// target Union has a bindable member that would bind it.
 	if (baseType.type === "GenericUse") {
 		return matchingNamespaces
+	}
+
+	// An `any P` resolves only through its Protocol, read off the box.
+	if (baseType.type === "Existential") {
+		let namespace = existentialNamespaceFor(baseType, scope)
+
+		return named === null || named.size === 0
+			? new Map([[namespace.name, namespace]])
+			: matchingNamespaces
 	}
 
 	return namespacesCovering(named, baseType, scope)

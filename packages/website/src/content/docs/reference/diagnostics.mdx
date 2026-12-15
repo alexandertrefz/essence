@@ -5455,15 +5455,44 @@ Error: Protocol 'Comparable' can not be used as a Type
    │                     ─────┬────  
    │                          ╰────── this names a Protocol
    │ 
-   │ Note: A Protocol is only usable as a Generic bound ('<T is Comparable>') or in a conformance clause ('is Comparable').
+   │ Help: Write a Type Parameter bounded by it — '<T is Comparable>' — and name 'T' here.
+   │ 
+   │ Note: A Protocol is only usable as a Generic bound ('<T is Comparable>') or in a conformance clause ('is Comparable'). 'Comparable' can not be boxed as 'any Comparable'.
 ───╯
 ```
 
 </div>
 
-Use a concrete type, or a type parameter bounded by the protocol: `<T is Comparable>`.
+Use a concrete type, or a type parameter bounded by the protocol: `<T is Comparable>`. Where the protocol can be boxed, the first Help writes `any Printable` instead: a value of any type that conforms, as [Boxed values](/docs/language/protocols#boxed-values-any-p) teaches.
 
 Taught on: [Protocols › What a protocol is not](/docs/language/protocols#what-a-protocol-is-not)
+
+### `unboxable-protocol`
+
+**Error.** An `any P` names a protocol that a box can not hold. A box hides its value's type, so no method may take a `Self` after its receiver, none may be static, and an answer may hold a `Self` only as the bare `Self`. Every associated type must be fixed.
+
+<div class="error-output">
+
+```
+[unboxable-protocol]
+Error: 'Equatable' can not be boxed as 'any Equatable'
+   ╭─┤ Same.es:2:18 │
+   │
+ 2 │     constant first: any Equatable = 1
+   │                         ────┬────  
+   │                             ╰────── 'is' takes a 'Self'
+   │ 
+   │ Help: Take a Type Parameter bounded by 'Equatable' instead, as in '<T is Equatable>'.
+   │ 
+   │ Note: A box hides its value's Type, so no call through it can tell which values a 'Self' Parameter takes.
+───╯
+```
+
+</div>
+
+Take a type parameter bounded by the protocol, which keeps the value's type. An unfixed associated type is fixed in the bound, as in `any Container<Item = Integer>`.
+
+Taught on: [Protocols › Boxed values: `any P`](/docs/language/protocols#boxed-values-any-p)
 
 ### `unsatisfied-bound`
 

@@ -1,0 +1,406 @@
+import { describe, expect, it } from "bun:test"
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+
+import { analyseSource } from "../analysis"
+import { containsErrors } from "../diagnostics/index"
+import { enrich } from "../enricher/index"
+import { optimise } from "../optimiser/index"
+import { parseWithDiagnostics } from "../parser/index"
+import { simplify } from "../simplifier/index"
+import { rewrite } from "../stdlib/rewrite"
+import { validate } from "../validator/index"
+
+// `any P`, a value of any Type that conforms to `P`, held in a box with its
+// witness. See "Existentials" in packages/compiler/src/enricher/DEVELOPMENT.md.
+
+const declarations = `
+	protocol Shape {
+		area() -> Integer
+
+		described() -> String {
+			<- "area {@::area()}"
+		}
+	}
+
+	protocol Grower {
+		grown() -> Self
+		size() -> Integer
+	}
+
+	protocol Labelled is Grower {
+		label() -> String
+	}
+
+	protocol Container {
+		type Item
+
+		first() -> Item
+	}
+
+	type Square = { side: Integer }
+	type Circle = { radius: Integer }
+	type Plant = { height: Integer }
+	type Crate = { items: List<Integer> }
+
+	namespace Squares for Square is Shape {
+		area() -> Integer {
+			<- @.side::multiply(with @.side)
+		}
+	}
+
+	namespace Circles for Circle is Shape {
+		area() -> Integer {
+			<- @.radius::multiply(with @.radius)::multiply(with 3)
+		}
+	}
+
+	namespace Plants for Plant is Labelled {
+		grown() -> Plant {
+			<- { height = @.height::add(1) }
+		}
+
+		size() -> Integer {
+			<- @.height
+		}
+
+		label() -> String {
+			<- "plant"
+		}
+	}
+
+	namespace Crates for Crate is Container {
+		type Item = Integer
+
+		first() -> Integer {
+			<- @.items::firstItem()::value(defaultingTo 0)
+		}
+	}
+
+	function areaOf<T is Shape>(_ shape: T) -> Integer {
+		<- shape::area()
+	}
+
+	function sizeOf(_ grower: any Grower) -> Integer {
+		<- grower::size()
+	}
+`
+
+function program(body: string): string {
+	return `implementation {\n${declarations}\n${body}\n}\n`
+}
+
+function errorsOf(body: string): Array<{ code: string; message: string }> {
+	return analyseSource(program(body))
+		.diagnostics.filter((diagnostic) => diagnostic.severity === "error")
+		.map(({ code, message }) => ({ code: code ?? "", message }))
+}
+
+function codesOf(body: string): Array<string> {
+	return errorsOf(body).map((error) => error.code)
+}
+
+function generate(body: string): string {
+	let parsed = parseWithDiagnostics(program(body))
+
+	expect(containsErrors(parsed.diagnostics)).toBe(false)
+
+	let enriched = enrich(parsed.program)
+
+	expect(
+		enriched.diagnostics.map((diagnostic) => diagnostic.message),
+	).toEqual([])
+	expect(containsErrors(validate(enriched.program))).toBe(false)
+
+	return rewrite(optimise(simplify(enriched.program)))
+}
+
+async function run(body: string): Promise<Array<string>> {
+	let directory = mkdtempSync(join(tmpdir(), "essence-existentials-"))
+	let file = join(directory, "program.ts")
+
+	writeFileSync(file, generate(body))
+
+	let written = ""
+	let originalLog = console.log
+	let originalOut = process.stdout.write
+
+	console.log = (...args: Array<unknown>) => {
+		written += `${args.map((argument) => String(argument)).join(" ")}\n`
+	}
+
+	process.stdout.write = ((chunk: unknown) => {
+		written += String(chunk)
+
+		return true
+	}) as typeof process.stdout.write
+
+	try {
+		await import(file)
+	} finally {
+		console.log = originalLog
+		process.stdout.write = originalOut
+		rmSync(directory, { recursive: true, force: true })
+	}
+
+	return written === "" ? [] : written.replace(/\n$/, "").split("\n")
+}
+
+describe("A value in an `any P` box", () => {
+	it("should hold values of different Types in one List", async () => {
+		expect(
+			await run(`
+				constant shapes: List<any Shape> = [{ side = 3 }, { radius = 2 }]
+
+				Terminal.print(shapes::map((shape) { <- shape::area() }))
+				Terminal.print(shapes::map((shape) { <- shape::described() }))
+			`),
+		).toEqual(["[9, 12]", '["area 9", "area 12"]'])
+	})
+
+	it("should box at a declaration, an Argument and a return", async () => {
+		expect(
+			await run(`
+				function planted() -> any Grower {
+					constant made: Plant = { height = 4 }
+					<- made
+				}
+
+				constant square: any Shape = { side = 2 }
+				constant plant: Plant = { height = 1 }
+
+				Terminal.print(square::area())
+				Terminal.print(sizeOf(plant))
+				Terminal.print(planted()::size())
+			`),
+		).toEqual(["4", "1", "4"])
+	})
+
+	it("should answer a box from a Method that answers Self", async () => {
+		expect(
+			await run(`
+				variable current: any Grower = { height = 1 }
+				current = current::grown()::grown()
+
+				Terminal.print(current::size())
+			`),
+		).toEqual(["3"])
+	})
+
+	it("should pass a box where a bounded Type Parameter is wanted", async () => {
+		expect(
+			await run(`
+				function same<T>(_ value: T) -> T {
+					<- value
+				}
+
+				constant square: any Shape = { side = 5 }
+
+				Terminal.print(areaOf(square))
+				Terminal.print(same(square)::area())
+				Terminal.print([square]::map(areaOf))
+			`),
+		).toEqual(["25", "25", "[25]"])
+	})
+
+	it("should pass a box of a sub-Protocol as the Protocol it extends", async () => {
+		expect(
+			await run(`
+				constant labelled: any Labelled = { height = 2 }
+				constant grower: any Grower = labelled
+
+				Terminal.print(labelled::label())
+				Terminal.print(sizeOf(labelled))
+				Terminal.print(grower::grown()::size())
+			`),
+		).toEqual(["plant", "2", "3"])
+	})
+
+	it("should box a Union member only where no other member takes the value", async () => {
+		expect(
+			await run(`
+				constant plant: Plant = { height = 7 }
+				constant either: Integer | any Grower = plant
+				constant number: Integer | any Grower = 3
+
+				Terminal.print(match either -> String {
+					case Integer { <- "integer" }
+					case any Grower { <- "grower" }
+				})
+				Terminal.print(match number -> String {
+					case Integer { <- "integer" }
+					case any Grower { <- "grower" }
+				})
+			`),
+		).toEqual(["grower", "integer"])
+	})
+
+	it("should box a Protocol whose associated Type is fixed", async () => {
+		expect(
+			await run(`
+				constant crate: Crate = { items = [4, 5] }
+				constant held: any Container<Item = Integer> = crate
+
+				Terminal.print(held::first()::add(1))
+			`),
+		).toEqual(["5"])
+	})
+
+	it("should reach each Overload through a box and through a bound", async () => {
+		expect(
+			await run(`
+				protocol Pair {
+					overload joined {
+						() -> Self
+						(with other: Integer) -> Integer
+					}
+				}
+
+				namespace IntegerPairs for Integer is Pair {
+					overload joined {
+						() -> Integer {
+							<- @::multiply(with 2)
+						}
+
+						(with other: Integer) -> Integer {
+							<- @::add(other)
+						}
+					}
+				}
+
+				function both<T is Pair>(_ value: T) -> Integer {
+					<- value::joined()::joined(with 1)
+				}
+
+				constant pair: any Pair = 5
+
+				Terminal.print(pair::joined(with 4))
+				Terminal.print(both(pair))
+			`),
+		).toEqual(["9", "11"])
+	})
+
+	it("should print as the value it holds", async () => {
+		expect(
+			await run(`
+				constant shown: List<any Printable> = [1, "two", true]
+				constant one: any Printable = "one"
+
+				Terminal.print(shown)
+				Terminal.print("{one}!")
+				Terminal.inspect(one)
+			`),
+		).toEqual(['[1, "two", true]', "one!", '"one"'])
+	})
+})
+
+describe("A Protocol a box can not hold", () => {
+	it("should refuse each reason with unboxable-protocol", () => {
+		expect(
+			errorsOf(`
+				protocol Copier {
+					copies() -> List<Self>
+				}
+
+				constant same: any Equatable = 1
+				constant listed: any Enumerable = 1
+				constant held: any Container = 1
+				constant copied: any Copier = 1
+			`),
+		).toEqual([
+			{
+				code: "unboxable-protocol",
+				message: "'Equatable' can not be boxed as 'any Equatable'",
+			},
+			{
+				code: "unboxable-protocol",
+				message: "'Enumerable' can not be boxed as 'any Enumerable'",
+			},
+			{
+				code: "unboxable-protocol",
+				message: "'Container' can not be boxed as 'any Container'",
+			},
+			{
+				code: "unboxable-protocol",
+				message: "'Copier' can not be boxed as 'any Copier'",
+			},
+		])
+	})
+
+	it("should label the Method that keeps it out", () => {
+		let reported = analyseSource(
+			program("constant same: any Equatable = 1"),
+		).diagnostics.find(
+			(diagnostic) => diagnostic.code === "unboxable-protocol",
+		)
+
+		expect(reported?.labels.map((label) => label.message)).toEqual([
+			"'is' takes a 'Self'",
+		])
+		expect(reported?.helps).toEqual([
+			"Take a Type Parameter bounded by 'Equatable' instead, as in '<T is Equatable>'.",
+		])
+	})
+})
+
+describe("What an `any P` takes", () => {
+	it("should refuse a value whose Type does not conform", () => {
+		expect(codesOf(`constant shape: any Shape = 1`)).toEqual([
+			"assignment-type-mismatch",
+		])
+	})
+
+	it("should refuse a List that is not written where it is declared", () => {
+		expect(
+			codesOf(`
+				constant squares: List<Square> = [{ side = 1 }]
+				constant shapes: List<any Shape> = squares
+			`),
+		).toEqual(["assignment-type-mismatch"])
+	})
+
+	it("should refuse a box where a wider Protocol's box is the value", () => {
+		expect(
+			codesOf(`
+				constant grower: any Grower = { height = 1 }
+				constant labelled: any Labelled = grower
+			`),
+		).toEqual(["assignment-type-mismatch"])
+	})
+
+	it("should refuse an associated Type fixed to another Type", () => {
+		expect(
+			codesOf(`
+				constant crate: Crate = { items = [4] }
+				constant held: any Container<Item = String> = crate
+			`),
+		).toEqual(["assignment-type-mismatch"])
+	})
+})
+
+describe("A Protocol written as a Type", () => {
+	function helpsOf(body: string): Array<string> {
+		return (
+			analyseSource(program(body)).diagnostics.find(
+				(diagnostic) => diagnostic.code === "protocol-as-type",
+			)?.helps ?? []
+		)
+	}
+
+	it("should offer `any P` first where the Protocol boxes", () => {
+		expect(helpsOf("constant shape: Shape = { side = 1 }")).toEqual([
+			"Write 'any Shape' for a value of any Type that is 'Shape'.",
+			"Write a Type Parameter bounded by it — '<T is Shape>' — and name 'T' here.",
+		])
+		expect(helpsOf("constant held: Container = 1")[0]).toBe(
+			"Write 'any Container<Item = …>' for a value of any Type that is 'Container', with the Type you mean in place of '…'.",
+		)
+	})
+
+	it("should offer only the bound where it does not", () => {
+		expect(helpsOf("constant same: Equatable = 1")).toEqual([
+			"Write a Type Parameter bounded by it — '<T is Equatable>' — and name 'T' here.",
+		])
+	})
+})

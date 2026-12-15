@@ -14,6 +14,7 @@ export {
 	enumerableProtocolName,
 	missingRequirements,
 	printableProtocolName,
+	protocolSelfBindings,
 	providedBodyFulfils,
 	providedMethodProtocol,
 	writtenRequirementFulfils,

@@ -963,7 +963,7 @@ refinements under `withoutWidening`, since a receiver is no admission. A call th
 resolves without widening too. Its branches share one Argument, which can't be a Rational for one branch and an
 Integer for another.
 
-**Conversion.** `widenAdmittedIntegers` in `widenings.ts` walks the finished typed Program once, after both
+**Conversion.** `convertAdmittedValues` in `widenings.ts` walks the finished typed Program once, after both
 `enrich` and `enrichPrograms`. It looks again at each admission place with the Type declared there. A written
 Integer becomes the `RationalValue` it spells, and any other value is wrapped in a `MethodInvocation` of
 `Integer::toRational`. A written List, Dictionary, Record or `define` is converted part by part, and its Type rebuilt
@@ -971,6 +971,46 @@ from the parts. An Argument is measured against the committed signature, and a M
 Namespace's Type Parameters first. A `<-` in a `match` arm is measured against the `match`'s Type, not the Function's.
 A payload default is converted on the Case Type too (`payloadDefault.values`), which is what a construction copies.
 A whole `List<Integer>` that is not written out is never converted, so it does not fit `List<Rational>`.
+
+## Existentials
+
+`any P` is a Type: a value of any Type that conforms to `P`, held in a box with its witness. `parseSimpleType` reads
+`any` followed by a name on the same line as an `ExistentialTypeDeclaration` holding a bound. `existentials.ts`
+resolves it to `{ type: "Existential", constraint }`, where `constraint` is the Protocol's identity. A fixed
+associated Type is part of that identity, so `any Container<Item = Integer>` names one Type.
+
+**Which Protocols box.** A box hides its value's Type, so `existentialRefusal` turns a Protocol away where a call
+through the box could not be checked or answered. That is a Method taking a `Self` after its receiver, a static
+Method, an answer that holds a `Self` inside another Type, Overloads that disagree on answering `Self`, and an
+associated Type left unfixed. Each is `unboxable-protocol`, and its Help points at a bounded Type Parameter. An
+answer of bare `Self` is fine: it goes back in a box with the same witness.
+
+**Admission.** `boxedExistentialType` in `types/existentialAdmission.ts` answers the `any P` a value is boxed as. That
+is a declared `any P`, or the `any P` member of a Union where no other member takes the value as it is. A box whose
+Protocol is the same is never boxed again. A box of a sub-Protocol is, and the runtime keeps the inner box.
+`admittedTypeOf` asks it after a widening, and `asksAdmission` opens the written-container walks to it through
+`existentialInside`. So a written List of Shapes fits `List<any Shape>`, and a `List<Square>` that is not written out
+does not. `matchTypes` lets an `any P` take only a box whose Protocol grants `P`.
+
+Whether a Type conforms is a question for a Scope, which the Type algebra has no access to. `enrich` and
+`enrichPrograms` push `conformanceOracle(scope)` with `underConformanceOracle` around their work, and `conformsNow`
+asks the innermost one. It solves silently, so an admission that fails reports a plain mismatch.
+
+**Conversion.** `convertAdmittedValues` boxes at the same places it widens an Integer. `boxedValue` solves the value's
+conformance again and wraps it in an `ExistentialValue` carrying it. The simplifier lowers it to a witness like any
+other conformance.
+
+**Calls on a box.** `existentialNamespaceFor` is the pseudo Namespace an `any P` receiver resolves through. It holds
+the Protocol's Methods with `Self` read as the box itself, provided Methods included. A call through it simplifies to
+an `OpenedMethodInvocation`, which `$type.openedCall` emits: the box's witness, called on the value inside. A Method
+answering `Self` puts its answer back in a box with the same witness.
+
+**A box at a bound.** `solveConformance` lets `any P` satisfy any Protocol `P` grants, with an `existential` source.
+The simplifier lowers that source to an `OpenedConformance`, and `$type.openedConformance` builds a witness whose
+every Method opens the box it is called on. So `same<T is P>(_: T)` binds `T` to `any P`, and each call it makes
+reaches the value inside.
+
+A box crosses no JavaScript boundary: `embed/describe.ts` refuses it, since a host can't build a witness.
 
 ## Written receivers
 

@@ -182,6 +182,58 @@ export function composedConformance(
 	return witness
 }
 
+// A value of `any P`, held with the witness of its own Type. A box is never
+// boxed again: the witness inside already answers every Protocol the outer
+// one would. See "Existentials" in
+// packages/compiler/src/enricher/DEVELOPMENT.md.
+export class Existential {
+	constructor(
+		readonly value: unknown,
+		readonly witness: Record<string, WitnessEntry>,
+	) {}
+}
+
+export function existential(
+	value: unknown,
+	witness: Record<string, WitnessEntry>,
+): Existential {
+	return value instanceof Existential
+		? value
+		: new Existential(value, witness)
+}
+
+// A call on a box: its witness, on the value in it. A `Self` answer goes
+// back in a box with the same witness.
+export function openedCall(
+	box: Existential,
+	name: string,
+	rewraps: boolean,
+	...args: Array<unknown>
+): unknown {
+	let method = box.witness[name] as (...args: Array<unknown>) => unknown
+	let answer = method(box.value, ...args)
+
+	return rewraps ? new Existential(answer, box.witness) : answer
+}
+
+// The witness an `any P` passes for a Type bounded by `P`. Each Method opens
+// the box it is called on.
+export function openedConformance(
+	methods: Array<string>,
+	rewraps: Array<string>,
+): Record<string, WitnessEntry> {
+	let witness: Record<string, WitnessEntry> = {}
+
+	for (let name of methods) {
+		let rewrapped = rewraps.includes(name)
+
+		witness[name] = (box: Existential, ...args: Array<unknown>) =>
+			openedCall(box, name, rewrapped, ...args)
+	}
+
+	return witness
+}
+
 // A witness whose provided bodies are each curried with the witness itself.
 // The `structural` brand passes through, since no Protocol provides that name.
 export function providedConformance(
@@ -729,6 +781,8 @@ function kindFits(value: AnyType, type: TypeDescriptor): boolean {
 		// callability is the whole test.
 		case "Function":
 			return typeof (value as unknown) === "function"
+		case "Existential":
+			return (value as unknown) instanceof Existential
 		// A Type Parameter matches anything. Matchers are tried in order, so
 		// the concrete ones narrow first.
 		case "GenericUse":

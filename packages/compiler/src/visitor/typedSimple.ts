@@ -228,6 +228,9 @@ const simpleTable: Table<SimpleNode, ByKind> = {
 		associatedWitnesses: "values",
 	},
 	ComposedConformance: { parts: "nodes" },
+	OpenedConformance: {},
+	ExistentialValue: { value: "node", witness: "node" },
+	OpenedMethodInvocation: { receiver: "node", arguments: "nodes" },
 	FunctionInvocation: { name: "node", arguments: "nodes" },
 	MethodInvocation: { base: "node", arguments: "nodes" },
 	UnionMethodInvocation: {

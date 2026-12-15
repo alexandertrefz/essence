@@ -35,10 +35,17 @@ export function isPureExpression(
 		case "CaseValue":
 		case "DistinctRecord":
 		case "Combination":
-		// A witness is a method map of references, never calls.
+		// A witness is a method map of references, never calls. Building one
+		// that opens a box calls nothing either, and boxing reads its parts.
 		case "ConformanceValue":
 		case "ComposedConformance":
+		case "ExistentialValue":
 			return partsArePure(node, shadowed)
+		case "OpenedConformance":
+			return true
+		// A call through the witness in a box.
+		case "OpenedMethodInvocation":
+			return false
 		// A call. A Function value may be a native such as `loop` that runs its
 		// callbacks, and a Union dispatch is a Method call.
 		case "FunctionInvocation":

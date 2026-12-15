@@ -224,6 +224,7 @@ const typedTable: Table<TypedNode> = {
 	Complete: { expression: "node" },
 	RefusedValue: { base: "node" },
 	MemberPath: { steps: "nodes" },
+	ExistentialValue: { value: "node" },
 	ConstantDeclarationStatement: { name: "node", value: "node" },
 	VariableDeclarationStatement: { name: "node", value: "node" },
 	// The value first, as the Statements it is written out as read it.

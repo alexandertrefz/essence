@@ -66,6 +66,7 @@ import {
 	derivesPrinting,
 	recursiveRecordDescriptor,
 } from "./derivedConformances"
+import { existentialSource } from "./existentials"
 import { getAllNamespacesInScope } from "./namespacesInScope"
 import { narrowedBodyReport, narrowedMethodReport } from "./narrowedMethods"
 import { conformingBindings } from "./otherApplications"
@@ -1226,6 +1227,19 @@ export function solveConformance(
 							`Type Parameter '${displayGenericName(binding.name)}' does not conform to '${describeProtocol(protocolName, scope)}'.`,
 						],
 		}
+	}
+
+	// An `any P` answers for `P` and every Protocol it extends, with a
+	// witness that opens the box. See "Existentials" in DEVELOPMENT.md.
+	if (binding.type === "Existential") {
+		return protocolGrants(binding.constraint, protocolName, scope)
+			? { ok: true, source: existentialSource(protocolName, scope) }
+			: {
+					ok: false,
+					chain: [
+						`${describeType(binding)} does not conform to '${describeProtocol(protocolName, scope)}'.`,
+					],
+				}
 	}
 
 	// An Error binding, or a Function refused as a value, was already reported.

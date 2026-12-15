@@ -6,6 +6,7 @@ import type {
 	DispatchCase,
 	Documentation,
 	ErrorType,
+	ExistentialType,
 	ExposedMethod,
 	RationalType,
 	FunctionType,
@@ -301,6 +302,18 @@ export type ExpressionNode =
 	| CompleteNode
 	| RefusedValueNode
 	| MemberPathNode
+	| ExistentialValueNode
+
+// A value put in an `any P` box where it is admitted, with the witness of its
+// own Type. The enricher writes it, and no source spells it. See
+// "Existentials" in packages/compiler/src/enricher/DEVELOPMENT.md.
+export interface ExistentialValueNode {
+	nodeType: "ExistentialValue"
+	value: ExpressionNode
+	conformance: Conformance
+	position: Position
+	type: ExistentialType
+}
 
 // `.price` or `.address.city`: a Function of one Parameter that reads those
 // members. Each step is typed as the member it reads, and the Simplifier

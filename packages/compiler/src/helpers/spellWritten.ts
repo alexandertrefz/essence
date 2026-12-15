@@ -28,6 +28,8 @@ export function spellWrittenType(node: parser.TypeDeclarationNode): string {
 			return `${spellWrittenType(node.baseType)}<${node.generics
 				.map(spellWrittenType)
 				.join(", ")}>`
+		case "ExistentialTypeDeclaration":
+			return `any ${spellWrittenBound(node.protocol)}`
 	}
 }
 

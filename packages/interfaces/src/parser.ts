@@ -1066,6 +1066,15 @@ export type UngenericTypeDeclarationNode =
 	| RecordTypeDeclarationNode
 	| UnionTypeDeclarationNode
 	| FunctionTypeDeclarationNode
+	| ExistentialTypeDeclarationNode
+
+// `any Printable`, or `any Container<Item = Integer>`: a value of any Type that
+// conforms to the Protocol. The Protocol is written as a bound is.
+export interface ExistentialTypeDeclarationNode {
+	nodeType: "ExistentialTypeDeclaration"
+	protocol: BoundNode
+	position: Position
+}
 
 export interface GenericDeclarationNode {
 	nodeType: "GenericDeclarationNode"

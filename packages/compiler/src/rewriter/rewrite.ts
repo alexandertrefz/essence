@@ -35,6 +35,7 @@ import {
 	spelledFrom,
 } from "./emitTarget"
 import { walkEstree } from "./estreeWalk"
+import { rewriteExistential } from "./existentials"
 import { listStepRead, requirementChecks, spineRead } from "./handlerChecks"
 import { heldBack } from "./lazyArguments"
 import {
@@ -1283,6 +1284,10 @@ function rewriteExpressionByKind(
 			return rewriteComplete(node)
 		case "Intrinsic":
 			return rewriteIntrinsic(node)
+		case "ExistentialValue":
+		case "OpenedConformance":
+		case "OpenedMethodInvocation":
+			return rewriteExistential(node)
 	}
 }
 
@@ -4239,7 +4244,7 @@ function contextArgument(): estree.Expression {
 	}
 }
 
-function rewriteArgument(
+export function rewriteArgument(
 	node: common.typedSimple.ArgumentNode,
 ): estree.Expression {
 	return rewriteExpression(node.value)

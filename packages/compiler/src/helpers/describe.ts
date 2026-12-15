@@ -633,6 +633,8 @@ export function spellType(
 		case "GenericUse":
 		case "GenericAlias":
 			return displayGenericName(type.name)
+		case "Existential":
+			return `any ${displayProtocolName(type.constraint)}`
 		// The poison Type marks a slot already reported or never bound, and a
 		// Program declares no `Error`, so a Diagnostic prints an ellipsis. The
 		// editor form keeps the tag, which specs read as evidence of poisoning.

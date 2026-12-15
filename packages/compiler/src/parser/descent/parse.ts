@@ -30,6 +30,7 @@ import {
 	hoistableKeywordTokenTypes,
 } from "./abandonedStatements"
 import { readDistinctWord, readWhereWord } from "./aliasWords"
+import { readAnyWord } from "./anyWord"
 import { callTypeArgumentsAhead } from "./callTypeArguments"
 import { readGroup, wrapsAValue } from "./groupingParentheses"
 import { refuseInferWord } from "./inferWord"
@@ -6938,8 +6939,18 @@ class DescentParser {
 		| parser.IdentifierTypeDeclarationNode
 		| parser.MemberTypeDeclarationNode
 		| parser.RecordTypeDeclarationNode
-		| parser.FunctionTypeDeclarationNode {
+		| parser.FunctionTypeDeclarationNode
+		| parser.ExistentialTypeDeclarationNode {
 		let token = this.peekOrFail("a Type")
+
+		let any = readAnyWord(this.tokens)
+
+		if (any !== null) {
+			return generators.existentialTypeDeclaration(
+				any.position,
+				this.parseBound(),
+			)
+		}
 
 		if (isIdentifierToken(token)) {
 			let name = this.parseIdentifier()

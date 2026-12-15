@@ -14,9 +14,11 @@ import {
 	applyProtocolType,
 	composedParts,
 	composeProtocolTypes,
+	describeType,
 	enumerableMethodName,
 	enumerableProtocolName,
 	printableProtocolName,
+	protocolSelfBindings,
 	spellProtocol,
 } from "@essence-lang/compiler/helpers"
 import { providedMethodProtocol } from "@essence-lang/compiler/helpers"
@@ -199,6 +201,44 @@ function choiceDeclarationsOf(
 	]
 }
 
+// An `any P` receiver resolves through the Protocol's whole surface, with
+// `Self` read as the box, as the Enricher's `existentialNamespaceFor` does.
+function boxNamespaces(
+	box: common.ExistentialType,
+	protocolFor: (identity: string) => common.ProtocolType | undefined,
+): Array<common.NamespaceType> {
+	let protocol = protocolFor(box.constraint)
+
+	if (protocol === undefined) {
+		return []
+	}
+
+	let bindings = protocolSelfBindings(
+		box,
+		protocol,
+		protocol.fixedAssociatedTypes ?? {},
+	)
+	let methods: Record<string, common.MethodType> = {}
+
+	for (let [methodName, method] of Object.entries(protocol.methods)) {
+		methods[methodName] = applyGenericBindings(
+			method,
+			bindings,
+		) as common.MethodType
+	}
+
+	return [
+		{
+			type: "Namespace",
+			name: describeType(box),
+			targetType: box,
+			generics: [],
+			properties: {},
+			methods,
+		},
+	]
+}
+
 // `workspaceNamespaces` are other Modules' Namespaces this document has not
 // imported. They match on the same terms, and are told apart by name, which
 // the document never binds.
@@ -255,6 +295,10 @@ export function matchingNamespaces(
 				() => false,
 			),
 		]
+	}
+
+	if (baseType.type === "Existential") {
+		return boxNamespaces(baseType, protocolsByIdentity(analysed))
 	}
 
 	// A standard library document declares Namespaces the builtin table holds.

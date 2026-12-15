@@ -305,6 +305,12 @@ function describeBody(
 				why: `${shown} is a Type Parameter — there is no shape to build a value against until it is applied.`,
 				shown,
 			}
+		case "Existential":
+			return {
+				kind: "refused",
+				why: `${shown} holds its value with a witness of Essence Methods, which JavaScript has no way to build.`,
+				shown,
+			}
 		case "Function":
 		case "SimpleMethod":
 		case "StaticMethod":

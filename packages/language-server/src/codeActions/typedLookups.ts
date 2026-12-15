@@ -106,4 +106,5 @@ const expressionKinds: Record<common.typed.ExpressionNode["nodeType"], true> = {
 	Complete: true,
 	RefusedValue: true,
 	MemberPath: true,
+	ExistentialValue: true,
 }

@@ -8,6 +8,10 @@ import {
 	matchesType,
 	matchesTypeWithBindings,
 } from "../types/algebra"
+import {
+	boxedExistentialType,
+	existentialInside,
+} from "../types/existentialAdmission"
 import { provenConjuncts } from "../types/predicates"
 import {
 	genericNamesMentioned,
@@ -49,6 +53,13 @@ export function admittedTypeOf(
 
 	if (widened !== null) {
 		return widened
+	}
+
+	// A value of a conforming Type is admitted at an `any P` in a box.
+	let boxed = boxedExistentialType(expected, value.type)
+
+	if (boxed !== null) {
+		return boxed
 	}
 
 	// A literal never builds a distinct Type: only its constructor does.
@@ -279,7 +290,11 @@ export function fitsWritten(
 // Whether a position asks a written value anything: for evidence, or whether an
 // Integer in it widens to a Rational.
 export function asksAdmission(type: common.Type): boolean {
-	return refinementInside(type) || wideningInside(type)
+	return (
+		refinementInside(type) ||
+		wideningInside(type) ||
+		existentialInside(type)
+	)
 }
 
 // Whether a position asks a written value for evidence at all, checked before
