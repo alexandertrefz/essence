@@ -34,6 +34,7 @@ import {
 	joinedWithAnd,
 	reportNoMatchingOverload,
 	reportUndecidedReceiverType,
+	reportUnknownMethod,
 } from "./invocationRefusals"
 import {
 	type ArgumentTyper,
@@ -200,6 +201,21 @@ export function resolveUnionMethodDispatch(
 				node.namespaceSpecifier,
 				scope,
 			)
+
+			// No member answers the name, so naming one member would mislead:
+			// the Union as written is told, as a plain receiver would be.
+			if (members.every((member) => !answersFor(node, member, scope))) {
+				reportUnknownMethod(
+					node,
+					unionType,
+					coveringLookup,
+					scope,
+					dividedUnionNotes(node, unionType, scope),
+				)
+
+				return resolveFailedMethodInvocation()
+			}
+
 			// What the reader holds is the whole Union, such as an Optional, so
 			// the evidence is read off it.
 			let held = heldValueEvidence(node, unionType, coveringLookup, scope)

@@ -417,6 +417,8 @@ export function reportUnknownMethod(
 	baseType: common.Type,
 	namespaces: Map<string, common.NamespaceType>,
 	scope: enricher.Scope,
+	// Said after the Namespaces searched, such as a Union's turned-away ones.
+	furtherNotes: Array<string> = [],
 ): void {
 	// A Method the Parser dropped from its Namespace is declared, so a call of
 	// it is no misspelling; see `memberDeclarationWasAbandoned`.
@@ -505,6 +507,7 @@ export function reportUnknownMethod(
 								.map((name) => `'${name}'`)
 								.join(", ")}.`,
 						]),
+				...furtherNotes,
 			],
 			helps: [
 				...(held?.helps ?? []),

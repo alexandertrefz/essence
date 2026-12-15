@@ -417,6 +417,9 @@
 - A bare case inside a record literal argument reads the parameter's member
   type, so `size({ body = #Empty })` decides `#Empty`'s type argument, and a
   case resolves even where its choice's name is not in scope.
+- A method no member of a union provides, such as `failure()` on a
+  `Result<Integer, String>`, is reported against the whole union. The report
+  no longer names the first case as the receiver.
 
 ### CLI and test runner
 

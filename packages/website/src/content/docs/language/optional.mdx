@@ -329,26 +329,26 @@ Only a constant or a parameter narrows, as with [checked refinements](/docs/lang
 
 ```
 [unknown-method]
-Error: No Method named 'uppercase' for Optional<String>#Value
+Error: No Method named 'uppercase' for this value
    ╭─┤ nickname.es:8:27 │
    │
  8 │     terminal::print(nickname::uppercase())
    │                    ────┬───  ────┬────
    │                        ╰─────────│────── this is an Optional<String>
    │                                  │
-   │                                  ╰────── Optional<String>#Value has no Method of this name
+   │                                  ╰────── no Method of this name
    │
    │ Help 1: Read the value out with '::value(defaultingTo …)' and call '::uppercase()' on it, or reach through it with '::map((value) { <- value::uppercase() })'.
    │ Help 2: Or take it apart with a 'match', and call '::uppercase()' on the payload.
    │
    │ Note 1: 'uppercase' is a Method of String, and 'Optional<String>#Value' carries one.
-   │ Note 2: Every member of the Union must provide 'uppercase' — the receiver's Type is only known at runtime.
+   │ Note 2: Searched Namespace 'Optional'.
 ───╯
 ```
 
 </div>
 
-A method called on an Optional has to exist for every case, `#Value` and `#Empty` alike, because which case you hold is known only when the program runs. The note calls the cases the members of a union. `uppercase` exists for neither. Reaching through a chain fails the same way: `word::character(at 0)::uppercase()` is the same error. To use the item, take it out with `match`, `value(defaultingTo:)` or [`map`](/docs/library/optional#map), or narrow the Optional with `hasValue()` first.
+A method called on an Optional has to exist for every case, `#Value` and `#Empty` alike, because which case you hold is known only when the program runs. `uppercase` exists for neither. Reaching through a chain fails the same way: `word::character(at 0)::uppercase()` is the same error. To use the item, take it out with `match`, `value(defaultingTo:)` or [`map`](/docs/library/optional#map), or narrow the Optional with `hasValue()` first.
 
 ## Transforming an Optional
 

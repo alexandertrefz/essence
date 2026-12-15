@@ -271,6 +271,30 @@ implementation {
 			])
 		})
 
+		// Where no member answers, naming the first one would mislead: the
+		// Result as written is told, as for a plain receiver.
+		it("should name the whole Union where no member answers", () => {
+			let diagnostic = firstOf(
+				`implementation {
+					function make(_ n: Integer) -> Result<Integer, String> {
+						<- #Value(n)
+					}
+
+					Terminal.inspect(make(1)::failure())
+				}`,
+				"unknown-method",
+			)
+
+			expect(diagnostic.message).toBe(
+				"No Method named 'failure' for this value",
+			)
+			expect(diagnostic.labels.map((label) => label.message)).toEqual([
+				"no Method of this name",
+				"this is a Result<Integer, String>",
+			])
+			expect(diagnostic.notes).toEqual(["Searched Namespace 'Result'."])
+		})
+
 		// A Namespace for another application answers none of the Cases, as
 		// the dispatch reads them.
 		it("should not count a Namespace for another application", () => {
