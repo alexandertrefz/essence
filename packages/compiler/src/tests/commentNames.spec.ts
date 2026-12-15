@@ -743,6 +743,8 @@ export function labelsOf(
 
 // The top-level Arguments of the parenthesised list opening at `open`,
 // and where it closes. Brackets nest and Strings are stepped over whole.
+// A list written inside a String may meet that String's closing quote. A
+// quote not closed on its own line therefore ends the list there.
 function argumentsAt(
 	code: string,
 	open: number,
@@ -756,9 +758,16 @@ function argumentsAt(
 
 		if (character === '"' || character === "'" || character === "`") {
 			let close = code.indexOf(character, index + 1)
+			let lineEnd = code.indexOf("\n", index + 1)
 
 			if (close === -1) {
 				return null
+			}
+
+			if (character !== "`" && lineEnd !== -1 && lineEnd < close) {
+				texts.push(code.slice(start, index))
+
+				return { texts, end: index }
 			}
 
 			index = close
@@ -992,6 +1001,21 @@ describe("Names Comments Quote", () => {
 			new Map([
 				["slice", new Set(["from", "to"])],
 				["everyItem", new Set(["where", "alsoIn"])],
+			]),
+		)
+	})
+
+	// A call written inside a String starts the scan inside it, so a quote
+	// is closed on its own line or ends the list there.
+	it("should read the labels of a call written inside a String", () => {
+		let labels = labelsOf(new Set(["hasItems", "slice"]), [
+			"[\n\t'as \"yes\" if scores::hasItems(onlyWhere (score) {',\n\t\"it's\",\n\t'})',\n]\nlist::slice(from 0, to -1)",
+		])
+
+		expect(labels).toEqual(
+			new Map([
+				["hasItems", new Set(["onlyWhere"])],
+				["slice", new Set(["from", "to"])],
 			]),
 		)
 	})
