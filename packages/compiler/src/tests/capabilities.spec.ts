@@ -125,7 +125,7 @@ describe("A capability the host hands in", () => {
 			expect(reported?.position?.start).toEqual({ line: 2, column: 14 })
 			expect(reported?.helps).toEqual(["Did you mean 'terminal'?"])
 			expect(reported?.notes).toEqual([
-				"The host offers 'clock', 'http', 'random', 'terminal', 'timer'.",
+				"The host offers 'clock', 'files', 'http', 'random', 'terminal', 'timer'.",
 			])
 		})
 
@@ -299,6 +299,40 @@ describe("A capability the host hands in", () => {
 					),
 				),
 			).toBe(true)
+		})
+	})
+
+	describe("the host's files", () => {
+		it("reads through 'files::readText', and is stored nowhere", () => {
+			expect(
+				compiles(
+					program(
+						"\tfrom host { files }",
+						'\tfunction read() -> Future<String> {\n\t\tconstant text = complete files::readText(at "a.txt")\n\n\t\t<- text::value(defaultingTo "")\n\t}',
+					),
+				),
+			).toBe(true)
+			expect(
+				analysedDiagnosticsFor(
+					program(
+						"\tfrom host { files }",
+						"\tconstant stores = [files]",
+					),
+				).map((each) => each.code),
+			).toEqual(["stored-capability"])
+		})
+
+		// So a bundle links the host's file system only where a Program names
+		// `files`, as it links `Http.standardHttp`.
+		it("falls back to the host's own where no double is installed", () => {
+			expect(
+				emitted(
+					program(
+						"\tfrom host { files }",
+						'\tconstant found = files::exists(at "a.txt")',
+					),
+				),
+			).toContain("$host.files ?? Files.standardFiles")
 		})
 	})
 

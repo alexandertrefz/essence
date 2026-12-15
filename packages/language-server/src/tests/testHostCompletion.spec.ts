@@ -36,6 +36,7 @@ describe("Completion in a test's with clause", () => {
 
 		expect(entries.map((entry) => [entry.label, entry.detail])).toEqual([
 			["clock", "Clock"],
+			["files", "Files"],
 			["http", "Http"],
 			["random", "Randomness"],
 			["terminal", "Terminal"],
@@ -61,6 +62,7 @@ describe("Completion in a test's with clause", () => {
 
 		expect(entries.map((entry) => entry.label)).toEqual([
 			"clock",
+			"files",
 			"http",
 			"random",
 			"terminal",

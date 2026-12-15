@@ -66,7 +66,6 @@ const ABSENT_NAMES = new Map([
 	["CaseName", "the placeholder in the written form of a Case"],
 	["Concurrency", "the mode on `all` that `Future.es` turns down"],
 	["DictionaryList", "a name for what `group(on:)` answers, turned down"],
-	["NotFound", "the Case of the example Choice on `Optional::toResult`"],
 	["Random", "the Namespace `Randomness.es` turns down"],
 	["TimedOut", "the Case `Future::within` does without"],
 	["boundRecordIsNot", "the helper `internalHelpers.ts` does without"],

@@ -1740,6 +1740,7 @@ and `ask`, are Essence bodies over those three. `Timer`, in `Async.es`, holds `s
 The pausing `attempt` is native for that reason. `Clock`, in `Time.es`, holds `now`, which answers an `Instant`, and
 `Clock.frozen(at:)` builds one in Essence. `Http` holds `send`, and its six verbs are Methods written on it.
 `Http.answering` builds one in Essence, from a Function a test writes, since `Http.es` is the one Module that may.
+`Files` holds six Functions, one per Method. `Files.holding` is native, because its store is state a write changes.
 
 `enrichIdentifier` marks a read of a host name with `host: true`, from the declaring Scope's `hostNames`. The
 Rewriter emits it as `$host.terminal`, a member read on the runtime module `Host`. That module's `terminal` is a
@@ -1756,7 +1757,8 @@ imports. The Rewriter emits the item's Function inside `withHost`, so every read
 
 A Module reads the standard `http` as `$host.http ?? Http.standardHttp`. `Host.ts` holds only a double for it. So
 a bundle links `Http.ts` only where a Program names `http`, which keeps the test result cache's check of that link
-true.
+true. `files` falls back to `Files.standardFiles` the same way. A test links `Files.ts` for its store, so the cache
+learns of the host's files from `hasTouchedHostFiles` instead.
 
 A capability travels only as a Parameter or a top-level Constant. `storedCapabilities.ts` refuses a List,
 Dictionary, Record or Case literal with one among its own parts, as `stored-capability`. A part that is itself a

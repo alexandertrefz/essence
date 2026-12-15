@@ -3476,6 +3476,59 @@ describe("essence test — the result cache", () => {
 		})
 	})
 
+	const touchesFilesInTest = [
+		"import {",
+		"\tfrom host { files }",
+		"}",
+		"",
+		"tests {",
+		'\ttest "writes to an empty store" {',
+		'\t\tconstant written = complete files::writeText("x", to "a.txt")',
+		"\t\texpect written::hasValue()",
+		"\t}",
+		"}",
+		"",
+	].join("\n")
+
+	const touchesFilesAtLoad = [
+		"import {",
+		"\tfrom host { files }",
+		"}",
+		"",
+		"implementation {",
+		'\tconstant found = complete files::exists(at "no such file")',
+		"}",
+		"",
+		"tests {",
+		'\ttest "looked at the disk as it loaded" {',
+		"\t\texpect found::negate()",
+		"\t}",
+		"}",
+		"",
+	].join("\n")
+
+	// A test's files are an empty store in memory. A Module's statements reach
+	// the host's own as the bundle loads.
+	it("never remembers an entry whose statements reach the host's files", async () => {
+		await withResults(async (store) => {
+			await withFiles(
+				{
+					"InTest.tests.es": touchesFilesInTest,
+					"AtLoad.tests.es": touchesFilesAtLoad,
+				},
+				async (directory) => {
+					expect((await runTests(directory)).code).toBe(EXIT_SUCCESS)
+					expect(records(store)).toHaveLength(1)
+
+					let { code, out } = await runTests(directory)
+
+					expect(code).toBe(EXIT_SUCCESS)
+					expect(out).toContain("1 of 2 entries cached")
+				},
+			)
+		})
+	})
+
 	// A seeded source draws the same values for the same code, which is in the key.
 	it("remembers an entry whose tests drew from a seeded source", async () => {
 		await withResults(async (store) => {

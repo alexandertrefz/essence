@@ -22,6 +22,7 @@ const RUNTIME_TYPE_MODULES: Record<string, string> = {
 	HttpMethodType: "./HttpMethod",
 	RedirectsType: "./Redirects",
 	HttpFailureType: "./HttpFailure",
+	FileFailureType: "./FileFailure",
 	IntegerType: "./Integer",
 	ListType: "./List",
 	NumberType: "./Number",
@@ -89,6 +90,7 @@ const UNION_NAME_ALIASES: Record<string, string> = {
 	HttpMethod: "HttpMethodType",
 	Redirects: "RedirectsType",
 	HttpFailure: "HttpFailureType",
+	FileFailure: "FileFailureType",
 }
 
 // Generic Choices, keyed on `UnionType.alias.name`, each rendered as its

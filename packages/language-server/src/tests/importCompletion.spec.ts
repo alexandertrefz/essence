@@ -392,6 +392,7 @@ describe("Completion in the Module sections", () => {
 				]),
 			).toEqual([
 				["clock", "Clock"],
+				["files", "Files"],
 				["http", "Http"],
 				["random", "Randomness"],
 				["timer", "Timer"],

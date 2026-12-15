@@ -6,6 +6,7 @@ import { RUNTIME_DIRECTORY } from "@essence-lang/runtime"
 import { runtimeNamespaceNames } from "@essence-lang/runtime"
 import type * as estree from "estree"
 
+import { standardCapabilityOf } from "../enricher/capabilities"
 import { unappliedIdentity } from "../helpers/appliedProtocols"
 import {
 	conditionallyStructuralNamespaces,
@@ -3265,22 +3266,14 @@ export function namespaceMemberName(name: string): string {
 	return forbiddenClassMemberNames.has(name) ? mangleName(name) : name
 }
 
-// One member read, bracketed where the key had to become a Literal.
-// The standard capabilities whose module reaches the world, by host name: the
-// runtime module and its export. `Host.ts` holds only a double for one, so a
-// bundle links the module only where a Program names it. See "Capabilities"
-// in packages/compiler/src/enricher/DEVELOPMENT.md.
-const standardCapabilityFallbacks: Record<string, [string, string]> = {
-	http: ["Http", "standardHttp"],
-}
-
-// `$host.terminal`, a live binding `withHost` swaps. A capability with a
-// fallback reads `$host.http ?? Http.standardHttp`.
+// `$host.terminal`, a live binding `withHost` swaps. A capability whose own is
+// kept out of `Host.ts` reads `$host.http ?? Http.standardHttp`. See
+// "Capabilities" in packages/compiler/src/enricher/DEVELOPMENT.md.
 function rewriteHostRead(name: string): estree.Expression {
 	let read = memberRead({ type: "Identifier", name: "$host" }, name)
-	let fallback = standardCapabilityFallbacks[name]
+	let fallback = standardCapabilityOf(name)
 
-	if (fallback === undefined) {
+	if (fallback === null) {
 		return read
 	}
 
@@ -3295,6 +3288,7 @@ function rewriteHostRead(name: string): estree.Expression {
 	}
 }
 
+// One member read, bracketed where the key had to become a Literal.
 export function memberRead(
 	object: estree.Expression,
 	name: string,

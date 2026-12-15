@@ -356,7 +356,7 @@ An entry that nothing reads is the Warning [`unused-import`](/docs/reference/dia
 
 ## The host's capabilities
 
-A program reaches outside itself only through what its host hands in. The host is whatever runs the program: `essence run`, the test runner, or a JavaScript program that embeds a build. What it hands in are capabilities. Today there are five: `terminal`, for printing and reading, `random`, the host's own randomness, `timer`, for waiting, `clock`, for the current time, and `http`, for requests to other hosts.
+A program reaches outside itself only through what its host hands in. The host is whatever runs the program: `essence run`, the test runner, or a JavaScript program that embeds a build. What it hands in are capabilities. Today there are six: `terminal`, for printing and reading, `random`, the host's own randomness, `timer`, for waiting, `clock`, for the current time, `files`, for reading and writing files, and `http`, for requests to other hosts.
 
 A module names the capabilities it uses in its import block, in a `from host { … }` group:
 
@@ -382,7 +382,7 @@ implementation {
 
 The entry binds `terminal` for the whole module, as a constant. Its type is [`Terminal`](/docs/library/terminal), and its methods are `print`, `write`, `readLine`, `readAll` and `ask`. A function that prints can take the terminal as a parameter, as `greet` does. A capability can be a parameter or a constant. It cannot be stored in a record, a list or a case.
 
-`random` is a [`Randomness`](/docs/library/randomness) source that reads the machine at each draw, so `random::drawInteger(between 1, and 6)` rolls a die. A module that names `random` calls its methods without importing `Randomness`. In a test, `random` is a source seeded by the test, so the test draws the same values at every run. `timer` is a [`Timer`](/docs/library/future#Timer), and `timer::sleep(milliseconds 50)` answers a future that waits. `clock` is a [`Clock`](/docs/library/instant#Clock), and `clock::now()` answers the current [`Instant`](/docs/library/instant). Import `Instant` and `Duration` from `"essence:time"` to name them. In a test, `clock` is frozen at `Instant.Epoch`, and [`Clock.frozen(at:)`](/docs/library/instant#frozen) builds one frozen elsewhere. `http` is an [`Http`](/docs/library/http#Http), and `http::get("https://example.com")` answers a future that asks a host. In a test, `http` reaches no host, and every request fails; a test builds its own with [`Http.answering(_:)`](/docs/library/http#answering).
+`random` is a [`Randomness`](/docs/library/randomness) source that reads the machine at each draw, so `random::drawInteger(between 1, and 6)` rolls a die. A module that names `random` calls its methods without importing `Randomness`. In a test, `random` is a source seeded by the test, so the test draws the same values at every run. `timer` is a [`Timer`](/docs/library/future#Timer), and `timer::sleep(milliseconds 50)` answers a future that waits. `clock` is a [`Clock`](/docs/library/instant#Clock), and `clock::now()` answers the current [`Instant`](/docs/library/instant). Import `Instant` and `Duration` from `"essence:time"` to name them. In a test, `clock` is frozen at `Instant.Epoch`, and [`Clock.frozen(at:)`](/docs/library/instant#frozen) builds one frozen elsewhere. `files` is a [`Files`](/docs/library/files#Files), and `files::readText(at "notes.txt")` answers a future that reads a file, as a [`Result`](/docs/library/result) that says why where it can not. In a test, `files` is an empty store in memory, and [`Files.holding(_:)`](/docs/library/files#holding) builds one that starts with files. `http` is an [`Http`](/docs/library/http#Http), and `http::get("https://example.com")` answers a future that asks a host. In a test, `http` reaches no host, and every request fails; a test builds its own with [`Http.answering(_:)`](/docs/library/http#answering).
 
 A module that names no capability cannot print or read, so a pure module says so in its imports. [`Terminal.inspect`](/docs/library/terminal#inspect) and [`Terminal.describe`](/docs/library/terminal#describe) need no terminal. They are for the author of the program, and any module may call them.
 
@@ -639,6 +639,7 @@ What a library module exports is listed on its pages in the [standard library re
 | Module | Names outside the Prelude |
 |---|---|
 | `essence:async` | [`Async`](/docs/library/future) |
+| `essence:files` | [`Files`](/docs/library/files), [`FileFailure`](/docs/library/files#FileFailure) |
 | `essence:http` | [`Http`](/docs/library/http), `HttpFailure`, `HttpMethod`, `Redirects`, `Request`, `Response` |
 | `essence:integer` | [`Division`](/docs/library/integer#Division) |
 | `essence:irrational` | [`Algebraic`](/docs/library/algebraic), [`Exact`](/docs/library/irrational#exactSquareRoot), [`Irrational`](/docs/library/irrational#Irrational), [`Real`](/docs/library/irrational#Real), [`Transcendental`](/docs/library/transcendental) |
@@ -647,6 +648,7 @@ What a library module exports is listed on its pages in the [standard library re
 | `essence:rational` | [`NumberFormat`](/docs/library/rational#NumberFormat), [`Rounding`](/docs/library/rational#Rounding), [`SignStyle`](/docs/library/rational#SignStyle) |
 | `essence:string` | [`CaseSensitivity`](/docs/library/string#CaseSensitivity), [`NormalizationForm`](/docs/library/string#NormalizationForm), [`Side`](/docs/library/string#Side) |
 | `essence:terminal` | [`Stream`](/docs/library/terminal#Stream) |
+| `essence:time` | [`Clock`](/docs/library/instant#Clock), [`Duration`](/docs/library/instant#Duration), [`Instant`](/docs/library/instant), [`TimeUnit`](/docs/library/instant#TimeUnit) |
 
 A mode written as a bare case needs no import. `"  padded"::trim(at #Start)` reads `#Start` against the type `trim` expects, so a file that never names `Side` imports nothing. Only writing the name, as in `Side.cases()` or a `Side` annotation, needs the import.
 

@@ -105,4 +105,6 @@ export const runtimeNamespaceNames = [
 	"Duration",
 	"Instant",
 	"Clock",
+	"FileFailure",
+	"Files",
 ]

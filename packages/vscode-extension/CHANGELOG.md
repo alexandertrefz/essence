@@ -177,6 +177,14 @@
   ISO 8601 (`1970-01-01T00:00:01.5Z`, `PT1H30M`). In a test, `clock` is
   frozen at `Instant.Epoch`, and `Clock.frozen(at:)` builds another. A
   JavaScript host hands one in as `clock: { now }`.
+- A module reads and writes files through the host's `files`:
+  `from host { files }`, then `files::readText(at:)`, `writeText(_:to:)`,
+  `append(_:to:)`, `exists(at:)`, `list(in:)` and `remove(at:)`. Each answers
+  a future, and all but `exists` answer a `Result` whose failure is a
+  `FileFailure` (`#NotFound`, `#NotPermitted` or `#Failed`). Writing makes
+  the folders a path names. In a test, `files` is an empty store in memory,
+  and `Files.holding(_:)` builds one that starts with files. A browser build
+  has no file system, so every call there fails.
 
 - `any P` is a type: a value of any type that conforms to `P`, held in a box
   with its witness. `List<any Shape>` holds shapes of different types, a call

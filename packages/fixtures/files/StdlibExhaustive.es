@@ -1,6 +1,10 @@
 import {
 	from host { timer }
 	from "essence:async" { Async }
+	from "essence:files" {
+		FileFailure
+		Files
+	}
 	from "essence:http" {
 		HttpFailure
 		HttpMethod
@@ -6931,4 +6935,54 @@ c"::quote())
 	show("Instant.until(_ Instant)", noon::until(instant))
 	show("Clock.frozen(at: Instant)", Clock.frozen(at noon)::now())
 	show("Clock.now()", Clock.frozen(at instant)::now())
+
+	// Files. The store is in memory, so no line reaches the disk, and each
+	// write is read back by the line after it.
+
+	constant files = Files.holding(["notes/a.txt" = "one"])
+
+	show(
+		"FileFailure.toString()",
+		FileFailure#Failed({ path = "a", reason = "it is a folder" })
+			::toString(),
+	)
+	show(
+		"Choice_Equatable.is(_ FileFailure)",
+		FileFailure#NotFound("a")::is(FileFailure#NotFound("a")),
+	)
+	show(
+		"Choice_Equatable.isNot(_ FileFailure)",
+		FileFailure#NotFound("a")::isNot(FileFailure#NotPermitted("a")),
+	)
+	show(
+		"Files.holding(_ Dictionary<String, String>)",
+		complete Files.holding([=])::list(in "."),
+	)
+	show(
+		"Files.readText(at: String)",
+		complete files::readText(at "notes/a.txt"),
+	)
+	show(
+		"Files.readText(at: String) [missing]",
+		complete files::readText(at "notes/b.txt"),
+	)
+	show(
+		"Files.writeText(_ String, to: String)",
+		complete files::writeText("two", to "notes/b.txt"),
+	)
+	show(
+		"Files.append(_ String, to: String)",
+		complete files::append(" three", to "notes/b.txt"),
+	)
+	show("Files.exists(at: String)", complete files::exists(at "notes"))
+	show("Files.list(in: String)", complete files::list(in "notes"))
+	show("Files.remove(at: String)", complete files::remove(at "notes/a.txt"))
+	show(
+		"Files.remove(at: String) [a folder]",
+		complete files::remove(at "notes"),
+	)
+	show(
+		"Files.readText(at: String) [after]",
+		complete files::readText(at "notes/b.txt"),
+	)
 }

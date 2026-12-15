@@ -22,6 +22,7 @@ function reportsOf(body: string) {
 const effectfulNamespaces = new Set([
 	"Async",
 	"Clock",
+	"Files",
 	"Future",
 	"FutureList",
 	"Http",

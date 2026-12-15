@@ -29,6 +29,7 @@ export const effectFreeNamespaces = new Set([
 	"Division",
 	"Duration",
 	"Exact",
+	"FileFailure",
 	"GroupedList",
 	"GroupedNonEmptyList",
 	"HttpFailure",

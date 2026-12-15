@@ -11,6 +11,8 @@ import * as dictionary from "@essence-lang/runtime/Dictionary"
 import * as division from "@essence-lang/runtime/Division"
 import * as duration from "@essence-lang/runtime/Duration"
 import * as exact from "@essence-lang/runtime/Exact"
+import * as fileFailure from "@essence-lang/runtime/FileFailure"
+import * as files from "@essence-lang/runtime/Files"
 import * as functions from "@essence-lang/runtime/functions"
 import * as future from "@essence-lang/runtime/Future"
 import * as futureList from "@essence-lang/runtime/FutureList"
@@ -166,6 +168,10 @@ const runtimeModules: Record<string, Record<string, unknown>> = {
 	Instant: instant,
 	// No natives: the standard clock's `now` is built in `Host.ts`.
 	Clock: clock,
+	FileFailure: fileFailure,
+	// `holding`, and the host's own files, which emitted code reads as
+	// `Files.standardFiles`.
+	Files: files,
 }
 
 // The names the Simplifier emits for a declared Method: the bare name, or

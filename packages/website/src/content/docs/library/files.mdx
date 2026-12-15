@@ -1,0 +1,81 @@
+---
+title: "Files"
+description: "The host's `files`, read and written as work that has not run, and a store in memory that a test runs with."
+section: library
+order: 220
+template: type
+tocDepth: 2
+searchDepth: 3
+namespaces:
+  - "Files"
+  - "FileFailure"
+aliases:
+  - "Files"
+conformsTo: []
+---
+
+{/* Generated from packages/standard-library/sources by packages/website/scripts/generateStdlibDocs.ts. The description and the Taught on line are this page's own and survive --sync; everything else is rewritten by it. */}
+
+A way to read and write the host's files.
+
+A Module reaches the host's own by naming it in `from host { files }`, or by taking one as a Parameter. A test builds one with `Files.holding(_:)`, which keeps its files in memory.
+
+Taught on: [Modules](/docs/language/modules).
+
+<MemberIndex page={"files"} />
+
+## At a glance
+
+<AtAGlance page={"files"} />
+
+## Paths, text and why a file was not reached
+
+### <span id="Files">Files</span>
+
+<AliasEntry page={"files"} name={"Files"} />
+
+## Creating
+
+### holding
+
+<MemberEntries page={"files"} name={"holding"} />
+
+## Reading
+
+### <span id="readText">readText</span>
+
+<MemberEntries page={"files"} name={"readText"} />
+
+### exists
+
+<MemberEntries page={"files"} name={"exists"} />
+
+### list
+
+<MemberEntries page={"files"} name={"list"} />
+
+## Writing
+
+### <span id="writeText">writeText</span>
+
+<MemberEntries page={"files"} name={"writeText"} />
+
+### append
+
+<MemberEntries page={"files"} name={"append"} />
+
+### remove
+
+<MemberEntries page={"files"} name={"remove"} />
+
+## Reading a failure
+
+### <span id="toString">toString</span>
+
+<MemberEntries page={"files"} name={"toString"} />
+
+## Choices
+
+### <span id="FileFailure">FileFailure</span>
+
+<ModeEntry page={"files"} name={"FileFailure"} />

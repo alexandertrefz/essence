@@ -1,5 +1,12 @@
 import { afterAll, beforeAll, describe, expect, it } from "bun:test"
-import { mkdtempSync, realpathSync, rmSync } from "node:fs"
+import {
+	mkdirSync,
+	mkdtempSync,
+	readFileSync,
+	realpathSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs"
 import { tmpdir } from "node:os"
 import * as path from "node:path"
 
@@ -212,7 +219,7 @@ describe("A host's own capabilities", () => {
 		await expect(
 			loaded({ terminl: "standard" } as unknown as HostCapabilities),
 		).rejects.toThrow(
-			"The host offers no 'terminl'. It offers 'clock', 'http', 'random', 'terminal', 'timer'.",
+			"The host offers no 'terminl'. It offers 'clock', 'files', 'http', 'random', 'terminal', 'timer'.",
 		)
 	})
 
@@ -280,4 +287,84 @@ describe("A host's own capabilities", () => {
 		expect(nanoseconds).toBeGreaterThanOrEqual(before)
 		expect(nanoseconds).toBeLessThanOrEqual(BigInt(Date.now()) * 1_000_000n)
 	})
+	it("reads and writes through the host's files", async () => {
+		let stored = new Map([["box/a.txt", "one"]])
+		let answered = <Value>(item: Value) =>
+			({ $case: "Result#Value", item }) as const
+		let module = await loadModule(filed, {
+			cacheDirectory,
+			host: {
+				files: {
+					readText: async (at) => {
+						let text = stored.get(at)
+
+						return text === undefined
+							? {
+									$case: "Result#Failure",
+									reason: { $case: "NotFound", path: at },
+								}
+							: answered(text)
+					},
+					writeText: (text, at) => {
+						stored.set(at, text)
+
+						return answered({})
+					},
+					append: () => answered({}),
+					exists: (at) => stored.has(at),
+					list: () =>
+						answered(
+							[...stored.keys()].map((key) => path.basename(key)),
+						),
+					remove: () => answered({}),
+				},
+			},
+		})
+
+		expect(await copied(module, "box/a.txt", "box/b.txt", "box")).toBe(
+			'Value("one") Value({}) a.txt,b.txt true',
+		)
+		expect(stored.get("box/b.txt")).toBe("one")
+		expect(await copied(module, "box/c.txt", "box/d.txt", "box")).toBe(
+			'Failure(NotFound("box/c.txt")) Value({}) a.txt,b.txt,d.txt true',
+		)
+	})
+
+	it("reads and writes the host's own files as the standard ones", async () => {
+		let folder = path.join(cacheDirectory, "filed")
+		let module = await loadModule(filed, {
+			cacheDirectory,
+			host: { files: "standard" },
+		})
+
+		mkdirSync(folder)
+		writeFileSync(path.join(folder, "a.txt"), "one")
+
+		expect(
+			await copied(
+				module,
+				path.join(folder, "a.txt"),
+				path.join(folder, "deeper", "b.txt"),
+				folder,
+			),
+		).toBe('Value("one") Value({}) a.txt,deeper true')
+		expect(readFileSync(path.join(folder, "deeper", "b.txt"), "utf8")).toBe(
+			"one",
+		)
+	})
 })
+
+const filed = path.join(import.meta.dirname, "files", "Filed.es")
+
+function copied(
+	module: { exports: unknown },
+	from: string,
+	to: string,
+	listing: string,
+): Promise<string> {
+	return (
+		module.exports as {
+			copy: (from: string, to: string, listing: string) => Promise<string>
+		}
+	).copy(from, to, listing)
+}

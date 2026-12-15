@@ -3,6 +3,7 @@ import type { common } from "@essence-lang/interfaces"
 import type { AlgebraicType } from "./Algebraic"
 import type { BooleanType } from "./Boolean"
 import type { DictionaryType } from "./Dictionary"
+import type { FileFailureType } from "./FileFailure"
 import type { FutureType, StartedType } from "./Future"
 import type { HttpFailureType } from "./HttpFailure"
 import type { IntegerType } from "./Integer"
@@ -370,8 +371,9 @@ export type AnyType =
 	| StartedType<any>
 	// Most Cases reach no native and stay out of this union. The host's `send`
 	// answers a `Result<Response, HttpFailure>` inside a Future, and `ResultType`
-	// is bounded by this union.
+	// is bounded by this union. The host's files answer a `FileFailure` so.
 	| HttpFailureType
+	| FileFailureType
 
 // The one Dictionary type the readers outside `Dictionary.ts` share.
 export type AnyDictionary = DictionaryType<AnyType, AnyType>

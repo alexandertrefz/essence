@@ -83,14 +83,15 @@ import {
 // block. A bundle without tests publishes nothing, which is not an error.
 type TestEntryPoints = typeof entryPoints
 
-// Whether a Module's own statements read the host's input, its entropy or its
-// clock as the bundle loaded. The key holds none of them, so such an entry is
+// Whether a Module's own statements read the host's input, entropy, clock or
+// files as the bundle loaded. The key holds none of them, so such an entry is
 // never remembered.
 function readTheHostAtLoad(tests: TestEntryPoints): boolean {
 	return (
 		tests.hasReadHostInput() ||
 		tests.hasDrawnEntropy() ||
-		tests.hasReadHostClock()
+		tests.hasReadHostClock() ||
+		tests.hasTouchedHostFiles()
 	)
 }
 

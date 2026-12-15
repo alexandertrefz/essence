@@ -10,10 +10,16 @@ import { hostNamespacePrefix } from "./travellingNamespaces"
 // for the whole Module. See "Capabilities" in DEVELOPMENT.md.
 
 // Each name the host offers, with the Type of the capability it binds and the
-// library Module declaring it. A Prelude Type names no Module.
-const capabilityTypes: Record<string, { type: string; module?: string }> = {
+// library Module declaring it. A Prelude Type names no Module. A `standard`
+// is the export of the Type's runtime module that the host's own is, where
+// `Host.ts` holds only a double.
+const capabilityTypes: Record<
+	string,
+	{ type: string; module?: string; standard?: string }
+> = {
 	clock: { type: "Clock", module: "time" },
-	http: { type: "Http", module: "http" },
+	files: { type: "Files", module: "files", standard: "standardFiles" },
+	http: { type: "Http", module: "http", standard: "standardHttp" },
 	random: { type: "Randomness", module: "randomness" },
 	terminal: { type: "Terminal" },
 	timer: { type: "Timer", module: "async" },
@@ -28,6 +34,19 @@ export function capabilityTypeName(name: string): string | null {
 	return Object.hasOwn(capabilityTypes, name)
 		? capabilityTypes[name]!.type
 		: null
+}
+
+// The runtime module and export of a host name's own capability, where it is
+// kept out of `Host.ts`. So a bundle links that module only where a Program
+// names the capability.
+export function standardCapabilityOf(name: string): [string, string] | null {
+	let declared = Object.hasOwn(capabilityTypes, name)
+		? capabilityTypes[name]!
+		: null
+
+	return declared?.standard === undefined
+		? null
+		: [declared.type, declared.standard]
 }
 
 // The identities of the capability Types, which `storedCapabilities.ts` keeps

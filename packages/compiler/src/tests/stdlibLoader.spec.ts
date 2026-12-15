@@ -1117,6 +1117,7 @@ describe("Standard Library Loader", () => {
 
 		let imported: Record<string, Array<string>> = {
 			async: ["Async"],
+			files: ["FileFailure", "Files"],
 			http: [
 				"Http",
 				"HttpFailure",
@@ -1502,8 +1503,8 @@ declarations {
 			entries += flags.length
 		}
 
-		expect(stdlib.libraryNamespaces).toHaveLength(69)
-		expect(entries).toBe(771)
+		expect(stdlib.libraryNamespaces).toHaveLength(71)
+		expect(entries).toBe(779)
 	})
 
 	// `builtinMemberOrder` is the only source of order. A listed name that no

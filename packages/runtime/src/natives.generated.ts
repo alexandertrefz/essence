@@ -16,6 +16,7 @@ import type { AlgebraicType } from "./Algebraic"
 import type { BooleanType } from "./Boolean"
 import type { CaseSensitivityType } from "./CaseSensitivity"
 import type { DictionaryType } from "./Dictionary"
+import type { FileFailureType } from "./FileFailure"
 import type { FutureType } from "./Future"
 import type { HttpFailureType } from "./HttpFailure"
 import type { IntegerType } from "./Integer"
@@ -906,6 +907,16 @@ export type ClockNatives = {
 
 }
 
+export type FileFailureNatives = {
+	// `toString() -> String`
+	toString: (self: FileFailureType) => StringType
+}
+
+export type FilesNatives = {
+	// `static holding(_: Dictionary<String, String>) -> Files`
+	holding: (argument0: DictionaryType<StringType, StringType>) => RecordType & { readText: (argument0: StringType) => FutureType<ResultType<StringType, FileFailureType>>; writeText: (argument0: StringType, argument1: StringType) => FutureType<ResultType<RecordType, FileFailureType>>; append: (argument0: StringType, argument1: StringType) => FutureType<ResultType<RecordType, FileFailureType>>; exists: (argument0: StringType) => FutureType<BooleanType>; list: (argument0: StringType) => FutureType<ResultType<ListType<StringType>, FileFailureType>>; remove: (argument0: StringType) => FutureType<ResultType<RecordType, FileFailureType>> }
+}
+
 export type FunctionsNatives = {
 	// `static loop<State>(startingWith: State, while: (_: State) -> Boolean, _: (_: State) -> State) -> State`
 	loop__overload$1: <State extends AnyType>(startingWith: State, argument1: (argument0: State) => BooleanType, argument2: (argument0: State) => State) => State
@@ -1534,6 +1545,19 @@ export const $InstantArity: AssertArities<typeof import("./Instant"), {
 declare const ClockModule: typeof import("./Clock")
 export const $Clock: ClockNatives = ClockModule
 export const $ClockAbsent: AssertNoEssenceExports<typeof import("./Clock"), "frozen" | "now"> = true
+
+declare const FileFailureModule: typeof import("./FileFailure")
+export const $FileFailure: FileFailureNatives = FileFailureModule
+export const $FileFailureArity: AssertArities<typeof import("./FileFailure"), {
+	toString: 1
+}> = true
+
+declare const FilesModule: typeof import("./Files")
+export const $Files: FilesNatives = FilesModule
+export const $FilesAbsent: AssertNoEssenceExports<typeof import("./Files"), "readText" | "writeText" | "append" | "exists" | "list" | "remove"> = true
+export const $FilesArity: AssertArities<typeof import("./Files"), {
+	holding: 1
+}> = true
 
 declare const functionsModule: typeof import("./functions")
 export const $functions: FunctionsNatives = functionsModule

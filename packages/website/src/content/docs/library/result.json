@@ -587,6 +587,7 @@
 		"NonEmptyDictionary": "/docs/library/dictionary#NonEmptyDictionary",
 		"NonEmptyList": "/docs/library/list#NonEmptyList",
 		"SortOrder": "/docs/library/list#SortOrder",
+		"FileFailure": "/docs/library/files#FileFailure",
 		"HttpMethod": "/docs/library/http#HttpMethod",
 		"Redirects": "/docs/library/http#Redirects",
 		"HttpFailure": "/docs/library/http#HttpFailure",

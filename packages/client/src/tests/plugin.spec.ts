@@ -699,7 +699,7 @@ installHost({ terminl: "standard" })
 		await expect(
 			built(directory, "entry.js", "misspelt.mjs"),
 		).rejects.toThrow(
-			"The host offers no 'terminl'. It offers 'clock', 'http', 'random', 'terminal', 'timer'.",
+			"The host offers no 'terminl'. It offers 'clock', 'files', 'http', 'random', 'terminal', 'timer'.",
 		)
 	})
 

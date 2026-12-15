@@ -1,0 +1,389 @@
+{
+	"slug": "files",
+	"title": "Files",
+	"kind": "type",
+	"declaration": "namespace Files for Files",
+	"choice": null,
+	"namespaces": ["Files", "FileFailure"],
+	"conformsTo": [],
+	"groups": [
+		{
+			"label": "Creating",
+			"id": "creating",
+			"members": [
+				{
+					"key": "Files::holding",
+					"namespace": "Files",
+					"name": "holding",
+					"receiver": "Files",
+					"kind": "static method",
+					"origin": "declared",
+					"protocol": null,
+					"condition": null,
+					"summary": null,
+					"returns": null,
+					"examples": [],
+					"entries": [
+						{
+							"signature": "static holding(_ contents: Dictionary<String, String>) -> Files",
+							"summary": "Answers files kept in memory, starting with the given contents, by path.\n\nWriting changes the store, and every later reading sees the change. A folder is any path that a stored file's path starts with, so writing a file makes its folders.",
+							"parameters": [
+								{
+									"name": "_",
+									"type": "Dictionary<String, String>",
+									"default": null,
+									"description": "the text of each file, by its path",
+									"href": null
+								}
+							],
+							"returns": "files that never reach the host.",
+							"examples": [
+								"constant files = Files.holding([\"notes/today.txt\" = \"rain\"])\nconstant read = complete files::readText(at \"notes/today.txt\")\n\nexpect read::value(defaultingTo \"\")::is(\"rain\")"
+							]
+						}
+					]
+				}
+			]
+		},
+		{
+			"label": "Reading",
+			"id": "reading",
+			"members": [
+				{
+					"key": "Files::readText",
+					"namespace": "Files",
+					"name": "readText",
+					"receiver": "Files",
+					"kind": "method",
+					"origin": "declared",
+					"protocol": null,
+					"condition": null,
+					"summary": null,
+					"returns": null,
+					"examples": [],
+					"entries": [
+						{
+							"signature": "readText(at path: String) -> Future<Result<String, FileFailure>>",
+							"summary": "Answers work that reads the whole file at the given path as text.\n\nThe text is decoded as UTF-8. Bytes that are not text are read as replacement characters.",
+							"parameters": [
+								{
+									"name": "at",
+									"type": "String",
+									"default": null,
+									"description": "the path of the file",
+									"href": null
+								}
+							],
+							"returns": "work answering the text, or why there is none.",
+							"examples": [
+								"constant files = Files.holding([\"a.txt\" = \"one\"])\nconstant read = complete files::readText(at \"a.txt\")\nconstant missing = complete files::readText(at \"b.txt\")\n\nexpect read::value(defaultingTo \"\")::is(\"one\")\nexpect missing::is(#Failure(FileFailure#NotFound(\"b.txt\")))"
+							]
+						}
+					]
+				},
+				{
+					"key": "Files::exists",
+					"namespace": "Files",
+					"name": "exists",
+					"receiver": "Files",
+					"kind": "method",
+					"origin": "declared",
+					"protocol": null,
+					"condition": null,
+					"summary": null,
+					"returns": null,
+					"examples": [],
+					"entries": [
+						{
+							"signature": "exists(at path: String) -> Future<Boolean>",
+							"summary": "Answers work that answers whether there is a file or a folder at the given path.\n\nA path the host refuses to look at answers `false`.",
+							"parameters": [
+								{
+									"name": "at",
+									"type": "String",
+									"default": null,
+									"description": "the path to look at",
+									"href": null
+								}
+							],
+							"returns": "work answering `true` when something is there.",
+							"examples": [
+								"constant files = Files.holding([\"notes/a.txt\" = \"\"])\nconstant file = complete files::exists(at \"notes/a.txt\")\nconstant folder = complete files::exists(at \"notes\")\nconstant nothing = complete files::exists(at \"b.txt\")\n\nexpect file\nexpect folder\nexpect nothing::negate()"
+							]
+						}
+					]
+				},
+				{
+					"key": "Files::list",
+					"namespace": "Files",
+					"name": "list",
+					"receiver": "Files",
+					"kind": "method",
+					"origin": "declared",
+					"protocol": null,
+					"condition": null,
+					"summary": null,
+					"returns": null,
+					"examples": [],
+					"entries": [
+						{
+							"signature": "list(\n\tin directory: String,\n) -> Future<Result<List<String>, FileFailure>>",
+							"summary": "Answers work that answers the names of what is in the folder at the given path.\n\nThe names are bare, without the folder's path, and in code-point order. Files and folders are both named.",
+							"parameters": [
+								{
+									"name": "in",
+									"type": "String",
+									"default": null,
+									"description": "the path of the folder",
+									"href": null
+								}
+							],
+							"returns": "work answering the names, or why there are none.",
+							"examples": [
+								"constant files = Files.holding([\"notes/b.txt\" = \"\", \"notes/a.txt\" = \"\"])\nconstant names = complete files::list(in \"notes\")\n\nexpect names::value(defaultingTo [])::is([\"a.txt\", \"b.txt\"])"
+							]
+						}
+					]
+				}
+			]
+		},
+		{
+			"label": "Writing",
+			"id": "writing",
+			"members": [
+				{
+					"key": "Files::writeText",
+					"namespace": "Files",
+					"name": "writeText",
+					"receiver": "Files",
+					"kind": "method",
+					"origin": "declared",
+					"protocol": null,
+					"condition": null,
+					"summary": null,
+					"returns": null,
+					"examples": [],
+					"entries": [
+						{
+							"signature": "writeText(\n\t_ text: String,\n\tto path: String,\n) -> Future<Result<{}, FileFailure>>",
+							"summary": "Answers work that replaces the file at the given path with the text.\n\nA file that is not there yet is made, and so are the folders its path names.",
+							"parameters": [
+								{
+									"name": "_",
+									"type": "String",
+									"default": null,
+									"description": "the whole new text of the file",
+									"href": null
+								},
+								{
+									"name": "to",
+									"type": "String",
+									"default": null,
+									"description": "the path of the file",
+									"href": null
+								}
+							],
+							"returns": "work answering nothing, or why the text was not written.",
+							"examples": [
+								"constant files = Files.holding([=])\nconstant written = complete files::writeText(\"one\", to \"a.txt\")\nconstant read = complete files::readText(at \"a.txt\")\n\nexpect written::hasValue()\nexpect read::value(defaultingTo \"\")::is(\"one\")"
+							]
+						}
+					]
+				},
+				{
+					"key": "Files::append",
+					"namespace": "Files",
+					"name": "append",
+					"receiver": "Files",
+					"kind": "method",
+					"origin": "declared",
+					"protocol": null,
+					"condition": null,
+					"summary": null,
+					"returns": null,
+					"examples": [],
+					"entries": [
+						{
+							"signature": "append(\n\t_ text: String,\n\tto path: String,\n) -> Future<Result<{}, FileFailure>>",
+							"summary": "Answers work that adds the text to the end of the file at the given path.\n\nA file that is not there yet is made, as `writeText(_:to:)` makes one.",
+							"parameters": [
+								{
+									"name": "_",
+									"type": "String",
+									"default": null,
+									"description": "the text to add",
+									"href": null
+								},
+								{
+									"name": "to",
+									"type": "String",
+									"default": null,
+									"description": "the path of the file",
+									"href": null
+								}
+							],
+							"returns": "work answering nothing, or why the text was not added.",
+							"examples": [
+								"constant files = Files.holding([\"log.txt\" = \"one\"])\nconstant appended = complete files::append(\" two\", to \"log.txt\")\nconstant read = complete files::readText(at \"log.txt\")\n\nexpect appended::hasValue()\nexpect read::value(defaultingTo \"\")::is(\"one two\")"
+							]
+						}
+					]
+				},
+				{
+					"key": "Files::remove",
+					"namespace": "Files",
+					"name": "remove",
+					"receiver": "Files",
+					"kind": "method",
+					"origin": "declared",
+					"protocol": null,
+					"condition": null,
+					"summary": null,
+					"returns": null,
+					"examples": [],
+					"entries": [
+						{
+							"signature": "remove(at path: String) -> Future<Result<{}, FileFailure>>",
+							"summary": "Answers work that removes the file at the given path.\n\nA folder is not removed, and answers `#Failed`.",
+							"parameters": [
+								{
+									"name": "at",
+									"type": "String",
+									"default": null,
+									"description": "the path of the file",
+									"href": null
+								}
+							],
+							"returns": "work answering nothing, or why the file was not removed.",
+							"examples": [
+								"constant files = Files.holding([\"a.txt\" = \"one\"])\nconstant removed = complete files::remove(at \"a.txt\")\nconstant left = complete files::exists(at \"a.txt\")\n\nexpect removed::hasValue()\nexpect left::negate()"
+							]
+						}
+					]
+				}
+			]
+		},
+		{
+			"label": "Reading a failure",
+			"id": "reading-a-failure",
+			"members": [
+				{
+					"key": "FileFailure::toString",
+					"namespace": "FileFailure",
+					"name": "toString",
+					"receiver": "FileFailure",
+					"kind": "method",
+					"origin": "declared",
+					"protocol": null,
+					"condition": null,
+					"summary": null,
+					"returns": null,
+					"examples": [],
+					"entries": [
+						{
+							"signature": "toString() -> String",
+							"summary": "Answers the failure as a String, written `NotFound(…)`, `NotPermitted(…)` or `Failed({ … })`.\n\nThe path is quoted, as a String payload is quoted inside any structure. The `#` sigil is left out, as `Result` prints `Failure`.",
+							"parameters": [],
+							"returns": "the rendering of the Case and what it carries.",
+							"examples": [
+								"constant failure = FileFailure#NotFound(\"notes.txt\")\n\nexpect failure::toString()::is(\"NotFound(\\\"notes.txt\\\")\")"
+							]
+						}
+					]
+				}
+			]
+		}
+	],
+	"refinements": [],
+	"modes": [
+		{
+			"name": "FileFailure",
+			"declaration": "choice FileFailure {\n\tNotFound { path: String },\n\tNotPermitted { path: String },\n\tFailed { path: String, reason: String },\n}",
+			"description": "Why a file could not be read, written, listed or removed.\n\nThe Case `#NotFound` is a path where there is nothing. The Case `#NotPermitted` is a path the host refused to touch. The Case `#Failed` is every other reason, and its `reason` says which.\n\nEach Case carries the path as it was written.",
+			"cases": [
+				{
+					"name": "NotFound",
+					"payload": "{ path: String }"
+				},
+				{
+					"name": "NotPermitted",
+					"payload": "{ path: String }"
+				},
+				{
+					"name": "Failed",
+					"payload": "{ path: String, reason: String }"
+				}
+			],
+			"payloadFree": false,
+			"takenBy": []
+		}
+	],
+	"tower": [
+		{
+			"name": "Files",
+			"declaration": "type Files = distinct {\n\treadText: (_ path: String) -> Future<Result<String, FileFailure>>,\n\twriteText: (\n\t\t_ text: String,\n\t\t_ path: String,\n\t) -> Future<Result<{}, FileFailure>>,\n\tappend: (\n\t\t_ text: String,\n\t\t_ path: String,\n\t) -> Future<Result<{}, FileFailure>>,\n\texists: (_ path: String) -> Future<Boolean>,\n\tlist: (\n\t\t_ directory: String,\n\t) -> Future<Result<List<String>, FileFailure>>,\n\tremove: (_ path: String) -> Future<Result<{}, FileFailure>>,\n}",
+			"description": ""
+		}
+	],
+	"towerLabel": "Paths, text and why a file was not reached",
+	"views": [],
+	"protocols": [],
+	"seeAlso": [],
+	"links": {
+		"NonEmptyDictionary": "/docs/library/dictionary#NonEmptyDictionary",
+		"NonEmptyList": "/docs/library/list#NonEmptyList",
+		"SortOrder": "/docs/library/list#SortOrder",
+		"FileFailure": "/docs/library/files#FileFailure",
+		"HttpMethod": "/docs/library/http#HttpMethod",
+		"Redirects": "/docs/library/http#Redirects",
+		"HttpFailure": "/docs/library/http#HttpFailure",
+		"NonZeroInteger": "/docs/library/integer#NonZeroInteger",
+		"NonNegativeInteger": "/docs/library/integer#NonNegativeInteger",
+		"PositiveInteger": "/docs/library/integer#PositiveInteger",
+		"Division": "/docs/library/integer#Division",
+		"NonZeroRational": "/docs/library/rational#NonZeroRational",
+		"NonNegativeRational": "/docs/library/rational#NonNegativeRational",
+		"PositiveRational": "/docs/library/rational#PositiveRational",
+		"NumberFormat": "/docs/library/rational#NumberFormat",
+		"Rounding": "/docs/library/rational#Rounding",
+		"SignStyle": "/docs/library/rational#SignStyle",
+		"NonEmptyString": "/docs/library/string#NonEmptyString",
+		"Character": "/docs/library/string#Character",
+		"Side": "/docs/library/string#Side",
+		"CaseSensitivity": "/docs/library/string#CaseSensitivity",
+		"NormalizationForm": "/docs/library/string#NormalizationForm",
+		"Stream": "/docs/library/terminal#Stream",
+		"TimeUnit": "/docs/library/instant#TimeUnit",
+		"Step": "/docs/library/loop#Step",
+		"Comparable": "/docs/library/protocols#Comparable",
+		"Enumerable": "/docs/library/protocols#Enumerable",
+		"Orderable": "/docs/library/protocols#Orderable",
+		"Equatable": "/docs/library/protocols#Equatable",
+		"Printable": "/docs/library/protocols#Printable",
+		"Generatable": "/docs/library/protocols#Generatable"
+	},
+	"anchors": [
+		"at-a-glance",
+		"paths-text-and-why-a-file-was-not-reached",
+		"files",
+		"Files",
+		"creating",
+		"holding",
+		"reading",
+		"readtext",
+		"readText",
+		"exists",
+		"list",
+		"writing",
+		"writetext",
+		"writeText",
+		"append",
+		"remove",
+		"reading-a-failure",
+		"tostring",
+		"toString",
+		"choices",
+		"filefailure",
+		"FileFailure"
+	]
+}

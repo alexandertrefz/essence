@@ -412,7 +412,10 @@ The other capabilities get doubles too. `random` draws from a generator seeded b
 draws the same numbers on every run and a cached result stays true. `timer` is the real timer for now. A test that
 sleeps waits that long. `clock` is `frozenClock`, which reads `Instant.Epoch` at every reading, so a test that
 reads the time reads the same Instant at every run. The standard clock records that it was read, as entropy is.
-So the result cache never remembers an entry whose statements read the time as the bundle loaded. `http` is `refusingHttp`, whose every request fails with a reason that names
+So the result cache never remembers an entry whose statements read the time as the bundle loaded. `files` is an
+empty store in memory, from `memoryFiles`. The host's own records each call, as the clock does, and the result cache
+reads it the same way. The standard files reach `node:fs/promises` through `process.getBuiltinModule`. So a bundle
+for a browser builds, and its every call fails. `http` is `refusingHttp`, whose every request fails with a reason that names
 `Http.answering(_:)`, the way a test builds one of its own. A test's `with` calls `withHost` again inside the
 runner's, so its capabilities cover the body and the runner's come back after it. Each standard capability is built under a `/* @__PURE__ */` mark, so a bundle that never
 reaches one drops it.

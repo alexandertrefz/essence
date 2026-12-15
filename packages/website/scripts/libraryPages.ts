@@ -67,6 +67,9 @@ const OVERRIDES: Record<string, string> = {
 	TimeUnit: "Instant",
 	Duration: "Instant",
 	Clock: "Instant",
+	// `Files.es` declares `FileFailure` first, but a failure only says why a
+	// file was not reached.
+	FileFailure: "Files",
 }
 
 /*

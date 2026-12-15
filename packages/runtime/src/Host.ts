@@ -123,8 +123,24 @@ export function refusingHttp(): RecordType {
 	})
 }
 
+// As for `http`: emitted code falls back to `standardFiles` in `Files.ts`.
+export let files: RecordType | undefined
+
+// Whether a call has reached the host's files, which a result cache must know.
+// `Files.ts` notes each one here.
+let filesTouched = false
+
+export function noteHostFiles(): void {
+	filesTouched = true
+}
+
+export function hasTouchedHostFiles(): boolean {
+	return filesTouched
+}
+
 export type Capabilities = {
 	clock?: RecordType
+	files?: RecordType
 	terminal?: RecordType
 	random?: RandomnessType
 	timer?: RecordType
@@ -148,6 +164,7 @@ export function installHost(capabilities: Capabilities): void {
 	timer = tagged("Timer", capabilities.timer) ?? timer
 	clock = tagged("Clock", capabilities.clock) ?? clock
 	http = tagged("Http", capabilities.http) ?? http
+	files = tagged("Files", capabilities.files) ?? files
 	installTerminal(terminal === standard ? null : terminal)
 }
 
@@ -163,12 +180,14 @@ export function withHost<Value>(
 	let previousTimer = timer
 	let previousClock = clock
 	let previousHttp = http
+	let previousFiles = files
 
 	terminal = capabilities.terminal ?? terminal
 	random = capabilities.random ?? random
 	timer = capabilities.timer ?? timer
 	clock = capabilities.clock ?? clock
 	http = capabilities.http ?? http
+	files = capabilities.files ?? files
 
 	// `inspect` writes to an installed terminal, and to `console.log` while
 	// the standard one is in place.
@@ -181,6 +200,7 @@ export function withHost<Value>(
 		timer = previousTimer
 		clock = previousClock
 		http = previousHttp
+		files = previousFiles
 		installTerminal(previousInstalled)
 	}
 	let answered: Value

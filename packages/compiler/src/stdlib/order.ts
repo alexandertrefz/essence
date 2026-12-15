@@ -98,6 +98,9 @@ export const builtinMemberOrder: Array<string> = [
 	"Duration",
 	"Instant",
 	"Clock",
+	// Its `toString` is written rather than derived, as `HttpFailure`'s is.
+	"FileFailure",
+	"Files",
 ]
 
 // The order of the builtin Types. Each refinement follows the Type it
@@ -157,6 +160,8 @@ export const builtinTypeOrder: Array<string> = [
 	"Duration",
 	"Instant",
 	"Clock",
+	"FileFailure",
+	"Files",
 ]
 
 // The order of the builtin Protocols.

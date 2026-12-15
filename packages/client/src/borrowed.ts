@@ -2,6 +2,7 @@
 // others. A test points a consumer at this module rather than the package root.
 export type {
 	HostClock,
+	HostFiles,
 	HostHttp,
 	HostTerminal,
 	HostTimer,

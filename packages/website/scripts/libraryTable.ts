@@ -1264,6 +1264,33 @@ export const PAGES: PageDefinition[] = [
 		],
 	},
 	{
+		slug: "files",
+		title: "Files",
+		order: 220,
+		description:
+			"The host's `files`, read and written as work that has not run, and a store in memory that a test runs with.",
+		taughtOn: ["language/modules"],
+		towerLabel: "Paths, text and why a file was not reached",
+		groups: [
+			{
+				label: "Creating",
+				members: ["Files::holding"],
+			},
+			{
+				label: "Reading",
+				members: ["Files::readText", "Files::exists", "Files::list"],
+			},
+			{
+				label: "Writing",
+				members: ["Files::writeText", "Files::append", "Files::remove"],
+			},
+			{
+				label: "Reading a failure",
+				members: ["FileFailure::toString"],
+			},
+		],
+	},
+	{
 		slug: "protocols",
 		title: "Protocols",
 		order: 180,

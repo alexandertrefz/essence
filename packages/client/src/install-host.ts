@@ -57,9 +57,33 @@ export type HostHttp = {
 	send: (request: HostRequest) => PromiseLike<HostHttpAnswer> | HostHttpAnswer
 }
 
+// A `FileFailure`. The tag may also be written whole, as
+// `"FileFailure#NotFound"`.
+export type HostFileFailure =
+	| { $case: "NotFound"; path: string }
+	| { $case: "NotPermitted"; path: string }
+	| { $case: "Failed"; path: string; reason: string }
+
+export type HostFileAnswer<Value> =
+	| { $case: "Result#Value"; item: Value }
+	| { $case: "Result#Failure"; reason: HostFileFailure }
+
+type Answering<Value> = PromiseLike<Value> | Value
+
+// Each answers at every start of the work. A path crosses as it was written.
+export type HostFiles = {
+	readText: (path: string) => Answering<HostFileAnswer<string>>
+	writeText: (text: string, path: string) => Answering<HostFileAnswer<{}>>
+	append: (text: string, path: string) => Answering<HostFileAnswer<{}>>
+	exists: (path: string) => Answering<boolean>
+	list: (directory: string) => Answering<HostFileAnswer<Array<string>>>
+	remove: (path: string) => Answering<HostFileAnswer<{}>>
+}
+
 // `"standard"` keeps the host's own. A seed makes the draws repeat.
 export type HostCapabilities = {
 	clock?: "standard" | HostClock
+	files?: "standard" | HostFiles
 	terminal?: "standard" | HostTerminal
 	timer?: "standard" | HostTimer
 	http?: "standard" | HostHttp

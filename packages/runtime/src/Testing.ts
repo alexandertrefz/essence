@@ -1,3 +1,4 @@
+import { memoryFiles } from "./Files"
 import {
 	decode,
 	encode,
@@ -11,6 +12,7 @@ import {
 import {
 	frozenClock,
 	hasReadHostClock,
+	hasTouchedHostFiles,
 	recordingTerminal,
 	refusingHttp,
 	withHost,
@@ -1995,6 +1997,7 @@ async function renderedNames(registry: Registry): Promise<Map<string, string>> {
 					random: createRandomness(seedOf("names")),
 					clock: frozenClock(),
 					http: refusingHttp(),
+					files: memoryFiles(new Map()),
 				},
 				() => module.run(context),
 			)
@@ -2083,6 +2086,9 @@ async function runOne(
 				// A test reaches no other host. One that sends a request
 				// passes in an `http` it built with `Http.answering(_:)`.
 				http: refusingHttp(),
+				// An empty store, so a test never touches the disk. One that
+				// starts with files builds them with `Files.holding(_:)`.
+				files: memoryFiles(new Map()),
 			},
 			() => test.module.run(context),
 		)
@@ -2364,6 +2370,8 @@ export const entryPoints = {
 	hasDrawnEntropy,
 	// Whether a Module read the host's clock as the bundle loaded.
 	hasReadHostClock,
+	// Whether a Module reached the host's files as the bundle loaded.
+	hasTouchedHostFiles,
 }
 
 // #endregion
