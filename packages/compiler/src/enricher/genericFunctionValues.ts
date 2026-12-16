@@ -66,7 +66,7 @@ export function wrappedLabels(
 		return null
 	}
 
-	let type = namedType(node, scope)
+	let type = wrappedType(node, scope)
 
 	if (type === null) {
 		return null
@@ -79,20 +79,43 @@ export function wrappedLabels(
 		return overloadLabels(type.overloads, expectedType)
 	}
 
-	let wrapped =
-		((type.type === "Function" || type.type === "StaticMethod") &&
-			type.generics.length > 0) ||
-		(type.type === "SimpleMethod" ||
-		type.type === "Function" ||
-		type.type === "StaticMethod"
-			? hasLazyParameter(type)
-			: false)
-
-	return wrapped &&
-		"parameterTypes" in type &&
+	return "parameterTypes" in type &&
 		type.parameterTypes.length === expectedType.parameterTypes.length
 		? labelsOf(type.parameterTypes)
 		: null
+}
+
+// Whether a name is a Function that a Function Type would wrap, so a
+// container holding it reads its position.
+export function namesWrappedFunction(
+	node: parser.ExpressionNode,
+	scope: enricher.Scope,
+): boolean {
+	return wrappedType(node, scope) !== null
+}
+
+// The generic, lazy or overloaded Function a name reads, or null.
+function wrappedType(
+	node: parser.ExpressionNode,
+	scope: enricher.Scope,
+): common.Type | null {
+	let type = namedType(node, scope)
+
+	if (type === null) {
+		return null
+	}
+
+	let wrapped =
+		type.type === "OverloadedStaticMethod" ||
+		type.type === "OverloadedMethod" ||
+		((type.type === "Function" || type.type === "StaticMethod") &&
+			type.generics.length > 0) ||
+		((type.type === "SimpleMethod" ||
+			type.type === "Function" ||
+			type.type === "StaticMethod") &&
+			hasLazyParameter(type))
+
+	return wrapped ? type : null
 }
 
 // The labels the overloads of the expected arity share. Where their labels

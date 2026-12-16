@@ -321,9 +321,11 @@
   function type is expected, as a generic one already was:
   `constant add: (_: Integer, _: Integer) -> Integer = Integer.add`. The
   function type picks the overload, and a call through the value hands its
-  evaluated arguments on. Without a function type, or where two overloads
-  differ only by their labels, it stays `overloaded-function-value` or
-  `lazy-function-value`.
+  evaluated arguments on. A generic, overloaded or lazy function named inside
+  a record, list or dictionary argument is read the same way, at the
+  function type its member declares. Without a function type, or where two
+  overloads differ only by their labels, it stays `overloaded-function-value`
+  or `lazy-function-value`.
 
 - A call on a union's members takes an integer where a member's method
   declares a rational, as a direct call does: `n::divide(by 0, defaultingTo 7)`

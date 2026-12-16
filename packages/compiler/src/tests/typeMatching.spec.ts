@@ -1452,9 +1452,11 @@ implementation {
 		// unreadable.
 		it("should describe an Argument a call refuses around a refused Function", () => {
 			let errors = errorsFor(`implementation {
+				${ambiguous}
+
 				constant first = (_ a: Integer, _ b: Integer) -> Integer { <- a }
 				constant rules = [first]
-				constant more = rules::append(contentsOf [Integer.add, "x"])
+				constant more = rules::append(contentsOf [Ambiguous.pick, "x"])
 			}`)
 
 			expect(

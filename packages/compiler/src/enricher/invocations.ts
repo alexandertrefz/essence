@@ -106,6 +106,7 @@ import {
 import {
 	decidedInstantiation,
 	instantiatingLiteral,
+	namesWrappedFunction,
 	wrappedLabels,
 } from "./genericFunctionValues"
 import {
@@ -246,6 +247,9 @@ export type ArgumentTyper = {
 	// first that fits would pick silently. A box, so every wrapper of the
 	// typer shares it.
 	picksByPosition: { on: boolean }
+	// Where the Arguments are read, which tells a Function name that reads
+	// its position in a container.
+	scope: enricher.Scope
 }
 
 // Each written value's admitted Types, by the spelling of the position.
@@ -338,7 +342,7 @@ export function makeArgumentTyper(
 		// A container holding a literal that reads its position is read
 		// under the position the committed candidate recorded. A reading
 		// during a probe is not kept, since the recording is not final yet.
-		if (holdsPositionReader(value)) {
+		if (holdsPositionReader(value, scope)) {
 			let recorded = contextualContainerTypes.lookup(value)
 			let probed =
 				recorded === undefined
@@ -555,6 +559,7 @@ export function makeArgumentTyper(
 	let typer: ArgumentTyper = {
 		expectedType,
 		picksByPosition: { on: true },
+		scope,
 		getType(value, expectedType, bindings = null, declaredType) {
 			// A Function literal without annotations is resolved fresh per
 			// probe. `resolveFunctionDefinitionType` records the resolution and
@@ -586,7 +591,7 @@ export function makeArgumentTyper(
 			// So does a container holding a literal that does, and a `::`
 			// call that two Namespaces answer alone.
 			if (
-				holdsPositionReader(value) ||
+				holdsPositionReader(value, scope) ||
 				isPicker(value, enrichOnce, pickers, typer.picksByPosition)
 			) {
 				return noteErrors(
@@ -1596,7 +1601,7 @@ export function argumentMatchables(
 			),
 		spellsItsMembers: argument.value.nodeType === "RecordValue",
 		writtenLiteral: isWrittenLiteral(argument.value),
-		enrichAhead: readsItsPosition(argument.value)
+		enrichAhead: readsItsPosition(argument.value, typer.scope)
 			? undefined
 			: () => {
 					typer.enrichedArgumentValue(argument.value)
@@ -1605,12 +1610,15 @@ export function argumentMatchables(
 }
 
 // An Argument typed per candidate, from the Parameter it is tried against.
-function readsItsPosition(value: parser.ExpressionNode): boolean {
+function readsItsPosition(
+	value: parser.ExpressionNode,
+	scope?: enricher.Scope,
+): boolean {
 	return (
 		(value.nodeType === "FunctionValue" && needsContext(value.value)) ||
 		value.nodeType === "MemberPath" ||
 		value.nodeType === "CaseValue" ||
-		holdsPositionReader(value)
+		holdsPositionReader(value, scope)
 	)
 }
 
@@ -1712,13 +1720,18 @@ function enrichedContainer(
 // bare Case is resolved against that Type first, so its Choice needs no name
 // in scope. A Match without an arrow is read as a whole under that Type, as
 // such a container is.
-export function holdsPositionReader(value: parser.ExpressionNode): boolean {
+export function holdsPositionReader(
+	value: parser.ExpressionNode,
+	// Given, a generic, lazy or overloaded Function's name counts too.
+	scope?: enricher.Scope,
+): boolean {
 	let readsPosition = (inner: parser.ExpressionNode | null): boolean =>
 		inner !== null &&
 		((inner.nodeType === "FunctionValue" && needsContext(inner.value)) ||
 			inner.nodeType === "MemberPath" ||
 			(inner.nodeType === "CaseValue" && inner.choice === null) ||
-			holdsPositionReader(inner))
+			(scope !== undefined && namesWrappedFunction(inner, scope)) ||
+			holdsPositionReader(inner, scope))
 
 	switch (value.nodeType) {
 		case "RecordValue":
@@ -1726,7 +1739,7 @@ export function holdsPositionReader(value: parser.ExpressionNode): boolean {
 				(member) =>
 					readsPosition(member.value) ||
 					(member.group !== undefined &&
-						holdsPositionReader(member.group)),
+						holdsPositionReader(member.group, scope)),
 			)
 		case "ListValue":
 			return value.values.some(readsPosition)
@@ -2318,7 +2331,7 @@ export function contextualArgumentsForBranch(
 			argument.value.nodeType === "MemberPath" ||
 			(argument.value.nodeType === "FunctionValue" &&
 				needsContext(argument.value.value)) ||
-			holdsPositionReader(argument.value)
+			holdsPositionReader(argument.value, scope)
 
 		if (!readsItsPosition) {
 			continue

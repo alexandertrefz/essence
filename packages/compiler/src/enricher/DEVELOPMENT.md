@@ -923,13 +923,15 @@ leaves `Result` to the literal's body. A value position reads it in `enrichExpre
 the typer's `getType` through `contextualLiteral`, as an unannotated literal is read per candidate. `enrichOnce`
 answers with the literal where the committed candidate recorded one (`decidedInstantiation`), even though the name was
 enriched as written ahead of the probes. One literal per written name and label list keeps every probe on the same
-Function Definition and its recordings.
+Function Definition and its recordings. A written Record, List or Dictionary Argument holding such a name reads its
+position too: `holdsPositionReader`, given the scope, asks `namesWrappedFunction` of each part. The container is then
+read under each candidate's Parameter Type, so `settled({ rule = Integer.add })` reaches the name with its member's
+Function Type.
 
 Anywhere else the name is read as written. An unbounded generic Function stays a value of its generic Type there, as
 `constant same = identity` is. A bounded one is `protocol-bound-function-value`, whose Help spells the Function Type
 with a `…` for each Type Parameter. An overloaded one is `overloaded-function-value`, and a lazy one
-`lazy-function-value`. A Record Argument's member is not read so yet, so `1::settle({ rule = Integer.add })` stays
-refused. The typed `FunctionValueNode` carries `instantiation`, so the language server shows no inlay hint for the
+`lazy-function-value`. The typed `FunctionValueNode` carries `instantiation`, so the language server shows no inlay hint for the
 written-for-you Parameters, and hover answers with the name inside.
 
 ## Expected Types reach every literal
