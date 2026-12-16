@@ -13,15 +13,18 @@ import * as path from "node:path"
 
 import { BRIDGE_KEY, linkToMemory } from "@essence-lang/compiler/embed"
 import { fixturePath } from "@essence-lang/fixtures"
+import {
+	EssenceCallError,
+	EssenceMarshalError,
+} from "@essence-lang/runtime/boundary/errors"
+import { createInterpreter } from "@essence-lang/runtime/boundary/interpreter"
+import { EssenceRational } from "@essence-lang/runtime/boundary/rational"
 import { typeKeySymbol } from "@essence-lang/runtime/type"
 
 import type { EssenceValue, RuntimeBridge } from "../bridge"
 import { EssenceCompileError } from "../compile-error"
 import { describeModule } from "../descriptor"
-import { EssenceCallError, EssenceMarshalError } from "../errors"
 import { type EssenceModule, loadModule, watchModule } from "../index"
-import { createInterpreter } from "../marshal-runtime"
-import { EssenceRational } from "../rational"
 
 // Every load here caches into a directory of its own.
 let cacheDirectory = ""

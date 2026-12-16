@@ -5,12 +5,18 @@ import * as path from "node:path"
 
 import { fixturePath } from "@essence-lang/fixtures"
 import type { common } from "@essence-lang/interfaces"
+import {
+	EssenceCallError,
+	EssenceMarshalError,
+} from "@essence-lang/runtime/boundary/errors"
+import {
+	createInterpreter,
+	type EssenceFunction,
+} from "@essence-lang/runtime/boundary/interpreter"
 
 import type { EssenceValue } from "../bridge"
 import { describeModule, describeSignature } from "../descriptor"
-import { EssenceCallError, EssenceMarshalError } from "../errors"
 import { type EssenceModule, loadModule } from "../index"
-import { createInterpreter, type EssenceFunction } from "../marshal-runtime"
 
 let cacheDirectory = ""
 let async: EssenceModule

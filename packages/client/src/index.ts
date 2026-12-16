@@ -47,7 +47,7 @@ export {
 	EssenceBuildError,
 	EssenceCallError,
 	EssenceMarshalError,
-} from "./errors"
+} from "@essence-lang/runtime/boundary/errors"
 // The run-time half. A host holding a bundle and its Descriptor can do
 // everything `loadModule` does.
 export {
@@ -58,7 +58,7 @@ export {
 	type Interpreter,
 	type InterpreterOptions,
 	type ModuleBindings,
-} from "./marshal-runtime"
+} from "@essence-lang/runtime/boundary/interpreter"
 export {
 	type BunBuild,
 	type BunLoadArguments,
@@ -109,7 +109,7 @@ export {
 	type VitePlugin,
 } from "./vite-plugin"
 export type { Input } from "./input"
-export { EssenceRational } from "./rational"
+export { EssenceRational } from "@essence-lang/runtime/boundary/rational"
 // So a host can spell the JavaScript names `raw` binds without importing the
 // compiler.
 export { escapeName } from "@essence-lang/compiler/rewriter"

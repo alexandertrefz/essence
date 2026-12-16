@@ -1,6 +1,7 @@
 import { describe, expect, it } from "bun:test"
 
-import { bareCaseCollision } from "../bare-cases"
+import { bareCaseCollision } from "@essence-lang/runtime/boundary/bareCases"
+
 import type { CaseDescriptor, Descriptor, Members } from "../descriptor"
 
 // Hand-written Descriptors, since the rule is under test and not the

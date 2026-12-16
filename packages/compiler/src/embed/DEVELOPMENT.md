@@ -79,8 +79,8 @@ against. `describeCapabilities` writes those Types as Descriptors. `build --embe
 ## Descriptors
 
 `describe.ts` is the compile-time half of the boundary between Essence and JavaScript, and the only half that
-knows what a `common.Type` is. It writes a Descriptor, plain JSON that `@essence-lang/client`'s `marshal-runtime`
-interprets without ever meeting a Type. It lives in the compiler because the client and `build --embed` both
+knows what a `common.Type` is. It writes a Descriptor, plain JSON that the runtime's `boundary/interpreter.ts`
+interprets without ever meeting a Type. The Descriptor's own types live beside it, in `boundary/descriptor.ts`. It lives in the compiler because the client and `build --embed` both
 write Descriptors, and only the client has the client.
 
 The split follows where each decision can be made. Resolving an Alias, unwrapping a refinement, spelling a Case's

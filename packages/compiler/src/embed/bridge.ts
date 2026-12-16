@@ -1,6 +1,7 @@
 import * as path from "node:path"
 
 import { RUNTIME_DIRECTORY } from "@essence-lang/runtime"
+import type { RuntimeBridge } from "@essence-lang/runtime/boundary/descriptor"
 
 import { MODULE_SCHEME, type ModuleSources } from "../rewriter/moduleSources"
 
@@ -20,49 +21,13 @@ const DOOR_SPECIFIER = `${MODULE_SCHEME}$bridge-door`
 // any Module body runs. `loadModule` installs a host's capabilities through it.
 export const HOST_HOOK = "essence.installHost"
 
-// An Essence value as JavaScript holds it, opaque on purpose: its Type key is
-// the bundle's, not the reading process's.
-export type EssenceValue = object
-
-// The bundle's own runtime as a host calls into it. Each constructor tags its
-// value with that bundle's Type key.
-export type RuntimeBridge = {
-	typeKey: symbol
-	// What a Record built as a distinct Type carries its identities under.
-	distinctKey: symbol
-	case: (tag: string, payload?: Record<string, EssenceValue>) => EssenceValue
-	integer: (value: number | bigint) => EssenceValue
-	rational: (numerator: bigint, denominator: bigint) => EssenceValue
-	string: (value: string) => EssenceValue
-	boolean: (value: boolean) => EssenceValue
-	list: (items: Array<EssenceValue>) => EssenceValue
-	record: (fields: Record<string, EssenceValue>) => EssenceValue
-	// Present only where the boundary names a Dictionary. The builder answers the
-	// position of a repeated key instead of a Dictionary. See "Conditional doors"
-	// in DEVELOPMENT.md.
-	dictionary?: (
-		entries: Array<[EssenceValue, EssenceValue]>,
-	) => EssenceValue | number
-	dictionaryEntries?: (
-		dictionary: EssenceValue,
-	) => Array<[EssenceValue, EssenceValue]>
-	// Present only where the boundary names a Future or a Started. `future` calls
-	// its Function at every start, and `futureAnswer` waits for either kind.
-	future?: (run: (context: FutureContext) => unknown) => EssenceValue
-	futureContext?: () => FutureContext
-	futureAnswer?: (work: EssenceValue, context: FutureContext) => unknown
-	// Present only where the graph names a capability. `installHost` takes
-	// capabilities built as plain Records, and `seededRandomness` a String.
-	installHost?: (capabilities: Record<string, EssenceValue>) => void
-	seededRandomness?: (seed: EssenceValue) => EssenceValue
-}
-
-// The context one run of a Future belongs to, as `Future.ts` declares it. Spelled
-// out, since the half that reads a bridge back may not name the runtime.
-export type FutureContext = {
-	signal: AbortSignal
-	controller: AbortController
-}
+// The bridge's types live beside the interpreter that reads a bridge, in the
+// runtime package.
+export type {
+	EssenceValue,
+	FutureContext,
+	RuntimeBridge,
+} from "@essence-lang/runtime/boundary/descriptor"
 
 type BridgeMember = keyof RuntimeBridge
 

@@ -2,6 +2,13 @@ import { readFile } from "node:fs/promises"
 import * as path from "node:path"
 import { pathToFileURL } from "node:url"
 
+import {
+	bind,
+	createInterpreter,
+	type Interpreter,
+	type ModuleBindings,
+} from "@essence-lang/runtime/boundary/interpreter"
+
 import { type RuntimeBridge, runtimeBridgeOf } from "./bridge"
 import type { ModuleDescriptor } from "./descriptor"
 import {
@@ -11,12 +18,6 @@ import {
 	refuseUnoffered,
 } from "./install-host"
 import { importHanded, instanceFor } from "./instances"
-import {
-	bind,
-	createInterpreter,
-	type Interpreter,
-	type ModuleBindings,
-} from "./marshal-runtime"
 
 // Loads a Module compiled already, a bundle and the Descriptor beside it, with
 // no compiler in reach. `esc build --embed` writes the pair. Nothing here may

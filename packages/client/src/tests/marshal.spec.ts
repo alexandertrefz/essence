@@ -10,13 +10,13 @@ import { tmpdir } from "node:os"
 import * as path from "node:path"
 
 import type { common } from "@essence-lang/interfaces"
+import { EssenceMarshalError } from "@essence-lang/runtime/boundary/errors"
+import { createInterpreter } from "@essence-lang/runtime/boundary/interpreter"
+import { EssenceRational } from "@essence-lang/runtime/boundary/rational"
 
 import type { EssenceValue } from "../bridge"
 import { describeModule, type Marshaller } from "../descriptor"
-import { EssenceMarshalError } from "../errors"
 import { type EssenceModule, loadModule } from "../index"
-import { createInterpreter } from "../marshal-runtime"
-import { EssenceRational } from "../rational"
 
 let cacheDirectory = ""
 let module: EssenceModule
@@ -320,7 +320,7 @@ describe("Round trips", () => {
 	})
 
 	// A List added to at both ends, and one another List grew from. See "List
-	// boxes" in DEVELOPMENT.md.
+	// boxes" in packages/runtime/src/boundary/DEVELOPMENT.md.
 	it("carries a List that was added to at both ends", () => {
 		expect(through("grown", ["b", "c"])).toEqual([
 			"first",
@@ -769,7 +769,7 @@ describe("A unit Choice", () => {
 })
 
 // A Union whose bare Cases collide is refused. See "Bare Cases" in
-// DEVELOPMENT.md.
+// packages/runtime/src/boundary/DEVELOPMENT.md.
 describe("A position two spellings would collide in", () => {
 	// The way out of a refused position. The way in refuses before any call,
 	// so a round trip never reaches it.
@@ -946,7 +946,7 @@ describe("Numbers", () => {
 	})
 
 	// A huge denominator gives a subnormal answer, rounded once to a multiple
-	// of `2 ** -1074`. See "Rounding a Rational to a double" in DEVELOPMENT.md.
+	// of `2 ** -1074`. See "Rounding a Rational to a double" in packages/runtime/src/boundary/DEVELOPMENT.md.
 	it("answers a small Rational with a huge denominator exactly", () => {
 		expect(new EssenceRational(1n, 2n ** 1024n).toNumber()).toBe(2 ** -1024)
 		expect(new EssenceRational(-1n, 2n ** 1024n).toNumber()).toBe(
@@ -1709,7 +1709,7 @@ function asItem(name: string, value: unknown): Admission {
 }
 
 // A hole is read as `undefined`, and the item's shape decides. See "List
-// loops" in DEVELOPMENT.md.
+// loops" in packages/runtime/src/boundary/DEVELOPMENT.md.
 describe("An Array with a hole in it", () => {
 	// A hole, not a written `undefined`: `1 in [1, , 3]` is false.
 	// oxlint-disable-next-line no-sparse-arrays -- the hole is the subject
@@ -1754,7 +1754,7 @@ describe("An Array with a hole in it", () => {
 })
 
 // `runIn` repeats the leaf admissions of `buildIn`, and the two must agree.
-// See "List loops" in DEVELOPMENT.md.
+// See "List loops" in packages/runtime/src/boundary/DEVELOPMENT.md.
 describe("A leaf met alone and met inside a List", () => {
 	// Not all valid, since the refusals must agree as much as the values.
 	const CORPUS: Array<unknown> = [

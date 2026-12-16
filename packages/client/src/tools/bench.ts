@@ -60,7 +60,7 @@ type Panel = {
 	tags: Array<string>
 }
 
-// A List as the runtime lays one out. See "List boxes" in DEVELOPMENT.md.
+// A List as the runtime lays one out. See "List boxes" in packages/runtime/src/boundary/DEVELOPMENT.md.
 type ListBox = {
 	value: Array<unknown>
 	length?: number
@@ -76,7 +76,7 @@ type ListBox = {
 	}
 }
 
-// The back run as this box sees it. See "List boxes" in DEVELOPMENT.md.
+// The back run as this box sees it. See "List boxes" in packages/runtime/src/boundary/DEVELOPMENT.md.
 // Exported for `undoReplay.spec.ts`, which holds it against the runtime's own.
 export function backRunSeenBy(box: ListBox): Array<unknown> {
 	let writes = box.writes

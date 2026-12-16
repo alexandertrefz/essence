@@ -377,18 +377,19 @@ describe("A Descriptor", () => {
 // disk, so this reads the imports as text, as a bundler would follow them.
 describe("The runtime half", () => {
 	const RUNTIME_SAFE = [
-		"./bare-cases",
+		"./bareCases",
 		"./errors",
 		"./rational",
 		"./recursion",
 	]
 	const REPOSITORY_ROOT = path.resolve(import.meta.dirname, "../../../..")
 
+	// The interpreter lives in the runtime package, since a bundle that
+	// imports JavaScript carries it too.
+	const BOUNDARY = path.join(REPOSITORY_ROOT, "packages/runtime/src/boundary")
+
 	function sourceOf(fileName: string): string {
-		return readFileSync(
-			path.join(import.meta.dirname, "..", fileName),
-			"utf8",
-		)
+		return readFileSync(path.join(BOUNDARY, fileName), "utf8")
 	}
 
 	function needsAToolchain(specifier: string): boolean {
@@ -440,15 +441,18 @@ describe("The runtime half", () => {
 		return bundled
 	}
 
-	const MARSHALLER = sourceOf("marshal-runtime.ts")
-	const SHARED_RULE = sourceOf("bare-cases.ts")
+	const MARSHALLER = sourceOf("interpreter.ts")
+	const SHARED_RULE = sourceOf("bareCases.ts")
 	const RECURSION = sourceOf("recursion.ts")
 	// The install of a host's capabilities ships beside it, and so does the
 	// package's own `host.ts` in a build no plugin serves.
 	const BUNDLED = new Map(
-		["marshal-runtime.ts", "install-host.ts", "host.ts"].flatMap((name) => [
-			...bundledFrom(path.join(import.meta.dirname, "..", name)),
-		]),
+		[
+			path.join(BOUNDARY, "interpreter.ts"),
+			...["marshal-runtime.ts", "install-host.ts", "host.ts"].map(
+				(name) => path.join(import.meta.dirname, "..", name),
+			),
+		].flatMap((file) => [...bundledFrom(file)]),
 	)
 
 	it("reads its own imports and follows them", () => {
@@ -479,8 +483,7 @@ describe("The runtime half", () => {
 		expect(reached).toEqual([])
 	})
 
-	// `./descriptor` and `./bridge` may be imported for types, which are
-	// erased. A value import would pull the compiler in.
+	// `./descriptor` may be imported for types, which are erased. A value import would pull the compiler in.
 	it("imports values from the runtime-safe files alone", () => {
 		expect(
 			importsOf(MARSHALLER)
@@ -490,7 +493,7 @@ describe("The runtime half", () => {
 		).toEqual(RUNTIME_SAFE)
 	})
 
-	// `bare-cases.ts` imports one value, the link from a recursive Type's
+	// `bareCases.ts` imports one value, the link from a recursive Type's
 	// `back` node to its body, and `recursion.ts` imports none.
 	it("leaves the shared rules with no value imports but each other", () => {
 		expect(

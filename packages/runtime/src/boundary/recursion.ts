@@ -1,7 +1,8 @@
 // A recursive Type's Descriptor is a `recursive` node, with a `back` node
 // wherever the Type names itself again. A `back` stands inside its
 // `recursive` node, so each is linked to the nearest one of its name. Nothing
-// here may lead to the compiler. See "Recursive Types" in DEVELOPMENT.md.
+// here may lead to the compiler. See "Recursive Types" in
+// packages/client/DEVELOPMENT.md.
 
 import type { Descriptor } from "./descriptor"
 

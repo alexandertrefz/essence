@@ -69,7 +69,7 @@
 			}
 		},
 		{
-			"files": ["packages/client/src/marshal-runtime.ts"],
+			"files": ["packages/runtime/src/boundary/interpreter.ts"],
 			"rules": {
 				"max-lines-per-function": [
 					"error",

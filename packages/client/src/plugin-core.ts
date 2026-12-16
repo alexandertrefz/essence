@@ -17,6 +17,7 @@ import {
 	MODULE_SCHEME,
 	PRELUDE_SPECIFIER,
 } from "@essence-lang/compiler/rewriter/moduleSources"
+import { EssenceBuildError } from "@essence-lang/runtime/boundary/errors"
 
 import { EssenceCompileError } from "./compile-error"
 import {
@@ -33,7 +34,6 @@ import {
 	type OverloadDescriptor,
 } from "./descriptor"
 import { type DeclarationView, generateDeclarations } from "./dts"
-import { EssenceBuildError } from "./errors"
 import { mangled, memberName } from "./names"
 
 // Essence inside another bundler's build: each `.es` file compiles to a module

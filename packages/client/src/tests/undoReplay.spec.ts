@@ -1,5 +1,6 @@
 import { describe, expect, it } from "bun:test"
 
+import { backRunSeenBy as marshallerReplay } from "@essence-lang/runtime/boundary/interpreter"
 import type { IntegerType } from "@essence-lang/runtime/Integer"
 import { createInteger } from "@essence-lang/runtime/Integer"
 import {
@@ -12,12 +13,11 @@ import {
 	slice,
 } from "@essence-lang/runtime/List"
 
-import { backRunSeenBy as marshallerReplay } from "../marshal-runtime"
 import { backRunSeenBy as benchReplay } from "../tools/bench"
 
 // The interpreter and `tools/bench.ts` each copy the runtime's `caughtUp`,
 // read-only. This spec reads random stale boxes through each copy and compares
-// the runtime's answer. See "List boxes" in DEVELOPMENT.md.
+// the runtime's answer. See "List boxes" in packages/runtime/src/boundary/DEVELOPMENT.md.
 const integer = (value: number) => createInteger(BigInt(value))
 
 const integers = (values: Array<number>): ListType<IntegerType> =>

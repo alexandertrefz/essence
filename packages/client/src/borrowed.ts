@@ -8,4 +8,4 @@ export type {
 	HostTimer,
 } from "./install-host"
 export type { Input } from "./input"
-export { EssenceRational } from "./rational"
+export { EssenceRational } from "@essence-lang/runtime/boundary/rational"

@@ -13,6 +13,7 @@ import {
 	type ModuleHost,
 } from "@essence-lang/compiler/modules"
 import type { OptimiserOptions } from "@essence-lang/compiler/optimiser"
+import { bind } from "@essence-lang/runtime/boundary/interpreter"
 
 import { type RuntimeBridge, runtimeBridgeOf } from "./bridge"
 import { bundlePath, cacheBundle, cachedBundle, cacheDirectory } from "./cache"
@@ -30,7 +31,6 @@ import {
 } from "./descriptor"
 import type { HostCapabilities } from "./install-host"
 import { importHanded, instanceFor } from "./instances"
-import { bind } from "./marshal-runtime"
 
 // Essence from JavaScript in one call: a path to a `.es` file goes in, and its
 // exports come back compiled, bundled and imported.

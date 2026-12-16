@@ -1,4 +1,4 @@
-import type { EssenceRational } from "./rational"
+import type { EssenceRational } from "@essence-lang/runtime/boundary/rational"
 
 // What a caller may pass where the Module declared `T`: an Integer may also be a
 // safe `number`. See "Input types" in DEVELOPMENT.md.

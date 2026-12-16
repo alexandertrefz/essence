@@ -1,4 +1,10 @@
-import { bareCaseCollision } from "./bare-cases"
+import { bareCaseCollision } from "@essence-lang/runtime/boundary/bareCases"
+import {
+	labelsOf,
+	lastRequiredIndex,
+} from "@essence-lang/runtime/boundary/interpreter"
+import { unfolded } from "@essence-lang/runtime/boundary/recursion"
+
 import type {
 	CaseDescriptor,
 	DeclaredType,
@@ -9,9 +15,7 @@ import type {
 	ModuleDescriptor,
 	NamespaceDescriptor,
 } from "./descriptor"
-import { labelsOf, lastRequiredIndex } from "./marshal-runtime"
 import { isTypeName, isValueName, mangled, memberName } from "./names"
-import { unfolded } from "./recursion"
 
 // A Module as TypeScript, printed from the Descriptor the interpreter marshals
 // by. See "Declaration files" in DEVELOPMENT.md.

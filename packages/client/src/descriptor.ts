@@ -6,9 +6,12 @@ import {
 	type ModuleDescriptor,
 } from "@essence-lang/compiler/embed/describe"
 import type { common } from "@essence-lang/interfaces"
+import {
+	createInterpreter,
+	type EssenceFunction,
+} from "@essence-lang/runtime/boundary/interpreter"
 
 import type { EssenceValue, RuntimeBridge } from "./bridge"
-import { createInterpreter, type EssenceFunction } from "./marshal-runtime"
 
 // The compiler's side of the boundary. Descriptors are defined in
 // `@essence-lang/compiler/embed/describe`, where `esc build --embed` reaches them
