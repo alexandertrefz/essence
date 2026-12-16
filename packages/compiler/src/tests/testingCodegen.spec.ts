@@ -530,6 +530,20 @@ describe("Test codegen — running what was emitted", () => {
 		expect(summary).toMatchObject({ passed: 1, failed: 0 })
 	})
 
+	it("fills in a native's default in a static call an assertion traces", async () => {
+		let { summary } = await run(`implementation {
+			constant shipped = 1
+		}
+
+		tests {
+			test "defaults" {
+				expect Number.pi()::is(Number.pi(toPlaces 20))
+			}
+		}`)
+
+		expect(summary).toMatchObject({ passed: 1, failed: 0 })
+	})
+
 	it("explains a failure out of the values it was built from", async () => {
 		let { events } = await run(`implementation {
 			type Standing = { team: String, points: Integer }

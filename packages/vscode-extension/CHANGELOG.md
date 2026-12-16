@@ -539,6 +539,9 @@
   settings, and the editor's Problems panel follows them too.
 - `--deny-warnings` on `build`, `run`, `check`, `watch` and `test` counts
   every warning as an Error for one run, so a warning fails CI.
+- An assertion that calls a static method and leaves out an argument with a
+  default, such as `expect Number.pi()::is(…)`, no longer stops the test with
+  a `TypeError`.
 - A file whose only Diagnostics are Information no longer shows a warning
   sign and a "1 warning" line in the run summary.
 - Coverage names a list pattern arm by its items, as `case [0, _]`.

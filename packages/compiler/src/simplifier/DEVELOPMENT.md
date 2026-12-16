@@ -122,6 +122,9 @@ own answer. A Matcher's subject does get one, because its value is what the read
 The two operands of an `is` or `isNot` comparison get points whatever their kind. A structural diff needs
 both values, and one of them is often a literal Record. The diff then costs no second capture.
 
+A static Method's name, such as `Number.pi` in `Number.pi()`, gets no point. The Rewriter reads that name
+bare to pick the shim that fills in a left-out Argument.
+
 `instrumentChildren` reaches only positions the assertion evaluates. A Function literal's body is a closure
 that does not run, a Handler's body is Statements, and a witness only refers to Methods.
 

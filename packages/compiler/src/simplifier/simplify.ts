@@ -2753,6 +2753,15 @@ function isTraceable(node: common.typedSimple.ExpressionNode): boolean {
 	)
 }
 
+// `Number.pi`, as the callee of `Number.pi()`.
+function isStaticMethodName(node: common.typedSimple.ExpressionNode): boolean {
+	return (
+		node.nodeType === "Lookup" &&
+		node.base.nodeType === "Identifier" &&
+		node.base.type.type === "Namespace"
+	)
+}
+
 // The Expression positions an asserted Expression evaluates, and only those.
 // A `match` is left whole. See "Assertion tracing" in DEVELOPMENT.md.
 function instrumentChildren(
@@ -2773,7 +2782,11 @@ function instrumentChildren(
 		case "FunctionInvocation":
 			return {
 				...node,
-				name: walk(node.name),
+				// A static Method's name stays bare. The Rewriter reads it to
+				// pick the shim that fills in a left-out Argument.
+				name: isStaticMethodName(node.name)
+					? node.name
+					: walk(node.name),
 				arguments: walkArguments(node.arguments, walk),
 			}
 		case "Lookup":
