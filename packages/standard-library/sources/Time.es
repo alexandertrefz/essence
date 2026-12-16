@@ -336,15 +336,17 @@ declarations {
 
 		/// Answers the date and time a zone's clocks read at the Instant.
 		///
+		/// Without a zone, the clocks read are UTC's.
+		///
 		/// @example
 		///   constant tokyo = Zone.named("Asia/Tokyo")::value(defaultingTo Zone.Utc)
 		///
 		///   expect Instant.Epoch::dateTime(in tokyo)::toString()::is("1970-01-01T09:00:00")
-		///   expect Instant.Epoch::dateTime(in Zone.Utc)::toString()::is("1970-01-01T00:00:00")
+		///   expect Instant.Epoch::dateTime()::toString()::is("1970-01-01T00:00:00")
 		///
-		/// @param in — the zone whose clocks are read
+		/// @param in — the zone whose clocks are read, UTC when left out
 		/// @returns — the wall-clock reading.
-		dateTime(in zone: Zone) -> DateTime {
+		dateTime(in zone: Zone = Zone.Utc) -> DateTime {
 			<- DateTime({
 				nanoseconds = @.nanoseconds::add(
 					zone::offset(at @).nanoseconds,
@@ -882,18 +884,19 @@ declarations {
 
 		/// Answers the Instant at which a zone's clocks read the DateTime.
 		///
-		/// Where the clocks were turned back, the reading happens twice, and the earlier Instant is answered. Where they were turned forward, the reading never happens. The offset from before the jump applies then, so the answer lands as far past the jump as the reading was into it.
+		/// Without a zone, the reading is taken as UTC's. Where the clocks were turned back, the reading happens twice, and the earlier Instant is answered. Where they were turned forward, the reading never happens. The offset from before the jump applies then, so the answer lands as far past the jump as the reading was into it.
 		///
 		/// @example
 		///   constant #Value(berlin) = Zone.named("Europe/Berlin")
 		///   constant #Value(skipped) = DateTime.parse("2026-03-29T02:30")
 		///
+		///   expect skipped::instant()::toString()::is("2026-03-29T02:30:00Z")
 		///   expect skipped::instant(in berlin)::toString()::is("2026-03-29T01:30:00Z")
 		///   expect skipped::instant(in berlin)::dateTime(in berlin)::toString()::is("2026-03-29T03:30:00")
 		///
-		/// @param in — the zone whose clocks read it
+		/// @param in — the zone whose clocks read it, UTC when left out
 		/// @returns — the Instant.
-		instant(in zone: Zone) -> Instant
+		instant(in zone: Zone = Zone.Utc) -> Instant
 	}
 
 	// A clock is a capability, as a terminal is. Its one primitive is the
@@ -931,12 +934,18 @@ declarations {
 
 		/// Answers the Date it is now in a zone.
 		///
-		/// @example
-		///   expect Clock.frozen(at Instant.Epoch)::today(in Zone.Utc)::toString()::is("1970-01-01")
+		/// Without a zone, the Date is UTC's.
 		///
-		/// @param in — the zone whose calendar is read
+		/// @example
+		///   constant clock = Clock.frozen(at Instant.Epoch::subtract(Duration.of(1, in #Hours)))
+		///   constant #Value(tokyo) = Zone.named("Asia/Tokyo")
+		///
+		///   expect clock::today()::toString()::is("1969-12-31")
+		///   expect clock::today(in tokyo)::toString()::is("1970-01-01")
+		///
+		/// @param in — the zone whose calendar is read, UTC when left out
 		/// @returns — today's Date there.
-		today(in zone: Zone) -> Date {
+		today(in zone: Zone = Zone.Utc) -> Date {
 			<- @::now()::dateTime(in zone)::date()
 		}
 	}

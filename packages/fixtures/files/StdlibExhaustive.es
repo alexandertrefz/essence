@@ -6723,7 +6723,8 @@ c"::quote())
 	constant calendarUnit: CalendarUnit = #Months
 
 	show("Instant.parse(_ String)", Instant.parse("2026-12-16T09:30:00+01:00"))
-	show("Instant.dateTime(in: Zone)", noon::dateTime(in berlin))
+	show("Instant.dateTime(in?: Zone)", noon::dateTime(in berlin))
+	show("Instant.dateTime(in?: Zone) [UTC]", noon::dateTime())
 	show("Zone.Utc", Zone.Utc)
 	show("Zone.named(_ String)", Zone.named("europe/berlin"))
 	show("Zone.named(_ String) [unknown]", Zone.named("Atlantis/Capital"))
@@ -6866,15 +6867,17 @@ c"::quote())
 	)
 	show("DateTime.date()", reading::date())
 	show("DateTime.time()", reading::time())
-	show("DateTime.instant(in: Zone)", reading::instant(in berlin))
+	show("DateTime.instant(in?: Zone)", reading::instant(in berlin))
+	show("DateTime.instant(in?: Zone) [UTC]", reading::instant())
 	show(
-		"DateTime.instant(in: Zone) [a skipped reading]",
+		"DateTime.instant(in?: Zone) [a skipped reading]",
 		laterDay
 			::add(-1, in #Days)
 			::at(Time.parse("02:30")::value(defaultingTo Time.Midnight))
 			::instant(in berlin),
 	)
-	show("Clock.today(in: Zone)", Clock.frozen(at noon)::today(in berlin))
+	show("Clock.today(in?: Zone)", Clock.frozen(at noon)::today(in berlin))
+	show("Clock.today(in?: Zone) [UTC]", Clock.frozen(at noon)::today())
 
 	// Files. The store is in memory, so no line reaches the disk, and each
 	// write is read back by the line after it.

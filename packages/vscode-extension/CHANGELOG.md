@@ -217,7 +217,8 @@
   `month()`, `day()` and `weekday()` read a date, and `Month` and `Weekday`
   are choices. A `Zone` comes from `Zone.named("Europe/Berlin")` or
   `Zone.Utc` and reads the host's zone database. `instant::dateTime(in:)` and
-  `dateTime::instant(in:)` convert between the two kinds of time. Where the
+  `dateTime::instant(in:)` convert between the two kinds of time, in UTC when
+  the zone is left out, as `clock::today()` does. Where the
   clocks were turned back, `instant(in:)` takes the earlier moment, and where
   they jumped forward it lands past the jump. `Instant.parse` reads a
   timestamp with `Z` or an offset, and `clock::today(in:)` answers today's

@@ -674,20 +674,20 @@
 					"examples": [],
 					"entries": [
 						{
-							"signature": "instant(in zone: Zone) -> Instant",
-							"summary": "Answers the Instant at which a zone's clocks read the DateTime.\n\nWhere the clocks were turned back, the reading happens twice, and the earlier Instant is answered. Where they were turned forward, the reading never happens. The offset from before the jump applies then, so the answer lands as far past the jump as the reading was into it.",
+							"signature": "instant(in zone: Zone = Zone.Utc) -> Instant",
+							"summary": "Answers the Instant at which a zone's clocks read the DateTime.\n\nWithout a zone, the reading is taken as UTC's. Where the clocks were turned back, the reading happens twice, and the earlier Instant is answered. Where they were turned forward, the reading never happens. The offset from before the jump applies then, so the answer lands as far past the jump as the reading was into it.",
 							"parameters": [
 								{
 									"name": "in",
 									"type": "Zone",
-									"default": null,
-									"description": "the zone whose clocks read it",
+									"default": "Zone.Utc",
+									"description": "the zone whose clocks read it, UTC when left out",
 									"href": null
 								}
 							],
 							"returns": "the Instant.",
 							"examples": [
-								"constant #Value(berlin) = Zone.named(\"Europe/Berlin\")\nconstant #Value(skipped) = DateTime.parse(\"2026-03-29T02:30\")\n\nexpect skipped::instant(in berlin)::toString()::is(\"2026-03-29T01:30:00Z\")\nexpect skipped::instant(in berlin)::dateTime(in berlin)::toString()::is(\"2026-03-29T03:30:00\")"
+								"constant #Value(berlin) = Zone.named(\"Europe/Berlin\")\nconstant #Value(skipped) = DateTime.parse(\"2026-03-29T02:30\")\n\nexpect skipped::instant()::toString()::is(\"2026-03-29T02:30:00Z\")\nexpect skipped::instant(in berlin)::toString()::is(\"2026-03-29T01:30:00Z\")\nexpect skipped::instant(in berlin)::dateTime(in berlin)::toString()::is(\"2026-03-29T03:30:00\")"
 							]
 						}
 					]

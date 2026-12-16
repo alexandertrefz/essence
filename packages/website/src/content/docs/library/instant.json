@@ -1205,20 +1205,20 @@
 					"examples": [],
 					"entries": [
 						{
-							"signature": "dateTime(in zone: Zone) -> DateTime",
-							"summary": "Answers the date and time a zone's clocks read at the Instant.",
+							"signature": "dateTime(in zone: Zone = Zone.Utc) -> DateTime",
+							"summary": "Answers the date and time a zone's clocks read at the Instant.\n\nWithout a zone, the clocks read are UTC's.",
 							"parameters": [
 								{
 									"name": "in",
 									"type": "Zone",
-									"default": null,
-									"description": "the zone whose clocks are read",
+									"default": "Zone.Utc",
+									"description": "the zone whose clocks are read, UTC when left out",
 									"href": null
 								}
 							],
 							"returns": "the wall-clock reading.",
 							"examples": [
-								"constant tokyo = Zone.named(\"Asia/Tokyo\")::value(defaultingTo Zone.Utc)\n\nexpect Instant.Epoch::dateTime(in tokyo)::toString()::is(\"1970-01-01T09:00:00\")\nexpect Instant.Epoch::dateTime(in Zone.Utc)::toString()::is(\"1970-01-01T00:00:00\")"
+								"constant tokyo = Zone.named(\"Asia/Tokyo\")::value(defaultingTo Zone.Utc)\n\nexpect Instant.Epoch::dateTime(in tokyo)::toString()::is(\"1970-01-01T09:00:00\")\nexpect Instant.Epoch::dateTime()::toString()::is(\"1970-01-01T00:00:00\")"
 							]
 						}
 					]
@@ -1265,20 +1265,20 @@
 					"examples": [],
 					"entries": [
 						{
-							"signature": "today(in zone: Zone) -> Date",
-							"summary": "Answers the Date it is now in a zone.",
+							"signature": "today(in zone: Zone = Zone.Utc) -> Date",
+							"summary": "Answers the Date it is now in a zone.\n\nWithout a zone, the Date is UTC's.",
 							"parameters": [
 								{
 									"name": "in",
 									"type": "Zone",
-									"default": null,
-									"description": "the zone whose calendar is read",
+									"default": "Zone.Utc",
+									"description": "the zone whose calendar is read, UTC when left out",
 									"href": null
 								}
 							],
 							"returns": "today's Date there.",
 							"examples": [
-								"expect Clock.frozen(at Instant.Epoch)::today(in Zone.Utc)::toString()::is(\"1970-01-01\")"
+								"constant clock = Clock.frozen(at Instant.Epoch::subtract(Duration.of(1, in #Hours)))\nconstant #Value(tokyo) = Zone.named(\"Asia/Tokyo\")\n\nexpect clock::today()::toString()::is(\"1969-12-31\")\nexpect clock::today(in tokyo)::toString()::is(\"1970-01-01\")"
 							]
 						}
 					]
