@@ -41,6 +41,7 @@ export function dispatchMethod(
 			Array<number>?,
 			Array<[number, common.Type]>?,
 			Array<number>?,
+			Array<[number, Record<string, WitnessEntry>, true?]>?,
 		]
 	>,
 ): unknown {
@@ -52,6 +53,7 @@ export function dispatchMethod(
 		omittedParameterIndices,
 		argumentMembers,
 		widenedArguments,
+		boxedArguments,
 	] of cases) {
 		if (
 			(type === null || isValueOfType(receiver, type)) &&
@@ -78,6 +80,19 @@ export function dispatchMethod(
 
 				for (let index of widenedArguments) {
 					caseArguments[index] = widenedArgument(caseArguments[index])
+				}
+			}
+
+			if (boxedArguments !== undefined && boxedArguments.length > 0) {
+				caseArguments =
+					caseArguments === args ? [...args] : caseArguments
+
+				for (let [index, witness, lazy] of boxedArguments) {
+					caseArguments[index] = boxedArgument(
+						caseArguments[index],
+						witness,
+						lazy === true,
+					)
 				}
 			}
 
@@ -135,6 +150,28 @@ function widenedArgument(argument: unknown): unknown {
 		numerator: BigInt(value),
 		denominator: 1n,
 	} satisfies RationalType
+}
+
+// An Argument in the box a case's Method takes. A lazy one is boxed as it
+// is read.
+function boxedArgument(
+	argument: unknown,
+	witness: Record<string, WitnessEntry>,
+	lazy: boolean,
+): unknown {
+	if (lazy) {
+		let held: { value: unknown } | null = null
+
+		return () => {
+			held ??= {
+				value: existential((argument as () => unknown)(), witness),
+			}
+
+			return held.value
+		}
+	}
+
+	return existential(argument, witness)
 }
 
 // Whether each tested Argument, read from the shared list before any case's

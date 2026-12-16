@@ -34,10 +34,10 @@ export function rewriteUnionMethodInvocation(
 }
 
 // One case of `dispatchMethod`: the receiver's descriptor, null where the
-// receiver is no Union, the Method and its witnesses. Four lists follow. They
-// are the case's own Arguments, the Parameters it leaves out, the member each
-// split Argument is tested against, and the Arguments it widens. Each needs
-// those before it, so only empty ones at the end are left off.
+// receiver is no Union, the Method and its witnesses. Five lists follow: the
+// case's own Arguments and the Parameters it leaves out. Then the member each
+// split Argument is tested against, and the Arguments it widens and boxes.
+// Each needs those before it, so only empty ones at the end are left off.
 function dispatchCaseElements(
 	dispatchCase: common.typedSimple.UnionMethodDispatchCase,
 ): estree.ArrayExpression {
@@ -68,6 +68,18 @@ function dispatchCaseElements(
 					type: "Literal",
 					value: index,
 				}),
+			),
+		),
+		arrayOf(
+			(dispatchCase.boxedArguments ?? []).map(
+				({ index, witness, lazy }) =>
+					arrayOf([
+						{ type: "Literal", value: index },
+						rewriteExpression(witness),
+						...(lazy === true
+							? [{ type: "Literal", value: true } as const]
+							: []),
+					]),
 			),
 		),
 	]

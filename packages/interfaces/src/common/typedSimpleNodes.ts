@@ -544,6 +544,12 @@ export type UnionMethodDispatchCase = {
 	omittedParameterIndices: Array<number>
 	// As on the typed `DispatchCase`.
 	widenedArguments?: Array<number>
+	// As on the typed `DispatchCase`, each with its witness written out.
+	boxedArguments?: Array<{
+		index: number
+		witness: ExpressionNode
+		lazy?: true
+	}>
 	derivedDescriptor?: DerivedEquatableDescriptor
 	derivedMembers?: Array<string>
 	// As on `MethodInvocationNode`.

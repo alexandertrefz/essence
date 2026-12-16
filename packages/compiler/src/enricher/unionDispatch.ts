@@ -552,6 +552,9 @@ export function settledCase(
 				: { derivedMembers: routedRecord.members }),
 			takesWitnesses: takesWitnesses(resolvedMethod, node),
 			omittedParameterIndices: resolvedMethod.omittedParameterIndices,
+			...(resolvedMethod.bindings.size === 0
+				? {}
+				: { bindings: Object.fromEntries(resolvedMethod.bindings) }),
 			contextualArguments: contextualArgumentsForBranch(
 				node,
 				scope,

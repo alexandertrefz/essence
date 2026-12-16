@@ -276,6 +276,27 @@ const nowhere: common.Position = {
 
 // A value admitted at an `any P`, put in a box with its own Type's witness.
 // A value whose conformance no longer solves is left for the validator.
+// The witness a value of this Type is boxed with at an `any P`, or null where
+// it does not conform.
+export function boxWitness(
+	type: common.Type,
+	existential: common.ExistentialType,
+	scope: enricher.Scope,
+	position: common.Position,
+): common.Conformance | null {
+	let solved = collectDiagnostics(() =>
+		solveConformance(type, existential.constraint, scope, position),
+	).result
+
+	return solved.ok
+		? {
+				genericName: "Self",
+				protocolName: existential.constraint,
+				source: solved.source,
+			}
+		: null
+}
+
 export function boxedValue(
 	value: common.typed.ExpressionNode,
 	existential: common.ExistentialType,
@@ -288,27 +309,21 @@ export function boxedValue(
 		type: common.Type
 	},
 ): common.typed.ExpressionNode {
-	let solved = collectDiagnostics(() =>
-		solveConformance(
-			parts?.itemType ?? value.type,
-			existential.constraint,
-			scope,
-			value.position,
-		),
-	).result
+	let conformance = boxWitness(
+		parts?.itemType ?? value.type,
+		existential,
+		scope,
+		value.position,
+	)
 
-	if (!solved.ok) {
+	if (conformance === null) {
 		return value
 	}
 
 	return {
 		nodeType: "ExistentialValue",
 		value,
-		conformance: {
-			genericName: "Self",
-			protocolName: existential.constraint,
-			source: solved.source,
-		},
+		conformance,
 		...(parts === undefined ? {} : { each: parts.each }),
 		position: value.position,
 		type: parts?.type ?? existential,

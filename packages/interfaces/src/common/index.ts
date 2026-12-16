@@ -1149,12 +1149,22 @@ export type DispatchCase = {
 	// Per branch, since the branches' Methods need not agree on what may be
 	// left out.
 	omittedParameterIndices: Array<number>
+	// What the branch's call bound its Method's Type Parameters to, as on a
+	// typed MethodInvocationNode.
+	bindings?: Record<GenericName, Type>
 	// A typed copy, per branch, of each Function literal Argument that takes
 	// its annotations from the Method it is passed to, by Argument index.
 	contextualArguments: Array<{ index: number; argument: typed.ArgumentNode }>
 	// The shared Arguments this branch widens from an Integer to a Rational,
 	// by index, where another branch takes them as they stand.
 	widenedArguments?: Array<number>
+	// The shared Arguments this branch boxes at an `any P`, by index, with
+	// the witness each is boxed with. A lazy one is boxed as it is read.
+	boxedArguments?: Array<{
+		index: number
+		conformance: Conformance
+		lazy?: true
+	}>
 	derivedDescriptor?: DerivedEquatableDescriptor
 	derivedMembers?: Array<string>
 	// The Protocol that provided this branch's Method, since `namespaceName`

@@ -1810,6 +1810,7 @@ export function resolveInvokedMethodInNamespace(
 			unboundGenerics: Array<string>
 			conformances: Array<common.Conformance>
 			omittedParameterIndices: Array<number>
+			bindings: GenericBindings
 			// What selecting this Overload reported, replayed once the caller
 			// commits to this Namespace.
 			selectionDiagnostics: Array<common.Diagnostic>
@@ -1880,6 +1881,7 @@ export function resolveInvokedMethodInNamespace(
 		unboundGenerics: selected.inferred.unboundGenerics,
 		conformances: selected.conformances,
 		omittedParameterIndices: selected.inferred.omittedParameterIndices,
+		bindings: selected.inferred.bindings,
 		selectionDiagnostics: [...selected.diagnostics, ...nestingDiagnostics],
 	}
 }
@@ -1910,6 +1912,9 @@ export type ResolvedMethodInvocation = {
 	overloadedMethodIndex: number | null
 	conformances: Array<common.Conformance>
 	omittedParameterIndices: Array<number>
+	// What the call bound its callee's Type Parameters to. See
+	// `bindings` on a typed MethodInvocationNode.
+	bindings?: GenericBindings
 	// Set only for a generic Choice's derived `is` or `isNot`, the plan its
 	// runtime helper interprets.
 	derivedDescriptor?: common.DerivedEquatableDescriptor
@@ -2057,6 +2062,7 @@ export function resolveMethodInvocation(
 				unboundGenerics: resolvedMethod.unboundGenerics,
 				conformances: resolvedMethod.conformances,
 				omittedParameterIndices: resolvedMethod.omittedParameterIndices,
+				bindings: resolvedMethod.bindings,
 				selectionDiagnostics: resolvedMethod.selectionDiagnostics,
 				recording,
 			})
@@ -2243,6 +2249,7 @@ export function resolveMethodInvocation(
 					? resolvedMethod.conformances
 					: routedRecord.conformances,
 			omittedParameterIndices: resolvedMethod.omittedParameterIndices,
+			bindings: resolvedMethod.bindings,
 			...(routedRecord === null
 				? {}
 				: { derivedMembers: routedRecord.members }),
@@ -2396,6 +2403,8 @@ export function resolveFunctionInvocation(
 	// callee to `__overload$N` with it.
 	overloadedMethodIndex: number | null
 	omittedParameterIndices: Array<number>
+	// What the selected candidate bound its Type Parameters to.
+	bindings?: GenericBindings
 	// Whether a candidate was selected. A lone signature that did not match
 	// still answers its return Type, so the validator reports the Argument. The
 	// dead-fallback re-probe must not read that as an answer.
@@ -2450,6 +2459,7 @@ export function resolveFunctionInvocation(
 				overloadedMethodIndex: null,
 				omittedParameterIndices:
 					selected.inferred.omittedParameterIndices,
+				bindings: selected.inferred.bindings,
 				selected: true,
 				refusal: null,
 			}
@@ -2536,6 +2546,7 @@ export function resolveFunctionInvocation(
 				overloadedMethodIndex: selected.index,
 				omittedParameterIndices:
 					selected.inferred.omittedParameterIndices,
+				bindings: selected.inferred.bindings,
 				selected: true,
 				refusal: null,
 			}

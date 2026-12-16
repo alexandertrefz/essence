@@ -340,6 +340,13 @@
   takes a `Rational`. Each branch converts the argument for its own method. A
   written list of integers still does not fit a `List<Rational>` there.
 
+- An integer or a value for an `any P` is converted at the type a call
+  decided. `put(halves, 3)` with `put<T>(_: List<T>, _: T)` and a
+  `List<Rational>` holds `3/1`, and `put(shapes, square)` boxes the square.
+  A returned `{ item: T, weight: Rational }` converts its `weight`, and a call
+  on a union's members boxes an argument for the branches that take a box.
+  Before, these compiled and then crashed at run time.
+
 - A `//! code[, code]: reason` line takes the warnings it names off the
   element that starts on the next line: a statement, a declaration, a
   parameter, a match arm or a record member. It may stand above a `///`
@@ -380,9 +387,9 @@
   test table row. `constant price: Rational = 3` holds `3/1`. A written
   integer fits a refinement of `Rational` when its predicate holds. An overload
   or namespace that takes the integer as written wins over one that needs the
-  conversion, and a union that has `Integer` keeps it. A receiver, a type
-  parameter and a whole `List<Integer>` are never converted, and a call that
-  dispatches on a union's members refuses an integer only a rational fits.
+  conversion, and a union that has `Integer` keeps it. A receiver, an
+  argument that decides a type parameter and a whole `List<Integer>` are never
+  converted.
 - A function literal takes its types wherever a function type is expected,
   not only as an argument: `constant inc: (_: Integer) -> Integer = (n) { … }`,
   a declared return type, a record member, a list item, a dictionary value,

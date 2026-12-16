@@ -406,6 +406,10 @@ export interface MethodInvocationNode {
 	// The Parameters this call wrote no Argument for, indexed over the
 	// callee's full signature, receiver included.
 	omittedParameterIndices: Array<number>
+	// What the call bound its callee's Type Parameters to, receiver's
+	// included. The conversion pass reads a Parameter at these. Absent where
+	// it bound none.
+	bindings?: Record<GenericName, Type>
 	// Set only where the call resolves to a generic Choice's derived
 	// Equatable.
 	derivedDescriptor?: DerivedEquatableDescriptor
@@ -428,6 +432,9 @@ export interface FunctionInvocationNode {
 	conformances: Array<Conformance>
 	// The Parameters this call left out, indexed over the full signature.
 	omittedParameterIndices: Array<number>
+	// What the selected candidate bound its Type Parameters to, as on a
+	// MethodInvocationNode.
+	bindings?: Record<GenericName, Type>
 	// Why a lone signature refused the Arguments, which the validator reports.
 	// Null where the call selected a candidate or holds an Overload set.
 	refusal: ArgumentRefusal | null

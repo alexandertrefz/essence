@@ -681,6 +681,17 @@ function simplifyUnionMethodInvocation(
 			...(dispatchCase.widenedArguments === undefined
 				? {}
 				: { widenedArguments: dispatchCase.widenedArguments }),
+			...(dispatchCase.boxedArguments === undefined
+				? {}
+				: {
+						boxedArguments: dispatchCase.boxedArguments.map(
+							({ index, conformance, lazy }) => ({
+								index,
+								witness: conformanceExpression(conformance),
+								...(lazy === undefined ? {} : { lazy }),
+							}),
+						),
+					}),
 			derivedDescriptor: dispatchCase.derivedDescriptor,
 			...(dispatchCase.derivedMembers === undefined
 				? {}

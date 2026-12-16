@@ -1,5 +1,6 @@
 import type { common, enricher } from "@essence-lang/interfaces"
 
+import { dispatchedLazyIndices } from "../helpers/lazyParameters"
 import { fitsWritten } from "../helpers/predicateEval"
 import {
 	applyGenericBindings,
@@ -16,7 +17,7 @@ import { genericNamesMentioned, returnedTypeOf } from "../types/walks"
 import { isIntegerKind, widenedIntegerType } from "../types/widening"
 import { forEachTypedChild, type TypedNode } from "../visitor/typed"
 import { findDeclaringScope } from "./enrichers"
-import { boxedValue } from "./existentials"
+import { boxedValue, boxWitness } from "./existentials"
 
 // A value admitted at a Type it is not is converted where it is admitted. An
 // Integer where a Rational is declared becomes a Rational. A written Integer
@@ -35,16 +36,19 @@ export function convertAdmittedValues(
 		box: (value, existential) => boxedValue(value, existential, scope),
 		boxEach: (value, items, type) =>
 			boxedValue(value, items.existential, scope, { ...items, type }),
+		witness: (type, existential, position) =>
+			boxWitness(type, existential, scope, position),
 	}
 
+	// A Type Parameter left in the expected Type is skipped where it stands,
+	// as `{ item: T, weight: Rational }` still widens its `weight`.
 	let widen = (
 		value: common.typed.ExpressionNode,
 		expected: common.Type | common.GenericUse | null | undefined,
 	): common.typed.ExpressionNode =>
 		expected === null ||
 		expected === undefined ||
-		expected.type === "GenericUse" ||
-		genericNamesMentioned(expected).size > 0
+		expected.type === "GenericUse"
 			? value
 			: widenedValue(value, expected, convert)
 
@@ -68,7 +72,7 @@ export function convertAdmittedValues(
 				break
 			case "FunctionInvocation":
 			case "MethodInvocation":
-				widenArguments(node, widen)
+				widenArguments(node, widen, convert)
 				break
 			case "CaseValue":
 				if (node.value !== null && node.type.type === "Case") {
@@ -180,15 +184,17 @@ function widenPayload(
 }
 
 // Each written Argument against the Parameter it fills, in the committed
-// signature. A call that dispatches per member of a Union widens per branch.
+// signature, read at what the call bound. A call that dispatches per member of
+// a Union widens per branch.
 function widenArguments(
 	node:
 		| common.typed.FunctionInvocationNode
 		| common.typed.MethodInvocationNode,
 	widen: Widen,
+	convert: Converter,
 ): void {
 	if (node.nodeType === "MethodInvocation" && node.dispatch !== null) {
-		widenDispatchedArguments(node, node.dispatch, widen)
+		widenDispatchedArguments(node, node.dispatch, widen, convert)
 
 		return
 	}
@@ -210,10 +216,15 @@ function widenArguments(
 		node.omittedParameterIndices,
 		node.nodeType === "MethodInvocation",
 	)
-	let bindings =
+	let bindings: GenericBindings =
 		node.nodeType === "MethodInvocation"
 			? receiverBindings(node.namespace.type, node.base.type)
 			: new Map()
+
+	// What the call solved, as `put(halves, 3)` binds `T` to Rational.
+	for (let [name, type] of Object.entries(node.bindings ?? {})) {
+		bindings.set(name, type)
+	}
 
 	for (let [index, argument] of node.arguments.entries()) {
 		let parameter = parameters[index]
@@ -245,26 +256,34 @@ function writtenParameters(
 		.map((parameter) => parameter.type)
 }
 
-// A dispatched call shares its Arguments, and only a whole Integer widens.
-// One every branch widens is converted where it is written. One only some
-// branches widen is listed on each, for the runtime to convert as that branch
-// is taken. See "Integers where a Rational is declared" in DEVELOPMENT.md.
+// What a branch converts a whole Argument to: the Rational an Integer
+// widens to, or the `any P` a value is boxed at.
+type CaseConversion = common.RationalType | common.ExistentialType
+
+// A dispatched call shares its Arguments, and only a whole one is converted.
+// One every branch converts alike is converted where it is written. One only
+// some branches convert is listed on each, for the runtime to convert as that
+// branch is taken. See "Integers where a Rational is declared" in
+// DEVELOPMENT.md.
 function widenDispatchedArguments(
 	node: common.typed.MethodInvocationNode,
 	dispatch: Array<common.DispatchCase>,
 	widen: Widen,
+	convert: Converter,
 ): void {
-	let widened = dispatch.map((dispatchCase) =>
-		widenedByCase(node, dispatchCase),
+	let converted = dispatch.map((dispatchCase) =>
+		convertedByCase(node, dispatchCase),
 	)
 
 	for (let [index, argument] of node.arguments.entries()) {
-		let rational = widened.map((byIndex) => byIndex.get(index))
-		let shared = rational[0]
+		let conversions = converted.map((byIndex) => byIndex.get(index))
+		let shared = conversions[0]
 
 		if (
 			shared === undefined ||
-			!rational.every((each) => each !== undefined) ||
+			!conversions.every(
+				(each) => each !== undefined && sameConversion(each, shared),
+			) ||
 			dispatch.some((dispatchCase) =>
 				dispatchCase.argumentMembers.some(
 					(member) => member.index === index,
@@ -277,35 +296,83 @@ function widenDispatchedArguments(
 		argument.value = widen(argument.value, shared)
 		argument.type = argument.value.type
 
-		for (let byIndex of widened) {
+		for (let byIndex of converted) {
 			byIndex.delete(index)
 		}
 	}
 
-	for (let [caseIndex, dispatchCase] of dispatch.entries()) {
-		let indices = [...widened[caseIndex]!.keys()]
+	let lazy = dispatchedLazyIndices(node) ?? new Set<number>()
 
-		if (indices.length > 0) {
-			dispatchCase.widenedArguments = indices.toSorted((a, b) => a - b)
+	for (let [caseIndex, dispatchCase] of dispatch.entries()) {
+		let entries = [...converted[caseIndex]!].toSorted(
+			([left], [right]) => left - right,
+		)
+		let widened = entries.flatMap(([index, conversion]) =>
+			conversion.type === "Rational" ? [index] : [],
+		)
+		let boxed = entries.flatMap(([index, conversion]) => {
+			let conformance =
+				conversion.type === "Existential"
+					? convert.witness(
+							caseArgumentType(node, dispatchCase, index),
+							conversion,
+							node.arguments[index]!.value.position,
+						)
+					: null
+
+			return conformance === null
+				? []
+				: [
+						{
+							index,
+							conformance,
+							...(lazy.has(index) ? { lazy: true as const } : {}),
+						},
+					]
+		})
+
+		if (widened.length > 0) {
+			dispatchCase.widenedArguments = widened
+		}
+
+		if (boxed.length > 0) {
+			dispatchCase.boxedArguments = boxed
 		}
 	}
 }
 
-// The Arguments a branch widens, by index, with the Rational each is widened
-// to. A split Argument is measured as the member the branch tests, and one
-// typed for the branch alone is left as it is.
-function widenedByCase(
+function sameConversion(left: CaseConversion, right: CaseConversion): boolean {
+	return left.type === "Existential" && right.type === "Existential"
+		? left.constraint === right.constraint
+		: left.type === right.type
+}
+
+// A split Argument is measured as the member the branch tests.
+function caseArgumentType(
 	node: common.typed.MethodInvocationNode,
 	dispatchCase: common.DispatchCase,
-): Map<number, common.RationalType> {
-	let widened = new Map<number, common.RationalType>()
+	index: number,
+): common.Type {
+	return (
+		dispatchCase.argumentMembers.find((member) => member.index === index)
+			?.memberType ?? node.arguments[index]!.value.type
+	)
+}
+
+// The Arguments a branch converts, by index. One typed for the branch alone
+// is left as it is.
+function convertedByCase(
+	node: common.typed.MethodInvocationNode,
+	dispatchCase: common.DispatchCase,
+): Map<number, CaseConversion> {
+	let converted = new Map<number, CaseConversion>()
 	let signature = signatureOf(
 		dispatchCase.namespaceType.methods[node.member.name],
 		dispatchCase.overloadedMethodIndex,
 	)
 
 	if (signature === null) {
-		return widened
+		return converted
 	}
 
 	let parameters = writtenParameters(
@@ -317,37 +384,40 @@ function widenedByCase(
 		dispatchCase.namespaceType,
 		dispatchCase.memberType ?? node.base.type,
 	)
+
+	for (let [name, type] of Object.entries(dispatchCase.bindings ?? {})) {
+		bindings.set(name, type)
+	}
+
 	let contextual = new Set(
 		dispatchCase.contextualArguments.map(({ index }) => index),
 	)
 
-	for (let [index, argument] of node.arguments.entries()) {
+	for (let [index] of node.arguments.entries()) {
 		let parameter = parameters[index]
-		let actual =
-			dispatchCase.argumentMembers.find(
-				(member) => member.index === index,
-			)?.memberType ?? argument.value.type
 
 		if (
 			parameter === undefined ||
 			contextual.has(index) ||
-			parameter.type === "GenericUse"
+			(parameter.type === "GenericUse" && !bindings.has(parameter.name))
 		) {
 			continue
 		}
 
 		let expected = applyGenericBindings(parameter, bindings)
-		let rational =
+		let actual = caseArgumentType(node, dispatchCase, index)
+		let conversion =
 			genericNamesMentioned(expected).size > 0
 				? null
-				: widenedIntegerType(expected, actual)
+				: (widenedIntegerType(expected, actual) ??
+					boxedExistentialType(expected, actual))
 
-		if (rational !== null) {
-			widened.set(index, rational)
+		if (conversion !== null) {
+			converted.set(index, conversion)
 		}
 	}
 
-	return widened
+	return converted
 }
 
 // What the receiver binds of its Namespace's Type Parameters, as
@@ -397,6 +467,11 @@ type Converter = {
 		items: BoxedItems,
 		type: common.Type,
 	) => common.typed.ExpressionNode
+	witness: (
+		type: common.Type,
+		existential: common.ExistentialType,
+		position: common.Position,
+	) => common.Conformance | null
 }
 
 // The value converted where an Integer meets a Rational or a value meets an

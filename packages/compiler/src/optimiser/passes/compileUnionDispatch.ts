@@ -38,13 +38,14 @@ function compile(
 		return node
 	}
 
-	// A case that widens an Argument converts it in `dispatchMethod`, which
-	// the chain does not write out.
+	// A case that widens or boxes an Argument converts it in
+	// `dispatchMethod`, which the chain does not write out.
 	if (
 		!node.cases.every(
 			(dispatchCase) =>
 				caseArgumentsArePure(dispatchCase, shadowed) &&
-				dispatchCase.widenedArguments === undefined,
+				dispatchCase.widenedArguments === undefined &&
+				dispatchCase.boxedArguments === undefined,
 		)
 	) {
 		return node

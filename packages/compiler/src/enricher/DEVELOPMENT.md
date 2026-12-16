@@ -985,12 +985,15 @@ inside an Argument widens, since the branches share the written List and only on
 `enrich` and `enrichPrograms`. It looks again at each admission place with the Type declared there. A written
 Integer becomes the `RationalValue` it spells, and any other value is wrapped in a `MethodInvocation` of
 `Integer::toRational`. A written List, Dictionary, Record or `define` is converted part by part, and its Type rebuilt
-from the parts. An Argument is measured against the committed signature, and a Method's receiver binds its
-Namespace's Type Parameters first. A `<-` in a `match` arm is measured against the `match`'s Type, not the Function's.
+from the parts. An Argument is measured against the committed signature, at what the call bound. A Method's receiver
+binds its Namespace's Type Parameters, and the call's own `bindings` add the rest, as `put(halves, 3)` binds `T` to
+Rational through `halves`. A dispatch case keeps its branch's `bindings` the same way. A Type Parameter left unbound is
+skipped where it stands, so `{ item: T, weight: Rational }` still widens its `weight`. A `<-` in a `match` arm is measured against the `match`'s Type, not the Function's.
 A payload default is converted on the Case Type too (`payloadDefault.values`), which is what a construction copies.
 A whole `List<Integer>` that is not written out is never converted, so it does not fit `List<Rational>`. A dispatched
 call converts an Argument every branch widens where it is written. One that only some branches widen is listed on each
-of those cases as `widenedArguments`, and the runtime converts it as the case is taken.
+of those cases as `widenedArguments`, and the runtime converts it as the case is taken. A box is decided the same way,
+and one only some branches take is listed with its witness as `boxedArguments`.
 
 ## Existentials
 

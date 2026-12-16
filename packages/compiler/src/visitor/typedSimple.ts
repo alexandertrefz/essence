@@ -251,6 +251,7 @@ const simpleTable: Table<SimpleNode, ByKind> = {
 			each: {
 				conformanceArguments: "nodes",
 				contextualArguments: { each: { argument: "node" } },
+				boxedArguments: { each: { witness: "node" } },
 			},
 		},
 	},

@@ -914,6 +914,7 @@ function enrichMethodInvocation(
 		overloadedMethodIndex,
 		conformances,
 		omittedParameterIndices,
+		bindings,
 		derivedDescriptor,
 		derivedMembers,
 		dispatch,
@@ -947,10 +948,20 @@ function enrichMethodInvocation(
 		overloadedMethodIndex,
 		conformances,
 		omittedParameterIndices,
+		...recordedBindings(bindings),
 		derivedDescriptor,
 		derivedMembers,
 		dispatch,
 	}
+}
+
+// A call's solved Type Parameters, kept on its Node only where it has some.
+function recordedBindings(bindings: GenericBindings | undefined): {
+	bindings?: Record<common.GenericName, common.Type>
+} {
+	return bindings === undefined || bindings.size === 0
+		? {}
+		: { bindings: Object.fromEntries(bindings) }
 }
 
 function enrichFunctionInvocation(
@@ -976,6 +987,7 @@ function enrichFunctionInvocation(
 		conformances,
 		overloadedMethodIndex,
 		omittedParameterIndices,
+		bindings,
 		selected,
 		refused,
 		refusal,
@@ -1004,6 +1016,7 @@ function enrichFunctionInvocation(
 		overloadedMethodIndex,
 		conformances,
 		omittedParameterIndices,
+		...recordedBindings(bindings),
 		refusal,
 		...(constructor === null
 			? {}

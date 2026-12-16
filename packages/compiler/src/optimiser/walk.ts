@@ -137,13 +137,15 @@ const positionRoles: PositionRoles = {
 	FunctionInvocation: { name: "expression", arguments: "through" },
 	// The base names the Namespace, and is no value.
 	MethodInvocation: { base: "skip", arguments: "through" },
-	// A dispatch case's own Arguments, its witnesses and the Function literals
-	// compiled for its Method, are Expressions the Program evaluates.
+	// A dispatch case's own Arguments, its witnesses, the Function literals
+	// compiled for its Method and the witnesses it boxes with are Expressions
+	// the Program evaluates.
 	UnionMethodInvocation: {
 		base: "expression",
 		arguments: "through",
 		conformanceArguments: "through",
 		argument: "through",
+		witness: "expression",
 	},
 	RecordValue: { members: "expression" },
 	InterpolatedStringValue: {

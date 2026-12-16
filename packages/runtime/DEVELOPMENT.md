@@ -131,8 +131,9 @@ list, so index `i` lands at `i - 1`. They arrive in Parameter order, so one curs
 An Integer Argument fits where a branch's Method declares a Rational. Where every branch takes it so, the Compiler
 converts it at the call site. Where only some do, each of those lists the Argument's index as its seventh element.
 `dispatchMethod` then builds the Rational in that case's copy of the Argument list. A lazy Argument arrives as its
-thunk, so the case wraps the thunk and converts the value once it is read. The Optimiser leaves such a dispatch to
-`dispatchMethod` rather than writing it out as a chain.
+thunk, so the case wraps the thunk and converts the value once it is read. A value only some branches box at an
+`any P` is listed as an `[index, witness]` pair in the eighth element, with a third `true` where it is lazy. The
+Optimiser leaves either kind of dispatch to `dispatchMethod` rather than writing it out as a chain.
 
 ## Conformance witnesses
 

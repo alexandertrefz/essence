@@ -484,4 +484,117 @@ describe("An Integer where a Rational is declared", () => {
 			).toEqual([`"exact"`, `"text"`])
 		})
 	})
+
+	describe("what a call bound", () => {
+		it("converts an Argument at a Type Parameter another Argument bound", async () => {
+			expect(
+				await run(`
+					type Box<T> = { value: T }
+
+					choice Chain<T> {
+						Link { item: T, rest: Chain<T> },
+						End,
+					}
+
+					function put<T>(_ items: List<T>, _ item: T) -> List<T> {
+						<- items::append(item)
+					}
+
+					function both<T>(_ box: Box<T>, with value: T) -> List<T> {
+						<- [box.value, value]
+					}
+
+					function first<T>(_ chain: Chain<T>, or fallback: T) -> T {
+						<- match chain {
+							case #Link({ item }) { <- item }
+							case #End { <- fallback }
+						}
+					}
+
+					function same<T is Equatable>(_ left: T, _ right: T) -> Boolean {
+						<- left::is(right)
+					}
+
+					constant halves: List<Rational> = [1/2]
+					constant count: Integer = 3
+					constant box: Box<Rational> = { value = 1/2 }
+					constant none: Chain<Rational> = #End
+					constant three: Rational = 3
+
+					Terminal.inspect(put(halves, count))
+					Terminal.inspect(both(box, with 4))
+					Terminal.inspect(first(none, or 5))
+					Terminal.inspect(same(three, count))`),
+			).toEqual(["[ 1/2, 3/1 ]", "[ 1/2, 4/1 ]", "5/1", "true"])
+		})
+
+		it("converts an Argument a generic Function stored at a Function Type receives", async () => {
+			expect(
+				await run(`
+					function kept<T>(_ value: T, _: Integer) -> T {
+						<- value
+					}
+
+					constant keep: (_: Rational, _: Integer) -> Rational = kept
+
+					Terminal.inspect(keep(2, 1))`),
+			).toEqual(["2/1"])
+		})
+
+		it("converts a member of a returned Type that mentions a Type Parameter", async () => {
+			expect(
+				await run(`
+					type Tagged<T> = { item: T, weight: Rational }
+
+					function tagged<T>(_ item: T) -> Tagged<T> {
+						<- { item, weight = 2 }
+					}
+
+					function weighed<T>(_ item: T) -> { item: T, weight: Rational } {
+						constant weight: Integer = 4
+
+						<- { item, weight }
+					}
+
+					Terminal.inspect(tagged("a").weight)
+					Terminal.inspect(weighed("a").weight)`),
+			).toEqual(["2/1", "4/1"])
+		})
+
+		it("converts an Argument a dispatched generic Method's Parameter takes", async () => {
+			expect(
+				await run(`
+					namespace Whole for Integer {
+						/// Adds the item.
+						///
+						/// @param _ — the items
+						/// @param _ — the item
+						/// @returns — the items.
+						held<T>(_ items: List<T>, _ item: T) -> List<T> {
+							<- items::append(item)
+						}
+					}
+
+					namespace Texts for String {
+						/// Adds the item.
+						///
+						/// @param _ — the items
+						/// @param _ — the item
+						/// @returns — the items.
+						held<T>(_ items: List<T>, _ item: T) -> List<T> {
+							<- items::append(item)
+						}
+					}
+
+					function held(_ value: Integer | String) -> List<Rational> {
+						constant halves: List<Rational> = [1/2]
+
+						<- value::held(halves, 3)
+					}
+
+					Terminal.inspect(held(1))
+					Terminal.inspect(held("one"))`),
+			).toEqual(["[ 1/2, 3/1 ]", "[ 1/2, 3/1 ]"])
+		})
+	})
 })

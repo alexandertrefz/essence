@@ -375,6 +375,7 @@ function sameBranchCode(
 			branch.conformances.length === 0 &&
 			branch.contextualArguments.length === 0 &&
 			branch.widenedArguments === undefined &&
+			branch.boxedArguments === undefined &&
 			branch.derivedDescriptor === undefined &&
 			branch.derivedMembers === undefined,
 	)

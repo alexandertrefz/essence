@@ -301,6 +301,93 @@ describe("A value in an `any P` box", () => {
 })
 
 // `any Shape, is Named`: one box holding a value that conforms to both.
+describe("A box the call decides", () => {
+	it("should box an Argument at a Type Parameter another Argument bound", async () => {
+		expect(
+			await run(`
+				type Pair<T> = { left: T, right: T }
+
+				function put<T>(_ items: List<T>, _ item: T) -> List<T> {
+					<- items::append(item)
+				}
+
+				function pair<T>(_ left: T, _ right: T) -> Pair<T> {
+					<- { left, right }
+				}
+
+				function second<T is Shape>(_ first: T, _ other: T) -> Integer {
+					<- first::area()::add(other::area())
+				}
+
+				constant shapes: List<any Shape> = [{ side = 1 }]
+				constant box: any Shape = { side = 3 }
+				constant square: Square = { side = 5 }
+				constant paired: Pair<any Shape> = pair(box, { radius = 2 })
+
+				terminal::print(put(shapes, square)::map((shape) { <- shape::area() }))
+				terminal::print(paired.right::area())
+				terminal::print(second(box, square))
+			`),
+		).toEqual(["[1, 25]", "12", "34"])
+	})
+
+	it("should box a member of a returned Type that mentions a Type Parameter", async () => {
+		expect(
+			await run(`
+				function tagged<T>(_ item: T) -> { item: T, shape: any Shape } {
+					<- { item, shape = { side = 4 } }
+				}
+
+				terminal::print(tagged("a").shape::area())
+			`),
+		).toEqual(["16"])
+	})
+
+	it("should box in a call on a Union's members, shared or per branch", async () => {
+		expect(
+			await run(`
+				namespace Counts for Integer {
+					measured(_ shape: any Shape) -> Integer {
+						<- shape::area()
+					}
+
+					held<T>(_ items: List<T>, _ item: T) -> Integer {
+						<- items::append(item)::length()
+					}
+
+					read(_ shape: lazy any Shape) -> Integer {
+						<- shape::area()
+					}
+				}
+
+				namespace Texts for String {
+					measured(_ square: Square) -> Integer {
+						<- square.side
+					}
+
+					held<T>(_ items: List<T>, _ item: T) -> Integer {
+						<- items::length()
+					}
+
+					read(_ square: lazy Square) -> Integer {
+						<- square.side
+					}
+				}
+
+				function measured(_ value: Integer | String) -> List<Integer> {
+					constant square: Square = { side = 3 }
+					constant shapes: List<any Shape> = [{ radius = 1 }]
+
+					<- [value::measured(square), value::held(shapes, square), value::read(square)]
+				}
+
+				terminal::print(measured(1))
+				terminal::print(measured("one"))
+			`),
+		).toEqual(["[9, 2, 9]", "[3, 1, 3]"])
+	})
+})
+
 describe("A composed box", () => {
 	const named = `
 		protocol Named {
