@@ -300,6 +300,101 @@ describe("A value in an `any P` box", () => {
 	})
 })
 
+// A List or Dictionary that is not written out is copied, each part in a box.
+describe("A whole List or Dictionary admitted in boxes", () => {
+	it("should box each item at a declaration, an Argument and a return", async () => {
+		expect(
+			await run(`
+				function total(of shapes: List<any Shape>) -> Integer {
+					<- shapes::map((shape) { <- shape::area() })::sum()
+				}
+
+				function boxed(_ squares: List<Square>) -> List<any Shape> {
+					<- squares
+				}
+
+				constant squares: List<Square> = [{ side = 2 }, { side = 3 }]
+				constant shapes: List<any Shape> = squares
+
+				terminal::print(total(of shapes))
+				terminal::print(total(of squares))
+				terminal::print(total(of boxed(squares)))
+			`),
+		).toEqual(["13", "13", "13"])
+	})
+
+	it("should box a refined List as the List it is", async () => {
+		expect(
+			await run(`
+				constant circles: NonEmptyList<Circle> = [{ radius = 1 }]
+				constant shapes: List<any Shape> = circles
+
+				terminal::print(shapes::map((shape) { <- shape::described() }))
+			`),
+		).toEqual(['["area 3"]'])
+	})
+
+	it("should box a Dictionary's values and keep its keys", async () => {
+		expect(
+			await run(`
+				constant named: Dictionary<String, Square> = ["a" = { side = 4 }]
+				constant shapes: Dictionary<String, any Shape> = named
+
+				terminal::print(shapes::keys())
+				terminal::print(shapes::values()::map((shape) { <- shape::area() }))
+			`),
+		).toEqual(['["a"]', "[16]"])
+	})
+
+	it("should box each item of a nested List", async () => {
+		expect(
+			await run(`
+				constant squares: List<Square> = [{ side = 1 }, { side = 2 }]
+				constant nested: List<List<Square>> = [squares, squares]
+				constant shapes: List<List<any Shape>> = nested
+
+				terminal::print(shapes::map((row) { <- row::map((shape) { <- shape::area() }) }))
+			`),
+		).toEqual(["[[1, 4], [1, 4]]"])
+	})
+
+	it("should box at an Overload and where the receiver binds the item Type", async () => {
+		expect(
+			await run(`
+				namespace Counter {
+					overload static count {
+						(of shapes: List<any Shape>) -> Integer {
+							<- shapes::length()
+						}
+
+						(of word: String) -> Integer {
+							<- word::length()
+						}
+					}
+				}
+
+				constant squares: List<Square> = [{ side = 2 }, { side = 3 }]
+				constant shapes: List<any Shape> = [{ radius = 1 }]
+
+				terminal::print(Counter.count(of squares))
+				terminal::print(shapes::append(contentsOf squares)::map((shape) { <- shape::area() }))
+			`),
+		).toEqual(["2", "[3, 4, 9]"])
+	})
+
+	it("should box at a later assignment", async () => {
+		expect(
+			await run(`
+				constant plants: List<Plant> = [{ height = 2 }]
+				variable growers: List<any Grower> = []
+				growers = plants
+
+				terminal::print(growers::map((grower) { <- grower::grown()::size() }))
+			`),
+		).toEqual(["[3]"])
+	})
+})
+
 describe("A Protocol a box can not hold", () => {
 	it("should refuse each reason with unboxable-protocol", () => {
 		expect(
@@ -356,11 +451,31 @@ describe("What an `any P` takes", () => {
 		])
 	})
 
-	it("should refuse a List that is not written where it is declared", () => {
+	it("should refuse a List whose items do not conform", () => {
 		expect(
 			codesOf(`
-				constant squares: List<Square> = [{ side = 1 }]
-				constant shapes: List<any Shape> = squares
+				constant numbers: List<Integer> = [1]
+				constant shapes: List<any Shape> = numbers
+			`),
+		).toEqual(["assignment-type-mismatch"])
+	})
+
+	// A Union conforms only through a Namespace declared for it, so its
+	// values are not boxed one by one either.
+	it("should refuse a List of a Union no Namespace makes conform", () => {
+		expect(
+			codesOf(`
+				constant mixed: List<Square | Circle> = [{ side = 1 }]
+				constant shapes: List<any Shape> = mixed
+			`),
+		).toEqual(["assignment-type-mismatch"])
+	})
+
+	it("should refuse a Dictionary whose keys do not fit", () => {
+		expect(
+			codesOf(`
+				constant named: Dictionary<Integer, Square> = [1 = { side = 1 }]
+				constant shapes: Dictionary<String, any Shape> = named
 			`),
 		).toEqual(["assignment-type-mismatch"])
 	})

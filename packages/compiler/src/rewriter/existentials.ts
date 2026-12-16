@@ -14,10 +14,16 @@ export function rewriteExistential(
 ): estree.CallExpression {
 	switch (node.nodeType) {
 		case "ExistentialValue":
-			return typeHelperCall("existential", [
-				rewriteExpression(node.value),
-				rewriteExpression(node.witness),
-			])
+			return node.each === undefined
+				? typeHelperCall("existential", [
+						rewriteExpression(node.value),
+						rewriteExpression(node.witness),
+					])
+				: boxedEach(
+						rewriteExpression(node.value),
+						rewriteExpression(node.witness),
+						node.each,
+					)
 		case "OpenedConformance":
 			return typeHelperCall("openedConformance", [
 				stringArray(node.methods),
@@ -33,16 +39,69 @@ export function rewriteExistential(
 	}
 }
 
+// A whole List or Dictionary, each part boxed: `List.map` and `Dictionary.map`
+// down to the parts, around the witness read once.
+function boxedEach(
+	value: estree.Expression,
+	witness: estree.Expression,
+	each: Array<common.typed.BoxedStep>,
+): estree.CallExpression {
+	let shared: estree.Identifier = { type: "Identifier", name: "$witness" }
+
+	return call(arrow(shared, boxedParts(value, each, 0, shared)), [witness])
+}
+
+function boxedParts(
+	value: estree.Expression,
+	each: Array<common.typed.BoxedStep>,
+	depth: number,
+	witness: estree.Identifier,
+): estree.Expression {
+	let step = each[depth]
+
+	if (step === undefined) {
+		return typeHelperCall("existential", [value, witness])
+	}
+
+	let part: estree.Identifier = { type: "Identifier", name: `$part${depth}` }
+	let boxed = boxedParts(
+		step === "items" ? part : memberRead(part, "value"),
+		each,
+		depth + 1,
+		witness,
+	)
+	let namespace = step === "items" ? "List" : "Dictionary"
+
+	return call(memberRead({ type: "Identifier", name: namespace }, "map"), [
+		value,
+		arrow(part, boxed),
+	])
+}
+
+function arrow(
+	parameter: estree.Identifier,
+	body: estree.Expression,
+): estree.ArrowFunctionExpression {
+	return {
+		type: "ArrowFunctionExpression",
+		expression: true,
+		params: [parameter],
+		body,
+	}
+}
+
+function call(
+	callee: estree.Expression,
+	args: Array<estree.Expression>,
+): estree.CallExpression {
+	return { type: "CallExpression", optional: false, callee, arguments: args }
+}
+
 function typeHelperCall(
 	name: string,
 	args: Array<estree.Expression>,
 ): estree.CallExpression {
-	return {
-		type: "CallExpression",
-		optional: false,
-		callee: memberRead({ type: "Identifier", name: "$type" }, name),
-		arguments: args,
-	}
+	return call(memberRead({ type: "Identifier", name: "$type" }, name), args)
 }
 
 function stringArray(values: Array<string>): estree.ArrayExpression {

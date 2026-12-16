@@ -17,6 +17,7 @@ import type {
 	StringType,
 	Type,
 } from "./index"
+import type { BoxedStep } from "./typedNodes"
 
 // #region Program & Sections
 
@@ -353,6 +354,8 @@ export interface ExistentialValueNode {
 	nodeType: "ExistentialValue"
 	value: ExpressionNode
 	witness: ExpressionNode
+	// Boxes each item or value along these levels, rather than the value.
+	each?: Array<BoxedStep>
 	type: Type
 	position?: Position
 }

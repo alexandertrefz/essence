@@ -199,6 +199,9 @@
   unfixed associated type can not be boxed, which is `unboxable-protocol`;
   fix the associated type as in `any Container<Item = Integer>`.
   `protocol-as-type` now offers `any P` first where the protocol boxes.
+  A `List<Square>` or a `Dictionary<String, Square>` built elsewhere is
+  admitted at `List<any Shape>` or `Dictionary<String, any Shape>`, copied
+  with each item or value in a box.
 
 - A generic function is a value wherever a function type is expected, which
   decides its type parameters: `[1, 2]::map(shown)`, a parameter's default

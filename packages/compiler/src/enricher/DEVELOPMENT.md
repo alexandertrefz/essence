@@ -992,8 +992,11 @@ answer of bare `Self` is fine: it goes back in a box with the same witness.
 is a declared `any P`, or the `any P` member of a Union where no other member takes the value as it is. A box whose
 Protocol is the same is never boxed again. A box of a sub-Protocol is, and the runtime keeps the inner box.
 `admittedTypeOf` asks it after a widening, and `asksAdmission` opens the written-container walks to it through
-`existentialInside`. So a written List of Shapes fits `List<any Shape>`, and a `List<Square>` that is not written out
-does not. `matchTypes` lets an `any P` take only a box whose Protocol grants `P`.
+`existentialInside`. So a written List of Shapes fits `List<any Shape>`, each item boxed on its own. A `List<Square>`
+that is not written out fits too, through `boxedItemsOf`: a List's items or a Dictionary's values are boxed one level
+at a time, as deep as the containers go. A refined List boxes as its base. Every part goes in the same box, so a
+`List<Square | Circle>` fits only where the Union itself conforms. `matchTypes` lets an `any P` take only a box whose
+Protocol grants `P`.
 
 Whether a Type conforms is a question for a Scope, which the Type algebra has no access to. `enrich` and
 `enrichPrograms` push `conformanceOracle(scope)` with `underConformanceOracle` around their work, and `conformsNow`
@@ -1001,7 +1004,8 @@ asks the innermost one. It solves silently, so an admission that fails reports a
 
 **Conversion.** `convertAdmittedValues` boxes at the same places it widens an Integer. `boxedValue` solves the value's
 conformance again and wraps it in an `ExistentialValue` carrying it. The simplifier lowers it to a witness like any
-other conformance.
+other conformance. A whole List or Dictionary sets `each`, the levels down to its parts, and solves the parts' Type.
+The rewriter emits it as `List.map` and `Dictionary.map` down to them, sharing the witness, so the copy is O(n).
 
 **Calls on a box.** `existentialNamespaceFor` is the pseudo Namespace an `any P` receiver resolves through. It holds
 the Protocol's Methods with `Self` read as the box itself, provided Methods included. A call through it simplifies to

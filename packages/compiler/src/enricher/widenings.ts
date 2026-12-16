@@ -7,7 +7,11 @@ import {
 	type GenericBindings,
 	matchesTypeWithBindings,
 } from "../types/algebra"
-import { boxedExistentialType } from "../types/existentialAdmission"
+import {
+	type BoxedItems,
+	boxedExistentialType,
+	boxedItemsOf,
+} from "../types/existentialAdmission"
 import { genericNamesMentioned, returnedTypeOf } from "../types/walks"
 import { isIntegerKind, widenedIntegerType } from "../types/widening"
 import { forEachTypedChild, type TypedNode } from "../visitor/typed"
@@ -29,6 +33,8 @@ export function convertAdmittedValues(
 	let convert: Converter = {
 		integers,
 		box: (value, existential) => boxedValue(value, existential, scope),
+		boxEach: (value, items, type) =>
+			boxedValue(value, items.existential, scope, { ...items, type }),
 	}
 
 	let widen = (
@@ -268,6 +274,11 @@ type Converter = {
 		value: common.typed.ExpressionNode,
 		existential: common.ExistentialType,
 	) => common.typed.ExpressionNode
+	boxEach: (
+		value: common.typed.ExpressionNode,
+		items: BoxedItems,
+		type: common.Type,
+	) => common.typed.ExpressionNode
 }
 
 // The value converted where an Integer meets a Rational or a value meets an
@@ -290,6 +301,17 @@ function widenedValue(
 
 	if (existential !== null) {
 		return convert.box(value, existential)
+	}
+
+	let items =
+		value.nodeType === "ListValue" ||
+		value.nodeType === "DictionaryValue" ||
+		value.nodeType === "Define"
+			? null
+			: boxedItemsOf(expected, value.type)
+
+	if (items !== null) {
+		return convert.boxEach(value, items, expected)
 	}
 
 	let shape = expected.type === "Refinement" ? expected.base : expected

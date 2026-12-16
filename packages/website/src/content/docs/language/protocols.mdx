@@ -976,7 +976,7 @@ implementation {
 
 `any Shape` is a type: a value of any type that conforms to `Shape`. The value goes in a box with its own type's witness, so `shapes` holds a `Square` and a `Circle`. A call on the box reaches the value inside, provided methods included. A box passes where a type parameter bounded by `Shape` is wanted, so `areaOf` takes one. A method that answers `Self`, such as `grown`, answers another box of the same type.
 
-A value is boxed where it is admitted at an `any P`: a declaration, an assignment, a `<-`, an argument, and each item of a list, dictionary or record written there. A `List<Square>` built elsewhere is not a `List<any Shape>`, since its items were never boxed. A box of a protocol that extends `P` passes as an `any P`. A union may hold an `any P`, such as `Integer | any Shape`, and a value goes in the box only where no other member takes it.
+A value is boxed where it is admitted at an `any P`: a declaration, an assignment, a `<-`, an argument, and each item of a list, dictionary or record written there. A `List<Square>` built elsewhere is admitted too: it is copied with each item in a box, and a `Dictionary<String, Square>` has each value boxed the same way. The items must all conform through one witness, so a `List<Square | Circle>` is not admitted unless a namespace makes the union itself conform. A box of a protocol that extends `P` passes as an `any P`. A union may hold an `any P`, such as `Integer | any Shape`, and a value goes in the box only where no other member takes it.
 
 A box hides its value's type, so some protocols can not be boxed. Each is [`unboxable-protocol`](/docs/reference/diagnostics#unboxable-protocol):
 

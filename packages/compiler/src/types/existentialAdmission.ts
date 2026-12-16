@@ -71,6 +71,66 @@ export function boxedExistentialType(
 	)
 }
 
+// A whole List or Dictionary admitted with its parts boxed. It holds the
+// levels down to them, the box, and the Type each part has. A written one is
+// boxed part by part instead.
+export type BoxedItems = {
+	each: Array<common.typed.BoxedStep>
+	existential: common.ExistentialType
+	itemType: common.Type
+}
+
+// A List of conforming values where `List<any P>` is declared, a Dictionary
+// whose values conform where `Dictionary<K, any P>` is, or a nesting of them.
+// Every part goes in a box, so a part that fits as it is admits nothing.
+export function boxedItemsOf(
+	expected: common.Type,
+	actual: common.Type,
+): BoxedItems | null {
+	let each: Array<common.typed.BoxedStep> = []
+	let wanted = expected
+	let given = containerOf(actual)
+
+	while (true) {
+		if (wanted.type === "List" && given.type === "List") {
+			each.push("items")
+			wanted = wanted.itemType
+			given = containerOf(given.itemType)
+		} else if (
+			wanted.type === "Dictionary" &&
+			given.type === "Dictionary" &&
+			matchesType(wanted.keyType, given.keyType)
+		) {
+			each.push("values")
+			wanted = wanted.valueType
+			given = containerOf(given.valueType)
+		} else {
+			break
+		}
+	}
+
+	if (each.length === 0 || given.type === "Unknown") {
+		return null
+	}
+
+	let existential = boxedExistentialType(wanted, given)
+
+	return existential === null ? null : { each, existential, itemType: given }
+}
+
+// A refined List or Dictionary holds its base's parts, so `NonEmptyList<Square>`
+// boxes as a List does. Any other Type is kept, so a distinct item keeps the
+// witness of its own conformance.
+function containerOf(type: common.Type): common.Type {
+	let base = type
+
+	while (base.type === "Refinement" && base.distinct === undefined) {
+		base = base.base
+	}
+
+	return base.type === "List" || base.type === "Dictionary" ? base : type
+}
+
 // Whether a position could box a part of what is written into it. That is an
 // `any P`, a Union holding one, or a List, Dictionary or Record holding one.
 export function existentialInside(type: common.Type): boolean {

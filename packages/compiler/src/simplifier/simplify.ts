@@ -330,6 +330,7 @@ function simplifyExpression(
 				nodeType: "ExistentialValue",
 				value: simplifyExpression(node.value),
 				witness: conformanceExpression(node.conformance),
+				...(node.each === undefined ? {} : { each: node.each }),
 				type: node.type,
 				position: node.position,
 			}

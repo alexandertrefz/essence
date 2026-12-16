@@ -254,10 +254,17 @@ export function boxedValue(
 	value: common.typed.ExpressionNode,
 	existential: common.ExistentialType,
 	scope: enricher.Scope,
+	// Where a whole List or Dictionary is admitted: the levels down to its
+	// parts, their Type, and the Type the whole is admitted at.
+	parts?: {
+		each: Array<common.typed.BoxedStep>
+		itemType: common.Type
+		type: common.Type
+	},
 ): common.typed.ExpressionNode {
 	let solved = collectDiagnostics(() =>
 		solveConformance(
-			value.type,
+			parts?.itemType ?? value.type,
 			existential.constraint,
 			scope,
 			value.position,
@@ -276,8 +283,9 @@ export function boxedValue(
 			protocolName: existential.constraint,
 			source: solved.source,
 		},
+		...(parts === undefined ? {} : { each: parts.each }),
 		position: value.position,
-		type: existential,
+		type: parts?.type ?? existential,
 	}
 }
 

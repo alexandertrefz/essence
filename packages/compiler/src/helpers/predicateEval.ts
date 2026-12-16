@@ -10,6 +10,7 @@ import {
 } from "../types/algebra"
 import {
 	boxedExistentialType,
+	boxedItemsOf,
 	existentialInside,
 } from "../types/existentialAdmission"
 import { provenConjuncts } from "../types/predicates"
@@ -60,6 +61,15 @@ export function admittedTypeOf(
 
 	if (boxed !== null) {
 		return boxed
+	}
+
+	// A List or Dictionary that is not written out is boxed item by item. A
+	// written one is asked part by part.
+	if (
+		!isWrittenContainer(value) &&
+		boxedItemsOf(expected, value.type) !== null
+	) {
+		return expected
 	}
 
 	// A literal never builds a distinct Type: only its constructor does.
@@ -113,6 +123,14 @@ export function admittedTypeOf(
 	return itemTypes.length === 0
 		? null
 		: { type: "List", itemType: buildUnion(itemTypes) }
+}
+
+function isWrittenContainer(value: common.typed.ExpressionNode): boolean {
+	return (
+		value.nodeType === "ListValue" ||
+		value.nodeType === "DictionaryValue" ||
+		value.nodeType === "Define"
+	)
 }
 
 // A written Dictionary, asked as a written List is, key and value per entry.

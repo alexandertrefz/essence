@@ -6,7 +6,6 @@ import type {
 	DispatchCase,
 	Documentation,
 	ErrorType,
-	ExistentialType,
 	ExposedMethod,
 	RationalType,
 	FunctionType,
@@ -323,9 +322,17 @@ export interface ExistentialValueNode {
 	nodeType: "ExistentialValue"
 	value: ExpressionNode
 	conformance: Conformance
+	// Set where a whole List or Dictionary is admitted: each item or value is
+	// boxed, one step per level, and `conformance` is the items' own.
+	each?: Array<BoxedStep>
 	position: Position
-	type: ExistentialType
+	// The `any P`, or the List or Dictionary of them `each` admits it at.
+	type: Type
 }
+
+// A level of a container whose parts a box goes around: a List's items, or a
+// Dictionary's values.
+export type BoxedStep = "items" | "values"
 
 // `.price` or `.address.city`: a Function of one Parameter that reads those
 // members. Each step is typed as the member it reads, and the Simplifier
