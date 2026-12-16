@@ -125,7 +125,8 @@ receiver's Namespaces conform to, by identity, so a Module need not import the P
 
 A Choice's derived conformances need no name for the Choice either. See "Derived conformances" in
 packages/compiler/src/enricher/DEVELOPMENT.md. The derived `Printable` still needs a Namespace that states
-`is Printable`, which travels like any other.
+`is Printable`, which travels like any other. A library Choice's identity names no Module, so
+`libraryChoiceDeclaration` reads its declaration off the library Module that holds it.
 
 The standard library links with `scopeFor` and builds no table. A Program sees the Prelude's conformances
 already, and a library Module's travel as described in "Library Modules". A Program that is no Module has no

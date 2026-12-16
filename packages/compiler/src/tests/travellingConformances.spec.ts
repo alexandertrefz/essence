@@ -270,6 +270,34 @@ implementation {
 		)
 	})
 
+	// A library Choice's identity names no Module, so its declaration is
+	// read off the library Module that holds it.
+	it("compares a library Choice's value the file never imported", async () => {
+		await withModules(
+			{
+				"Main.es": `import {
+	from host { terminal }
+	from "essence:files" { Files }
+}
+
+implementation {
+	constant files = Files.holding(["a.txt" = "one"])
+	constant missing = complete files::readText(at "b.txt")
+
+	terminal::print(missing::is(missing))
+	terminal::print(missing)
+}
+`,
+			},
+			async (directory) => {
+				expect(codesIn(directory, "Main.es")).toEqual({ "Main.es": [] })
+				expect(await printedBy(directory, "Main.es")).toBe(
+					'true\nFailure(NotFound("b.txt"))\n',
+				)
+			},
+		)
+	})
+
 	// `shifted` is no requirement of `Printable`, so it stays behind with the
 	// import it needs.
 	it("leaves a plain Method of a conforming Namespace import-scoped", async () => {

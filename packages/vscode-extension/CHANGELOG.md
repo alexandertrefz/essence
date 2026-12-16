@@ -354,6 +354,11 @@
   on a union's members boxes an argument for the branches that take a box.
   Before, these compiled and then crashed at run time.
 
+- A value of a library choice compares with `is` where the file never
+  imported the choice. `missing::is(missing)` for a
+  `Result<String, FileFailure>` that `files::readText` answered reported
+  `nonconforming-namespace` unless `FileFailure` was imported.
+
 - A written type argument can name the callee's own type parameter.
   `Box<Value>({ run = (n) { <- seed } })` inside the namespace for
   `Box<Value>` types its function literal. Before, it reported

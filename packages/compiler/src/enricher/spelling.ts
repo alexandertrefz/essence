@@ -14,6 +14,7 @@ import {
 	spellType,
 } from "../helpers/describe"
 import { closestMatch } from "../helpers/suggest"
+import { loadStdlib, stdlibIsLoading } from "../stdlib/load"
 import { type GenericBindings, matchesTypeWithBindings } from "../types/algebra"
 import { flattenUnionMembers } from "../types/walks"
 import { modulePathOf } from "./scope"
@@ -327,13 +328,34 @@ export function choiceDeclarationIn(
 	let modulePath = separator < 0 ? "" : identity.slice(0, separator)
 	let declared =
 		modulePath === ""
-			? null
+			? libraryChoiceDeclaration(identity)
 			: foreignChoiceDeclaration(
 					{ identity, name: displayChoiceName(identity), modulePath },
 					scope,
 				)
 
 	return declared === null ? null : { name: null, type: declared }
+}
+
+// A library Choice's identity carries no Module path, so the one that
+// declares it is looked up. `Result<String, FileFailure>::is` needs it where
+// the Program imported only `Files`.
+function libraryChoiceDeclaration(identity: string): common.Type | null {
+	if (stdlibIsLoading()) {
+		return null
+	}
+
+	let name = displayChoiceName(identity)
+
+	for (let module of Object.values(loadStdlib().libraryModules)) {
+		let declared = module.surface.moduleTypes[name]
+
+		if (declared !== undefined && choiceCarried(declared) === identity) {
+			return declared
+		}
+	}
+
+	return null
 }
 
 // The Case a Choice declares, for one an Alias of an application holds, as

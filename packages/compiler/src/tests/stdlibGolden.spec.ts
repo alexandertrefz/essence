@@ -19,7 +19,7 @@ import {
 	enumerableMethodName,
 	enumerableProtocolName,
 } from "../helpers/conformance"
-import { printSignature } from "../helpers/describe"
+import { choiceCarried, printSignature } from "../helpers/describe"
 import { optimise } from "../optimiser/index"
 import { parseWithDiagnostics } from "../parser/index"
 import { signaturesOf } from "../printType"
@@ -130,6 +130,23 @@ const COVERED_ELSEWHERE = new Set(["Terminal", "Randomness", "Http"])
 // Every Method a Program can call, spelled the way `StdlibExhaustive.es`
 // labels it: the signature `printSignature` produces, minus its return Type.
 // A static Property has no signature and is named on its own.
+// Whether a Namespace for the receiver's Choice writes `is`, as `Optional`'s
+// does. That one answers `NestedOptional`'s receivers too, so no derive does.
+function choiceWritesEquality(targetType: common.Type): boolean {
+	let identity = choiceCarried(targetType)
+
+	return (
+		identity !== null &&
+		Object.values(libraryNames().members).some(
+			(member) =>
+				member.type === "Namespace" &&
+				member.targetType !== null &&
+				choiceCarried(member.targetType) === identity &&
+				Object.hasOwn(member.methods, "is"),
+		)
+	)
+}
+
 function declaredSignatures(): Array<string> {
 	let signatures: Array<string> = []
 
@@ -206,7 +223,11 @@ function declaredSignatures(): Array<string> {
 
 		let equatable = derivedEquatableNamespace(member.targetType, scope)
 
-		if (equatable !== null && !Object.hasOwn(member.methods, "is")) {
+		if (
+			equatable !== null &&
+			!Object.hasOwn(member.methods, "is") &&
+			!choiceWritesEquality(member.targetType)
+		) {
 			collectDerived(equatable)
 		}
 
