@@ -1120,6 +1120,7 @@ describe("Standard Library Loader", () => {
 			async: ["Async"],
 			files: ["FileFailure", "Files"],
 			set: ["Set"],
+			json: ["Decoder", "Json", "JsonFailure"],
 			http: [
 				"Http",
 				"HttpFailure",
@@ -1505,8 +1506,8 @@ declarations {
 			entries += flags.length
 		}
 
-		expect(stdlib.libraryNamespaces).toHaveLength(72)
-		expect(entries).toBe(801)
+		expect(stdlib.libraryNamespaces).toHaveLength(75)
+		expect(entries).toBe(826)
 	})
 
 	// `builtinMemberOrder` is the only source of order. A listed name that no

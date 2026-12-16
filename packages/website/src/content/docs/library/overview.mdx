@@ -63,8 +63,8 @@ console.log(1 + Math.floor(Math.random() * 6)) // 1 to 6, different on every run
 | JavaScript | Essence |
 |---|---|
 | `Map`, or an object used as a dictionary | a `Dictionary`: `["ann" = 31]`, or `[=]` when empty |
-| `Set` | a `List`, with [`removeDuplicates()`](/docs/library/list#removeDuplicates) and [`contains`](/docs/library/list#contains) |
-| `JSON.parse`, `JSON.stringify` | none in the library: the JavaScript host parses JSON and passes the values in, as [Calling Essence from JavaScript](/docs/guides/calling-from-javascript) shows |
+| `Set` | a [`Set`](/docs/library/set), from `essence:set` |
+| `JSON.parse`, `JSON.stringify` | [`Json.parse`](/docs/library/json#parse) and a [`Decoder`](/docs/library/json#Decoder), from `essence:json`, as [Reading JSON](/docs/guides/reading-json) shows; a `Json` tree prints as JSON text |
 | `Math.random()` | `random`, named in [`from host { random }`](/docs/language/modules#the-hosts-capabilities), or [`Randomness.seeded("…")`](/docs/library/randomness#seeded) for draws that repeat |
 | `readline`, `process.stdin` | [`terminal::readLine()`](/docs/library/terminal#readLine), [`terminal::readAll()`](/docs/library/terminal#readAll), [`terminal::ask(…)`](/docs/library/terminal#ask) |
 | `console.error(value)` | `terminal::print(value, to #Error)` |

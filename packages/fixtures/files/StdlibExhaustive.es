@@ -19,6 +19,11 @@ import {
 		Real
 		Transcendental
 	}
+	from "essence:json" {
+		Decoder
+		Json
+		JsonFailure
+	}
 	from "essence:list" { SortOrder }
 	from "essence:rational" {
 		NumberFormat
@@ -6798,4 +6803,192 @@ c"::quote())
 		digits::map(isEven),
 	)
 	show("Set.toList<ItemType>()", digits::toList())
+
+	// JSON. Each Decoder reads a written text, so a line prints the value it
+	// decoded or the failure that names where it refused.
+
+	constant letters    = "\{\"a\": 1, \"b\": 2, \"c\": 3, \"d\": 4, \"e\": 5, \"f\": 6, \"g\": 7, \"h\": 8}"
+	constant tree: Json = #Array({ items = [#Number({ value = 1 }), #Null] })
+	constant refusal: JsonFailure = #NoneMatched({
+		path = "kind",
+		failures = [#Refused({ path = "kind", expected = "a shape" })],
+	})
+
+	show("Decoder.Text", Decoder.Text::decode("\"Ada\""))
+	show("Decoder.Integer", Decoder.Integer::decode("2.0"))
+	show("Decoder.Rational", Decoder.Rational::decode("-0.125"))
+	show("Decoder.Number", Decoder.Number::decode("1e2"))
+	show("Decoder.Boolean", Decoder.Boolean::decode("false"))
+	show("Decoder.Null", Decoder.Null::decode("null"))
+	show("Decoder.Raw", Decoder.Raw::decode("[1, null]"))
+	show(
+		"Decoder.list<Value>(of: Decoder)",
+		Decoder.list(of Decoder.Integer)::decode("[1, \"two\"]"),
+	)
+	show(
+		"Decoder.dictionary<Value>(of: Decoder)",
+		Decoder.dictionary(of Decoder.Boolean)
+			::decode("\{\"on\": true, \"off\": false}"),
+	)
+	show(
+		"Decoder.oneOf<Value>(_ NonEmptyList<Decoder>)",
+		Decoder.oneOf([Decoder.Integer, Decoder.Integer::item(at 0)])
+			::decode("\"x\""),
+	)
+	show("Decoder.of<Value>(_ Value)", Decoder.of("fixed")::decode("[]"))
+	show(
+		"Decoder.combine<Value, First, Second>(_ Decoder, _ Decoder, into: (_: First, _: Second) -> Value)",
+		Decoder.combine(
+			Decoder.Integer::member(at "a"),
+			Decoder.Integer::member(at "b"),
+			into (a, b) { <- a::add(b) },
+		)::decode(letters),
+	)
+	show(
+		"Decoder.combine<Value, First, Second, Third>(_ Decoder, _ Decoder, _ Decoder, into: (_: First, _: Second, _: Third) -> Value)",
+		Decoder.combine(
+			Decoder.Integer::member(at "a"),
+			Decoder.Integer::member(at "b"),
+			Decoder.Integer::member(at "c"),
+			into (a, b, c) { <- a::add(b)::add(c) },
+		)::decode(letters),
+	)
+	show(
+		"Decoder.combine<Value, First, Second, Third, Fourth>(_ Decoder, _ Decoder, _ Decoder, _ Decoder, into: (_: First, _: Second, _: Third, _: Fourth) -> Value)",
+		Decoder.combine(
+			Decoder.Integer::member(at "a"),
+			Decoder.Integer::member(at "b"),
+			Decoder.Integer::member(at "c"),
+			Decoder.Integer::member(at "d"),
+			into (a, b, c, d) { <- a::add(b)::add(c)::add(d) },
+		)::decode(letters),
+	)
+	show(
+		"Decoder.combine<Value, First, Second, Third, Fourth, Fifth>(_ Decoder, _ Decoder, _ Decoder, _ Decoder, _ Decoder, into: (_: First, _: Second, _: Third, _: Fourth, _: Fifth) -> Value)",
+		Decoder.combine(
+			Decoder.Integer::member(at "a"),
+			Decoder.Integer::member(at "b"),
+			Decoder.Integer::member(at "c"),
+			Decoder.Integer::member(at "d"),
+			Decoder.Integer::member(at "e"),
+			into (a, b, c, d, e) { <- a::add(b)::add(c)::add(d)::add(e) },
+		)::decode(letters),
+	)
+	show(
+		"Decoder.combine<Value, First, Second, Third, Fourth, Fifth, Sixth>(_ Decoder, _ Decoder, _ Decoder, _ Decoder, _ Decoder, _ Decoder, into: (_: First, _: Second, _: Third, _: Fourth, _: Fifth, _: Sixth) -> Value)",
+		Decoder.combine(
+			Decoder.Integer::member(at "a"),
+			Decoder.Integer::member(at "b"),
+			Decoder.Integer::member(at "c"),
+			Decoder.Integer::member(at "d"),
+			Decoder.Integer::member(at "e"),
+			Decoder.Integer::member(at "f"),
+			into (a, b, c, d, e, f) {
+				<- a::add(b)::add(c)::add(d)::add(e)::add(f)
+			},
+		)::decode(letters),
+	)
+	show(
+		"Decoder.combine<Value, First, Second, Third, Fourth, Fifth, Sixth, Seventh>(_ Decoder, _ Decoder, _ Decoder, _ Decoder, _ Decoder, _ Decoder, _ Decoder, into: (_: First, _: Second, _: Third, _: Fourth, _: Fifth, _: Sixth, _: Seventh) -> Value)",
+		Decoder.combine(
+			Decoder.Integer::member(at "a"),
+			Decoder.Integer::member(at "b"),
+			Decoder.Integer::member(at "c"),
+			Decoder.Integer::member(at "d"),
+			Decoder.Integer::member(at "e"),
+			Decoder.Integer::member(at "f"),
+			Decoder.Integer::member(at "g"),
+			into (a, b, c, d, e, f, g) {
+				<- a::add(b)::add(c)::add(d)::add(e)::add(f)::add(g)
+			},
+		)::decode(letters),
+	)
+	show(
+		"Decoder.combine<Value, First, Second, Third, Fourth, Fifth, Sixth, Seventh, Eighth>(_ Decoder, _ Decoder, _ Decoder, _ Decoder, _ Decoder, _ Decoder, _ Decoder, _ Decoder, into: (_: First, _: Second, _: Third, _: Fourth, _: Fifth, _: Sixth, _: Seventh, _: Eighth) -> Value)",
+		Decoder.combine(
+			Decoder.Integer::member(at "a"),
+			Decoder.Integer::member(at "b"),
+			Decoder.Integer::member(at "c"),
+			Decoder.Integer::member(at "d"),
+			Decoder.Integer::member(at "e"),
+			Decoder.Integer::member(at "f"),
+			Decoder.Integer::member(at "g"),
+			Decoder.Integer::member(at "h"),
+			into (a, b, c, d, e, f, g, h) {
+				<- a::add(b)::add(c)::add(d)::add(e)::add(f)::add(g)::add(h)
+			},
+		)::decode(letters),
+	)
+	show(
+		"Decoder.item<Value>(at: Integer)",
+		Decoder.Text::item(at 2)::decode("[\"a\", \"b\"]"),
+	)
+	show(
+		"Decoder.member<Value>(at: String)",
+		Decoder.Integer::member(at "b")::decode(letters),
+	)
+	show(
+		"Decoder.member<Value>(at: List<String>)",
+		Decoder.Text
+			::member(at ["owner", "login"])
+			::decode("\{\"owner\": \{\"login\": null}}"),
+	)
+	show(
+		"Decoder.map<Value, Other>(_ (_: Value) -> Other)",
+		Decoder.Text::map((text) { <- text::uppercase() })::decode("\"tea\""),
+	)
+	show(
+		"Decoder.attempt<Value, Other>(_ (_: Value) -> Optional<Other>, expecting: String)",
+		Decoder.Text
+			::attempt((text) { <- Integer.parse(text) }, expecting "a count")
+			::decode("\"ten\""),
+	)
+	show(
+		"Decoder.keep<Value>(where: (_: Value) -> Boolean, expecting: String)",
+		Decoder.Integer
+			::keep(
+				where (number) { <- number::isEven() },
+				expecting "an even number",
+			)
+			::decode("4"),
+	)
+	show(
+		"Decoder.andThen<Value, Other>(_ (_: Value) -> Decoder)",
+		Decoder.Integer
+			::member(at "a")
+			::andThen((index) { <- Decoder.Integer::member(at "h") })
+			::decode(letters),
+	)
+	show(
+		"Decoder.optional<Value>()",
+		Decoder.Text
+			::member(at "email")
+			::optional()
+			::decode("\{\"email\": null}"),
+	)
+	show(
+		"Decoder.or<Value>(defaultingTo: Value)",
+		Decoder.Integer
+			::member(at "port")
+			::or(defaultingTo 3000)
+			::decode("\{}"),
+	)
+	show("Decoder.decode<Value>(_ String)", Decoder.Integer::decode("[1,"))
+	show(
+		"Decoder.decode<Value>(_ Json)",
+		Decoder.Integer::item(at 0)::decode(tree),
+	)
+	show("Json.parse(_ String)", Json.parse(" \{ \"a\" : [true, 2.50] } "))
+	show("Json.toString()", tree::toString())
+	show("JsonFailure.toString()", refusal::toString())
+	show(
+		"Choice_Equatable.is(_ Json)",
+		tree::is(#Array({ items = [#Number({ value = 1 }), #Null] })),
+	)
+	show("Choice_Equatable.isNot(_ Json)", tree::isNot(#Null))
+	show("Choice_Equatable.is(_ JsonFailure)", refusal::is(refusal))
+	show(
+		"Choice_Equatable.isNot(_ JsonFailure)",
+		refusal::isNot(#Refused({ path = "kind", expected = "a shape" })),
+	)
 }

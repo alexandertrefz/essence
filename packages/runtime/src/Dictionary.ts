@@ -384,8 +384,9 @@ export function createDictionaryFrom(
 	return boxAt(store, 0, store.slots.length)
 }
 
-// An object literal of arrows, which a bundler may drop where unused.
-const boundaryEquatable: EquatableWitness<AnyType> = {
+// An object literal of arrows, which a bundler may drop where unused. A
+// Decoder looks a member up with it, since its keys are Strings.
+export const boundaryEquatable: EquatableWitness<AnyType> = {
 	is: (first, second) => createBoolean(anyIs(first, second)),
 	isNot: (first, second) => createBoolean(!anyIs(first, second)),
 	structural: true,

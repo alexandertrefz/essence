@@ -241,7 +241,7 @@ const DECIMAL_DIGIT_LIMIT = 80
 // Long division on the magnitude, so a cut rounds halves away from zero as
 // `round` does. A whole value prints without a dot, and `Rational.parse` reads
 // every result back.
-function formatAsDecimal(rational: RationalType): string {
+export function formatAsDecimal(rational: RationalType): string {
 	let parts = reducedParts(rational)
 	let magnitude = parts.numerator < 0n ? -parts.numerator : parts.numerator
 

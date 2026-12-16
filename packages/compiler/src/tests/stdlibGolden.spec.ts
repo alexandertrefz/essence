@@ -322,6 +322,30 @@ function declaredSignatures(): Array<string> {
 	return signatures
 }
 
+// Calls `visit` on every object under `root`, Arrays left out, each once. A
+// recursive Type, such as `Json`, holds its own definition, so a plain walk
+// would not end.
+function eachObjectIn(root: unknown, visit: (value: object) => void): void {
+	let seen = new Set<object>()
+	let pending: Array<unknown> = [root]
+
+	while (pending.length > 0) {
+		let value = pending.pop()
+
+		if (value === null || typeof value !== "object" || seen.has(value)) {
+			continue
+		}
+
+		seen.add(value)
+
+		if (!Array.isArray(value)) {
+			visit(value)
+		}
+
+		pending.push(...Object.values(value).reverse())
+	}
+}
+
 // The Simplifier appends `__overload$N` to an Overload entry's emitted
 // name. The label names the Method, not the entry, so the suffix is stripped
 // before the two are compared.
@@ -336,19 +360,7 @@ function demangle(name: string): string {
 function callTargetsIn(node: unknown): Set<string> {
 	let targets = new Set<string>()
 
-	let visit = (value: unknown): void => {
-		if (Array.isArray(value)) {
-			for (let entry of value) {
-				visit(entry)
-			}
-
-			return
-		}
-
-		if (value === null || typeof value !== "object") {
-			return
-		}
-
+	eachObjectIn(node, (value) => {
 		let candidate = value as { nodeType?: string }
 
 		if (candidate.nodeType === "MethodInvocation") {
@@ -395,13 +407,7 @@ function callTargetsIn(node: unknown): Set<string> {
 				targets.add(demangle(callee.name))
 			}
 		}
-
-		for (let entry of Object.values(value)) {
-			visit(entry)
-		}
-	}
-
-	visit(node)
+	})
 
 	return targets
 }
@@ -411,19 +417,7 @@ function callTargetsIn(node: unknown): Set<string> {
 function propertyReadsIn(node: unknown): Set<string> {
 	let reads = new Set<string>()
 
-	let visit = (value: unknown): void => {
-		if (Array.isArray(value)) {
-			for (let entry of value) {
-				visit(entry)
-			}
-
-			return
-		}
-
-		if (value === null || typeof value !== "object") {
-			return
-		}
-
+	eachObjectIn(node, (value) => {
 		let candidate = value as { nodeType?: string }
 
 		if (candidate.nodeType === "Lookup") {
@@ -436,13 +430,7 @@ function propertyReadsIn(node: unknown): Set<string> {
 				reads.add(`${lookup.base.name}.${lookup.member.name}`)
 			}
 		}
-
-		for (let entry of Object.values(value)) {
-			visit(entry)
-		}
-	}
-
-	visit(node)
+	})
 
 	return reads
 }
@@ -464,20 +452,7 @@ function labelledCalls(
 	program: common.typedSimple.Program,
 ): Array<{ label: string; value: unknown }> {
 	let calls: Array<{ label: string; value: unknown }> = []
-
-	let visit = (value: unknown): void => {
-		if (Array.isArray(value)) {
-			for (let entry of value) {
-				visit(entry)
-			}
-
-			return
-		}
-
-		if (value === null || typeof value !== "object") {
-			return
-		}
-
+	eachObjectIn(program.implementation.nodes, (value) => {
 		let candidate = value as {
 			nodeType?: string
 			name?: { nodeType?: string; name?: string }
@@ -502,13 +477,7 @@ function labelledCalls(
 				})
 			}
 		}
-
-		for (let entry of Object.values(value)) {
-			visit(entry)
-		}
-	}
-
-	visit(program.implementation.nodes)
+	})
 
 	return calls
 }

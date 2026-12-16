@@ -102,6 +102,10 @@ export const builtinMemberOrder: Array<string> = [
 	"FileFailure",
 	"Files",
 	"Set",
+	"Json",
+	// Its `toString` is written rather than derived, as `HttpFailure`'s is.
+	"JsonFailure",
+	"Decoder",
 ]
 
 // The order of the builtin Types. Each refinement follows the Type it
@@ -164,6 +168,9 @@ export const builtinTypeOrder: Array<string> = [
 	"FileFailure",
 	"Files",
 	"Set",
+	"Json",
+	"JsonFailure",
+	"Decoder",
 ]
 
 // The order of the builtin Protocols.

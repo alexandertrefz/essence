@@ -7,8 +7,11 @@ import type { FileFailureType } from "./FileFailure"
 import type { FutureType, StartedType } from "./Future"
 import type { HttpFailureType } from "./HttpFailure"
 import type { IntegerType } from "./Integer"
+import type { JsonType } from "./Json"
+import type { JsonFailureType } from "./JsonFailure"
 import type { ListType } from "./List"
 import { caughtUp } from "./listWrites"
+import type { OptionalType } from "./Optional"
 import type { OrderingType } from "./Ordering"
 import type { RandomnessType } from "./Randomness"
 import type { RationalType } from "./Rational"
@@ -446,6 +449,11 @@ export type AnyType =
 	// is bounded by this union. The host's files answer a `FileFailure` so.
 	| HttpFailureType
 	| FileFailureType
+	// A Decoder's natives read the tree and answer its failures, and
+	// `optional` answers an Optional inside a Result.
+	| JsonType
+	| JsonFailureType
+	| OptionalType<any>
 
 // The one Dictionary type the readers outside `Dictionary.ts` share.
 export type AnyDictionary = DictionaryType<AnyType, AnyType>

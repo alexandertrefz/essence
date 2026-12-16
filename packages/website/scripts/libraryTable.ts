@@ -1335,6 +1335,69 @@ export const PAGES: PageDefinition[] = [
 		],
 	},
 	{
+		slug: "json",
+		title: "Json",
+		order: 230,
+		description:
+			"Decoders that read JSON into a Program's own types, the tree a JSON text reads as, and why a text was refused.",
+		taughtOn: ["guides/reading-json"],
+		towerLabel: "Decoders, the tree and why a text was refused",
+		groups: [
+			{
+				label: "The leaves",
+				members: [
+					"Decoder::Text",
+					"Decoder::Integer",
+					"Decoder::Rational",
+					"Decoder::Number",
+					"Decoder::Boolean",
+					"Decoder::Null",
+					"Decoder::Raw",
+				],
+			},
+			{
+				label: "Structure",
+				members: [
+					"Decoder::list",
+					"Decoder::dictionary",
+					"Decoder::oneOf",
+					"Decoder::of",
+					"Decoder::combine",
+				],
+			},
+			{
+				label: "Placing",
+				members: ["Decoder::member", "Decoder::item"],
+			},
+			{
+				label: "Reshaping and refusing",
+				members: [
+					"Decoder::map",
+					"Decoder::attempt",
+					"Decoder::keep",
+					"Decoder::andThen",
+				],
+			},
+			{
+				label: "Absence",
+				members: ["Decoder::optional", "Decoder::or"],
+			},
+			{
+				label: "Running",
+				members: ["Decoder::decode"],
+			},
+			{
+				label: "The tree",
+				members: ["Json::parse", "Json::toString"],
+				provided: ["is", "isNot"],
+			},
+			{
+				label: "Reading a failure",
+				members: ["JsonFailure::toString"],
+			},
+		],
+	},
+	{
 		slug: "protocols",
 		title: "Protocols",
 		order: 180,

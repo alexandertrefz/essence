@@ -517,6 +517,18 @@
 					"via": null
 				},
 				{
+					"label": "Json",
+					"href": "/docs/library/json",
+					"condition": null,
+					"via": null
+				},
+				{
+					"label": "JsonFailure",
+					"href": "/docs/library/json#JsonFailure",
+					"condition": null,
+					"via": null
+				},
+				{
 					"label": "SortOrder",
 					"href": "/docs/library/list#SortOrder",
 					"condition": null,
@@ -950,6 +962,18 @@
 				{
 					"label": "Real",
 					"href": "/docs/library/irrational",
+					"condition": null,
+					"via": null
+				},
+				{
+					"label": "Json",
+					"href": "/docs/library/json",
+					"condition": null,
+					"via": null
+				},
+				{
+					"label": "JsonFailure",
+					"href": "/docs/library/json#JsonFailure",
 					"condition": null,
 					"via": null
 				},
@@ -1423,6 +1447,7 @@
 		"NonNegativeInteger": "/docs/library/integer#NonNegativeInteger",
 		"PositiveInteger": "/docs/library/integer#PositiveInteger",
 		"Division": "/docs/library/integer#Division",
+		"JsonFailure": "/docs/library/json#JsonFailure",
 		"NonZeroRational": "/docs/library/rational#NonZeroRational",
 		"NonNegativeRational": "/docs/library/rational#NonNegativeRational",
 		"PositiveRational": "/docs/library/rational#PositiveRational",

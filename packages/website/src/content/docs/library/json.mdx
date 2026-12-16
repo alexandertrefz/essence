@@ -1,0 +1,164 @@
+---
+title: "Json"
+description: "Decoders that read JSON into a Program's own types, the tree a JSON text reads as, and why a text was refused."
+section: library
+order: 230
+template: type
+tocDepth: 2
+searchDepth: 3
+namespaces:
+  - "Json"
+  - "Decoder"
+  - "JsonFailure"
+aliases:
+  - "Decoder"
+conformsTo:
+  - "Equatable"
+  - "Printable"
+---
+
+{/* Generated from packages/standard-library/sources by packages/website/scripts/generateStdlibDocs.ts. The description and the Taught on line are this page's own and survive --sync; everything else is rewritten by it. */}
+
+A JSON value, read as a tree.
+
+The Case `#Number` holds an Integer for a whole number and a Rational otherwise, so `2.50` and `5e-1` read exactly. The members of `#Object` keep the order the text wrote them in.
+
+Taught on: [Reading JSON](/docs/guides/reading-json).
+
+<SignatureBlock label={"Declaration"} signature={"choice Json {\n\tNull,\n\tBoolean { value: Boolean },\n\tNumber { value: Number },\n\tText { value: String },\n\tArray { items: List<Json> },\n\tObject { members: Dictionary<String, Json> },\n}"} />
+
+<MemberIndex page={"json"} />
+
+## At a glance
+
+<AtAGlance page={"json"} />
+
+## Decoders, the tree and why a text was refused
+
+### <span id="Decoder">Decoder</span>
+
+<AliasEntry page={"json"} name={"Decoder"} />
+
+## The leaves
+
+### <span id="Text">Text</span>
+
+<MemberEntries page={"json"} name={"Text"} />
+
+### <span id="Integer">Integer</span>
+
+<MemberEntries page={"json"} name={"Integer"} />
+
+### <span id="Rational">Rational</span>
+
+<MemberEntries page={"json"} name={"Rational"} />
+
+### <span id="Number">Number</span>
+
+<MemberEntries page={"json"} name={"Number"} />
+
+### <span id="Boolean">Boolean</span>
+
+<MemberEntries page={"json"} name={"Boolean"} />
+
+### <span id="Null">Null</span>
+
+<MemberEntries page={"json"} name={"Null"} />
+
+### <span id="Raw">Raw</span>
+
+<MemberEntries page={"json"} name={"Raw"} />
+
+## Structure
+
+### list
+
+<MemberEntries page={"json"} name={"list"} />
+
+### dictionary
+
+<MemberEntries page={"json"} name={"dictionary"} />
+
+### <span id="oneOf">oneOf</span>
+
+<MemberEntries page={"json"} name={"oneOf"} />
+
+### of
+
+<MemberEntries page={"json"} name={"of"} />
+
+### combine
+
+<MemberEntries page={"json"} name={"combine"} />
+
+## Placing
+
+### member
+
+<MemberEntries page={"json"} name={"member"} />
+
+### item
+
+<MemberEntries page={"json"} name={"item"} />
+
+## Reshaping and refusing
+
+### map
+
+<MemberEntries page={"json"} name={"map"} />
+
+### attempt
+
+<MemberEntries page={"json"} name={"attempt"} />
+
+### keep
+
+<MemberEntries page={"json"} name={"keep"} />
+
+### <span id="andThen">andThen</span>
+
+<MemberEntries page={"json"} name={"andThen"} />
+
+## Absence
+
+### optional
+
+<MemberEntries page={"json"} name={"optional"} />
+
+### or
+
+<MemberEntries page={"json"} name={"or"} />
+
+## Running
+
+### decode
+
+<MemberEntries page={"json"} name={"decode"} />
+
+## The tree
+
+### parse
+
+<MemberEntries page={"json"} name={"parse"} />
+
+### <span id="toString">toString</span>
+
+<MemberEntries page={"json"} name={"toString"} />
+
+### is
+
+<MemberEntries page={"json"} name={"is"} />
+
+### <span id="isNot">isNot</span>
+
+<MemberEntries page={"json"} name={"isNot"} />
+
+## Reading a failure
+
+`toString` on `JsonFailure` is listed under [`toString`](#toString), with the other entries of that name.
+
+## Choices
+
+### <span id="JsonFailure">JsonFailure</span>
+
+<ModeEntry page={"json"} name={"JsonFailure"} />

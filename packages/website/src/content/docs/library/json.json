@@ -1,0 +1,1346 @@
+{
+	"slug": "json",
+	"title": "Json",
+	"kind": "choice",
+	"declaration": "namespace Json for Json",
+	"choice": "choice Json {\n\tNull,\n\tBoolean { value: Boolean },\n\tNumber { value: Number },\n\tText { value: String },\n\tArray { items: List<Json> },\n\tObject { members: Dictionary<String, Json> },\n}",
+	"namespaces": ["Json", "Decoder", "JsonFailure"],
+	"conformsTo": [
+		{
+			"protocol": "Equatable",
+			"condition": null
+		},
+		{
+			"protocol": "Printable",
+			"condition": null
+		}
+	],
+	"groups": [
+		{
+			"label": "The leaves",
+			"id": "the-leaves",
+			"members": [
+				{
+					"key": "Decoder::Text",
+					"namespace": "Decoder",
+					"name": "Text",
+					"receiver": "Decoder",
+					"kind": "property",
+					"origin": "declared",
+					"protocol": null,
+					"condition": null,
+					"summary": null,
+					"returns": null,
+					"examples": [],
+					"entries": [
+						{
+							"signature": "static Text: Decoder<String>",
+							"summary": "The Decoder of a JSON string.",
+							"parameters": [],
+							"returns": null,
+							"examples": [
+								"expect Decoder.Text::decode(\"\\\"Ada\\\"\")::is(\"Ada\")\nexpect Decoder.Text::decode(\"3\")::hasFailed()"
+							]
+						}
+					]
+				},
+				{
+					"key": "Decoder::Integer",
+					"namespace": "Decoder",
+					"name": "Integer",
+					"receiver": "Decoder",
+					"kind": "property",
+					"origin": "declared",
+					"protocol": null,
+					"condition": null,
+					"summary": null,
+					"returns": null,
+					"examples": [],
+					"entries": [
+						{
+							"signature": "static Integer: Decoder<Integer>",
+							"summary": "The Decoder of a whole JSON number.\n\nA number with a fraction is refused, and `2.0` is whole. The Integer is exact at any size.",
+							"parameters": [],
+							"returns": null,
+							"examples": [
+								"expect Decoder.Integer::decode(\"12345678901234567890\")::is(12345678901234567890)\nexpect Decoder.Integer::decode(\"2.5\")::hasFailed()"
+							]
+						}
+					]
+				},
+				{
+					"key": "Decoder::Rational",
+					"namespace": "Decoder",
+					"name": "Rational",
+					"receiver": "Decoder",
+					"kind": "property",
+					"origin": "declared",
+					"protocol": null,
+					"condition": null,
+					"summary": null,
+					"returns": null,
+					"examples": [],
+					"entries": [
+						{
+							"signature": "static Rational: Decoder<Rational>",
+							"summary": "The Decoder of any JSON number, as a Rational.\n\nThe number is read exactly, so `0.1` is one tenth.",
+							"parameters": [],
+							"returns": null,
+							"examples": [
+								"expect Decoder.Rational::decode(\"0.1\")::is(1/10)\nexpect Decoder.Rational::decode(\"3\")::is(3/1)"
+							]
+						}
+					]
+				},
+				{
+					"key": "Decoder::Number",
+					"namespace": "Decoder",
+					"name": "Number",
+					"receiver": "Decoder",
+					"kind": "property",
+					"origin": "declared",
+					"protocol": null,
+					"condition": null,
+					"summary": null,
+					"returns": null,
+					"examples": [],
+					"entries": [
+						{
+							"signature": "static Number: Decoder<Number>",
+							"summary": "The Decoder of any JSON number, as an Integer where it is whole and a Rational otherwise.",
+							"parameters": [],
+							"returns": null,
+							"examples": [
+								"expect Decoder.Number::decode(\"3\")::is(3)\nexpect Decoder.Number::decode(\"2.5\")::is(5/2)"
+							]
+						}
+					]
+				},
+				{
+					"key": "Decoder::Boolean",
+					"namespace": "Decoder",
+					"name": "Boolean",
+					"receiver": "Decoder",
+					"kind": "property",
+					"origin": "declared",
+					"protocol": null,
+					"condition": null,
+					"summary": null,
+					"returns": null,
+					"examples": [],
+					"entries": [
+						{
+							"signature": "static Boolean: Decoder<Boolean>",
+							"summary": "The Decoder of a JSON `true` or `false`.",
+							"parameters": [],
+							"returns": null,
+							"examples": [
+								"expect Decoder.Boolean::decode(\"true\")::is(true)\nexpect Decoder.Boolean::decode(\"\\\"yes\\\"\")::hasFailed()"
+							]
+						}
+					]
+				},
+				{
+					"key": "Decoder::Null",
+					"namespace": "Decoder",
+					"name": "Null",
+					"receiver": "Decoder",
+					"kind": "property",
+					"origin": "declared",
+					"protocol": null,
+					"condition": null,
+					"summary": null,
+					"returns": null,
+					"examples": [],
+					"entries": [
+						{
+							"signature": "static Null: Decoder<{}>",
+							"summary": "The Decoder of a JSON `null`, which it answers as `{}`.",
+							"parameters": [],
+							"returns": null,
+							"examples": [
+								"expect Decoder.Null::decode(\"null\")::is({})\nexpect Decoder.Null::decode(\"0\")::hasFailed()"
+							]
+						}
+					]
+				},
+				{
+					"key": "Decoder::Raw",
+					"namespace": "Decoder",
+					"name": "Raw",
+					"receiver": "Decoder",
+					"kind": "property",
+					"origin": "declared",
+					"protocol": null,
+					"condition": null,
+					"summary": null,
+					"returns": null,
+					"examples": [],
+					"entries": [
+						{
+							"signature": "static Raw: Decoder<Json>",
+							"summary": "The Decoder that answers the value as it was read, as a tree.\n\nIt never fails. It keeps a part of a document whose shape no Type of the Program's own describes.",
+							"parameters": [],
+							"returns": null,
+							"examples": [
+								"expect Decoder.Raw::decode(\"[null]\")::is(#Array({ items = [#Null] }))"
+							]
+						}
+					]
+				}
+			]
+		},
+		{
+			"label": "Structure",
+			"id": "structure",
+			"members": [
+				{
+					"key": "Decoder::list",
+					"namespace": "Decoder",
+					"name": "list",
+					"receiver": "Decoder",
+					"kind": "static method",
+					"origin": "declared",
+					"protocol": null,
+					"condition": null,
+					"summary": null,
+					"returns": null,
+					"examples": [],
+					"entries": [
+						{
+							"signature": "static list(of item: Decoder<Value>) -> Decoder<List<Value>>",
+							"summary": "Answers a Decoder of a JSON array whose every item the given Decoder reads.\n\nThe first item the Decoder refuses is the failure, at that item's path.",
+							"parameters": [
+								{
+									"name": "of",
+									"type": "Decoder<Value>",
+									"default": null,
+									"description": "the Decoder of each item",
+									"href": null
+								}
+							],
+							"returns": "a Decoder of the List of the items.",
+							"examples": [
+								"constant numbers = Decoder.list(of Decoder.Integer)\n\nexpect numbers::decode(\"[1, 2, 3]\")::is([1, 2, 3])\nexpect numbers::decode(\"[1, \\\"two\\\"]\")::hasFailed()"
+							]
+						}
+					]
+				},
+				{
+					"key": "Decoder::dictionary",
+					"namespace": "Decoder",
+					"name": "dictionary",
+					"receiver": "Decoder",
+					"kind": "static method",
+					"origin": "declared",
+					"protocol": null,
+					"condition": null,
+					"summary": null,
+					"returns": null,
+					"examples": [],
+					"entries": [
+						{
+							"signature": "static dictionary(\n\tof value: Decoder<Value>,\n) -> Decoder<Dictionary<String, Value>>",
+							"summary": "Answers a Decoder of a JSON object whose every member the given Decoder reads.\n\nThe keys keep the order the text wrote them in. The first member the Decoder refuses is the failure, at that member's path.",
+							"parameters": [
+								{
+									"name": "of",
+									"type": "Decoder<Value>",
+									"default": null,
+									"description": "the Decoder of each member's value",
+									"href": null
+								}
+							],
+							"returns": "a Decoder of the Dictionary from each member's name to its value.",
+							"examples": [
+								"constant stock = Decoder.dictionary(of Decoder.Integer)\n\nexpect stock::decode(\"\\{\\\"tea\\\": 2, \\\"jam\\\": 1}\")::is([\"tea\" = 2, \"jam\" = 1])"
+							]
+						}
+					]
+				},
+				{
+					"key": "Decoder::oneOf",
+					"namespace": "Decoder",
+					"name": "oneOf",
+					"receiver": "Decoder",
+					"kind": "static method",
+					"origin": "declared",
+					"protocol": null,
+					"condition": null,
+					"summary": null,
+					"returns": null,
+					"examples": [],
+					"entries": [
+						{
+							"signature": "static oneOf(\n\t_ candidates: NonEmptyList<Decoder<Value>>,\n) -> Decoder<Value>",
+							"summary": "Answers a Decoder that tries each Decoder in turn and answers with the first that reads the value.\n\nWhere every candidate refuses, the failure is `#NoneMatched` with each refusal in order.",
+							"parameters": [
+								{
+									"name": "_",
+									"type": "NonEmptyList<Decoder<Value>>",
+									"default": null,
+									"description": "the Decoders to try, in order",
+									"href": "/docs/library/list#NonEmptyList"
+								}
+							],
+							"returns": "a Decoder of the first value one of them reads.",
+							"examples": [
+								"constant count = Decoder.oneOf([\n\tDecoder.Integer,\n\tDecoder.Text::attempt((text) { <- Integer.parse(text) }, expecting \"a count\"),\n])\n\nexpect count::decode(\"3\")::is(3)\nexpect count::decode(\"\\\"4\\\"\")::is(4)\nexpect count::decode(\"true\")::hasFailed()"
+							]
+						}
+					]
+				},
+				{
+					"key": "Decoder::of",
+					"namespace": "Decoder",
+					"name": "of",
+					"receiver": "Decoder",
+					"kind": "static method",
+					"origin": "declared",
+					"protocol": null,
+					"condition": null,
+					"summary": null,
+					"returns": null,
+					"examples": [],
+					"entries": [
+						{
+							"signature": "static of(_ value: Value) -> Decoder<Value>",
+							"summary": "Answers a Decoder that reads nothing and answers the given value.\n\nIt starts an `andThen` that picks a value without reading one.",
+							"parameters": [
+								{
+									"name": "_",
+									"type": "Value",
+									"default": null,
+									"description": "the value to answer",
+									"href": null
+								}
+							],
+							"returns": "a Decoder that always answers the value.",
+							"examples": [
+								"expect Decoder.of(7)::decode(\"\\\"anything\\\"\")::is(7)"
+							]
+						}
+					]
+				},
+				{
+					"key": "Decoder::combine",
+					"namespace": "Decoder",
+					"name": "combine",
+					"receiver": "Decoder",
+					"kind": "static method",
+					"origin": "declared",
+					"protocol": null,
+					"condition": null,
+					"summary": "Answers a Decoder that runs several Decoders on the same value and builds one value from their answers.\n\nTwo through eight Decoders can be combined. The Decoders run in the order they are written, and the first that fails is the failure.",
+					"returns": "a Decoder of the value it builds.",
+					"examples": [],
+					"entries": [
+						{
+							"signature": "static combine<First, Second>(\n\t_ first: Decoder<First>,\n\t_ second: Decoder<Second>,\n\tinto build: (_: First, _: Second) -> Value,\n) -> Decoder<Value>",
+							"summary": "Answers a Decoder that runs two Decoders on the same value and builds one value from their answers.\n\nThe Decoders run in the order they are written, and the first that fails is the failure.",
+							"parameters": [
+								{
+									"name": "_",
+									"type": "Decoder<First>",
+									"default": null,
+									"description": "the first Decoder",
+									"href": null
+								},
+								{
+									"name": "_",
+									"type": "Decoder<Second>",
+									"default": null,
+									"description": "the second Decoder",
+									"href": null
+								},
+								{
+									"name": "into",
+									"type": "(_: First, _: Second) -> Value",
+									"default": null,
+									"description": "the Function that builds the value from the answers",
+									"href": null
+								}
+							],
+							"returns": "a Decoder of the value it builds.",
+							"examples": [
+								"constant sum = Decoder.combine(\n\tDecoder.Integer::member(at \"a\"),\n\tDecoder.Integer::member(at \"b\"),\n\tinto (a, b) { <- a::add(b) },\n)\n\nexpect sum::decode(\"\\{\\\"a\\\": 1, \\\"b\\\": 2}\")::is(3)"
+							]
+						},
+						{
+							"signature": "static combine<First, Second, Third>(\n\t_ first: Decoder<First>,\n\t_ second: Decoder<Second>,\n\t_ third: Decoder<Third>,\n\tinto build: (_: First, _: Second, _: Third) -> Value,\n) -> Decoder<Value>",
+							"summary": "Answers a Decoder that runs three Decoders on the same value and builds one value from their answers.\n\nThe Decoders run in the order they are written, and the first that fails is the failure.",
+							"parameters": [
+								{
+									"name": "_",
+									"type": "Decoder<First>",
+									"default": null,
+									"description": "the first Decoder",
+									"href": null
+								},
+								{
+									"name": "_",
+									"type": "Decoder<Second>",
+									"default": null,
+									"description": "the second Decoder",
+									"href": null
+								},
+								{
+									"name": "_",
+									"type": "Decoder<Third>",
+									"default": null,
+									"description": "the third Decoder",
+									"href": null
+								},
+								{
+									"name": "into",
+									"type": "(_: First, _: Second, _: Third) -> Value",
+									"default": null,
+									"description": "the Function that builds the value from the answers",
+									"href": null
+								}
+							],
+							"returns": "a Decoder of the value it builds.",
+							"examples": [
+								"constant sum = Decoder.combine(\n\tDecoder.Integer::member(at \"a\"),\n\tDecoder.Integer::member(at \"b\"),\n\tDecoder.Integer::member(at \"c\"),\n\tinto (a, b, c) { <- a::add(b)::add(c) },\n)\n\nexpect sum::decode(\"\\{\\\"a\\\": 1, \\\"b\\\": 2, \\\"c\\\": 3}\")::is(6)"
+							]
+						},
+						{
+							"signature": "static combine<First, Second, Third, Fourth>(\n\t_ first: Decoder<First>,\n\t_ second: Decoder<Second>,\n\t_ third: Decoder<Third>,\n\t_ fourth: Decoder<Fourth>,\n\tinto build: (_: First, _: Second, _: Third, _: Fourth) -> Value,\n) -> Decoder<Value>",
+							"summary": "Answers a Decoder that runs four Decoders on the same value and builds one value from their answers.\n\nThe Decoders run in the order they are written, and the first that fails is the failure.",
+							"parameters": [
+								{
+									"name": "_",
+									"type": "Decoder<First>",
+									"default": null,
+									"description": "the first Decoder",
+									"href": null
+								},
+								{
+									"name": "_",
+									"type": "Decoder<Second>",
+									"default": null,
+									"description": "the second Decoder",
+									"href": null
+								},
+								{
+									"name": "_",
+									"type": "Decoder<Third>",
+									"default": null,
+									"description": "the third Decoder",
+									"href": null
+								},
+								{
+									"name": "_",
+									"type": "Decoder<Fourth>",
+									"default": null,
+									"description": "the fourth Decoder",
+									"href": null
+								},
+								{
+									"name": "into",
+									"type": "(_: First, _: Second, _: Third, _: Fourth) -> Value",
+									"default": null,
+									"description": "the Function that builds the value from the answers",
+									"href": null
+								}
+							],
+							"returns": "a Decoder of the value it builds.",
+							"examples": [
+								"constant sum = Decoder.combine(\n\tDecoder.Integer::member(at \"a\"),\n\tDecoder.Integer::member(at \"b\"),\n\tDecoder.Integer::member(at \"c\"),\n\tDecoder.Integer::member(at \"d\"),\n\tinto (a, b, c, d) { <- a::add(b)::add(c)::add(d) },\n)\n\nexpect sum::decode(\"\\{\\\"a\\\": 1, \\\"b\\\": 2, \\\"c\\\": 3, \\\"d\\\": 4}\")::is(10)"
+							]
+						},
+						{
+							"signature": "static combine<First, Second, Third, Fourth, Fifth>(\n\t_ first: Decoder<First>,\n\t_ second: Decoder<Second>,\n\t_ third: Decoder<Third>,\n\t_ fourth: Decoder<Fourth>,\n\t_ fifth: Decoder<Fifth>,\n\tinto build: (\n\t\t_: First,\n\t\t_: Second,\n\t\t_: Third,\n\t\t_: Fourth,\n\t\t_: Fifth,\n\t) -> Value,\n) -> Decoder<Value>",
+							"summary": "Answers a Decoder that runs five Decoders on the same value and builds one value from their answers.\n\nThe Decoders run in the order they are written, and the first that fails is the failure.",
+							"parameters": [
+								{
+									"name": "_",
+									"type": "Decoder<First>",
+									"default": null,
+									"description": "the first Decoder",
+									"href": null
+								},
+								{
+									"name": "_",
+									"type": "Decoder<Second>",
+									"default": null,
+									"description": "the second Decoder",
+									"href": null
+								},
+								{
+									"name": "_",
+									"type": "Decoder<Third>",
+									"default": null,
+									"description": "the third Decoder",
+									"href": null
+								},
+								{
+									"name": "_",
+									"type": "Decoder<Fourth>",
+									"default": null,
+									"description": "the fourth Decoder",
+									"href": null
+								},
+								{
+									"name": "_",
+									"type": "Decoder<Fifth>",
+									"default": null,
+									"description": "the fifth Decoder",
+									"href": null
+								},
+								{
+									"name": "into",
+									"type": "(_: First, _: Second, _: Third, _: Fourth, _: Fifth) -> Value",
+									"default": null,
+									"description": "the Function that builds the value from the answers",
+									"href": null
+								}
+							],
+							"returns": "a Decoder of the value it builds.",
+							"examples": [
+								"constant sum = Decoder.combine(\n\tDecoder.Integer::member(at \"a\"),\n\tDecoder.Integer::member(at \"b\"),\n\tDecoder.Integer::member(at \"c\"),\n\tDecoder.Integer::member(at \"d\"),\n\tDecoder.Integer::member(at \"e\"),\n\tinto (a, b, c, d, e) { <- a::add(b)::add(c)::add(d)::add(e) },\n)\n\nexpect sum::decode(\"\\{\\\"a\\\": 1, \\\"b\\\": 2, \\\"c\\\": 3, \\\"d\\\": 4, \\\"e\\\": 5}\")::is(15)"
+							]
+						},
+						{
+							"signature": "static combine<First, Second, Third, Fourth, Fifth, Sixth>(\n\t_ first: Decoder<First>,\n\t_ second: Decoder<Second>,\n\t_ third: Decoder<Third>,\n\t_ fourth: Decoder<Fourth>,\n\t_ fifth: Decoder<Fifth>,\n\t_ sixth: Decoder<Sixth>,\n\tinto build: (\n\t\t_: First,\n\t\t_: Second,\n\t\t_: Third,\n\t\t_: Fourth,\n\t\t_: Fifth,\n\t\t_: Sixth,\n\t) -> Value,\n) -> Decoder<Value>",
+							"summary": "Answers a Decoder that runs six Decoders on the same value and builds one value from their answers.\n\nThe Decoders run in the order they are written, and the first that fails is the failure.",
+							"parameters": [
+								{
+									"name": "_",
+									"type": "Decoder<First>",
+									"default": null,
+									"description": "the first Decoder",
+									"href": null
+								},
+								{
+									"name": "_",
+									"type": "Decoder<Second>",
+									"default": null,
+									"description": "the second Decoder",
+									"href": null
+								},
+								{
+									"name": "_",
+									"type": "Decoder<Third>",
+									"default": null,
+									"description": "the third Decoder",
+									"href": null
+								},
+								{
+									"name": "_",
+									"type": "Decoder<Fourth>",
+									"default": null,
+									"description": "the fourth Decoder",
+									"href": null
+								},
+								{
+									"name": "_",
+									"type": "Decoder<Fifth>",
+									"default": null,
+									"description": "the fifth Decoder",
+									"href": null
+								},
+								{
+									"name": "_",
+									"type": "Decoder<Sixth>",
+									"default": null,
+									"description": "the sixth Decoder",
+									"href": null
+								},
+								{
+									"name": "into",
+									"type": "(_: First, _: Second, _: Third, _: Fourth, _: Fifth, _: Sixth) -> Value",
+									"default": null,
+									"description": "the Function that builds the value from the answers",
+									"href": null
+								}
+							],
+							"returns": "a Decoder of the value it builds.",
+							"examples": [
+								"constant sum = Decoder.combine(\n\tDecoder.Integer::member(at \"a\"),\n\tDecoder.Integer::member(at \"b\"),\n\tDecoder.Integer::member(at \"c\"),\n\tDecoder.Integer::member(at \"d\"),\n\tDecoder.Integer::member(at \"e\"),\n\tDecoder.Integer::member(at \"f\"),\n\tinto (a, b, c, d, e, f) { <- a::add(b)::add(c)::add(d)::add(e)::add(f) },\n)\n\nexpect sum::decode(\"\\{\\\"a\\\": 1, \\\"b\\\": 2, \\\"c\\\": 3, \\\"d\\\": 4, \\\"e\\\": 5, \\\"f\\\": 6}\")::is(21)"
+							]
+						},
+						{
+							"signature": "static combine<First, Second, Third, Fourth, Fifth, Sixth, Seventh>(\n\t_ first: Decoder<First>,\n\t_ second: Decoder<Second>,\n\t_ third: Decoder<Third>,\n\t_ fourth: Decoder<Fourth>,\n\t_ fifth: Decoder<Fifth>,\n\t_ sixth: Decoder<Sixth>,\n\t_ seventh: Decoder<Seventh>,\n\tinto build: (\n\t\t_: First,\n\t\t_: Second,\n\t\t_: Third,\n\t\t_: Fourth,\n\t\t_: Fifth,\n\t\t_: Sixth,\n\t\t_: Seventh,\n\t) -> Value,\n) -> Decoder<Value>",
+							"summary": "Answers a Decoder that runs seven Decoders on the same value and builds one value from their answers.\n\nThe Decoders run in the order they are written, and the first that fails is the failure.",
+							"parameters": [
+								{
+									"name": "_",
+									"type": "Decoder<First>",
+									"default": null,
+									"description": "the first Decoder",
+									"href": null
+								},
+								{
+									"name": "_",
+									"type": "Decoder<Second>",
+									"default": null,
+									"description": "the second Decoder",
+									"href": null
+								},
+								{
+									"name": "_",
+									"type": "Decoder<Third>",
+									"default": null,
+									"description": "the third Decoder",
+									"href": null
+								},
+								{
+									"name": "_",
+									"type": "Decoder<Fourth>",
+									"default": null,
+									"description": "the fourth Decoder",
+									"href": null
+								},
+								{
+									"name": "_",
+									"type": "Decoder<Fifth>",
+									"default": null,
+									"description": "the fifth Decoder",
+									"href": null
+								},
+								{
+									"name": "_",
+									"type": "Decoder<Sixth>",
+									"default": null,
+									"description": "the sixth Decoder",
+									"href": null
+								},
+								{
+									"name": "_",
+									"type": "Decoder<Seventh>",
+									"default": null,
+									"description": "the seventh Decoder",
+									"href": null
+								},
+								{
+									"name": "into",
+									"type": "(_: First, _: Second, _: Third, _: Fourth, _: Fifth, _: Sixth, _: Seventh) -> Value",
+									"default": null,
+									"description": "the Function that builds the value from the answers",
+									"href": null
+								}
+							],
+							"returns": "a Decoder of the value it builds.",
+							"examples": [
+								"constant sum = Decoder.combine(\n\tDecoder.Integer::member(at \"a\"),\n\tDecoder.Integer::member(at \"b\"),\n\tDecoder.Integer::member(at \"c\"),\n\tDecoder.Integer::member(at \"d\"),\n\tDecoder.Integer::member(at \"e\"),\n\tDecoder.Integer::member(at \"f\"),\n\tDecoder.Integer::member(at \"g\"),\n\tinto (a, b, c, d, e, f, g) { <- a::add(b)::add(c)::add(d)::add(e)::add(f)::add(g) },\n)\n\nexpect sum::decode(\"\\{\\\"a\\\": 1, \\\"b\\\": 2, \\\"c\\\": 3, \\\"d\\\": 4, \\\"e\\\": 5, \\\"f\\\": 6, \\\"g\\\": 7}\")::is(28)"
+							]
+						},
+						{
+							"signature": "static combine<First, Second, Third, Fourth, Fifth, Sixth, Seventh, Eighth>(\n\t_ first: Decoder<First>,\n\t_ second: Decoder<Second>,\n\t_ third: Decoder<Third>,\n\t_ fourth: Decoder<Fourth>,\n\t_ fifth: Decoder<Fifth>,\n\t_ sixth: Decoder<Sixth>,\n\t_ seventh: Decoder<Seventh>,\n\t_ eighth: Decoder<Eighth>,\n\tinto build: (\n\t\t_: First,\n\t\t_: Second,\n\t\t_: Third,\n\t\t_: Fourth,\n\t\t_: Fifth,\n\t\t_: Sixth,\n\t\t_: Seventh,\n\t\t_: Eighth,\n\t) -> Value,\n) -> Decoder<Value>",
+							"summary": "Answers a Decoder that runs eight Decoders on the same value and builds one value from their answers.\n\nThe Decoders run in the order they are written, and the first that fails is the failure.",
+							"parameters": [
+								{
+									"name": "_",
+									"type": "Decoder<First>",
+									"default": null,
+									"description": "the first Decoder",
+									"href": null
+								},
+								{
+									"name": "_",
+									"type": "Decoder<Second>",
+									"default": null,
+									"description": "the second Decoder",
+									"href": null
+								},
+								{
+									"name": "_",
+									"type": "Decoder<Third>",
+									"default": null,
+									"description": "the third Decoder",
+									"href": null
+								},
+								{
+									"name": "_",
+									"type": "Decoder<Fourth>",
+									"default": null,
+									"description": "the fourth Decoder",
+									"href": null
+								},
+								{
+									"name": "_",
+									"type": "Decoder<Fifth>",
+									"default": null,
+									"description": "the fifth Decoder",
+									"href": null
+								},
+								{
+									"name": "_",
+									"type": "Decoder<Sixth>",
+									"default": null,
+									"description": "the sixth Decoder",
+									"href": null
+								},
+								{
+									"name": "_",
+									"type": "Decoder<Seventh>",
+									"default": null,
+									"description": "the seventh Decoder",
+									"href": null
+								},
+								{
+									"name": "_",
+									"type": "Decoder<Eighth>",
+									"default": null,
+									"description": "the eighth Decoder",
+									"href": null
+								},
+								{
+									"name": "into",
+									"type": "(_: First, _: Second, _: Third, _: Fourth, _: Fifth, _: Sixth, _: Seventh, _: Eighth) -> Value",
+									"default": null,
+									"description": "the Function that builds the value from the answers",
+									"href": null
+								}
+							],
+							"returns": "a Decoder of the value it builds.",
+							"examples": [
+								"constant sum = Decoder.combine(\n\tDecoder.Integer::member(at \"a\"),\n\tDecoder.Integer::member(at \"b\"),\n\tDecoder.Integer::member(at \"c\"),\n\tDecoder.Integer::member(at \"d\"),\n\tDecoder.Integer::member(at \"e\"),\n\tDecoder.Integer::member(at \"f\"),\n\tDecoder.Integer::member(at \"g\"),\n\tDecoder.Integer::member(at \"h\"),\n\tinto (a, b, c, d, e, f, g, h) { <- a::add(b)::add(c)::add(d)::add(e)::add(f)::add(g)::add(h) },\n)\n\nexpect sum::decode(\"\\{\\\"a\\\": 1, \\\"b\\\": 2, \\\"c\\\": 3, \\\"d\\\": 4, \\\"e\\\": 5, \\\"f\\\": 6, \\\"g\\\": 7, \\\"h\\\": 8}\")::is(36)"
+							]
+						}
+					]
+				}
+			]
+		},
+		{
+			"label": "Placing",
+			"id": "placing",
+			"members": [
+				{
+					"key": "Decoder::member",
+					"namespace": "Decoder",
+					"name": "member",
+					"receiver": "Decoder<Value>",
+					"kind": "method",
+					"origin": "declared",
+					"protocol": null,
+					"condition": null,
+					"summary": "Answers a Decoder that reads the value at a member of a JSON object, or at a path of members.\n\nA missing member counts as absent, which `optional` and `or` turn into a value.",
+					"returns": "a Decoder of the value at that member.",
+					"examples": [],
+					"entries": [
+						{
+							"signature": "member(at key: String) -> Decoder<Value>",
+							"summary": "Answers a Decoder that reads the value of the named member of a JSON object.\n\nA missing member counts as absent, which `optional` and `or` turn into a value. A chained `member` reads the outer member last: `Decoder.Text::member(at \"a\")::member(at \"b\")` reads `{\"b\": {\"a\": …}}`.",
+							"parameters": [
+								{
+									"name": "at",
+									"type": "String",
+									"default": null,
+									"description": "the name of the member",
+									"href": null
+								}
+							],
+							"returns": "a Decoder of the value at that member.",
+							"examples": [
+								"constant name = Decoder.Text::member(at \"name\")\n\nexpect name::decode(\"\\{\\\"name\\\": \\\"Ada\\\", \\\"age\\\": 36}\")::is(\"Ada\")\nexpect name::decode(\"\\{}\")::hasFailed()"
+							]
+						},
+						{
+							"signature": "member(at path: List<String>) -> Decoder<Value>",
+							"summary": "Answers a Decoder that reads the value at a path of members, the outermost first.\n\nThe empty path reads the value itself.",
+							"parameters": [
+								{
+									"name": "at",
+									"type": "List<String>",
+									"default": null,
+									"description": "the names of the members, the outermost first",
+									"href": null
+								}
+							],
+							"returns": "a Decoder of the value at the end of the path.",
+							"examples": [
+								"constant login = Decoder.Text::member(at [\"owner\", \"login\"])\n\nexpect login::decode(\"\\{\\\"owner\\\": \\{\\\"login\\\": \\\"ada\\\"}}\")::is(\"ada\")"
+							]
+						}
+					]
+				},
+				{
+					"key": "Decoder::item",
+					"namespace": "Decoder",
+					"name": "item",
+					"receiver": "Decoder<Value>",
+					"kind": "method",
+					"origin": "declared",
+					"protocol": null,
+					"condition": null,
+					"summary": null,
+					"returns": null,
+					"examples": [],
+					"entries": [
+						{
+							"signature": "item(at index: Integer) -> Decoder<Value>",
+							"summary": "Answers a Decoder that reads the item at the given index of a JSON array.\n\nThe first item is at index 0. An index past the end, or below 0, counts as absent, which `optional` and `or` turn into a value.",
+							"parameters": [
+								{
+									"name": "at",
+									"type": "Integer",
+									"default": null,
+									"description": "the index of the item",
+									"href": null
+								}
+							],
+							"returns": "a Decoder of the item at that index.",
+							"examples": [
+								"constant second = Decoder.Integer::item(at 1)\n\nexpect second::decode(\"[10, 20, 30]\")::is(20)\nexpect second::decode(\"[10]\")::hasFailed()"
+							]
+						}
+					]
+				}
+			]
+		},
+		{
+			"label": "Reshaping and refusing",
+			"id": "reshaping-and-refusing",
+			"members": [
+				{
+					"key": "Decoder::map",
+					"namespace": "Decoder",
+					"name": "map",
+					"receiver": "Decoder<Value>",
+					"kind": "method",
+					"origin": "declared",
+					"protocol": null,
+					"condition": null,
+					"summary": null,
+					"returns": null,
+					"examples": [],
+					"entries": [
+						{
+							"signature": "map<Other>(_ transform: (_: Value) -> Other) -> Decoder<Other>",
+							"summary": "Answers a Decoder that transforms each value this one reads.",
+							"parameters": [
+								{
+									"name": "_",
+									"type": "(_: Value) -> Other",
+									"default": null,
+									"description": "the transform to run on the value",
+									"href": null
+								}
+							],
+							"returns": "a Decoder of the transformed value.",
+							"examples": [
+								"constant shouted = Decoder.Text::map((text) { <- text::uppercase() })\n\nexpect shouted::decode(\"\\\"tea\\\"\")::is(\"TEA\")"
+							]
+						}
+					]
+				},
+				{
+					"key": "Decoder::attempt",
+					"namespace": "Decoder",
+					"name": "attempt",
+					"receiver": "Decoder<Value>",
+					"kind": "method",
+					"origin": "declared",
+					"protocol": null,
+					"condition": null,
+					"summary": null,
+					"returns": null,
+					"examples": [],
+					"entries": [
+						{
+							"signature": "attempt<Other>(\n\t_ transform: (_: Value) -> Optional<Other>,\n\texpecting description: String,\n) -> Decoder<Other>",
+							"summary": "Answers a Decoder that runs a transform which can turn the value down.\n\nIt lifts a parse that answers an Optional, such as `Integer.parse`, into a Decoder. An empty answer refuses with `#Refused`, at the path, with the given description.",
+							"parameters": [
+								{
+									"name": "_",
+									"type": "(_: Value) -> Optional<Other>",
+									"default": null,
+									"description": "the transform to run on the value",
+									"href": null
+								},
+								{
+									"name": "expecting",
+									"type": "String",
+									"default": null,
+									"description": "what the value was expected to be, for the failure",
+									"href": null
+								}
+							],
+							"returns": "a Decoder of the transformed value.",
+							"examples": [
+								"constant count = Decoder.Text::attempt((text) { <- Integer.parse(text) }, expecting \"a count\")\n\nexpect count::decode(\"\\\"12\\\"\")::is(12)\nexpect count::decode(\"\\\"twelve\\\"\")::hasFailed()"
+							]
+						}
+					]
+				},
+				{
+					"key": "Decoder::keep",
+					"namespace": "Decoder",
+					"name": "keep",
+					"receiver": "Decoder<Value>",
+					"kind": "method",
+					"origin": "declared",
+					"protocol": null,
+					"condition": null,
+					"summary": null,
+					"returns": null,
+					"examples": [],
+					"entries": [
+						{
+							"signature": "keep(\n\twhere check: (_: Value) -> Boolean,\n\texpecting description: String,\n) -> Decoder<Value>",
+							"summary": "Answers a Decoder that refuses a value the check turns down.\n\nA refusal is `#Refused`, at the path, with the given description.",
+							"parameters": [
+								{
+									"name": "where",
+									"type": "(_: Value) -> Boolean",
+									"default": null,
+									"description": "the check each value is offered to",
+									"href": null
+								},
+								{
+									"name": "expecting",
+									"type": "String",
+									"default": null,
+									"description": "what the value was expected to be, for the failure",
+									"href": null
+								}
+							],
+							"returns": "a Decoder of the values the check accepts.",
+							"examples": [
+								"constant port = Decoder.Integer::keep(\n\twhere (number) { <- number::isBetween(1, and 65535) },\n\texpecting \"a port\",\n)\n\nexpect port::decode(\"8080\")::is(8080)\nexpect port::decode(\"99999\")::hasFailed()"
+							]
+						}
+					]
+				},
+				{
+					"key": "Decoder::andThen",
+					"namespace": "Decoder",
+					"name": "andThen",
+					"receiver": "Decoder<Value>",
+					"kind": "method",
+					"origin": "declared",
+					"protocol": null,
+					"condition": null,
+					"summary": null,
+					"returns": null,
+					"examples": [],
+					"entries": [
+						{
+							"signature": "andThen<Other>(_ decide: (_: Value) -> Decoder<Other>) -> Decoder<Other>",
+							"summary": "Answers a Decoder that reads a value, then runs the Decoder the Function picks for it on the same JSON.\n\nIt reads a version or a kind first and picks the Decoder of the rest from it.",
+							"parameters": [
+								{
+									"name": "_",
+									"type": "(_: Value) -> Decoder<Other>",
+									"default": null,
+									"description": "the Function that picks the next Decoder",
+									"href": null
+								}
+							],
+							"returns": "a Decoder of what the picked Decoder reads.",
+							"examples": [
+								"constant shape = Decoder.Text::member(at \"kind\")::andThen((kind) {\n\tif kind::is(\"square\") {\n\t\t<- Decoder.Integer::member(at \"side\")::map((side) { <- side::multiply(with side) })\n\t} else {\n\t\t<- Decoder.Integer::member(at \"area\")\n\t}\n})\n\nexpect shape::decode(\"\\{\\\"kind\\\": \\\"square\\\", \\\"side\\\": 3}\")::is(9)\nexpect shape::decode(\"\\{\\\"kind\\\": \\\"blob\\\", \\\"area\\\": 5}\")::is(5)"
+							]
+						}
+					]
+				}
+			]
+		},
+		{
+			"label": "Absence",
+			"id": "absence",
+			"members": [
+				{
+					"key": "Decoder::optional",
+					"namespace": "Decoder",
+					"name": "optional",
+					"receiver": "Decoder<Value>",
+					"kind": "method",
+					"origin": "declared",
+					"protocol": null,
+					"condition": null,
+					"summary": null,
+					"returns": null,
+					"examples": [],
+					"entries": [
+						{
+							"signature": "optional() -> Decoder<Optional<Value>>",
+							"summary": "Answers a Decoder that reads an absent value as the empty Optional.\n\nAbsent is a missing member or item, or `null`. A value of the wrong shape still fails.",
+							"parameters": [],
+							"returns": "a Decoder of the value in an Optional.",
+							"examples": [
+								"constant email = Decoder.Text::member(at \"email\")::optional()\n\nexpect email::decode(\"\\{}\")::is(#Empty)\nexpect email::decode(\"\\{\\\"email\\\": null}\")::is(#Empty)\nexpect email::decode(\"\\{\\\"email\\\": \\\"a@b.c\\\"}\")::is(#Value(\"a@b.c\"))\nexpect email::decode(\"\\{\\\"email\\\": 3}\")::hasFailed()"
+							]
+						}
+					]
+				},
+				{
+					"key": "Decoder::or",
+					"namespace": "Decoder",
+					"name": "or",
+					"receiver": "Decoder<Value>",
+					"kind": "method",
+					"origin": "declared",
+					"protocol": null,
+					"condition": null,
+					"summary": null,
+					"returns": null,
+					"examples": [],
+					"entries": [
+						{
+							"signature": "or(defaultingTo fallback: Value) -> Decoder<Value>",
+							"summary": "Answers a Decoder that reads an absent value as the given one.\n\nAbsent is a missing member or item, or `null`. A value of the wrong shape still fails, so a default never hides a mistake.",
+							"parameters": [
+								{
+									"name": "defaultingTo",
+									"type": "Value",
+									"default": null,
+									"description": "the value to answer where nothing was there",
+									"href": null
+								}
+							],
+							"returns": "a Decoder of the value, or the fallback in its place.",
+							"examples": [
+								"constant port = Decoder.Integer::member(at \"port\")::or(defaultingTo 3000)\n\nexpect port::decode(\"\\{}\")::is(3000)\nexpect port::decode(\"\\{\\\"port\\\": 8080}\")::is(8080)\nexpect port::decode(\"\\{\\\"port\\\": \\\"high\\\"}\")::hasFailed()"
+							]
+						}
+					]
+				}
+			]
+		},
+		{
+			"label": "Running",
+			"id": "running",
+			"members": [
+				{
+					"key": "Decoder::decode",
+					"namespace": "Decoder",
+					"name": "decode",
+					"receiver": "Decoder<Value>",
+					"kind": "method",
+					"origin": "declared",
+					"protocol": null,
+					"condition": null,
+					"summary": "Answers the value the Decoder reads out of a JSON text or a tree.",
+					"returns": "the value, or why it could not be read.",
+					"examples": [],
+					"entries": [
+						{
+							"signature": "decode(_ text: String) -> Result<Value, JsonFailure>",
+							"summary": "Answers the value the Decoder reads out of a JSON text.\n\nA text that is not JSON fails with `#Malformed`. A refusal fails with the Case that names its path.",
+							"parameters": [
+								{
+									"name": "_",
+									"type": "String",
+									"default": null,
+									"description": "the JSON text to read",
+									"href": null
+								}
+							],
+							"returns": "the value, or why it could not be read.",
+							"examples": [
+								"expect Decoder.Integer::decode(\"42\")::is(42)\nexpect Decoder.Integer::decode(\"forty\")::hasFailed()"
+							]
+						},
+						{
+							"signature": "decode(_ json: Json) -> Result<Value, JsonFailure>",
+							"summary": "Answers the value the Decoder reads out of a tree `Json.parse` answered.",
+							"parameters": [
+								{
+									"name": "_",
+									"type": "Json",
+									"default": null,
+									"description": "the tree to read",
+									"href": null
+								}
+							],
+							"returns": "the value, or why it could not be read.",
+							"examples": [
+								"constant tree: Json = #Array({ items = [#Boolean({ value = true })] })\n\nexpect Decoder.Boolean::item(at 0)::decode(tree)::is(true)"
+							]
+						}
+					]
+				}
+			]
+		},
+		{
+			"label": "The tree",
+			"id": "the-tree",
+			"members": [
+				{
+					"key": "Json::parse",
+					"namespace": "Json",
+					"name": "parse",
+					"receiver": "Json",
+					"kind": "static method",
+					"origin": "declared",
+					"protocol": null,
+					"condition": null,
+					"summary": null,
+					"returns": null,
+					"examples": [],
+					"entries": [
+						{
+							"signature": "static parse(_ text: String) -> Result<Json, JsonFailure>",
+							"summary": "Reads a JSON text into a tree.\n\nThe text holds exactly one value, with whitespace around it allowed. A member written twice in one object keeps the later value, at the place of the first. A text that is not JSON fails with `#Malformed`, which says where the reading stopped.",
+							"parameters": [
+								{
+									"name": "_",
+									"type": "String",
+									"default": null,
+									"description": "the JSON text to read",
+									"href": null
+								}
+							],
+							"returns": "the tree the text writes, or why it is not JSON.",
+							"examples": [
+								"constant parsed = Json.parse(\"\\{\\\"tea\\\": [1, 2.5, null]}\")\nconstant items: List<Json> = [\n\t#Number({ value = 1 }),\n\t#Number({ value = 5/2 }),\n\t#Null,\n]\n\nexpect parsed::is(#Value(#Object({ members = [\"tea\" = #Array({ items })] })))\nexpect Json.parse(\"[1,\")::hasFailed()"
+							]
+						}
+					]
+				},
+				{
+					"key": "Json::toString",
+					"namespace": "Json",
+					"name": "toString",
+					"receiver": "Json",
+					"kind": "method",
+					"origin": "declared",
+					"protocol": null,
+					"condition": null,
+					"summary": null,
+					"returns": null,
+					"examples": [],
+					"entries": [
+						{
+							"signature": "toString() -> String",
+							"summary": "Answers the value as compact JSON text.\n\nA Rational with a finite decimal expansion is written exactly. Any other is rounded after 80 fractional digits, since JSON has no fractions.",
+							"parameters": [],
+							"returns": "the JSON text of the value.",
+							"examples": [
+								"constant tree = Json.parse(\"\\{ \\\"tea\\\": [1, 2.5, true] }\")\n\nexpect tree::map((json) { <- json::toString() })::is(\"\\{\\\"tea\\\":[1,2.5,true]}\")"
+							]
+						}
+					]
+				},
+				{
+					"key": "Json::is",
+					"namespace": "Json",
+					"name": "is",
+					"receiver": "Json",
+					"kind": "method",
+					"origin": "derived",
+					"protocol": "Equatable",
+					"condition": null,
+					"summary": null,
+					"returns": null,
+					"examples": [],
+					"entries": [
+						{
+							"signature": "is(_ other: Json) -> Boolean",
+							"summary": "Answers whether both values are equal.",
+							"parameters": [
+								{
+									"name": "_",
+									"type": "Json",
+									"default": null,
+									"description": "the value to compare with",
+									"href": null
+								}
+							],
+							"returns": "`true` when the values are equal.",
+							"examples": [
+								"expect \"Ada\"::is(\"Ada\")\nexpect [1, 2]::is([2, 1])::negate()"
+							]
+						}
+					]
+				},
+				{
+					"key": "Json::isNot",
+					"namespace": "Json",
+					"name": "isNot",
+					"receiver": "Json",
+					"kind": "method",
+					"origin": "provided",
+					"protocol": "Equatable",
+					"condition": null,
+					"summary": null,
+					"returns": null,
+					"examples": [],
+					"entries": [
+						{
+							"signature": "isNot(_ other: Json) -> Boolean",
+							"summary": "Answers whether the values differ.",
+							"parameters": [
+								{
+									"name": "_",
+									"type": "Json",
+									"default": null,
+									"description": "the value to compare with",
+									"href": null
+								}
+							],
+							"returns": "`true` when the values differ.",
+							"examples": [
+								"expect \"Ada\"::isNot(\"Grace\")\nexpect 3::isNot(3)::negate()"
+							]
+						}
+					]
+				}
+			]
+		},
+		{
+			"label": "Reading a failure",
+			"id": "reading-a-failure",
+			"members": [
+				{
+					"key": "JsonFailure::toString",
+					"namespace": "JsonFailure",
+					"name": "toString",
+					"receiver": "JsonFailure",
+					"kind": "method",
+					"origin": "declared",
+					"protocol": null,
+					"condition": null,
+					"summary": null,
+					"returns": null,
+					"examples": [],
+					"entries": [
+						{
+							"signature": "toString() -> String",
+							"summary": "Answers the failure as a String, written as the Case name and its payload.\n\nEach String in the payload is quoted, as a String payload is quoted inside any structure. The `#` sigil is left out, as `Result` prints `Failure`.",
+							"parameters": [],
+							"returns": "the rendering of the Case and what it carries.",
+							"examples": [
+								"constant failure = Decoder.Text::member(at \"name\")::decode(\"\\{\\\"name\\\": 3}\")\n\nexpect failure::reason()::map((reason) { <- reason::toString() })::is(\n\t\"Mismatch(\\{ path = \\\"name\\\", expected = \\\"a string\\\", found = \\\"3\\\" })\",\n)"
+							]
+						}
+					]
+				}
+			]
+		}
+	],
+	"refinements": [],
+	"modes": [
+		{
+			"name": "JsonFailure",
+			"declaration": "choice JsonFailure {\n\tMalformed { line: Integer, column: Integer, message: String },\n\tMismatch { path: String, expected: String, found: String },\n\tRefused { path: String, expected: String },\n\tNoneMatched { path: String, failures: List<JsonFailure> },\n}",
+			"description": "Why a JSON text could not be read, or why a Decoder refused what it read.\n\nThe Case `#Malformed` is a text that is not JSON, at the line and column where the reading stopped. The other Cases come from a Decoder and name the `path` where it refused: member names joined by `.`, with `[2]` for an item. The path of the whole value is empty.\n\nThe Case `#Mismatch` read a value of another shape than it expected. The Case `#Refused` read the right shape, but a `keep` or an `attempt` turned it down. The Case `#NoneMatched` holds what each candidate of a `Decoder.oneOf` refused.",
+			"cases": [
+				{
+					"name": "Malformed",
+					"payload": "{ line: Integer, column: Integer, message: String }"
+				},
+				{
+					"name": "Mismatch",
+					"payload": "{ path: String, expected: String, found: String }"
+				},
+				{
+					"name": "Refused",
+					"payload": "{ path: String, expected: String }"
+				},
+				{
+					"name": "NoneMatched",
+					"payload": "{ path: String, failures: List<JsonFailure> }"
+				}
+			],
+			"payloadFree": false,
+			"takenBy": []
+		}
+	],
+	"tower": [
+		{
+			"name": "Decoder",
+			"declaration": "type Decoder<Value> = distinct {\n\trun: (\n\t\t_: Json,\n\t\t_: String,\n\t) -> Result<Value, { failure: JsonFailure, absent: Boolean }>,\n}",
+			"description": "A way to read a value of Type `Value` out of JSON.\n\nA Decoder is built from the leaves, such as `Decoder.Text`, and the entries that place and reshape them. Building one reads nothing. `decode` runs it on a text."
+		}
+	],
+	"towerLabel": "Decoders, the tree and why a text was refused",
+	"views": [
+		{
+			"namespace": "Decoder",
+			"target": "Decoder<Value>"
+		}
+	],
+	"protocols": [],
+	"seeAlso": [],
+	"links": {
+		"NonEmptyDictionary": "/docs/library/dictionary#NonEmptyDictionary",
+		"NonEmptyList": "/docs/library/list#NonEmptyList",
+		"SortOrder": "/docs/library/list#SortOrder",
+		"FileFailure": "/docs/library/files#FileFailure",
+		"HttpMethod": "/docs/library/http#HttpMethod",
+		"Redirects": "/docs/library/http#Redirects",
+		"HttpFailure": "/docs/library/http#HttpFailure",
+		"NonZeroInteger": "/docs/library/integer#NonZeroInteger",
+		"NonNegativeInteger": "/docs/library/integer#NonNegativeInteger",
+		"PositiveInteger": "/docs/library/integer#PositiveInteger",
+		"Division": "/docs/library/integer#Division",
+		"JsonFailure": "/docs/library/json#JsonFailure",
+		"NonZeroRational": "/docs/library/rational#NonZeroRational",
+		"NonNegativeRational": "/docs/library/rational#NonNegativeRational",
+		"PositiveRational": "/docs/library/rational#PositiveRational",
+		"NumberFormat": "/docs/library/rational#NumberFormat",
+		"Rounding": "/docs/library/rational#Rounding",
+		"SignStyle": "/docs/library/rational#SignStyle",
+		"NonEmptyString": "/docs/library/string#NonEmptyString",
+		"Character": "/docs/library/string#Character",
+		"Side": "/docs/library/string#Side",
+		"CaseSensitivity": "/docs/library/string#CaseSensitivity",
+		"NormalizationForm": "/docs/library/string#NormalizationForm",
+		"Stream": "/docs/library/terminal#Stream",
+		"TimeUnit": "/docs/library/instant#TimeUnit",
+		"Step": "/docs/library/loop#Step",
+		"Comparable": "/docs/library/protocols#Comparable",
+		"Enumerable": "/docs/library/protocols#Enumerable",
+		"Orderable": "/docs/library/protocols#Orderable",
+		"Equatable": "/docs/library/protocols#Equatable",
+		"Printable": "/docs/library/protocols#Printable",
+		"Generatable": "/docs/library/protocols#Generatable"
+	},
+	"anchors": [
+		"at-a-glance",
+		"decoders-the-tree-and-why-a-text-was-refused",
+		"decoder",
+		"Decoder",
+		"the-leaves",
+		"text",
+		"Text",
+		"integer",
+		"Integer",
+		"rational",
+		"Rational",
+		"number",
+		"Number",
+		"boolean",
+		"Boolean",
+		"null",
+		"Null",
+		"raw",
+		"Raw",
+		"structure",
+		"list",
+		"dictionary",
+		"oneof",
+		"oneOf",
+		"of",
+		"combine",
+		"placing",
+		"member",
+		"item",
+		"reshaping-and-refusing",
+		"map",
+		"attempt",
+		"keep",
+		"andthen",
+		"andThen",
+		"absence",
+		"optional",
+		"or",
+		"running",
+		"decode",
+		"the-tree",
+		"parse",
+		"tostring",
+		"toString",
+		"is",
+		"isnot",
+		"isNot",
+		"reading-a-failure",
+		"choices",
+		"jsonfailure",
+		"JsonFailure"
+	]
+}

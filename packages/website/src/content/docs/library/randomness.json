@@ -408,6 +408,7 @@
 		"NonNegativeInteger": "/docs/library/integer#NonNegativeInteger",
 		"PositiveInteger": "/docs/library/integer#PositiveInteger",
 		"Division": "/docs/library/integer#Division",
+		"JsonFailure": "/docs/library/json#JsonFailure",
 		"NonZeroRational": "/docs/library/rational#NonZeroRational",
 		"NonNegativeRational": "/docs/library/rational#NonNegativeRational",
 		"PositiveRational": "/docs/library/rational#PositiveRational",

@@ -198,6 +198,17 @@
   and `removeEvery(contentsOf:)` the difference. Two sets are equal when they
   hold the same items, and a set prints as `Set.of([…])` in the order its
   items were first added.
+- `essence:json` reads JSON. `Json.parse(text)` answers the tree, a `Json`
+  value that prints as compact JSON. A `Decoder<Value>` reads a value of the
+  program's own out of it: leaves such as `Decoder.Text` and
+  `Decoder.Integer`, `member(at:)`, `item(at:)`, `Decoder.list(of:)`,
+  `Decoder.combine(…, into:)` for two to eight decoders, `map`, `attempt`,
+  `keep`, `andThen`, `Decoder.oneOf` and `Decoder.Raw`. `optional()` and
+  `or(defaultingTo:)` cover only a missing member or `null`; a value of the
+  wrong shape still fails. `decode(text)` answers a `Result` whose
+  `JsonFailure` names the path where a decoder refused, or the line and
+  column where the text stopped being JSON. Numbers are read exactly: `0.1`
+  is one tenth.
 
 - `any P` is a type: a value of any type that conforms to `P`, held in a box
   with its witness. `List<any Shape>` holds shapes of different types, a call

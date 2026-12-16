@@ -134,6 +134,21 @@ const irrationalImports = `import {
 
 `
 
+// The library's typed Programs as text. A recursive Type's back edge refers
+// to its definition, whose body holds the edge, so the edge is written as the
+// definition's identity.
+function typedProgramsText(): string {
+	return JSON.stringify(
+		loadStdlib().typedPrograms,
+		function (this: unknown, key: string, value: unknown) {
+			return key === "definition" &&
+				(this as { type?: string }).type === "Recursive"
+				? (value as { identity: string }).identity
+				: value
+		},
+	)
+}
+
 describe("Code Generation", () => {
 	// A Help that moves Statements keeps what the Program prints. The move it
 	// refuses, the assignment after `Sizes`, prints the Variable's first value.
@@ -3233,11 +3248,11 @@ describe("Code Generation", () => {
 		// or the Language Server and the tests would read the Rewriter's
 		// leavings.
 		it("leaves the standard library's typed Programs untouched", () => {
-			let before = JSON.stringify(loadStdlib().typedPrograms)
+			let before = typedProgramsText()
 
 			buildStdlibPrelude(loadStdlib())
 
-			expect(JSON.stringify(loadStdlib().typedPrograms)).toBe(before)
+			expect(typedProgramsText()).toBe(before)
 		})
 
 		// A native holds its Overload slot, so the bodied Overload takes the

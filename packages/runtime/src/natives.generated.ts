@@ -20,6 +20,8 @@ import type { FileFailureType } from "./FileFailure"
 import type { FutureType } from "./Future"
 import type { HttpFailureType } from "./HttpFailure"
 import type { IntegerType } from "./Integer"
+import type { JsonType } from "./Json"
+import type { JsonFailureType } from "./JsonFailure"
 import type { ListType } from "./List"
 import type { NormalizationFormType } from "./NormalizationForm"
 import type { NumberType } from "./Number"
@@ -921,6 +923,79 @@ export type SetNatives = {
 
 }
 
+export type JsonNatives = {
+	// `static parse(_: String) -> Result<Json, JsonFailure>`
+	parse: (argument0: StringType) => ResultType<JsonType, JsonFailureType>
+	// `toString() -> String`
+	toString: (self: JsonType) => StringType
+}
+
+export type JsonFailureNatives = {
+	// `toString() -> String`
+	toString: (self: JsonFailureType) => StringType
+}
+
+export type DecoderNatives = {
+	// `Text: Decoder`
+	Text: RecordType & { run: (argument0: JsonType, argument1: StringType) => ResultType<StringType, RecordType & { failure: JsonFailureType; absent: BooleanType }> }
+	// `Integer: Decoder`
+	Integer: RecordType & { run: (argument0: JsonType, argument1: StringType) => ResultType<IntegerType, RecordType & { failure: JsonFailureType; absent: BooleanType }> }
+	// `Rational: Decoder`
+	Rational: RecordType & { run: (argument0: JsonType, argument1: StringType) => ResultType<RationalType, RecordType & { failure: JsonFailureType; absent: BooleanType }> }
+	// `Number: Decoder`
+	Number: RecordType & { run: (argument0: JsonType, argument1: StringType) => ResultType<NumberType, RecordType & { failure: JsonFailureType; absent: BooleanType }> }
+	// `Boolean: Decoder`
+	Boolean: RecordType & { run: (argument0: JsonType, argument1: StringType) => ResultType<BooleanType, RecordType & { failure: JsonFailureType; absent: BooleanType }> }
+	// `Null: Decoder`
+	Null: RecordType & { run: (argument0: JsonType, argument1: StringType) => ResultType<RecordType, RecordType & { failure: JsonFailureType; absent: BooleanType }> }
+	// `Raw: Decoder`
+	Raw: RecordType & { run: (argument0: JsonType, argument1: StringType) => ResultType<JsonType, RecordType & { failure: JsonFailureType; absent: BooleanType }> }
+	// `static list<Value>(of: Decoder) -> Decoder`
+	list: <Value extends AnyType>(of: RecordType & { run: (argument0: JsonType, argument1: StringType) => ResultType<Value, RecordType & { failure: JsonFailureType; absent: BooleanType }> }) => RecordType & { run: (argument0: JsonType, argument1: StringType) => ResultType<ListType<Value>, RecordType & { failure: JsonFailureType; absent: BooleanType }> }
+	// `static dictionary<Value>(of: Decoder) -> Decoder`
+	dictionary: <Value extends AnyType>(of: RecordType & { run: (argument0: JsonType, argument1: StringType) => ResultType<Value, RecordType & { failure: JsonFailureType; absent: BooleanType }> }) => RecordType & { run: (argument0: JsonType, argument1: StringType) => ResultType<DictionaryType<StringType, Value>, RecordType & { failure: JsonFailureType; absent: BooleanType }> }
+	// `static oneOf<Value>(_: NonEmptyList) -> Decoder`
+	oneOf: <Value extends AnyType>(argument0: ListType<RecordType & { run: (argument0: JsonType, argument1: StringType) => ResultType<Value, RecordType & { failure: JsonFailureType; absent: BooleanType }> }>) => RecordType & { run: (argument0: JsonType, argument1: StringType) => ResultType<Value, RecordType & { failure: JsonFailureType; absent: BooleanType }> }
+	// `static of<Value>(_: Value) -> Decoder`
+	of: <Value extends AnyType>(argument0: Value) => RecordType & { run: (argument0: JsonType, argument1: StringType) => ResultType<Value, RecordType & { failure: JsonFailureType; absent: BooleanType }> }
+	// `static combine<Value, First, Second>(_: Decoder, _: Decoder, into: (_: First, _: Second) -> Value) -> Decoder`
+	combine__overload$1: <Value extends AnyType, First extends AnyType, Second extends AnyType>(argument0: RecordType & { run: (argument0: JsonType, argument1: StringType) => ResultType<First, RecordType & { failure: JsonFailureType; absent: BooleanType }> }, argument1: RecordType & { run: (argument0: JsonType, argument1: StringType) => ResultType<Second, RecordType & { failure: JsonFailureType; absent: BooleanType }> }, into: (argument0: First, argument1: Second) => Value) => RecordType & { run: (argument0: JsonType, argument1: StringType) => ResultType<Value, RecordType & { failure: JsonFailureType; absent: BooleanType }> }
+	// `static combine<Value, First, Second, Third>(_: Decoder, _: Decoder, _: Decoder, into: (_: First, _: Second, _: Third) -> Value) -> Decoder`
+	combine__overload$2: <Value extends AnyType, First extends AnyType, Second extends AnyType, Third extends AnyType>(argument0: RecordType & { run: (argument0: JsonType, argument1: StringType) => ResultType<First, RecordType & { failure: JsonFailureType; absent: BooleanType }> }, argument1: RecordType & { run: (argument0: JsonType, argument1: StringType) => ResultType<Second, RecordType & { failure: JsonFailureType; absent: BooleanType }> }, argument2: RecordType & { run: (argument0: JsonType, argument1: StringType) => ResultType<Third, RecordType & { failure: JsonFailureType; absent: BooleanType }> }, into: (argument0: First, argument1: Second, argument2: Third) => Value) => RecordType & { run: (argument0: JsonType, argument1: StringType) => ResultType<Value, RecordType & { failure: JsonFailureType; absent: BooleanType }> }
+	// `static combine<Value, First, Second, Third, Fourth>(_: Decoder, _: Decoder, _: Decoder, _: Decoder, into: (_: First, _: Second, _: Third, _: Fourth) -> Value) -> Decoder`
+	combine__overload$3: <Value extends AnyType, First extends AnyType, Second extends AnyType, Third extends AnyType, Fourth extends AnyType>(argument0: RecordType & { run: (argument0: JsonType, argument1: StringType) => ResultType<First, RecordType & { failure: JsonFailureType; absent: BooleanType }> }, argument1: RecordType & { run: (argument0: JsonType, argument1: StringType) => ResultType<Second, RecordType & { failure: JsonFailureType; absent: BooleanType }> }, argument2: RecordType & { run: (argument0: JsonType, argument1: StringType) => ResultType<Third, RecordType & { failure: JsonFailureType; absent: BooleanType }> }, argument3: RecordType & { run: (argument0: JsonType, argument1: StringType) => ResultType<Fourth, RecordType & { failure: JsonFailureType; absent: BooleanType }> }, into: (argument0: First, argument1: Second, argument2: Third, argument3: Fourth) => Value) => RecordType & { run: (argument0: JsonType, argument1: StringType) => ResultType<Value, RecordType & { failure: JsonFailureType; absent: BooleanType }> }
+	// `static combine<Value, First, Second, Third, Fourth, Fifth>(_: Decoder, _: Decoder, _: Decoder, _: Decoder, _: Decoder, into: (_: First, _: Second, _: Third, _: Fourth, _: Fifth) -> Value) -> Decoder`
+	combine__overload$4: <Value extends AnyType, First extends AnyType, Second extends AnyType, Third extends AnyType, Fourth extends AnyType, Fifth extends AnyType>(argument0: RecordType & { run: (argument0: JsonType, argument1: StringType) => ResultType<First, RecordType & { failure: JsonFailureType; absent: BooleanType }> }, argument1: RecordType & { run: (argument0: JsonType, argument1: StringType) => ResultType<Second, RecordType & { failure: JsonFailureType; absent: BooleanType }> }, argument2: RecordType & { run: (argument0: JsonType, argument1: StringType) => ResultType<Third, RecordType & { failure: JsonFailureType; absent: BooleanType }> }, argument3: RecordType & { run: (argument0: JsonType, argument1: StringType) => ResultType<Fourth, RecordType & { failure: JsonFailureType; absent: BooleanType }> }, argument4: RecordType & { run: (argument0: JsonType, argument1: StringType) => ResultType<Fifth, RecordType & { failure: JsonFailureType; absent: BooleanType }> }, into: (argument0: First, argument1: Second, argument2: Third, argument3: Fourth, argument4: Fifth) => Value) => RecordType & { run: (argument0: JsonType, argument1: StringType) => ResultType<Value, RecordType & { failure: JsonFailureType; absent: BooleanType }> }
+	// `static combine<Value, First, Second, Third, Fourth, Fifth, Sixth>(_: Decoder, _: Decoder, _: Decoder, _: Decoder, _: Decoder, _: Decoder, into: (_: First, _: Second, _: Third, _: Fourth, _: Fifth, _: Sixth) -> Value) -> Decoder`
+	combine__overload$5: <Value extends AnyType, First extends AnyType, Second extends AnyType, Third extends AnyType, Fourth extends AnyType, Fifth extends AnyType, Sixth extends AnyType>(argument0: RecordType & { run: (argument0: JsonType, argument1: StringType) => ResultType<First, RecordType & { failure: JsonFailureType; absent: BooleanType }> }, argument1: RecordType & { run: (argument0: JsonType, argument1: StringType) => ResultType<Second, RecordType & { failure: JsonFailureType; absent: BooleanType }> }, argument2: RecordType & { run: (argument0: JsonType, argument1: StringType) => ResultType<Third, RecordType & { failure: JsonFailureType; absent: BooleanType }> }, argument3: RecordType & { run: (argument0: JsonType, argument1: StringType) => ResultType<Fourth, RecordType & { failure: JsonFailureType; absent: BooleanType }> }, argument4: RecordType & { run: (argument0: JsonType, argument1: StringType) => ResultType<Fifth, RecordType & { failure: JsonFailureType; absent: BooleanType }> }, argument5: RecordType & { run: (argument0: JsonType, argument1: StringType) => ResultType<Sixth, RecordType & { failure: JsonFailureType; absent: BooleanType }> }, into: (argument0: First, argument1: Second, argument2: Third, argument3: Fourth, argument4: Fifth, argument5: Sixth) => Value) => RecordType & { run: (argument0: JsonType, argument1: StringType) => ResultType<Value, RecordType & { failure: JsonFailureType; absent: BooleanType }> }
+	// `static combine<Value, First, Second, Third, Fourth, Fifth, Sixth, Seventh>(_: Decoder, _: Decoder, _: Decoder, _: Decoder, _: Decoder, _: Decoder, _: Decoder, into: (_: First, _: Second, _: Third, _: Fourth, _: Fifth, _: Sixth, _: Seventh) -> Value) -> Decoder`
+	combine__overload$6: <Value extends AnyType, First extends AnyType, Second extends AnyType, Third extends AnyType, Fourth extends AnyType, Fifth extends AnyType, Sixth extends AnyType, Seventh extends AnyType>(argument0: RecordType & { run: (argument0: JsonType, argument1: StringType) => ResultType<First, RecordType & { failure: JsonFailureType; absent: BooleanType }> }, argument1: RecordType & { run: (argument0: JsonType, argument1: StringType) => ResultType<Second, RecordType & { failure: JsonFailureType; absent: BooleanType }> }, argument2: RecordType & { run: (argument0: JsonType, argument1: StringType) => ResultType<Third, RecordType & { failure: JsonFailureType; absent: BooleanType }> }, argument3: RecordType & { run: (argument0: JsonType, argument1: StringType) => ResultType<Fourth, RecordType & { failure: JsonFailureType; absent: BooleanType }> }, argument4: RecordType & { run: (argument0: JsonType, argument1: StringType) => ResultType<Fifth, RecordType & { failure: JsonFailureType; absent: BooleanType }> }, argument5: RecordType & { run: (argument0: JsonType, argument1: StringType) => ResultType<Sixth, RecordType & { failure: JsonFailureType; absent: BooleanType }> }, argument6: RecordType & { run: (argument0: JsonType, argument1: StringType) => ResultType<Seventh, RecordType & { failure: JsonFailureType; absent: BooleanType }> }, into: (argument0: First, argument1: Second, argument2: Third, argument3: Fourth, argument4: Fifth, argument5: Sixth, argument6: Seventh) => Value) => RecordType & { run: (argument0: JsonType, argument1: StringType) => ResultType<Value, RecordType & { failure: JsonFailureType; absent: BooleanType }> }
+	// `static combine<Value, First, Second, Third, Fourth, Fifth, Sixth, Seventh, Eighth>(_: Decoder, _: Decoder, _: Decoder, _: Decoder, _: Decoder, _: Decoder, _: Decoder, _: Decoder, into: (_: First, _: Second, _: Third, _: Fourth, _: Fifth, _: Sixth, _: Seventh, _: Eighth) -> Value) -> Decoder`
+	combine__overload$7: <Value extends AnyType, First extends AnyType, Second extends AnyType, Third extends AnyType, Fourth extends AnyType, Fifth extends AnyType, Sixth extends AnyType, Seventh extends AnyType, Eighth extends AnyType>(argument0: RecordType & { run: (argument0: JsonType, argument1: StringType) => ResultType<First, RecordType & { failure: JsonFailureType; absent: BooleanType }> }, argument1: RecordType & { run: (argument0: JsonType, argument1: StringType) => ResultType<Second, RecordType & { failure: JsonFailureType; absent: BooleanType }> }, argument2: RecordType & { run: (argument0: JsonType, argument1: StringType) => ResultType<Third, RecordType & { failure: JsonFailureType; absent: BooleanType }> }, argument3: RecordType & { run: (argument0: JsonType, argument1: StringType) => ResultType<Fourth, RecordType & { failure: JsonFailureType; absent: BooleanType }> }, argument4: RecordType & { run: (argument0: JsonType, argument1: StringType) => ResultType<Fifth, RecordType & { failure: JsonFailureType; absent: BooleanType }> }, argument5: RecordType & { run: (argument0: JsonType, argument1: StringType) => ResultType<Sixth, RecordType & { failure: JsonFailureType; absent: BooleanType }> }, argument6: RecordType & { run: (argument0: JsonType, argument1: StringType) => ResultType<Seventh, RecordType & { failure: JsonFailureType; absent: BooleanType }> }, argument7: RecordType & { run: (argument0: JsonType, argument1: StringType) => ResultType<Eighth, RecordType & { failure: JsonFailureType; absent: BooleanType }> }, into: (argument0: First, argument1: Second, argument2: Third, argument3: Fourth, argument4: Fifth, argument5: Sixth, argument6: Seventh, argument7: Eighth) => Value) => RecordType & { run: (argument0: JsonType, argument1: StringType) => ResultType<Value, RecordType & { failure: JsonFailureType; absent: BooleanType }> }
+	// `item<Value>(at: Integer) -> Decoder`
+	item: <Value extends AnyType>(self: RecordType & { run: (argument0: JsonType, argument1: StringType) => ResultType<Value, RecordType & { failure: JsonFailureType; absent: BooleanType }> }, at: IntegerType) => RecordType & { run: (argument0: JsonType, argument1: StringType) => ResultType<Value, RecordType & { failure: JsonFailureType; absent: BooleanType }> }
+	// `member<Value>(at: String) -> Decoder`
+	member__overload$1: <Value extends AnyType>(self: RecordType & { run: (argument0: JsonType, argument1: StringType) => ResultType<Value, RecordType & { failure: JsonFailureType; absent: BooleanType }> }, at: StringType) => RecordType & { run: (argument0: JsonType, argument1: StringType) => ResultType<Value, RecordType & { failure: JsonFailureType; absent: BooleanType }> }
+	// `member<Value>(at: List<String>) -> Decoder`
+	member__overload$2: <Value extends AnyType>(self: RecordType & { run: (argument0: JsonType, argument1: StringType) => ResultType<Value, RecordType & { failure: JsonFailureType; absent: BooleanType }> }, at: ListType<StringType>) => RecordType & { run: (argument0: JsonType, argument1: StringType) => ResultType<Value, RecordType & { failure: JsonFailureType; absent: BooleanType }> }
+	// `map<Value, Other>(_: (_: Value) -> Other) -> Decoder`
+	map: <Value extends AnyType, Other extends AnyType>(self: RecordType & { run: (argument0: JsonType, argument1: StringType) => ResultType<Value, RecordType & { failure: JsonFailureType; absent: BooleanType }> }, argument1: (argument0: Value) => Other) => RecordType & { run: (argument0: JsonType, argument1: StringType) => ResultType<Other, RecordType & { failure: JsonFailureType; absent: BooleanType }> }
+	// `attempt<Value, Other>(_: (_: Value) -> Optional<Other>, expecting: String) -> Decoder`
+	attempt: <Value extends AnyType, Other extends AnyType>(self: RecordType & { run: (argument0: JsonType, argument1: StringType) => ResultType<Value, RecordType & { failure: JsonFailureType; absent: BooleanType }> }, argument1: (argument0: Value) => OptionalType<Other>, expecting: StringType) => RecordType & { run: (argument0: JsonType, argument1: StringType) => ResultType<Other, RecordType & { failure: JsonFailureType; absent: BooleanType }> }
+	// `keep<Value>(where: (_: Value) -> Boolean, expecting: String) -> Decoder`
+	keep: <Value extends AnyType>(self: RecordType & { run: (argument0: JsonType, argument1: StringType) => ResultType<Value, RecordType & { failure: JsonFailureType; absent: BooleanType }> }, where: (argument0: Value) => BooleanType, expecting: StringType) => RecordType & { run: (argument0: JsonType, argument1: StringType) => ResultType<Value, RecordType & { failure: JsonFailureType; absent: BooleanType }> }
+	// `andThen<Value, Other>(_: (_: Value) -> Decoder) -> Decoder`
+	andThen: <Value extends AnyType, Other extends AnyType>(self: RecordType & { run: (argument0: JsonType, argument1: StringType) => ResultType<Value, RecordType & { failure: JsonFailureType; absent: BooleanType }> }, argument1: (argument0: Value) => RecordType & { run: (argument0: JsonType, argument1: StringType) => ResultType<Other, RecordType & { failure: JsonFailureType; absent: BooleanType }> }) => RecordType & { run: (argument0: JsonType, argument1: StringType) => ResultType<Other, RecordType & { failure: JsonFailureType; absent: BooleanType }> }
+	// `optional<Value>() -> Decoder`
+	optional: <Value extends AnyType>(self: RecordType & { run: (argument0: JsonType, argument1: StringType) => ResultType<Value, RecordType & { failure: JsonFailureType; absent: BooleanType }> }) => RecordType & { run: (argument0: JsonType, argument1: StringType) => ResultType<OptionalType<Value>, RecordType & { failure: JsonFailureType; absent: BooleanType }> }
+	// `or<Value>(defaultingTo: Value) -> Decoder`
+	or: <Value extends AnyType>(self: RecordType & { run: (argument0: JsonType, argument1: StringType) => ResultType<Value, RecordType & { failure: JsonFailureType; absent: BooleanType }> }, defaultingTo: Value) => RecordType & { run: (argument0: JsonType, argument1: StringType) => ResultType<Value, RecordType & { failure: JsonFailureType; absent: BooleanType }> }
+	// `decode<Value>(_: String) -> Result<Value, JsonFailure>`
+	decode__overload$1: <Value extends AnyType>(self: RecordType & { run: (argument0: JsonType, argument1: StringType) => ResultType<Value, RecordType & { failure: JsonFailureType; absent: BooleanType }> }, argument1: StringType) => ResultType<Value, JsonFailureType>
+	// `decode<Value>(_: Json) -> Result<Value, JsonFailure>`
+	decode__overload$2: <Value extends AnyType>(self: RecordType & { run: (argument0: JsonType, argument1: StringType) => ResultType<Value, RecordType & { failure: JsonFailureType; absent: BooleanType }> }, argument1: JsonType) => ResultType<Value, JsonFailureType>
+}
+
 export type FunctionsNatives = {
 	// `static loop<State>(startingWith: State, while: (_: State) -> Boolean, _: (_: State) -> State) -> State`
 	loop__overload$1: <State extends AnyType>(startingWith: State, argument1: (argument0: State) => BooleanType, argument2: (argument0: State) => State) => State
@@ -1566,6 +1641,46 @@ export const $FilesArity: AssertArities<typeof import("./Files"), {
 declare const SetModule: typeof import("./Set")
 export const $Set: SetNatives = SetModule
 export const $SetAbsent: AssertNoEssenceExports<typeof import("./Set"), "of" | "empty" | "is" | "toString" | "isEmpty" | "hasItems__overload$1" | "hasItems__overload$2" | "hasOnlyItems" | "hasNoItems" | "contains__overload$1" | "contains__overload$2" | "doesNotContain" | "length" | "insert__overload$1" | "insert__overload$2" | "remove" | "removeEvery__overload$1" | "removeEvery__overload$2" | "everyItem__overload$1" | "everyItem__overload$2" | "map" | "toList"> = true
+
+declare const JsonModule: typeof import("./Json")
+export const $Json: JsonNatives = JsonModule
+export const $JsonArity: AssertArities<typeof import("./Json"), {
+	parse: 1
+	toString: 1
+}> = true
+
+declare const JsonFailureModule: typeof import("./JsonFailure")
+export const $JsonFailure: JsonFailureNatives = JsonFailureModule
+export const $JsonFailureArity: AssertArities<typeof import("./JsonFailure"), {
+	toString: 1
+}> = true
+
+declare const DecoderModule: typeof import("./Decoder")
+export const $Decoder: DecoderNatives = DecoderModule
+export const $DecoderArity: AssertArities<typeof import("./Decoder"), {
+	list: 1
+	dictionary: 1
+	oneOf: 1
+	of: 1
+	combine__overload$1: 3
+	combine__overload$2: 4
+	combine__overload$3: 5
+	combine__overload$4: 6
+	combine__overload$5: 7
+	combine__overload$6: 8
+	combine__overload$7: 9
+	item: 2
+	member__overload$1: 2
+	member__overload$2: 2
+	map: 2
+	attempt: 3
+	keep: 3
+	andThen: 2
+	optional: 1
+	or: 2
+	decode__overload$1: 2
+	decode__overload$2: 2
+}> = true
 
 declare const functionsModule: typeof import("./functions")
 export const $functions: FunctionsNatives = functionsModule

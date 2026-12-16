@@ -23,6 +23,9 @@ const RUNTIME_TYPE_MODULES: Record<string, string> = {
 	RedirectsType: "./Redirects",
 	HttpFailureType: "./HttpFailure",
 	FileFailureType: "./FileFailure",
+	JsonType: "./Json",
+	JsonFailureType: "./JsonFailure",
+	DecoderType: "./Decoder",
 	IntegerType: "./Integer",
 	ListType: "./List",
 	NumberType: "./Number",
@@ -91,6 +94,9 @@ const UNION_NAME_ALIASES: Record<string, string> = {
 	Redirects: "RedirectsType",
 	HttpFailure: "HttpFailureType",
 	FileFailure: "FileFailureType",
+	// The tree a Decoder reads, and why it refused.
+	Json: "JsonType",
+	JsonFailure: "JsonFailureType",
 }
 
 // Generic Choices, keyed on `UnionType.alias.name`, each rendered as its

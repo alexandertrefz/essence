@@ -7,6 +7,7 @@ import * as async from "@essence-lang/runtime/Async"
 import * as boolean from "@essence-lang/runtime/Boolean"
 import * as caseSensitivity from "@essence-lang/runtime/CaseSensitivity"
 import * as clock from "@essence-lang/runtime/Clock"
+import * as decoder from "@essence-lang/runtime/Decoder"
 import * as dictionary from "@essence-lang/runtime/Dictionary"
 import * as division from "@essence-lang/runtime/Division"
 import * as duration from "@essence-lang/runtime/Duration"
@@ -25,6 +26,8 @@ import * as instant from "@essence-lang/runtime/Instant"
 import * as integer from "@essence-lang/runtime/Integer"
 import * as integerList from "@essence-lang/runtime/IntegerList"
 import * as irrational from "@essence-lang/runtime/Irrational"
+import * as json from "@essence-lang/runtime/Json"
+import * as jsonFailure from "@essence-lang/runtime/JsonFailure"
 import * as keyedNumberList from "@essence-lang/runtime/KeyedNumberList"
 import * as list from "@essence-lang/runtime/List"
 import * as nestedList from "@essence-lang/runtime/NestedList"
@@ -175,6 +178,9 @@ const runtimeModules: Record<string, Record<string, unknown>> = {
 	Files: files,
 	// No natives: a Set is a distinct Record over a Dictionary.
 	Set: set,
+	Json: json,
+	JsonFailure: jsonFailure,
+	Decoder: decoder,
 }
 
 // The names the Simplifier emits for a declared Method: the bare name, or

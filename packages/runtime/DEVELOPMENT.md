@@ -966,6 +966,28 @@ joined `set-cookie` can not be split again, since a cookie's `Expires` holds a c
 `hostFetch` looks `fetch` up on every call, for the reason `Terminal.ts` looks up its streams, as "Writing to the
 host" describes.
 
+## JSON
+
+`Json.ts` reads a JSON text into the `Json` tree and writes the tree back as compact text. The scanner keeps a
+stack of open containers instead of recursing, and the writer keeps a stack of pending pieces. So no depth of
+nesting overflows the JavaScript stack.
+
+Numbers are read exactly, never through a double. A number text becomes a mantissa and a power of ten, so `2.50`
+is `5/2` and `1e2` is the Integer `100`. A whole number is always read as an Integer, so `2.0` and `2` compare
+equal as trees. An exponent past `EXPONENT_LIMIT` is refused as `#Malformed`, since `1e1000000` would build a million
+digits from a few characters. The writer writes a Rational whose denominator has no prime but 2 and 5 exactly, and
+rounds any other after 80 fractional digits, as `formatAsDecimal` does.
+
+An object's members go through a `Map` before the Dictionary is built. A member written twice keeps its first
+place and its last value, and `createDictionaryFrom` never meets a duplicate.
+
+`Decoder.ts` holds every Decoder entry, so the helpers they share stay out of the library's surface. A Decoder is a
+distinct Record whose `run` takes the tree and the path to it. A refusal carries `absent`, which says nothing was
+there to read: a missing member or item, or `null`. `optional` and `or` turn only an absent refusal into a value.
+A leaf computes `absent` from the value it read. `list` and `dictionary` clear it, since the container was there.
+The other entries pass it through. `memberOf` looks a member up with `boundaryEquatable`, the witness a host's
+Dictionary is built with, since every key is a String.
+
 ## Futures
 
 `Future.ts` holds both the runtime of asynchrony and the `Future` Namespace's natives, since the two share a name. The

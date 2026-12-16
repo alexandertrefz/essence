@@ -1,0 +1,130 @@
+---
+title: Reading JSON
+description: "Read JSON into your own types with decoders: leaves, members, defaults that only cover absence, refusals that name a path, and the raw tree."
+section: guides
+order: 75
+template: guide
+steps: 4
+minutes: 12
+---
+
+The `essence:json` module reads JSON in two steps. [`Json.parse(_:)`](/docs/library/json#parse) reads the text into a tree, and a [`Decoder`](/docs/library/json#Decoder) reads a value of your own out of the tree. A decoder is a value: you build it once from small ones, and run it on as many texts as you like with [`decode(_:)`](/docs/library/json#decode). This is the approach of Elm's `Json.Decode` and of Zod's schemas. What comes out is exactly your type, or a [`JsonFailure`](/docs/library/json#JsonFailure) that names where the text disagreed.
+
+Numbers are read exactly. An integer text becomes an [`Integer`](/docs/library/integer) of any size, and a decimal text the exact [`Rational`](/docs/library/rational), so `0.1` is one tenth rather than the nearest double.
+
+A JSON text inside an Essence string needs `\{` for each opening brace, since `{` opens a [hole](/docs/language/strings). A quote is `\"`, as in any string.
+
+<Steps>
+
+<StepItem title="Read a leaf">
+
+The leaves are constants: [`Decoder.Text`](/docs/library/json#Text), [`Decoder.Integer`](/docs/library/json#Integer), [`Decoder.Rational`](/docs/library/json#Rational), [`Decoder.Number`](/docs/library/json#Number), [`Decoder.Boolean`](/docs/library/json#Boolean) and [`Decoder.Null`](/docs/library/json#Null). Each reads one JSON value of its kind, and `decode` answers a [`Result`](/docs/library/result):
+
+```essence
+import {
+	from host { terminal }
+	from "essence:json" { Decoder }
+}
+
+implementation {
+	terminal::print(Decoder.Integer::decode("42")) // Value(42)
+	terminal::print(Decoder.Rational::decode("0.1")) // Value(1/10)
+	terminal::print(Decoder.Text::decode("\"tea\"")) // Value("tea")
+	terminal::print(Decoder.Integer::decode("2.5")) // Failure(Mismatch({ path = "", expected = "an integer", found = "2.5" }))
+}
+```
+
+A failure is `#Mismatch` when the value has another shape than the decoder wanted. Its `path` is empty here, since the whole text was the value.
+
+</StepItem>
+
+<StepItem title="Place and combine">
+
+[`member(at:)`](/docs/library/json#member) reads a member of an object, and [`Decoder.list(of:)`](/docs/library/json#list) reads every item of an array. [`Decoder.combine`](/docs/library/json#combine) runs two to eight decoders on the same value and builds one value from their answers:
+
+```essence
+import {
+	from host { terminal }
+	from "essence:json" { Decoder }
+}
+
+implementation {
+	type Repository = { name: String, owner: String, stars: Integer }
+
+	constant repository: Decoder<Repository> = Decoder.combine(
+		Decoder.Text::member(at "full_name"),
+		Decoder.Text::member(at ["owner", "login"]),
+		Decoder.Integer::member(at "stargazers_count"),
+		into (name, owner, stars) { <- { name, owner, stars } },
+	)
+
+	constant feed   = "[\{\"full_name\": \"ada/engine\", \"owner\": \{\"login\": \"ada\"}, \"stargazers_count\": 12}]"
+	constant broken = "[\{\"full_name\": \"ada/engine\", \"owner\": \{\"login\": 7}, \"stargazers_count\": 12}]"
+
+	terminal::print(Decoder.list(of repository)::decode(feed)) // Value([{ name = "ada/engine", owner = "ada", stars = 12 }])
+	terminal::print(Decoder.list(of repository)::decode(broken)) // Failure(Mismatch({ path = "[0].owner.login", expected = "a string", found = "7" }))
+}
+```
+
+The path names where the refusal happened: item `0`, member `owner`, member `login`. A list of members, `member(at ["owner", "login"])`, reads the outermost first. Members the decoders do not ask for are ignored.
+
+</StepItem>
+
+<StepItem title="Defaults and refusals">
+
+A member that is missing, or `null`, counts as absent. [`optional()`](/docs/library/json#optional) reads absence as `#Empty`, and [`or(defaultingTo:)`](/docs/library/json#or) as a value of your choice. A value of the wrong shape still fails, so a default never hides a mistake:
+
+```essence
+import {
+	from host { terminal }
+	from "essence:json" { Decoder }
+}
+
+implementation {
+	constant port = Decoder.Integer
+		::keep(
+			where (number) { <- number::isBetween(1, and 65535) },
+			expecting "a port",
+		)
+		::member(at "port")
+		::or(defaultingTo 3000)
+
+	terminal::print(port::decode("\{}")) // Value(3000)
+	terminal::print(port::decode("\{\"port\": null}")) // Value(3000)
+	terminal::print(port::decode("\{\"port\": 8080}")) // Value(8080)
+	terminal::print(port::decode("\{\"port\": 99999}")) // Failure(Refused({ path = "port", expected = "a port" }))
+	terminal::print(port::decode("\{\"port\": \"high\"}")) // Failure(Mismatch({ path = "port", expected = "an integer", found = "a string" }))
+}
+```
+
+[`keep(where:expecting:)`](/docs/library/json#keep) refuses a value its check turns down, as `#Refused` with your description. [`attempt(_:expecting:)`](/docs/library/json#attempt) does the same for a transform that answers an [`Optional`](/docs/library/optional), so `Integer.parse` becomes a decoder of a number written as text. [`andThen(_:)`](/docs/library/json#andThen) reads a value and then picks the decoder of the rest from it, which reads a versioned file or a tagged union.
+
+</StepItem>
+
+<StepItem title="Keep the tree">
+
+`Json.parse` answers the tree itself, a [`Json`](/docs/library/json) value. Its Cases are `#Null`, `#Boolean`, `#Number`, `#Text`, `#Array` and `#Object`, and it prints as compact JSON. [`Decoder.Raw`](/docs/library/json#Raw) keeps a part of a document as a tree, for a corner whose shape none of your types describes:
+
+```essence
+import {
+	from host { terminal }
+	from "essence:json" {
+		Decoder
+		Json
+	}
+}
+
+implementation {
+	constant settings = Decoder.Raw::member(at "extra")
+
+	terminal::print(Json.parse(" \{ \"a\" : [1, 2.50, null] } ")) // Value({"a":[1,2.5,null]})
+	terminal::print(settings::decode("\{\"extra\": \{\"theme\": \"dark\"}}")) // Value({"theme":"dark"})
+	terminal::print(Json.parse("[1,")) // Failure(Malformed({ line = 1, column = 4, message = "the text ended early" }))
+}
+```
+
+A text that is not JSON is `#Malformed`, with the line and column where reading stopped. A member written twice keeps its later value. The scanner keeps no recursion, so no depth of nesting overflows the stack.
+
+</StepItem>
+
+</Steps>

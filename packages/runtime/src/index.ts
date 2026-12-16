@@ -108,4 +108,7 @@ export const runtimeNamespaceNames = [
 	"FileFailure",
 	"Files",
 	"Set",
+	"Json",
+	"JsonFailure",
+	"Decoder",
 ]

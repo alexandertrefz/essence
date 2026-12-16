@@ -227,6 +227,10 @@
 			}
 		},
 		{
+			"files": ["packages/runtime/src/Decoder.ts"],
+			"rules": { "max-params": ["error", { "max": 9 }] }
+		},
+		{
 			"files": ["packages/vscode-extension/testView.js"],
 			"rules": {
 				"max-lines-per-function": [
