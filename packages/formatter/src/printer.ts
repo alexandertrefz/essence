@@ -3384,7 +3384,13 @@ export class Printer {
 				return text(`${node.base.content}.${node.member.content}`)
 
 			case "ExistentialTypeDeclaration":
-				return concat([text("any "), this.printBound(node.protocol)])
+				return concat([
+					text("any "),
+					join(
+						text(", is "),
+						node.protocols.map((bound) => this.printBound(bound)),
+					),
+				])
 
 			case "RecordTypeDeclaration":
 				return this.printRecordType(node)

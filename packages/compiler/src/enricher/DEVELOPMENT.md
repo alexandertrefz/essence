@@ -998,6 +998,10 @@ at a time, as deep as the containers go. A refined List boxes as its base. Every
 `List<Square | Circle>` fits only where the Union itself conforms. `matchTypes` lets an `any P` take only a box whose
 Protocol grants `P`.
 
+A box of several Protocols, `any Shape, is Printable`, resolves through `resolveWrittenBounds`, as several bounds do.
+Its `constraint` is the composed identity, so every path that asks for a Protocol finds the composed one, and each
+part grants itself. Each part is asked `existentialRefusal` on its own, so the refusal names the part.
+
 Whether a Type conforms is a question for a Scope, which the Type algebra has no access to. `enrich` and
 `enrichPrograms` push `conformanceOracle(scope)` with `underConformanceOracle` around their work, and `conformsNow`
 asks the innermost one. It solves silently, so an admission that fails reports a plain mismatch.

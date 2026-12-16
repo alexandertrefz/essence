@@ -300,6 +300,89 @@ describe("A value in an `any P` box", () => {
 	})
 })
 
+// `any Shape, is Named`: one box holding a value that conforms to both.
+describe("A composed box", () => {
+	const named = `
+		protocol Named {
+			name() -> String
+		}
+
+		namespace NamedSquares for Square is Named {
+			name() -> String {
+				<- "square"
+			}
+		}
+
+		namespace NamedCircles for Circle is Named {
+			name() -> String {
+				<- "circle"
+			}
+		}
+
+		function describe<T is Named, is Shape>(_ thing: T) -> String {
+			<- "{thing::name()} {thing::area()}"
+		}
+
+		function areaOfBox(_ shape: any Shape) -> Integer {
+			<- shape::area()
+		}
+	`
+
+	it("should call each Protocol's Methods and pass where either is wanted", async () => {
+		expect(
+			await run(`
+				${named}
+
+				constant things: List<any Shape, is Named> = [{ side = 2 }, { radius = 1 }]
+				constant squares: List<Square> = [{ side = 3 }]
+				constant more: List<any Named, is Shape> = squares
+
+				terminal::print(things::map((thing) { <- "{thing::name()}: {thing::area()}" }))
+				terminal::print(things::map(describe))
+				terminal::print(more::map(describe))
+				terminal::print(things::map(areaOfBox))
+			`),
+		).toEqual([
+			'["square: 4", "circle: 3"]',
+			'["square 4", "circle 3"]',
+			'["square 9"]',
+			"[4, 3]",
+		])
+	})
+
+	it("should refuse a part that can not be boxed, or two that clash", () => {
+		expect(
+			codesOf(`
+				protocol Sized {
+					area() -> Integer
+				}
+
+				function same(_ shape: any Shape, is Equatable) -> Integer {
+					<- 1
+				}
+
+				function clash(_ shape: any Shape, is Sized) -> Integer {
+					<- 1
+				}
+			`),
+		).toEqual(["unboxable-protocol", "clashing-bounds"])
+	})
+
+	// A label `is` is followed by a Parameter's name and a `:`.
+	it("should read a Parameter labelled 'is' after a box", () => {
+		expect(
+			codesOf(`
+				function labelled(_ shape: any Shape, is other: Integer) -> Integer {
+					<- other
+				}
+
+				constant square: Square = { side = 1 }
+				constant answer: Integer = labelled(square, is 2)
+			`),
+		).toEqual([])
+	})
+})
+
 // A List or Dictionary that is not written out is copied, each part in a box.
 describe("A whole List or Dictionary admitted in boxes", () => {
 	it("should box each item at a declaration, an Argument and a return", async () => {

@@ -6355,6 +6355,16 @@ class DescentParser {
 	}
 
 	// Whether `is` and a Protocol's name stand `offset` Tokens ahead.
+	// `, is Shape` after a box's Protocol composes it. A label `is` before a
+	// Parameter's name is followed by `:` instead, as in `is other: Integer`.
+	private composedBoxAhead(): boolean {
+		return (
+			this.tokens.peek()?.type === TokenType.SymbolComma &&
+			this.boundAhead(1) &&
+			this.tokens.peek(3)?.type !== TokenType.SymbolColon
+		)
+	}
+
 	private boundAhead(offset: number): boolean {
 		let word = this.tokens.peek(offset)
 
@@ -6953,9 +6963,17 @@ class DescentParser {
 		let any = readAnyWord(this.tokens)
 
 		if (any !== null) {
+			let protocols = [this.parseBound()]
+
+			while (this.composedBoxAhead()) {
+				this.tokens.next()
+				this.tokens.next()
+				protocols.push(this.parseBound())
+			}
+
 			return generators.existentialTypeDeclaration(
 				any.position,
-				this.parseBound(),
+				protocols,
 			)
 		}
 

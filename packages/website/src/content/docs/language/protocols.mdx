@@ -978,6 +978,8 @@ implementation {
 
 A value is boxed where it is admitted at an `any P`: a declaration, an assignment, a `<-`, an argument, and each item of a list, dictionary or record written there. A `List<Square>` built elsewhere is admitted too: it is copied with each item in a box, and a `Dictionary<String, Square>` has each value boxed the same way. The items must all conform through one witness, so a `List<Square | Circle>` is not admitted unless a namespace makes the union itself conform. A box of a protocol that extends `P` passes as an `any P`. A union may hold an `any P`, such as `Integer | any Shape`, and a value goes in the box only where no other member takes it.
 
+A box may name several protocols, each after its own `is`, as a type parameter's bounds do: `any Shape, is Printable` holds a value that conforms to both, and has the methods of both. It passes as an `any Shape` or an `any Printable`, and where a type parameter bounded by either or both is wanted. Each protocol must box on its own, and two that declare a method of one name are [`clashing-bounds`](/docs/reference/diagnostics#clashing-bounds). A parameter labelled `is` after a box is still a parameter: `(_ shape: any Shape, is other: Integer)`, since a label is followed by a name and a `:`.
+
 A box hides its value's type, so some protocols can not be boxed. Each is [`unboxable-protocol`](/docs/reference/diagnostics#unboxable-protocol):
 
 - **A method takes a `Self`.** `any Equatable` is refused: two boxes may hold values of different types, so `is` could not be called.

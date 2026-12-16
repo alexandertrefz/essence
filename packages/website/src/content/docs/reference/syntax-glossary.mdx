@@ -996,7 +996,7 @@ Taught on [Unions and type aliases › A distinct type is a new type](/docs/lang
 
 | What it is | Where it is legal | What it is not |
 | --- | --- | --- |
-| A box type: `any Printable` holds a value of any type that conforms to `Printable`, with its witness. An associated type is fixed in the bound, as in `any Container<Item = Integer>`. | Wherever a type is written, followed by a protocol on the same line. | A keyword elsewhere: `constant any = 1` is an ordinary name. A protocol whose methods take a `Self`, such as `any Equatable`, is [`unboxable-protocol`](/docs/reference/diagnostics#unboxable-protocol). |
+| A box type: `any Printable` holds a value of any type that conforms to `Printable`, with its witness. `any Printable, is Shape` holds one that conforms to both. An associated type is fixed in the bound, as in `any Container<Item = Integer>`. | Wherever a type is written, followed by a protocol on the same line. | A keyword elsewhere: `constant any = 1` is an ordinary name. A protocol whose methods take a `Self`, such as `any Equatable`, is [`unboxable-protocol`](/docs/reference/diagnostics#unboxable-protocol). |
 
 </div>
 

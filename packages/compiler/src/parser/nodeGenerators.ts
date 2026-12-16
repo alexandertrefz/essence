@@ -1062,12 +1062,15 @@ export function memberTypeDeclaration(
 // `any Printable`, from the `any` to the end of the Protocol's bound.
 export function existentialTypeDeclaration(
 	any: common.Position,
-	protocol: parser.BoundNode,
+	protocols: Array<parser.BoundNode>,
 ): parser.ExistentialTypeDeclarationNode {
 	return {
 		nodeType: "ExistentialTypeDeclaration",
-		protocol,
-		position: { start: any.start, end: protocol.position.end },
+		protocols,
+		position: {
+			start: any.start,
+			end: (protocols.at(-1) ?? { position: any }).position.end,
+		},
 	}
 }
 

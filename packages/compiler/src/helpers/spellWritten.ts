@@ -29,7 +29,7 @@ export function spellWrittenType(node: parser.TypeDeclarationNode): string {
 				.map(spellWrittenType)
 				.join(", ")}>`
 		case "ExistentialTypeDeclaration":
-			return `any ${spellWrittenBound(node.protocol)}`
+			return `any ${node.protocols.map(spellWrittenBound).join(", is ")}`
 	}
 }
 

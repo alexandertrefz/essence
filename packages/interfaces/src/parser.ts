@@ -1107,10 +1107,11 @@ export type UngenericTypeDeclarationNode =
 	| ExistentialTypeDeclarationNode
 
 // `any Printable`, or `any Container<Item = Integer>`: a value of any Type that
-// conforms to the Protocol. The Protocol is written as a bound is.
+// conforms to the Protocol. The Protocol is written as a bound is, and each
+// `, is` adds one more, as in `any Printable, is Shape`.
 export interface ExistentialTypeDeclarationNode {
 	nodeType: "ExistentialTypeDeclaration"
-	protocol: BoundNode
+	protocols: Array<BoundNode>
 	position: Position
 }
 

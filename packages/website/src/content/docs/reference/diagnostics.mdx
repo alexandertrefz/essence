@@ -1459,7 +1459,8 @@ Error: 'Named' and 'Tagged' both declare 'label'
 `item::label()` could be either protocol's method, and a type that conforms to
 both answers each from its own namespace. Keep one of the bounds. Two protocols
 that extend a shared one do not clash over what they inherit:
-`<Item is Comparable, is Orderable>` is fine, and is `<Item is Orderable>`.
+`<Item is Comparable, is Orderable>` is fine, and is `<Item is Orderable>`. A
+composed box, `any Named, is Tagged`, is refused the same way.
 
 Taught on: [Protocols › Several bounds](/docs/language/protocols#several-bounds)
 

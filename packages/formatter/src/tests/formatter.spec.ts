@@ -1646,6 +1646,22 @@ describe("formatter", () => {
 			expect(result.text).toBe(source)
 		})
 
+		it("round-trips a composed box", () => {
+			let source = [
+				"implementation {",
+				"	function boxed(_ shape: any Shape, is Named) -> List<any Named, is Shape> {",
+				"		<- [shape]",
+				"	}",
+				"}",
+				"",
+			].join("\n")
+
+			let result = format(source)
+
+			expect(result.refusal).toBeNull()
+			expect(result.text).toBe(source)
+		})
+
 		it("round-trips an extension list", () => {
 			let source = [
 				"implementation {",

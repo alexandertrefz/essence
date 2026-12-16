@@ -201,7 +201,8 @@
   `protocol-as-type` now offers `any P` first where the protocol boxes.
   A `List<Square>` or a `Dictionary<String, Square>` built elsewhere is
   admitted at `List<any Shape>` or `Dictionary<String, any Shape>`, copied
-  with each item or value in a box.
+  with each item or value in a box. A box may name several protocols,
+  `any Shape, is Printable`, and has the methods of each.
 
 - A generic function is a value wherever a function type is expected, which
   decides its type parameters: `[1, 2]::map(shown)`, a parameter's default

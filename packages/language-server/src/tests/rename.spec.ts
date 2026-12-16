@@ -1905,6 +1905,26 @@ describe("identifierPattern", () => {
 			)
 		})
 
+		it("should rename the second Protocol of a composed box", () => {
+			let source = [
+				"implementation {",
+				"\tprotocol Sizable {",
+				"\t\tsize() -> Integer",
+				"\t}",
+				"\tnamespace Sizes for Integer is Sizable {",
+				"\t\tsize() -> Integer {",
+				"\t\t\t<- 1",
+				"\t\t}",
+				"\t}",
+				"\tconstant sized: any Printable, is Sizable = 1",
+				"}",
+			].join("\n")
+
+			expect(rename(source, { line: 2, column: 12 }, "Measurable")).toBe(
+				source.replaceAll("Sizable", "Measurable"),
+			)
+		})
+
 		it("should rename a Protocol where a box names it", () => {
 			let source = [
 				"implementation {",

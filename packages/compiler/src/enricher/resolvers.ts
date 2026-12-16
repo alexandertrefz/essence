@@ -98,6 +98,7 @@ import {
 } from "./parameterDocumentation"
 import { appliedContainer } from "./primitives"
 import {
+	boundTypes,
 	knownAppliedProtocol,
 	protocolParameterScope,
 	resolveAppliedProtocol,
@@ -407,12 +408,11 @@ export function referencedTypeNames(
 				),
 				...referencedTypeNames(node.returnType),
 			]
-		// The Protocol is no Type, but its Type Arguments and fixes are.
+		// A Protocol is no Type, but its Type Arguments and fixes are.
 		case "ExistentialTypeDeclaration":
-			return [
-				...node.protocol.arguments,
-				...node.protocol.fixes.map((fix) => fix.type),
-			].flatMap(referencedTypeNames)
+			return node.protocols
+				.flatMap(boundTypes)
+				.flatMap(referencedTypeNames)
 	}
 }
 

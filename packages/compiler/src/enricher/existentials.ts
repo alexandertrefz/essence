@@ -6,6 +6,7 @@ import { describeType } from "../helpers/describe"
 import { overloadName } from "../helpers/names"
 import { applyGenericBindings } from "../types/algebra"
 import { genericNamesMentioned } from "../types/walks"
+import { resolveWrittenBounds } from "./bounds"
 import { solveConformance } from "./conformanceSolving"
 import { resolveAppliedProtocol } from "./protocolArguments"
 import { protocolOf } from "./resolvers"
@@ -20,25 +21,31 @@ type Refusal =
 	| { kind: "answer"; method: string; answer: common.Type }
 	| { kind: "associated"; member: string }
 
+// Each Protocol of a composed box, `any Printable, is Shape`, must box on its
+// own. Together they make one composed Protocol, as several bounds do.
 export function resolveExistentialTypeDeclarationType(
 	node: parser.ExistentialTypeDeclarationNode,
 	scope: enricher.Scope,
 ): common.Type {
-	let protocol = resolveAppliedProtocol(node.protocol, scope, true)
+	let constraint = resolveWrittenBounds(node.protocols, scope, true)
 
-	if (protocol === null) {
+	if (constraint === null || constraint === "refused") {
 		return { type: "Error" }
 	}
 
-	let refusal = existentialRefusal(protocol)
+	let refused = false
 
-	if (refusal !== null) {
-		reportUnboxable(node, protocol, refusal)
+	for (let bound of node.protocols) {
+		let protocol = resolveAppliedProtocol(bound, scope, false)
+		let refusal = protocol === null ? null : existentialRefusal(protocol)
 
-		return { type: "Error" }
+		if (protocol !== null && refusal !== null) {
+			reportUnboxable(node, bound, protocol, refusal)
+			refused = true
+		}
 	}
 
-	return { type: "Existential", constraint: protocol.identity }
+	return refused ? { type: "Error" } : { type: "Existential", constraint }
 }
 
 // A box hides its value's Type. So no Method may take a `Self`, none may be
@@ -111,10 +118,11 @@ function isSelf(type: common.Type): boolean {
 
 function reportUnboxable(
 	node: parser.ExistentialTypeDeclarationNode,
+	bound: parser.BoundNode,
 	protocol: common.ProtocolType,
 	refusal: Refusal,
 ): void {
-	let name = node.protocol.protocol.content
+	let name = bound.protocol.content
 	let bounded = `Take a Type Parameter bounded by '${name}' instead, as in '<T is ${name}>'.`
 	let { label, note, help } = (() => {
 		switch (refusal.kind) {
@@ -147,7 +155,7 @@ function reportUnboxable(
 
 	reportError(`'${name}' can not be boxed as 'any ${name}'`, node.position, {
 		code: "unboxable-protocol",
-		labels: [primary(node.protocol.position, label)],
+		labels: [primary(bound.position, label)],
 		notes: [note],
 		helps: [help],
 	})

@@ -284,3 +284,10 @@ export function knownAppliedProtocol(
 				application.fixes,
 			)
 }
+
+// The Types a written bound names: its Type Arguments and its fixes.
+export function boundTypes(
+	bound: parser.BoundNode,
+): Array<parser.TypeDeclarationNode> {
+	return [...bound.arguments, ...bound.fixes.map((fix) => fix.type)]
+}
