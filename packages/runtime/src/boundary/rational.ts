@@ -1,5 +1,7 @@
 import { reduced } from "@essence-lang/runtime/bigRational"
 
+import { RATIONAL_BRAND } from "./shapes"
+
 // A Rational as JavaScript holds it: two bigints in lowest terms with the sign
 // on the numerator, reduced by the runtime's own `reduced`. It is a class so
 // that `fromJS` can tell it from a Record with the same members by `instanceof`.
@@ -7,6 +9,11 @@ import { reduced } from "@essence-lang/runtime/bigRational"
 export class EssenceRational {
 	readonly numerator: bigint
 	readonly denominator: bigint
+
+	// Tells it from a plain object where the class is not at hand.
+	get [RATIONAL_BRAND](): true {
+		return true
+	}
 
 	// The parts are checked before `reduced` sees them, since it trusts typed
 	// code. A number part would throw from inside it or stay a number.

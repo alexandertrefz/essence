@@ -597,6 +597,11 @@
 - A JavaScript host's `clock` may hand in `zone()`, answering
   `{ identifier }`. A clock without it keeps UTC, and an identifier the host
   does not know is a `TypeError` when it is read.
+- A module that imports JavaScript or defines a capability bundles only the
+  boundary rules its declared types need. A module whose JavaScript functions
+  take and answer strings is 19 kB minified instead of 47 kB. A record
+  member the type does not declare, whose kind the module's types never name,
+  is refused with a `TypeError` that asks for the member to be declared.
 - A JavaScript callback declared to answer `{}` may return anything but a
   promise, and what it returns is dropped.
 - A bundled app hands its modules capabilities with `installHost` from

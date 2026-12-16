@@ -1,51 +1,50 @@
 import { createBoolean } from "../Boolean"
-import { createDictionaryFrom } from "../Dictionary"
-import { complete, type Context, of, root } from "../Future"
 import { defineCapabilityBuilder } from "../Host"
 import { createIntegerFrom } from "../Integer"
-import { createListFrom } from "../List"
-import { createRational } from "../Rational"
 import { createRecord, type RecordType } from "../Record"
 import { createString } from "../String"
-import {
-	createCase,
-	distinctKeySymbol,
-	liveEntriesOf,
-	typeKeySymbol,
-} from "../type"
+import { createCase, distinctKeySymbol, typeKeySymbol } from "../type"
+import { type CoreInterpreter, createCore, type Kind } from "./core"
 import type { Descriptor, RuntimeBridge } from "./descriptor"
-import { createInterpreter, type Interpreter } from "./interpreter"
 
-// The boundary inside a bundle, where the program meets JavaScript: a
-// capability the host defines, and a function imported from a JavaScript file. Emitted code imports this module only where a Module
-// names one. See "The boundary inside a bundle" in
-// DEVELOPMENT.md.
+// The boundary inside a bundle: a capability the host defines, and a function
+// a JavaScript file exports. Emitted code imports this module only where a
+// Module names one. See "The boundary inside a bundle" in DEVELOPMENT.md.
 
-// Every door, built from the bundle's own runtime, so values carry its Type key.
-const bridge: RuntimeBridge = {
+// What a kind brings into a bundle: its rules, and the runtime constructors
+// they build with. Emitted code carries each kind its Module's Types name.
+export type Door = {
+	kind: Kind
+	bridge: Partial<RuntimeBridge>
+}
+
+// The doors every boundary needs, built from the bundle's own runtime, so
+// values carry its Type key. A carried kind adds its own, so the List and
+// Rational constructors are there wherever a kind reads them.
+const bridge: Omit<RuntimeBridge, "list" | "rational"> &
+	Partial<RuntimeBridge> = {
 	typeKey: typeKeySymbol,
 	distinctKey: distinctKeySymbol,
 	case: createCase as RuntimeBridge["case"],
 	integer: createIntegerFrom,
-	rational: createRational as RuntimeBridge["rational"],
 	string: createString,
 	boolean: createBoolean,
-	list: createListFrom as RuntimeBridge["list"],
 	record: createRecord as RuntimeBridge["record"],
-	dictionary: createDictionaryFrom as RuntimeBridge["dictionary"],
-	dictionaryEntries: liveEntriesOf as RuntimeBridge["dictionaryEntries"],
-	future: of as unknown as RuntimeBridge["future"],
-	futureContext: root,
-	futureAnswer: (work, context) =>
-		complete(work as never, context as unknown as Context),
 }
 
-let interpreter: Interpreter | null = null
+// One interpreter for the bundle, so a shape two Modules cross is compiled
+// once. Its doors are not known until each Module carries its kinds.
+const interpreter: CoreInterpreter = createCore(bridge as RuntimeBridge, {
+	exports: {},
+})
 
-function interpreterOf(): Interpreter {
-	interpreter ??= createInterpreter(bridge, { exports: {} })
-
-	return interpreter
+// The kinds a Module's Types name, carried before anything crosses. Each kind
+// reads its constructors off the bridge when it compiles a shape.
+export function carry(...doors: Array<Door>): void {
+	for (let door of doors) {
+		Object.assign(bridge, door.bridge)
+		interpreter.carry(door.kind)
+	}
 }
 
 // How the program builds `name` out of the object the JavaScript host handed
@@ -54,7 +53,7 @@ export function defineCapability(name: string, type: Descriptor): void {
 	defineCapabilityBuilder(
 		name,
 		(given) =>
-			interpreterOf().fromJS(given, type, `host.${name}`) as RecordType,
+			interpreter.fromJS(given, type, `host.${name}`) as RecordType,
 	)
 }
 
@@ -66,5 +65,5 @@ export function importJavaScript(
 	signature: Descriptor,
 	name: string,
 ): unknown {
-	return interpreterOf().fromJS(exported, signature, name)
+	return interpreter.fromJS(exported, signature, name)
 }

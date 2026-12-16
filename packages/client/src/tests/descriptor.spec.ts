@@ -377,10 +377,15 @@ describe("A Descriptor", () => {
 // disk, so this reads the imports as text, as a bundler would follow them.
 describe("The runtime half", () => {
 	const RUNTIME_SAFE = [
-		"./bareCases",
+		"./core",
 		"./errors",
-		"./rational",
-		"./recursion",
+		"./kinds/case",
+		"./kinds/dictionary",
+		"./kinds/future",
+		"./kinds/list",
+		"./kinds/optional",
+		"./kinds/rational",
+		"./kinds/union",
 	]
 	const REPOSITORY_ROOT = path.resolve(import.meta.dirname, "../../../..")
 

@@ -31,6 +31,7 @@ import {
 	withoutConstantPool,
 } from "./constantPool"
 import {
+	boundaryDoorDeclarations,
 	definedCapabilityDeclarations,
 	javascriptImportDeclarations,
 	LOCAL_BOUNDARY_ALIAS,
@@ -146,6 +147,7 @@ function rewriteLoneProgram(
 	// One pool for the whole file, shared by the prelude and the Program.
 	const { value: rewritten, pool } = collectingConstantPool(() => {
 		let implementation = [
+			...boundaryDoorDeclarations(program),
 			...javascriptImportDeclarations(program),
 			...definedCapabilityDeclarations(program),
 			...rewriteImplementationSection(program.implementation),
@@ -317,6 +319,7 @@ export function rewriteModules(
 			let bodies = modules.map((module) => {
 				let { value: body, pool } = collectingConstantPool(() =>
 					withSourcePath(module.filePath, () => [
+						...boundaryDoorDeclarations(module.program),
 						...javascriptImportDeclarations(module.program),
 						...definedCapabilityDeclarations(module.program),
 						...providedMethodDeclarations(
@@ -4226,7 +4229,7 @@ export function rewriteArgument(
 	return rewriteExpression(node.value)
 }
 
-function internalImport(
+export function internalImport(
 	specifiers: Array<
 		| estree.ImportSpecifier
 		| estree.ImportDefaultSpecifier
@@ -4253,7 +4256,7 @@ function internalImport(
 	}
 }
 
-function importNamespaceSpecifier(
+export function importNamespaceSpecifier(
 	variableName: string,
 ): estree.ImportNamespaceSpecifier {
 	return {

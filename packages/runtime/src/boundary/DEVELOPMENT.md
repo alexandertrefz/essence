@@ -6,11 +6,37 @@ here may reach the compiler. The client's own map is [packages/client/DEVELOPMEN
 
 ## The interpreter
 
-`interpreter.ts` is the run-time half of the boundary: every conversion, refusal and call, over Descriptors rather
-than Types. A bundler ships it to a browser, so it must not reach the compiler. Its only other import is
-`./descriptor`, for types, which are erased. The client's `descriptor.spec.ts` checks every specifier the bundled file
-reaches. Beside `errors.ts` and `rational.ts`, its one value import is `bareCases.ts`. That file holds a rule and is
-shared with the client's `dts.ts`, so the two never disagree.
+The interpreter is the run-time half of the boundary: every conversion, refusal and call, over Descriptors rather
+than Types. A bundler ships it to a browser, so it must not reach the compiler. The client's `descriptor.spec.ts`
+checks every specifier the bundled files reach, and that `interpreter.ts` imports values only from these files.
+`bareCases.ts` holds a rule shared with the client's `dts.ts`, so the two never disagree.
+
+- `core.ts` holds `createCore`: the compiled rules, the scalars, Records, Functions, calls, recursive Types, the walk a
+  value directs, and the Errors.
+- `kinds/` holds one file per kind of shape the core does not read itself: List, Dictionary, Rational, Optional,
+  Case, Union and Future.
+- `rules.ts` holds the two forms of a rule and the stack a walk runs on. `shapes.ts` holds what is read off a
+  Descriptor or a value without state, and the refusals worded alike everywhere. `calls.ts` reads how a JavaScript
+  call was written.
+- `interpreter.ts` holds `createInterpreter`, a core with every kind installed, and `bind`. It is what the client
+  imports.
+
+### Kinds
+
+A boundary carries only the rules its Types need, so a bundler can leave the rest out. The core never names a kind's
+file. A `Kind` is installed into it with `carry`, and `install` builds the kind's rules against the core's `Core`.
+Those rules are the ways in and out for the kind's Descriptors, the walk a value with the kind's tag directs, and a
+clause for `describe`. The Future kind adds the way out for a call's answer.
+
+Where a shape's kind was never installed, the core compiles it to the `missingKind` refusal. The same refusal meets a
+value whose tag belongs to a kind not installed. That value can only arrive through a Record member its position
+does not declare, since every declared shape's kind is carried. It is the rule "Values from the bundle" states for
+the Dictionary door, applied to every kind.
+
+A kind reads its constructors off the bridge when it compiles a shape, never when it is installed. A bundle's bridge
+gains a kind's constructors when the kind is carried, and an earlier kind may compile a shape that reaches it.
+`createInterpreter` installs every kind, so the client, `loadModule` and the bundler plugins read every shape as
+before.
 
 ### Two directions
 
@@ -229,7 +255,7 @@ its end and answers, since nothing between two Statements reads a signal.
 
 `local.ts` is the boundary a bundle carries for itself, where the program meets JavaScript with no client between.
 A Module that defines a capability, `from host { storage: KeyValueStore }`, imports it. Its bridge is built from the
-bundle's own runtime with every door, so values carry the bundle's Type key. The interpreter is made on first use.
+bundle's own runtime, so values carry the bundle's Type key. One core serves the whole bundle.
 
 `defineCapability(name, descriptor)` hands `Host.ts` a builder for one name. The host may hand its object in before
 the Module's body runs, as `loadModule` does, or after, as a bundled app's `installHost` does. `Host.ts` keeps what
@@ -239,6 +265,17 @@ case, and at the install in the second.
 `importJavaScript(exported, signature, name)` wraps a function a JavaScript file exports, for a Module's `from
 javascript "./slug.js" { … }` entry. The wrapper hands each Argument out as JavaScript and checks the answer
 against the entry's return Type, naming the entry where it refuses one. A promise is answered as a Future.
+
+### Kinds in a bundle
+
+A bundle carries the kinds its Modules' Types name, and no others. The compiler reads them off the Descriptors a
+Module hands `local.ts`, in `boundaryDoorDeclarations` in `packages/compiler/src/rewriter/definedCapabilities.ts`.
+The Module's head imports one file of `doors/` per kind, and calls `$local.carry(…)` with them before anything
+crosses. A door pairs a kind's rules with the runtime constructors they build with, such as `createDictionaryFrom`. So
+a Module whose boundary crosses only Strings carries neither the Dictionary rules nor the Dictionary runtime.
+
+A lone `Optional` Case counts as an Optional too, since it is spelled by absence. A Record member a position does not
+declare is the one way a value of an uncarried kind arrives, and it meets `missingKind`.
 
 ## Bare Cases
 

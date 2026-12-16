@@ -69,12 +69,12 @@
 			}
 		},
 		{
-			"files": ["packages/runtime/src/boundary/interpreter.ts"],
+			"files": ["packages/runtime/src/boundary/core.ts"],
 			"rules": {
 				"max-lines-per-function": [
 					"error",
 					{
-						"max": 1837,
+						"max": 680,
 						"skipComments": true,
 						"skipBlankLines": true
 					}
