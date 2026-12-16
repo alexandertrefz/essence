@@ -405,6 +405,7 @@ describe("Stdlib Call Graph", () => {
 			"Clock.frozen",
 			"Clock.now",
 			"Clock.today",
+			"Clock.zone",
 			"Comparable.isGreaterThan",
 			"Comparable.isGreaterThanOrEqualTo",
 			"Comparable.isLessThan",

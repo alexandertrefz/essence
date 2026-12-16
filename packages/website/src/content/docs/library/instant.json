@@ -133,7 +133,7 @@
 					"examples": [],
 					"entries": [
 						{
-							"signature": "static frozen(at instant: Instant) -> Clock",
+							"signature": "static frozen(at instant: Instant, in zone: Zone = Zone.Utc) -> Clock",
 							"summary": "Answers a clock that reads the same Instant at every reading.",
 							"parameters": [
 								{
@@ -142,11 +142,18 @@
 									"default": null,
 									"description": "the Instant every reading answers",
 									"href": null
+								},
+								{
+									"name": "in",
+									"type": "Zone",
+									"default": "Zone.Utc",
+									"description": "the zone the clock keeps, UTC when left out",
+									"href": null
 								}
 							],
 							"returns": "a clock that never moves.",
 							"examples": [
-								"constant noon = Instant.Epoch::add(Duration.of(12, in #Hours))\nconstant clock = Clock.frozen(at noon)\n\nexpect clock::now()::is(noon)"
+								"constant noon = Instant.Epoch::add(Duration.of(12, in #Hours))\nconstant #Value(tokyo) = Zone.named(\"Asia/Tokyo\")\n\nexpect Clock.frozen(at noon)::now()::is(noon)\nexpect Clock.frozen(at noon)::zone()::is(Zone.Utc)\nexpect Clock.frozen(at noon, in tokyo)::zone()::is(tokyo)"
 							]
 						}
 					]
@@ -1252,6 +1259,30 @@
 					]
 				},
 				{
+					"key": "Clock::zone",
+					"namespace": "Clock",
+					"name": "zone",
+					"receiver": "Clock",
+					"kind": "method",
+					"origin": "declared",
+					"protocol": null,
+					"condition": null,
+					"summary": null,
+					"returns": null,
+					"examples": [],
+					"entries": [
+						{
+							"signature": "zone() -> Zone",
+							"summary": "Answers the zone the host's own clocks keep.\n\nIt is the zone the machine or browser is set to, so a Program reads local time with `clock::now()::dateTime(in clock::zone())`. Each reading asks the host again.",
+							"parameters": [],
+							"returns": "the host's zone.",
+							"examples": [
+								"constant #Value(berlin) = Zone.named(\"Europe/Berlin\")\nconstant clock = Clock.frozen(at Instant.Epoch, in berlin)\n\nexpect clock::now()::dateTime(in clock::zone())::toString()::is(\"1970-01-01T01:00:00\")"
+							]
+						}
+					]
+				},
+				{
 					"key": "Clock::today",
 					"namespace": "Clock",
 					"name": "today",
@@ -1266,7 +1297,7 @@
 					"entries": [
 						{
 							"signature": "today(in zone: Zone = Zone.Utc) -> Date",
-							"summary": "Answers the Date it is now in a zone.\n\nWithout a zone, the Date is UTC's.",
+							"summary": "Answers the Date it is now in a zone.\n\nWithout a zone, the Date is UTC's. `clock::today(in clock::zone())` answers the host's own.",
 							"parameters": [
 								{
 									"name": "in",
@@ -1346,8 +1377,8 @@
 		},
 		{
 			"name": "Clock",
-			"declaration": "type Clock = distinct { now: () -> Instant }",
-			"description": "The host's clock: how a Program reads the current time.\n\nA Module reaches it by naming it in `from host { clock }`, or by taking one as a Parameter. In a test, `clock` is frozen at `Instant.Epoch`, and `Clock.frozen(at:)` builds one frozen elsewhere."
+			"declaration": "type Clock = distinct { now: () -> Instant, zone: () -> Zone }",
+			"description": "The host's clock: how a Program reads the current time, and the zone the host's own clocks keep.\n\nA Module reaches it by naming it in `from host { clock }`, or by taking one as a Parameter. In a test, `clock` is frozen at `Instant.Epoch` in UTC, and `Clock.frozen(at:in:)` builds one frozen elsewhere."
 		}
 	],
 	"towerLabel": "Points, lengths and the clock",
@@ -1454,6 +1485,7 @@
 		"dateTime",
 		"reading-the-clock",
 		"now",
+		"zone",
 		"today",
 		"modes",
 		"timeunit",

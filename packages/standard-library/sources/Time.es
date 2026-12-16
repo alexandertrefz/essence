@@ -899,28 +899,32 @@ declarations {
 		instant(in zone: Zone = Zone.Utc) -> Instant
 	}
 
-	// A clock is a capability, as a terminal is. Its one primitive is the
-	// reading, and the Method of the same name is written on it. See
-	// "Capabilities" in packages/compiler/src/enricher/DEVELOPMENT.md.
+	// A clock is a capability, as a terminal is. Its two primitives are the
+	// reading and the host's zone, and the Methods of the same names are
+	// written on it. See "Capabilities" in
+	// packages/compiler/src/enricher/DEVELOPMENT.md.
 
-	/// The host's clock: how a Program reads the current time.
+	/// The host's clock: how a Program reads the current time, and the zone the host's own clocks keep.
 	///
-	/// A Module reaches it by naming it in `from host { clock }`, or by taking one as a Parameter. In a test, `clock` is frozen at `Instant.Epoch`, and `Clock.frozen(at:)` builds one frozen elsewhere.
-	type Clock = distinct { now: () -> Instant }
+	/// A Module reaches it by naming it in `from host { clock }`, or by taking one as a Parameter. In a test, `clock` is frozen at `Instant.Epoch` in UTC, and `Clock.frozen(at:in:)` builds one frozen elsewhere.
+	type Clock = distinct { now: () -> Instant, zone: () -> Zone }
 
 	namespace Clock for Clock {
 		/// Answers a clock that reads the same Instant at every reading.
 		///
 		/// @example
 		///   constant noon = Instant.Epoch::add(Duration.of(12, in #Hours))
-		///   constant clock = Clock.frozen(at noon)
+		///   constant #Value(tokyo) = Zone.named("Asia/Tokyo")
 		///
-		///   expect clock::now()::is(noon)
+		///   expect Clock.frozen(at noon)::now()::is(noon)
+		///   expect Clock.frozen(at noon)::zone()::is(Zone.Utc)
+		///   expect Clock.frozen(at noon, in tokyo)::zone()::is(tokyo)
 		///
 		/// @param at — the Instant every reading answers
+		/// @param in — the zone the clock keeps, UTC when left out
 		/// @returns — a clock that never moves.
-		static frozen(at instant: Instant) -> Clock {
-			<- Clock({ now = () { <- instant } })
+		static frozen(at instant: Instant, in zone: Zone = Zone.Utc) -> Clock {
+			<- Clock({ now = () { <- instant }, zone = () { <- zone } })
 		}
 
 		/// Answers the current time.
@@ -932,9 +936,24 @@ declarations {
 			<- @.now()
 		}
 
+		/// Answers the zone the host's own clocks keep.
+		///
+		/// It is the zone the machine or browser is set to, so a Program reads local time with `clock::now()::dateTime(in clock::zone())`. Each reading asks the host again.
+		///
+		/// @example
+		///   constant #Value(berlin) = Zone.named("Europe/Berlin")
+		///   constant clock = Clock.frozen(at Instant.Epoch, in berlin)
+		///
+		///   expect clock::now()::dateTime(in clock::zone())::toString()::is("1970-01-01T01:00:00")
+		///
+		/// @returns — the host's zone.
+		zone() -> Zone {
+			<- @.zone()
+		}
+
 		/// Answers the Date it is now in a zone.
 		///
-		/// Without a zone, the Date is UTC's.
+		/// Without a zone, the Date is UTC's. `clock::today(in clock::zone())` answers the host's own.
 		///
 		/// @example
 		///   constant clock = Clock.frozen(at Instant.Epoch::subtract(Duration.of(1, in #Hours)))

@@ -18,6 +18,7 @@ export type {
 	HostResponse,
 	HostTerminal,
 	HostTimer,
+	HostZone,
 } from "./install-host"
 
 // Installs the capabilities for every Module of the build, once and for good.

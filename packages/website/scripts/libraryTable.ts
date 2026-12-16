@@ -1268,7 +1268,7 @@ export const PAGES: PageDefinition[] = [
 			},
 			{
 				label: "Reading the clock",
-				members: ["Clock::now", "Clock::today"],
+				members: ["Clock::now", "Clock::zone", "Clock::today"],
 			},
 		],
 	},

@@ -271,6 +271,26 @@ describe("A host's own capabilities", () => {
 		expect(exports.moment()).toEqual({ nanoseconds: 1_500_000_000n })
 	})
 
+	it("reads the zone through the host's clock, and UTC without one", async () => {
+		let clocked = path.join(import.meta.dirname, "files", "Clocked.es")
+		let load = async (zone?: () => { identifier: string }) => {
+			let module = await loadModule(clocked, {
+				cacheDirectory,
+				host: { clock: { now: () => ({ nanoseconds: 0n }), zone } },
+			})
+
+			return (module.exports as unknown as { local: () => string }).local
+		}
+
+		expect((await load(() => ({ identifier: "Asia/Tokyo" })))()).toBe(
+			"1970-01-01T09:00:00",
+		)
+		expect((await load())()).toBe("1970-01-01T00:00:00")
+		expect(await load(() => ({ identifier: "Atlantis/Capital" }))).toThrow(
+			'host.clock.zone answered "Atlantis/Capital", which is no zone identifier the host knows.',
+		)
+	})
+
 	it("reads the host's own clock as the standard one", async () => {
 		let clocked = path.join(import.meta.dirname, "files", "Clocked.es")
 		let module = await loadModule(clocked, {

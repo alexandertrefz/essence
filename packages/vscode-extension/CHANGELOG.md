@@ -218,7 +218,9 @@
   are choices. A `Zone` comes from `Zone.named("Europe/Berlin")` or
   `Zone.Utc` and reads the host's zone database. `instant::dateTime(in:)` and
   `dateTime::instant(in:)` convert between the two kinds of time, in UTC when
-  the zone is left out, as `clock::today()` does. Where the
+  the zone is left out, as `clock::today()` does. `clock::zone()` answers
+  the zone the machine or browser keeps; a test's clock keeps UTC, and
+  `Clock.frozen(at:in:)` takes a zone. Where the
   clocks were turned back, `instant(in:)` takes the earlier moment, and where
   they jumped forward it lands past the jump. `Instant.parse` reads a
   timestamp with `Z` or an offset, and `clock::today(in:)` answers today's
@@ -572,6 +574,9 @@
   names and `host` leaves out is `missing-capability`. Each host gets an
   instance of the bundle of its own, installed before the module's body runs.
   `module.capabilities` lists what the graph names.
+- A JavaScript host's `clock` may hand in `zone()`, answering
+  `{ identifier }`. A clock without it keeps UTC, and an identifier the host
+  does not know is a `TypeError` when it is read.
 - A JavaScript callback declared to answer `{}` may return anything but a
   promise, and what it returns is dropped.
 - A bundled app hands its modules capabilities with `installHost` from

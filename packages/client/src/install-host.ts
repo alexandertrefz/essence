@@ -20,9 +20,14 @@ export type HostTimer = {
 // An `Instant` as it crosses: nanoseconds since the Unix epoch.
 export type HostInstant = { nanoseconds: bigint | number }
 
-// Answers the current time at every reading.
+// A `Zone` as it crosses: its IANA identifier, such as `"Europe/Berlin"`.
+export type HostZone = { identifier: string }
+
+// Answers the current time, and the zone the host keeps, at every reading. A
+// clock without `zone` keeps UTC.
 export type HostClock = {
 	now: () => HostInstant
+	zone?: () => HostZone
 }
 
 // An `Http.Request` as it crosses out.
@@ -126,7 +131,7 @@ export function installCapabilities(
 		built[name] =
 			name === "random"
 				? seededRandomness(bridge, given)
-				: build(name, given)
+				: build(name, name === "clock" ? zonedClock(given) : given)
 	}
 
 	bridge.installHost(built)
@@ -144,6 +149,43 @@ export function refuseUnoffered(
 			)
 		}
 	}
+}
+
+// A clock without `zone` keeps UTC. An identifier the zone database does not
+// know would fail later, inside a conversion, so the reading refuses it.
+function zonedClock(given: unknown): unknown {
+	let clock = given as HostClock
+
+	if (typeof clock !== "object" || clock === null) {
+		return given
+	}
+
+	let zone = clock.zone
+
+	return {
+		...clock,
+		zone: () => {
+			let answer = zone === undefined ? { identifier: "UTC" } : zone()
+
+			return { identifier: knownZone(answer?.identifier) }
+		},
+	}
+}
+
+function knownZone(identifier: unknown): string {
+	try {
+		if (typeof identifier === "string") {
+			return new Intl.DateTimeFormat("en-US", {
+				timeZone: identifier,
+			}).resolvedOptions().timeZone
+		}
+	} catch {
+		// `Intl` refuses an unknown identifier, and so does the TypeError.
+	}
+
+	throw new TypeError(
+		`host.clock.zone answered ${JSON.stringify(identifier)}, which is no zone identifier the host knows.`,
+	)
 }
 
 function seededRandomness(bridge: RuntimeBridge, given: unknown): EssenceValue {

@@ -141,4 +141,5 @@ export type {
 	HostResponse,
 	HostTerminal,
 	HostTimer,
+	HostZone,
 } from "./install-host"

@@ -16,6 +16,7 @@ import {
 	writeText,
 } from "./Terminal"
 import { type AnyType, distinctRecord, typeKeySymbol } from "./type"
+import { createZone, Utc, type ZoneType } from "./Zone"
 
 // The capabilities `from host { … }` binds. Emitted code reads each one off
 // this module where it is used, so a live binding swapped by `withHost` is
@@ -77,9 +78,10 @@ export let random: RandomnessType = entropySource
 // The standard timer waits on the host's own timers.
 export let timer: RecordType = /* @__PURE__ */ capability("Timer", { sleep })
 
-// The standard clock reads the host's wall clock at each reading.
+// The standard clock reads the host's wall clock and zone at each reading.
 export let clock: RecordType = /* @__PURE__ */ capability("Clock", {
 	now: standardNow,
+	zone: standardZone,
 })
 
 // Whether a reading has asked the host, which a result cache must know.
@@ -95,10 +97,20 @@ function standardNow(): InstantType {
 	return createInstant(BigInt(Date.now()) * 1_000_000n)
 }
 
-// The double a test runs with unless it supplies its own: frozen at the epoch,
-// so a test reads the same time at every run.
+// The zone `Intl` resolves when it is given none, which is the machine's or
+// the browser's. A host without one keeps UTC.
+function standardZone(): ZoneType {
+	clockRead = true
+
+	return createZone(
+		new Intl.DateTimeFormat().resolvedOptions().timeZone ?? "UTC",
+	)
+}
+
+// The double a test runs with unless it supplies its own. It is frozen at the
+// epoch in UTC, so a test reads the same time at every run.
 export function frozenClock(at: InstantType = Epoch): RecordType {
-	return capability("Clock", { now: () => at })
+	return capability("Clock", { now: () => at, zone: () => Utc })
 }
 
 // Only a double is installed here. Emitted code falls back to `standardHttp`

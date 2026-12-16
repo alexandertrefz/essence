@@ -1761,7 +1761,7 @@ export const $DateTimeArity: AssertArities<typeof import("./DateTime"), {
 
 declare const ClockModule: typeof import("./Clock")
 export const $Clock: ClockNatives = ClockModule
-export const $ClockAbsent: AssertNoEssenceExports<typeof import("./Clock"), "frozen" | "now" | "today"> = true
+export const $ClockAbsent: AssertNoEssenceExports<typeof import("./Clock"), "frozen" | "now" | "zone" | "today"> = true
 
 declare const FileFailureModule: typeof import("./FileFailure")
 export const $FileFailure: FileFailureNatives = FileFailureModule

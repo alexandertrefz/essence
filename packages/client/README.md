@@ -433,7 +433,10 @@ host leaves out stops the load with `missing-capability`. `"standard"` keeps
 the host's own. A host's own capability is an object of Functions, which cross
 as any callback does. A Function answering a Future, such as `send` or
 `sleep`, is called at every start. A `clock`'s `now` answers an Instant as
-`{ nanoseconds }` since the Unix epoch. `files` takes `readText`, `writeText`,
+`{ nanoseconds }` since the Unix epoch, and its optional `zone` answers the
+host's zone as `{ identifier }`, such as `{ identifier: "Europe/Berlin" }`. A
+clock without `zone` keeps UTC, and an identifier the host does not know is a
+`TypeError` when it is read. `files` takes `readText`, `writeText`,
 `append`, `exists`, `list` and `remove`, each answering a `Result` but
 `exists`. `random` takes a seed in place of Functions.
 

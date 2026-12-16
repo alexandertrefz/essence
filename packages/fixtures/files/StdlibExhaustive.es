@@ -6700,7 +6700,7 @@ c"::quote())
 	)
 	show("Instant.since(_ Instant)", noon::since(instant))
 	show("Instant.until(_ Instant)", noon::until(instant))
-	show("Clock.frozen(at: Instant)", Clock.frozen(at noon)::now())
+	show("Clock.frozen(at: Instant, in?: Zone)", Clock.frozen(at noon)::now())
 	show("Clock.now()", Clock.frozen(at instant)::now())
 
 	// The calendar. A zone's rules come from the host's database, so only
@@ -6878,6 +6878,8 @@ c"::quote())
 	)
 	show("Clock.today(in?: Zone)", Clock.frozen(at noon)::today(in berlin))
 	show("Clock.today(in?: Zone) [UTC]", Clock.frozen(at noon)::today())
+	show("Clock.zone()", Clock.frozen(at noon, in berlin)::zone())
+	show("Clock.zone() [UTC]", Clock.frozen(at noon)::zone())
 
 	// Files. The store is in memory, so no line reaches the disk, and each
 	// write is read back by the line after it.
