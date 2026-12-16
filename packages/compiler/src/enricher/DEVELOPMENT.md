@@ -1811,6 +1811,22 @@ a bundle links `Http.ts` only where a Program names `http`, which keeps the test
 true. `files` falls back to `Files.standardFiles` the same way. A test links `Files.ts` for its store, so the cache
 learns of the host's files from `hasTouchedHostFiles` instead.
 
+A Module can also define a capability the JavaScript host fills, by writing its Type: `from host { storage:
+KeyValueStore }`. The Type must be a Record, distinct or not, the Module declares or imports. The entry is bound by
+`bindDefinedCapabilities` in `definedCapabilities.ts` once the declarations are hoisted, so the Type may be declared
+further down. A Type written for the host's own name is `capability-type-written`, and one that is no Record is
+`capability-not-record`. The name lands in `hostNames` like the host's own, and in `hostTypes` with its Type, which
+`capabilityOf` reads for a test's `with`. The typed Program carries them as `definedCapabilities`. The linker
+refuses two Modules that define one name with two Types, as `capability-type-mismatch` in
+`modules/definedCapabilities.ts`.
+
+The Rewriter writes `$local.defineCapability("storage", …)` at the head of such a Module, with the Type's
+Descriptor. The runtime module `boundary/local.ts` builds the host's object against it, so a bundle checks the
+object as the client would. A read emits `$host.definedCapability("storage")`. The standard host defines nothing,
+so the CLI refuses such a Module in a plain bundle as `missing-capability`. A test passes one in with `with`, and a
+test that does not stops where it reads it. A defined capability is not refused in a value, since a Module builds
+one as freely as any Record.
+
 A capability travels only as a Parameter or a top-level Constant. `storedCapabilities.ts` refuses a List,
 Dictionary, Record or Case literal with one among its own parts, as `stored-capability`. A part that is itself a
 container was refused where it was built, so a nested literal is reported once. A call whose answer holds a

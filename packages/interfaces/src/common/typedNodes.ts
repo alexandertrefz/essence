@@ -42,6 +42,9 @@ export type Program = {
 	// the linker attaches. Absent outside a Module graph.
 	// See "Travelling conformances" in packages/compiler/src/modules/DEVELOPMENT.md.
 	travelling?: Array<TravellingConformance>
+	// The capabilities the Module defines, `from host { storage: KeyValueStore
+	// }`, each with the Type it wrote. Absent where it defines none.
+	definedCapabilities?: Record<string, Type>
 	position: Position
 }
 

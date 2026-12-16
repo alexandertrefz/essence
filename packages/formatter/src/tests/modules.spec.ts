@@ -79,6 +79,32 @@ describe("module sections", () => {
 			expect(anchors(formatted(written))).toBe(anchors(written))
 		})
 
+		it("keeps the Type a capability the Module defines writes", () => {
+			let written = source(
+				"import {",
+				"\tfrom host {",
+				"\t\tterminal",
+				"\t\tstorage:   KeyValueStore",
+				"\t}",
+				"}",
+				"",
+				"implementation {}",
+			)
+
+			expect(formatted(written)).toBe(
+				source(
+					"import {",
+					"\tfrom host {",
+					"\t\tstorage: KeyValueStore",
+					"\t\tterminal",
+					"\t}",
+					"}",
+					"",
+					"implementation {}",
+				),
+			)
+		})
+
 		it("sorts the names inside a group", () => {
 			expect(
 				formatted(

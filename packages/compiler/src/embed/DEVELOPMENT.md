@@ -67,14 +67,17 @@ A Module names what it performs with in `from host { … }`. `capabilityNeeds` r
 so a host learns them before anything is emitted, and every result carries them as `capabilities`. A host that
 hands in its own capabilities names them in `EmbedOptions.capabilities`. `missingCapabilities` then reports
 `missing-capability` at each entry naming one left out. The report joins that Module's own Diagnostics, so the
-compile stops as for any Error there. Left out, the option stands for the standard host, which has every capability.
+compile stops as for any Error there. `"standard"` stands for the standard host, which has all of its own and none a
+Module defines. Left out, nothing is checked, as for a bundler plugin given no `capabilities`. The CLI checks a plain
+bundle against `"standard"`, since no host can hand it a defined capability.
 
 The check reads the sources alone, so a bundle's hash does not depend on which host loads it. A cached bundle is
 still refused, because linking reports the missing capability before the cache is read.
 
 `capabilityTypeOf` answers a capability's Type without a Scope, which is what a host marshals its own capability
 against. `describeCapabilities` writes those Types as Descriptors. `build --embed` stores them in the Descriptor's
-`capabilities`, so `loadPrebuilt` builds a host's capabilities with no compiler at hand. See "Capabilities" in [packages/compiler/src/enricher/DEVELOPMENT.md](../enricher/DEVELOPMENT.md).
+`capabilities`, so `loadPrebuilt` builds a host's capabilities with no compiler at hand. A defined capability is
+listed in `defines` instead, since the bundle builds it itself. See "Capabilities" in [packages/compiler/src/enricher/DEVELOPMENT.md](../enricher/DEVELOPMENT.md).
 
 ## Descriptors
 

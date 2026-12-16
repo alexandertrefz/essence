@@ -78,6 +78,10 @@ export type Scope = {
 	// The names in `members` that `from host { … }` bound, each a capability
 	// read off the host at run time. Only a top level Scope has them.
 	hostNames?: Set<string>
+	// The names in `hostNames` whose Types the Module wrote, `from host {
+	// storage: KeyValueStore }`, each with its Type. The JavaScript host
+	// defines what they do.
+	hostTypes?: Record<string, common.Type>
 	// Set on a test body's Scope, which binds `printed` to what the test has
 	// printed so far. A reason refuses the name where nothing is recorded.
 	printed?: { refused: "benchmark" | "terminal" | null }

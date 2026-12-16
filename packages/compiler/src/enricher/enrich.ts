@@ -29,6 +29,10 @@ import {
 import { bindHostImports } from "./capabilities"
 import { CONTRACT_SUITE, contractSuite } from "./contracts"
 import {
+	bindDefinedCapabilities,
+	definedCapabilitiesOf,
+} from "./definedCapabilities"
+import {
 	enrichExpression,
 	enrichNode,
 	enrichOverloadedFunctionStatement,
@@ -255,6 +259,7 @@ export const enrich = (
 					implementation: enrichImplementation(
 						program.implementation,
 						scope,
+						hoistWithDefinedCapabilities(program, scope),
 					),
 					tests: testsSectionOf(
 						program,
@@ -284,6 +289,7 @@ export const enrich = (
 					imports: null,
 					...sections,
 					exports: null,
+					...definedCapabilitiesOf(scope),
 					position: program.position,
 				}
 
@@ -517,6 +523,8 @@ const enrichProgramsInner = (
 					report(diagnostic)
 				}
 			}
+
+			bindDefinedCapabilities(input.program, input.scope)
 		})
 
 		return {
@@ -563,6 +571,7 @@ const enrichProgramsInner = (
 			},
 			tests: entry.tests,
 			exports: null,
+			...definedCapabilitiesOf(entry.scope),
 			position: entry.program.position,
 		}
 
@@ -1802,6 +1811,21 @@ function hoistDeclarationsInner(
 			}
 		}
 	}
+
+	return hoistedTypes
+}
+
+// A lone Program's hoist, then the capabilities it defines, whose Types the
+// hoist bound.
+function hoistWithDefinedCapabilities(
+	program: parser.Program,
+	scope: enricher.Scope,
+): HoistedTypes {
+	let hoistedTypes = hoistDeclarations([
+		{ nodes: program.implementation.nodes, scope },
+	])
+
+	bindDefinedCapabilities(program, scope)
 
 	return hoistedTypes
 }

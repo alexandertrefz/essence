@@ -33,7 +33,7 @@ export function enrichTestHost(
 		let capability = capabilityOf(name, scope)
 
 		if (capability === null) {
-			reportUnknownCapability(binding.name)
+			reportUnknownCapability(binding.name, "test")
 
 			return []
 		}

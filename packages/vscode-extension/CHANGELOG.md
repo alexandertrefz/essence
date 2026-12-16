@@ -175,6 +175,16 @@
 
 ### Language
 
+- A module can define a capability of its own, which a JavaScript host fills
+  in: `from host { storage: KeyValueStore }`. The type is a record the module
+  declares or imports. `loadModule`'s `host`, `loadPrebuilt` and a bundled
+  app's `installHost` hand in a plain object for it, and the bundle checks it
+  against the type as it is installed. A test hands in a double with
+  `with { storage = … }`. `essence run` and a plain `essence build` refuse such
+  a module with `missing-capability`, since no JavaScript host runs them. A
+  type written for the host's own name is `capability-type-written`, one that
+  is no record is `capability-not-record`, and two modules defining one name
+  with two types is `capability-type-mismatch`.
 - A module reads the current time through the host's clock:
   `from host { clock }` and `clock::now()`, which answers an `Instant`.
   `essence:time` holds the core of exact time: `Instant`, a point counted in
@@ -583,7 +593,12 @@
   `@essence-lang/client/host`, which takes what `loadModule`'s `host` takes.
   The Vite, esbuild and Bun plugins serve it. Their `capabilities` option says
   what the app hands in, and a module that names another fails the build with
-  `missing-capability`.
+  `missing-capability`. A capability a module defines is taken only where
+  `capabilities` names it.
+- `loadModule` checks the names in `host` once the graph is read, so a name a
+  module defines is accepted. A misspelt one is still a `TypeError` before
+  anything is emitted. `build --embed` lists the capabilities the modules
+  define in the descriptor's `defines`.
 - A generated declaration file types a capability a function takes, such as
   `terminal: Terminal`, as the host's own (`HostTerminal`, `HostTimer`,
   `HostHttp`), and a callback that answers `{}` as answering `unknown`. The
@@ -596,7 +611,9 @@
   **Add 'terminal' to 'from host'**. Completion offers the capabilities
   inside `from host { … }` and in a test's `with { … }`, and offers one the
   module has not named in code, naming it in `from host` on accepting. An
-  import block without a host group is offered `from host`.
+  import block without a host group is offered `from host`. After
+  `storage:` in a host group, completion offers the module's types, and a
+  test's `with { … }` offers the capabilities the module defines.
 - Stepping into a statement that starts with a method call, such as
   `terminal::print(greet(""))`, stops on that statement. The debugger used
   to step past it into the first function it ran.

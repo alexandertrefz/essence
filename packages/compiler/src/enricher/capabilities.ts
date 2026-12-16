@@ -61,14 +61,16 @@ export const capabilityTypeNames: ReadonlySet<string> = new Set(
 // Module need not import the Type to hold the capability and call its Methods.
 export function capabilityOf(
 	name: string,
-	scope: Pick<enricher.Scope, "types"> & { parent?: enricher.Scope | null },
+	scope: Pick<enricher.Scope, "types" | "hostTypes"> & {
+		parent?: enricher.Scope | null
+	},
 ): { type: common.Type; namespace: common.NamespaceType | null } | null {
 	let declared = Object.hasOwn(capabilityTypes, name)
 		? capabilityTypes[name]!
 		: null
 
 	if (declared === null) {
-		return null
+		return definedCapabilityOf(name, scope)
 	}
 
 	// A test's Scope declares no Types of its own, so the walk reaches the
@@ -101,6 +103,29 @@ export function capabilityOf(
 			}
 }
 
+// A capability the Module defined, whose Namespace it reaches as it reaches
+// any Type's.
+function definedCapabilityOf(
+	name: string,
+	scope: Pick<enricher.Scope, "hostTypes"> & {
+		parent?: enricher.Scope | null
+	},
+): { type: common.Type; namespace: null } | null {
+	for (
+		let current: typeof scope | null = scope;
+		current !== null;
+		current = current.parent ?? null
+	) {
+		let type = current.hostTypes?.[name]
+
+		if (type !== undefined) {
+			return { type, namespace: null }
+		}
+	}
+
+	return null
+}
+
 // A capability's Type read off the library alone, as a JavaScript host
 // building one is told it.
 export function capabilityTypeOf(name: string): common.Type | null {
@@ -123,18 +148,27 @@ export function hostNamespacesOf(
 	)
 }
 
+// The host's own capabilities. An entry that writes its Type is bound once the
+// Module's declarations are hoisted, by `bindDefinedCapabilities`.
 export function bindHostImports(
 	program: parser.Program,
 	scope: enricher.Scope,
 ): void {
 	for (let group of program.imports?.host ?? []) {
 		for (let entry of group.entries) {
-			bindHostImport(entry.name, scope)
+			if (entry.type === null) {
+				bindHostImport(entry.name, scope)
+			}
 		}
 	}
 }
 
-function bindHostImport(name: parser.IdentifierNode, scope: enricher.Scope) {
+// Exported for an entry that wrongly writes a Type for the host's own name,
+// which is bound as the host's own all the same.
+export function bindHostImport(
+	name: parser.IdentifierNode,
+	scope: enricher.Scope,
+): void {
 	let capability = capabilityOf(name.content, scope)
 
 	if (capability === null) {
@@ -143,6 +177,17 @@ function bindHostImport(name: parser.IdentifierNode, scope: enricher.Scope) {
 		return
 	}
 
+	bindHostName(name, capability.type, capability.namespace, scope)
+}
+
+// Binds one host name for the whole Module, unless a name of the Module
+// already has it.
+export function bindHostName(
+	name: parser.IdentifierNode,
+	type: common.Type,
+	namespace: common.NamespaceType | null,
+	scope: enricher.Scope,
+): boolean {
 	if (scope.members[name.content] != null) {
 		let first = scope.declarations[name.content] ?? null
 
@@ -167,26 +212,33 @@ function bindHostImport(name: parser.IdentifierNode, scope: enricher.Scope) {
 			},
 		)
 
-		return
+		return false
 	}
 
-	scope.members[name.content] = capability.type
+	scope.members[name.content] = type
 	scope.declarations[name.content] = name.position
 
 	// Listed under a hidden key, and emitted by its own name as a library
 	// conformance is. See "Capabilities" in DEVELOPMENT.md.
-	if (capability.namespace !== null) {
-		scope.members[hostNamespacePrefix + capability.namespace.name] = {
-			...capability.namespace,
+	if (namespace !== null) {
+		scope.members[hostNamespacePrefix + namespace.name] = {
+			...namespace,
 			libraryConformance: true,
 		}
 	}
 	scope.constants.add(name.content)
 	scope.hostNames ??= new Set()
 	scope.hostNames.add(name.content)
+
+	return true
 }
 
-export function reportUnknownCapability(name: parser.IdentifierNode): void {
+// `where` says whether the name stands in `from host { … }`, where a Type
+// written after it would define the capability.
+export function reportUnknownCapability(
+	name: parser.IdentifierNode,
+	where: "host" | "test" = "host",
+): void {
 	let offered = [...capabilityNames]
 	let suggestion = closestMatch(name.content, offered)
 
@@ -196,7 +248,14 @@ export function reportUnknownCapability(name: parser.IdentifierNode): void {
 		notes: [
 			`The host offers ${offered.map((each) => `'${each}'`).join(", ")}.`,
 		],
-		helps: suggestion === null ? [] : [`Did you mean '${suggestion}'?`],
+		helps:
+			suggestion === null
+				? where === "test"
+					? []
+					: [
+							`A capability the JavaScript host defines writes its Type, as in '${name.content}: KeyValueStore'.`,
+						]
+				: [`Did you mean '${suggestion}'?`],
 		...suggestionData(suggestion),
 	})
 }

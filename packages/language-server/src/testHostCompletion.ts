@@ -2,7 +2,7 @@ import {
 	capabilityNames,
 	capabilityTypeName,
 } from "@essence-lang/compiler/enricher"
-import type { common } from "@essence-lang/interfaces"
+import type { common, parser } from "@essence-lang/interfaces"
 
 import type { CompletionEntry } from "./completion"
 
@@ -106,17 +106,61 @@ function unmatchedBrace(text: string): number {
 
 // Each capability the clause does not bind yet, written as the start of its
 // binding.
+// The host's own capabilities, and those the Module defines with the Type each
+// writes.
 export function testHostCompletions(
 	at: TestHostCursor,
+	defined: ReadonlyArray<{ name: string; type: string }> = [],
 ): Array<CompletionEntry> {
-	return capabilityNames
-		.filter((name) => !at.written.has(name))
-		.map((name) => ({
+	let offered = [
+		...capabilityNames.map((name) => ({
+			name,
+			type: capabilityTypeName(name),
+		})),
+		...defined.filter((entry) => !capabilityNames.includes(entry.name)),
+	]
+
+	return offered
+		.filter((entry) => !at.written.has(entry.name))
+		.map(({ name, type }) => ({
 			label: name,
 			kind: "constant",
-			detail: capabilityTypeName(name),
+			detail: type,
 			tier: 1,
 			replaces: at.replaces,
 			insertText: `${name} = $0`,
 		}))
+}
+
+// Each capability the Module defines, `from host { storage: KeyValueStore }`,
+// with its Type as written.
+export function definedCapabilitiesIn(
+	program: parser.Program,
+	lines: ReadonlyArray<string>,
+): Array<{ name: string; type: string }> {
+	return (program.imports?.host ?? []).flatMap((group) =>
+		group.entries.flatMap((entry) =>
+			entry.type === null
+				? []
+				: [
+						{
+							name: entry.name.content,
+							type: writtenText(entry.type.position, lines),
+						},
+					],
+		),
+	)
+}
+
+function writtenText(
+	position: common.Position,
+	lines: ReadonlyArray<string>,
+): string {
+	let { start, end } = position
+
+	if (start.line !== end.line) {
+		return (lines[start.line - 1] ?? "").slice(start.column - 1).trim()
+	}
+
+	return (lines[start.line - 1] ?? "").slice(start.column - 1, end.column - 1)
 }

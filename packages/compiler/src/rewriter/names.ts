@@ -88,6 +88,7 @@ export const compilerOwnedNames = new Set([
 	"$type",
 	"$helpers",
 	"$host",
+	"$local",
 	// The test runtime and the names a `tests` section binds.
 	"$testing",
 	"$context",

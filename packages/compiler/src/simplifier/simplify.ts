@@ -58,6 +58,9 @@ export const simplify = (
 		// `instrumentCoverage` fills this.
 		coverage: null,
 		exports: simplifyExportSection(program.exports),
+		...(program.definedCapabilities === undefined
+			? {}
+			: { definedCapabilities: program.definedCapabilities }),
 		...(program.travelling === undefined
 			? {}
 			: {

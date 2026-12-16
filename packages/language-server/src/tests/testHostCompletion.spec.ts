@@ -69,6 +69,26 @@ describe("Completion in a test's with clause", () => {
 		])
 	})
 
+	it("offers a capability the Module defines, with the Type it writes", () => {
+		let text = [
+			"import {",
+			"\tfrom host { storage: KeyValueStore }",
+			"}",
+			"",
+			testOn('test "a" with {  } {'),
+		].join("\n")
+		let entries = findCompletions(
+			text,
+			{ line: 10, column: 19 },
+			undefined,
+			workspace,
+		)
+
+		expect(
+			entries.map((entry) => [entry.label, entry.detail]),
+		).toContainEqual(["storage", "KeyValueStore"])
+	})
+
 	it("answers nothing at a binding's value, or outside a test's head", () => {
 		let lines = testOn('test "a" with { http = fa } {').split("\n")
 

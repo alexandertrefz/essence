@@ -755,6 +755,46 @@ installHost({ http: "standard" })
 			),
 		).rejects.toThrow("The host offers no 'http'. It offers 'terminal'.")
 	})
+
+	// The app installs after the Module's body ran, so the bundle builds it
+	// then.
+	it("builds a capability a Module defines out of what the app hands in", async () => {
+		let directory = project({
+			"Defined.es": readFileSync(
+				path.join(import.meta.dirname, "files", "Defined.es"),
+				"utf8",
+			),
+			"entry.js": `import { installHost } from "@essence-lang/client/host"
+import { remember } from "./Defined.es"
+
+export const memory = new Map()
+
+installHost({
+	storage: {
+		read: (key) => memory.get(key),
+		write: (key, value) => { memory.set(key, value) },
+		fetch: async (key) => key,
+	},
+})
+
+export const remembered = remember("Ada")
+`,
+		})
+		let result = await build(directory, "entry.js", {
+			capabilities: ["storage"],
+		})
+		let output = path.join(directory, "defined.mjs")
+
+		await writeFile(output, result.outputFiles![0]!.text)
+
+		let bundle = (await import(pathToFileURL(output).href)) as {
+			remembered: string
+			memory: Map<string, string>
+		}
+
+		expect(bundle.remembered).toBe("Ada")
+		expect(bundle.memory.get("last")).toBe("Ada")
+	})
 })
 
 describe("The wrapper a build imports", () => {

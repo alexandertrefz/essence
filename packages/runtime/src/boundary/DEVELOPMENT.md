@@ -225,6 +225,17 @@ A mid-run abort is cooperative. Work suspended in a native that reads the signal
 natives are the timer's `sleep` and the host's `send`, and `::within` and `::race` over either. Work already running continues to
 its end and answers, since nothing between two Statements reads a signal.
 
+## The boundary inside a bundle
+
+`local.ts` is the boundary a bundle carries for itself, where the program meets JavaScript with no client between.
+A Module that defines a capability, `from host { storage: KeyValueStore }`, imports it. Its bridge is built from the
+bundle's own runtime with every door, so values carry the bundle's Type key. The interpreter is made on first use.
+
+`defineCapability(name, descriptor)` hands `Host.ts` a builder for one name. The host may hand its object in before
+the Module's body runs, as `loadModule` does, or after, as a bundled app's `installHost` does. `Host.ts` keeps what
+was handed in and what builds it, and builds once both are known. So a wrong object is refused at load in the first
+case, and at the install in the second.
+
 ## Bare Cases
 
 A unit Choice is one whose Cases have no payload, and its Cases cross as their bare names: a `Direction#Up` is the

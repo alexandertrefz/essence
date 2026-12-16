@@ -834,7 +834,11 @@ export class Printer {
 	}
 
 	private entryDoc(entry: SectionEntry): Doc {
-		let doc: Doc = text(entryHead(entry.node))
+		let head: Doc = text(entryHead(entry.node))
+		let doc: Doc =
+			entry.node.nodeType === "HostImport" && entry.node.type !== null
+				? concat([head, text(": "), this.printType(entry.node.type)])
+				: head
 
 		return entry.trailing === null
 			? doc

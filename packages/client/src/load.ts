@@ -21,6 +21,7 @@ import {
 	capabilityTypes,
 	handedCapabilities,
 	installHost,
+	refuseUnhanded,
 } from "./capabilities"
 import { EssenceCompileError } from "./compile-error"
 import {
@@ -122,6 +123,9 @@ export async function attemptLoad(
 	// rest of the pipeline.
 	let linked = linkToMemory(entry, embedding)
 
+	// Before anything is emitted, since a misspelt name would read as left out.
+	refuseUnhanded(options.host, linked.capabilities)
+
 	if (!containsErrors(linked.diagnostics)) {
 		let cached = await cachedBundle(directory, linked.bundleHash)
 
@@ -213,7 +217,13 @@ async function importModule(
 		instance.file,
 		host === undefined
 			? undefined
-			: (bridge) => installHost(bridge, marshallerOf(bridge), host),
+			: (bridge) =>
+					installHost(
+						bridge,
+						marshallerOf(bridge),
+						host,
+						capabilities,
+					),
 	)
 	let bridge = runtimeBridgeOf(namespace)
 	let marshaller = marshallerOf(bridge)

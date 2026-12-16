@@ -832,7 +832,8 @@ class DescentParser {
 	}
 
 	// `from host { terminal }`: `host` is a word only after `from`, where a
-	// Module's specifier would stand.
+	// Module's specifier would stand. A capability the JavaScript host defines
+	// writes its Type: `storage: KeyValueStore`.
 	protected parseHostGroup(): parser.HostGroupNode {
 		let keyword = this.tokens.next()
 
@@ -840,7 +841,10 @@ class DescentParser {
 
 		let leftBrace = this.tokens.expect(TokenType.SymbolLeftBrace)
 		let entries = this.parseStatementList(() =>
-			generators.hostImport(this.parseIdentifier()),
+			generators.hostImport(
+				this.parseIdentifier(),
+				this.parseOptionalDeclarationType(),
+			),
 		)
 		let closingPosition = this.parseClosingBrace(leftBrace.position)
 

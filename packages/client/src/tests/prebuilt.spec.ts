@@ -672,6 +672,42 @@ describe("A prebuilt Module handed a host", () => {
 		])
 	})
 
+	// The bundle holds their Types and builds them itself.
+	it("names the capabilities the Modules define, and builds them", async () => {
+		let bundle = await prebuilt("Defined")
+		let descriptor = JSON.parse(
+			readFileSync(descriptorPath(bundle), "utf8"),
+		) as { capabilities?: unknown; defines?: Array<string> }
+		let memory = new Map<string, string>()
+		let module = await loadPrebuilt(bundle, undefined, {
+			host: {
+				storage: {
+					read: (key: string) => memory.get(key),
+					write: (key: string, value: string) => {
+						memory.set(key, value)
+					},
+					fetch: async (key: string) => `fetched ${key}`,
+				},
+			},
+		})
+		let exported = module.exports as {
+			remember: (name: string) => string
+			fetched: (key: string) => Promise<string>
+		}
+
+		expect(descriptor.capabilities).toBeUndefined()
+		expect(descriptor.defines).toEqual(["storage"])
+		expect(exported.remember("Ada")).toBe("Ada")
+		expect(memory.get("last")).toBe("Ada")
+		expect(await exported.fetched("a")).toBe("fetched a")
+	})
+
+	it("refuses to load a bundle defining a capability with no host", async () => {
+		await expect(loadPrebuilt(await prebuilt("Defined"))).rejects.toThrow(
+			"The bundle's Modules define 'storage', which only a host hands in. Pass each in 'host'.",
+		)
+	})
+
 	it("performs with the host's capabilities", async () => {
 		let bundle = await prebuilt("Capabilities")
 		let { written, terminal } = recording()

@@ -16,21 +16,36 @@ import {
 // What `loadModule` needs to hand a Module the host's capabilities. See
 // "Capabilities" in DEVELOPMENT.md.
 
-// The names a host hands in, checked before anything compiles.
+// The names a host hands in, which the compile checks the graph against. No
+// host is the standard one. Any name may be one the graph defines, so a name
+// is refused only once the graph is read, by `refuseUnhanded`.
 export function handedCapabilities(
 	host: HostCapabilities | undefined,
-): Array<string> | undefined {
+): Array<string> | "standard" {
 	if (host === undefined) {
-		return undefined
+		return "standard"
 	}
 
-	let names = Object.keys(host).filter(
-		(name) => host[name as keyof HostCapabilities] !== undefined,
-	)
+	return Object.keys(host).filter((name) => host[name] !== undefined)
+}
 
-	refuseUnoffered(names, capabilityNames)
+// Each name the host hands in must be the host's own, or one the graph
+// defines. A misspelt one would otherwise read as left out.
+export function refuseUnhanded(
+	host: HostCapabilities | undefined,
+	needs: ReadonlyArray<string>,
+): void {
+	if (host !== undefined) {
+		refuseUnoffered(
+			handedCapabilities(host) as Array<string>,
+			offeredBy(needs),
+		)
+	}
+}
 
-	return names
+// The host's own names, and those the graph defines.
+function offeredBy(needs: ReadonlyArray<string>): Array<string> {
+	return [...new Set([...capabilityNames, ...needs])].sort()
 }
 
 // Each capability's Type as a declared Type, so the bridge carries the Future
@@ -49,8 +64,9 @@ export function installHost(
 	bridge: RuntimeBridge,
 	marshaller: Marshaller,
 	host: HostCapabilities,
+	needs: ReadonlyArray<string>,
 ): void {
-	installCapabilities(bridge, host, capabilityNames, (name, given) =>
+	installCapabilities(bridge, host, offeredBy(needs), (name, given) =>
 		marshaller.fromJS(given, capabilityTypeOf(name)!, `host.${name}`),
 	)
 }

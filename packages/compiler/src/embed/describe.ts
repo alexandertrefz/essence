@@ -55,8 +55,20 @@ export type {
 // #region Describing
 
 // What a Descriptor is spelled against. Case tags depend on the entry and the
-// target, as in `emittedIdentity`.
-export type DescribeContext = { entryPath: string; emit?: EmitTarget }
+// target, as in `emittedIdentity`. The Rewriter passes `identity`, its own
+// spelling, where it writes a Descriptor into the emitted code.
+export type DescribeContext = {
+	entryPath: string
+	emit?: EmitTarget
+	identity?: (identity: string) => string
+}
+
+function identityIn(context: DescribeContext, identity: string): string {
+	return (
+		context.identity?.(identity) ??
+		emittedIdentity(context.entryPath, identity, context.emit)
+	)
+}
 
 export function describe(
 	type: common.Type,
@@ -127,11 +139,7 @@ function describeRecursive(
 	let typeArguments = type.typeArguments.map((argument) =>
 		printType(withoutRecordNames(argument as common.Type)),
 	)
-	let name = `${emittedIdentity(
-		context.entryPath,
-		type.definition.identity,
-		context.emit,
-	)}${typeArguments.length === 0 ? "" : `<${typeArguments.join(", ")}>`}`
+	let name = `${identityIn(context, type.definition.identity)}${typeArguments.length === 0 ? "" : `<${typeArguments.join(", ")}>`}`
 
 	return {
 		kind: "recursive",
@@ -313,11 +321,7 @@ function withDistinctIdentities(
 	return {
 		...described,
 		distinct: [
-			emittedIdentity(
-				context.entryPath,
-				type.distinct.identity,
-				context.emit,
-			),
+			identityIn(context, type.distinct.identity),
 			...(described.distinct ?? []),
 		],
 	}
@@ -332,11 +336,7 @@ function describeCase(
 	return {
 		kind: "case",
 		// `emittedIdentity` is the Rewriter's rule, so tags agree by construction.
-		tag: `${emittedIdentity(
-			context.entryPath,
-			type.choice,
-			context.emit,
-		)}#${type.name}`,
+		tag: `${identityIn(context, type.choice)}#${type.name}`,
 		choice: displayChoiceName(type.choice),
 		name: type.name,
 		// Compared by whole identity, so a Module's own `choice Optional` is ordinary.
@@ -414,11 +414,7 @@ function fillOf(
 				return null
 			}
 
-			let tag = `${emittedIdentity(
-				context.entryPath,
-				node.type.choice,
-				context.emit,
-			)}#${node.type.name}`
+			let tag = `${identityIn(context, node.type.choice)}#${node.type.name}`
 
 			if (node.value === null) {
 				return { kind: "case", tag, payload: null }

@@ -150,6 +150,9 @@ export function hasTouchedHostFiles(): boolean {
 	return filesTouched
 }
 
+// Any other name is a capability the JavaScript host defines, against the
+// Type the Module wrote for it. `installHost` takes it as the JavaScript the
+// host wrote, and `withHost` as an Essence value.
 export type Capabilities = {
 	clock?: RecordType
 	files?: RecordType
@@ -157,6 +160,72 @@ export type Capabilities = {
 	random?: RandomnessType
 	timer?: RecordType
 	http?: RecordType
+	[defined: string]: unknown
+}
+
+const ownNames = new Set([
+	"clock",
+	"files",
+	"terminal",
+	"random",
+	"timer",
+	"http",
+])
+
+// The capabilities the JavaScript host defined, by name, once built. Emitted
+// code reads them with `definedCapability`.
+let defined: Record<string, RecordType> = {}
+
+// What the JavaScript host handed in for each, and how the program builds it.
+// Either can come first: a Module's body declares the build, and the host may
+// install before or after it runs. Each is built once both are known.
+let handed: Record<string, unknown> = {}
+let builders: Record<string, (given: unknown) => RecordType> = {}
+
+export function defineCapabilityBuilder(
+	name: string,
+	build: (given: unknown) => RecordType,
+): void {
+	builders[name] ??= build
+	buildHanded(name)
+}
+
+function buildHanded(name: string): void {
+	let build = builders[name]
+
+	if (build !== undefined && Object.hasOwn(handed, name)) {
+		let given = handed[name]
+
+		delete handed[name]
+		defined = { ...defined, [name]: build(given) }
+	}
+}
+
+// The defined capability `name`, as emitted code reads it. Only a host that
+// hands none in leaves it out, and a test that never passes one in.
+export function definedCapability(name: string): RecordType {
+	let found = defined[name]
+
+	if (found === undefined) {
+		throw new Error(
+			`The host handed in no '${name}'. A test passes one in with 'with { ${name} = … }'.`,
+		)
+	}
+
+	return found
+}
+
+// The defined capabilities among `capabilities`, by name.
+function definedOf(capabilities: Capabilities): Record<string, unknown> {
+	let given: Record<string, unknown> = {}
+
+	for (let [name, value] of Object.entries(capabilities)) {
+		if (!ownNames.has(name) && value !== undefined) {
+			given[name] = value
+		}
+	}
+
+	return given
 }
 
 // Installs a JavaScript host's capabilities for good, as `loadModule` hands
@@ -177,6 +246,13 @@ export function installHost(capabilities: Capabilities): void {
 	clock = tagged("Clock", capabilities.clock) ?? clock
 	http = tagged("Http", capabilities.http) ?? http
 	files = tagged("Files", capabilities.files) ?? files
+	// A defined capability arrives as the JavaScript the host wrote, built once
+	// the Module naming it declares how.
+	for (let [name, given] of Object.entries(definedOf(capabilities))) {
+		handed[name] = given
+		buildHanded(name)
+	}
+
 	installTerminal(terminal === standard ? null : terminal)
 }
 
@@ -193,7 +269,13 @@ export function withHost<Value>(
 	let previousClock = clock
 	let previousHttp = http
 	let previousFiles = files
+	let previousDefined = defined
 
+	// A test's binding is an Essence value already.
+	defined = {
+		...defined,
+		...(definedOf(capabilities) as Record<string, RecordType>),
+	}
 	terminal = capabilities.terminal ?? terminal
 	random = capabilities.random ?? random
 	timer = capabilities.timer ?? timer
@@ -213,6 +295,7 @@ export function withHost<Value>(
 		clock = previousClock
 		http = previousHttp
 		files = previousFiles
+		defined = previousDefined
 		installTerminal(previousInstalled)
 	}
 	let answered: Value

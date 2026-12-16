@@ -210,7 +210,8 @@ export type ImportSectionNode = {
 }
 
 // `from host { terminal, timer }`: each entry binds a capability the host
-// hands in, for the whole Module.
+// hands in, for the whole Module. A capability the JavaScript host defines
+// writes its Type: `from host { storage: KeyValueStore }`.
 export type HostGroupNode = {
 	nodeType: "HostGroup"
 	entries: Array<HostImportNode>
@@ -220,6 +221,7 @@ export type HostGroupNode = {
 export type HostImportNode = {
 	nodeType: "HostImport"
 	name: IdentifierNode
+	type: TypeDeclarationNode | null
 	position: Position
 }
 

@@ -35,9 +35,10 @@ export type RuntimeBridge = {
 	future?: (run: (context: FutureContext) => unknown) => EssenceValue
 	futureContext?: () => FutureContext
 	futureAnswer?: (work: EssenceValue, context: FutureContext) => unknown
-	// Present only where the graph names a capability. `installHost` takes
-	// capabilities built as plain Records, and `seededRandomness` a String.
-	installHost?: (capabilities: Record<string, EssenceValue>) => void
+	// Present only where the graph names a capability. `installHost` takes the
+	// host's own built as plain Records, and one a Module defines as the host
+	// wrote it. `seededRandomness` takes a String.
+	installHost?: (capabilities: Record<string, unknown>) => void
 	seededRandomness?: (seed: EssenceValue) => EssenceValue
 }
 
@@ -141,10 +142,13 @@ export type FunctionDescriptor = {
 // under.
 export type ModuleDescriptor = {
 	exports: Record<string, ExportDescriptor>
-	// Each capability the graph names in `from host { … }`, by its Type. A
-	// prebuilt bundle builds a host's capabilities against it, with no
-	// compiler at hand. Absent where the graph names none.
+	// Each of the host's own capabilities the graph names in `from host { …
+	// }`, by its Type. A prebuilt bundle builds a host's capabilities against
+	// it, with no compiler at hand. Absent where the graph names none.
 	capabilities?: Record<string, Descriptor>
+	// The capabilities the graph's Modules define, sorted. The bundle holds
+	// their Types and builds them itself. Absent where it defines none.
+	defines?: Array<string>
 }
 
 export type ExportDescriptor =

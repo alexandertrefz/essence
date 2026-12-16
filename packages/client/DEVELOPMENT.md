@@ -267,10 +267,15 @@ is no better. Both fall back to `p` and the position, prefixed with `_` until no
 ## Capabilities
 
 `loadModule(entry, { host })` hands a Module its capabilities. Each named one is `"standard"` or the host's own.
-`handedCapabilities` checks the names before anything compiles, since a misspelt one would otherwise read as one
-left out. The names join the compile as `capabilities`, which makes a capability the Module names and the host leaves
-out a `missing-capability`. See "Capabilities" in
+The names join the compile as `capabilities`, which makes a capability the Module names and the host leaves out a
+`missing-capability`. No host is the standard one, `"standard"` to the compile. See "Capabilities" in
 [packages/compiler/src/embed/DEVELOPMENT.md](../compiler/src/embed/DEVELOPMENT.md).
+
+A Module may define a capability of its own, `from host { storage: KeyValueStore }`, so any name may be one. So
+`refuseUnhanded` checks the names once the graph is linked, and before anything is emitted. A misspelt one would
+otherwise read as one left out. A defined capability is handed to the bridge as the host wrote it. The bundle holds
+its Type and builds it, so the client needs no Descriptor for it. See "The boundary inside a bundle" in
+[packages/runtime/src/boundary/DEVELOPMENT.md](../runtime/src/boundary/DEVELOPMENT.md).
 
 A capability the host wrote is a plain object of Functions, built against the capability's Type by the marshaller.
 Each member is a callback, so `send` answering a Promise becomes the Future the Module starts. A callback declared to
@@ -294,7 +299,8 @@ An install that throws fails the bundle's evaluation, so every later load of tha
 graph names into the Descriptor's `capabilities`, as its Descriptor, and gives the bridge its host door. The install
 builds what the host wrote against those Descriptors through the interpreter, as a plugin's `hostModule` does. A
 capability the Modules bind and the host leaves out is refused at the load, since no compile is left to report
-`missing-capability`. One the Modules never bind is passed over. `instanceFor` and `importHanded` live in
+`missing-capability`. One the Modules never bind is passed over. The Descriptor's `defines` names the capabilities
+the Modules define, which the bundle builds itself. A load with no host is refused when it names any. `instanceFor` and `importHanded` live in
 `instances.ts`, which needs no compiler, so both doors share them. `HOST_HOOK` and `hostCapabilityNames` are spelt
 again there and in `install-host.ts`, and `prebuilt.spec.ts` holds each to the compiler's.
 
@@ -308,5 +314,7 @@ installs into the one copy of `Host.ts` they read. Bun's runtime offers no packa
 plugin answers the load of the package's `host.ts` itself.
 
 The plugin's `capabilities` joins every compile as `loadModule`'s names do, and narrows what `installHost` offers.
+A capability a Module defines is offered only where `capabilities` names it, since the served module is written
+before any Module is compiled.
 An app's imports are evaluated before its own body, so `installHost` called there comes after every Module body.
 A plugin has no host before the app runs, so it can not install earlier as `loadModule` does.

@@ -481,6 +481,48 @@ console.log(greeter.capabilities) // ["random", "terminal"]
 
 **Each host gets its own instance.** A bundle runs once per process, so a load with another host gets a copy of the bundle of its own. Loads that pass the same `host` object share one. The capabilities are installed before the module's body runs, so a top-level constant such as `constant lucky = random::drawInteger(between 1, and 6)` draws from your seed.
 
+**A module can define a capability of its own.** Write its type after the name, and your host fills it in. The type is a record, most often of functions:
+
+```essence
+// file: Notes.es
+import {
+	from host { storage: KeyValueStore }
+}
+
+implementation {
+	type KeyValueStore = distinct {
+		read: (_ key: String) -> Optional<String>,
+		write: (_ key: String, _ value: String) -> {},
+	}
+
+	function remember(_ note: String) -> String {
+		storage.write("last", note)
+
+		<- storage.read("last")::value(defaultingTo "nothing")
+	}
+}
+
+export {
+	remember
+}
+```
+
+```js
+let memory = new Map()
+let notes = await loadModule("./Notes.es", {
+	host: {
+		storage: {
+			read: (key) => memory.get(key),
+			write: (key, value) => memory.set(key, value),
+		},
+	},
+})
+
+notes.exports.remember("Buy milk") // "Buy milk"
+```
+
+The object crosses as a value of `KeyValueStore` does, so it is checked when the module loads. A member that is missing or of the wrong shape throws an `EssenceMarshalError` that names it, such as `host.storage → .write`. Only your host can hand one in: a load without `host`, `essence run` and a plain `essence build` stop with [`missing-capability`](/docs/reference/diagnostics#missing-capability). A test hands in a double with `with { storage = … }`, built from the type like any record.
+
 </StepItem>
 
 <StepItem title="Read the refusals">
@@ -919,7 +961,7 @@ installHost({
 })
 ```
 
-Each plugin serves that import itself, so `installHost` throws in a program no plugin built. A capability you leave out stays the host's own. `essenceEsbuild({ capabilities: ["random", "terminal"] })` says what the app hands in: a module that names another fails the build with [`missing-capability`](/docs/reference/diagnostics#missing-capability), and `installHost` refuses any other name. Imports run before the code that imports them, so a module's constants are built with the standard capabilities. Call `installHost` in a module of its own, imported ahead of the `.es` files, when that matters.
+Each plugin serves that import itself, so `installHost` throws in a program no plugin built. A capability you leave out stays the host's own. `essenceEsbuild({ capabilities: ["random", "terminal"] })` says what the app hands in: a module that names another fails the build with [`missing-capability`](/docs/reference/diagnostics#missing-capability), and `installHost` refuses any other name. Imports run before the code that imports them, so a module's constants are built with the standard capabilities. Call `installHost` in a module of its own, imported ahead of the `.es` files, when that matters. A capability a module defines must be listed in `capabilities`, as in `essenceEsbuild({ capabilities: ["storage"] })`, before `installHost` takes it.
 
 **`?raw`.** `import * as raw from "./Pricing.es?raw"` imports the compiled module without the conversion: Essence's own values, under the names the module exports. Vite uses `?raw` for a file's text; here it means the module's unconverted values. Step 7 shows what those look like.
 
@@ -958,7 +1000,7 @@ $ node prebuilt.js
 199n
 ```
 
-`loadPrebuilt` looks for the descriptor beside the bundle, under the name `--embed` gave it, and a second argument names one stored elsewhere. `exports` goes through the same checks as with `loadModule`. A third argument takes `{ host }`, the capabilities a module performs with, as `loadModule` does: `loadPrebuilt("./dist/pricing.js", undefined, { host: { terminal: "standard" } })`. Given a host, it names every capability the bundle's modules bind, or the load is refused. `@essence-lang/client/prebuilt` never loads the compiler. The compiler still installs with the client, but nothing on this path runs it, so you deploy the two files.
+`loadPrebuilt` looks for the descriptor beside the bundle, under the name `--embed` gave it, and a second argument names one stored elsewhere. `exports` goes through the same checks as with `loadModule`. A third argument takes `{ host }`, the capabilities a module performs with, as `loadModule` does: `loadPrebuilt("./dist/pricing.js", undefined, { host: { terminal: "standard" } })`. Given a host, it names every capability the bundle's modules bind, or the load is refused. A bundle whose modules define a capability needs a host. `@essence-lang/client/prebuilt` never loads the compiler. The compiler still installs with the client, but nothing on this path runs it, so you deploy the two files.
 
 **`raw`, `bridge` and `marshaller`.** `loadModule` also returns `raw`, `bridge` and `marshaller`, and `loadPrebuilt` returns `raw` and `bridge`. `raw` holds each exported function, namespace and constant under its Essence name, with no conversion. A choice's constructors exist only on `exports`. Each data value in `raw` is one of Essence's own values, with its type on the hidden Symbol, and a function carries none. `bridge` holds the constructors for that bundle's values, and `marshaller` converts in both directions:
 

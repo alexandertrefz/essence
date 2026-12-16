@@ -388,3 +388,69 @@ function copied(
 		}
 	).copy(from, to, listing)
 }
+
+describe("A capability the Module defines", () => {
+	const defined = path.join(import.meta.dirname, "files", "Defined.es")
+
+	type Remembering = {
+		remember: (name: string) => string
+		fetched: (key: string) => Promise<string>
+	}
+
+	function store(memory: Map<string, string>) {
+		return {
+			read: (key: string) => memory.get(key),
+			write: (key: string, value: string) => {
+				memory.set(key, value)
+			},
+			fetch: async (key: string) => `fetched ${key}`,
+		}
+	}
+
+	it("is built out of the object the host hands in", async () => {
+		let memory = new Map<string, string>()
+		let module = await loadModule(defined, {
+			cacheDirectory,
+			host: { storage: store(memory) },
+		})
+		let exported = module.exports as unknown as Remembering
+
+		expect(module.capabilities).toEqual(["storage"])
+		expect(exported.remember("Ada")).toBe("Ada")
+		expect(memory.get("last")).toBe("Ada")
+		expect(await exported.fetched("a")).toBe("fetched a")
+	})
+
+	it("is missing where no host is given", async () => {
+		let refused = await loadModule(defined, { cacheDirectory }).catch(
+			(error: unknown) => error,
+		)
+
+		expect(refused).toBeInstanceOf(EssenceCompileError)
+		expect(
+			(refused as EssenceCompileError).diagnosticGroups.flatMap((group) =>
+				group.diagnostics.map((diagnostic) => diagnostic.code),
+			),
+		).toEqual(["missing-capability"])
+	})
+
+	it("refuses an object of the wrong shape where it is built", async () => {
+		await expect(
+			loadModule(defined, {
+				cacheDirectory,
+				host: { storage: { read: () => undefined } },
+			}),
+		).rejects.toThrow("host.storage → .write")
+	})
+
+	it("offers its name beside the host's own", async () => {
+		await expect(
+			loadModule(defined, {
+				cacheDirectory,
+				host: { storage: store(new Map()), storge: {} },
+			}),
+		).rejects.toThrow(
+			"The host offers no 'storge'. It offers 'clock', 'files', 'http', 'random', 'storage', 'terminal', 'timer'.",
+		)
+	})
+})

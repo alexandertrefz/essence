@@ -6,7 +6,10 @@ import { RUNTIME_DIRECTORY } from "@essence-lang/runtime"
 import { runtimeNamespaceNames } from "@essence-lang/runtime"
 import type * as estree from "estree"
 
-import { standardCapabilityOf } from "../enricher/capabilities"
+import {
+	isCapabilityName,
+	standardCapabilityOf,
+} from "../enricher/capabilities"
 import { unappliedIdentity } from "../helpers/appliedProtocols"
 import {
 	conditionallyStructuralNamespaces,
@@ -27,6 +30,10 @@ import {
 	pooledReference,
 	withoutConstantPool,
 } from "./constantPool"
+import {
+	definedCapabilityDeclarations,
+	LOCAL_BOUNDARY_ALIAS,
+} from "./definedCapabilities"
 import { rewriteDistinctRecord } from "./distinctRecords"
 import {
 	BUNDLE_TARGET,
@@ -137,9 +144,10 @@ function rewriteLoneProgram(
 	const freeFunctions = emission.prelude.freeFunctions
 	// One pool for the whole file, shared by the prelude and the Program.
 	const { value: rewritten, pool } = collectingConstantPool(() => {
-		let implementation = rewriteImplementationSection(
-			program.implementation,
-		)
+		let implementation = [
+			...definedCapabilityDeclarations(program),
+			...rewriteImplementationSection(program.implementation),
+		]
 		// Tests share the pool and the reachability of the implementation.
 		let tests =
 			program.tests === null ? [] : rewriteTestsSection(program.tests)
@@ -307,6 +315,7 @@ export function rewriteModules(
 			let bodies = modules.map((module) => {
 				let { value: body, pool } = collectingConstantPool(() =>
 					withSourcePath(module.filePath, () => [
+						...definedCapabilityDeclarations(module.program),
 						...providedMethodDeclarations(
 							protocols.get(module.filePath)!,
 							providedMembers,
@@ -485,6 +494,9 @@ const runtimeModuleAliases = [
 	["$future", "Future"],
 	// The capabilities `from host { … }` binds, each read where it is used.
 	["$host", "Host"],
+	// The boundary inside the bundle, which builds a capability the JavaScript
+	// host defines. Only a Module defining one names it.
+	[LOCAL_BOUNDARY_ALIAS, "boundary/local"],
 ] as const
 
 // What a lone Program's head imports: every runtime module, and the test
@@ -494,6 +506,10 @@ function lonelyRuntimeNames(program: common.typedSimple.Program): Set<string> {
 
 	if (program.tests !== null || program.coverage !== null) {
 		names.add(TESTING_MODULE)
+	}
+
+	if (program.definedCapabilities !== undefined) {
+		names.add(LOCAL_BOUNDARY_ALIAS)
 	}
 
 	return names
@@ -506,7 +522,10 @@ function allRuntimeNames(): Set<string> {
 		...runtimeNamespaceNames,
 		...runtimeModuleAliases
 			.map(([name]) => name)
-			.filter((name) => name !== TESTING_MODULE),
+			.filter(
+				(name) =>
+					name !== TESTING_MODULE && name !== LOCAL_BOUNDARY_ALIAS,
+			),
 	])
 }
 
@@ -3167,10 +3186,22 @@ export function namespaceMemberName(name: string): string {
 }
 
 // `$host.terminal`, a live binding `withHost` swaps. A capability whose own is
-// kept out of `Host.ts` reads `$host.http ?? Http.standardHttp`. See
+// kept out of `Host.ts` reads `$host.http ?? Http.standardHttp`. One the
+// JavaScript host defines reads `$host.definedCapability("storage")`. See
 // "Capabilities" in packages/compiler/src/enricher/DEVELOPMENT.md.
 function rewriteHostRead(name: string): estree.Expression {
-	let read = memberRead({ type: "Identifier", name: "$host" }, name)
+	let host: estree.Expression = { type: "Identifier", name: "$host" }
+
+	if (!isCapabilityName(name)) {
+		return {
+			type: "CallExpression",
+			optional: false,
+			callee: memberRead(host, "definedCapability"),
+			arguments: [{ type: "Literal", value: name }],
+		}
+	}
+
+	let read = memberRead(host, name)
 	let fallback = standardCapabilityOf(name)
 
 	if (fallback === null) {

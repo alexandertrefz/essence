@@ -22,7 +22,11 @@ import {
 	isStdlibDocument,
 	parseDocument,
 } from "@essence-lang/compiler/documents"
-import { capabilityNeeds } from "@essence-lang/compiler/embed/capabilities"
+import {
+	capabilityNeeds,
+	definedCapabilityNames,
+	missingCapabilities,
+} from "@essence-lang/compiler/embed/capabilities"
 import { closestMatch } from "@essence-lang/compiler/helpers"
 import type { ExportSurface } from "@essence-lang/compiler/modules"
 import type { MutationSite } from "@essence-lang/compiler/mutation"
@@ -193,15 +197,19 @@ async function writeDescriptor(
 	let { writeFile } = await import("node:fs/promises")
 	let described = describeModule(front.surface, front.entryPath)
 	// `loadPrebuilt` builds a host's capabilities against these.
-	let descriptor =
-		front.capabilities.length === 0
-			? described
+	let defines = definedCapabilityNames(front.capabilities)
+	let own = front.capabilities.filter((name) => !defines.includes(name))
+	let descriptor = {
+		...described,
+		...(own.length === 0
+			? {}
 			: {
-					...described,
-					capabilities: describeCapabilities(front.capabilities, {
+					capabilities: describeCapabilities(own, {
 						entryPath: front.entryPath,
 					}),
-				}
+				}),
+		...(defines.length === 0 ? {} : { defines }),
+	}
 
 	await writeFile(
 		descriptorFileName(request.outputFileName),
@@ -490,6 +498,12 @@ async function linkGraph(
 	let analyses = await timeline.run("validate", () =>
 		analyseLinkedModules(linked),
 	)
+	let missing = runsOnStandardHost(request)
+		? missingCapabilities(
+				linked.map((module) => module.module),
+				"standard",
+			)
+		: new Map<string, Array<common.Diagnostic>>()
 
 	return {
 		entryPath: read.filePath,
@@ -498,8 +512,11 @@ async function linkGraph(
 			fileName: module.module.filePath,
 			sourceText: module.module.sourceText,
 			diagnostics: underPolicy(
-				analyses?.get(module.module.filePath) ?? [
-					...module.diagnostics,
+				[
+					...(analyses?.get(module.module.filePath) ?? [
+						...module.diagnostics,
+					]),
+					...(missing.get(module.module.filePath) ?? []),
 				],
 				request.diagnosticPolicy ?? defaultPolicy,
 			),
@@ -514,6 +531,17 @@ async function linkGraph(
 		diagnostics: [],
 		failedStage: null,
 	}
+}
+
+// A plain bundle runs on the standard host, which no capability a Module
+// defines reaches. A test hands each one in with `with`, and an embedded
+// bundle's host hands them in. A compile that emits nothing runs on no host.
+function runsOnStandardHost(request: CompileRequest): boolean {
+	return (
+		request.embed !== true &&
+		request.tests !== true &&
+		(request.outputFileName !== null || request.cacheOutput === true)
+	)
 }
 
 // A standard library source is not a Module: it is one shared declaration

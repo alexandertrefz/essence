@@ -388,6 +388,8 @@ A module that names no capability cannot print or read, so a pure module says so
 
 A module loaded from JavaScript gets the host's own capabilities, unless `loadModule` is handed its own. [Calling Essence from JavaScript](/docs/guides/calling-from-javascript) shows how.
 
+A module embedded in a JavaScript program can also define a capability of its own, which that program fills in. It writes the capability's type after the name, as in `from host { storage: KeyValueStore }`. The type is a record the module declares or imports, most often of functions, and the module calls them as `storage.write("last", note)`. Only a JavaScript host hands one in, so `essence run` refuses such a module with [`missing-capability`](/docs/reference/diagnostics#missing-capability). A test hands in a double with `with { storage = KeyValueStore({ … }) }`. Two modules that define one name must write the same type.
+
 A name the host does not offer is [`unknown-capability`](/docs/reference/diagnostics#unknown-capability). Writing `terminal` in a module that never names it is [`unknown-name`](/docs/reference/diagnostics#unknown-name), and the Help writes the missing `from host { terminal }`. In the editor, its Quick Fix adds the name for you, and so does accepting `terminal` from completion. `essence format` puts the `from host` group first.
 
 ## Namespaces are imported by name

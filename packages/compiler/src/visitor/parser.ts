@@ -439,7 +439,7 @@ const parserTable: Table<ParserNode> = {
 	},
 	ImportGroup: { source: "node", entries: "nodes" },
 	HostGroup: { entries: "nodes" },
-	HostImport: { name: "node" },
+	HostImport: { name: "node", type: "node" },
 	// The group's specifier, reached through the group.
 	Import: { name: "node", alias: "node", source: "skip" },
 	ExportSection: {

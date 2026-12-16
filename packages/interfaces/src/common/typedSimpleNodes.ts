@@ -34,6 +34,9 @@ export type Program = {
 	// The conformances of other Modules this one sees with no import. The
 	// emission imports each one a call reads.
 	travelling?: Array<TravellingConformance>
+	// The capabilities the Module defines, each with the Type it wrote. The
+	// emission writes each one's Descriptor, so the bundle builds it.
+	definedCapabilities?: Record<string, Type>
 }
 
 // A conformance Namespace of another Module, under the name this Module's

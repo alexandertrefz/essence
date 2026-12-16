@@ -19,7 +19,11 @@ import {
 	emitTargetKey,
 } from "../rewriter/index"
 import { type ModuleSources } from "../rewriter/moduleSources"
-import { capabilityNeeds, missingCapabilities } from "./capabilities"
+import {
+	capabilityNeeds,
+	missingCapabilities,
+	type ProvidedCapabilities,
+} from "./capabilities"
 import { emitBundle, type EmitModule, generateModules } from "./emit"
 import { hashGraph } from "./hash"
 
@@ -95,8 +99,8 @@ export type EmbedOptions = CompileMode & {
 	// it, so a host writing the bundle names where it will write.
 	outputFileName?: string
 	// The capabilities the host hands in. A Module naming another is
-	// `missing-capability`. Left out, the standard host hands in every one.
-	capabilities?: ReadonlyArray<string>
+	// `missing-capability`. Left out, nothing is checked.
+	capabilities?: ProvidedCapabilities
 }
 
 // One file's Diagnostics with its text, since a Diagnostic carries no file.
@@ -373,7 +377,10 @@ function readSources(entryPath: string, options: EmbedOptions): ReadSources {
 			module.sourceText,
 		]),
 	)
-	let missing = missingCapabilities(graph, options.capabilities)
+	let missing = missingCapabilities(
+		graph.modules.values(),
+		options.capabilities,
+	)
 
 	return {
 		entry,

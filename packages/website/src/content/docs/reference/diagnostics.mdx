@@ -6981,11 +6981,92 @@ Error: The host offers no 'terminl'
 
 </div>
 
-The host hands a program its capabilities, the things that reach outside it. Today it offers `clock`, `files`, `http`, `random`, `terminal` and `timer`. A name one edit away from it is offered as the fix.
+The host hands a program its capabilities, the things that reach outside it. Today it offers `clock`, `files`, `http`, `random`, `terminal` and `timer`. A name one edit away from it is offered as the fix. A name near none of them gets a Help to write its type, as in `storage: KeyValueStore`, which defines a capability a JavaScript host fills in.
 
 Using `terminal` in a module whose import block never names it is [`unknown-name`](#unknown-name), and its Help writes the `from host { terminal }` the module is missing.
 
 Quick Fix: **Change to 'terminal'**, when one name is that close.
+
+Taught on: [Modules › The host's capabilities](/docs/language/modules#the-hosts-capabilities)
+
+### `capability-type-written`
+
+**Error.** A `from host { … }` entry writes a type for one of the host's own capabilities.
+
+<div class="error-output">
+
+```
+[capability-type-written]
+Error: The host's own 'clock' takes no written Type
+   ╭─┤ Main.es:2:21 │
+   │
+ 2 │     from host { clock: Clock }
+   │                        ──┬──  
+   │                          ╰──── a Type the host already decides
+   │ 
+   │ Help: Write 'clock' alone, or give a capability of your own another name.
+   │ 
+   │ Note: 'clock' is one of the host's own capabilities, whose Type the language fixes.
+───╯
+```
+
+</div>
+
+A written type defines a capability of the module's own, which a JavaScript host fills in. The host's own capabilities already have their types, so `clock` is written alone. Give a capability of your own another name, such as `storage: KeyValueStore`.
+
+Taught on: [Modules › The host's capabilities](/docs/language/modules#the-hosts-capabilities)
+
+### `capability-not-record`
+
+**Error.** A capability the module defines has a type that is not a record.
+
+<div class="error-output">
+
+```
+[capability-not-record]
+Error: The capability 'apiKey' must be a Record
+   ╭─┤ Main.es:2:22 │
+   │
+ 2 │     from host { apiKey: String }
+   │                         ───┬──  
+   │                            ╰──── this is String
+   │ 
+   │ Help: Declare a Record Type for it, and write that Type here.
+   │ 
+   │ Note: A capability is a Record whose members the JavaScript host fills, most often with Functions.
+───╯
+```
+
+</div>
+
+A JavaScript host fills a defined capability in, and the module calls what it holds, as in `storage.read("last")`. So its type is a record, most often of functions, which the module declares or imports. A distinct record keeps it apart from other records of the same shape.
+
+Taught on: [Modules › The host's capabilities](/docs/language/modules#the-hosts-capabilities)
+
+### `capability-type-mismatch`
+
+**Error.** Two modules define one capability with two different types.
+
+<div class="error-output">
+
+```
+[capability-type-mismatch]
+Error: 'storage' is defined with another Type in Cache.es
+   ╭─┤ Main.es:2:23 │
+   │
+ 2 │     from host { storage: KeyValueStore }
+   │                          ──────┬──────  
+   │                                ╰──────── this is KeyValueStore
+   │ 
+   │ Help: Write the same Type in both, or give one of the capabilities another name.
+   │ 
+   │ Note: Cache.es defines 'storage' as Store. The host hands in one 'storage' for every Module.
+───╯
+```
+
+</div>
+
+The host hands in one value for each name, and every module of the program reads it. So each module that defines `storage` writes the same type, which one of them declares and the others import.
 
 Taught on: [Modules › The host's capabilities](/docs/language/modules#the-hosts-capabilities)
 
@@ -7041,7 +7122,7 @@ Error: The host hands in no 'http'
 
 </div>
 
-`loadModule(path, { host })` gives a module exactly the capabilities `host` names. So a module that names `http` in `from host { … }` is refused before it runs, rather than reaching a network the host never handed it. Name the capability in `host`, with the host's own function or `"standard"`. Without a `host`, every capability is the host's own and nothing is missing.
+`loadModule(path, { host })` gives a module exactly the capabilities `host` names. So a module that names `http` in `from host { … }` is refused before it runs, rather than reaching a network the host never handed it. Name the capability in `host`, with the host's own function or `"standard"`. Without a `host`, every capability is the host's own and nothing is missing, except one a module defines, such as `storage: KeyValueStore`. Only a JavaScript host hands that in, so `essence run` and a plain `essence build` refuse it too.
 
 Taught on: [Calling Essence from JavaScript › Hand the module its capabilities](/docs/guides/calling-from-javascript)
 

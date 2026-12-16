@@ -37,6 +37,7 @@ import {
 	type ParserNode,
 	type TypedNode,
 } from "../visitor/index"
+import { reportDisagreeingCapabilities } from "./definedCapabilities"
 import { type Module, type ModuleGraph, reportRejection } from "./graph"
 import {
 	distinctIdentityOf,
@@ -733,6 +734,8 @@ export function linkModuleGraph(
 			linked.set(result.module.filePath, result)
 		}
 	}
+
+	reportDisagreeingCapabilities(linked.values())
 
 	return {
 		entryPath: graph.entryPath,

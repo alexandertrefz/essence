@@ -170,8 +170,19 @@ export function hostGroup(
 	return { nodeType: "HostGroup", entries, position }
 }
 
-export function hostImport(name: parser.IdentifierNode): parser.HostImportNode {
-	return { nodeType: "HostImport", name, position: name.position }
+export function hostImport(
+	name: parser.IdentifierNode,
+	type: parser.TypeDeclarationNode | null = null,
+): parser.HostImportNode {
+	return {
+		nodeType: "HostImport",
+		name,
+		type,
+		position:
+			type === null
+				? name.position
+				: { start: name.position.start, end: type.position.end },
+	}
 }
 
 export function importGroup(

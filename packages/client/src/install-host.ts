@@ -96,7 +96,9 @@ export const hostCapabilityNames: ReadonlyArray<string> = [
 	"timer",
 ]
 
-// `"standard"` keeps the host's own. A seed makes the draws repeat.
+// `"standard"` keeps the host's own. A seed makes the draws repeat. Any other
+// name is a capability a Module defines, `from host { storage: KeyValueStore
+// }`, which the bundle builds out of the object handed in.
 export type HostCapabilities = {
 	clock?: "standard" | HostClock
 	files?: "standard" | HostFiles
@@ -104,10 +106,12 @@ export type HostCapabilities = {
 	timer?: "standard" | HostTimer
 	http?: "standard" | HostHttp
 	random?: "standard" | { seed: string }
+	[defined: string]: unknown
 }
 
 // Builds what the host wrote against each capability's Type and installs it.
-// A capability left out, or `"standard"`, stays the host's own.
+// A capability left out, or `"standard"`, stays the host's own. One a Module
+// defines goes in as written: the bundle holds its Type and builds it.
 export function installCapabilities(
 	bridge: RuntimeBridge,
 	host: HostCapabilities,
@@ -121,10 +125,20 @@ export function installCapabilities(
 		return
 	}
 
-	let built: Record<string, EssenceValue> = {}
+	let built: Record<string, unknown> = {}
 
 	for (let [name, given] of Object.entries(host)) {
-		if (given === undefined || given === "standard") {
+		if (given === undefined) {
+			continue
+		}
+
+		if (!hostCapabilityNames.includes(name)) {
+			built[name] = given
+
+			continue
+		}
+
+		if (given === "standard") {
 			continue
 		}
 

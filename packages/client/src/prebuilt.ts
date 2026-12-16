@@ -66,6 +66,13 @@ export async function loadPrebuilt(
 ): Promise<PrebuiltModule> {
 	let descriptor = await readDescriptor(sidecarPath)
 	let host = options.host
+
+	if (host === undefined && (descriptor.defines ?? []).length > 0) {
+		throw new TypeError(
+			`The bundle's Modules define ${quoted(descriptor.defines!)}, which only a host hands in. Pass each in 'host'.`,
+		)
+	}
+
 	let namespace =
 		host === undefined
 			? await importOnce(bundlePath)
@@ -101,18 +108,17 @@ async function importWithHost(
 	descriptor: ModuleDescriptor,
 	host: HostCapabilities,
 ): Promise<Record<string, unknown>> {
-	let named = Object.keys(descriptor.capabilities ?? {})
-	let handed = Object.keys(host).filter(
-		(name) => host[name as keyof HostCapabilities] !== undefined,
-	)
+	let defines = descriptor.defines ?? []
+	let named = [...Object.keys(descriptor.capabilities ?? {}), ...defines]
+	let handed = Object.keys(host).filter((name) => host[name] !== undefined)
 
-	refuseUnoffered(handed, hostCapabilityNames)
+	refuseUnoffered(handed, [...hostCapabilityNames, ...defines].sort())
 
 	let missing = named.filter((name) => !handed.includes(name))
 
 	if (missing.length > 0) {
 		throw new TypeError(
-			`The bundle's Modules bind ${missing.map((name) => `'${name}'`).join(", ")} from the host, and the host leaves ${missing.length === 1 ? "it" : "them"} out. Hand each in, or "standard" to keep the host's own.`,
+			`The bundle's Modules bind ${quoted(missing)} from the host, and the host leaves ${missing.length === 1 ? "it" : "them"} out. Hand each in, or "standard" to keep the host's own.`,
 		)
 	}
 
@@ -133,6 +139,10 @@ async function importWithHost(
 			),
 		)
 	})
+}
+
+function quoted(names: ReadonlyArray<string>): string {
+	return names.map((name) => `'${name}'`).join(", ")
 }
 
 // The binding walks the Descriptor without checking it, so a file that is not

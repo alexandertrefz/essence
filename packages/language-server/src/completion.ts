@@ -71,7 +71,11 @@ import {
 	type SnippetContext,
 	snippetsFor,
 } from "./snippets"
-import { testHostCompletions, testHostCursor } from "./testHostCompletion"
+import {
+	definedCapabilitiesIn,
+	testHostCompletions,
+	testHostCursor,
+} from "./testHostCompletion"
 import type { WorkspaceOffer } from "./workspace"
 
 // Completion's modes, told apart by the text before the cursor. A member or
@@ -257,7 +261,13 @@ function completionsAt(
 	let hostCursor = testHostCursor(lines, cursor)
 
 	if (hostCursor !== null) {
-		return testHostCompletions(hostCursor)
+		return testHostCompletions(
+			hostCursor,
+			definedCapabilitiesIn(
+				parseDocument(documentText, documentPath).program,
+				lines,
+			),
+		)
 	}
 
 	// The Workspace hands in an open document's analysis; anything else derives it

@@ -27,6 +27,9 @@ export type ModuleSectionCursor =
 	| { at: "names"; section: "import" | "export"; specifier: string }
 	// Inside `from host { … }`, where the capabilities are offered.
 	| { at: "host" }
+	// After `storage:` there, where the Module's own Types and those it imports
+	// are offered for a capability it defines.
+	| { at: "hostType" }
 	// Directly inside the block's braces, where a group starts, or in an export
 	// block one of the Module's own names.
 	| { at: "members"; section: "import" | "export"; replaces: common.Position }
@@ -154,7 +157,9 @@ export function moduleSectionCursor(
 
 	if (depth === 2) {
 		if (inHostGroup && section === "import") {
-			return { at: "host" }
+			return /:\s*[A-Za-z_]*$/.test(beforeCursor)
+				? { at: "hostType" }
+				: { at: "host" }
 		}
 
 		return groupSpecifier === null
@@ -184,6 +189,21 @@ function hostNames(program: parser.Program): Set<string> {
 			group.entries.map((entry) => entry.name.content),
 		),
 	)
+}
+
+// The Types the Module declares at its top level, and the capitalised names
+// its import groups bind, which are Types as the library spells them.
+function writtenTypeNames(program: parser.Program): Set<string> {
+	let declared = program.implementation.nodes.flatMap((node) =>
+		node.nodeType === "TypeAliasStatement" ? [node.name.content] : [],
+	)
+	let imported = (program.imports?.entries ?? []).flatMap((entry) => {
+		let name = (entry.alias ?? entry.name).content
+
+		return /^[A-Z]/.test(name) ? [name] : []
+	})
+
+	return new Set([...declared, ...imported])
 }
 
 // `./A.es` and `././A.es` are one specifier; offers use the canonical one.
@@ -336,6 +356,14 @@ export function moduleSectionCompletions(
 					tier: 1,
 				}))
 		}
+
+		case "hostType":
+			return [...writtenTypeNames(program)].sort().map((name) => ({
+				label: name,
+				kind: "type",
+				detail: null,
+				tier: 1,
+			}))
 
 		// A group for every Module not yet written, with the cursor in its braces,
 		// and in an export block the Module's own unlisted names. An import block

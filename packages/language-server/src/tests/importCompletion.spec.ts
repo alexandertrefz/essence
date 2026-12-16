@@ -399,6 +399,28 @@ describe("Completion in the Module sections", () => {
 			])
 		})
 
+		it("offers the Module's Types after a capability it defines", () => {
+			let text = source(
+				"import {",
+				'\tfrom "./Store.es" { KeyValueStore, open }',
+				"\tfrom host { storage: K }",
+				"}",
+				"",
+				"implementation {",
+				"\ttype Cache = distinct { read: () -> String }",
+				"}",
+			)
+
+			expect(
+				moduleSectionCursor(text.split("\n"), past(text, 3, ": K")),
+			).toEqual({ at: "hostType" })
+			expect(
+				completions(text, past(text, 3, ": K")).map(
+					(entry) => entry.label,
+				),
+			).toEqual(["Cache", "KeyValueStore"])
+		})
+
 		it("reads a group written flat", () => {
 			let text = source(
 				"import {",
