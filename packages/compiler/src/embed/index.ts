@@ -57,6 +57,7 @@ export {
 	type CaseDescriptor,
 	type DeclaredType,
 	describe,
+	describeCapabilities,
 	type DescribeContext,
 	type Descriptor,
 	describeModule,
@@ -393,7 +394,7 @@ function readSources(entryPath: string, options: EmbedOptions): ReadSources {
 				.join("|"),
 		}),
 		files: [...graph.modules.keys()].sort(),
-		capabilities: capabilityNeeds(graph),
+		capabilities: capabilityNeeds(graph.modules.values()),
 		// The host's verdict joins each Module's own, so a missing capability
 		// stops the compile as an Error in that Module would.
 		group: (perModule, own) =>

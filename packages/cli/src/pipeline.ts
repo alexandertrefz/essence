@@ -22,6 +22,7 @@ import {
 	isStdlibDocument,
 	parseDocument,
 } from "@essence-lang/compiler/documents"
+import { capabilityNeeds } from "@essence-lang/compiler/embed/capabilities"
 import { closestMatch } from "@essence-lang/compiler/helpers"
 import type { ExportSurface } from "@essence-lang/compiler/modules"
 import type { MutationSite } from "@essence-lang/compiler/mutation"
@@ -187,17 +188,24 @@ async function writeDescriptor(
 
 	// The cached path runs this too, and `embed/describe` loads neither the
 	// emitter nor esbuild.
-	let { describeModule } =
+	let { describeCapabilities, describeModule } =
 		await import("@essence-lang/compiler/embed/describe")
 	let { writeFile } = await import("node:fs/promises")
+	let described = describeModule(front.surface, front.entryPath)
+	// `loadPrebuilt` builds a host's capabilities against these.
+	let descriptor =
+		front.capabilities.length === 0
+			? described
+			: {
+					...described,
+					capabilities: describeCapabilities(front.capabilities, {
+						entryPath: front.entryPath,
+					}),
+				}
 
 	await writeFile(
 		descriptorFileName(request.outputFileName),
-		`${JSON.stringify(
-			describeModule(front.surface, front.entryPath),
-			null,
-			"\t",
-		)}\n`,
+		`${JSON.stringify(descriptor, null, "\t")}\n`,
 		"utf8",
 	)
 }
@@ -216,15 +224,28 @@ async function runtimeBridgeFor(
 		return (sources) => withRuntimeBridge(sources)
 	}
 
-	let { carriesDictionary, carriesFuture, describeModule, describeTypes } =
-		await import("@essence-lang/compiler/embed/describe")
-	// Described once for both questions.
+	let {
+		carriesDictionary,
+		carriesFuture,
+		describeCapabilities,
+		describeModule,
+		describeTypes,
+	} = await import("@essence-lang/compiler/embed/describe")
+	// Described once for both questions. A capability's Type crosses the
+	// boundary too, so its Future door is asked of it.
+	let context = { entryPath: front.entryPath }
 	let described = describeModule(front.surface, front.entryPath)
-	let declared = describeTypes(front.surface, front.entryPath)
+	let declared = [
+		...describeTypes(front.surface, front.entryPath),
+		...Object.entries(
+			describeCapabilities(front.capabilities, context),
+		).map(([name, of]) => ({ name, of })),
+	]
 	let dictionary = carriesDictionary(described, declared)
 	let future = carriesFuture(described, declared)
+	let host = front.capabilities.length > 0
 
-	return (sources) => withRuntimeBridge(sources, { dictionary, future })
+	return (sources) => withRuntimeBridge(sources, { dictionary, future, host })
 }
 
 // A cached bundle as the outputs the emitting compile writes. The map is
@@ -420,6 +441,8 @@ type Front = {
 	// The entry's exports. Null for a standard library source and for a compile
 	// that stopped before linking.
 	surface: ExportSurface | null
+	// The capabilities the graph's Modules name in `from host { … }`, sorted.
+	capabilities: Array<string>
 	diagnostics: Array<common.Diagnostic>
 	failedStage: StageName | null
 }
@@ -435,6 +458,7 @@ function unreadableFront(
 		modules: [],
 		programs: null,
 		surface: null,
+		capabilities: [],
 		diagnostics: [readError(error, request.inputFileName)],
 		failedStage: "read",
 	}
@@ -486,6 +510,7 @@ async function linkGraph(
 		surface:
 			linked.find((module) => module.module.filePath === read.filePath)
 				?.surface ?? null,
+		capabilities: capabilityNeeds(linked.map((module) => module.module)),
 		diagnostics: [],
 		failedStage: null,
 	}
@@ -536,6 +561,7 @@ async function enrichDeclarations(
 		],
 		programs: [analysed.program],
 		surface: null,
+		capabilities: [],
 		diagnostics: [],
 		failedStage: null,
 	}

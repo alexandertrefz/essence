@@ -1,6 +1,6 @@
 import type { common } from "@essence-lang/interfaces"
 
-import { capabilityTypeNames } from "../enricher/capabilities"
+import { capabilityTypeNames, capabilityTypeOf } from "../enricher/capabilities"
 import { displayChoiceName, printSignature } from "../helpers/describe"
 import { overloadName } from "../helpers/names"
 import type { ExportSurface } from "../modules/link"
@@ -117,6 +117,10 @@ export type FunctionDescriptor = {
 // under.
 export type ModuleDescriptor = {
 	exports: Record<string, ExportDescriptor>
+	// Each capability the graph names in `from host { … }`, by its Type. A
+	// prebuilt bundle builds a host's capabilities against it, with no
+	// compiler at hand. Absent where the graph names none.
+	capabilities?: Record<string, Descriptor>
 }
 
 export type ExportDescriptor =
@@ -182,6 +186,20 @@ export function describe(
 	context: DescribeContext,
 ): Descriptor {
 	return describeWith(type, context, new Map())
+}
+
+// Each named capability's Type as a Descriptor, by name.
+export function describeCapabilities(
+	names: ReadonlyArray<string>,
+	context: DescribeContext,
+): Record<string, Descriptor> {
+	return Object.fromEntries(
+		names.flatMap((name) => {
+			let type = capabilityTypeOf(name)
+
+			return type === null ? [] : [[name, describe(type, context)]]
+		}),
+	)
 }
 
 // One Function's signature, as a Namespace carries its Methods.

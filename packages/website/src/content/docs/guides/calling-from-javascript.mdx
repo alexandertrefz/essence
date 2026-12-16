@@ -958,7 +958,7 @@ $ node prebuilt.js
 199n
 ```
 
-`loadPrebuilt` looks for the descriptor beside the bundle, under the name `--embed` gave it, and a second argument names one stored elsewhere. `exports` goes through the same checks as with `loadModule`. `@essence-lang/client/prebuilt` never loads the compiler. The compiler still installs with the client, but nothing on this path runs it, so you deploy the two files.
+`loadPrebuilt` looks for the descriptor beside the bundle, under the name `--embed` gave it, and a second argument names one stored elsewhere. `exports` goes through the same checks as with `loadModule`. A third argument takes `{ host }`, the capabilities a module performs with, as `loadModule` does: `loadPrebuilt("./dist/pricing.js", undefined, { host: { terminal: "standard" } })`. Given a host, it names every capability the bundle's modules bind, or the load is refused. `@essence-lang/client/prebuilt` never loads the compiler. The compiler still installs with the client, but nothing on this path runs it, so you deploy the two files.
 
 **`raw`, `bridge` and `marshaller`.** `loadModule` also returns `raw`, `bridge` and `marshaller`, and `loadPrebuilt` returns `raw` and `bridge`. `raw` holds each exported function, namespace and constant under its Essence name, with no conversion. A choice's constructors exist only on `exports`. Each data value in `raw` is one of Essence's own values, with its type on the hidden Symbol, and a function carries none. `bridge` holds the constructors for that bundle's values, and `marshaller` converts in both directions:
 

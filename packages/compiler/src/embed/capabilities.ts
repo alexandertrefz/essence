@@ -6,16 +6,16 @@ import {
 	reportError,
 } from "../diagnostics/index"
 import { isCapabilityName } from "../enricher/capabilities"
-import type { ModuleGraph } from "../modules/graph"
+import type { Module, ModuleGraph } from "../modules/graph"
 
 // The capabilities a graph performs with, and the host that hands them in. See
 // "Capabilities" in DEVELOPMENT.md.
 
-// Every `from host { … }` entry of the graph naming a capability, by file.
+// Every `from host { … }` entry of the Modules naming a capability, by file.
 function hostEntries(
-	graph: ModuleGraph,
+	modules: Iterable<Module>,
 ): Array<{ filePath: string; name: parser.IdentifierNode }> {
-	return [...graph.modules.values()].flatMap((module) =>
+	return [...modules].flatMap((module) =>
 		(module.program.imports?.host ?? []).flatMap((group) =>
 			group.entries
 				.filter((entry) => isCapabilityName(entry.name.content))
@@ -27,10 +27,10 @@ function hostEntries(
 	)
 }
 
-// The names the graph's Modules bind from the host, sorted.
-export function capabilityNeeds(graph: ModuleGraph): Array<string> {
+// The names the Modules bind from the host, sorted.
+export function capabilityNeeds(modules: Iterable<Module>): Array<string> {
 	return [
-		...new Set(hostEntries(graph).map((entry) => entry.name.content)),
+		...new Set(hostEntries(modules).map((entry) => entry.name.content)),
 	].sort()
 }
 
@@ -46,7 +46,7 @@ export function missingCapabilities(
 		return missing
 	}
 
-	for (let { filePath, name } of hostEntries(graph)) {
+	for (let { filePath, name } of hostEntries(graph.modules.values())) {
 		if (provided.includes(name.content)) {
 			continue
 		}

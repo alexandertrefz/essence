@@ -5,6 +5,13 @@ import { pathToFileURL } from "node:url"
 import { type RuntimeBridge, runtimeBridgeOf } from "./bridge"
 import type { ModuleDescriptor } from "./descriptor"
 import {
+	type HostCapabilities,
+	hostCapabilityNames,
+	installCapabilities,
+	refuseUnoffered,
+} from "./install-host"
+import { importHanded, instanceFor } from "./instances"
+import {
 	bind,
 	createInterpreter,
 	type Interpreter,
@@ -43,9 +50,12 @@ export type PrebuiltModule = ModuleBindings & {
 }
 
 // `signal` is the host's stop, as on `LoadOptions`. It becomes the root of
-// every run this binding starts.
+// every run this binding starts. `host` names the capabilities the Module
+// performs with, as on `LoadOptions`. Given, it names every capability the
+// bundle's Modules bind, if only as `"standard"`.
 export type PrebuiltOptions = {
 	signal?: AbortSignal
+	host?: HostCapabilities
 }
 
 export async function loadPrebuilt(
@@ -54,12 +64,11 @@ export async function loadPrebuilt(
 	options: PrebuiltOptions = {},
 ): Promise<PrebuiltModule> {
 	let descriptor = await readDescriptor(sidecarPath)
-	// A URL, because a Windows path is not a specifier. The host's Module cache
-	// keys off it, so two loads of one bundle evaluate its Program once.
-	let namespace = (await import(pathToFileURL(bundlePath).href)) as Record<
-		string,
-		unknown
-	>
+	let host = options.host
+	let namespace =
+		host === undefined
+			? await importOnce(bundlePath)
+			: await importWithHost(bundlePath, descriptor, host)
 	let bridge = runtimeBridgeOf(namespace)
 
 	return {
@@ -70,6 +79,59 @@ export async function loadPrebuilt(
 		}),
 		descriptor,
 	}
+}
+
+// A URL, because a Windows path is not a specifier. The host's Module cache
+// keys off it, so two loads of one bundle evaluate its Program once.
+async function importOnce(
+	bundlePath: string,
+): Promise<Record<string, unknown>> {
+	return (await import(pathToFileURL(bundlePath).href)) as Record<
+		string,
+		unknown
+	>
+}
+
+// An instance of the bundle of its own, handed the host's capabilities before
+// any Module body runs. Each is built against the Type the Descriptor
+// records, as `loadModule` builds it against the compiler's.
+async function importWithHost(
+	bundlePath: string,
+	descriptor: ModuleDescriptor,
+	host: HostCapabilities,
+): Promise<Record<string, unknown>> {
+	let named = Object.keys(descriptor.capabilities ?? {})
+	let handed = Object.keys(host).filter(
+		(name) => host[name as keyof HostCapabilities] !== undefined,
+	)
+
+	refuseUnoffered(handed, hostCapabilityNames)
+
+	let missing = named.filter((name) => !handed.includes(name))
+
+	if (missing.length > 0) {
+		throw new TypeError(
+			`The bundle's Modules bind ${missing.map((name) => `'${name}'`).join(", ")} from the host, and the host leaves ${missing.length === 1 ? "it" : "them"} out. Hand each in, or "standard" to keep the host's own.`,
+		)
+	}
+
+	// A capability the Modules never bind has nothing to be installed into.
+	let used: HostCapabilities = Object.fromEntries(
+		Object.entries(host).filter(([name]) => named.includes(name)),
+	)
+	let instance = await instanceFor(bundlePath, host)
+
+	return importHanded(instance.file, (bridge) => {
+		let interpreter = createInterpreter(bridge, descriptor)
+
+		installCapabilities(bridge, used, named, (name, given) =>
+			interpreter.fromJS(
+				given,
+				descriptor.capabilities![name]!,
+				`host.${name}`,
+			),
+		)
+	})
 }
 
 // The binding walks the Descriptor without checking it, so a file that is not

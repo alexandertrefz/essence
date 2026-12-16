@@ -80,6 +80,17 @@ export type HostFiles = {
 	remove: (path: string) => Answering<HostFileAnswer<{}>>
 }
 
+// Every name `HostCapabilities` takes, sorted. The compiler's
+// `capabilityNames` lists the same, and a test holds the two together.
+export const hostCapabilityNames: ReadonlyArray<string> = [
+	"clock",
+	"files",
+	"http",
+	"random",
+	"terminal",
+	"timer",
+]
+
 // `"standard"` keeps the host's own. A seed makes the draws repeat.
 export type HostCapabilities = {
 	clock?: "standard" | HostClock

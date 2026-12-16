@@ -73,7 +73,8 @@ The check reads the sources alone, so a bundle's hash does not depend on which h
 still refused, because linking reports the missing capability before the cache is read.
 
 `capabilityTypeOf` answers a capability's Type without a Scope, which is what a host marshals its own capability
-against. See "Capabilities" in [packages/compiler/src/enricher/DEVELOPMENT.md](../enricher/DEVELOPMENT.md).
+against. `describeCapabilities` writes those Types as Descriptors. `build --embed` stores them in the Descriptor's
+`capabilities`, so `loadPrebuilt` builds a host's capabilities with no compiler at hand. See "Capabilities" in [packages/compiler/src/enricher/DEVELOPMENT.md](../enricher/DEVELOPMENT.md).
 
 ## Descriptors
 

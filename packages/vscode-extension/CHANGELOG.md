@@ -311,6 +311,11 @@
   argument of `Optional::or` and `Result::or`. The fallback is evaluated only
   when the value is missing.
 
+- `loadPrebuilt(bundle, sidecar, { host })` hands a prebuilt bundle the
+  host's capabilities, as `loadModule` does, with no compiler. `build --embed`
+  records each capability's type in the descriptor. A capability the bundle's
+  modules bind and the host leaves out is refused at the load.
+
 - An overloaded function, or one with a lazy parameter, is a value where a
   function type is expected, as a generic one already was:
   `constant add: (_: Integer, _: Integer) -> Integer = Integer.add`. The

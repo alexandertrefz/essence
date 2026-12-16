@@ -11,7 +11,9 @@ import { tmpdir } from "node:os"
 import * as path from "node:path"
 
 import {
+	capabilityNames,
 	compileToMemory,
+	HOST_HOOK as COMPILER_HOST_HOOK,
 	linkToMemory,
 	withRuntimeBridge,
 } from "@essence-lang/compiler/embed"
@@ -24,6 +26,8 @@ import { canonicalPath } from "@essence-lang/compiler/modules"
 import { spawnAndWait } from "@essence-lang/fixtures/spawn"
 
 import type { EssenceValue } from "../bridge"
+import { type HostCapabilities, hostCapabilityNames } from "../install-host"
+import { HOST_HOOK } from "../instances"
 import { descriptorPath, loadPrebuilt, type PrebuiltModule } from "../prebuilt"
 import { REPOSITORY } from "./typecheck"
 
@@ -609,10 +613,176 @@ export {
 	})
 })
 
+describe("A prebuilt Module handed a host", () => {
+	let built = ""
+
+	// A pair built by the repository's own `esc`, so its Descriptor records
+	// the capabilities and its bridge carries the host door.
+	async function prebuilt(name: string): Promise<string> {
+		let bundle = path.join(built, `${name}.js`)
+		let run = await spawnAndWait(
+			[
+				path.join(REPOSITORY, "packages", "cli", "bin", "esc"),
+				"build",
+				clientFixture(`${name}.es`),
+				"-o",
+				bundle,
+				"--embed",
+				"--quiet",
+			],
+			{
+				cwd: REPOSITORY,
+				env: {
+					...process.env,
+					ESSENCE_CLI_CACHE: path.join(directory, "host-cache"),
+				},
+			},
+		)
+
+		expect(run.code).toBe(0)
+
+		return bundle
+	}
+
+	function recording() {
+		let written: Array<[string, string]> = []
+		let terminal = {
+			write: (text: string, stream: "Output" | "Error") => {
+				written.push([text, stream])
+			},
+			readLine: () => undefined,
+			readAll: () => "",
+		}
+
+		return { written, terminal }
+	}
+
+	beforeAll(() => {
+		built = path.join(directory, "hosted")
+	})
+
+	it("records the Type of each capability the Modules bind", async () => {
+		let descriptor = JSON.parse(
+			readFileSync(descriptorPath(await prebuilt("AtLoad")), "utf8"),
+		) as { capabilities?: Record<string, unknown> }
+
+		expect(Object.keys(descriptor.capabilities ?? {})).toEqual([
+			"random",
+			"terminal",
+		])
+	})
+
+	it("performs with the host's capabilities", async () => {
+		let bundle = await prebuilt("Capabilities")
+		let { written, terminal } = recording()
+		let slept: Array<bigint> = []
+		let module = await loadPrebuilt(bundle, undefined, {
+			host: {
+				terminal,
+				timer: {
+					sleep: (milliseconds) => {
+						slept.push(milliseconds)
+					},
+				},
+				random: "standard",
+				http: "standard",
+			},
+		})
+		let exported = module.exports as {
+			greet: (name: string) => unknown
+			later: (name: string) => Promise<string>
+		}
+
+		exported.greet("Ada")
+
+		expect(await exported.later("Bo")).toBe("late Bo")
+		expect(written).toEqual([
+			["Hello, Ada!\n", "Output"],
+			["done", "Error"],
+		])
+		expect(slept).toEqual([5n])
+	})
+
+	// Installed before the Module bodies run, so a top-level Constant performs
+	// with the host's own too. Each host gets an instance of its own.
+	it("hands the host's capabilities to what runs as the Module loads", async () => {
+		let bundle = await prebuilt("AtLoad")
+		let load = async () => {
+			let { written, terminal } = recording()
+			let module = await loadPrebuilt(bundle, undefined, {
+				host: { terminal, random: { seed: "fixed" } },
+			})
+
+			return { written, lucky: module.exports.lucky }
+		}
+		let first = await load()
+		let second = await load()
+
+		expect(first.written).toEqual([["loaded\n", "Output"]])
+		expect(second.written).toEqual([["loaded\n", "Output"]])
+		expect(second.lucky).toBe(first.lucky)
+	})
+
+	it("refuses a host that leaves out a capability the Modules bind", async () => {
+		let bundle = await prebuilt("AtLoad")
+
+		await expect(
+			loadPrebuilt(bundle, undefined, { host: { terminal: "standard" } }),
+		).rejects.toThrow(
+			`The bundle's Modules bind 'random' from the host, and the host leaves it out. Hand each in, or "standard" to keep the host's own.`,
+		)
+	})
+
+	it("refuses a capability no host offers", async () => {
+		let bundle = await prebuilt("AtLoad")
+
+		await expect(
+			loadPrebuilt(bundle, undefined, {
+				host: {
+					terminal: "standard",
+					random: "standard",
+					termnal: "standard",
+				} as HostCapabilities,
+			}),
+		).rejects.toThrow("The host offers no 'termnal'.")
+	})
+
+	// The Modules bind no clock, so it has nothing to be installed into.
+	it("passes over a capability the Modules never bind", async () => {
+		let bundle = await prebuilt("AtLoad")
+		let { written, terminal } = recording()
+
+		await loadPrebuilt(bundle, undefined, {
+			host: {
+				terminal,
+				random: "standard",
+				clock: { now: () => ({ nanoseconds: 0n }) },
+			},
+		})
+
+		expect(written).toEqual([["loaded\n", "Output"]])
+	})
+})
+
 // `prebuilt.ts` and `bridge.ts` must not reach the compiler. A test run has it
 // on disk, so their value imports are read as text.
 describe("The prebuilt door", () => {
-	const FILES = ["prebuilt.ts", "bridge.ts"]
+	const FILES = [
+		"prebuilt.ts",
+		"bridge.ts",
+		"instances.ts",
+		"install-host.ts",
+	]
+
+	// The client spells these without the compiler, so each is held to the
+	// compiler's own.
+	it("names the hook the bundle calls as the compiler does", () => {
+		expect(HOST_HOOK).toBe(COMPILER_HOST_HOOK)
+	})
+
+	it("offers every capability the compiler knows", () => {
+		expect(hostCapabilityNames).toEqual(capabilityNames)
+	})
 
 	for (let name of FILES) {
 		let source = readFileSync(

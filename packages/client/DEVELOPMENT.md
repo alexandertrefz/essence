@@ -337,6 +337,16 @@ and the bundle calls the hook with its URL as soon as its bridge is built. See "
 packages/compiler/src/embed/DEVELOPMENT.md. The hook is one global, shared by every copy of this package in the process.
 An install that throws fails the bundle's evaluation, so every later load of that instance fails alike.
 
+### In a prebuilt bundle
+
+`loadPrebuilt(bundle, sidecar, { host })` installs without the compiler. `build --embed` writes each capability the
+graph names into the Descriptor's `capabilities`, as its Descriptor, and gives the bridge its host door. The install
+builds what the host wrote against those Descriptors through the interpreter, as a plugin's `hostModule` does. A
+capability the Modules bind and the host leaves out is refused at the load, since no compile is left to report
+`missing-capability`. One the Modules never bind is passed over. `instanceFor` and `importHanded` live in
+`instances.ts`, which needs no compiler, so both doors share them. `HOST_HOOK` and `hostCapabilityNames` are spelt
+again there and in `install-host.ts`, and `prebuilt.spec.ts` holds each to the compiler's.
+
 ### In a bundler
 
 `installCapabilities` in `install-host.ts` builds and installs what a host wrote, and needs no compiler. `loadModule`

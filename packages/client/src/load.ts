@@ -19,9 +19,7 @@ import { bundlePath, cacheBundle, cachedBundle, cacheDirectory } from "./cache"
 import {
 	capabilityTypes,
 	handedCapabilities,
-	importHanded,
 	installHost,
-	instanceFor,
 } from "./capabilities"
 import { EssenceCompileError } from "./compile-error"
 import {
@@ -31,6 +29,7 @@ import {
 	type Marshaller,
 } from "./descriptor"
 import type { HostCapabilities } from "./install-host"
+import { importHanded, instanceFor } from "./instances"
 import { bind } from "./marshal-runtime"
 
 // Essence from JavaScript in one call: a path to a `.es` file goes in, and its

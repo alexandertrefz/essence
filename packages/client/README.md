@@ -443,7 +443,10 @@ installed before the Module's body runs, so a top-level constant performs with
 them too.
 
 A bundled app hands them in with `installHost`; see
-[Capabilities in a bundler](#capabilities-in-a-bundler).
+[Capabilities in a bundler](#capabilities-in-a-bundler). A prebuilt bundle
+takes them as `loadPrebuilt(bundle, undefined, { host })`. Its Descriptor
+records each capability's Type, so nothing compiles. A capability the
+Modules bind and the host leaves out is refused as the bundle loads.
 
 ## Types
 

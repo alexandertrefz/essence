@@ -4,10 +4,9 @@ import * as path from "node:path"
 import { containsErrors } from "@essence-lang/compiler/diagnostics"
 import {
 	capabilityNames,
-	capabilityTypeOf,
 	carriesDictionary,
 	carriesFuture,
-	describe,
+	describeCapabilities,
 	emitToMemory,
 	runtimeBridgeModules,
 } from "@essence-lang/compiler/embed"
@@ -434,11 +433,9 @@ export function hostModule(options: PluginOptions, root: string): string {
 		emit: { mode: "host", root: directory },
 	} as const
 	let offered = options.capabilities ?? [...capabilityNames]
-	let types = offered.flatMap((name) => {
-		let type = capabilityTypeOf(name)
-
-		return type === null ? [] : [{ name, of: describe(type, context) }]
-	})
+	let types = Object.entries(describeCapabilities(offered, context)).map(
+		([name, of]) => ({ name, of }),
+	)
 	let described = Object.fromEntries(
 		types.map(({ name, of }) => [
 			name,
