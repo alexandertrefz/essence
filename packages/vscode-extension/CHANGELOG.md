@@ -354,6 +354,11 @@
   on a union's members boxes an argument for the branches that take a box.
   Before, these compiled and then crashed at run time.
 
+- A written type argument can name the callee's own type parameter.
+  `Box<Value>({ run = (n) { <- seed } })` inside the namespace for
+  `Box<Value>` types its function literal. Before, it reported
+  `uninferable-parameter-type`.
+
 - A `//! code[, code]: reason` line takes the warnings it names off the
   element that starts on the next line: a statement, a declaration, a
   parameter, a match arm or a record member. It may stand above a `///`

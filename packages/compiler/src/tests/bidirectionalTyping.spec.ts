@@ -382,5 +382,26 @@ describe("An expected Type", () => {
 				"unsatisfied-bound",
 			])
 		})
+
+		it("keeps a Type Argument that names the callee's own Type Parameter", async () => {
+			expect(
+				await run(`
+					type Box<Value> = distinct { run: (_: Integer) -> Value }
+
+					namespace Box<Value> for Box<Value> {
+						static holding(_ seed: Value) -> Box<Value> {
+							<- Box<Value>({ run = (_) { <- seed } })
+						}
+
+						again() -> Box<Value> {
+							constant inner = @
+
+							<- Box<Value>({ run = (number) { <- inner.run(number) } })
+						}
+					}
+
+					Terminal.inspect(Box.holding("a")::again().run(1))`),
+			).toEqual(['"a"'])
+		})
 	})
 })

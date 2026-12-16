@@ -2,6 +2,7 @@ import type { common, enricher, parser } from "@essence-lang/interfaces"
 
 import { primary, reportError } from "../diagnostics/index"
 import { applyGenericBindings } from "../types/algebra"
+import { genericNamesMentioned } from "../types/walks"
 import { resolveType } from "./resolvers"
 
 // The callee of `emptied<String>()` with the written Type Arguments put in. See
@@ -82,6 +83,13 @@ function specialize<Signature extends common.BaseFunction>(
 	let bindings = new Map(
 		typeArguments.map((type, index) => [generics[index]!.name, type]),
 	)
+	let written = new Set(
+		typeArguments.flatMap((type) => [...genericNamesMentioned(type)]),
+	)
+	let moved = (name: string): string =>
+		bindings.has(name) && written.has(name)
+			? `${name}${appliedSuffix}`
+			: name
 
 	return {
 		...signature,
@@ -92,13 +100,37 @@ function specialize<Signature extends common.BaseFunction>(
 		returnType: applyGenericBindings(signature.returnType, bindings),
 		generics: generics.map((generic) => {
 			let applied = bindings.get(generic.name)
+			// `Box<V>(…)` inside a Namespace for `Box<V>` applies `V` to `V`.
+			// Inference renames each declared name, so the applied one moves
+			// aside and the caller's `V` keeps its meaning.
+			let renamed = {
+				...generic,
+				name: moved(generic.name),
+				...(generic.associatedOf && {
+					associatedOf: {
+						...generic.associatedOf,
+						base: moved(generic.associatedOf.base),
+					},
+				}),
+			}
 
-			return applied === undefined
-				? generic
-				: { ...generic, infer: false, defaultType: applied }
+			if (applied === undefined) {
+				return {
+					...renamed,
+					defaultType:
+						generic.defaultType &&
+						applyGenericBindings(generic.defaultType, bindings),
+				}
+			}
+
+			return { ...renamed, infer: false, defaultType: applied }
 		}),
 	}
 }
+
+// Marks a Type Parameter the call applied whose name the call's own Type
+// Arguments also use. No written name can contain it.
+const appliedSuffix = "$written"
 
 function reportCount(
 	node: parser.FunctionInvocationNode,

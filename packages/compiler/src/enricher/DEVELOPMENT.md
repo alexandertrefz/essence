@@ -859,6 +859,10 @@ witness passed. Everything after that is an ordinary call: an Argument is checke
 Type Parameters left over are inferred as usual. The typed callee carries the specialised signature, so the validator
 re-checks the call against what the enricher matched.
 
+A written Type can name a Type Parameter of the callee's own, as `Box<Value>(…)` does inside the Namespace for
+`Box<Value>`. Inference renames each declared Type Parameter by name, so an applied one whose name a written Type also
+uses is declared under `appliedSuffix` instead. The caller's `Value` then keeps its meaning.
+
 A count that no signature takes is `wrong-type-argument-count`, and the written Types are then dropped. An Overload
 that takes another count is kept as it was, so the indices the simplifier mangles by still line up.
 
