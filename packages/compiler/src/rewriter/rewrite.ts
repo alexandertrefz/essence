@@ -86,6 +86,7 @@ import {
 } from "./providedMethods"
 import {
 	coverageHead,
+	printedRead,
 	rewriteCoverageCounter,
 	rewriteRefutableConstant,
 	rewriteTestAssertion,
@@ -1255,7 +1256,9 @@ function rewriteExpressionByKind(
 				projectionWitnessRead(node.name) ??
 				(node.host === true
 					? rewriteHostRead(node.name)
-					: rewriteIdentifier(node))
+					: node.printed === true
+						? printedRead()
+						: rewriteIdentifier(node))
 			)
 		case "Match":
 			return rewriteMatch(node)

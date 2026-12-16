@@ -1788,6 +1788,16 @@ A test or a suite hands the host a capability of its own with `with { http = fak
 `testHost.ts` reads each value in the Scope the item stands in, behind the `test-host` barrier, and holds it to the
 Type the name binds. A Module need not name the capability itself, since the code that reads it may be in a Module it
 imports. The Rewriter emits the item's Function inside `withHost`, so every read of `$host` during the run sees it.
+`capabilityOf` walks up to the Program's Scope for a Type the Prelude declares, since a test's Scope declares none.
+
+### What a test printed
+
+`printed` in a test's body is a `String`: what the body has printed so far. `printingScope` in `printed.ts` binds it
+on a child of the body's Scope, so a test's name, rows and generators never see it. A name the Module declares wins,
+and then nothing is bound. `enrichIdentifier` marks a read with `printed: true`, which the Rewriter emits as
+`$testing.printed($context)`. A benchmark records nothing while it times its body, and a terminal handed in with `with`
+on the test or a suite around it takes the output. The Scope then carries that reason, and a read is
+`misplaced-printed`. Outside a test's body the name is `unknown-name`, with a Note that says where it is read.
 
 A Module reads the standard `http` as `$host.http ?? Http.standardHttp`. `Host.ts` holds only a double for it. So
 a bundle links `Http.ts` only where a Program names `http`, which keeps the test result cache's check of that link

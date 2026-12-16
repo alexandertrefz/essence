@@ -56,6 +56,11 @@ function testingCall(
 	}
 }
 
+// A test body's `printed`, asked of the running test where it is read.
+export function printedRead(): estree.CallExpression {
+	return testingCall("printed", [testContext()])
+}
+
 // The `tests` block as one call registering the Module's manifest. Its `run`
 // evaluates the setup a selected test sees afresh, then that test.
 export function rewriteTestsSection(

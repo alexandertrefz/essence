@@ -676,6 +676,8 @@ export interface IdentifierNode {
 	// A capability `from host { … }` bound, read off the host where it is
 	// used, so a test can hand in another.
 	host?: true
+	// A test body's `printed`, read off the running test where it is used.
+	printed?: true
 }
 
 // The simplifier runs only on a Program without errors, so `type` is never

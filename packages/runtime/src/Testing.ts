@@ -30,7 +30,7 @@ import {
 	seedOf,
 } from "./Randomness"
 import { caseText, kindOf } from "./registry"
-import type { StringType } from "./String"
+import { createString, type StringType } from "./String"
 import {
 	getStringRepresentation,
 	hasReadHostInput,
@@ -404,6 +404,9 @@ export type TestContext = {
 	// The clock in milliseconds, on the context so that a spec can drive it.
 	clock: () => number
 	output: Array<OutputChunk>
+	// Where the running body's output starts in `output`, so `printed` leaves
+	// the setup's out.
+	bodyOutput: number
 	// The bundle's coverage so far, the same for every context.
 	coverage: () => Array<CoverageReport>
 }
@@ -484,6 +487,7 @@ export function createContext(
 		benchmarkResult: null,
 		clock: options.clock ?? defaultClock,
 		output: [],
+		bodyOutput: 0,
 		coverage,
 	}
 }
@@ -521,8 +525,23 @@ export function entry(
 	}
 
 	if (context.index === index) {
+		context.bodyOutput = context.output.length
+
 		return run()
 	}
+}
+
+// What the running test's body has printed so far, read by `printed`. A
+// property test cuts its output back after each case that holds, so a case
+// reads its own.
+export function printed(context: TestContext): StringType {
+	return createString(
+		context.output
+			.slice(context.bodyOutput)
+			.filter((chunk) => chunk.stream === "output")
+			.map((chunk) => chunk.text)
+			.join(""),
+	)
 }
 
 // One table test's rows. A row's name is rendered when it is enumerated or run,
@@ -550,6 +569,7 @@ export function rows<Value extends AnyType>(
 		}
 
 		if (context.index === index) {
+			context.bodyOutput = context.output.length
 			answered = run(value)
 		}
 	})
@@ -598,6 +618,7 @@ export function properties(
 		return
 	}
 
+	context.bodyOutput = context.output.length
 	runProperty(context, parameters, run)
 }
 

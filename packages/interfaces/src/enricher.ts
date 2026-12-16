@@ -78,6 +78,9 @@ export type Scope = {
 	// The names in `members` that `from host { … }` bound, each a capability
 	// read off the host at run time. Only a top level Scope has them.
 	hostNames?: Set<string>
+	// Set on a test body's Scope, which binds `printed` to what the test has
+	// printed so far. A reason refuses the name where nothing is recorded.
+	printed?: { refused: "benchmark" | "terminal" | null }
 	// Every name a use in this Program resolved through Scope, by spelling.
 	// Made on the top level Scope and shared by every Scope under it, so the
 	// linker's unused-import check reads what the enricher resolved.

@@ -425,6 +425,88 @@ tests {
 		).toBe(true)
 	})
 
+	describe("a test's 'printed'", () => {
+		function printing(tests: string): Array<[string, string]> {
+			return reportsOf(
+				analysedDiagnosticsFor(
+					`import {\n\tfrom host { terminal }\n}\n\ntests {\n${tests}\n}\n`,
+					{ tests: true },
+				),
+			)
+		}
+
+		it("is refused in a benchmark, which records nothing", () => {
+			expect(
+				printing(`benchmark "times" {
+	constant seen = printed
+}`),
+			).toEqual([["misplaced-printed", "A benchmark has no 'printed'"]])
+		})
+
+		it("is refused where the test or its suite hands in a terminal", () => {
+			let refusal: [string, string] = [
+				"misplaced-printed",
+				"This test hands in its own terminal, so 'printed' reads nothing",
+			]
+
+			expect(
+				printing(`test "hands one in" with { terminal = terminal } {
+	expect printed::is("")
+}`),
+			).toEqual([refusal])
+			expect(
+				printing(`suite "handing" with { terminal = terminal } {
+	test "inside" {
+		expect printed::is("")
+	}
+}`),
+			).toEqual([refusal])
+		})
+
+		it("is unknown outside a test's body", () => {
+			let [report] = analysedDiagnosticsFor(
+				"implementation {\n\tconstant outside = printed\n}\n",
+			)
+
+			expect(report?.code).toBe("unknown-name")
+			expect(report?.notes).toEqual([
+				"'printed' is what a test has printed so far, and only a test's body reads it.",
+			])
+		})
+
+		it("gives way to a name the Module declares", () => {
+			expect(
+				compiles(
+					`implementation {
+	constant printed = "the Module's own"
+}
+
+tests {
+	test "reads the Module's" {
+		expect printed::is("the Module's own")
+	}
+}
+`,
+					{ tests: true },
+				),
+			).toBe(true)
+		})
+
+		it("can not be declared again in the body", () => {
+			expect(
+				printing(`test "declares" {
+	constant printed = "mine"
+	expect printed::is("mine")
+}`),
+			).toEqual([
+				[
+					"duplicate-variable",
+					"Variable 'printed' is already declared",
+				],
+			])
+		})
+	})
+
 	// D3: a capability is a Parameter or a top-level Constant, never a part
 	// of a value.
 	describe("a capability stored in a value", () => {

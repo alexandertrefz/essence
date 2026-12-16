@@ -414,6 +414,10 @@ has nothing left to print.
 
 A promise is recognised by its `then` rather than awaited, so a synchronous run costs no turn of the microtask queue.
 
+`printed` in a test's body compiles to `printed($context)`, which joins the recorded output-stream chunks from
+`bodyOutput` on. `entry`, `rows` and `properties` set `bodyOutput` just before the body runs, so the setup's output is
+left out. A property test cuts the output back after each case that holds, so every case starts from the same mark.
+
 The other capabilities get doubles too. `random` draws from a generator seeded by the test's id alone, so a test
 draws the same numbers on every run and a cached result stays true. `timer` is the real timer for now. A test that
 sleeps waits that long. `clock` is `frozenClock`, which reads `Instant.Epoch` at every reading, so a test that

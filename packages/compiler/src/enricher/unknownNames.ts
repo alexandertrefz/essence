@@ -11,6 +11,7 @@ import {
 	semicolonAccount,
 } from "../helpers/foreign"
 import { isCapabilityName } from "./capabilities"
+import { printedName } from "./printed"
 import { findCaseTypesInScope, memberSpelling } from "./resolvers"
 
 // What an undeclared name is told where it looks like something else. That may
@@ -34,6 +35,18 @@ export function reportForeignName(
 
 	if (isCapabilityName(name)) {
 		reportUnimportedCapability(node)
+
+		return true
+	}
+
+	if (name === printedName) {
+		reportError(`'${name}' is not declared`, node.position, {
+			code: "unknown-name",
+			labels: [primary(node.position, "no such Variable or Constant")],
+			notes: [
+				"'printed' is what a test has printed so far, and only a test's body reads it.",
+			],
+		})
 
 		return true
 	}

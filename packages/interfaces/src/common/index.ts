@@ -267,6 +267,7 @@ export type DiagnosticCode =
 	| "malformed-allow"
 	| "misplaced-allow"
 	| "misplaced-lazy"
+	| "misplaced-printed"
 	| "unallowable-code"
 	| "unused-allow"
 	| "nesting-too-deep"

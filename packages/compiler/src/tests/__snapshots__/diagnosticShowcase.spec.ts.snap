@@ -4451,3 +4451,34 @@ Error: A conformance may only be declared beside its Type or its Protocol
 ─── 1 error
 "
 `;
+
+exports[`Diagnostic Showcase Printed.es should render the same report every time 1`] = `
+"[misplaced-printed]
+Error: A benchmark has no 'printed'
+    ╭─┤ Printed.es:26:10 │
+    │
+ 26 │        expect printed::is("Hello, Ada!\\n")
+    │               ───┬───  
+    │                  ╰───── nothing is recorded for this
+    │ 
+    │ Help: Read 'printed' in a 'test' that runs the same body.
+    │ 
+    │ Note: A benchmark runs its body many times and records none of what it prints, so there is nothing to read.
+────╯
+
+[misplaced-printed]
+Error: This test hands in its own terminal, so 'printed' reads nothing
+    ╭─┤ Printed.es:34:10 │
+    │
+ 34 │        expect printed::is("Hello, Ada!\\n")
+    │               ───┬───  
+    │                  ╰───── nothing is recorded for this
+    │ 
+    │ Help: Leave 'terminal' out of the 'with' to read 'printed'.
+    │ 
+    │ Note: 'printed' is what the test's recording terminal took. A terminal handed in with 'with' takes the output instead.
+────╯
+
+─── 2 errors
+"
+`;

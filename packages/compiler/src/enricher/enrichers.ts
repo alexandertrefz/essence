@@ -164,6 +164,7 @@ import {
 } from "./pathKeyShorthand"
 import { typePatternBindings } from "./patternBindings"
 import { isOneShapeMatch } from "./patternMembers"
+import { printedName, printedRead } from "./printed"
 import { contextualFunctionTypes, discardingRecordings } from "./probes"
 import { parameterUses } from "./protocolArguments"
 import { type InvokingCall, providedNamespaceMember } from "./providedBodies"
@@ -3032,16 +3033,17 @@ function enrichIdentifier(
 		capturesReportedUndecided.add(node)
 	}
 
+	let declaringScope = findDeclaringScope(node.content, scope)
+
 	return {
 		nodeType: "Identifier",
 		content: node.content,
 		position: node.position,
 		type,
-		...(findDeclaringScope(node.content, scope)?.hostNames?.has(
-			node.content,
-		) === true
+		...(declaringScope?.hostNames?.has(node.content) === true
 			? { host: true as const }
 			: {}),
+		...printedRead(node, declaringScope),
 	}
 }
 
@@ -5969,6 +5971,7 @@ function reportDuplicateDeclaration(
 	firstDeclarationPosition: common.Position | null,
 	code: common.DiagnosticCode,
 	kind: string,
+	notes: Array<string> = [],
 ): void {
 	let message = `${kind} '${name}' is already declared`
 
@@ -5986,6 +5989,7 @@ function reportDuplicateDeclaration(
 				? []
 				: [secondary(firstDeclarationPosition, "first declared here")]),
 		],
+		notes,
 	})
 }
 
@@ -6010,6 +6014,11 @@ export function declareVariableInScope(
 			scope.declarations[variableName] ?? null,
 			"duplicate-variable",
 			"Variable",
+			scope.printed !== undefined && variableName === printedName
+				? [
+						"Inside a test, 'printed' is what the test has printed so far.",
+					]
+				: [],
 		)
 	}
 

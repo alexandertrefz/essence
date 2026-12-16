@@ -606,6 +606,8 @@ export interface IdentifierNode {
 	// Set where the name is a capability `from host { … }` bound, which is
 	// read off the host at run time.
 	host?: true
+	// Set on a test body's `printed`, what the test has printed so far.
+	printed?: true
 }
 
 export interface SelfNode {

@@ -47,6 +47,7 @@ import {
 	derivePredicateAliases,
 	deriveProvidedPredicateAliases,
 } from "./predicateAliases"
+import { handsTerminal, printedRefusal, printingScope } from "./printed"
 import { enrichTestProperties } from "./propertyTests"
 import {
 	addGroups,
@@ -1876,6 +1877,9 @@ type TestsContext = {
 	covering: TestModifiers
 	// What every identity in the section spells as its Module.
 	modulePath: string | null
+	// Whether a suite around hands in its own terminal, which leaves
+	// `printed` nothing to read.
+	terminalHanded: boolean
 }
 
 // The `tests { … }` block, enriched only where the compile asked for it. In
@@ -1895,6 +1899,7 @@ export const enrichTestsSection = (
 			suitePath: [],
 			covering: noModifiers,
 			modulePath: modulePathOf(scope) ?? testsPath ?? null,
+			terminalHanded: false,
 		}),
 		position: section.position,
 	}
@@ -2019,8 +2024,12 @@ const enrichTest = (
 
 	// Read where the test stands, since the host has it before the body runs.
 	let host = enrichTestHost(node.host, scope)
+	let printing = printingScope(
+		bodyScope,
+		printedRefusal(node, context.terminalHanded),
+	)
 	let body = node.body.flatMap((child) =>
-		guarded(child.position, () => enrichNode(child, bodyScope)),
+		guarded(child.position, () => enrichNode(child, printing)),
 	)
 
 	if (table !== null) {
@@ -2096,6 +2105,7 @@ const enrichSuite = (
 			suitePath: [...context.suitePath, name],
 			covering: modifiers,
 			modulePath: context.modulePath,
+			terminalHanded: context.terminalHanded || handsTerminal(node.host),
 		}),
 		keywordPosition: node.keywordPosition,
 		position: node.position,

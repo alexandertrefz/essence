@@ -8333,6 +8333,52 @@ Assert what holds for every value, and snapshot fixed values in a test of their 
 
 Taught on: [Tests › Property tests](/docs/language/tests#property-tests)
 
+### `misplaced-printed`
+
+**Error.** `printed` is read where the test records nothing for it to read. A benchmark records none of what its body prints while it times it. A test or suite that hands in its own `terminal` with `with` sends the output to that terminal instead.
+
+<div class="error-output">
+
+```
+[misplaced-printed]
+Error: A benchmark has no 'printed'
+    ╭─┤ Printed.es:26:10 │
+    │
+ 26 │        expect printed::is("Hello, Ada!\n")
+    │               ───┬───  
+    │                  ╰───── nothing is recorded for this
+    │ 
+    │ Help: Read 'printed' in a 'test' that runs the same body.
+    │ 
+    │ Note: A benchmark runs its body many times and records none of what it prints, so there is nothing to read.
+────╯
+```
+
+</div>
+
+<div class="error-output">
+
+```
+[misplaced-printed]
+Error: This test hands in its own terminal, so 'printed' reads nothing
+    ╭─┤ Printed.es:34:10 │
+    │
+ 34 │        expect printed::is("Hello, Ada!\n")
+    │               ───┬───  
+    │                  ╰───── nothing is recorded for this
+    │ 
+    │ Help: Leave 'terminal' out of the 'with' to read 'printed'.
+    │ 
+    │ Note: 'printed' is what the test's recording terminal took. A terminal handed in with 'with' takes the output instead.
+────╯
+```
+
+</div>
+
+Check the output in a plain `test` of the same body, and leave `terminal` out of its `with`.
+
+Taught on: [Tests › What a test printed](/docs/language/tests#what-a-test-printed)
+
 ### `value-comment-outside-tests`
 
 **Warning.** A `//?` value comment is written outside the `tests { … }` block, where nothing records the value.

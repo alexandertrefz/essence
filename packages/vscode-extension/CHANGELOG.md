@@ -312,6 +312,13 @@
   of `Optional::toResult` and `Result::keep`. The fallback is evaluated only
   when it is used.
 
+- Inside a test's body, `printed` is a `String` holding what the body has
+  printed to its terminal so far: `expect printed::is("Hello, Ada!\n")`. It
+  leaves out the setup's output and the error stream, and a table row or a
+  property case reads its own. A benchmark, or a test or suite that hands in
+  its own `terminal`, refuses it as `misplaced-printed`. A test can now hand
+  in a `terminal` with `with`; it was refused as `unknown-capability`.
+
 - `loadPrebuilt(bundle, sidecar, { host })` hands a prebuilt bundle the
   host's capabilities, as `loadModule` does, with no compiler. `build --embed`
   records each capability's type in the descriptor. A capability the bundle's

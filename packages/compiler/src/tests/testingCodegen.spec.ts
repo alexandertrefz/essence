@@ -1337,6 +1337,78 @@ describe("Test codegen — a test that hands in capabilities", () => {
 	})
 })
 
+// `printed` is what the running test's body has printed so far. See "What a
+// test printed" in packages/compiler/src/enricher/DEVELOPMENT.md.
+describe("Test codegen — what a test printed", () => {
+	const printing = `import {
+	from host { terminal }
+}
+
+implementation {
+	function greet(_ name: String, on terminal: Terminal) -> {} {
+		<- terminal::print("Hello, {name}!")
+	}
+}
+
+tests {
+	constant opening = terminal::print("from the setup")
+
+	test "reads what it printed so far" {
+		greet("Ada", on terminal)
+		expect printed::is("Hello, Ada!\\n")
+		greet("Bob", on terminal)
+		expect printed::is("Hello, Ada!\\nHello, Bob!\\n")
+	}
+
+	test "starts with nothing" {
+		expect printed::is("")
+	}
+
+	test "leaves the error stream out" {
+		terminal::print("seen")
+		terminal::print("unseen", to #Error)
+		expect printed::is("seen\\n")
+	}
+
+	test "reads each row's own" across ["A", "B"] (name: String) {
+		greet(name, on terminal)
+		expect printed::is("Hello, {name}!\\n")
+	}
+
+	test "reads each case's own" for any (word: String) {
+		greet(word, on terminal)
+		expect printed::is("Hello, {word}!\\n")
+	}
+}`
+
+	it("reads the body's output, without the setup's or the error stream", async () => {
+		let { summary } = await run(printing)
+
+		expect(summary).toMatchObject({ passed: 6, failed: 0 })
+	})
+
+	it("fails an expectation the output does not meet", async () => {
+		let { summary } = await run(`import {
+	from host { terminal }
+}
+
+implementation {}
+
+tests {
+	test "expects another line" {
+		terminal::print("x")
+		expect printed::is("y\\n")
+	}
+}`)
+
+		expect(summary).toMatchObject({ passed: 0, failed: 1 })
+	})
+
+	it("asks the running test where it is read", () => {
+		expect(generate(printing)).toContain("$testing.printed($context)")
+	})
+})
+
 describe("Test codegen — a graph of Modules", () => {
 	it("publishes one way in for every Module of the bundle", async () => {
 		let directory = mkdtempSync(join(tmpdir(), "essence-graph-"))

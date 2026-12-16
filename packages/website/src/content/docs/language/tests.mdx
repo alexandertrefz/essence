@@ -372,6 +372,34 @@ On a suite, `with` covers the suite's own statements and every test inside it. A
 
 `with` comes after the modifiers and before `across` or `for any`: `test "rows" tagged slow with { http = teapot } across [1, 2] (n: Integer) { … }`.
 
+### What a test printed
+
+Inside a test's body, `printed` is a `String` holding what the body has printed to its terminal so far:
+
+```essence
+import {
+	from host { terminal }
+}
+
+implementation {
+	function greet(_ name: String, on terminal: Terminal) -> {} {
+		<- terminal::print("Hello, {name}!")
+	}
+}
+
+tests {
+	test "greets by name" {
+		greet("Ada", on terminal)
+
+		expect printed::is("Hello, Ada!\n")
+	}
+}
+```
+
+`printed` starts empty when the body starts, so the setup's output is not in it. A table test's row and a property test's case each read their own output. It holds the output stream only, not what is written `to #Error`. Each read answers the output so far, so a body can check one line, print another, and check again.
+
+Only a test's body reads `printed`. Anywhere else it is [`unknown-name`](/docs/reference/diagnostics#unknown-name). A benchmark records nothing while it times its body, and a terminal handed in with `with` takes the output elsewhere, so both refuse `printed` as [`misplaced-printed`](/docs/reference/diagnostics#misplaced-printed). Where the module declares a `printed` of its own, a test reads that one.
+
 ## Assertions
 
 Essence has two assertions, `expect` and `require`, and both take any `Boolean` expression, or a value and a type, as in `require entry: Integer`. Every test needs at least one, or a `constant` that [takes a value apart](#taking-a-value-apart). A test without any would pass whatever the code does, so it is refused as [`test-without-assertion`](/docs/reference/diagnostics#test-without-assertion). A `benchmark` and a `skipped` test are exempt.
