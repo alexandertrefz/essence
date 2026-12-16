@@ -434,8 +434,8 @@
 					"examples": [],
 					"entries": [
 						{
-							"signature": "keep(\n\twhere check: (_: ValueType) -> Boolean,\n\tfailingWith reason: FailureType,\n) -> Result<ValueType, FailureType>",
-							"summary": "Answers the Result when its value passes the check, and the given failure otherwise.\n\nA failed Result answers the same failure, and the check does not run. This is `Optional::keep(where:)` with a reason for the values it drops. The reason is read whether or not the check refuses.",
+							"signature": "keep(\n\twhere check: (_: ValueType) -> Boolean,\n\tfailingWith reason: lazy FailureType,\n) -> Result<ValueType, FailureType>",
+							"summary": "Answers the Result when its value passes the check, and the given failure otherwise.\n\nA failed Result answers the same failure, and the check does not run. This is `Optional::keep(where:)` with a reason for the values it drops. The reason is evaluated only when the check refuses.",
 							"parameters": [
 								{
 									"name": "where",

@@ -463,8 +463,8 @@
 					"examples": [],
 					"entries": [
 						{
-							"signature": "toResult<FailureType>(\n\tfailingWith reason: FailureType,\n) -> Result<ItemType, FailureType>",
-							"summary": "Answers the value as a Result, failing with the given reason where there is none.\n\nAn Optional says that there is no value, and a Result says why. The reason is read whether or not it is used.\n\nThe reason's own Type decides the Result's failure Type. A bare `#NotFound` binds it to that Case alone, and a `Problem#NotFound` written out does the same. The next call in the chain then works on a Result of a Type it does not expect. Bind the reason to a Constant annotated with the Choice to say the Choice.",
+							"signature": "toResult<FailureType>(\n\tfailingWith reason: lazy FailureType,\n) -> Result<ItemType, FailureType>",
+							"summary": "Answers the value as a Result, failing with the given reason where there is none.\n\nAn Optional says that there is no value, and a Result says why. The reason is evaluated only when there is no value.\n\nThe reason's own Type decides the Result's failure Type. A bare `#NotFound` binds it to that Case alone, and a `Problem#NotFound` written out does the same. The next call in the chain then works on a Result of a Type it does not expect. Bind the reason to a Constant annotated with the Choice to say the Choice.",
 							"parameters": [
 								{
 									"name": "failingWith",

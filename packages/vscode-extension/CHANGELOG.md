@@ -307,9 +307,10 @@
   can not `complete`. A protocol's fulfilment matches its
   requirement's laziness.
 
-- Every `defaultingTo:` fallback in the standard library is lazy, as is the
-  argument of `Optional::or` and `Result::or`. The fallback is evaluated only
-  when the value is missing.
+- Every `defaultingTo:` fallback in the standard library is lazy, as are the
+  argument of `Optional::or` and `Result::or` and the `failingWith:` reason
+  of `Optional::toResult` and `Result::keep`. The fallback is evaluated only
+  when it is used.
 
 - `loadPrebuilt(bundle, sidecar, { host })` hands a prebuilt bundle the
   host's capabilities, as `loadModule` does, with no compiler. `build --embed`

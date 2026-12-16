@@ -387,7 +387,7 @@ declarations {
 
 		/// Answers the Result when its value passes the check, and the given failure otherwise.
 		///
-		/// A failed Result answers the same failure, and the check does not run. This is `Optional::keep(where:)` with a reason for the values it drops. The reason is read whether or not the check refuses.
+		/// A failed Result answers the same failure, and the check does not run. This is `Optional::keep(where:)` with a reason for the values it drops. The reason is evaluated only when the check refuses.
 		///
 		/// @example
 		///   constant three: Result<Integer, String> = #Value(3)
@@ -402,7 +402,7 @@ declarations {
 		/// @returns — the Result unchanged when the value passes, and a failure otherwise.
 		keep(
 			where check: (_: ValueType) -> Boolean,
-			failingWith reason: FailureType,
+			failingWith reason: lazy FailureType,
 		) -> Result<ValueType, FailureType> {
 			<- match @ -> Result<ValueType, FailureType> {
 				case #Value(item) {

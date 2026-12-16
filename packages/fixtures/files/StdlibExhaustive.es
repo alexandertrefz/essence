@@ -3187,11 +3187,11 @@ c"::quote())
 	// The bridge to the carrier that carries a reason. The reason is read
 	// whether or not the Optional needed one.
 	show(
-		"Optional.toResult<ItemType, FailureType>(failingWith: FailureType)",
+		"Optional.toResult<ItemType, FailureType>(failingWith: lazy FailureType)",
 		numbers::firstItem()::toResult(failingWith "no items"),
 	)
 	show(
-		"Optional.toResult<ItemType, FailureType>(failingWith: FailureType) [empty]",
+		"Optional.toResult<ItemType, FailureType>(failingWith: lazy FailureType) [empty]",
 		noNumbers::firstItem()::toResult(failingWith "no items"),
 	)
 
@@ -3332,15 +3332,15 @@ c"::quote())
 		fine::recover(with (reason) { <- reason::length() }),
 	)
 	show(
-		"Result.keep<ValueType, FailureType>(where: (_: ValueType) -> Boolean, failingWith: FailureType)",
+		"Result.keep<ValueType, FailureType>(where: (_: ValueType) -> Boolean, failingWith: lazy FailureType)",
 		fine::keep(where (item) { <- item::isOdd() }, failingWith "even"),
 	)
 	show(
-		"Result.keep<ValueType, FailureType>(where: (_: ValueType) -> Boolean, failingWith: FailureType) [rejected]",
+		"Result.keep<ValueType, FailureType>(where: (_: ValueType) -> Boolean, failingWith: lazy FailureType) [rejected]",
 		fine::keep(where (item) { <- item::isEven() }, failingWith "odd"),
 	)
 	show(
-		"Result.keep<ValueType, FailureType>(where: (_: ValueType) -> Boolean, failingWith: FailureType) [failed]",
+		"Result.keep<ValueType, FailureType>(where: (_: ValueType) -> Boolean, failingWith: lazy FailureType) [failed]",
 		wrong::keep(where (item) { <- item::isOdd() }, failingWith "even"),
 	)
 	show(

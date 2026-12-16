@@ -395,7 +395,7 @@ declarations {
 
 		/// Answers the value as a Result, failing with the given reason where there is none.
 		///
-		/// An Optional says that there is no value, and a Result says why. The reason is read whether or not it is used.
+		/// An Optional says that there is no value, and a Result says why. The reason is evaluated only when there is no value.
 		///
 		/// The reason's own Type decides the Result's failure Type. A bare `#NotFound` binds it to that Case alone, and a `Problem#NotFound` written out does the same. The next call in the chain then works on a Result of a Type it does not expect. Bind the reason to a Constant annotated with the Choice to say the Choice.
 		///
@@ -407,7 +407,7 @@ declarations {
 		/// @param failingWith — the reason to fail with where there is no value
 		/// @returns — the value in a Result, or the reason as a failure.
 		toResult<FailureType>(
-			failingWith reason: FailureType,
+			failingWith reason: lazy FailureType,
 		) -> Result<ItemType, FailureType> {
 			<- match @ -> Result<ItemType, FailureType> {
 				case #Value(item) { <- #Value(item) }

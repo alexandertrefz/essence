@@ -300,6 +300,26 @@ describe("Result", () => {
 			])
 		})
 
+		it("evaluates the reason only where the check refuses", async () => {
+			expect(
+				await run(`implementation {
+					${CARRIERS}
+
+					function reason(_ text: String) -> String {
+						Terminal.inspect("read {text}")
+
+						<- text
+					}
+
+					constant kept = fine::keep(where (item) { <- item::isOdd() }, failingWith reason("even"))
+					constant dropped = fine::keep(where (item) { <- item::isEven() }, failingWith reason("odd"))
+					constant failed = wrong::keep(where (item) { <- item::isOdd() }, failingWith reason("never"))
+
+					Terminal.inspect([kept, dropped, failed]::length())
+				}`),
+			).toEqual([`"read odd"`, "3"])
+		})
+
 		it("falls back to another Result with or", async () => {
 			expect(
 				await run(`implementation {
@@ -381,6 +401,25 @@ describe("Result", () => {
 					Terminal.inspect(none::firstItem()::toResult(failingWith "no items"))
 				}`),
 			).toEqual(["Result#Value(3)", `Result#Failure("no items")`])
+		})
+
+		it("evaluates the reason only where there is no value", async () => {
+			expect(
+				await run(`implementation {
+					function reason(_ text: String) -> String {
+						Terminal.inspect("read {text}")
+
+						<- text
+					}
+
+					constant numbers = [3]
+					constant none: List<Integer> = []
+					constant found = numbers::firstItem()::toResult(failingWith reason("first"))
+					constant missing = none::firstItem()::toResult(failingWith reason("second"))
+
+					Terminal.inspect([found, missing]::length())
+				}`),
+			).toEqual([`"read second"`, "2"])
 		})
 
 		it("crosses back through value, and drops the reason", async () => {
