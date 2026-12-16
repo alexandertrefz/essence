@@ -75,7 +75,7 @@ import {
 	derivedPrintableNamespace,
 } from "./derivedConformances"
 import {
-	existentialNamespaceFor,
+	withBoxNamespace,
 	protocolAsTypeRemedy,
 	resolveExistentialTypeDeclarationType,
 } from "./existentials"
@@ -3769,16 +3769,12 @@ export function resolveMethodLookupNamespacesForReceiverType(
 		return matchingNamespaces
 	}
 
-	// An `any P` resolves only through its Protocol, read off the box.
-	if (baseType.type === "Existential") {
-		let namespace = existentialNamespaceFor(baseType, scope)
-
-		return named === null || named.size === 0
-			? new Map([[namespace.name, namespace]])
-			: matchingNamespaces
-	}
-
-	return namespacesCovering(named, baseType, scope)
+	return withBoxNamespace(
+		baseType,
+		named,
+		namespacesCovering(named, baseType, scope),
+		scope,
+	)
 }
 
 // The Namespaces declaring the Method as an instance Method, apart from

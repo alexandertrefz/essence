@@ -383,6 +383,110 @@ describe("A composed box", () => {
 	})
 })
 
+// `namespace … for any Shape`: Methods and conformances for every box of it.
+describe("A Namespace for a box", () => {
+	const boxes = `
+		protocol Named {
+			name() -> String
+		}
+
+		protocol Solid is Shape {
+			depth() -> Integer
+		}
+
+		type Cube = { side: Integer, depth: Integer }
+
+		namespace NamedSquares for Square is Named {
+			name() -> String {
+				<- "square"
+			}
+		}
+
+		namespace Cubes for Cube is Solid {
+			area() -> Integer {
+				<- @.side::multiply(with @.side)
+			}
+
+			depth() -> Integer {
+				<- @.depth
+			}
+		}
+
+		namespace ShapeBoxes for any Shape is Printable {
+			doubled() -> Integer {
+				<- @::area()::multiply(with 2)
+			}
+
+			toString() -> String {
+				<- "a shape of area {@::area()}"
+			}
+		}
+	`
+
+	it("should give each box its Methods and conformances", async () => {
+		expect(
+			await run(`
+				${boxes}
+
+				constant shape: any Shape = { side = 3 }
+				constant shapes: List<any Shape> = [shape, { radius = 1 }]
+
+				terminal::print(shape::doubled())
+				terminal::print(shape)
+				terminal::print("{shapes}")
+			`),
+		).toEqual([
+			"18",
+			"a shape of area 9",
+			"[a shape of area 9, a shape of area 3]",
+		])
+	})
+
+	it("should reach a box of a Protocol that extends it, or of a composition", async () => {
+		expect(
+			await run(`
+				${boxes}
+
+				constant solid: any Solid = { side = 2, depth = 5 }
+				constant both: any Shape, is Named = { side = 4 }
+
+				terminal::print(solid::doubled())
+				terminal::print(both::doubled())
+				terminal::print(both)
+			`),
+		).toEqual(["8", "32", "a shape of area 16"])
+	})
+
+	it("should name the Protocol at the call where both declare a Method", () => {
+		let [ambiguous] = errorsOf(`
+			namespace Areas for any Shape {
+				area() -> Integer {
+					<- 0
+				}
+			}
+
+			constant shape: any Shape = { side = 3 }
+			constant area: Integer = shape::area()
+		`)
+
+		expect(ambiguous?.code).toBe("ambiguous-namespace")
+		expect(
+			analyseSource(
+				program(`
+					namespace Areas for any Shape {
+						area() -> Integer {
+							<- 0
+						}
+					}
+
+					constant shape: any Shape = { side = 3 }
+					constant area: Integer = shape::<Shape>area()
+				`),
+			).diagnostics,
+		).toEqual([])
+	})
+})
+
 // A List or Dictionary that is not written out is copied, each part in a box.
 describe("A whole List or Dictionary admitted in boxes", () => {
 	it("should box each item at a declaration, an Argument and a return", async () => {

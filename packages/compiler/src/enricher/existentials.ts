@@ -224,6 +224,24 @@ export function existentialNamespaceFor(
 	}
 }
 
+// An `any P` receiver resolves through its Protocol, read off the box, and
+// through the Namespaces covering it, as `for any P` does. A specifier names
+// one of those alone.
+export function withBoxNamespace(
+	receiver: common.Type,
+	named: Map<string, common.NamespaceType> | null,
+	covering: Map<string, common.NamespaceType>,
+	scope: enricher.Scope,
+): Map<string, common.NamespaceType> {
+	if (receiver.type !== "Existential" || (named !== null && named.size > 0)) {
+		return covering
+	}
+
+	let box = existentialNamespaceFor(receiver, scope)
+
+	return new Map([[box.name, box], ...covering])
+}
+
 // The witness an `any P` passes where a Type bounded by a Protocol `P` grants
 // is wanted. Each of that Protocol's Methods opens the box.
 export function existentialSource(

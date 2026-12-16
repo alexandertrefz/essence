@@ -1230,16 +1230,13 @@ export function solveConformance(
 	}
 
 	// An `any P` answers for `P` and every Protocol it extends, with a
-	// witness that opens the box. See "Existentials" in DEVELOPMENT.md.
-	if (binding.type === "Existential") {
-		return protocolGrants(binding.constraint, protocolName, scope)
-			? { ok: true, source: existentialSource(protocolName, scope) }
-			: {
-					ok: false,
-					chain: [
-						`${describeType(binding)} does not conform to '${describeProtocol(protocolName, scope)}'.`,
-					],
-				}
+	// witness that opens the box. Any other Protocol is asked of the
+	// Namespaces `for any P`. See "Existentials" in DEVELOPMENT.md.
+	if (
+		binding.type === "Existential" &&
+		protocolGrants(binding.constraint, protocolName, scope)
+	) {
+		return { ok: true, source: existentialSource(protocolName, scope) }
 	}
 
 	// An Error binding, or a Function refused as a value, was already reported.

@@ -1002,6 +1002,12 @@ A box of several Protocols, `any Shape, is Printable`, resolves through `resolve
 Its `constraint` is the composed identity, so every path that asks for a Protocol finds the composed one, and each
 part grants itself. Each part is asked `existentialRefusal` on its own, so the refusal names the part.
 
+A Namespace may target a box, `namespace ShapeBoxes for any Shape is Printable`. A call on a box searches the box's
+own pseudo Namespace and every Namespace covering the box, so a box of a Protocol that extends `Shape`, or a composed
+one holding it, reaches them too. `solveConformance` answers a Protocol the box's own grants with the `existential`
+source, and asks the Namespaces for any other. A Method both declare is `ambiguous-namespace`, and the Help picks by
+the Protocol: `shape::<Shape>area()`.
+
 Whether a Type conforms is a question for a Scope, which the Type algebra has no access to. `enrich` and
 `enrichPrograms` push `conformanceOracle(scope)` with `underConformanceOracle` around their work, and `conformsNow`
 asks the innermost one. It solves silently, so an admission that fails reports a plain mismatch.

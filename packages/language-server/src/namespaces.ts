@@ -297,10 +297,6 @@ export function matchingNamespaces(
 		]
 	}
 
-	if (baseType.type === "Existential") {
-		return boxNamespaces(baseType, protocolsByIdentity(analysed))
-	}
-
 	// A standard library document declares Namespaces the builtin table holds.
 	// The document's own wins and the twin is dropped, or Signature Help would
 	// list every Overload twice.
@@ -320,12 +316,17 @@ export function matchingNamespaces(
 	]
 
 	let phantom = phantomPositionsIn(analysed)
-	let namespaces =
-		baseType.type === "Union"
+	// A box's own Methods are its Protocol's, beside the Namespaces `for any P`.
+	let namespaces = [
+		...(baseType.type === "Existential"
+			? boxNamespaces(baseType, protocolsByIdentity(analysed))
+			: []),
+		...(baseType.type === "Union"
 			? unionReceiverNamespaces(baseType, allNamespaces, phantom)
 			: allNamespaces.filter((namespace) =>
 					targetTypeMatches(namespace, baseType, phantom),
-				)
+				)),
+	]
 
 	// A Choice's `is`, `isNot` and `toString` may be derived, and are offered
 	// where no listed Namespace declares them, as the Enricher resolves them.

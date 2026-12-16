@@ -560,6 +560,31 @@ describe("Completion", () => {
 			])
 		})
 
+		it("should list a Namespace's Methods `for any P` beside the Protocol's", () => {
+			let source = [
+				"implementation {",
+				"\tprotocol Shape {",
+				"\t\tarea() -> Integer",
+				"\t}",
+				"",
+				"\tnamespace ShapeBoxes for any Shape {",
+				"\t\tdoubled() -> Integer {",
+				"\t\t\t<- @::area()::multiply(with 2)",
+				"\t\t}",
+				"\t}",
+				"",
+				"\tfunction say(_ item: any Shape) -> Integer {",
+				"\t\t<- item::",
+				"\t}",
+				"}",
+			].join("\n")
+
+			expect(labelsOf(source, { line: 13, column: 12 }).sort()).toEqual([
+				"area",
+				"doubled",
+			])
+		})
+
 		// The nested `Sized` shadows the top-level one and is another
 		// Protocol, so its bound reaches its own Methods and none of the other's.
 		it("should list the Methods of a bound on a Protocol declared in a body", () => {

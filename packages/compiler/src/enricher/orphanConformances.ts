@@ -1,8 +1,10 @@
 import type { common, enricher, parser } from "@essence-lang/interfaces"
 
 import { primary, reportError, secondary } from "../diagnostics/index"
+import { unappliedIdentity } from "../helpers/appliedProtocols"
 import {
 	choiceCarried,
+	composedParts,
 	describeType,
 	displayProtocolName,
 	namespaceHead,
@@ -11,6 +13,7 @@ import {
 } from "../helpers/describe"
 import { matchesType } from "../types/algebra"
 import { flattenUnionMembers, genericNamesMentioned } from "../types/walks"
+import { resolveWrittenBounds } from "./bounds"
 import { libraryNames } from "./builtins"
 import { resolveClauseProtocol } from "./protocolArguments"
 import { declaredChoiceGenerics, describeProtocol } from "./resolvers"
@@ -190,6 +193,12 @@ function targetForm(
 		written.nodeType === "GenericTypeDeclaration"
 			? written.baseType
 			: written
+
+	// A box belongs to its Protocol's Module, as a named Type does to its own,
+	// so an alias of one is no more this Module's.
+	if (head.nodeType === "ExistentialTypeDeclaration") {
+		return "name"
+	}
 
 	if (head.nodeType !== "IdentifierTypeDeclaration") {
 		return "shape"
@@ -397,9 +406,40 @@ function writtenHome(
 					writtenHome(member, parameters, scope),
 				),
 			)
+		case "ExistentialTypeDeclaration": {
+			let constraint = resolveWrittenBounds(head.protocols, scope, false)
+
+			return constraint === null || constraint === "refused"
+				? null
+				: boxHome(constraint, scope)
+		}
 		default:
 			return nowhere
 	}
+}
+
+// A box belongs where its Protocol is declared, so `for any Shape` is the
+// Module of `Shape`. A box of Protocols from several Modules belongs to none.
+function boxHome(constraint: string, scope: enricher.Scope): TypeHome {
+	let homes = (composedParts(constraint) ?? [constraint]).map(
+		(part): TypeHome => {
+			let identity = unappliedIdentity(part)
+			let modulePath = protocolModulePath(identity)
+
+			return protocolDeclaredHere(identity, scope)
+				? here
+				: modulePath === null
+					? library
+					: { kind: "module", modulePath }
+		},
+	)
+	let first = homes[0]!
+	let same = (home: TypeHome): boolean =>
+		home.kind === first.kind &&
+		(home.kind !== "module" ||
+			(first.kind === "module" && home.modulePath === first.modulePath))
+
+	return homes.every(same) ? first : nowhere
 }
 
 // Where a resolved Type belongs, as a Help about a missing conformance asks.
@@ -567,10 +607,11 @@ function resolvedHome(
 			return homeOfName(type.name, scope, seen) ?? elsewhere
 		case "GenericAlias":
 			return homeOfName(type.name, scope, seen) ?? elsewhere
+		case "Existential":
+			return boxHome(type.constraint, scope)
 		case "GenericUse":
 		case "Function":
 		case "Namespace":
-		case "Existential":
 			return nowhere
 		default:
 			return library

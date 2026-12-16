@@ -156,6 +156,8 @@ Where a Type belongs is read off the `for` clause as written (`writtenTargetHome
   Protocol's Module may make them conform.
 - An imported name belongs to the Module the import names, or to an unnamed one where that Module only forwards it.
   A builtin belongs to the standard library.
+- A box, `any Shape`, belongs to the Module that declares its Protocol (`boxHome`). A composed box of Protocols from
+  several Modules belongs to none. An alias of a box is no more this Module's, so the Help offers no alias.
 
 An imported name and a declared one share the `types` table, so `importedFrom` on the top level Scope tells them
 apart. `seedImports` fills it as it binds each entry.

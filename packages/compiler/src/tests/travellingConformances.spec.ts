@@ -517,6 +517,89 @@ ${body}
 	})
 })
 
+const shapes = `implementation {
+	protocol Shape {
+		area() -> Integer
+	}
+
+	namespace ShapeBoxes for any Shape is Printable {
+		toString() -> String {
+			<- "a shape of area {@::area()}"
+		}
+	}
+}
+
+export {
+	Shape
+}
+`
+
+describe("A box's conformance", () => {
+	it("travels from the Module that declares its Protocol", async () => {
+		await withModules(
+			{
+				"Shapes.es": shapes,
+				"Main.es": `import {
+	from host { terminal }
+	from "./Shapes.es" { Shape }
+}
+
+implementation {
+	type Square = { side: Integer }
+
+	namespace Squares for Square is Shape {
+		area() -> Integer {
+			<- @.side::multiply(with @.side)
+		}
+	}
+
+	constant shape: any Shape = { side = 3 }
+
+	terminal::print(shape)
+}
+`,
+			},
+			async (directory) => {
+				expect(await printedBy(directory, "Main.es")).toBe(
+					"a shape of area 9\n",
+				)
+			},
+		)
+	})
+
+	it("is refused in a Module that declares neither the box's Protocol nor its own", async () => {
+		await withModules(
+			{
+				"Shapes.es": shapes,
+				"Main.es": `import {
+	from "./Shapes.es" { Shape }
+}
+
+implementation {
+	namespace Loud for any Shape is Equatable {
+		is(_ other: any Shape) -> Boolean {
+			<- @::area()::is(other::area())
+		}
+	}
+}
+`,
+			},
+			(directory) => {
+				let [orphan] = reportsOf(directory, "Main.es")["Main.es"]!
+
+				expect(orphan?.code).toBe("orphan-conformance")
+				expect(orphan?.labels.map((label) => label.message)).toEqual([
+					"neither any Shape nor 'Equatable' is declared in this Module",
+					"any Shape is declared in ./Shapes.es",
+				])
+				expect(orphan?.helps[1]).toBe(
+					"Or wrap any Shape in a Record or Choice of this Module, or drop 'is Equatable' and keep its Methods as plain Methods.",
+				)
+			},
+		)
+	})
+})
+
 describe("The orphan rule", () => {
 	it("refuses a conformance for another Module's Type to a Protocol it does not declare", async () => {
 		await withModules(

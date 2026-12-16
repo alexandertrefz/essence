@@ -3,6 +3,7 @@ import type { common, enricher, parser } from "@essence-lang/interfaces"
 import { primary, reportError, secondary } from "../diagnostics/index"
 import { providedMethodProtocol } from "../helpers/conformance"
 import {
+	composedParts,
 	describeType,
 	shownNamespaceName,
 	withArticle,
@@ -233,6 +234,11 @@ function specifierFor(
 	scope: enricher.Scope,
 ): string | null {
 	let body = candidate.namespaceType.providedBy
+	let box = boxProtocol(candidate.namespaceType, methodName, scope)
+
+	if (box !== null) {
+		return describeProtocol(box, scope)
+	}
 
 	if (body === undefined) {
 		return candidate.namespaceType.travelsFrom === undefined &&
@@ -263,6 +269,32 @@ function specifierFor(
 	return alone === undefined ? null : describeProtocol(alone, scope)
 }
 
+// The Protocol of a box's own Methods that holds this one, which a call picks
+// as `shape::<Shape>area()`. Null for any other Namespace.
+function boxProtocol(
+	namespaceType: common.NamespaceType,
+	methodName: string,
+	scope: enricher.Scope,
+): string | null {
+	let target = namespaceType.targetType
+
+	if (
+		namespaceType.existential === undefined ||
+		target?.type !== "Existential"
+	) {
+		return null
+	}
+
+	let parts = composedParts(target.constraint) ?? [target.constraint]
+
+	return (
+		parts.find(
+			(part) =>
+				knownProtocol(part, scope)?.methods[methodName] !== undefined,
+		) ?? null
+	)
+}
+
 // What one candidate declares, as a Note. A provided Method names both the
 // Protocol and the Namespace it is reached through.
 function candidateDeclaration(
@@ -270,6 +302,12 @@ function candidateDeclaration(
 	methodName: string,
 	scope: enricher.Scope,
 ): string {
+	let box = boxProtocol(namespaceType, methodName, scope)
+
+	if (box !== null) {
+		return `'${describeProtocol(box, scope)}' declares '${methodName}' for '${namespaceType.name}'.`
+	}
+
 	return namespaceType.providedBy === undefined
 		? `'${shownNamespaceName(key, namespaceType)}' declares '${methodName}'.`
 		: `'${describeProtocol(namespaceType.providedBy, scope)}' provides '${methodName}' for '${shownNamespaceName(namespaceType.name, namespaceType)}'.`
