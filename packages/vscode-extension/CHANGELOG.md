@@ -624,6 +624,13 @@
   import block without a host group is offered `from host`. After
   `storage:` in a host group, completion offers the module's types, and a
   test's `with { … }` offers the capabilities the module defines.
+- Completion in a `from javascript` group: the specifier offers the
+  workspace's JavaScript and TypeScript files, and where an entry starts it
+  offers the file's exports, each written as `name() -> `. An entry's types
+  and defaults complete as code does. The `from-javascript` snippet writes a
+  group.
+- Accepting a function's name in an import group or an export block writes
+  the name. It used to write a call, `area()`.
 - Stepping into a statement that starts with a method call, such as
   `terminal::print(greet(""))`, stops on that statement. The debugger used
   to step past it into the first function it ran.

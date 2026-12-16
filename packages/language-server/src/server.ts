@@ -74,6 +74,7 @@ import {
 	type CompletionEntry,
 	type CompletionKind,
 	findCompletions,
+	type WorkspaceCompletions,
 } from "./completion"
 import { toCursor, toLspRange, toRange } from "./conversion"
 import {
@@ -89,6 +90,7 @@ import {
 	type InlayHint as InlayHintEntry,
 	type InlayHintEdit,
 } from "./inlayHints"
+import { javascriptFilesOf } from "./javascriptFiles"
 import { samePosition } from "./positions"
 import { Publisher } from "./publisher"
 import {
@@ -1655,23 +1657,13 @@ export function startServer(options: { connection?: Connection } = {}) {
 			return null
 		}
 
-		// Offers from other Modules are read off parses; the Namespace offers
-		// enrich the Modules that export one. A document outside every folder
-		// gets neither.
 		let filePath = documentFilePath(params.textDocument.uri)
-		let inWorkspace = workspace.isInWorkspace(filePath)
 
 		let entries = findCompletions(
 			document.getText(),
 			toCursor(params.position),
 			params.textDocument.uri,
-			inWorkspace
-				? {
-						offers: workspace.offersFor(filePath),
-						namespaces: workspace.namespaceOffersFor(filePath),
-						specifiers: workspace.specifiersFor(filePath),
-					}
-				: { offers: [], namespaces: [] },
+			workspaceCompletionsFor(workspace, filePath),
 			// `findCompletions` derives an analysis itself only where this is null.
 			workspace.documentOf(filePath),
 			(error) => logInternalError(filePath, error),
@@ -2145,6 +2137,24 @@ const completionItemKinds: Record<CompletionKind, CompletionItemKind> = {
 
 // The kinds that are invoked. An entry whose signature resolved carries its
 // call as a snippet; for one that did not, bare parentheses are inserted.
+// Offers from other Modules are read off parses; the Namespace offers enrich
+// the Modules that export one. A document outside every folder gets none.
+function workspaceCompletionsFor(
+	workspace: Workspace,
+	filePath: string,
+): WorkspaceCompletions {
+	if (!workspace.isInWorkspace(filePath)) {
+		return { offers: [], namespaces: [] }
+	}
+
+	return {
+		offers: workspace.offersFor(filePath),
+		namespaces: workspace.namespaceOffersFor(filePath),
+		specifiers: workspace.specifiersFor(filePath),
+		javascript: javascriptFilesOf(workspace, filePath),
+	}
+}
+
 const callableKinds = new Set<CompletionKind>([
 	"function",
 	"method",
@@ -2153,7 +2163,12 @@ const callableKinds = new Set<CompletionKind>([
 
 export function toLspCompletionItem(entry: CompletionEntry): CompletionItem {
 	let callable = entry.snippet != null
-	let fallback = !callable && callableKinds.has(entry.kind)
+	// An entry that names its own insertion is written as it says, such as a
+	// Function's name in an import group.
+	let fallback =
+		!callable &&
+		entry.insertText === undefined &&
+		callableKinds.has(entry.kind)
 	let insertText = callable
 		? entry.snippet
 		: fallback

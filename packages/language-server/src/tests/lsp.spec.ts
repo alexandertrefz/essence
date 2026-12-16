@@ -611,6 +611,14 @@ describe("LSP", () => {
 			expect(item.filterText).toBe("we$rd")
 		})
 
+		// A Function's name in an import group or an export block is no call.
+		it("should insert a callable's own insert text in place of a call", () => {
+			let item = toLspCompletionItem(entry({ insertText: "greet" }))
+
+			expect(item.insertText).toBe("greet")
+			expect(item.command).toBeUndefined()
+		})
+
 		it("should insert nothing but the label for what is referred to rather than called", () => {
 			let item = toLspCompletionItem(
 				entry({ label: "subject", kind: "parameter", tier: 1 }),

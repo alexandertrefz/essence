@@ -2,6 +2,7 @@ import { describe, expect, it } from "bun:test"
 
 import { findCompletions } from "../completion"
 import { moduleSectionCursor } from "../importCompletion"
+import type { JavaScriptFiles } from "../javascriptFiles"
 import type { WorkspaceOffer } from "../workspace"
 
 // A whole Program written as the lines it is made of, since where the
@@ -37,7 +38,15 @@ function offer(
 	}
 }
 
+// Two files beside the Module, and what each exports.
+const javascript: JavaScriptFiles = {
+	specifiers: () => ["./lib/dates.ts", "./slug.js"],
+	exportsOf: (specifier) =>
+		specifier === "./slug.js" ? ["later", "slug", "words"] : [],
+}
+
 const workspace = {
+	javascript,
 	offers: [
 		offer("Rectangle", "./Geometry.es"),
 		offer("Circle", "./Geometry.es"),
@@ -322,6 +331,8 @@ describe("Completion in the Module sections", () => {
 				["Circle", "type"],
 				["area", "function"],
 			])
+			// A Function is named here, not called.
+			expect(entries[2]?.insertText).toBe("area")
 		})
 
 		it("leaves out a name the block already binds", () => {
@@ -479,6 +490,164 @@ describe("Completion in the Module sections", () => {
 		})
 	})
 
+	describe("a JavaScript group", () => {
+		let group = (...entries: Array<string>) =>
+			source(
+				"import {",
+				'\tfrom javascript "./slug.js" {',
+				...entries.map((entry) => `\t\t${entry}`),
+				"\t}",
+				"}",
+				"",
+				"implementation {}",
+			)
+		let labelsAt = (text: string, line: number, needle: string) =>
+			completions(text, past(text, line, needle)).map(
+				(entry) => entry.label,
+			)
+
+		it("reads a JavaScript specifier being typed", () => {
+			let text = source(
+				"import {",
+				'\tfrom javascript "./sl',
+				"}",
+				"",
+				"implementation {}",
+			)
+
+			expect(
+				moduleSectionCursor(text.split("\n"), past(text, 2, "./sl")),
+			).toEqual({
+				at: "javascriptPath",
+				replaces: {
+					start: { line: 2, column: 19 },
+					end: { line: 2, column: 23 },
+				},
+				quoted: false,
+			})
+		})
+
+		it("offers every JavaScript file without a group, opening one", () => {
+			let text = source(
+				"import {",
+				'\tfrom javascript "./slug.js" { slug(_ text: String) -> String }',
+				'\tfrom javascript "',
+				"}",
+				"",
+				"implementation {}",
+			)
+			let entries = completions(text, past(text, 3, '"'))
+
+			expect(entries.map((entry) => entry.label)).toEqual([
+				"./lib/dates.ts",
+			])
+			expect(entries[0]?.insertText).toBe('./lib/dates.ts" {\n\t$0\n}')
+		})
+
+		it("offers the paths of JavaScript files only after from javascript", () => {
+			let text = source(
+				"import {",
+				'\tfrom "',
+				"}",
+				"",
+				"implementation {}",
+			)
+
+			expect(labelsAt(text, 2, '"')).not.toContain("./slug.js")
+		})
+
+		it("offers the file's exports where an entry starts, as an entry", () => {
+			let text = group("")
+			let entries = completions(text, { line: 3, column: 3 })
+
+			expect(entries.map((entry) => entry.label)).toEqual([
+				"later",
+				"slug",
+				"words",
+			])
+			expect(entries[1]).toMatchObject({
+				kind: "function",
+				detail: "from ./slug.js",
+				insertText: "slug($1) -> $0",
+			})
+		})
+
+		it("leaves out an export the Module declares already", () => {
+			let text = group("slug(_ text: String) -> String", "")
+
+			expect(
+				completions(text, { line: 4, column: 3 }).map(
+					(entry) => entry.label,
+				),
+			).toEqual(["later", "words"])
+		})
+
+		it("offers the exports past a documentation comment", () => {
+			let text = group("/// Splits (a text", "")
+
+			expect(
+				completions(text, { line: 4, column: 3 }).map(
+					(entry) => entry.label,
+				),
+			).toEqual(["later", "slug", "words"])
+		})
+
+		it("offers nothing at a parameter's label or after the parameters", () => {
+			let text = group(
+				"slug(_ text: String, )",
+				"words(_ text: { a: String }, )",
+				"later(_ count: Integer) ",
+			)
+
+			expect(labelsAt(text, 3, "String, ")).toEqual([])
+			expect(labelsAt(text, 4, "}, ")).toEqual([])
+			expect(labelsAt(text, 5, ") ")).toEqual([])
+		})
+
+		it("offers nothing on the next line of an entry written across lines", () => {
+			let text = group("slug(", "\t_ text: String,", "\t", ") -> String")
+
+			expect(completions(text, { line: 5, column: 4 })).toEqual([])
+		})
+
+		it("leaves a Type and a default to the completion of code", () => {
+			let text = group(
+				"slug(_ text: S) -> S",
+				"words(_ text: List<S>) -> String",
+				"later(_ count: Integer = c) -> String",
+			)
+
+			expect(labelsAt(text, 3, "text: S")).toContain("String")
+			expect(labelsAt(text, 3, "-> S")).toContain("String")
+			expect(labelsAt(text, 4, "List<S")).toContain("String")
+			expect(labelsAt(text, 5, "= c")).toContain("clock")
+		})
+
+		it("takes no parenthesis in a default's String for a bracket", () => {
+			let text = group('slug(_ text: String = "(,") -> String', "")
+
+			expect(
+				completions(text, { line: 4, column: 3 }).map(
+					(entry) => entry.label,
+				),
+			).toEqual(["later", "words"])
+		})
+
+		it("offers no export of a file it can not read", () => {
+			let text = source(
+				"import {",
+				'\tfrom javascript "./missing.js" {',
+				"\t\t",
+				"\t}",
+				"}",
+				"",
+				"implementation {}",
+			)
+
+			expect(completions(text, { line: 3, column: 3 })).toEqual([])
+		})
+	})
+
 	describe("the block itself", () => {
 		it("offers a group for every Module not yet written", () => {
 			let text = source(
@@ -498,6 +667,7 @@ describe("Completion in the Module sections", () => {
 				'from "./Geometry.es"',
 				'from "./math/Math.es"',
 				"from",
+				"from-javascript",
 			])
 			expect(entries[1]?.insertText).toBe('from "./Geometry.es" { $0 }')
 			expect(entries[1]?.replaces).toEqual({

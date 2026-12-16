@@ -444,7 +444,9 @@ so which root a batch starts from does not depend on discovery order.
 `findCompletions` in `src/completion.ts` tells its modes apart by the text before the cursor, in this order:
 
 - Inside an `import { … }` or `export { … }` block: the specifiers and names the block can hold. Nothing else is an
-  answer there, so the block is handled first and on its own.
+  answer there, so the block is handled first and on its own. In a `from javascript` group, an entry's name is one of
+  the file's exports, read by `src/javascriptFiles.ts` with Bun's Transpiler, which runs none of the file. An entry's
+  Types and defaults are code, so `moduleSectionCursor` hands those cursors on to the modes below.
 - At a binding's name in a test's `with { … }`: the capabilities the clause does not bind yet, from
   `src/testHostCompletion.ts`. Only a capability can stand there.
 - After `::`, optionally with a `<Namespace>` specifier: the Methods of every Namespace whose target Type matches the

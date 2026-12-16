@@ -493,13 +493,13 @@ describe("Snippet completion", () => {
 		expect(statement).not.toContain("complete")
 	})
 
-	it("offers a group inside an import block", () => {
+	it("offers both kinds of group inside an import block", () => {
 		let offered = snippetsAt(
 			["import {", "\t", "}", "", "implementation {", "}"],
 			{ line: 2, column: 2 },
 		)
 
-		expect(offered).toEqual(["from"])
+		expect(offered).toEqual(["from", "from-javascript"])
 	})
 
 	it("offers a forwarding group inside an export block", () => {

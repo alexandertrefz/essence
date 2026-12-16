@@ -168,6 +168,17 @@ export const snippets: Array<Snippet> = [
 		contexts: ["import"],
 	},
 	{
+		prefix: "from-javascript",
+		description:
+			"A JavaScript import group — each function a JavaScript file exports, declared with its Types.",
+		body: [
+			'from javascript "${1:./file.js}" {',
+			"\t${2:name}(${3:_ value: String}) -> ${0:String}",
+			"}",
+		],
+		contexts: ["import"],
+	},
+	{
 		prefix: "export-from",
 		description:
 			"One export group — a dependency's name forwarded without ever being bound here.",

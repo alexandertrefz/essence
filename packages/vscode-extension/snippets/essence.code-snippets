@@ -66,6 +66,15 @@
 		],
 		"description": "One import group — every name taken from one dependency."
 	},
+	"from-javascript": {
+		"prefix": "from-javascript",
+		"body": [
+			"from javascript \"${1:./file.js}\" {",
+			"\t${2:name}(${3:_ value: String}) -> ${0:String}",
+			"}"
+		],
+		"description": "A JavaScript import group — each function a JavaScript file exports, declared with its Types."
+	},
 	"export-from": {
 		"prefix": "export-from",
 		"body": [

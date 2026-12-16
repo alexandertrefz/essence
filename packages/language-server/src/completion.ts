@@ -45,6 +45,7 @@ import {
 	moduleSectionCompletions,
 	moduleSectionCursor,
 } from "./importCompletion"
+import type { JavaScriptFiles } from "./javascriptFiles"
 import { documentAnalysisOf, enrichProbe, type ModuleView } from "./moduleLink"
 import { typeNamedAt } from "./namedTypes"
 import {
@@ -124,7 +125,7 @@ export type CompletionEntry = {
 	// undo step as the insertion.
 	additionalEdits?: Array<ImportEdit>
 	// The text accepting the entry writes, in LSP snippet syntax, where it is not
-	// the label. Unlike `snippet` it makes no call.
+	// the label. Unlike `snippet` it makes no call, even for a Function.
 	insertText?: string
 	// The span the insertion replaces, where the Editor's word is wrong: it ends a
 	// word at every `.` and `/` of a specifier.
@@ -141,6 +142,8 @@ export type WorkspaceCompletions = {
 		namespace: common.NamespaceType
 	}>
 	specifiers?: Array<string>
+	// What a `from javascript` group may name: the files and their exports.
+	javascript?: JavaScriptFiles
 }
 
 // A valid Identifier: the Lexer never puts `_` or `-` inside a name.
@@ -245,6 +248,7 @@ function completionsAt(
 				parseDocument(documentText, documentPath).program,
 				workspace.specifiers ?? [],
 				workspace.offers,
+				workspace.javascript ?? null,
 			),
 			// Only where a group is written. Inside a group's braces the answer is the
 			// Module's exports, and inside a specifier the workspace's files.
