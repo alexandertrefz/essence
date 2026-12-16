@@ -11,6 +11,7 @@ import {
 	namespaceWhere,
 	specifierTo,
 } from "../helpers/describe"
+import { stdlibIsLoading } from "../stdlib/load"
 import { matchesType } from "../types/algebra"
 import { flattenUnionMembers, genericNamesMentioned } from "../types/walks"
 import { resolveWrittenBounds } from "./bounds"
@@ -650,6 +651,12 @@ function protocolDeclaredHere(
 
 	if (modulePath !== null) {
 		return identity.startsWith(`${modulePath}#`)
+	}
+
+	// A library source is enriched while the library loads, and every bare
+	// identity is the library's own then.
+	if (stdlibIsLoading()) {
+		return true
 	}
 
 	return (

@@ -800,6 +800,12 @@ export function isCanonicalStdlib(stdlib: Stdlib): boolean {
 // would start the load again, and recurse until the parser overflows the stack.
 let loading = false
 
+// Whether the standard library is loading now. Code a library source's own
+// enrichment runs asks this before it reads the finished library.
+export function stdlibIsLoading(): boolean {
+	return loading
+}
+
 export function loadStdlib(): Stdlib {
 	if (cachedStdlib === null) {
 		if (loading) {
