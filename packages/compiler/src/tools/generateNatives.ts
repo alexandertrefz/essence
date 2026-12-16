@@ -26,6 +26,9 @@ const RUNTIME_TYPE_MODULES: Record<string, string> = {
 	JsonType: "./Json",
 	JsonFailureType: "./JsonFailure",
 	DecoderType: "./Decoder",
+	MonthType: "./Month",
+	WeekdayType: "./Weekday",
+	CalendarUnitType: "./CalendarUnit",
 	IntegerType: "./Integer",
 	ListType: "./List",
 	NumberType: "./Number",
@@ -97,6 +100,10 @@ const UNION_NAME_ALIASES: Record<string, string> = {
 	// The tree a Decoder reads, and why it refused.
 	Json: "JsonType",
 	JsonFailure: "JsonFailureType",
+	// The calendar's names, which a Date answers and moves by.
+	Month: "MonthType",
+	Weekday: "WeekdayType",
+	CalendarUnit: "CalendarUnitType",
 }
 
 // Generic Choices, keyed on `UnionType.alias.name`, each rendered as its

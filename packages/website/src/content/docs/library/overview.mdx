@@ -65,6 +65,7 @@ console.log(1 + Math.floor(Math.random() * 6)) // 1 to 6, different on every run
 | `Map`, or an object used as a dictionary | a `Dictionary`: `["ann" = 31]`, or `[=]` when empty |
 | `Set` | a [`Set`](/docs/library/set), from `essence:set` |
 | `JSON.parse`, `JSON.stringify` | [`Json.parse`](/docs/library/json#parse) and a [`Decoder`](/docs/library/json#Decoder), from `essence:json`, as [Reading JSON](/docs/guides/reading-json) shows; a `Json` tree prints as JSON text |
+| `new Date()`, `Temporal` | `clock::now()` for the current [`Instant`](/docs/library/instant), named in [`from host { clock }`](/docs/language/modules#the-hosts-capabilities); a [`Date`](/docs/library/date), [`Time`](/docs/library/date#Time) and [`DateTime`](/docs/library/date-time) for calendar readings, and a [`Zone`](/docs/library/date-time#Zone) to turn one into the other, all from `essence:time` |
 | `Math.random()` | `random`, named in [`from host { random }`](/docs/language/modules#the-hosts-capabilities), or [`Randomness.seeded("…")`](/docs/library/randomness#seeded) for draws that repeat |
 | `readline`, `process.stdin` | [`terminal::readLine()`](/docs/library/terminal#readLine), [`terminal::readAll()`](/docs/library/terminal#readAll), [`terminal::ask(…)`](/docs/library/terminal#ask) |
 | `console.error(value)` | `terminal::print(value, to #Error)` |

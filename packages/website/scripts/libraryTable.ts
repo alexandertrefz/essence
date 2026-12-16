@@ -1206,7 +1206,12 @@ export const PAGES: PageDefinition[] = [
 		groups: [
 			{
 				label: "Creating",
-				members: ["Duration::of", "Instant::Epoch", "Clock::frozen"],
+				members: [
+					"Duration::of",
+					"Instant::Epoch",
+					"Instant::parse",
+					"Clock::frozen",
+				],
 			},
 			{
 				label: "Comparing",
@@ -1258,8 +1263,122 @@ export const PAGES: PageDefinition[] = [
 				],
 			},
 			{
+				label: "Reading in a zone",
+				members: ["Instant::dateTime"],
+			},
+			{
 				label: "Reading the clock",
-				members: ["Clock::now"],
+				members: ["Clock::now", "Clock::today"],
+			},
+		],
+	},
+	{
+		slug: "date",
+		title: "Date",
+		order: 215,
+		description:
+			"Calendar dates and times of day in no zone: building, reading, moving and comparing them.",
+		taughtOn: ["language/modules"],
+		towerLabel: "Dates and times of day",
+		groups: [
+			{
+				label: "Creating",
+				members: [
+					"Date::of",
+					"Date::parse",
+					"Time::of",
+					"Time::parse",
+					"Time::Midnight",
+				],
+			},
+			{
+				label: "Comparing",
+				members: [
+					"Date::is",
+					"Date::compare",
+					"Time::is",
+					"Time::compare",
+				],
+				provided: [
+					"isNot",
+					"isLessThan",
+					"isLessThanOrEqualTo",
+					"isGreaterThan",
+					"isGreaterThanOrEqualTo",
+					"isBetween",
+					"clamp",
+				],
+			},
+			{
+				label: "Converting",
+				members: ["Date::toString", "Time::toString"],
+			},
+			{
+				label: "Moving",
+				members: ["Date::add", "Time::add"],
+			},
+			{
+				label: "Reading",
+				members: [
+					"Date::year",
+					"Date::month",
+					"Date::day",
+					"Date::weekday",
+					"Date::until",
+					"Time::hour",
+					"Time::minute",
+					"Time::second",
+					"Month::number",
+					"Weekday::number",
+				],
+			},
+			{
+				label: "Joining",
+				members: ["Date::at"],
+			},
+		],
+	},
+	{
+		slug: "date-time",
+		title: "DateTime",
+		order: 216,
+		description:
+			"A date and a time of day on a wall clock, and the zones that turn one into an Instant and back.",
+		taughtOn: ["language/modules"],
+		towerLabel: "Wall-clock readings and zones",
+		groups: [
+			{
+				label: "Creating",
+				members: ["DateTime::parse", "Zone::Utc", "Zone::named"],
+			},
+			{
+				label: "Comparing",
+				members: ["DateTime::is", "DateTime::compare", "Zone::is"],
+				provided: [
+					"isNot",
+					"isLessThan",
+					"isLessThanOrEqualTo",
+					"isGreaterThan",
+					"isGreaterThanOrEqualTo",
+					"isBetween",
+					"clamp",
+				],
+			},
+			{
+				label: "Converting",
+				members: ["DateTime::toString", "Zone::toString"],
+			},
+			{
+				label: "Moving",
+				members: ["DateTime::add"],
+			},
+			{
+				label: "Reading",
+				members: ["DateTime::date", "DateTime::time"],
+			},
+			{
+				label: "Zones",
+				members: ["DateTime::instant", "Zone::offset"],
 			},
 		],
 	},

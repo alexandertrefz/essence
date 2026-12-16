@@ -209,6 +209,19 @@
   `JsonFailure` names the path where a decoder refused, or the line and
   column where the text stopped being JSON. Numbers are read exactly: `0.1`
   is one tenth.
+- `essence:time` has the calendar. A `Date` is a day in no zone, a `Time` a
+  time of day and a `DateTime` the two together, each built with `of(…)` or
+  read with `parse(…)`, which answer an `Optional`, and each printed as
+  ISO 8601. `Date::add(3, in #Months)` holds the day to the month's end, and
+  `Date::until(_:in:)` counts whole days, weeks, months or years. `year()`,
+  `month()`, `day()` and `weekday()` read a date, and `Month` and `Weekday`
+  are choices. A `Zone` comes from `Zone.named("Europe/Berlin")` or
+  `Zone.Utc` and reads the host's zone database. `instant::dateTime(in:)` and
+  `dateTime::instant(in:)` convert between the two kinds of time. Where the
+  clocks were turned back, `instant(in:)` takes the earlier moment, and where
+  they jumped forward it lands past the jump. `Instant.parse` reads a
+  timestamp with `Z` or an offset, and `clock::today(in:)` answers today's
+  date.
 
 - `any P` is a type: a value of any type that conforms to `P`, held in a box
   with its witness. `List<any Shape>` holds shapes of different types, a call

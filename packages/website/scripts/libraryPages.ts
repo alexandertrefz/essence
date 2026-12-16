@@ -62,11 +62,20 @@ const OVERRIDES: Record<string, string> = {
 	// `Http.es` declares `HttpMethod` first, but a method only says how a
 	// request is sent. The file's other Types follow it to the Http page.
 	HttpMethod: "Http",
-	// `Time.es` holds one idea, exact time and the clock that reads it, so
-	// its other Namespaces follow the Instant page.
+	// `Time.es` holds three ideas. Exact time and the clock that reads it
+	// follow the Instant page, and the calendar the Date page. A wall-clock
+	// reading and the zones that place it have a page of their own, since
+	// `DateTime::date` would share an id with the Date heading.
 	TimeUnit: "Instant",
 	Duration: "Instant",
 	Clock: "Instant",
+	Date: "Date",
+	Month: "Date",
+	Weekday: "Date",
+	CalendarUnit: "Date",
+	Time: "Date",
+	DateTime: "DateTime",
+	Zone: "DateTime",
 	// `Files.es` declares `FileFailure` first, but a failure only says why a
 	// file was not reached.
 	FileFailure: "Files",

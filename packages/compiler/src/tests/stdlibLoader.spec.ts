@@ -1142,7 +1142,19 @@ describe("Standard Library Loader", () => {
 			rational: ["NumberFormat", "Rounding", "SignStyle"],
 			string: ["CaseSensitivity", "NormalizationForm", "Side"],
 			terminal: ["Stream"],
-			time: ["Clock", "Duration", "Instant", "TimeUnit"],
+			time: [
+				"CalendarUnit",
+				"Clock",
+				"Date",
+				"DateTime",
+				"Duration",
+				"Instant",
+				"Month",
+				"Time",
+				"TimeUnit",
+				"Weekday",
+				"Zone",
+			],
 		}
 
 		for (let [module, names] of Object.entries(imported)) {
@@ -1506,8 +1518,8 @@ declarations {
 			entries += flags.length
 		}
 
-		expect(stdlib.libraryNamespaces).toHaveLength(75)
-		expect(entries).toBe(826)
+		expect(stdlib.libraryNamespaces).toHaveLength(82)
+		expect(entries).toBe(865)
 	})
 
 	// `builtinMemberOrder` is the only source of order. A listed name that no
@@ -2145,6 +2157,8 @@ declarations {
 			"Boolean::is",
 			"Boolean::negate",
 			"Boolean::or",
+			"Date::is",
+			"DateTime::is",
 			// The quantified entry of `hasEntries`, whose Argument is a Function.
 			"Dictionary::hasEntries",
 			// Chains: `hasKey` asks a lookup's Optional, and `hasValue` asks the
@@ -2211,11 +2225,13 @@ declarations {
 			// written. The literal evaluator holds a row for it.
 			"String::isOneCharacter",
 			"String::starts",
+			"Time::is",
 			"Transcendental::is",
 			// Native: a form's sign is a primitive of the runtime.
 			"Transcendental::isPositive",
 			"Transcendental::isWholeNumber",
 			"Transcendental::isZero",
+			"Zone::is",
 			"protocol Comparable::isGreaterThan",
 			"protocol Comparable::isLessThan",
 			"protocol Equatable::is",

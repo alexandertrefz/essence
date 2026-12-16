@@ -73,6 +73,7 @@ const ACRONYMS = new Set([
 	"HMR",
 	"HTML",
 	"HTTP",
+	"IANA",
 	"ICE",
 	"IEEE",
 	"ISO",

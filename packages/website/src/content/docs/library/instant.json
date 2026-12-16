@@ -88,6 +88,38 @@
 					]
 				},
 				{
+					"key": "Instant::parse",
+					"namespace": "Instant",
+					"name": "parse",
+					"receiver": "Instant",
+					"kind": "static method",
+					"origin": "declared",
+					"protocol": null,
+					"condition": null,
+					"summary": null,
+					"returns": null,
+					"examples": [],
+					"entries": [
+						{
+							"signature": "static parse(_ text: String) -> Optional<Instant>",
+							"summary": "Reads an Instant from text ISO 8601 writes it in.\n\nThe text is a date and a time joined by `T`, and then `Z` or an offset from UTC such as `+01:00`. Text of any other shape answers empty.",
+							"parameters": [
+								{
+									"name": "_",
+									"type": "String",
+									"default": null,
+									"description": "the text to read",
+									"href": null
+								}
+							],
+							"returns": "the Instant, or nothing when the text has any other shape.",
+							"examples": [
+								"constant start = Instant.parse(\"1970-01-01T01:00:00+01:00\")\n\nexpect start::is(Instant.Epoch)\nexpect Instant.parse(\"1970-01-01T00:00:00\")::isEmpty()"
+							]
+						}
+					]
+				},
+				{
 					"key": "Clock::frozen",
 					"namespace": "Clock",
 					"name": "frozen",
@@ -1156,6 +1188,44 @@
 			]
 		},
 		{
+			"label": "Reading in a zone",
+			"id": "reading-in-a-zone",
+			"members": [
+				{
+					"key": "Instant::dateTime",
+					"namespace": "Instant",
+					"name": "dateTime",
+					"receiver": "Instant",
+					"kind": "method",
+					"origin": "declared",
+					"protocol": null,
+					"condition": null,
+					"summary": null,
+					"returns": null,
+					"examples": [],
+					"entries": [
+						{
+							"signature": "dateTime(in zone: Zone) -> DateTime",
+							"summary": "Answers the date and time a zone's clocks read at the Instant.",
+							"parameters": [
+								{
+									"name": "in",
+									"type": "Zone",
+									"default": null,
+									"description": "the zone whose clocks are read",
+									"href": null
+								}
+							],
+							"returns": "the wall-clock reading.",
+							"examples": [
+								"constant tokyo = Zone.named(\"Asia/Tokyo\")::value(defaultingTo Zone.Utc)\n\nexpect Instant.Epoch::dateTime(in tokyo)::toString()::is(\"1970-01-01T09:00:00\")\nexpect Instant.Epoch::dateTime(in Zone.Utc)::toString()::is(\"1970-01-01T00:00:00\")"
+							]
+						}
+					]
+				}
+			]
+		},
+		{
 			"label": "Reading the clock",
 			"id": "reading-the-clock",
 			"members": [
@@ -1178,6 +1248,38 @@
 							"parameters": [],
 							"returns": "the Instant it is now.",
 							"examples": []
+						}
+					]
+				},
+				{
+					"key": "Clock::today",
+					"namespace": "Clock",
+					"name": "today",
+					"receiver": "Clock",
+					"kind": "method",
+					"origin": "declared",
+					"protocol": null,
+					"condition": null,
+					"summary": null,
+					"returns": null,
+					"examples": [],
+					"entries": [
+						{
+							"signature": "today(in zone: Zone) -> Date",
+							"summary": "Answers the Date it is now in a zone.",
+							"parameters": [
+								{
+									"name": "in",
+									"type": "Zone",
+									"default": null,
+									"description": "the zone whose calendar is read",
+									"href": null
+								}
+							],
+							"returns": "today's Date there.",
+							"examples": [
+								"expect Clock.frozen(at Instant.Epoch)::today(in Zone.Utc)::toString()::is(\"1970-01-01\")"
+							]
 						}
 					]
 				}
@@ -1287,6 +1389,9 @@
 		"NormalizationForm": "/docs/library/string#NormalizationForm",
 		"Stream": "/docs/library/terminal#Stream",
 		"TimeUnit": "/docs/library/instant#TimeUnit",
+		"Month": "/docs/library/date#Month",
+		"Weekday": "/docs/library/date#Weekday",
+		"CalendarUnit": "/docs/library/date#CalendarUnit",
 		"Step": "/docs/library/loop#Step",
 		"Comparable": "/docs/library/protocols#Comparable",
 		"Enumerable": "/docs/library/protocols#Enumerable",
@@ -1308,6 +1413,7 @@
 		"of",
 		"epoch",
 		"Epoch",
+		"parse",
 		"frozen",
 		"comparing",
 		"is",
@@ -1343,8 +1449,12 @@
 		"nanoseconds",
 		"since",
 		"until",
+		"reading-in-a-zone",
+		"datetime",
+		"dateTime",
 		"reading-the-clock",
 		"now",
+		"today",
 		"modes",
 		"timeunit",
 		"TimeUnit"

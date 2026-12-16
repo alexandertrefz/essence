@@ -39,6 +39,7 @@ const ACRONYMS = new Set([
 	"CPU",
 	"CRLF",
 	"HTTP",
+	"IANA",
 	"ISO",
 	"JSON",
 	"LSP",

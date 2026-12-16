@@ -14,6 +14,7 @@
 
 import type { AlgebraicType } from "./Algebraic"
 import type { BooleanType } from "./Boolean"
+import type { CalendarUnitType } from "./CalendarUnit"
 import type { CaseSensitivityType } from "./CaseSensitivity"
 import type { DictionaryType } from "./Dictionary"
 import type { FileFailureType } from "./FileFailure"
@@ -23,6 +24,7 @@ import type { IntegerType } from "./Integer"
 import type { JsonType } from "./Json"
 import type { JsonFailureType } from "./JsonFailure"
 import type { ListType } from "./List"
+import type { MonthType } from "./Month"
 import type { NormalizationFormType } from "./NormalizationForm"
 import type { NumberType } from "./Number"
 import type { NumberFormatType } from "./NumberFormat"
@@ -39,6 +41,7 @@ import type { StartedType } from "./Started"
 import type { StepType } from "./Step"
 import type { StringType } from "./String"
 import type { TranscendentalType } from "./Transcendental"
+import type { WeekdayType } from "./Weekday"
 import type { AnyType } from "./type"
 
 type AssertNoEssenceExports<Module, Forbidden extends string> =
@@ -901,8 +904,84 @@ export type DurationNatives = {
 export type InstantNatives = {
 	// `Epoch: Instant`
 	Epoch: RecordType & { nanoseconds: IntegerType }
+	// `static parse(_: String) -> Optional<Instant>`
+	parse: (argument0: StringType) => OptionalType<RecordType & { nanoseconds: IntegerType }>
 	// `toString() -> String`
 	toString: (self: RecordType & { nanoseconds: IntegerType }) => StringType
+}
+
+export type ZoneNatives = {
+	// `Utc: Zone`
+	Utc: RecordType & { identifier: StringType }
+	// `static named(_: String) -> Optional<Zone>`
+	named: (argument0: StringType) => OptionalType<RecordType & { identifier: StringType }>
+	// `offset(at: Instant) -> Duration`
+	offset: (self: RecordType & { identifier: StringType }, at: RecordType & { nanoseconds: IntegerType }) => RecordType & { nanoseconds: IntegerType }
+}
+
+export type MonthNatives = {
+
+}
+
+export type WeekdayNatives = {
+
+}
+
+export type CalendarUnitNatives = {
+
+}
+
+export type DateNatives = {
+	// `static of(year: Integer, month: Month, day: Integer) -> Optional<Date>`
+	of: (year: IntegerType, month: MonthType, day: IntegerType) => OptionalType<RecordType & { days: IntegerType }>
+	// `static parse(_: String) -> Optional<Date>`
+	parse: (argument0: StringType) => OptionalType<RecordType & { days: IntegerType }>
+	// `toString() -> String`
+	toString: (self: RecordType & { days: IntegerType }) => StringType
+	// `add(_: Integer, in: CalendarUnit) -> Date`
+	add: (self: RecordType & { days: IntegerType }, argument1: IntegerType, argument2: CalendarUnitType) => RecordType & { days: IntegerType }
+	// `year() -> Integer`
+	year: (self: RecordType & { days: IntegerType }) => IntegerType
+	// `month() -> Month`
+	month: (self: RecordType & { days: IntegerType }) => MonthType
+	// `day() -> PositiveInteger`
+	day: (self: RecordType & { days: IntegerType }) => IntegerType
+	// `weekday() -> Weekday`
+	weekday: (self: RecordType & { days: IntegerType }) => WeekdayType
+	// `until(_: Date, in: CalendarUnit) -> Integer`
+	until: (self: RecordType & { days: IntegerType }, argument1: RecordType & { days: IntegerType }, argument2: CalendarUnitType) => IntegerType
+}
+
+export type TimeNatives = {
+	// `Midnight: Time`
+	Midnight: RecordType & { nanoseconds: IntegerType }
+	// `static of(hour: Integer, minute: Integer, second: Integer) -> Optional<Time>`
+	of: (hour: IntegerType, minute: IntegerType, second: IntegerType) => OptionalType<RecordType & { nanoseconds: IntegerType }>
+	// `static parse(_: String) -> Optional<Time>`
+	parse: (argument0: StringType) => OptionalType<RecordType & { nanoseconds: IntegerType }>
+	// `toString() -> String`
+	toString: (self: RecordType & { nanoseconds: IntegerType }) => StringType
+	// `add(_: Duration) -> Time`
+	add: (self: RecordType & { nanoseconds: IntegerType }, argument1: RecordType & { nanoseconds: IntegerType }) => RecordType & { nanoseconds: IntegerType }
+	// `hour() -> NonNegativeInteger`
+	hour: (self: RecordType & { nanoseconds: IntegerType }) => IntegerType
+	// `minute() -> NonNegativeInteger`
+	minute: (self: RecordType & { nanoseconds: IntegerType }) => IntegerType
+	// `second() -> NonNegativeInteger`
+	second: (self: RecordType & { nanoseconds: IntegerType }) => IntegerType
+}
+
+export type DateTimeNatives = {
+	// `static parse(_: String) -> Optional<DateTime>`
+	parse: (argument0: StringType) => OptionalType<RecordType & { nanoseconds: IntegerType }>
+	// `toString() -> String`
+	toString: (self: RecordType & { nanoseconds: IntegerType }) => StringType
+	// `date() -> Date`
+	date: (self: RecordType & { nanoseconds: IntegerType }) => RecordType & { days: IntegerType }
+	// `time() -> Time`
+	time: (self: RecordType & { nanoseconds: IntegerType }) => RecordType & { nanoseconds: IntegerType }
+	// `instant(in: Zone) -> Instant`
+	instant: (self: RecordType & { nanoseconds: IntegerType }, argument1: RecordType & { identifier: StringType }) => RecordType & { nanoseconds: IntegerType }
 }
 
 export type ClockNatives = {
@@ -1616,14 +1695,73 @@ export const $DurationArity: AssertArities<typeof import("./Duration"), {
 
 declare const InstantModule: typeof import("./Instant")
 export const $Instant: InstantNatives = InstantModule
-export const $InstantAbsent: AssertNoEssenceExports<typeof import("./Instant"), "is" | "compare" | "add" | "subtract" | "since" | "until"> = true
+export const $InstantAbsent: AssertNoEssenceExports<typeof import("./Instant"), "is" | "compare" | "add" | "subtract" | "since" | "until" | "dateTime"> = true
 export const $InstantArity: AssertArities<typeof import("./Instant"), {
+	parse: 1
 	toString: 1
+}> = true
+
+declare const ZoneModule: typeof import("./Zone")
+export const $Zone: ZoneNatives = ZoneModule
+export const $ZoneAbsent: AssertNoEssenceExports<typeof import("./Zone"), "is" | "toString"> = true
+export const $ZoneArity: AssertArities<typeof import("./Zone"), {
+	named: 1
+	offset: 2
+}> = true
+
+declare const MonthModule: typeof import("./Month")
+export const $Month: MonthNatives = MonthModule
+export const $MonthAbsent: AssertNoEssenceExports<typeof import("./Month"), "number"> = true
+
+declare const WeekdayModule: typeof import("./Weekday")
+export const $Weekday: WeekdayNatives = WeekdayModule
+export const $WeekdayAbsent: AssertNoEssenceExports<typeof import("./Weekday"), "number"> = true
+
+declare const CalendarUnitModule: typeof import("./CalendarUnit")
+export const $CalendarUnit: CalendarUnitNatives = CalendarUnitModule
+
+declare const DateModule: typeof import("./Date")
+export const $Date: DateNatives = DateModule
+export const $DateAbsent: AssertNoEssenceExports<typeof import("./Date"), "is" | "compare" | "at"> = true
+export const $DateArity: AssertArities<typeof import("./Date"), {
+	of: 3
+	parse: 1
+	toString: 1
+	add: 3
+	year: 1
+	month: 1
+	day: 1
+	weekday: 1
+	until: 3
+}> = true
+
+declare const TimeModule: typeof import("./Time")
+export const $Time: TimeNatives = TimeModule
+export const $TimeAbsent: AssertNoEssenceExports<typeof import("./Time"), "is" | "compare"> = true
+export const $TimeArity: AssertArities<typeof import("./Time"), {
+	of: 3
+	parse: 1
+	toString: 1
+	add: 2
+	hour: 1
+	minute: 1
+	second: 1
+}> = true
+
+declare const DateTimeModule: typeof import("./DateTime")
+export const $DateTime: DateTimeNatives = DateTimeModule
+export const $DateTimeAbsent: AssertNoEssenceExports<typeof import("./DateTime"), "is" | "compare" | "add__overload$1" | "add__overload$2"> = true
+export const $DateTimeArity: AssertArities<typeof import("./DateTime"), {
+	parse: 1
+	toString: 1
+	date: 1
+	time: 1
+	instant: 2
 }> = true
 
 declare const ClockModule: typeof import("./Clock")
 export const $Clock: ClockNatives = ClockModule
-export const $ClockAbsent: AssertNoEssenceExports<typeof import("./Clock"), "frozen" | "now"> = true
+export const $ClockAbsent: AssertNoEssenceExports<typeof import("./Clock"), "frozen" | "now" | "today"> = true
 
 declare const FileFailureModule: typeof import("./FileFailure")
 export const $FileFailure: FileFailureNatives = FileFailureModule

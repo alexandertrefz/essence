@@ -2348,6 +2348,18 @@
 				{
 					"label": "String::count(of:comparing:)",
 					"href": "/docs/library/string#count"
+				},
+				{
+					"label": "Time::hour()",
+					"href": "/docs/library/date#hour"
+				},
+				{
+					"label": "Time::minute()",
+					"href": "/docs/library/date#minute"
+				},
+				{
+					"label": "Time::second()",
+					"href": "/docs/library/date#second"
 				}
 			]
 		},
@@ -2414,6 +2426,18 @@
 				{
 					"label": "TimeUnit::nanoseconds()",
 					"href": "/docs/library/instant#nanoseconds"
+				},
+				{
+					"label": "Month::number()",
+					"href": "/docs/library/date#number"
+				},
+				{
+					"label": "Weekday::number()",
+					"href": "/docs/library/date#number"
+				},
+				{
+					"label": "Date::day()",
+					"href": "/docs/library/date#day"
 				}
 			]
 		}
@@ -2474,6 +2498,9 @@
 		"NormalizationForm": "/docs/library/string#NormalizationForm",
 		"Stream": "/docs/library/terminal#Stream",
 		"TimeUnit": "/docs/library/instant#TimeUnit",
+		"Month": "/docs/library/date#Month",
+		"Weekday": "/docs/library/date#Weekday",
+		"CalendarUnit": "/docs/library/date#CalendarUnit",
 		"Step": "/docs/library/loop#Step",
 		"Comparable": "/docs/library/protocols#Comparable",
 		"Enumerable": "/docs/library/protocols#Enumerable",

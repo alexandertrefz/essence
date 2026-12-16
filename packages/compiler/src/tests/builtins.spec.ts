@@ -5,8 +5,11 @@ import { runtimeNamespaceNames } from "@essence-lang/runtime"
 import * as algebraic from "@essence-lang/runtime/Algebraic"
 import * as async from "@essence-lang/runtime/Async"
 import * as boolean from "@essence-lang/runtime/Boolean"
+import * as calendarUnit from "@essence-lang/runtime/CalendarUnit"
 import * as caseSensitivity from "@essence-lang/runtime/CaseSensitivity"
 import * as clock from "@essence-lang/runtime/Clock"
+import * as date from "@essence-lang/runtime/Date"
+import * as dateTime from "@essence-lang/runtime/DateTime"
 import * as decoder from "@essence-lang/runtime/Decoder"
 import * as dictionary from "@essence-lang/runtime/Dictionary"
 import * as division from "@essence-lang/runtime/Division"
@@ -30,6 +33,7 @@ import * as json from "@essence-lang/runtime/Json"
 import * as jsonFailure from "@essence-lang/runtime/JsonFailure"
 import * as keyedNumberList from "@essence-lang/runtime/KeyedNumberList"
 import * as list from "@essence-lang/runtime/List"
+import * as month from "@essence-lang/runtime/Month"
 import * as nestedList from "@essence-lang/runtime/NestedList"
 import * as nestedOptional from "@essence-lang/runtime/NestedOptional"
 import * as nestedResult from "@essence-lang/runtime/NestedResult"
@@ -75,9 +79,12 @@ import * as started from "@essence-lang/runtime/Started"
 import * as stream from "@essence-lang/runtime/Stream"
 import * as string from "@essence-lang/runtime/String"
 import * as terminal from "@essence-lang/runtime/Terminal"
+import * as time from "@essence-lang/runtime/Time"
 import * as timer from "@essence-lang/runtime/Timer"
 import * as timeUnit from "@essence-lang/runtime/TimeUnit"
 import * as transcendental from "@essence-lang/runtime/Transcendental"
+import * as weekday from "@essence-lang/runtime/Weekday"
+import * as zone from "@essence-lang/runtime/Zone"
 
 import { builtinNamespaces } from "../enricher/builtins"
 import { overloadName } from "../helpers/names"
@@ -170,6 +177,16 @@ const runtimeModules: Record<string, Record<string, unknown>> = {
 	// Natives only for the ISO 8601 form and the epoch.
 	Duration: duration,
 	Instant: instant,
+	// The zone database, read through `Intl`.
+	Zone: zone,
+	// No natives: their `number` Methods are written in Essence.
+	Month: month,
+	Weekday: weekday,
+	CalendarUnit: calendarUnit,
+	// Natives for the calendar arithmetic and the ISO 8601 forms.
+	Date: date,
+	Time: time,
+	DateTime: dateTime,
 	// No natives: the standard clock's `now` is built in `Host.ts`.
 	Clock: clock,
 	FileFailure: fileFailure,

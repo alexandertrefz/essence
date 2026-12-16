@@ -1,0 +1,830 @@
+{
+	"slug": "date-time",
+	"title": "DateTime",
+	"kind": "type",
+	"declaration": "namespace DateTime for DateTime",
+	"choice": null,
+	"namespaces": ["DateTime", "Zone"],
+	"conformsTo": [
+		{
+			"protocol": "Equatable",
+			"condition": null
+		},
+		{
+			"protocol": "Printable",
+			"condition": null
+		},
+		{
+			"protocol": "Orderable",
+			"condition": null
+		}
+	],
+	"groups": [
+		{
+			"label": "Creating",
+			"id": "creating",
+			"members": [
+				{
+					"key": "DateTime::parse",
+					"namespace": "DateTime",
+					"name": "parse",
+					"receiver": "DateTime",
+					"kind": "static method",
+					"origin": "declared",
+					"protocol": null,
+					"condition": null,
+					"summary": null,
+					"returns": null,
+					"examples": [],
+					"entries": [
+						{
+							"signature": "static parse(_ text: String) -> Optional<DateTime>",
+							"summary": "Reads a DateTime from text ISO 8601 writes it in.\n\nThe text is a Date and a Time joined by `T`, each as its own `parse` reads it. Text of any other shape answers empty.",
+							"parameters": [
+								{
+									"name": "_",
+									"type": "String",
+									"default": null,
+									"description": "the text to read",
+									"href": null
+								}
+							],
+							"returns": "the DateTime, or nothing when the text has any other shape.",
+							"examples": [
+								"expect DateTime.parse(\"2026-12-16T09:30\")::map((moment) { <- moment::toString() })::is(\"2026-12-16T09:30:00\")\nexpect DateTime.parse(\"2026-12-16 09:30\")::isEmpty()"
+							]
+						}
+					]
+				},
+				{
+					"key": "Zone::Utc",
+					"namespace": "Zone",
+					"name": "Utc",
+					"receiver": "Zone",
+					"kind": "property",
+					"origin": "declared",
+					"protocol": null,
+					"condition": null,
+					"summary": null,
+					"returns": null,
+					"examples": [],
+					"entries": [
+						{
+							"signature": "static Utc: Zone",
+							"summary": "Coordinated Universal Time, whose clocks never move.",
+							"parameters": [],
+							"returns": null,
+							"examples": [
+								"expect Zone.Utc::toString()::is(\"UTC\")"
+							]
+						}
+					]
+				},
+				{
+					"key": "Zone::named",
+					"namespace": "Zone",
+					"name": "named",
+					"receiver": "Zone",
+					"kind": "static method",
+					"origin": "declared",
+					"protocol": null,
+					"condition": null,
+					"summary": null,
+					"returns": null,
+					"examples": [],
+					"entries": [
+						{
+							"signature": "static named(_ identifier: String) -> Optional<Zone>",
+							"summary": "Answers the zone with an IANA identifier, such as `Europe/Berlin`.\n\nThe identifier is spelled as the host's database spells it, whatever its case was. An identifier the database does not know answers empty.",
+							"parameters": [
+								{
+									"name": "_",
+									"type": "String",
+									"default": null,
+									"description": "the identifier",
+									"href": null
+								}
+							],
+							"returns": "the zone, or nothing when the host does not know it.",
+							"examples": [
+								"expect Zone.named(\"europe/berlin\")::map((zone) { <- zone::toString() })::is(\"Europe/Berlin\")\nexpect Zone.named(\"Atlantis/Capital\")::isEmpty()"
+							]
+						}
+					]
+				}
+			]
+		},
+		{
+			"label": "Comparing",
+			"id": "comparing",
+			"members": [
+				{
+					"key": "DateTime::is",
+					"namespace": "DateTime",
+					"name": "is",
+					"receiver": "DateTime",
+					"kind": "method",
+					"origin": "declared",
+					"protocol": null,
+					"condition": null,
+					"summary": null,
+					"returns": null,
+					"examples": [],
+					"entries": [
+						{
+							"signature": "is(_ other: DateTime) -> Boolean",
+							"summary": "Answers whether both DateTimes read the same.",
+							"parameters": [
+								{
+									"name": "_",
+									"type": "DateTime",
+									"default": null,
+									"description": "the DateTime to compare with",
+									"href": null
+								}
+							],
+							"returns": "`true` when the readings are equal.",
+							"examples": [
+								"constant #Value(moment) = DateTime.parse(\"2026-12-16T09:30\")\n\nexpect moment::is(moment::date()::at(moment::time()))"
+							]
+						}
+					]
+				},
+				{
+					"key": "DateTime::compare",
+					"namespace": "DateTime",
+					"name": "compare",
+					"receiver": "DateTime",
+					"kind": "method",
+					"origin": "declared",
+					"protocol": null,
+					"condition": null,
+					"summary": null,
+					"returns": null,
+					"examples": [],
+					"entries": [
+						{
+							"signature": "compare(to other: DateTime) -> Ordering",
+							"summary": "Orders the DateTime against another, earlier first.",
+							"parameters": [
+								{
+									"name": "to",
+									"type": "DateTime",
+									"default": null,
+									"description": "the DateTime to order against",
+									"href": null
+								}
+							],
+							"returns": "`Ordering#Less` when the receiver is earlier.",
+							"examples": [
+								"constant #Value(moment) = DateTime.parse(\"2026-12-16T09:30\")\n\nexpect moment::compare(to moment::add(1, in #Days))::is(#Less)"
+							]
+						}
+					]
+				},
+				{
+					"key": "Zone::is",
+					"namespace": "Zone",
+					"name": "is",
+					"receiver": "Zone",
+					"kind": "method",
+					"origin": "declared",
+					"protocol": null,
+					"condition": null,
+					"summary": null,
+					"returns": null,
+					"examples": [],
+					"entries": [
+						{
+							"signature": "is(_ other: Zone) -> Boolean",
+							"summary": "Answers whether both zones carry the same identifier.",
+							"parameters": [
+								{
+									"name": "_",
+									"type": "Zone",
+									"default": null,
+									"description": "the zone to compare with",
+									"href": null
+								}
+							],
+							"returns": "`true` when the identifiers are equal.",
+							"examples": [
+								"expect Zone.named(\"UTC\")::is(Zone.Utc)"
+							]
+						}
+					]
+				},
+				{
+					"key": "Zone::isNot",
+					"namespace": "Zone",
+					"name": "isNot",
+					"receiver": "Zone",
+					"kind": "method",
+					"origin": "provided",
+					"protocol": "Equatable",
+					"condition": null,
+					"summary": null,
+					"returns": null,
+					"examples": [],
+					"entries": [
+						{
+							"signature": "isNot(_ other: Zone) -> Boolean",
+							"summary": "Answers whether the values differ.",
+							"parameters": [
+								{
+									"name": "_",
+									"type": "Zone",
+									"default": null,
+									"description": "the value to compare with",
+									"href": null
+								}
+							],
+							"returns": "`true` when the values differ.",
+							"examples": [
+								"expect \"Ada\"::isNot(\"Grace\")\nexpect 3::isNot(3)::negate()"
+							]
+						}
+					]
+				},
+				{
+					"key": "DateTime::isNot",
+					"namespace": "DateTime",
+					"name": "isNot",
+					"receiver": "DateTime",
+					"kind": "method",
+					"origin": "provided",
+					"protocol": "Equatable",
+					"condition": null,
+					"summary": null,
+					"returns": null,
+					"examples": [],
+					"entries": [
+						{
+							"signature": "isNot(_ other: DateTime) -> Boolean",
+							"summary": "Answers whether the values differ.",
+							"parameters": [
+								{
+									"name": "_",
+									"type": "DateTime",
+									"default": null,
+									"description": "the value to compare with",
+									"href": null
+								}
+							],
+							"returns": "`true` when the values differ.",
+							"examples": [
+								"expect \"Ada\"::isNot(\"Grace\")\nexpect 3::isNot(3)::negate()"
+							]
+						}
+					]
+				},
+				{
+					"key": "DateTime::isLessThan",
+					"namespace": "DateTime",
+					"name": "isLessThan",
+					"receiver": "DateTime",
+					"kind": "method",
+					"origin": "provided",
+					"protocol": "Comparable",
+					"condition": null,
+					"summary": null,
+					"returns": null,
+					"examples": [],
+					"entries": [
+						{
+							"signature": "isLessThan(_ other: DateTime) -> Boolean",
+							"summary": "Answers whether the value is strictly below another.",
+							"parameters": [
+								{
+									"name": "_",
+									"type": "DateTime",
+									"default": null,
+									"description": "the value to compare with",
+									"href": null
+								}
+							],
+							"returns": "`true` when the value is below the given one.",
+							"examples": [
+								"expect 3::isLessThan(5)\nexpect 5::isLessThan(5)::negate()"
+							]
+						}
+					]
+				},
+				{
+					"key": "DateTime::isLessThanOrEqualTo",
+					"namespace": "DateTime",
+					"name": "isLessThanOrEqualTo",
+					"receiver": "DateTime",
+					"kind": "method",
+					"origin": "provided",
+					"protocol": "Comparable",
+					"condition": null,
+					"summary": null,
+					"returns": null,
+					"examples": [],
+					"entries": [
+						{
+							"signature": "isLessThanOrEqualTo(_ other: DateTime) -> Boolean",
+							"summary": "Answers whether the value is below another, or equal to it.",
+							"parameters": [
+								{
+									"name": "_",
+									"type": "DateTime",
+									"default": null,
+									"description": "the value to compare with",
+									"href": null
+								}
+							],
+							"returns": "`true` when the value is below the given one or equal to it.",
+							"examples": [
+								"expect 3::isLessThanOrEqualTo(5)\nexpect 5::isLessThanOrEqualTo(5)"
+							]
+						}
+					]
+				},
+				{
+					"key": "DateTime::isGreaterThan",
+					"namespace": "DateTime",
+					"name": "isGreaterThan",
+					"receiver": "DateTime",
+					"kind": "method",
+					"origin": "provided",
+					"protocol": "Comparable",
+					"condition": null,
+					"summary": null,
+					"returns": null,
+					"examples": [],
+					"entries": [
+						{
+							"signature": "isGreaterThan(_ other: DateTime) -> Boolean",
+							"summary": "Answers whether the value is strictly above another.",
+							"parameters": [
+								{
+									"name": "_",
+									"type": "DateTime",
+									"default": null,
+									"description": "the value to compare with",
+									"href": null
+								}
+							],
+							"returns": "`true` when the value is above the given one.",
+							"examples": [
+								"expect \"pear\"::isGreaterThan(\"apple\")\nexpect \"pear\"::isGreaterThan(\"pear\")::negate()"
+							]
+						}
+					]
+				},
+				{
+					"key": "DateTime::isGreaterThanOrEqualTo",
+					"namespace": "DateTime",
+					"name": "isGreaterThanOrEqualTo",
+					"receiver": "DateTime",
+					"kind": "method",
+					"origin": "provided",
+					"protocol": "Comparable",
+					"condition": null,
+					"summary": null,
+					"returns": null,
+					"examples": [],
+					"entries": [
+						{
+							"signature": "isGreaterThanOrEqualTo(_ other: DateTime) -> Boolean",
+							"summary": "Answers whether the value is above another, or equal to it.",
+							"parameters": [
+								{
+									"name": "_",
+									"type": "DateTime",
+									"default": null,
+									"description": "the value to compare with",
+									"href": null
+								}
+							],
+							"returns": "`true` when the value is above the given one or equal to it.",
+							"examples": [
+								"expect 5::isGreaterThanOrEqualTo(3)\nexpect 5::isGreaterThanOrEqualTo(5)"
+							]
+						}
+					]
+				},
+				{
+					"key": "DateTime::isBetween",
+					"namespace": "DateTime",
+					"name": "isBetween",
+					"receiver": "DateTime",
+					"kind": "method",
+					"origin": "provided",
+					"protocol": "Orderable",
+					"condition": null,
+					"summary": null,
+					"returns": null,
+					"examples": [],
+					"entries": [
+						{
+							"signature": "isBetween(_ lower: DateTime, and upper: DateTime) -> Boolean",
+							"summary": "Answers whether the value lies between the two given ones, both included.\n\nThe two bounds name the same range in either order: `7::isBetween(10, and 1)` is `true`, and `15::isBetween(10, and 1)` is `false`.",
+							"parameters": [
+								{
+									"name": "_",
+									"type": "DateTime",
+									"default": null,
+									"description": "one bound of the range, included",
+									"href": null
+								},
+								{
+									"name": "and",
+									"type": "DateTime",
+									"default": null,
+									"description": "the other bound of the range, included",
+									"href": null
+								}
+							],
+							"returns": "`true` when the value is within the bounds.",
+							"examples": [
+								"expect 7::isBetween(1, and 10)\nexpect 7::isBetween(10, and 1)\nexpect 15::isBetween(10, and 1)::negate()"
+							]
+						}
+					]
+				},
+				{
+					"key": "DateTime::clamp",
+					"namespace": "DateTime",
+					"name": "clamp",
+					"receiver": "DateTime",
+					"kind": "method",
+					"origin": "provided",
+					"protocol": "Orderable",
+					"condition": null,
+					"summary": null,
+					"returns": null,
+					"examples": [],
+					"entries": [
+						{
+							"signature": "clamp(between lowest: DateTime, and highest: DateTime) -> DateTime",
+							"summary": "Answers the value, pulled into the given bounds.\n\nThe answer is the lower bound when the value is below it. It is the upper bound when the value is above it, and the value itself otherwise. The two bounds name the same range in either order: `7::clamp(between 10, and 1)` is `7`, and `15::clamp(between 10, and 1)` is `10`.",
+							"parameters": [
+								{
+									"name": "between",
+									"type": "DateTime",
+									"default": null,
+									"description": "one bound of the range",
+									"href": null
+								},
+								{
+									"name": "and",
+									"type": "DateTime",
+									"default": null,
+									"description": "the other bound of the range",
+									"href": null
+								}
+							],
+							"returns": "the clamped value.",
+							"examples": [
+								"expect 7::clamp(between 1, and 10)::is(7)\nexpect 15::clamp(between 1, and 10)::is(10)\nexpect -4::clamp(between 10, and 1)::is(1)"
+							]
+						}
+					]
+				}
+			]
+		},
+		{
+			"label": "Converting",
+			"id": "converting",
+			"members": [
+				{
+					"key": "DateTime::toString",
+					"namespace": "DateTime",
+					"name": "toString",
+					"receiver": "DateTime",
+					"kind": "method",
+					"origin": "declared",
+					"protocol": null,
+					"condition": null,
+					"summary": null,
+					"returns": null,
+					"examples": [],
+					"entries": [
+						{
+							"signature": "toString() -> String",
+							"summary": "Answers the DateTime as ISO 8601 writes it.",
+							"parameters": [],
+							"returns": "the DateTime, as `2026-12-16T09:30:00` writes one.",
+							"examples": [
+								"constant #Value(moment) = DateTime.parse(\"2026-12-16T09:30:00.125\")\n\nexpect moment::toString()::is(\"2026-12-16T09:30:00.125\")"
+							]
+						}
+					]
+				},
+				{
+					"key": "Zone::toString",
+					"namespace": "Zone",
+					"name": "toString",
+					"receiver": "Zone",
+					"kind": "method",
+					"origin": "declared",
+					"protocol": null,
+					"condition": null,
+					"summary": null,
+					"returns": null,
+					"examples": [],
+					"entries": [
+						{
+							"signature": "toString() -> String",
+							"summary": "Answers the zone's identifier.",
+							"parameters": [],
+							"returns": "the IANA identifier.",
+							"examples": [
+								"expect Zone.Utc::toString()::is(\"UTC\")"
+							]
+						}
+					]
+				}
+			]
+		},
+		{
+			"label": "Moving",
+			"id": "moving",
+			"members": [
+				{
+					"key": "DateTime::add",
+					"namespace": "DateTime",
+					"name": "add",
+					"receiver": "DateTime",
+					"kind": "method",
+					"origin": "declared",
+					"protocol": null,
+					"condition": null,
+					"summary": null,
+					"returns": null,
+					"examples": [],
+					"entries": [
+						{
+							"signature": "add(_ duration: Duration) -> DateTime",
+							"summary": "Answers the DateTime a length of time later on the same wall clock.\n\nThe length is counted on the clock, as if no zone ever moved it.",
+							"parameters": [
+								{
+									"name": "_",
+									"type": "Duration",
+									"default": null,
+									"description": "the length of time to move, which can be negative",
+									"href": null
+								}
+							],
+							"returns": "the moved DateTime.",
+							"examples": [
+								"constant #Value(moment) = DateTime.parse(\"2026-12-16T23:30\")\n\nexpect moment::add(Duration.of(1, in #Hours))::toString()::is(\"2026-12-17T00:30:00\")"
+							]
+						},
+						{
+							"signature": "add(_ count: Integer, in unit: CalendarUnit) -> DateTime",
+							"summary": "Answers the DateTime a count of calendar units later, at the same time of day.\n\nThe Date moves as `Date::add` moves it.",
+							"parameters": [
+								{
+									"name": "_",
+									"type": "Integer",
+									"default": null,
+									"description": "how many units to move, which can be negative",
+									"href": null
+								},
+								{
+									"name": "in",
+									"type": "CalendarUnit",
+									"default": null,
+									"description": "the unit to move in",
+									"href": "/docs/library/date#CalendarUnit"
+								}
+							],
+							"returns": "the moved DateTime.",
+							"examples": [
+								"constant #Value(moment) = DateTime.parse(\"2026-01-31T09:30\")\n\nexpect moment::add(1, in #Months)::toString()::is(\"2026-02-28T09:30:00\")"
+							]
+						}
+					]
+				}
+			]
+		},
+		{
+			"label": "Reading",
+			"id": "reading",
+			"members": [
+				{
+					"key": "DateTime::date",
+					"namespace": "DateTime",
+					"name": "date",
+					"receiver": "DateTime",
+					"kind": "method",
+					"origin": "declared",
+					"protocol": null,
+					"condition": null,
+					"summary": null,
+					"returns": null,
+					"examples": [],
+					"entries": [
+						{
+							"signature": "date() -> Date",
+							"summary": "Answers the date.",
+							"parameters": [],
+							"returns": "the Date of the reading.",
+							"examples": [
+								"constant #Value(moment) = DateTime.parse(\"2026-12-16T09:30\")\n\nexpect moment::date()::toString()::is(\"2026-12-16\")"
+							]
+						}
+					]
+				},
+				{
+					"key": "DateTime::time",
+					"namespace": "DateTime",
+					"name": "time",
+					"receiver": "DateTime",
+					"kind": "method",
+					"origin": "declared",
+					"protocol": null,
+					"condition": null,
+					"summary": null,
+					"returns": null,
+					"examples": [],
+					"entries": [
+						{
+							"signature": "time() -> Time",
+							"summary": "Answers the time of day.",
+							"parameters": [],
+							"returns": "the Time of the reading.",
+							"examples": [
+								"constant #Value(moment) = DateTime.parse(\"2026-12-16T09:30\")\n\nexpect moment::time()::toString()::is(\"09:30:00\")"
+							]
+						}
+					]
+				}
+			]
+		},
+		{
+			"label": "Zones",
+			"id": "zones",
+			"members": [
+				{
+					"key": "DateTime::instant",
+					"namespace": "DateTime",
+					"name": "instant",
+					"receiver": "DateTime",
+					"kind": "method",
+					"origin": "declared",
+					"protocol": null,
+					"condition": null,
+					"summary": null,
+					"returns": null,
+					"examples": [],
+					"entries": [
+						{
+							"signature": "instant(in zone: Zone) -> Instant",
+							"summary": "Answers the Instant at which a zone's clocks read the DateTime.\n\nWhere the clocks were turned back, the reading happens twice, and the earlier Instant is answered. Where they were turned forward, the reading never happens. The offset from before the jump applies then, so the answer lands as far past the jump as the reading was into it.",
+							"parameters": [
+								{
+									"name": "in",
+									"type": "Zone",
+									"default": null,
+									"description": "the zone whose clocks read it",
+									"href": null
+								}
+							],
+							"returns": "the Instant.",
+							"examples": [
+								"constant #Value(berlin) = Zone.named(\"Europe/Berlin\")\nconstant #Value(skipped) = DateTime.parse(\"2026-03-29T02:30\")\n\nexpect skipped::instant(in berlin)::toString()::is(\"2026-03-29T01:30:00Z\")\nexpect skipped::instant(in berlin)::dateTime(in berlin)::toString()::is(\"2026-03-29T03:30:00\")"
+							]
+						}
+					]
+				},
+				{
+					"key": "Zone::offset",
+					"namespace": "Zone",
+					"name": "offset",
+					"receiver": "Zone",
+					"kind": "method",
+					"origin": "declared",
+					"protocol": null,
+					"condition": null,
+					"summary": null,
+					"returns": null,
+					"examples": [],
+					"entries": [
+						{
+							"signature": "offset(at instant: Instant) -> Duration",
+							"summary": "Answers how far the zone's clocks are ahead of UTC at an Instant.\n\nA zone west of Greenwich answers a negative length. An Instant outside the years 1 to 9999 reads the offset at the nearer of the two.",
+							"parameters": [
+								{
+									"name": "at",
+									"type": "Instant",
+									"default": null,
+									"description": "the Instant to read the offset at",
+									"href": null
+								}
+							],
+							"returns": "the offset, as a length.",
+							"examples": [
+								"constant newYork = Zone.named(\"America/New_York\")::value(defaultingTo Zone.Utc)\n\nexpect newYork::offset(at Instant.Epoch)::is(Duration.of(-5, in #Hours))"
+							]
+						}
+					]
+				}
+			]
+		}
+	],
+	"refinements": [],
+	"modes": [],
+	"tower": [
+		{
+			"name": "Zone",
+			"declaration": "type Zone = distinct { identifier: String }",
+			"description": "A time zone: the rules a region's clocks follow, named by its IANA identifier.\n\nThe rules come from the host's zone database, so they are as current as the host is."
+		},
+		{
+			"name": "DateTime",
+			"declaration": "type DateTime = distinct { nanoseconds: Integer }",
+			"description": ""
+		}
+	],
+	"towerLabel": "Wall-clock readings and zones",
+	"views": [
+		{
+			"namespace": "Zone",
+			"target": "Zone"
+		}
+	],
+	"protocols": [],
+	"seeAlso": [],
+	"links": {
+		"NonEmptyDictionary": "/docs/library/dictionary#NonEmptyDictionary",
+		"NonEmptyList": "/docs/library/list#NonEmptyList",
+		"SortOrder": "/docs/library/list#SortOrder",
+		"FileFailure": "/docs/library/files#FileFailure",
+		"HttpMethod": "/docs/library/http#HttpMethod",
+		"Redirects": "/docs/library/http#Redirects",
+		"HttpFailure": "/docs/library/http#HttpFailure",
+		"NonZeroInteger": "/docs/library/integer#NonZeroInteger",
+		"NonNegativeInteger": "/docs/library/integer#NonNegativeInteger",
+		"PositiveInteger": "/docs/library/integer#PositiveInteger",
+		"Division": "/docs/library/integer#Division",
+		"JsonFailure": "/docs/library/json#JsonFailure",
+		"NonZeroRational": "/docs/library/rational#NonZeroRational",
+		"NonNegativeRational": "/docs/library/rational#NonNegativeRational",
+		"PositiveRational": "/docs/library/rational#PositiveRational",
+		"NumberFormat": "/docs/library/rational#NumberFormat",
+		"Rounding": "/docs/library/rational#Rounding",
+		"SignStyle": "/docs/library/rational#SignStyle",
+		"NonEmptyString": "/docs/library/string#NonEmptyString",
+		"Character": "/docs/library/string#Character",
+		"Side": "/docs/library/string#Side",
+		"CaseSensitivity": "/docs/library/string#CaseSensitivity",
+		"NormalizationForm": "/docs/library/string#NormalizationForm",
+		"Stream": "/docs/library/terminal#Stream",
+		"TimeUnit": "/docs/library/instant#TimeUnit",
+		"Month": "/docs/library/date#Month",
+		"Weekday": "/docs/library/date#Weekday",
+		"CalendarUnit": "/docs/library/date#CalendarUnit",
+		"Step": "/docs/library/loop#Step",
+		"Comparable": "/docs/library/protocols#Comparable",
+		"Enumerable": "/docs/library/protocols#Enumerable",
+		"Orderable": "/docs/library/protocols#Orderable",
+		"Equatable": "/docs/library/protocols#Equatable",
+		"Printable": "/docs/library/protocols#Printable",
+		"Generatable": "/docs/library/protocols#Generatable"
+	},
+	"anchors": [
+		"at-a-glance",
+		"wall-clock-readings-and-zones",
+		"zone",
+		"Zone",
+		"datetime",
+		"DateTime",
+		"creating",
+		"parse",
+		"utc",
+		"Utc",
+		"named",
+		"comparing",
+		"is",
+		"compare",
+		"isnot",
+		"isNot",
+		"islessthan",
+		"isLessThan",
+		"islessthanorequalto",
+		"isLessThanOrEqualTo",
+		"isgreaterthan",
+		"isGreaterThan",
+		"isgreaterthanorequalto",
+		"isGreaterThanOrEqualTo",
+		"isbetween",
+		"isBetween",
+		"clamp",
+		"converting",
+		"tostring",
+		"toString",
+		"moving",
+		"add",
+		"reading",
+		"date",
+		"time",
+		"zones",
+		"instant",
+		"offset"
+	]
+}

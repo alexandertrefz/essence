@@ -649,6 +649,48 @@
 					"via": null
 				},
 				{
+					"label": "Zone",
+					"href": "/docs/library/date-time",
+					"condition": null,
+					"via": null
+				},
+				{
+					"label": "Month",
+					"href": "/docs/library/date#Month",
+					"condition": null,
+					"via": null
+				},
+				{
+					"label": "Weekday",
+					"href": "/docs/library/date#Weekday",
+					"condition": null,
+					"via": null
+				},
+				{
+					"label": "CalendarUnit",
+					"href": "/docs/library/date#CalendarUnit",
+					"condition": null,
+					"via": null
+				},
+				{
+					"label": "Date",
+					"href": "/docs/library/date",
+					"condition": null,
+					"via": null
+				},
+				{
+					"label": "Time",
+					"href": "/docs/library/date",
+					"condition": null,
+					"via": null
+				},
+				{
+					"label": "DateTime",
+					"href": "/docs/library/date-time",
+					"condition": null,
+					"via": null
+				},
+				{
 					"label": "Transcendental",
 					"href": "/docs/library/transcendental",
 					"condition": null,
@@ -1098,6 +1140,48 @@
 					"via": null
 				},
 				{
+					"label": "Zone",
+					"href": "/docs/library/date-time",
+					"condition": null,
+					"via": null
+				},
+				{
+					"label": "Month",
+					"href": "/docs/library/date#Month",
+					"condition": null,
+					"via": null
+				},
+				{
+					"label": "Weekday",
+					"href": "/docs/library/date#Weekday",
+					"condition": null,
+					"via": null
+				},
+				{
+					"label": "CalendarUnit",
+					"href": "/docs/library/date#CalendarUnit",
+					"condition": null,
+					"via": null
+				},
+				{
+					"label": "Date",
+					"href": "/docs/library/date",
+					"condition": null,
+					"via": null
+				},
+				{
+					"label": "Time",
+					"href": "/docs/library/date",
+					"condition": null,
+					"via": null
+				},
+				{
+					"label": "DateTime",
+					"href": "/docs/library/date-time",
+					"condition": null,
+					"via": null
+				},
+				{
 					"label": "Transcendental",
 					"href": "/docs/library/transcendental",
 					"condition": null,
@@ -1204,6 +1288,24 @@
 				{
 					"label": "Instant",
 					"href": "/docs/library/instant",
+					"condition": null,
+					"via": "Orderable"
+				},
+				{
+					"label": "Date",
+					"href": "/docs/library/date",
+					"condition": null,
+					"via": "Orderable"
+				},
+				{
+					"label": "Time",
+					"href": "/docs/library/date",
+					"condition": null,
+					"via": "Orderable"
+				},
+				{
+					"label": "DateTime",
+					"href": "/docs/library/date-time",
 					"condition": null,
 					"via": "Orderable"
 				}
@@ -1349,6 +1451,24 @@
 					"href": "/docs/library/instant",
 					"condition": null,
 					"via": null
+				},
+				{
+					"label": "Date",
+					"href": "/docs/library/date",
+					"condition": null,
+					"via": null
+				},
+				{
+					"label": "Time",
+					"href": "/docs/library/date",
+					"condition": null,
+					"via": null
+				},
+				{
+					"label": "DateTime",
+					"href": "/docs/library/date-time",
+					"condition": null,
+					"via": null
 				}
 			],
 			"derivedFor": [],
@@ -1414,6 +1534,18 @@
 				{
 					"label": "TimeUnit",
 					"href": "/docs/library/instant#TimeUnit"
+				},
+				{
+					"label": "Month",
+					"href": "/docs/library/date#Month"
+				},
+				{
+					"label": "Weekday",
+					"href": "/docs/library/date#Weekday"
+				},
+				{
+					"label": "CalendarUnit",
+					"href": "/docs/library/date#CalendarUnit"
 				}
 			],
 			"requiredBy": [],
@@ -1461,6 +1593,9 @@
 		"NormalizationForm": "/docs/library/string#NormalizationForm",
 		"Stream": "/docs/library/terminal#Stream",
 		"TimeUnit": "/docs/library/instant#TimeUnit",
+		"Month": "/docs/library/date#Month",
+		"Weekday": "/docs/library/date#Weekday",
+		"CalendarUnit": "/docs/library/date#CalendarUnit",
 		"Step": "/docs/library/loop#Step",
 		"Comparable": "/docs/library/protocols#Comparable",
 		"Enumerable": "/docs/library/protocols#Enumerable",

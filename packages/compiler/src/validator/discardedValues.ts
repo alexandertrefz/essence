@@ -24,7 +24,10 @@ type FunctionBody = {
 export const effectFreeNamespaces = new Set([
 	"Algebraic",
 	"Boolean",
+	"CalendarUnit",
 	"CaseSensitivity",
+	"Date",
+	"DateTime",
 	"Decoder",
 	"Dictionary",
 	"Division",
@@ -43,6 +46,7 @@ export const effectFreeNamespaces = new Set([
 	"JsonFailure",
 	"KeyedNumberList",
 	"List",
+	"Month",
 	"NestedList",
 	"NestedOptional",
 	"NestedResult",
@@ -81,8 +85,11 @@ export const effectFreeNamespaces = new Set([
 	"Set",
 	"SortOrder",
 	"String",
+	"Time",
 	"TimeUnit",
 	"Transcendental",
+	"Weekday",
+	"Zone",
 ])
 
 // The Library Functions that only compute, given callbacks that do.

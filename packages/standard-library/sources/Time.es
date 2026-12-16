@@ -1,22 +1,28 @@
 import {
 	from "./Integer.es" {
 		Integer
+		NonNegativeInteger
 		PositiveInteger
 	}
+	from "./Optional.es" { Optional }
 	from "./Orderable.es" { Orderable }
 	from "./Ordering.es" { Ordering }
 	from "./Protocols.es" {
 		Equatable
 		Printable
 	}
+	from "./String.es" { String }
 }
 
 declarations {
 
-	// The core of Temporal-shaped time: an exact point and an exact length.
+	// Temporal-shaped time. The core is an exact point and an exact length.
 	// Both count nanoseconds in an Integer, so no arithmetic rounds and no
-	// range runs out. Calendar dates, wall-clock times and zones build on
-	// these two later.
+	// range runs out.
+	//
+	// The calendar types are wall-clock readings: a Date, a Time of day, and
+	// a DateTime joining them. None of them belongs to a zone. A Zone turns
+	// an Instant into a DateTime and back, and every such turn is written.
 	//
 	// The current time is a capability, as a terminal is. A Module reaches the
 	// host's clock only through `from host { clock }` or a Parameter, so a
@@ -212,6 +218,20 @@ declarations {
 		///   expect Instant.Epoch::toString()::is("1970-01-01T00:00:00Z")
 		static Epoch: Instant
 
+		/// Reads an Instant from text ISO 8601 writes it in.
+		///
+		/// The text is a date and a time joined by `T`, and then `Z` or an offset from UTC such as `+01:00`. Text of any other shape answers empty.
+		///
+		/// @example
+		///   constant start = Instant.parse("1970-01-01T01:00:00+01:00")
+		///
+		///   expect start::is(Instant.Epoch)
+		///   expect Instant.parse("1970-01-01T00:00:00")::isEmpty()
+		///
+		/// @param _ — the text to read
+		/// @returns — the Instant, or nothing when the text has any other shape.
+		static parse(_ text: String) -> Optional<Instant>
+
 		/// Answers whether both Instants are the same moment.
 		///
 		/// @example
@@ -313,6 +333,567 @@ declarations {
 		until(_ other: Instant) -> Duration {
 			<- other::since(@)
 		}
+
+		/// Answers the date and time a zone's clocks read at the Instant.
+		///
+		/// @example
+		///   constant tokyo = Zone.named("Asia/Tokyo")::value(defaultingTo Zone.Utc)
+		///
+		///   expect Instant.Epoch::dateTime(in tokyo)::toString()::is("1970-01-01T09:00:00")
+		///   expect Instant.Epoch::dateTime(in Zone.Utc)::toString()::is("1970-01-01T00:00:00")
+		///
+		/// @param in — the zone whose clocks are read
+		/// @returns — the wall-clock reading.
+		dateTime(in zone: Zone) -> DateTime {
+			<- DateTime({
+				nanoseconds = @.nanoseconds::add(
+					zone::offset(at @).nanoseconds,
+				),
+			})
+		}
+	}
+
+	/// A time zone: the rules a region's clocks follow, named by its IANA identifier.
+	///
+	/// The rules come from the host's zone database, so they are as current as the host is.
+	type Zone = distinct { identifier: String }
+
+	namespace Zone for Zone is Equatable, is Printable {
+		/// Coordinated Universal Time, whose clocks never move.
+		///
+		/// @example
+		///   expect Zone.Utc::toString()::is("UTC")
+		static Utc: Zone
+
+		/// Answers the zone with an IANA identifier, such as `Europe/Berlin`.
+		///
+		/// The identifier is spelled as the host's database spells it, whatever its case was. An identifier the database does not know answers empty.
+		///
+		/// @example
+		///   expect Zone.named("europe/berlin")::map((zone) { <- zone::toString() })::is("Europe/Berlin")
+		///   expect Zone.named("Atlantis/Capital")::isEmpty()
+		///
+		/// @param _ — the identifier
+		/// @returns — the zone, or nothing when the host does not know it.
+		static named(_ identifier: String) -> Optional<Zone>
+
+		/// Answers whether both zones carry the same identifier.
+		///
+		/// @example
+		///   expect Zone.named("UTC")::is(Zone.Utc)
+		///
+		/// @param _ — the zone to compare with
+		/// @returns — `true` when the identifiers are equal.
+		is(_ other: Zone) -> Boolean {
+			<- @.identifier::is(other.identifier)
+		}
+
+		/// Answers the zone's identifier.
+		///
+		/// @example
+		///   expect Zone.Utc::toString()::is("UTC")
+		///
+		/// @returns — the IANA identifier.
+		toString() -> String {
+			<- @.identifier
+		}
+
+		/// Answers how far the zone's clocks are ahead of UTC at an Instant.
+		///
+		/// A zone west of Greenwich answers a negative length. An Instant outside the years 1 to 9999 reads the offset at the nearer of the two.
+		///
+		/// @example
+		///   constant newYork = Zone.named("America/New_York")::value(defaultingTo Zone.Utc)
+		///
+		///   expect newYork::offset(at Instant.Epoch)::is(Duration.of(-5, in #Hours))
+		///
+		/// @param at — the Instant to read the offset at
+		/// @returns — the offset, as a length.
+		offset(at instant: Instant) -> Duration
+	}
+
+	/// A month of the year.
+	choice Month {
+		January,
+		February,
+		March,
+		April,
+		May,
+		June,
+		July,
+		August,
+		September,
+		October,
+		November,
+		December,
+	}
+
+	namespace Month for Month is Equatable, is Printable {
+		/// Answers the month's place in the year, 1 for January.
+		///
+		/// @example
+		///   expect #March::number()::is(3)
+		///
+		/// @returns — the month's number.
+		number() -> PositiveInteger {
+			<- match @ -> PositiveInteger {
+				case #January   { <- 1 }
+				case #February  { <- 2 }
+				case #March     { <- 3 }
+				case #April     { <- 4 }
+				case #May       { <- 5 }
+				case #June      { <- 6 }
+				case #July      { <- 7 }
+				case #August    { <- 8 }
+				case #September { <- 9 }
+				case #October   { <- 10 }
+				case #November  { <- 11 }
+				case #December  { <- 12 }
+			}
+		}
+	}
+
+	/// A day of the week.
+	choice Weekday {
+		Monday,
+		Tuesday,
+		Wednesday,
+		Thursday,
+		Friday,
+		Saturday,
+		Sunday,
+	}
+
+	namespace Weekday for Weekday is Equatable, is Printable {
+		/// Answers the day's place in the week as ISO 8601 counts it, 1 for Monday.
+		///
+		/// @example
+		///   expect #Sunday::number()::is(7)
+		///
+		/// @returns — the day's number.
+		number() -> PositiveInteger {
+			<- match @ -> PositiveInteger {
+				case #Monday    { <- 1 }
+				case #Tuesday   { <- 2 }
+				case #Wednesday { <- 3 }
+				case #Thursday  { <- 4 }
+				case #Friday    { <- 5 }
+				case #Saturday  { <- 6 }
+				case #Sunday    { <- 7 }
+			}
+		}
+	}
+
+	/// The unit a Date is moved and measured in.
+	///
+	/// A month and a year are not fixed lengths, so a Duration can not count them.
+	choice CalendarUnit {
+		Days,
+		Weeks,
+		Months,
+		Years,
+	}
+
+	namespace CalendarUnit for CalendarUnit is Equatable, is Printable {}
+
+	/// A day on the calendar, in no zone.
+	///
+	/// The calendar is the proleptic Gregorian one, so a Date before 1582 is counted as if it had always been in use.
+	type Date = distinct { days: Integer }
+
+	namespace Date for Date is Equatable, is Printable, is Orderable {
+		/// Answers the Date with a year, month and day.
+		///
+		/// A day the month does not have answers empty.
+		///
+		/// @example
+		///   expect Date.of(year 2024, month #February, day 29)::map((date) { <- date::toString() })::is("2024-02-29")
+		///   expect Date.of(year 2026, month #February, day 29)::isEmpty()
+		///
+		/// @param year — the year, which can be zero or negative
+		/// @param month — the month
+		/// @param day — the day of the month, from 1
+		/// @returns — the Date, or nothing when the month has no such day.
+		static of(year: Integer, month: Month, day: Integer) -> Optional<Date>
+
+		/// Reads a Date from text ISO 8601 writes it in.
+		///
+		/// The year is four digits, or a sign and six digits, and the month and day are two digits each. Text of any other shape answers empty, as does a day the month does not have.
+		///
+		/// @example
+		///   expect Date.parse("2026-12-16")::map((date) { <- date::weekday() })::is(#Wednesday)
+		///   expect Date.parse("2026-02-30")::isEmpty()
+		///
+		/// @param _ — the text to read
+		/// @returns — the Date, or nothing when the text has any other shape.
+		static parse(_ text: String) -> Optional<Date>
+
+		/// Answers whether both Dates are the same day.
+		///
+		/// @example
+		///   constant #Value(date) = Date.parse("2026-12-16")
+		///
+		///   expect date::is(date::add(0, in #Days))
+		///
+		/// @param _ — the Date to compare with
+		/// @returns — `true` when the days are the same.
+		is(_ other: Date) -> Boolean {
+			<- @.days::is(other.days)
+		}
+
+		/// Orders the Date against another, earlier first.
+		///
+		/// @example
+		///   constant #Value(date) = Date.parse("2026-12-16")
+		///
+		///   expect date::compare(to date::add(1, in #Days))::is(#Less)
+		///
+		/// @param to — the Date to order against
+		/// @returns — `Ordering#Less` when the receiver is earlier.
+		compare(to other: Date) -> Ordering {
+			<- @.days::compare(to other.days)
+		}
+
+		/// Answers the Date as ISO 8601 writes it.
+		///
+		/// A year outside 0 to 9999 is written with a sign and six digits.
+		///
+		/// @example
+		///   constant #Value(date) = Date.of(year 2026, month #December, day 16)
+		///
+		///   expect date::toString()::is("2026-12-16")
+		///
+		/// @returns — the Date, as `2026-12-16` writes one.
+		toString() -> String
+
+		/// Answers the Date a count of units later.
+		///
+		/// Days and weeks move by a fixed count of days. Months and years keep the day of the month, and a day the month lacks becomes its last.
+		///
+		/// @example
+		///   constant #Value(date) = Date.parse("2026-01-31")
+		///
+		///   expect date::add(1, in #Months)::toString()::is("2026-02-28")
+		///   expect date::add(-2, in #Weeks)::toString()::is("2026-01-17")
+		///
+		/// @param _ — how many units to move, which can be negative
+		/// @param in — the unit to move in
+		/// @returns — the moved Date.
+		add(_ count: Integer, in unit: CalendarUnit) -> Date
+
+		/// Answers the year.
+		///
+		/// @example
+		///   constant #Value(date) = Date.parse("2026-12-16")
+		///
+		///   expect date::year()::is(2026)
+		///
+		/// @returns — the year, which can be zero or negative.
+		year() -> Integer
+
+		/// Answers the month.
+		///
+		/// @example
+		///   constant #Value(date) = Date.parse("2026-12-16")
+		///
+		///   expect date::month()::is(#December)
+		///
+		/// @returns — the month.
+		month() -> Month
+
+		/// Answers the day of the month.
+		///
+		/// @example
+		///   constant #Value(date) = Date.parse("2026-12-16")
+		///
+		///   expect date::day()::is(16)
+		///
+		/// @returns — the day, from 1.
+		day() -> PositiveInteger
+
+		/// Answers the day of the week.
+		///
+		/// @example
+		///   constant #Value(date) = Date.parse("1970-01-01")
+		///
+		///   expect date::weekday()::is(#Thursday)
+		///
+		/// @returns — the day of the week.
+		weekday() -> Weekday
+
+		/// Answers how many whole units lie from this Date until another.
+		///
+		/// A unit counts once it is complete, so the count is rounded towards zero. It is negative when the other Date is the earlier one.
+		///
+		/// @example
+		///   constant #Value(start) = Date.parse("2026-01-31")
+		///   constant #Value(end) = Date.parse("2026-03-30")
+		///
+		///   expect start::until(end, in #Days)::is(58)
+		///   expect start::until(end, in #Months)::is(1)
+		///
+		/// @param _ — the Date to count to
+		/// @param in — the unit to count
+		/// @returns — the whole units between them.
+		until(_ other: Date, in unit: CalendarUnit) -> Integer
+
+		/// Answers the DateTime at a time of day on the Date.
+		///
+		/// @example
+		///   constant #Value(date) = Date.parse("2026-12-16")
+		///   constant #Value(time) = Time.of(hour 9, minute 30)
+		///
+		///   expect date::at(time)::toString()::is("2026-12-16T09:30:00")
+		///
+		/// @param _ — the time of day
+		/// @returns — the Date at that time.
+		at(_ time: Time) -> DateTime {
+			<- DateTime({
+				nanoseconds = @.days
+					::multiply(with 86400000000000)
+					::add(time.nanoseconds),
+			})
+		}
+	}
+
+	/// A time of day on a wall clock, in no zone.
+	///
+	/// It runs from midnight to a nanosecond before the next one.
+	type Time = distinct { nanoseconds: Integer }
+
+	namespace Time for Time is Equatable, is Printable, is Orderable {
+		/// The start of the day, 00:00:00.
+		///
+		/// @example
+		///   expect Time.Midnight::toString()::is("00:00:00")
+		static Midnight: Time
+
+		/// Answers the Time with an hour, minute and second.
+		///
+		/// An hour past 23, or a minute or second past 59, answers empty.
+		///
+		/// @example
+		///   expect Time.of(hour 9, minute 30)::map((time) { <- time::toString() })::is("09:30:00")
+		///   expect Time.of(hour 24, minute 0)::isEmpty()
+		///
+		/// @param hour — the hour, from 0 to 23
+		/// @param minute — the minute, from 0 to 59
+		/// @param second — the second, from 0 to 59
+		/// @returns — the Time, or nothing when a part is out of range.
+		static of(
+			hour: Integer,
+			minute: Integer,
+			second: Integer = 0,
+		) -> Optional<Time>
+
+		/// Reads a Time from text ISO 8601 writes it in.
+		///
+		/// The hours and minutes are two digits each. The seconds can follow, with up to nine decimals. Text of any other shape answers empty.
+		///
+		/// @example
+		///   expect Time.parse("09:30")::map((time) { <- time::toString() })::is("09:30:00")
+		///   expect Time.parse("23:59:59.5")::map((time) { <- time::second() })::is(59)
+		///   expect Time.parse("9:30")::isEmpty()
+		///
+		/// @param _ — the text to read
+		/// @returns — the Time, or nothing when the text has any other shape.
+		static parse(_ text: String) -> Optional<Time>
+
+		/// Answers whether both Times are the same.
+		///
+		/// @example
+		///   expect Time.of(hour 0, minute 0)::is(Time.Midnight)
+		///
+		/// @param _ — the Time to compare with
+		/// @returns — `true` when the times are equal.
+		is(_ other: Time) -> Boolean {
+			<- @.nanoseconds::is(other.nanoseconds)
+		}
+
+		/// Orders the Time against another, earlier in the day first.
+		///
+		/// @example
+		///   constant #Value(noon) = Time.of(hour 12, minute 0)
+		///
+		///   expect Time.Midnight::compare(to noon)::is(#Less)
+		///
+		/// @param to — the Time to order against
+		/// @returns — `Ordering#Less` when the receiver is earlier.
+		compare(to other: Time) -> Ordering {
+			<- @.nanoseconds::compare(to other.nanoseconds)
+		}
+
+		/// Answers the Time as ISO 8601 writes it.
+		///
+		/// The seconds are always written, and carry as many decimals as they need, up to nine.
+		///
+		/// @example
+		///   constant late = Time.Midnight::add(Duration.of(-500, in #Milliseconds))
+		///
+		///   expect late::toString()::is("23:59:59.5")
+		///
+		/// @returns — the Time, as `09:30:00` writes one.
+		toString() -> String
+
+		/// Answers the Time a length of time later, running round past midnight.
+		///
+		/// @example
+		///   constant #Value(late) = Time.of(hour 23, minute 0)
+		///
+		///   expect late::add(Duration.of(2, in #Hours))::toString()::is("01:00:00")
+		///
+		/// @param _ — the length of time to move, which can be negative
+		/// @returns — the Time on the clock afterwards.
+		add(_ duration: Duration) -> Time
+
+		/// Answers the hour.
+		///
+		/// @example
+		///   expect Time.parse("09:30")::map((time) { <- time::hour() })::is(9)
+		///
+		/// @returns — the hour, from 0 to 23.
+		hour() -> NonNegativeInteger
+
+		/// Answers the minute.
+		///
+		/// @example
+		///   expect Time.parse("09:30")::map((time) { <- time::minute() })::is(30)
+		///
+		/// @returns — the minute, from 0 to 59.
+		minute() -> NonNegativeInteger
+
+		/// Answers the whole second.
+		///
+		/// @example
+		///   expect Time.parse("09:30:15.25")::map((time) { <- time::second() })::is(15)
+		///
+		/// @returns — the second, from 0 to 59.
+		second() -> NonNegativeInteger
+	}
+
+	/// A date and a time of day on a wall clock, in no zone.
+	///
+	/// A DateTime does not name a moment until a Zone is given. `instant(in:)` turns it into an Instant.
+	type DateTime = distinct { nanoseconds: Integer }
+
+	namespace DateTime for DateTime is Equatable, is Printable, is Orderable {
+		/// Reads a DateTime from text ISO 8601 writes it in.
+		///
+		/// The text is a Date and a Time joined by `T`, each as its own `parse` reads it. Text of any other shape answers empty.
+		///
+		/// @example
+		///   expect DateTime.parse("2026-12-16T09:30")::map((moment) { <- moment::toString() })::is("2026-12-16T09:30:00")
+		///   expect DateTime.parse("2026-12-16 09:30")::isEmpty()
+		///
+		/// @param _ — the text to read
+		/// @returns — the DateTime, or nothing when the text has any other shape.
+		static parse(_ text: String) -> Optional<DateTime>
+
+		/// Answers whether both DateTimes read the same.
+		///
+		/// @example
+		///   constant #Value(moment) = DateTime.parse("2026-12-16T09:30")
+		///
+		///   expect moment::is(moment::date()::at(moment::time()))
+		///
+		/// @param _ — the DateTime to compare with
+		/// @returns — `true` when the readings are equal.
+		is(_ other: DateTime) -> Boolean {
+			<- @.nanoseconds::is(other.nanoseconds)
+		}
+
+		/// Orders the DateTime against another, earlier first.
+		///
+		/// @example
+		///   constant #Value(moment) = DateTime.parse("2026-12-16T09:30")
+		///
+		///   expect moment::compare(to moment::add(1, in #Days))::is(#Less)
+		///
+		/// @param to — the DateTime to order against
+		/// @returns — `Ordering#Less` when the receiver is earlier.
+		compare(to other: DateTime) -> Ordering {
+			<- @.nanoseconds::compare(to other.nanoseconds)
+		}
+
+		/// Answers the DateTime as ISO 8601 writes it.
+		///
+		/// @example
+		///   constant #Value(moment) = DateTime.parse("2026-12-16T09:30:00.125")
+		///
+		///   expect moment::toString()::is("2026-12-16T09:30:00.125")
+		///
+		/// @returns — the DateTime, as `2026-12-16T09:30:00` writes one.
+		toString() -> String
+
+		overload add {
+			/// Answers the DateTime a length of time later on the same wall clock.
+			///
+			/// The length is counted on the clock, as if no zone ever moved it.
+			///
+			/// @example
+			///   constant #Value(moment) = DateTime.parse("2026-12-16T23:30")
+			///
+			///   expect moment::add(Duration.of(1, in #Hours))::toString()::is("2026-12-17T00:30:00")
+			///
+			/// @param _ — the length of time to move, which can be negative
+			/// @returns — the moved DateTime.
+			(_ duration: Duration) -> DateTime {
+				<- DateTime({
+					nanoseconds = @.nanoseconds::add(duration.nanoseconds),
+				})
+			}
+
+			/// Answers the DateTime a count of calendar units later, at the same time of day.
+			///
+			/// The Date moves as `Date::add` moves it.
+			///
+			/// @example
+			///   constant #Value(moment) = DateTime.parse("2026-01-31T09:30")
+			///
+			///   expect moment::add(1, in #Months)::toString()::is("2026-02-28T09:30:00")
+			///
+			/// @param _ — how many units to move, which can be negative
+			/// @param in — the unit to move in
+			/// @returns — the moved DateTime.
+			(_ count: Integer, in unit: CalendarUnit) -> DateTime {
+				<- @::date()::add(count, in unit)::at(@::time())
+			}
+		}
+
+		/// Answers the date.
+		///
+		/// @example
+		///   constant #Value(moment) = DateTime.parse("2026-12-16T09:30")
+		///
+		///   expect moment::date()::toString()::is("2026-12-16")
+		///
+		/// @returns — the Date of the reading.
+		date() -> Date
+
+		/// Answers the time of day.
+		///
+		/// @example
+		///   constant #Value(moment) = DateTime.parse("2026-12-16T09:30")
+		///
+		///   expect moment::time()::toString()::is("09:30:00")
+		///
+		/// @returns — the Time of the reading.
+		time() -> Time
+
+		/// Answers the Instant at which a zone's clocks read the DateTime.
+		///
+		/// Where the clocks were turned back, the reading happens twice, and the earlier Instant is answered. Where they were turned forward, the reading never happens. The offset from before the jump applies then, so the answer lands as far past the jump as the reading was into it.
+		///
+		/// @example
+		///   constant #Value(berlin) = Zone.named("Europe/Berlin")
+		///   constant #Value(skipped) = DateTime.parse("2026-03-29T02:30")
+		///
+		///   expect skipped::instant(in berlin)::toString()::is("2026-03-29T01:30:00Z")
+		///   expect skipped::instant(in berlin)::dateTime(in berlin)::toString()::is("2026-03-29T03:30:00")
+		///
+		/// @param in — the zone whose clocks read it
+		/// @returns — the Instant.
+		instant(in zone: Zone) -> Instant
 	}
 
 	// A clock is a capability, as a terminal is. Its one primitive is the
@@ -347,12 +928,30 @@ declarations {
 		now() -> Instant {
 			<- @.now()
 		}
+
+		/// Answers the Date it is now in a zone.
+		///
+		/// @example
+		///   expect Clock.frozen(at Instant.Epoch)::today(in Zone.Utc)::toString()::is("1970-01-01")
+		///
+		/// @param in — the zone whose calendar is read
+		/// @returns — today's Date there.
+		today(in zone: Zone) -> Date {
+			<- @::now()::dateTime(in zone)::date()
+		}
 	}
 }
 
 export {
+	CalendarUnit
 	opaque Clock
+	opaque Date
+	opaque DateTime
 	opaque Duration
 	opaque Instant
+	Month
+	opaque Time
 	TimeUnit
+	Weekday
+	opaque Zone
 }

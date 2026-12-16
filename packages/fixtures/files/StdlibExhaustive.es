@@ -38,10 +38,17 @@ import {
 	}
 	from "essence:terminal" { Stream }
 	from "essence:time" {
+		CalendarUnit
 		Clock
+		Date
+		DateTime
 		Duration
 		Instant
+		Month
+		Time
 		TimeUnit
+		Weekday
+		Zone
 	}
 }
 
@@ -6695,6 +6702,179 @@ c"::quote())
 	show("Instant.until(_ Instant)", noon::until(instant))
 	show("Clock.frozen(at: Instant)", Clock.frozen(at noon)::now())
 	show("Clock.now()", Clock.frozen(at instant)::now())
+
+	// The calendar. A zone's rules come from the host's database, so only
+	// Berlin's long-settled ones are read.
+
+	constant epochDay     = Instant.Epoch::dateTime(in Zone.Utc)::date()
+	constant leapDay      = Date.parse("2024-02-29")
+		::value(defaultingTo epochDay)
+	constant laterDay     = Date.parse("2025-03-31")
+		::value(defaultingTo epochDay)
+	constant morning      = Time.of(hour 9, minute 30)
+		::value(defaultingTo Time.Midnight)
+	constant evening      = Time.of(hour 18, minute 45, second 15)
+		::value(defaultingTo Time.Midnight)
+	constant reading      = leapDay::at(morning)
+	constant berlin       = Zone.named("Europe/Berlin")
+		::value(defaultingTo Zone.Utc)
+	constant month: Month = #February
+	constant day: Weekday = #Sunday
+	constant calendarUnit: CalendarUnit = #Months
+
+	show("Instant.parse(_ String)", Instant.parse("2026-12-16T09:30:00+01:00"))
+	show("Instant.dateTime(in: Zone)", noon::dateTime(in berlin))
+	show("Zone.Utc", Zone.Utc)
+	show("Zone.named(_ String)", Zone.named("europe/berlin"))
+	show("Zone.named(_ String) [unknown]", Zone.named("Atlantis/Capital"))
+	show("Zone.is(_ Zone)", berlin::is(Zone.Utc))
+	show("Zone.isNot(_ Zone)", berlin::isNot(Zone.Utc))
+	show("Zone.toString()", berlin::toString())
+	show("Zone.offset(at: Instant)", berlin::offset(at noon))
+	show("Month.number()", month::number())
+	show("Choice_Equatable.is(_ Month)", month::is(#February))
+	show("Choice_Equatable.isNot(_ Month)", month::isNot(#March))
+	show("Weekday.number()", day::number())
+	show("Choice_Equatable.is(_ Weekday)", day::is(#Sunday))
+	show("Choice_Equatable.isNot(_ Weekday)", day::isNot(#Monday))
+	show("Choice_Equatable.is(_ CalendarUnit)", calendarUnit::is(#Months))
+	show("Choice_Equatable.isNot(_ CalendarUnit)", calendarUnit::isNot(#Days))
+	show(
+		"Date.of(year: Integer, month: Month, day: Integer)",
+		Date.of(year 2024, month #February, day 29),
+	)
+	show(
+		"Date.of(year: Integer, month: Month, day: Integer) [no such day]",
+		Date.of(year 2025, month #February, day 29),
+	)
+	show("Date.parse(_ String)", Date.parse("-000001-03-01"))
+	show("Date.parse(_ String) [malformed]", Date.parse("2024-2-29"))
+	show("Date.is(_ Date)", leapDay::is(laterDay))
+	show("Date.isNot(_ Date)", leapDay::isNot(laterDay))
+	show("Date.compare(to: Date)", leapDay::compare(to laterDay))
+	show("Date.toString()", leapDay::toString())
+	show("Date.add(_ Integer, in: CalendarUnit)", leapDay::add(1, in #Years))
+	show(
+		"Date.add(_ Integer, in: CalendarUnit) [weeks back]",
+		leapDay::add(-2, in #Weeks),
+	)
+	show("Date.isLessThan(_ Date)", leapDay::isLessThan(laterDay))
+	show(
+		"Date.isLessThanOrEqualTo(_ Date)",
+		laterDay::isLessThanOrEqualTo(leapDay),
+	)
+	show("Date.isGreaterThan(_ Date)", laterDay::isGreaterThan(leapDay))
+	show(
+		"Date.isGreaterThanOrEqualTo(_ Date)",
+		leapDay::isGreaterThanOrEqualTo(laterDay),
+	)
+	show(
+		"Date.isBetween(_ Date, and: Date)",
+		leapDay::isBetween(epochDay, and laterDay),
+	)
+	show(
+		"Date.clamp(between: Date, and: Date)",
+		epochDay::clamp(between leapDay, and laterDay),
+	)
+	show("Date.year()", leapDay::year())
+	show("Date.month()", leapDay::month())
+	show("Date.day()", leapDay::day())
+	show("Date.weekday()", leapDay::weekday())
+	show(
+		"Date.until(_ Date, in: CalendarUnit)",
+		leapDay::until(laterDay, in #Months),
+	)
+	show(
+		"Date.until(_ Date, in: CalendarUnit) [backwards]",
+		laterDay::until(leapDay, in #Days),
+	)
+	show("Date.at(_ Time)", leapDay::at(evening))
+	show("Time.Midnight", Time.Midnight)
+	show(
+		"Time.of(hour: Integer, minute: Integer, second?: Integer)",
+		Time.of(hour 23, minute 59, second 59),
+	)
+	show(
+		"Time.of(hour: Integer, minute: Integer, second?: Integer) [out of range]",
+		Time.of(hour 12, minute 60),
+	)
+	show("Time.parse(_ String)", Time.parse("07:05:00.25"))
+	show("Time.is(_ Time)", morning::is(evening))
+	show("Time.isNot(_ Time)", morning::isNot(evening))
+	show("Time.compare(to: Time)", morning::compare(to evening))
+	show("Time.toString()", evening::toString())
+	show("Time.add(_ Duration)", evening::add(Duration.of(6, in #Hours)))
+	show("Time.isLessThan(_ Time)", morning::isLessThan(evening))
+	show(
+		"Time.isLessThanOrEqualTo(_ Time)",
+		evening::isLessThanOrEqualTo(morning),
+	)
+	show("Time.isGreaterThan(_ Time)", evening::isGreaterThan(morning))
+	show(
+		"Time.isGreaterThanOrEqualTo(_ Time)",
+		morning::isGreaterThanOrEqualTo(evening),
+	)
+	show(
+		"Time.isBetween(_ Time, and: Time)",
+		morning::isBetween(Time.Midnight, and evening),
+	)
+	show(
+		"Time.clamp(between: Time, and: Time)",
+		Time.Midnight::clamp(between morning, and evening),
+	)
+	show("Time.hour()", evening::hour())
+	show("Time.minute()", evening::minute())
+	show("Time.second()", evening::second())
+	show("DateTime.parse(_ String)", DateTime.parse("2026-03-29T02:30"))
+	show("DateTime.is(_ DateTime)", reading::is(reading))
+	show("DateTime.isNot(_ DateTime)", reading::isNot(reading))
+	show(
+		"DateTime.compare(to: DateTime)",
+		reading::compare(to laterDay::at(morning)),
+	)
+	show("DateTime.toString()", reading::toString())
+	show("DateTime.add(_ Duration)", reading::add(Duration.of(15, in #Hours)))
+	show(
+		"DateTime.add(_ Integer, in: CalendarUnit)",
+		reading::add(1, in #Months),
+	)
+	show(
+		"DateTime.isLessThan(_ DateTime)",
+		reading::isLessThan(laterDay::at(morning)),
+	)
+	show(
+		"DateTime.isLessThanOrEqualTo(_ DateTime)",
+		reading::isLessThanOrEqualTo(reading),
+	)
+	show(
+		"DateTime.isGreaterThan(_ DateTime)",
+		reading::isGreaterThan(laterDay::at(morning)),
+	)
+	show(
+		"DateTime.isGreaterThanOrEqualTo(_ DateTime)",
+		reading::isGreaterThanOrEqualTo(laterDay::at(morning)),
+	)
+	show(
+		"DateTime.isBetween(_ DateTime, and: DateTime)",
+		reading::isBetween(epochDay::at(morning), and laterDay::at(morning)),
+	)
+	show(
+		"DateTime.clamp(between: DateTime, and: DateTime)",
+		epochDay
+			::at(morning)
+			::clamp(between reading, and laterDay::at(morning)),
+	)
+	show("DateTime.date()", reading::date())
+	show("DateTime.time()", reading::time())
+	show("DateTime.instant(in: Zone)", reading::instant(in berlin))
+	show(
+		"DateTime.instant(in: Zone) [a skipped reading]",
+		laterDay
+			::add(-1, in #Days)
+			::at(Time.parse("02:30")::value(defaultingTo Time.Midnight))
+			::instant(in berlin),
+	)
+	show("Clock.today(in: Zone)", Clock.frozen(at noon)::today(in berlin))
 
 	// Files. The store is in memory, so no line reaches the disk, and each
 	// write is read back by the line after it.

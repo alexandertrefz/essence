@@ -1,6 +1,7 @@
-import type { IntegerType } from "./Integer"
+import { createInteger, type IntegerType } from "./Integer"
 import type { RecordType } from "./Record"
 import { createString, type StringType } from "./String"
+import { distinctRecord, typeKeySymbol } from "./type"
 
 // The `Duration` Namespace, written in Essence in `Time.es` but for its ISO 8601
 // form. A Duration is a distinct Record holding its nanoseconds.
@@ -9,6 +10,13 @@ import { createString, type StringType } from "./String"
 export type DurationType = RecordType & { nanoseconds: IntegerType }
 
 const NANOSECONDS_PER_SECOND = 1_000_000_000n
+
+export function createDuration(nanoseconds: bigint): DurationType {
+	return distinctRecord(["Duration"], {
+		[typeKeySymbol]: "Record",
+		nanoseconds: createInteger(nanoseconds),
+	}) as DurationType
+}
 
 // `PT1H30M`, `PT1.5S`, `-PT2S`: each of hours, minutes and seconds where it is
 // not zero, and `PT0S` for a zero length.
