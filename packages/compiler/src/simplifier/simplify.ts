@@ -7,6 +7,7 @@ import {
 } from "../helpers/defaults"
 import { eraseRefinements } from "../helpers/eraseRefinements"
 import {
+	dispatchedLazyIndices,
 	lazyIndices,
 	methodSignature,
 	selectedSignature,
@@ -637,6 +638,19 @@ function simplifyUnionMethodInvocation(
 	node: common.typed.MethodInvocationNode,
 	dispatch: Array<common.DispatchCase>,
 ): common.typedSimple.UnionMethodInvocationNode {
+	// Every branch holds back the same Arguments, or the validator refused.
+	let held = dispatchedLazyIndices(node) ?? new Set<number>()
+	let passed = (
+		argument: common.typed.ArgumentNode,
+		index: number,
+	): common.typedSimple.ArgumentNode => {
+		let simplified = simplifyArgument(argument)
+
+		return held.has(index)
+			? { ...simplified, value: heldBack(simplified.value) }
+			: simplified
+	}
+
 	return {
 		nodeType: "UnionMethodInvocation",
 		base: simplifyExpression(node.base),
@@ -657,7 +671,10 @@ function simplifyUnionMethodInvocation(
 			contextualArguments: dispatchCase.contextualArguments.map(
 				(contextualArgument) => ({
 					index: contextualArgument.index,
-					argument: simplifyArgument(contextualArgument.argument),
+					argument: passed(
+						contextualArgument.argument,
+						contextualArgument.index,
+					),
 				}),
 			),
 			omittedParameterIndices: dispatchCase.omittedParameterIndices,
@@ -667,7 +684,7 @@ function simplifyUnionMethodInvocation(
 				: { derivedMembers: dispatchCase.derivedMembers }),
 			providedBy: dispatchCase.providedBy,
 		})),
-		arguments: node.arguments.map((arg) => simplifyArgument(arg)),
+		arguments: node.arguments.map(passed),
 		type: node.type,
 		position: node.position,
 	}
@@ -1956,14 +1973,27 @@ function lazyRead(
 		return null
 	}
 
-	return {
+	let thunk = { ...simplifyIdentifier(node), type: thunkType(node.type) }
+	let read: common.typedSimple.FunctionInvocationNode = {
 		nodeType: "FunctionInvocation",
-		name: { ...simplifyIdentifier(node), type: thunkType(node.type) },
+		name: thunk,
 		arguments: [],
 		type: node.type,
 		position: node.position,
 	}
+
+	thunkOfRead.set(read, thunk)
+
+	return read
 }
+
+// Each read of a lazy Parameter, to the thunk it calls. A read passed on to
+// another lazy position hands the thunk itself on, so forwarding costs no
+// closure and still evaluates once.
+let thunkOfRead = new WeakMap<
+	common.typedSimple.ExpressionNode,
+	common.typedSimple.ExpressionNode
+>()
 
 // What a lazy Parameter holds: a Function of no Parameters answering its Type.
 function thunkType(type: common.Type): common.FunctionType {
@@ -1977,7 +2007,13 @@ function thunkType(type: common.Type): common.FunctionType {
 
 function heldBack(
 	expression: common.typedSimple.ExpressionNode,
-): common.typedSimple.LazyArgumentNode {
+): common.typedSimple.ExpressionNode {
+	let thunk = thunkOfRead.get(expression)
+
+	if (thunk !== undefined) {
+		return thunk
+	}
+
 	return {
 		nodeType: "LazyArgument",
 		expression,

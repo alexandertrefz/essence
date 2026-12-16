@@ -562,6 +562,8 @@ as `lazy: true` on the typed Parameter and on the signature's `common.Parameter`
 The simplifier lowers it. The Parameter's Type becomes `() -> T`, and each read of the name calls it. A read is told
 by its `declaration` key. Each Argument at a lazy position, as the resolved signature says, becomes a `LazyArgument`
 node. The rewriter emits that as `$helpers.lazy(() => …)`, which memoises. A lazy default is held back the same way.
+A read of a lazy Parameter at another lazy position hands its own thunk on (`thunkOfRead`), so forwarding a fallback
+costs no closure and still evaluates once.
 `lower-scalar-operations` unwraps the `LazyArgument` of an `and` or `or` into `&&` or `||`. `loop-self-tail-calls`
 counts a `LazyArgument` as a closure, so each turn's Argument reads its own slots.
 
@@ -572,8 +574,9 @@ The thunk must never outlive its call, or it would read the caller's names after
 - a lazy Parameter of a Function that suspends, since its caller moves on before the body reads it;
 - a lazy Parameter whose Record default is merged into the Argument at the callee's entry;
 - a `complete` inside a held-back Argument, as `complete-outside-future` with the `lazy-argument` barrier;
-- a call that dispatches over a Union to a lazy Method, as `lazy-dispatch`, since its Arguments are read once for
-  every branch.
+- a call that dispatches over a Union to Methods that disagree on which Arguments they hold back, as
+  `lazy-dispatch`. The Arguments are passed once for every branch, so `dispatchedLazyIndices` holds back only
+  what every branch holds back.
 
 A Function with a lazy Parameter is refused as a value (`lazy-function-value`), as an overloaded one is. A call
 through a Function Type could not hold the Argument back. A Protocol's fulfilment must match its requirement's

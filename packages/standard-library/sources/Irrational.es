@@ -253,7 +253,9 @@ declarations {
 			///
 			/// @param defaultingTo — the value to answer with when there is no root
 			/// @returns — the root, or the given value in its place.
-			(defaultingTo fallback: Number | Algebraic) -> Number | Algebraic {
+			(
+				defaultingTo fallback: lazy Number | Algebraic,
+			) -> Number | Algebraic {
 				<- @::exactSquareRoot()::value(defaultingTo fallback)
 			}
 		}

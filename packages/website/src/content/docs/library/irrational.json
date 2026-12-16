@@ -136,7 +136,7 @@
 							]
 						},
 						{
-							"signature": "exactSquareRoot(defaultingTo fallback: Number | Algebraic) -> Number | Algebraic",
+							"signature": "exactSquareRoot(\n\tdefaultingTo fallback: lazy Number | Algebraic,\n) -> Number | Algebraic",
 							"summary": "Answers the exact square root, with a value to answer for a negative Number.",
 							"parameters": [
 								{

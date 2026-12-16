@@ -70,9 +70,52 @@ export function hasLazyParameter(type: common.Type): boolean {
 	)
 }
 
+// The written Arguments a call that dispatches over a Union holds back, by
+// index. Every branch must hold back the same ones, since the Arguments are
+// passed once for all of them. Null where branches disagree, which
+// `lazy-dispatch` refuses.
+export function dispatchedLazyIndices(
+	node: common.typed.MethodInvocationNode,
+): Set<number> | null {
+	let agreed: Set<number> | null = null
+
+	for (let dispatchCase of node.dispatch ?? []) {
+		let lazy = lazyIndices(
+			methodSignature(
+				dispatchCase.namespaceType,
+				node.member.name,
+				dispatchCase.overloadedMethodIndex,
+			),
+		)
+		let slots = openArgumentHoles<number | null>(
+			[null],
+			node.arguments.map((_, index) => index),
+			dispatchCase.omittedParameterIndices,
+			[],
+			() => null,
+		)
+		let held = new Set(
+			slots.flatMap((written, index) =>
+				written !== null && lazy.has(index) ? [written] : [],
+			),
+		)
+
+		if (agreed === null) {
+			agreed = held
+		} else if (
+			agreed.size !== held.size ||
+			[...held].some((index) => !agreed!.has(index))
+		) {
+			return null
+		}
+	}
+
+	return agreed ?? new Set()
+}
+
 // The written Arguments a typed call holds back, each at a lazy position of
-// the signature it resolved to. A dispatched call answers none, since
-// `lazy-dispatch` refuses it.
+// the signature it resolved to. A dispatched call holds back those every
+// branch agrees on.
 export function heldArguments(
 	node:
 		| common.typed.MethodInvocationNode
@@ -83,7 +126,11 @@ export function heldArguments(
 
 	if (node.nodeType === "MethodInvocation") {
 		if (node.dispatch !== null) {
-			return []
+			let held = dispatchedLazyIndices(node) ?? new Set()
+
+			return node.arguments.flatMap((argument, index) =>
+				held.has(index) ? [argument.value] : [],
+			)
 		}
 
 		receiver = [null]

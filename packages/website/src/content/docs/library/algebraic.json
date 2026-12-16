@@ -263,7 +263,7 @@
 							]
 						},
 						{
-							"signature": "add(\n\t_ other: Algebraic,\n\tdefaultingTo fallback: Rational | Algebraic,\n) -> Rational | Algebraic",
+							"signature": "add(\n\t_ other: Algebraic,\n\tdefaultingTo fallback: lazy Rational | Algebraic,\n) -> Rational | Algebraic",
 							"summary": "Answers the exact sum of the two Algebraics.\n\nOver different radicals there is no sum, and the answer is the given value.",
 							"parameters": [
 								{
@@ -353,7 +353,7 @@
 							]
 						},
 						{
-							"signature": "subtract(\n\t_ other: Algebraic,\n\tdefaultingTo fallback: Rational | Algebraic,\n) -> Rational | Algebraic",
+							"signature": "subtract(\n\t_ other: Algebraic,\n\tdefaultingTo fallback: lazy Rational | Algebraic,\n) -> Rational | Algebraic",
 							"summary": "Answers the exact difference of the two Algebraics.\n\nOver different radicals there is no difference, and the answer is the given value.",
 							"parameters": [
 								{
@@ -443,7 +443,7 @@
 							]
 						},
 						{
-							"signature": "multiply(\n\twith other: Algebraic,\n\tdefaultingTo fallback: Rational | Algebraic,\n) -> Rational | Algebraic",
+							"signature": "multiply(\n\twith other: Algebraic,\n\tdefaultingTo fallback: lazy Rational | Algebraic,\n) -> Rational | Algebraic",
 							"summary": "Answers the exact product of the two Algebraics.\n\nWhere there is no product, the answer is the given value.",
 							"parameters": [
 								{
@@ -567,7 +567,7 @@
 							]
 						},
 						{
-							"signature": "divide(by other: Integer, defaultingTo fallback: Algebraic) -> Algebraic",
+							"signature": "divide(\n\tby other: Integer,\n\tdefaultingTo fallback: lazy Algebraic,\n) -> Algebraic",
 							"summary": "Answers the exact quotient of the Algebraic and an Integer.\n\nA zero divisor answers the given value.",
 							"parameters": [
 								{
@@ -591,7 +591,7 @@
 							]
 						},
 						{
-							"signature": "divide(\n\tby other: Rational,\n\tdefaultingTo fallback: Algebraic,\n) -> Algebraic",
+							"signature": "divide(\n\tby other: Rational,\n\tdefaultingTo fallback: lazy Algebraic,\n) -> Algebraic",
 							"summary": "Answers the exact quotient of the Algebraic and a Rational.\n\nA zero divisor answers the given value.",
 							"parameters": [
 								{
@@ -615,7 +615,7 @@
 							]
 						},
 						{
-							"signature": "divide(\n\tby other: Algebraic,\n\tdefaultingTo fallback: Rational | Algebraic,\n) -> Rational | Algebraic",
+							"signature": "divide(\n\tby other: Algebraic,\n\tdefaultingTo fallback: lazy Rational | Algebraic,\n) -> Rational | Algebraic",
 							"summary": "Answers the exact quotient of the two Algebraics.\n\nWhere there is no quotient, the answer is the given value.",
 							"parameters": [
 								{

@@ -302,9 +302,14 @@
   with a record default and in a function that writes `complete`
   (`misplaced-lazy`). A function in the body can not capture one
   (`misplaced-lazy`), the function can not be a value
-  (`lazy-function-value`), a union can not dispatch to it (`lazy-dispatch`),
-  and its argument can not `complete`. A protocol's fulfilment matches its
+  (`lazy-function-value`), a union dispatches to it only when every member's
+  method holds the same arguments back (`lazy-dispatch`), and its argument
+  can not `complete`. A protocol's fulfilment matches its
   requirement's laziness.
+
+- Every `defaultingTo:` fallback in the standard library is lazy, as is the
+  argument of `Optional::or` and `Result::or`. The fallback is evaluated only
+  when the value is missing.
 
 - A `//! code[, code]: reason` line takes the warnings it names off the
   element that starts on the next line: a statement, a declaration, a

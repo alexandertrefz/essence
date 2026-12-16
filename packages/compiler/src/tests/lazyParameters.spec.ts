@@ -231,6 +231,68 @@ describe("Lazy Parameters", () => {
 	Terminal.inspect(missing::value(defaultingTo loud(3)))`),
 			).toEqual(["1", "3", "3"])
 		})
+
+		it("hands a lazy Parameter on to another lazy position as it is", async () => {
+			let forwarding = `
+	/// Doubles.
+	///
+	/// @param _ — the value
+	/// @returns — twice the value.
+	function twice(_ value: lazy Integer) -> Integer {
+		<- value::add(value)
+	}
+
+	/// Passes on.
+	///
+	/// @param _ — the value
+	/// @returns — twice the value.
+	function passOn(_ value: lazy Integer) -> Integer {
+		<- twice(value)::add(twice(value))
+	}
+
+	Terminal.inspect(passOn(loud(3)))`
+
+			expect(generate(forwarding)).not.toMatch(
+				/lazy\(\(\) => value\(\)\)/,
+			)
+			expect(await run(forwarding)).toEqual(["3", "12"])
+		})
+
+		it("holds back an Argument where every member of a Union dispatch does", async () => {
+			expect(
+				await run(`
+	type Full = { a: Integer }
+	type Empty = { b: Integer }
+
+	/// Full's half.
+	namespace Fulls for Full {
+		/// Picks.
+		///
+		/// @param or — the fallback
+		/// @returns — the value.
+		pick(or fallback: lazy Integer) -> Integer {
+			<- @.a
+		}
+	}
+
+	/// Empty's half.
+	namespace Empties for Empty {
+		/// Picks.
+		///
+		/// @param or — the fallback
+		/// @returns — the fallback, twice.
+		pick(or fallback: lazy Integer) -> Integer {
+			<- fallback::add(fallback)
+		}
+	}
+
+	constant first: Full | Empty = { a = 1 }
+	constant second: Full | Empty = { b = 2 }
+
+	Terminal.inspect(first::pick(or loud(10)))
+	Terminal.inspect(second::pick(or loud(20)))`),
+			).toEqual(["1", "20", "40"])
+		})
 	})
 
 	describe("the word", () => {
@@ -365,7 +427,7 @@ describe("Lazy Parameters", () => {
 			).toEqual(["complete-outside-future"])
 		})
 
-		it("refuses a dispatch over a Union to a lazy Method", () => {
+		it("refuses a dispatch over a Union to Methods that disagree", () => {
 			expect(
 				codesOf(`
 	/// Integer's half.
@@ -385,7 +447,7 @@ describe("Lazy Parameters", () => {
 		///
 		/// @param _ — the value
 		/// @returns — the value.
-		pick(_ value: lazy Integer) -> Integer {
+		pick(_ value: Integer) -> Integer {
 			<- value
 		}
 	}

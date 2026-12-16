@@ -120,7 +120,7 @@ declarations {
 			///
 			/// @param defaultingTo — the mean to answer with when there is none
 			/// @returns — the mean, or the fallback in its place.
-			(defaultingTo fallback: Rational) -> Rational {
+			(defaultingTo fallback: lazy Rational) -> Rational {
 				<- @::average()::value(defaultingTo fallback)
 			}
 		}
@@ -154,7 +154,7 @@ declarations {
 			///
 			/// @param defaultingTo — the item to answer with when there is none
 			/// @returns — the lowest item, or the fallback in its place.
-			(defaultingTo fallback: Integer) -> Integer {
+			(defaultingTo fallback: lazy Integer) -> Integer {
 				<- @::lowestNumber()::value(defaultingTo fallback)
 			}
 		}
@@ -188,7 +188,7 @@ declarations {
 			///
 			/// @param defaultingTo — the item to answer with when there is none
 			/// @returns — the highest item, or the fallback in its place.
-			(defaultingTo fallback: Integer) -> Integer {
+			(defaultingTo fallback: lazy Integer) -> Integer {
 				<- @::highestNumber()::value(defaultingTo fallback)
 			}
 		}
@@ -245,7 +245,7 @@ declarations {
 			///
 			/// @param defaultingTo — the median to answer with when there is none
 			/// @returns — the median, or the fallback in its place.
-			(defaultingTo fallback: Rational) -> Rational {
+			(defaultingTo fallback: lazy Rational) -> Rational {
 				<- @::median()::value(defaultingTo fallback)
 			}
 		}
@@ -287,7 +287,7 @@ declarations {
 			/// @returns — the value, or the fallback in its place.
 			(
 				_ fraction: Rational,
-				defaultingTo fallback: Rational,
+				defaultingTo fallback: lazy Rational,
 			) -> Rational {
 				<- @::percentile(fraction)::value(defaultingTo fallback)
 			}
@@ -326,7 +326,7 @@ declarations {
 			///
 			/// @param defaultingTo — the item to answer with when there is none
 			/// @returns — the item, or the fallback in its place.
-			(defaultingTo fallback: Integer) -> Integer {
+			(defaultingTo fallback: lazy Integer) -> Integer {
 				<- @::mode()::value(defaultingTo fallback)
 			}
 		}
@@ -365,7 +365,7 @@ declarations {
 			/// @param defaultingTo — the variance to answer with when there is none
 			/// @returns — the variance, or the fallback in its place.
 			(
-				defaultingTo fallback: NonNegativeRational,
+				defaultingTo fallback: lazy NonNegativeRational,
 			) -> NonNegativeRational {
 				<- @::variance()::value(defaultingTo fallback)
 			}
@@ -410,7 +410,7 @@ declarations {
 			/// @returns — the standard deviation, or the fallback in its place.
 			(
 				toPlaces places: NonNegativeInteger = 20,
-				defaultingTo fallback: NonNegativeRational,
+				defaultingTo fallback: lazy NonNegativeRational,
 			) -> NonNegativeRational {
 				<- @::standardDeviation(toPlaces places)
 					::value(defaultingTo fallback)
@@ -495,7 +495,7 @@ declarations {
 			///
 			/// @param defaultingTo — the mean to answer with when there is none
 			/// @returns — the mean, or the fallback in its place.
-			(defaultingTo fallback: Rational) -> Rational {
+			(defaultingTo fallback: lazy Rational) -> Rational {
 				<- @::average()::value(defaultingTo fallback)
 			}
 		}
@@ -529,7 +529,7 @@ declarations {
 			///
 			/// @param defaultingTo — the item to answer with when there is none
 			/// @returns — the lowest item, or the fallback in its place.
-			(defaultingTo fallback: Rational) -> Rational {
+			(defaultingTo fallback: lazy Rational) -> Rational {
 				<- @::lowestNumber()::value(defaultingTo fallback)
 			}
 		}
@@ -563,7 +563,7 @@ declarations {
 			///
 			/// @param defaultingTo — the item to answer with when there is none
 			/// @returns — the highest item, or the fallback in its place.
-			(defaultingTo fallback: Rational) -> Rational {
+			(defaultingTo fallback: lazy Rational) -> Rational {
 				<- @::highestNumber()::value(defaultingTo fallback)
 			}
 		}
@@ -601,7 +601,7 @@ declarations {
 			///
 			/// @param defaultingTo — the median to answer with when there is none
 			/// @returns — the median, or the fallback in its place.
-			(defaultingTo fallback: Rational) -> Rational {
+			(defaultingTo fallback: lazy Rational) -> Rational {
 				<- @::median()::value(defaultingTo fallback)
 			}
 		}
@@ -643,7 +643,7 @@ declarations {
 			/// @returns — the value, or the fallback in its place.
 			(
 				_ fraction: Rational,
-				defaultingTo fallback: Rational,
+				defaultingTo fallback: lazy Rational,
 			) -> Rational {
 				<- @::percentile(fraction)::value(defaultingTo fallback)
 			}
@@ -682,7 +682,7 @@ declarations {
 			///
 			/// @param defaultingTo — the item to answer with when there is none
 			/// @returns — the item, or the fallback in its place.
-			(defaultingTo fallback: Rational) -> Rational {
+			(defaultingTo fallback: lazy Rational) -> Rational {
 				<- @::mode()::value(defaultingTo fallback)
 			}
 		}
@@ -721,7 +721,7 @@ declarations {
 			/// @param defaultingTo — the variance to answer with when there is none
 			/// @returns — the variance, or the fallback in its place.
 			(
-				defaultingTo fallback: NonNegativeRational,
+				defaultingTo fallback: lazy NonNegativeRational,
 			) -> NonNegativeRational {
 				<- @::variance()::value(defaultingTo fallback)
 			}
@@ -766,7 +766,7 @@ declarations {
 			/// @returns — the standard deviation, or the fallback in its place.
 			(
 				toPlaces places: NonNegativeInteger = 20,
-				defaultingTo fallback: NonNegativeRational,
+				defaultingTo fallback: lazy NonNegativeRational,
 			) -> NonNegativeRational {
 				<- @::standardDeviation(toPlaces places)
 					::value(defaultingTo fallback)
@@ -863,7 +863,7 @@ declarations {
 			///
 			/// @param defaultingTo — the mean to answer with when there is none
 			/// @returns — the mean, or the fallback in its place.
-			(defaultingTo fallback: Rational) -> Rational {
+			(defaultingTo fallback: lazy Rational) -> Rational {
 				<- @::average()::value(defaultingTo fallback)
 			}
 		}
@@ -897,7 +897,7 @@ declarations {
 			///
 			/// @param defaultingTo — the item to answer with when there is none
 			/// @returns — the lowest item, or the fallback in its place.
-			(defaultingTo fallback: Number) -> Number {
+			(defaultingTo fallback: lazy Number) -> Number {
 				<- @::lowestNumber()::value(defaultingTo fallback)
 			}
 		}
@@ -931,7 +931,7 @@ declarations {
 			///
 			/// @param defaultingTo — the item to answer with when there is none
 			/// @returns — the highest item, or the fallback in its place.
-			(defaultingTo fallback: Number) -> Number {
+			(defaultingTo fallback: lazy Number) -> Number {
 				<- @::highestNumber()::value(defaultingTo fallback)
 			}
 		}
@@ -969,7 +969,7 @@ declarations {
 			///
 			/// @param defaultingTo — the median to answer with when there is none
 			/// @returns — the median, or the fallback in its place.
-			(defaultingTo fallback: Rational) -> Rational {
+			(defaultingTo fallback: lazy Rational) -> Rational {
 				<- @::median()::value(defaultingTo fallback)
 			}
 		}
@@ -1011,7 +1011,7 @@ declarations {
 			/// @returns — the value, or the fallback in its place.
 			(
 				_ fraction: Rational,
-				defaultingTo fallback: Rational,
+				defaultingTo fallback: lazy Rational,
 			) -> Rational {
 				<- @::percentile(fraction)::value(defaultingTo fallback)
 			}
@@ -1050,7 +1050,7 @@ declarations {
 			///
 			/// @param defaultingTo — the item to answer with when there is none
 			/// @returns — the item, or the fallback in its place.
-			(defaultingTo fallback: Number) -> Number {
+			(defaultingTo fallback: lazy Number) -> Number {
 				<- @::mode()::value(defaultingTo fallback)
 			}
 		}
@@ -1089,7 +1089,7 @@ declarations {
 			/// @param defaultingTo — the variance to answer with when there is none
 			/// @returns — the variance, or the fallback in its place.
 			(
-				defaultingTo fallback: NonNegativeRational,
+				defaultingTo fallback: lazy NonNegativeRational,
 			) -> NonNegativeRational {
 				<- @::variance()::value(defaultingTo fallback)
 			}
@@ -1134,7 +1134,7 @@ declarations {
 			/// @returns — the standard deviation, or the fallback in its place.
 			(
 				toPlaces places: NonNegativeInteger = 20,
-				defaultingTo fallback: NonNegativeRational,
+				defaultingTo fallback: lazy NonNegativeRational,
 			) -> NonNegativeRational {
 				<- @::standardDeviation(toPlaces places)
 					::value(defaultingTo fallback)
@@ -1300,7 +1300,7 @@ declarations {
 			/// @returns — the mean, or the fallback in its place.
 			(
 				on key: (_: ItemType) -> Number,
-				defaultingTo fallback: Rational,
+				defaultingTo fallback: lazy Rational,
 			) -> Rational {
 				<- @::average(on key)::value(defaultingTo fallback)
 			}

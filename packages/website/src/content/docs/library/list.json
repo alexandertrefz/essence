@@ -1014,7 +1014,7 @@
 							]
 						},
 						{
-							"signature": "firstIndex(of item: ItemType, defaultingTo fallback: Integer) -> Integer\n\twhere ItemType is Equatable",
+							"signature": "firstIndex(of item: ItemType, defaultingTo fallback: lazy Integer) -> Integer\n\twhere ItemType is Equatable",
 							"summary": "Answers the position of the first item equal to the given one, or the given fallback when the item is absent.\n\nEquality is the items' own `is`. The entry is available whenever the items conform to `Equatable`.",
 							"parameters": [
 								{
@@ -1038,7 +1038,7 @@
 							]
 						},
 						{
-							"signature": "firstIndex(\n\twhere check: (_: ItemType) -> Boolean,\n\tdefaultingTo fallback: Integer,\n) -> Integer",
+							"signature": "firstIndex(\n\twhere check: (_: ItemType) -> Boolean,\n\tdefaultingTo fallback: lazy Integer,\n) -> Integer",
 							"summary": "Answers the position of the first item the check accepts, or the given fallback when it accepts none.",
 							"parameters": [
 								{
@@ -1094,7 +1094,7 @@
 							]
 						},
 						{
-							"signature": "lastIndex(of item: ItemType, defaultingTo fallback: Integer) -> Integer\n\twhere ItemType is Equatable",
+							"signature": "lastIndex(of item: ItemType, defaultingTo fallback: lazy Integer) -> Integer\n\twhere ItemType is Equatable",
 							"summary": "Answers the position of the last item equal to the given one, or the given fallback when the item is absent.\n\nEquality is the items' own `is`. The entry is available whenever the items conform to `Equatable`.",
 							"parameters": [
 								{
@@ -1135,7 +1135,7 @@
 							]
 						},
 						{
-							"signature": "lastIndex(\n\twhere check: (_: ItemType) -> Boolean,\n\tdefaultingTo fallback: Integer,\n) -> Integer",
+							"signature": "lastIndex(\n\twhere check: (_: ItemType) -> Boolean,\n\tdefaultingTo fallback: lazy Integer,\n) -> Integer",
 							"summary": "Answers the position of the last item the check accepts, or the given fallback when it accepts none.",
 							"parameters": [
 								{
@@ -1335,7 +1335,7 @@
 							]
 						},
 						{
-							"signature": "firstItem(defaultingTo fallback: ItemType) -> ItemType",
+							"signature": "firstItem(defaultingTo fallback: lazy ItemType) -> ItemType",
 							"summary": "Answers the first item, or the given fallback for the empty List.",
 							"parameters": [
 								{
@@ -1352,7 +1352,7 @@
 							]
 						},
 						{
-							"signature": "firstItem(\n\twhere check: (_: ItemType) -> Boolean,\n\tdefaultingTo fallback: ItemType,\n) -> ItemType",
+							"signature": "firstItem(\n\twhere check: (_: ItemType) -> Boolean,\n\tdefaultingTo fallback: lazy ItemType,\n) -> ItemType",
 							"summary": "Answers the first item the check accepts, or the given fallback when it accepts none.",
 							"parameters": [
 								{
@@ -1441,7 +1441,7 @@
 							]
 						},
 						{
-							"signature": "lastItem(defaultingTo fallback: ItemType) -> ItemType",
+							"signature": "lastItem(defaultingTo fallback: lazy ItemType) -> ItemType",
 							"summary": "Answers the last item, or the given fallback for the empty List.",
 							"parameters": [
 								{
@@ -1458,7 +1458,7 @@
 							]
 						},
 						{
-							"signature": "lastItem(\n\twhere check: (_: ItemType) -> Boolean,\n\tdefaultingTo fallback: ItemType,\n) -> ItemType",
+							"signature": "lastItem(\n\twhere check: (_: ItemType) -> Boolean,\n\tdefaultingTo fallback: lazy ItemType,\n) -> ItemType",
 							"summary": "Answers the last item the check accepts, or the given fallback when it accepts none.",
 							"parameters": [
 								{
@@ -1538,7 +1538,7 @@
 							]
 						},
 						{
-							"signature": "item(at index: Integer, defaultingTo fallback: ItemType) -> ItemType",
+							"signature": "item(\n\tat index: Integer,\n\tdefaultingTo fallback: lazy ItemType,\n) -> ItemType",
 							"summary": "Answers the item at the given position, or the given fallback when the position is outside the List.",
 							"parameters": [
 								{
@@ -1579,7 +1579,7 @@
 							]
 						},
 						{
-							"signature": "item(\n\tfromEnd offset: Integer,\n\tdefaultingTo fallback: ItemType,\n) -> ItemType",
+							"signature": "item(\n\tfromEnd offset: Integer,\n\tdefaultingTo fallback: lazy ItemType,\n) -> ItemType",
 							"summary": "Answers the item at the given position counted back from the end, or the given fallback when the position is outside the List.",
 							"parameters": [
 								{
@@ -1692,7 +1692,7 @@
 							]
 						},
 						{
-							"signature": "onlyItem(defaultingTo fallback: ItemType) -> ItemType",
+							"signature": "onlyItem(defaultingTo fallback: lazy ItemType) -> ItemType",
 							"summary": "Answers the only item of the List, or the given fallback for a List of any other length.",
 							"parameters": [
 								{
@@ -1789,7 +1789,7 @@
 							]
 						},
 						{
-							"signature": "lowestItem<Key is Comparable>(\n\ton key: (_: ItemType) -> Key,\n\tdefaultingTo fallback: ItemType,\n) -> ItemType",
+							"signature": "lowestItem<Key is Comparable>(\n\ton key: (_: ItemType) -> Key,\n\tdefaultingTo fallback: lazy ItemType,\n) -> ItemType",
 							"summary": "Answers the item whose key is lowest, or the given fallback for the empty List.",
 							"parameters": [
 								{
@@ -1822,7 +1822,7 @@
 							]
 						},
 						{
-							"signature": "lowestItem(defaultingTo fallback: ItemType) -> ItemType\n\twhere ItemType is Comparable",
+							"signature": "lowestItem(defaultingTo fallback: lazy ItemType) -> ItemType\n\twhere ItemType is Comparable",
 							"summary": "Answers the lowest item, or the given fallback for the empty List.\n\nThe entry is available whenever the items conform to `Comparable`.",
 							"parameters": [
 								{
@@ -1912,7 +1912,7 @@
 							]
 						},
 						{
-							"signature": "highestItem<Key is Comparable>(\n\ton key: (_: ItemType) -> Key,\n\tdefaultingTo fallback: ItemType,\n) -> ItemType",
+							"signature": "highestItem<Key is Comparable>(\n\ton key: (_: ItemType) -> Key,\n\tdefaultingTo fallback: lazy ItemType,\n) -> ItemType",
 							"summary": "Answers the item whose key is highest, or the given fallback for the empty List.",
 							"parameters": [
 								{
@@ -1945,7 +1945,7 @@
 							]
 						},
 						{
-							"signature": "highestItem(defaultingTo fallback: ItemType) -> ItemType\n\twhere ItemType is Comparable",
+							"signature": "highestItem(defaultingTo fallback: lazy ItemType) -> ItemType\n\twhere ItemType is Comparable",
 							"summary": "Answers the highest item, or the given fallback for the empty List.\n\nThe entry is available whenever the items conform to `Comparable`.",
 							"parameters": [
 								{
@@ -4442,7 +4442,7 @@
 							]
 						},
 						{
-							"signature": "average(defaultingTo fallback: Rational) -> Rational",
+							"signature": "average(defaultingTo fallback: lazy Rational) -> Rational",
 							"summary": "The mean of the items, or the given fallback for the empty List.",
 							"parameters": [
 								{
@@ -4483,7 +4483,7 @@
 							]
 						},
 						{
-							"signature": "average(defaultingTo fallback: Rational) -> Rational",
+							"signature": "average(defaultingTo fallback: lazy Rational) -> Rational",
 							"summary": "The mean of the items, or the given fallback for the empty List.",
 							"parameters": [
 								{
@@ -4524,7 +4524,7 @@
 							]
 						},
 						{
-							"signature": "average(defaultingTo fallback: Rational) -> Rational",
+							"signature": "average(defaultingTo fallback: lazy Rational) -> Rational",
 							"summary": "The mean of the items, or the given fallback for the empty List.",
 							"parameters": [
 								{
@@ -4573,7 +4573,7 @@
 							]
 						},
 						{
-							"signature": "average(\n\ton key: (_: ItemType) -> Number,\n\tdefaultingTo fallback: Rational,\n) -> Rational",
+							"signature": "average(\n\ton key: (_: ItemType) -> Number,\n\tdefaultingTo fallback: lazy Rational,\n) -> Rational",
 							"summary": "The mean of what the key reads off the items, or the given fallback for the empty List.",
 							"parameters": [
 								{
@@ -4723,7 +4723,7 @@
 							]
 						},
 						{
-							"signature": "lowestNumber(defaultingTo fallback: Integer) -> Integer",
+							"signature": "lowestNumber(defaultingTo fallback: lazy Integer) -> Integer",
 							"summary": "The lowest item, or the given fallback for the empty List.",
 							"parameters": [
 								{
@@ -4764,7 +4764,7 @@
 							]
 						},
 						{
-							"signature": "lowestNumber(defaultingTo fallback: Rational) -> Rational",
+							"signature": "lowestNumber(defaultingTo fallback: lazy Rational) -> Rational",
 							"summary": "The lowest item, or the given fallback for the empty List.",
 							"parameters": [
 								{
@@ -4805,7 +4805,7 @@
 							]
 						},
 						{
-							"signature": "lowestNumber(defaultingTo fallback: Number) -> Number",
+							"signature": "lowestNumber(defaultingTo fallback: lazy Number) -> Number",
 							"summary": "The lowest item, or the given fallback for the empty List.",
 							"parameters": [
 								{
@@ -4918,7 +4918,7 @@
 							]
 						},
 						{
-							"signature": "highestNumber(defaultingTo fallback: Integer) -> Integer",
+							"signature": "highestNumber(defaultingTo fallback: lazy Integer) -> Integer",
 							"summary": "The highest item, or the given fallback for the empty List.",
 							"parameters": [
 								{
@@ -4959,7 +4959,7 @@
 							]
 						},
 						{
-							"signature": "highestNumber(defaultingTo fallback: Rational) -> Rational",
+							"signature": "highestNumber(defaultingTo fallback: lazy Rational) -> Rational",
 							"summary": "The highest item, or the given fallback for the empty List.",
 							"parameters": [
 								{
@@ -5000,7 +5000,7 @@
 							]
 						},
 						{
-							"signature": "highestNumber(defaultingTo fallback: Number) -> Number",
+							"signature": "highestNumber(defaultingTo fallback: lazy Number) -> Number",
 							"summary": "The highest item, or the given fallback for the empty List.",
 							"parameters": [
 								{
@@ -5113,7 +5113,7 @@
 							]
 						},
 						{
-							"signature": "median(defaultingTo fallback: Rational) -> Rational",
+							"signature": "median(defaultingTo fallback: lazy Rational) -> Rational",
 							"summary": "The median of the items, or the given fallback for the empty List.",
 							"parameters": [
 								{
@@ -5154,7 +5154,7 @@
 							]
 						},
 						{
-							"signature": "median(defaultingTo fallback: Rational) -> Rational",
+							"signature": "median(defaultingTo fallback: lazy Rational) -> Rational",
 							"summary": "The median of the items, or the given fallback for the empty List.",
 							"parameters": [
 								{
@@ -5195,7 +5195,7 @@
 							]
 						},
 						{
-							"signature": "median(defaultingTo fallback: Rational) -> Rational",
+							"signature": "median(defaultingTo fallback: lazy Rational) -> Rational",
 							"summary": "The median of the items, or the given fallback for the empty List.",
 							"parameters": [
 								{
@@ -5316,7 +5316,7 @@
 							]
 						},
 						{
-							"signature": "percentile(\n\t_ fraction: Rational,\n\tdefaultingTo fallback: Rational,\n) -> Rational",
+							"signature": "percentile(\n\t_ fraction: Rational,\n\tdefaultingTo fallback: lazy Rational,\n) -> Rational",
 							"summary": "The value at the given position, or the given fallback for the empty List.",
 							"parameters": [
 								{
@@ -5372,7 +5372,7 @@
 							]
 						},
 						{
-							"signature": "percentile(\n\t_ fraction: Rational,\n\tdefaultingTo fallback: Rational,\n) -> Rational",
+							"signature": "percentile(\n\t_ fraction: Rational,\n\tdefaultingTo fallback: lazy Rational,\n) -> Rational",
 							"summary": "The value at the given position, or the given fallback for the empty List.",
 							"parameters": [
 								{
@@ -5428,7 +5428,7 @@
 							]
 						},
 						{
-							"signature": "percentile(\n\t_ fraction: Rational,\n\tdefaultingTo fallback: Rational,\n) -> Rational",
+							"signature": "percentile(\n\t_ fraction: Rational,\n\tdefaultingTo fallback: lazy Rational,\n) -> Rational",
 							"summary": "The value at the given position, or the given fallback for the empty List.",
 							"parameters": [
 								{
@@ -5572,7 +5572,7 @@
 							]
 						},
 						{
-							"signature": "mode(defaultingTo fallback: Integer) -> Integer",
+							"signature": "mode(defaultingTo fallback: lazy Integer) -> Integer",
 							"summary": "The item that occurs most often, or the given fallback for the empty List.",
 							"parameters": [
 								{
@@ -5613,7 +5613,7 @@
 							]
 						},
 						{
-							"signature": "mode(defaultingTo fallback: Rational) -> Rational",
+							"signature": "mode(defaultingTo fallback: lazy Rational) -> Rational",
 							"summary": "The item that occurs most often, or the given fallback for the empty List.",
 							"parameters": [
 								{
@@ -5654,7 +5654,7 @@
 							]
 						},
 						{
-							"signature": "mode(defaultingTo fallback: Number) -> Number",
+							"signature": "mode(defaultingTo fallback: lazy Number) -> Number",
 							"summary": "The item that occurs most often, or the given fallback for the empty List.",
 							"parameters": [
 								{
@@ -5767,7 +5767,7 @@
 							]
 						},
 						{
-							"signature": "variance(\n\tdefaultingTo fallback: NonNegativeRational,\n) -> NonNegativeRational",
+							"signature": "variance(\n\tdefaultingTo fallback: lazy NonNegativeRational,\n) -> NonNegativeRational",
 							"summary": "The variance of the items, or the given fallback for the empty List.",
 							"parameters": [
 								{
@@ -5808,7 +5808,7 @@
 							]
 						},
 						{
-							"signature": "variance(\n\tdefaultingTo fallback: NonNegativeRational,\n) -> NonNegativeRational",
+							"signature": "variance(\n\tdefaultingTo fallback: lazy NonNegativeRational,\n) -> NonNegativeRational",
 							"summary": "The variance of the items, or the given fallback for the empty List.",
 							"parameters": [
 								{
@@ -5849,7 +5849,7 @@
 							]
 						},
 						{
-							"signature": "variance(\n\tdefaultingTo fallback: NonNegativeRational,\n) -> NonNegativeRational",
+							"signature": "variance(\n\tdefaultingTo fallback: lazy NonNegativeRational,\n) -> NonNegativeRational",
 							"summary": "The variance of the items, or the given fallback for the empty List.",
 							"parameters": [
 								{
@@ -5968,7 +5968,7 @@
 							]
 						},
 						{
-							"signature": "standardDeviation(\n\ttoPlaces places: NonNegativeInteger = 20,\n\tdefaultingTo fallback: NonNegativeRational,\n) -> NonNegativeRational",
+							"signature": "standardDeviation(\n\ttoPlaces places: NonNegativeInteger = 20,\n\tdefaultingTo fallback: lazy NonNegativeRational,\n) -> NonNegativeRational",
 							"summary": "The standard deviation of the items, or the given fallback for the empty List.",
 							"parameters": [
 								{
@@ -6024,7 +6024,7 @@
 							]
 						},
 						{
-							"signature": "standardDeviation(\n\ttoPlaces places: NonNegativeInteger = 20,\n\tdefaultingTo fallback: NonNegativeRational,\n) -> NonNegativeRational",
+							"signature": "standardDeviation(\n\ttoPlaces places: NonNegativeInteger = 20,\n\tdefaultingTo fallback: lazy NonNegativeRational,\n) -> NonNegativeRational",
 							"summary": "The standard deviation of the items, or the given fallback for the empty List.",
 							"parameters": [
 								{
@@ -6080,7 +6080,7 @@
 							]
 						},
 						{
-							"signature": "standardDeviation(\n\ttoPlaces places: NonNegativeInteger = 20,\n\tdefaultingTo fallback: NonNegativeRational,\n) -> NonNegativeRational",
+							"signature": "standardDeviation(\n\ttoPlaces places: NonNegativeInteger = 20,\n\tdefaultingTo fallback: lazy NonNegativeRational,\n) -> NonNegativeRational",
 							"summary": "The standard deviation of the items, or the given fallback for the empty List.",
 							"parameters": [
 								{

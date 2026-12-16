@@ -456,9 +456,9 @@ implementation {
 
 The word `lazy` before a parameter's type holds its argument back. The argument is evaluated only when the body reads the parameter, and at most once. The first call never reads `fallback`, so `loud` never runs. The second reads it twice and computes it once. A lazy parameter may carry a default, which is held back the same way.
 
-The standard library uses it where an argument is often not needed. [`and`](/docs/library/boolean#and) and [`or`](/docs/library/boolean#or) read their argument only when the receiver leaves the answer open, as `&&` and `||` do. [`then`](/docs/library/ordering#then) computes a tie-breaker only for a tie, and [`value(defaultingTo:)`](/docs/library/optional#value) computes the fallback only for an empty `Optional`.
+The standard library uses it where an argument is often not needed. [`and`](/docs/library/boolean#and) and [`or`](/docs/library/boolean#or) read their argument only when the receiver leaves the answer open, as `&&` and `||` do. [`then`](/docs/library/ordering#then) computes a tie-breaker only for a tie, and [`value(defaultingTo:)`](/docs/library/optional#value) computes the fallback only for an empty `Optional`. Every `defaultingTo:` fallback in the library is lazy, as is the argument of [`or`](/docs/library/optional#or) on an `Optional` or a `Result`.
 
-Every other parameter is evaluated before the call, so a call's effects run in the order they are written. A parameter is lazy only where its function says so.
+Every other parameter is evaluated before the call, so a call's effects run in the order they are written. A parameter is lazy only where its function says so. A call on a value of a [union](/docs/language/unions-and-type-aliases) type holds an argument back only when every member's method does, so `number::divide(by 0, defaultingTo fallback())` works for every `Number`.
 
 A lazy argument is evaluated inside the call, so it must never outlive it. Every place `lazy` is refused, and what the compiler says:
 
@@ -467,7 +467,7 @@ A lazy argument is evaluated inside the call, so it must never outlive it. Every
 | [`misplaced-lazy`](/docs/reference/diagnostics#misplaced-lazy) | `lazy` on a function literal's parameter, in a function type, on a [pattern](/docs/language/patterns), on a record default, or in a function that writes `complete` | This Parameter can not be lazy |
 | [`misplaced-lazy`](/docs/reference/diagnostics#misplaced-lazy) | a function literal in the body reads a lazy parameter | A Function can not capture 'fallback', which is lazy |
 | [`lazy-function-value`](/docs/reference/diagnostics#lazy-function-value) | a function with a lazy parameter is stored or passed, `constant both = Boolean.and` | A Function with a lazy Parameter can not be used as a value |
-| [`lazy-dispatch`](/docs/reference/diagnostics#lazy-dispatch) | a value of a [union](/docs/language/unions-and-type-aliases) type calls a method with a lazy parameter | This call dispatches over a Union, and 'pick' has a lazy Parameter |
+| [`lazy-dispatch`](/docs/reference/diagnostics#lazy-dispatch) | a value of a [union](/docs/language/unions-and-type-aliases) type calls methods that disagree on which parameters are lazy | This call dispatches over a Union to Methods that hold back different Arguments |
 | [`complete-outside-future`](/docs/reference/diagnostics#complete-outside-future) | a lazy argument writes [`complete`](/docs/language/asynchrony) | 'complete' waits, and nothing here can wait |
 
 A [protocol](/docs/language/protocols) requirement and the method that fulfils it agree on which parameters are lazy.

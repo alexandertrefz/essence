@@ -5955,13 +5955,13 @@ Taught on: [Functions › Lazy parameters](/docs/language/functions#lazy-paramet
 
 ### `lazy-dispatch`
 
-**Error.** A value of a [union](/docs/language/unions-and-type-aliases) type calls a method that has a lazy parameter. Each member of the union calls a method of its own, and the arguments are read once for all of them, so none can be held back.
+**Error.** A value of a [union](/docs/language/unions-and-type-aliases) type calls a method, and the members' methods disagree on which parameters are lazy. Each member of the union calls a method of its own, and the arguments are passed once for all of them. An argument is held back only when every member's method holds it back.
 
 <div class="error-output">
 
 ```
 [lazy-dispatch]
-Error: This call dispatches over a Union, and 'choose' has a lazy Parameter
+Error: This call dispatches over a Union to Methods that hold back different Arguments
     ╭─┤ LazyParameters.es:53:28 │
     │
  53 │     constant chosen = either::choose(2)
@@ -5970,13 +5970,13 @@ Error: This call dispatches over a Union, and 'choose' has a lazy Parameter
     │ 
     │ Help: Match the value first, so each arm calls one Method.
     │ 
-    │ Note: A dispatched call reads its Arguments once, before it knows which Method answers, so none of them can be held back.
+    │ Note: A dispatched call passes its Arguments once, before it knows which 'choose' answers, so an Argument is held back for every member or for none.
 ────╯
 ```
 
 </div>
 
-Take the value apart with a `match` first, so each arm calls one method: `match either -> Integer { case Integer { <- @::choose(2) } case Boolean { <- @::choose(2) } }`.
+Make the methods agree, or take the value apart with a `match` first, so each arm calls one method: `match either -> Integer { case Integer { <- @::choose(2) } case Boolean { <- @::choose(2) } }`.
 
 Taught on: [Functions › Lazy parameters](/docs/language/functions#lazy-parameters)
 

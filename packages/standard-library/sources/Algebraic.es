@@ -261,7 +261,7 @@ declarations {
 			/// @returns — the sum, or the given value in its place.
 			(
 				_ other: Algebraic,
-				defaultingTo fallback: Rational | Algebraic,
+				defaultingTo fallback: lazy Rational | Algebraic,
 			) -> Rational | Algebraic {
 				<- @::add(other)::value(defaultingTo fallback)
 			}
@@ -328,7 +328,7 @@ declarations {
 			/// @returns — the difference, or the given value in its place.
 			(
 				_ other: Algebraic,
-				defaultingTo fallback: Rational | Algebraic,
+				defaultingTo fallback: lazy Rational | Algebraic,
 			) -> Rational | Algebraic {
 				<- @::subtract(other)::value(defaultingTo fallback)
 			}
@@ -397,7 +397,7 @@ declarations {
 			/// @returns — the product, or the given value in its place.
 			(
 				with other: Algebraic,
-				defaultingTo fallback: Rational | Algebraic,
+				defaultingTo fallback: lazy Rational | Algebraic,
 			) -> Rational | Algebraic {
 				<- @::multiply(with other)::value(defaultingTo fallback)
 			}
@@ -489,7 +489,10 @@ declarations {
 			/// @param by — the divisor
 			/// @param defaultingTo — the value to answer with when there is no quotient
 			/// @returns — the quotient, or the given value in its place.
-			(by other: Integer, defaultingTo fallback: Algebraic) -> Algebraic {
+			(
+				by other: Integer,
+				defaultingTo fallback: lazy Algebraic,
+			) -> Algebraic {
 				<- @::divide(by other)::value(defaultingTo fallback)
 			}
 
@@ -510,7 +513,7 @@ declarations {
 			/// @returns — the quotient, or the given value in its place.
 			(
 				by other: Rational,
-				defaultingTo fallback: Algebraic,
+				defaultingTo fallback: lazy Algebraic,
 			) -> Algebraic {
 				<- @::divide(by other)::value(defaultingTo fallback)
 			}
@@ -529,7 +532,7 @@ declarations {
 			/// @returns — the quotient, or the given value in its place.
 			(
 				by other: Algebraic,
-				defaultingTo fallback: Rational | Algebraic,
+				defaultingTo fallback: lazy Rational | Algebraic,
 			) -> Rational | Algebraic {
 				<- @::divide(by other)::value(defaultingTo fallback)
 			}

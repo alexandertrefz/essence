@@ -61,7 +61,7 @@
 							"examples": []
 						},
 						{
-							"signature": "static parse(_ text: String, defaultingTo fallback: Integer) -> Integer",
+							"signature": "static parse(_ text: String, defaultingTo fallback: lazy Integer) -> Integer",
 							"summary": "Reads an Integer from its text form, with a value to answer when the text has another shape.",
 							"parameters": [
 								{
@@ -109,7 +109,7 @@
 							]
 						},
 						{
-							"signature": "static parse(\n\t_ text: String,\n\tinBase base: Integer,\n\tdefaultingTo fallback: Integer,\n) -> Integer",
+							"signature": "static parse(\n\t_ text: String,\n\tinBase base: Integer,\n\tdefaultingTo fallback: lazy Integer,\n) -> Integer",
 							"summary": "Reads an Integer from its text form in the given base, with a value to answer when the text has another shape.",
 							"parameters": [
 								{
@@ -845,7 +845,7 @@
 							]
 						},
 						{
-							"signature": "divide(by other: Integer, defaultingTo fallback: Rational) -> Rational",
+							"signature": "divide(\n\tby other: Integer,\n\tdefaultingTo fallback: lazy Rational,\n) -> Rational",
 							"summary": "Divides by an Integer, and answers the given value when the divisor is zero.",
 							"parameters": [
 								{
@@ -869,7 +869,7 @@
 							]
 						},
 						{
-							"signature": "divide(by other: Rational, defaultingTo fallback: Rational) -> Rational",
+							"signature": "divide(\n\tby other: Rational,\n\tdefaultingTo fallback: lazy Rational,\n) -> Rational",
 							"summary": "Divides by a Rational, and answers the given value when the divisor is zero.",
 							"parameters": [
 								{
@@ -991,7 +991,7 @@
 							]
 						},
 						{
-							"signature": "remainder(\n\tdividingBy divisor: Integer,\n\tdefaultingTo fallback: Integer,\n) -> Integer",
+							"signature": "remainder(\n\tdividingBy divisor: Integer,\n\tdefaultingTo fallback: lazy Integer,\n) -> Integer",
 							"summary": "Answers the remainder, with a value to answer when the divisor is zero.",
 							"parameters": [
 								{
@@ -1088,7 +1088,7 @@
 							]
 						},
 						{
-							"signature": "quotient(\n\tdividingBy divisor: Integer,\n\tdefaultingTo fallback: Integer,\n) -> Integer",
+							"signature": "quotient(\n\tdividingBy divisor: Integer,\n\tdefaultingTo fallback: lazy Integer,\n) -> Integer",
 							"summary": "Answers the quotient, with a value to answer when the divisor is zero.",
 							"parameters": [
 								{
@@ -1168,7 +1168,7 @@
 							]
 						},
 						{
-							"signature": "raise(\n\tto exponent: Integer,\n\tdefaultingTo fallback: Integer | Rational,\n) -> Integer | Rational",
+							"signature": "raise(\n\tto exponent: Integer,\n\tdefaultingTo fallback: lazy Integer | Rational,\n) -> Integer | Rational",
 							"summary": "Raises the Integer to the given power, and answers the given value when there is no power.",
 							"parameters": [
 								{
@@ -1322,7 +1322,7 @@
 							]
 						},
 						{
-							"signature": "squareRoot(\n\ttoPlaces places: NonNegativeInteger = 20,\n\tdefaultingTo fallback: Rational,\n) -> Rational",
+							"signature": "squareRoot(\n\ttoPlaces places: NonNegativeInteger = 20,\n\tdefaultingTo fallback: lazy Rational,\n) -> Rational",
 							"summary": "Answers the square root rounded to the given places, with a value to answer for a negative Integer.",
 							"parameters": [
 								{
@@ -2183,7 +2183,7 @@
 							]
 						},
 						{
-							"signature": "factorial(defaultingTo fallback: Integer) -> Integer",
+							"signature": "factorial(defaultingTo fallback: lazy Integer) -> Integer",
 							"summary": "Answers the factorial, with a value to answer for a negative Integer.",
 							"parameters": [
 								{

@@ -930,7 +930,7 @@
 							]
 						},
 						{
-							"signature": "firstIndex(of part: String, defaultingTo fallback: Integer) -> Integer",
+							"signature": "firstIndex(of part: String, defaultingTo fallback: lazy Integer) -> Integer",
 							"summary": "",
 							"parameters": [
 								{
@@ -1010,7 +1010,7 @@
 							]
 						},
 						{
-							"signature": "lastIndex(of part: String, defaultingTo fallback: Integer) -> Integer",
+							"signature": "lastIndex(of part: String, defaultingTo fallback: lazy Integer) -> Integer",
 							"summary": "",
 							"parameters": [
 								{
@@ -1328,7 +1328,7 @@
 							]
 						},
 						{
-							"signature": "character(at index: Integer, defaultingTo fallback: Character) -> Character",
+							"signature": "character(\n\tat index: Integer,\n\tdefaultingTo fallback: lazy Character,\n) -> Character",
 							"summary": "",
 							"parameters": [
 								{
@@ -1369,7 +1369,7 @@
 							]
 						},
 						{
-							"signature": "character(\n\tfromEnd offset: Integer,\n\tdefaultingTo fallback: Character,\n) -> Character",
+							"signature": "character(\n\tfromEnd offset: Integer,\n\tdefaultingTo fallback: lazy Character,\n) -> Character",
 							"summary": "",
 							"parameters": [
 								{
@@ -1417,7 +1417,7 @@
 							]
 						},
 						{
-							"signature": "firstCharacter(defaultingTo fallback: Character) -> Character",
+							"signature": "firstCharacter(defaultingTo fallback: lazy Character) -> Character",
 							"summary": "",
 							"parameters": [
 								{
@@ -1482,7 +1482,7 @@
 							]
 						},
 						{
-							"signature": "lastCharacter(defaultingTo fallback: Character) -> Character",
+							"signature": "lastCharacter(defaultingTo fallback: lazy Character) -> Character",
 							"summary": "",
 							"parameters": [
 								{

@@ -418,7 +418,7 @@ declarations {
 
 		/// Answers the Result when it holds a value, and the given Result otherwise.
 		///
-		/// A chain of calls reads as a list of fallbacks, and the first value in it decides the answer. The reason of a receiver that failed is dropped. The Argument is read whether or not the receiver failed.
+		/// A chain of calls reads as a list of fallbacks, and the first value in it decides the answer. The reason of a receiver that failed is dropped. The Argument is evaluated only when the receiver failed.
 		///
 		/// @example
 		///   constant failed: Result<Integer, String> = #Failure("gone")
@@ -428,7 +428,7 @@ declarations {
 		/// @param _ — the Result to fall back on
 		/// @returns — the receiver when it holds a value, and the Argument in its place otherwise.
 		or(
-			_ other: Result<ValueType, FailureType>,
+			_ other: lazy Result<ValueType, FailureType>,
 		) -> Result<ValueType, FailureType> {
 			<- match @ -> Result<ValueType, FailureType> {
 				case #Value(item) { <- #Value(item) }

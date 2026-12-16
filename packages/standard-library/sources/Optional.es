@@ -300,7 +300,7 @@ declarations {
 
 		/// Answers the Optional when it holds a value, and the given Optional otherwise.
 		///
-		/// A chain of calls reads as a list of fallbacks, and the first value in it decides the answer. Two empty Optionals answer empty. The Argument is read whether or not the receiver holds a value.
+		/// A chain of calls reads as a list of fallbacks, and the first value in it decides the answer. Two empty Optionals answer empty. The Argument is evaluated only when the receiver is empty.
 		///
 		/// @example
 		///   constant missing: Optional<Integer> = #Empty
@@ -309,7 +309,7 @@ declarations {
 		///
 		/// @param _ — the Optional to fall back on
 		/// @returns — the receiver when it holds a value, and the Argument in its place otherwise.
-		or(_ other: Optional<ItemType>) -> Optional<ItemType> {
+		or(_ other: lazy Optional<ItemType>) -> Optional<ItemType> {
 			<- match @ -> Optional<ItemType> {
 				case #Value(item) { <- #Value(item) }
 				case #Empty       { <- other }

@@ -248,39 +248,39 @@ third"::lines())
 		greeting::character(fromEnd greeting::length()),
 	)
 	show(
-		"String.character(fromEnd: Integer, defaultingTo: Character)",
+		"String.character(fromEnd: Integer, defaultingTo: lazy Character)",
 		greeting::character(fromEnd 1, defaultingTo "?"),
 	)
 	show(
-		"String.character(fromEnd: Integer, defaultingTo: Character) [outside]",
+		"String.character(fromEnd: Integer, defaultingTo: lazy Character) [outside]",
 		greeting::character(fromEnd 99, defaultingTo "?"),
 	)
 	show(
-		"String.character(at: Integer, defaultingTo: Character)",
+		"String.character(at: Integer, defaultingTo: lazy Character)",
 		greeting::character(at 1, defaultingTo "?"),
 	)
 	show(
-		"String.character(at: Integer, defaultingTo: Character) [outside]",
+		"String.character(at: Integer, defaultingTo: lazy Character) [outside]",
 		greeting::character(at 99, defaultingTo "?"),
 	)
 	show("String.firstCharacter()", greeting::firstCharacter())
 	show("String.firstCharacter() [empty]", emptyText::firstCharacter())
 	show(
-		"String.firstCharacter(defaultingTo: Character)",
+		"String.firstCharacter(defaultingTo: lazy Character)",
 		greeting::firstCharacter(defaultingTo "?"),
 	)
 	show(
-		"String.firstCharacter(defaultingTo: Character) [empty]",
+		"String.firstCharacter(defaultingTo: lazy Character) [empty]",
 		emptyText::firstCharacter(defaultingTo "?"),
 	)
 	show("String.lastCharacter()", greeting::lastCharacter())
 	show("String.lastCharacter() [empty]", emptyText::lastCharacter())
 	show(
-		"String.lastCharacter(defaultingTo: Character)",
+		"String.lastCharacter(defaultingTo: lazy Character)",
 		greeting::lastCharacter(defaultingTo "?"),
 	)
 	show(
-		"String.lastCharacter(defaultingTo: Character) [empty]",
+		"String.lastCharacter(defaultingTo: lazy Character) [empty]",
 		emptyText::lastCharacter(defaultingTo "?"),
 	)
 	show("String.uppercase()", greeting::uppercase())
@@ -384,21 +384,21 @@ third"::lines())
 		greeting::firstIndex(of "zz"),
 	)
 	show(
-		"String.firstIndex(of: String, defaultingTo: Integer)",
+		"String.firstIndex(of: String, defaultingTo: lazy Integer)",
 		greeting::firstIndex(of "World", defaultingTo -1),
 	)
 	show(
-		"String.firstIndex(of: String, defaultingTo: Integer) [absent]",
+		"String.firstIndex(of: String, defaultingTo: lazy Integer) [absent]",
 		greeting::firstIndex(of "zz", defaultingTo -1),
 	)
 	show("String.lastIndex(of: String)", "a-b-a"::lastIndex(of "a"))
 	show("String.lastIndex(of: String) [absent]", greeting::lastIndex(of "zz"))
 	show(
-		"String.lastIndex(of: String, defaultingTo: Integer)",
+		"String.lastIndex(of: String, defaultingTo: lazy Integer)",
 		"a-b-a"::lastIndex(of "a", defaultingTo -1),
 	)
 	show(
-		"String.lastIndex(of: String, defaultingTo: Integer) [absent]",
+		"String.lastIndex(of: String, defaultingTo: lazy Integer) [absent]",
 		greeting::lastIndex(of "zz", defaultingTo -1),
 	)
 	show(
@@ -822,19 +822,19 @@ c"::quote())
 	show("Integer.divide(by: NonZeroInteger)", computedDividend::divide(by 2))
 	show("Integer.divide(by: NonZeroRational)", 1::divide(by 1/2))
 	show(
-		"Integer.divide(by: Integer, defaultingTo: Rational)",
+		"Integer.divide(by: Integer, defaultingTo: lazy Rational)",
 		1110::divide(by computedTwo, defaultingTo 0/1),
 	)
 	show(
-		"Integer.divide(by: Integer, defaultingTo: Rational) [by zero]",
+		"Integer.divide(by: Integer, defaultingTo: lazy Rational) [by zero]",
 		1::divide(by 0, defaultingTo 0/1),
 	)
 	show(
-		"Integer.divide(by: Rational, defaultingTo: Rational)",
+		"Integer.divide(by: Rational, defaultingTo: lazy Rational)",
 		1::divide(by computedHalf, defaultingTo 0/1),
 	)
 	show(
-		"Integer.divide(by: Rational, defaultingTo: Rational) [by zero]",
+		"Integer.divide(by: Rational, defaultingTo: lazy Rational) [by zero]",
 		1::divide(by 0/1, defaultingTo 0/1),
 	)
 	show(
@@ -905,11 +905,11 @@ c"::quote())
 		-1::squareRoot(),
 	)
 	show(
-		"Integer.squareRoot(toPlaces?: NonNegativeInteger, defaultingTo: Rational)",
+		"Integer.squareRoot(toPlaces?: NonNegativeInteger, defaultingTo: lazy Rational)",
 		computedNine::squareRoot(defaultingTo 0),
 	)
 	show(
-		"Integer.squareRoot(toPlaces?: NonNegativeInteger, defaultingTo: Rational) [negative]",
+		"Integer.squareRoot(toPlaces?: NonNegativeInteger, defaultingTo: lazy Rational) [negative]",
 		-1::squareRoot(defaultingTo 0),
 	)
 	show(
@@ -928,11 +928,11 @@ c"::quote())
 	show("Exact.exactSquareRoot() [negative]", -1::exactSquareRoot())
 	show("Exact.exactSquareRoot() [Rational receiver]", 1/8::exactSquareRoot())
 	show(
-		"Exact.exactSquareRoot(defaultingTo: Number | Algebraic)",
+		"Exact.exactSquareRoot(defaultingTo: lazy Number | Algebraic)",
 		computedTwo::exactSquareRoot(defaultingTo 0),
 	)
 	show(
-		"Exact.exactSquareRoot(defaultingTo: Number | Algebraic) [negative]",
+		"Exact.exactSquareRoot(defaultingTo: lazy Number | Algebraic) [negative]",
 		-1::exactSquareRoot(defaultingTo 0),
 	)
 	show("Integer.absolute()", computedNegativeFive::absolute())
@@ -1015,11 +1015,11 @@ c"::quote())
 	show("Integer.factorial() [zero]", computedZero::factorial())
 	show("Integer.factorial() [negative]", computedNegativeFive::factorial())
 	show(
-		"Integer.factorial(defaultingTo: Integer)",
+		"Integer.factorial(defaultingTo: lazy Integer)",
 		computedFive::factorial(defaultingTo 0),
 	)
 	show(
-		"Integer.factorial(defaultingTo: Integer) [negative]",
+		"Integer.factorial(defaultingTo: lazy Integer) [negative]",
 		computedNegativeFive::factorial(defaultingTo 0),
 	)
 	show(
@@ -1039,11 +1039,11 @@ c"::quote())
 		7::remainder(dividingBy 3),
 	)
 	show(
-		"Integer.remainder(dividingBy: Integer, defaultingTo: Integer)",
+		"Integer.remainder(dividingBy: Integer, defaultingTo: lazy Integer)",
 		7::remainder(dividingBy computedThree, defaultingTo 0),
 	)
 	show(
-		"Integer.remainder(dividingBy: Integer, defaultingTo: Integer) [by zero]",
+		"Integer.remainder(dividingBy: Integer, defaultingTo: lazy Integer) [by zero]",
 		7::remainder(dividingBy 0, defaultingTo 0),
 	)
 	show(
@@ -1067,7 +1067,7 @@ c"::quote())
 		7::quotient(dividingBy 3),
 	)
 	show(
-		"Integer.quotient(dividingBy: Integer, defaultingTo: Integer)",
+		"Integer.quotient(dividingBy: Integer, defaultingTo: lazy Integer)",
 		7::quotient(dividingBy computedThree, defaultingTo 0),
 	)
 	show(
@@ -1103,7 +1103,7 @@ c"::quote())
 		-7::quotient(dividingBy 2, toward #TowardZero),
 	)
 	show(
-		"Integer.quotient(dividingBy: Integer, defaultingTo: Integer) [by zero]",
+		"Integer.quotient(dividingBy: Integer, defaultingTo: lazy Integer) [by zero]",
 		7::quotient(dividingBy 0, defaultingTo 0),
 	)
 	show("Integer.raise(to: Integer)", computedTwo::raise(to computedTen))
@@ -1120,11 +1120,11 @@ c"::quote())
 		0::raise(to -1),
 	)
 	show(
-		"Integer.raise(to: Integer, defaultingTo: Integer | Rational)",
+		"Integer.raise(to: Integer, defaultingTo: lazy Integer | Rational)",
 		computedTwo::raise(to computedTen, defaultingTo 0),
 	)
 	show(
-		"Integer.raise(to: Integer, defaultingTo: Integer | Rational) [zero to a negative power]",
+		"Integer.raise(to: Integer, defaultingTo: lazy Integer | Rational) [zero to a negative power]",
 		0::raise(to -1, defaultingTo 0),
 	)
 	show("Integer.raise(to: NonNegativeInteger)", computedTwo::raise(to 10))
@@ -1191,11 +1191,11 @@ c"::quote())
 	show("Integer.parse(_ String) [doubled separator]", Integer.parse("1__0"))
 	show("Integer.parse(_ String) [separator alone]", Integer.parse("_"))
 	show(
-		"Integer.parse(_ String, defaultingTo: Integer)",
+		"Integer.parse(_ String, defaultingTo: lazy Integer)",
 		Integer.parse("42", defaultingTo 0),
 	)
 	show(
-		"Integer.parse(_ String, defaultingTo: Integer) [not a number]",
+		"Integer.parse(_ String, defaultingTo: lazy Integer) [not a number]",
 		Integer.parse("nope", defaultingTo 0),
 	)
 	show(
@@ -1223,11 +1223,11 @@ c"::quote())
 		Integer.parse("ff_", inBase 16),
 	)
 	show(
-		"Integer.parse(_ String, inBase: Integer, defaultingTo: Integer)",
+		"Integer.parse(_ String, inBase: Integer, defaultingTo: lazy Integer)",
 		Integer.parse("zz", inBase 36, defaultingTo 0),
 	)
 	show(
-		"Integer.parse(_ String, inBase: Integer, defaultingTo: Integer) [not a number]",
+		"Integer.parse(_ String, inBase: Integer, defaultingTo: lazy Integer) [not a number]",
 		Integer.parse("nope", inBase 16, defaultingTo 0),
 	)
 	show("Integer.toString()", 42::toString())
@@ -1475,11 +1475,11 @@ c"::quote())
 		Rational.of(4, over 8),
 	)
 	show(
-		"Rational.of(_ Integer, over: Integer, defaultingTo: Rational)",
+		"Rational.of(_ Integer, over: Integer, defaultingTo: lazy Rational)",
 		Rational.of(1, over computedTwo, defaultingTo 0/1),
 	)
 	show(
-		"Rational.of(_ Integer, over: Integer, defaultingTo: Rational) [over zero]",
+		"Rational.of(_ Integer, over: Integer, defaultingTo: lazy Rational) [over zero]",
 		Rational.of(1, over 0, defaultingTo 0/1),
 	)
 	show("Rational.is(_ Rational)", 1/2::is(2/4))
@@ -1513,19 +1513,19 @@ c"::quote())
 	show("Rational.divide(by: NonZeroInteger)", 1/2::divide(by 2))
 	show("Rational.divide(by: NonZeroRational)", 1/2::divide(by 1/6))
 	show(
-		"Rational.divide(by: Rational, defaultingTo: Rational)",
+		"Rational.divide(by: Rational, defaultingTo: lazy Rational)",
 		1/2::divide(by computedSixth, defaultingTo 0/1),
 	)
 	show(
-		"Rational.divide(by: Rational, defaultingTo: Rational) [by zero]",
+		"Rational.divide(by: Rational, defaultingTo: lazy Rational) [by zero]",
 		1/2::divide(by 0/1, defaultingTo 0/1),
 	)
 	show(
-		"Rational.divide(by: Integer, defaultingTo: Rational)",
+		"Rational.divide(by: Integer, defaultingTo: lazy Rational)",
 		1/2::divide(by computedTwo, defaultingTo 0/1),
 	)
 	show(
-		"Rational.divide(by: Integer, defaultingTo: Rational) [by zero]",
+		"Rational.divide(by: Integer, defaultingTo: lazy Rational) [by zero]",
 		1/2::divide(by 0, defaultingTo 0/1),
 	)
 	show("Rational.multiply(with: Rational)", computedHalf::multiply(with 2/3))
@@ -1621,11 +1621,11 @@ c"::quote())
 		computedNegativeThreeQuarters::squareRoot(),
 	)
 	show(
-		"Rational.squareRoot(toPlaces?: NonNegativeInteger, defaultingTo: Rational)",
+		"Rational.squareRoot(toPlaces?: NonNegativeInteger, defaultingTo: lazy Rational)",
 		computedQuarter::squareRoot(defaultingTo 0/1),
 	)
 	show(
-		"Rational.squareRoot(toPlaces?: NonNegativeInteger, defaultingTo: Rational) [negative]",
+		"Rational.squareRoot(toPlaces?: NonNegativeInteger, defaultingTo: lazy Rational) [negative]",
 		computedNegativeThreeQuarters::squareRoot(defaultingTo 0/1),
 	)
 	show("Rational.numerator()", computedThreeQuarters::numerator())
@@ -1636,11 +1636,11 @@ c"::quote())
 	show("Rational.reciprocal()", computedThreeQuarters::reciprocal())
 	show("Rational.reciprocal() [of zero]", 0/1::reciprocal())
 	show(
-		"Rational.reciprocal(defaultingTo: Rational)",
+		"Rational.reciprocal(defaultingTo: lazy Rational)",
 		computedThreeQuarters::reciprocal(defaultingTo 0/1),
 	)
 	show(
-		"Rational.reciprocal(defaultingTo: Rational) [of zero]",
+		"Rational.reciprocal(defaultingTo: lazy Rational) [of zero]",
 		0/1::reciprocal(defaultingTo 0/1),
 	)
 	show("Rational.isWholeNumber()", 4/2::isWholeNumber())
@@ -1765,11 +1765,11 @@ c"::quote())
 		-7/2::remainder(dividingBy 1/3),
 	)
 	show(
-		"Rational.remainder(dividingBy: Rational, defaultingTo: Rational)",
+		"Rational.remainder(dividingBy: Rational, defaultingTo: lazy Rational)",
 		7/2::remainder(dividingBy computedSixth, defaultingTo 0/1),
 	)
 	show(
-		"Rational.remainder(dividingBy: Rational, defaultingTo: Rational) [by zero]",
+		"Rational.remainder(dividingBy: Rational, defaultingTo: lazy Rational) [by zero]",
 		7/2::remainder(dividingBy computedZeroRational, defaultingTo 0/1),
 	)
 	show(
@@ -1789,11 +1789,11 @@ c"::quote())
 		7/2::quotient(dividingBy -1/3),
 	)
 	show(
-		"Rational.quotient(dividingBy: Rational, defaultingTo: Integer)",
+		"Rational.quotient(dividingBy: Rational, defaultingTo: lazy Integer)",
 		7/2::quotient(dividingBy computedSixth, defaultingTo 0),
 	)
 	show(
-		"Rational.quotient(dividingBy: Rational, defaultingTo: Integer) [by zero]",
+		"Rational.quotient(dividingBy: Rational, defaultingTo: lazy Integer) [by zero]",
 		7/2::quotient(dividingBy computedZeroRational, defaultingTo 0),
 	)
 	// The same split `Integer::raise` makes, and the same computed exponents
@@ -1809,11 +1809,11 @@ c"::quote())
 		0/1::raise(to -1),
 	)
 	show(
-		"Rational.raise(to: Integer, defaultingTo: Rational)",
+		"Rational.raise(to: Integer, defaultingTo: lazy Rational)",
 		2/3::raise(to computedTwo, defaultingTo 0/1),
 	)
 	show(
-		"Rational.raise(to: Integer, defaultingTo: Rational) [zero to a negative power]",
+		"Rational.raise(to: Integer, defaultingTo: lazy Rational) [zero to a negative power]",
 		0/1::raise(to -1, defaultingTo 0/1),
 	)
 	show("Rational.raise(to: NonNegativeInteger)", 2/3::raise(to 2))
@@ -1861,11 +1861,11 @@ c"::quote())
 	)
 	show("Rational.parse(_ String) [empty]", Rational.parse(emptyText))
 	show(
-		"Rational.parse(_ String, defaultingTo: Rational)",
+		"Rational.parse(_ String, defaultingTo: lazy Rational)",
 		Rational.parse("0.75", defaultingTo 0/1),
 	)
 	show(
-		"Rational.parse(_ String, defaultingTo: Rational) [not a number]",
+		"Rational.parse(_ String, defaultingTo: lazy Rational) [not a number]",
 		Rational.parse("nope", defaultingTo 0/1),
 	)
 	show("Rational.toString()", 3/4::toString())
@@ -2245,51 +2245,51 @@ c"::quote())
 		// quadratic slice, and so does a product of two values that are not
 		// pure radicals — those are the two shapes the fallback answers for.
 		show(
-			"Algebraic.add(_ Algebraic, defaultingTo: Rational | Algebraic)",
+			"Algebraic.add(_ Algebraic, defaultingTo: lazy Rational | Algebraic)",
 			rootTwo::add(rootTwo, defaultingTo 0/1),
 		)
 		show(
-			"Algebraic.add(_ Algebraic, defaultingTo: Rational | Algebraic) [differing radicals]",
+			"Algebraic.add(_ Algebraic, defaultingTo: lazy Rational | Algebraic) [differing radicals]",
 			rootTwo::add(rootThree, defaultingTo 0/1),
 		)
 		show(
-			"Algebraic.subtract(_ Algebraic, defaultingTo: Rational | Algebraic)",
+			"Algebraic.subtract(_ Algebraic, defaultingTo: lazy Rational | Algebraic)",
 			rootTwo::subtract(rootTwo, defaultingTo 1/2),
 		)
 		show(
-			"Algebraic.subtract(_ Algebraic, defaultingTo: Rational | Algebraic) [differing radicals]",
+			"Algebraic.subtract(_ Algebraic, defaultingTo: lazy Rational | Algebraic) [differing radicals]",
 			rootTwo::subtract(rootThree, defaultingTo 1/2),
 		)
 		show(
-			"Algebraic.multiply(with: Algebraic, defaultingTo: Rational | Algebraic)",
+			"Algebraic.multiply(with: Algebraic, defaultingTo: lazy Rational | Algebraic)",
 			rootTwo::multiply(with rootTwo, defaultingTo 0/1),
 		)
 		show(
-			"Algebraic.multiply(with: Algebraic, defaultingTo: Rational | Algebraic) [not pure radicals]",
+			"Algebraic.multiply(with: Algebraic, defaultingTo: lazy Rational | Algebraic) [not pure radicals]",
 			rootTwo::add(1)::multiply(with rootThree::add(1), defaultingTo 0/1),
 		)
 		show(
-			"Algebraic.divide(by: Integer, defaultingTo: Algebraic)",
+			"Algebraic.divide(by: Integer, defaultingTo: lazy Algebraic)",
 			rootTwo::divide(by computedTwo, defaultingTo rootTwo),
 		)
 		show(
-			"Algebraic.divide(by: Integer, defaultingTo: Algebraic) [by zero]",
+			"Algebraic.divide(by: Integer, defaultingTo: lazy Algebraic) [by zero]",
 			rootTwo::divide(by 0, defaultingTo rootTwo),
 		)
 		show(
-			"Algebraic.divide(by: Rational, defaultingTo: Algebraic)",
+			"Algebraic.divide(by: Rational, defaultingTo: lazy Algebraic)",
 			rootTwo::divide(by computedHalf, defaultingTo rootTwo),
 		)
 		show(
-			"Algebraic.divide(by: Rational, defaultingTo: Algebraic) [by zero]",
+			"Algebraic.divide(by: Rational, defaultingTo: lazy Algebraic) [by zero]",
 			rootTwo::divide(by 0/1, defaultingTo rootTwo),
 		)
 		show(
-			"Algebraic.divide(by: Algebraic, defaultingTo: Rational | Algebraic)",
+			"Algebraic.divide(by: Algebraic, defaultingTo: lazy Rational | Algebraic)",
 			rootTwo::divide(by rootTwo, defaultingTo 0/1),
 		)
 		show(
-			"Algebraic.divide(by: Algebraic, defaultingTo: Rational | Algebraic) [differing radicals]",
+			"Algebraic.divide(by: Algebraic, defaultingTo: lazy Rational | Algebraic) [differing radicals]",
 			rootTwo::divide(by rootThree, defaultingTo 0/1),
 		)
 		show("Algebraic.raise(to: Integer)", rootTwo::raise(to 3))
@@ -2517,27 +2517,27 @@ c"::quote())
 		Irrational.Pi::divide(by 1/2),
 	)
 	show(
-		"Transcendental.divide(by: Integer, defaultingTo: Transcendental)",
+		"Transcendental.divide(by: Integer, defaultingTo: lazy Transcendental)",
 		Irrational.Pi::divide(by computedTwo, defaultingTo Irrational.E),
 	)
 	show(
-		"Transcendental.divide(by: Integer, defaultingTo: Transcendental) [by zero]",
+		"Transcendental.divide(by: Integer, defaultingTo: lazy Transcendental) [by zero]",
 		Irrational.Pi::divide(by 0, defaultingTo Irrational.E),
 	)
 	show(
-		"Transcendental.divide(by: Rational, defaultingTo: Transcendental)",
+		"Transcendental.divide(by: Rational, defaultingTo: lazy Transcendental)",
 		Irrational.Pi::divide(by computedHalf, defaultingTo Irrational.E),
 	)
 	show(
-		"Transcendental.divide(by: Rational, defaultingTo: Transcendental) [by zero]",
+		"Transcendental.divide(by: Rational, defaultingTo: lazy Transcendental) [by zero]",
 		Irrational.Pi::divide(by 0/1, defaultingTo Irrational.E),
 	)
 	show(
-		"Transcendental.divide(by: Transcendental, defaultingTo: Rational)",
+		"Transcendental.divide(by: Transcendental, defaultingTo: lazy Rational)",
 		Irrational.Tau::divide(by Irrational.Pi, defaultingTo 0/1),
 	)
 	show(
-		"Transcendental.divide(by: Transcendental, defaultingTo: Rational) [π by e]",
+		"Transcendental.divide(by: Transcendental, defaultingTo: lazy Rational) [π by e]",
 		Irrational.Pi::divide(by Irrational.E, defaultingTo 0/1),
 	)
 	show(
@@ -2959,27 +2959,27 @@ c"::quote())
 		Number.average(noMixedNumbers),
 	)
 	show(
-		"Number.average(_ List<Integer>, defaultingTo: Rational)",
+		"Number.average(_ List<Integer>, defaultingTo: lazy Rational)",
 		Number.average(twoNumbers, defaultingTo 0/1),
 	)
 	show(
-		"Number.average(_ List<Integer>, defaultingTo: Rational) [empty]",
+		"Number.average(_ List<Integer>, defaultingTo: lazy Rational) [empty]",
 		Number.average(noNumbers, defaultingTo 0/1),
 	)
 	show(
-		"Number.average(_ List<Rational>, defaultingTo: Rational)",
+		"Number.average(_ List<Rational>, defaultingTo: lazy Rational)",
 		Number.average(twoRationals, defaultingTo 0/1),
 	)
 	show(
-		"Number.average(_ List<Rational>, defaultingTo: Rational) [empty]",
+		"Number.average(_ List<Rational>, defaultingTo: lazy Rational) [empty]",
 		Number.average(noRationals, defaultingTo 0/1),
 	)
 	show(
-		"Number.average(_ List<Number>, defaultingTo: Rational)",
+		"Number.average(_ List<Number>, defaultingTo: lazy Rational)",
 		Number.average(twoMixedNumbers, defaultingTo 0/1),
 	)
 	show(
-		"Number.average(_ List<Number>, defaultingTo: Rational) [empty]",
+		"Number.average(_ List<Number>, defaultingTo: lazy Rational) [empty]",
 		Number.average(noMixedNumbers, defaultingTo 0/1),
 	)
 	// The same Lists written where they stand, which is the proof these entries
@@ -2999,27 +2999,27 @@ c"::quote())
 	show("Number.lowest(_ List<Number>)", Number.lowest(twoMixedNumbers))
 	show("Number.lowest(_ List<Number>) [empty]", Number.lowest(noMixedNumbers))
 	show(
-		"Number.lowest(_ List<Integer>, defaultingTo: Integer)",
+		"Number.lowest(_ List<Integer>, defaultingTo: lazy Integer)",
 		Number.lowest(threeNumbers, defaultingTo 0),
 	)
 	show(
-		"Number.lowest(_ List<Integer>, defaultingTo: Integer) [empty]",
+		"Number.lowest(_ List<Integer>, defaultingTo: lazy Integer) [empty]",
 		Number.lowest(noNumbers, defaultingTo 0),
 	)
 	show(
-		"Number.lowest(_ List<Rational>, defaultingTo: Rational)",
+		"Number.lowest(_ List<Rational>, defaultingTo: lazy Rational)",
 		Number.lowest(twoRationals, defaultingTo 0/1),
 	)
 	show(
-		"Number.lowest(_ List<Rational>, defaultingTo: Rational) [empty]",
+		"Number.lowest(_ List<Rational>, defaultingTo: lazy Rational) [empty]",
 		Number.lowest(noRationals, defaultingTo 0/1),
 	)
 	show(
-		"Number.lowest(_ List<Number>, defaultingTo: Number)",
+		"Number.lowest(_ List<Number>, defaultingTo: lazy Number)",
 		Number.lowest(twoMixedNumbers, defaultingTo 0),
 	)
 	show(
-		"Number.lowest(_ List<Number>, defaultingTo: Number) [empty]",
+		"Number.lowest(_ List<Number>, defaultingTo: lazy Number) [empty]",
 		Number.lowest(noMixedNumbers, defaultingTo 0),
 	)
 	show("Number.lowest(_ NonEmptyList<Integer>)", Number.lowest([3, 1, 2]))
@@ -3045,27 +3045,27 @@ c"::quote())
 		Number.highest(noMixedNumbers),
 	)
 	show(
-		"Number.highest(_ List<Integer>, defaultingTo: Integer)",
+		"Number.highest(_ List<Integer>, defaultingTo: lazy Integer)",
 		Number.highest(threeNumbers, defaultingTo 0),
 	)
 	show(
-		"Number.highest(_ List<Integer>, defaultingTo: Integer) [empty]",
+		"Number.highest(_ List<Integer>, defaultingTo: lazy Integer) [empty]",
 		Number.highest(noNumbers, defaultingTo 0),
 	)
 	show(
-		"Number.highest(_ List<Rational>, defaultingTo: Rational)",
+		"Number.highest(_ List<Rational>, defaultingTo: lazy Rational)",
 		Number.highest(twoRationals, defaultingTo 0/1),
 	)
 	show(
-		"Number.highest(_ List<Rational>, defaultingTo: Rational) [empty]",
+		"Number.highest(_ List<Rational>, defaultingTo: lazy Rational) [empty]",
 		Number.highest(noRationals, defaultingTo 0/1),
 	)
 	show(
-		"Number.highest(_ List<Number>, defaultingTo: Number)",
+		"Number.highest(_ List<Number>, defaultingTo: lazy Number)",
 		Number.highest(twoMixedNumbers, defaultingTo 0),
 	)
 	show(
-		"Number.highest(_ List<Number>, defaultingTo: Number) [empty]",
+		"Number.highest(_ List<Number>, defaultingTo: lazy Number) [empty]",
 		Number.highest(noMixedNumbers, defaultingTo 0),
 	)
 	show("Number.highest(_ NonEmptyList<Integer>)", Number.highest([3, 1, 2]))
@@ -3080,11 +3080,11 @@ c"::quote())
 	show("Number.parse(_ String) [decimal]", Number.parse("0.75"))
 	show("Number.parse(_ String) [not a number]", Number.parse("nope"))
 	show(
-		"Number.parse(_ String, defaultingTo: Number)",
+		"Number.parse(_ String, defaultingTo: lazy Number)",
 		Number.parse("3/4", defaultingTo 0),
 	)
 	show(
-		"Number.parse(_ String, defaultingTo: Number) [not a number]",
+		"Number.parse(_ String, defaultingTo: lazy Number) [not a number]",
 		Number.parse("nope", defaultingTo 0),
 	)
 
@@ -3156,15 +3156,15 @@ c"::quote())
 		numbers::firstItem()::keep(where (item) { <- item::isNegative() }),
 	)
 	show(
-		"Optional.or<ItemType>(_ Optional<ItemType>)",
+		"Optional.or<ItemType>(_ lazy Optional<ItemType>)",
 		numbers::firstItem()::or(noNumbers::firstItem()),
 	)
 	show(
-		"Optional.or<ItemType>(_ Optional<ItemType>) [empty receiver]",
+		"Optional.or<ItemType>(_ lazy Optional<ItemType>) [empty receiver]",
 		noNumbers::firstItem()::or(numbers::firstItem()),
 	)
 	show(
-		"Optional.or<ItemType>(_ Optional<ItemType>) [both empty]",
+		"Optional.or<ItemType>(_ lazy Optional<ItemType>) [both empty]",
 		noNumbers::firstItem()::or(noNumbers::firstItem()),
 	)
 	show(
@@ -3344,15 +3344,15 @@ c"::quote())
 		wrong::keep(where (item) { <- item::isOdd() }, failingWith "even"),
 	)
 	show(
-		"Result.or<ValueType, FailureType>(_ Result<ValueType, FailureType>)",
+		"Result.or<ValueType, FailureType>(_ lazy Result<ValueType, FailureType>)",
 		fine::or(wrong),
 	)
 	show(
-		"Result.or<ValueType, FailureType>(_ Result<ValueType, FailureType>) [failed receiver]",
+		"Result.or<ValueType, FailureType>(_ lazy Result<ValueType, FailureType>) [failed receiver]",
 		wrong::or(fine),
 	)
 	show(
-		"Result.or<ValueType, FailureType>(_ Result<ValueType, FailureType>) [both failed]",
+		"Result.or<ValueType, FailureType>(_ lazy Result<ValueType, FailureType>) [both failed]",
 		wrong::or(wrong),
 	)
 	show("Result.toList<ValueType, FailureType>()", fine::toList())
@@ -3893,22 +3893,22 @@ c"::quote())
 		numbers::firstItem(where (item) { <- item::isGreaterThan(9) }),
 	)
 	show(
-		"List.firstItem<ItemType>(defaultingTo: ItemType)",
+		"List.firstItem<ItemType>(defaultingTo: lazy ItemType)",
 		numbers::firstItem(defaultingTo 0),
 	)
 	show(
-		"List.firstItem<ItemType>(defaultingTo: ItemType) [empty]",
+		"List.firstItem<ItemType>(defaultingTo: lazy ItemType) [empty]",
 		noNumbers::firstItem(defaultingTo 0),
 	)
 	show(
-		"List.firstItem<ItemType>(where: (_: ItemType) -> Boolean, defaultingTo: ItemType)",
+		"List.firstItem<ItemType>(where: (_: ItemType) -> Boolean, defaultingTo: lazy ItemType)",
 		numbers::firstItem(
 			where (item) { <- item::isGreaterThan(2) },
 			defaultingTo 0,
 		),
 	)
 	show(
-		"List.firstItem<ItemType>(where: (_: ItemType) -> Boolean, defaultingTo: ItemType) [no match]",
+		"List.firstItem<ItemType>(where: (_: ItemType) -> Boolean, defaultingTo: lazy ItemType) [no match]",
 		numbers::firstItem(
 			where (item) { <- item::isGreaterThan(9) },
 			defaultingTo 0,
@@ -3926,22 +3926,22 @@ c"::quote())
 		numbers::lastItem(where (item) { <- item::isGreaterThan(9) }),
 	)
 	show(
-		"List.lastItem<ItemType>(defaultingTo: ItemType)",
+		"List.lastItem<ItemType>(defaultingTo: lazy ItemType)",
 		numbers::lastItem(defaultingTo 0),
 	)
 	show(
-		"List.lastItem<ItemType>(defaultingTo: ItemType) [empty]",
+		"List.lastItem<ItemType>(defaultingTo: lazy ItemType) [empty]",
 		noNumbers::lastItem(defaultingTo 0),
 	)
 	show(
-		"List.lastItem<ItemType>(where: (_: ItemType) -> Boolean, defaultingTo: ItemType)",
+		"List.lastItem<ItemType>(where: (_: ItemType) -> Boolean, defaultingTo: lazy ItemType)",
 		numbers::lastItem(
 			where (item) { <- item::isGreaterThan(2) },
 			defaultingTo 0,
 		),
 	)
 	show(
-		"List.lastItem<ItemType>(where: (_: ItemType) -> Boolean, defaultingTo: ItemType) [no match]",
+		"List.lastItem<ItemType>(where: (_: ItemType) -> Boolean, defaultingTo: lazy ItemType) [no match]",
 		numbers::lastItem(
 			where (item) { <- item::isGreaterThan(9) },
 			defaultingTo 0,
@@ -4196,19 +4196,19 @@ c"::quote())
 		numbers::item(fromEnd 0::subtract(1)),
 	)
 	show(
-		"List.item<ItemType>(fromEnd: Integer, defaultingTo: ItemType)",
+		"List.item<ItemType>(fromEnd: Integer, defaultingTo: lazy ItemType)",
 		numbers::item(fromEnd 1, defaultingTo 0),
 	)
 	show(
-		"List.item<ItemType>(fromEnd: Integer, defaultingTo: ItemType) [outside]",
+		"List.item<ItemType>(fromEnd: Integer, defaultingTo: lazy ItemType) [outside]",
 		numbers::item(fromEnd 99, defaultingTo 0),
 	)
 	show(
-		"List.item<ItemType>(at: Integer, defaultingTo: ItemType)",
+		"List.item<ItemType>(at: Integer, defaultingTo: lazy ItemType)",
 		numbers::item(at 2, defaultingTo 0),
 	)
 	show(
-		"List.item<ItemType>(at: Integer, defaultingTo: ItemType) [outside]",
+		"List.item<ItemType>(at: Integer, defaultingTo: lazy ItemType) [outside]",
 		numbers::item(at 99, defaultingTo 0),
 	)
 	show("List.firstIndex(of: ItemType)", numbers::firstIndex(of 1))
@@ -4222,22 +4222,22 @@ c"::quote())
 		numbers::firstIndex(where (item) { <- item::isGreaterThan(9) }),
 	)
 	show(
-		"List.firstIndex(of: ItemType, defaultingTo: Integer)",
+		"List.firstIndex(of: ItemType, defaultingTo: lazy Integer)",
 		numbers::firstIndex(of 1, defaultingTo -1),
 	)
 	show(
-		"List.firstIndex(of: ItemType, defaultingTo: Integer) [absent]",
+		"List.firstIndex(of: ItemType, defaultingTo: lazy Integer) [absent]",
 		numbers::firstIndex(of 9, defaultingTo -1),
 	)
 	show(
-		"List.firstIndex(where: (_: ItemType) -> Boolean, defaultingTo: Integer)",
+		"List.firstIndex(where: (_: ItemType) -> Boolean, defaultingTo: lazy Integer)",
 		numbers::firstIndex(
 			where (item) { <- item::isGreaterThan(2) },
 			defaultingTo -1,
 		),
 	)
 	show(
-		"List.firstIndex(where: (_: ItemType) -> Boolean, defaultingTo: Integer) [no match]",
+		"List.firstIndex(where: (_: ItemType) -> Boolean, defaultingTo: lazy Integer) [no match]",
 		numbers::firstIndex(
 			where (item) { <- item::isGreaterThan(9) },
 			defaultingTo -1,
@@ -4385,11 +4385,11 @@ c"::quote())
 		noRows::lowestItem(on .n),
 	)
 	show(
-		"List.lowestItem<Key is Comparable>(on: (_: ItemType) -> Key, defaultingTo: ItemType)",
+		"List.lowestItem<Key is Comparable>(on: (_: ItemType) -> Key, defaultingTo: lazy ItemType)",
 		rows::lowestItem(on .n, defaultingTo fallbackRow),
 	)
 	show(
-		"List.lowestItem<Key is Comparable>(on: (_: ItemType) -> Key, defaultingTo: ItemType) [empty]",
+		"List.lowestItem<Key is Comparable>(on: (_: ItemType) -> Key, defaultingTo: lazy ItemType) [empty]",
 		noRows::lowestItem(on .n, defaultingTo fallbackRow),
 	)
 	show(
@@ -4405,11 +4405,11 @@ c"::quote())
 		noRows::highestItem(on .n),
 	)
 	show(
-		"List.highestItem<Key is Comparable>(on: (_: ItemType) -> Key, defaultingTo: ItemType)",
+		"List.highestItem<Key is Comparable>(on: (_: ItemType) -> Key, defaultingTo: lazy ItemType)",
 		rows::highestItem(on .n, defaultingTo fallbackRow),
 	)
 	show(
-		"List.highestItem<Key is Comparable>(on: (_: ItemType) -> Key, defaultingTo: ItemType) [empty]",
+		"List.highestItem<Key is Comparable>(on: (_: ItemType) -> Key, defaultingTo: lazy ItemType) [empty]",
 		noRows::highestItem(on .n, defaultingTo fallbackRow),
 	)
 	show(
@@ -4421,21 +4421,21 @@ c"::quote())
 	show("List.lowestItem()", words::lowestItem())
 	show("List.lowestItem() [empty]", noNumbers::lowestItem())
 	show(
-		"List.lowestItem(defaultingTo: ItemType)",
+		"List.lowestItem(defaultingTo: lazy ItemType)",
 		numbers::lowestItem(defaultingTo 0),
 	)
 	show(
-		"List.lowestItem(defaultingTo: ItemType) [empty]",
+		"List.lowestItem(defaultingTo: lazy ItemType) [empty]",
 		noNumbers::lowestItem(defaultingTo 0),
 	)
 	show("List.highestItem()", words::highestItem())
 	show("List.highestItem() [empty]", noNumbers::highestItem())
 	show(
-		"List.highestItem(defaultingTo: ItemType)",
+		"List.highestItem(defaultingTo: lazy ItemType)",
 		numbers::highestItem(defaultingTo 0),
 	)
 	show(
-		"List.highestItem(defaultingTo: ItemType) [empty]",
+		"List.highestItem(defaultingTo: lazy ItemType) [empty]",
 		noNumbers::highestItem(defaultingTo 0),
 	)
 	show("List.compare(to: List<ItemType>)", [1, 2]::compare(to [1, 3]))
@@ -4585,11 +4585,11 @@ c"::quote())
 	show("List.lastIndex(of: ItemType)", numbers::lastIndex(of 1))
 	show("List.lastIndex(of: ItemType) [absent]", numbers::lastIndex(of 9))
 	show(
-		"List.lastIndex(of: ItemType, defaultingTo: Integer)",
+		"List.lastIndex(of: ItemType, defaultingTo: lazy Integer)",
 		numbers::lastIndex(of 1, defaultingTo -1),
 	)
 	show(
-		"List.lastIndex(of: ItemType, defaultingTo: Integer) [absent]",
+		"List.lastIndex(of: ItemType, defaultingTo: lazy Integer) [absent]",
 		numbers::lastIndex(of 9, defaultingTo -1),
 	)
 	show(
@@ -4601,14 +4601,14 @@ c"::quote())
 		numbers::lastIndex(where (item) { <- item::isGreaterThan(9) }),
 	)
 	show(
-		"List.lastIndex(where: (_: ItemType) -> Boolean, defaultingTo: Integer)",
+		"List.lastIndex(where: (_: ItemType) -> Boolean, defaultingTo: lazy Integer)",
 		numbers::lastIndex(
 			where (item) { <- item::isGreaterThan(2) },
 			defaultingTo -1,
 		),
 	)
 	show(
-		"List.lastIndex(where: (_: ItemType) -> Boolean, defaultingTo: Integer) [no match]",
+		"List.lastIndex(where: (_: ItemType) -> Boolean, defaultingTo: lazy Integer) [no match]",
 		numbers::lastIndex(
 			where (item) { <- item::isGreaterThan(9) },
 			defaultingTo -1,
@@ -4636,11 +4636,11 @@ c"::quote())
 	show("List.onlyItem<ItemType>() [several]", numbers::onlyItem())
 	show("List.onlyItem<ItemType>() [empty]", noNumbers::onlyItem())
 	show(
-		"List.onlyItem<ItemType>(defaultingTo: ItemType)",
+		"List.onlyItem<ItemType>(defaultingTo: lazy ItemType)",
 		singleNumber::onlyItem(defaultingTo 0),
 	)
 	show(
-		"List.onlyItem<ItemType>(defaultingTo: ItemType) [several]",
+		"List.onlyItem<ItemType>(defaultingTo: lazy ItemType) [several]",
 		numbers::onlyItem(defaultingTo 0),
 	)
 	show("List.join(with: String)", ["a", "b", "c"]::join(with " + "))
@@ -5401,38 +5401,38 @@ c"::quote())
 	show("IntegerList.average()", numbers::average())
 	show("IntegerList.average() [empty]", noNumbers::average())
 	show(
-		"IntegerList.average(defaultingTo: Rational)",
+		"IntegerList.average(defaultingTo: lazy Rational)",
 		numbers::average(defaultingTo 0/1),
 	)
 	show(
-		"IntegerList.average(defaultingTo: Rational) [empty]",
+		"IntegerList.average(defaultingTo: lazy Rational) [empty]",
 		noNumbers::average(defaultingTo 0/1),
 	)
 	show("IntegerList.lowestNumber()", numbers::lowestNumber())
 	show("IntegerList.lowestNumber() [empty]", noNumbers::lowestNumber())
 	show(
-		"IntegerList.lowestNumber(defaultingTo: Integer)",
+		"IntegerList.lowestNumber(defaultingTo: lazy Integer)",
 		numbers::lowestNumber(defaultingTo 0),
 	)
 	show(
-		"IntegerList.lowestNumber(defaultingTo: Integer) [empty]",
+		"IntegerList.lowestNumber(defaultingTo: lazy Integer) [empty]",
 		noNumbers::lowestNumber(defaultingTo 0),
 	)
 	show("IntegerList.highestNumber()", numbers::highestNumber())
 	show("IntegerList.highestNumber() [empty]", noNumbers::highestNumber())
 	show(
-		"IntegerList.highestNumber(defaultingTo: Integer)",
+		"IntegerList.highestNumber(defaultingTo: lazy Integer)",
 		numbers::highestNumber(defaultingTo 0),
 	)
 	show(
-		"IntegerList.highestNumber(defaultingTo: Integer) [empty]",
+		"IntegerList.highestNumber(defaultingTo: lazy Integer) [empty]",
 		noNumbers::highestNumber(defaultingTo 0),
 	)
 
 	show("IntegerList.median()", numbers::median())
 	show("IntegerList.median() [empty]", noNumbers::median())
 	show(
-		"IntegerList.median(defaultingTo: Rational)",
+		"IntegerList.median(defaultingTo: lazy Rational)",
 		noNumbers::median(defaultingTo 0/1),
 	)
 	show("IntegerList.percentile(_ Rational)", numbers::percentile(1/4))
@@ -5441,19 +5441,19 @@ c"::quote())
 		noNumbers::percentile(1/4),
 	)
 	show(
-		"IntegerList.percentile(_ Rational, defaultingTo: Rational)",
+		"IntegerList.percentile(_ Rational, defaultingTo: lazy Rational)",
 		noNumbers::percentile(1/4, defaultingTo 0/1),
 	)
 	show("IntegerList.mode()", numbers::mode())
 	show("IntegerList.mode() [empty]", noNumbers::mode())
 	show(
-		"IntegerList.mode(defaultingTo: Integer)",
+		"IntegerList.mode(defaultingTo: lazy Integer)",
 		noNumbers::mode(defaultingTo 0),
 	)
 	show("IntegerList.variance()", numbers::variance())
 	show("IntegerList.variance() [empty]", noNumbers::variance())
 	show(
-		"IntegerList.variance(defaultingTo: NonNegativeRational)",
+		"IntegerList.variance(defaultingTo: lazy NonNegativeRational)",
 		noNumbers::variance(defaultingTo 0/1),
 	)
 	show(
@@ -5465,7 +5465,7 @@ c"::quote())
 		noNumbers::standardDeviation(),
 	)
 	show(
-		"IntegerList.standardDeviation(toPlaces?: NonNegativeInteger, defaultingTo: NonNegativeRational)",
+		"IntegerList.standardDeviation(toPlaces?: NonNegativeInteger, defaultingTo: lazy NonNegativeRational)",
 		noNumbers::standardDeviation(defaultingTo 0/1),
 	)
 
@@ -5478,38 +5478,38 @@ c"::quote())
 	show("RationalList.average()", rationals::average())
 	show("RationalList.average() [empty]", noRationals::average())
 	show(
-		"RationalList.average(defaultingTo: Rational)",
+		"RationalList.average(defaultingTo: lazy Rational)",
 		rationals::average(defaultingTo 0/1),
 	)
 	show(
-		"RationalList.average(defaultingTo: Rational) [empty]",
+		"RationalList.average(defaultingTo: lazy Rational) [empty]",
 		noRationals::average(defaultingTo 0/1),
 	)
 	show("RationalList.lowestNumber()", rationals::lowestNumber())
 	show("RationalList.lowestNumber() [empty]", noRationals::lowestNumber())
 	show(
-		"RationalList.lowestNumber(defaultingTo: Rational)",
+		"RationalList.lowestNumber(defaultingTo: lazy Rational)",
 		rationals::lowestNumber(defaultingTo 0/1),
 	)
 	show(
-		"RationalList.lowestNumber(defaultingTo: Rational) [empty]",
+		"RationalList.lowestNumber(defaultingTo: lazy Rational) [empty]",
 		noRationals::lowestNumber(defaultingTo 0/1),
 	)
 	show("RationalList.highestNumber()", rationals::highestNumber())
 	show("RationalList.highestNumber() [empty]", noRationals::highestNumber())
 	show(
-		"RationalList.highestNumber(defaultingTo: Rational)",
+		"RationalList.highestNumber(defaultingTo: lazy Rational)",
 		rationals::highestNumber(defaultingTo 0/1),
 	)
 	show(
-		"RationalList.highestNumber(defaultingTo: Rational) [empty]",
+		"RationalList.highestNumber(defaultingTo: lazy Rational) [empty]",
 		noRationals::highestNumber(defaultingTo 0/1),
 	)
 
 	show("RationalList.median()", rationals::median())
 	show("RationalList.median() [empty]", noRationals::median())
 	show(
-		"RationalList.median(defaultingTo: Rational)",
+		"RationalList.median(defaultingTo: lazy Rational)",
 		noRationals::median(defaultingTo 0/1),
 	)
 	show("RationalList.percentile(_ Rational)", rationals::percentile(1/4))
@@ -5518,19 +5518,19 @@ c"::quote())
 		noRationals::percentile(1/4),
 	)
 	show(
-		"RationalList.percentile(_ Rational, defaultingTo: Rational)",
+		"RationalList.percentile(_ Rational, defaultingTo: lazy Rational)",
 		noRationals::percentile(1/4, defaultingTo 0/1),
 	)
 	show("RationalList.mode()", rationals::mode())
 	show("RationalList.mode() [empty]", noRationals::mode())
 	show(
-		"RationalList.mode(defaultingTo: Rational)",
+		"RationalList.mode(defaultingTo: lazy Rational)",
 		noRationals::mode(defaultingTo 0/1),
 	)
 	show("RationalList.variance()", rationals::variance())
 	show("RationalList.variance() [empty]", noRationals::variance())
 	show(
-		"RationalList.variance(defaultingTo: NonNegativeRational)",
+		"RationalList.variance(defaultingTo: lazy NonNegativeRational)",
 		noRationals::variance(defaultingTo 0/1),
 	)
 	show(
@@ -5542,7 +5542,7 @@ c"::quote())
 		noRationals::standardDeviation(),
 	)
 	show(
-		"RationalList.standardDeviation(toPlaces?: NonNegativeInteger, defaultingTo: NonNegativeRational)",
+		"RationalList.standardDeviation(toPlaces?: NonNegativeInteger, defaultingTo: lazy NonNegativeRational)",
 		noRationals::standardDeviation(defaultingTo 0/1),
 	)
 
@@ -5568,38 +5568,38 @@ c"::quote())
 	show("NumberList.average()", mixedNumbers::average())
 	show("NumberList.average() [empty]", noMixedNumbers::average())
 	show(
-		"NumberList.average(defaultingTo: Rational)",
+		"NumberList.average(defaultingTo: lazy Rational)",
 		mixedNumbers::average(defaultingTo 0/1),
 	)
 	show(
-		"NumberList.average(defaultingTo: Rational) [empty]",
+		"NumberList.average(defaultingTo: lazy Rational) [empty]",
 		noMixedNumbers::average(defaultingTo 0/1),
 	)
 	show("NumberList.lowestNumber()", mixedNumbers::lowestNumber())
 	show("NumberList.lowestNumber() [empty]", noMixedNumbers::lowestNumber())
 	show(
-		"NumberList.lowestNumber(defaultingTo: Number)",
+		"NumberList.lowestNumber(defaultingTo: lazy Number)",
 		mixedNumbers::lowestNumber(defaultingTo 0),
 	)
 	show(
-		"NumberList.lowestNumber(defaultingTo: Number) [empty]",
+		"NumberList.lowestNumber(defaultingTo: lazy Number) [empty]",
 		noMixedNumbers::lowestNumber(defaultingTo 0),
 	)
 	show("NumberList.highestNumber()", mixedNumbers::highestNumber())
 	show("NumberList.highestNumber() [empty]", noMixedNumbers::highestNumber())
 	show(
-		"NumberList.highestNumber(defaultingTo: Number)",
+		"NumberList.highestNumber(defaultingTo: lazy Number)",
 		mixedNumbers::highestNumber(defaultingTo 0),
 	)
 	show(
-		"NumberList.highestNumber(defaultingTo: Number) [empty]",
+		"NumberList.highestNumber(defaultingTo: lazy Number) [empty]",
 		noMixedNumbers::highestNumber(defaultingTo 0),
 	)
 
 	show("NumberList.median()", mixedNumbers::median())
 	show("NumberList.median() [empty]", noMixedNumbers::median())
 	show(
-		"NumberList.median(defaultingTo: Rational)",
+		"NumberList.median(defaultingTo: lazy Rational)",
 		noMixedNumbers::median(defaultingTo 0/1),
 	)
 	show("NumberList.percentile(_ Rational)", mixedNumbers::percentile(1/4))
@@ -5608,19 +5608,19 @@ c"::quote())
 		noMixedNumbers::percentile(1/4),
 	)
 	show(
-		"NumberList.percentile(_ Rational, defaultingTo: Rational)",
+		"NumberList.percentile(_ Rational, defaultingTo: lazy Rational)",
 		noMixedNumbers::percentile(1/4, defaultingTo 0/1),
 	)
 	show("NumberList.mode()", mixedNumbers::mode())
 	show("NumberList.mode() [empty]", noMixedNumbers::mode())
 	show(
-		"NumberList.mode(defaultingTo: Number)",
+		"NumberList.mode(defaultingTo: lazy Number)",
 		noMixedNumbers::mode(defaultingTo 0),
 	)
 	show("NumberList.variance()", mixedNumbers::variance())
 	show("NumberList.variance() [empty]", noMixedNumbers::variance())
 	show(
-		"NumberList.variance(defaultingTo: NonNegativeRational)",
+		"NumberList.variance(defaultingTo: lazy NonNegativeRational)",
 		noMixedNumbers::variance(defaultingTo 0/1),
 	)
 	show(
@@ -5632,7 +5632,7 @@ c"::quote())
 		noMixedNumbers::standardDeviation(),
 	)
 	show(
-		"NumberList.standardDeviation(toPlaces?: NonNegativeInteger, defaultingTo: NonNegativeRational)",
+		"NumberList.standardDeviation(toPlaces?: NonNegativeInteger, defaultingTo: lazy NonNegativeRational)",
 		noMixedNumbers::standardDeviation(defaultingTo 0/1),
 	)
 
@@ -5784,11 +5784,11 @@ c"::quote())
 		noRows::average(on .n),
 	)
 	show(
-		"KeyedNumberList.average<ItemType>(on: (_: ItemType) -> Number, defaultingTo: Rational)",
+		"KeyedNumberList.average<ItemType>(on: (_: ItemType) -> Number, defaultingTo: lazy Rational)",
 		rows::average(on .r, defaultingTo 0/1),
 	)
 	show(
-		"KeyedNumberList.average<ItemType>(on: (_: ItemType) -> Number, defaultingTo: Rational) [empty]",
+		"KeyedNumberList.average<ItemType>(on: (_: ItemType) -> Number, defaultingTo: lazy Rational) [empty]",
 		noRows::average(on .r, defaultingTo 0/1),
 	)
 
@@ -5974,11 +5974,11 @@ c"::quote())
 	show("Dictionary.value(at: KeyType)", ages::value(at "alex"))
 	show("Dictionary.value(at: KeyType) [absent]", ages::value(at "kim"))
 	show(
-		"Dictionary.value(at: KeyType, defaultingTo: ValueType)",
+		"Dictionary.value(at: KeyType, defaultingTo: lazy ValueType)",
 		ages::value(at "alex", defaultingTo 0),
 	)
 	show(
-		"Dictionary.value(at: KeyType, defaultingTo: ValueType) [absent]",
+		"Dictionary.value(at: KeyType, defaultingTo: lazy ValueType) [absent]",
 		ages::value(at "kim", defaultingTo 0),
 	)
 	show("Dictionary.keys<KeyType, ValueType>()", ages::keys())
@@ -5999,11 +5999,11 @@ c"::quote())
 		ages::remove(at "alex")::firstEntry(),
 	)
 	show(
-		"Dictionary.firstEntry<KeyType, ValueType>(defaultingTo: \{ key: KeyType, value: ValueType \})",
+		"Dictionary.firstEntry<KeyType, ValueType>(defaultingTo: lazy \{ key: KeyType, value: ValueType \})",
 		ages::firstEntry(defaultingTo { key = "nobody", value = 0 }),
 	)
 	show(
-		"Dictionary.firstEntry<KeyType, ValueType>(defaultingTo: \{ key: KeyType, value: ValueType \}) [empty]",
+		"Dictionary.firstEntry<KeyType, ValueType>(defaultingTo: lazy \{ key: KeyType, value: ValueType \}) [empty]",
 		noAges::firstEntry(defaultingTo { key = "nobody", value = 0 }),
 	)
 	show("Dictionary.set(_ KeyType, to: ValueType)", ages::set("kim", to 7))
@@ -6028,11 +6028,11 @@ c"::quote())
 		ages::update(at "kim", with (age) { <- age::add(1) }),
 	)
 	show(
-		"Dictionary.update(at: KeyType, defaultingTo: ValueType, with: (_: ValueType) -> ValueType)",
+		"Dictionary.update(at: KeyType, defaultingTo: lazy ValueType, with: (_: ValueType) -> ValueType)",
 		ages::update(at "alex", defaultingTo 0, with (age) { <- age::add(1) }),
 	)
 	show(
-		"Dictionary.update(at: KeyType, defaultingTo: ValueType, with: (_: ValueType) -> ValueType) [absent]",
+		"Dictionary.update(at: KeyType, defaultingTo: lazy ValueType, with: (_: ValueType) -> ValueType) [absent]",
 		ages::update(at "kim", defaultingTo 0, with (age) { <- age::add(1) }),
 	)
 	show("Dictionary.remove(at: KeyType)", ages::remove(at "alex"))

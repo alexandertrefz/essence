@@ -408,7 +408,7 @@ declarations {
 			/// @returns — the quotient, or the given value in its place.
 			(
 				by other: Integer,
-				defaultingTo fallback: Transcendental,
+				defaultingTo fallback: lazy Transcendental,
 			) -> Transcendental {
 				<- @::divide(by other)::value(defaultingTo fallback)
 			}
@@ -429,7 +429,7 @@ declarations {
 			/// @returns — the quotient, or the given value in its place.
 			(
 				by other: Rational,
-				defaultingTo fallback: Transcendental,
+				defaultingTo fallback: lazy Transcendental,
 			) -> Transcendental {
 				<- @::divide(by other)::value(defaultingTo fallback)
 			}
@@ -447,7 +447,7 @@ declarations {
 			/// @returns — the quotient, or the given value in its place.
 			(
 				by other: Transcendental,
-				defaultingTo fallback: Rational,
+				defaultingTo fallback: lazy Rational,
 			) -> Rational {
 				<- @::divide(by other)::value(defaultingTo fallback)
 			}

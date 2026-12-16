@@ -95,7 +95,7 @@ implementation {
 				}
 			}
 
-			(_ text: String, defaultingTo fallback: Money) -> Money {
+			(_ text: String, defaultingTo fallback: lazy Money) -> Money {
 				<- Money.parse(text)::value(defaultingTo fallback)
 			}
 		}
@@ -345,7 +345,7 @@ A TypeScript options object is one argument, and its keys can come in any order.
 The rules lead to conventions that callers expect of your methods too:
 
 - The labels mean what they mean in the standard library. `where` takes a check, `on` a function that reads a key, `by` a comparison and `of` a plain value: [`hasItems(where:)`](/docs/library/list#hasItems), [`sort(on .price)`](/docs/library/list#sort), `sort(by:)`, [`count(of 30)`](/docs/library/list#count). A quantifier belongs in the name, not in a mode, so [`hasOnlyItems(where:)`](/docs/library/list#hasOnlyItems) is a method of its own.
-- A method that can come back empty has a `defaultingTo:` twin that returns the plain value. `Money.parse("45,10", defaultingTo Money.Zero)` is the twin of `Money.parse`, and it is an [overload](/docs/reference/syntax-glossary#overload) of the same name: one name with several signatures.
+- A method that can come back empty has a `defaultingTo:` twin that returns the plain value. `Money.parse("45,10", defaultingTo Money.Zero)` is the twin of `Money.parse`, and it is an [overload](/docs/reference/syntax-glossary#overload) of the same name: one name with several signatures. Its fallback is [`lazy`](/docs/language/functions#lazy-parameters), so a caller's fallback is computed only when it is needed.
 - A count that makes no sense returns the empty or obvious result instead of failing, and a lookup that can find nothing returns an [`Optional`](/docs/language/optional) or a `Result`. [`List.repeat("x", times 0)`](/docs/library/list#repeat) is `[]`. Splitting into zero parts has no such result, so the next step refuses it in the signature.
 - A static constant is named like a proper noun, with a capital letter: `Money.Zero`, like the standard library's [`Irrational.Pi`](/docs/library/irrational#Pi).
 - Return types stay as narrow as the value allows, and a new signature is an overload rather than a wider type. `split` returns a [`NonEmptyList<Money>`](/docs/library/list#NonEmptyList), a list known to hold at least one item, so [`shares::firstItem()`](/docs/library/list#firstItem) is a `Money`, not an `Optional`. The standard library's [`Integer::add`](/docs/library/integer#add) has a signature that takes and returns an `Integer`, beside one that takes and returns a [`Rational`](/docs/library/rational).

@@ -481,7 +481,7 @@
 							]
 						},
 						{
-							"signature": "divide(\n\tby other: Integer,\n\tdefaultingTo fallback: Transcendental,\n) -> Transcendental",
+							"signature": "divide(\n\tby other: Integer,\n\tdefaultingTo fallback: lazy Transcendental,\n) -> Transcendental",
 							"summary": "Answers the exact quotient of the Transcendental and an Integer.\n\nA zero divisor answers the given value.",
 							"parameters": [
 								{
@@ -505,7 +505,7 @@
 							]
 						},
 						{
-							"signature": "divide(\n\tby other: Rational,\n\tdefaultingTo fallback: Transcendental,\n) -> Transcendental",
+							"signature": "divide(\n\tby other: Rational,\n\tdefaultingTo fallback: lazy Transcendental,\n) -> Transcendental",
 							"summary": "Answers the exact quotient of the Transcendental and a Rational.\n\nA zero divisor answers the given value.",
 							"parameters": [
 								{
@@ -529,7 +529,7 @@
 							]
 						},
 						{
-							"signature": "divide(\n\tby other: Transcendental,\n\tdefaultingTo fallback: Rational,\n) -> Rational",
+							"signature": "divide(\n\tby other: Transcendental,\n\tdefaultingTo fallback: lazy Rational,\n) -> Rational",
 							"summary": "Answers the exact quotient of the two Transcendentals.\n\nWhere the two are not proportional, the answer is the given value.",
 							"parameters": [
 								{

@@ -162,7 +162,7 @@ declarations {
 			(
 				_ numerator: Integer,
 				over denominator: Integer,
-				defaultingTo fallback: Rational,
+				defaultingTo fallback: lazy Rational,
 			) -> Rational {
 				<- Rational.of(numerator, over denominator)
 					::value(defaultingTo fallback)
@@ -311,7 +311,7 @@ declarations {
 			/// @param _ — the text to read
 			/// @param defaultingTo — the value to answer with when the text is no Rational
 			/// @returns — the Rational, or the given value in its place.
-			(_ text: String, defaultingTo fallback: Rational) -> Rational {
+			(_ text: String, defaultingTo fallback: lazy Rational) -> Rational {
 				<- Rational.parse(text)::value(defaultingTo fallback)
 			}
 		}
@@ -689,7 +689,10 @@ declarations {
 			/// @param by — the divisor
 			/// @param defaultingTo — the value to answer with when there is no quotient
 			/// @returns — the quotient, or the given value in its place.
-			(by other: Rational, defaultingTo fallback: Rational) -> Rational {
+			(
+				by other: Rational,
+				defaultingTo fallback: lazy Rational,
+			) -> Rational {
 				<- @::divide(by other)::value(defaultingTo fallback)
 			}
 
@@ -704,7 +707,10 @@ declarations {
 			/// @param by — the divisor
 			/// @param defaultingTo — the value to answer with when there is no quotient
 			/// @returns — the quotient, or the given value in its place.
-			(by other: Integer, defaultingTo fallback: Rational) -> Rational {
+			(
+				by other: Integer,
+				defaultingTo fallback: lazy Rational,
+			) -> Rational {
 				<- @::divide(by other)::value(defaultingTo fallback)
 			}
 
@@ -803,7 +809,7 @@ declarations {
 			/// @returns — the remainder, or the given value in its place.
 			(
 				dividingBy divisor: Rational,
-				defaultingTo fallback: Rational,
+				defaultingTo fallback: lazy Rational,
 			) -> Rational {
 				<- @::remainder(dividingBy divisor)
 					::value(defaultingTo fallback)
@@ -865,7 +871,7 @@ declarations {
 			/// @returns — the quotient, or the given value in its place.
 			(
 				dividingBy divisor: Rational,
-				defaultingTo fallback: Integer,
+				defaultingTo fallback: lazy Integer,
 			) -> Integer {
 				<- @::quotient(dividingBy divisor)::value(defaultingTo fallback)
 			}
@@ -894,7 +900,7 @@ declarations {
 			/// @returns — the power, or the given value in its place.
 			(
 				to exponent: Integer,
-				defaultingTo fallback: Rational,
+				defaultingTo fallback: lazy Rational,
 			) -> Rational {
 				<- @::raise(to exponent)::value(defaultingTo fallback)
 			}
@@ -940,7 +946,7 @@ declarations {
 			/// @returns — the root, or the given value in its place.
 			(
 				toPlaces places: NonNegativeInteger = 20,
-				defaultingTo fallback: Rational,
+				defaultingTo fallback: lazy Rational,
 			) -> Rational {
 				<- @::squareRoot(toPlaces places)::value(defaultingTo fallback)
 			}
@@ -1215,7 +1221,7 @@ declarations {
 			///
 			/// @param defaultingTo — the value to answer with when there is no reciprocal
 			/// @returns — the reciprocal, or the given value in its place.
-			(defaultingTo fallback: Rational) -> Rational {
+			(defaultingTo fallback: lazy Rational) -> Rational {
 				<- @::reciprocal()::value(defaultingTo fallback)
 			}
 		}

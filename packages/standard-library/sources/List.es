@@ -619,9 +619,10 @@ declarations {
 		/// @returns — the number of items, which is never negative.
 		length() -> NonNegativeInteger
 
-		// Every Method below that can answer empty offers a `defaultingTo:`
+		// Every Method here that can answer empty offers a `defaultingTo:`
 		// entry beside it, answering the bare Type. Each of those entries is
-		// written on `Optional::value(defaultingTo:)`.
+		// written on `Optional::value(defaultingTo:)`, and its fallback is
+		// lazy as that one's is.
 
 		/// Answers the first item, or the first item the check accepts.
 		///
@@ -683,7 +684,7 @@ declarations {
 			///
 			/// @param defaultingTo — the item to answer with when there is none
 			/// @returns — the first item, or the fallback in its place.
-			(defaultingTo fallback: ItemType) -> ItemType {
+			(defaultingTo fallback: lazy ItemType) -> ItemType {
 				<- @::firstItem()::value(defaultingTo fallback)
 			}
 
@@ -700,7 +701,7 @@ declarations {
 			/// @returns — the matching item, or the fallback in its place.
 			(
 				where check: (_: ItemType) -> Boolean,
-				defaultingTo fallback: ItemType,
+				defaultingTo fallback: lazy ItemType,
 			) -> ItemType {
 				<- @::firstItem(where check)::value(defaultingTo fallback)
 			}
@@ -760,7 +761,7 @@ declarations {
 			///
 			/// @param defaultingTo — the item to answer with when there is none
 			/// @returns — the last item, or the fallback in its place.
-			(defaultingTo fallback: ItemType) -> ItemType {
+			(defaultingTo fallback: lazy ItemType) -> ItemType {
 				<- @::lastItem()::value(defaultingTo fallback)
 			}
 
@@ -777,7 +778,7 @@ declarations {
 			/// @returns — the matching item, or the fallback in its place.
 			(
 				where check: (_: ItemType) -> Boolean,
-				defaultingTo fallback: ItemType,
+				defaultingTo fallback: lazy ItemType,
 			) -> ItemType {
 				<- @::lastItem(where check)::value(defaultingTo fallback)
 			}
@@ -806,7 +807,10 @@ declarations {
 			/// @param at — the position of the item
 			/// @param defaultingTo — the item to answer with when the position names none
 			/// @returns — the item at that position, or the fallback in its place.
-			(at index: Integer, defaultingTo fallback: ItemType) -> ItemType {
+			(
+				at index: Integer,
+				defaultingTo fallback: lazy ItemType,
+			) -> ItemType {
 				<- @::item(at index)::value(defaultingTo fallback)
 			}
 
@@ -834,7 +838,7 @@ declarations {
 			/// @returns — the item at that position, or the fallback in its place.
 			(
 				fromEnd offset: Integer,
-				defaultingTo fallback: ItemType,
+				defaultingTo fallback: lazy ItemType,
 			) -> ItemType {
 				<- @::item(fromEnd offset)::value(defaultingTo fallback)
 			}
@@ -908,7 +912,7 @@ declarations {
 			/// @param of — the item to look for
 			/// @param defaultingTo — the position to answer with when the item is absent
 			/// @returns — the zero-based position, or the fallback in its place.
-			(of item: ItemType, defaultingTo fallback: Integer) -> Integer
+			(of item: ItemType, defaultingTo fallback: lazy Integer) -> Integer
 				where ItemType is Equatable {
 				<- @::firstIndex(of item)::value(defaultingTo fallback)
 			}
@@ -926,7 +930,7 @@ declarations {
 			/// @returns — the zero-based position, or the fallback in its place.
 			(
 				where check: (_: ItemType) -> Boolean,
-				defaultingTo fallback: Integer,
+				defaultingTo fallback: lazy Integer,
 			) -> Integer {
 				<- @::firstIndex(where check)::value(defaultingTo fallback)
 			}
@@ -962,7 +966,7 @@ declarations {
 			/// @param of — the item to look for
 			/// @param defaultingTo — the position to answer with when the item is absent
 			/// @returns — the zero-based position, or the fallback in its place.
-			(of item: ItemType, defaultingTo fallback: Integer) -> Integer
+			(of item: ItemType, defaultingTo fallback: lazy Integer) -> Integer
 				where ItemType is Equatable {
 				<- @::lastIndex(of item)::value(defaultingTo fallback)
 			}
@@ -1003,7 +1007,7 @@ declarations {
 			/// @returns — the zero-based position, or the fallback in its place.
 			(
 				where check: (_: ItemType) -> Boolean,
-				defaultingTo fallback: Integer,
+				defaultingTo fallback: lazy Integer,
 			) -> Integer {
 				<- @::lastIndex(where check)::value(defaultingTo fallback)
 			}
@@ -1106,7 +1110,7 @@ declarations {
 			///
 			/// @param defaultingTo — the item to answer with when there is no only item
 			/// @returns — the item, or the fallback in its place.
-			(defaultingTo fallback: ItemType) -> ItemType {
+			(defaultingTo fallback: lazy ItemType) -> ItemType {
 				<- @::onlyItem()::value(defaultingTo fallback)
 			}
 		}
@@ -2061,7 +2065,7 @@ declarations {
 			/// @returns — the item, or the fallback in its place.
 			<Key is Comparable>(
 				on key: (_: ItemType) -> Key,
-				defaultingTo fallback: ItemType,
+				defaultingTo fallback: lazy ItemType,
 			) -> ItemType {
 				<- @::lowestItem(on key)::value(defaultingTo fallback)
 			}
@@ -2107,7 +2111,7 @@ declarations {
 			///
 			/// @param defaultingTo — the item to answer with when there is none
 			/// @returns — the item, or the fallback in its place.
-			(defaultingTo fallback: ItemType) -> ItemType
+			(defaultingTo fallback: lazy ItemType) -> ItemType
 				where ItemType is Comparable {
 				<- @::lowestItem()::value(defaultingTo fallback)
 			}
@@ -2166,7 +2170,7 @@ declarations {
 			/// @returns — the item, or the fallback in its place.
 			<Key is Comparable>(
 				on key: (_: ItemType) -> Key,
-				defaultingTo fallback: ItemType,
+				defaultingTo fallback: lazy ItemType,
 			) -> ItemType {
 				<- @::highestItem(on key)::value(defaultingTo fallback)
 			}
@@ -2212,7 +2216,7 @@ declarations {
 			///
 			/// @param defaultingTo — the item to answer with when there is none
 			/// @returns — the item, or the fallback in its place.
-			(defaultingTo fallback: ItemType) -> ItemType
+			(defaultingTo fallback: lazy ItemType) -> ItemType
 				where ItemType is Comparable {
 				<- @::highestItem()::value(defaultingTo fallback)
 			}

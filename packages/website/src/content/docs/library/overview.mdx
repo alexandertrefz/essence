@@ -146,7 +146,7 @@ A type page shows each entry's signature as the sources write it. These are thre
 // fragment
 firstItem() -> Optional<ItemType>
 firstItem(where check: (_: ItemType) -> Boolean) -> Optional<ItemType>
-firstItem(defaultingTo fallback: ItemType) -> ItemType
+firstItem(defaultingTo fallback: lazy ItemType) -> ItemType
 contains(_ item: ItemType) -> Boolean where ItemType is Equatable
 sort(in order: SortOrder = #Ascending) -> List<ItemType>
 	where ItemType is Comparable
@@ -202,7 +202,7 @@ Error: { id: Integer, price: Integer } does not conform to 'Comparable'
 
 **Overload sets.** Several entries under one name are an [overload](/docs/reference/syntax-glossary#overload) set. The call's labels and the types of its arguments pick one entry, and that entry fixes the return type. The type page lists every entry under the one heading.
 
-**An `Optional` result and its twin.** An entry that can find nothing returns an `Optional`. Most such entries have a twin beside them, with the same labels plus `defaultingTo:`. The twin returns the item itself, and falls back to the value given when there is none.
+**An `Optional` result and its twin.** An entry that can find nothing returns an `Optional`. Most such entries have a twin beside them, with the same labels plus `defaultingTo:`. The twin returns the item itself, and falls back to the value given when there is none. The fallback is [lazy](/docs/language/functions#lazy-parameters): it is evaluated only when there is none.
 
 **The static spelling.** Every method is also a static on its namespace that takes the receiver as its first argument, so `List.sort(prices, in #Descending)` is `prices::sort(in #Descending)`. A signature that starts with `static`, as `static parse(_ text: String) -> Optional<Integer>` does, has only that spelling: `Integer.parse("42")`.
 

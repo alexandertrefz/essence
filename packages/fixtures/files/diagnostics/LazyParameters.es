@@ -43,12 +43,12 @@ implementation {
 	}
 
 	namespace OnBoolean for Boolean {
-		choose(_ value: lazy Integer) -> Integer {
+		choose(_ value: Integer) -> Integer {
 			<- value
 		}
 	}
 
-	// A dispatched call reads its Arguments once, for whichever Method answers.
+	// A dispatched call passes its Arguments once, so both Methods must hold one back.
 	constant either: Integer | Boolean = 1
 	constant chosen = either::choose(2)
 }

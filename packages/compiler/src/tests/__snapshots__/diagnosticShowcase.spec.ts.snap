@@ -2113,7 +2113,7 @@ Error: 'complete' waits, and nothing here can wait
 ────╯
 
 [lazy-dispatch]
-Error: This call dispatches over a Union, and 'choose' has a lazy Parameter
+Error: This call dispatches over a Union to Methods that hold back different Arguments
     ╭─┤ LazyParameters.es:53:28 │
     │
  53 │     constant chosen = either::choose(2)
@@ -2122,7 +2122,7 @@ Error: This call dispatches over a Union, and 'choose' has a lazy Parameter
     │ 
     │ Help: Match the value first, so each arm calls one Method.
     │ 
-    │ Note: A dispatched call reads its Arguments once, before it knows which Method answers, so none of them can be held back.
+    │ Note: A dispatched call passes its Arguments once, before it knows which 'choose' answers, so an Argument is held back for every member or for none.
 ────╯
 
 ─── 5 errors

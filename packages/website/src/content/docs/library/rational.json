@@ -94,7 +94,7 @@
 							]
 						},
 						{
-							"signature": "static of(\n\t_ numerator: Integer,\n\tover denominator: Integer,\n\tdefaultingTo fallback: Rational,\n) -> Rational",
+							"signature": "static of(\n\t_ numerator: Integer,\n\tover denominator: Integer,\n\tdefaultingTo fallback: lazy Rational,\n) -> Rational",
 							"summary": "Builds the Rational from two Integers, with a value to answer when the denominator is zero.",
 							"parameters": [
 								{
@@ -157,7 +157,7 @@
 							"examples": []
 						},
 						{
-							"signature": "static parse(_ text: String, defaultingTo fallback: Rational) -> Rational",
+							"signature": "static parse(_ text: String, defaultingTo fallback: lazy Rational) -> Rational",
 							"summary": "Reads a Rational from its text form, with a value to answer when the text has another shape.",
 							"parameters": [
 								{
@@ -837,7 +837,7 @@
 							]
 						},
 						{
-							"signature": "divide(by other: Rational, defaultingTo fallback: Rational) -> Rational",
+							"signature": "divide(\n\tby other: Rational,\n\tdefaultingTo fallback: lazy Rational,\n) -> Rational",
 							"summary": "Divides by a Rational, and answers the given value when the divisor is zero.",
 							"parameters": [
 								{
@@ -861,7 +861,7 @@
 							]
 						},
 						{
-							"signature": "divide(by other: Integer, defaultingTo fallback: Rational) -> Rational",
+							"signature": "divide(\n\tby other: Integer,\n\tdefaultingTo fallback: lazy Rational,\n) -> Rational",
 							"summary": "Divides by an Integer, and answers the given value when the divisor is zero.",
 							"parameters": [
 								{
@@ -964,7 +964,7 @@
 							]
 						},
 						{
-							"signature": "remainder(\n\tdividingBy divisor: Rational,\n\tdefaultingTo fallback: Rational,\n) -> Rational",
+							"signature": "remainder(\n\tdividingBy divisor: Rational,\n\tdefaultingTo fallback: lazy Rational,\n) -> Rational",
 							"summary": "Answers the remainder, with a value to answer when the divisor is zero.",
 							"parameters": [
 								{
@@ -1037,7 +1037,7 @@
 							]
 						},
 						{
-							"signature": "quotient(\n\tdividingBy divisor: Rational,\n\tdefaultingTo fallback: Integer,\n) -> Integer",
+							"signature": "quotient(\n\tdividingBy divisor: Rational,\n\tdefaultingTo fallback: lazy Integer,\n) -> Integer",
 							"summary": "Answers the quotient, with a value to answer when the divisor is zero.",
 							"parameters": [
 								{
@@ -1093,7 +1093,7 @@
 							]
 						},
 						{
-							"signature": "raise(\n\tto exponent: Integer,\n\tdefaultingTo fallback: Rational,\n) -> Rational",
+							"signature": "raise(\n\tto exponent: Integer,\n\tdefaultingTo fallback: lazy Rational,\n) -> Rational",
 							"summary": "Raises the Rational to the given power, and answers the given value when there is no power.",
 							"parameters": [
 								{
@@ -1166,7 +1166,7 @@
 							]
 						},
 						{
-							"signature": "squareRoot(\n\ttoPlaces places: NonNegativeInteger = 20,\n\tdefaultingTo fallback: Rational,\n) -> Rational",
+							"signature": "squareRoot(\n\ttoPlaces places: NonNegativeInteger = 20,\n\tdefaultingTo fallback: lazy Rational,\n) -> Rational",
 							"summary": "Answers the square root rounded to the given places, with a value to answer for a negative Rational.",
 							"parameters": [
 								{
@@ -1802,7 +1802,7 @@
 							]
 						},
 						{
-							"signature": "reciprocal(defaultingTo fallback: Rational) -> Rational",
+							"signature": "reciprocal(defaultingTo fallback: lazy Rational) -> Rational",
 							"summary": "Answers the reciprocal, with a value to answer for zero.",
 							"parameters": [
 								{

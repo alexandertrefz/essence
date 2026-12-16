@@ -522,7 +522,7 @@ describe("Dictionary literals", () => {
 				})?.signatures.map((signature) => signature.label),
 			).toEqual([
 				"value(at: KeyType) -> Optional<ValueType> where KeyType is Equatable",
-				"value(at: KeyType, defaultingTo: ValueType) -> ValueType where KeyType is Equatable",
+				"value(at: KeyType, defaultingTo: lazy ValueType) -> ValueType where KeyType is Equatable",
 			])
 		})
 

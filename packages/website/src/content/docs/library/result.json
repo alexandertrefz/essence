@@ -473,8 +473,8 @@
 					"examples": [],
 					"entries": [
 						{
-							"signature": "or(\n\t_ other: Result<ValueType, FailureType>,\n) -> Result<ValueType, FailureType>",
-							"summary": "Answers the Result when it holds a value, and the given Result otherwise.\n\nA chain of calls reads as a list of fallbacks, and the first value in it decides the answer. The reason of a receiver that failed is dropped. The Argument is read whether or not the receiver failed.",
+							"signature": "or(\n\t_ other: lazy Result<ValueType, FailureType>,\n) -> Result<ValueType, FailureType>",
+							"summary": "Answers the Result when it holds a value, and the given Result otherwise.\n\nA chain of calls reads as a list of fallbacks, and the first value in it decides the answer. The reason of a receiver that failed is dropped. The Argument is evaluated only when the receiver failed.",
 							"parameters": [
 								{
 									"name": "_",

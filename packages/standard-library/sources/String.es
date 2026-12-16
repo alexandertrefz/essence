@@ -578,7 +578,10 @@ declarations {
 			/// @param at — the position to read
 			/// @param defaultingTo — the character to answer with when the position is outside the String
 			/// @returns — the character, or the given one in its place.
-			(at index: Integer, defaultingTo fallback: Character) -> Character {
+			(
+				at index: Integer,
+				defaultingTo fallback: lazy Character,
+			) -> Character {
 				<- @::character(at index)::value(defaultingTo fallback)
 			}
 
@@ -601,7 +604,7 @@ declarations {
 			/// @returns — the character, or the given one in its place.
 			(
 				fromEnd offset: Integer,
-				defaultingTo fallback: Character,
+				defaultingTo fallback: lazy Character,
 			) -> Character {
 				<- @::character(fromEnd offset)::value(defaultingTo fallback)
 			}
@@ -629,7 +632,7 @@ declarations {
 			/// @param of — the String to look for
 			/// @param defaultingTo — the position to answer with when the String does not occur
 			/// @returns — the zero-based position, or the given one in its place.
-			(of part: String, defaultingTo fallback: Integer) -> Integer {
+			(of part: String, defaultingTo fallback: lazy Integer) -> Integer {
 				<- @::firstIndex(of part)::value(defaultingTo fallback)
 			}
 
@@ -675,7 +678,7 @@ declarations {
 			/// @param of — the String to look for
 			/// @param defaultingTo — the position to answer with when the String does not occur
 			/// @returns — the zero-based position, or the given one in its place.
-			(of part: String, defaultingTo fallback: Integer) -> Integer {
+			(of part: String, defaultingTo fallback: lazy Integer) -> Integer {
 				<- @::lastIndex(of part)::value(defaultingTo fallback)
 			}
 
@@ -717,7 +720,7 @@ declarations {
 			///
 			/// @param defaultingTo — the character to answer with when the String is empty
 			/// @returns — the first character, or the given one in its place.
-			(defaultingTo fallback: Character) -> Character {
+			(defaultingTo fallback: lazy Character) -> Character {
 				<- @::character(at 0, defaultingTo fallback)
 			}
 		}
@@ -743,7 +746,7 @@ declarations {
 			///
 			/// @param defaultingTo — the character to answer with when the String is empty
 			/// @returns — the last character, or the given one in its place.
-			(defaultingTo fallback: Character) -> Character {
+			(defaultingTo fallback: lazy Character) -> Character {
 				<- @::character(fromEnd 0, defaultingTo fallback)
 			}
 		}

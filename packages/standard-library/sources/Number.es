@@ -316,7 +316,7 @@ declarations {
 			/// @returns — the mean, or the given value in its place.
 			(
 				_ integers: List<Integer>,
-				defaultingTo fallback: Rational,
+				defaultingTo fallback: lazy Rational,
 			) -> Rational {
 				<- Number.average(integers)::value(defaultingTo fallback)
 			}
@@ -335,7 +335,7 @@ declarations {
 			/// @returns — the mean, or the given value in its place.
 			(
 				_ rationals: List<Rational>,
-				defaultingTo fallback: Rational,
+				defaultingTo fallback: lazy Rational,
 			) -> Rational {
 				<- Number.average(rationals)::value(defaultingTo fallback)
 			}
@@ -354,7 +354,7 @@ declarations {
 			/// @returns — the mean, or the given value in its place.
 			(
 				_ numbers: List<Number>,
-				defaultingTo fallback: Rational,
+				defaultingTo fallback: lazy Rational,
 			) -> Rational {
 				<- Number.average(numbers)::value(defaultingTo fallback)
 			}
@@ -596,7 +596,7 @@ declarations {
 			/// @returns — the lowest Integer, or the given value in its place.
 			(
 				_ integers: List<Integer>,
-				defaultingTo fallback: Integer,
+				defaultingTo fallback: lazy Integer,
 			) -> Integer {
 				<- Number.lowest(integers)::value(defaultingTo fallback)
 			}
@@ -615,7 +615,7 @@ declarations {
 			/// @returns — the lowest Rational, or the given value in its place.
 			(
 				_ rationals: List<Rational>,
-				defaultingTo fallback: Rational,
+				defaultingTo fallback: lazy Rational,
 			) -> Rational {
 				<- Number.lowest(rationals)::value(defaultingTo fallback)
 			}
@@ -632,7 +632,10 @@ declarations {
 			/// @param _ — the Numbers to compare
 			/// @param defaultingTo — the value to answer with when there is no lowest
 			/// @returns — the lowest Number, or the given value in its place.
-			(_ numbers: List<Number>, defaultingTo fallback: Number) -> Number {
+			(
+				_ numbers: List<Number>,
+				defaultingTo fallback: lazy Number,
+			) -> Number {
 				<- Number.lowest(numbers)::value(defaultingTo fallback)
 			}
 
@@ -873,7 +876,7 @@ declarations {
 			/// @returns — the highest Integer, or the given value in its place.
 			(
 				_ integers: List<Integer>,
-				defaultingTo fallback: Integer,
+				defaultingTo fallback: lazy Integer,
 			) -> Integer {
 				<- Number.highest(integers)::value(defaultingTo fallback)
 			}
@@ -892,7 +895,7 @@ declarations {
 			/// @returns — the highest Rational, or the given value in its place.
 			(
 				_ rationals: List<Rational>,
-				defaultingTo fallback: Rational,
+				defaultingTo fallback: lazy Rational,
 			) -> Rational {
 				<- Number.highest(rationals)::value(defaultingTo fallback)
 			}
@@ -909,7 +912,10 @@ declarations {
 			/// @param _ — the Numbers to compare
 			/// @param defaultingTo — the value to answer with when there is no highest
 			/// @returns — the highest Number, or the given value in its place.
-			(_ numbers: List<Number>, defaultingTo fallback: Number) -> Number {
+			(
+				_ numbers: List<Number>,
+				defaultingTo fallback: lazy Number,
+			) -> Number {
 				<- Number.highest(numbers)::value(defaultingTo fallback)
 			}
 
@@ -1020,7 +1026,7 @@ declarations {
 			/// @param _ — the text to read
 			/// @param defaultingTo — the value to answer with when the text is no Number
 			/// @returns — the Number, or the given value in its place.
-			(_ text: String, defaultingTo fallback: Number) -> Number {
+			(_ text: String, defaultingTo fallback: lazy Number) -> Number {
 				<- Number.parse(text)::value(defaultingTo fallback)
 			}
 		}

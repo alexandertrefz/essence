@@ -2,11 +2,7 @@ import type { common } from "@essence-lang/interfaces"
 
 import { primary, reportError, secondary } from "../diagnostics/index"
 import { barredCompletion } from "../helpers/describe"
-import {
-	heldArguments,
-	lazyIndices,
-	methodSignature,
-} from "../helpers/lazyParameters"
+import { dispatchedLazyIndices, heldArguments } from "../helpers/lazyParameters"
 import { forEachTypedChild, type TypedNode } from "../visitor/typed"
 
 // The refusals that keep a held-back Argument inside its call. A thunk that
@@ -127,26 +123,16 @@ function reportCapturedLazyParameter(node: common.typed.IdentifierNode): void {
 	)
 }
 
-// A call that dispatches over a Union to a Method that holds an Argument back.
-// Each branch is a call of its own, and the Arguments are read once for all.
+// A call that dispatches over a Union to Methods that hold back different
+// Arguments. The Arguments are passed once for every branch, so each must be
+// held back by all of them or by none.
 function reportLazyDispatch(node: common.typed.MethodInvocationNode): void {
-	let holdsBack = (node.dispatch ?? []).some(
-		(dispatchCase) =>
-			lazyIndices(
-				methodSignature(
-					dispatchCase.namespaceType,
-					node.member.name,
-					dispatchCase.overloadedMethodIndex,
-				),
-			).size > 0,
-	)
-
-	if (!holdsBack) {
+	if (dispatchedLazyIndices(node) !== null) {
 		return
 	}
 
 	reportError(
-		`This call dispatches over a Union, and '${node.member.name}' has a lazy Parameter`,
+		`This call dispatches over a Union to Methods that hold back different Arguments`,
 		node.member.position,
 		{
 			code: "lazy-dispatch",
@@ -157,7 +143,7 @@ function reportLazyDispatch(node: common.typed.MethodInvocationNode): void {
 				),
 			],
 			notes: [
-				"A dispatched call reads its Arguments once, before it knows which Method answers, so none of them can be held back.",
+				`A dispatched call passes its Arguments once, before it knows which '${node.member.name}' answers, so an Argument is held back for every member or for none.`,
 			],
 			helps: ["Match the value first, so each arm calls one Method."],
 		},

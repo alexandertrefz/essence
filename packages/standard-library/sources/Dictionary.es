@@ -348,8 +348,10 @@ declarations {
 			/// @param at — the key to look for
 			/// @param defaultingTo — the value to answer with when the key holds no value
 			/// @returns — the value, or the fallback in its place.
-			(at key: KeyType, defaultingTo fallback: ValueType) -> ValueType
-				where KeyType is Equatable {
+			(
+				at key: KeyType,
+				defaultingTo fallback: lazy ValueType,
+			) -> ValueType where KeyType is Equatable {
 				<- @::value(at key)::value(defaultingTo fallback)
 			}
 		}
@@ -427,7 +429,7 @@ declarations {
 			/// @param defaultingTo — the entry to answer with for the empty Dictionary
 			/// @returns — the entry, or the given one in its place.
 			(
-				defaultingTo fallback: { key: KeyType, value: ValueType },
+				defaultingTo fallback: lazy { key: KeyType, value: ValueType },
 			) -> { key: KeyType, value: ValueType } {
 				<- @::firstEntry()::value(defaultingTo fallback)
 			}
@@ -506,7 +508,7 @@ declarations {
 			/// @returns — the Dictionary with the transformed value.
 			(
 				at key: KeyType,
-				defaultingTo start: ValueType,
+				defaultingTo start: lazy ValueType,
 				with transform: (_: ValueType) -> ValueType,
 			) -> Dictionary<KeyType, ValueType> where KeyType is Equatable {
 				<- @::set(

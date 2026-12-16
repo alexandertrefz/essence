@@ -355,7 +355,7 @@
 							]
 						},
 						{
-							"signature": "static average(\n\t_ integers: List<Integer>,\n\tdefaultingTo fallback: Rational,\n) -> Rational",
+							"signature": "static average(\n\t_ integers: List<Integer>,\n\tdefaultingTo fallback: lazy Rational,\n) -> Rational",
 							"summary": "The arithmetic mean of the Integers, with a value to answer for the empty List.",
 							"parameters": [
 								{
@@ -379,7 +379,7 @@
 							]
 						},
 						{
-							"signature": "static average(\n\t_ rationals: List<Rational>,\n\tdefaultingTo fallback: Rational,\n) -> Rational",
+							"signature": "static average(\n\t_ rationals: List<Rational>,\n\tdefaultingTo fallback: lazy Rational,\n) -> Rational",
 							"summary": "The arithmetic mean of the Rationals, with a value to answer for the empty List.",
 							"parameters": [
 								{
@@ -403,7 +403,7 @@
 							]
 						},
 						{
-							"signature": "static average(\n\t_ numbers: List<Number>,\n\tdefaultingTo fallback: Rational,\n) -> Rational",
+							"signature": "static average(\n\t_ numbers: List<Number>,\n\tdefaultingTo fallback: lazy Rational,\n) -> Rational",
 							"summary": "The arithmetic mean of the Numbers, with a value to answer for the empty List.",
 							"parameters": [
 								{
@@ -640,7 +640,7 @@
 							]
 						},
 						{
-							"signature": "static lowest(\n\t_ integers: List<Integer>,\n\tdefaultingTo fallback: Integer,\n) -> Integer",
+							"signature": "static lowest(\n\t_ integers: List<Integer>,\n\tdefaultingTo fallback: lazy Integer,\n) -> Integer",
 							"summary": "The lowest of the Integers, with a value to answer for the empty List.",
 							"parameters": [
 								{
@@ -664,7 +664,7 @@
 							]
 						},
 						{
-							"signature": "static lowest(\n\t_ rationals: List<Rational>,\n\tdefaultingTo fallback: Rational,\n) -> Rational",
+							"signature": "static lowest(\n\t_ rationals: List<Rational>,\n\tdefaultingTo fallback: lazy Rational,\n) -> Rational",
 							"summary": "The lowest of the Rationals, with a value to answer for the empty List.",
 							"parameters": [
 								{
@@ -688,7 +688,7 @@
 							]
 						},
 						{
-							"signature": "static lowest(_ numbers: List<Number>, defaultingTo fallback: Number) -> Number",
+							"signature": "static lowest(\n\t_ numbers: List<Number>,\n\tdefaultingTo fallback: lazy Number,\n) -> Number",
 							"summary": "The lowest of the Numbers, with a value to answer for the empty List.",
 							"parameters": [
 								{
@@ -925,7 +925,7 @@
 							]
 						},
 						{
-							"signature": "static highest(\n\t_ integers: List<Integer>,\n\tdefaultingTo fallback: Integer,\n) -> Integer",
+							"signature": "static highest(\n\t_ integers: List<Integer>,\n\tdefaultingTo fallback: lazy Integer,\n) -> Integer",
 							"summary": "The highest of the Integers, with a value to answer for the empty List.",
 							"parameters": [
 								{
@@ -949,7 +949,7 @@
 							]
 						},
 						{
-							"signature": "static highest(\n\t_ rationals: List<Rational>,\n\tdefaultingTo fallback: Rational,\n) -> Rational",
+							"signature": "static highest(\n\t_ rationals: List<Rational>,\n\tdefaultingTo fallback: lazy Rational,\n) -> Rational",
 							"summary": "The highest of the Rationals, with a value to answer for the empty List.",
 							"parameters": [
 								{
@@ -973,7 +973,7 @@
 							]
 						},
 						{
-							"signature": "static highest(_ numbers: List<Number>, defaultingTo fallback: Number) -> Number",
+							"signature": "static highest(\n\t_ numbers: List<Number>,\n\tdefaultingTo fallback: lazy Number,\n) -> Number",
 							"summary": "The highest of the Numbers, with a value to answer for the empty List.",
 							"parameters": [
 								{
@@ -1086,7 +1086,7 @@
 							]
 						},
 						{
-							"signature": "static parse(_ text: String, defaultingTo fallback: Number) -> Number",
+							"signature": "static parse(_ text: String, defaultingTo fallback: lazy Number) -> Number",
 							"summary": "Reads a Number from its text form, with a value to answer when the text has another shape.",
 							"parameters": [
 								{
