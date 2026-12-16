@@ -405,6 +405,26 @@ describe("A capability the host hands in", () => {
 		})
 	})
 
+	// The Program's Types live on the top level Scope, so the lookup walks up
+	// from the test's own.
+	it("takes a terminal in a test's 'with'", () => {
+		expect(
+			compiles(
+				`import {
+	from host { terminal }
+}
+
+tests {
+	test "hands the terminal on" with { terminal = terminal } {
+		expect true
+	}
+}
+`,
+				{ tests: true },
+			),
+		).toBe(true)
+	})
+
 	// D3: a capability is a Parameter or a top-level Constant, never a part
 	// of a value.
 	describe("a capability stored in a value", () => {

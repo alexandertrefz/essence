@@ -61,7 +61,7 @@ export const capabilityTypeNames: ReadonlySet<string> = new Set(
 // Module need not import the Type to hold the capability and call its Methods.
 export function capabilityOf(
 	name: string,
-	scope: Pick<enricher.Scope, "types">,
+	scope: Pick<enricher.Scope, "types"> & { parent?: enricher.Scope | null },
 ): { type: common.Type; namespace: common.NamespaceType | null } | null {
 	let declared = Object.hasOwn(capabilityTypes, name)
 		? capabilityTypes[name]!
@@ -71,10 +71,22 @@ export function capabilityOf(
 		return null
 	}
 
+	// A test's Scope declares no Types of its own, so the walk reaches the
+	// Program's.
 	if (declared.module === undefined) {
-		let type = scope.types[declared.type]
+		for (
+			let current: typeof scope | null = scope;
+			current !== null;
+			current = current.parent ?? null
+		) {
+			let type = current.types[declared.type]
 
-		return type === undefined ? null : { type, namespace: null }
+			if (type !== undefined) {
+				return { type, namespace: null }
+			}
+		}
+
+		return null
 	}
 
 	let surface = loadStdlib().libraryModules[declared.module]?.surface
