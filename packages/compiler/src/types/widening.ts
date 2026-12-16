@@ -7,23 +7,54 @@ import { matchesType } from "./algebra"
 // packages/compiler/src/enricher/DEVELOPMENT.md.
 
 // Off while an Overload set is probed for a candidate that takes the Arguments
-// as they stand, so a widening never beats an exact entry.
-let wideningAllowed = true
+// as they stand, so a widening never beats an exact entry. A dispatch over a
+// Union's members widens an Argument only as a whole, each branch on its own.
+type WideningMode = "all" | "whole" | "none"
+
+let wideningMode: WideningMode = "all"
 
 export function wideningOn(): boolean {
-	return wideningAllowed
+	return wideningMode !== "none"
+}
+
+// What the admission cache keys a widening's answer by.
+export function currentWideningMode(): WideningMode {
+	return wideningMode
 }
 
 export function withoutWidening<Result>(work: () => Result): Result {
-	let outer = wideningAllowed
+	return withWideningMode("none", work)
+}
 
-	wideningAllowed = false
+// Widens an Argument as a whole and nothing written inside one. A dispatch
+// converts a whole Argument per branch, but it has no per-branch copy of a
+// written List's items.
+export function withWholeWidening<Result>(work: () => Result): Result {
+	return withWideningMode(wideningMode === "none" ? "none" : "whole", work)
+}
+
+function withWideningMode<Result>(
+	mode: WideningMode,
+	work: () => Result,
+): Result {
+	let outer = wideningMode
+
+	wideningMode = mode
 
 	try {
 		return work()
 	} finally {
-		wideningAllowed = outer
+		wideningMode = outer
 	}
+}
+
+// The Rational a whole Argument is admitted at in a dispatch, where
+// `widenedIntegerType` answers nothing.
+export function wholeWidenedIntegerType(
+	expected: common.Type,
+	actual: common.Type,
+): common.RationalType | null {
+	return wideningMode === "whole" ? integerWidenedTo(expected, actual) : null
 }
 
 // Whether a value of this Type is an Integer, a refinement of one included.
@@ -45,7 +76,14 @@ export function widenedIntegerType(
 	expected: common.Type,
 	actual: common.Type,
 ): common.RationalType | null {
-	if (!wideningAllowed || !isIntegerKind(actual)) {
+	return wideningMode === "all" ? integerWidenedTo(expected, actual) : null
+}
+
+function integerWidenedTo(
+	expected: common.Type,
+	actual: common.Type,
+): common.RationalType | null {
+	if (!isIntegerKind(actual)) {
 		return null
 	}
 

@@ -971,9 +971,13 @@ cleanly. Otherwise it selects again with widening on. The Arguments are enriched
 (`enrichAhead`), so what they report stands when that probe is dropped. Across Namespaces, `widensAnArgument` drops a
 Namespace whose chosen entry needed a widening wherever another took the call as written. Without that drop,
 `1/2::add(1)` would reach `PositiveRational::add` and skip `Rational::add(_: Integer)`. A written receiver proves its
-refinements under `withoutWidening`, since a receiver is no admission. A call that dispatches on a Union's members
-resolves without widening too. Its branches share one Argument, which can't be a Rational for one branch and an
-Integer for another.
+refinements under `withoutWidening`, since a receiver is no admission.
+
+**Dispatch.** A call that dispatches on a Union's members resolves under `withWholeWidening`. A branch widens an
+Integer Argument as a whole, or the Integer member of a split one, through `wholeWidenedIntegerType`. Nothing written
+inside an Argument widens, since the branches share the written List and only one value can stand in it.
+`keepingExact` drops a branch's Namespace that widens wherever another takes the Arguments as written, as
+`widensAnArgument` does for a single receiver.
 
 **Conversion.** `convertAdmittedValues` in `widenings.ts` walks the finished typed Program once, after both
 `enrich` and `enrichPrograms`. It looks again at each admission place with the Type declared there. A written
@@ -982,7 +986,9 @@ Integer becomes the `RationalValue` it spells, and any other value is wrapped in
 from the parts. An Argument is measured against the committed signature, and a Method's receiver binds its
 Namespace's Type Parameters first. A `<-` in a `match` arm is measured against the `match`'s Type, not the Function's.
 A payload default is converted on the Case Type too (`payloadDefault.values`), which is what a construction copies.
-A whole `List<Integer>` that is not written out is never converted, so it does not fit `List<Rational>`.
+A whole `List<Integer>` that is not written out is never converted, so it does not fit `List<Rational>`. A dispatched
+call converts an Argument every branch widens where it is written. One that only some branches widen is listed on each
+of those cases as `widenedArguments`, and the runtime converts it as the case is taken.
 
 ## Existentials
 

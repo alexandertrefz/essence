@@ -180,56 +180,174 @@ function widenPayload(
 }
 
 // Each written Argument against the Parameter it fills, in the committed
-// signature. A call that dispatches per member of a Union has no one
-// signature, and is left as it is.
+// signature. A call that dispatches per member of a Union widens per branch.
 function widenArguments(
 	node:
 		| common.typed.FunctionInvocationNode
 		| common.typed.MethodInvocationNode,
 	widen: Widen,
 ): void {
+	if (node.nodeType === "MethodInvocation" && node.dispatch !== null) {
+		widenDispatchedArguments(node, node.dispatch, widen)
+
+		return
+	}
+
 	let signature =
 		node.nodeType === "FunctionInvocation"
 			? signatureOf(node.name.type, node.overloadedMethodIndex)
-			: node.dispatch === null
-				? signatureOf(
-						node.namespace.type.methods[node.member.name],
-						node.overloadedMethodIndex,
-					)
-				: null
+			: signatureOf(
+					node.namespace.type.methods[node.member.name],
+					node.overloadedMethodIndex,
+				)
 
 	if (signature === null) {
 		return
 	}
 
-	let omitted = new Set(node.omittedParameterIndices)
-	let written = signature.parameterTypes
-		.map((parameter, index) => ({ parameter, index }))
-		.filter(
-			({ index }) =>
-				!omitted.has(index) &&
-				!(node.nodeType === "MethodInvocation" && index === 0),
-		)
-
+	let parameters = writtenParameters(
+		signature,
+		node.omittedParameterIndices,
+		node.nodeType === "MethodInvocation",
+	)
 	let bindings =
 		node.nodeType === "MethodInvocation"
 			? receiverBindings(node.namespace.type, node.base.type)
 			: new Map()
 
 	for (let [index, argument] of node.arguments.entries()) {
-		let parameter = written[index]?.parameter
+		let parameter = parameters[index]
 
 		if (parameter !== undefined) {
 			argument.value = widen(
 				argument.value,
-				parameter.type.type === "GenericUse" &&
-					!bindings.has(parameter.type.name)
-					? parameter.type
-					: applyGenericBindings(parameter.type, bindings),
+				parameter.type === "GenericUse" && !bindings.has(parameter.name)
+					? parameter
+					: applyGenericBindings(parameter, bindings),
 			)
 			argument.type = argument.value.type
 		}
 	}
+}
+
+// The Parameters the written Arguments fill, in order.
+function writtenParameters(
+	signature: common.BaseFunction,
+	omittedParameterIndices: Array<number>,
+	hasReceiver: boolean,
+): Array<common.Type | common.GenericUse> {
+	let omitted = new Set(omittedParameterIndices)
+
+	return signature.parameterTypes
+		.filter(
+			(_, index) => !omitted.has(index) && !(hasReceiver && index === 0),
+		)
+		.map((parameter) => parameter.type)
+}
+
+// A dispatched call shares its Arguments, and only a whole Integer widens.
+// One every branch widens is converted where it is written. One only some
+// branches widen is listed on each, for the runtime to convert as that branch
+// is taken. See "Integers where a Rational is declared" in DEVELOPMENT.md.
+function widenDispatchedArguments(
+	node: common.typed.MethodInvocationNode,
+	dispatch: Array<common.DispatchCase>,
+	widen: Widen,
+): void {
+	let widened = dispatch.map((dispatchCase) =>
+		widenedByCase(node, dispatchCase),
+	)
+
+	for (let [index, argument] of node.arguments.entries()) {
+		let rational = widened.map((byIndex) => byIndex.get(index))
+		let shared = rational[0]
+
+		if (
+			shared === undefined ||
+			!rational.every((each) => each !== undefined) ||
+			dispatch.some((dispatchCase) =>
+				dispatchCase.argumentMembers.some(
+					(member) => member.index === index,
+				),
+			)
+		) {
+			continue
+		}
+
+		argument.value = widen(argument.value, shared)
+		argument.type = argument.value.type
+
+		for (let byIndex of widened) {
+			byIndex.delete(index)
+		}
+	}
+
+	for (let [caseIndex, dispatchCase] of dispatch.entries()) {
+		let indices = [...widened[caseIndex]!.keys()]
+
+		if (indices.length > 0) {
+			dispatchCase.widenedArguments = indices.toSorted((a, b) => a - b)
+		}
+	}
+}
+
+// The Arguments a branch widens, by index, with the Rational each is widened
+// to. A split Argument is measured as the member the branch tests, and one
+// typed for the branch alone is left as it is.
+function widenedByCase(
+	node: common.typed.MethodInvocationNode,
+	dispatchCase: common.DispatchCase,
+): Map<number, common.RationalType> {
+	let widened = new Map<number, common.RationalType>()
+	let signature = signatureOf(
+		dispatchCase.namespaceType.methods[node.member.name],
+		dispatchCase.overloadedMethodIndex,
+	)
+
+	if (signature === null) {
+		return widened
+	}
+
+	let parameters = writtenParameters(
+		signature,
+		dispatchCase.omittedParameterIndices,
+		true,
+	)
+	let bindings = receiverBindings(
+		dispatchCase.namespaceType,
+		dispatchCase.memberType ?? node.base.type,
+	)
+	let contextual = new Set(
+		dispatchCase.contextualArguments.map(({ index }) => index),
+	)
+
+	for (let [index, argument] of node.arguments.entries()) {
+		let parameter = parameters[index]
+		let actual =
+			dispatchCase.argumentMembers.find(
+				(member) => member.index === index,
+			)?.memberType ?? argument.value.type
+
+		if (
+			parameter === undefined ||
+			contextual.has(index) ||
+			parameter.type === "GenericUse"
+		) {
+			continue
+		}
+
+		let expected = applyGenericBindings(parameter, bindings)
+		let rational =
+			genericNamesMentioned(expected).size > 0
+				? null
+				: widenedIntegerType(expected, actual)
+
+		if (rational !== null) {
+			widened.set(index, rational)
+		}
+	}
+
+	return widened
 }
 
 // What the receiver binds of its Namespace's Type Parameters, as

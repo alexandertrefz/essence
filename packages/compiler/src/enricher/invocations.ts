@@ -52,8 +52,10 @@ import {
 	typeContainsUnknown,
 } from "../types/walks"
 import {
-	wideningOn,
+	currentWideningMode,
+	wholeWidenedIntegerType,
 	widenedIntegerType,
+	withWholeWidening,
 	withoutWidening,
 } from "../types/widening"
 import { reportAmbiguousNamespace } from "./ambiguousNamespaces"
@@ -246,16 +248,53 @@ export type ArgumentTyper = {
 	picksByPosition: { on: boolean }
 }
 
+// Each written value's admitted Types, by the spelling of the position.
+type Admissions = Map<parser.ExpressionNode, Map<string, common.Type | null>>
+
+// The Type this written value is admitted at, kept per position spelling,
+// since each candidate asks again. The spelling includes Type Arguments,
+// because `NonEmptyList<Integer>` and `NonEmptyList<String>` are different
+// questions. Two refinements spelled alike, from two Modules in one
+// Overload, would share an answer; the validator asks the committed call
+// again.
+function admitted(
+	admissions: Admissions,
+	value: parser.ExpressionNode,
+	expectedType: common.Type,
+	enrichOnce: (value: parser.ExpressionNode) => common.typed.ExpressionNode,
+): common.Type | null {
+	if (!asksAdmission(expectedType)) {
+		return null
+	}
+
+	let bySpelling = admissions.get(value)
+
+	if (bySpelling === undefined) {
+		bySpelling = new Map()
+		admissions.set(value, bySpelling)
+	}
+
+	// A widening is asked only once no candidate takes the Arguments as they
+	// stand, so the answer is kept apart.
+	let spelling = `${describeType(expectedType)} ${currentWideningMode()}`
+
+	if (!bySpelling.has(spelling)) {
+		bySpelling.set(
+			spelling,
+			admittedTypeOf(expectedType, enrichOnce(value)),
+		)
+	}
+
+	return bySpelling.get(spelling) ?? null
+}
+
 export function makeArgumentTyper(
 	scope: enricher.Scope,
 	expectedType: common.Type | null = null,
 ): ArgumentTyper {
 	let cache = new Map<parser.ExpressionNode, common.typed.ExpressionNode>()
 	let payloads = new Map<parser.CaseValueNode, Map<number, PayloadReadings>>()
-	let admissions = new Map<
-		parser.ExpressionNode,
-		Map<string, common.Type | null>
-	>()
+	let admissions: Admissions = new Map()
 	let sawErrorArgument = false
 	// Each `::` call that two Namespaces answer when read alone, with that
 	// reading. A candidate reads it under its Parameter Type instead.
@@ -373,41 +412,6 @@ export function makeArgumentTyper(
 		}
 
 		return node.type
-	}
-
-	// The Type this written value is admitted at, kept per position spelling,
-	// since each candidate asks again. The spelling includes Type Arguments,
-	// because `NonEmptyList<Integer>` and `NonEmptyList<String>` are different
-	// questions. Two refinements spelled alike, from two Modules in one
-	// Overload, would share an answer; the validator asks the committed call
-	// again.
-	function admitted(
-		value: parser.ExpressionNode,
-		expectedType: common.Type,
-	): common.Type | null {
-		if (!asksAdmission(expectedType)) {
-			return null
-		}
-
-		let bySpelling = admissions.get(value)
-
-		if (bySpelling === undefined) {
-			bySpelling = new Map()
-			admissions.set(value, bySpelling)
-		}
-
-		// A widening is asked only once no candidate takes the Arguments as they
-		// stand, so the answer is kept apart.
-		let spelling = `${describeType(expectedType)}${wideningOn() ? "" : " exactly"}`
-
-		if (!bySpelling.has(spelling)) {
-			bySpelling.set(
-				spelling,
-				admittedTypeOf(expectedType, enrichOnce(value)),
-			)
-		}
-
-		return bySpelling.get(spelling) ?? null
 	}
 
 	// A construction's payload readings, shared by the probes and the
@@ -600,6 +604,13 @@ export function makeArgumentTyper(
 
 			let type = noteErrors(enrichOnce(value).type)
 
+			// A dispatch widens an Integer Argument only as a whole.
+			let whole = wholeWidenedIntegerType(expectedType, type)
+
+			if (whole !== null) {
+				return whole
+			}
+
 			// A written value where a refinement stands is admitted by deciding
 			// the predicate, so `3` answers as a NonZeroInteger. The Node keeps
 			// its own Type, so a losing candidate leaves nothing behind.
@@ -610,7 +621,7 @@ export function makeArgumentTyper(
 				)
 			}
 
-			return admitted(value, expectedType) ?? type
+			return admitted(admissions, value, expectedType, enrichOnce) ?? type
 		},
 		hasErrorArgument() {
 			return sawErrorArgument
@@ -1151,8 +1162,9 @@ function invocationWithDecidedSeeds(
 }
 
 // Whether the entry a Method call selected takes one of its Arguments only by
-// widening an Integer to a Rational.
-function widensAnArgument(
+// widening an Integer to a Rational. A dispatch branch widens a whole
+// Argument, or the member of one it is for.
+export function widensAnArgument(
 	node: parser.MethodInvocationNode,
 	method: common.MethodType | undefined,
 	overloadIndex: number | null,
@@ -1186,6 +1198,14 @@ function widensAnArgument(
 			readsItsPosition(argument.value)
 		) {
 			return false
+		}
+
+		if (currentWideningMode() === "whole") {
+			let exact = withoutWidening(() =>
+				typer.getType(argument.value, parameter),
+			)
+
+			return wholeWidenedIntegerType(parameter, exact) !== null
 		}
 
 		let value = typer.enrichedArgumentValue(argument.value)
@@ -1946,9 +1966,9 @@ export function resolveMethodInvocation(
 		}
 
 		if (baseType.type === "Union") {
-			// The branches share their Arguments, so none of them widens one.
-			// See "Integers where a Rational is declared" in DEVELOPMENT.md.
-			return withoutWidening(() =>
+			// Each branch widens a whole Argument on its own. See "Integers
+			// where a Rational is declared" in DEVELOPMENT.md.
+			return withWholeWidening(() =>
 				resolveUnionMethodDispatch(node, baseType, scope, typer),
 			)
 		}
@@ -2099,7 +2119,7 @@ export function resolveMethodInvocation(
 	// dispatch on its members. Each combination reads the literals again.
 	if (resolvedMethods.length === 0 && baseType.type !== "Union") {
 		let split = splitArgumentsOf(node, typer)
-		let dispatched = withoutWidening(() =>
+		let dispatched = withWholeWidening(() =>
 			resolveArgumentDispatch(
 				node,
 				{ baseType, union: null, member: null, later: [] },
@@ -2272,7 +2292,11 @@ export function typerSplittingArguments(
 			}
 
 			// As the typer reads a value while the caller's proof is erased.
-			return proofsErased() ? withoutRefinement(member) : member
+			// An Integer member widens as a whole, as a whole Argument does.
+			return (
+				wholeWidenedIntegerType(expectedType, member) ??
+				(proofsErased() ? withoutRefinement(member) : member)
+			)
 		},
 	}
 }

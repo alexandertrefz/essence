@@ -324,6 +324,12 @@
   differ only by their labels, it stays `overloaded-function-value` or
   `lazy-function-value`.
 
+- A call on a union's members takes an integer where a member's method
+  declares a rational, as a direct call does: `n::divide(by 0, defaultingTo 7)`
+  on a `Number`, or an `Integer | String` argument passed where one overload
+  takes a `Rational`. Each branch converts the argument for its own method. A
+  written list of integers still does not fit a `List<Rational>` there.
+
 - A `//! code[, code]: reason` line takes the warnings it names off the
   element that starts on the next line: a statement, a declaration, a
   parameter, a match arm or a record member. It may stand above a `///`

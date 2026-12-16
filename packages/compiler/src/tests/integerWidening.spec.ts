@@ -294,32 +294,194 @@ describe("An Integer where a Rational is declared", () => {
 			).toEqual(["assignment-type-mismatch"])
 		})
 
-		it("refuses an Integer where only a Rational fits a call on a Union's members", () => {
+		it("refuses a written List of Integers in a call on a Union's members", () => {
 			expect(
 				codesFor(`
 					namespace Fractions for Rational {
-						/// Scales the Rational.
+						/// Sums the rates onto the Rational.
 						///
-						/// @param by — the factor
-						/// @returns — the product.
-						scaled(by factor: Rational) -> Rational {
-							<- @::multiply(with factor)
+						/// @param with — the rates
+						/// @returns — the sum.
+						summed(with rates: List<Rational>) -> Rational {
+							<- @
 						}
 					}
 
 					namespace Texts for String {
-						/// Names the factor.
+						/// Names the rates.
 						///
-						/// @param by — the factor
+						/// @param with — the rates
 						/// @returns — the text.
-						scaled(by factor: Rational) -> String {
-							<- "{@} by {factor}"
+						summed(with rates: List<Rational>) -> String {
+							<- @
 						}
 					}
 
 					constant value: Rational | String = 1/2
-					constant scaled = value::scaled(by 3)`),
+					constant summed = value::summed(with [1, 2])`),
 			).toEqual(["no-matching-overload"])
+		})
+	})
+
+	describe("a call on a Union's members", () => {
+		const scaling = `
+			namespace Whole for Integer {
+				/// Shows the factor.
+				///
+				/// @param by — the factor
+				/// @returns — nothing.
+				shown(by factor: Rational) -> {} {
+					Terminal.inspect(factor)
+
+					<- {}
+				}
+			}
+
+			namespace Texts for String {
+				/// Shows the factor.
+				///
+				/// @param by — the factor
+				/// @returns — nothing.
+				shown(by factor: Integer) -> {} {
+					Terminal.inspect(factor)
+
+					<- {}
+				}
+			}`
+
+		it("converts an Argument every branch widens where it is written", async () => {
+			expect(
+				await run(`
+					function divided(_ value: Number) -> Number {
+						<- value::divide(by 0, defaultingTo 7)
+					}
+
+					Terminal.inspect(divided(3))
+					Terminal.inspect(divided(3/2))`),
+			).toEqual(["7/1", "7/1"])
+		})
+
+		it("converts an Argument in the branch that widens it alone", async () => {
+			expect(
+				await run(`${scaling}
+
+					function shown(_ value: Integer | String, by factor: Integer) -> {} {
+						<- value::shown(by factor)
+					}
+
+					shown(1, by 3)
+					shown("one", by 3)`),
+			).toEqual(["3/1", "3"])
+		})
+
+		it("converts a lazy Argument as the branch reads it", async () => {
+			expect(
+				await run(`
+					namespace Whole for Integer {
+						/// Shows the factor.
+						///
+						/// @param by — the factor
+						/// @returns — nothing.
+						shown(by factor: lazy Rational) -> {} {
+							Terminal.inspect(factor)
+
+							<- {}
+						}
+					}
+
+					namespace Texts for String {
+						/// Leaves the factor unread.
+						///
+						/// @param by — the factor
+						/// @returns — nothing.
+						shown(by factor: lazy Integer) -> {} {
+							<- {}
+						}
+					}
+
+					function shown(_ value: Integer | String, by factor: Integer) -> {} {
+						<- value::shown(by factor::add(1))
+					}
+
+					shown(1, by 3)
+					shown("one", by 3)`),
+			).toEqual(["4/1"])
+		})
+
+		it("converts the Integer member of a split Argument", async () => {
+			expect(
+				await run(`
+					namespace Flags for Boolean {
+						/// Shows the value.
+						///
+						/// @param value — the value
+						/// @returns — nothing.
+						overload shown {
+							(_ value: Rational) -> {} {
+								Terminal.inspect(value)
+
+								<- {}
+							}
+
+							(_ value: String) -> {} {
+								Terminal.inspect(value)
+
+								<- {}
+							}
+						}
+					}
+
+					function shown(_ value: Integer | String) -> {} {
+						<- true::shown(value)
+					}
+
+					shown(5)
+					shown("five")`),
+			).toEqual(["5/1", '"five"'])
+		})
+
+		it("keeps a branch's Namespace that takes the Argument as written", async () => {
+			expect(
+				await run(`
+					namespace Exact for Rational {
+						/// Names the entry.
+						///
+						/// @param _ — the count
+						/// @returns — the name.
+						picked(_ count: Integer) -> String {
+							<- "exact"
+						}
+					}
+
+					namespace Positive for PositiveRational {
+						/// Names the entry.
+						///
+						/// @param _ — the count
+						/// @returns — the name.
+						picked(_ count: Rational) -> String {
+							<- "widened"
+						}
+					}
+
+					namespace Texts for String {
+						/// Names the entry.
+						///
+						/// @param _ — the count
+						/// @returns — the name.
+						picked(_ count: Integer) -> String {
+							<- "text"
+						}
+					}
+
+					function picked(_ value: PositiveRational | String) -> String {
+						<- value::picked(1)
+					}
+
+					constant half: PositiveRational = 1/2
+
+					Terminal.inspect(picked(half))
+					Terminal.inspect(picked("half"))`),
+			).toEqual([`"exact"`, `"text"`])
 		})
 	})
 })

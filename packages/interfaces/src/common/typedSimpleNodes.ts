@@ -542,6 +542,8 @@ export type UnionMethodDispatchCase = {
 	// shared Argument list is what the call wrote, and each branch opens its
 	// own holes.
 	omittedParameterIndices: Array<number>
+	// As on the typed `DispatchCase`.
+	widenedArguments?: Array<number>
 	derivedDescriptor?: DerivedEquatableDescriptor
 	derivedMembers?: Array<string>
 	// As on `MethodInvocationNode`.

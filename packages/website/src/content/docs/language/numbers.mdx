@@ -83,7 +83,7 @@ implementation {
 
 The conversion happens where the value is admitted: an annotation, an assignment, an argument, a returned value, a list item, a record member, a dictionary entry, a table row or a payload. [`Terminal.inspect`](/docs/library/terminal#inspect) shows the converted value as `3/1`. A whole list or record is not converted: a `List<Integer>` you already have does not fit `List<Rational>`, so convert its items with [`toRational()`](/docs/library/integer#toRational), as in `counts::map((count) { <- count::toRational() })`. A declared `Rational` refinement, such as [`NonNegativeRational`](/docs/library/rational#NonNegativeRational), takes a written `Integer` that answers its predicate, as `constant fee: NonNegativeRational = 5` does.
 
-A place that already takes an `Integer` keeps it. `Integer | Rational` holds `5` as an `Integer`, and where an overload takes an `Integer` it is chosen over one that takes a `Rational`, so `price::add(1)` adds an `Integer` to a `Rational`. A call on a union, which picks a method per member, converts nothing, and refuses an `Integer` where only a `Rational` fits.
+A place that already takes an `Integer` keeps it. `Integer | Rational` holds `5` as an `Integer`, and where an overload takes an `Integer` it is chosen over one that takes a `Rational`, so `price::add(1)` adds an `Integer` to a `Rational`. A call on a union picks a method per member, and each converts the `Integer` for its own method: `amount::divide(by 0, defaultingTo 7)` works on a `Number`. Only a whole argument converts there, so a written list of integers still does not fit a `List<Rational>`.
 
 **Compared with JavaScript.**
 

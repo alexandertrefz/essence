@@ -25,9 +25,10 @@ export const distinctKeySymbol = Symbol("$distinct")
 
 // The runtime half of Union Method dispatch. Each case holds the receiver's
 // member Type, the Method chosen for it and its conformance Arguments. Then
-// come the Arguments only this case is given, its defaulted Parameters, and
-// the member Type of each Union-typed Argument it tests. A null member Type
-// tests no receiver. See "Union Method dispatch" in DEVELOPMENT.md.
+// come the Arguments only this case is given and its defaulted Parameters.
+// Last are the member Type of each Union-typed Argument it tests, and the
+// Arguments it widens to a Rational. A null member Type tests no receiver. See
+// "Union Method dispatch" in DEVELOPMENT.md.
 export function dispatchMethod(
 	receiver: AnyType,
 	args: Array<unknown>,
@@ -39,6 +40,7 @@ export function dispatchMethod(
 			Array<[number, unknown]>?,
 			Array<number>?,
 			Array<[number, common.Type]>?,
+			Array<number>?,
 		]
 	>,
 ): unknown {
@@ -49,6 +51,7 @@ export function dispatchMethod(
 		contextualArguments,
 		omittedParameterIndices,
 		argumentMembers,
+		widenedArguments,
 	] of cases) {
 		if (
 			(type === null || isValueOfType(receiver, type)) &&
@@ -66,6 +69,15 @@ export function dispatchMethod(
 
 				for (let [index, argument] of contextualArguments) {
 					caseArguments[index] = argument
+				}
+			}
+
+			if (widenedArguments !== undefined && widenedArguments.length > 0) {
+				caseArguments =
+					caseArguments === args ? [...args] : caseArguments
+
+				for (let index of widenedArguments) {
+					caseArguments[index] = widenedArgument(caseArguments[index])
 				}
 			}
 
@@ -100,6 +112,29 @@ export function dispatchMethod(
 	}
 
 	return noDispatchCaseMatched()
+}
+
+// An Integer Argument as the Rational a case's Method takes. A lazy one is
+// widened as it is read. The Rational is built here, not by `createRational`,
+// since `Rational.ts` reads this Module as it loads.
+function widenedArgument(argument: unknown): unknown {
+	if (typeof argument === "function") {
+		let held: { value: unknown } | null = null
+
+		return () => {
+			held ??= { value: widenedArgument(argument()) }
+
+			return held.value
+		}
+	}
+
+	let { value } = argument as IntegerType
+
+	return {
+		[typeKeySymbol]: "Rational",
+		numerator: BigInt(value),
+		denominator: 1n,
+	} satisfies RationalType
 }
 
 // Whether each tested Argument, read from the shared list before any case's

@@ -678,6 +678,9 @@ function simplifyUnionMethodInvocation(
 				}),
 			),
 			omittedParameterIndices: dispatchCase.omittedParameterIndices,
+			...(dispatchCase.widenedArguments === undefined
+				? {}
+				: { widenedArguments: dispatchCase.widenedArguments }),
 			derivedDescriptor: dispatchCase.derivedDescriptor,
 			...(dispatchCase.derivedMembers === undefined
 				? {}

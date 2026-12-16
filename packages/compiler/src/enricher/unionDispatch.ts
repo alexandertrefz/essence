@@ -44,6 +44,7 @@ import {
 	resolveFailedMethodInvocation,
 	type ResolvedMethodInvocation,
 	resolveInvokedMethodInNamespace,
+	widensAnArgument,
 } from "./invocations"
 import { otherApplicationNotes } from "./otherApplications"
 import {
@@ -305,7 +306,7 @@ export function resolveUnionMethodDispatch(
 			}
 
 			resolvedMethods = filterMostSpecificByTarget(
-				resolvedMethods,
+				keepingExact(node, resolvedMethods, typer),
 				(candidate) => candidate.namespaceType,
 			)
 		}
@@ -446,6 +447,8 @@ export function resolvedBranches(
 		}
 	}
 
+	resolvedMethods = keepingExact(node, resolvedMethods, typer)
+
 	// As in `resolveMethodInvocation`, an undecided receiver does not let the
 	// order pick its Namespace.
 	if (
@@ -459,6 +462,37 @@ export function resolvedBranches(
 	}
 
 	return resolvedMethods
+}
+
+// As in `resolveMethodInvocation`, a Namespace that takes a branch's Arguments
+// as written beats one that widens an Integer, however specific its target.
+function keepingExact<
+	Candidate extends {
+		namespaceType: common.NamespaceType
+		overloadedMethodIndex: number | null
+		omittedParameterIndices: Array<number>
+	},
+>(
+	node: parser.MethodInvocationNode,
+	candidates: Array<Candidate>,
+	typer: ArgumentTyper,
+): Array<Candidate> {
+	if (candidates.length < 2) {
+		return candidates
+	}
+
+	let exact = candidates.filter(
+		(candidate) =>
+			!widensAnArgument(
+				node,
+				candidate.namespaceType.methods[node.member.content],
+				candidate.overloadedMethodIndex,
+				candidate.omittedParameterIndices,
+				typer,
+			),
+	)
+
+	return exact.length > 0 ? exact : candidates
 }
 
 // Commits one resolved branch and builds its case. Each branch commits its

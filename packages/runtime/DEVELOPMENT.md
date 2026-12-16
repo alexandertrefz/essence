@@ -128,6 +128,12 @@ lists the Parameters its Method takes a default for. `dispatchMethod` opens an `
 what a JavaScript default parameter fires on. The indices count the receiver as 0, which is passed apart from the
 list, so index `i` lands at `i - 1`. They arrive in Parameter order, so one cursor walks them.
 
+An Integer Argument fits where a branch's Method declares a Rational. Where every branch takes it so, the Compiler
+converts it at the call site. Where only some do, each of those lists the Argument's index as its seventh element.
+`dispatchMethod` then builds the Rational in that case's copy of the Argument list. A lazy Argument arrives as its
+thunk, so the case wraps the thunk and converts the value once it is read. The Optimiser leaves such a dispatch to
+`dispatchMethod` rather than writing it out as a chain.
+
 ## Conformance witnesses
 
 A witness is the map of Methods a conformance hands to a bounded Function as a hidden trailing Argument.

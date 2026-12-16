@@ -1151,6 +1151,9 @@ export type DispatchCase = {
 	// A typed copy, per branch, of each Function literal Argument that takes
 	// its annotations from the Method it is passed to, by Argument index.
 	contextualArguments: Array<{ index: number; argument: typed.ArgumentNode }>
+	// The shared Arguments this branch widens from an Integer to a Rational,
+	// by index, where another branch takes them as they stand.
+	widenedArguments?: Array<number>
 	derivedDescriptor?: DerivedEquatableDescriptor
 	derivedMembers?: Array<string>
 	// The Protocol that provided this branch's Method, since `namespaceName`

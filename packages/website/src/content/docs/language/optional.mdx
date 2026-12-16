@@ -243,7 +243,7 @@ implementation {
 }
 ```
 
-Both ways from the first program, `match` and `value(defaultingTo:)`, work on any Optional. `item(at:)`, `firstItem()`, `Integer.parse` and `character(at:)` each have a twin that takes `defaultingTo:` and returns the item itself, as the last four lines show. The twin of `divide(by:)` takes a `Rational` fallback, as in `bill::divide(by guests, defaultingTo 0/1)`, and `defaultingTo 0` there is [`no-matching-overload`](/docs/reference/diagnostics#no-matching-overload). A dictionary lookup has a twin too, [`value(at:defaultingTo:)`](/docs/library/dictionary#value).
+Both ways from the first program, `match` and `value(defaultingTo:)`, work on any Optional. `item(at:)`, `firstItem()`, `Integer.parse` and `character(at:)` each have a twin that takes `defaultingTo:` and returns the item itself, as the last four lines show. The twin of `divide(by:)` takes a `Rational` fallback, and an integer converts to one, as in `bill::divide(by guests, defaultingTo 0)`. A dictionary lookup has a twin too, [`value(at:defaultingTo:)`](/docs/library/dictionary#value).
 
 **Compared with JavaScript.**
 
