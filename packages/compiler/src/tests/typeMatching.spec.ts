@@ -28,6 +28,15 @@ function errorsFor(source: string) {
 	)
 }
 
+// Two overloads only their labels tell apart, so no Function Type picks one:
+// a Function refused as a value wherever it is written.
+const ambiguous = `namespace Ambiguous {
+					overload static pick {
+						(_ a: Integer, by b: Integer) -> Integer { <- a }
+						(_ a: Integer, of b: Integer) -> Integer { <- b }
+					}
+				}`
+
 describe("Type matching", () => {
 	describe("Union building", () => {
 		// `List<Unknown>` and `List<Integer>` each accept the other, so Union
@@ -818,7 +827,7 @@ describe("Type matching", () => {
 		// An overloaded Method is a set of signatures, which the Validator
 		// refuses in every value position. That refusal is the one report, so
 		// the declared Type does not add a mismatch.
-		it("should still refuse an overloaded Method as a value", () => {
+		it("should read an overloaded Method at a Function Type as the overload it picks", () => {
 			let errors = errorsFor(`implementation {
 				namespace Reader {
 					overload static readsBase {
@@ -838,10 +847,7 @@ describe("Type matching", () => {
 				kept = Reader.readsBase
 			}`)
 
-			expect(errors.map((error) => error.code)).toEqual([
-				"overloaded-function-value",
-				"overloaded-function-value",
-			])
+			expect(errors.map((error) => error.code)).toEqual([])
 		})
 
 		// The bound `terminal::print` puts on its Argument is no second mistake,
@@ -875,6 +881,7 @@ implementation {
 }
 
 implementation {
+				${ambiguous}
 				function shown<Item is Printable>(_ item: Item) -> String {
 					<- item::toString()
 				}
@@ -884,22 +891,22 @@ implementation {
 				}
 
 				function pick() -> (_: Integer, _: Integer) -> Integer {
-					<- Integer.add
+					<- Ambiguous.pick
 				}
 
 				constant choose = () -> (_: Integer, _: Integer) -> Integer {
-					<- Integer.add
+					<- Ambiguous.pick
 				}
 
 				constant flag = true
 
 				constant chosen: (_: Integer, _: Integer) -> Integer = define {
-					as Integer.add if flag
-					as Integer.add otherwise
+					as Ambiguous.pick if flag
+					as Ambiguous.pick otherwise
 				}
 
 				constant rules: List<(_: Integer, _: Integer) -> Integer> = [
-					Integer.add,
+					Ambiguous.pick,
 				]
 
 				choice Holder {
@@ -908,17 +915,17 @@ implementation {
 				}
 
 				constant maybe: Optional<(_: Integer, _: Integer) -> Integer> =
-					#Value(Integer.add)
-				constant held: Holder = #Has({ rule = Integer.add })
+					#Value(Ambiguous.pick)
+				constant held: Holder = #Has({ rule = Ambiguous.pick })
 				constant base = { rule = (_ a: Integer, _ b: Integer) -> Integer { <- a } }
-				constant updated = { base with rule = Integer.add }
+				constant updated = { base with rule = Ambiguous.pick }
 				constant book: Dictionary<String, (_: Integer, _: Integer) -> Integer> = [=]
-				constant written = [book with "add" = Integer.add]
-				constant table = ["add" = Integer.add]
+				constant written = [book with "add" = Ambiguous.pick]
+				constant table = ["add" = Ambiguous.pick]
 
-				terminal::print(take(Integer.add))
+				terminal::print(take(Ambiguous.pick))
 				terminal::print(take(shown))
-				terminal::print([Integer.add])
+				terminal::print([Ambiguous.pick])
 				terminal::print({ a = shown })
 				Terminal.inspect([[3, 1]]::map(List.sort))
 				Terminal.inspect(table::count())
@@ -952,11 +959,12 @@ implementation {
 }
 
 implementation {
+				${ambiguous}
 				function shown<Item is Printable>(_ item: Item) -> String {
 					<- item::toString()
 				}
 
-				function apply(_ rule: (_: Integer, _: Integer) -> Integer = Integer.add) -> Integer {
+				function apply(_ rule: (_: Integer, _: Integer) -> Integer = Ambiguous.pick) -> Integer {
 					<- rule(1, 2)
 				}
 
@@ -965,24 +973,24 @@ implementation {
 				}
 
 				choice Holder {
-					Has { rule: (_: Integer, _: Integer) -> Integer } = { rule = Integer.add },
+					Has { rule: (_: Integer, _: Integer) -> Integer } = { rule = Ambiguous.pick },
 					Empty,
 				}
 
 				function waits() -> Future<Integer> {
-					constant done = complete Integer.add
+					constant done = complete Ambiguous.pick
 					<- 1
 				}
 
 				constant flag = true
 				constant either = define {
 					as (a: Integer, b: Integer) -> Integer { <- a } if flag
-					as Integer.add otherwise
+					as Ambiguous.pick otherwise
 				}
 
-				terminal::print("{Integer.add} {shown}")
-				terminal::print(Integer.add::toString())
-				Terminal.inspect(start Integer.add)
+				terminal::print("{Ambiguous.pick} {shown}")
+				terminal::print(Ambiguous.pick::toString())
+				Terminal.inspect(start Ambiguous.pick)
 				terminal::print(either(1, 2))
 			}`)
 
@@ -1160,14 +1168,15 @@ implementation {
 		// a declaration, a `<-` and a List alike.
 		it("should name only the mismatch around a refused Function", () => {
 			let errors = errorsFor(`implementation {
+				${ambiguous}
 				type Rule = { count: Integer, rule: (_: Integer, _: Integer) -> Integer }
 
 				function make() -> Rule {
-					<- { count = "3", rule = Integer.add }
+					<- { count = "3", rule = Ambiguous.pick }
 				}
 
-				constant declared: Rule = { count = "3", rule = Integer.add }
-				constant listed: List<Integer> = ["3", Integer.add]
+				constant declared: Rule = { count = "3", rule = Ambiguous.pick }
+				constant listed: List<Integer> = ["3", Ambiguous.pick]
 			}`)
 
 			expect(
@@ -1204,6 +1213,7 @@ implementation {
 		// A one-member Case reads a Record holding one as its payload Record.
 		it("should name only the payload mismatch around a refused Function", () => {
 			let errors = errorsFor(`implementation {
+				${ambiguous}
 				choice Holder {
 					Has { rule: (_: Integer, _: Integer) -> Integer, count: Integer },
 					Lacks,
@@ -1219,11 +1229,11 @@ implementation {
 					Lacks,
 				}
 
-				constant held: Holder = #Has({ rule = Integer.add, count = "x" })
-				constant named = Holder#Has({ rule = Integer.add, count = "x" })
-				constant single: Single = #Has({ rule = Integer.add })
-				constant nested: Nested = #Has({ rule = Integer.add, count = "x" })
-				constant fits: Holder = #Has({ rule = Integer.add, count = 1 })
+				constant held: Holder = #Has({ rule = Ambiguous.pick, count = "x" })
+				constant named = Holder#Has({ rule = Ambiguous.pick, count = "x" })
+				constant single: Single = #Has({ rule = Ambiguous.pick })
+				constant nested: Nested = #Has({ rule = Ambiguous.pick, count = "x" })
+				constant fits: Holder = #Has({ rule = Ambiguous.pick, count = 1 })
 			}`)
 
 			expect(
@@ -1273,6 +1283,7 @@ implementation {
 		// Argument, a member of a Record or an item of a List.
 		it("should name only the Argument mismatch around a refused Function", () => {
 			let errors = errorsFor(`implementation {
+				${ambiguous}
 				type Rule = (_: Integer, _: Integer) -> Integer
 
 				function settle(_ settings: { rule: Rule, n: Integer }) -> Integer {
@@ -1291,11 +1302,11 @@ implementation {
 					<- rules::length()
 				}
 
-				constant record = settle({ rule = Integer.add, n = "x" })
-				constant positional = pair(Integer.add, "x")
-				constant named = labelled(with Integer.add, at "x")
-				constant items = listed([Integer.add, "x"])
-				constant fits = settle({ rule = Integer.add, n = 1 })
+				constant record = settle({ rule = Ambiguous.pick, n = "x" })
+				constant positional = pair(Ambiguous.pick, "x")
+				constant named = labelled(with Ambiguous.pick, at "x")
+				constant items = listed([Ambiguous.pick, "x"])
+				constant fits = settle({ rule = Ambiguous.pick, n = 1 })
 			}`)
 
 			expect(
@@ -1341,6 +1352,7 @@ implementation {
 		// at the refused Function, before the Argument after it.
 		it("should keep the Diagnostics of an Argument after a refused Function", () => {
 			let source = (call: string) => `implementation {
+				${ambiguous}
 				type Rule = (_ n: Integer, _ m: Integer) -> Integer
 
 				namespace Tool for Integer {
@@ -1355,22 +1367,21 @@ implementation {
 			let codes = (call: string) =>
 				errorsFor(source(call)).map((error) => error.code)
 
-			expect(codes(`1::both(Integer.add, { a = nope, b = 3 })`)).toEqual([
-				"unknown-name",
-				"overloaded-function-value",
-			])
 			expect(
-				codes(`1::both(Integer.add, { a = nope, b = "x" })`),
+				codes(`1::both(Ambiguous.pick, { a = nope, b = 3 })`),
+			).toEqual(["unknown-name", "overloaded-function-value"])
+			expect(
+				codes(`1::both(Ambiguous.pick, { a = nope, b = "x" })`),
 			).toEqual([
 				"unknown-name",
 				"no-matching-overload",
 				"overloaded-function-value",
 			])
 			expect(
-				codes(`Tool.both(1, Integer.add, { a = nope, b = 3 })`),
+				codes(`Tool.both(1, Ambiguous.pick, { a = nope, b = 3 })`),
 			).toEqual(["unknown-name", "overloaded-function-value"])
 			expect(
-				codes(`Tool.both(1, Integer.add, { a = nope, b = "x" })`),
+				codes(`Tool.both(1, Ambiguous.pick, { a = nope, b = "x" })`),
 			).toEqual([
 				"unknown-name",
 				"no-matching-overload",
@@ -1383,15 +1394,16 @@ implementation {
 		// reports before the validator.
 		it("should refuse a Method call only for what is passed around a refused Function", () => {
 			let errors = errorsFor(`implementation {
+				${ambiguous}
 				namespace Tool for Integer {
 					settle(_ settings: { rule: (_: Integer, _: Integer) -> Integer, n: Integer }) -> Integer {
 						<- settings.n
 					}
 				}
 
-				constant record = 1::settle({ rule = Integer.add, n = "x" })
+				constant record = 1::settle({ rule = Ambiguous.pick, n = "x" })
 				constant overloaded = Integer.add(Integer.subtract, "x")
-				constant fits = 1::settle({ rule = Integer.add, n = 1 })
+				constant fits = 1::settle({ rule = Ambiguous.pick, n = 1 })
 				constant alone = Integer.add(Integer.subtract, 1)
 			}`)
 
@@ -1415,22 +1427,22 @@ implementation {
 				[
 					"overloaded-function-value",
 					"this names all 2 overloads at once",
-					undefined,
+					"A call through a value passes no labels, so the Function Type alone says which overload it calls.",
 				],
 				[
 					"overloaded-function-value",
 					"this names all 2 overloads at once",
-					undefined,
+					"A call through a value passes no labels, so the Function Type alone says which overload it calls.",
 				],
 				[
 					"overloaded-function-value",
 					"this names all 2 overloads at once",
-					undefined,
+					"A call through a value passes no labels, so the Function Type alone says which overload it calls.",
 				],
 				[
 					"overloaded-function-value",
 					"this names all 2 overloads at once",
-					undefined,
+					"A call through a value passes no labels, so the Function Type alone says which overload it calls.",
 				],
 			])
 		})
@@ -1498,15 +1510,16 @@ implementation {
 		// path key included.
 		it("should name only the update mismatch around a refused Function", () => {
 			let errors = errorsFor(`implementation {
+				${ambiguous}
 				type Rule = (_: Integer, _: Integer) -> Integer
 				type Settings = { rule: Rule, count: Integer }
 
 				constant first = (_ a: Integer, _ b: Integer) -> Integer { <- a }
 				constant base: Settings = { rule = first, count = 1 }
 				constant outer = { settings = base }
-				constant wrong = { base with rule = Integer.add, count = "x" }
-				constant pathed = { outer with settings.rule = Integer.add, settings.count = "x" }
-				constant alone = { base with rule = Integer.add }
+				constant wrong = { base with rule = Ambiguous.pick, count = "x" }
+				constant pathed = { outer with settings.rule = Ambiguous.pick, settings.count = "x" }
+				constant alone = { base with rule = Ambiguous.pick }
 			}`)
 
 			expect(
@@ -1548,6 +1561,7 @@ implementation {
 		// in it a hole. The List still has an item, and `3` still is no zero.
 		it("should admit a written part around a refused Function", () => {
 			let errors = errorsFor(`implementation {
+				${ambiguous}
 				type Rule = (_: Integer, _: Integer) -> Integer
 
 				choice Holder {
@@ -1559,11 +1573,11 @@ implementation {
 					<- settings.count
 				}
 
-				constant rows: List<NonEmptyList<Rule>> = [[Integer.add]]
-				constant record: { rule: Rule, count: NonZeroInteger } = { rule = Integer.add, count = 3 }
-				constant used = use({ rule = Integer.add, count = 3 })
-				constant held: Holder = #Has({ rule = Integer.add, count = 3 })
-				constant table: Dictionary<String, NonEmptyList<Rule>> = ["a" = [Integer.add]]
+				constant rows: List<NonEmptyList<Rule>> = [[Ambiguous.pick]]
+				constant record: { rule: Rule, count: NonZeroInteger } = { rule = Ambiguous.pick, count = 3 }
+				constant used = use({ rule = Ambiguous.pick, count = 3 })
+				constant held: Holder = #Has({ rule = Ambiguous.pick, count = 3 })
+				constant table: Dictionary<String, NonEmptyList<Rule>> = ["a" = [Ambiguous.pick]]
 			}`)
 
 			expect(errors.map((error) => error.code)).toEqual([
@@ -1604,22 +1618,23 @@ implementation {
 		// Function as a value written anywhere else is.
 		it("should name only the default's or the update's mismatch around a refused Function", () => {
 			let errors = errorsFor(`implementation {
+				${ambiguous}
 				type Rule = (_ n: Integer, _ m: Integer) -> Integer
 				type Entry = { rule: Rule, count: Integer }
 
 				choice Call {
-					Post { rule: Rule, count: Integer, body: String } = { rule = Integer.add, count = "x" },
+					Post { rule: Rule, count: Integer, body: String } = { rule = Ambiguous.pick, count = "x" },
 					Idle,
 				}
 
-				function use(_ s: Entry = { rule = Integer.add, count = "y" }) -> Integer {
+				function use(_ s: Entry = { rule = Ambiguous.pick, count = "y" }) -> Integer {
 					<- s.count
 				}
 
 				constant first = (_ n: Integer, _ m: Integer) -> Integer { <- n }
 				constant d: Dictionary<String, Entry> = ["a" = { rule = first, count = 1 }]
-				constant e = [d with "b" = { rule = Integer.add, count = "z" }]
-				constant fits = [d with "c" = { rule = Integer.add, count = 2 }]
+				constant e = [d with "b" = { rule = Ambiguous.pick, count = "z" }]
+				constant fits = [d with "c" = { rule = Ambiguous.pick, count = 2 }]
 			}`)
 
 			expect(

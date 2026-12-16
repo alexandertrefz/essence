@@ -102,16 +102,20 @@ export function validateNoBoundFunctionValue(
 		return
 	}
 
-	// An overloaded Function names every overload at once, and only a direct
-	// call picks one.
+	// An overloaded Function names every overload at once. A Function Type
+	// that picks one makes the enricher read it as a literal.
 	if (
 		node.type.type === "OverloadedMethod" ||
 		node.type.type === "OverloadedStaticMethod"
 	) {
 		let count = node.type.overloads.length
+		let spelled = blankedSpelling({
+			type: "Function",
+			...node.type.overloads[0]!,
+		})
 
 		reportError(
-			"An overloaded Function can not be used as a value",
+			"An overloaded Function is a value only at a Function Type that picks one overload",
 			node.position,
 			{
 				code: "overloaded-function-value",
@@ -121,8 +125,11 @@ export function validateNoBoundFunctionValue(
 						`this names all ${count} overloads at once`,
 					),
 				],
+				notes: [
+					"A call through a value passes no labels, so the Function Type alone says which overload it calls.",
+				],
 				helps: [
-					"Invoke it, or wrap the overload you mean in a Function literal.",
+					`Give it a Function Type only one overload takes, such as '${spelled}' for the first${spelled.includes("…") ? " with a Type in place of each '…'" : ""}. Or wrap the overload you mean in a Function literal.`,
 				],
 			},
 		)
@@ -154,21 +161,21 @@ export function validateNoBoundFunctionValue(
 
 	if (hasLazyParameter(node.type)) {
 		reportError(
-			"A Function with a lazy Parameter can not be used as a value",
+			"A Function with a lazy Parameter is a value only at a Function Type",
 			node.position,
 			{
 				code: "lazy-function-value",
 				labels: [
 					primary(
 						node.position,
-						"this Function is stored, not called",
+						"no Function Type here says how a call through it reads",
 					),
 				],
 				notes: [
-					"A lazy Parameter holds its Argument back until the body reads it, and only a direct call knows to hold it back.",
+					"A call through a value evaluates its Arguments first. At a Function Type, the value calls the Function with what it was handed.",
 				],
 				helps: [
-					"Invoke it, or wrap the call in a Function literal, which reads its own Arguments first.",
+					`Give it a Function Type, as a Constant annotated '${blankedSpelling(node.type)}' does.`,
 				],
 			},
 		)
@@ -177,21 +184,26 @@ export function validateNoBoundFunctionValue(
 
 // Where a Function Type is expected, the name is read as a literal that calls
 // it. The Help spells that Type with a blank for each Type Parameter. See
-// "Generic Functions as values" in
+// "Functions as values at a Function Type" in
 // packages/compiler/src/enricher/DEVELOPMENT.md.
 function instantiationHelp(type: common.Type): string {
 	if (type.type !== "Function" && type.type !== "StaticMethod") {
 		return "Invoke it, or wrap the call in a Function literal written for the Types you mean."
 	}
 
+	return `Give it a Function Type, as a Constant annotated '${blankedSpelling(type)}' does, with the Type you mean in place of each '…'.`
+}
+
+// A Function's Type as a value, with a `…` for each of its Type Parameters.
+function blankedSpelling(type: common.Type): string {
 	let spelled = describeType(asFunctionValueType(type))
 
-	for (let generic of type.generics) {
+	for (let generic of "generics" in type ? type.generics : []) {
 		spelled = spelled.replaceAll(
 			new RegExp(`\\b${generic.name}\\b`, "g"),
 			"…",
 		)
 	}
 
-	return `Give it a Function Type, as a Constant annotated '${spelled}' does, with the Type you mean in place of each '…'.`
+	return spelled
 }

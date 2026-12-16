@@ -121,10 +121,9 @@ import {
 } from "./flowNarrowing"
 import { asFunctionValueType, asValue } from "./functionValues"
 import {
-	instantiates,
 	instantiatingLiteral,
 	isInstantiatingLiteral,
-	namedGenericFunction,
+	wrappedLabels,
 } from "./genericFunctionValues"
 import {
 	interpolationAnswer,
@@ -436,13 +435,15 @@ function enrichExpressionShape(
 		case "DictionaryValue":
 			return enrichDictionaryValue(node, scope, expectedType)
 		case "Lookup":
-			return call === null && instantiates(node, scope, expectedType)
+			return call === null &&
+				wrappedLabels(node, scope, expectedType) !== null
 				? enrichInstantiation(node, scope, expectedType)
 				: enrichLookup(node, scope, call)
 		case "MemberPath":
 			return enrichMemberPath(node, scope, expectedType)
 		case "Identifier":
-			return call === null && instantiates(node, scope, expectedType)
+			return call === null &&
+				wrappedLabels(node, scope, expectedType) !== null
 				? enrichInstantiation(node, scope, expectedType)
 				: enrichIdentifierExpression(node, scope, {
 						applied: call !== null,
@@ -2246,15 +2247,15 @@ function enrichBooleanValue(
 	}
 }
 
-// A generic Function named where a Function Type pins its Type Parameters.
-// See "Generic Functions as values" in DEVELOPMENT.md.
+// A generic, lazy or overloaded Function named at a Function Type. See
+// "Functions as values at a Function Type" in DEVELOPMENT.md.
 function enrichInstantiation(
 	node: parser.IdentifierNode | parser.LookupNode,
 	scope: enricher.Scope,
 	expectedType: common.Type | null,
 ): common.typed.FunctionValueNode {
 	return enrichFunctionValue(
-		instantiatingLiteral(node, namedGenericFunction(node, scope)!),
+		instantiatingLiteral(node, wrappedLabels(node, scope, expectedType)!),
 		scope,
 		expectedType,
 	)

@@ -301,7 +301,7 @@
   one. It is refused on a function literal, in a function type, on a pattern,
   with a record default and in a function that writes `complete`
   (`misplaced-lazy`). A function in the body can not capture one
-  (`misplaced-lazy`), the function can not be a value
+  (`misplaced-lazy`), the function is a value only at a function type
   (`lazy-function-value`), a union dispatches to it only when every member's
   method holds the same arguments back (`lazy-dispatch`), and its argument
   can not `complete`. A protocol's fulfilment matches its
@@ -310,6 +310,14 @@
 - Every `defaultingTo:` fallback in the standard library is lazy, as is the
   argument of `Optional::or` and `Result::or`. The fallback is evaluated only
   when the value is missing.
+
+- An overloaded function, or one with a lazy parameter, is a value where a
+  function type is expected, as a generic one already was:
+  `constant add: (_: Integer, _: Integer) -> Integer = Integer.add`. The
+  function type picks the overload, and a call through the value hands its
+  evaluated arguments on. Without a function type, or where two overloads
+  differ only by their labels, it stays `overloaded-function-value` or
+  `lazy-function-value`.
 
 - A `//! code[, code]: reason` line takes the warnings it names off the
   element that starts on the next line: a statement, a declaration, a

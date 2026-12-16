@@ -500,7 +500,7 @@ describe("A Function literal outside Argument position", () => {
 	})
 
 	// A Function refused as a value has no Type to write, so the Help asks for
-	// the one meant. Written, the refusal is the one report left.
+	// the one meant. Written, the Function Type picks the overload.
 	it("spells no Type for a body answering with a Function refused as a value", () => {
 		let source = `implementation {
 		constant pick = () { <- Integer.add }
@@ -517,7 +517,7 @@ describe("A Function literal outside Argument position", () => {
 			codesOfSource(`implementation {
 		constant pick = () -> (_: Integer, _: Integer) -> Integer { <- Integer.add }
 	}`),
-		).toEqual(["overloaded-function-value"])
+		).toEqual([])
 	})
 })
 

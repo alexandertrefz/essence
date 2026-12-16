@@ -39,7 +39,7 @@ implementation {
 
 	constant pair = #Both(5)
 
-	// overloaded-function-value — `loop` is a set of four signatures, not one
-	// Function value, so a bare reference names them all at once.
+	// overloaded-function-value — `loop` is a set of four signatures, and with
+	// no Function Type to pick one, a bare reference names them all at once.
 	constant everyLoop = loop
 }

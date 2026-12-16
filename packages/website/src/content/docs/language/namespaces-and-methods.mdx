@@ -289,7 +289,7 @@ implementation {
 
 `Money.euros` is a function of one `Integer`, so it can be called directly or passed to `map` like any [function value](/docs/language/functions-as-values). The library's methods work the same way: [`String.uppercase`](/docs/library/string#uppercase) and [`Integer.isEven`](/docs/library/integer#isEven).
 
-An overloaded method is not a value, because a value cannot hold several signatures at once. `constant add = Integer.add` is [`overloaded-function-value`](/docs/reference/diagnostics#overloaded-function-value), and its label reads "this names all 4 overloads at once". Calling it on its namespace works, since the call's arguments pick one: `Integer.add(1, 2)` returns `3`.
+An overloaded method is a value only where a function type picks one overload, because a value cannot hold several signatures at once. `constant add: (_: Integer, _: Integer) -> Integer = Integer.add` works. `constant add = Integer.add` is [`overloaded-function-value`](/docs/reference/diagnostics#overloaded-function-value), and its label reads "this names all 2 overloads at once". Calling it on its namespace works too, since the call's arguments pick one: `Integer.add(1, 2)` returns `3`.
 
 A namespace is not a value either, whether the library, your program or an import declares it. It holds methods and statics, and nothing stands for `Money` itself: `constant money = Money` and `Terminal.inspect(String)` are both [`namespace-as-value`](/docs/reference/diagnostics#namespace-as-value). Read a member off it instead, as in `Money.euros` or `String.uppercase`.
 

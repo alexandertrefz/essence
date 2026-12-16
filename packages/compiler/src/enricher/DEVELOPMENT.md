@@ -900,28 +900,37 @@ Function Type's, whose names then only document the Parameter. `signatureMatches
 `compareLabels` asks: for a Method fulfilling a Protocol's requirement, and between Overload sets, which a call
 reaches by name and which are never values. A report or hover therefore prints a value's Parameters as `_`.
 
-## Generic Functions as values
+## Functions as values at a Function Type
 
-A generic Function named where a Function Type is expected is read as a Function literal that calls it, so the call
-solves its Type Parameters and passes any witness. `constant show: (_: Integer) -> String = shown` and
-`[1, 2]::map(shown)` both work for a bounded `shown`. `instantiatingLiteral` in `genericFunctionValues.ts` writes
-`(0a) { <- shown(0a) }`, one Parameter per Parameter of the callee and every label it declares passed. A Parameter's
-name opens with a digit, so no written name collides with it, and `escapeName` mangles it on the way out. Every Node
-sits at the name's position, so a report about the call, such as `unsatisfied-bound`, labels the name.
+A generic, lazy or overloaded Function named where a Function Type is expected is read as a Function literal that
+calls it. The call solves its Type Parameters and passes any witness, holds back a lazy Argument and picks the
+overload. `constant show: (_: Integer) -> String = shown` and `[1, 2]::map(shown)` both work for a bounded `shown`, and
+`constant add: (_: Integer, _: Integer) -> Integer = Integer.add` for an overloaded Method. `instantiatingLiteral` in
+`genericFunctionValues.ts` writes `(0a) { <- shown(0a) }`, one Parameter per Parameter of the callee, each passed
+with its label. A Method's signature carries its receiver as its first, unlabelled Parameter, so `Integer.add` reads
+`(0a, 1a) { <- Integer.add(0a, 1a) }`. A Parameter's name opens with a digit, so no written name collides with it,
+and `escapeName` mangles it on the way out. Every Node sits at the name's position, so a report about the call, such
+as `unsatisfied-bound`, labels the name.
 
-`instantiates` decides it. The name is an Identifier or a `Namespace.member` Lookup whose Type is a Function or
-static Method with Type Parameters. The expected Type is a Function Type of the same arity with none of its own. An
-expected Type mentioning the call's unsolved Type Parameters still counts, so `map`'s `(_: Integer) -> Result`
+`wrappedLabels` decides it, and answers the labels to pass. The name is an Identifier or a `Namespace.member` Lookup.
+The expected Type is a Function Type with no Type Parameters of its own, of the callee's arity. A single Function or
+Method is read so when it is generic or has a lazy Parameter. An overloaded one keeps its overloads of that arity. If
+their labels differ, only those whose Parameters take the expected Parameter Types are kept. Overloads left with
+more than one label list stay refused, since a call through a value passes no labels.
+
+An expected Type mentioning the call's unsolved Type Parameters still counts, so `map`'s `(_: Integer) -> Result`
 leaves `Result` to the literal's body. A value position reads it in `enrichExpressionShape`. An Argument reads it in
 the typer's `getType` through `contextualLiteral`, as an unannotated literal is read per candidate. `enrichOnce`
 answers with the literal where the committed candidate recorded one (`decidedInstantiation`), even though the name was
-enriched as written ahead of the probes. One literal per written name keeps every probe on the same Function
-Definition and its recordings.
+enriched as written ahead of the probes. One literal per written name and label list keeps every probe on the same
+Function Definition and its recordings.
 
 Anywhere else the name is read as written. An unbounded generic Function stays a value of its generic Type there, as
 `constant same = identity` is. A bounded one is `protocol-bound-function-value`, whose Help spells the Function Type
-with a `…` for each Type Parameter. The typed `FunctionValueNode` carries `instantiation`, so the language server
-shows no inlay hint for the written-for-you Parameters, and hover answers with the name inside.
+with a `…` for each Type Parameter. An overloaded one is `overloaded-function-value`, and a lazy one
+`lazy-function-value`. A Record Argument's member is not read so yet, so `1::settle({ rule = Integer.add })` stays
+refused. The typed `FunctionValueNode` carries `instantiation`, so the language server shows no inlay hint for the
+written-for-you Parameters, and hover answers with the name inside.
 
 ## Expected Types reach every literal
 

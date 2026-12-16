@@ -103,9 +103,8 @@ import {
 } from "./enrichers"
 import {
 	decidedInstantiation,
-	instantiates,
 	instantiatingLiteral,
-	namedGenericFunction,
+	wrappedLabels,
 } from "./genericFunctionValues"
 import {
 	candidateAccepts,
@@ -690,8 +689,11 @@ function contextualLiteral(
 		return needsContext(value.value) ? value : null
 	}
 
-	return instantiates(value, scope, expectedType)
-		? instantiatingLiteral(value, namedGenericFunction(value, scope)!)
+	let labels = wrappedLabels(value, scope, expectedType)
+
+	return labels !== null &&
+		(value.nodeType === "Identifier" || value.nodeType === "Lookup")
+		? instantiatingLiteral(value, labels)
 		: null
 }
 

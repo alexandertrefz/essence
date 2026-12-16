@@ -578,8 +578,9 @@ The thunk must never outlive its call, or it would read the caller's names after
   `lazy-dispatch`. The Arguments are passed once for every branch, so `dispatchedLazyIndices` holds back only
   what every branch holds back.
 
-A Function with a lazy Parameter is refused as a value (`lazy-function-value`), as an overloaded one is. A call
-through a Function Type could not hold the Argument back. A Protocol's fulfilment must match its requirement's
+A Function with a lazy Parameter is a value only at a Function Type, which reads it as a literal that calls it. A
+call through the value has evaluated its Arguments, and the literal hands them on. Anywhere else it is
+`lazy-function-value`. See "Functions as values at a Function Type" in the enricher's DEVELOPMENT.md. A Protocol's fulfilment must match its requirement's
 laziness, which `signatureMatches` compares beside the labels. The client boundary wraps a host's value for a lazy
 Parameter in a Function that hands it back.
 

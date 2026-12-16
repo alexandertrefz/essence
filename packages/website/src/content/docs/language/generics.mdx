@@ -165,7 +165,7 @@ implementation {
 
 A generic function, declared or written as a literal, fits a parameter of function type, and the parameter's type decides its type parameters. In the last line, [`map`](/docs/library/list#map) passes each `Integer`, so `identity` binds `Value` to `Integer`. A function type has no spelling for type parameters of its own, so every one has to be decided there. Where one is left open, the call inside reports it.
 
-A bound requires a type parameter's argument to conform to a protocol, Essence's counterpart of an interface, and [Protocols](/docs/language/protocols) teaches bounds. A generic function with a bound is a value only where a function type is expected. Storing it without one, as in `constant show = shown`, is [`protocol-bound-function-value`](/docs/reference/diagnostics#protocol-bound-function-value). An overloaded function is never a value: storing one is [`overloaded-function-value`](/docs/reference/diagnostics#overloaded-function-value). Overloads are on Namespaces and methods.
+A bound requires a type parameter's argument to conform to a protocol, Essence's counterpart of an interface, and [Protocols](/docs/language/protocols) teaches bounds. A generic function with a bound is a value only where a function type is expected. Storing it without one, as in `constant show = shown`, is [`protocol-bound-function-value`](/docs/reference/diagnostics#protocol-bound-function-value). An overloaded function is a value only where a function type picks one overload. Storing one without, as in `constant add = Integer.add`, is [`overloaded-function-value`](/docs/reference/diagnostics#overloaded-function-value). Overloads are on Namespaces and methods.
 
 ## A type parameter is opaque
 

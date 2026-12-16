@@ -2170,8 +2170,8 @@ describe("Hover inside a refused value", () => {
 })
 
 // The literal a generic Function's name is read as was never written, so the
-// name answers for itself. See "Generic Functions as values" in
-// packages/compiler/src/enricher/DEVELOPMENT.md.
+// name answers for itself. See "Functions as values at a Function Type"
+// in packages/compiler/src/enricher/DEVELOPMENT.md.
 describe("Hover on a generic Function read at a Function Type", () => {
 	let source = [
 		"implementation {",

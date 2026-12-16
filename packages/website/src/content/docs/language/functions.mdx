@@ -466,7 +466,7 @@ A lazy argument is evaluated inside the call, so it must never outlive it. Every
 | --- | --- | --- |
 | [`misplaced-lazy`](/docs/reference/diagnostics#misplaced-lazy) | `lazy` on a function literal's parameter, in a function type, on a [pattern](/docs/language/patterns), on a record default, or in a function that writes `complete` | This Parameter can not be lazy |
 | [`misplaced-lazy`](/docs/reference/diagnostics#misplaced-lazy) | a function literal in the body reads a lazy parameter | A Function can not capture 'fallback', which is lazy |
-| [`lazy-function-value`](/docs/reference/diagnostics#lazy-function-value) | a function with a lazy parameter is stored or passed, `constant both = Boolean.and` | A Function with a lazy Parameter can not be used as a value |
+| [`lazy-function-value`](/docs/reference/diagnostics#lazy-function-value) | a function with a lazy parameter is stored without a function type, `constant both = Boolean.and` | A Function with a lazy Parameter is a value only at a Function Type |
 | [`lazy-dispatch`](/docs/reference/diagnostics#lazy-dispatch) | a value of a [union](/docs/language/unions-and-type-aliases) type calls methods that disagree on which parameters are lazy | This call dispatches over a Union to Methods that hold back different Arguments |
 | [`complete-outside-future`](/docs/reference/diagnostics#complete-outside-future) | a lazy argument writes [`complete`](/docs/language/asynchrony) | 'complete' waits, and nothing here can wait |
 

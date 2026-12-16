@@ -1231,7 +1231,7 @@ Taught on [Namespaces and methods](/docs/language/namespaces-and-methods).
 
 | What it is | Where it is legal | What it is not |
 | --- | --- | --- |
-| Several signatures that share one method name, each with its own body, where TypeScript's overload signatures share one. A call's labels and argument types pick one. | In a namespace, as `overload name { … }` or `overload static name { … }`. In a protocol, as signatures without bodies. | A value: `Wrapping.wrapped` is [`overloaded-function-value`](/docs/reference/diagnostics#overloaded-function-value). A program can not overload a function declared with `function`. |
+| Several signatures that share one method name, each with its own body, where TypeScript's overload signatures share one. A call's labels and argument types pick one. | In a namespace, as `overload name { … }` or `overload static name { … }`. In a protocol, as signatures without bodies. | A value without a function type to pick one overload: `constant wrap = Wrapping.wrapped` is [`overloaded-function-value`](/docs/reference/diagnostics#overloaded-function-value). A program can not overload a function declared with `function`. |
 
 </div>
 

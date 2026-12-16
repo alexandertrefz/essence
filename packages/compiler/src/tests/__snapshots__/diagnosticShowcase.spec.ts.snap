@@ -1939,14 +1939,16 @@ Error: This payload does not fit Case '#Both'
 ────╯
 
 [overloaded-function-value]
-Error: An overloaded Function can not be used as a value
+Error: An overloaded Function is a value only at a Function Type that picks one overload
     ╭─┤ GenericChoiceValues.es:44:23 │
     │
  44 │     constant everyLoop = loop
     │                          ──┬─  
     │                            ╰─── this names all 9 overloads at once
     │ 
-    │ Help: Invoke it, or wrap the overload you mean in a Function literal.
+    │ Help: Give it a Function Type only one overload takes, such as '(_: …, _: (_: …) -> Boolean, _: (_: …) -> …) -> …' for the first with a Type in place of each '…'. Or wrap the overload you mean in a Function literal.
+    │ 
+    │ Note: A call through a value passes no labels, so the Function Type alone says which overload it calls.
 ────╯
 
 ─── 4 errors
@@ -2087,16 +2089,16 @@ Error: This Parameter can not be lazy
 ────╯
 
 [lazy-function-value]
-Error: A Function with a lazy Parameter can not be used as a value
+Error: A Function with a lazy Parameter is a value only at a Function Type
     ╭─┤ LazyParameters.es:32:20 │
     │
  32 │     constant stored = pick
     │                       ──┬─  
-    │                         ╰─── this Function is stored, not called
+    │                         ╰─── no Function Type here says how a call through it reads
     │ 
-    │ Help: Invoke it, or wrap the call in a Function literal, which reads its own Arguments first.
+    │ Help: Give it a Function Type, as a Constant annotated '(_: Boolean, _: Integer) -> Integer' does.
     │ 
-    │ Note: A lazy Parameter holds its Argument back until the body reads it, and only a direct call knows to hold it back.
+    │ Note: A call through a value evaluates its Arguments first. At a Function Type, the value calls the Function with what it was handed.
 ────╯
 
 [complete-outside-future]

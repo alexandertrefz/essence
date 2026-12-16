@@ -193,10 +193,10 @@ export function isBoundFunctionType(type: common.Type): boolean {
 	return false
 }
 
-// A Function the validator refuses wherever a value is written. An
-// overloaded one names every overload at once, and a bounded one needs the
-// witnesses only a direct call passes. A lazy one holds back an Argument,
-// which a call through a Function Type can not.
+// A Function the validator refuses as a value, unless a Function Type made
+// the enricher read it as a literal that calls it. An overloaded one names
+// every overload at once. A bounded one needs the witnesses only a direct
+// call passes, and a lazy one holds back an Argument.
 export function isFunctionRefusedAsValue(type: common.Type): boolean {
 	return (
 		type.type === "OverloadedMethod" ||

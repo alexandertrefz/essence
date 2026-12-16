@@ -28,7 +28,7 @@ implementation {
 		}
 	}
 
-	// Stored, `pick` would be called with an Argument already evaluated.
+	// Stored without a Function Type, nothing says how a call through it reads.
 	constant stored = pick
 
 	// A held-back Argument runs inside the call, which can not wait.

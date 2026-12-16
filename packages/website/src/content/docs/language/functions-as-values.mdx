@@ -576,7 +576,9 @@ A path reads members and nothing else, so it cannot call a method such as [`uppe
 
 A method is a value too when you reach it on its [namespace](/docs/language/namespaces-and-methods), the named group of methods for a type, with a dot: `["a", "b"]::map(String.uppercase)` returns `["A", "B"]`.
 
-An overloaded function, one name with several signatures, cannot be a value: `constant add = Integer.add` is [`overloaded-function-value`](/docs/reference/diagnostics#overloaded-function-value), and a literal that calls the overload you mean fixes it.
+An overloaded function, one name with several signatures, is a value where a function type picks one overload. `constant add: (_: Integer, _: Integer) -> Integer = Integer.add` stores the overload that adds two `Integer`s. The same holds where a parameter's function type is expected. Stored without a function type, as in `constant add = Integer.add`, it is [`overloaded-function-value`](/docs/reference/diagnostics#overloaded-function-value). A call through a value passes no labels, so two overloads that differ only by their labels need a literal that calls the one you mean.
+
+A function with a [lazy parameter](/docs/language/functions#lazy-parameters) is a value at a function type too: `constant both: (_: Boolean, _: Boolean) -> Boolean = Boolean.and`. A call through `both` evaluates both arguments first, as every call through a value does. Without a function type it is [`lazy-function-value`](/docs/reference/diagnostics#lazy-function-value).
 
 A [generic](/docs/language/generics) function is a value wherever a function type is expected, such as a parameter or an annotation. The expected type decides its type parameters: `[1, 2]::map(identity)` calls `identity` with each `Integer`. That holds for a generic whose type parameter must conform to a [protocol](/docs/language/protocols) too, a bound like TypeScript's `<T extends Printable>`: `constant show: (_: Integer) -> String = shown` works.
 

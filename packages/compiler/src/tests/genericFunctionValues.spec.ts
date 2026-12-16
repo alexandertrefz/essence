@@ -12,9 +12,9 @@ import { simplify } from "../simplifier/index"
 import { rewrite } from "../stdlib/rewrite"
 import { validate } from "../validator/index"
 
-// A generic Function named where a Function Type is expected, read as a
-// literal that calls it. See "Generic Functions as values" in
-// packages/compiler/src/enricher/DEVELOPMENT.md.
+// A generic, overloaded or lazy Function named where a Function Type is
+// expected, read as a literal that calls it. See "Functions as values at a
+// Function Type" in packages/compiler/src/enricher/DEVELOPMENT.md.
 
 const declarations = `
 	protocol Sized {
@@ -42,6 +42,36 @@ const declarations = `
 	}
 
 	function identity<T>(_ value: T) -> T {
+		<- value
+	}
+
+	namespace Scale {
+		overload static by {
+			(_ value: Integer) -> Integer {
+				<- value::multiply(with 2)
+			}
+
+			(_ value: Integer, times factor: Integer) -> Integer {
+				<- value::multiply(with factor)
+			}
+
+			(_ value: String) -> String {
+				<- value::append("!")
+			}
+		}
+
+		overload static pick {
+			(_ a: Integer, first b: Integer) -> Integer {
+				<- a
+			}
+
+			(_ a: Integer, second b: Integer) -> Integer {
+				<- b
+			}
+		}
+	}
+
+	function echo(_ value: lazy Integer) -> Integer {
 		<- value
 	}
 `
@@ -201,5 +231,65 @@ describe("A generic Function that no Function Type decides", () => {
 		expect(
 			codesOf("constant show: (_: Integer) -> Integer = shown"),
 		).toEqual(["return-type-mismatch"])
+	})
+})
+
+describe("An overloaded Function at a Function Type", () => {
+	it("should call the overload the Parameter Types pick", async () => {
+		expect(
+			await run(`
+				constant scaled: (_: Integer, _: Integer) -> Integer = Scale.by
+
+				Terminal.inspect([1, 2]::map(Scale.by))
+				Terminal.inspect(["a"]::map(Scale.by))
+				Terminal.inspect(scaled(3, 4))
+			`),
+		).toEqual(["[ 2, 4 ]", '[ "a!" ]', "12"])
+	})
+
+	// A Method takes its receiver first, as it does whenever it is a value.
+	it("should read an overloaded Method with its receiver first", async () => {
+		expect(
+			await run(`
+				constant add: (_: Integer, _: Integer) -> Integer = Integer.add
+
+				Terminal.inspect(add(1, 2))
+			`),
+		).toEqual(["3"])
+	})
+
+	it("should refuse overloads only their labels tell apart", () => {
+		expect(
+			codesOf(
+				"constant chosen: (_: Integer, _: Integer) -> Integer = Scale.pick",
+			),
+		).toEqual(["overloaded-function-value"])
+	})
+
+	it("should refuse one stored without an annotation", () => {
+		expect(codesOf("constant scaled = Scale.by")).toEqual([
+			"overloaded-function-value",
+		])
+	})
+})
+
+describe("A lazy Function at a Function Type", () => {
+	// A call through the value has evaluated its Argument, so the literal
+	// hands it on as it is.
+	it("should call the Function with the Argument it was handed", async () => {
+		expect(
+			await run(`
+				constant both: (_: Boolean, _: Boolean) -> Boolean = Boolean.and
+
+				Terminal.inspect([1, 2]::map(echo))
+				Terminal.inspect(both(true, false))
+			`),
+		).toEqual(["[ 1, 2 ]", "false"])
+	})
+
+	it("should refuse one stored without an annotation", () => {
+		expect(codesOf("constant stored = echo")).toEqual([
+			"lazy-function-value",
+		])
 	})
 })

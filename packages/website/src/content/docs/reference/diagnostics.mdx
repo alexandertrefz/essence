@@ -5903,53 +5903,55 @@ Taught on: [Functions as values › Methods and generic functions as values](/do
 
 ### `overloaded-function-value`
 
-**Error.** An overloaded function, such as `loop`, is used as a value. Its name stands for several signatures, not one function.
+**Error.** An overloaded function, such as `loop`, is used as a value where no function type picks one overload. Its name stands for several signatures, not one function. At a function type, the overload whose parameters take that type's parameter types is the value: `constant add: (_: Integer, _: Integer) -> Integer = Integer.add` works.
 
 <div class="error-output">
 
 ```
 [overloaded-function-value]
-Error: An overloaded Function can not be used as a value
+Error: An overloaded Function is a value only at a Function Type that picks one overload
    ╭─┤ Loop.es:2:20 │
    │
  2 │     constant repeat = loop
    │                       ──┬─  
    │                         ╰─── this names all 9 overloads at once
    │ 
-   │ Help: Invoke it, or wrap the overload you mean in a Function literal.
+   │ Help: Give it a Function Type only one overload takes, such as '(_: …, _: (_: …) -> Boolean, _: (_: …) -> …) -> …' for the first with a Type in place of each '…'. Or wrap the overload you mean in a Function literal.
+   │ 
+   │ Note: A call through a value passes no labels, so the Function Type alone says which overload it calls.
 ───╯
 ```
 
 </div>
 
-Wrap the overload you mean in a function literal, and store that: `constant sumTo = (_ last: Integer) -> Integer { <- loop(from 1, through last, startingWith 0, (index, sum) { <- sum::add(index) }) }`.
+Annotate the constant with the function type you mean, or wrap the overload in a function literal and store that: `constant sumTo = (_ last: Integer) -> Integer { <- loop(from 1, through last, startingWith 0, (index, sum) { <- sum::add(index) }) }`. Two overloads that differ only by their labels take the same function type, so only a literal picks between them.
 
 Taught on: [Functions as values › Methods and generic functions as values](/docs/language/functions-as-values#methods-and-generic-functions-as-values)
 
 ### `lazy-function-value`
 
-**Error.** A function with a [lazy parameter](/docs/language/functions#lazy-parameters), such as [`and`](/docs/library/boolean#and), is used as a value. A call through a value evaluates its arguments first, so it could not hold one back.
+**Error.** A function with a [lazy parameter](/docs/language/functions#lazy-parameters), such as [`and`](/docs/library/boolean#and), is used as a value where no function type is expected. At a function type it is a value: a call through it evaluates its arguments first and hands them on.
 
 <div class="error-output">
 
 ```
 [lazy-function-value]
-Error: A Function with a lazy Parameter can not be used as a value
+Error: A Function with a lazy Parameter is a value only at a Function Type
     ╭─┤ LazyParameters.es:32:20 │
     │
  32 │     constant stored = pick
     │                       ──┬─  
-    │                         ╰─── this Function is stored, not called
+    │                         ╰─── no Function Type here says how a call through it reads
     │ 
-    │ Help: Invoke it, or wrap the call in a Function literal, which reads its own Arguments first.
+    │ Help: Give it a Function Type, as a Constant annotated '(_: Boolean, _: Integer) -> Integer' does.
     │ 
-    │ Note: A lazy Parameter holds its Argument back until the body reads it, and only a direct call knows to hold it back.
+    │ Note: A call through a value evaluates its Arguments first. At a Function Type, the value calls the Function with what it was handed.
 ────╯
 ```
 
 </div>
 
-Call it, or wrap the call in a function literal and store that: `constant both = (_ a: Boolean, _ b: Boolean) -> Boolean { <- a::and(b) }`. The literal's own parameters are evaluated before it runs.
+Annotate the constant: `constant both: (_: Boolean, _: Boolean) -> Boolean = Boolean.and`. Calls through `both` evaluate both arguments.
 
 Taught on: [Functions › Lazy parameters](/docs/language/functions#lazy-parameters)
 
