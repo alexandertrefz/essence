@@ -2334,6 +2334,10 @@
 					"href": "/docs/library/randomness#drawInteger"
 				},
 				{
+					"label": "Set::length()",
+					"href": "/docs/library/set#length"
+				},
+				{
 					"label": "String::length()",
 					"href": "/docs/library/string#length"
 				},

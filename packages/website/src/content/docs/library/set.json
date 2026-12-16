@@ -1,0 +1,746 @@
+{
+	"slug": "set",
+	"title": "Set",
+	"kind": "type",
+	"declaration": "namespace Set<ItemType> for Set<ItemType>",
+	"choice": null,
+	"namespaces": ["Set"],
+	"conformsTo": [
+		{
+			"protocol": "Equatable",
+			"condition": "ItemType is Equatable"
+		},
+		{
+			"protocol": "Printable",
+			"condition": "ItemType is Printable"
+		}
+	],
+	"groups": [
+		{
+			"label": "Creating",
+			"id": "creating",
+			"members": [
+				{
+					"key": "Set::of",
+					"namespace": "Set",
+					"name": "of",
+					"receiver": "Set",
+					"kind": "static method",
+					"origin": "declared",
+					"protocol": null,
+					"condition": null,
+					"summary": null,
+					"returns": null,
+					"examples": [],
+					"entries": [
+						{
+							"signature": "static of(_ items: List<ItemType>) -> Set<ItemType>\n\twhere ItemType is Equatable",
+							"summary": "Answers a Set of the items of a List.\n\nAn item the List holds more than once occurs once, at the place of its first occurrence. Equality is the items' own `is`.",
+							"parameters": [
+								{
+									"name": "_",
+									"type": "List<ItemType>",
+									"default": null,
+									"description": "the items the Set holds",
+									"href": null
+								}
+							],
+							"returns": "the Set of those items.",
+							"examples": [
+								"constant guests = Set.of([\"Ada\", \"Grace\", \"Ada\"])\n\nexpect guests::length()::is(2)\nexpect guests::toList()::is([\"Ada\", \"Grace\"])"
+							]
+						}
+					]
+				},
+				{
+					"key": "Set::empty",
+					"namespace": "Set",
+					"name": "empty",
+					"receiver": "Set",
+					"kind": "static method",
+					"origin": "declared",
+					"protocol": null,
+					"condition": null,
+					"summary": null,
+					"returns": null,
+					"examples": [],
+					"entries": [
+						{
+							"signature": "static empty() -> Set<ItemType>",
+							"summary": "Answers the Set with no items.\n\nThe item Type comes from where the Set is wanted, as it does for `[]`.",
+							"parameters": [],
+							"returns": "the empty Set.",
+							"examples": [
+								"constant none: Set<Integer> = Set.empty()\n\nexpect none::isEmpty()"
+							]
+						}
+					]
+				}
+			]
+		},
+		{
+			"label": "Equality and printing",
+			"id": "equality-and-printing",
+			"members": [
+				{
+					"key": "Set::is",
+					"namespace": "Set",
+					"name": "is",
+					"receiver": "Set<ItemType>",
+					"kind": "method",
+					"origin": "declared",
+					"protocol": null,
+					"condition": null,
+					"summary": null,
+					"returns": null,
+					"examples": [],
+					"entries": [
+						{
+							"signature": "is(_ other: Set<ItemType>) -> Boolean where ItemType is Equatable",
+							"summary": "Answers whether the two Sets hold the same items.\n\nThe order the items were added in does not matter. Equality is the items' own `is`.",
+							"parameters": [
+								{
+									"name": "_",
+									"type": "Set<ItemType>",
+									"default": null,
+									"description": "the Set to compare with",
+									"href": null
+								}
+							],
+							"returns": "`true` when the two hold the same items.",
+							"examples": [
+								"expect Set.of([1, 2])::is(Set.of([2, 1]))\nexpect Set.of([1, 2])::is(Set.of([1]))::negate()"
+							]
+						}
+					]
+				},
+				{
+					"key": "Set::toString",
+					"namespace": "Set",
+					"name": "toString",
+					"receiver": "Set<ItemType>",
+					"kind": "method",
+					"origin": "declared",
+					"protocol": null,
+					"condition": null,
+					"summary": null,
+					"returns": null,
+					"examples": [],
+					"entries": [
+						{
+							"signature": "toString() -> String where ItemType is Printable",
+							"summary": "Answers the Set written as the call that builds it.\n\nThe items stand in the order they were first added.",
+							"parameters": [],
+							"returns": "the String representation of the Set.",
+							"examples": [
+								"expect Set.of([1, 2])::toString()::is(\"Set.of([1, 2])\")"
+							]
+						}
+					]
+				},
+				{
+					"key": "Set::isNot",
+					"namespace": "Set",
+					"name": "isNot",
+					"receiver": "Set<ItemType>",
+					"kind": "method",
+					"origin": "provided",
+					"protocol": "Equatable",
+					"condition": "ItemType is Equatable",
+					"summary": null,
+					"returns": null,
+					"examples": [],
+					"entries": [
+						{
+							"signature": "isNot(_ other: Set<ItemType>) -> Boolean",
+							"summary": "Answers whether the values differ.",
+							"parameters": [
+								{
+									"name": "_",
+									"type": "Set<ItemType>",
+									"default": null,
+									"description": "the value to compare with",
+									"href": null
+								}
+							],
+							"returns": "`true` when the values differ.",
+							"examples": [
+								"expect \"Ada\"::isNot(\"Grace\")\nexpect 3::isNot(3)::negate()"
+							]
+						}
+					]
+				}
+			]
+		},
+		{
+			"label": "Testing",
+			"id": "testing",
+			"members": [
+				{
+					"key": "Set::isEmpty",
+					"namespace": "Set",
+					"name": "isEmpty",
+					"receiver": "Set<ItemType>",
+					"kind": "method",
+					"origin": "declared",
+					"protocol": null,
+					"condition": null,
+					"summary": null,
+					"returns": null,
+					"examples": [],
+					"entries": [
+						{
+							"signature": "isEmpty() -> Boolean",
+							"summary": "Answers whether the Set has no items at all.",
+							"parameters": [],
+							"returns": "`true` for the empty Set.",
+							"examples": [
+								"constant none: Set<String> = Set.empty()\n\nexpect none::isEmpty()\nexpect Set.of([\"Ada\"])::isEmpty()::negate()"
+							]
+						}
+					]
+				},
+				{
+					"key": "Set::hasItems",
+					"namespace": "Set",
+					"name": "hasItems",
+					"receiver": "Set<ItemType>",
+					"kind": "method",
+					"origin": "declared",
+					"protocol": null,
+					"condition": null,
+					"summary": "Answers whether the Set has an item, or has an item the check accepts.",
+					"returns": "`true` when the Set has an item, or when the check accepts an item.",
+					"examples": [],
+					"entries": [
+						{
+							"signature": "hasItems() -> Boolean",
+							"summary": "Answers whether the Set has at least one item.\n\nIt is the opposite of `isEmpty`.",
+							"parameters": [],
+							"returns": "`true` when the Set is not empty.",
+							"examples": ["expect Set.of([\"Ada\"])::hasItems()"]
+						},
+						{
+							"signature": "hasItems(where check: (_: ItemType) -> Boolean) -> Boolean",
+							"summary": "Answers whether the check accepts at least one item.\n\nThe walk stops at the first accepted item. The empty Set has no item to accept, so it answers `false`.",
+							"parameters": [
+								{
+									"name": "where",
+									"type": "(_: ItemType) -> Boolean",
+									"default": null,
+									"description": "the check each item is offered to",
+									"href": null
+								}
+							],
+							"returns": "`true` when the check accepts an item.",
+							"examples": [
+								"expect Set.of([1, 2, 3])::hasItems(where (n) { <- n::isEven() })"
+							]
+						}
+					]
+				},
+				{
+					"key": "Set::hasOnlyItems",
+					"namespace": "Set",
+					"name": "hasOnlyItems",
+					"receiver": "Set<ItemType>",
+					"kind": "method",
+					"origin": "declared",
+					"protocol": null,
+					"condition": null,
+					"summary": null,
+					"returns": null,
+					"examples": [],
+					"entries": [
+						{
+							"signature": "hasOnlyItems(where check: (_: ItemType) -> Boolean) -> Boolean",
+							"summary": "Answers whether the check accepts every item.\n\nThe walk stops at the first rejected item. The empty Set has no item to reject, so it answers `true`.",
+							"parameters": [
+								{
+									"name": "where",
+									"type": "(_: ItemType) -> Boolean",
+									"default": null,
+									"description": "the check each item is offered to",
+									"href": null
+								}
+							],
+							"returns": "`true` when the check accepts every item.",
+							"examples": [
+								"expect Set.of([2, 4])::hasOnlyItems(where (n) { <- n::isEven() })\nexpect Set.of([1, 2])::hasOnlyItems(where (n) { <- n::isEven() })::negate()"
+							]
+						}
+					]
+				},
+				{
+					"key": "Set::hasNoItems",
+					"namespace": "Set",
+					"name": "hasNoItems",
+					"receiver": "Set<ItemType>",
+					"kind": "method",
+					"origin": "declared",
+					"protocol": null,
+					"condition": null,
+					"summary": null,
+					"returns": null,
+					"examples": [],
+					"entries": [
+						{
+							"signature": "hasNoItems(where check: (_: ItemType) -> Boolean) -> Boolean",
+							"summary": "Answers whether the check accepts no item.\n\nIt is the opposite of `hasItems(where:)`.",
+							"parameters": [
+								{
+									"name": "where",
+									"type": "(_: ItemType) -> Boolean",
+									"default": null,
+									"description": "the check each item is offered to",
+									"href": null
+								}
+							],
+							"returns": "`true` when the check accepts no item.",
+							"examples": [
+								"expect Set.of([1, 3])::hasNoItems(where (n) { <- n::isEven() })"
+							]
+						}
+					]
+				},
+				{
+					"key": "Set::contains",
+					"namespace": "Set",
+					"name": "contains",
+					"receiver": "Set<ItemType>",
+					"kind": "method",
+					"origin": "declared",
+					"protocol": null,
+					"condition": null,
+					"summary": "Answers whether the Set holds an item equal to the given one, or holds every item of another Set.\n\nEquality is the items' own `is`.",
+					"returns": "`true` when the item occurs, or when every item of the other Set does.",
+					"examples": [],
+					"entries": [
+						{
+							"signature": "contains(_ item: ItemType) -> Boolean where ItemType is Equatable",
+							"summary": "Answers whether the Set holds an item equal to the given one.\n\nFinding it costs what finding a Dictionary's key costs. Equality is the items' own `is`.",
+							"parameters": [
+								{
+									"name": "_",
+									"type": "ItemType",
+									"default": null,
+									"description": "the item to look for",
+									"href": null
+								}
+							],
+							"returns": "`true` when the item occurs.",
+							"examples": [
+								"expect Set.of([\"Ada\", \"Grace\"])::contains(\"Grace\")\nexpect Set.of([\"Ada\", \"Grace\"])::contains(\"Alan\")::negate()"
+							]
+						},
+						{
+							"signature": "contains(everyItemOf other: Set<ItemType>) -> Boolean\n\twhere ItemType is Equatable",
+							"summary": "Answers whether every item of the given Set occurs in this one.\n\nIt is the subset question asked from the larger side. The empty Set has no item to look for, so every Set contains its items. Equality is the items' own `is`.",
+							"parameters": [
+								{
+									"name": "everyItemOf",
+									"type": "Set<ItemType>",
+									"default": null,
+									"description": "the Set whose items to look for",
+									"href": null
+								}
+							],
+							"returns": "`true` when every item of it occurs.",
+							"examples": [
+								"expect Set.of([1, 2, 3])::contains(everyItemOf Set.of([3, 1]))\nexpect Set.of([1, 2])::contains(everyItemOf Set.of([2, 4]))::negate()"
+							]
+						}
+					]
+				},
+				{
+					"key": "Set::doesNotContain",
+					"namespace": "Set",
+					"name": "doesNotContain",
+					"receiver": "Set<ItemType>",
+					"kind": "method",
+					"origin": "declared",
+					"protocol": null,
+					"condition": null,
+					"summary": null,
+					"returns": null,
+					"examples": [],
+					"entries": [
+						{
+							"signature": "doesNotContain(_ item: ItemType) -> Boolean\n\twhere ItemType is Equatable",
+							"summary": "Answers whether the Set holds no item equal to the given one.\n\nEquality is the items' own `is`.",
+							"parameters": [
+								{
+									"name": "_",
+									"type": "ItemType",
+									"default": null,
+									"description": "the item to look for",
+									"href": null
+								}
+							],
+							"returns": "`true` when the item does not occur.",
+							"examples": [
+								"expect Set.of([\"Ada\", \"Grace\"])::doesNotContain(\"Alan\")"
+							]
+						}
+					]
+				}
+			]
+		},
+		{
+			"label": "Reading",
+			"id": "reading",
+			"members": [
+				{
+					"key": "Set::length",
+					"namespace": "Set",
+					"name": "length",
+					"receiver": "Set<ItemType>",
+					"kind": "method",
+					"origin": "declared",
+					"protocol": null,
+					"condition": null,
+					"summary": null,
+					"returns": null,
+					"examples": [],
+					"entries": [
+						{
+							"signature": "length() -> NonNegativeInteger",
+							"summary": "Answers how many items the Set holds.",
+							"parameters": [],
+							"returns": "the number of items.",
+							"examples": [
+								"expect Set.of([\"a\", \"b\", \"a\"])::length()::is(2)"
+							]
+						}
+					]
+				},
+				{
+					"key": "Set::toList",
+					"namespace": "Set",
+					"name": "toList",
+					"receiver": "Set<ItemType>",
+					"kind": "method",
+					"origin": "declared",
+					"protocol": null,
+					"condition": null,
+					"summary": null,
+					"returns": null,
+					"examples": [],
+					"entries": [
+						{
+							"signature": "toList() -> List<ItemType>",
+							"summary": "Answers the items as a List, in the order they were first added.",
+							"parameters": [],
+							"returns": "the List of the items.",
+							"examples": [
+								"expect Set.of([3, 1, 3, 2])::toList()::is([3, 1, 2])"
+							]
+						}
+					]
+				}
+			]
+		},
+		{
+			"label": "Changing items",
+			"id": "changing-items",
+			"members": [
+				{
+					"key": "Set::insert",
+					"namespace": "Set",
+					"name": "insert",
+					"receiver": "Set<ItemType>",
+					"kind": "method",
+					"origin": "declared",
+					"protocol": null,
+					"condition": null,
+					"summary": "Answers a new Set holding the given item too, or every item of another Set too.\n\nAn item the Set already holds keeps its place. Equality is the items' own `is`.",
+					"returns": "the Set with the new items.",
+					"examples": [],
+					"entries": [
+						{
+							"signature": "insert(_ item: ItemType) -> Set<ItemType> where ItemType is Equatable",
+							"summary": "Answers a new Set holding the given item too.\n\nAn item the Set already holds changes nothing. A new one is added at the end. Equality is the items' own `is`.",
+							"parameters": [
+								{
+									"name": "_",
+									"type": "ItemType",
+									"default": null,
+									"description": "the item to add",
+									"href": null
+								}
+							],
+							"returns": "the Set with the item.",
+							"examples": [
+								"constant guests = Set.of([\"Ada\"])::insert(\"Grace\")::insert(\"Ada\")\n\nexpect guests::toList()::is([\"Ada\", \"Grace\"])"
+							]
+						},
+						{
+							"signature": "insert(contentsOf other: Set<ItemType>) -> Set<ItemType>\n\twhere ItemType is Equatable",
+							"summary": "Answers a new Set holding every item of both.\n\nIt is the union. The items only the given Set holds are added at the end, in its order. Equality is the items' own `is`.",
+							"parameters": [
+								{
+									"name": "contentsOf",
+									"type": "Set<ItemType>",
+									"default": null,
+									"description": "the Set whose items to add",
+									"href": null
+								}
+							],
+							"returns": "the Set of the items of both.",
+							"examples": [
+								"constant both = Set.of([1, 2])::insert(contentsOf Set.of([2, 3]))\n\nexpect both::toList()::is([1, 2, 3])"
+							]
+						}
+					]
+				},
+				{
+					"key": "Set::remove",
+					"namespace": "Set",
+					"name": "remove",
+					"receiver": "Set<ItemType>",
+					"kind": "method",
+					"origin": "declared",
+					"protocol": null,
+					"condition": null,
+					"summary": null,
+					"returns": null,
+					"examples": [],
+					"entries": [
+						{
+							"signature": "remove(_ item: ItemType) -> Set<ItemType> where ItemType is Equatable",
+							"summary": "Answers a new Set without the given item.\n\nAn item the Set does not hold changes nothing. Equality is the items' own `is`.",
+							"parameters": [
+								{
+									"name": "_",
+									"type": "ItemType",
+									"default": null,
+									"description": "the item to remove",
+									"href": null
+								}
+							],
+							"returns": "the Set without that item.",
+							"examples": [
+								"expect Set.of([1, 2, 3])::remove(2)::is(Set.of([1, 3]))\nexpect Set.of([1])::remove(5)::is(Set.of([1]))"
+							]
+						}
+					]
+				},
+				{
+					"key": "Set::removeEvery",
+					"namespace": "Set",
+					"name": "removeEvery",
+					"receiver": "Set<ItemType>",
+					"kind": "method",
+					"origin": "declared",
+					"protocol": null,
+					"condition": null,
+					"summary": "Answers a new Set without every item the check accepts, or without every item another Set holds.\n\nThe items left keep their order.",
+					"returns": "the Set of remaining items.",
+					"examples": [],
+					"entries": [
+						{
+							"signature": "removeEvery(where check: (_: ItemType) -> Boolean) -> Set<ItemType>",
+							"summary": "Answers a new Set without every item the check accepts.",
+							"parameters": [
+								{
+									"name": "where",
+									"type": "(_: ItemType) -> Boolean",
+									"default": null,
+									"description": "the check each item is offered to",
+									"href": null
+								}
+							],
+							"returns": "the Set of the items the check rejects.",
+							"examples": [
+								"constant odds = Set.of([1, 2, 3, 4])::removeEvery(where (n) { <- n::isEven() })\n\nexpect odds::is(Set.of([1, 3]))"
+							]
+						},
+						{
+							"signature": "removeEvery(contentsOf other: Set<ItemType>) -> Set<ItemType>\n\twhere ItemType is Equatable",
+							"summary": "Answers a new Set without any item the given Set holds.\n\nIt is the difference. An item of the given Set that this one does not hold changes nothing. Equality is the items' own `is`.",
+							"parameters": [
+								{
+									"name": "contentsOf",
+									"type": "Set<ItemType>",
+									"default": null,
+									"description": "the Set whose items to remove",
+									"href": null
+								}
+							],
+							"returns": "the Set of remaining items.",
+							"examples": [
+								"expect Set.of([1, 2, 3])::removeEvery(contentsOf Set.of([2, 5]))::is(Set.of([1, 3]))"
+							]
+						}
+					]
+				},
+				{
+					"key": "Set::everyItem",
+					"namespace": "Set",
+					"name": "everyItem",
+					"receiver": "Set<ItemType>",
+					"kind": "method",
+					"origin": "declared",
+					"protocol": null,
+					"condition": null,
+					"summary": "Answers a new Set of every item the check accepts, or of every item another Set holds too.\n\nThe kept items keep their order.",
+					"returns": "the Set of kept items.",
+					"examples": [],
+					"entries": [
+						{
+							"signature": "everyItem(where check: (_: ItemType) -> Boolean) -> Set<ItemType>",
+							"summary": "Answers a new Set of every item the check accepts.",
+							"parameters": [
+								{
+									"name": "where",
+									"type": "(_: ItemType) -> Boolean",
+									"default": null,
+									"description": "the check each item is offered to",
+									"href": null
+								}
+							],
+							"returns": "the Set of accepted items.",
+							"examples": [
+								"constant evens = Set.of([1, 2, 3, 4])::everyItem(where (n) { <- n::isEven() })\n\nexpect evens::is(Set.of([2, 4]))"
+							]
+						},
+						{
+							"signature": "everyItem(alsoIn other: Set<ItemType>) -> Set<ItemType>\n\twhere ItemType is Equatable",
+							"summary": "Answers a new Set of every item the given Set holds too.\n\nIt is the intersection. The kept items keep the order they had here. Equality is the items' own `is`.",
+							"parameters": [
+								{
+									"name": "alsoIn",
+									"type": "Set<ItemType>",
+									"default": null,
+									"description": "the Set whose items to keep",
+									"href": null
+								}
+							],
+							"returns": "the Set of items both Sets hold.",
+							"examples": [
+								"expect Set.of([3, 1, 2])::everyItem(alsoIn Set.of([2, 3]))::toList()::is([3, 2])"
+							]
+						}
+					]
+				},
+				{
+					"key": "Set::map",
+					"namespace": "Set",
+					"name": "map",
+					"receiver": "Set<ItemType>",
+					"kind": "method",
+					"origin": "declared",
+					"protocol": null,
+					"condition": null,
+					"summary": null,
+					"returns": null,
+					"examples": [],
+					"entries": [
+						{
+							"signature": "map<Other is Equatable>(\n\t_ transform: (_: ItemType) -> Other,\n) -> Set<Other>",
+							"summary": "Answers a new Set of what the transform answers for each item.\n\nTwo items the transform answers equal values for occur once, at the place of the first. Equality is the answers' own `is`.",
+							"parameters": [
+								{
+									"name": "_",
+									"type": "(_: ItemType) -> Other",
+									"default": null,
+									"description": "the transform each item is handed to",
+									"href": null
+								}
+							],
+							"returns": "the Set of transformed items.",
+							"examples": [
+								"constant lengths = Set.of([\"Ada\", \"Bob\", \"Grace\"])::map((name) { <- name::length() })\n\nexpect lengths::toList()::is([3, 5])"
+							]
+						}
+					]
+				}
+			]
+		}
+	],
+	"refinements": [],
+	"modes": [],
+	"tower": [
+		{
+			"name": "Set",
+			"declaration": "type Set<ItemType> = distinct { items: Dictionary<ItemType, {}> }",
+			"description": ""
+		}
+	],
+	"towerLabel": "The tower",
+	"views": [],
+	"protocols": [],
+	"seeAlso": [],
+	"links": {
+		"NonEmptyDictionary": "/docs/library/dictionary#NonEmptyDictionary",
+		"NonEmptyList": "/docs/library/list#NonEmptyList",
+		"SortOrder": "/docs/library/list#SortOrder",
+		"FileFailure": "/docs/library/files#FileFailure",
+		"HttpMethod": "/docs/library/http#HttpMethod",
+		"Redirects": "/docs/library/http#Redirects",
+		"HttpFailure": "/docs/library/http#HttpFailure",
+		"NonZeroInteger": "/docs/library/integer#NonZeroInteger",
+		"NonNegativeInteger": "/docs/library/integer#NonNegativeInteger",
+		"PositiveInteger": "/docs/library/integer#PositiveInteger",
+		"Division": "/docs/library/integer#Division",
+		"NonZeroRational": "/docs/library/rational#NonZeroRational",
+		"NonNegativeRational": "/docs/library/rational#NonNegativeRational",
+		"PositiveRational": "/docs/library/rational#PositiveRational",
+		"NumberFormat": "/docs/library/rational#NumberFormat",
+		"Rounding": "/docs/library/rational#Rounding",
+		"SignStyle": "/docs/library/rational#SignStyle",
+		"NonEmptyString": "/docs/library/string#NonEmptyString",
+		"Character": "/docs/library/string#Character",
+		"Side": "/docs/library/string#Side",
+		"CaseSensitivity": "/docs/library/string#CaseSensitivity",
+		"NormalizationForm": "/docs/library/string#NormalizationForm",
+		"Stream": "/docs/library/terminal#Stream",
+		"TimeUnit": "/docs/library/instant#TimeUnit",
+		"Step": "/docs/library/loop#Step",
+		"Comparable": "/docs/library/protocols#Comparable",
+		"Enumerable": "/docs/library/protocols#Enumerable",
+		"Orderable": "/docs/library/protocols#Orderable",
+		"Equatable": "/docs/library/protocols#Equatable",
+		"Printable": "/docs/library/protocols#Printable",
+		"Generatable": "/docs/library/protocols#Generatable"
+	},
+	"anchors": [
+		"at-a-glance",
+		"the-tower",
+		"set",
+		"Set",
+		"creating",
+		"of",
+		"empty",
+		"equality-and-printing",
+		"is",
+		"tostring",
+		"toString",
+		"isnot",
+		"isNot",
+		"testing",
+		"isempty",
+		"isEmpty",
+		"hasitems",
+		"hasItems",
+		"hasonlyitems",
+		"hasOnlyItems",
+		"hasnoitems",
+		"hasNoItems",
+		"contains",
+		"doesnotcontain",
+		"doesNotContain",
+		"reading",
+		"length",
+		"tolist",
+		"toList",
+		"changing-items",
+		"insert",
+		"remove",
+		"removeevery",
+		"removeEvery",
+		"everyitem",
+		"everyItem",
+		"map"
+	]
+}

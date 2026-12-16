@@ -917,6 +917,10 @@ export type FilesNatives = {
 	holding: (argument0: DictionaryType<StringType, StringType>) => RecordType & { readText: (argument0: StringType) => FutureType<ResultType<StringType, FileFailureType>>; writeText: (argument0: StringType, argument1: StringType) => FutureType<ResultType<RecordType, FileFailureType>>; append: (argument0: StringType, argument1: StringType) => FutureType<ResultType<RecordType, FileFailureType>>; exists: (argument0: StringType) => FutureType<BooleanType>; list: (argument0: StringType) => FutureType<ResultType<ListType<StringType>, FileFailureType>>; remove: (argument0: StringType) => FutureType<ResultType<RecordType, FileFailureType>> }
 }
 
+export type SetNatives = {
+
+}
+
 export type FunctionsNatives = {
 	// `static loop<State>(startingWith: State, while: (_: State) -> Boolean, _: (_: State) -> State) -> State`
 	loop__overload$1: <State extends AnyType>(startingWith: State, argument1: (argument0: State) => BooleanType, argument2: (argument0: State) => State) => State
@@ -1558,6 +1562,10 @@ export const $FilesAbsent: AssertNoEssenceExports<typeof import("./Files"), "rea
 export const $FilesArity: AssertArities<typeof import("./Files"), {
 	holding: 1
 }> = true
+
+declare const SetModule: typeof import("./Set")
+export const $Set: SetNatives = SetModule
+export const $SetAbsent: AssertNoEssenceExports<typeof import("./Set"), "of" | "empty" | "is" | "toString" | "isEmpty" | "hasItems__overload$1" | "hasItems__overload$2" | "hasOnlyItems" | "hasNoItems" | "contains__overload$1" | "contains__overload$2" | "doesNotContain" | "length" | "insert__overload$1" | "insert__overload$2" | "remove" | "removeEvery__overload$1" | "removeEvery__overload$2" | "everyItem__overload$1" | "everyItem__overload$2" | "map" | "toList"> = true
 
 declare const functionsModule: typeof import("./functions")
 export const $functions: FunctionsNatives = functionsModule

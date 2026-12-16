@@ -25,6 +25,7 @@ import {
 		Rounding
 		SignStyle
 	}
+	from "essence:set" { Set }
 	from "essence:string" {
 		CaseSensitivity
 		NormalizationForm
@@ -6739,4 +6740,62 @@ c"::quote())
 		"Files.readText(at: String) [after]",
 		complete files::readText(at "notes/b.txt"),
 	)
+
+	// Set. Each line builds its own Set from a written List, so the order a
+	// line prints is the order its items were first added.
+
+	constant digits = Set.of([3, 1, 3, 2])
+	constant noDigits: Set<Integer> = Set.empty()
+	constant isEven = (n: Integer) -> Boolean { <- n::isEven() }
+
+	show("Set.of(_ List<ItemType>)", Set.of([3, 1, 3, 2]))
+	show("Set.empty<ItemType>()", Set.empty<Integer>())
+	show("Set.is(_ Set)", digits::is(Set.of([1, 2, 3])))
+	show("Set.isNot(_ Set)", digits::isNot(Set.of([1, 2])))
+	show("Set.toString()", digits::toString())
+	show("Set.isEmpty<ItemType>()", noDigits::isEmpty())
+	show("Set.hasItems<ItemType>()", digits::hasItems())
+	show(
+		"Set.hasItems<ItemType>(where: (_: ItemType) -> Boolean)",
+		digits::hasItems(where isEven),
+	)
+	show(
+		"Set.hasOnlyItems<ItemType>(where: (_: ItemType) -> Boolean)",
+		digits::hasOnlyItems(where isEven),
+	)
+	show(
+		"Set.hasNoItems<ItemType>(where: (_: ItemType) -> Boolean)",
+		digits::hasNoItems(where isEven),
+	)
+	show("Set.contains(_ ItemType)", digits::contains(2))
+	show(
+		"Set.contains(everyItemOf: Set)",
+		digits::contains(everyItemOf Set.of([1, 2])),
+	)
+	show("Set.doesNotContain(_ ItemType)", digits::doesNotContain(4))
+	show("Set.length<ItemType>()", digits::length())
+	show("Set.insert(_ ItemType)", digits::insert(4))
+	show(
+		"Set.insert(contentsOf: Set)",
+		digits::insert(contentsOf Set.of([2, 5])),
+	)
+	show("Set.remove(_ ItemType)", digits::remove(1))
+	show(
+		"Set.removeEvery(where: (_: ItemType) -> Boolean)",
+		digits::removeEvery(where isEven),
+	)
+	show(
+		"Set.removeEvery(contentsOf: Set)",
+		digits::removeEvery(contentsOf Set.of([3, 9])),
+	)
+	show(
+		"Set.everyItem(where: (_: ItemType) -> Boolean)",
+		digits::everyItem(where isEven),
+	)
+	show("Set.everyItem(alsoIn: Set)", digits::everyItem(alsoIn Set.of([2, 3])))
+	show(
+		"Set.map<ItemType, Other is Equatable>(_ (_: ItemType) -> Other)",
+		digits::map(isEven),
+	)
+	show("Set.toList<ItemType>()", digits::toList())
 }

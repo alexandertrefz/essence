@@ -1264,6 +1264,50 @@ export const PAGES: PageDefinition[] = [
 		],
 	},
 	{
+		slug: "set",
+		title: "Set",
+		order: 105,
+		description:
+			"Items that each occur once: building, testing, adding and removing items, and the union, intersection and difference of two Sets.",
+		taughtOn: ["language/dictionaries"],
+		groups: [
+			{
+				label: "Creating",
+				members: ["Set::of", "Set::empty"],
+			},
+			{
+				label: "Equality and printing",
+				members: ["Set::is", "Set::toString"],
+				provided: ["isNot"],
+			},
+			{
+				label: "Testing",
+				members: [
+					"Set::isEmpty",
+					"Set::hasItems",
+					"Set::hasOnlyItems",
+					"Set::hasNoItems",
+					"Set::contains",
+					"Set::doesNotContain",
+				],
+			},
+			{
+				label: "Reading",
+				members: ["Set::length", "Set::toList"],
+			},
+			{
+				label: "Changing items",
+				members: [
+					"Set::insert",
+					"Set::remove",
+					"Set::removeEvery",
+					"Set::everyItem",
+					"Set::map",
+				],
+			},
+		],
+	},
+	{
 		slug: "files",
 		title: "Files",
 		order: 220,

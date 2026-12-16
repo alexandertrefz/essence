@@ -75,6 +75,7 @@ export const effectFreeNamespaces = new Set([
 	"Rounding",
 	"Side",
 	"SignStyle",
+	"Set",
 	"SortOrder",
 	"String",
 	"TimeUnit",

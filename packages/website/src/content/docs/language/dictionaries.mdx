@@ -434,7 +434,34 @@ const byCustomerMap = Map.groupBy(orders, (order) => order.customer)
 const customers = [...new Set(orders.map((order) => order.customer))]
 ```
 
-`Object.groupBy` returns an object with string keys, and `Map.groupBy` compares object keys by identity. `group(on:)` returns a dictionary whose keys are compared with `is`, and makes each group a `NonEmptyList`. `tally()` and `index(on:)` have no JavaScript built-in; each is a `reduce` there. Essence has no `Set` type. A list with [`removeDuplicates()`](/docs/library/list#removeDuplicates) and [`contains(_:)`](/docs/library/list#contains) does that job: `orders::map(.customer)::removeDuplicates()` returns `["alex", "sam"]`. More on [Coming from JavaScript › Collections](/docs/getting-started/coming-from-javascript#collections).
+`Object.groupBy` returns an object with string keys, and `Map.groupBy` compares object keys by identity. `group(on:)` returns a dictionary whose keys are compared with `is`, and makes each group a `NonEmptyList`. `tally()` and `index(on:)` have no JavaScript built-in; each is a `reduce` there. The `new Set(…)` line is a [`Set`](#sets) in Essence: `Set.of(orders::map(.customer))`. More on [Coming from JavaScript › Collections](/docs/getting-started/coming-from-javascript#collections).
+
+## Sets
+
+A [`Set`](/docs/library/set) holds items that each occur once. It is a dictionary whose keys are the items, so asking whether it holds one costs what finding a key costs. It lives in the `essence:set` module, and has no literal: [`Set.of(_:)`](/docs/library/set#of) builds one from a list, and [`Set.empty()`](/docs/library/set#empty) builds the empty one.
+
+```essence
+import {
+	from host { terminal }
+	from "essence:set" { Set }
+}
+
+implementation {
+	constant tags   = Set.of(["new", "sale", "new"])
+	constant wanted = Set.of(["sale", "gift"])
+	constant noTags: Set<String> = Set.empty()
+
+	terminal::print(tags) // Set.of(["new", "sale"])
+	terminal::print(tags::contains("sale")) // true
+	terminal::print(tags::insert("gift")::length()) // 3
+	terminal::print(tags::insert(contentsOf wanted)) // Set.of(["new", "sale", "gift"])
+	terminal::print(tags::everyItem(alsoIn wanted)) // Set.of(["sale"])
+	terminal::print(tags::removeEvery(contentsOf wanted)) // Set.of(["new"])
+	terminal::print(noTags::isEmpty()) // true
+}
+```
+
+`insert(contentsOf:)` is the union, `everyItem(alsoIn:)` the intersection and `removeEvery(contentsOf:)` the difference, each a new set. Items are compared with `is`, and two sets are equal when they hold the same items in any order. [`toList()`](/docs/library/set#toList) answers the items in the order they were first added, which is also the order a set prints in.
 
 ## Records with Optional members
 
@@ -484,5 +511,6 @@ It happens only when the records mix the two cases. When every record holds `#Va
 	{ label: "Records", href: "/docs/language/records" },
 	{ label: "Optional", href: "/docs/language/optional" },
 	{ label: "Dictionary in the library", href: "/docs/library/dictionary" },
+	{ label: "Set in the library", href: "/docs/library/set" },
 	{ label: "Calling Essence from JavaScript", href: "/docs/guides/calling-from-javascript" },
 ]} />

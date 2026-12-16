@@ -191,6 +191,13 @@
   the folders a path names. In a test, `files` is an empty store in memory,
   and `Files.holding(_:)` builds one that starts with files. A browser build
   has no file system, so every call there fails.
+- `essence:set` holds `Set`, items that each occur once. It has no literal:
+  `Set.of(["a", "b", "a"])` builds one from a list and `Set.empty()` the
+  empty one. `contains` costs what finding a dictionary key costs.
+  `insert(contentsOf:)` is the union, `everyItem(alsoIn:)` the intersection
+  and `removeEvery(contentsOf:)` the difference. Two sets are equal when they
+  hold the same items, and a set prints as `Set.of([…])` in the order its
+  items were first added.
 
 - `any P` is a type: a value of any type that conforms to `P`, held in a box
   with its witness. `List<any Shape>` holds shapes of different types, a call

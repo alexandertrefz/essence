@@ -1119,6 +1119,7 @@ describe("Standard Library Loader", () => {
 		let imported: Record<string, Array<string>> = {
 			async: ["Async"],
 			files: ["FileFailure", "Files"],
+			set: ["Set"],
 			http: [
 				"Http",
 				"HttpFailure",
@@ -1504,8 +1505,8 @@ declarations {
 			entries += flags.length
 		}
 
-		expect(stdlib.libraryNamespaces).toHaveLength(71)
-		expect(entries).toBe(779)
+		expect(stdlib.libraryNamespaces).toHaveLength(72)
+		expect(entries).toBe(801)
 	})
 
 	// `builtinMemberOrder` is the only source of order. A listed name that no
@@ -2113,6 +2114,9 @@ declarations {
 			"Rational::isZero -> Rational::is(0/1)",
 			"Result::hasFailed -> not Result::hasValue()",
 			"Result::isNot -> not Result::is(#0)",
+			"Set::doesNotContain -> not Set::contains(#0)",
+			"Set::hasItems -> not Set::isEmpty()",
+			"Set::hasNoItems -> not Set::hasItems(#0)",
 			"String::doesNotContain -> not String::contains(#0)",
 			// The folding entry is a row of its own, since a call naming a
 			// `CaseSensitivity` asks a different question.
@@ -2187,6 +2191,11 @@ declarations {
 			"Response::isSuccessful",
 			"Result::hasValue",
 			"Result::is",
+			"Set::contains",
+			"Set::hasItems",
+			"Set::hasOnlyItems",
+			"Set::is",
+			"Set::isEmpty",
 			"String::contains",
 			"String::ends",
 			// The character classes are native, each asking the host for one

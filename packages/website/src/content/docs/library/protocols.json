@@ -583,6 +583,12 @@
 					"via": null
 				},
 				{
+					"label": "Set",
+					"href": "/docs/library/set",
+					"condition": "ItemType is Equatable",
+					"via": null
+				},
+				{
 					"label": "Side",
 					"href": "/docs/library/string#Side",
 					"condition": null,
@@ -830,6 +836,50 @@
 				{
 					"label": "Result::isNot(_:)",
 					"href": "/docs/library/result#isNot"
+				},
+				{
+					"label": "Set.of(_:)",
+					"href": "/docs/library/set#of"
+				},
+				{
+					"label": "Set::is(_:)",
+					"href": "/docs/library/set#is"
+				},
+				{
+					"label": "Set::contains(_:)",
+					"href": "/docs/library/set#contains"
+				},
+				{
+					"label": "Set::contains(everyItemOf:)",
+					"href": "/docs/library/set#contains"
+				},
+				{
+					"label": "Set::doesNotContain(_:)",
+					"href": "/docs/library/set#doesNotContain"
+				},
+				{
+					"label": "Set::insert(_:)",
+					"href": "/docs/library/set#insert"
+				},
+				{
+					"label": "Set::insert(contentsOf:)",
+					"href": "/docs/library/set#insert"
+				},
+				{
+					"label": "Set::remove(_:)",
+					"href": "/docs/library/set#remove"
+				},
+				{
+					"label": "Set::removeEvery(contentsOf:)",
+					"href": "/docs/library/set#removeEvery"
+				},
+				{
+					"label": "Set::everyItem(alsoIn:)",
+					"href": "/docs/library/set#everyItem"
+				},
+				{
+					"label": "Set::map(_:)",
+					"href": "/docs/library/set#map"
 				}
 			],
 			"notes": [
@@ -970,6 +1020,12 @@
 					"via": null
 				},
 				{
+					"label": "Set",
+					"href": "/docs/library/set",
+					"condition": "ItemType is Printable",
+					"via": null
+				},
+				{
 					"label": "Side",
 					"href": "/docs/library/string#Side",
 					"condition": null,
@@ -1045,6 +1101,10 @@
 				{
 					"label": "Result::toString()",
 					"href": "/docs/library/result#toString"
+				},
+				{
+					"label": "Set::toString()",
+					"href": "/docs/library/set#toString"
 				},
 				{
 					"label": "Terminal::print(_:to:)",

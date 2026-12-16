@@ -169,7 +169,7 @@ Records, lists and dictionaries are all immutable. A method that would change on
 | `new Map()`, `Record<string, number>` | a [`Dictionary`](/docs/language/dictionaries): `["ann" = 31]`, or `[=]` when empty | [`foreign-syntax`](/docs/reference/diagnostics#foreign-syntax) for `new` and for `Map`; [`type-not-generic`](/docs/reference/diagnostics#type-not-generic) for `Record<String, Integer>`: Essence's [`Record`](/docs/library/record) takes no type arguments |
 | `ages.get("ann")` | [`ages::value(at "ann")`](/docs/library/dictionary#value), an `Optional` | [`type-without-members`](/docs/reference/diagnostics#type-without-members) |
 | `ages.set("bob", 40)` | [`ages::set("bob", to 40)`](/docs/library/dictionary#set), a new dictionary | [`method-called-with-dot`](/docs/reference/diagnostics#method-called-with-dot) |
-| `new Set(items)` | a list, with [`removeDuplicates()`](/docs/library/list#removeDuplicates) and `contains` | [`foreign-syntax`](/docs/reference/diagnostics#foreign-syntax) |
+| `new Set(items)` | [`Set.of(items)`](/docs/library/set#of), imported from `"essence:set"`; [`contains`](/docs/library/set#contains) and [`insert`](/docs/library/set#insert) answer as `has` and `add` do | [`foreign-syntax`](/docs/reference/diagnostics#foreign-syntax) |
 
 <Note>
 `constant first = items[0]` is refused at the brackets, wherever it is written. Nothing carries an expression on into brackets, so without the refusal the line would be two statements — `items`, and a list `[0]` that nothing reads — and the mistake would surface further down, on the first line that used `first` as an item. The declaration is kept all the same, so only the brackets are reported.

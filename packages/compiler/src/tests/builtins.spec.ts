@@ -64,6 +64,7 @@ import * as resultFuture from "@essence-lang/runtime/ResultFuture"
 import * as resultFutureList from "@essence-lang/runtime/ResultFutureList"
 import * as resultList from "@essence-lang/runtime/ResultList"
 import * as rounding from "@essence-lang/runtime/Rounding"
+import * as set from "@essence-lang/runtime/Set"
 import * as side from "@essence-lang/runtime/Side"
 import * as signStyle from "@essence-lang/runtime/SignStyle"
 import * as sortOrder from "@essence-lang/runtime/SortOrder"
@@ -172,6 +173,8 @@ const runtimeModules: Record<string, Record<string, unknown>> = {
 	// `holding`, and the host's own files, which emitted code reads as
 	// `Files.standardFiles`.
 	Files: files,
+	// No natives: a Set is a distinct Record over a Dictionary.
+	Set: set,
 }
 
 // The names the Simplifier emits for a declared Method: the bare name, or
