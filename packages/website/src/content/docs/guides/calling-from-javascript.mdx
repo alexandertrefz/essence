@@ -523,6 +523,8 @@ notes.exports.remember("Buy milk") // "Buy milk"
 
 The object crosses as a value of `KeyValueStore` does, so it is checked when the module loads. A member that is missing or of the wrong shape throws an `EssenceMarshalError` that names it, such as `host.storage → .write`. Only your host can hand one in: a load without `host`, `essence run` and a plain `essence build` stop with [`missing-capability`](/docs/reference/diagnostics#missing-capability). A test hands in a double with `with { storage = … }`, built from the type like any record.
 
+**A module can also call a JavaScript file directly.** A capability suits what each host fills in differently. A function every host shares, such as a library's, is simpler to import: `from javascript "./slug.js" { slug(_ text: String) -> String }`. The file is bundled with the module, and every answer is checked against its declared type. [Modules › Functions from a JavaScript file](/docs/language/modules#functions-from-a-javascript-file) shows how.
+
 </StepItem>
 
 <StepItem title="Read the refusals">

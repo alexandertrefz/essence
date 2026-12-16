@@ -32,6 +32,7 @@ import {
 } from "./constantPool"
 import {
 	definedCapabilityDeclarations,
+	javascriptImportDeclarations,
 	LOCAL_BOUNDARY_ALIAS,
 } from "./definedCapabilities"
 import { rewriteDistinctRecord } from "./distinctRecords"
@@ -145,6 +146,7 @@ function rewriteLoneProgram(
 	// One pool for the whole file, shared by the prelude and the Program.
 	const { value: rewritten, pool } = collectingConstantPool(() => {
 		let implementation = [
+			...javascriptImportDeclarations(program),
 			...definedCapabilityDeclarations(program),
 			...rewriteImplementationSection(program.implementation),
 		]
@@ -315,6 +317,7 @@ export function rewriteModules(
 			let bodies = modules.map((module) => {
 				let { value: body, pool } = collectingConstantPool(() =>
 					withSourcePath(module.filePath, () => [
+						...javascriptImportDeclarations(module.program),
 						...definedCapabilityDeclarations(module.program),
 						...providedMethodDeclarations(
 							protocols.get(module.filePath)!,
@@ -508,7 +511,10 @@ function lonelyRuntimeNames(program: common.typedSimple.Program): Set<string> {
 		names.add(TESTING_MODULE)
 	}
 
-	if (program.definedCapabilities !== undefined) {
+	if (
+		program.definedCapabilities !== undefined ||
+		program.javascriptImports !== undefined
+	) {
 		names.add(LOCAL_BOUNDARY_ALIAS)
 	}
 

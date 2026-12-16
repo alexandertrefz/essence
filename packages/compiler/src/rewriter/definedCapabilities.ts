@@ -4,13 +4,16 @@ import type * as estree from "estree"
 import { describe } from "../embed/describe"
 import { memberKey, memberRead, renderIdentity, unmapped } from "./rewrite"
 
-// `$local.defineCapability("storage", { … })` at the head of a Module that
-// defines a capability: the Descriptor the bundle builds the host's object
-// against. See "Capabilities" in packages/compiler/src/enricher/DEVELOPMENT.md.
+// What a Module's head holds where the program meets JavaScript inside the
+// bundle: a capability it defines, and the functions it imports. Both read
+// the runtime module `boundary/local.ts`. See "JavaScript imports" in
+// packages/compiler/src/enricher/DEVELOPMENT.md.
 
 // The runtime module these calls read, under the alias `$local`.
 export const LOCAL_BOUNDARY_ALIAS = "$local"
 
+// `$local.defineCapability("storage", { … })`: the Descriptor the bundle
+// builds the host's object against.
 export function definedCapabilityDeclarations(
 	program: common.typedSimple.Program,
 ): Array<estree.Statement> {
@@ -39,6 +42,73 @@ export function definedCapabilityDeclarations(
 				},
 			})),
 	)
+}
+
+// `import { slugify as $javascript_slugify$export } from "/…/slug.js"`, then
+// `const $javascript_slugify = $local.importJavaScript(…)`, which checks each
+// value crossing as a callback's are.
+export function javascriptImportDeclarations(
+	program: common.typedSimple.Program,
+): Array<estree.ModuleDeclaration | estree.Statement> {
+	return (program.javascriptImports ?? []).flatMap((group) =>
+		unmapped(() => [
+			{
+				type: "ImportDeclaration",
+				attributes: [],
+				specifiers: group.entries.map(
+					(entry): estree.ImportSpecifier => ({
+						type: "ImportSpecifier",
+						imported: { type: "Identifier", name: entry.name },
+						local: {
+							type: "Identifier",
+							name: exportName(entry.binding),
+						},
+					}),
+				),
+				source: { type: "Literal", value: group.source },
+			} satisfies estree.ImportDeclaration,
+			...group.entries.map(
+				(entry): estree.VariableDeclaration => ({
+					type: "VariableDeclaration",
+					kind: "const",
+					declarations: [
+						{
+							type: "VariableDeclarator",
+							id: { type: "Identifier", name: entry.binding },
+							init: {
+								type: "CallExpression",
+								optional: false,
+								callee: memberRead(
+									{
+										type: "Identifier",
+										name: LOCAL_BOUNDARY_ALIAS,
+									},
+									"importJavaScript",
+								),
+								arguments: [
+									{
+										type: "Identifier",
+										name: exportName(entry.binding),
+									},
+									jsonExpression(
+										describe(entry.type, {
+											entryPath: "",
+											identity: renderIdentity,
+										}),
+									),
+									{ type: "Literal", value: entry.name },
+								],
+							},
+						},
+					],
+				}),
+			),
+		]),
+	)
+}
+
+function exportName(binding: string): string {
+	return `${binding}$export`
 }
 
 // A Descriptor is JSON all the way down.

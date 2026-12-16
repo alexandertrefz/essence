@@ -153,13 +153,39 @@ export function importSection(
 	groups: Array<parser.ImportGroupNode>,
 	host: Array<parser.HostGroupNode>,
 	position: common.Position,
+	javascript: Array<parser.JavaScriptGroupNode> = [],
 ): parser.ImportSectionNode {
 	return {
 		nodeType: "ImportSection",
 		groups,
 		entries: groups.flatMap((group) => group.entries),
 		host,
+		javascript,
 		position,
+	}
+}
+
+export function javascriptGroup(
+	source: parser.ModuleSpecifierNode,
+	entries: Array<parser.JavaScriptImportNode>,
+	position: common.Position,
+): parser.JavaScriptGroupNode {
+	return { nodeType: "JavaScriptGroup", source, entries, position }
+}
+
+export function javascriptImport(
+	name: parser.IdentifierNode,
+	parameters: Array<parser.ParameterNode>,
+	returnType: parser.TypeDeclarationNode,
+	documentation: common.Documentation | null,
+): parser.JavaScriptImportNode {
+	return {
+		nodeType: "JavaScriptImport",
+		name,
+		parameters,
+		returnType,
+		documentation,
+		position: { start: name.position.start, end: returnType.position.end },
 	}
 }
 

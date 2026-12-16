@@ -1300,3 +1300,37 @@ describe("Leaving out a member a Case payload's default fills in", () => {
 		})
 	})
 })
+
+describe("Calling a function a JavaScript file exports", () => {
+	type Imported = {
+		miscounted: (text: string) => string
+		slugged: (text: string) => string
+		snaked: (text: string) => string
+		waited: (text: string) => Promise<string>
+	}
+
+	let imported: Imported
+
+	beforeAll(async () => {
+		let module = await loadModule(clientFixture("Imported.es"), {
+			cacheDirectory,
+		})
+
+		imported = module.exports as unknown as Imported
+	})
+
+	it("passes the Arguments, defaults and labels resolved", () => {
+		expect(imported.slugged("Hello World")).toBe("hello-world")
+		expect(imported.snaked("Hello World")).toBe("hello_world")
+	})
+
+	it("carries a promise back as a Future", async () => {
+		expect(await imported.waited("done")).toBe("done")
+	})
+
+	it("refuses an answer of another Type", () => {
+		expect(() => imported.miscounted("four")).toThrow(
+			"miscounted → return value: expected String, got the number 4.",
+		)
+	})
+})

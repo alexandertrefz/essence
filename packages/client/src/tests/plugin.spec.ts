@@ -795,6 +795,41 @@ export const remembered = remember("Ada")
 		expect(bundle.remembered).toBe("Ada")
 		expect(bundle.memory.get("last")).toBe("Ada")
 	})
+
+	// The build bundles the JavaScript file the Module imports, beside it.
+	it("bundles the JavaScript a Module imports functions from", async () => {
+		let directory = project({
+			"slug.js": `export function slug(text, separator) {
+	return text.toLowerCase().split(" ").join(separator)
+}
+`,
+			"Slug.es": `import {
+	from javascript "./slug.js" {
+		slug(_ text: String, separator: String = "-") -> String
+	}
+}
+
+implementation {
+	function slugOf(_ text: String) -> String {
+		<- slug(text)
+	}
+}
+
+export {
+	slugOf
+}
+`,
+			"entry.js": `import { slugOf } from "./Slug.es"
+
+export const slugged = slugOf("Hello World")
+`,
+		})
+		let bundle = (await built(directory, "entry.js", "slug.mjs")) as {
+			slugged: string
+		}
+
+		expect(bundle.slugged).toBe("hello-world")
+	})
 })
 
 describe("The wrapper a build imports", () => {

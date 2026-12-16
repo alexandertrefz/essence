@@ -6746,16 +6746,17 @@ Write the path from this file: `from "./Geometry.es" { area }`.
 
 Quick Fix: **Write './Geometry.es'**.
 
-Four things are refused under this one code, and each says something different:
+Five things are refused under this one code, and each says something different:
 
 | What was written | What is reported | What the Help asks for |
 | --- | --- | --- |
 | `/Users/ada/shop/Geometry.es` | is an absolute path | the path from this module, beginning with `./` or `../` and ending in `.es` |
 | `Geometry.es`, `lodash` | is not a relative path | the same — and a `.es` specifier missing only its `./` is offered `./Geometry.es` as a Quick Fix |
 | `./Geometry`, `./shapes/` | does not name a `.es` file | `./Geometry.es`, as a Quick Fix; a specifier ending in `/` is asked to name the file itself |
-| `./clock.js`, `./data.json` | does not name a `.es` file | nothing to edit — see below |
+| `./clock.js` | does not name a `.es` file | a `from javascript` group — see below |
+| `./data.json` | does not name a `.es` file | nothing to edit |
 
-A specifier that already carries an extension names a file of some other kind, and no edit to the specifier makes it a module: `./clock.js.es` is a file nobody has. There is no Essence import for JavaScript at all. The interop runs the other way round — a JavaScript program embeds a built Essence one, with `essence build --embed` — so this branch offers no Quick Fix.
+A specifier that already carries an extension names a file of some other kind, and no edit to the specifier makes it a module: `./clock.js.es` is a file nobody has. A JavaScript file is read by a [`from javascript`](/docs/language/modules#functions-from-a-javascript-file) group instead, which declares the type of each function it calls. No edit can write those types, so this branch offers no Quick Fix.
 
 <div class="error-output">
 
@@ -6768,13 +6769,15 @@ Error: Module specifier './clock.js' does not name a '.es' file
    │          ──────┬─────  
    │                ╰─────── the extension is part of the path
    │ 
-   │ Help: Essence imports '.es' Modules and nothing else — reach a JavaScript file from the JavaScript side instead, by embedding this Program with 'essence build --embed'.
+   │ Help: A JavaScript file is read by a 'from javascript' group, which declares each function it calls: 'from javascript "./clock.js" { … }'.
    │ 
    │ Note: A specifier is read exactly as written — no extension is appended and no directory is tried — so what it names is what is read.
 ───╯
 ```
 
 </div>
+
+A `from javascript` specifier is a relative path too. Any other is refused as `JavaScript specifier 'slugs' is not a relative path`.
 
 A path that lands inside the standard library is refused too, under the same code and a message of its own — `A standard library Module is named, not reached by its path`. A library module is named by the `essence:` scheme, so the Help writes the name, as in `Write 'essence:http'.` Where every name the group asks for is in the Prelude, the Help asks for the whole `from "…" { … }` group to go instead.
 
@@ -6804,6 +6807,8 @@ Error: No Module was found at './Geometri.es'
 </div>
 
 Fix the path, or save the file where the path says.
+
+A `from javascript` group whose file is missing is refused the same way, as `No JavaScript file was found at './slug.js'`.
 
 An `essence:` specifier naming no library module is refused under this code too, as `The standard library has no Module named 'htp'`. The Note lists the library's modules, and the Help names the closest, as in `Did you mean 'essence:http'?`. The Prelude is no module, so `"essence:prelude"` is refused the same way, and its Help asks for the group to go.
 
@@ -7158,6 +7163,8 @@ Import it under another name: `from "./Geometry.es" { area as tileArea }`.
 A name the Prelude puts in scope is taken in every file. Importing it again, as in `from "essence:string" { String }`, reads `'String' is in the Prelude already`, and the Help removes the entry, since the name needs no import.
 
 Quick Fix: **Remove the duplicate import of 'area'**, when the name is imported twice — offered, never applied on its own. Two entries binding one name from two different modules are two different functions, and dropping the second leaves every call in the file reading the first.
+
+Two entries of one name in `from javascript` groups are refused the same way, and the Help removes one of them.
 
 Taught on: [Modules › Importing names](/docs/language/modules#importing-names)
 
@@ -8839,9 +8846,28 @@ Fix the file's permissions.
 
 ### `bundle-failed`
 
-**Error.** The generated JavaScript could not be bundled. The message starts with `Could not bundle the generated JavaScript:`. This is a compiler bug.
+**Error.** The generated JavaScript could not be bundled. The message starts with `Could not bundle the generated JavaScript:`. Where it names a JavaScript file a `from javascript` group reads, the error is in that file. Otherwise this is a compiler bug.
 
-Report it, with the program that caused it.
+Fix the file, or report the bug with the program that caused it.
+
+### `javascript-export-missing`
+
+**Error.** A `from javascript` group declares a function the file does not export. It is found while the program is bundled, so the error points at no line.
+
+<div class="error-output">
+
+```
+[javascript-export-missing]
+Error: '/Users/ada/shop/slug.js' exports no 'slugify'
+
+Help: Export a function named 'slugify' from the file, or remove the entry from its 'from javascript' group.
+```
+
+</div>
+
+Spell the entry as the file exports it, or export the function. A bundler plugin leaves the import to the app's own bundler, which reports it in its own words.
+
+Taught on: [Modules › Functions from a JavaScript file](/docs/language/modules#functions-from-a-javascript-file)
 
 ### `bundler-warning`
 

@@ -1955,6 +1955,52 @@ Error: An overloaded Function is a value only at a Function Type that picks one 
 "
 `;
 
+exports[`Diagnostic Showcase JavaScriptImports.es should render the same report every time 1`] = `
+"[duplicate-import]
+Error: 'slug' is already declared here
+    ╭─┤ JavaScriptImports.es:17:3 │
+    │
+ 15 │        slug(_ text: String, separator: String = "-") -> String
+    │        ──┬─  
+    │          ╰─── first declared here
+    │ 
+ 17 │        slug(_ count: Integer) -> String
+    │        ──┬─  
+    │          ╰─── this binds 'slug' a second time
+    │ 
+    │ Help: Remove one of the two entries.
+    │ 
+    │ Note: An entry binds a name in this Module exactly as a declaration does, so two of them can not share one.
+────╯
+
+[argument-type-mismatch]
+Error: This Argument does not fit Parameter 1
+    ╭─┤ JavaScriptImports.es:23:26 │
+    │
+ 23 │     constant counted = slug(4)
+    │                             ▲  
+    │                             ╰── this is an Integer
+    │ 
+    │ Note: Parameter 1 is String.
+────╯
+
+[argument-label-mismatch]
+Error: This Argument is not labelled 'separator'
+    ╭─┤ JavaScriptImports.es:26:45 │
+    │
+ 26 │     constant joined = slug("Hello World", with "_")
+    │                                                ─┬─  
+    │                                                 ╰─── this is labelled 'with'
+    │ 
+    │ Help: Write 'separator' before the value.
+    │ 
+    │ Note: The signature takes 1 or 2 Arguments: Parameter 1 is String, Parameter 'separator' is String, which may be left out.
+────╯
+
+─── 3 errors
+"
+`;
+
 exports[`Diagnostic Showcase KnownAnswers.es should render the same report every time 1`] = `
 "[unknown-method]
 Error: No Method named 'add' for this value
@@ -2770,6 +2816,37 @@ Error: 'Shape#Rectangle' has no single value to bind
 ────╯
 
 ─── 8 errors
+"
+`;
+
+exports[`Diagnostic Showcase Printed.es should render the same report every time 1`] = `
+"[misplaced-printed]
+Error: A benchmark has no 'printed'
+    ╭─┤ Printed.es:26:10 │
+    │
+ 26 │        expect printed::is("Hello, Ada!\\n")
+    │               ───┬───  
+    │                  ╰───── nothing is recorded for this
+    │ 
+    │ Help: Read 'printed' in a 'test' that runs the same body.
+    │ 
+    │ Note: A benchmark runs its body many times and records none of what it prints, so there is nothing to read.
+────╯
+
+[misplaced-printed]
+Error: This test hands in its own terminal, so 'printed' reads nothing
+    ╭─┤ Printed.es:34:10 │
+    │
+ 34 │        expect printed::is("Hello, Ada!\\n")
+    │               ───┬───  
+    │                  ╰───── nothing is recorded for this
+    │ 
+    │ Help: Leave 'terminal' out of the 'with' to read 'printed'.
+    │ 
+    │ Note: 'printed' is what the test's recording terminal took. A terminal handed in with 'with' takes the output instead.
+────╯
+
+─── 2 errors
 "
 `;
 
@@ -4449,36 +4526,5 @@ Error: A conformance may only be declared beside its Type or its Protocol
 ────╯
 
 ─── 1 error
-"
-`;
-
-exports[`Diagnostic Showcase Printed.es should render the same report every time 1`] = `
-"[misplaced-printed]
-Error: A benchmark has no 'printed'
-    ╭─┤ Printed.es:26:10 │
-    │
- 26 │        expect printed::is("Hello, Ada!\\n")
-    │               ───┬───  
-    │                  ╰───── nothing is recorded for this
-    │ 
-    │ Help: Read 'printed' in a 'test' that runs the same body.
-    │ 
-    │ Note: A benchmark runs its body many times and records none of what it prints, so there is nothing to read.
-────╯
-
-[misplaced-printed]
-Error: This test hands in its own terminal, so 'printed' reads nothing
-    ╭─┤ Printed.es:34:10 │
-    │
- 34 │        expect printed::is("Hello, Ada!\\n")
-    │               ───┬───  
-    │                  ╰───── nothing is recorded for this
-    │ 
-    │ Help: Leave 'terminal' out of the 'with' to read 'printed'.
-    │ 
-    │ Note: 'printed' is what the test's recording terminal took. A terminal handed in with 'with' takes the output instead.
-────╯
-
-─── 2 errors
 "
 `;

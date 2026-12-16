@@ -1834,6 +1834,37 @@ capability none of its inputs held is refused too, which catches a generic Funct
 `resolveType` refuses a written Type the same way: a Record member, a Case payload member or a Type Argument
 naming a capability. A Function Type's Parameters hold no value, so `(_: Terminal) -> {}` stays free.
 
+## JavaScript imports
+
+`from javascript "./slug.js" { slug(_ text: String, separator: String = "-") -> String }` calls a function a
+JavaScript file exports. Each entry is written as a Function's declaration, with labels, defaults and a return
+Type, and no body. An entry can answer `Future<T>`, and the export then answers a promise.
+
+`withJavaScriptFunctions` in `parser/javascriptFunctions.ts` turns each entry into a top-level Function, marked
+`javascript: true`. Its body hands every Argument by position to a hidden binding, `$javascript_slug`. No source
+can spell a `$`, so nothing shadows it. A `_` Parameter is given the internal name `$argument0`, so the body can
+pass it on. The parser itself leaves the entries alone, so the formatter prints what was written. `enrich` and
+both graph builders apply the desugar, and a Program that has the Functions already is answered unchanged.
+
+`bindJavaScriptImports` in `javascriptImports.ts` runs once the declarations are hoisted. It reads each entry's
+Function Type and binds the hidden name to the same Type without labels. The Scope keeps the groups as
+`javascriptImports`, with the file's path resolved against the Module's, and the typed Program carries them. So
+labels, defaults and every check are those of an ordinary Function, and nothing else in the Enricher knows.
+
+The Rewriter imports each export under `$javascript_slug$export` and wraps it once with
+`$local.importJavaScript(export, descriptor, "slug")`. `boundary/local.ts` builds the wrapper with the
+interpreter, so every Argument goes out as JavaScript and the answer is checked against the declared Type. An
+answer of another Type throws an `EssenceMarshalError` that names the entry.
+
+The graph builder reads each file, so `hashGraph` and a watching host see an edit to it. A specifier must be a
+relative path, or it is `invalid-module-specifier`. A file that can not be read is `module-not-found`. An export the
+file does not have is found by esbuild while bundling; `bundleErrorsToDiagnostics` reports it as
+`javascript-export-missing`. A bundler plugin hands the import to the app's own bundler, which reports it there.
+
+An entry declares no Type Parameters, Overloads or Patterns. A lazy Parameter is evaluated at the call, since
+JavaScript has no way to ask for it later. An entry nothing calls is `unused-name`, with a Help that removes it
+from its group.
+
 ## Contract goals
 
 `essence test --contracts` turns each Method a Module's Namespaces declare into a property test, a goal.

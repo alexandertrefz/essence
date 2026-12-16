@@ -137,6 +137,9 @@ export async function bundle(
 			// `absWorkingDir`, the runtime directory.
 			outfile: path.resolve(options.outputFileName),
 			write: false,
+			// Errors and warnings come back as Diagnostics, so esbuild prints
+			// neither itself.
+			logLevel: "silent",
 		})
 
 		let outputs: Array<BundleOutput> = result.outputFiles.map((file) => ({
@@ -256,17 +259,39 @@ async function confineOutputMaps(
 	)
 }
 
+// esbuild's words for an import the file does not export. Every import the
+// emission writes is a `from javascript` entry's.
+const missingExport = /^No matching export in "(.+)" for import "(.+)"$/
+
 function bundleErrorsToDiagnostics(error: unknown): Array<common.Diagnostic> {
 	let errors = (error as { errors?: Array<{ text: string }> }).errors
 
 	if (Array.isArray(errors) && errors.length > 0) {
-		return errors.map((entry) =>
-			placelessDiagnostic(
+		return errors.map((entry) => {
+			let missing = missingExport.exec(entry.text)
+
+			if (missing !== null) {
+				// esbuild names the file from its working directory.
+				let file = path.resolve(RUNTIME_DIRECTORY, missing[1]!)
+
+				return {
+					...placelessDiagnostic(
+						"error",
+						`'${file}' exports no '${missing[2]}'`,
+						"javascript-export-missing",
+					),
+					helps: [
+						`Export a function named '${missing[2]}' from the file, or remove the entry from its 'from javascript' group.`,
+					],
+				}
+			}
+
+			return placelessDiagnostic(
 				"error",
 				`Could not bundle the generated JavaScript: ${entry.text}`,
 				"bundle-failed",
-			),
-		)
+			)
+		})
 	}
 
 	return [

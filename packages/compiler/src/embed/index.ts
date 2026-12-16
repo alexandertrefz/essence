@@ -400,7 +400,7 @@ function readSources(entryPath: string, options: EmbedOptions): ReadSources {
 				.filter((part) => part !== "")
 				.join("|"),
 		}),
-		files: [...graph.modules.keys()].sort(),
+		files: graphFiles(graph),
 		capabilities: capabilityNeeds(graph.modules.values()),
 		// The host's verdict joins each Module's own, so a missing capability
 		// stops the compile as an Error in that Module would.
@@ -412,6 +412,18 @@ function readSources(entryPath: string, options: EmbedOptions): ReadSources {
 				own,
 			),
 	}
+}
+
+// Every file the graph was read from, the JavaScript ones included, sorted.
+function graphFiles(graph: ModuleGraph): Array<string> {
+	return [
+		...new Set([
+			...graph.modules.keys(),
+			...[...graph.modules.values()].flatMap((module) => [
+				...(module.javascript?.keys() ?? []),
+			]),
+		]),
+	].sort()
 }
 
 function withMissingCapabilities(

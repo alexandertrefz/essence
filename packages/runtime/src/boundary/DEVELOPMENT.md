@@ -236,6 +236,10 @@ the Module's body runs, as `loadModule` does, or after, as a bundled app's `inst
 was handed in and what builds it, and builds once both are known. So a wrong object is refused at load in the first
 case, and at the install in the second.
 
+`importJavaScript(exported, signature, name)` wraps a function a JavaScript file exports, for a Module's `from
+javascript "./slug.js" { … }` entry. The wrapper hands each Argument out as JavaScript and checks the answer
+against the entry's return Type, naming the entry where it refuses one. A promise is answered as a Future.
+
 ## Bare Cases
 
 A unit Choice is one whose Cases have no payload, and its Cases cross as their bare names: a `Direction#Up` is the

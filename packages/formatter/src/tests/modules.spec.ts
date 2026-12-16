@@ -105,6 +105,40 @@ describe("module sections", () => {
 			)
 		})
 
+		// Between the host's and the Modules', each entry a declaration.
+		it("prints a JavaScript file's entries, sorted, with their comments", () => {
+			let written = source(
+				"import {",
+				'\tfrom "./Geometry.es" { Rectangle }',
+				'\tfrom javascript "./slug.js" {',
+				"\t\t/// Makes a slug.",
+				'\t\tslug(_ text:String, separator:String = "-")->String',
+				"\t\tlater( _ text: String ) -> Future<String> // async",
+				"\t}",
+				"\tfrom host { terminal }",
+				"}",
+				"",
+				"implementation {}",
+			)
+
+			expect(formatted(written)).toBe(
+				source(
+					"import {",
+					"\tfrom host { terminal }",
+					'\tfrom javascript "./slug.js" {',
+					"\t\tlater(_ text: String) -> Future<String> // async",
+					"\t\t/// Makes a slug.",
+					'\t\tslug(_ text: String, separator: String = "-") -> String',
+					"\t}",
+					'\tfrom "./Geometry.es" { Rectangle }',
+					"}",
+					"",
+					"implementation {}",
+				),
+			)
+			expect(anchors(formatted(written))).toBe(anchors(written))
+		})
+
 		it("sorts the names inside a group", () => {
 			expect(
 				formatted(

@@ -32,6 +32,8 @@ export type ParserNode =
 	| parser.ImportNode
 	| parser.HostGroupNode
 	| parser.HostImportNode
+	| parser.JavaScriptGroupNode
+	| parser.JavaScriptImportNode
 	| parser.ExportSectionNode
 	| parser.ExportGroupNode
 	| parser.ExportNode
@@ -311,8 +313,10 @@ const exportSectionEntries = {
 
 const hostPlace: Place = { field: "host", container: undefined }
 
-// A `from host { … }` group may stand before, between or after the Module
-// groups, so the two fields are visited merged by Position.
+const javascriptPlace: Place = { field: "javascript", container: undefined }
+
+// A `from host { … }` or `from javascript` group may stand before, between or
+// after the Module groups, so the three fields are visited merged by Position.
 const importSectionGroups = {
 	custom(
 		groups: Array<parser.ImportGroupNode>,
@@ -321,39 +325,76 @@ const importSectionGroups = {
 		state: unknown,
 		stops: boolean,
 	): unknown {
-		let hostIndex = 0
+		let members: Array<[ParserNode, number, Place]> = [
+			...groups.map((group, index): [ParserNode, number, Place] => [
+				group,
+				index,
+				groupsPlace,
+			]),
+			...section.host.map((group, index): [ParserNode, number, Place] => [
+				group,
+				index,
+				hostPlace,
+			]),
+			...section.javascript.map(
+				(group, index): [ParserNode, number, Place] => [
+					group,
+					index,
+					javascriptPlace,
+				],
+			),
+		]
 
-		for (let index = 0; index <= groups.length; index++) {
-			let group = groups[index] as parser.ImportGroupNode | undefined
+		members.sort(([left], [right]) =>
+			isAtOrBefore(
+				(left as parser.ImportGroupNode).position.start,
+				(right as parser.ImportGroupNode).position.start,
+			)
+				? -1
+				: 1,
+		)
 
-			while (
-				hostIndex < section.host.length &&
-				(group === undefined ||
-					isAtOrBefore(
-						section.host[hostIndex].position.start,
-						group.position.start,
-					))
+		for (let [node, index, place] of members) {
+			let result = visitChild(node, visit, state, stops, index, place)
+
+			if (result !== undefined) {
+				return result
+			}
+		}
+
+		return undefined
+	},
+}
+
+const implementationNodesPlace: Place = { field: "nodes", container: undefined }
+
+// The Functions `from javascript` entries became are left out. Their nodes
+// are the entries', reached through the group as written. See "JavaScript
+// imports" in packages/compiler/src/enricher/DEVELOPMENT.md.
+const writtenImplementationNodes = {
+	custom(
+		nodes: parser.ImplementationSectionNode["nodes"],
+		_section: parser.ImplementationSectionNode,
+		visit: Visit,
+		state: unknown,
+		stops: boolean,
+	): unknown {
+		for (let [index, node] of nodes.entries()) {
+			if (
+				node.nodeType === "FunctionStatement" &&
+				node.javascript === true
 			) {
-				let result = visitChild(
-					section.host[hostIndex],
-					visit,
-					state,
-					stops,
-					hostIndex,
-					hostPlace,
-				)
-
-				hostIndex++
-
-				if (result !== undefined) {
-					return result
-				}
+				continue
 			}
 
-			let result =
-				group === undefined
-					? undefined
-					: visitChild(group, visit, state, stops, index, groupsPlace)
+			let result = visitChild(
+				node,
+				visit,
+				state,
+				stops,
+				index,
+				implementationNodesPlace,
+			)
 
 			if (result !== undefined) {
 				return result
@@ -414,7 +455,7 @@ const parserTable: Table<ParserNode> = {
 		// Visited with `exports`, in written order.
 		tests: "skip",
 	},
-	ImplementationSection: { nodes: "nodes" },
+	ImplementationSection: { nodes: writtenImplementationNodes },
 	TestsSection: { nodes: "nodes" },
 	Test: {
 		name: "node",
@@ -436,10 +477,13 @@ const parserTable: Table<ParserNode> = {
 		entries: "skip",
 		// Visited with `groups`, in written order.
 		host: "skip",
+		javascript: "skip",
 	},
 	ImportGroup: { source: "node", entries: "nodes" },
 	HostGroup: { entries: "nodes" },
 	HostImport: { name: "node", type: "node" },
+	JavaScriptGroup: { source: "node", entries: "nodes" },
+	JavaScriptImport: { name: "node", parameters: "nodes", returnType: "node" },
 	// The group's specifier, reached through the group.
 	Import: { name: "node", alias: "node", source: "skip" },
 	ExportSection: {

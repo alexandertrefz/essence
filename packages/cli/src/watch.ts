@@ -43,9 +43,13 @@ export async function runWatch(
 
 	let recordGraphs = (result: CompilationResult): void => {
 		for (let outcome of result.outcomes) {
+			// A JavaScript file a Module imports from changes the bundle too.
 			dependents.record(
 				outcome.inputFileName,
-				outcome.modules.map((module) => module.fileName),
+				outcome.modules.flatMap((module) => [
+					module.fileName,
+					...(module.javascript?.keys() ?? []),
+				]),
 			)
 		}
 	}

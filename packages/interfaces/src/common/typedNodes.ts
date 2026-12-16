@@ -45,7 +45,18 @@ export type Program = {
 	// The capabilities the Module defines, `from host { storage: KeyValueStore
 	// }`, each with the Type it wrote. Absent where it defines none.
 	definedCapabilities?: Record<string, Type>
+	// The JavaScript functions the Module imports, by file. Absent where it
+	// imports none.
+	javascriptImports?: Array<JavaScriptImport>
 	position: Position
+}
+
+// One `from javascript` group. `source` is the file's path, absolute where the
+// Module has one. Each entry's `binding` is the hidden name its Function's body
+// calls, and `type` the signature JavaScript is called through, all positional.
+export type JavaScriptImport = {
+	source: string
+	entries: Array<{ name: string; binding: string; type: FunctionType }>
 }
 
 // A conformance Namespace of another Module under the name this Module's

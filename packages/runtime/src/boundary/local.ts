@@ -16,9 +16,9 @@ import {
 import type { Descriptor, RuntimeBridge } from "./descriptor"
 import { createInterpreter, type Interpreter } from "./interpreter"
 
-// The boundary inside a bundle, where the program itself meets JavaScript: a
-// capability the JavaScript host defines. Emitted code imports this module
-// only where a Module names one. See "The boundary inside a bundle" in
+// The boundary inside a bundle, where the program meets JavaScript: a
+// capability the host defines, and a function imported from a JavaScript file. Emitted code imports this module only where a Module
+// names one. See "The boundary inside a bundle" in
 // DEVELOPMENT.md.
 
 // Every door, built from the bundle's own runtime, so values carry its Type key.
@@ -56,4 +56,15 @@ export function defineCapability(name: string, type: Descriptor): void {
 		(given) =>
 			interpreterOf().fromJS(given, type, `host.${name}`) as RecordType,
 	)
+}
+
+// A function a JavaScript file exports, as an Essence Function. Each call
+// checks what crosses against `signature`, as a callback's are, and an answer
+// declared a Future runs only when the program starts it.
+export function importJavaScript(
+	exported: unknown,
+	signature: Descriptor,
+	name: string,
+): unknown {
+	return interpreterOf().fromJS(exported, signature, name)
 }

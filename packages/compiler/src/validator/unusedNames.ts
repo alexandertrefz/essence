@@ -224,7 +224,12 @@ function parameterHelp(
 	return `Where it is unused on purpose, start its name with '_': '${label.content} _${name}: …'.`
 }
 
-function helpFor(declared: Declared): string {
+// A `from javascript` entry's name is the export's, so it can not change.
+function helpFor(declared: Declared, javascript: ReadonlySet<string>): string {
+	if (declared.kind === "function" && javascript.has(declared.name.content)) {
+		return "Remove the entry from its 'from javascript' group."
+	}
+
 	switch (declared.kind) {
 		case "parameter":
 			return parameterHelp(declared.parameter!, declared.name.content)
@@ -262,6 +267,12 @@ export function reportUnusedNames(
 
 	collector.visit(program, null)
 
+	let javascript = new Set(
+		(program.javascriptImports ?? []).flatMap((group) =>
+			group.entries.map((entry) => entry.name),
+		),
+	)
+
 	for (let declared of collector.declared) {
 		if (isRead(declared, collector)) {
 			continue
@@ -280,7 +291,7 @@ export function reportUnusedNames(
 							: "nothing reads this name",
 					),
 				],
-				helps: [helpFor(declared)],
+				helps: [helpFor(declared, javascript)],
 				tags: ["unnecessary"],
 			},
 		)

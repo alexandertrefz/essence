@@ -801,7 +801,11 @@ export class Printer {
 	}
 
 	private sectionEntry(
-		node: parser.ImportNode | parser.ExportNode | parser.HostImportNode,
+		node:
+			| parser.ImportNode
+			| parser.ExportNode
+			| parser.HostImportNode
+			| parser.JavaScriptImportNode,
 		written: number,
 	): SectionEntry {
 		let leading = this.trivia.takeBefore(node.position.start.line)
@@ -817,7 +821,8 @@ export class Printer {
 		node:
 			| parser.ImportGroupNode
 			| parser.ExportGroupNode
-			| parser.HostGroupNode,
+			| parser.HostGroupNode
+			| parser.JavaScriptGroupNode,
 		written: number,
 	): SectionGroup {
 		let leading = this.trivia.takeBefore(node.position.start.line)
@@ -834,6 +839,20 @@ export class Printer {
 	}
 
 	private entryDoc(entry: SectionEntry): Doc {
+		if (entry.node.nodeType === "JavaScriptImport") {
+			let doc = concat([
+				text(entry.node.name.content),
+				this.printParameterList(
+					entry.node.parameters,
+					this.printType(entry.node.returnType),
+				),
+			])
+
+			return entry.trailing === null
+				? doc
+				: concat([doc, lineSuffix(" " + entry.trailing.text)])
+		}
+
 		let head: Doc = text(entryHead(entry.node))
 		let doc: Doc =
 			entry.node.nodeType === "HostImport" && entry.node.type !== null
@@ -861,7 +880,9 @@ export class Printer {
 			text(
 				group.node.nodeType === "HostGroup"
 					? "from host "
-					: "from " +
+					: (group.node.nodeType === "JavaScriptGroup"
+							? "from javascript "
+							: "from ") +
 							this.source.slice(group.node.source.position) +
 							" ",
 			),
@@ -3679,7 +3700,11 @@ function assignmentKind(node: AssignmentNode): AssignmentKind {
 // One name of a Module section with the Comments that move with it when the
 // section is sorted. Its `written` is its place in written order.
 type SectionEntry = {
-	node: parser.ImportNode | parser.ExportNode | parser.HostImportNode
+	node:
+		| parser.ImportNode
+		| parser.ExportNode
+		| parser.HostImportNode
+		| parser.JavaScriptImportNode
 	leading: Array<Comment>
 	trailing: Comment | null
 	written: number
@@ -3688,7 +3713,11 @@ type SectionEntry = {
 // One group with the Comments that move with it: before its `from` line, after
 // its `{`, after its last name, and after its `}`.
 type SectionGroup = {
-	node: parser.ImportGroupNode | parser.ExportGroupNode | parser.HostGroupNode
+	node:
+		| parser.ImportGroupNode
+		| parser.ExportGroupNode
+		| parser.HostGroupNode
+		| parser.JavaScriptGroupNode
 	leading: Array<Comment>
 	opening: Comment | null
 	entries: Array<SectionEntry>
@@ -3728,9 +3757,10 @@ function writtenMembers(
 	| parser.ImportGroupNode
 	| parser.ExportGroupNode
 	| parser.HostGroupNode
+	| parser.JavaScriptGroupNode
 > {
 	if (section.nodeType === "ImportSection") {
-		return [...section.host, ...section.groups].sort(
+		return [...section.host, ...section.javascript, ...section.groups].sort(
 			(left, right) =>
 				left.position.start.line - right.position.start.line ||
 				left.position.start.column - right.position.start.column,
@@ -3754,6 +3784,7 @@ function writtenMembers(
 function groupHead(group: SectionGroup) {
 	return {
 		source: group.node.nodeType === "HostGroup" ? null : group.node.source,
+		javascript: group.node.nodeType === "JavaScriptGroup",
 		entries: group.entries.map((entry) => entry.node),
 	}
 }

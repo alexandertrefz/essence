@@ -33,7 +33,7 @@ import { readDistinctWord, readWhereWord } from "./aliasWords"
 import { readAnyWord } from "./anyWord"
 import { callTypeArgumentsAhead } from "./callTypeArguments"
 import { readGroup, wrapsAValue } from "./groupingParentheses"
-import { hostGroupAhead } from "./hostWord"
+import { hostGroupAhead, javascriptGroupAhead } from "./hostWord"
 import {
 	type ForeignRefusal,
 	indexRefusal,
@@ -806,9 +806,16 @@ class DescentParser {
 		let leftBrace = this.tokens.next()
 
 		let members = this.parseStatementList(
-			(): parser.ImportGroupNode | parser.HostGroupNode => {
+			():
+				| parser.ImportGroupNode
+				| parser.HostGroupNode
+				| parser.JavaScriptGroupNode => {
 				if (hostGroupAhead(this.tokens)) {
 					return this.parseHostGroup()
+				}
+
+				if (javascriptGroupAhead(this.tokens)) {
+					return this.parseJavaScriptGroup()
 				}
 
 				let group = this.parseModuleGroup((source) =>
@@ -828,7 +835,44 @@ class DescentParser {
 			members.filter((member) => member.nodeType === "ImportGroup"),
 			members.filter((member) => member.nodeType === "HostGroup"),
 			{ start: keyword.position.start, end: closingPosition.end },
+			members.filter((member) => member.nodeType === "JavaScriptGroup"),
 		)
+	}
+
+	// `from javascript "./slug.js" { slugify(_ text: String) -> String }`.
+	// `javascript` is a word only after `from`, where a specifier would stand.
+	// Each entry is a native signature: no body, no Type Parameters.
+	protected parseJavaScriptGroup(): parser.JavaScriptGroupNode {
+		let keyword = this.tokens.next()
+
+		this.tokens.next()
+
+		let source = this.parseModuleSpecifier()
+		let leftBrace = this.tokens.expect(TokenType.SymbolLeftBrace)
+		let entries = this.parseStatementList(() => {
+			let documentation = this.documentationHere()
+			let name = this.parseIdentifier()
+			let parameterList = this.parseParameterList()
+			let returnType = this.parseReturnType()
+
+			this.refusePatternParameters(
+				parameterList.parameters,
+				"JavaScript import",
+			)
+
+			return generators.javascriptImport(
+				name,
+				parameterList.parameters,
+				returnType,
+				documentation,
+			)
+		})
+		let closingPosition = this.parseClosingBrace(leftBrace.position)
+
+		return generators.javascriptGroup(source, entries, {
+			start: keyword.position.start,
+			end: closingPosition.end,
+		})
 	}
 
 	// `from host { terminal }`: `host` is a word only after `from`, where a

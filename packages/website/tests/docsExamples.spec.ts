@@ -15,7 +15,11 @@ import { createCompileSession } from "@essence-lang/cli/src/session.ts"
 import { renderDiagnostics } from "@essence-lang/compiler/diagnostics/render"
 import { format } from "@essence-lang/formatter"
 
-import { essenceSamples, type Sample } from "../src/lib/samples.ts"
+import {
+	essenceSamples,
+	javascriptFiles,
+	type Sample,
+} from "../src/lib/samples.ts"
 
 /*
  * Every Essence sample on the site, held to the toolchain the site documents.
@@ -79,10 +83,15 @@ type WrittenSample = Sample & { fileName: string }
 function writeSamples(
 	pageId: string,
 	samples: Array<Sample>,
+	javascript: Map<string, string>,
 ): Array<WrittenSample> {
 	let directory = path.join(scratch, pageId)
 
 	mkdirSync(directory, { recursive: true })
+
+	for (let [name, code] of javascript) {
+		writeFileSync(path.join(directory, name), code)
+	}
 
 	return samples.map((sample, index) => {
 		let fileName = path.join(
@@ -168,6 +177,7 @@ let pages = pagesUnder(DOCS_DIRECTORY)
 	.map((file) => ({
 		id: path.relative(DOCS_DIRECTORY, file).replace(/\.mdx$/, ""),
 		samples: essenceSamples(readFileSync(file, "utf8")),
+		javascript: javascriptFiles(readFileSync(file, "utf8")),
 	}))
 	.filter((page) => page.samples.length > 0)
 
@@ -183,7 +193,7 @@ describe("the samples on the site", () => {
 
 	for (let page of pages) {
 		describe(page.id, () => {
-			let samples = writeSamples(page.id, page.samples)
+			let samples = writeSamples(page.id, page.samples, page.javascript)
 
 			// One Session per page and mode, as one `essence check` over the
 			// page's files would use. A check links the tests section and a run

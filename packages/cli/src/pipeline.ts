@@ -127,6 +127,9 @@ export type CompiledModule = {
 	fileName: string
 	sourceText: string
 	diagnostics: Array<common.Diagnostic>
+	// The JavaScript files its `from javascript` groups name, by path, which
+	// the bundle's key and a watcher read too.
+	javascript?: ReadonlyMap<string, string>
 }
 
 // INVARIANT: `diagnostics` holds every Module's, in Module order, then the
@@ -511,6 +514,10 @@ async function linkGraph(
 		modules: linked.map<CompiledModule>((module) => ({
 			fileName: module.module.filePath,
 			sourceText: module.module.sourceText,
+			...(module.module.javascript === undefined ||
+			module.module.javascript.size === 0
+				? {}
+				: { javascript: module.module.javascript }),
 			diagnostics: underPolicy(
 				[
 					...(analyses?.get(module.module.filePath) ?? [

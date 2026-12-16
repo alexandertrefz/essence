@@ -7,7 +7,14 @@ type BundleHashParts = {
 	entryPath: string
 	// Each Module's path and text, which a parsed graph answers too, so a caller can
 	// hash before linking.
-	modules: ReadonlyMap<string, { readonly sourceText: string }>
+	modules: ReadonlyMap<
+		string,
+		{
+			readonly sourceText: string
+			// The JavaScript files the Module imports from, by path.
+			readonly javascript?: ReadonlyMap<string, string>
+		}
+	>
 	optimisation: OptimiserOptions
 	// What the host puts into the bundle beyond the sources. A `transformSources`
 	// Function can not be hashed, so the host names it here.
@@ -30,8 +37,17 @@ export function hashGraph(parts: BundleHashParts): string {
 	mix(hash, optimiserOptionsKey(parts.optimisation))
 
 	for (let filePath of [...parts.modules.keys()].sort()) {
+		let module = parts.modules.get(filePath)!
+
 		mix(hash, filePath)
-		mix(hash, parts.modules.get(filePath)!.sourceText)
+		mix(hash, module.sourceText)
+
+		for (let [javascriptPath, text] of [
+			...(module.javascript ?? new Map<string, string>()),
+		].sort(([left], [right]) => left.localeCompare(right))) {
+			mix(hash, javascriptPath)
+			mix(hash, text)
+		}
 	}
 
 	return hash.digest("hex")

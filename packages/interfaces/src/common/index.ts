@@ -530,6 +530,7 @@ export type DiagnosticCode =
 	| "not-a-file"
 	| "unreadable-file"
 	| "bundle-failed"
+	| "javascript-export-missing"
 	| "bundler-warning"
 	// The project file, `essence.json`.
 	| "unknown-setting"

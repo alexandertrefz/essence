@@ -1,3 +1,5 @@
+import * as path from "node:path"
+
 import type { common, parser } from "@essence-lang/interfaces"
 
 import {
@@ -8,6 +10,7 @@ import {
 } from "../diagnostics/index"
 import { parseDocument } from "../documents"
 import { closestMatch } from "../helpers/suggest"
+import { withJavaScriptFunctions } from "../parser/javascriptFunctions"
 import { libraryModuleName, loadStdlib } from "../stdlib/load"
 import type { ModuleHost } from "./host"
 import { topLevelDeclarations } from "./link"
@@ -37,6 +40,10 @@ export type Module = {
 	// Keyed by the specifier as written, so an entry finds its Module without
 	// resolving again. A specifier that named no Module is absent.
 	resolutions: Map<string, string>
+	// The text of each JavaScript file a `from javascript` group names, by
+	// canonical path. A bundle's hash and a watcher read them as they read the
+	// Modules. Absent where the graph was built from Programs in memory.
+	javascript?: Map<string, string>
 }
 
 export type ModuleGraph = {
@@ -177,7 +184,7 @@ export function reportRejection(
 							: javaScriptExtensions.includes(
 										extensionOf(specifier) ?? "",
 								  )
-								? "Essence imports '.es' Modules and nothing else — reach a JavaScript file from the JavaScript side instead, by embedding this Program with 'essence build --embed'."
+								? `A JavaScript file is read by a 'from javascript' group, which declares each function it calls: 'from javascript "${specifier}" { … }'.`
 								: extensionOf(specifier) === null
 									? `Write '${specifier}.es'.`
 									: "Name a '.es' Module — an import block reads no other kind of file.",
@@ -317,6 +324,73 @@ function selfImportRemoval(
 	return renamed.length === 0
 		? `${removal} — every name it asks for is in scope here already.`
 		: `${removal} — every name it asks for is in scope here already, so write ${renamed.join(", ")}.`
+}
+
+// Each `from javascript` file, read through the host. A specifier is a path
+// from the Module, as for an Essence Module. See "JavaScript imports" in
+// packages/compiler/src/enricher/DEVELOPMENT.md.
+function readJavaScriptFiles(
+	program: parser.Program,
+	modulePath: string,
+	host: ModuleHost,
+): Map<string, string> {
+	let files = new Map<string, string>()
+
+	for (let group of program.imports?.javascript ?? []) {
+		let specifier = group.source.path
+
+		if (!specifier.startsWith("./") && !specifier.startsWith("../")) {
+			reportError(
+				`JavaScript specifier '${specifier}' is not a relative path`,
+				group.source.position,
+				{
+					code: "invalid-module-specifier",
+					labels: [
+						primary(
+							group.source.position,
+							"a specifier is a path relative to this Module",
+						),
+					],
+					helps: [
+						"Write the path from this Module to the file, beginning with './' or '../'.",
+					],
+				},
+			)
+
+			continue
+		}
+
+		let filePath = canonicalPath(
+			path.resolve(path.dirname(modulePath), specifier),
+		)
+		let text = files.get(filePath) ?? host.readFile(filePath)
+
+		if (text === undefined) {
+			reportError(
+				`No JavaScript file was found at '${specifier}'`,
+				group.source.position,
+				{
+					code: "module-not-found",
+					labels: [
+						primary(
+							group.source.position,
+							"nothing could be read here",
+						),
+					],
+					notes: [`The specifier resolves to '${filePath}'.`],
+					helps: [
+						"Check the spelling of the path, and that the file is saved where it says.",
+					],
+				},
+			)
+
+			continue
+		}
+
+		files.set(filePath, text)
+	}
+
+	return files
 }
 
 function reportMissingModule(
@@ -496,13 +570,18 @@ export function loadModuleGraph(
 
 		let document = parseDocument(sourceText, filePath)
 
+		let javascript = collectDiagnostics(() =>
+			readJavaScriptFiles(document.program, filePath, host),
+		)
+
 		module = {
 			filePath,
 			sourceText,
-			program: document.program,
-			diagnostics: [...document.diagnostics],
+			program: withJavaScriptFunctions(document.program),
+			diagnostics: [...document.diagnostics, ...javascript.diagnostics],
 			dependencies: [],
 			resolutions: new Map(),
+			javascript: javascript.result,
 		}
 
 		loaded.set(filePath, module)
@@ -590,7 +669,7 @@ export function loadModuleGraphOver(
 			{
 				filePath: entry.filePath,
 				sourceText: entry.sourceText,
-				program: entry.program,
+				program: withJavaScriptFunctions(entry.program),
 				diagnostics: [...entry.diagnostics],
 				dependencies: [],
 				resolutions: new Map(),

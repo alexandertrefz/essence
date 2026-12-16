@@ -206,6 +206,31 @@ export type ImportSectionNode = {
 	// `from host { … }`, the capabilities the Module performs with. Apart from
 	// `groups`, since it names no Module to load.
 	host: Array<HostGroupNode>
+	// `from javascript "./x.js" { … }`, the JavaScript functions the Module
+	// calls. Apart from `groups`, since a JavaScript file is no Module.
+	javascript: Array<JavaScriptGroupNode>
+	position: Position
+}
+
+// `from javascript "./slug.js" { slugify(_ text: String) -> String }`: each
+// entry declares a function the JavaScript file exports, which the Module
+// calls as its own. The import is trusted to be pure, and every value
+// crossing is checked.
+export type JavaScriptGroupNode = {
+	nodeType: "JavaScriptGroup"
+	source: ModuleSpecifierNode
+	entries: Array<JavaScriptImportNode>
+	position: Position
+}
+
+// One entry, written as a native Function's signature. The name is the
+// export's.
+export type JavaScriptImportNode = {
+	nodeType: "JavaScriptImport"
+	name: IdentifierNode
+	parameters: Array<ParameterNode>
+	returnType: TypeDeclarationNode
+	documentation: Documentation | null
 	position: Position
 }
 
@@ -1079,6 +1104,9 @@ export interface FunctionStatementNode {
 	name: IdentifierNode
 	value: FunctionDefinitionNode
 	position: Position
+	// Set on the Function the compiler writes for a `from javascript` entry,
+	// whose body calls the JavaScript export. No Parser writes it.
+	javascript?: true
 }
 
 // `overload function name { … }`, which only a `declarations { … }` Program

@@ -9,6 +9,10 @@
  *   // file: Name.es  the block is one file of several, which the blocks beside
  *                    it import by that name.
  *
+ * A `js` block that opens with `// file: name.js` is a JavaScript file the
+ * samples import with `from javascript`. It is written beside them and shown
+ * as it stands.
+ *
  * The published page hides the line and captions a named file. A `// …` comment
  * ending a `terminal::print` line stays, since it shows the output.
  *
@@ -62,6 +66,20 @@ const ESSENCE_FENCE = /```essence[^\n]*\n([\s\S]*?)```/g
 
 const EXPECTED_OUTPUT =
 	/(?:terminal::print|Terminal\.inspect)\(.*\)\s*\/\/ (.*)$/
+
+// A JavaScript block that opens with `// file: name.js` is a file the Essence
+// samples beside it import with `from javascript`.
+const JAVASCRIPT_FENCE = /```js[^\n]*\n\/\/ file: (\S+\.js)\n([\s\S]*?)```/g
+
+/** The named JavaScript files on a page, by file name. */
+export function javascriptFiles(page: string): Map<string, string> {
+	return new Map(
+		[...page.matchAll(JAVASCRIPT_FENCE)].map((match) => [
+			match[1] as string,
+			match[2] as string,
+		]),
+	)
+}
 
 export function essenceSamples(page: string): Array<Sample> {
 	return [...page.matchAll(ESSENCE_FENCE)].map((match) => {

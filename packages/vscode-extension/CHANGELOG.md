@@ -175,6 +175,16 @@
 
 ### Language
 
+- A module can call functions a JavaScript file exports:
+  `from javascript "./slug.js" { slug(_ text: String) -> String }`. Each entry
+  is written as a function declaration, with labels, defaults and a return
+  type, and is called like any function. An entry may answer `Future<T>` for
+  a function that returns a promise. The file is bundled with the program,
+  and every answer is checked against the declared type. A missing file is
+  `module-not-found`, a non-relative specifier is `invalid-module-specifier`,
+  and a function the file does not export is the new
+  `javascript-export-missing`. `essence format` puts the groups between
+  `from host` and the modules.
 - A module can define a capability of its own, which a JavaScript host fills
   in: `from host { storage: KeyValueStore }`. The type is a record the module
   declares or imports. `loadModule`'s `host`, `loadPrebuilt` and a bundled

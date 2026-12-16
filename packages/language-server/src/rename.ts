@@ -1513,6 +1513,8 @@ export const identifierRoles: IdentifierRoles = {
 	Bound: { protocol: "type" },
 	WhereCondition: { generic: "type" },
 	HostImport: { name: "unscoped" },
+	// The JavaScript file's export fixes the name, as for an import.
+	JavaScriptImport: { name: "unscoped" },
 	SimpleProtocolMethod: { name: "unscoped" },
 	StaticProtocolMethod: { name: "unscoped" },
 	OverloadedProtocolMethod: { name: "unscoped" },

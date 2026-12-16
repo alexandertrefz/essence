@@ -668,7 +668,7 @@ ${moduleProgram()}`,
 
 		for (let specifier of ["./clock.js", "./clock.mjs", "./clock.ts"]) {
 			expect(helpFor(specifier)).toBe(
-				"Essence imports '.es' Modules and nothing else — reach a JavaScript file from the JavaScript side instead, by embedding this Program with 'essence build --embed'.",
+				`A JavaScript file is read by a 'from javascript' group, which declares each function it calls: 'from javascript "${specifier}" { … }'.`,
 			)
 		}
 

@@ -62,6 +62,10 @@ export {
 
 const mainSource = `import {
 	from host { terminal }
+	from javascript "./shapes.js" {
+		/// Doubles the size.
+		scaled(_ size: Integer, by factor: Integer = 2) -> Integer
+	}
 	from "essence:async" { Async }
 	from "essence:randomness" { Randomness }
 	from "./Shapes.es" {
@@ -708,6 +712,8 @@ function fixturePrograms(): {
 	let files: Record<string, string> = {
 		[path.join(directory, "Main.es")]: mainSource,
 		[path.join(directory, "Shapes.es")]: shapesSource,
+		[path.join(directory, "shapes.js")]:
+			"export function scaled(size, factor) {\n\treturn size * factor\n}\n",
 	}
 	let linked = linkModuleGraph(
 		loadModuleGraph(path.join(directory, "Main.es"), {
@@ -888,6 +894,15 @@ function reflectiveNodes(
 		let fields = value as Record<string, unknown>
 
 		if (typeof fields.type === "string" && !("nodeType" in fields)) {
+			return
+		}
+
+		// A Function a `from javascript` entry became is not written, so the
+		// parser visitor leaves it out.
+		if (
+			fields.nodeType === "FunctionStatement" &&
+			fields.javascript === true
+		) {
 			return
 		}
 

@@ -392,6 +392,42 @@ A module embedded in a JavaScript program can also define a capability of its ow
 
 A name the host does not offer is [`unknown-capability`](/docs/reference/diagnostics#unknown-capability). Writing `terminal` in a module that never names it is [`unknown-name`](/docs/reference/diagnostics#unknown-name), and the Help writes the missing `from host { terminal }`. In the editor, its Quick Fix adds the name for you, and so does accepting `terminal` from completion. `essence format` puts the `from host` group first.
 
+## Functions from a JavaScript file
+
+A module can call functions a JavaScript file exports. It names the file in a `from javascript` group, and writes each function as a declaration: its labels, its parameter types and defaults, and its return type, with no body.
+
+```essence
+import {
+	from host { terminal }
+	from javascript "./slug.js" {
+		later(_ text: String) -> Future<String>
+		/// Joins the words of the text with the separator.
+		slug(_ text: String, separator: String = "-") -> String
+	}
+}
+
+implementation {
+	terminal::print(slug("Hello World")) // hello-world
+	terminal::print(slug("Hello World", separator "_")) // hello_world
+	terminal::print(complete later("done")) // done
+}
+```
+
+```js
+// file: slug.js
+export function slug(text, separator) {
+	return text.toLowerCase().split(" ").join(separator)
+}
+
+export async function later(text) {
+	return text
+}
+```
+
+Each entry is a function of the module, called like any other: labels, defaults and types are checked as written. The JavaScript function receives the arguments in order, as the values [Calling Essence from JavaScript](/docs/guides/calling-from-javascript) describes. Its answer is checked against the return type, and an answer of another type stops the program with an error that names the entry. An entry that answers `Future<T>` is handed the promise the function returns.
+
+The specifier is a path relative to the module, and the file is bundled with the program. An entry declares no type parameters and no overloads. A missing file is [`module-not-found`](/docs/reference/diagnostics#module-not-found), and a function the file does not export is [`javascript-export-missing`](/docs/reference/diagnostics#javascript-export-missing). `essence format` puts these groups after `from host` and before the modules.
+
 ## Namespaces are imported by name
 
 Importing a type does not import the namespaces written for it. `Money.of` works in `Shop.es` because the entry `Money` also brings the namespace named `Money`. `format` lives in `MoneyFormatting`, which needs its own entry. Remove the entry from `Shop.es` and the call is [`unknown-method`](/docs/reference/diagnostics#unknown-method):

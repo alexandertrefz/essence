@@ -14,6 +14,7 @@ import {
 import { boundNames } from "../helpers/patterns"
 import { bindLibraryImports } from "../modules/link"
 import { exampleSuite, exampleTestsOf } from "../parser/examples"
+import { withJavaScriptFunctions } from "../parser/javascriptFunctions"
 import { VALUE_COMMENT } from "../parser/valueComments"
 import { nameTemplate } from "../testing/identity"
 import { underConformanceOracle } from "../types/existentialAdmission"
@@ -46,6 +47,7 @@ import {
 	openPendingRefinementCopies,
 	pendingRefinementCopiesOf,
 } from "./hoisting"
+import { bindJavaScriptImports, javascriptImportsOf } from "./javascriptImports"
 import { forgetNamespaceTargets } from "./namespacesInScope"
 import {
 	derivePredicateAliases,
@@ -216,7 +218,7 @@ export function topLevelScope(
 // Enriches one Program. The `CompileMode` decides whether its `tests { … }`
 // block and its contract goals are read.
 export const enrich = (
-	program: parser.Program,
+	written: parser.Program,
 	options: CompileMode & {
 		shadowedBuiltins?: ShadowedBuiltins
 		// Set by the language server, for Hover over a written Type.
@@ -237,6 +239,8 @@ export const enrich = (
 	annotations: Array<common.TypeAnnotation>
 } => {
 	let annotations: Array<common.TypeAnnotation> = []
+	// A graph's Modules have their JavaScript Functions already.
+	let program = withJavaScriptFunctions(written)
 
 	let { result, diagnostics } = collectDiagnostics(
 		(): common.typed.Program => {
@@ -290,6 +294,7 @@ export const enrich = (
 					...sections,
 					exports: null,
 					...definedCapabilitiesOf(scope),
+					...javascriptImportsOf(scope),
 					position: program.position,
 				}
 
@@ -525,6 +530,7 @@ const enrichProgramsInner = (
 			}
 
 			bindDefinedCapabilities(input.program, input.scope)
+			bindJavaScriptImports(input.program, input.scope)
 		})
 
 		return {
@@ -572,6 +578,7 @@ const enrichProgramsInner = (
 			tests: entry.tests,
 			exports: null,
 			...definedCapabilitiesOf(entry.scope),
+			...javascriptImportsOf(entry.scope),
 			position: entry.program.position,
 		}
 
@@ -1826,6 +1833,7 @@ function hoistWithDefinedCapabilities(
 	])
 
 	bindDefinedCapabilities(program, scope)
+	bindJavaScriptImports(program, scope)
 
 	return hoistedTypes
 }

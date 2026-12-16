@@ -82,6 +82,9 @@ export type Scope = {
 	// storage: KeyValueStore }`, each with its Type. The JavaScript host
 	// defines what they do.
 	hostTypes?: Record<string, common.Type>
+	// The Module's `from javascript` groups, each with the file it names and
+	// the hidden binding of every entry. Only a top level Scope has them.
+	javascriptImports?: Array<common.typed.JavaScriptImport>
 	// Set on a test body's Scope, which binds `printed` to what the test has
 	// printed so far. A reason refuses the name where nothing is recorded.
 	printed?: { refused: "benchmark" | "terminal" | null }

@@ -61,6 +61,9 @@ export const simplify = (
 		...(program.definedCapabilities === undefined
 			? {}
 			: { definedCapabilities: program.definedCapabilities }),
+		...(program.javascriptImports === undefined
+			? {}
+			: { javascriptImports: program.javascriptImports }),
 		...(program.travelling === undefined
 			? {}
 			: {

@@ -33,6 +33,7 @@ type SectionEntryNode =
 	| parser.ImportNode
 	| parser.ExportNode
 	| parser.HostImportNode
+	| parser.JavaScriptImportNode
 
 function localName(entry: SectionEntryNode): string {
 	return !("alias" in entry) || entry.alias === null
@@ -53,18 +54,36 @@ export function compareEntries(
 }
 
 // A group node, or what the Printer holds while it lays one out. A null
-// `source` is `from host`, which goes first.
+// `source` is `from host`, which goes first, and `from javascript` groups
+// follow it.
 type GroupHead = {
 	source: parser.ModuleSpecifierNode | null
 	entries: Array<{ name: parser.IdentifierNode }>
+	javascript?: boolean
+}
+
+function groupRank(group: GroupHead): string {
+	if (group.source === null) {
+		return "0"
+	}
+
+	return group.javascript === true ? "1" : "2"
 }
 
 // Two groups for one file stay two, ordered by their first names, so their
 // entries have to be sorted first.
 export function compareGroups(left: GroupHead, right: GroupHead): number {
 	return compareKeys(
-		[left.source?.path ?? "", left.entries[0]?.name.content ?? ""],
-		[right.source?.path ?? "", right.entries[0]?.name.content ?? ""],
+		[
+			groupRank(left),
+			left.source?.path ?? "",
+			left.entries[0]?.name.content ?? "",
+		],
+		[
+			groupRank(right),
+			right.source?.path ?? "",
+			right.entries[0]?.name.content ?? "",
+		],
 	)
 }
 
@@ -98,6 +117,17 @@ export function canonicalSections(program: parser.Program): parser.Program {
 				...group,
 				entries: [...group.entries].sort(compareEntries),
 			})),
+			javascript: imports.javascript
+				.map((group) => ({
+					...group,
+					entries: [...group.entries].sort(compareEntries),
+				}))
+				.sort((left, right) =>
+					compareGroups(
+						{ ...left, javascript: true },
+						{ ...right, javascript: true },
+					),
+				),
 		}
 	}
 
@@ -143,6 +173,16 @@ export function sectionSpans(program: parser.Program): Array<SectionSpan> {
 					...group.entries.map((entry) => ({
 						position: entry.position,
 						key: "host",
+					})),
+				)
+			}
+
+			for (let group of section.javascript) {
+				groups.push(group.position)
+				entries.push(
+					...group.entries.map((entry) => ({
+						position: entry.position,
+						key: `javascript ${group.source.path}`,
 					})),
 				)
 			}

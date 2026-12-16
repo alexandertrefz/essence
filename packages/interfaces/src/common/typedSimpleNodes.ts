@@ -17,7 +17,7 @@ import type {
 	StringType,
 	Type,
 } from "./index"
-import type { BoxedStep } from "./typedNodes"
+import type { BoxedStep, JavaScriptImport } from "./typedNodes"
 
 // #region Program & Sections
 
@@ -37,6 +37,9 @@ export type Program = {
 	// The capabilities the Module defines, each with the Type it wrote. The
 	// emission writes each one's Descriptor, so the bundle builds it.
 	definedCapabilities?: Record<string, Type>
+	// The JavaScript functions the Module imports. The emission imports each
+	// export and builds its hidden binding.
+	javascriptImports?: Array<JavaScriptImport>
 }
 
 // A conformance Namespace of another Module, under the name this Module's

@@ -43,6 +43,31 @@ function testsHover(source: string, cursor: common.Cursor): string | null {
 }
 
 describe("Hover", () => {
+	// The entry's name is the Function's, never the binding it calls.
+	it("should answer a JavaScript entry with its signature and documentation", () => {
+		let source = [
+			"import {",
+			'\tfrom javascript "./slug.js" {',
+			"\t\t/// Makes a slug.",
+			'\t\tslug(_ text: String, separator: String = "-") -> String',
+			"\t}",
+			"}",
+			"",
+			"implementation {",
+			'\tconstant x = slug("a")',
+			"}",
+		].join("\n")
+		let signature = "slug(_ String, separator?: String) -> String"
+
+		expect(hover(source, { line: 4, column: 4 })).toBe(
+			`function ${signature}`,
+		)
+		expect(hoverDocumentation(source, { line: 4, column: 4 })).toBe(
+			"Makes a slug.",
+		)
+		expect(hover(source, { line: 9, column: 16 })).toBe(signature)
+	})
+
 	// The callee of `UserId(42)` is the Type's constructor, a Function from the
 	// base to the Type.
 	it("should answer a distinct Type's constructor with its signature", () => {
