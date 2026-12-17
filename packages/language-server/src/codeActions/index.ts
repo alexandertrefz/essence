@@ -1,7 +1,7 @@
 import type { ImportedNames } from "@essence-lang/compiler/modules"
 import type { common, parser } from "@essence-lang/interfaces"
 
-import { type Analysis, analyseDocument, documentFilePath } from "../analyse"
+import { type Analysis, analyseDocument, filePathOfUri } from "../analyse"
 import { samePosition } from "../positions"
 import { indexProgram, type ProgramIndex } from "../rename"
 import type { Workspace } from "../workspace"
@@ -176,7 +176,8 @@ export type CodeActionEntry = {
 export function findCodeActions(
 	documentText: string,
 	range: common.Position,
-	documentPath?: string,
+	// The editor's URI, which a rename offer hands back to the editor.
+	documentUri?: string,
 	workspace?: Workspace,
 	cached: Analysis | null = null,
 	// Diagnostics no compile produced, such as a workspace-wide
@@ -186,10 +187,12 @@ export function findCodeActions(
 	// everything.
 	only?: Array<string>,
 ): Array<CodeActionEntry> {
+	let filePath =
+		documentUri === undefined ? undefined : filePathOfUri(documentUri)
 	// One analysis gives both the Parser AST and the enriched Program.
 	let analysis =
 		cached ??
-		analyseDocument(documentText, documentPath, {
+		analyseDocument(documentText, filePath, {
 			host: workspace?.host,
 			// As the Workspace compiles, since some Diagnostics come only
 			// from the `tests { … }` block.
@@ -208,11 +211,11 @@ export function findCodeActions(
 	// in range; a `source.*` action reads them all.
 	let reported = [...diagnostics, ...extra]
 	let imports: ImportContext | null =
-		workspace === undefined || documentPath === undefined
+		workspace === undefined || filePath === undefined
 			? null
 			: {
 					workspace,
-					filePath: documentFilePath(documentPath),
+					filePath,
 					documentText,
 					program,
 				}
@@ -263,12 +266,7 @@ export function findCodeActions(
 		)
 	}
 
-	let indexed = programIndexer(
-		program,
-		enrichedProgram,
-		workspace,
-		documentPath,
-	)
+	let indexed = programIndexer(program, enrichedProgram, workspace, filePath)
 
 	if (wanted("refactor.move")) {
 		entries.push(
@@ -284,7 +282,7 @@ export function findCodeActions(
 				lines,
 				range,
 				indexed,
-				documentPath,
+				documentUri,
 			),
 		)
 		entries.push(
@@ -294,7 +292,7 @@ export function findCodeActions(
 				lines,
 				range,
 				indexed,
-				documentPath,
+				documentUri,
 			),
 		)
 	}
@@ -355,14 +353,14 @@ function programIndexer(
 	program: parser.Program,
 	enrichedProgram: common.typed.Program | null,
 	workspace: Workspace | undefined,
-	documentPath: string | undefined,
+	filePath: string | undefined,
 ): () => ProgramIndex {
 	let index: ProgramIndex | null = null
 
 	return () => {
 		if (index === null) {
 			index =
-				heldIndex(workspace, documentPath) ??
+				heldIndex(workspace, filePath) ??
 				indexProgram(program, enrichedProgram)
 		}
 
@@ -372,13 +370,13 @@ function programIndexer(
 
 function heldIndex(
 	workspace: Workspace | undefined,
-	documentPath: string | undefined,
+	filePath: string | undefined,
 ): ProgramIndex | null {
-	if (workspace === undefined || documentPath === undefined) {
+	if (workspace === undefined || filePath === undefined) {
 		return null
 	}
 
-	return workspace.indexOf(documentFilePath(documentPath))
+	return workspace.indexOf(filePath)
 }
 
 // Everything a fix may read, as one shape, so a fix that needs more does not

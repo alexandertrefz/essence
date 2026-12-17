@@ -70,10 +70,10 @@ function narrowedEdit(source: string, formatted: string): FormattingEdit {
 // `formatter` lets a spec produce an `unsafe` refusal.
 export function findFormattingEdits(
 	source: string,
-	documentPath?: string,
+	filePath?: string,
 	formatter: typeof format = format,
 ): FormattingResult {
-	let result = formatter(source, { documentPath })
+	let result = formatter(source, { filePath })
 
 	if (result.refusal !== null) {
 		return {

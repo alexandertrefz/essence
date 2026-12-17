@@ -163,7 +163,7 @@ describe("the snippet table", () => {
 // smallest Program its context implies and parsed. Each is parsed as a standard
 // library document, the only kind that allows `declarations { … }`.
 describe("every snippet body", () => {
-	const documentPath = path.join(STDLIB_DIRECTORY, "SnippetProbe.es")
+	const filePath = path.join(STDLIB_DIRECTORY, "SnippetProbe.es")
 
 	// A bare tab stop alone on its line becomes nothing, leaving an empty
 	// block. One inside a line, such as `<- $0`, stands where a value goes and
@@ -228,7 +228,7 @@ describe("every snippet body", () => {
 		for (let context of snippet.contexts) {
 			it(`parses where '${snippet.prefix}' is offered — ${context}`, () => {
 				let source = programAround(context, rendered(snippet.body))
-				let { diagnostics } = parseDocument(source, documentPath)
+				let { diagnostics } = parseDocument(source, filePath)
 
 				expect(
 					diagnostics.map((diagnostic) => diagnostic.message),
@@ -242,9 +242,9 @@ describe("Snippet completion", () => {
 	function snippetsAt(
 		lines: Array<string>,
 		cursor: { line: number; column: number },
-		documentPath?: string,
+		filePath?: string,
 	) {
-		return findCompletions(lines.join("\n"), cursor, documentPath)
+		return findCompletions(lines.join("\n"), cursor, filePath)
 			.filter((entry) => entry.kind === "snippet")
 			.map((entry) => entry.label)
 	}

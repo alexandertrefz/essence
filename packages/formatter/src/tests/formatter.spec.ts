@@ -137,7 +137,7 @@ describe("formatter", () => {
 			// failure.
 			it(`formats ${file.name} without refusing`, () => {
 				let result = format(file.source, {
-					documentPath: file.filePath,
+					filePath: file.filePath,
 				})
 
 				if (REFUSED.has(file.name)) {
@@ -152,9 +152,9 @@ describe("formatter", () => {
 
 			it(`is idempotent on ${file.name}`, () => {
 				let once = format(file.source, {
-					documentPath: file.filePath,
+					filePath: file.filePath,
 				})
-				let twice = format(once.text, { documentPath: file.filePath })
+				let twice = format(once.text, { filePath: file.filePath })
 
 				expect(twice.text).toBe(once.text)
 			})
@@ -171,7 +171,7 @@ describe("formatter", () => {
 
 			it(`${file.name} is already formatted`, () => {
 				let result = format(file.source, {
-					documentPath: file.filePath,
+					filePath: file.filePath,
 				})
 
 				expect(result.refusal).toBeNull()
@@ -2690,7 +2690,7 @@ describe("formatter", () => {
 				let source =
 					"declarations {\n\tnamespace Dictionary<KeyTypeName, ValueTypeName> for Dictionary<KeyTypeName, ValueTypeName> is Printable where KeyTypeName is Printable, ValueTypeName is Printable {\n\t\ttoString<KeyTypeName is Printable, ValueTypeName is Printable>() -> String\n\t\tshort() -> String\n\t}\n}\n"
 				let result = format(source, {
-					documentPath: path.join(STDLIB_DIRECTORY, "Probe.es"),
+					filePath: path.join(STDLIB_DIRECTORY, "Probe.es"),
 				})
 
 				expect(result.refusal).toBeNull()

@@ -67,11 +67,11 @@ type AnalysisOptions = {
 }
 
 // Runs every stage, as `@essence-lang/compiler/analysis` defines analysing a
-// source. `documentPath` tells a standard library source apart. The Programs
+// source. `filePath` tells a standard library source apart. The Programs
 // come back too, for requests that answer with an edit.
 export function analyseDocument(
 	source: string,
-	documentPath?: string,
+	filePath?: string,
 	options: AnalysisOptions = {},
 ): Analysis {
 	let program: parser.Program | null = null
@@ -79,19 +79,16 @@ export function analyseDocument(
 
 	try {
 		let { program: parsedProgram, diagnostics: parserDiagnostics } =
-			parseDocument(source, documentPath)
+			parseDocument(source, filePath)
 
 		program = parsedProgram
 
 		// A file writing neither Module section is a Program of its own, analysed
 		// without loading a graph.
-		if (
-			isModule(parsedProgram, documentPath) &&
-			documentPath !== undefined
-		) {
+		if (isModule(parsedProgram, filePath) && filePath !== undefined) {
 			let analysis = analyseModuleGraph(
 				source,
-				documentPath,
+				filePath,
 				options.host ?? diskModuleHost,
 				options.tests,
 			)
@@ -105,7 +102,7 @@ export function analyseDocument(
 		let analysed = analyseEnrichedDocument(
 			parsedProgram,
 			parserDiagnostics,
-			documentPath,
+			filePath,
 			{ tests: options.tests, source },
 		)
 
@@ -133,30 +130,29 @@ export function analyseDocument(
 
 export function analyse(
 	source: string,
-	documentPath?: string,
+	filePath?: string,
 	options: AnalysisOptions = {},
 ): Array<common.Diagnostic> {
-	return analyseDocument(source, documentPath, options).diagnostics
+	return analyseDocument(source, filePath, options).diagnostics
 }
 
 // A standard library source is analysed alone: the loader hoisted it into the
 // builtin tables, and only `enrichDocument` subtracts its own names back out.
 export function isModule(
 	program: parser.Program,
-	documentPath: string | undefined,
+	filePath: string | undefined,
 ): boolean {
 	return (
 		(program.imports !== null || program.exports !== null) &&
-		!(documentPath !== undefined && isStdlibDocument(documentPath))
+		!(filePath !== undefined && isStdlibDocument(filePath))
 	)
 }
 
-// Decodes a URI to the path a Module is identified by, as `isStdlibDocument`
-// does, so both see the same file.
-export function documentFilePath(documentPath: string): string {
-	let filePath = documentPath.startsWith("file://")
-		? documentPath.slice("file://".length)
-		: documentPath
+// Decodes an editor's `file://` URI to the canonical path a Module is
+// identified by. The server calls it once per request, and everything past
+// that takes the path.
+export function filePathOfUri(uri: string): string {
+	let filePath = uri.startsWith("file://") ? uri.slice("file://".length) : uri
 
 	try {
 		filePath = decodeURIComponent(filePath)
@@ -165,7 +161,7 @@ export function documentFilePath(documentPath: string): string {
 	return canonicalPath(filePath)
 }
 
-// The inverse of `documentFilePath`. Each segment is encoded on its own, so
+// The inverse of `filePathOfUri`. Each segment is encoded on its own, so
 // the separators survive and `a b.es` becomes `a%20b.es`.
 export function uriOf(filePath: string): string {
 	return `file://${filePath.split("/").map(encodeURIComponent).join("/")}`
@@ -176,14 +172,14 @@ export function uriOf(filePath: string): string {
 // same passes, and the two must answer alike.
 function analyseModuleGraph(
 	source: string,
-	documentPath: string,
+	filePath: string,
 	host: ModuleHost,
 	tests?: boolean,
 ): Analysis {
-	let entryPath = documentFilePath(documentPath)
+	let entryPath = canonicalPath(filePath)
 	let graph = loadModuleGraph(entryPath, {
-		readFile: (filePath) =>
-			filePath === entryPath ? source : host.readFile(filePath),
+		readFile: (requested) =>
+			requested === entryPath ? source : host.readFile(requested),
 	})
 	let linked = linkModuleGraph(graph, { tests })
 	let analyses = analyseLinkedGraph(linked)!
@@ -196,7 +192,7 @@ function analyseModuleGraph(
 			...(analyses.get(entryPath) ?? []),
 		],
 		dependencies: new Map(
-			[...analyses].filter(([filePath]) => filePath !== entryPath),
+			[...analyses].filter(([dependency]) => dependency !== entryPath),
 		),
 		imported: linked.modules.get(entryPath)?.imported ?? null,
 	}
@@ -215,7 +211,7 @@ export function analyseLinkedGraph(
 export function analyseEnrichedDocument(
 	program: parser.Program,
 	parserDiagnostics: Array<common.Diagnostic>,
-	documentPath: string | undefined,
+	filePath: string | undefined,
 	options: {
 		annotations?: boolean
 		tests?: boolean
@@ -231,7 +227,7 @@ export function analyseEnrichedDocument(
 	let analysed = analyseEnriched(
 		program,
 		parserDiagnostics,
-		enrichDocument(program, documentPath, options),
+		enrichDocument(program, filePath, options),
 	)
 
 	return {

@@ -205,7 +205,7 @@ const expressionKeywords = [
 export function findCompletions(
 	documentText: string,
 	cursor: common.Cursor,
-	documentPath?: string,
+	filePath?: string,
 	workspace: WorkspaceCompletions = { offers: [], namespaces: [] },
 	analysis: DocumentAnalysis | null = null,
 	// Told of a Compiler throw the list is answered around, for the log.
@@ -215,7 +215,7 @@ export function findCompletions(
 		completionsAt(
 			documentText,
 			cursor,
-			documentPath,
+			filePath,
 			workspace,
 			analysis,
 			onInternalError,
@@ -226,7 +226,7 @@ export function findCompletions(
 function completionsAt(
 	documentText: string,
 	cursor: common.Cursor,
-	documentPath: string | undefined,
+	filePath: string | undefined,
 	workspace: WorkspaceCompletions,
 	analysis: DocumentAnalysis | null,
 	onInternalError: (error: unknown) => void,
@@ -245,7 +245,7 @@ function completionsAt(
 				sectionCursor,
 				lines,
 				cursor,
-				parseDocument(documentText, documentPath).program,
+				parseDocument(documentText, filePath).program,
 				workspace.specifiers ?? [],
 				workspace.offers,
 				workspace.javascript ?? null,
@@ -268,7 +268,7 @@ function completionsAt(
 		return testHostCompletions(
 			hostCursor,
 			definedCapabilitiesIn(
-				parseDocument(documentText, documentPath).program,
+				parseDocument(documentText, filePath).program,
 				lines,
 			),
 		)
@@ -277,8 +277,7 @@ function completionsAt(
 	// The Workspace hands in an open document's analysis; anything else derives it
 	// here. A Module is linked, so imported names reach the probes.
 	let document =
-		analysis ??
-		documentAnalysisOf(documentText, documentPath, onInternalError)
+		analysis ?? documentAnalysisOf(documentText, filePath, onInternalError)
 	// What every probe is linked against. Null where the document is no Module.
 	let moduleView = document?.module ?? null
 
@@ -310,11 +309,11 @@ function completionsAt(
 				? null
 				: resolveProbedBase(
 						headText,
-						documentPath,
+						filePath,
 						`.${probeKeyName} = 0`,
 						moduleView,
 					)) ??
-			resolveProbedBase(headText, documentPath, suffix, moduleView)
+			resolveProbedBase(headText, filePath, suffix, moduleView)
 
 		// With the rest of the document behind the probe, the only reading that
 		// sees a declaration after the cursor. Asked only where the others found
@@ -328,7 +327,7 @@ function completionsAt(
 			base =
 				probeReading(
 					`${headText}${suffix}${tailText}`,
-					documentPath,
+					filePath,
 					moduleView,
 				) ?? base
 		}
@@ -351,7 +350,7 @@ function completionsAt(
 			return specifierCompletions(
 				documentText,
 				base.type,
-				documentPath,
+				filePath,
 				document,
 			)
 		}
@@ -361,7 +360,7 @@ function completionsAt(
 					documentText,
 					base.type,
 					methodMatch[1] ?? null,
-					documentPath,
+					filePath,
 					workspace.namespaces,
 					document,
 				)
@@ -370,7 +369,7 @@ function completionsAt(
 					base.program,
 					namedType !== null,
 					documentText,
-					documentPath,
+					filePath,
 					document,
 				)
 	}
@@ -387,7 +386,7 @@ function completionsAt(
 			currentLine,
 			caseMatch.index,
 			caseMatch[1] ?? "",
-			documentPath,
+			filePath,
 			moduleView,
 		)
 	}
@@ -401,7 +400,7 @@ function completionsAt(
 		documentText,
 		cursor,
 		space,
-		documentPath,
+		filePath,
 		workspace.offers,
 		document,
 	)
@@ -412,7 +411,7 @@ function completionsAt(
 		...contextualCompletions(
 			lines,
 			cursor,
-			documentPath,
+			filePath,
 			moduleView,
 			space === "values" ? bindingsInReach(scopeEntries) : new Set(),
 		),
@@ -423,7 +422,7 @@ function completionsAt(
 					...snippetCompletions(
 						snippetContextOf(
 							documentText,
-							documentPath,
+							filePath,
 							document,
 							headText,
 							cursor,
@@ -463,7 +462,7 @@ function bindingsInReach(entries: Array<CompletionEntry>): Set<string> {
 function contextualCompletions(
 	lines: Array<string>,
 	cursor: common.Cursor,
-	documentPath: string | undefined,
+	filePath: string | undefined,
 	moduleView: ModuleView | null,
 	// See `bindingsInReach`. Empty says nothing about shorthands; the offers are
 	// the same either way.
@@ -479,7 +478,7 @@ function contextualCompletions(
 	for (let probeSource of probeSourcesFor(headText)) {
 		// The probe types the `tests` block too, so an Argument inside a test body
 		// has a Node.
-		let enrichedProgram = enrichProbe(probeSource, documentPath, moduleView)
+		let enrichedProgram = enrichProbe(probeSource, filePath, moduleView)
 
 		if (enrichedProgram === null) {
 			continue
@@ -562,12 +561,12 @@ type ProbedBase = {
 
 function resolveProbedBase(
 	headText: string,
-	documentPath: string | undefined,
+	filePath: string | undefined,
 	suffix: string,
 	moduleView: ModuleView | null,
 ): ProbedBase | null {
 	for (let probeSource of probeSourcesFor(headText, suffix)) {
-		let reading = probeReading(probeSource, documentPath, moduleView)
+		let reading = probeReading(probeSource, filePath, moduleView)
 
 		if (reading !== null) {
 			return reading
@@ -581,10 +580,10 @@ function resolveProbedBase(
 // where the source does not parse or holds no probe, and the next reading runs.
 function probeReading(
 	probeSource: string,
-	documentPath: string | undefined,
+	filePath: string | undefined,
 	moduleView: ModuleView | null,
 ): ProbedBase | null {
-	let enrichedProgram = enrichProbe(probeSource, documentPath, moduleView)
+	let enrichedProgram = enrichProbe(probeSource, filePath, moduleView)
 
 	if (enrichedProgram === null) {
 		return null
@@ -825,7 +824,7 @@ function memberCompletions(
 	// have one Type, and only the first reaches a static.
 	namesType: boolean,
 	documentText: string,
-	documentPath?: string,
+	filePath?: string,
 	document: DocumentAnalysis | null = null,
 ): Array<CompletionEntry> {
 	if (baseType.type === "Record") {
@@ -885,7 +884,7 @@ function memberCompletions(
 	for (let namespace of namedTypeNamespaces(
 		baseType,
 		documentText,
-		documentPath,
+		filePath,
 		document,
 	)) {
 		for (let [name, method] of Object.entries(namespace.methods)) {
@@ -1022,7 +1021,7 @@ function methodCompletions(
 	documentText: string,
 	baseType: common.Type,
 	specifierName: string | null,
-	documentPath?: string,
+	filePath?: string,
 	workspaceNamespaces: Array<{
 		offer: WorkspaceOffer
 		namespace: common.NamespaceType
@@ -1041,7 +1040,7 @@ function methodCompletions(
 		documentText,
 		baseType,
 		specifierName,
-		documentPath,
+		filePath,
 		[],
 		document,
 	)
@@ -1051,7 +1050,7 @@ function methodCompletions(
 			documentText,
 			baseType,
 			specifierName,
-			documentPath,
+			filePath,
 			workspaceNamespaces.map((candidate) => candidate.namespace),
 			document,
 		).filter((namespace) => offers.has(namespace.name)),
@@ -1131,7 +1130,7 @@ function importEditFor(
 function specifierCompletions(
 	documentText: string,
 	baseType: common.Type,
-	documentPath?: string,
+	filePath?: string,
 	document: DocumentAnalysis | null = null,
 ): Array<CompletionEntry> {
 	let seen = new Set<string>()
@@ -1141,7 +1140,7 @@ function specifierCompletions(
 		documentText,
 		baseType,
 		null,
-		documentPath,
+		filePath,
 		[],
 		document,
 	)) {
@@ -1185,7 +1184,7 @@ function caseCompletions(
 	currentLine: string,
 	matchIndex: number,
 	choicePrefix: string,
-	documentPath: string | undefined,
+	filePath: string | undefined,
 	moduleView: ModuleView | null,
 ): Array<CompletionEntry> {
 	// `#name` is swapped for a made-up Case so the whole document parses and one
@@ -1201,7 +1200,7 @@ function caseCompletions(
 		...lines.slice(cursor.line),
 	].join("\n")
 
-	let enrichedProgram = enrichProbe(probeText, documentPath, moduleView)
+	let enrichedProgram = enrichProbe(probeText, filePath, moduleView)
 
 	if (enrichedProgram === null) {
 		return []
@@ -1482,14 +1481,14 @@ function scopeCompletions(
 	documentText: string,
 	cursor: common.Cursor,
 	space: SymbolSpace,
-	documentPath?: string,
+	filePath?: string,
 	offers: Array<WorkspaceOffer> = [],
 	document: DocumentAnalysis | null = null,
 ): Array<CompletionEntry> {
 	// The unmodified document's analysis. Null only where its text does not
 	// parse.
 	let program =
-		document?.program ?? parseDocument(documentText, documentPath).program
+		document?.program ?? parseDocument(documentText, filePath).program
 	let enrichedProgram = document?.enrichedProgram ?? null
 	let { scopes } = document?.index ?? indexProgram(program, enrichedProgram)
 	let scope = scopeAt(scopes, cursor)
@@ -1883,7 +1882,7 @@ function snippetCompletions(scope: {
 // does not parse.
 function snippetContextOf(
 	documentText: string,
-	documentPath: string | undefined,
+	filePath: string | undefined,
 	document: DocumentAnalysis | null,
 	headText: string,
 	cursor: common.Cursor,
@@ -1892,8 +1891,7 @@ function snippetContextOf(
 
 	try {
 		let program =
-			document?.program ??
-			parseDocument(documentText, documentPath).program
+			document?.program ?? parseDocument(documentText, filePath).program
 
 		return {
 			context: snippetContextAt(program, cursor, atStatementStart),

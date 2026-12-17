@@ -39,15 +39,15 @@ export type AnalysisOptions = CompileMode & {
 // `analyseLinkedModules`, since its imports resolve in the graph.
 export function analyseSource(
 	source: string,
-	documentPath?: string,
+	filePath?: string,
 	options: AnalysisOptions = {},
 ): Analysis {
-	let parsed = parseDocument(source, documentPath)
+	let parsed = parseDocument(source, filePath)
 
 	return analyseEnriched(
 		parsed.program,
 		parsed.diagnostics,
-		enrichDocument(parsed.program, documentPath, {
+		enrichDocument(parsed.program, filePath, {
 			...options,
 			source: options.source ?? source,
 		}),

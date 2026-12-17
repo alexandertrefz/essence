@@ -372,9 +372,9 @@ export function findRenameableOccurrence(
 	program: parser.Program,
 	cursor: common.Cursor,
 	enrichedProgram: common.typed.Program | null = null,
-	documentPath?: string,
+	filePath?: string,
 ): Occurrence | null {
-	if (isStdlibDocument(documentPath)) {
+	if (isStdlibDocument(filePath)) {
 		return null
 	}
 

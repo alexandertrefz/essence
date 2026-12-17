@@ -43,7 +43,7 @@ type ParameterInfo = {
 export function findSignatureHelp(
 	documentText: string,
 	cursor: common.Cursor,
-	documentPath?: string,
+	filePath?: string,
 	analysis: DocumentAnalysis | null = null,
 	// Told of a Compiler throw the help is answered around, for the log.
 	onInternalError: (error: unknown) => void = () => {},
@@ -52,7 +52,7 @@ export function findSignatureHelp(
 		signatureHelpAt(
 			documentText,
 			cursor,
-			documentPath,
+			filePath,
 			analysis,
 			onInternalError,
 		),
@@ -62,14 +62,13 @@ export function findSignatureHelp(
 function signatureHelpAt(
 	documentText: string,
 	cursor: common.Cursor,
-	documentPath: string | undefined,
+	filePath: string | undefined,
 	analysis: DocumentAnalysis | null,
 	onInternalError: (error: unknown) => void,
 ): SignatureHelpInfo | null {
 	// The document's analysis, derived as `findCompletions` derives it.
 	let document =
-		analysis ??
-		documentAnalysisOf(documentText, documentPath, onInternalError)
+		analysis ?? documentAnalysisOf(documentText, filePath, onInternalError)
 	let moduleView = document?.module ?? null
 	let lines = documentText.split("\n")
 	let headText = [
@@ -91,7 +90,7 @@ function signatureHelpAt(
 	// A call in a Parameter default is one of the readings; see `probeSourcesFor`.
 	for (let probeSource of probeSourcesFor(headText)) {
 		// The probe types the `tests` block too, so a call in a test body has a Node.
-		let enrichedProgram = enrichProbe(probeSource, documentPath, moduleView)
+		let enrichedProgram = enrichProbe(probeSource, filePath, moduleView)
 
 		if (enrichedProgram === null) {
 			continue
@@ -161,7 +160,7 @@ function signatureHelpAt(
 		documentText,
 		invocation.base.type,
 		null,
-		documentPath,
+		filePath,
 		[],
 		document,
 	)

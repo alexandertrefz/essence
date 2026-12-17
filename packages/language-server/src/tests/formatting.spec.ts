@@ -80,20 +80,18 @@ describe("Document Formatting", () => {
 		expect(result.warning).toContain("not stable")
 	})
 
-	// `declarations { … }` parses only in a standard library document, which
-	// the server knows by its URI, so the path must reach the formatter.
-	it("should format a standard library document by its file URI", () => {
+	// `declarations { … }` parses only in a standard library document, so the
+	// path must reach the formatter.
+	it("should format a standard library document by its path", () => {
 		let source = "declarations {\n  namespace A for Integer {}\n}\n"
-		let uri = "file://" + path.join(STDLIB_DIRECTORY, "Scratch.es")
+		let filePath = path.join(STDLIB_DIRECTORY, "Scratch.es")
 
-		expect(findFormattingEdits(source, uri).edits).not.toBeNull()
+		expect(findFormattingEdits(source, filePath).edits).not.toBeNull()
 	})
 
 	it("should refuse the same source when it is not a standard library path", () => {
 		let source = "declarations {\n  namespace A for Integer {}\n}\n"
 
-		expect(
-			findFormattingEdits(source, "file:///tmp/Scratch.es").edits,
-		).toBeNull()
+		expect(findFormattingEdits(source, "/tmp/Scratch.es").edits).toBeNull()
 	})
 })

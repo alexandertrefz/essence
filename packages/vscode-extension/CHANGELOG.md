@@ -172,6 +172,9 @@
   The old `biggest<Item is Comparable>()` is `misplaced-method-bound`, with a
   Quick Fix that moves the bound. Hover, signature help and the library pages
   show the bound in the `where` too.
+- The formatter's `format` takes the file as `filePath`, not `documentPath`.
+  It, `parseDocument`, `enrichDocument` and `isStdlibDocument` take a path,
+  not a `file://` URI.
 
 ### Language
 

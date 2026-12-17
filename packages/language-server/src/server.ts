@@ -47,12 +47,7 @@ import {
 	type WorkspaceSymbol as LspWorkspaceSymbol,
 } from "vscode-languageserver/node"
 
-import {
-	type Cancellation,
-	documentFilePath,
-	isCancelled,
-	uriOf,
-} from "./analyse"
+import { type Cancellation, filePathOfUri, isCancelled, uriOf } from "./analyse"
 import { AnalysisLoop } from "./analysisLoop"
 import {
 	type CallHierarchyItem,
@@ -495,11 +490,11 @@ export function startServer(options: { connection?: Connection } = {}) {
 
 		workspace.setFolders(
 			params.workspaceFolders?.map((folder) =>
-				documentFilePath(folder.uri),
+				filePathOfUri(folder.uri),
 			) ??
 				(params.rootUri === null || params.rootUri === undefined
 					? []
-					: [documentFilePath(params.rootUri)]),
+					: [filePathOfUri(params.rootUri)]),
 		)
 
 		return { capabilities: serverCapabilities }
@@ -583,11 +578,11 @@ export function startServer(options: { connection?: Connection } = {}) {
 			let folders = new Set(workspace.folders())
 
 			for (let removed of event.removed) {
-				folders.delete(documentFilePath(removed.uri))
+				folders.delete(filePathOfUri(removed.uri))
 			}
 
 			for (let added of event.added) {
-				folders.add(documentFilePath(added.uri))
+				folders.add(filePathOfUri(added.uri))
 			}
 
 			workspace.setFolders([...folders])
@@ -609,7 +604,7 @@ export function startServer(options: { connection?: Connection } = {}) {
 			return null
 		}
 
-		let filePath = documentFilePath(params.textDocument.uri)
+		let filePath = filePathOfUri(params.textDocument.uri)
 
 		return findTestLenses(
 			program,
@@ -701,7 +696,7 @@ export function startServer(options: { connection?: Connection } = {}) {
 		let manifestChanged = false
 
 		for (let change of params.changes) {
-			let filePath = documentFilePath(change.uri)
+			let filePath = filePathOfUri(change.uri)
 
 			if (isProjectFile(filePath)) {
 				projectFileChanged = true
@@ -763,8 +758,8 @@ export function startServer(options: { connection?: Connection } = {}) {
 		let rewrites = importRewrites(
 			workspace,
 			params.files.map((file) => ({
-				oldPath: documentFilePath(file.oldUri),
-				newPath: documentFilePath(file.newUri),
+				oldPath: filePathOfUri(file.oldUri),
+				newPath: filePathOfUri(file.newUri),
 			})),
 		)
 
@@ -790,10 +785,7 @@ export function startServer(options: { connection?: Connection } = {}) {
 	function sourceDocument(uri: string): TextDocument | undefined {
 		let document = documents.get(uri)
 
-		if (
-			document === undefined ||
-			isProjectDocument(documentFilePath(uri))
-		) {
+		if (document === undefined || isProjectDocument(filePathOfUri(uri))) {
 			return undefined
 		}
 
@@ -814,7 +806,7 @@ export function startServer(options: { connection?: Connection } = {}) {
 			return null
 		}
 
-		let filePath = documentFilePath(uri)
+		let filePath = filePathOfUri(uri)
 
 		if (workspace.programOf(filePath) !== null) {
 			anchorAtRoot(filePath, options.cancellation)
@@ -844,12 +836,12 @@ export function startServer(options: { connection?: Connection } = {}) {
 			}
 		}
 
-		let { program } = parseDocument(document.getText(), uri)
+		let { program } = parseDocument(document.getText(), filePath)
 		let enrichedProgram: common.typed.Program | null = null
 		let annotations: Array<common.TypeAnnotation> = []
 
 		try {
-			let enriched = enrichDocument(program, uri, {
+			let enriched = enrichDocument(program, filePath, {
 				annotations: options.annotations,
 			})
 
@@ -936,13 +928,15 @@ export function startServer(options: { connection?: Connection } = {}) {
 			return null
 		}
 
+		let filePath = filePathOfUri(uri)
+
 		return (
-			workspace.programOf(documentFilePath(uri)) ??
-			parseDocument(document.getText(), uri).program
+			workspace.programOf(filePath) ??
+			parseDocument(document.getText(), filePath).program
 		)
 	}
 
-	// The `uri` lets `findRenameableOccurrence` refuse inside a standard
+	// The path lets `findRenameableOccurrence` refuse inside a standard
 	// library source.
 	function renameableOccurrenceAt(uri: string, position: Position) {
 		let parsed = parseAndEnrich(uri)
@@ -955,7 +949,7 @@ export function startServer(options: { connection?: Connection } = {}) {
 			parsed.program,
 			toCursor(position),
 			parsed.enrichedProgram,
-			uri,
+			filePathOfUri(uri),
 		)
 	}
 
@@ -994,12 +988,12 @@ export function startServer(options: { connection?: Connection } = {}) {
 		position: Position,
 		options: { localOnly?: boolean } = {},
 	) {
-		if (isStdlibDocument(uri)) {
+		if (isStdlibDocument(filePathOfUri(uri))) {
 			return null
 		}
 
 		return workspace.symbolAt(
-			documentFilePath(uri),
+			filePathOfUri(uri),
 			toCursor(position),
 			options,
 		)
@@ -1014,7 +1008,7 @@ export function startServer(options: { connection?: Connection } = {}) {
 			return null
 		}
 
-		let filePath = documentFilePath(uri)
+		let filePath = filePathOfUri(uri)
 		let cursor = toCursor(position)
 		let here = symbol.occurrences.find(
 			(entry) =>
@@ -1117,7 +1111,7 @@ export function startServer(options: { connection?: Connection } = {}) {
 		let occurrences: Array<WorkspaceOccurrence> =
 			anchor?.symbol.occurrences ??
 			occurrence!.declaration.occurrences.map((site) => ({
-				filePath: documentFilePath(params.textDocument.uri),
+				filePath: filePathOfUri(params.textDocument.uri),
 				position: site.position,
 				edits: site.edits,
 				access: "read" as const,
@@ -1128,7 +1122,7 @@ export function startServer(options: { connection?: Connection } = {}) {
 			// The request's own URI wins for its document, so the edit lands on
 			// the buffer rather than on a second spelling of the path.
 			let uri =
-				entry.filePath === documentFilePath(params.textDocument.uri)
+				entry.filePath === filePathOfUri(params.textDocument.uri)
 					? params.textDocument.uri
 					: uriOf(entry.filePath)
 			let edits = changes[uri]
@@ -1297,7 +1291,7 @@ export function startServer(options: { connection?: Connection } = {}) {
 			}))
 		}
 
-		let filePath = documentFilePath(params.textDocument.uri)
+		let filePath = filePathOfUri(params.textDocument.uri)
 		let occurrences = symbol.occurrences.filter(
 			(entry) => entry.filePath === filePath,
 		)
@@ -1486,7 +1480,7 @@ export function startServer(options: { connection?: Connection } = {}) {
 
 		let result = findFormattingEdits(
 			document.getText(),
-			params.textDocument.uri,
+			filePathOfUri(params.textDocument.uri),
 		)
 
 		// An `unsafe` refusal is a formatter bug, so the reader is told. The
@@ -1505,7 +1499,7 @@ export function startServer(options: { connection?: Connection } = {}) {
 			return abandoned(token)
 		}
 
-		let filePath = documentFilePath(params.textDocument.uri)
+		let filePath = filePathOfUri(params.textDocument.uri)
 
 		// The one request a project file answers, ahead of `sourceDocument`,
 		// which refuses it.
@@ -1621,7 +1615,7 @@ export function startServer(options: { connection?: Connection } = {}) {
 		}
 
 		return inlayHintsOf(toRange(params.range), sourceDocument(uri), {
-			events: session.eventsFor(documentFilePath(uri)),
+			events: session.eventsFor(filePathOfUri(uri)),
 			parsed: parseAndEnrich(uri, { cancellation: token }),
 			spelled: !client.resolvesHintEdits,
 		})
@@ -1657,12 +1651,12 @@ export function startServer(options: { connection?: Connection } = {}) {
 			return null
 		}
 
-		let filePath = documentFilePath(params.textDocument.uri)
+		let filePath = filePathOfUri(params.textDocument.uri)
 
 		let entries = findCompletions(
 			document.getText(),
 			toCursor(params.position),
-			params.textDocument.uri,
+			filePath,
 			workspaceCompletionsFor(workspace, filePath),
 			// `findCompletions` derives an analysis itself only where this is null.
 			workspace.documentOf(filePath),
@@ -1687,11 +1681,11 @@ export function startServer(options: { connection?: Connection } = {}) {
 			return null
 		}
 
-		let filePath = documentFilePath(params.textDocument.uri)
+		let filePath = filePathOfUri(params.textDocument.uri)
 		let help = findSignatureHelp(
 			document.getText(),
 			toCursor(params.position),
-			params.textDocument.uri,
+			filePath,
 			workspace.documentOf(filePath),
 			(error) => logInternalError(filePath, error),
 		)
@@ -1718,7 +1712,7 @@ export function startServer(options: { connection?: Connection } = {}) {
 
 	// `onDidChangeContent` also fires when a document is opened.
 	documents.onDidChangeContent((event) => {
-		let filePath = documentFilePath(event.document.uri)
+		let filePath = filePathOfUri(event.document.uri)
 
 		// A project file is kept out of `openPaths` and reported on per
 		// keystroke. See "Project files" in DEVELOPMENT.md.
@@ -1738,7 +1732,7 @@ export function startServer(options: { connection?: Connection } = {}) {
 	})
 
 	documents.onDidClose((event) => {
-		let filePath = documentFilePath(event.document.uri)
+		let filePath = filePathOfUri(event.document.uri)
 
 		// The file on disk answers for a closed project file again.
 		if (openProjectFiles.delete(filePath)) {
@@ -1893,10 +1887,10 @@ function definitionLocationsAt(
 		enrichedProgram: common.typed.Program | null
 	} | null,
 ): Location | Array<Location> | null {
-	let filePath = documentFilePath(uri)
+	let filePath = filePathOfUri(uri)
 	let definitions = dispatchedDefinitionsAt(workspace, filePath, cursor)
 
-	if (definitions === null && !isStdlibDocument(uri)) {
+	if (definitions === null && !isStdlibDocument(filePath)) {
 		let symbol = workspace.symbolAt(filePath, cursor)
 
 		if (symbol?.filePath != null && symbol.definition !== null) {
@@ -2088,7 +2082,7 @@ function changesOf(
 	for (let edit of entry.edits) {
 		let uri =
 			edit.filePath === undefined ||
-			edit.filePath === documentFilePath(params.textDocument.uri)
+			edit.filePath === filePathOfUri(params.textDocument.uri)
 				? params.textDocument.uri
 				: uriOf(edit.filePath)
 		let edits = changes[uri]

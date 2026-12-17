@@ -707,9 +707,9 @@ describe("Call Hierarchy of a native Method's default", () => {
 	].join("\n")
 
 	function analyseLibrary() {
-		let documentPath = path.join(STDLIB_DIRECTORY, "Sizes.es")
-		let { program } = parseDocument(source, documentPath)
-		let { program: enrichedProgram } = enrichDocument(program, documentPath)
+		let filePath = path.join(STDLIB_DIRECTORY, "Sizes.es")
+		let { program } = parseDocument(source, filePath)
+		let { program: enrichedProgram } = enrichDocument(program, filePath)
 
 		return { program, enrichedProgram }
 	}

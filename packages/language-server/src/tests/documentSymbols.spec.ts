@@ -775,7 +775,7 @@ describe("Document Symbols inside a default value", () => {
 	// Only the standard library declares natives, so the document is analysed
 	// as one of its files.
 	it("should nest what a native Method's default declares under it", () => {
-		let documentPath = path.join(STDLIB_DIRECTORY, "Sizes.es")
+		let filePath = path.join(STDLIB_DIRECTORY, "Sizes.es")
 		let { program } = parseDocument(
 			[
 				"declarations {",
@@ -797,9 +797,9 @@ describe("Document Symbols inside a default value", () => {
 				"\t}",
 				"}",
 			].join("\n"),
-			documentPath,
+			filePath,
 		)
-		let { program: enrichedProgram } = enrichDocument(program, documentPath)
+		let { program: enrichedProgram } = enrichDocument(program, filePath)
 		let [namespace] = findDocumentSymbols(program, enrichedProgram)
 
 		expect(

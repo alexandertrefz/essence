@@ -28,7 +28,7 @@ export function extractFunctionActions(
 	lines: Array<string>,
 	range: common.Position,
 	indexOf: () => ProgramIndex,
-	documentPath: string | undefined,
+	documentUri: string | undefined,
 ): Array<CodeActionEntry> {
 	let selection = trimmedRange(lines, range)
 
@@ -171,7 +171,7 @@ export function extractFunctionActions(
 			],
 			// Where the new name stands after both edits. The call collapses
 			// the selection to one line, moving the new Function up.
-			command: renameCommand(documentPath, {
+			command: renameCommand(documentUri, {
 				line:
 					enclosing.statement.position.end.line -
 					(span.end.line - span.start.line) +

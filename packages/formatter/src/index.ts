@@ -30,8 +30,8 @@ export type FormatResult = {
 	refusal: Refusal | null
 }
 
-function formatOnce(source: string, documentPath?: string): string | null {
-	let { program, diagnostics } = parseDocument(source, documentPath)
+function formatOnce(source: string, filePath?: string): string | null {
+	let { program, diagnostics } = parseDocument(source, filePath)
 
 	if (diagnostics.some((diagnostic) => diagnostic.severity === "error")) {
 		return null
@@ -94,8 +94,8 @@ function stripPositions(value: unknown): unknown {
 	return result
 }
 
-function parsed(source: string, documentPath?: string): parser.Program | null {
-	let { program, diagnostics } = parseDocument(source, documentPath)
+function parsed(source: string, filePath?: string): parser.Program | null {
+	let { program, diagnostics } = parseDocument(source, filePath)
 
 	if (diagnostics.some((diagnostic) => diagnostic.severity === "error")) {
 		return null
@@ -135,21 +135,21 @@ export function guarded(
 
 export function format(
 	source: string,
-	options: { documentPath?: string; verify?: boolean } = {},
+	options: { filePath?: string; verify?: boolean } = {},
 ): FormatResult {
 	return guarded(source, () => formatUnguarded(source, options))
 }
 
 function formatUnguarded(
 	original: string,
-	options: { documentPath?: string; verify?: boolean },
+	options: { filePath?: string; verify?: boolean },
 ): FormatResult {
-	let { documentPath, verify = true } = options
+	let { filePath, verify = true } = options
 
 	// The result has `\n` line endings whatever the source had.
 	let source = original.replace(/\r\n?/g, "\n")
 
-	let { diagnostics } = parseDocument(source, documentPath)
+	let { diagnostics } = parseDocument(source, filePath)
 
 	// The parser's recovery drops a broken Statement, so formatting a file that
 	// does not parse would delete code.
@@ -181,15 +181,15 @@ function formatUnguarded(
 		}
 	}
 
-	let formatted = formatOnce(source, documentPath)
+	let formatted = formatOnce(source, filePath)
 
 	if (formatted === null) {
 		return unsafe(original, "The formatted output no longer parses.")
 	}
 
 	if (verify) {
-		let before = parsed(source, documentPath)
-		let after = parsed(formatted, documentPath)
+		let before = parsed(source, filePath)
+		let after = parsed(formatted, filePath)
 
 		if (before === null || after === null) {
 			return unsafe(original, "The formatted output no longer parses.")
@@ -215,7 +215,7 @@ function formatUnguarded(
 			)
 		}
 
-		let again = formatOnce(formatted, documentPath)
+		let again = formatOnce(formatted, filePath)
 
 		if (again !== formatted) {
 			return unsafe(

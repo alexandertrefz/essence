@@ -233,7 +233,7 @@ describe("the samples on the site", () => {
 					}
 
 					let formatted = format(sample.code, {
-						documentPath: sample.fileName,
+						filePath: sample.fileName,
 					})
 
 					if (formatted.refusal !== null) {

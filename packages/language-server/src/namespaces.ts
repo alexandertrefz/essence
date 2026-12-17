@@ -71,7 +71,7 @@ export function derivedEnumerableNamespace(
 export function namedTypeNamespaces(
 	baseType: common.Type,
 	documentText: string,
-	documentPath?: string,
+	filePath?: string,
 	document: DocumentAnalysis | null = null,
 ): Array<common.NamespaceType> {
 	if (baseType.type === "GenericUse") {
@@ -81,7 +81,7 @@ export function namedTypeNamespaces(
 					documentText,
 					baseType,
 					null,
-					documentPath,
+					filePath,
 					[],
 					document,
 				)
@@ -97,7 +97,7 @@ export function namedTypeNamespaces(
 		documentText,
 		baseType,
 		null,
-		documentPath,
+		filePath,
 		[],
 		document,
 	).find((namespace) =>
@@ -246,12 +246,12 @@ export function matchingNamespaces(
 	documentText: string,
 	baseType: common.Type,
 	specifierName: string | null,
-	documentPath?: string,
+	filePath?: string,
 	workspaceNamespaces: Array<common.NamespaceType> = [],
 	document: DocumentAnalysis | null = null,
 ): Array<common.NamespaceType> {
 	// Derived once for a caller that hands in no analysis.
-	let analysed = document ?? documentAnalysisOf(documentText, documentPath)
+	let analysed = document ?? documentAnalysisOf(documentText, filePath)
 
 	// A receiver whose Type is a bounded Type Parameter resolves only through its
 	// Protocol, listed under the Protocol's name.
@@ -302,7 +302,7 @@ export function matchingNamespaces(
 	// list every Overload twice.
 	let documentNamespaces = collectNamespaceTypes(analysed)
 
-	let shadowed = isStdlibDocument(documentPath)
+	let shadowed = isStdlibDocument(filePath)
 		? new Set(documentNamespaces.map((namespace) => namespace.name))
 		: new Set<string>()
 

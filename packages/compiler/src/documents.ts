@@ -42,23 +42,10 @@ export function canonicalPath(filePath: string): string {
 // `STDLIB_DIRECTORY` is.
 const CANONICAL_STDLIB_DIRECTORY = canonicalPath(STDLIB_DIRECTORY)
 
-// Takes a `file://` URI or a path, decoded. The document must live in the
-// standard library this compiler loads, not in any directory of that name, so
-// the editor agrees with `esc`.
-export function isStdlibDocument(documentPath: string | undefined): boolean {
-	if (documentPath === undefined) {
-		return false
-	}
-
-	let filePath = documentPath.startsWith("file://")
-		? documentPath.slice("file://".length)
-		: documentPath
-
-	try {
-		filePath = decodeURIComponent(filePath)
-	} catch {}
-
-	if (!filePath.endsWith(".es")) {
+// The document must live in the standard library this compiler loads, not in
+// any directory of that name, so the editor agrees with `esc`.
+export function isStdlibDocument(filePath: string | undefined): boolean {
+	if (filePath === undefined || !filePath.endsWith(".es")) {
 		return false
 	}
 
@@ -82,13 +69,13 @@ export function isStdlibWalk(directory: string): boolean {
 
 export function parseDocument(
 	source: string,
-	documentPath?: string,
+	filePath?: string,
 ): {
 	program: parser.Program
 	diagnostics: Array<common.Diagnostic>
 } {
 	return parseWithDiagnostics(source, {
-		allowDeclarationsHeader: isStdlibDocument(documentPath),
+		allowDeclarationsHeader: isStdlibDocument(filePath),
 	})
 }
 
@@ -96,7 +83,7 @@ export function parseDocument(
 // then dropped before enrichment.
 export function enrichDocument(
 	program: parser.Program,
-	documentPath?: string,
+	filePath?: string,
 	options: CompileMode & {
 		annotations?: boolean
 		// Only a test compile reads it, for the `@example` blocks.
@@ -107,7 +94,7 @@ export function enrichDocument(
 	diagnostics: Array<common.Diagnostic>
 	annotations: Array<common.TypeAnnotation>
 } {
-	if (!isStdlibDocument(documentPath)) {
+	if (!isStdlibDocument(filePath)) {
 		return enrich(program, options)
 	}
 
@@ -116,7 +103,7 @@ export function enrichDocument(
 	// and the Scope keeps no `modulePath`, so Choices stay unqualified.
 	return enrich(program, {
 		...options,
-		testsPath: documentPath,
+		testsPath: filePath,
 		shadowedBuiltins: declaredNames([program]),
 	})
 }

@@ -4,12 +4,12 @@ import type { CodeActionEntry } from "./index"
 
 // Opens rename on the placeholder name an extraction wrote. No edit moves a
 // cursor, so the action carries the client command `essence.renameAt`.
-// Without a document path there is no offer to rename.
+// Without the document's URI there is no offer to rename.
 export function renameCommand(
-	documentPath: string | undefined,
+	documentUri: string | undefined,
 	cursor: common.Cursor,
 ): CodeActionEntry["command"] {
-	if (documentPath === undefined) {
+	if (documentUri === undefined) {
 		return undefined
 	}
 
@@ -18,7 +18,7 @@ export function renameCommand(
 		command: "essence.renameAt",
 		// The protocol's zero-based Position, since the editor reads it.
 		arguments: [
-			documentPath,
+			documentUri,
 			{ line: cursor.line - 1, character: cursor.column - 1 },
 		],
 	}

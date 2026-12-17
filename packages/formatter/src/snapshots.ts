@@ -24,17 +24,17 @@ type SnapshotWrite = FormatResult & {
 export function writeInlineSnapshots(
 	source: string,
 	updates: Array<SnapshotUpdate>,
-	documentPath?: string,
+	filePath?: string,
 ): SnapshotWrite {
 	return guarded(source, () =>
-		writeUnguarded(source, updates, documentPath),
+		writeUnguarded(source, updates, filePath),
 	) as SnapshotWrite
 }
 
 function writeUnguarded(
 	source: string,
 	updates: Array<SnapshotUpdate>,
-	documentPath?: string,
+	filePath?: string,
 ): SnapshotWrite {
 	let refused = (
 		message: string,
@@ -46,7 +46,7 @@ function writeUnguarded(
 		refusal: { kind, message, diagnostics: [] },
 	})
 
-	let { program, diagnostics } = parseDocument(source, documentPath)
+	let { program, diagnostics } = parseDocument(source, filePath)
 
 	if (diagnostics.some((diagnostic) => diagnostic.severity === "error")) {
 		return {
@@ -99,7 +99,7 @@ function writeUnguarded(
 			rewritten.slice(end)
 	}
 
-	let after = parseDocument(rewritten, documentPath)
+	let after = parseDocument(rewritten, filePath)
 
 	if (
 		after.diagnostics.some((diagnostic) => diagnostic.severity === "error")
@@ -116,7 +116,7 @@ function writeUnguarded(
 		)
 	}
 
-	let formatted = format(rewritten, { documentPath })
+	let formatted = format(rewritten, { filePath })
 
 	if (formatted.refusal !== null) {
 		return {
@@ -130,7 +130,7 @@ function writeUnguarded(
 	// Formatted only when the source already was, so that a test run never
 	// reformats lines nobody touched. See "Writing snapshots into the source"
 	// in DEVELOPMENT.md.
-	if (format(source, { documentPath }).text !== source) {
+	if (format(source, { filePath }).text !== source) {
 		return {
 			text: rewritten,
 			changed: true,

@@ -1,3 +1,4 @@
+import { canonicalPath } from "@essence-lang/compiler/documents"
 import {
 	diskModuleHost,
 	type ImportedNames,
@@ -7,7 +8,7 @@ import {
 } from "@essence-lang/compiler/modules"
 import type { common, parser } from "@essence-lang/interfaces"
 
-import { type DocumentAnalysis, documentFilePath, isModule } from "./analyse"
+import { type DocumentAnalysis, isModule } from "./analyse"
 import {
 	enrichDocument,
 	linkModuleAgainst,
@@ -56,18 +57,18 @@ export function moduleViewsOf(linked: LinkedGraph): Map<string, ModuleView> {
 // request. A throw goes to `onInternalError`, and the document stays untyped.
 export function documentAnalysisOf(
 	documentText: string,
-	documentPath: string | undefined,
+	filePath: string | undefined,
 	onInternalError: (error: unknown) => void = () => {},
 ): DocumentAnalysis | null {
 	let program: parser.Program
 
 	try {
-		program = parseDocument(documentText, documentPath).program
+		program = parseDocument(documentText, filePath).program
 	} catch {
 		return null
 	}
 
-	let linked = linkedDocumentOf(program, documentText, documentPath)
+	let linked = linkedDocumentOf(program, documentText, filePath)
 
 	if (linked !== null) {
 		return linked
@@ -76,7 +77,7 @@ export function documentAnalysisOf(
 	let enrichedProgram: common.typed.Program | null = null
 
 	try {
-		enrichedProgram = enrichDocument(program, documentPath, {
+		enrichedProgram = enrichDocument(program, filePath, {
 			tests: true,
 		}).program
 	} catch (error) {
@@ -91,20 +92,20 @@ export function documentAnalysisOf(
 function linkedDocumentOf(
 	program: parser.Program,
 	documentText: string,
-	documentPath: string | undefined,
+	filePath: string | undefined,
 ): DocumentAnalysis | null {
-	if (documentPath === undefined || !isModule(program, documentPath)) {
+	if (filePath === undefined || !isModule(program, filePath)) {
 		return null
 	}
 
 	try {
-		let entryPath = documentFilePath(documentPath)
+		let entryPath = canonicalPath(filePath)
 		let linked = linkModuleGraph(
 			loadModuleGraph(entryPath, {
-				readFile: (filePath) =>
-					filePath === entryPath
+				readFile: (requested) =>
+					requested === entryPath
 						? documentText
-						: diskModuleHost.readFile(filePath),
+						: diskModuleHost.readFile(requested),
 			}),
 			{ tests: true },
 		)
@@ -133,14 +134,14 @@ function linkedDocumentOf(
 // the link threw, and the next reading runs.
 export function enrichProbe(
 	probeSource: string,
-	documentPath: string | undefined,
+	filePath: string | undefined,
 	view: ModuleView | null,
 ): common.typed.Program | null {
 	try {
-		let { program } = parseDocument(probeSource, documentPath)
+		let { program } = parseDocument(probeSource, filePath)
 
 		return view === null
-			? enrichDocument(program, documentPath, { tests: true }).program
+			? enrichDocument(program, filePath, { tests: true }).program
 			: linkProbe(program, probeSource, view)
 	} catch {
 		return null

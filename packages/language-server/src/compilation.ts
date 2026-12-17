@@ -33,21 +33,21 @@ export function resetCompilationCounts(): void {
 
 export const parseDocument: typeof parseDocumentUncounted = (
 	source,
-	documentPath,
+	filePath,
 ) => {
 	compilationCounts.parses += 1
 
-	return parseDocumentUncounted(source, documentPath)
+	return parseDocumentUncounted(source, filePath)
 }
 
 export const enrichDocument: typeof enrichDocumentUncounted = (
 	program,
-	documentPath,
+	filePath,
 	options,
 ) => {
 	compilationCounts.enrichments += 1
 
-	return enrichDocumentUncounted(program, documentPath, options)
+	return enrichDocumentUncounted(program, filePath, options)
 }
 
 export const loadModuleGraph: typeof loadModuleGraphUncounted = (

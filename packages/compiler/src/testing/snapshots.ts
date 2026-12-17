@@ -114,7 +114,7 @@ export type InlineWrite = {
 export type InlineWriter = (
 	source: string,
 	updates: Array<InlineUpdate>,
-	documentPath: string,
+	filePath: string,
 ) => InlineWrite
 
 // A source a run would rewrite and its new text. The language server hands it

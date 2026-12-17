@@ -20,7 +20,7 @@ is written in.
 ```ts
 import { format } from "@essence-lang/formatter"
 
-let result = format(sourceText, { documentPath: "File.es" })
+let result = format(sourceText, { filePath: "File.es" })
 
 result.text // the formatted source
 result.changed // whether it differs from the input

@@ -371,7 +371,7 @@ export class AnalysisLoop {
 				return
 			}
 
-			analysis = analyseDocument(document.getText(), uri, {
+			analysis = analyseDocument(document.getText(), filePath, {
 				host: this.workspace.host,
 				// As in the Workspace, the `tests` block is typed too.
 				tests: true,

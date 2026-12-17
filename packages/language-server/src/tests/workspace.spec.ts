@@ -6,7 +6,7 @@ import * as path from "node:path"
 import { canonicalPath, parseDocument } from "@essence-lang/compiler/documents"
 import type { common } from "@essence-lang/interfaces"
 
-import { analyseDocument, documentFilePath, uriOf } from "../analyse"
+import { analyseDocument, filePathOfUri, uriOf } from "../analyse"
 import {
 	insertExportEdit,
 	insertImportEdit,
@@ -8170,7 +8170,7 @@ describe("Workspace", () => {
 				"/project/a folder/Main.es",
 				"/project/Grüße.es",
 			]) {
-				expect(documentFilePath(uriOf(filePath))).toBe(filePath)
+				expect(filePathOfUri(uriOf(filePath))).toBe(filePath)
 			}
 		})
 	})

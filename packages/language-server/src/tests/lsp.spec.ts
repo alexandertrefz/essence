@@ -46,7 +46,7 @@ import {
 	WillRenameFilesRequest,
 } from "vscode-languageserver/node"
 
-import { analyse, documentFilePath, uriOf } from "../analyse"
+import { analyse, filePathOfUri, uriOf } from "../analyse"
 import {
 	type CodeActionEntry,
 	findCodeActions,
@@ -847,7 +847,7 @@ describe("LSP", () => {
 						{
 							range: span,
 							newText: "there",
-							filePath: documentFilePath(uri),
+							filePath: filePathOfUri(uri),
 						},
 					],
 				}),
@@ -2142,8 +2142,10 @@ describe("LSP in a standard library source", () => {
 		expect(analyse(source, stdlibPath)).toEqual([])
 	})
 
-	it("should accept a file:// URI as well as a plain path", () => {
-		expect(analyse(source, `file://${stdlibPath}`)).toEqual([])
+	it("should find the same document through its file:// URI", () => {
+		expect(analyse(source, filePathOfUri(`file://${stdlibPath}`))).toEqual(
+			[],
+		)
 	})
 
 	// The same file through a symlinked checkout, as an Editor may open it. The

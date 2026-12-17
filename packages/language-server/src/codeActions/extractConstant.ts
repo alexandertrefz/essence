@@ -34,7 +34,7 @@ export function extractConstantActions(
 	lines: Array<string>,
 	range: common.Position,
 	indexOf: () => ProgramIndex,
-	documentPath: string | undefined,
+	documentUri: string | undefined,
 ): Array<CodeActionEntry> {
 	let selection = trimmedRange(lines, range)
 
@@ -122,7 +122,7 @@ export function extractConstantActions(
 			// Nothing was wrong; this is another spelling.
 			isPreferred: false,
 			edits,
-			command: renameCommand(documentPath, {
+			command: renameCommand(documentUri, {
 				line: insertion.line,
 				column: indentation.length + "constant ".length + 1,
 			}),

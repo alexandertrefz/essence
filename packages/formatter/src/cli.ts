@@ -278,13 +278,13 @@ async function runStdin(
 	}
 
 	let source = Buffer.concat(chunks).toString("utf8")
-	let documentPath =
+	let filePath =
 		stdinFilepath === null ? undefined : path.resolve(stdinFilepath)
-	let result = format(source, { documentPath })
+	let result = format(source, { filePath })
 
 	if (result.refusal !== null) {
 		reportRefusal(
-			documentPath === undefined ? "<stdin>" : documentPath,
+			filePath === undefined ? "<stdin>" : filePath,
 			result.refusal,
 			programName,
 		)
@@ -380,7 +380,7 @@ export async function run(
 			continue
 		}
 
-		let result = format(source, { documentPath: file })
+		let result = format(source, { filePath: file })
 
 		if (result.refusal !== null) {
 			reportRefusal(file, result.refusal, programName)
