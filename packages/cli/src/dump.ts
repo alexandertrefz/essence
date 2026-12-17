@@ -2,10 +2,7 @@ import * as path from "node:path"
 
 import { analyseLinkedModules } from "@essence-lang/compiler/analysis"
 import { containsErrors } from "@essence-lang/compiler/diagnostics"
-import {
-	displayPath,
-	renderDiagnostics,
-} from "@essence-lang/compiler/diagnostics/render"
+import { renderDiagnostics } from "@essence-lang/compiler/diagnostics/render"
 import { generateModules } from "@essence-lang/compiler/embed"
 import type { LinkedModule } from "@essence-lang/compiler/modules"
 import { optimise } from "@essence-lang/compiler/optimiser"
@@ -19,6 +16,7 @@ import { optimiserOptionsFor, UsageError } from "./args"
 import type { CommandSpec, DumpStage } from "./commands"
 import type { CLIContext } from "./context"
 import { resolveInputFiles } from "./inputs"
+import { shownPath } from "./paths"
 import { createCompileSession } from "./session"
 
 // `essence dump`: what one stage makes of one source, so a miscompile can be
@@ -46,7 +44,7 @@ export async function runDump(
 
 	if ("error" in read) {
 		context.terminal.err(
-			`Could not read ${displayPath(fileName)}: ${String(read.error)}`,
+			`Could not read ${shownPath(fileName)}: ${String(read.error)}`,
 		)
 
 		return EXIT_FAILURE
@@ -158,7 +156,7 @@ function printDiagnostics(
 				renderDiagnostics(
 					module.diagnostics,
 					module.sourceText,
-					displayPath(module.filePath),
+					shownPath(module.filePath),
 					{ color: context.theme.color },
 				),
 			)

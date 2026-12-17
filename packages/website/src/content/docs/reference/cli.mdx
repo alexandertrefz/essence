@@ -131,7 +131,7 @@ Prints only Diagnostics, the errors and warnings the run reports, and the report
 
 ### <span id="global--json">`--json`</span>
 
-Writes a machine-readable document to stdout, and nothing else goes there. Colour turns off. `build`, `run` and `check` write one JSON report, described under The JSON report below. `test` writes one JSON event per line instead, described under The test event stream. `run` and `build --execute` still run the program, and send its output to stderr so that the report stays alone on stdout. `watch`, `init` and `help` write JSON only when the command line is refused, in the JSON report's shape.
+Writes a machine-readable document to stdout, and nothing else goes there. Colour turns off. Paths outside the working directory are written whole, while the other reports shorten your home directory to `~` on macOS and Linux. `build`, `run` and `check` write one JSON report, described under The JSON report below. `test` writes one JSON event per line instead, described under The test event stream. `run` and `build --execute` still run the program, and send its output to stderr so that the report stays alone on stdout. `watch`, `init` and `help` write JSON only when the command line is refused, in the JSON report's shape.
 
 ### <span id="global--color">`--color <auto|always|never>`</span>
 

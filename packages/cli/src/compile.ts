@@ -1,5 +1,4 @@
 import { type CompileMode, modeOf } from "@essence-lang/compiler/compileMode"
-import { displayPath } from "@essence-lang/compiler/diagnostics/render"
 
 import { optimiserOptionsFor } from "./args"
 import type { CommandSpec } from "./commands"
@@ -9,6 +8,7 @@ import {
 	resolveOutputFiles,
 	totalSourceBytes,
 } from "./inputs"
+import { shownPath } from "./paths"
 import {
 	attributeDiagnostics,
 	type CompileOutcome,
@@ -117,7 +117,7 @@ export async function runCompilation(
 
 	let tasks = plan.inputFileNames.map<Task>((fileName) => ({
 		id: fileName,
-		label: displayPath(fileName),
+		label: shownPath(fileName),
 		status: "waiting",
 	}))
 

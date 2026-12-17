@@ -1,10 +1,8 @@
-import {
-	displayPath,
-	renderDiagnostics,
-} from "@essence-lang/compiler/diagnostics/render"
+import { renderDiagnostics } from "@essence-lang/compiler/diagnostics/render"
 import type { common } from "@essence-lang/interfaces"
 
 import { bar, columns, padEnd, padStart, widest } from "./layout"
+import { shownPath } from "./paths"
 import { type CompileOutcome, ownDiagnostics, type StageName } from "./pipeline"
 import type { Terminal } from "./terminal"
 import type { Palette, Theme } from "./theme"
@@ -99,7 +97,7 @@ export function renderDiagnosticsFor(
 			renderDiagnostics(
 				module.diagnostics,
 				module.sourceText,
-				displayPath(module.fileName),
+				shownPath(module.fileName),
 				{ color: context.theme.color },
 			),
 		)
@@ -183,7 +181,7 @@ function outcomeSymbol(
 function headline(outcome: CompileOutcome, context: ReportContext): string {
 	let { palette, theme } = context
 	let symbol = outcomeSymbol(outcome, context)
-	let input = palette.path(displayPath(outcome.inputFileName))
+	let input = palette.path(shownPath(outcome.inputFileName))
 
 	if (!outcome.ok) {
 		let { errors } = countDiagnostics(outcome.diagnostics)
@@ -197,7 +195,7 @@ function headline(outcome: CompileOutcome, context: ReportContext): string {
 	}
 
 	return `${INDENT}${symbol} ${input} ${palette.context(theme.symbols.arrow)} ${palette.path(
-		displayPath(outcome.outputFileName),
+		shownPath(outcome.outputFileName),
 	)}`
 }
 
@@ -209,7 +207,7 @@ function cachedHeadline(
 ): string {
 	let { palette, theme } = context
 	let symbol = outcomeSymbol(outcome, context)
-	let input = palette.path(displayPath(outcome.inputFileName))
+	let input = palette.path(shownPath(outcome.inputFileName))
 	let reused = outcome.cached
 		? ` ${palette.chrome(theme.symbols.bullet)} ${palette.context(
 				"bundle reused",
@@ -330,7 +328,7 @@ export function renderWatchLine(
 	let { palette, theme } = context
 	let symbol = outcomeSymbol(outcome, context)
 	let time = palette.chrome(timestamp)
-	let input = palette.path(displayPath(outcome.inputFileName))
+	let input = palette.path(shownPath(outcome.inputFileName))
 
 	if (!outcome.ok) {
 		let { errors } = countDiagnostics(outcome.diagnostics)
@@ -348,7 +346,7 @@ export function renderWatchLine(
 		outcome.outputFileName === null
 			? ""
 			: ` ${palette.context(theme.symbols.arrow)} ${palette.path(
-					displayPath(outcome.outputFileName),
+					shownPath(outcome.outputFileName),
 				)}`
 
 	return `${INDENT}${symbol} ${time}  ${input}${target}${size}  ${palette.context(
@@ -452,13 +450,11 @@ export function renderBatchReport(
 
 	lines.push("")
 
-	let inputTexts = outcomes.map((outcome) =>
-		displayPath(outcome.inputFileName),
-	)
+	let inputTexts = outcomes.map((outcome) => shownPath(outcome.inputFileName))
 	let inputWidth = widest(inputTexts)
 	let outputTexts = outcomes.map((outcome) =>
 		outcome.ok && outcome.outputFileName !== null
-			? displayPath(outcome.outputFileName)
+			? shownPath(outcome.outputFileName)
 			: "",
 	)
 	let outputWidth = widest(outputTexts)

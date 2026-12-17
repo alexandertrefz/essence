@@ -11,6 +11,7 @@ import { EXIT_FAILURE, EXIT_SUCCESS } from "./actions"
 import { UsageError } from "./args"
 import type { CommandSpec } from "./commands"
 import type { CLIContext } from "./context"
+import { shownPath } from "./paths"
 
 // A new project's file: two settings at their defaults, each under a comment
 // saying what it is for. `essence help` documents the rest. It is text, since
@@ -58,7 +59,7 @@ export async function runInit(
 	} catch (error) {
 		terminal.err("")
 		terminal.err(
-			`  ${palette.failed(theme.symbols.error)} Could not write ${displayPath(
+			`  ${palette.failed(theme.symbols.error)} Could not write ${shownPath(
 				target,
 			)}: ${error instanceof Error ? error.message : String(error)}`,
 		)
@@ -70,7 +71,7 @@ export async function runInit(
 	terminal.out("")
 	terminal.out(
 		`  ${palette.worked(theme.symbols.success)} wrote ${palette.path(
-			displayPath(target),
+			shownPath(target),
 		)}`,
 	)
 
@@ -78,8 +79,8 @@ export async function runInit(
 	// mistake. So the command says that the outer file no longer reaches here.
 	if (governing !== null) {
 		terminal.out(
-			`  ${palette.context(
-				`${displayPath(governing)} governs the directory above; ` +
+			`  ${palette.path(shownPath(governing))} ${palette.context(
+				"governs the directory above; " +
 					"nothing it says reaches this project now",
 			)}`,
 		)

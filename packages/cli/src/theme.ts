@@ -2,6 +2,8 @@ import { styleText } from "node:util"
 
 import { stripAnsi } from "@essence-lang/ariadne"
 
+import { splitPath } from "./paths"
+
 // Colour and Unicode support are resolved once into a Theme, so renderers agree
 // and specs build a plain Theme without a Terminal.
 
@@ -136,7 +138,8 @@ export type Token =
 	| "measure"
 	// The filled part of a bar, quieter than the number it stands beside.
 	| "bar"
-	| "path"
+	// The folder of a path, so that the name of the file stands out.
+	| "folder"
 	// Secondary text beside the point of a line.
 	| "context"
 	// Decoration: separators, rules, bullets.
@@ -157,7 +160,7 @@ export const namedColorTable: TokenTable = {
 	value: ["magenta"],
 	measure: ["bold"],
 	bar: ["dim"],
-	path: ["cyan"],
+	folder: ["dim"],
 	context: ["dim"],
 	chrome: ["gray"],
 	strong: ["bold"],
@@ -168,6 +171,8 @@ export type Palette = Record<Token, (text: string) => string> & {
 	// The overall result of a run, such as `TESTS PASSED`. A run prints one, on the
 	// line that says whether it worked.
 	badge: Record<Verdict, (text: string) => string>
+	// A path takes no colour, since none of the meanings is a place.
+	path: (fileName: string) => string
 }
 
 // The verdict's colour in inverse video, so the text takes the terminal's own
@@ -200,7 +205,7 @@ export function createPalette(
 		value: apply("value"),
 		measure: apply("measure"),
 		bar: apply("bar"),
-		path: apply("path"),
+		folder: apply("folder"),
 		context: apply("context"),
 		chrome: apply("chrome"),
 		strong: apply("strong"),
@@ -209,6 +214,11 @@ export function createPalette(
 			worked: badge("worked"),
 			failed: badge("failed"),
 			lookHere: badge("lookHere"),
+		},
+		path: (fileName) => {
+			let { folder, name } = splitPath(fileName)
+
+			return `${apply("folder")(folder)}${name}`
 		},
 	}
 }

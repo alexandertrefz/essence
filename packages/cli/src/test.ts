@@ -3,7 +3,6 @@ import { tmpdir } from "node:os"
 import * as path from "node:path"
 import { pathToFileURL } from "node:url"
 
-import { displayPath } from "@essence-lang/compiler/diagnostics/render"
 import {
 	type BenchmarkStore,
 	type BenchmarkWrites,
@@ -45,6 +44,7 @@ import {
 } from "./compile"
 import type { CLIContext } from "./context"
 import { discoverTestFiles } from "./discovery"
+import { shownPath } from "./paths"
 import {
 	bundleHashOf,
 	createStoreReader,
@@ -772,7 +772,7 @@ export async function writeCoverageReport(
 			`  ${context.palette.lookHere(
 				context.theme.symbols.warning,
 			)} ${context.palette.context(
-				`could not write ${displayPath(fileName)}: ${String(error)}`,
+				`could not write ${shownPath(fileName)}: ${String(error)}`,
 			)}`,
 		)
 
@@ -782,8 +782,8 @@ export async function writeCoverageReport(
 	if (!context.options.json && !context.options.quiet) {
 		context.terminal.out(
 			` ${context.palette.context(
-				`coverage written to ${displayPath(fileName)}`,
-			)}`,
+				"coverage written to",
+			)} ${context.palette.path(shownPath(fileName))}`,
 		)
 	}
 }
@@ -896,7 +896,7 @@ export async function runTest(
 			`  ${context.palette.lookHere(
 				context.theme.symbols.warning,
 			)} ${context.palette.context(
-				`${displayPath(outcome.inputFileName)} did not compile — its tests did not run`,
+				`${shownPath(outcome.inputFileName)} did not compile — its tests did not run`,
 			)}`,
 		)
 	}

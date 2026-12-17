@@ -1,8 +1,5 @@
 import { Source } from "@essence-lang/ariadne"
-import {
-	displayPath,
-	renderDiagnostic,
-} from "@essence-lang/compiler/diagnostics/render"
+import { renderDiagnostic } from "@essence-lang/compiler/diagnostics/render"
 import { printableText } from "@essence-lang/compiler/helpers"
 import {
 	benchmarkHelps,
@@ -29,6 +26,7 @@ import {
 import type { common } from "@essence-lang/interfaces"
 
 import { columns } from "./layout"
+import { shownPath } from "./paths"
 import type { ReportContext } from "./report"
 import { formatDuration, pluralise } from "./report"
 
@@ -71,7 +69,7 @@ const INDENT = "  "
 // #region The tree
 
 function moduleLabel(module: string | null): string {
-	return module === null ? "(no module)" : displayPath(module)
+	return module === null ? "(no module)" : shownPath(module)
 }
 
 function symbolFor(test: TestRecord, context: ReportContext): string {
@@ -345,14 +343,13 @@ export function renderNoTests(
 	context: ReportContext,
 ): string {
 	let { palette, theme } = context
-	let where =
+	let where = patterns.map((pattern) => palette.path(pattern)).join(", ")
+	let words =
 		patterns.length === 0
-			? "under the working directory"
-			: patterns.map((pattern) => palette.path(pattern)).join(", ")
+			? palette.context("no tests under the working directory")
+			: `${palette.context("no tests in")} ${where}`
 
-	return ` ${palette.context(theme.symbols.info)} ${palette.context(
-		`no tests ${patterns.length === 0 ? where : `in ${where}`}`,
-	)}`
+	return ` ${palette.context(theme.symbols.info)} ${words}`
 }
 
 // #endregion

@@ -125,7 +125,7 @@ describe("layout", () => {
 
 		it("lines up styled and linked cells", () => {
 			let lines = columns([
-				[palette.path("a.es"), "1"],
+				[palette.typeable("a.es"), "1"],
 				[linked("longer.es"), "2"],
 			])
 
