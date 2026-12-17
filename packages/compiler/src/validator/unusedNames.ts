@@ -1,6 +1,6 @@
 import type { common } from "@essence-lang/interfaces"
 
-import { primary, reportWarning } from "../diagnostics/index"
+import { type Diagnostics, primary } from "../diagnostics/index"
 import { withoutOverloadSuffix } from "../helpers/names"
 import { forEachTypedChild, type TypedNode } from "../visitor/typed"
 
@@ -250,6 +250,7 @@ export type UnusedNameOptions = {
 export function reportUnusedNames(
 	program: common.typed.Program,
 	options: UnusedNameOptions,
+	diagnostics: Diagnostics,
 ): void {
 	let exported = new Set([
 		...options.exported,
@@ -278,7 +279,7 @@ export function reportUnusedNames(
 			continue
 		}
 
-		reportWarning(
+		diagnostics.reportWarning(
 			`'${spelledName(declared)}' is never used`,
 			declared.name.position,
 			{

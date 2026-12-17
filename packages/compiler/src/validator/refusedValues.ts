@@ -1,6 +1,6 @@
 import type { common } from "@essence-lang/interfaces"
 
-import { primary, reportError } from "../diagnostics/index"
+import { type Diagnostics, primary } from "../diagnostics/index"
 import { asFunctionValueType } from "../enricher/functionValues"
 import { describeType } from "../helpers/describe"
 import { hasLazyParameter } from "../helpers/lazyParameters"
@@ -97,6 +97,7 @@ function readsRefusedValue(
 export function validateNoBoundFunctionValue(
 	node: common.typed.ExpressionNode,
 	refusedValues: RefusedValues,
+	diagnostics: Diagnostics,
 ): void {
 	if (refusedElsewhere(node, refusedValues)) {
 		return
@@ -114,7 +115,7 @@ export function validateNoBoundFunctionValue(
 			...node.type.overloads[0]!,
 		})
 
-		reportError(
+		diagnostics.reportError(
 			"An overloaded Function is a value only at a Function Type that picks one overload",
 			node.position,
 			{
@@ -138,7 +139,7 @@ export function validateNoBoundFunctionValue(
 	}
 
 	if (isBoundFunctionType(node.type)) {
-		reportError(
+		diagnostics.reportError(
 			"A Function with Protocol-bound Type Parameters is a value only at a Function Type",
 			node.position,
 			{
@@ -160,7 +161,7 @@ export function validateNoBoundFunctionValue(
 	}
 
 	if (hasLazyParameter(node.type)) {
-		reportError(
+		diagnostics.reportError(
 			"A Function with a lazy Parameter is a value only at a Function Type",
 			node.position,
 			{

@@ -3,6 +3,7 @@ import type { common, enricher, parser } from "@essence-lang/interfaces"
 import {
 	collectDiagnostics,
 	containsErrors,
+	openDiagnostics,
 	primary,
 	report,
 	reportError,
@@ -1600,7 +1601,7 @@ function pathKeyStepType(
 		return stepType
 	}
 
-	reportPathKeyStep(step.position, step.content, stepType)
+	reportPathKeyStep(step.position, step.content, stepType, openDiagnostics())
 
 	return { kind: "Error" }
 }

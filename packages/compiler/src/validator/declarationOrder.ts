@@ -1,6 +1,6 @@
 import type { common } from "@essence-lang/interfaces"
 
-import { primary, reportError, secondary } from "../diagnostics/index"
+import { type Diagnostics, primary, secondary } from "../diagnostics/index"
 import {
 	collectUnits,
 	defaultsOf,
@@ -186,6 +186,7 @@ export function collectDeclarationOrder(
 export function reportReachedNamespaces(
 	order: DeclarationOrder,
 	index: number,
+	diagnostics: Diagnostics,
 ): void {
 	if (index > order.last) {
 		return
@@ -242,7 +243,15 @@ export function reportReachedNamespaces(
 		}
 
 		if (closure.latest >= moment) {
-			reportFrom(order, simulation, { unit, via }, moment, home, reported)
+			reportFrom(
+				order,
+				simulation,
+				{ unit, via },
+				moment,
+				home,
+				reported,
+				diagnostics,
+			)
 		}
 	}
 }
@@ -272,6 +281,7 @@ export function reportNamespaceUse(
 	order: DeclarationOrder,
 	index: number,
 	dependency: Dependency,
+	diagnostics: Diagnostics,
 ): void {
 	let declaration = order.namespaces.get(dependency.name)
 
@@ -280,7 +290,7 @@ export function reportNamespaceUse(
 	}
 
 	order.reported.add(`${index} ${dependency.name}`)
-	reportError(
+	diagnostics.reportError(
 		`Namespace '${dependency.name}' is used before it is declared`,
 		dependency.position,
 		{
@@ -611,6 +621,7 @@ function reportFrom(
 	moment: number,
 	home: string | null,
 	reported: Set<string>,
+	diagnostics: Diagnostics,
 ): void {
 	let index = Math.floor(moment / STEPS)
 	// The Statement a Help moves: the one that starts the work, for started
@@ -667,12 +678,13 @@ function reportFrom(
 			reported.add(key)
 
 			if (dependency.kind === "cycle") {
-				reportCycleUse(order, step, dependency)
+				reportCycleUse(order, step, dependency, diagnostics)
 			} else if (step.parent === null) {
 				reportUse(
 					dependency,
 					declaration,
 					moveHelp(simulation, use, dependency),
+					diagnostics,
 				)
 			} else {
 				reportReach(step, dependency, declaration, home)
@@ -729,6 +741,7 @@ function reportFrom(
 				dependency.name === home
 					? null
 					: moveHelp(simulation, use, dependency),
+				diagnostics,
 			)
 		} else {
 			reportReadTooEarly(
@@ -739,6 +752,7 @@ function reportFrom(
 				dependency.kind === "constant"
 					? moveHelp(simulation, use, dependency)
 					: null,
+				diagnostics,
 			)
 		}
 	}
@@ -1081,8 +1095,9 @@ function reportUse(
 	dependency: Dependency,
 	declaration: { position: common.Position },
 	move: Move,
+	diagnostics: Diagnostics,
 ): void {
-	reportError(
+	diagnostics.reportError(
 		`Namespace '${dependency.name}' is used before it is declared`,
 		dependency.position,
 		{
@@ -1106,6 +1121,7 @@ function reportReachedDependency(
 	dependency: Dependency,
 	declaration: { position: common.Position },
 	move: Move | null,
+	diagnostics: Diagnostics,
 ): void {
 	let own = move === null
 	let declared = own
@@ -1113,7 +1129,7 @@ function reportReachedDependency(
 		: secondary(declaration.position, "declared here, below the use")
 	let used = secondary(dependency.position, dependency.label)
 
-	reportError(
+	diagnostics.reportError(
 		`Namespace '${dependency.name}' is used before it is declared`,
 		via.position,
 		{
@@ -1167,6 +1183,7 @@ function reportCycleUse(
 	order: DeclarationOrder,
 	step: Step,
 	dependency: Dependency,
+	diagnostics: Diagnostics,
 ): void {
 	let mate = order.cycleMates.get(dependency.name)!
 	let { via, path } = pathTo(step)
@@ -1176,7 +1193,7 @@ function reportCycleUse(
 			? []
 			: [secondary(mate.position, `bound from ${mate.source} here`)]
 
-	reportError(
+	diagnostics.reportError(
 		`'${mate.shown}' is used while this Module loads, but comes from a Module of its import cycle`,
 		via?.position ?? dependency.position,
 		{
@@ -1213,10 +1230,11 @@ function reportReadTooEarly(
 	dependency: Dependency,
 	declaration: { position: common.Position },
 	move: Move | null,
+	diagnostics: Diagnostics,
 ): void {
 	let constant = dependency.kind === "constant"
 
-	reportError(
+	diagnostics.reportError(
 		`${constant ? "Constant" : "Property"} '${dependency.name}' is read before it has a value`,
 		via.position,
 		{

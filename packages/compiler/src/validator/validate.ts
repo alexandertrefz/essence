@@ -1,13 +1,9 @@
 import type { common, enricher, parser } from "@essence-lang/interfaces"
 
 import {
-	collectDiagnostics,
 	containsErrors,
+	Diagnostics,
 	primary,
-	reportError,
-	reportInformation,
-	reportInternalError,
-	reportWarning,
 	secondary,
 } from "../diagnostics/index"
 import { caseDefaults, parameterDefaults } from "../helpers/defaults"
@@ -162,42 +158,46 @@ export const validate = (
 ): Array<common.Diagnostic> => {
 	run = freshRun(program, options)
 
-	let { diagnostics } = collectDiagnostics(() => {
-		for (let [index, node] of program.implementation.nodes.entries()) {
-			run.executingTopLevelIndex = index
+	for (let [index, node] of program.implementation.nodes.entries()) {
+		run.executingTopLevelIndex = index
 
-			// A throw here is a compiler bug, reported at the Statement so the
-			// rest of the Program is still validated.
-			try {
-				validateImplementationNode(node, null)
-				reportReachedNamespaces(run.declarationOrder, index)
-			} catch (error) {
-				reportInternalError(error, node.position)
-			}
-
-			raiseTopLevelStatementFloor(node)
+		// A throw here is a compiler bug, reported at the Statement so the
+		// rest of the Program is still validated.
+		try {
+			validateImplementationNode(node, null)
+			reportReachedNamespaces(
+				run.declarationOrder,
+				index,
+				run.diagnostics,
+			)
+		} catch (error) {
+			run.diagnostics.reportInternalError(error, node.position)
 		}
 
-		// Only a compile that asked for the tests carries a section here. A
-		// test's body stands in no Function, so a `<-` there is a
-		// `top-level-return`.
-		for (let node of program.tests?.nodes ?? []) {
-			try {
-				validateTestsNode(node)
-			} catch (error) {
-				reportInternalError(error, node.position)
-			}
+		raiseTopLevelStatementFloor(node)
+	}
 
-			raiseTopLevelStatementFloor(node)
+	// Only a compile that asked for the tests carries a section here. A
+	// test's body stands in no Function, so a `<-` there is a
+	// `top-level-return`.
+	for (let node of program.tests?.nodes ?? []) {
+		try {
+			validateTestsNode(node)
+		} catch (error) {
+			run.diagnostics.reportInternalError(error, node.position)
 		}
 
-		reportUntypedReads(run.declarationOrder)
-		reportCapturedVariables(program)
-		reportLazyParameters(program)
-		reportDiscardedValues(program)
-		reportUnassertedTests(program, partiallyRead)
-		reportNegativePositions(program)
-	})
+		raiseTopLevelStatementFloor(node)
+	}
+
+	reportUntypedReads(run.declarationOrder, run.diagnostics)
+	reportCapturedVariables(program, run.diagnostics)
+	reportLazyParameters(program, run.diagnostics)
+	reportDiscardedValues(program, run.diagnostics)
+	reportUnassertedTests(program, partiallyRead, run.diagnostics)
+	reportNegativePositions(program, run.diagnostics)
+
+	let diagnostics = [...run.diagnostics.reported]
 
 	// Unused names wait until the Program compiles. A read a stage refused
 	// never reached the tree, and a half-written body reads little yet.
@@ -205,12 +205,11 @@ export const validate = (
 		return diagnostics
 	}
 
-	return [
-		...diagnostics,
-		...collectDiagnostics(() =>
-			reportUnusedNames(program, { exported: new Set(options.exported) }),
-		).diagnostics,
-	]
+	let unused = new Diagnostics()
+
+	reportUnusedNames(program, { exported: new Set(options.exported) }, unused)
+
+	return [...diagnostics, ...unused.reported]
 }
 
 // Raises `topLevelStatementFloor` past a walked Statement other than a `<-`.
@@ -470,7 +469,7 @@ function reportDiscardedWork(node: common.typed.ExpressionNode): void {
 	let type = node.type
 
 	if (holdsWork(type, "Future")) {
-		reportError("Nothing here runs", node.position, {
+		run.diagnostics.reportError("Nothing here runs", node.position, {
 			code: "unused-future",
 			data: {
 				kind: "dropped-future",
@@ -500,23 +499,27 @@ function reportDiscardedWork(node: common.typed.ExpressionNode): void {
 		// The label tells a `start` from a call that answered a Started.
 		let started = node.nodeType === "Start"
 
-		reportInformation("Nothing waits for this", node.position, {
-			code: "unobserved-started",
-			labels: [
-				primary(
-					node.position,
-					started
-						? "this runs, and nobody reads its answer"
-						: "this answers a run, and nobody reads what it answers with",
-				),
-			],
-			notes: [
-				"A Started can be completed any number of times, from anywhere — holding it under a name is what makes that possible later.",
-			],
-			helps: [
-				"Hold it in a Constant and 'complete' it where the answer is wanted, if the answer is wanted at all.",
-			],
-		})
+		run.diagnostics.reportInformation(
+			"Nothing waits for this",
+			node.position,
+			{
+				code: "unobserved-started",
+				labels: [
+					primary(
+						node.position,
+						started
+							? "this runs, and nobody reads its answer"
+							: "this answers a run, and nobody reads what it answers with",
+					),
+				],
+				notes: [
+					"A Started can be completed any number of times, from anywhere — holding it under a name is what makes that possible later.",
+				],
+				helps: [
+					"Hold it in a Constant and 'complete' it where the answer is wanted, if the answer is wanted at all.",
+				],
+			},
+		)
 	}
 }
 
@@ -524,7 +527,7 @@ function reportDiscardedWork(node: common.typed.ExpressionNode): void {
 // value can not be.
 function validateValue(node: common.typed.ExpressionNode): void {
 	validateExpression(node)
-	validateNoBoundFunctionValue(node, run.refusedValues)
+	validateNoBoundFunctionValue(node, run.refusedValues, run.diagnostics)
 }
 
 // Whether the invariant rails stand down. See "Compiler invariant rails" in
@@ -793,7 +796,12 @@ function validateMethodInvocation(
 			}
 		}
 
-		validateDispatchCases(node, node.dispatch, run.readerSpelling)
+		validateDispatchCases(
+			node,
+			node.dispatch,
+			run.readerSpelling,
+			run.diagnostics,
+		)
 	}
 
 	let describeCallee = () => `'${node.namespace.name}::${node.member.name}'`
@@ -1078,7 +1086,7 @@ function checkPropertyIsBound(node: common.typed.LookupNode): void {
 		return
 	}
 
-	reportError(
+	run.diagnostics.reportError(
 		`Property '${run.initialisingProperty.namespaceName}.${node.member.content}' is read before it has a value`,
 		node.member.position,
 		{
@@ -1159,6 +1167,7 @@ function validateMatch(node: common.typed.MatchNode): common.typed.MatchNode {
 				unhandledTypes,
 				run.readerSpelling,
 				run.boundSpelling,
+				run.diagnostics,
 			)
 		}
 
@@ -1166,7 +1175,7 @@ function validateMatch(node: common.typed.MatchNode): common.typed.MatchNode {
 	} else if (isLiteralMatch(node)) {
 		validateLiteralMatchShape(node)
 	} else if (node.value.type.kind !== "Error") {
-		reportError(
+		run.diagnostics.reportError(
 			"Match Expressions require a Union Type",
 			node.value.position,
 			{
@@ -1215,7 +1224,12 @@ function validatePatternTreeMatch(node: common.typed.MatchNode): void {
 	)
 
 	if (coverage.missing.length > 0 || coverage.more) {
-		reportMissingCombinations(node, coverage, run.readerSpelling)
+		reportMissingCombinations(
+			node,
+			coverage,
+			run.readerSpelling,
+			run.diagnostics,
+		)
 	}
 
 	for (let index of coverage.unreachable) {
@@ -1225,22 +1239,26 @@ function validatePatternTreeMatch(node: common.typed.MatchNode): void {
 			continue
 		}
 
-		reportWarning(`This Case can never match`, handler.matcherPosition, {
-			code: "unreachable-case",
-			tags: ["unnecessary"],
-			labels: [
-				primary(
-					handler.matcherPosition,
-					"earlier Cases already answer for every value this one matches",
-				),
-			],
-			notes: [
-				"Cases are tried in order, and the first one that fits wins.",
-			],
-			helps: [
-				"Remove this Case — the Cases above it already take every value it matches.",
-			],
-		})
+		run.diagnostics.reportWarning(
+			`This Case can never match`,
+			handler.matcherPosition,
+			{
+				code: "unreachable-case",
+				tags: ["unnecessary"],
+				labels: [
+					primary(
+						handler.matcherPosition,
+						"earlier Cases already answer for every value this one matches",
+					),
+				],
+				notes: [
+					"Cases are tried in order, and the first one that fits wins.",
+				],
+				helps: [
+					"Remove this Case — the Cases above it already take every value it matches.",
+				],
+			},
+		)
 	}
 }
 
@@ -1286,7 +1304,7 @@ function judgeUnionClaims(
 		if (matchedMemberIndices.length === 0) {
 			dead.add(handlerIndex)
 			// Tagged `unnecessary`, so editors grey out the dead Matcher.
-			reportWarning(
+			run.diagnostics.reportWarning(
 				`This Case can never match`,
 				handler.matcherPosition,
 				{
@@ -1397,21 +1415,29 @@ function reportClaimedCase(
 	)
 
 	if (erased) {
-		reportError(`This Case can never match`, handler.matcherPosition, {
-			code: "erased-case-conflict",
-			labels,
-			notes,
-			helps,
-		})
+		run.diagnostics.reportError(
+			`This Case can never match`,
+			handler.matcherPosition,
+			{
+				code: "erased-case-conflict",
+				labels,
+				notes,
+				helps,
+			},
+		)
 	} else {
 		// Tagged `unnecessary`: dead, not wrong.
-		reportWarning(`This Case can never match`, handler.matcherPosition, {
-			code: "unreachable-case",
-			tags: ["unnecessary"],
-			labels,
-			notes,
-			helps,
-		})
+		run.diagnostics.reportWarning(
+			`This Case can never match`,
+			handler.matcherPosition,
+			{
+				code: "unreachable-case",
+				tags: ["unnecessary"],
+				labels,
+				notes,
+				helps,
+			},
+		)
 	}
 }
 
@@ -1477,7 +1503,7 @@ function reportCaselessDefine(node: common.typed.DefineNode): void {
 		return
 	}
 
-	reportWarning("This 'define' has no cases", node.position, {
+	run.diagnostics.reportWarning("This 'define' has no cases", node.position, {
 		code: "define-without-cases",
 		labels: [primary(node.position, "nothing here is decided by cases")],
 		tags: ["unnecessary"],
@@ -1513,7 +1539,7 @@ function checkDefineAnswer(
 		subject: "the Type this 'define' has",
 	})
 
-	reportError(
+	run.diagnostics.reportError(
 		"This arm does not answer with the Type this 'define' has",
 		record.lead?.position ?? value.position,
 		{
@@ -1595,13 +1621,12 @@ function reportErasedOverlap(
 
 		for (let report of reports) {
 			let crossed = report(
-				handler,
-				runtimeMatchers[handlerIndex],
-				earlierHandler,
-				earlierMatcher,
+				{ handler, matcher: runtimeMatchers[handlerIndex] },
+				{ handler: earlierHandler, matcher: earlierMatcher },
 				reachingTypes,
 				memberTypes,
 				run.readerSpelling,
+				run.diagnostics,
 			)
 
 			if (crossed.length > 0) {
@@ -1632,6 +1657,7 @@ function reportErasedOverlap(
 					earlierHandler,
 					memberType,
 					crossover,
+					run.diagnostics,
 				)
 				reported.add(memberIndex)
 
@@ -1675,7 +1701,7 @@ function validateLiteralMatchShape(node: common.typed.MatchNode): void {
 		let handler = node.handlers[index]
 
 		if (!namesOnlyValues(handler)) {
-			reportError(
+			run.diagnostics.reportError(
 				"This Case does not name a value",
 				handler.matcherPosition,
 				{
@@ -1701,7 +1727,7 @@ function validateLiteralMatchShape(node: common.typed.MatchNode): void {
 		}
 
 		if (handler.guard !== null) {
-			reportError(
+			run.diagnostics.reportError(
 				"This Case names a value and can still decline it",
 				handler.matcherPosition,
 				{
@@ -1736,7 +1762,7 @@ function validateLiteralMatchShape(node: common.typed.MatchNode): void {
 				continue
 			}
 
-			reportError(
+			run.diagnostics.reportError(
 				"This Case names a value the Match can never be given",
 				matcherPosition,
 				{
@@ -1765,7 +1791,7 @@ function validateLiteralMatchShape(node: common.typed.MatchNode): void {
 		return
 	}
 
-	reportError(
+	run.diagnostics.reportError(
 		"This Match has no Case for the rest of the values",
 		node.position,
 		{
@@ -1910,7 +1936,7 @@ function validateCaseValue(
 
 	if (Object.keys(node.type.members).length === 0) {
 		if (node.value !== null) {
-			reportError(
+			run.diagnostics.reportError(
 				`Case '#${node.type.name}' does not carry a payload`,
 				node.value.position,
 				{
@@ -1921,7 +1947,7 @@ function validateCaseValue(
 			)
 		}
 	} else if (node.value === null) {
-		reportError(
+		run.diagnostics.reportError(
 			`Case '#${node.type.name}' requires a payload`,
 			node.position,
 			{
@@ -1983,7 +2009,7 @@ function validateCaseValue(
 			},
 		)
 
-		reportError(
+		run.diagnostics.reportError(
 			`This payload does not fit Case '#${node.type.name}'`,
 			record.lead?.position ?? node.value.position,
 			{
@@ -2067,7 +2093,7 @@ function reportIncompleteCasePayload(
 ): void {
 	let filled = caseType.payloadDefault?.members ?? []
 
-	reportError(
+	run.diagnostics.reportError(
 		`This payload is missing ${countOf(missing.length, "member")} the default does not fill in`,
 		value.position,
 		{
@@ -2103,7 +2129,7 @@ function validateRationalValue(
 	node: common.typed.RationalValueNode,
 ): common.typed.RationalValueNode {
 	if (BigInt(node.denominator) === 0n) {
-		reportError(
+		run.diagnostics.reportError(
 			"A Rational can not have a denominator of zero",
 			node.position,
 			{
@@ -2329,7 +2355,7 @@ function reportDeclarationMismatch(
 		subject: "the declared Type",
 	})
 
-	reportError(
+	run.diagnostics.reportError(
 		`This value does not fit the declared Type of ${subject}`,
 		record.lead?.position ?? value.position,
 		{
@@ -2388,7 +2414,7 @@ function validateVariableAssignmentStatement(
 			{ subject: `Variable '${node.name.content}'` },
 		)
 
-		reportError(
+		run.diagnostics.reportError(
 			`This value does not fit Variable '${node.name.content}'`,
 			record.lead?.position ?? assigned.position,
 			{
@@ -2512,7 +2538,7 @@ function checkInfiniteRecursion(
 		return
 	}
 
-	reportError(
+	run.diagnostics.reportError(
 		"This Method calls itself on every path, so it can never return",
 		name.position,
 		{
@@ -2722,17 +2748,21 @@ function validateReturnStatement(
 			!partiallyRead(node.position) &&
 			!aHeadWasAbandonedAbove(node.position.start.line)
 		) {
-			reportError("There is nothing here to return from", node.position, {
-				code: "top-level-return",
-				labels: [
-					primary(node.position, "this is outside any Function"),
-				],
-				// A top-level `<-` is a value to keep or a body without a head.
-				helps: [
-					"Drop the '<-' and hold the value in a 'constant'.",
-					"Or move the Statement into a Function, which is the only thing a '<-' answers for.",
-				],
-			})
+			run.diagnostics.reportError(
+				"There is nothing here to return from",
+				node.position,
+				{
+					code: "top-level-return",
+					labels: [
+						primary(node.position, "this is outside any Function"),
+					],
+					// A top-level `<-` is a value to keep or a body without a head.
+					helps: [
+						"Drop the '<-' and hold the value in a 'constant'.",
+						"Or move the Statement into a Function, which is the only thing a '<-' answers for.",
+					],
+				},
+			)
 		}
 	} else if (
 		!fitsExpectedType(
@@ -2759,7 +2789,7 @@ function validateReturnStatement(
 			subject: "the declared return Type",
 		})
 
-		reportError(
+		run.diagnostics.reportError(
 			"This value does not fit the declared return Type",
 			// The refused member of a written Record Literal, or the whole
 			// value.
@@ -2824,13 +2854,18 @@ function checkNamespaceIsDeclared(
 	useLabel: string,
 ): void {
 	if (run.executingTopLevelIndex !== null) {
-		reportNamespaceUse(run.declarationOrder, run.executingTopLevelIndex, {
-			kind: "namespace",
-			name: namespaceName,
-			position,
-			label: useLabel,
-			home: null,
-		})
+		reportNamespaceUse(
+			run.declarationOrder,
+			run.executingTopLevelIndex,
+			{
+				kind: "namespace",
+				name: namespaceName,
+				position,
+				label: useLabel,
+				home: null,
+			},
+			run.diagnostics,
+		)
 	}
 }
 
@@ -2847,19 +2882,26 @@ function validateAssertion(
 		node.value.type.kind !== "Boolean" &&
 		node.value.type.kind !== "Error"
 	) {
-		reportError("An assertion has to be a Boolean", node.value.position, {
-			code: "expect-not-boolean",
-			labels: [
-				primary(
-					node.value.position,
-					`this is ${withArticle(describeType(node.value.type))}`,
+		run.diagnostics.reportError(
+			"An assertion has to be a Boolean",
+			node.value.position,
+			{
+				code: "expect-not-boolean",
+				labels: [
+					primary(
+						node.value.position,
+						`this is ${withArticle(describeType(node.value.type))}`,
+					),
+				],
+				notes: [
+					"Essence has no truthiness — an assertion is a Boolean Expression, and the standard library's own Methods are the vocabulary it is written in.",
+				],
+				helps: expectNotBooleanHelps(
+					node.value,
+					node.answeredQuestions,
 				),
-			],
-			notes: [
-				"Essence has no truthiness — an assertion is a Boolean Expression, and the standard library's own Methods are the vocabulary it is written in.",
-			],
-			helps: expectNotBooleanHelps(node.value, node.answeredQuestions),
-		})
+			},
+		)
 	}
 
 	validateExpression(node.value)
@@ -2911,11 +2953,16 @@ function validateCondition(
 	description: string,
 ): void {
 	if (condition.type.kind !== "Boolean" && condition.type.kind !== "Error") {
-		reportConditionNotBoolean(condition, description, {
-			canWait: bodyCanWait(),
-			barrier: completionBarrier(),
-			spell: run.boundSpelling,
-		})
+		reportConditionNotBoolean(
+			condition,
+			description,
+			{
+				canWait: bodyCanWait(),
+				barrier: completionBarrier(),
+				spell: run.boundSpelling,
+			},
+			run.diagnostics,
+		)
 	}
 
 	validateExpression(condition)
@@ -2945,22 +2992,26 @@ function validateDefiniteReturn(
 	}
 
 	if (!bodyDefinitelyReturns(definition.body)) {
-		reportError("Not every path through this Function returns", position, {
-			code: "missing-return",
-			labels: [primary(position, "this path falls off the end")],
-			// A completing body answers its Future's inner Type, which its
-			// signature does not spell.
-			notes: [
-				definition.completing === true
-					? `This body waits, so its '<-' answers with ${describeType(returnType)}; every path must yield one.`
-					: `The declared return Type is ${describeType(returnType)}, so every path must yield one.`,
-			],
-			// A final `<-` or an `else`, which are different Programs.
-			helps: [
-				`Write a '<-' answering ${withArticle(describeType(returnType))} at the end of the body.`,
-				"Or give every branch one — an 'if' with no 'else' leaves the path around it falling through.",
-			],
-		})
+		run.diagnostics.reportError(
+			"Not every path through this Function returns",
+			position,
+			{
+				code: "missing-return",
+				labels: [primary(position, "this path falls off the end")],
+				// A completing body answers its Future's inner Type, which its
+				// signature does not spell.
+				notes: [
+					definition.completing === true
+						? `This body waits, so its '<-' answers with ${describeType(returnType)}; every path must yield one.`
+						: `The declared return Type is ${describeType(returnType)}, so every path must yield one.`,
+				],
+				// A final `<-` or an `else`, which are different Programs.
+				helps: [
+					`Write a '<-' answering ${withArticle(describeType(returnType))} at the end of the body.`,
+					"Or give every branch one — an 'if' with no 'else' leaves the path around it falling through.",
+				],
+			},
+		)
 	}
 }
 
@@ -3005,13 +3056,20 @@ function reportArityMismatch(
 	argumentCount: number,
 	position: common.Position,
 ): void {
-	reportError("This call passes the wrong number of Arguments", position, {
-		code: "argument-count-mismatch",
-		labels: [
-			primary(position, `passes ${countOf(argumentCount, "Argument")}`),
-		],
-		notes: [`The signature ${describeArity(parameterTypes)}.`],
-	})
+	run.diagnostics.reportError(
+		"This call passes the wrong number of Arguments",
+		position,
+		{
+			code: "argument-count-mismatch",
+			labels: [
+				primary(
+					position,
+					`passes ${countOf(argumentCount, "Argument")}`,
+				),
+			],
+			notes: [`The signature ${describeArity(parameterTypes)}.`],
+		},
+	)
 }
 
 // A wrong label gives `matchArguments` the same mismatching index a wrong
@@ -3027,7 +3085,7 @@ function reportArgumentLabelMismatch(
 			? "this Argument carries no label"
 			: `this is labelled '${argumentNode.name}'`
 
-	reportError(
+	run.diagnostics.reportError(
 		parameter.name === null
 			? `This Argument is labelled where ${describeParameter(parameter, index)} takes no label`
 			: `This Argument is not labelled '${parameter.name}'`,
@@ -3104,7 +3162,7 @@ function reportIncompleteRecordArgument(
 ): void {
 	let filled = parameter.defaultMembers ?? []
 
-	reportError(
+	run.diagnostics.reportError(
 		`This Argument is missing ${countOf(missing.length, "member")} the default does not fill in`,
 		argumentNode.value.position,
 		{
@@ -3162,13 +3220,13 @@ function reportUnmergedPathKey(
 		let declaredType = into.members[name]!
 
 		if (declaredType.kind !== "Record") {
-			reportPathKeyStep(position, name, declaredType)
+			reportPathKeyStep(position, name, declaredType, run.diagnostics)
 
 			return true
 		}
 
 		if (!(filled ?? []).includes(name)) {
-			reportError(
+			run.diagnostics.reportError(
 				"A path key reaches into a member no default fills in",
 				position,
 				{
@@ -3188,7 +3246,7 @@ function reportUnmergedPathKey(
 		}
 
 		if (!Object.hasOwn(nesting ?? {}, name)) {
-			reportError(
+			run.diagnostics.reportError(
 				"A path key reaches into a member the default does not write out",
 				position,
 				{
@@ -3313,7 +3371,7 @@ function reportArgumentMismatch(
 					},
 				)
 
-	reportError(
+	run.diagnostics.reportError(
 		`This Argument does not fit ${name}`,
 		record?.lead?.position ?? argumentNode.value.position,
 		{

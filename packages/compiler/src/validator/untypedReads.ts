@@ -1,6 +1,6 @@
 import type { common } from "@essence-lang/interfaces"
 
-import { primary, reportError, secondary } from "../diagnostics/index"
+import { type Diagnostics, primary, secondary } from "../diagnostics/index"
 import {
 	anyFailedReads,
 	type UntypedProperty,
@@ -16,7 +16,10 @@ type FailedRead = { position: common.Position; cause: UntypedReadCause }
 // check has run. One report per Property, at the Property where this Program
 // declares it and at the first read otherwise. See "Static Properties while
 // hoisting" in packages/compiler/src/enricher/DEVELOPMENT.md.
-export function reportUntypedReads(order: DeclarationOrder): void {
+export function reportUntypedReads(
+	order: DeclarationOrder,
+	diagnostics: Diagnostics,
+): void {
 	let program = order.program
 
 	if (program === null || !anyFailedReads()) {
@@ -40,7 +43,7 @@ export function reportUntypedReads(order: DeclarationOrder): void {
 	visit(program)
 
 	for (let [property, failed] of reads) {
-		reportProperty(property, failed)
+		reportProperty(property, failed, diagnostics)
 	}
 }
 
@@ -80,13 +83,14 @@ function failedRead(
 function reportProperty(
 	property: UntypedProperty,
 	reads: Array<FailedRead>,
+	diagnostics: Diagnostics,
 ): void {
 	let spelled = `${property.namespaceName}.${property.memberName}`
 	let annotate = `Annotate '${spelled}' with its Type: 'static ${property.memberName}: Type = …'.`
 	let [first, ...rest] = reads
 
 	if (first.cause === "cycle") {
-		reportError(
+		diagnostics.reportError(
 			`'${spelled}' is read before its Type is decided`,
 			first.position,
 			{
@@ -107,7 +111,7 @@ function reportProperty(
 		return
 	}
 
-	reportError(
+	diagnostics.reportError(
 		`'${spelled}' is read before its Type is decided`,
 		property.name,
 		{

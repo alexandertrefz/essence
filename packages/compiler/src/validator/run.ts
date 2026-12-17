@@ -1,5 +1,6 @@
 import type { common, enricher } from "@essence-lang/interfaces"
 
+import { Diagnostics } from "../diagnostics/index"
 import {
 	declaredSpelling,
 	programSpelling,
@@ -15,6 +16,8 @@ import type { ValidateOptions } from "./validate"
 // What one validation keeps while it walks a Program. `validate` starts a
 // fresh one, so nothing carries over from the Program before.
 export type ValidationRun = {
+	// Where the validation's Diagnostics land.
+	diagnostics: Diagnostics
 	// The Protocol-bounded Type Parameters of every enclosing Function,
 	// innermost last. A closure reaches an enclosing hidden conformance
 	// Parameter, so a witness resolves against the whole stack. See "Compiler
@@ -69,6 +72,7 @@ export function freshRun(
 	options: ValidateOptions,
 ): ValidationRun {
 	return {
+		diagnostics: new Diagnostics(),
 		witnessScopes: [],
 		writtenBounds: [],
 		waitingBodies: [],

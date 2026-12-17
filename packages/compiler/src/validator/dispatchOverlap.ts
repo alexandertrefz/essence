@@ -1,11 +1,6 @@
 import type { common } from "@essence-lang/interfaces"
 
-import {
-	primary,
-	reportError,
-	reportWarning,
-	secondary,
-} from "../diagnostics/index"
+import { type Diagnostics, primary, secondary } from "../diagnostics/index"
 import {
 	describeType,
 	erasedDispatchEvidence,
@@ -37,6 +32,7 @@ export function validateDispatchCases(
 	dispatchCases: Array<common.DispatchCase>,
 	// How a report writes a declared name for the Program's reader.
 	spell: Spelling,
+	diagnostics: Diagnostics,
 ): void {
 	for (let index = 0; index < dispatchCases.length; index++) {
 		for (let later = index + 1; later < dispatchCases.length; later++) {
@@ -73,7 +69,7 @@ export function validateDispatchCases(
 								spell,
 							)
 
-				reportError(
+				diagnostics.reportError(
 					`The branch for ${describeType(laterType)} can never run`,
 					node.member.position,
 					{
@@ -112,6 +108,7 @@ export function validateDispatchCases(
 					nested,
 					apart.members(dispatchCases),
 					spell,
+					diagnostics,
 				)
 
 				return
@@ -126,6 +123,7 @@ export function validateDispatchCases(
 					earlierType,
 					laterType,
 					crossover,
+					diagnostics,
 				)
 
 				return
@@ -139,6 +137,7 @@ export function validateDispatchCases(
 					laterType,
 					refined,
 					spell,
+					diagnostics,
 				)
 
 				return
@@ -152,6 +151,7 @@ export function validateDispatchCases(
 					laterType,
 					refined,
 					spell,
+					diagnostics,
 				)
 
 				return
@@ -253,10 +253,11 @@ function reportRefinedDispatchOverlap(
 	laterType: common.Type,
 	refined: RefinedOverlap,
 	spell: Spelling,
+	diagnostics: Diagnostics,
 ): void {
 	let erased = refinedDispatchEvidence(refined, laterType, site, spell)
 
-	reportError(
+	diagnostics.reportError(
 		`The branch for ${describeType(laterType)} never sees some of its values`,
 		node.member.position,
 		{
@@ -318,11 +319,12 @@ function reportDispatchOverlap(
 	laterType: common.Type,
 	refined: RefinedOverlap | null,
 	spell: Spelling,
+	diagnostics: Diagnostics,
 ): void {
 	let earlier = describeType(earlierType)
 	let later = describeType(laterType)
 
-	reportWarning(
+	diagnostics.reportWarning(
 		refined === null
 			? `The branch for ${later} never sees the values ${earlier} shares with it`
 			: `The branch for ${later} never sees the values the branch for ${earlier} takes too`,

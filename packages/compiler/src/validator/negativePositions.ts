@@ -1,6 +1,6 @@
 import type { common } from "@essence-lang/interfaces"
 
-import { primary, reportError } from "../diagnostics/index"
+import { type Diagnostics, primary } from "../diagnostics/index"
 import { forEachTypedChild, type TypedNode } from "../visitor/typed"
 
 // A position counts from zero and never back from the end, so a written
@@ -72,6 +72,7 @@ function report(
 	argument: common.typed.ArgumentNode & {
 		value: common.typed.IntegerValueNode
 	},
+	diagnostics: Diagnostics,
 ): void {
 	let position = argument.value.position
 	let thing = namespace === "String" ? "character" : "item"
@@ -87,22 +88,32 @@ function report(
 						`Count from zero. 'length()' says where the end is, and 'lastItem()', 'lastItems(_:)' and 'removeLast(_:)' work from the end of a List.`,
 					]
 
-	reportError("A position never counts back from the end", position, {
-		code: "negative-position",
-		labels: [
-			primary(position, `no ${thing} stands at ${argument.value.value}`),
-		],
-		notes: [
-			`A negative position is outside every ${namespace === "String" ? "String" : "List"}, so '${member}' answers as it does for any position outside it.`,
-		],
-		helps,
-		...(rewrite === null
-			? {}
-			: { data: { kind: "essence-spelling" as const, ...rewrite } }),
-	})
+	diagnostics.reportError(
+		"A position never counts back from the end",
+		position,
+		{
+			code: "negative-position",
+			labels: [
+				primary(
+					position,
+					`no ${thing} stands at ${argument.value.value}`,
+				),
+			],
+			notes: [
+				`A negative position is outside every ${namespace === "String" ? "String" : "List"}, so '${member}' answers as it does for any position outside it.`,
+			],
+			helps,
+			...(rewrite === null
+				? {}
+				: { data: { kind: "essence-spelling" as const, ...rewrite } }),
+		},
+	)
 }
 
-export function reportNegativePositions(program: common.typed.Program): void {
+export function reportNegativePositions(
+	program: common.typed.Program,
+	diagnostics: Diagnostics,
+): void {
 	let declared = new Map<string, Set<string>>()
 
 	let visit = (node: TypedNode): void => {
@@ -134,10 +145,15 @@ export function reportNegativePositions(program: common.typed.Program): void {
 					labels.includes(argument.name) &&
 					isNegativeLiteral(argument.value)
 				) {
-					report(namespace!, member, {
-						...argument,
-						value: argument.value,
-					})
+					report(
+						namespace!,
+						member,
+						{
+							...argument,
+							value: argument.value,
+						},
+						diagnostics,
+					)
 				}
 			}
 		}

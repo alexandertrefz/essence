@@ -1,6 +1,6 @@
 import type { common } from "@essence-lang/interfaces"
 
-import { primary, reportError } from "../diagnostics/index"
+import { type Diagnostics, primary } from "../diagnostics/index"
 import { describeType, withArticle } from "./describe"
 
 // Reports a path key stepping through `step`, which is no Record. The enricher
@@ -10,8 +10,9 @@ export function reportPathKeyStep(
 	position: common.Position,
 	step: string,
 	stepType: common.Type,
+	diagnostics: Diagnostics,
 ): void {
-	reportError("A path key steps through Records only", position, {
+	diagnostics.reportError("A path key steps through Records only", position, {
 		code: "path-step-not-a-record",
 		labels: [
 			primary(position, `this is ${withArticle(describeType(stepType))}`),

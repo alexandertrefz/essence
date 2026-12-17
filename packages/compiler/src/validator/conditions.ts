@@ -1,6 +1,6 @@
 import type { common, enricher } from "@essence-lang/interfaces"
 
-import { primary, reportError } from "../diagnostics/index"
+import { type Diagnostics, primary } from "../diagnostics/index"
 import {
 	asynchronyHelps,
 	barredCompletion,
@@ -28,20 +28,25 @@ export function reportConditionNotBoolean(
 	condition: common.typed.ExpressionNode,
 	description: string,
 	waiting: Waiting,
+	diagnostics: Diagnostics,
 ): void {
-	reportError(`${description} has to be a Boolean`, condition.position, {
-		code: "condition-not-boolean",
-		labels: [
-			primary(
-				condition.position,
-				`this is ${withArticle(describeType(condition.type))}`,
-			),
-		],
-		notes: [
-			"Essence has no truthiness — only a Boolean can be a Condition.",
-		],
-		helps: conditionHelps(condition, waiting),
-	})
+	diagnostics.reportError(
+		`${description} has to be a Boolean`,
+		condition.position,
+		{
+			code: "condition-not-boolean",
+			labels: [
+				primary(
+					condition.position,
+					`this is ${withArticle(describeType(condition.type))}`,
+				),
+			],
+			notes: [
+				"Essence has no truthiness — only a Boolean can be a Condition.",
+			],
+			helps: conditionHelps(condition, waiting),
+		},
+	)
 }
 
 function conditionHelps(

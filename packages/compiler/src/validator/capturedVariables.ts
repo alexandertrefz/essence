@@ -1,6 +1,6 @@
 import type { common } from "@essence-lang/interfaces"
 
-import { primary, reportError, secondary } from "../diagnostics/index"
+import { type Diagnostics, primary, secondary } from "../diagnostics/index"
 import { forEachTypedChild, type TypedNode } from "../visitor/typed"
 
 // A Function that captures a Variable reads the binding itself, as a
@@ -43,7 +43,10 @@ function holds(span: common.Position, cursor: common.Cursor): boolean {
 	return !isBefore(cursor, span.start) && !isBefore(span.end, cursor)
 }
 
-export function reportCapturedVariables(program: common.typed.Program): void {
+export function reportCapturedVariables(
+	program: common.typed.Program,
+	diagnostics: Diagnostics,
+): void {
 	let variables = new Set<string>()
 
 	collectVariables(program, variables)
@@ -96,7 +99,11 @@ export function reportCapturedVariables(program: common.typed.Program): void {
 				if (capturing === null) {
 					assignments.push({ name: node.name, declaration })
 				} else {
-					reportCapturedAssignment(node.name, declaration)
+					reportCapturedAssignment(
+						node.name,
+						declaration,
+						diagnostics,
+					)
 				}
 			}
 
@@ -139,7 +146,7 @@ export function reportCapturedVariables(program: common.typed.Program): void {
 		)
 
 		if (reaching !== undefined) {
-			reportReassignedCapture(assignment, reaching)
+			reportReassignedCapture(assignment, reaching, diagnostics)
 		}
 	}
 }
@@ -167,8 +174,9 @@ function collectVariables(node: TypedNode, variables: Set<string>): void {
 function reportCapturedAssignment(
 	name: common.typed.IdentifierNode,
 	declaration: common.Position,
+	diagnostics: Diagnostics,
 ): void {
-	reportError(
+	diagnostics.reportError(
 		`A Function can not assign '${name.content}', which it captures`,
 		name.position,
 		{
@@ -190,10 +198,11 @@ function reportCapturedAssignment(
 function reportReassignedCapture(
 	assignment: Assignment,
 	capture: Capture,
+	diagnostics: Diagnostics,
 ): void {
 	let name = assignment.name
 
-	reportError(
+	diagnostics.reportError(
 		`'${name.content}' is reassigned after a Function captured it`,
 		name.position,
 		{

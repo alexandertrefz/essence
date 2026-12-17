@@ -1,6 +1,6 @@
 import type { common } from "@essence-lang/interfaces"
 
-import { primary, reportWarning, secondary } from "../diagnostics/index"
+import { type Diagnostics, primary, secondary } from "../diagnostics/index"
 import { describeType, withArticle } from "../helpers/describe"
 import type { DispatchSite, emptyCrossover } from "./runtimeOverlap"
 
@@ -16,11 +16,12 @@ export function reportEmptyContainerOverlap(
 	earlierHandler: MatchHandler,
 	memberType: common.Type,
 	{ kind, path }: Crossover,
+	diagnostics: Diagnostics,
 ): void {
 	let list = kind === "List"
 	let question = list ? "hasItems()" : "hasEntries()"
 
-	reportWarning(
+	diagnostics.reportWarning(
 		`This Case never sees an empty ${kind}`,
 		handler.matcherPosition,
 		{
@@ -60,11 +61,12 @@ export function reportDispatchEmptyContainerOverlap(
 	earlierType: common.Type,
 	laterType: common.Type,
 	{ kind, path }: Crossover,
+	diagnostics: Diagnostics,
 ): void {
 	let list = kind === "List"
 	let subject = ["@", ...path].join(".")
 
-	reportWarning(
+	diagnostics.reportWarning(
 		`The branch for ${describeType(laterType)} never sees an empty ${kind}`,
 		node.member.position,
 		{

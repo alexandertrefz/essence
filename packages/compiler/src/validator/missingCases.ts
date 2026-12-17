@@ -1,6 +1,6 @@
 import type { common } from "@essence-lang/interfaces"
 
-import { primary, reportError } from "../diagnostics/index"
+import { type Diagnostics, primary } from "../diagnostics/index"
 import {
 	declaredSpelling,
 	describeType,
@@ -29,6 +29,7 @@ export function reportMissingCases(
 	unhandledTypes: Array<common.Type>,
 	spell: Spelling,
 	bound: Spelling,
+	diagnostics: Diagnostics,
 ): void {
 	let applied = unhandledTypes.map((type) => {
 		let crossed = crossedApplication(node, memberTypes, type)
@@ -53,7 +54,7 @@ export function reportMissingCases(
 	]
 	let cases = written.map((matcher) => `'case ${matcher}'`).join(", ")
 
-	reportError(
+	diagnostics.reportError(
 		`This Match Expression does not handle every Case`,
 		node.position,
 		{
@@ -92,6 +93,7 @@ export function reportMissingCombinations(
 	node: common.typed.MatchNode,
 	coverage: Coverage,
 	spell: Spelling,
+	diagnostics: Diagnostics,
 ): void {
 	let topLevel = node.value.type.kind === "Union"
 	let spelled = coverage.missing.map((witness) =>
@@ -113,7 +115,7 @@ export function reportMissingCombinations(
 	let cases = written.map((matcher) => `'case ${matcher}'`).join(", ")
 	let listed = written.map((matcher) => `'${matcher}'`)
 
-	reportError(
+	diagnostics.reportError(
 		`This Match Expression does not handle every Case`,
 		node.position,
 		{

@@ -1,6 +1,6 @@
 import type { common } from "@essence-lang/interfaces"
 
-import { primary, reportError } from "../diagnostics/index"
+import { type Diagnostics, primary } from "../diagnostics/index"
 import { forEachTypedChild, type TypedNode } from "../visitor/typed"
 
 // A test passes unless something in it fails. One that asserts nothing passes
@@ -43,6 +43,7 @@ function exempt(test: common.typed.TestNode): boolean {
 export function reportUnassertedTests(
 	program: common.typed.Program,
 	partiallyRead: (position: common.Position) => boolean,
+	diagnostics: Diagnostics,
 ): void {
 	let visit = (node: common.typed.TestsNode): void => {
 		if (node.nodeType === "Suite") {
@@ -53,21 +54,25 @@ export function reportUnassertedTests(
 			!partiallyRead(node.position) &&
 			!node.body.some(asserts)
 		) {
-			reportError("This test asserts nothing", node.name.position, {
-				code: "test-without-assertion",
-				labels: [
-					primary(
-						node.name.position,
-						"no 'expect' or 'require' in it",
-					),
-				],
-				notes: [
-					"A test passes unless an assertion in it fails, so one without any passes whatever the code it calls does.",
-				],
-				helps: [
-					"Add an 'expect' that says what the code should do, or mark the test 'skipped' with a reason until it does.",
-				],
-			})
+			diagnostics.reportError(
+				"This test asserts nothing",
+				node.name.position,
+				{
+					code: "test-without-assertion",
+					labels: [
+						primary(
+							node.name.position,
+							"no 'expect' or 'require' in it",
+						),
+					],
+					notes: [
+						"A test passes unless an assertion in it fails, so one without any passes whatever the code it calls does.",
+					],
+					helps: [
+						"Add an 'expect' that says what the code should do, or mark the test 'skipped' with a reason until it does.",
+					],
+				},
+			)
 		}
 	}
 

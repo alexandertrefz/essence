@@ -1,6 +1,6 @@
 import type { common } from "@essence-lang/interfaces"
 
-import { primary, reportWarning, secondary } from "../diagnostics/index"
+import { type Diagnostics, primary, secondary } from "../diagnostics/index"
 import {
 	describeType,
 	type Spelling,
@@ -22,18 +22,20 @@ import {
 
 type MatchHandler = common.typed.MatchNode["handlers"][number]
 
+// A Handler and the Type its Matcher tests at runtime.
+export type TestedHandler = { handler: MatchHandler; matcher: common.Type }
+
 // A Case of one application that a Case of another application takes, every
 // value of it or only some. Only a member the later Case takes as written is
 // one it misses. One Diagnostic per Handler, whose Help names every Case the
 // earlier one takes. See "Runtime overlap" in DEVELOPMENT.md.
 export function reportApplicationOverlap(
-	handler: MatchHandler,
-	matcher: common.Type,
-	earlierHandler: MatchHandler,
-	earlierMatcher: common.Type,
+	{ handler, matcher }: TestedHandler,
+	{ handler: earlierHandler, matcher: earlierMatcher }: TestedHandler,
 	reaching: Array<common.Type>,
 	memberTypes: Array<common.Type>,
 	spell: Spelling,
+	diagnostics: Diagnostics,
 ): Array<common.Type> {
 	let crossings = reaching.flatMap((memberType) =>
 		crossingApplication(matcher, memberType) === null
@@ -54,7 +56,7 @@ export function reportApplicationOverlap(
 	let whole = acceptsAllAtRuntime(first.matcher, first.member)
 	let matchers = spelledMatchers(crossings, memberTypes, spell)
 
-	reportWarning(
+	diagnostics.reportWarning(
 		whole
 			? `This Case never sees ${member}`
 			: `This Case never sees some ${member} values`,
@@ -101,6 +103,7 @@ export function reportDispatchApplicationOverlap(
 	{ path, crossings }: NestedCrossing,
 	memberTypes: Array<common.Type>,
 	spell: Spelling,
+	diagnostics: Diagnostics,
 ): void {
 	let [crossing] = crossings
 	let member = spellType(branches.later, spell)
@@ -109,7 +112,7 @@ export function reportDispatchApplicationOverlap(
 			? spelledMatchers(crossings, memberTypes, spell)
 			: null
 
-	reportWarning(
+	diagnostics.reportWarning(
 		`The branch for ${member} never sees some of its values`,
 		node.member.position,
 		{
@@ -140,13 +143,12 @@ export function reportDispatchApplicationOverlap(
 // The same crossing at a member of a Record or a Case. No Matcher can name a
 // Case there, so the Help binds the member in one Case and matches it there.
 export function reportNestedApplicationOverlap(
-	handler: MatchHandler,
-	matcher: common.Type,
-	earlierHandler: MatchHandler,
-	earlierMatcher: common.Type,
+	{ handler, matcher }: TestedHandler,
+	{ handler: earlierHandler, matcher: earlierMatcher }: TestedHandler,
 	reaching: Array<common.Type>,
 	memberTypes: Array<common.Type>,
 	spell: Spelling,
+	diagnostics: Diagnostics,
 ): Array<common.Type> {
 	for (let memberType of reaching) {
 		let nested = nestedCrossing(earlierMatcher, matcher, memberType)
@@ -168,7 +170,7 @@ export function reportNestedApplicationOverlap(
 				? `${spellType(memberType, spell)} values whose ${path.join(".")} is ${spellType(first.member, spell)}`
 				: `some ${spellType(memberType, spell)} values`
 
-		reportWarning(
+		diagnostics.reportWarning(
 			`This Case never sees ${values}`,
 			handler.matcherPosition,
 			{

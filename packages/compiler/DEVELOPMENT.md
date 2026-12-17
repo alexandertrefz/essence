@@ -164,8 +164,8 @@ may be thrown away reports into a collector of its own, a trial, and the caller 
 `keep` or drops it. `mark` and `rewind` drop what a rejected reading reported, more cheaply than a trial per
 reading.
 
-The parser takes its collector from its caller. The other stages do not yet: they report into the open collector
-with the free functions of the same names in `diagnostics/index.ts`. `collectDiagnostics` opens a trial around its
+The parser takes its collector from its caller, and the validator keeps one on its `ValidationRun`. The other stages
+do not yet: they report into the open collector with the free functions of the same names in `diagnostics/index.ts`. `collectDiagnostics` opens a trial around its
 work and returns what it collected, and `collectDiagnosticsInto` opens a collector the caller holds, as the
 enricher does for each Program. Such a stage hands `openDiagnostics()` to a function that takes a collector. A
 throw inside the enricher or the validator becomes an `internal-error` Diagnostic.

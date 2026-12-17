@@ -1,6 +1,6 @@
 import type { common } from "@essence-lang/interfaces"
 
-import { primary, reportError, reportWarning } from "../diagnostics/index"
+import { type Diagnostics, primary } from "../diagnostics/index"
 import { bodyDefinitelyReturns } from "../helpers/returns"
 import { isUnitType } from "../types/walks"
 import { forEachTypedChild, type TypedNode } from "../visitor/typed"
@@ -347,7 +347,10 @@ const expressionTypes = new Set<string>([
 	"Define",
 ])
 
-export function reportDiscardedValues(program: common.typed.Program): void {
+export function reportDiscardedValues(
+	program: common.typed.Program,
+	diagnostics: Diagnostics,
+): void {
 	let judge = new EffectJudge(program)
 	let valueCommentLines = new Set(
 		(program.tests?.valueComments ?? []).map(
@@ -368,7 +371,7 @@ export function reportDiscardedValues(program: common.typed.Program): void {
 				let expression = child as Expression
 
 				if (!valueCommentLines.has(expression.position.end.line)) {
-					reportDiscarded(expression, judge)
+					reportDiscarded(expression, judge, diagnostics)
 				}
 			}
 
@@ -416,7 +419,11 @@ function unansweredLast(node: TypedNode): TypedNode | undefined {
 	return node.body.at(-1)
 }
 
-function reportDiscarded(node: Expression, judge: EffectJudge): void {
+function reportDiscarded(
+	node: Expression,
+	judge: EffectJudge,
+	diagnostics: Diagnostics,
+): void {
 	let type = node.type
 
 	if (
@@ -433,24 +440,32 @@ function reportDiscarded(node: Expression, judge: EffectJudge): void {
 		"Bind it to a name, or discard it on purpose with 'constant _ = …'."
 
 	if (judge.hasEffect(node, node.position)) {
-		reportWarning("This Statement's answer is dropped", node.position, {
-			code: "unused-result",
-			labels: [primary(node.position, "its answer is never read")],
-			notes: [
-				"The call has an effect, so the Statement is not useless, but what it answers may say whether that effect worked.",
-			],
-			helps: [help],
-		})
+		diagnostics.reportWarning(
+			"This Statement's answer is dropped",
+			node.position,
+			{
+				code: "unused-result",
+				labels: [primary(node.position, "its answer is never read")],
+				notes: [
+					"The call has an effect, so the Statement is not useless, but what it answers may say whether that effect worked.",
+				],
+				helps: [help],
+			},
+		)
 
 		return
 	}
 
-	reportError("This Statement computes a value and drops it", node.position, {
-		code: "unused-value",
-		labels: [primary(node.position, "this value is never read")],
-		notes: [
-			"Computing it has no effect, so the Statement does nothing. A Method such as 'sort' answers a new value and leaves its receiver as it was.",
-		],
-		helps: [help],
-	})
+	diagnostics.reportError(
+		"This Statement computes a value and drops it",
+		node.position,
+		{
+			code: "unused-value",
+			labels: [primary(node.position, "this value is never read")],
+			notes: [
+				"Computing it has no effect, so the Statement does nothing. A Method such as 'sort' answers a new value and leaves its receiver as it was.",
+			],
+			helps: [help],
+		},
+	)
 }
