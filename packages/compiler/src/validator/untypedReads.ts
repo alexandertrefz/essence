@@ -2,7 +2,6 @@ import type { common } from "@essence-lang/interfaces"
 
 import { type Diagnostics, primary, secondary } from "../diagnostics/index"
 import {
-	anyFailedReads,
 	type UntypedProperty,
 	type UntypedReadCause,
 	untypedPropertyOf,
@@ -22,7 +21,7 @@ export function reportUntypedReads(
 ): void {
 	let program = order.program
 
-	if (program === null || !anyFailedReads()) {
+	if (program === null) {
 		return
 	}
 

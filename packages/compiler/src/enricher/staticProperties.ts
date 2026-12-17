@@ -14,37 +14,13 @@ import { enrichExpression } from "./enrichers"
 import type { Enrichment } from "./enrichment"
 import { resolveType } from "./resolvers"
 import { modulePathOf } from "./scope"
-
-// The Scopes whose hoist made no progress in its last round, each with the
-// Modules hoisted with it. See "Static Properties while hoisting" in
-// DEVELOPMENT.md.
-const settling = new WeakMap<enricher.Scope, ReadonlySet<string | null>>()
+import type { HoistRound } from "./typeDeclarations"
 
 // The Properties a settling hoist typed by their annotations or left untyped,
 // keyed by the Property map of their Namespace's Type.
 const settled = new WeakMap<Record<string, common.Type>, Set<string>>()
 
 class UntypedPropertyPending extends NotHoistedYet {}
-
-// Whether the hoist stops, after a round that made no progress. The first such
-// round is followed by one that settles, the second ends the hoist.
-export function hoistStalls(
-	scopes: ReadonlyArray<enricher.Scope>,
-	stuck: boolean,
-): boolean {
-	let settles = scopes.some((scope) => settling.has(scope))
-	let group = new Set(scopes.map(modulePathOf))
-
-	for (let scope of scopes) {
-		if (stuck && !settles) {
-			settling.set(scope, group)
-		} else {
-			settling.delete(scope)
-		}
-	}
-
-	return stuck && settles
-}
 
 // Types each bodied static Property of a Namespace by its value. While a
 // hoist settles, a Property whose value does not resolve yet takes its
@@ -55,9 +31,11 @@ export function typeBodiedProperties(
 	properties: Record<string, common.Type>,
 	selfScope: enricher.Scope,
 	enrichment: Enrichment,
-	hoisting: boolean,
+	round: HoistRound | null,
 ): void {
 	let { scope } = enrichment
+	// In a settling round, the Modules hoisted together.
+	let group = round?.settling ?? null
 
 	for (let [memberKey, memberValue] of Object.entries(node.properties)) {
 		let value = memberValue.value
@@ -67,16 +45,15 @@ export function typeBodiedProperties(
 		}
 
 		let trial = enrichment.within(selfScope).trial()
-		let result = enrichValue(value, trial, hoisting)
-		let group = settling.get(scope)
+		let result = enrichValue(value, trial, round !== null)
 		// A value that reads an Error unreported counts as unresolved too, or
 		// code above the Namespace would read that Error.
 		let unresolved =
 			result === null ||
 			trial.diagnostics.containsErrors() ||
-			(hoisting && typeContainsError(result.type))
+			(round !== null && typeContainsError(result.type))
 
-		if (hoisting && group !== undefined && unresolved) {
+		if (group !== null && unresolved) {
 			if (memberValue.type === null) {
 				properties[memberKey] = { kind: "Error" }
 				recordUntypedProperty(properties, {
@@ -119,7 +96,7 @@ export function typeBodiedProperties(
 
 		// A Type read off a settled Property may be the annotation's, so the
 		// Property reading it is settled again with it.
-		if (hoisting && readsSettled(result)) {
+		if (round !== null && readsSettled(result)) {
 			settle(properties, memberKey)
 		}
 	}

@@ -58,19 +58,10 @@ export function untypedPropertyOf(
 	return untyped.get(namespace.properties)?.get(memberName)
 }
 
-// Whether any read failed in this process, so a validation that can find none
-// skips its walk.
-let failedReads = false
-
 export function recordFailedRead(
 	property: UntypedProperty,
 	position: common.Position,
 	cause: UntypedReadCause,
 ): void {
 	property.failures.set(position, cause)
-	failedReads = true
-}
-
-export function anyFailedReads(): boolean {
-	return failedReads
 }

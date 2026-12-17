@@ -476,13 +476,26 @@ export function scopeWithNamespaceSelf(
 	})
 }
 
+// What a declaration read in one of the hoist's rounds is told, and what a
+// Namespace tells back. See "Hoisting" in DEVELOPMENT.md.
+export type HoistRound = {
+	// The Protocols of the Scope not hoisted yet. A clause naming one throws,
+	// for a later round.
+	pendingProtocols: ReadonlySet<string>
+	// In a settling round, the Modules hoisted together. See "Static
+	// Properties while hoisting" in DEVELOPMENT.md.
+	settling: ReadonlySet<string | null> | null
+	// The Namespaces whose clauses named a Protocol that had not arrived.
+	// `settleConformanceClauses` reads them again after the rounds.
+	unsettled: Set<common.NamespaceType>
+}
+
 export function resolveNamespaceDefinitionStatementType(
 	node: parser.NamespaceDefinitionStatementNode,
 	enrichment: Enrichment,
-	// Set only by hoisting, to the Protocols not hoisted yet. It turns on the
-	// silent bound weave, so earlier use sites see the bounds. A clause naming
-	// a pending Protocol throws, for a later round.
-	options: { deferOnPendingConformance?: ReadonlySet<string> } = {},
+	// Set only by the hoist's rounds. It turns on the silent bound weave, so
+	// earlier use sites see the bounds.
+	round: HoistRound | null = null,
 ): common.NamespaceType {
 	let { scope } = enrichment
 
@@ -535,8 +548,8 @@ export function resolveNamespaceDefinitionStatementType(
 		...(node.associatedTypes.length === 0 ? {} : { associatedTypes }),
 	}
 
-	if (clauses.unsettled && options.deferOnPendingConformance !== undefined) {
-		unsettledNamespaces.add(resultType)
+	if (clauses.unsettled && round !== null) {
+		round.unsettled.add(resultType)
 	}
 
 	// Native Properties first: the runtime answers them, so any Property may
@@ -599,10 +612,10 @@ export function resolveNamespaceDefinitionStatementType(
 		properties,
 		scopeWithNamespaceSelf(node, resultType, scope),
 		enrichment,
-		options.deferOnPendingConformance !== undefined,
+		round,
 	)
 
-	if (options.deferOnPendingConformance !== undefined) {
+	if (round !== null) {
 		weaveMethodBounds(
 			node,
 			resultType,
@@ -610,7 +623,7 @@ export function resolveNamespaceDefinitionStatementType(
 				node,
 				resultType,
 				enrichment,
-				options.deferOnPendingConformance,
+				round.pendingProtocols,
 			),
 			enrichment,
 			"silent",
@@ -620,9 +633,6 @@ export function resolveNamespaceDefinitionStatementType(
 	return resultType
 }
 
-// The Namespace Types hoisted while a clause or a `where` condition named
-// nothing yet. `settleConformanceClauses` reads them again.
-let unsettledNamespaces = new WeakSet<common.NamespaceType>()
 // A Namespace's `is` clauses as identities, each expanded through every
 // Protocol it extends. A name that resolves to nothing is left out and makes
 // the answer `unsettled`; `checkProtocolConformance` is what reports it.
@@ -725,12 +735,11 @@ export function settleConformanceClauses(
 	type: common.NamespaceType,
 	node: parser.NamespaceDefinitionStatementNode,
 	enrichment: Enrichment,
+	unsettled: ReadonlySet<common.NamespaceType>,
 ): boolean {
-	if (!unsettledNamespaces.has(type)) {
+	if (!unsettled.has(type)) {
 		return false
 	}
-
-	unsettledNamespaces.delete(type)
 
 	let settled = resolveConformanceClauses(node, enrichment)
 	let conformsTo = type.conformsTo ?? []

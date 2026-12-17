@@ -210,14 +210,16 @@ Enricher, including `types/`:
 - `activeCasePairs` in `types/algebra.ts` is empty between top-level `matchTypes` calls.
 - Memos keyed by object identity, in `WeakMap`s and `WeakSet`s, which nothing resets. In `enricher/flowNarrowing.ts`:
   `instantiatedRefinementMemos`, `literalReceiverConjunctions` and `refinedReceiverAnswers`. In
-  `enricher/typeDeclarations.ts`: `unsettledNamespaces`. In
   `enricher/protocolDeclarations.ts`: `declaredAncestors` and `restatementsOf`. In `resolvers.ts`:
   `conformanceStates`. In `enricher/scope.ts`: `scopeVersions`. In `enricher/namespacesInScope.ts`:
   `namespacesInScopeCache`, `namespaceIndexes` and `namespacesTargetingMemos`. In `enricher/specifiers.ts`:
   `refusedSpecifiers`. In `types/inference.ts`: `phantomParametersMemo`, `payloadGenericNamesMemo` and
   `renamedNamespaceTargets`. In `types/algebra.ts`: `bindingMentionsMemo`. In `types/predicates.ts`:
-  `impliedKeyMemos`. In `types/pendingRefinements.ts`: `pendingCopies`, keyed by a refinement's predicate. In `enricher/refusedCaptures.ts`: `capturesReportedUndecided` and `undecidedByRefusals`. In
-  `enricher/contextualParameters.ts`: `returnTypeHelps`, keyed by the literal and by the Scope it stands in.
+  `impliedKeyMemos`. In `types/pendingRefinements.ts`: `pendingCopies`, keyed by a refinement's predicate. In
+  `enricher/staticProperties.ts`: `settled`, and in `helpers/untypedProperties.ts`: `untyped`, both keyed by the
+  Property map of a Namespace's Type. In `enricher/refusedCaptures.ts`: `capturesReportedUndecided` and
+  `undecidedByRefusals`. In `enricher/contextualParameters.ts`: `returnTypeHelps`, keyed by the literal and by the
+  Scope it stands in.
 - Values that only grow for the life of the process: `typeDeclarations` in `enricher/scope.ts`,
   `namespaceNames` in `enricher/scope.ts`, `freshGenericCounter` and the `identityPairings` cache in
   `types/inference.ts`.

@@ -2062,9 +2062,10 @@ save for a Constant of another Module of the cycle. One declared by name with it
 begin, unless reading the annotation throws. Any other binds once its Statement is enriched, as "Enriching a group in
 turns" says.
 
-A Namespace conforming to a Protocol that has not hoisted yet waits too (`deferOnPendingConformance`). It has to
+A Namespace conforming to a Protocol that has not hoisted yet waits too (`HoistRound.pendingProtocols`). It has to
 reach Scope with its conditional bounds woven in, or a use site before it would solve against an unbounded Method.
-`settleConformanceClauses` reads every hoisted Namespace's clauses again after the final seeding, so a clause is
+A clause naming a Protocol that has not arrived marks its Namespace in `HoistRound.unsettled`.
+`settleConformanceClauses` reads each marked Namespace's clauses again after the final seeding, so a clause is
 dropped only where its Protocol never arrives. The Namespace memos of every Scope are then dropped, since the
 rounds solved against the unsettled clauses.
 
@@ -2116,7 +2117,8 @@ Constant never resolves there, since a Constant does not hoist. Left alone, such
 until the in-order enrichment reaches it. A body written above it can not call its Methods then, and another Module
 of a cycle never binds it.
 
-`hoistStalls` gives the hoist one more round once a round makes no progress. In that settling round a Property
+The rounds give the hoist one more once a round makes no progress. Its `HoistRound` carries `settling`, the
+Modules hoisted together, which `typeBodiedProperties` reads. In that settling round a Property
 whose value does not resolve takes its annotation, and its Namespace hoists. One without an annotation is left
 untyped, and its Namespace hoists all the same. Only a stuck hoist settles, so a value that waits for something
 still to hoist keeps its own Type. Once the in-order enrichment reaches the value, `settleProperty` gives the
@@ -2142,8 +2144,8 @@ Namespace reads an Error nothing reports. So under the `typingHoistedValue` mode
 `typeBodiedProperties` counts the value as unresolved, as it does one whose Type holds an Error. Outside the
 settling round its Namespace waits. In the settling round it takes its annotation or is left untyped too.
 
-The validator reports these reads in `validator/untypedReads.ts`, once its order check has run. It walks a Program
-only once any read has failed in the process (`anyFailedReads`), and walks the tests section too. Two reads are left
+The validator reports these reads in `validator/untypedReads.ts`, once its order check has run. It walks every
+Program, its tests section too, which costs well under one percent of a compile. Two reads are left
 out until another mistake is fixed:
 
 - A read the order check refused. Its `use-before-declaration` comes first, and moving the Statement below the

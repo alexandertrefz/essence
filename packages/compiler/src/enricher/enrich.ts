@@ -74,7 +74,6 @@ import {
 	scopeMap,
 	unbindType,
 } from "./scope"
-import { hoistStalls } from "./staticProperties"
 import { enrichTestHost } from "./testHost"
 import {
 	mergedModifiers,
@@ -88,6 +87,7 @@ import {
 import { enrichTestTable } from "./testTables"
 import { enrichInTurns, type LateNames } from "./turns"
 import {
+	type HoistRound,
 	pendingRefinementIn,
 	refinementPredicateScope,
 	resolveNamespaceDefinitionStatementType,
@@ -1456,6 +1456,10 @@ function hoistInRounds(
 	// Methods, since a conformer's leaf names its own Namespace.
 	let unreadLeaf = (conjunct: common.PredicateConjunct): boolean =>
 		unreadAliases.some((entry) => entry.blocks(conjunct))
+	// Set for the round after one that made no progress, which settles. See
+	// "Static Properties while hoisting" in DEVELOPMENT.md.
+	let settling: ReadonlySet<string | null> | null = null
+	let unsettled = new Set<common.NamespaceType>()
 
 	while (pendingNodes.length > 0) {
 		// Seeded first, so an import the previous round made bindable is in
@@ -1504,10 +1508,18 @@ function hoistInRounds(
 			let result: common.Type | common.ProtocolType
 
 			try {
-				result = hoistedTypeOf(node, trial, resolving, {
-					pending: pendingProtocols.get(scope) ?? new Set(),
-					cyclic: cyclicProtocols,
-				})
+				result = hoistedTypeOf(
+					node,
+					trial,
+					resolving,
+					{
+						pendingProtocols:
+							pendingProtocols.get(scope) ?? new Set(),
+						settling,
+						unsettled,
+					},
+					cyclicProtocols,
+				)
 			} catch (error) {
 				// Only `NotHoistedYet` is retried. Any other throw is a
 				// compiler bug, reported against the declaration.
@@ -1524,24 +1536,13 @@ function hoistInRounds(
 			}
 
 			let name = node.name.content
-			let kind =
-				node.nodeType === "TypeAliasStatement" ||
-				node.nodeType === "ChoiceDeclarationStatement"
-					? "type"
-					: node.nodeType === "ProtocolDeclarationStatement"
-						? "protocol"
-						: "value"
-			let taken =
-				kind === "type"
-					? scope.types[name]
-					: kind === "protocol"
-						? scope.protocols[name]
-						: scope.members[name]
+			let kind = bindingKind(node)
+			let taken = isTaken(scope, kind, name)
 
 			// Only an Error keeps a declaration back. A kept resolution's
 			// Warnings go to the sink now, since a hoisted Type is not resolved
 			// again.
-			if (!trial.diagnostics.containsErrors() && taken == null) {
+			if (!trial.diagnostics.containsErrors() && !taken) {
 				sink(node, trial.diagnostics)
 
 				if (kind === "protocol") {
@@ -1643,14 +1644,15 @@ function hoistInRounds(
 			!filled &&
 			!releaseStalledGroups(groups)
 
-		if (
-			hoistStalls(
-				units.map((unit) => unit.enrichment.scope),
-				stuck,
-			)
-		) {
+		// The first round that makes no progress is followed by one that
+		// settles, and a second ends the hoist.
+		if (stuck && settling !== null) {
 			break
 		}
+
+		settling = stuck
+			? new Set(units.map((unit) => modulePathOf(unit.enrichment.scope)))
+			: null
 
 		pendingNodes = remainingNodes
 	}
@@ -1678,7 +1680,7 @@ function hoistInRounds(
 				type?.kind === "Namespace" &&
 				node.nodeType === "NamespaceDefinitionStatement" &&
 				sunk(node, unit.enrichment, sink, (trial) =>
-					settleConformanceClauses(type, node, trial),
+					settleConformanceClauses(type, node, trial, unsettled),
 				)
 			) {
 				settledAny = true
@@ -1756,6 +1758,38 @@ function hoistInRounds(
 	return hoistedTypes
 }
 
+// The table of a Scope a hoisted declaration binds its name in.
+function bindingKind(
+	node: HoistableStatementNode,
+): "type" | "protocol" | "value" {
+	switch (node.nodeType) {
+		case "TypeAliasStatement":
+		case "ChoiceDeclarationStatement":
+			return "type"
+		case "ProtocolDeclarationStatement":
+			return "protocol"
+		default:
+			return "value"
+	}
+}
+
+// Whether the Scope already binds the name in that table, which the hoist
+// never overwrites.
+function isTaken(
+	scope: enricher.Scope,
+	kind: "type" | "protocol" | "value",
+	name: string,
+): boolean {
+	let table =
+		kind === "type"
+			? scope.types
+			: kind === "protocol"
+				? scope.protocols
+				: scope.members
+
+	return table[name] != null
+}
+
 // One round's reading of a declaration. A refined Alias reads only its
 // skeleton, since the fill reads the predicate later. See "Reading a refined
 // Alias" in DEVELOPMENT.md.
@@ -1765,12 +1799,9 @@ function hoistedTypeOf(
 	// Where a Type declaration reads its names: its Scope with the back edges
 	// of its recursive group, if any.
 	resolving: enricher.Scope,
-	// The Protocols still pending in the Scope, and those whose extensions
-	// form a cycle.
-	protocols: {
-		pending: Set<string>
-		cyclic: ReadonlySet<parser.ProtocolDeclarationStatementNode>
-	},
+	round: HoistRound,
+	// The Protocols whose extensions form a cycle.
+	cyclic: ReadonlySet<parser.ProtocolDeclarationStatementNode>,
 ): common.Type | common.ProtocolType {
 	switch (node.nodeType) {
 		case "TypeAliasStatement":
@@ -1789,13 +1820,15 @@ function hoistedTypeOf(
 			return resolveOverloadedFunctionStatementType(node, enrichment)
 		case "ProtocolDeclarationStatement":
 			return resolveProtocolDeclarationStatementType(node, enrichment, {
-				deferOnPendingProtocols: protocols.pending,
-				ignoreExtensions: protocols.cyclic.has(node),
+				deferOnPendingProtocols: round.pendingProtocols,
+				ignoreExtensions: cyclic.has(node),
 			})
 		case "NamespaceDefinitionStatement":
-			return resolveNamespaceDefinitionStatementType(node, enrichment, {
-				deferOnPendingConformance: protocols.pending,
-			})
+			return resolveNamespaceDefinitionStatementType(
+				node,
+				enrichment,
+				round,
+			)
 	}
 }
 
