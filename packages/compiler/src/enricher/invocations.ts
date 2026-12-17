@@ -128,14 +128,13 @@ import { resolvedDocumentation } from "./parameterDocumentation"
 import {
 	CandidateProbes,
 	commitRecording,
-	contextualCaseValueTypes,
 	contextualContainerTypes,
 	contextualFunctionTypes,
 	discardingRecordings,
 	probeDepth,
 	type ProbeRecording,
 	recordDecidedArgument,
-	type RecordedCaseValueContext,
+	type RecordedContainerContext,
 	type RecordedContextualFunctionType,
 	silently,
 	speculatively,
@@ -331,11 +330,19 @@ export function makeArgumentTyper(
 	function enrichOnce(
 		value: parser.ExpressionNode,
 		enrichment: Enrichment,
-		position: ArgumentPosition | null = null,
 	): common.typed.ExpressionNode {
-		// A member path is read afresh at the position it is handed.
+		// An Argument that reads its position gets its Node from `finalReading`,
+		// at that position. Asked about before, it answers as a refused call's
+		// Argument. A Case construction answers silently, since a refusal report
+		// may ask before the call is known to be refused.
 		if (value.nodeType === "MemberPath") {
-			return enrichMemberPathArgument(value, enrichment, position)
+			return enrichMemberPathArgument(value, enrichment, null)
+		}
+
+		if (value.nodeType === "CaseValue") {
+			return underRefusedCall(() =>
+				silently(enrichment, (trial) => enrichCaseValue(value, trial)),
+			)
 		}
 
 		// A generic Function's name the committed candidate read as a literal.
@@ -390,14 +397,7 @@ export function makeArgumentTyper(
 				? enrichRecordValue(value, enrichment, null, {
 						mergeable: true,
 					})
-				: value.nodeType === "CaseValue"
-					? enrichCaseValue(
-							value,
-							enrichment,
-							null,
-							payloadOf(value, enrichment),
-						)
-					: enrichExpression(value, enrichment)
+				: enrichExpression(value, enrichment)
 		cache.set(value, cached)
 
 		return cached
@@ -455,72 +455,26 @@ export function makeArgumentTyper(
 		return readings
 	}
 
-	// What one candidate's Parameter Type makes of a Case construction,
-	// recording the position it decided. See "Arguments that read their
-	// position" in DEVELOPMENT.md.
-	function probedCaseValueType(
-		node: parser.CaseValueNode,
-		expectedType: common.Type,
-		bindings: GenericBindings | null,
+	// An Argument's final reading. One that reads its position is read afresh
+	// at the position its call read it at.
+	function finalReading(
+		value: parser.ExpressionNode,
 		enrichment: Enrichment,
-	): common.Type {
-		let payload = payloadOf(node, enrichment)
-		let result = resolveCaseValueType(
-			node,
-			enrichment.trial(),
-			expectedType,
-			payload.valueUnder,
-		)
-		let payloadDecides = node.choice === null && node.value !== null
-
-		if (result.kind === "Case") {
-			// A Case still carrying `choiceGenerics` is the declared one, which
-			// the position did not decide.
-			if (
-				mentionsUnsolvedTypeParameter(result) ||
-				result.choiceGenerics !== undefined
-			) {
-				return payloadDecides
-					? payloadDecidedCaseType(node, payload, enrichment)
-					: { kind: "Error" }
-			}
-
-			// Read under what this candidate decided, as the real enrichment
-			// will. Arm selection may already have read it.
-			let payloadType = payload.typeUnder(result)
-			let fits =
-				payloadType === null ||
-				payloadFitsCase(
-					result,
-					payloadType,
-					payload.valueUnder(result),
-					enrichment.widening,
+		position: ArgumentPosition | null,
+	): common.typed.ExpressionNode {
+		switch (value.nodeType) {
+			case "MemberPath":
+				return enrichMemberPathArgument(value, enrichment, position)
+			case "CaseValue":
+				return enrichCaseValueArgument(
+					value,
+					enrichment,
+					position,
+					payloadOf(value, enrichment),
 				)
-
-			// A prefixed form is recorded even where its payload does not fit.
-			// A bare form is not, since the enrichment would read the recording
-			// back and let a candidate it does not fit decide it.
-			if (fits || !payloadDecides) {
-				contextualCaseValueTypes.record(node, {
-					expectedType,
-					bindings,
-				})
-			}
-
-			if (fits) {
-				return result
-			}
+			default:
+				return enrichOnce(value, enrichment)
 		}
-
-		if (payloadDecides) {
-			return payloadDecidedCaseType(node, payload, enrichment)
-		}
-
-		let trial = enrichment.trial()
-
-		return node.choice === null
-			? resolveBareCaseReference(node.caseName, trial)
-			: resolveCaseReference(node.choice, node.caseName, trial)
 	}
 
 	let typer: ArgumentTyper = {
@@ -556,7 +510,12 @@ export function makeArgumentTyper(
 			// read their position" in DEVELOPMENT.md.
 			if (value.nodeType === "CaseValue") {
 				return noteErrors(
-					probedCaseValueType(value, expectedType, bindings, reading),
+					caseValueAt(
+						value,
+						expectedType,
+						reading,
+						payloadOf(value, reading),
+					).type,
 				)
 			}
 
@@ -668,7 +627,7 @@ export function makeArgumentTyper(
 			})
 		},
 		enrichArgumentNode(argument, enrichment, position) {
-			let value = enrichOnce(
+			let value = finalReading(
 				argument.value,
 				enrichment.within(scope),
 				position,
@@ -712,6 +671,104 @@ function payloadDecidedCaseType(
 				)
 
 	return mentionsUnsolvedTypeParameter(result) ? { kind: "Error" } : result
+}
+
+// What one position makes of a Case construction: the Type it answers a
+// candidate with, and whether the position decides the construction. The
+// final reading reads at the position only where it does. See "Arguments
+// that read their position" in DEVELOPMENT.md.
+function caseValueAt(
+	node: parser.CaseValueNode,
+	expectedType: common.Type,
+	enrichment: Enrichment,
+	// The readings the call's probes share; see `payloadOf`.
+	payload: PayloadReadings,
+): { type: common.Type; decides: boolean } {
+	let result = resolveCaseValueType(
+		node,
+		enrichment.trial(),
+		expectedType,
+		payload.valueUnder,
+	)
+	let payloadDecides = node.choice === null && node.value !== null
+
+	if (result.kind === "Case") {
+		// A Case still carrying `choiceGenerics` is the declared one, which
+		// the position did not decide.
+		if (
+			mentionsUnsolvedTypeParameter(result) ||
+			result.choiceGenerics !== undefined
+		) {
+			return {
+				type: payloadDecides
+					? payloadDecidedCaseType(node, payload, enrichment)
+					: { kind: "Error" },
+				decides: false,
+			}
+		}
+
+		// Read under what this candidate decided, as the real enrichment
+		// will. Arm selection may already have read it.
+		let payloadType = payload.typeUnder(result)
+		let fits =
+			payloadType === null ||
+			payloadFitsCase(
+				result,
+				payloadType,
+				payload.valueUnder(result),
+				enrichment.widening,
+			)
+
+		if (fits) {
+			return { type: result, decides: true }
+		}
+
+		// A prefixed form is decided by its position even where its payload
+		// does not fit, so the final reading reports the payload there. A
+		// bare form is not, or a candidate it does not fit would decide it.
+		if (!payloadDecides) {
+			return {
+				type: namedCase(node, enrichment.trial()),
+				decides: true,
+			}
+		}
+	}
+
+	return {
+		type: payloadDecides
+			? payloadDecidedCaseType(node, payload, enrichment)
+			: namedCase(node, enrichment.trial()),
+		decides: false,
+	}
+}
+
+// A Case construction's final reading, at the position its call read it at
+// where that position decides it. Elsewhere it is left to itself, or to a
+// refused call's refused position. See "Argument positions" in
+// DEVELOPMENT.md.
+function enrichCaseValueArgument(
+	node: parser.CaseValueNode,
+	enrichment: Enrichment,
+	position: ArgumentPosition | null,
+	payload: PayloadReadings,
+): common.typed.CaseValueNode {
+	let decided =
+		position !== null &&
+		caseValueAt(node, position.expectedType, enrichment, payload).decides
+			? decidedContext(position)
+			: null
+
+	return enrichCaseValue(node, enrichment, decided, { payload })
+}
+
+// The Case a construction names, read away from any position.
+function namedCase(
+	node: parser.CaseValueNode,
+	enrichment: Enrichment,
+): common.CaseType | common.ErrorType {
+	return node.choice === null
+		? resolveBareCaseReference(node.caseName, enrichment)
+		: resolveCaseReference(node.choice, node.caseName, enrichment)
 }
 
 // The Function literal an Argument is read as at a Parameter Type. That is
@@ -1777,7 +1834,7 @@ function enrichedCall(
 
 // A container's reading by one probe, kept with its recording. See
 // "Arguments that read their position" in DEVELOPMENT.md.
-let probedContainers = new WeakMap<RecordedCaseValueContext, ProbedReading>()
+let probedContainers = new WeakMap<RecordedContainerContext, ProbedReading>()
 
 function enrichedContainer(
 	value: parser.ExpressionNode,
@@ -3470,21 +3527,15 @@ function decidedContextualFunctionType(
 	})
 }
 
-// The recorded Parameter Type with the call's bindings substituted. An unbound
+// A position's Parameter Type with the call's bindings substituted. An unbound
 // Type Parameter stays, which `mentionsUnsolvedTypeParameter` detects and the
 // call reports.
-export function recordedContextualCaseValueType(
-	node: parser.CaseValueNode,
-): common.Type | undefined {
-	let recorded = contextualCaseValueTypes.lookup(node)
-
-	return recorded === undefined ? undefined : decidedContext(recorded)
-}
-
-function decidedContext(recorded: RecordedCaseValueContext): common.Type {
-	return recorded.bindings === null
-		? recorded.expectedType
-		: applyGenericBindings(recorded.expectedType, recorded.bindings)
+function decidedContext(
+	position: Pick<ArgumentPosition, "expectedType" | "bindings">,
+): common.Type {
+	return position.bindings === null
+		? position.expectedType
+		: applyGenericBindings(position.expectedType, position.bindings)
 }
 
 // The Function literals whose return Type could not be read off their body. The

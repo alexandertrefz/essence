@@ -49,7 +49,8 @@ the commit, because the selection must stay silent about the candidates it rejec
 A construction passed as an Argument is read by every probe of its call and once more when the call commits. The
 call's typer hands each of those one set of readings (`payloadOf`), so a payload read under one candidate Case is
 read once. Probes held for a later candidate get a set of their own, since what such a probe decides is committed
-only if its candidate wins. Each reading of a payload reads the bodies of the literals in it, which hold the next
+only if its candidate wins. A question asked of the construction before the commit, as a refusal report asks, reads a
+set of its own and keeps nothing. Each reading of a payload reads the bodies of the literals in it, which hold the next
 level of nesting, so a fresh set per probe doubled the reads at every level.
 
 A one-member Case accepts its payload Record or the member's value directly. `expectedPayloadType` offers both
@@ -1187,8 +1188,9 @@ stands in no Argument. A literal with no Parameters is reported at its empty Par
 `makeArgumentTyper` enriches each Argument once per Invocation and reuses the typed Node for every overload probe
 and for the final Node. Some kinds of Argument read the position they stand in, which is the Parameter Type of
 whichever candidate wins. They are re-read against each candidate, silently. The enrichment of the committed call
-then reads each one at the winner's position and reports once. A member path is handed that position (see
-"Argument positions"). The other kinds still read back a recording each probe made (see "Probe recordings").
+then reads each one at the winner's position and reports once. A member path and a Case construction are handed
+that position (see "Argument positions"). The other kinds still read back a recording each probe made (see "Probe
+recordings").
 
 A reading takes the `Enrichment` it reports into when it is read, not when the typer is made: `getType` and the
 typer's other readings take it as an Argument, since a probe reads in a trial of its own. `matchArguments` in
@@ -1196,7 +1198,7 @@ typer's other readings take it as an Argument, since a probe reads in a trial of
 
 - A Function literal without annotations is resolved against each candidate's Parameter Type
   (`resolveFunctionValueType`).
-- A Case construction reads its Choice's Type Arguments off the position (`probedCaseValueType`).
+- A Case construction reads its Choice's Type Arguments off the position (`caseValueAt`).
 - A member path reads its first member off the Parameter of the Function the position expects
   (`probedMemberPathType`).
 - A written Record, List or Dictionary holding either of the two kinds above, at any depth, is read whole against
@@ -1209,21 +1211,22 @@ typer's other readings take it as an Argument, since a probe reads in a trial of
   waits. Only a callee with one signature lets it pick (`picksByPosition`). Among Overloads the first that fits
   would win silently, so there the call stays `ambiguous-namespace`.
 
-A prefixed construction, or a bare one without a payload, takes the position's answer. A recording is kept even
+A prefixed construction, or a bare one without a payload, takes the position's answer. The position decides it even
 where the payload does not fit, because a Case's members are what an Argument is matched by. That way
-`take(Box#Full(5))` picks the `Box<Integer>` Overload over a `Box<String>` one. Where no candidate fits, the
-committed recording still decides the Case, so the call reports one mismatch rather than an undecided Case too.
+`take(Box#Full(5))` picks the `Box<Integer>` Overload over a `Box<String>` one. Where no candidate fits, it is read
+at the position a lone signature read it at, or else in a refused position. So the call reports one mismatch rather
+than an undecided Case too.
 
-A Parameter Type that still mentions the call's own unsolved Type Parameters is no decision. Recording it would
-build a `Holder<Item>#Full` whose payload could not decide `Item`. The probe answers an Error instead and records
-nothing, so the construction reports `undecided-type-arguments` for itself. The Error also keeps the Type Parameter
-from being reported a second time as uninferable.
+A Parameter Type that still mentions the call's own unsolved Type Parameters is no decision. Reading there would
+build a `Holder<Item>#Full` whose payload could not decide `Item`. The probe answers an Error instead, and the final
+reading leaves the construction to itself, so it reports `undecided-type-arguments` for itself. The Error also keeps
+the Type Parameter from being reported a second time as uninferable.
 
 A bare construction with a payload asks the position first, since a payload decides only the Type Parameters it
 mentions. Where the position decides nothing, `payloadDecidedCaseType` reads the payload alone, silently, and
-answers an Error for a Type Parameter it leaves open. No recording is left behind then, so the enrichment does not
-read a position that decided nothing. A bare construction whose payload does not fit a candidate leaves no
-recording either. So a candidate it does not fit can not decide it.
+answers an Error for a Type Parameter it leaves open. The final reading then reads it away from that position. A
+bare construction whose payload does not fit a candidate is not decided by that candidate's position either. So a
+candidate it does not fit can not decide it.
 
 A member path reads at any position that names a Function of one Parameter, even where its steps do not read
 there. The enrichment then reports about the steps rather than about a missing context. A path whose steps do not
@@ -1240,6 +1243,11 @@ call decided. The selected candidate's positions travel back with what the call 
 `resolveFunctionInvocation` answers. The final pass hands each Argument its own (`enrichArgumentNode`), so nothing
 is recorded per Node. A Method's receiver is matched first, and its position is dropped with it.
 
+A Case construction asks its position once more whether it decides the construction (`caseValueAt`), as its probe
+did, and is read there only where it does (`enrichCaseValueArgument`). An Argument asked about before its final
+reading, as a refusal report asks, answers as a refused call's Argument. A Case construction answers that question
+silently, since the report may ask before the call is known to be refused.
+
 A lone signature whose Arguments pair passes the positions its mismatch was read at, as its Arguments are read
 there. A call that selected nothing passes none, so its Arguments read as a refused call's. A dispatch branch keeps
 its own positions for its copies of the Arguments, and the last branch's stand for the shared Arguments, as its
@@ -1248,14 +1256,14 @@ recordings do.
 ### Probe recordings
 
 The Arguments that read their position are read while the call is matched, the only moment the expected Type is
-known. The typed Nodes are built in a later pass without that context, so the reading is recorded per Node and read
-back. The records live in the `ProbeTable`s of `probes.ts`: `contextualFunctionTypes`, `contextualCaseValueTypes`
+known. A Function literal and a written container are typed in a later pass without that context, so their reading
+is recorded per Node and read back. The records live in the `ProbeTable`s of `probes.ts`: `contextualFunctionTypes`
 and `contextualContainerTypes`.
 They are keyed by the parser Node, so a re-parse starts empty and nothing needs invalidating.
 
-A record keeps the expected Type together with the call's bindings rather than substituting them at once. An
-Argument is matched before the Arguments after it bind anything: in `id(Box<Integer>#Empty, 1)` against
-`id<T>(_ b: Box<T>, _ seed: T)`, only the `1` decides `T`. The bindings are the Map the match keeps filling.
+A record keeps the expected Type together with the call's bindings rather than substituting them at once, as a
+position does. An Argument may be matched before the Arguments after it bind anything. The bindings are the Map the
+match keeps filling.
 A record read once the call has finished therefore reads the position as the call decided it. For a Function
 literal, `decidedContextualFunctionType` resolves the literal again under the finished bindings, silently, where
 they close a position the match left open. A callback such as the `step` of `loop` is matched while its `Result` is

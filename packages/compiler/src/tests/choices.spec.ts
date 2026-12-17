@@ -3080,6 +3080,45 @@ describe("Choices", () => {
 				).toEqual(["uninferable-type-parameter"])
 			})
 
+			// No Overload takes the Arguments, so the call selected no position. The
+			// construction stands in a refused one, whichever candidate was tried
+			// last.
+			it("compares with no candidate a refused call tried", () => {
+				expect(
+					codesOf(`implementation {
+						choice Box<Value> { Full { value: Value }, Empty }
+
+						namespace Pick for Integer {
+							overload take {
+								(_ n: Integer, _ m: Integer) -> Integer { <- 1 }
+								(_ b: Box<String>, _ m: String) -> Integer { <- 2 }
+							}
+						}
+
+						constant x = 1::take(Box<Integer>#Empty, true)
+					}`),
+				).toEqual(["no-matching-overload"])
+			})
+
+			// The refusal report reads the construction too, before the call is
+			// known to be refused. That reading is a question, and reports nothing.
+			it("leaves a refused call's construction to the refusal", () => {
+				expect(
+					codesOf(`implementation {
+						choice Box<Value> { Full { value: Value }, Empty }
+
+						namespace Pick for Integer {
+							overload take {
+								(_ n: Integer, _ m: String) -> Integer { <- 1 }
+								(_ n: String, _ m: Integer) -> Integer { <- 2 }
+							}
+						}
+
+						constant x = 1::take(Box#Empty, true)
+					}`),
+				).toEqual(["no-matching-overload"])
+			})
+
 			it("applies a Type Parameter of the enclosing Function", async () => {
 				expect(
 					await run(`implementation {

@@ -125,7 +125,6 @@ import {
 import {
 	contextualFunctionTypeOf,
 	makeArgumentTyper,
-	recordedContextualCaseValueType,
 	reportDeadFallbackOnFunctionInvocation,
 	reportDeadFallbackOnMethodInvocation,
 	resolveFunctionInvocation,
@@ -483,16 +482,14 @@ export function enrichCaseValue(
 	node: parser.CaseValueNode,
 	enrichment: Enrichment,
 	expectedType: common.Type | null = null,
-	// An Argument's readings, which the probes of its call share.
-	payload: PayloadReadings = makePayloadReadings(node, enrichment),
+	// Set for an Argument: its payload readings, which its call's probes share.
+	argument: { payload: PayloadReadings } | null = null,
 ): common.typed.CaseValueNode {
-	// An Argument's expected Type is the one the Invocation committed for the
-	// winning candidate's Parameter, read back here. A refused call's Argument
-	// stands in a refused position; see `positionWasRefused`.
-	let context =
-		expectedType ??
-		recordedContextualCaseValueType(node) ??
-		refusedPosition()
+	// An Argument's expected Type is the position its call decided, where one
+	// did. A refused call's Argument stands in a refused position; see
+	// `positionWasRefused`.
+	let context = expectedType ?? refusedPosition()
+	let payload = argument?.payload ?? makePayloadReadings(node, enrichment)
 
 	// The Case resolves before its payload, so the position's members are what
 	// the payload stands in: `Box<Box<Integer>>#Full(Box#Full(1))` reads the
@@ -512,7 +509,7 @@ export function enrichCaseValue(
 			node,
 			type,
 			context,
-			expectedType === null,
+			argument !== null,
 			enrichment,
 		)
 	}

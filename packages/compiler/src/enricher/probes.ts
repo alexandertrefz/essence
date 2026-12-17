@@ -221,10 +221,9 @@ export type RecordedContextualFunctionType = {
 	declaredReturn: common.Type | null
 }
 
-// The Parameter Type an Argument was matched against, for a prefixed Case
-// construction that reads its Type Arguments off it, as in `take(Holder#Bare)`.
-// It is kept with the call's bindings.
-export type RecordedCaseValueContext = {
+// The Parameter Type a written container was matched against, where a literal
+// inside it reads its position. It is kept with the call's bindings.
+export type RecordedContainerContext = {
 	expectedType: common.Type
 	bindings: GenericBindings | null
 }
@@ -234,14 +233,7 @@ export const contextualFunctionTypes = new ProbeTable<
 	RecordedContextualFunctionType
 >()
 
-export const contextualCaseValueTypes = new ProbeTable<
-	parser.CaseValueNode,
-	RecordedCaseValueContext
->()
-
-// The position a written container was matched against, where a literal
-// inside it reads its position, kept as a Case construction's is.
 export const contextualContainerTypes = new ProbeTable<
 	parser.ExpressionNode,
-	RecordedCaseValueContext
+	RecordedContainerContext
 >()

@@ -224,7 +224,7 @@ Enricher, including `types/`:
   `refusedSpecifiers`. In `types/inference.ts`: `phantomParametersMemo`, `payloadGenericNamesMemo` and
   `renamedNamespaceTargets`. In `types/algebra.ts`: `bindingMentionsMemo`. In `types/predicates.ts`:
   `impliedKeyMemos`. In `enricher/probes.ts`: the committed records of
-  `contextualFunctionTypes`, `contextualCaseValueTypes` and `contextualContainerTypes`. In
+  `contextualFunctionTypes` and `contextualContainerTypes`. In
   `enricher/refusedCaptures.ts`: `undecidedByRefusals`. In `enricher/contextualParameters.ts`: `returnTypeHelps`,
   keyed by the literal and by the Scope it stands in.
 - Values that only grow for the life of the process: `typeDeclarations` in `enricher/scope.ts`,
