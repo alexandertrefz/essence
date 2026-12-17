@@ -156,31 +156,71 @@ export function style(
 	return styleText(resolveStyles(list), text, { validateStream: false })
 }
 
-// Semantic wrappers, so a colour's meaning lives in one place.
-export function createPalette(theme: Theme) {
-	let apply =
-		(styles: Style | Array<Style>) =>
-		(text: string): string =>
-			style(theme, styles, text)
+// Renderers ask for what a piece of text means, never for a colour, so a colour
+// keeps one meaning across every report.
+export type Token =
+	// A verdict.
+	| "worked"
+	| "failed"
+	| "lookHere"
+	// Something the reader can type: a command, a flag.
+	| "typeable"
+	// A value from the reader's program.
+	| "value"
+	// A size, a duration, a count or a percentage.
+	| "measure"
+	| "path"
+	// Secondary text beside the point of a line.
+	| "context"
+	// Decoration: separators, rules, bullets.
+	| "chrome"
+	// Emphasis, not colour.
+	| "strong"
+	| "placeholder"
 
-	return {
-		success: apply("green"),
-		error: apply("red"),
-		warning: apply("yellow"),
-		accent: apply("cyan"),
-		heading: apply(["bold"]),
-		strong: apply("bold"),
-		muted: apply("dim"),
-		faint: apply("gray"),
-		flag: apply("cyan"),
-		placeholder: apply(["dim", "italic"]),
-		path: apply("cyan"),
-		output: apply("green"),
-		number: apply("magenta"),
-	}
+export type TokenTable = Record<Token, Array<Style>>
+
+// The sixteen named colours every colour terminal draws. A 256-colour or 24-bit
+// variant is another table, not an edit to every report.
+export const namedColorTable: TokenTable = {
+	worked: ["green"],
+	failed: ["red"],
+	lookHere: ["yellow"],
+	typeable: ["cyan"],
+	value: ["magenta"],
+	measure: ["magenta"],
+	path: ["cyan"],
+	context: ["dim"],
+	chrome: ["gray"],
+	strong: ["bold"],
+	placeholder: ["dim", "italic"],
 }
 
-export type Palette = ReturnType<typeof createPalette>
+export type Palette = Record<Token, (text: string) => string>
+
+export function createPalette(
+	theme: Theme,
+	table: TokenTable = namedColorTable,
+): Palette {
+	let apply =
+		(token: Token) =>
+		(text: string): string =>
+			style(theme, table[token], text)
+
+	return {
+		worked: apply("worked"),
+		failed: apply("failed"),
+		lookHere: apply("lookHere"),
+		typeable: apply("typeable"),
+		value: apply("value"),
+		measure: apply("measure"),
+		path: apply("path"),
+		context: apply("context"),
+		chrome: apply("chrome"),
+		strong: apply("strong"),
+		placeholder: apply("placeholder"),
+	}
+}
 
 // Re-exported from the Diagnostic renderer, which needs the same pattern.
 export { stripAnsi }

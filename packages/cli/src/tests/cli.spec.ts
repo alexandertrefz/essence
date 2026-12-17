@@ -85,9 +85,11 @@ import { isInteractive, type Terminal, truncate } from "../terminal"
 import {
 	createPalette,
 	createTheme,
+	namedColorTable,
 	stripAnsi,
 	supportsColor,
 	supportsUnicode,
+	type Token,
 	visibleLength,
 } from "../theme"
 import { within, withFiles } from "./harness"
@@ -978,14 +980,52 @@ describe("CLI", () => {
 		it("emits nothing when colour is off", () => {
 			let palette = createPalette(createTheme(false, true))
 
-			expect(palette.error("boom")).toBe("boom")
+			expect(palette.failed("boom")).toBe("boom")
 		})
 
 		it("emits escapes when colour is on", () => {
 			let palette = createPalette(createTheme(true, true))
 
-			expect(stripAnsi(palette.error("boom"))).toBe("boom")
-			expect(palette.error("boom")).not.toBe("boom")
+			expect(stripAnsi(palette.failed("boom"))).toBe("boom")
+			expect(palette.failed("boom")).not.toBe("boom")
+		})
+
+		it("styles every token from the table, and none without colour", () => {
+			let plain = createPalette(createTheme(false, true))
+			let coloured = createPalette(createTheme(true, true))
+
+			for (let token of Object.keys(namedColorTable) as Array<Token>) {
+				expect(plain[token]("text")).toBe("text")
+				expect(coloured[token]("text")).not.toBe("text")
+				expect(stripAnsi(coloured[token]("text"))).toBe("text")
+			}
+		})
+
+		// A renderer asks for a meaning. Naming a colour outside the theme would let
+		// one colour drift into two meanings.
+		it("keeps colour names inside the theme", () => {
+			let sourceDirectory = path.resolve(
+				path.dirname(fileURLToPath(import.meta.url)),
+				"..",
+			)
+			let fileNames = readdirSync(sourceDirectory).filter(
+				(fileName) =>
+					fileName.endsWith(".ts") && fileName !== "theme.ts",
+			)
+
+			for (let fileName of fileNames) {
+				let source = readFileSync(
+					path.resolve(sourceDirectory, fileName),
+					"utf8",
+				)
+
+				expect({
+					fileName,
+					colours: source.match(
+						/"(red|green|yellow|blue|magenta|cyan|white|gray)"|\\x1b\[[0-9;]*m/g,
+					),
+				}).toEqual({ fileName, colours: null })
+			}
 		})
 
 		it("falls back to ASCII symbols without Unicode", () => {
@@ -1015,7 +1055,7 @@ describe("CLI", () => {
 
 		it("truncates by visible width, ignoring escapes", () => {
 			let palette = createPalette(createTheme(true, true))
-			let truncated = truncate(palette.error("abcdefghij"), 5)
+			let truncated = truncate(palette.failed("abcdefghij"), 5)
 
 			expect(visibleLength(truncated)).toBeLessThanOrEqual(5)
 		})

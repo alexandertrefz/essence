@@ -43,24 +43,24 @@ function printUsageError(context: CLIContext, error: UsageError): void {
 	}
 
 	terminal.err("")
-	terminal.err(`  ${palette.error(theme.symbols.error)} ${error.message}`)
+	terminal.err(`  ${palette.failed(theme.symbols.error)} ${error.message}`)
 
 	if (error.suggestion !== null) {
-		terminal.err(`  ${palette.muted(error.suggestion)}`)
+		terminal.err(`  ${palette.context(error.suggestion)}`)
 	}
 
 	if (error.command !== null) {
 		terminal.err("")
 		terminal.err(renderUsageLine(error.command, context.help))
 		terminal.err(
-			`  ${palette.muted("Help:")}  ${palette.accent(
+			`  ${palette.context("Help:")}  ${palette.typeable(
 				`${context.programName} help ${error.command.name}`,
 			)}`,
 		)
 	} else {
 		terminal.err("")
 		terminal.err(
-			`  ${palette.muted("Help:")}  ${palette.accent(
+			`  ${palette.context("Help:")}  ${palette.typeable(
 				`${context.programName} help`,
 			)}`,
 		)
@@ -343,12 +343,12 @@ export async function run(
 
 		terminal.err("")
 		terminal.err(
-			`  ${palette.error(theme.symbols.error)} ${palette.error(
+			`  ${palette.failed(theme.symbols.error)} ${palette.failed(
 				"Internal Compiler Error",
 			)}`,
 		)
 		terminal.err(
-			`  ${palette.muted(
+			`  ${palette.context(
 				error instanceof Error ? error.message : String(error),
 			)}`,
 		)
@@ -357,7 +357,7 @@ export async function run(
 			terminal.err("")
 
 			for (let line of error.stack.split("\n").slice(1)) {
-				terminal.err(palette.faint(line))
+				terminal.err(palette.chrome(line))
 			}
 		}
 

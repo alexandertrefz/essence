@@ -179,9 +179,9 @@ export async function runTestWatch(
 	let footer = () => {
 		terminal.out("")
 		terminal.out(
-			`  ${palette.faint(theme.symbols.bullet)} ${palette.muted(
+			`  ${palette.chrome(theme.symbols.bullet)} ${palette.context(
 				"watching for changes",
-			)}  ${palette.faint("r re-run · c clear · q quit")}`,
+			)}  ${palette.chrome("r re-run · c clear · q quit")}`,
 		)
 	}
 
@@ -213,7 +213,7 @@ export async function runTestWatch(
 		},
 		onError: (directory, error) => {
 			terminal.err(
-				`  ${palette.warning(theme.symbols.warning)} ${palette.muted(
+				`  ${palette.lookHere(theme.symbols.warning)} ${palette.context(
 					`Could not watch ${directory}: ${
 						error instanceof Error ? error.message : String(error)
 					}`,
@@ -404,9 +404,9 @@ export async function runTestWatch(
 
 			for (let entry of corpus.unreadable) {
 				terminal.err(
-					`  ${palette.warning(
+					`  ${palette.lookHere(
 						theme.symbols.warning,
-					)} ${palette.muted(entry.problem)}`,
+					)} ${palette.context(entry.problem)}`,
 				)
 			}
 
@@ -476,9 +476,9 @@ export async function runTestWatch(
 				...kept.problems,
 			]) {
 				terminal.err(
-					`  ${palette.warning(
+					`  ${palette.lookHere(
 						theme.symbols.warning,
-					)} ${palette.muted(problem)}`,
+					)} ${palette.context(problem)}`,
 				)
 			}
 
@@ -490,9 +490,9 @@ export async function runTestWatch(
 
 			for (let entry of broken) {
 				terminal.err(
-					`  ${palette.warning(
+					`  ${palette.lookHere(
 						theme.symbols.warning,
-					)} ${palette.muted(
+					)} ${palette.context(
 						`${entry} did not compile — showing the last run`,
 					)}`,
 				)
@@ -527,11 +527,11 @@ export async function runTestWatch(
 				terminal.out(
 					`  ${palette.strong(
 						`${context.programName} test`,
-					)} ${palette.faint(theme.symbols.bullet)} ${palette.muted(
+					)} ${palette.chrome(theme.symbols.bullet)} ${palette.context(
 						`${inputFileNames.length} ${
 							inputFileNames.length === 1 ? "file" : "files"
 						}`,
-					)}  ${palette.faint(timestamp())}`,
+					)}  ${palette.chrome(timestamp())}`,
 				)
 
 				printReport(context, run, sources, {

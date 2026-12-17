@@ -469,7 +469,7 @@ export async function runMutation(
 			)
 		) {
 			context.terminal.err(
-				`  ${context.palette.error(
+				`  ${context.palette.failed(
 					context.theme.symbols.fail,
 				)} the project did not compile — a mutation run needs a baseline that does`,
 			)
@@ -538,9 +538,9 @@ export async function runMutation(
 
 		if (baseline.counts.failed > 0) {
 			context.terminal.err(
-				`  ${context.palette.error(
+				`  ${context.palette.failed(
 					context.theme.symbols.fail,
-				)} ${context.palette.muted(
+				)} ${context.palette.context(
 					`${baseline.counts.failed} test${
 						baseline.counts.failed === 1 ? "" : "s"
 					} already fail — a mutation run needs a baseline that passes`,

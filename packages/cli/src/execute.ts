@@ -28,7 +28,7 @@ function rule(context: CLIContext, label: string | null): string {
 	let left = theme.symbols.line.repeat(Math.min(3, remaining))
 	let right = theme.symbols.line.repeat(Math.max(0, remaining - left.length))
 
-	return `  ${palette.faint(left)}${palette.muted(text)}${palette.faint(
+	return `  ${palette.chrome(left)}${palette.context(text)}${palette.chrome(
 		right,
 	)}`
 }
@@ -98,15 +98,17 @@ export function execute(
 				context.terminal.out(
 					`  ${
 						code === 0
-							? context.palette.success(
+							? context.palette.worked(
 									context.theme.symbols.success,
 								)
-							: context.palette.error(context.theme.symbols.error)
-					} ${context.palette.muted("program exited with code")} ${
+							: context.palette.failed(
+									context.theme.symbols.error,
+								)
+					} ${context.palette.context("program exited with code")} ${
 						code === 0
-							? context.palette.number(String(code))
-							: context.palette.error(String(code))
-					} ${context.palette.muted("after")} ${context.palette.number(
+							? context.palette.measure(String(code))
+							: context.palette.failed(String(code))
+					} ${context.palette.context("after")} ${context.palette.measure(
 						formatDuration(duration),
 					)}`,
 				)
@@ -117,7 +119,7 @@ export function execute(
 
 		child.on("error", (error) => {
 			context.terminal.err(
-				`  ${context.palette.error(context.theme.symbols.error)} ` +
+				`  ${context.palette.failed(context.theme.symbols.error)} ` +
 					`Could not execute ${fileName}: ${error.message}`,
 			)
 
