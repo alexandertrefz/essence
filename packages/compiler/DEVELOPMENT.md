@@ -198,13 +198,10 @@ heading on the diagnostics page.
 Several stages keep module-level mutable state instead of threading a context through every function. Every
 stage but the bundler is synchronous, so this state never interleaves with a second compilation on one thread.
 
-Diagnostics and helpers:
+Helpers:
 
-- `activeDiagnostics` in `diagnostics/index.ts`: the open collector. `collectDiagnosticsInto` swaps it and
-  restores it in `finally`. A report made outside any collection lands in the base collector, which no
-  caller reads.
 - `fingerprint` and `toolchain` in `cache/index.ts`: computed once per process.
-- `graphemeSegmenter` in `helpers/predicateEval.ts`: created on first use.
+- `graphemeSegmenter` in `helpers/literalPrimitives.ts`: created on first use.
 
 Enricher, including `types/`:
 

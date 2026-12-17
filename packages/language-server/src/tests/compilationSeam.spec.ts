@@ -61,9 +61,9 @@ describe("the compilation seam", () => {
 		expect(offenders).toEqual([])
 	})
 
-	// A second suspension point would let two compilations interleave, which
-	// attributes one Module's Diagnostics to another under load. See "Where the
-	// Server suspends" in packages/language-server/DEVELOPMENT.md.
+	// A handler checks its document's version after its one suspension. A
+	// second would let it answer against a version nobody checked. See "Where
+	// the Server suspends" in packages/language-server/DEVELOPMENT.md.
 	it("should suspend in exactly one place", () => {
 		let server = productionSources()
 			.filter(

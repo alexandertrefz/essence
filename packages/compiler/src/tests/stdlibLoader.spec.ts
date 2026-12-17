@@ -6,7 +6,6 @@ import {
 	STDLIB_DIRECTORY,
 } from "@essence-lang/standard-library"
 
-import { collectDiagnostics } from "../diagnostics/index"
 import { libraryNames } from "../enricher/builtins"
 import { enrichPrograms } from "../enricher/index"
 import { primitiveTypes } from "../enricher/primitives"
@@ -433,15 +432,10 @@ describe("Standard Library Loader", () => {
 			protocols: {},
 		}
 
-		let { result, diagnostics } = collectDiagnostics(() =>
-			enrichPrograms([
-				{ program: left.program, scope },
-				{ program: right.program, scope },
-			]),
-		)
-
-		// Nothing reaches the surrounding collection, which would be the user's.
-		expect(diagnostics).toEqual([])
+		let result = enrichPrograms([
+			{ program: left.program, scope },
+			{ program: right.program, scope },
+		])
 
 		// The refusals come after the hoist rounds, and are routed as the
 		// rounds' own `unknown-type` is, each to its file in source order.
@@ -476,14 +470,10 @@ describe("Standard Library Loader", () => {
 			protocols: {},
 		}
 
-		let { result, diagnostics } = collectDiagnostics(() =>
-			enrichPrograms([
-				{ program: left.program, scope },
-				{ program: right.program, scope },
-			]),
-		)
-
-		expect(diagnostics).toEqual([])
+		let result = enrichPrograms([
+			{ program: left.program, scope },
+			{ program: right.program, scope },
+		])
 
 		expect(
 			result.map((enriched) =>

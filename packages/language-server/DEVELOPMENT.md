@@ -127,12 +127,9 @@ workspace folders, is retired by that batch and its list cleared.
 
 ### Where the Server suspends
 
-Every stage of the Compiler collects its Diagnostics into module-level state, which is safe while no two compilations
-interleave. So the server suspends only between whole compilations:
-
-- A request handler awaits `yieldToConnection` once, before it compiles anything, and never inside.
-- An analysis callback runs to completion.
-- A sweep hands the loop back between two entries and never inside one.
+A request handler suspends once, in `isCurrent`, before it compiles anything. It answers only if the request was not
+cancelled and its document is still at the version whose Positions the request named. Nothing after that check
+suspends, so the answer reads the version that was checked. `compilationSeam.spec.ts` holds the rule.
 
 `yieldToConnection` waits one macrotask. `$/cancelRequest` is a message on the same connection. A handler that ran
 straight through would read its token before that message was read off the socket. A microtask runs before any I/O, so
@@ -611,13 +608,11 @@ it last said.
 
 ### Why a Worker
 
-The session compiles and runs tests in a Worker rather than in the server, for three reasons:
+The session compiles and runs tests in a Worker rather than in the server, for two reasons:
 
 1. A Program writes to `process.stdout`, and the server's stdout carries the protocol. One `terminal::print` would
    corrupt the connection.
-2. The Compiler collects Diagnostics into module-level state, which is safe only while no two compilations interleave.
-   A test compile suspends inside itself, since bundling is asynchronous, so it cannot run beside the analysis.
-3. A test can loop for ever. A Worker can be terminated; the server cannot interrupt itself.
+2. A test can loop for ever. A Worker can be terminated; the server cannot interrupt itself.
 
 Every bundle a Worker loads is a Module it can never unload. Once it holds as many as it will, it reports itself
 exhausted, and the session starts a new Worker.

@@ -340,8 +340,8 @@ async function handle(request: TestWorkerRequest): Promise<void> {
 	})
 }
 
-// One request at a time, in arrival order. A message arriving mid-compile
-// would otherwise interleave two Diagnostic collections.
+// One request at a time, in arrival order. A bundle is imported once, so two
+// runs of it at once would share its runtime's output sink and coverage span.
 let queue: Promise<void> = Promise.resolve()
 
 parentPort?.on("message", (request: TestWorkerRequest) => {

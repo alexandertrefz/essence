@@ -286,8 +286,7 @@ export class AnalysisLoop {
 		})
 	}
 
-	// One entry of the sweep, start to finish, so no compilation interleaves.
-	// See "Where the Server suspends" in DEVELOPMENT.md.
+	// One entry of the sweep. See "The workspace sweep" in DEVELOPMENT.md.
 	private runSweepChunk(): void {
 		let entryPath = this.sweep.queue.shift()
 
