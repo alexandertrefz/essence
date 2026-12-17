@@ -989,7 +989,7 @@ A box hides its value's type, so some protocols can not be boxed. Each is [`unbo
 - **An answer holds a `Self`.** An answer of bare `Self` goes back in a box. `List<Self>` has no box to go back in.
 - **An unfixed associated type.** Fix it in the bound, as in `any Container<Item = Integer>`.
 
-Where a protocol can not be boxed, a type parameter bounded by it does the work. A closed set of types is a [union](/docs/language/unions-and-type-aliases) or a [choice](/docs/language/choices), not a box. A box can not cross into JavaScript, since a host can not build a witness.
+Where a protocol can not be boxed, a type parameter bounded by it does the work. A closed set of types is a [union](/docs/language/unions-and-type-aliases) or a [choice](/docs/language/choices-and-match), not a box. A box can not cross into JavaScript, since a host can not build a witness.
 
 ## The six standard-library protocols
 
