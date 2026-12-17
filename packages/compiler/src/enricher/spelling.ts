@@ -14,11 +14,11 @@ import {
 	spellType,
 } from "../helpers/describe"
 import { closestMatch } from "../helpers/suggest"
-import { loadStdlib, stdlibIsLoading } from "../stdlib/load"
+import { loadStdlib } from "../stdlib/load"
 import { matchesTypeWithBindings } from "../types/algebra"
 import { type GenericBindings } from "../types/substitution"
 import { flattenUnionMembers } from "../types/walks"
-import { modulePathOf } from "./scope"
+import { inLibraryLoad, modulePathOf } from "./scope"
 
 // The name this Scope binds a declaration under. That is its declared name
 // where that binds it, else the nearest name that does, such as an import
@@ -329,7 +329,7 @@ export function choiceDeclarationIn(
 	let modulePath = separator < 0 ? "" : identity.slice(0, separator)
 	let declared =
 		modulePath === ""
-			? libraryChoiceDeclaration(identity)
+			? libraryChoiceDeclaration(identity, scope)
 			: foreignChoiceDeclaration(
 					{ identity, name: displayChoiceName(identity), modulePath },
 					scope,
@@ -341,8 +341,12 @@ export function choiceDeclarationIn(
 // A library Choice's identity carries no Module path, so the one that
 // declares it is looked up. `Result<String, FileFailure>::is` needs it where
 // the Program imported only `Files`.
-function libraryChoiceDeclaration(identity: string): common.Type | null {
-	if (stdlibIsLoading()) {
+function libraryChoiceDeclaration(
+	identity: string,
+	scope: enricher.Scope,
+): common.Type | null {
+	// The finished library can not be read while it loads.
+	if (inLibraryLoad(scope)) {
 		return null
 	}
 

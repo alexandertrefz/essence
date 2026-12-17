@@ -473,6 +473,7 @@ export function loadStdlibFrom(
 		constants: new Set(),
 		types: scopeMap(primitiveTypes),
 		protocols: scopeMap(),
+		libraryLoad: true,
 	}
 
 	// Resolved against the sources handed in, which a test may give without a
@@ -798,13 +799,9 @@ export function isCanonicalStdlib(stdlib: Stdlib): boolean {
 
 // Set while the library loads. Code the load runs that asks for the library
 // would start the load again, and recurse until the parser overflows the stack.
+// A library source's own enrichment tells it stands in the load by its Scope;
+// see `inLibraryLoad`.
 let loading = false
-
-// Whether the standard library is loading now. Code a library source's own
-// enrichment runs asks this before it reads the finished library.
-export function stdlibIsLoading(): boolean {
-	return loading
-}
 
 export function loadStdlib(): Stdlib {
 	if (cachedStdlib === null) {

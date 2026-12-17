@@ -26,6 +26,21 @@ export function modulePathOf(scope: enricher.Scope): string | null {
 	return null
 }
 
+// Whether the Scope stands in the standard library's own load.
+export function inLibraryLoad(scope: enricher.Scope): boolean {
+	for (
+		let current: enricher.Scope | null = scope;
+		current !== null;
+		current = current.parent
+	) {
+		if (current.libraryLoad === true) {
+			return true
+		}
+	}
+
+	return false
+}
+
 // Whether the nearest binding of a name stands below the Program's top level:
 // in a body or a `tests` block. The top level refuses a second declaration of a
 // library Namespace's name, so only there can a Program's Namespace take one.

@@ -11,14 +11,13 @@ import {
 	namespaceWhere,
 	specifierTo,
 } from "../helpers/describe"
-import { stdlibIsLoading } from "../stdlib/load"
 import { matchesType } from "../types/algebra"
 import { flattenUnionMembers, genericNamesMentioned } from "../types/walks"
 import { refusedBound, resolveWrittenBounds } from "./bounds"
 import { libraryNames } from "./builtins"
 import { resolveClauseProtocol } from "./protocolArguments"
 import { declaredChoiceGenerics, describeProtocol } from "./resolvers"
-import { modulePathOf } from "./scope"
+import { inLibraryLoad, modulePathOf } from "./scope"
 
 // Where a Type belongs, which decides who may declare its conformances. A
 // `modulePath` of null is a Module that forwards the name from another.
@@ -75,7 +74,7 @@ export function orphanedProtocol(
 	protocol: common.ProtocolType,
 	scope: enricher.Scope,
 ): { foreign: string; home: Exclude<TypeHome, { kind: "here" }> } | undefined {
-	if (node.targetType === null || isLibraryLoad(scope)) {
+	if (node.targetType === null || isLibrarySource(scope)) {
 		return undefined
 	}
 
@@ -657,9 +656,8 @@ function protocolDeclaredHere(
 		return identity.startsWith(`${modulePath}#`)
 	}
 
-	// A library source is enriched while the library loads, and every bare
-	// identity is the library's own then.
-	if (stdlibIsLoading()) {
+	// Every bare identity is the library's own in the library's load.
+	if (inLibraryLoad(scope)) {
 		return true
 	}
 
@@ -688,9 +686,10 @@ function declaredName(shown: string): string {
 	return shown.split("<")[0]!
 }
 
-// The standard library's own load sets no `preludeNames`, since it is the
-// Prelude. One of its sources compiled on its own is marked instead.
-function isLibraryLoad(scope: enricher.Scope): boolean {
+// Whether the Scope is a standard library source's. The library's own load
+// sets no `preludeNames`, since it is the Prelude. A source compiled on its
+// own is marked.
+function isLibrarySource(scope: enricher.Scope): boolean {
 	for (
 		let current: enricher.Scope | null = scope;
 		current !== null;

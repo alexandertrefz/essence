@@ -178,6 +178,10 @@ export type Scope = {
 	// Set on the top level Scope of a standard library source compiled on its
 	// own. The library is the Prelude, so the orphan rule exempts it.
 	libraryDocument?: true
+	// Set on the root Scope of the standard library's own load, which every
+	// library source is enriched under. A bare identity is the library's own
+	// there, and the finished library can not be read yet.
+	libraryLoad?: true
 	// What the Parser abandoned, set on the top level Scope. A read of a name
 	// whose Declaration was dropped resolves to an Error without a Diagnostic,
 	// so one syntax error reports once. Absent where the Parser dropped nothing.
