@@ -565,6 +565,12 @@
 
 ### CLI and test runner
 
+- `essence dump <file> --stage <name>` prints what one compiler stage makes
+  of a source: the `parsed`, `typed`, `simplified` or `optimised` tree as
+  JSON, or the entry module's `javascript`, the default. With
+  `--without-optimisation` it shows what one pass changed.
+- `--verbose` prints where the compiler threw for an `internal-error` found
+  while checking a file, not only for one that stopped the build.
 - A test or a suite hands the host capabilities of its own with `with`:
   `test "asks" with { http = fake } { … }`. On a suite it covers the
   suite's statements and every test inside it, and an inner one wins. A

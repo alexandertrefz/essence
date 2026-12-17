@@ -487,4 +487,22 @@ Stop on line 9, inside the literal. In the console, `limit` returns `4`, because
 
 **Exceptions rarely pause.** Two exception filters exist: Uncaught Exceptions, on by default, and Caught Exceptions, off. Essence reports failure as a value, a [`Result`](/docs/language/result) or an [`Optional`](/docs/language/optional), so neither fires often. A stack overflow does not pause: the `RangeError` arrives in the Debug Console, and the session ends.
 
-**The optimiser is off for everything you step.** That includes the standard library. When a program misbehaves only when optimised, build it with [`--without-optimisation <pass>`](/docs/reference/cli#build--without-optimisation), which turns off the pass you name, and compare.
+**The optimiser is off for everything you step.** That includes the standard library. [When the compiler is wrong](#when-the-compiler-is-wrong) covers a program that misbehaves only when optimised.
+
+## When the compiler is wrong
+
+A program that misbehaves only when optimised has met a compiler bug. To find the pass that causes it:
+
+1. Build with [`--no-optimise`](/docs/reference/cli#build--no-optimise). If the program now behaves, an optimisation pass is at fault.
+2. Turn passes off one at a time with [`--without-optimisation <pass>`](/docs/reference/cli#build--without-optimisation). [Optimisations](/docs/reference/optimisations) lists their names. No pass depends on another, so any set of them builds a correct program.
+3. Compare what the pass wrote. [`essence dump`](/docs/reference/cli#dump) prints the entry module's JavaScript, with and without the pass:
+
+```sh
+essence dump app.es > with.js
+essence dump app.es --without-optimisation inline-loops > without.js
+diff with.js without.js
+```
+
+When no pass is at fault, `essence dump --stage typed` and `--stage simplified` show what the compiler made of the source before any pass ran.
+
+An error that reads `Internal Compiler Error` is a compiler bug as well. [`--verbose`](/docs/reference/cli#global--verbose) prints where the compiler threw, which is the part of the report a bug needs.

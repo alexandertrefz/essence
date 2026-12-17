@@ -10,6 +10,7 @@ import type { BundleOutput } from "@essence-lang/compiler/bundler"
 import { type CompileMode, modeOf } from "@essence-lang/compiler/compileMode"
 import {
 	containsErrors,
+	internalError,
 	placelessDiagnostic,
 } from "@essence-lang/compiler/diagnostics"
 import {
@@ -147,7 +148,6 @@ export type CompileOutcome = {
 	bytes: number | null
 	gzipBytes: number | null
 	failedStage: StageName | null
-	stack: string | null
 	// Whether this entry's bundle came from the bundle cache.
 	cached: boolean
 	// The mutation sites of every Module the entry reaches, when asked. A
@@ -635,7 +635,6 @@ export async function compileFile(
 		bytes: null,
 		gzipBytes: null,
 		failedStage,
-		stack: null,
 		cached: false,
 		...extras,
 	})
@@ -845,19 +844,9 @@ export async function compileFile(
 		})
 	} catch (error) {
 		// A throw here is a Compiler bug. As a Diagnostic it lets a batch go on,
-		// and the stack is kept for `--verbose`.
-		own.push(
-			placelessDiagnostic(
-				"error",
-				`Internal Compiler error: ${
-					error instanceof Error ? error.message : String(error)
-				}`,
-				"internal-error",
-			),
-		)
+		// and it keeps the stack for `--verbose`.
+		own.push(internalError(error))
 
-		return failed(null, {
-			stack: error instanceof Error ? (error.stack ?? null) : null,
-		})
+		return failed(null)
 	}
 }

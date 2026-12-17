@@ -428,6 +428,49 @@ How many files check in parallel, as for `build`.
 
 Counts every warning as an Error, so a file with a warning fails the check with exit code 1. The warning gains the Note "Warnings are denied, so this one counts as an Error." A warning the project's [`diagnostics.severity`](/docs/reference/project-file#diagnostics-severity) turns off stays off. The project file can deny warnings for every run with [`diagnostics.denyWarnings`](/docs/reference/project-file#diagnostics-denyWarnings).
 
+## dump
+
+Print what one compiler stage makes of a source.
+
+```sh
+essence dump <file> [--stage <name>] [options]
+```
+
+`dump` compiles one source in this process, past every cache, and prints one stage's output to stdout. It is for finding the stage that miscompiles a program: dump the stages in order, and read where the output stops matching the source. Diagnostics go to stderr.
+
+Without `--stage`, it prints the entry module's own JavaScript, before the runtime is bundled with it. For `greeting.es`, after the imports:
+
+```js
+function greeting(name) {
+	return String.createString("Hello, " + $es_String_toString(name).value + "!");
+}
+$es_Terminal_print($host.terminal, greeting($pool_0), void 0, $pool_1);
+```
+
+The other stages are trees, printed as JSON. Each type is spelled as it is written, such as `List<Integer>`, and each position is `line:column-line:column`.
+
+`dump` prints the `parsed` and `typed` stages even when the program has errors, since the tree the compiler recovered is often what needs reading. The later stages need a program without errors, and `dump` exits with 1 without printing one.
+
+### <span id="dump--stage">`--stage <name>`</span>
+
+The stage to print, in pipeline order:
+
+- `parsed` is the syntax tree.
+- `typed` is the tree with every type inferred.
+- `simplified` is the tree the JavaScript is written from, before optimisation.
+- `optimised` is the same tree after optimisation.
+- `javascript`, the default, is the entry module's code.
+
+Any other name exits with 2.
+
+### <span id="dump--no-optimise">`--no-optimise`</span>
+
+Runs no optimisation pass, as for `build`. The `optimised` stage is then the `simplified` one.
+
+### <span id="dump--without-optimisation">`--without-optimisation <pass>`</span>
+
+Turns off one pass by name, as for `build`. Comparing the `javascript` stage with and without a pass shows what that pass changed.
+
 ## watch
 
 Recompile whenever a source changes. Alias `w`.

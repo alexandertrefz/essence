@@ -17,6 +17,8 @@ import {
 	commands,
 	DEFAULT_PROGRAM_NAME,
 	defaultCommand,
+	type DumpStage,
+	dumpStages,
 	findCommand,
 	type OptionSpec,
 	optionsFor,
@@ -101,6 +103,8 @@ export type OptionValues = {
 	// a seed makes one and reports it beside any failure.
 	seed: string | undefined
 	cases: number | null
+	// The stage `essence dump` prints.
+	stage: DumpStage
 }
 
 export type Invocation = {
@@ -154,6 +158,7 @@ export const emptyOptions: OptionValues = {
 	update: false,
 	seed: undefined,
 	cases: null,
+	stage: "javascript",
 }
 
 // The optimisation flags as the Compiler reads them; none named runs every pass.
@@ -400,6 +405,24 @@ function readCoverageReport(
 	return raw
 }
 
+function readStage(raw: string | undefined, command: CommandSpec): DumpStage {
+	if (raw === undefined) {
+		return "javascript"
+	}
+
+	let stage = dumpStages.find((name) => name === raw)
+
+	if (stage === undefined) {
+		throw new UsageError(
+			`There is no stage called "${raw}".`,
+			command,
+			`Try ${dumpStages.join(", ")}.`,
+		)
+	}
+
+	return stage
+}
+
 // Checked here, since the Optimiser would silently ignore a misspelt pass. The
 // message lists every valid name.
 function readDisabledPasses(
@@ -552,6 +575,7 @@ export function parseArguments(
 			update: values.update === true,
 			seed: values.seed as string | undefined,
 			cases: readCases(values.cases as string | undefined, command),
+			stage: readStage(values.stage as string | undefined, command),
 		},
 		files: parsed.positionals.map((positional) => String(positional)),
 		programArguments: program,

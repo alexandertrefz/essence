@@ -213,6 +213,13 @@ async function dispatch(
 		case "check":
 			return runCheck(context, command, files)
 
+		case "dump": {
+			// Imported where used, so no other command loads the emitter for it.
+			let { runDump } = await import("./dump")
+
+			return runDump(context, command, files)
+		}
+
 		case "init":
 			return runInit(context, command)
 
@@ -337,7 +344,7 @@ export async function run(
 		terminal.err("")
 		terminal.err(
 			`  ${palette.error(theme.symbols.error)} ${palette.error(
-				"Internal Compiler error",
+				"Internal Compiler Error",
 			)}`,
 		)
 		terminal.err(

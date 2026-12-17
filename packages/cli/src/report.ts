@@ -281,11 +281,14 @@ export function renderSingleReport(
 			lines.push(`${INDENT}${INDENT}${palette.muted(stopped)}`)
 		}
 
-		if (outcome.stack !== null && context.verbose) {
-			lines.push("")
+		// Where the Compiler threw, for an `internal-error`.
+		for (let { stack } of context.verbose ? outcome.diagnostics : []) {
+			if (stack !== undefined) {
+				lines.push("")
 
-			for (let line of outcome.stack.split("\n")) {
-				lines.push(`${INDENT}${INDENT}${palette.faint(line)}`)
+				for (let line of stack.split("\n")) {
+					lines.push(`${INDENT}${INDENT}${palette.faint(line)}`)
+				}
 			}
 		}
 

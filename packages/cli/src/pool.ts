@@ -5,7 +5,7 @@ import {
 	type CompileMode,
 	completeMode,
 } from "@essence-lang/compiler/compileMode"
-import { placelessDiagnostic } from "@essence-lang/compiler/diagnostics"
+import { internalError } from "@essence-lang/compiler/diagnostics"
 
 import {
 	type CompileOutcome,
@@ -117,21 +117,12 @@ function workerFailure(
 		ok: false,
 		sourceText: "",
 		modules: [],
-		diagnostics: [
-			placelessDiagnostic(
-				"error",
-				`Internal Compiler error: ${
-					error instanceof Error ? error.message : String(error)
-				}`,
-				"internal-error",
-			),
-		],
+		diagnostics: [internalError(error)],
 		timings: [],
 		duration: 0,
 		bytes: null,
 		gzipBytes: null,
 		failedStage: null,
-		stack: error instanceof Error ? (error.stack ?? null) : null,
 		cached: false,
 	}
 }

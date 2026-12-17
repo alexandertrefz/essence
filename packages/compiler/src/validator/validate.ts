@@ -6,6 +6,7 @@ import {
 	primary,
 	reportError,
 	reportInformation,
+	reportInternalError,
 	reportWarning,
 	secondary,
 } from "../diagnostics/index"
@@ -241,20 +242,6 @@ function partiallyRead(position: common.Position): boolean {
 	}
 
 	return false
-}
-
-function reportInternalError(error: unknown, position: common.Position): void {
-	reportError(
-		`Internal Compiler Error: ${
-			error instanceof Error ? error.message : String(error)
-		}`,
-		position,
-		{
-			code: "internal-error",
-			labels: [primary(position, "the Compiler threw here")],
-			notes: ["This is a bug in the Compiler, not in the Program."],
-		},
-	)
 }
 
 function validateTestsNode(node: common.typed.TestsNode): void {

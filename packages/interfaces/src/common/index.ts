@@ -100,6 +100,8 @@ export type Diagnostic = {
 	// The facts a mechanical Quick Fix needs, so it reads no sentence. See
 	// "Diagnostic data" in DEVELOPMENT.md.
 	data?: DiagnosticData
+	// Where the Compiler threw, on an `internal-error`. `--verbose` prints it.
+	stack?: string
 } & (
 	| {
 			// What the language server underlines and deduplicates on. The

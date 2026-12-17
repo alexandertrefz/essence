@@ -2,9 +2,9 @@ import {
 	analyseEnriched,
 	analyseLinkedModules,
 	type Cancellation,
-	internalError,
 	isCancelled,
 } from "@essence-lang/compiler/analysis"
+import { internalError } from "@essence-lang/compiler/diagnostics"
 import {
 	canonicalPath,
 	isStdlibDocument,

@@ -78,6 +78,7 @@ import {
 	formatDuration,
 	pluralise,
 	renderDiagnosticsFor,
+	renderSingleReport,
 } from "../report"
 import { createCompileSession, groupEntries } from "../session"
 import { isInteractive, type Terminal, truncate } from "../terminal"
@@ -166,7 +167,6 @@ function outcome(overrides: Partial<CompileOutcome> = {}): CompileOutcome {
 		bytes: 2048,
 		gzipBytes: 512,
 		failedStage: null,
-		stack: null,
 		cached: false,
 		...overrides,
 	}
@@ -1027,6 +1027,36 @@ describe("CLI", () => {
 		})
 	})
 
+	// An `internal-error` keeps where the Compiler threw, and only `--verbose`
+	// prints it.
+	describe("internal errors", () => {
+		let crashed = outcome({
+			ok: false,
+			diagnostics: [
+				{
+					...testDiagnostic({
+						severity: "error",
+						message: "Internal Compiler Error: boom",
+					}),
+					stack: "Error: boom\n    at enrichNode (enrich.ts:12:3)",
+				},
+			],
+		})
+		let reportFor = (verbose: boolean): string =>
+			renderSingleReport(
+				crashed,
+				createContext({ ...testOptions(), verbose }, "essence").report,
+			)
+
+		it("prints the Compiler's stack under --verbose", () => {
+			expect(reportFor(true)).toContain("at enrichNode (enrich.ts:12:3)")
+		})
+
+		it("leaves the stack out otherwise", () => {
+			expect(reportFor(false)).not.toContain("enrichNode")
+		})
+	})
+
 	describe("JSON report", () => {
 		it("flattens Diagnostics to plain positions", () => {
 			let report = toJSONReport(
@@ -1474,6 +1504,7 @@ function testOptions(overrides: Partial<OptionValues> = {}): OptionValues {
 		update: false,
 		seed: undefined,
 		cases: null,
+		stage: "javascript",
 		...overrides,
 	}
 }

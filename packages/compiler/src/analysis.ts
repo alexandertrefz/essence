@@ -5,7 +5,7 @@ import {
 	collectDiagnostics,
 	containsErrors,
 	inSourceOrder,
-	placelessDiagnostic,
+	internalError,
 	primary,
 	reportError,
 } from "./diagnostics/index"
@@ -242,16 +242,6 @@ export type Cancellation = {
 
 export function isCancelled(cancellation: Cancellation | undefined): boolean {
 	return cancellation?.isCancellationRequested === true
-}
-
-export function internalError(error: unknown): common.Diagnostic {
-	return placelessDiagnostic(
-		"error",
-		`Internal Compiler Error: ${
-			error instanceof Error ? error.message : String(error)
-		}`,
-		"internal-error",
-	)
 }
 
 // One Diagnostic per broken dependency, on the first group that names it.

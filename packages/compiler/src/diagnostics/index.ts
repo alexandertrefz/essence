@@ -52,6 +52,7 @@ type DiagnosticDetails = {
 	helps?: Array<string>
 	tags?: Array<common.DiagnosticTag>
 	data?: common.DiagnosticData
+	stack?: string
 }
 
 // The overloads require a Diagnostic with a Position to name at least one
@@ -153,6 +154,43 @@ export function placelessDiagnostic(
 		helps: [],
 		code,
 	}
+}
+
+// A throw inside a stage is a Compiler bug. It becomes an `internal-error`, so
+// the rest of the Program is still checked, and it keeps the stack.
+export function internalError(error: unknown): common.Diagnostic {
+	return {
+		...placelessDiagnostic(
+			"error",
+			internalErrorMessage(error),
+			"internal-error",
+		),
+		...stackOf(error),
+	}
+}
+
+export function reportInternalError(
+	error: unknown,
+	position: common.Position,
+): void {
+	reportError(internalErrorMessage(error), position, {
+		code: "internal-error",
+		labels: [primary(position, "the Compiler threw here")],
+		notes: ["This is a bug in the Compiler, not in the Program."],
+		...stackOf(error),
+	})
+}
+
+function internalErrorMessage(error: unknown): string {
+	return `Internal Compiler Error: ${
+		error instanceof Error ? error.message : String(error)
+	}`
+}
+
+function stackOf(error: unknown): { stack?: string } {
+	return error instanceof Error && error.stack !== undefined
+		? { stack: error.stack }
+		: {}
 }
 
 export function containsErrors(diagnostics: Array<common.Diagnostic>): boolean {

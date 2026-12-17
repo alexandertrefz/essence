@@ -231,6 +231,30 @@ const jobsOption: OptionSpec = {
 	defaultDescription: "one per available CPU core, up to 4",
 }
 
+// What `essence dump` can print, in pipeline order.
+export const dumpStages = [
+	"parsed",
+	"typed",
+	"simplified",
+	"optimised",
+	"javascript",
+] as const
+
+export type DumpStage = (typeof dumpStages)[number]
+
+const stageOption: OptionSpec = {
+	name: "stage",
+	type: "string",
+	placeholder: "name",
+	summary: "The stage to print",
+	details:
+		"parsed is the syntax tree, typed is the tree with every Type " +
+		"inferred, simplified and optimised are the trees the JavaScript is " +
+		"written from, before and after optimisation, and javascript is the " +
+		"entry module's own code, before the runtime is bundled with it.",
+	defaultDescription: "javascript",
+}
+
 export const commands: Array<CommandSpec> = [
 	{
 		name: "build",
@@ -388,6 +412,37 @@ export const commands: Array<CommandSpec> = [
 			{
 				command: `${PROGRAM} check src/*.es --json`,
 				description: "Produce Diagnostics for another tool to read",
+			},
+		],
+	},
+	{
+		name: "dump",
+		aliases: [],
+		summary: "Print what one Compiler stage makes of a source",
+		description: [
+			"Compiles one source in this process and prints one stage's " +
+				"output to stdout. A tree is printed as JSON, with each Type " +
+				"spelled as it would be written and each position as " +
+				"line:column-line:column.",
+			"This is for finding the stage that miscompiles a Program. Dump " +
+				"the stages in order and read where the output stops matching " +
+				"the source. To find an optimisation pass, compare the " +
+				"javascript stage with and without --without-optimisation.",
+			"Diagnostics go to stderr. The parsed and typed stages are " +
+				"printed even when the Program has errors, since a recovered " +
+				"tree is often what needs reading. The later stages need a " +
+				"Program without errors.",
+		],
+		usage: [`${PROGRAM} dump <file> [--stage <name>] [options]`],
+		options: [stageOption, noOptimiseOption, withoutOptimisationOption],
+		examples: [
+			{
+				command: `${PROGRAM} dump app.es --stage typed`,
+				description: "Print the tree with every Type inferred",
+			},
+			{
+				command: `${PROGRAM} dump app.es --without-optimisation inline-loops`,
+				description: "Print the JavaScript with one pass turned off",
 			},
 		],
 	},

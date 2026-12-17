@@ -8,6 +8,7 @@ import {
 	primary,
 	report,
 	reportError,
+	reportInternalError,
 	reportWarning,
 	secondary,
 } from "../diagnostics/index"
@@ -1899,20 +1900,6 @@ const guarded = <NodeType>(
 
 		return []
 	}
-}
-
-function reportInternalError(error: unknown, position: common.Position): void {
-	reportError(
-		`Internal Compiler Error: ${
-			error instanceof Error ? error.message : String(error)
-		}`,
-		position,
-		{
-			code: "internal-error",
-			labels: [primary(position, "the Compiler threw here")],
-			notes: ["This is a bug in the Compiler, not in the Program."],
-		},
-	)
 }
 
 // Where an item of a tests section sits: the path its identity is built from,
