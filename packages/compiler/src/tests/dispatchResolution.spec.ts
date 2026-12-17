@@ -7,6 +7,7 @@ import type { common } from "@essence-lang/interfaces"
 
 import { enrich } from "../enricher/index"
 import { phantomTargetChecks } from "../enricher/otherApplications"
+import { describeType } from "../helpers/describe"
 import { optimise } from "../optimiser/index"
 import { parse } from "../parser/index"
 import { simplify } from "../simplifier/index"
@@ -59,6 +60,28 @@ async function run(
 // Diagnostics rather than in which body ran.
 function diagnosticsFor(source: string): Array<common.Diagnostic> {
 	return enrich(parse(source)).diagnostics
+}
+
+// Every dispatch branch in a typed tree, in the order the tree holds them.
+function dispatchCasesIn(
+	node: unknown,
+	seen = new Set<unknown>(),
+): Array<common.DispatchCase> {
+	if (node === null || typeof node !== "object" || seen.has(node)) {
+		return []
+	}
+
+	seen.add(node)
+
+	let own =
+		"dispatch" in node && Array.isArray(node.dispatch)
+			? (node.dispatch as Array<common.DispatchCase>)
+			: []
+
+	return [
+		...own,
+		...Object.values(node).flatMap((child) => dispatchCasesIn(child, seen)),
+	]
 }
 
 // The text a single-line Label covers, so a spec can name what it points at
@@ -309,6 +332,25 @@ describe("Dispatch and Resolution", () => {
 			expect(diagnostics).toHaveLength(1)
 			expect(diagnostics[0].severity).toBe("error")
 			expect(diagnostics[0].code).toBe("unknown-member")
+		})
+
+		// A member path reads each branch's own Parameter, as a literal does.
+		it("reads a member path against the branch that is given it", async () => {
+			let source = `implementation {
+				variable values: List<{ id: Integer }> | List<{ id: String }> = [{ id = 1 }]
+
+				Terminal.inspect(values::map(.id))
+			}`
+
+			expect(
+				dispatchCasesIn(enrich(parse(source)).program).map((branch) =>
+					describeType(branch.contextualArguments[0]!.argument.type),
+				),
+			).toEqual([
+				"(_: { id: Integer }) -> Integer",
+				"(_: { id: String }) -> String",
+			])
+			expect(await run(source, ["empty-list-overlap"])).toEqual(["[ 1 ]"])
 		})
 	})
 

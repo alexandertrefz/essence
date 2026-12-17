@@ -250,8 +250,8 @@ refused value, so the name is not reported a second time as `unknown-name`.
 ## Member paths
 
 A member path such as `.price` or `.address.city` is a Function the compiler writes for the position it stands in.
-`enrichMemberPath` types it as a `MemberPath` Node: the root Type its first step reads off, and each step typed as
-the member it reads. The language server reads the path as written. The simplifier writes it out with
+`enrichMemberPath` in `memberPaths.ts` types it as a `MemberPath` Node: the root Type its first step reads off, and
+each step typed as the member it reads. The language server reads the path as written. The simplifier writes it out with
 `memberPathFunction`, so the optimiser's inliner, the source maps and the debugger see the Function literal the
 author could have written instead.
 
@@ -260,8 +260,10 @@ A position expecting a Function of another arity, or no Function at all, names n
 `path-without-context`. Inside a call that resolved to nothing it stays silent, since the call's own refusal is the
 mistake (`callRefused`). So it does at a position that is itself an Error, as under an annotation naming an
 undeclared Type (`positionWasRefused`). A structural language can not invent a Root Type from a member name, which
-is the same rule a bare `#Case` follows. An Argument is matched in one pass and enriched in another. So a path
-matched as an Argument reads back the Type the matching recorded (`recordedMemberPathType`).
+is the same rule a bare `#Case` follows. An Argument is matched in one pass and enriched in another. So the call
+hands a path matched as an Argument the position its winner read it at (`enrichMemberPathArgument`); see "Argument
+positions". A position that names no Function of one Parameter is read as no position, and a path handed none
+reads as a refused call's Argument.
 
 Each step reads a member off a Record or a Case. An Optional, a Union, a Choice or a List has to be decided by a
 Match before it is read. A step off one reports `path-step-not-a-record`. So does a step off a Type Parameter the
@@ -271,10 +273,10 @@ a step off a Type Parameter inside a refused call, whose own refusal is the mist
 A step off any other Type Parameter, one no Scope declares, is the call's, which has not decided it
 (`answersStepOffTypeParameter`). It reports `path-without-context` itself, as a construction reports
 `undecided-type-arguments`: no Type names the member. In `free(5, .price)` the `5` binds no `T`. Its Error
-would bind `T`, which then reads as decided, so the probe records such a reading without the call's bindings
-(`stopsAtUndecidedStep`). The Error it answers keeps the call from reporting `T` a second time. A lone signature
-leaves its mismatch to the validator, which stands down over the path's Error, so the path's report is the one the
-reader sees.
+would bind `T`, which then reads as decided. So a path the match stopped at such a step reads its position as the
+match gave it, without the call's bindings (`memberPathTypeAt`, `stopsAtUndecidedStep`). The Error it answers
+keeps the call from reporting `T` a second time. A lone signature leaves its mismatch to the validator, which stands
+down over the path's Error, so the path's report is the one the reader sees.
 
 The written-out Parameter is named `_0`. The grammar reads `_` as a Symbol, so no source can spell that name and no
 binding of the author's can capture it. It is also the name `simplifyParameter` gives an unnamed Parameter.
@@ -1183,10 +1185,10 @@ stands in no Argument. A literal with no Parameters is reported at its empty Par
 ### Arguments that read their position
 
 `makeArgumentTyper` enriches each Argument once per Invocation and reuses the typed Node for every overload probe
-and for the final Node. Three kinds of Argument read the position they stand in, which is the Parameter Type of
-whichever candidate wins. They are re-read against each candidate, silently, and each probe records the Parameter
-Type it read them under. The enrichment of the committed call then reads the winner's recording back and reports
-once.
+and for the final Node. Some kinds of Argument read the position they stand in, which is the Parameter Type of
+whichever candidate wins. They are re-read against each candidate, silently. The enrichment of the committed call
+then reads each one at the winner's position and reports once. A member path is handed that position (see
+"Argument positions"). The other kinds still read back a recording each probe made (see "Probe recordings").
 
 A reading takes the `Enrichment` it reports into when it is read, not when the typer is made: `getType` and the
 typer's other readings take it as an Argument, since a probe reads in a trial of its own. `matchArguments` in
@@ -1223,17 +1225,32 @@ answers an Error for a Type Parameter it leaves open. No recording is left behin
 read a position that decided nothing. A bare construction whose payload does not fit a candidate leaves no
 recording either. So a candidate it does not fit can not decide it.
 
-A member path records any position that names a Function of one Parameter, even where its steps do not read there.
-The enrichment then reports about the steps rather than about a missing context. A path whose steps do not read
-answers an Error, which matches every Parameter, so the readable Arguments decide the candidate. A path stopped by a
-Type Parameter the call has not decided is recorded without the call's bindings; see "Member paths".
+A member path reads at any position that names a Function of one Parameter, even where its steps do not read
+there. The enrichment then reports about the steps rather than about a missing context. A path whose steps do not
+read answers an Error, which matches every Parameter, so the readable Arguments decide the candidate. A path stopped
+by a Type Parameter the call has not decided reads its position without the call's bindings; see "Member paths".
+
+### Argument positions
+
+`matchArguments` in `types/inference.ts` notes where it read each Argument (`ArgumentPosition`). A position holds
+the Parameter Type with the bindings known then, the call's bindings, and the Parameter's Type as declared. The
+bindings are the Map the match goes on filling, so a position read once the call has finished reads it as the
+call decided. The selected candidate's positions travel back with what the call resolved: the
+`InferredInvocation`, the Namespace's resolution, then the `ResolvedMethodInvocation` or what
+`resolveFunctionInvocation` answers. The final pass hands each Argument its own (`enrichArgumentNode`), so nothing
+is recorded per Node. A Method's receiver is matched first, and its position is dropped with it.
+
+A lone signature whose Arguments pair passes the positions its mismatch was read at, as its Arguments are read
+there. A call that selected nothing passes none, so its Arguments read as a refused call's. A dispatch branch keeps
+its own positions for its copies of the Arguments, and the last branch's stand for the shared Arguments, as its
+recordings do.
 
 ### Probe recordings
 
 The Arguments that read their position are read while the call is matched, the only moment the expected Type is
 known. The typed Nodes are built in a later pass without that context, so the reading is recorded per Node and read
-back. The records live in the `ProbeTable`s of `probes.ts`: `contextualFunctionTypes`, `contextualCaseValueTypes`,
-`contextualContainerTypes` and `contextualMemberPathTypes`.
+back. The records live in the `ProbeTable`s of `probes.ts`: `contextualFunctionTypes`, `contextualCaseValueTypes`
+and `contextualContainerTypes`.
 They are keyed by the parser Node, so a re-parse starts empty and nothing needs invalidating.
 
 A record keeps the expected Type together with the call's bindings rather than substituting them at once. An
@@ -1453,10 +1470,10 @@ Namespace in hand, a failure reports the Arguments against the receiver as writt
 `Optional#Value`, would name a Case the author never wrote.
 
 Each branch commits its own recordings as it settles. The Invocation's shared Argument Nodes end up typed by the
-last branch. An Argument that reads its position, an unannotated Function literal or a member path, also gets a copy
-per branch (`contextualArgumentsForBranch`). The emitted dispatch hands each branch its own copy, so
-`(item) { <- item::label() }` calls each member's own `label`. A body that does not compile against one member's
-Method is an error about the call. A fault every branch shares is reported once, because Diagnostics deduplicate.
+last branch, at its positions. An Argument that reads its position, an unannotated Function literal or a member
+path, also gets a copy per branch (`contextualArgumentsForBranch`). The emitted dispatch hands each branch its own
+copy, so `(item) { <- item::label() }` calls each member's own `label`. A body that does not compile against one
+member's Method is an error about the call. A fault every branch shares is reported once, because Diagnostics deduplicate.
 
 Each branch may leave a Type Parameter of its own Method unbound, so `dispatchedInvocation` reports them once every
 branch has settled, each name once per call, whatever order the members stand in (`unboundToReport`). One a

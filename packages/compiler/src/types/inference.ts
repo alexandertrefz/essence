@@ -1186,6 +1186,19 @@ export type MatchableArgument<Reading = never> = {
 	enrichAhead?: (reading: Reading) => void
 }
 
+// Where a match read one Argument: its Parameter's Type with the bindings
+// known then, the call's bindings and the Type as declared. The match goes on
+// filling the bindings. See "Argument positions" in
+// packages/compiler/src/enricher/DEVELOPMENT.md.
+export type ArgumentPosition = {
+	expectedType: common.Type
+	bindings: GenericBindings | null
+	declaredType: common.Type
+}
+
+// Each Argument's position, in written order, or null for one never read.
+export type ArgumentPositions = Array<ArgumentPosition | null>
+
 // Which Argument each Parameter was given, or null for a default, and the
 // omitted Parameters, both indexed over the full signature, receiver included.
 export type ArgumentPairing = {
@@ -1205,9 +1218,13 @@ export type ArgumentMismatchDetail = {
 }
 
 export type ArgumentMatchResult =
-	| { type: "Match"; omittedParameterIndices: Array<number> }
+	| {
+			type: "Match"
+			omittedParameterIndices: Array<number>
+			positions: ArgumentPositions
+	  }
 	| { type: "ArityMismatch" }
-	| ArgumentMismatch
+	| (ArgumentMismatch & { positions: ArgumentPositions })
 
 export type ArgumentMismatch = {
 	type: "ArgumentMismatch"
@@ -1466,6 +1483,7 @@ export function matchArguments<Reading>(
 
 	let inferenceContext = options.inference ?? null
 	let mismatchedArgumentIndices: Array<number> = []
+	let positions: ArgumentPositions = matchableArguments.map(() => null)
 
 	let order = deferredArgumentOrder(
 		parameters,
@@ -1520,9 +1538,17 @@ export function matchArguments<Reading>(
 		// The label is compared first, so an Argument at the wrong label is never
 		// typed.
 		if (parameter.name === argument.name) {
+			let bindings = inferenceContext?.bindings ?? null
+
+			positions[argumentIndex] = {
+				expectedType,
+				bindings,
+				declaredType: parameter.type,
+			}
+
 			let argumentType = argument.getType(
 				expectedType,
-				inferenceContext?.bindings ?? null,
+				bindings,
 				reading,
 				parameter.type,
 			)
@@ -1562,6 +1588,7 @@ export function matchArguments<Reading>(
 				type: "ArgumentMismatch",
 				mismatchedArgumentIndices: [argumentIndex],
 				parameterForArgument: argumentPairingInverse(pairing),
+				positions,
 			}
 		}
 
@@ -1576,6 +1603,7 @@ export function matchArguments<Reading>(
 				(left, right) => left - right,
 			),
 			parameterForArgument: argumentPairingInverse(pairing),
+			positions,
 		}
 	}
 
@@ -1586,6 +1614,7 @@ export function matchArguments<Reading>(
 	return {
 		type: "Match",
 		omittedParameterIndices: pairing.omittedParameterIndices,
+		positions,
 	}
 }
 

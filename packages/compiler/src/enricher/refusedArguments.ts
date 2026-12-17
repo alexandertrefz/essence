@@ -117,12 +117,16 @@ export function typerRefusingErrorPlaces(typer: ArgumentTyper): ArgumentTyper {
 				),
 			)
 		},
-		enrichArgumentNode(argument, enrichment) {
+		enrichArgumentNode(argument, enrichment, position) {
 			return refused.has(argument.value)
 				? underRefusedCall(() =>
-						typer.enrichArgumentNode(argument, enrichment),
+						typer.enrichArgumentNode(
+							argument,
+							enrichment,
+							position,
+						),
 					)
-				: typer.enrichArgumentNode(argument, enrichment)
+				: typer.enrichArgumentNode(argument, enrichment, position)
 		},
 	}
 }

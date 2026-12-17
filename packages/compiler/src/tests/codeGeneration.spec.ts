@@ -2054,6 +2054,19 @@ describe("Code Generation", () => {
 			])
 		})
 
+		// No Overload takes the Arguments, so the call's report is the one
+		// mistake. The report reads the path at no Parameter, silently.
+		it("reports only the call where no Overload takes a path's Arguments", () => {
+			let diagnostics = diagnosticsOf(`implementation {
+				${product}
+				Terminal.inspect(products::map(.price, 3))
+			}`)
+
+			expect(diagnostics.map((diagnostic) => diagnostic.code)).toEqual([
+				"no-matching-overload",
+			])
+		})
+
 		// The path's own Error would bind `T`, which then reads as decided.
 		it("refuses a path no Argument decides the Type of", () => {
 			let diagnostics = diagnosticsOf(`implementation {

@@ -389,7 +389,7 @@ export function compilesWithSpecifier(
 ): boolean {
 	underRefusedCall(() =>
 		node.arguments.map((argument) =>
-			typer.enrichArgumentNode(argument, enrichment),
+			typer.enrichArgumentNode(argument, enrichment, null),
 		),
 	)
 

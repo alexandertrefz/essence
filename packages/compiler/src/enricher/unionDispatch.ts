@@ -9,7 +9,10 @@ import {
 	withArticle,
 } from "../helpers/describe"
 import { buildUnion, matchesType, mergeUnionMembers } from "../types/algebra"
-import { filterMostSpecificByTarget } from "../types/inference"
+import {
+	type ArgumentPositions,
+	filterMostSpecificByTarget,
+} from "../types/inference"
 import { flattenUnionMembers, typeContainsUnknown } from "../types/walks"
 import { reportAmbiguousNamespace } from "./ambiguousNamespaces"
 import {
@@ -414,6 +417,8 @@ export type SettledCase = {
 	returnType: common.Type
 	unbound: Array<UnboundGeneric>
 	typer: ArgumentTyper
+	// Where the branch read each written Argument.
+	positions: ArgumentPositions
 }
 
 // A Namespace a branch's probe resolved the Method in, with the recording the
@@ -575,6 +580,7 @@ export function settledCase(
 				node,
 				enrichment,
 				resolvedMethod.recording,
+				resolvedMethod.positions,
 			),
 			// A branch resolving to a generic Choice's derived `is` or `isNot`
 			// widens as a direct call does.
@@ -591,6 +597,7 @@ export function settledCase(
 		returnType: resolvedMethod.returnType,
 		unbound: unboundGenericsOf(resolvedMethod, node),
 		typer,
+		positions: resolvedMethod.positions,
 	}
 }
 
@@ -644,6 +651,8 @@ export function dispatchedInvocation(
 		// Held per branch, since each resolves to a different Method.
 		omittedParameterIndices: [],
 		dispatch: orderDispatchCasesBySpecificity(dispatchCases),
+		// The last branch committed types the shared Arguments.
+		positions: settledCases.at(-1)?.positions,
 	}
 }
 

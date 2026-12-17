@@ -29,6 +29,8 @@ import {
 	matchesTypeWithBindings,
 } from "../types/algebra"
 import {
+	type ArgumentPosition,
+	type ArgumentPositions,
 	createFreshenedInference,
 	filterMostSpecificByTarget,
 	type MatchableArgument,
@@ -95,9 +97,6 @@ import {
 	enrichRecordValue,
 	instantiateCaseFromPayload,
 	makePayloadReadings,
-	memberPathRootType,
-	memberPathSignature,
-	memberPathStepTypes,
 	PayloadReadings,
 } from "./enrichers"
 import type { Enrichment } from "./enrichment"
@@ -118,6 +117,7 @@ import {
 	unboundedParameterHelps,
 	unimportedNamespaceHelps,
 } from "./invocationRefusals"
+import { enrichMemberPathArgument, probedMemberPathType } from "./memberPaths"
 import {
 	getAllNamespacesInScope,
 	namespacesTargeting,
@@ -131,7 +131,6 @@ import {
 	contextualCaseValueTypes,
 	contextualContainerTypes,
 	contextualFunctionTypes,
-	contextualMemberPathTypes,
 	discardingRecordings,
 	probeDepth,
 	type ProbeRecording,
@@ -174,10 +173,7 @@ import { bodyCanWait, completionBarrierIn } from "./scope"
 import { reportEmptyLookup, specifierWasRefused } from "./specifiers"
 import { reportStaticMethodOnValue } from "./staticMethods"
 import { emittedNamespaceName } from "./travellingNamespaces"
-import {
-	isUnwrittenTypeParameter,
-	stopsAtUndecidedStep,
-} from "./typeParameterSteps"
+import { isUnwrittenTypeParameter } from "./typeParameterSteps"
 import {
 	resolveUnionMethodDispatch,
 	dispatchedInvocation,
@@ -219,9 +215,12 @@ export type ArgumentTyper = {
 		bindings?: GenericBindings | null,
 		declaredType?: common.Type,
 	) => common.Type
+	// The final reading of one Argument, at the position the call read it at,
+	// or null where the call selected nothing.
 	enrichArgumentNode: (
 		argument: parser.ArgumentNode,
 		enrichment: Enrichment,
+		position: ArgumentPosition | null,
 	) => common.typed.ArgumentNode
 	// The enriched value of one Argument, from the same cache. A candidate may
 	// need to see what was written, such as a Record Literal with path keys.
@@ -332,7 +331,13 @@ export function makeArgumentTyper(
 	function enrichOnce(
 		value: parser.ExpressionNode,
 		enrichment: Enrichment,
+		position: ArgumentPosition | null = null,
 	): common.typed.ExpressionNode {
+		// A member path is read afresh at the position it is handed.
+		if (value.nodeType === "MemberPath") {
+			return enrichMemberPathArgument(value, enrichment, position)
+		}
+
 		// A generic Function's name the committed candidate read as a literal.
 		// Its plain reading may be cached already, from before the probes.
 		let instantiation = decidedInstantiation(value)
@@ -575,12 +580,7 @@ export function makeArgumentTyper(
 			// under the committed candidate.
 			if (value.nodeType === "MemberPath") {
 				return noteErrors(
-					probedMemberPathType(
-						value,
-						expectedType,
-						bindings,
-						reading,
-					),
+					probedMemberPathType(value, expectedType, reading),
 				)
 			}
 
@@ -667,8 +667,12 @@ export function makeArgumentTyper(
 				cache.set(value, node)
 			})
 		},
-		enrichArgumentNode(argument, enrichment) {
-			let value = enrichOnce(argument.value, enrichment.within(scope))
+		enrichArgumentNode(argument, enrichment, position) {
+			let value = enrichOnce(
+				argument.value,
+				enrichment.within(scope),
+				position,
+			)
 
 			return {
 				nodeType: "Argument",
@@ -680,36 +684,6 @@ export function makeArgumentTyper(
 	}
 
 	return typerRefusingErrorPlaces(typerReadingLiteralBodies(typer))
-}
-
-// What one candidate's Parameter Type makes of a member path. See
-// "Arguments that read their position" in DEVELOPMENT.md.
-function probedMemberPathType(
-	node: parser.MemberPathNode,
-	expectedType: common.Type,
-	bindings: GenericBindings | null,
-	enrichment: Enrichment,
-): common.Type {
-	let rootType = memberPathRootType(expectedType)
-
-	if (rootType === null) {
-		return { kind: "Error" }
-	}
-
-	let stepTypes = memberPathStepTypes(node, rootType, enrichment.trial())
-	let returnType = stepTypes[stepTypes.length - 1] ?? { kind: "Error" }
-
-	// A path stopped by a Type Parameter the call has not decided keeps
-	// that reading, which the Error answered here would otherwise bind.
-	let kept = stopsAtUndecidedStep(rootType, stepTypes) ? null : bindings
-
-	contextualMemberPathTypes.record(node, { expectedType, bindings: kept })
-
-	if (stepTypes.some((stepType) => stepType.kind === "Error")) {
-		return { kind: "Error" }
-	}
-
-	return memberPathSignature(rootType, returnType)
 }
 
 // What the payload alone makes of a bare construction, read silently and
@@ -843,6 +817,8 @@ export type InferredInvocation = {
 	// The Parameters this call wrote no Argument for, indexed over the full
 	// signature, receiver included, as the simplifier emits Arguments.
 	omittedParameterIndices: Array<number>
+	// Where the match read each Argument, a Method's receiver first.
+	positions: ArgumentPositions
 }
 
 // Matches the Arguments left to right against a signature, binding `infer` Type
@@ -870,6 +846,7 @@ function inferInvocation(
 			unboundGenerics: [],
 			bindings: new Map(),
 			omittedParameterIndices: matched.omittedParameterIndices,
+			positions: matched.positions,
 		}
 	}
 
@@ -906,11 +883,14 @@ function inferInvocation(
 		return undefined
 	}
 
-	return substituteInferredReturnType(
-		signature,
-		unfreshenBindings(context.bindings, freshToOriginal),
-		matched.omittedParameterIndices,
-	)
+	return {
+		...substituteInferredReturnType(
+			signature,
+			unfreshenBindings(context.bindings, freshToOriginal),
+			matched.omittedParameterIndices,
+		),
+		positions: matched.positions,
+	}
 }
 
 // The Type Parameters this call bound to a Type with an undecided slot, as an
@@ -1212,11 +1192,17 @@ function invocationWithDecidedSeeds(
 			matchableArguments,
 		)
 
-		return substituteInferredReturnType(
-			signature,
-			unfreshenBindings(second.context.bindings, second.freshToOriginal),
-			result.omittedParameterIndices,
-		)
+		return {
+			...substituteInferredReturnType(
+				signature,
+				unfreshenBindings(
+					second.context.bindings,
+					second.freshToOriginal,
+				),
+				result.omittedParameterIndices,
+			),
+			positions: result.positions,
+		}
 	})
 
 	if (result !== undefined && sawErrorArgument) {
@@ -1331,7 +1317,7 @@ function substituteInferredReturnType(
 	signature: common.BaseFunction,
 	bindings: GenericBindings,
 	omittedParameterIndices: Array<number> = [],
-): InferredInvocation {
+): Omit<InferredInvocation, "positions"> {
 	bindings = withTypeParameterDefaults(signature, bindings)
 
 	let originalBindings = bindings
@@ -1906,6 +1892,8 @@ export function resolveInvokedMethodInNamespace(
 			// What selecting this Overload reported, replayed once the caller
 			// commits to this Namespace.
 			selectionDiagnostics: Array<common.Diagnostic>
+			// Where it read each written Argument.
+			positions: ArgumentPositions
 	  }
 	| undefined {
 	let receiver = receiverType ?? baseType
@@ -1978,6 +1966,8 @@ export function resolveInvokedMethodInNamespace(
 			...selected.diagnostics,
 			...nesting.diagnostics.reported,
 		],
+		// The receiver is matched first.
+		positions: selected.inferred.positions.slice(1),
 	}
 }
 
@@ -2019,6 +2009,9 @@ export type ResolvedMethodInvocation = {
 	dispatch: Array<common.DispatchCase> | null
 	// Set where no Method resolved, rather than one answering an Error.
 	failed?: true
+	// Where the selected entry read each written Argument; a dispatched call's
+	// last branch stands for its shared Arguments. Absent where none was.
+	positions?: ArgumentPositions
 }
 
 export function failedMethodInvocation(): ResolvedMethodInvocation {
@@ -2171,6 +2164,7 @@ export function resolveMethodInvocation(
 				omittedParameterIndices: resolvedMethod.omittedParameterIndices,
 				bindings: resolvedMethod.bindings,
 				selectionDiagnostics: resolvedMethod.selectionDiagnostics,
+				positions: resolvedMethod.positions,
 				recording,
 			})
 		}
@@ -2357,6 +2351,7 @@ export function resolveMethodInvocation(
 					: routedRecord.conformances,
 			omittedParameterIndices: resolvedMethod.omittedParameterIndices,
 			bindings: resolvedMethod.bindings,
+			positions: resolvedMethod.positions,
 			...(routedRecord === null
 				? {}
 				: { derivedMembers: routedRecord.members }),
@@ -2440,6 +2435,7 @@ export function contextualArgumentsForBranch(
 	node: parser.MethodInvocationNode,
 	enrichment: Enrichment,
 	recording: ProbeRecording,
+	positions: ArgumentPositions,
 ): common.DispatchCase["contextualArguments"] {
 	let contextualArguments: common.DispatchCase["contextualArguments"] = []
 
@@ -2456,15 +2452,26 @@ export function contextualArgumentsForBranch(
 			continue
 		}
 
-		let value = underRecording(recording, () => {
-			let recorded = contextualContainerTypes.lookup(argument.value)
+		let value =
+			argument.value.nodeType === "MemberPath"
+				? enrichMemberPathArgument(
+						argument.value,
+						enrichment,
+						positions[index] ?? null,
+					)
+				: underRecording(recording, () => {
+						let recorded = contextualContainerTypes.lookup(
+							argument.value,
+						)
 
-			return enrichExpression(
-				argument.value,
-				enrichment,
-				recorded === undefined ? null : decidedContext(recorded),
-			)
-		})
+						return enrichExpression(
+							argument.value,
+							enrichment,
+							recorded === undefined
+								? null
+								: decidedContext(recorded),
+						)
+					})
 
 		contextualArguments.push({
 			index,
@@ -2527,6 +2534,9 @@ export function resolveFunctionInvocation(
 	refused?: boolean
 	// Why that lone signature refused the Arguments, for the validator.
 	refusal: common.typed.ArgumentRefusal | null
+	// Where the selected candidate read each Argument, or the lone signature
+	// whose Arguments pair. Absent for a refused call.
+	positions?: ArgumentPositions
 } {
 	let { scope } = enrichment
 
@@ -2578,6 +2588,7 @@ export function resolveFunctionInvocation(
 				bindings: selected.inferred.bindings,
 				selected: true,
 				refusal: null,
+				positions: selected.inferred.positions,
 			}
 		}
 
@@ -2590,7 +2601,7 @@ export function resolveFunctionInvocation(
 			createFreshenedInference(type)
 		let paired = pairArguments(parameterTypes, matchableArguments) !== null
 
-		withCallRefused(!paired, () =>
+		let matched = withCallRefused(!paired, () =>
 			matchArguments(
 				...pairedByPlace(parameterTypes, matchableArguments),
 				enrichment,
@@ -2624,6 +2635,10 @@ export function resolveFunctionInvocation(
 			refusal: paired
 				? signatureRefusal(type, node.arguments, typer, enrichment)
 				: { type: "ArityMismatch" },
+			// Arguments that pair are met in written order.
+			...(paired && matched.type !== "ArityMismatch"
+				? { positions: matched.positions }
+				: {}),
 		}
 	} else if (
 		type.kind === "OverloadedMethod" ||
@@ -2668,6 +2683,7 @@ export function resolveFunctionInvocation(
 				bindings: selected.inferred.bindings,
 				selected: true,
 				refusal: null,
+				positions: selected.inferred.positions,
 			}
 		}
 
@@ -3452,17 +3468,6 @@ function decidedContextualFunctionType(
 						returnType: recorded.declaredReturn,
 					},
 	})
-}
-
-// The member path's recorded position with the call's bindings substituted: the
-// Function the finished call decided the path stands for. An unbound Type
-// Parameter stays, and the call reports it.
-export function recordedMemberPathType(
-	node: parser.MemberPathNode,
-): common.Type | null {
-	let recorded = contextualMemberPathTypes.lookup(node)
-
-	return recorded === undefined ? null : decidedContext(recorded)
 }
 
 // The recorded Parameter Type with the call's bindings substituted. An unbound

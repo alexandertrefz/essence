@@ -245,10 +245,3 @@ export const contextualContainerTypes = new ProbeTable<
 	parser.ExpressionNode,
 	RecordedCaseValueContext
 >()
-
-// The position a member path was matched against, kept as a Case
-// construction's is.
-export const contextualMemberPathTypes = new ProbeTable<
-	parser.MemberPathNode,
-	RecordedCaseValueContext
->()

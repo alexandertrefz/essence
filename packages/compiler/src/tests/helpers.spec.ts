@@ -2330,7 +2330,7 @@ describe("Helpers", () => {
 						null,
 						{ inference: context },
 					),
-				).toEqual({ type: "Match", omittedParameterIndices: [] })
+				).toMatchObject({ type: "Match", omittedParameterIndices: [] })
 				expect(context.bindings.get("T")).toEqual(integer)
 			})
 
@@ -2345,7 +2345,7 @@ describe("Helpers", () => {
 						null,
 						{ inference: inferContextFor(["T"]) },
 					),
-				).toEqual({
+				).toMatchObject({
 					type: "ArgumentMismatch",
 					mismatchedArgumentIndices: [1],
 					parameterForArgument: [0, 1],
@@ -2376,7 +2376,7 @@ describe("Helpers", () => {
 						null,
 						{ inference: inferContextFor(["T"]) },
 					),
-				).toEqual({ type: "Match", omittedParameterIndices: [] })
+				).toMatchObject({ type: "Match", omittedParameterIndices: [] })
 			})
 
 			// A callback Parameter waiting on an unbound Generic is matched last.
@@ -2415,7 +2415,10 @@ describe("Helpers", () => {
 							null,
 							{ inference: context },
 						),
-					).toEqual({ type: "Match", omittedParameterIndices: [] })
+					).toMatchObject({
+						type: "Match",
+						omittedParameterIndices: [],
+					})
 
 					expect(context.bindings.get("T")).toEqual(integer)
 					// The literal is resolved against the signature with the
@@ -2444,7 +2447,7 @@ describe("Helpers", () => {
 								collectAllMismatches: true,
 							},
 						),
-					).toEqual({
+					).toMatchObject({
 						type: "ArgumentMismatch",
 						mismatchedArgumentIndices: [0, 1],
 						parameterForArgument: [0, 1],
@@ -2489,14 +2492,16 @@ describe("Helpers", () => {
 		}
 
 		it("should admit an Argument writing what the default leaves out", () => {
-			expect(matching(record({ host: { kind: "String" } }))).toEqual({
+			expect(
+				matching(record({ host: { kind: "String" } })),
+			).toMatchObject({
 				type: "Match",
 				omittedParameterIndices: [],
 			})
 		})
 
 		it("should admit a whole Argument, exactly as before", () => {
-			expect(matching(options)).toEqual({
+			expect(matching(options)).toMatchObject({
 				type: "Match",
 				omittedParameterIndices: [],
 			})
@@ -2560,7 +2565,7 @@ describe("Helpers", () => {
 		})
 
 		it("should admit a whole Argument that is not a literal", () => {
-			expect(matching(options, false)).toEqual({
+			expect(matching(options, false)).toMatchObject({
 				type: "Match",
 				omittedParameterIndices: [],
 			})

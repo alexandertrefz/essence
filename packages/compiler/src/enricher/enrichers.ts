@@ -9,7 +9,6 @@ import {
 import {
 	barredCompletion,
 	choiceIdentity,
-	countOf,
 	describeType,
 	joinBoundNames,
 	printSignature,
@@ -127,7 +126,6 @@ import {
 	contextualFunctionTypeOf,
 	makeArgumentTyper,
 	recordedContextualCaseValueType,
-	recordedMemberPathType,
 	reportDeadFallbackOnFunctionInvocation,
 	reportDeadFallbackOnMethodInvocation,
 	resolveFunctionInvocation,
@@ -147,6 +145,7 @@ import {
 	retiredTypes,
 	typedAlternatives,
 } from "./matchHandlers"
+import { enrichMemberPath } from "./memberPaths"
 import { refuseMalformedMethodBounds, weaveMethodBounds } from "./methodBounds"
 import { valueOf } from "./namespaceValues"
 import { reportOrphanConformances } from "./orphanConformances"
@@ -172,7 +171,6 @@ import { typedBodyNamespaceReaches } from "./providedReach"
 import { readsEveryEntry, typedBodyReads } from "./providedReads"
 import { recordWrittenConstant, refuseReassignment } from "./reassignment"
 import {
-	insideRefusedCall,
 	refusedPosition,
 	outsideRefusedCall,
 	withCallRefused,
@@ -235,10 +233,6 @@ import {
 	conformanceBoundHelps,
 	refuseDuplicateTypeParameters,
 } from "./typeParameters"
-import {
-	answersStepOffTypeParameter,
-	stepOffValueAdvice,
-} from "./typeParameterSteps"
 import { markDeclaredValue, reportUndecidedBareCase } from "./undecidedCases"
 import { type NameContext } from "./unknownNames"
 import { withWrittenTypeArguments } from "./writtenTypeArguments"
@@ -950,8 +944,12 @@ function enrichMethodInvocation(
 			position: node.member.position,
 		},
 		arguments: withCallRefused(resolved.failed === true, () =>
-			node.arguments.map((argument) =>
-				typer.enrichArgumentNode(argument, enrichment),
+			node.arguments.map((argument, index) =>
+				typer.enrichArgumentNode(
+					argument,
+					enrichment,
+					resolved.positions?.[index] ?? null,
+				),
 			),
 		),
 		position: node.position,
@@ -1003,6 +1001,7 @@ function enrichFunctionInvocation(
 		selected,
 		refused,
 		refusal,
+		positions,
 	} = resolveFunctionInvocation(node, name.type, enrichment, typer)
 
 	reportDeadFallbackOnFunctionInvocation(node, name.type, enrichment, typer, {
@@ -1019,8 +1018,12 @@ function enrichFunctionInvocation(
 		arguments: withCallRefused(
 			refused ?? (type.kind === "Error" && !selected),
 			() =>
-				node.arguments.map((argument) =>
-					typer.enrichArgumentNode(argument, enrichment),
+				node.arguments.map((argument, index) =>
+					typer.enrichArgumentNode(
+						argument,
+						enrichment,
+						positions?.[index] ?? null,
+					),
 				),
 		),
 		position: node.position,
@@ -2896,236 +2899,6 @@ function fabricatedMember(
 		namespace.targetType.kind !== "GenericUse"
 			? { namespaceName: namespace.name }
 			: {}),
-	}
-}
-
-// `.price` and `.address.city`: the Function the compiler writes for the
-// position the path stands in. See "Member paths" in DEVELOPMENT.md.
-function enrichMemberPath(
-	node: parser.MemberPathNode,
-	enrichment: Enrichment,
-	expectedType: common.Type | null = null,
-): common.typed.MemberPathNode {
-	// An Argument is matched in one pass and enriched in another, so a path
-	// matched as an Argument reads back what the matching recorded.
-	let expected = expectedType ?? recordedMemberPathType(node)
-	let rootType = memberPathRootType(expected)
-
-	if (rootType === null) {
-		// Silent inside a refused call, and at a position that is itself an
-		// Error; see `callRefused` and `positionWasRefused`.
-		if (!insideRefusedCall() && !positionWasRefused(expected)) {
-			reportPathWithoutContext(node, expected, enrichment.diagnostics)
-		}
-
-		return memberPathNode(
-			node,
-			{ kind: "Error" },
-			node.steps.map(() => ({ kind: "Error" })),
-		)
-	}
-
-	return memberPathNode(
-		node,
-		rootType,
-		memberPathStepTypes(node, rootType, enrichment),
-	)
-}
-
-// What a path reads its first member off: the one Parameter of the Function the
-// position expects, and nothing else.
-export function memberPathRootType(
-	expected: common.Type | null,
-): common.Type | null {
-	if (
-		expected === null ||
-		expected.kind !== "Function" ||
-		expected.parameterTypes.length !== 1
-	) {
-		return null
-	}
-
-	return expected.parameterTypes[0].type
-}
-
-// The Type each step reads, in written order, so the last is the Function's
-// return Type. A step reads off a Record or a Case only.
-export function memberPathStepTypes(
-	node: parser.MemberPathNode,
-	rootType: common.Type,
-	enrichment: Enrichment,
-): Array<common.Type> {
-	let stepTypes: Array<common.Type> = []
-	let baseType = rootType
-	let basePosition = node.position
-
-	for (let step of node.steps) {
-		let stepType = memberPathStepType(
-			node,
-			step,
-			baseType,
-			basePosition,
-			enrichment,
-		)
-
-		stepTypes.push(stepType)
-		baseType = stepType
-		basePosition = step.position
-	}
-
-	return stepTypes
-}
-
-function memberPathStepType(
-	node: parser.MemberPathNode,
-	step: parser.IdentifierNode,
-	baseType: common.Type,
-	basePosition: common.Position,
-	enrichment: Enrichment,
-): common.Type {
-	if (baseType.kind === "Record" || baseType.kind === "Case") {
-		return lookupTypeOf(
-			baseType,
-			step.content,
-			{
-				member: step.position,
-				base: basePosition,
-			},
-			enrichment,
-		)
-	}
-
-	// Silent on an Error and an Unknown, which the Invocation reports itself.
-	// A Type Parameter the reader wrote has no members.
-	if (
-		baseType.kind === "Error" ||
-		baseType.kind === "Unknown" ||
-		(baseType.kind === "GenericUse" &&
-			answersStepOffTypeParameter(node, step, baseType, enrichment))
-	) {
-		return { kind: "Error" }
-	}
-
-	enrichment.diagnostics.reportError(
-		"A member path steps through Records only",
-		step.position,
-		{
-			code: "path-step-not-a-record",
-			labels: [
-				primary(
-					step.position,
-					`read off ${withArticle(describeType(baseType))}`,
-				),
-			],
-			...stepOffValueAdvice(baseType, step.content),
-		},
-	)
-
-	return { kind: "Error" }
-}
-
-// How a path is written, for Diagnostics that quote it.
-function memberPathSpelling(node: parser.MemberPathNode): string {
-	return `.${node.steps.map((step) => step.content).join(".")}`
-}
-
-function reportPathWithoutContext(
-	node: parser.MemberPathNode,
-	expected: common.Type | null,
-	diagnostics: Diagnostics,
-): void {
-	diagnostics.reportError(
-		"A member path stands where no Function is expected",
-		node.position,
-		{
-			code: "path-without-context",
-			labels: [primary(node.position, "this path names no value")],
-			notes: [
-				"A member path is a Function the Compiler writes for you, so it needs a Parameter Type to read the members off — and only a position expecting a Function of one Parameter names one.",
-				pathContextNote(expected),
-			],
-			helps: pathWithoutContextHelps(node, expected),
-		},
-	)
-}
-
-// The edit a reader can make here. A position wanting a value gets a member
-// read off a value. Otherwise the Help writes the literal with both Types as
-// `<Type>` blanks, since a literal outside an Argument must annotate them.
-function pathWithoutContextHelps(
-	node: parser.MemberPathNode,
-	expected: common.Type | null,
-): Array<string> {
-	let spelling = memberPathSpelling(node)
-
-	if (expected !== null && expected.kind !== "Function") {
-		return [
-			`This position expects ${withArticle(describeType(expected))} rather than a Function — read the members off a value instead, writing what this answers with in place of '<value>': '<value>${spelling}'.`,
-		]
-	}
-
-	// A position asking for a Function of another arity gets a literal of that
-	// arity, with the Parameters left to the reader.
-	if (expected !== null && expected.parameterTypes.length !== 1) {
-		return [
-			`Write the Function literal instead, with ${countOf(expected.parameterTypes.length, "Parameter")} and a return Type, reading '${spelling.slice(1)}' off the one you mean.`,
-		]
-	}
-
-	return [
-		`Pass the path where a Function of one Parameter is expected — '::map(${spelling})'.`,
-		`Or write the Function literal, with the Parameter and return Types a path leaves out — '(_ item: <Type>) -> <Type> { <- item${spelling} }', filling each '<Type>' in.`,
-	]
-}
-
-// What the position asks for. A Function of the wrong arity is named by its
-// Parameter count rather than printed in full again.
-function pathContextNote(expected: common.Type | null): string {
-	if (expected === null) {
-		return "This position expects no particular Type."
-	}
-
-	if (expected.kind === "Function") {
-		return `This position expects a Function of ${countOf(expected.parameterTypes.length, "Parameter")}, and a path reads its members off exactly one.`
-	}
-
-	return `This position expects ${withArticle(describeType(expected))}.`
-}
-
-// A path's typed Node, each step typed as the member it reads. A refused
-// path carries Error the whole way down but keeps its shape.
-function memberPathNode(
-	node: parser.MemberPathNode,
-	rootType: common.Type,
-	stepTypes: Array<common.Type>,
-): common.typed.MemberPathNode {
-	let returnType = stepTypes[stepTypes.length - 1] ?? rootType
-
-	return {
-		nodeType: "MemberPath",
-		rootType,
-		steps: node.steps.map((step, index) => ({
-			nodeType: "Identifier",
-			content: step.content,
-			position: step.position,
-			type: stepTypes[index] ?? { kind: "Error" },
-		})),
-		position: node.position,
-		type: memberPathSignature(rootType, returnType),
-	}
-}
-
-// The Type of the Function a path stands for. The Argument match asks for it
-// before any Node is built.
-export function memberPathSignature(
-	rootType: common.Type,
-	returnType: common.Type,
-): common.FunctionType {
-	return {
-		kind: "Function",
-		generics: [],
-		parameterTypes: [{ name: null, type: rootType }],
-		returnType,
 	}
 }
 
