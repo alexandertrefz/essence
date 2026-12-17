@@ -164,12 +164,14 @@ may be thrown away reports into a collector of its own, a trial, and the caller 
 `keep` or drops it. `mark` and `rewind` drop what a rejected reading reported, more cheaply than a trial per
 reading.
 
-The parser and the module graph take their collector from their caller, the validator keeps one on its
-`ValidationRun`, and the linker keeps one on each Module's state. The enricher reads every Node in an `Enrichment`
-(`enricher/enrichment.ts`): the Scope its names resolve in, the collector its Diagnostics land in, and the
-`Annotations` the language server asks for. `within` reads in another Scope with the same collectors, and `trial`
-keeps the Scope with a Diagnostics collector of its own. A function that reports but resolves no names takes a
-`Diagnostics` instead. A throw inside the enricher or the validator becomes an `internal-error` Diagnostic.
+The parser and the module graph take their collector from their caller, the validator keeps one on its `ValidationRun`,
+and the linker keeps one on each Module's state. The enricher reads every Node in an `Enrichment`
+(`enricher/enrichment.ts`): the Scope its names resolve in, the collector its Diagnostics land in, the modes it reads
+under, and the `Annotations` the language server asks for. `within` reads in another Scope with the same collectors and
+modes, and `trial` keeps the Scope and modes with a Diagnostics collector of its own. A mode changes for the work
+beneath one call by deriving an Enrichment, such as `withoutWidening()`. A function that reports but resolves no names
+takes a `Diagnostics` instead, and one that only reads a mode takes that mode. A throw inside the enricher or the
+validator becomes an `internal-error` Diagnostic.
 
 `analysis.ts` runs every stage whatever the earlier ones reported, then orders the list with `inSourceOrder`.
 Placeless Diagnostics come first, then by position; the sort is stable, so an earlier stage stays first on a
@@ -205,11 +207,9 @@ Helpers:
 
 Enricher, including `types/`:
 
-- Stacks and flags that the work setting them restores in `finally`. In `enricher/enrichers.ts`:
-  `captureBoundaries`. In `enricher/returnInference.ts`: `inferReturnTypeFromBodyDepth`. In
-  `enricher/invocations.ts`: `probingDeadFallback`. In `enricher/probes.ts`:
-  `runningProbes`, opened by `speculatively`. In `enricher/proofErasure.ts`: `erasing`, set by `erasingProofs`.
-  In `enricher/refusedCalls.ts`: `callRefused`, set by `underRefusedCall`. In `enricher/contextualParameters.ts`:
+- Stacks and flags that the work setting them restores in `finally`. In `enricher/invocations.ts`:
+  `probingDeadFallback`. In `enricher/probes.ts`: `runningProbes`, opened by `speculatively`. In
+  `enricher/refusedCalls.ts`: `callRefused`, set by `underRefusedCall`. In `enricher/contextualParameters.ts`:
   `heldReports`, opened by `probingCandidates` and `enteringCall`.
 - `openHoists` and `pendingRefinementCopies` in `enricher/hoisting.ts`: a hoist opens and closes them, and the
   outermost close clears the map and uninstalls `openHoist` in `types/pendingRefinements.ts`. `activeCasePairs`

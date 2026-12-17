@@ -24,7 +24,8 @@ import { boxedValue, boxWitness } from "./existentials"
 // becomes a written Rational. Any other value is wrapped in a call to
 // `Integer::toRational`. See "Integers where a Rational is declared" in
 // DEVELOPMENT.md. A value where an `any P` is declared goes in a box. See
-// "Existentials" in DEVELOPMENT.md.
+// "Existentials" in DEVELOPMENT.md. The pass reads committed calls, where
+// every widening stands.
 export function convertAdmittedValues(
 	program: common.typed.Program,
 	enrichment: Enrichment,
@@ -413,7 +414,7 @@ function convertedByCase(
 		let conversion =
 			genericNamesMentioned(expected).size > 0
 				? null
-				: (widenedIntegerType(expected, actual) ??
+				: (widenedIntegerType(expected, actual, "all") ??
 					boxedExistentialType(expected, actual))
 
 		if (conversion !== null) {
@@ -487,7 +488,7 @@ function widenedValue(
 	convert: Converter,
 ): common.typed.ExpressionNode {
 	let rational =
-		widenedIntegerType(expected, value.type) ??
+		widenedIntegerType(expected, value.type, "all") ??
 		refinedRational(expected, value)
 
 	if (rational !== null) {
@@ -640,7 +641,7 @@ function refinedRational(
 		base = base.base
 	}
 
-	return base.kind === "Rational" && fitsWritten(expected, value)
+	return base.kind === "Rational" && fitsWritten(expected, value, "all")
 		? expected
 		: null
 }

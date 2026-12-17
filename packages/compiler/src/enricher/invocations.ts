@@ -51,11 +51,9 @@ import {
 	typeContainsUnknown,
 } from "../types/walks"
 import {
-	currentWideningMode,
+	type Widening,
 	wholeWidenedIntegerType,
 	widenedIntegerType,
-	withWholeWidening,
-	withoutWidening,
 } from "../types/widening"
 import { reportAmbiguousNamespace } from "./ambiguousNamespaces"
 import {
@@ -144,7 +142,6 @@ import {
 	speculatively,
 	underRecording,
 } from "./probes"
-import { erasingProofs, proofsErased } from "./proofErasure"
 import {
 	answeringNamespaces,
 	compilesWithoutPick,
@@ -172,7 +169,7 @@ import {
 	resolveType,
 	scopeWithGenerics,
 } from "./resolvers"
-import { inferReturnTypeFromBody, inferringReturnType } from "./returnInference"
+import { inferReturnTypeFromBody } from "./returnInference"
 import { bodyCanWait, completionBarrierIn } from "./scope"
 import { reportEmptyLookup, specifierWasRefused } from "./specifiers"
 import { reportStaticMethodOnValue } from "./staticMethods"
@@ -274,6 +271,7 @@ function admitted(
 	admissions: Admissions,
 	value: parser.ExpressionNode,
 	expectedType: common.Type,
+	widening: Widening,
 	enrichOnce: (value: parser.ExpressionNode) => common.typed.ExpressionNode,
 ): common.Type | null {
 	if (!asksAdmission(expectedType)) {
@@ -289,12 +287,12 @@ function admitted(
 
 	// A widening is asked only once no candidate takes the Arguments as they
 	// stand, so the answer is kept apart.
-	let spelling = `${describeType(expectedType)} ${currentWideningMode()}`
+	let spelling = `${describeType(expectedType)} ${widening}`
 
 	if (!bySpelling.has(spelling)) {
 		bySpelling.set(
 			spelling,
-			admittedTypeOf(expectedType, enrichOnce(value)),
+			admittedTypeOf(expectedType, enrichOnce(value), widening),
 		)
 	}
 
@@ -487,7 +485,12 @@ export function makeArgumentTyper(
 			let payloadType = payload.typeUnder(result)
 			let fits =
 				payloadType === null ||
-				payloadFitsCase(result, payloadType, payload.valueUnder(result))
+				payloadFitsCase(
+					result,
+					payloadType,
+					payload.valueUnder(result),
+					enrichment.widening,
+				)
 
 			// A prefixed form is recorded even where its payload does not fit.
 			// A bare form is not, since the enrichment would read the recording
@@ -584,7 +587,11 @@ export function makeArgumentTyper(
 			let type = noteErrors(enrichOnce(value, reading).type)
 
 			// A dispatch widens an Integer Argument only as a whole.
-			let whole = wholeWidenedIntegerType(expectedType, type)
+			let whole = wholeWidenedIntegerType(
+				expectedType,
+				type,
+				reading.widening,
+			)
 
 			if (whole !== null) {
 				return whole
@@ -593,16 +600,20 @@ export function makeArgumentTyper(
 			// A written value where a refinement stands is admitted by deciding
 			// the predicate, so `3` answers as a NonZeroInteger. The Node keeps
 			// its own Type, so a losing candidate leaves nothing behind.
-			if (proofsErased()) {
+			if (reading.proofsErased) {
 				return (
-					widenedIntegerType(expectedType, type) ??
+					widenedIntegerType(expectedType, type, reading.widening) ??
 					withoutRefinement(type)
 				)
 			}
 
 			return (
-				admitted(admissions, value, expectedType, (each) =>
-					enrichOnce(each, reading),
+				admitted(
+					admissions,
+					value,
+					expectedType,
+					reading.widening,
+					(each) => enrichOnce(each, reading),
 				) ?? type
 			)
 		},
@@ -717,7 +728,11 @@ function payloadDecidedCaseType(
 			? declared
 			: instantiateCaseFromPayload(
 					declared,
-					wrapSingleMemberShorthand(declared, value),
+					wrapSingleMemberShorthand(
+						declared,
+						value,
+						enrichment.widening,
+					),
 					trial,
 					node.position,
 				)
@@ -1251,19 +1266,27 @@ export function widensAnArgument(
 			return false
 		}
 
-		if (currentWideningMode() === "whole") {
-			let exact = withoutWidening(() =>
-				typer.getType(argument.value, parameter, enrichment),
+		if (enrichment.widening === "whole") {
+			let exact = typer.getType(
+				argument.value,
+				parameter,
+				enrichment.withoutWidening(),
 			)
 
-			return wholeWidenedIntegerType(parameter, exact) !== null
+			return (
+				wholeWidenedIntegerType(
+					parameter,
+					exact,
+					enrichment.widening,
+				) !== null
+			)
 		}
 
 		let value = typer.enrichedArgumentValue(argument.value, enrichment)
 
 		return (
-			!withoutWidening(() => fitsWritten(parameter, value)) &&
-			fitsWritten(parameter, value)
+			!fitsWritten(parameter, value, "none") &&
+			fitsWritten(parameter, value, enrichment.widening)
 		)
 	})
 }
@@ -1670,6 +1693,7 @@ export function argumentMatchables(
 			admittedMergeValue(
 				into,
 				typer.enrichedArgumentValue(argument.value, enrichment),
+				enrichment.widening,
 			),
 		spellsItsMembers: argument.value.nodeType === "RecordValue",
 		writtenLiteral: isWrittenLiteral(argument.value),
@@ -2059,8 +2083,11 @@ export function resolveMethodInvocation(
 		if (baseType.kind === "Union") {
 			// Each branch widens a whole Argument on its own. See "Integers
 			// where a Rational is declared" in DEVELOPMENT.md.
-			return withWholeWidening(() =>
-				resolveUnionMethodDispatch(node, baseType, enrichment, typer),
+			return resolveUnionMethodDispatch(
+				node,
+				baseType,
+				enrichment.withWholeWidening(),
+				typer,
 			)
 		}
 
@@ -2220,15 +2247,13 @@ export function resolveMethodInvocation(
 	// dispatch on its members. Each combination reads the literals again.
 	if (resolvedMethods.length === 0 && baseType.kind !== "Union") {
 		let split = splitArgumentsOf(node, typer, enrichment)
-		let dispatched = withWholeWidening(() =>
-			resolveArgumentDispatch(
-				node,
-				{ baseType, union: null, member: null, later: [] },
-				matchingNamespaces,
-				enrichment,
-				typer,
-				split,
-			),
+		let dispatched = resolveArgumentDispatch(
+			node,
+			{ baseType, union: null, member: null, later: [] },
+			matchingNamespaces,
+			enrichment.withWholeWidening(),
+			typer,
+			split,
 		)
 
 		if (dispatched.kind === "resolved") {
@@ -2397,8 +2422,12 @@ export function typerSplittingArguments(
 			// As the typer reads a value while the caller's proof is erased.
 			// An Integer member widens as a whole, as a whole Argument does.
 			return (
-				wholeWidenedIntegerType(expectedType, member) ??
-				(proofsErased() ? withoutRefinement(member) : member)
+				wholeWidenedIntegerType(
+					expectedType,
+					member,
+					enrichment.widening,
+				) ??
+				(enrichment.proofsErased ? withoutRefinement(member) : member)
 			)
 		},
 	}
@@ -2903,13 +2932,13 @@ function bareAnswerWithoutFallback(
 		diagnostics: Diagnostics
 	} {
 		let trial = enrichment.trial()
-		let reprobe = () => discardingRecordings(() => probe(proof, trial))
+		let reading = proof === "erased" ? trial.erasingProofs() : trial
 
 		probingDeadFallback = true
 
 		try {
 			return {
-				result: proof === "erased" ? erasingProofs(reprobe) : reprobe(),
+				result: discardingRecordings(() => probe(proof, reading)),
 				diagnostics: trial.diagnostics,
 			}
 		} finally {
@@ -3499,7 +3528,7 @@ function returnTypeHelp(
 	parameterTypes: Array<common.Parameter>,
 	enrichment: Enrichment,
 ): string {
-	let inferred = inferringReturnType()
+	let inferred = enrichment.inferringReturnType
 		? null
 		: inferReturnTypeFromBody(node, parameterTypes, enrichment)
 	let spelling =

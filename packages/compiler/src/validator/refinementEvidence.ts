@@ -37,7 +37,7 @@ export function refinementEvidence(
 	bindable: ReadonlySet<common.GenericName> = new Set(),
 ): Evidence {
 	if (expected !== undefined && value !== undefined) {
-		let refused = unadmittedWrittenItem(expected, value)
+		let refused = unadmittedWrittenItem(expected, value, "all")
 
 		if (refused !== null && isDistinct(refused.refinement)) {
 			return distinctPartEvidence(refused)
@@ -92,7 +92,10 @@ export function refinementEvidence(
 
 	// Checking the predicate would not make the value fit, so no Help asks for
 	// it.
-	if (value !== undefined && !fitsRefinementBase(expected, value, bindable)) {
+	if (
+		value !== undefined &&
+		!fitsRefinementBase(expected, value, bindable, "all")
+	) {
 		let base = describeType(expected.base)
 
 		return {
@@ -141,7 +144,8 @@ function distinctEvidence(
 
 	let spelling = describeType(expected)
 	let builds =
-		value === undefined || fitsWritten(constructedFrom(expected), value)
+		value === undefined ||
+		fitsWritten(constructedFrom(expected), value, "all")
 
 	return {
 		labels: [],
@@ -253,7 +257,7 @@ function checkCouldHelp(
 	bindable: ReadonlySet<common.GenericName>,
 ): boolean {
 	return (
-		fitsRefinementBase(refinement, value, bindable) &&
+		fitsRefinementBase(refinement, value, bindable, "all") &&
 		!fitsBinding(refinement, value.type, bindable)
 	)
 }

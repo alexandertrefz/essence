@@ -1,30 +1,111 @@
 import type { enricher } from "@essence-lang/interfaces"
 
 import { Diagnostics } from "../diagnostics"
+import type { Widening } from "../types/widening"
 import type { Annotations } from "./annotations"
 
-// What the enricher reads a Node in: the Scope its names resolve in, and the
-// collector its Diagnostics land in. It also carries the annotations the
-// language server asks for. See "Diagnostics" in
+// How an Enrichment reads, beyond its Scope. A mode changes for the work
+// beneath one call, by deriving an Enrichment, as `within` changes the Scope.
+type ReadingModes = Pick<
+	Enrichment,
+	"widening" | "proofsErased" | "inferringReturnType" | "captureBoundary"
+>
+
+const plainReading: ReadingModes = {
+	widening: "all",
+	proofsErased: false,
+	inferringReturnType: false,
+	captureBoundary: null,
+}
+
+// What the enricher reads a Node in: the Scope its names resolve in, the
+// collector its Diagnostics land in, and the modes it reads under. It also
+// carries the annotations the language server asks for. See "Diagnostics" in
 // packages/compiler/DEVELOPMENT.md.
 export class Enrichment {
+	// Where an Integer widens to a Rational. See "Integers where a Rational is
+	// declared" in DEVELOPMENT.md.
+	readonly widening: Widening
+	// Whether written values stand for their base Types, as they do while a
+	// dead fallback is probed again with the caller's proof erased. See "Dead
+	// fallbacks" in DEVELOPMENT.md.
+	readonly proofsErased: boolean
+	// Whether a body is read only for its return Type, by an inference pass
+	// whose reading is dropped. See "Return Type inference from a body" in
+	// DEVELOPMENT.md.
+	readonly inferringReturnType: boolean
+	// The Scope the innermost Function literal being enriched stands in. A
+	// name resolving there or above it is captured.
+	readonly captureBoundary: enricher.Scope | null
+
 	constructor(
 		readonly scope: enricher.Scope,
 		readonly diagnostics: Diagnostics,
 		readonly annotations: Annotations | null,
-	) {}
+		modes: ReadingModes = plainReading,
+	) {
+		this.widening = modes.widening
+		this.proofsErased = modes.proofsErased
+		this.inferringReturnType = modes.inferringReturnType
+		this.captureBoundary = modes.captureBoundary
+	}
 
-	// The same collectors, reading names in another Scope.
+	// The same collectors and modes, reading names in another Scope.
 	within(scope: enricher.Scope): Enrichment {
 		return scope === this.scope
 			? this
-			: new Enrichment(scope, this.diagnostics, this.annotations)
+			: new Enrichment(scope, this.diagnostics, this.annotations, this)
 	}
 
-	// The same Scope, with a collector of its own. The caller keeps what the
-	// trial collected, or drops it. Its annotations are the caller's, since a
-	// later resolution of the same Node replaces them.
+	// The same Scope and modes, with a collector of its own. The caller keeps
+	// what the trial collected, or drops it. Its annotations are the caller's,
+	// since a later resolution of the same Node replaces them.
 	trial(): Enrichment {
-		return new Enrichment(this.scope, new Diagnostics(), this.annotations)
+		return new Enrichment(
+			this.scope,
+			new Diagnostics(),
+			this.annotations,
+			this,
+		)
+	}
+
+	// Reads with no Integer widened, as the probe for a candidate that takes
+	// the Arguments as they stand does.
+	withoutWidening(): Enrichment {
+		return this.reading({ widening: "none" })
+	}
+
+	// Widens an Argument as a whole and nothing written inside one. A dispatch
+	// converts a whole Argument per branch, but it has no per-branch copy of a
+	// written List's items.
+	withWholeWidening(): Enrichment {
+		return this.widening === "none"
+			? this
+			: this.reading({ widening: "whole" })
+	}
+
+	// Reads written values as their base Types. See `proofsErased`.
+	erasingProofs(): Enrichment {
+		return this.reading({ proofsErased: true })
+	}
+
+	// Reads a body only for its return Type. See `inferringReturnType`.
+	forReturnTypeInference(): Enrichment {
+		return this.reading({ inferringReturnType: true })
+	}
+
+	// Reads the body of a Function literal that stands in this Scope.
+	insideLiteral(): Enrichment {
+		return this.reading({ captureBoundary: this.scope })
+	}
+
+	private reading(changes: Partial<ReadingModes>): Enrichment {
+		return new Enrichment(this.scope, this.diagnostics, this.annotations, {
+			widening: this.widening,
+			proofsErased: this.proofsErased,
+			inferringReturnType: this.inferringReturnType,
+			captureBoundary: this.captureBoundary,
+			...changes,
+		})
 	}
 }

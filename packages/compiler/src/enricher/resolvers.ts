@@ -239,6 +239,29 @@ function describeTypesForCombination(type: common.Type): string {
 	}
 }
 
+// Refuses an operand of a Combination that is no Record.
+function reportUncombinable(
+	type: common.Type,
+	position: common.Position,
+	diagnostics: Diagnostics,
+): common.ErrorType {
+	diagnostics.reportError(
+		`${describeTypesForCombination(type)} can not be combined`,
+		position,
+		{
+			code: "uncombinable-types",
+			labels: [
+				primary(position, `this is ${withArticle(describeType(type))}`),
+			],
+			notes: [
+				"Only Records, Namespaces and Dictionaries can be combined.",
+			],
+		},
+	)
+
+	return { kind: "Error" }
+}
+
 // The result Type of a Combination, from its operands' enriched Types. The
 // right operand's Node, where there is one, lets a refusal point at the member
 // that caused it.
@@ -247,12 +270,14 @@ export function combinationTypeOf(
 	rhsType: common.Type,
 	lhsPosition: common.Position,
 	rhsPosition: common.Position,
-	diagnostics: Diagnostics,
+	enrichment: Enrichment,
 	rhs?: common.typed.ExpressionNode,
 ): common.Type {
 	if (lhsType.kind === "Error" || rhsType.kind === "Error") {
 		return { kind: "Error" }
 	}
+
+	let { diagnostics, widening } = enrichment
 
 	let distinct = distinctCombination(
 		lhsType,
@@ -263,7 +288,7 @@ export function combinationTypeOf(
 				rhsType,
 				lhsPosition,
 				rhsPosition,
-				diagnostics,
+				enrichment,
 				rhs,
 			),
 		diagnostics,
@@ -274,45 +299,11 @@ export function combinationTypeOf(
 	}
 
 	if (lhsType.kind !== "Record") {
-		diagnostics.reportError(
-			`${describeTypesForCombination(lhsType)} can not be combined`,
-			lhsPosition,
-			{
-				code: "uncombinable-types",
-				labels: [
-					primary(
-						lhsPosition,
-						`this is ${withArticle(describeType(lhsType))}`,
-					),
-				],
-				notes: [
-					"Only Records, Namespaces and Dictionaries can be combined.",
-				],
-			},
-		)
-
-		return { kind: "Error" }
+		return reportUncombinable(lhsType, lhsPosition, diagnostics)
 	}
 
 	if (rhsType.kind !== "Record") {
-		diagnostics.reportError(
-			`${describeTypesForCombination(rhsType)} can not be combined`,
-			rhsPosition,
-			{
-				code: "uncombinable-types",
-				labels: [
-					primary(
-						rhsPosition,
-						`this is ${withArticle(describeType(rhsType))}`,
-					),
-				],
-				notes: [
-					"Only Records, Namespaces and Dictionaries can be combined.",
-				],
-			},
-		)
-
-		return { kind: "Error" }
+		return reportUncombinable(rhsType, rhsPosition, diagnostics)
 	}
 
 	// TODO: Resolve applied Types and check whether they are Records.
@@ -326,7 +317,7 @@ export function combinationTypeOf(
 
 	// A Function refused as a value is reported by the validator, so it is a
 	// hole here. A written member carries its own evidence for a refinement.
-	let written = admittedPartialType(combined, rhsType, rhs)
+	let written = admittedPartialType(combined, rhsType, rhs, widening)
 
 	// A Partial, so only what the update writes can be wrong.
 	let record = updateRefusal(combined, written, rhs)

@@ -59,7 +59,7 @@ export function typerAroundRefusedFunctions(
 			)
 
 			return (
-				admittedTypeOf(expectedType, measured) ??
+				admittedTypeOf(expectedType, measured, enrichment.widening) ??
 				refusedFunctionsAsHoles(type)
 			)
 		},

@@ -71,6 +71,7 @@ import {
 	typeMentionsGeneric,
 	unionMembersKeepingNames,
 } from "../types/walks"
+import type { Widening } from "../types/widening"
 import { enrichAssertionStatement, enrichRefutableConstant } from "./assertions"
 import {
 	checkAssociatedTypeBounds,
@@ -207,7 +208,7 @@ import {
 	resolveType,
 	scopeWithGenerics,
 } from "./resolvers"
-import { inferringReturnType, unionOfTypes } from "./returnInference"
+import { unionOfTypes } from "./returnInference"
 import {
 	bindProtocol,
 	bindType,
@@ -528,7 +529,7 @@ export function enrichCaseValue(
 		// The one-member shorthand rewraps first, so `#Done(5)` and `#Done({
 		// value = 5 })` bind the Choice's Type Parameters from the same Record.
 		if (value !== null) {
-			value = wrapSingleMemberShorthand(type, value)
+			value = wrapSingleMemberShorthand(type, value, enrichment.widening)
 		}
 
 		// Kept before the instantiation drops them, for the undecided report.
@@ -545,7 +546,7 @@ export function enrichCaseValue(
 
 		if (
 			choiceGenerics !== undefined &&
-			payloadStandsForCase(type, value) &&
+			payloadStandsForCase(type, value, enrichment.widening) &&
 			!positionWasRefused(context)
 		) {
 			type = reportUndecidedPayloadTypeArguments(
@@ -860,7 +861,7 @@ function reportUndecidedPayloadTypeArguments(
 	choiceGenerics: Array<common.GenericDeclaration>,
 	enrichment: Enrichment,
 ): common.CaseType | common.ErrorType {
-	if (inferringReturnType()) {
+	if (enrichment.inferringReturnType) {
 		return caseType
 	}
 
@@ -892,12 +893,13 @@ function reportUndecidedPayloadTypeArguments(
 function payloadStandsForCase(
 	caseType: common.CaseType,
 	value: common.typed.ExpressionNode | null,
+	widening: Widening,
 ): boolean {
 	if (value === null || typeContainsError(value.type)) {
 		return false
 	}
 
-	return payloadFitsCase(caseType, value.type, value)
+	return payloadFitsCase(caseType, value.type, value, widening)
 }
 
 function enrichMethodInvocation(
@@ -914,7 +916,7 @@ function enrichMethodInvocation(
 	// dispatch.
 	let base = writtenReceiver(
 		enrichExpression(node.base, enrichment),
-		enrichment.scope,
+		enrichment,
 	)
 	let typer = makeArgumentTyper(enrichment.scope, expectedType)
 	let resolved = resolveMethodInvocation(node, base.type, enrichment, typer)
@@ -1096,7 +1098,7 @@ export function enrichCombination(
 			rhs.type,
 			node.lhs.position,
 			node.rhs.position,
-			enrichment.diagnostics,
+			enrichment,
 			rhs,
 		),
 	}
@@ -1153,7 +1155,7 @@ function enrichDictionaryCombination(
 			declaredKeyType,
 			declaredValueType,
 			lhs,
-			enrichment.diagnostics,
+			enrichment,
 		)
 	}
 
@@ -1218,10 +1220,12 @@ function reportUnsettableEntries(
 	keyType: common.Type | null,
 	valueType: common.Type | null,
 	lhs: common.typed.ExpressionNode,
-	diagnostics: Diagnostics,
+	enrichment: Enrichment,
 ): void {
+	let { diagnostics, widening } = enrichment
+
 	for (let entry of rhs.entries) {
-		if (keyType !== null && !fitsWritten(keyType, entry.key)) {
+		if (keyType !== null && !fitsWritten(keyType, entry.key, widening)) {
 			diagnostics.reportError(
 				"This is not a key the Dictionary can hold",
 				entry.key.position,
@@ -1248,7 +1252,7 @@ function reportUnsettableEntries(
 		// is a hole here.
 		let held = measuredValue(entry.value)
 
-		if (valueType !== null && !fitsWritten(valueType, held)) {
+		if (valueType !== null && !fitsWritten(valueType, held, widening)) {
 			// The labels name the entry and the Dictionary. A Record value's
 			// refusing member goes into the notes rather than a third label.
 			let record = recordMismatchEvidence(valueType, held.type, null)
@@ -1475,7 +1479,7 @@ function enrichPathCombination(
 			rhs.type,
 			node.lhs.position,
 			node.rhs.position,
-			enrichment.diagnostics,
+			enrichment,
 			rhs,
 		),
 	}
@@ -1594,7 +1598,7 @@ function pathUpdate(
 				inner.type,
 				step.position,
 				inner.position,
-				enrichment.diagnostics,
+				enrichment,
 				inner,
 			),
 		}
@@ -2358,29 +2362,21 @@ function enrichFunctionValue(
 	expectedType: common.Type | null = null,
 ): common.typed.FunctionValueNode {
 	resolveAgainstExpectedFunction(node, enrichment, expectedType)
-	captureBoundaries.push(enrichment.scope)
 
-	try {
-		return {
-			nodeType: "FunctionValue",
-			value: enrichFunctionDefinition(node.value, enrichment),
-			position: node.position,
-			type: asFunctionValueType(
-				resolveFunctionValueType(node, enrichment),
-			) as common.FunctionType,
-			...(isInstantiatingLiteral(node.value)
-				? { instantiation: true as const }
-				: {}),
-		}
-	} finally {
-		captureBoundaries.pop()
+	let inside = enrichment.insideLiteral()
+
+	return {
+		nodeType: "FunctionValue",
+		value: enrichFunctionDefinition(node.value, inside),
+		position: node.position,
+		type: asFunctionValueType(
+			resolveFunctionValueType(node, inside),
+		) as common.FunctionType,
+		...(isInstantiatingLiteral(node.value)
+			? { instantiation: true as const }
+			: {}),
 	}
 }
-
-// The Scopes of the Function literals being enriched, innermost last. A name
-// resolving at or above one is captured, and the body is checked once against
-// the Type the captured name has now.
-let captureBoundaries: Array<enricher.Scope> = []
 
 // Whether `declaringScope` is the innermost literal's Scope or an ancestor of
 // it. The literal's own Parameters and locals live below the boundary and are
@@ -2410,9 +2406,9 @@ function reportUninferableCapture(
 	enrichment: Enrichment,
 	type: common.Type,
 ): void {
-	let boundary = captureBoundaries[captureBoundaries.length - 1]
+	let boundary = enrichment.captureBoundary
 
-	if (boundary === undefined || !typeContainsUnknown(type)) {
+	if (boundary === null || !typeContainsUnknown(type)) {
 		return
 	}
 
@@ -3821,7 +3817,7 @@ function enrichDefine(
 		declaredType ??
 		(expectedType === null
 			? null
-			: settledAnswerType(expectedType, answers)) ??
+			: settledAnswerType(expectedType, answers, enrichment.widening)) ??
 		unionOfTypes(answers.map((answer) => answer.type)) ??
 		otherwise.value.type
 
@@ -3844,6 +3840,7 @@ function enrichDefine(
 function settledAnswerType(
 	expectedType: common.Type,
 	answers: Array<common.typed.ExpressionNode>,
+	widening: Widening,
 ): common.Type {
 	let offered =
 		expectedType.kind === "Union" &&
@@ -3857,13 +3854,13 @@ function settledAnswerType(
 	}
 
 	let taken = offered.filter((offer) =>
-		answers.some((answer) => fitsWritten(offer, answer)),
+		answers.some((answer) => fitsWritten(offer, answer, widening)),
 	)
 
 	if (
 		taken.length === offered.length ||
 		!answers.every((answer) =>
-			taken.some((offer) => fitsWritten(offer, answer)),
+			taken.some((offer) => fitsWritten(offer, answer, widening)),
 		)
 	) {
 		return expectedType
@@ -4988,6 +4985,7 @@ function enrichCasePayloadDefault(
 		kind: "Record",
 		members: caseType.members,
 	}
+	let { widening } = enrichment
 	let value = enrichExpression(
 		choiceCase.defaultValue,
 		enrichment,
@@ -5018,7 +5016,7 @@ function enrichCasePayloadDefault(
 
 	// A written member carries its own evidence for a refinement, and a
 	// Function refused as a value is a hole, reported where it is written.
-	let written = admittedPartialType(payloadType, value.type, value)
+	let written = admittedPartialType(payloadType, value.type, value, widening)
 
 	if (!isPartialOf(payloadType, written)) {
 		// A partial, so a member the default leaves out is not missing. Only
@@ -6399,7 +6397,7 @@ function enrichParameterDefault(
 	enrichment: Enrichment,
 	barrier: enricher.Scope["parameterDefaultBarrier"] | null,
 ): common.typed.ExpressionNode | null {
-	let { scope } = enrichment
+	let { scope, widening } = enrichment
 
 	if (node.defaultValue === null) {
 		return null
@@ -6424,7 +6422,7 @@ function enrichParameterDefault(
 
 	// A written default is admitted by deciding a refinement's predicate, as a
 	// written Argument is.
-	if (!undeclared && fitsWritten(type, measured)) {
+	if (!undeclared && fitsWritten(type, measured, widening)) {
 		return value
 	}
 
@@ -6436,7 +6434,7 @@ function enrichParameterDefault(
 		type.kind === "Record" &&
 		valueType.kind === "Record" &&
 		node.defaultValue.nodeType === "RecordValue" &&
-		isPartialOf(type, admittedPartialType(type, valueType, value))
+		isPartialOf(type, admittedPartialType(type, valueType, value, widening))
 	) {
 		return value
 	}

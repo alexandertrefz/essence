@@ -962,28 +962,30 @@ An Integer fits wherever a Rational is declared, and it is converted where it is
 holds a Rational in a Rational's place. The two halves live apart.
 
 **Admission.** `widenedIntegerType` in `types/widening.ts` answers the Rational an Integer-kind value is admitted at.
-That is a declared `Rational`, or a Union that holds one and no member that already takes the Integer.
-`admittedTypeOf` asks it first, so every place that measures a value through `fitsWritten` admits the Integer: a
-declaration, an assignment, a `<-`, an Argument, a List item, a Dictionary entry, a Record member, a table row and a
-payload. A written Integer reaches a refinement of Rational, such as `NonNegativeRational`, the same way, because
-`admissionOfWrittenValue` asks the refinement's base through `fitsWritten` and then decides the predicate on the
-literal. `asksAdmission` opens the written-container walks to a widening as `refinementInside` opens them to evidence.
-A Type Parameter never widens, so `<T>(_: T)` binds `Integer`. A Namespace Type Parameter the receiver has
-already bound does widen, as `Optional<Rational>::value(defaultingTo 0)` shows.
+That is a declared `Rational`, or a Union that holds one and no member that already takes the Integer. `admittedTypeOf`
+asks it first, so every place that measures a value through `fitsWritten` admits the Integer: a declaration, an
+assignment, a `<-`, an Argument, a List item, a Dictionary entry, a Record member, a table row and a payload. A written
+Integer reaches a refinement of Rational, such as `NonNegativeRational`, the same way, because `admissionOfWrittenValue`
+asks the refinement's base through `fitsWritten` and then decides the predicate on the literal. `asksAdmission` opens
+the written-container walks to a widening as `refinementInside` opens them to evidence. Each of these takes the
+Enrichment's `widening`: `all` widens anywhere, `whole` only a whole Argument and `none` nothing. The validator and the
+conversion pass read committed calls, so they pass `all`. A Type Parameter never widens, so `<T>(_: T)` binds `Integer`.
+A Namespace Type Parameter the receiver has already bound does widen, as `Optional<Rational>::value(defaultingTo 0)`
+shows.
 
 **Exact first.** A widening must never beat an entry that takes the Arguments as written. Within an Overload set,
-`selectPreferringExact` probes the set once under `withoutWidening` and keeps that answer if a candidate fits
+`selectPreferringExact` probes the set once in `trial.withoutWidening()` and keeps that answer if a candidate fits
 cleanly. Otherwise it selects again with widening on. The Arguments are enriched ahead of the exact probe
 (`enrichAhead`), so what they report stands when that probe is dropped. Across Namespaces, `widensAnArgument` drops a
 Namespace whose chosen entry needed a widening wherever another took the call as written. Without that drop,
 `1/2::add(1)` would reach `PositiveRational::add` and skip `Rational::add(_: Integer)`. A written receiver proves its
-refinements under `withoutWidening`, since a receiver is no admission.
+refinements with no widening, since a receiver is no admission.
 
-**Dispatch.** A call that dispatches on a Union's members resolves under `withWholeWidening`. A branch widens an
-Integer Argument as a whole, or the Integer member of a split one, through `wholeWidenedIntegerType`. Nothing written
-inside an Argument widens, since the branches share the written List and only one value can stand in it.
-`keepingExact` drops a branch's Namespace that widens wherever another takes the Arguments as written, as
-`widensAnArgument` does for a single receiver.
+**Dispatch.** A call that dispatches on a Union's members resolves in `enrichment.withWholeWidening()`. A branch widens
+an Integer Argument as a whole, or the Integer member of a split one, through `wholeWidenedIntegerType`. Nothing written
+inside an Argument widens, since the branches share the written List and only one value can stand in it. `keepingExact`
+drops a branch's Namespace that widens wherever another takes the Arguments as written, as `widensAnArgument` does for a
+single receiver.
 
 **Conversion.** `convertAdmittedValues` in `widenings.ts` walks the finished typed Program once, after both
 `enrich` and `enrichPrograms`. It looks again at each admission place with the Type declared there. A written
@@ -1085,7 +1087,7 @@ Combination's brackets prove only what was set into it, a lower bound; `literalV
 `helpers/predicateEval.ts` says what that bound decides. A Boolean is never refined, since no refinement may be
 written on one.
 
-The receiver proves nothing while `proofsErased()` holds. `fallback-never-used` asks what a call would
+The receiver proves nothing while the Enrichment's `proofsErased` is set. `fallback-never-used` asks what a call would
 answer with no proof at all, and a written receiver's proof is what that probe takes away.
 
 ## Receiver Type Arguments
@@ -1144,9 +1146,9 @@ return position has nothing to resolve against, and a literal returning one has 
 `completing` is cleared the same way, so the enclosing body's asynchrony is not consulted. Parameters are declared
 through `enrichParameterList`, so Pattern bindings are in scope.
 
-`inferReturnTypeFromBodyDepth` counts the passes running, nested literals included. While it is positive,
-`reportUndecidedPayloadTypeArguments` answers with the Type it was handed. An Error there would become the
-literal's return Type, and the call would have nothing left to solve its Type Parameters from.
+The pass reads in `enrichment.trial().forReturnTypeInference()`, and a nested literal's body inherits the mode. While
+`inferringReturnType` is set, `reportUndecidedPayloadTypeArguments` answers with the Type it was handed. An Error there
+would become the literal's return Type, and the call would have nothing left to solve its Type Parameters from.
 
 `refused` tells the caller that the body has errors of its own, which the real pass reports at their lines. The
 caller then stays silent about the return Type, so one mistake is not reported three times. Two codes are left out
@@ -1628,10 +1630,9 @@ Two more checks keep the Warning true:
 - A probe that lands on the entry the written call selected says nothing. A `defaultingTo` Parameter with a default
   value is filled in by the callee, so striking the Argument reaches the same entry. The written Argument is then
   read at run time.
-- The question is asked a second time with the caller's proof erased (`erasingProofs`). The receiver is
-  widened to its base, and no written value is admitted to a refinement. If the call answers bare even then, the
-  proof was not what made the fallback dead, and dropping it could change which entry runs. The Warning stays
-  silent.
+- The question is asked a second time with the caller's proof erased (`trial.erasingProofs()`). The receiver is widened
+  to its base, and no written value is admitted to a refinement. If the call answers bare even then, the proof was not
+  what made the fallback dead, and dropping it could change which entry runs. The Warning stays silent.
 
 Both probes hold everything aside. Their Diagnostics are dropped and their recordings never committed, so an
 Argument stays typed by the resolution the Program committed to. `probingDeadFallback` keeps a probe from

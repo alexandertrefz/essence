@@ -9,12 +9,14 @@ import {
 import { createFreshenedChoiceInference } from "../types/inference"
 import { applyGenericBindings } from "../types/substitution"
 import { genericNamesMentioned, refusedFunctionsAsHoles } from "../types/walks"
+import type { Widening } from "../types/widening"
 
 // Wraps a bare value handed to a one-member Case into the Record the validator
 // and simplifier expect. See "Case construction" in DEVELOPMENT.md.
 export function wrapSingleMemberShorthand(
 	caseType: common.CaseType,
 	value: common.typed.ExpressionNode,
+	widening: Widening,
 ): common.typed.ExpressionNode {
 	let memberNames = Object.keys(caseType.members)
 
@@ -55,7 +57,7 @@ export function wrapSingleMemberShorthand(
 
 	if (
 		matchesTypeWithBindings(recordShape, written, fitContext) ||
-		admittedTypeOf(recordShape, value, bindsFresh) !== null
+		admittedTypeOf(recordShape, value, widening, bindsFresh) !== null
 	) {
 		return value
 	}
@@ -72,7 +74,12 @@ export function wrapSingleMemberShorthand(
 				mergedRecordType(
 					recordShape,
 					caseType.payloadDefault.nesting,
-					admittedMergeValue(recordShape, value, bindsFresh),
+					admittedMergeValue(
+						recordShape,
+						value,
+						widening,
+						bindsFresh,
+					),
 				) ?? value.type,
 			) as common.RecordType,
 		)

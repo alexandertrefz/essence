@@ -20,12 +20,10 @@ import {
 	type GenericBindings,
 } from "../types/substitution"
 import { typeContainsError } from "../types/walks"
-import { withoutWidening } from "../types/widening"
 import { narrowedToCases } from "./caseTests"
 import { declareVariableInScope, findDeclaringScope } from "./enrichers"
 import { type Enrichment } from "./enrichment"
 import { casesProvenBy, resolvedConjunct } from "./predicateAliases"
-import { proofsErased } from "./proofErasure"
 import {
 	bindValue,
 	childScope,
@@ -656,10 +654,6 @@ function refinedLiteralReceiverType(
 	base: common.typed.ExpressionNode,
 	scope: enricher.Scope,
 ): common.RefinementType | null {
-	if (proofsErased()) {
-		return null
-	}
-
 	// Remembered per Scope and written value; see `remembersRefinedReceivers`.
 	// A written List is not remembered, since its item Type is part of the
 	// question.
@@ -728,7 +722,9 @@ function provenLiteralReceiverType(
 	base: common.typed.ExpressionNode,
 	scope: enricher.Scope,
 ): common.RefinementType | null {
-	let admits = admissionOfWrittenValue(base)
+	// A receiver is no admission, so a written Integer proves no refinement of
+	// Rational about itself.
+	let admits = admissionOfWrittenValue(base, "none")
 
 	if (admits === null) {
 		return null
@@ -825,13 +821,13 @@ function provenLiteralReceiverType(
 // untouched. See "Written receivers" in DEVELOPMENT.md.
 export function writtenReceiver(
 	base: common.typed.ExpressionNode,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 ): common.typed.ExpressionNode {
-	// A receiver is no admission, so a written Integer proves no refinement of
-	// Rational about itself.
-	let refinement = withoutWidening(() =>
-		refinedLiteralReceiverType(base, scope),
-	)
+	// While the caller's proof is erased, a written receiver proves nothing
+	// about itself.
+	let refinement = enrichment.proofsErased
+		? null
+		: refinedLiteralReceiverType(base, enrichment.scope)
 
 	if (refinement === null) {
 		return base

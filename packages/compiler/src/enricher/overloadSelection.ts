@@ -3,7 +3,7 @@ import type { common } from "@essence-lang/interfaces"
 import { containsErrors } from "../diagnostics/index"
 import { type MatchableArgument } from "../types/inference"
 import { typeContainsRefinement } from "../types/walks"
-import { wideningInside, wideningOn, withoutWidening } from "../types/widening"
+import { wideningInside } from "../types/widening"
 import {
 	answeredBy,
 	chooseByAnswers,
@@ -87,7 +87,7 @@ function selectPreferringExact(
 	let [, typer, receiverParameters = 0] = rest
 
 	if (
-		!wideningOn() ||
+		enrichment.widening === "none" ||
 		overloads.length < 2 ||
 		!overloads.some((overload) =>
 			overload.parameterTypes
@@ -111,13 +111,11 @@ function selectPreferringExact(
 	let trial = enrichment.trial()
 	let { result: exact, recording } = speculatively(() =>
 		typer.probeErrorArguments(() =>
-			withoutWidening(() =>
-				selectFittingOverload(
-					overloads,
-					matchableArguments,
-					trial,
-					...rest,
-				),
+			selectFittingOverload(
+				overloads,
+				matchableArguments,
+				trial.withoutWidening(),
+				...rest,
 			),
 		),
 	)

@@ -45,16 +45,6 @@ export function unionOfTypes(types: Array<common.Type>): common.Type | null {
 	return buildUnion(distinct)
 }
 
-// How many inference passes are running, nested literals included. See "Return
-// Type inference from a body" in DEVELOPMENT.md.
-let inferReturnTypeFromBodyDepth = 0
-// Whether the body being read is read by an inference pass, whose reading
-// is thrown away.
-
-export function inferringReturnType(): boolean {
-	return inferReturnTypeFromBodyDepth > 0
-}
-
 // The codes this pass causes by reading without an expected Type, which the
 // real pass silences. See "Return Type inference from a body" in
 // DEVELOPMENT.md.
@@ -73,34 +63,29 @@ export function inferReturnTypeFromBody(
 	// them as an unreadable return Type.
 	refused?: { body: boolean },
 ): common.Type | null {
-	inferReturnTypeFromBodyDepth += 1
+	// Nested literals read in the same mode.
+	let trial = enrichment.trial().forReturnTypeInference()
+	let result = bodyReturnType(node, parameterTypes, trial)
 
-	try {
-		let trial = enrichment.trial()
-		let result = bodyReturnType(node, parameterTypes, trial)
-
-		// Errors here will be reported by the real pass, which is what
-		// `refused` says. The codes this pass causes itself are left out.
-		if (
-			refused !== undefined &&
-			containsErrors(
-				trial.diagnostics.reported.filter(
-					(diagnostic) =>
-						!undecidedWithoutAReturnType.has(diagnostic.code),
-				),
-			)
-		) {
-			refused.body = true
-		}
-
-		// An Error this pass raised itself, as a bare Case it could not resolve
-		// does, answers null. Any other was reported where it was written.
-		return result?.kind === "Error" && trial.diagnostics.containsErrors()
-			? null
-			: result
-	} finally {
-		inferReturnTypeFromBodyDepth -= 1
+	// Errors here will be reported by the real pass, which is what `refused`
+	// says. The codes this pass causes itself are left out.
+	if (
+		refused !== undefined &&
+		containsErrors(
+			trial.diagnostics.reported.filter(
+				(diagnostic) =>
+					!undecidedWithoutAReturnType.has(diagnostic.code),
+			),
+		)
+	) {
+		refused.body = true
 	}
+
+	// An Error this pass raised itself, as a bare Case it could not resolve
+	// does, answers null. Any other was reported where it was written.
+	return result?.kind === "Error" && trial.diagnostics.containsErrors()
+		? null
+		: result
 }
 
 // What the body returns, read in a Scope of its own. That is a Union of every

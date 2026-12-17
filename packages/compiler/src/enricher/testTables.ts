@@ -219,7 +219,7 @@ function enrichTableRows(
 				declaredType !== null &&
 				!typeContainsError(declaredType) &&
 				!typeContainsError(row.type) &&
-				(!fitsWritten(declaredType, row) ||
+				(!fitsWritten(declaredType, row, enrichment.widening) ||
 					undeclaredMembers(declaredType, row).length > 0)
 			) {
 				reportRowTypeMismatch(
