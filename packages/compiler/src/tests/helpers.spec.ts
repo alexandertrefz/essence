@@ -24,12 +24,6 @@ import type {
 } from "@essence-lang/interfaces/common"
 
 import {
-	closePendingRefinementCopies,
-	NotHoistedYet,
-	openPendingRefinementCopies,
-	pendingRefinementCopiesOf,
-} from "../enricher/hoisting"
-import {
 	computeConformanceMethodMap,
 	conformanceKey,
 } from "../helpers/conformance"
@@ -63,7 +57,11 @@ import {
 	renamedNamespaceTarget,
 	resolveUnknownSlots,
 } from "../types/inference"
-import { refinementWithTypeArguments } from "../types/pendingRefinements"
+import {
+	NotHoistedYet,
+	refinementWithTypeArguments,
+	takePendingCopies,
+} from "../types/pendingRefinements"
 import {
 	canonicalPredicateConjuncts,
 	predicateConjunctKey,
@@ -3151,7 +3149,12 @@ describe("Helpers", () => {
 		const isNotZero = conjunct("is", ["0"], true)
 
 		function refinementOf(base: Type, name = "NonZeroInteger"): Type {
-			return { kind: "Refinement", name, base, conjuncts: [isNotZero] }
+			return {
+				kind: "Refinement",
+				name,
+				base,
+				predicate: { conjuncts: [isNotZero] },
+			}
 		}
 
 		const nonZero = refinementOf(integer)
@@ -3166,11 +3169,11 @@ describe("Helpers", () => {
 					kind: "List",
 					itemType: { kind: "GenericUse", name: "Item" },
 				},
-				conjuncts: null,
+				predicate: { conjuncts: null },
 			}
 		}
 
-		// Every copy the registry holds is a refinement, so the cast is made once.
+		// Every copy of a refinement is a refinement, so the cast is made once.
 		function copyOf(
 			source: RefinementType,
 			bindings: Map<string, Type>,
@@ -3290,7 +3293,7 @@ describe("Helpers", () => {
 						kind: "List",
 						itemType: { kind: "GenericUse", name: "Item" },
 					},
-					conjuncts: [isNotZero],
+					predicate: { conjuncts: [isNotZero] },
 					typeArguments: [{ kind: "GenericUse", name: "Item" }],
 				}
 
@@ -3300,24 +3303,23 @@ describe("Helpers", () => {
 					kind: "Refinement",
 					name: "NonEmptyList",
 					base: { kind: "List", itemType: string },
-					conjuncts: [isNotZero],
+					predicate: { conjuncts: [isNotZero] },
 					typeArguments: [string],
 				})
 			})
 
-			// The fill writes conjuncts into the object the Alias registered, so an
-			// unregistered copy of a pending refinement would stay pending. Outside a
-			// hoist nothing could fill it, so copying throws. A pending refinement
-			// holding no Type Parameter comes back as itself.
-			it("should refuse to copy a pending refinement outside a hoist", () => {
-				expect(() =>
-					applyGenericBindings(
-						pendingFilled(),
-						new Map([["Item", string]]),
-					),
-				).toThrow("read before it resolved")
-
+			// A copy shares its source's predicate, so the fill completes both.
+			// A copy taken while the predicate is unread is listed against it, so
+			// one that never resolves can turn each copy into its base. A
+			// pending refinement holding no Type Parameter comes back as itself.
+			it("should list a pending copy against the predicate it shares", () => {
 				let pending = pendingFilled()
+				let copy = copyOf(pending, new Map([["Item", string]]))
+
+				expect(copy).not.toBe(pending)
+				expect(copy.base).toEqual({ kind: "List", itemType: string })
+				expect(copy.predicate).toBe(pending.predicate)
+				expect(takePendingCopies(pending.predicate)).toEqual([copy])
 
 				expect(
 					applyGenericBindings(pending, new Map([["Other", string]])),
@@ -3327,7 +3329,7 @@ describe("Helpers", () => {
 					kind: "Refinement",
 					name: "Pending",
 					base: integer,
-					conjuncts: null,
+					predicate: { conjuncts: null },
 				}
 
 				expect(
@@ -3341,110 +3343,53 @@ describe("Helpers", () => {
 			// Stamping the applied spelling also copies a refinement, so it follows
 			// the same rule.
 			it("should hold the applied spelling to the same rule", () => {
-				expect(() =>
-					refinementWithTypeArguments(pendingFilled(), [string]),
-				).toThrow("read before it resolved")
-
 				let pending = pendingFilled()
+				let stamped = refinementWithTypeArguments(pending, [string])
 
-				openPendingRefinementCopies()
+				expect(stamped.typeArguments).toEqual([string])
+				expect(stamped.predicate).toBe(pending.predicate)
+				expect(takePendingCopies(pending.predicate)).toEqual([stamped])
 
-				try {
-					let stamped = refinementWithTypeArguments(pending, [string])
-
-					expect(stamped.typeArguments).toEqual([string])
-					expect(stamped.conjuncts).toBeNull()
-					expect(pendingRefinementCopiesOf(pending)).toEqual([
-						stamped,
-					])
-				} finally {
-					closePendingRefinementCopies()
-				}
-
-				// A resolved refinement is stamped freely, since its conjuncts
-				// travel by reference.
+				// A resolved refinement is stamped without being listed.
 				let resolved = nonZero as RefinementType
+				let resolvedStamp = refinementWithTypeArguments(resolved, [
+					integer,
+				])
 
-				expect(
-					refinementWithTypeArguments(resolved, [integer]).conjuncts,
-				).toBe(resolved.conjuncts)
-			})
-
-			// Inside a hoist the copy is made and registered against its source,
-			// so the fill can finish it. Refusing would deadlock the Namespace that
-			// answers the predicate against the fill waiting for it.
-			it("should register a pending copy while a hoist is open", () => {
-				let pending = pendingFilled()
-
-				openPendingRefinementCopies()
-
-				try {
-					let copy = copyOf(pending, new Map([["Item", string]]))
-
-					expect(copy).not.toBe(pending)
-					expect(copy).toEqual({
-						kind: "Refinement",
-						name: "Pending",
-						base: { kind: "List", itemType: string },
-						conjuncts: null,
-					})
-					expect(pendingRefinementCopiesOf(pending)).toEqual([copy])
-				} finally {
-					closePendingRefinementCopies()
-				}
+				expect(resolvedStamp.predicate).toBe(resolved.predicate)
+				expect(takePendingCopies(resolved.predicate)).toEqual([])
 			})
 
 			// A pending copy may be copied again where its signature is called.
-			// Copies are keyed by their source, so the fill reaches every
-			// generation from the Alias' own object.
-			it("should reach a copy of a pending copy", () => {
+			// Every generation shares the one predicate, so one list holds them.
+			it("should list a copy of a pending copy against the same predicate", () => {
 				let pending = pendingFilled()
+				let copy = copyOf(
+					pending,
+					new Map([["Item", { kind: "GenericUse", name: "Other" }]]),
+				)
+				let copyOfCopy = copyOf(copy, new Map([["Other", string]]))
 
-				openPendingRefinementCopies()
-
-				try {
-					let copy = copyOf(
-						pending,
-						new Map([
-							["Item", { kind: "GenericUse", name: "Other" }],
-						]),
-					)
-					let copyOfCopy = copyOf(copy, new Map([["Other", string]]))
-
-					expect(pendingRefinementCopiesOf(pending)).toEqual([
-						copy,
-						copyOfCopy,
-					])
-					expect(pendingRefinementCopiesOf(copy)).toEqual([
-						copyOfCopy,
-					])
-				} finally {
-					closePendingRefinementCopies()
-				}
+				expect(copyOfCopy.predicate).toBe(pending.predicate)
+				expect(takePendingCopies(pending.predicate)).toEqual([
+					copy,
+					copyOfCopy,
+				])
 			})
 
-			// The registry belongs to the hoist that opened it, so nothing survives
-			// into the next. Hoists nest, so only the outermost close clears it.
-			it("should forget its copies when the outermost hoist closes", () => {
+			// The fill writes the predicate once, and every copy reads it.
+			it("should complete every copy when the predicate is filled", () => {
 				let pending = pendingFilled()
-
-				openPendingRefinementCopies()
-				openPendingRefinementCopies()
-
 				let copy = copyOf(pending, new Map([["Item", string]]))
 
-				closePendingRefinementCopies()
+				pending.predicate.conjuncts = [isNotZero]
 
-				expect(pendingRefinementCopiesOf(pending)).toEqual([copy])
-
-				closePendingRefinementCopies()
-
-				expect(pendingRefinementCopiesOf(pending)).toEqual([])
+				expect(provenConjuncts(copy)).toEqual([isNotZero])
 			})
 
-			// Inside a hoist a pending predicate is a declaration read too
-			// early, which the rounds retry. Outside one it is a Compiler bug.
-			it("should ask the rounds to retry a pending predicate read during a hoist", () => {
+			// A pending predicate is a declaration read too early, which the
+			// hoist's rounds retry. Past the hoist it is a Compiler bug.
+			it("should ask the rounds to retry a pending predicate read", () => {
 				let thrownBy = (read: () => unknown): unknown => {
 					try {
 						read()
@@ -3454,23 +3399,17 @@ describe("Helpers", () => {
 
 					return null
 				}
-				let reads = [
-					() => provenConjuncts(pendingFilled()),
-					() => conformanceKey("Equatable", pendingFilled()),
-				]
+				let pending = pendingFilled()
 
-				openPendingRefinementCopies()
+				for (let read of [
+					() => provenConjuncts(pending),
+					() => conformanceKey("Equatable", pending),
+				]) {
+					let thrown = thrownBy(read)
 
-				try {
-					for (let read of reads) {
-						expect(thrownBy(read)).toBeInstanceOf(NotHoistedYet)
-					}
-				} finally {
-					closePendingRefinementCopies()
-				}
-
-				for (let read of reads) {
-					expect(thrownBy(read)).toBeInstanceOf(Error)
+					expect(thrown).toBeInstanceOf(NotHoistedYet)
+					expect((thrown as NotHoistedYet).refinement).toBe(pending)
+					expect(String(thrown)).toContain("read before it resolved")
 				}
 			})
 
@@ -3639,7 +3578,7 @@ describe("Helpers", () => {
 						kind: "Refinement",
 						name: "PositiveNonZeroInteger",
 						base: nonZero,
-						conjuncts: [conjunct("isEven")],
+						predicate: { conjuncts: [conjunct("isEven")] },
 					}),
 				).toEqual(integer)
 			})
@@ -3653,7 +3592,9 @@ describe("Helpers", () => {
 					kind: "Refinement",
 					name: "NonEmptyList",
 					base: { kind: "List", itemType },
-					conjuncts: [conjunct("isEmpty", [], true, "List")],
+					predicate: {
+						conjuncts: [conjunct("isEmpty", [], true, "List")],
+					},
 					typeArguments: [itemType],
 				})
 

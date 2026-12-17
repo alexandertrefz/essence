@@ -207,9 +207,7 @@ Helpers:
 
 Enricher, including `types/`:
 
-- `openHoists` and `pendingRefinementCopies` in `enricher/hoisting.ts`: a hoist opens and closes them, and the
-  outermost close clears the map and uninstalls `openHoist` in `types/pendingRefinements.ts`. `activeCasePairs`
-  in `types/algebra.ts` is empty between top-level `matchTypes` calls.
+- `activeCasePairs` in `types/algebra.ts` is empty between top-level `matchTypes` calls.
 - Memos keyed by object identity, in `WeakMap`s and `WeakSet`s, which nothing resets. In `enricher/flowNarrowing.ts`:
   `instantiatedRefinementMemos`, `literalReceiverConjunctions` and `refinedReceiverAnswers`. In
   `enricher/typeDeclarations.ts`: `unsettledNamespaces`. In
@@ -218,7 +216,7 @@ Enricher, including `types/`:
   `namespacesInScopeCache`, `namespaceIndexes` and `namespacesTargetingMemos`. In `enricher/specifiers.ts`:
   `refusedSpecifiers`. In `types/inference.ts`: `phantomParametersMemo`, `payloadGenericNamesMemo` and
   `renamedNamespaceTargets`. In `types/algebra.ts`: `bindingMentionsMemo`. In `types/predicates.ts`:
-  `impliedKeyMemos`. In `enricher/refusedCaptures.ts`: `capturesReportedUndecided` and `undecidedByRefusals`. In
+  `impliedKeyMemos`. In `types/pendingRefinements.ts`: `pendingCopies`, keyed by a refinement's predicate. In `enricher/refusedCaptures.ts`: `capturesReportedUndecided` and `undecidedByRefusals`. In
   `enricher/contextualParameters.ts`: `returnTypeHelps`, keyed by the literal and by the Scope it stands in.
 - Values that only grow for the life of the process: `typeDeclarations` in `enricher/scope.ts`,
   `namespaceNames` in `enricher/scope.ts`, `freshGenericCounter` and the `identityPairings` cache in

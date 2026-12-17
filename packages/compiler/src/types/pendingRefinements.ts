@@ -1,63 +1,88 @@
 import type { common } from "@essence-lang/interfaces"
 
-// A refinement whose predicate is still unread exists only while the Enricher
-// hoists declarations. A copy of one, or a read of its predicate, goes to the
-// open hoist, which `enricher/hoisting.ts` installs. Outside one, meeting
-// such a refinement is a Compiler bug. See "Pending refinement copies" in
+// What a reading throws where it meets what the hoist has not resolved yet.
+// That may be a refinement whose predicate is unread, or a Protocol still to
+// hoist. The rounds retry its reader. Not an `Error`, so `toString` gives
+// crash reports text. See "Pending refinement copies" in
 // packages/compiler/src/enricher/DEVELOPMENT.md.
-export type RefinementHoist = {
-	// Registers a copy against its source, so the fill completes it.
-	copied(source: common.RefinementType, copy: common.RefinementType): void
-	// What a read of the unread predicate throws, so the reader is retried.
-	refused(refinement: common.RefinementType, message: string): unknown
+export class NotHoistedYet {
+	name = "NotHoistedYet"
+	message: string
+	// The refinement whose unread predicate was asked for, which is how
+	// the fill tells which predicate waits on which.
+	refinement: common.RefinementType | null
+
+	constructor(
+		message: string,
+		refinement: common.RefinementType | null = null,
+	) {
+		this.message = message
+		this.refinement = refinement
+	}
+
+	toString(): string {
+		return this.message
+	}
 }
 
-let openHoist: RefinementHoist | null = null
+// The copies taken of each predicate while it was unread. This is the hoist's
+// bookkeeping, so it stays out of the Type, where a walk would meet it.
+const pendingCopies = new WeakMap<
+	common.RefinementPredicate,
+	Array<common.RefinementType>
+>()
 
-// Set when the outermost hoist opens and cleared when it closes.
-export function installRefinementHoist(hoist: RefinementHoist | null): void {
-	openHoist = hoist
-}
-
-// During a hoist a predicate still unread asks the rounds to retry its
-// reader once the predicate is filled. Outside one nothing is left to fill it,
-// so reading it is a Compiler bug.
+// A predicate is unread only while the hoist resolves declarations, and the
+// rounds read its reader again once the predicate is filled. Past the hoist
+// every predicate is read, so this reaching a compile is a Compiler bug.
 export function refusePendingPredicate(
 	refinement: common.RefinementType,
 ): never {
-	let message = `Internal Compiler Error: the predicate of refinement '${refinement.name}' was read before it resolved`
-
-	throw openHoist === null
-		? new Error(message)
-		: openHoist.refused(refinement, message)
+	throw new NotHoistedYet(
+		`the predicate of refinement '${refinement.name}' was read before it resolved`,
+		refinement,
+	)
 }
 
-// Every copy of a refinement goes through here. A copy of a pending one is
-// registered against its source, so the fill completes it with the Alias.
+// Every copy of a refinement goes through here. A copy shares its source's
+// predicate, so the fill completes both. A copy taken while the predicate is
+// unread is listed against it, so where it never resolves each copy turns
+// into its own base.
 export function trackedRefinementCopy(
-	source: common.RefinementType,
 	copy: common.RefinementType,
 ): common.RefinementType {
-	if (source.conjuncts !== null) {
-		return copy
-	}
+	let { predicate } = copy
 
-	// Outside an open hoist no fill is left to complete the copy, so a
-	// pending refinement reaching here is a Compiler bug.
-	if (openHoist === null) {
-		refusePendingPredicate(source)
-	}
+	if (predicate.conjuncts === null) {
+		let copies = pendingCopies.get(predicate)
 
-	openHoist.copied(source, copy)
+		if (copies === undefined) {
+			pendingCopies.set(predicate, [copy])
+		} else {
+			copies.push(copy)
+		}
+	}
 
 	return copy
 }
 
+// The copies taken of a predicate while it was unread. It forgets them, since
+// the hoist fills or abandons a predicate once.
+export function takePendingCopies(
+	predicate: common.RefinementPredicate,
+): Array<common.RefinementType> {
+	let copies = pendingCopies.get(predicate) ?? []
+
+	pendingCopies.delete(predicate)
+
+	return copies
+}
+
 // The applied spelling stamped onto an instantiation, such as
-// `NonEmptyList<String>`. A pending copy taken here is registered too.
+// `NonEmptyList<String>`.
 export function refinementWithTypeArguments(
 	refinement: common.RefinementType,
 	typeArguments: Array<common.Type>,
 ): common.RefinementType {
-	return trackedRefinementCopy(refinement, { ...refinement, typeArguments })
+	return trackedRefinementCopy({ ...refinement, typeArguments })
 }

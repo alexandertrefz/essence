@@ -145,7 +145,7 @@ export function untestableRefinementIn(
 // What the constructor takes: the base, with the `where` clause as a plain
 // refinement of it. Nobody declared that refinement, so no narrowing names it.
 export function constructedFrom(type: DistinctType): common.Type {
-	if (type.conjuncts !== null && type.conjuncts.length === 0) {
+	if (type.predicate.conjuncts?.length === 0) {
 		return type.base
 	}
 
@@ -153,5 +153,5 @@ export function constructedFrom(type: DistinctType): common.Type {
 
 	delete refinement.distinct
 
-	return trackedRefinementCopy(type, refinement)
+	return trackedRefinementCopy(refinement)
 }

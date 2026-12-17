@@ -2166,10 +2166,8 @@ in that round finds them written in. A reading with an Error waits for a later r
 names a Namespace whose predicate aliases are still unread, or a Method of such a Protocol. Conjuncts are written
 once, and such a leaf would keep a name that later asks a different question.
 
-When a predicate is read, every pending copy of the Refinement gets the same conjuncts array. A copy is what a
-signature holds after applying a generic refined Alias whose predicate was still unread. The hoist is the only
-window in which a copy may be taken, which `openPendingRefinementCopies` and `closePendingRefinementCopies`
-bracket.
+A copy is what a signature holds after applying a generic refined Alias whose predicate was still unread. It
+shares the Alias' predicate, so reading the predicate once completes every copy (see "Pending refinement copies").
 
 A reading that checks a value against a refinement still unread throws `NotHoistedYet` naming it, and waits. In
 the final pass the readings still waiting wait on each other, and `reportPredicateCycle` reports each cycle as a
@@ -2455,38 +2453,38 @@ The Argument tried is the union of the members each side requires (`parameterOve
 
 The Enricher hoists declarations in rounds. A declaration that reads something not hoisted yet throws
 `NotHoistedYet`, the one throw the rounds retry. `refusePendingPredicate` throws it for a refinement whose predicate
-is still unread, so the reader runs again once the predicate is filled. Outside a hoist nothing is left to fill it,
-so the same read is an internal error.
+is still unread, so the reader runs again once the predicate is filled. Past the hoist every predicate is read, so
+the same throw reaching a compile is an internal error.
 
-`hoisting.ts` holds the registry and `NotHoistedYet`. The Type operations that copy a refinement live in `types/`,
-which must not import the Enricher. So the outermost `openPendingRefinementCopies` installs a `RefinementHoist` in
-`types/pendingRefinements.ts`, and the last close takes it away. A copy or a refused read reaches the registry
-through it. With none installed, both are internal errors.
+A refinement holds its predicate as a `RefinementPredicate`, an object holding its conjuncts, which every copy of
+the refinement shares. A copy is a spread of the refinement, so it takes the reference along. The fill writes the
+conjuncts into that object once, and the Alias and every copy read them, so nothing downstream can tell them
+apart. `NotHoistedYet` lives in `types/pendingRefinements.ts` with the Type operations that copy a refinement,
+since `types/` must not import the Enricher.
 
 A generic refinement is copied whenever `applyGenericBindings` substitutes its base, and
 `refinementWithTypeArguments` copies it again to stamp the applied spelling, such as `NonEmptyList<String>`. The
-conjuncts travel by reference, unsubstituted. A predicate that typechecks against an opaque item Type can not
+predicate travels by reference, unsubstituted. A predicate that typechecks against an opaque item Type can not
 mention it, so the Type Arguments live only in the base.
 
 A copy may be taken while the predicate is still unread. `namespace List` answers `hasItems`, the predicate of
 `NonEmptyList`, and also promises `append(_ item) -> NonEmptyList<ItemType>`. Refusing that copy would send the
 Namespace back into the rounds, and the fill would then look for `hasItems` on a Namespace that never hoisted. Each
-would wait for the other. So `trackedRefinementCopy` takes the copy and registers it in `pendingRefinementCopies`
-against the object it was copied from. The fill hands the Alias and every copy one conjuncts array, so nothing
-downstream can tell them apart. A copy of a resolved refinement needs no registration.
+would wait for the other. So the copy is taken, and the fill completes it with the Alias.
 
-The registry is keyed by the source object, not the Alias, since a pending copy may be copied again. A
-signature's `NonEmptyList<Item>` is copied once more when a call instantiates it. Every registered copy is a fresh object, so the entries
-form a tree from the Alias' object, and `pendingRefinementCopiesOf` walks it without a visited set.
+A predicate that never resolves turns the Alias and each copy into its own base, so every copy has to be found.
+`trackedRefinementCopy` lists each copy taken of an unread predicate in `pendingCopies`, keyed by the predicate, and
+the fill or the abandonment takes the list (`takePendingCopies`). A copy of a copy shares the same predicate, so one
+list holds every generation. The list stays out of the Type, since a walk over a Type would follow it into the
+other copies and meet their Type Parameters. A copy taken in a round that failed to hoist stays listed until the
+fill, which costs an entry. That is cheaper than tracking what a discarded round left behind.
 
-The registry lives only while a hoist is open. Hoists nest. A name resolved in a Program's rounds may be the first
-to touch the standard library. Its lazy load then hoists every library file inside that round. So
-`openPendingRefinementCopies` counts, and only the outermost close clears the map. Entries are never removed one
-by one. A copy from a round that failed to hoist costs a field write when the fill reaches it. That is cheaper
-than tracking what a discarded round left behind.
+A reading made during the hoist runs under the `hoisting` mode of its `Enrichment`, which the hoist sets on each
+unit it is handed. The literal readings shared between calls (`sharedReadings`) skip such a reading, since a name it
+missed may be declared by the time the in-order enrichment reads the same literal.
 
 `applyGenericBindings` hands back a refinement whose base holds no Type Parameter as itself, before any copy. So a
-non-generic refinement such as `NonZeroInteger` in a generic Namespace's signature is never copied or registered.
+non-generic refinement such as `NonZeroInteger` in a generic Namespace's signature is never copied or listed.
 
 A bound may also fix an associated Type, as in `<C is Container<Item = Integer>>`. The fixes join the identity after
 the Type Arguments, so a fixed bound is an applied Protocol too. `applyProtocolType` binds `Self.Item` to the fixed

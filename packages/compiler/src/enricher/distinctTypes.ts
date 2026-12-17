@@ -122,7 +122,7 @@ function takenBy(built: DistinctType): common.Type {
 	if (
 		taken === built.base ||
 		taken.kind !== "Refinement" ||
-		taken.conjuncts === null
+		taken.predicate.conjuncts === null
 	) {
 		return taken
 	}

@@ -157,7 +157,11 @@ function veiler(hidden: ReadonlySet<string>): (value: unknown) => unknown {
 
 		// A refinement whose predicate is still unread is filled in place,
 		// which a copy would miss, so it is kept. Only a cycle reaches one.
-		if (record.kind === "Refinement" && record.conjuncts === null) {
+		if (
+			record.kind === "Refinement" &&
+			(record as unknown as common.RefinementType).predicate.conjuncts ===
+				null
+		) {
 			return value
 		}
 
@@ -186,7 +190,7 @@ function opaqueView(veiled: common.RefinementType): common.RefinementType {
 		kind: "Refinement",
 		name: veiled.name,
 		base: veiled,
-		conjuncts: [],
+		predicate: { conjuncts: [] },
 		distinct: { identity: veiled.distinct!.identity, opaque: true },
 		...(veiled.typeArguments === undefined
 			? {}

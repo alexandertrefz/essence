@@ -58,7 +58,7 @@ export function applyGenericBindings(
 				? type
 				: { kind: "Dictionary", keyType, valueType }
 		}
-		// Only the base can hold a Generic. The conjuncts travel by reference, and the
+		// Only the base can hold a Generic. The predicate travels by reference, and the
 		// applied spelling is substituted with the base.
 		case "Refinement": {
 			let base = applyGenericBindings(type.base, bindings)
@@ -73,10 +73,10 @@ export function applyGenericBindings(
 				return type
 			}
 
-			// A pending predicate is copied and registered, so a Namespace answering a
-			// generic Alias' predicate can use the Alias in its signatures.
+			// A pending predicate is copied too, so a Namespace answering a generic
+			// Alias' predicate can use the Alias in its signatures.
 			// See "Pending refinement copies" in packages/compiler/src/enricher/DEVELOPMENT.md.
-			return trackedRefinementCopy(type, {
+			return trackedRefinementCopy({
 				...type,
 				base,
 				...(typeArguments !== undefined ? { typeArguments } : {}),

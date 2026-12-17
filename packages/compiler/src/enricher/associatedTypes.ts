@@ -4,6 +4,7 @@ import { primary } from "../diagnostics/index"
 import { projectionName } from "../helpers/conformance"
 import { composedIdentity, describeType } from "../helpers/describe"
 import { matchesType } from "../types/algebra"
+import { NotHoistedYet } from "../types/pendingRefinements"
 import {
 	applyGenericBindings,
 	type GenericBindings,
@@ -11,7 +12,6 @@ import {
 import { refusedBound, resolveWrittenBounds } from "./bounds"
 import { solveConformance } from "./conformanceSolving"
 import type { Enrichment } from "./enrichment"
-import { NotHoistedYet } from "./hoisting"
 import { disagreeingMethods } from "./inferredAssociatedTypes"
 import type { InferredInvocation } from "./invocations"
 import { resolveWrittenTypeName } from "./resolvedNames"

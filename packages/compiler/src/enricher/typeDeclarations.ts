@@ -58,7 +58,7 @@ export function resolveTypeAliasStatementType(
 	// generic Alias keeps its wrapper, so `NonEmptyList<String>` still takes
 	// Arguments. A distinct Type stays distinct.
 	if (conjuncts === null && refinement.distinct !== undefined) {
-		refinement.conjuncts = []
+		refinement.predicate.conjuncts = []
 
 		return type
 	}
@@ -69,7 +69,7 @@ export function resolveTypeAliasStatementType(
 			: refinement.base
 	}
 
-	refinement.conjuncts = conjuncts
+	refinement.predicate.conjuncts = conjuncts
 
 	return type
 }
@@ -85,7 +85,8 @@ export function pendingRefinementIn(
 			? type.aliasedType
 			: type
 
-	return refinement.kind === "Refinement" && refinement.conjuncts === null
+	return refinement.kind === "Refinement" &&
+		refinement.predicate.conjuncts === null
 		? refinement
 		: null
 }
@@ -132,7 +133,7 @@ export function resolveTypeAliasStatementSkeleton(
 		kind: "Refinement",
 		name: node.name.content,
 		base: node.distinct === true ? withoutAliasName(base, node) : base,
-		conjuncts: refined ? null : [],
+		predicate: { conjuncts: refined ? null : [] },
 		...(node.distinct === true
 			? distinctFields(node, enrichment.scope, aliasedType)
 			: {}),

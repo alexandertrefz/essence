@@ -6,6 +6,7 @@ import {
 } from "../helpers/conformance"
 import { parameterInternalName } from "../helpers/names"
 import { reducedRationalSpelling } from "../helpers/predicateEval"
+import { NotHoistedYet } from "../types/pendingRefinements"
 import { answersForBase, refinableBaseTag } from "../types/predicates"
 import {
 	applyGenericBindings,
@@ -19,7 +20,6 @@ import {
 	findDeclaringScope,
 } from "./enrichers"
 import type { Enrichment } from "./enrichment"
-import { NotHoistedYet } from "./hoisting"
 import { parameterUses } from "./protocolArguments"
 import { protocolMethodBody } from "./protocolDeclarations"
 import { childScope } from "./scope"

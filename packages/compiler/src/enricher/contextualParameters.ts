@@ -23,7 +23,6 @@ import {
 import { typeContainsError, typeContainsRefinement } from "../types/walks"
 import { findParserChild, type ParserNode } from "../visitor/index"
 import type { Enrichment } from "./enrichment"
-import { insideHoist } from "./hoisting"
 import type { ArgumentTyper } from "./invocations"
 import {
 	parameterDocumentation,
@@ -481,8 +480,9 @@ const sharedByContext = new WeakMap<
 // so it shares nothing.
 function sharedReadings(
 	node: parser.FunctionDefinitionNode,
-	scope: enricher.Scope,
+	enrichment: Enrichment,
 ): Array<BodyReading> | null {
+	let { scope } = enrichment
 	let locals = new Map<string, common.Type>()
 	let top = scope
 
@@ -496,7 +496,7 @@ function sharedReadings(
 		top = top.parent
 	}
 
-	if (insideHoist() || top.programTop !== true) {
+	if (enrichment.hoisting || top.programTop !== true) {
 		return null
 	}
 
@@ -596,7 +596,7 @@ export function typerReadingLiteralBodies(typer: ArgumentTyper): ArgumentTyper {
 		enrichment: Enrichment,
 	): BodyReading => {
 		let parameterTypes = parameters.map((parameter) => parameter.type)
-		let shared = sharedReadings(node, enrichment.scope)
+		let shared = sharedReadings(node, enrichment)
 		let found = [...readings, ...(shared ?? [])].find(
 			(reading) =>
 				reading.node === node &&

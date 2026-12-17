@@ -358,14 +358,16 @@ describe("Runtime Agreement", () => {
 				kind: "Refinement",
 				name: "Proven",
 				base,
-				conjuncts: [
-					{
-						namespaceName: "Integer",
-						methodName: "is",
-						negated: true,
-						args: ["0"],
-					},
-				],
+				predicate: {
+					conjuncts: [
+						{
+							namespaceName: "Integer",
+							methodName: "is",
+							negated: true,
+							args: ["0"],
+						},
+					],
+				},
 			}
 		}
 

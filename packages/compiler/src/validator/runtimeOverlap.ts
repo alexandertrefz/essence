@@ -493,7 +493,7 @@ function integerSet(type: common.Type): IntegerSet | null {
 	let current = type
 
 	while (current.kind === "Refinement") {
-		for (let conjunct of current.conjuncts ?? [null]) {
+		for (let conjunct of current.predicate.conjuncts ?? [null]) {
 			let bound = conjunct === null ? null : wholeBound(conjunct)
 
 			if (bound === null || conjunct === null) {

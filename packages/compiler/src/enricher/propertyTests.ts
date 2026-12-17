@@ -547,7 +547,7 @@ function refinedGenerator(
 	let narrowing: common.typed.TestNarrowing = {}
 	let checks: Array<common.typed.ExpressionNode> = []
 
-	for (let conjunct of type.conjuncts ?? []) {
+	for (let conjunct of type.predicate.conjuncts ?? []) {
 		if (narrowedBy(conjunct, type.base, narrowing)) {
 			continue
 		}

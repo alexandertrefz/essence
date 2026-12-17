@@ -1948,14 +1948,16 @@ describe("Optimiser", () => {
 			kind: "Refinement",
 			name: "NonZeroInteger",
 			base: integer,
-			conjuncts: [
-				{
-					namespaceName: "Integer",
-					methodName: "is",
-					negated: true,
-					args: ["0"],
-				},
-			],
+			predicate: {
+				conjuncts: [
+					{
+						namespaceName: "Integer",
+						methodName: "is",
+						negated: true,
+						args: ["0"],
+					},
+				],
+			},
 		}
 
 		// A Match over a bare Integer whose one Handler's Matcher is then refined

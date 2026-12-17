@@ -329,7 +329,7 @@ function bodyOf(
 		return [discarded(answer, position)]
 	}
 
-	let conjuncts = refinement.conjuncts ?? []
+	let conjuncts = refinement.predicate.conjuncts ?? []
 
 	if (conjuncts.length === 0) {
 		return [discarded(answer, position)]

@@ -189,14 +189,16 @@ describe("printType", () => {
 			kind: "Refinement",
 			name: "NonZeroInteger",
 			base: integer,
-			conjuncts: [
-				{
-					namespaceName: "Integer",
-					methodName: "is",
-					negated: true,
-					args: ["0"],
-				},
-			],
+			predicate: {
+				conjuncts: [
+					{
+						namespaceName: "Integer",
+						methodName: "is",
+						negated: true,
+						args: ["0"],
+					},
+				],
+			},
 		}
 
 		it("should print under the alias name", () => {
@@ -237,14 +239,16 @@ describe("printType", () => {
 					kind: "Refinement",
 					name: "NonEmptyList",
 					base: { kind: "List", itemType },
-					conjuncts: [
-						{
-							namespaceName: "List",
-							methodName: "hasItems",
-							negated: false,
-							args: [],
-						},
-					],
+					predicate: {
+						conjuncts: [
+							{
+								namespaceName: "List",
+								methodName: "hasItems",
+								negated: false,
+								args: [],
+							},
+						],
+					},
 					typeArguments: [itemType],
 				}
 			}

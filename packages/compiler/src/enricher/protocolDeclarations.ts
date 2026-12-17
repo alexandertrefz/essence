@@ -6,10 +6,10 @@ import {
 	restatementAccepts,
 } from "../helpers/conformance"
 import { protocolIdentity } from "../helpers/describe"
+import { NotHoistedYet } from "../types/pendingRefinements"
 import { typeContainsError } from "../types/walks"
 import { resolveAssociatedTypeBound, selfProjections } from "./associatedTypes"
 import type { Enrichment } from "./enrichment"
-import { NotHoistedYet } from "./hoisting"
 import {
 	reportDocumentationParameters,
 	resolvedDocumentation,

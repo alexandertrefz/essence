@@ -30,6 +30,7 @@ import { eraseRefinements } from "../helpers/eraseRefinements"
 import { conformanceParameterName } from "../helpers/names"
 import { matchesType } from "../types/algebra"
 import { bindNamespaceTarget } from "../types/inference"
+import { NotHoistedYet } from "../types/pendingRefinements"
 import {
 	applyGenericBindings,
 	type GenericBindings,
@@ -48,7 +49,6 @@ import {
 } from "./conformanceSolving"
 import { choiceCasesArePayloadFree } from "./derivedConformances"
 import type { Enrichment } from "./enrichment"
-import { NotHoistedYet } from "./hoisting"
 import { getAllNamespacesInScope } from "./namespacesInScope"
 import { conformanceElsewhere } from "./orphanConformances"
 import {

@@ -160,7 +160,7 @@ function stableSerialize(value: unknown): string {
 			// memo key, so this refuses it as `provenConjuncts` does.
 			if (
 				(value as Record<string, unknown>).kind === "Refinement" &&
-				(value as Record<string, unknown>).conjuncts === null
+				(value as common.RefinementType).predicate.conjuncts === null
 			) {
 				refusePendingPredicate(value as common.RefinementType)
 			}

@@ -542,7 +542,7 @@ function instantiatedRefinementFor(
 	// receiver gets the same object each time. A pending predicate is never
 	// remembered.
 	let remembered =
-		refinement.conjuncts === null
+		refinement.predicate.conjuncts === null
 			? undefined
 			: (instantiatedRefinementMemos.get(alias) ?? {
 					byType: new WeakMap<common.Type, common.RefinementType>(),
@@ -742,10 +742,10 @@ function provenLiteralReceiverType(
 	for (let refinement of refinementsFor(declared, base.type)) {
 		// A predicate not read yet is no candidate. This runs while
 		// declarations hoist, where throwing would escape the hoisting round.
-		if (refinement.conjuncts !== null && admits(refinement)) {
+		if (refinement.predicate.conjuncts !== null && admits(refinement)) {
 			admitted.push(refinement)
 
-			for (let conjunct of refinement.conjuncts) {
+			for (let conjunct of refinement.predicate.conjuncts) {
 				proven.add(predicateConjunctKey(conjunct))
 			}
 		}
@@ -781,13 +781,13 @@ function provenLiteralReceiverType(
 		kind: "Refinement",
 		name: "",
 		base: base.type,
-		conjuncts,
+		predicate: { conjuncts },
 	})}`
 	let conjunction: common.RefinementType = {
 		kind: "Refinement",
 		name,
 		base: base.type,
-		conjuncts,
+		predicate: { conjuncts },
 		receiverConjunction: true,
 	}
 

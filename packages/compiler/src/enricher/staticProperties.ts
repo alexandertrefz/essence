@@ -7,11 +7,11 @@ import {
 	type UntypedReadCause,
 	untypedPropertyOf,
 } from "../helpers/untypedProperties"
+import { NotHoistedYet } from "../types/pendingRefinements"
 import { typeContainsError, typeContainsUnknown } from "../types/walks"
 import { findTypedChild, type TypedNode } from "../visitor/index"
 import { enrichExpression } from "./enrichers"
 import type { Enrichment } from "./enrichment"
-import { NotHoistedYet } from "./hoisting"
 import { resolveType } from "./resolvers"
 import { modulePathOf } from "./scope"
 

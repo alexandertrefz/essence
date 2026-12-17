@@ -615,7 +615,7 @@ describe("Standard Library Loader", () => {
 
 		// This bodiless `isNot` is a leaf of its own. The standard library's
 		// resolves through `Equatable`'s provided body to `is`.
-		expect(alias.conjuncts).toEqual([
+		expect(alias.predicate.conjuncts).toEqual([
 			{
 				namespaceName: "Integer",
 				methodName: "isNot",
@@ -676,7 +676,7 @@ describe("Standard Library Loader", () => {
 			kind: "List",
 			itemType: { kind: "GenericUse", name: "Item" },
 		})
-		expect(declared.conjuncts).toEqual([
+		expect(declared.predicate.conjuncts).toEqual([
 			// This bodiless `hasItems` is a leaf of its own. The standard
 			// library's resolves to `@::isEmpty()::negate()`.
 			{
@@ -709,7 +709,9 @@ describe("Standard Library Loader", () => {
 			kind: "List",
 			itemType: { kind: "Integer" },
 		})
-		expect(instantiated.conjuncts).toBe(declared.conjuncts)
+		expect(instantiated.predicate.conjuncts).toBe(
+			declared.predicate.conjuncts,
+		)
 		expect(printType(instantiated)).toBe("NonEmptyList<Integer>")
 
 		// The Namespace targets the Alias applied to its own Parameter, which
@@ -724,7 +726,7 @@ describe("Standard Library Loader", () => {
 			)
 		}
 
-		expect(target.conjuncts).toBe(declared.conjuncts)
+		expect(target.predicate.conjuncts).toBe(declared.predicate.conjuncts)
 		expect(printType(target)).toBe("NonEmptyList")
 	})
 
@@ -761,7 +763,7 @@ describe("Standard Library Loader", () => {
 
 		let declared = alias.aliasedType
 
-		expect(declared.conjuncts).toEqual([
+		expect(declared.predicate.conjuncts).toEqual([
 			// This bodiless `hasItems` is a leaf of its own. The standard
 			// library's resolves to `@::isEmpty()::negate()`.
 			{
@@ -792,7 +794,7 @@ describe("Standard Library Loader", () => {
 			kind: "List",
 			itemType: { kind: "GenericUse", name: "Item" },
 		})
-		expect(grown.conjuncts).toBe(declared.conjuncts)
+		expect(grown.predicate.conjuncts).toBe(declared.predicate.conjuncts)
 		expect(printType(grown)).toBe("NonEmptyList")
 
 		let firstOf = namespace.methods["firstOf"]
@@ -813,7 +815,7 @@ describe("Standard Library Loader", () => {
 			kind: "List",
 			itemType: { kind: "Integer" },
 		})
-		expect(numbers.conjuncts).toBe(declared.conjuncts)
+		expect(numbers.predicate.conjuncts).toBe(declared.predicate.conjuncts)
 		expect(printType(numbers)).toBe("NonEmptyList<Integer>")
 	})
 

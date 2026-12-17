@@ -9,6 +9,7 @@ import { withJavaScriptFunctions } from "../parser/javascriptFunctions"
 import { VALUE_COMMENT } from "../parser/valueComments"
 import { nameTemplate } from "../testing/identity"
 import { underConformanceOracle } from "../types/existentialAdmission"
+import { NotHoistedYet, takePendingCopies } from "../types/pendingRefinements"
 import { forEachTypedChild, type TypedNode } from "../visitor/index"
 import { Annotations } from "./annotations"
 import {
@@ -33,11 +34,6 @@ import {
 } from "./enrichers"
 import { Enrichment } from "./enrichment"
 import { conformanceOracle } from "./existentials"
-import {
-	NotHoistedYet,
-	withPendingRefinementCopies,
-	pendingRefinementCopiesOf,
-} from "./hoisting"
 import { bindJavaScriptImports, javascriptImportsOf } from "./javascriptImports"
 import { forgetNamespaceTargets } from "./namespacesInScope"
 import {
@@ -720,11 +716,8 @@ function readPendingPredicates(
 			abandonPendingPredicate(entry, hoistedTypes)
 		} else {
 			sink(node, trial.diagnostics)
-			refinement.conjuncts = result
-
-			for (let copy of pendingRefinementCopiesOf(refinement)) {
-				copy.conjuncts = result
-			}
+			refinement.predicate.conjuncts = result
+			takePendingCopies(refinement.predicate)
 
 			// A written receiver skips a pending Alias, so the answers worked
 			// out before this fill are dropped.
@@ -743,14 +736,14 @@ function abandonPendingPredicate(
 	{ node, enrichment, refinement }: PendingPredicate,
 	hoistedTypes: HoistedTypes,
 ): void {
-	let copies = pendingRefinementCopiesOf(refinement)
+	let { predicate } = refinement
+	let copies = takePendingCopies(predicate)
 
 	// A distinct Type is still its own without the clause, so its values are
 	// still built only by its constructor.
 	if (refinement.distinct !== undefined) {
-		for (let held of [refinement, ...copies]) {
-			held.conjuncts = []
-		}
+		// Every copy shares the predicate.
+		predicate.conjuncts = []
 
 		return
 	}
@@ -780,17 +773,16 @@ function reportPredicateCycle(
 	while (next !== undefined && !path.includes(next)) {
 		path.push(next)
 
-		let awaited: common.RefinementType | null = waiting.get(next) ?? null
+		// What a reading waits on may be a copy, which shares the Alias'
+		// predicate.
+		let awaited: common.RefinementPredicate | null =
+			waiting.get(next)?.predicate ?? null
 
 		next =
 			awaited === null
 				? undefined
 				: pending.find(
-						(entry) =>
-							entry.refinement === awaited ||
-							pendingRefinementCopiesOf(
-								entry.refinement,
-							).includes(awaited),
+						(entry) => entry.refinement.predicate === awaited,
 					)
 	}
 
@@ -1371,8 +1363,13 @@ function hoistDeclarations(
 	sink: HoistDiagnosticSink,
 	seedRound?: (pass: HoistPass) => boolean,
 ): HoistedTypes {
-	return withPendingRefinementCopies(() =>
-		hoistInRounds(units, sink, seedRound),
+	return hoistInRounds(
+		units.map((unit) => ({
+			...unit,
+			enrichment: unit.enrichment.whileHoisting(),
+		})),
+		sink,
+		seedRound,
 	)
 }
 

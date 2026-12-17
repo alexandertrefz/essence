@@ -1479,14 +1479,16 @@ implementation {
 			kind: "Refinement",
 			name: "NonZeroInteger",
 			base: integer,
-			conjuncts: [
-				{
-					namespaceName: "Integer",
-					methodName: "is",
-					negated: true,
-					args: ["0"],
-				},
-			],
+			predicate: {
+				conjuncts: [
+					{
+						namespaceName: "Integer",
+						methodName: "is",
+						negated: true,
+						args: ["0"],
+					},
+				],
+			},
 		}
 
 		const position: common.Position = {
@@ -1559,14 +1561,16 @@ implementation {
 				name: "NonEmptyList",
 				base: strings,
 				typeArguments: [{ kind: "String" }],
-				conjuncts: [
-					{
-						namespaceName: "List",
-						methodName: "isEmpty",
-						negated: true,
-						args: [],
-					},
-				],
+				predicate: {
+					conjuncts: [
+						{
+							namespaceName: "List",
+							methodName: "isEmpty",
+							negated: true,
+							args: [],
+						},
+					],
+				},
 			}
 
 			let refined = [

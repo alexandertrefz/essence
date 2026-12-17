@@ -14,6 +14,7 @@ type ReadingModes = Pick<
 	| "captureBoundary"
 	| "refusedCall"
 	| "whatIf"
+	| "hoisting"
 >
 
 const plainReading: ReadingModes = {
@@ -23,6 +24,7 @@ const plainReading: ReadingModes = {
 	captureBoundary: null,
 	refusedCall: false,
 	whatIf: false,
+	hoisting: false,
 }
 
 // What the enricher reads a Node in: the Scope its names resolve in, the
@@ -55,6 +57,10 @@ export class Enrichment {
 	// call again without its fallback. A Help or lint met inside one asks no
 	// what-if of its own, since the report it would refine is dropped.
 	readonly whatIf: boolean
+	// Whether this resolves a declaration for the hoist, where a name the
+	// in-order enrichment finds may still be missing. See "Hoisting" in
+	// DEVELOPMENT.md.
+	readonly hoisting: boolean
 
 	constructor(
 		readonly scope: enricher.Scope,
@@ -68,6 +74,7 @@ export class Enrichment {
 		this.captureBoundary = modes.captureBoundary
 		this.refusedCall = modes.refusedCall
 		this.whatIf = modes.whatIf
+		this.hoisting = modes.hoisting
 	}
 
 	// Whether another Enrichment reads under the same modes, so a reading made
@@ -79,7 +86,8 @@ export class Enrichment {
 			this.inferringReturnType === other.inferringReturnType &&
 			this.captureBoundary === other.captureBoundary &&
 			this.refusedCall === other.refusedCall &&
-			this.whatIf === other.whatIf
+			this.whatIf === other.whatIf &&
+			this.hoisting === other.hoisting
 		)
 	}
 
@@ -140,6 +148,11 @@ export class Enrichment {
 		return this.whatIf ? this : this.reading({ whatIf: true })
 	}
 
+	// Resolves declarations for the hoist. See `hoisting`.
+	whileHoisting(): Enrichment {
+		return this.hoisting ? this : this.reading({ hoisting: true })
+	}
+
 	private reading(changes: Partial<ReadingModes>): Enrichment {
 		return new Enrichment(this.scope, this.diagnostics, this.annotations, {
 			widening: this.widening,
@@ -148,6 +161,7 @@ export class Enrichment {
 			captureBoundary: this.captureBoundary,
 			refusedCall: this.refusedCall,
 			whatIf: this.whatIf,
+			hoisting: this.hoisting,
 			...changes,
 		})
 	}

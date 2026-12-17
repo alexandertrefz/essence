@@ -241,11 +241,13 @@ function boundArgument(
 export function provenConjuncts(
 	refinement: common.RefinementType,
 ): Array<common.PredicateConjunct> {
-	if (refinement.conjuncts === null) {
+	let { conjuncts } = refinement.predicate
+
+	if (conjuncts === null) {
 		refusePendingPredicate(refinement)
 	}
 
-	return refinement.conjuncts
+	return conjuncts
 }
 
 // The canonical conjunct set: sorted by key, duplicates dropped, so one

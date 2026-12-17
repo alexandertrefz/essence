@@ -954,13 +954,15 @@ export type PredicateAliasArgument =
 	| { kind: "Parameter"; index: number }
 
 // A base Type and the predicate its values are proven to satisfy, such as
-// `type NonZeroInteger = Integer where @::isNot(0)`. `conjuncts` is null until
-// the predicate resolves. See "Refinements" in DEVELOPMENT.md.
+// `type NonZeroInteger = Integer where @::isNot(0)`. See "Refinements" in
+// DEVELOPMENT.md.
 export type RefinementType = {
 	kind: "Refinement"
 	name: string
 	base: Type
-	conjuncts: Array<PredicateConjunct> | null
+	// Shared with every copy taken of the refinement, so the predicate is
+	// read once for all of them.
+	predicate: RefinementPredicate
 	typeArguments?: Array<Type>
 	// Set on the conjunction a written receiver proves where no declared
 	// refinement covers it. No reader declared it, so a report names its base.
@@ -968,6 +970,13 @@ export type RefinementType = {
 	// Set on a `distinct` Type, which only its constructor builds. See
 	// "Distinct Types" in packages/compiler/src/enricher/DEVELOPMENT.md.
 	distinct?: DistinctMark
+}
+
+// A refinement's predicate as conjuncts. `conjuncts` is null until the hoist
+// reads the predicate. See "Pending refinement copies" in
+// packages/compiler/src/enricher/DEVELOPMENT.md.
+export type RefinementPredicate = {
+	conjuncts: Array<PredicateConjunct> | null
 }
 
 // What makes a `distinct` Type its own: the declaring Module and its name,

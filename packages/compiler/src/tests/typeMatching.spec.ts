@@ -1872,7 +1872,7 @@ implementation {
 			base: common.Type,
 			conjuncts: Array<common.PredicateConjunct>,
 		): common.Type {
-			return { kind: "Refinement", name, base, conjuncts }
+			return { kind: "Refinement", name, base, predicate: { conjuncts } }
 		}
 
 		const nonZero = refinement("NonZeroInteger", integer, [
@@ -2046,7 +2046,7 @@ implementation {
 				kind: "Refinement",
 				name: "Pending",
 				base: integer,
-				conjuncts: null,
+				predicate: { conjuncts: null },
 			}
 
 			expect(() => matchesType(pending, nonZero)).toThrow(
@@ -2130,7 +2130,9 @@ implementation {
 					kind: "Refinement",
 					name: "NonEmptyList",
 					base: { kind: "List", itemType },
-					conjuncts: [conjunct("hasItems", [], "List")],
+					predicate: {
+						conjuncts: [conjunct("hasItems", [], "List")],
+					},
 					typeArguments: [itemType],
 				}
 			}
@@ -2157,7 +2159,9 @@ implementation {
 					kind: "Refinement",
 					name: "Several",
 					base: strings,
-					conjuncts: [conjunct("hasItems", [], "List")],
+					predicate: {
+						conjuncts: [conjunct("hasItems", [], "List")],
+					},
 				}
 
 				expect(matchesType(nonEmptyStrings, unstamped)).toBe(true)

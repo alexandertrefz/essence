@@ -2479,15 +2479,17 @@ implementation {
 				kind: "Refinement",
 				name: "Fits",
 				base: { kind: "Integer" },
-				conjuncts: [
-					{
-						namespaceName: "Integer",
-						methodName: "isLessThan",
-						negated: false,
-						args: ["5"],
-						spelling: { methodName: "fits", args: ["5"] },
-					},
-				],
+				predicate: {
+					conjuncts: [
+						{
+							namespaceName: "Integer",
+							methodName: "isLessThan",
+							negated: false,
+							args: ["5"],
+							spelling: { methodName: "fits", args: ["5"] },
+						},
+					],
+				},
 			})
 		})
 
@@ -9654,7 +9656,7 @@ ${declared}
 			expect(refinement.base).toEqual({ kind: "Integer" })
 			// `isNot` is a provided Method, keyed under the Namespace whose
 			// conformance put it in reach, Integer's own.
-			expect(refinement.conjuncts).toEqual([
+			expect(refinement.predicate.conjuncts).toEqual([
 				{
 					namespaceName: "Integer",
 					methodName: "is",
@@ -9687,7 +9689,7 @@ ${declared}
 			)
 
 			expect(refinement.base).toEqual({ kind: "Rational" })
-			expect(refinement.conjuncts).toEqual([
+			expect(refinement.predicate.conjuncts).toEqual([
 				{
 					namespaceName: "Rational",
 					methodName: "is",
@@ -9704,17 +9706,17 @@ ${declared}
 			expect(
 				refinementOf(
 					"implementation { type NonZeroRatio = Rational where @::isNot(0/2) }",
-				).conjuncts,
+				).predicate.conjuncts,
 			).toEqual(
 				refinementOf(
 					"implementation { type NonZeroRatio = Rational where @::isNot(0/1) }",
-				).conjuncts,
+				).predicate.conjuncts,
 			)
 
 			expect(
 				refinementOf(
 					"implementation { type Half = Rational where @::isGreaterThan(2/4) }",
-				).conjuncts,
+				).predicate.conjuncts,
 			).toEqual([
 				{
 					namespaceName: "Rational",
@@ -9732,7 +9734,7 @@ ${declared}
 			expect(
 				refinementOf(
 					"implementation { type NonZeroRatio = Rational where @::isNot(0) }",
-				).conjuncts,
+				).predicate.conjuncts,
 			).toEqual([
 				{
 					namespaceName: "Rational",
@@ -9746,7 +9748,7 @@ ${declared}
 			// `spelling` keeps what was written, for Diagnostics, so the keys are
 			// compared without it.
 			let leavesOf = (source: string) =>
-				refinementOf(source).conjuncts?.map(
+				refinementOf(source).predicate.conjuncts?.map(
 					({ spelling: _spelling, ...leaf }) => leaf,
 				)
 
@@ -9777,7 +9779,7 @@ ${declared}
 
 						type Big = Rational where @::<Frac>isBig(2)
 					}`,
-				).conjuncts,
+				).predicate.conjuncts,
 			).toEqual([
 				{
 					namespaceName: "Frac",
@@ -9802,7 +9804,7 @@ ${declared}
 				kind: "List",
 				itemType: { kind: "GenericUse", name: "Item" },
 			})
-			expect(refinement.conjuncts).toEqual([
+			expect(refinement.predicate.conjuncts).toEqual([
 				{
 					namespaceName: "List",
 					methodName: "isEmpty",
@@ -9852,7 +9854,9 @@ ${declared}
 				itemType: { kind: "String" },
 			})
 			expect(applied.typeArguments).toEqual([{ kind: "String" }])
-			expect(applied.conjuncts).toBe(alias.type.aliasedType.conjuncts)
+			expect(applied.predicate.conjuncts).toBe(
+				alias.type.aliasedType.predicate.conjuncts,
+			)
 			expect(printType(applied)).toBe("Filled<String>")
 		})
 
@@ -9863,7 +9867,7 @@ ${declared}
 			expect(
 				refinementOf(
 					"implementation { type Digit = Integer where @::isBetween(0, and 9) }",
-				).conjuncts,
+				).predicate.conjuncts,
 			).toEqual([
 				{
 					namespaceName: "Integer",
@@ -9886,8 +9890,10 @@ ${declared}
 				"implementation { type SmallOdd = Integer where @::isLessThan(10)::and(@::isOdd()) }",
 			)
 
-			expect(straight.conjuncts).toHaveLength(2)
-			expect(straight.conjuncts).toEqual(mirrored.conjuncts)
+			expect(straight.predicate.conjuncts).toHaveLength(2)
+			expect(straight.predicate.conjuncts).toEqual(
+				mirrored.predicate.conjuncts,
+			)
 		})
 
 		it("should carry the enriched predicate on the typed Node", () => {
@@ -10401,7 +10407,7 @@ ${declared}
 					throw new Error("The signatures did not hold refinements.")
 				}
 
-				expect(declared.conjuncts).toEqual([
+				expect(declared.predicate.conjuncts).toEqual([
 					{
 						namespaceName: "List",
 						methodName: "isEmpty",
@@ -10412,8 +10418,12 @@ ${declared}
 				])
 
 				// Each copy holds the very array the fill wrote into the Alias.
-				expect(concrete.conjuncts).toBe(declared.conjuncts)
-				expect(generic.conjuncts).toBe(declared.conjuncts)
+				expect(concrete.predicate.conjuncts).toBe(
+					declared.predicate.conjuncts,
+				)
+				expect(generic.predicate.conjuncts).toBe(
+					declared.predicate.conjuncts,
+				)
 
 				expect(concrete.base).toEqual({
 					kind: "List",
