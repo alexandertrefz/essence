@@ -116,7 +116,8 @@ function runTests(
 				directory,
 				"--jobs",
 				jobs,
-				"--no-color",
+				"--color",
+				"never",
 				...essenceArguments,
 			],
 			"essence",
@@ -141,7 +142,8 @@ async function runTestsIn(
 			"test",
 			"--jobs",
 			"1",
-			"--no-color",
+			"--color",
+			"never",
 			...essenceArguments,
 		],
 		{
@@ -883,7 +885,8 @@ describe("essence test — running", () => {
 						binary,
 						"test",
 						directory,
-						"--no-color",
+						"--color",
+						"never",
 						"--jobs",
 						"1",
 					],
@@ -954,7 +957,8 @@ describe("essence check — the tests section", () => {
 					[
 						"check",
 						path.join(directory, "Broken.tests.es"),
-						"--no-color",
+						"--color",
+						"never",
 					],
 					"essence",
 				),
@@ -969,7 +973,12 @@ describe("essence check — the tests section", () => {
 		await withFiles({ "Rules.es": passing }, async (directory) => {
 			let { code } = await capture(() =>
 				run(
-					["check", path.join(directory, "Rules.es"), "--no-color"],
+					[
+						"check",
+						path.join(directory, "Rules.es"),
+						"--color",
+						"never",
+					],
 					"essence",
 				),
 			)

@@ -34,7 +34,14 @@ async function test(
 	essenceArguments: Array<string> = [],
 ): Promise<{ code: number | null; out: string; err: string }> {
 	let run = await spawnAndWait(
-		[process.execPath, ESSENCE, "test", ...essenceArguments, "--no-color"],
+		[
+			process.execPath,
+			ESSENCE,
+			"test",
+			...essenceArguments,
+			"--color",
+			"never",
+		],
 		{
 			cwd: directory,
 			env: {

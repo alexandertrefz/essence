@@ -377,7 +377,8 @@ function startSession(
 			"--json",
 			"--jobs",
 			"1",
-			"--no-color",
+			"--color",
+			"never",
 			...extra,
 		],
 		{

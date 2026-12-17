@@ -89,16 +89,19 @@ export const globalOptions: Array<OptionSpec> = [
 	},
 	{
 		name: "color",
-		type: "boolean",
-		summary: "Force coloured output",
+		type: "string",
+		placeholder: "auto|always|never",
+		summary: "When to colour the output",
 		details:
-			"Colour is enabled automatically when stderr is a terminal. " +
-			"NO_COLOR and FORCE_COLOR are honoured; this flag overrides both.",
+			"auto colours it when stderr is a terminal, and honours NO_COLOR " +
+			"and FORCE_COLOR. always and never override both.",
+		defaultDescription: "auto",
 	},
 	{
-		name: "no-color",
+		name: "no-pager",
 		type: "boolean",
-		summary: "Disable coloured output",
+		summary: "Print long text straight to the terminal",
+		// Hidden until a command sends its text through a pager.
 		hidden: true,
 	},
 ]
