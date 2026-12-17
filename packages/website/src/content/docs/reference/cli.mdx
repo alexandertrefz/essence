@@ -559,7 +559,7 @@ Each file the run compiles is an entry, with a bundle of its own. An entry whose
 
 ### <span id="test--watch">`-w`, `--watch`</span>
 
-Stays running and runs the tests again on every save. Only the entries whose module graph holds the changed file run again, and the report is cleared and printed whole each time. `r` runs everything again, `c` clears the screen, and `q` or Ctrl+C quits. A `focused` test never fails a watching run.
+Stays running and runs the tests again on every save. Only the entries whose module graph holds the changed file run again. Each of those runs clears the screen first and prints the whole report. When a file does not compile, its Diagnostics stay above the report until a save fixes it. `r` runs everything again, `c` clears the screen, and `q` or Ctrl+C quits. A `focused` test never fails a watching run.
 
 ### <span id="test--filter">`-f`, `--filter <text>`</span>
 

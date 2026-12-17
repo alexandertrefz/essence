@@ -15,7 +15,7 @@ import {
 } from "./compile"
 import type { CLIContext } from "./context"
 import { discoverTestFiles } from "./discovery"
-import { renderWatchFooter } from "./report"
+import { pluralise, renderWatchFooter } from "./report"
 import { redirectStdout } from "./running"
 import { clearScreen, SHOW_CURSOR } from "./terminal"
 import {
@@ -65,6 +65,26 @@ function timestamp(): string {
 	return `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(
 		now.getSeconds(),
 	)}`
+}
+
+// Before anything else a cycle prints, so a terminal shows one cycle's output
+// whole. The header fills the wait while the tests run. The first cycle clears
+// nothing, since the warnings about `essence.json` are above it.
+function openReport(context: CLIContext, files: number, cycle: number): void {
+	let { palette, terminal, theme } = context
+
+	if (cycle > 1) {
+		clearScreen(terminal.stdout)
+	}
+
+	terminal.out("")
+	terminal.out(
+		`  ${palette.strong(
+			`${context.programName} test`,
+		)} ${palette.chrome(theme.symbols.bullet)} ${palette.context(
+			pluralise(files, "file"),
+		)}  ${palette.chrome(timestamp())}`,
+	)
 }
 
 // The ids of the tests a suite claims. When a shared Module moves between
@@ -300,6 +320,10 @@ export async function runTestWatch(
 						{ cacheOutput: true, sourcemapMode: "inline" },
 					)
 
+		if (!context.options.json) {
+			openReport(context, inputFileNames.length, cycles)
+		}
+
 		// A cycle that compiled nothing reuses the last cycle's bundles, so it is
 		// warm.
 		let cacheWarm = (compilation?.outcomes ?? []).every(
@@ -486,6 +510,15 @@ export async function runTestWatch(
 			// Compile Diagnostics go to stderr even under `--json`, since they
 			// are not events.
 			if (compilation !== null) {
+				let reported = compilation.outcomes.some(
+					(outcome) => outcome.diagnostics.length > 0,
+				)
+
+				// Apart from the header, which no event stream has.
+				if (reported && !context.options.json) {
+					terminal.err("")
+				}
+
 				printDiagnostics(context, compilation)
 			}
 
@@ -518,20 +551,6 @@ export async function runTestWatch(
 					})}\n`,
 				)
 			} else {
-				// Cleared, so a terminal shows the project's state in one screen.
-				clearScreen(terminal.stdout)
-
-				terminal.out("")
-				terminal.out(
-					`  ${palette.strong(
-						`${context.programName} test`,
-					)} ${palette.chrome(theme.symbols.bullet)} ${palette.context(
-						`${inputFileNames.length} ${
-							inputFileNames.length === 1 ? "file" : "files"
-						}`,
-					)}  ${palette.chrome(timestamp())}`,
-				)
-
 				printReport(context, run, sources, {
 					coverage,
 					snapshots: written,
@@ -606,8 +625,8 @@ export async function runTestWatch(
 				return
 			}
 
-			// A redirected stdout would send the escape codes to stderr, which may be a
-			// pipe. The cycle that redirected it clears the screen for its report.
+			// While stdout is redirected the escape codes would go to stderr, which may
+			// be a pipe, and would clear what the running cycle has printed.
 			if (key === "c" && !stdoutRedirected) {
 				clearScreen(terminal.stdout)
 				footer()

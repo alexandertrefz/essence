@@ -54,11 +54,11 @@ function program(line: string): string {
 }
 
 // Renamed into place, so a rebuild never reads a half-written file.
-function save(directory: string, line: string): void {
-	let written = path.join(directory, "Main.es.saving")
+function save(directory: string, source: string, fileName = "Main.es"): void {
+	let written = path.join(directory, `${fileName}.saving`)
 
-	writeFileSync(written, program(line))
-	renameSync(written, path.join(directory, "Main.es"))
+	writeFileSync(written, source)
+	renameSync(written, path.join(directory, fileName))
 }
 
 // A CI variable would turn the clearing off, and the children stand for a
@@ -137,7 +137,7 @@ async function pipedSession(
 
 		try {
 			await built(1, "first")
-			save(directory, "the second")
+			save(directory, program("the second"))
 			await built(2, "the second")
 			child.kill("SIGINT")
 
@@ -204,7 +204,7 @@ async function terminalSession(
 
 		try {
 			await answered(1, "first")
-			save(directory, "the second")
+			save(directory, program("the second"))
 			await answered(2, "the second")
 			child.terminal!.write("c")
 			await answered(3, "the second")
@@ -312,10 +312,213 @@ describe("clearing the screen", () => {
 				pipedStdout: false,
 			})
 
-			// The report of `test --watch` clears for its first run too.
-			expect(countOf(screen, CLEAR)).toBe(
-				name === "watch --clear" ? 2 : 3,
-			)
+			expect(countOf(screen, CLEAR)).toBe(2)
 		})
 	}
+})
+
+const ROWS = 60
+const COLUMNS = 120
+
+// What a terminal shows once the escape codes are applied. It knows the codes
+// the CLI writes without colour, and refuses any other.
+function screenOf(output: string): string {
+	let lines = Array.from({ length: ROWS }, () => "")
+	let row = 0
+	let column = 0
+	let put = (character: string): void => {
+		if (column === COLUMNS) {
+			breakLine()
+			column = 0
+		}
+
+		let line = lines[row]!.padEnd(column)
+
+		lines[row] = line.slice(0, column) + character + line.slice(column + 1)
+		column += 1
+	}
+	let breakLine = (): void => {
+		if (row === ROWS - 1) {
+			lines.push("")
+			lines.shift()
+		} else {
+			row += 1
+		}
+	}
+	let apply: Record<string, () => void> = {
+		"[2J": () => lines.fill(""),
+		"[H": () => {
+			row = 0
+			column = 0
+		},
+		"[2K": () => {
+			lines[row] = ""
+		},
+		"[1A": () => {
+			row = Math.max(0, row - 1)
+		},
+		"[G": () => {
+			column = 0
+		},
+		"[?25l": () => {},
+		"[?25h": () => {},
+	}
+
+	for (let [text, code] of output.matchAll(
+		// oxlint-disable-next-line no-control-regex
+		/\x1b(\[[?0-9;]*[A-Za-z])|[^]/gu,
+	)) {
+		if (code !== undefined) {
+			let change = apply[code]
+
+			if (change === undefined) {
+				throw new Error(`the screen does not know ${code}`)
+			}
+
+			change()
+		} else if (text === "\n") {
+			breakLine()
+		} else if (text === "\r") {
+			column = 0
+		} else {
+			put(text)
+		}
+	}
+
+	return lines.map((line) => line.trimEnd()).join("\n")
+}
+
+describe("the screen of `essence test --watch`", () => {
+	const holds = (name: string): string =>
+		`tests {\n\ttest "${name}" {\n\t\texpect 1::is(1)\n\t}\n}\n`
+	const broken =
+		'tests {\n\ttest "broken" {\n\t\texpect missing::is(1)\n\t}\n}\n'
+	const loud = [
+		"import {",
+		"\tfrom host { terminal }",
+		"}",
+		"",
+		"implementation {",
+		'\tterminal::print("the Module loads")',
+		"}",
+		"",
+		holds("loads loudly"),
+	].join("\n")
+
+	// The screen at the end of the first cycle, and after each save's cycle.
+	async function screens(
+		files: Record<string, string>,
+		saves: Array<[fileName: string, source: string]>,
+	): Promise<Array<string>> {
+		return withFiles(files, async (directory) => {
+			let output = ""
+			let shown: Array<string> = []
+			let decoder = new TextDecoder()
+			let child = Bun.spawn(
+				[
+					process.execPath,
+					binary,
+					"test",
+					"--watch",
+					"--color",
+					"never",
+				],
+				{
+					cwd: directory,
+					env: environment(),
+					terminal: {
+						cols: COLUMNS,
+						rows: ROWS,
+						data: (_terminal, data) => {
+							output += decoder.decode(data, { stream: true })
+						},
+					},
+				},
+			)
+			let cycle = async (count: number): Promise<void> => {
+				await until(
+					() => countOf(output, FOOTER) >= count,
+					`cycle ${count} of \`test --watch\``,
+				)
+				shown.push(screenOf(output))
+			}
+
+			try {
+				await cycle(1)
+
+				for (let [index, [fileName, source]] of saves.entries()) {
+					save(directory, source, fileName)
+					await cycle(index + 2)
+				}
+
+				child.terminal!.write("q")
+				await child.exited
+
+				return shown
+			} finally {
+				child.kill("SIGKILL")
+				await child.exited
+				child.terminal!.close()
+			}
+		})
+	}
+
+	it("shows why a file did not compile until a save fixes it", async () => {
+		let [first, broke, fixed] = await screens(
+			{
+				"Main.tests.es": holds("stays"),
+				"Other.tests.es": holds("is untouched"),
+			},
+			[
+				["Main.tests.es", broken],
+				["Main.tests.es", holds("is fixed")],
+			],
+		)
+
+		expect(first).toContain("2 passed")
+		expect(first).not.toContain("did not compile")
+
+		expect(broke).toContain("'missing' is not declared")
+		expect(broke).toContain("Main.tests.es did not compile")
+		expect(broke).toContain("is untouched")
+		expect(countOf(broke!, "essence test")).toBe(1)
+
+		expect(fixed).toContain("is fixed")
+		expect(fixed).not.toContain("is not declared")
+		expect(fixed).not.toContain("did not compile")
+		expect(countOf(fixed!, "essence test")).toBe(1)
+	})
+
+	it("shows it from the first cycle when every file is broken", async () => {
+		let [first, fixed] = await screens({ "Main.tests.es": broken }, [
+			["Main.tests.es", holds("is fixed")],
+		])
+
+		expect(first).toContain("'missing' is not declared")
+		expect(first).toContain("Main.tests.es did not compile")
+		expect(fixed).toContain("1 passed")
+		expect(fixed).not.toContain("did not compile")
+	})
+
+	// The header is printed before the tests run, so a long run has no blank screen.
+	it("keeps the settings report and what a Module prints as it loads", async () => {
+		let [first, second] = await screens(
+			{
+				"essence.json": '{ "build": { "unknown": 1 } }\n',
+				"Main.tests.es": loud,
+			},
+			[["Main.tests.es", `${loud}\n`]],
+		)
+
+		expect(first).toContain('"build.unknown" is not a setting')
+
+		for (let screen of [first!, second!]) {
+			expect(countOf(screen, "the Module loads")).toBe(1)
+			expect(screen.indexOf("essence test")).toBeLessThan(
+				screen.indexOf("the Module loads"),
+			)
+		}
+
+		expect(second).not.toContain("is not a setting")
+	})
 })
