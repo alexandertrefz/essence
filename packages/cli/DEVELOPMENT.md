@@ -162,6 +162,8 @@ with a change, not in how they notice one. The rules match `watchModule` in the 
   adopting it as the baseline would wait for a change that already happened.
 - A directory watcher is not armed when `fs.watch` returns, and a busy machine can lose an event outright. So the
   signatures are also read on a timer, every `DEFAULT_POLL` milliseconds, and the events stay because they are faster.
+- The watch starts before the footer says `watching for changes`. A save made on reading that line would otherwise
+  become the baseline and never be reported.
 
 ## Settings and flags
 

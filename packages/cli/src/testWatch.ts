@@ -17,7 +17,7 @@ import type { CLIContext } from "./context"
 import { discoverTestFiles } from "./discovery"
 import { renderWatchFooter } from "./report"
 import { redirectStdout } from "./running"
-import { SHOW_CURSOR } from "./terminal"
+import { clearScreen, SHOW_CURSOR } from "./terminal"
 import {
 	claimRegistries,
 	createStagingDirectory,
@@ -151,6 +151,7 @@ export async function runTestWatch(
 	// suite reruns.
 	let focused = false
 	let running = false
+	let stdoutRedirected = false
 	let pending = new Set<string>()
 	let searchAgain = false
 	let stopped = false
@@ -316,7 +317,8 @@ export async function runTestWatch(
 		// stdout carries the events or the report, so what a Module prints as it
 		// loads goes to stderr until the run ends.
 		let restore = redirectStdout()
-		let restored = false
+		stdoutRedirected = true
+
 		let broken: Array<string> = []
 
 		try {
@@ -441,7 +443,7 @@ export async function runTestWatch(
 			// Module output is done, so stdout returns to the report. What tests
 			// wrote was captured by the runtime.
 			restore()
-			restored = true
+			stdoutRedirected = false
 
 			let duration = performance.now() - started
 			// Over every entry's events, so the report and coverage describe the
@@ -516,11 +518,8 @@ export async function runTestWatch(
 					})}\n`,
 				)
 			} else {
-				// A terminal is cleared so it shows the project's state in one
-				// screen. Piped output keeps every line.
-				if (terminal.isInteractive) {
-					terminal.stdout.write("\x1b[2J\x1b[H")
-				}
+				// Cleared, so a terminal shows the project's state in one screen.
+				clearScreen(terminal.stdout)
 
 				terminal.out("")
 				terminal.out(
@@ -545,8 +544,9 @@ export async function runTestWatch(
 			// The coverage file is written under `--json` too.
 			await writeCoverageReport(context, coverage)
 		} finally {
-			if (!restored) {
+			if (stdoutRedirected) {
 				restore()
+				stdoutRedirected = false
 			}
 
 			handleSignals(true)
@@ -606,8 +606,10 @@ export async function runTestWatch(
 				return
 			}
 
-			if (key === "c") {
-				terminal.stdout.write("\x1b[2J\x1b[H")
+			// A redirected stdout would send the escape codes to stderr, which may be a
+			// pipe. The cycle that redirected it clears the screen for its report.
+			if (key === "c" && !stdoutRedirected) {
+				clearScreen(terminal.stdout)
 				footer()
 			}
 		}

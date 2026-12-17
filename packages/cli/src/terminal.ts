@@ -9,6 +9,7 @@ export const SHOW_CURSOR = "\x1b[?25h"
 const CLEAR_LINE = "\x1b[2K"
 const CURSOR_UP = "\x1b[1A"
 const CURSOR_START = "\x1b[G"
+const CLEAR_SCREEN = "\x1b[2J\x1b[H"
 
 export type Terminal = {
 	stdout: NodeJS.WriteStream
@@ -37,6 +38,17 @@ export function createTerminal(
 		err: (text: string) => {
 			stderr.write(`${text}\n`)
 		},
+	}
+}
+
+// Given the stream a log is written to, since that is the screen to clear. A
+// pipe, or a CI log, keeps every line and gets no escape codes.
+export function clearScreen(
+	stream: NodeJS.WriteStream,
+	env: NodeJS.ProcessEnv = process.env,
+): void {
+	if (isInteractive(stream, env)) {
+		stream.write(CLEAR_SCREEN)
 	}
 }
 

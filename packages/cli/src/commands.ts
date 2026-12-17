@@ -464,6 +464,8 @@ export const commands: Array<CommandSpec> = [
 				"itself.",
 			"While watching, press r to force a rebuild, c to clear the " +
 				"screen and q — or Ctrl+C — to quit.",
+			"With --execute, stdout carries only the program's output: what " +
+				`${PROGRAM} says about the builds goes to stderr.`,
 			`Everything the project's ${PROJECT_FILE} says under "build" holds ` +
 				"here as it does for a one-shot build, and every flag wins over " +
 				"the setting it mirrors.",

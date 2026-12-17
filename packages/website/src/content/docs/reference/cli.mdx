@@ -493,9 +493,11 @@ Where to write the JavaScript, as for `build`.
 
 Runs the output after the first build and after each successful rebuild, and stops the program the previous build started, as `node --watch` restarts a script. It runs a build's output only when that build compiled one source. When you watch several sources, the first build runs nothing, and a save that rebuilds one of them runs that one.
 
+Stdout then holds only what the program prints. Everything `watch` says goes to stderr, as under [`run`](/docs/reference/cli#run). Without `--execute`, the log goes to stdout and only Diagnostics go to stderr.
+
 ### <span id="watch--clear">`--clear`</span>
 
-Clears the screen before each rebuild, when the output is a terminal.
+Clears the screen before each rebuild, when the log goes to a terminal. A pipe never gets the escape codes, and neither does a CI log.
 
 ### <span id="watch--sourcemap">`--sourcemap`</span>
 

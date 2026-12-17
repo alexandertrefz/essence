@@ -16,6 +16,7 @@ import {
 	renderWatchFooter,
 	renderWatchLine,
 } from "./report"
+import { clearScreen } from "./terminal"
 import { createDependentsIndex, createSourceWatcher } from "./watcher"
 const CTRL_C = "\u0003"
 
@@ -35,6 +36,10 @@ export async function runWatch(
 	options: { emit: boolean },
 ): Promise<number> {
 	let { capabilities, palette, terminal, theme } = context
+	// A program it runs owns stdout, as under `execute`, so the log moves to stderr.
+	let [logStream, log] = context.options.execute
+		? [terminal.stderr, terminal.err]
+		: [terminal.stdout, terminal.out]
 	let plan = await planCompilation(context, command, files, {
 		emit: options.emit,
 	})
@@ -79,15 +84,13 @@ export async function runWatch(
 		}
 
 		stopProgram()
-		terminal.out("")
+		log("")
 		running = startProgram(outputFileName, [], context.options.sourcemap)
 	}
 
 	let footer = () => {
-		terminal.out("")
-		terminal.out(
-			renderWatchFooter(context.report, "rebuild", capabilities.keys),
-		)
+		log("")
+		log(renderWatchFooter(context.report, "rebuild", capabilities.keys))
 	}
 
 	let rebuild = async (targets: Array<string>) => {
@@ -101,8 +104,8 @@ export async function runWatch(
 
 		building = true
 
-		if (context.options.clear && terminal.isInteractive) {
-			terminal.stdout.write("\x1b[2J\x1b[H")
+		if (context.options.clear) {
+			clearScreen(logStream)
 		}
 
 		let result = await runCompilation(context, {
@@ -120,7 +123,7 @@ export async function runWatch(
 				terminal.err(rendered)
 			}
 
-			terminal.out(renderWatchLine(outcome, context.report, timestamp()))
+			log(renderWatchLine(outcome, context.report, timestamp()))
 		}
 
 		if (result.outcomes.length === 1 && result.outcomes[0].ok) {
@@ -165,8 +168,8 @@ export async function runWatch(
 		await watcher.watch(watchedFiles())
 	}
 
-	terminal.out("")
-	terminal.out(
+	log("")
+	log(
 		`  ${palette.strong(`${context.programName} watch`)} ${palette.chrome(theme.symbols.bullet)} ${palette.context(
 			plan.inputFileNames.length === 1
 				? plan.inputFileNames[0]
@@ -176,15 +179,17 @@ export async function runWatch(
 
 	let initial = await runCompilation(context, plan)
 
-	printCompilationResult(context, initial)
+	printCompilationResult(context, initial, log)
+
+	// Before the footer says so, since a save made on reading it has to be seen.
+	recordGraphs(initial)
+	await watchGraph()
 
 	if (initial.outcomes.length === 1 && initial.outcomes[0].ok) {
 		maybeExecute(initial.outcomes[0].outputFileName)
 	}
 
 	footer()
-	recordGraphs(initial)
-	await watchGraph()
 
 	return new Promise<number>((resolve) => {
 		let shutdown = async () => {
@@ -192,7 +197,7 @@ export async function runWatch(
 			stopProgram()
 			restoreInput()
 			await plan.dispatcher.dispose()
-			terminal.out("")
+			log("")
 			resolve(EXIT_SUCCESS)
 		}
 
@@ -212,7 +217,7 @@ export async function runWatch(
 			}
 
 			if (key === "c") {
-				terminal.stdout.write("\x1b[2J\x1b[H")
+				clearScreen(logStream)
 				footer()
 			}
 		}

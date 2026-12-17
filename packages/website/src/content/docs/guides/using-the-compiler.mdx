@@ -248,7 +248,7 @@ Hello, world!
 Hello, Essence!
 ```
 
-Saving `Settings.es` rebuilt `greeting.es`, the source that imports it, and ran it again. `--execute`, or `-e`, runs the output after every successful rebuild. [`--clear`](/docs/reference/cli#watch--clear) clears the screen before each rebuild.
+Saving `Settings.es` rebuilt `greeting.es`, the source that imports it, and ran it again. `--execute`, or `-e`, runs the output after every successful rebuild. With it, stdout holds only the program's output, and everything `watch` says goes to stderr, as under `run`. [`--clear`](/docs/reference/cli#watch--clear) clears the screen before each rebuild.
 
 Now save a mistake. Change the line in `Settings.es` to `constant name: Integer = "Essence"`. `watch` prints the same report `check` would — the mistake under `Settings.es`, and `greeting.es` saying that a module it imports did not compile — and ends with:
 
