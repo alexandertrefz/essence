@@ -7,9 +7,9 @@ import {
 	runRun,
 } from "./actions"
 import {
-	emptyOptions,
 	type Invocation,
 	parseArguments,
+	readReportingOptions,
 	UsageError,
 } from "./args"
 import { DEFAULT_PROGRAM_NAME, findCommand } from "./commands"
@@ -297,12 +297,9 @@ export async function run(
 			configuration,
 		)
 	} catch (error) {
-		// The arguments could not be read, so a default context renders the error.
-		// `--json` is read from the raw arguments, so the failure comes as JSON too.
-		let fallback = createContext(
-			{ ...emptyOptions, json: argv.includes("--json") },
-			programName,
-		)
+		// The arguments could not be used. `--json` and `--color` are read from them as
+		// typed, so the error still looks the way the run asked for.
+		let fallback = createContext(readReportingOptions(argv), programName)
 
 		if (error instanceof UsageError) {
 			printUsageError(fallback, error)

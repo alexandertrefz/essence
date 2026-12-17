@@ -1259,6 +1259,117 @@ describe("the name the binary was invoked as", () => {
 	})
 })
 
+// Reported before the run has a context, so `--color` and `--json` are read from
+// the arguments as typed.
+describe("the colour of a usage error", () => {
+	let reported = async (
+		argv: Array<string>,
+		variables: Record<string, string> = {},
+	) => {
+		let names = ["NO_COLOR", "FORCE_COLOR"]
+		let before = names.map((name) => process.env[name])
+
+		for (let name of names) {
+			delete process.env[name]
+		}
+
+		Object.assign(process.env, variables)
+
+		try {
+			return await capture(() => run(argv, "essence"))
+		} finally {
+			for (let [index, name] of names.entries()) {
+				let value = before[index]
+
+				if (value === undefined) {
+					delete process.env[name]
+				} else {
+					process.env[name] = value
+				}
+			}
+		}
+	}
+	let isColoured = (text: string) => stripAnsi(text) !== text
+
+	for (let [name, argv] of [
+		["--color always", ["build", "--minfy", "--color", "always"]],
+		["--color=always", ["build", "--minfy", "--color=always"]],
+		[
+			"the last --color",
+			["build", "--minfy", "--color=never", "--color=always"],
+		],
+		[
+			"--color always before an unreadable one",
+			["build", "--color=always", "--color", "pink"],
+		],
+	] as Array<[string, Array<string>]>) {
+		it(`follows ${name}`, async () => {
+			let { code, err } = await reported(argv, { NO_COLOR: "1" })
+
+			expect(code).toBe(EXIT_USAGE)
+			expect(isColoured(err)).toBe(true)
+		})
+	}
+
+	it("follows --color always when the flags contradict each other", async () => {
+		let { code, err } = await reported([
+			"build",
+			"--minify",
+			"--no-minify",
+			"--color",
+			"always",
+			"a.es",
+		])
+
+		expect(code).toBe(EXIT_USAGE)
+		expect(stripAnsi(err)).toContain("contradict each other")
+		expect(isColoured(err)).toBe(true)
+	})
+
+	it("is plain under --color never, whatever FORCE_COLOR says", async () => {
+		let { code, err } = await reported(
+			["build", "--minfy", "--color", "never"],
+			{ FORCE_COLOR: "1" },
+		)
+
+		expect(code).toBe(EXIT_USAGE)
+		expect(isColoured(err)).toBe(false)
+	})
+
+	it("is plain under NO_COLOR and coloured under FORCE_COLOR", async () => {
+		let argv = ["build", "--minfy"]
+		let plain = await reported(argv, { NO_COLOR: "1", FORCE_COLOR: "1" })
+		let coloured = await reported(argv, { FORCE_COLOR: "1" })
+
+		expect(isColoured(plain.err)).toBe(false)
+		expect(isColoured(coloured.err)).toBe(true)
+	})
+
+	it("ignores a --color without a value", async () => {
+		let { code, err } = await reported(["build", "a.es", "--color"])
+
+		expect(code).toBe(EXIT_USAGE)
+		expect(isColoured(err)).toBe(false)
+	})
+
+	it("leaves the program's own arguments alone", async () => {
+		let { code, out, err } = await reported([
+			"run",
+			"--nonsense",
+			"a.es",
+			"--",
+			"--json",
+			"--color",
+			"always",
+		])
+
+		expect(code).toBe(EXIT_USAGE)
+		expect(out).toBe("")
+		expect(err).toContain('Unknown option "--nonsense"')
+		expect(isColoured(err)).toBe(false)
+	})
+})
+
 describe("essence format", () => {
 	// Both forms are one screen from esc's own Command table, and
 	// `essence lsp --help` must not start a Server.

@@ -207,6 +207,24 @@ function splitProgramArguments(argv: Array<string>): {
 	}
 }
 
+// How to report a command line that can not be used, read without the parser. The
+// last readable `--color` wins, and a program's own arguments are not read.
+export function readReportingOptions(argv: Array<string>): OptionValues {
+	let { own } = splitProgramArguments(argv)
+	let color = emptyOptions.color
+
+	for (let [index, argument] of own.entries()) {
+		let raw =
+			argument === "--color"
+				? own[index + 1]
+				: /^--color=(.*)$/.exec(argument)?.[1]
+
+		color = colorChoices.find((name) => name === raw) ?? color
+	}
+
+	return { ...emptyOptions, json: own.includes("--json"), color }
+}
+
 function resolveCommand(
 	argv: Array<string>,
 	programName: string,
