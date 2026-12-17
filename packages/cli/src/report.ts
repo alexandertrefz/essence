@@ -136,7 +136,7 @@ function stageBar(
 
 	return filled === ""
 		? palette.chrome(theme.symbols.barEmpty)
-		: palette.measure(filled)
+		: palette.bar(filled)
 }
 
 function renderStageBreakdown(
@@ -509,13 +509,14 @@ export function renderBatchReport(
 
 	lines.push("")
 
-	let emitted =
+	// The parts stand side by side, since bold inside dim text ends the dim early.
+	let files = pluralise(succeeded.length, "file")
+	let tally =
 		totalBytes > 0
-			? `${palette.measure(formatBytes(totalBytes))} emitted across ${pluralise(
-					succeeded.length,
-					"file",
-				)} `
-			: `${pluralise(succeeded.length, "file")} checked `
+			? `${palette.measure(formatBytes(totalBytes))} ${palette.context(
+					`emitted across ${files} in`,
+				)}`
+			: palette.context(`${files} checked in`)
 
 	let workers =
 		details.workers > 1
@@ -525,7 +526,7 @@ export function renderBatchReport(
 			: ""
 
 	lines.push(
-		`${INDENT}${INDENT}${palette.context(emitted)}${palette.context("in")} ${palette.measure(
+		`${INDENT}${INDENT}${tally} ${palette.measure(
 			formatDuration(details.duration),
 		)}${workers}`,
 	)

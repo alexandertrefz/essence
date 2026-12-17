@@ -85,6 +85,7 @@ import {
 	formatBytes,
 	formatDuration,
 	pluralise,
+	renderBatchReport,
 	renderDiagnosticsFor,
 	renderSingleReport,
 	renderWatchFooter,
@@ -1009,6 +1010,40 @@ describe("CLI", () => {
 
 				expect(badge.worked("")).toBe("")
 			})
+		})
+
+		it("draws a measurement in bold, with no colour", () => {
+			let palette = createPalette(createTheme(true, true))
+
+			expect(palette.measure("1.2 kB")).toBe("\x1b[1m1.2 kB\x1b[22m")
+		})
+
+		// Bold and dim share one closing escape, so a bold number inside dim words
+		// would leave the words after it at full strength.
+		it("keeps the words around a batch's measurements dim", () => {
+			let { report } = createContext(
+				testOptions({ color: "always" }),
+				"essence",
+			)
+			let rendered = renderBatchReport([outcome(), outcome()], report, {
+				workers: 1,
+				duration: 99,
+			})
+
+			expect(rendered).toEndWith(
+				"    \x1b[1m4.1 kB\x1b[22m " +
+					"\x1b[2memitted across 2 files in\x1b[22m " +
+					"\x1b[1m99 ms\x1b[22m",
+			)
+		})
+
+		// Magenta is a value from the reader's program, which no report prints yet.
+		it("leaves magenta to the program's values", () => {
+			let magenta = Object.entries(namedColorTable)
+				.filter(([, styles]) => styles.includes("magenta"))
+				.map(([token]) => token)
+
+			expect(magenta).toEqual(["value"])
 		})
 
 		// A renderer asks for a meaning. Naming a colour outside the theme would let

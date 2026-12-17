@@ -131,8 +131,11 @@ export type Token =
 	| "typeable"
 	// A value from the reader's program.
 	| "value"
-	// A size, a duration, a count or a percentage.
+	// A size, a duration, a count or a percentage. It is emphasis, not colour: a
+	// number that carries a verdict takes the verdict's token instead.
 	| "measure"
+	// The filled part of a bar, quieter than the number it stands beside.
+	| "bar"
 	| "path"
 	// Secondary text beside the point of a line.
 	| "context"
@@ -152,7 +155,8 @@ export const namedColorTable: TokenTable = {
 	lookHere: ["yellow"],
 	typeable: ["cyan"],
 	value: ["magenta"],
-	measure: ["magenta"],
+	measure: ["bold"],
+	bar: ["dim"],
 	path: ["cyan"],
 	context: ["dim"],
 	chrome: ["gray"],
@@ -195,6 +199,7 @@ export function createPalette(
 		typeable: apply("typeable"),
 		value: apply("value"),
 		measure: apply("measure"),
+		bar: apply("bar"),
 		path: apply("path"),
 		context: apply("context"),
 		chrome: apply("chrome"),
