@@ -78,11 +78,11 @@ function symbolFor(test: TestRecord, context: ReportContext): string {
 
 	switch (test.state) {
 		case "passed":
-			return palette.success(theme.symbols.pass)
+			return palette.worked(theme.symbols.pass)
 		case "failed":
-			return palette.error(theme.symbols.fail)
+			return palette.failed(theme.symbols.fail)
 		default:
-			return palette.muted(theme.symbols.skip)
+			return palette.context(theme.symbols.skip)
 	}
 }
 
@@ -108,15 +108,17 @@ function testLine(test: TestRecord, context: ReportContext): string {
 	let name =
 		test.state === "passed" || test.state === "failed"
 			? written
-			: palette.muted(written)
+			: palette.context(written)
 	let detail = ""
 
 	if (test.state === "skipped") {
-		detail = palette.muted(`  skipped: ${test.reason ?? "no reason given"}`)
+		detail = palette.context(
+			`  skipped: ${test.reason ?? "no reason given"}`,
+		)
 	} else if (test.state === "not-focused" || test.state === "deselected") {
-		detail = palette.muted(`  ${deselectionWord(test.reason)}`)
+		detail = palette.context(`  ${deselectionWord(test.reason)}`)
 	} else if (context.verbose) {
-		detail = palette.faint(`  ${formatDuration(test.duration)}`)
+		detail = palette.chrome(`  ${formatDuration(test.duration)}`)
 	}
 
 	// A property test shows its case count whether it held or not.
@@ -124,7 +126,7 @@ function testLine(test: TestRecord, context: ReportContext): string {
 		test.property === null ||
 		(test.state !== "passed" && test.state !== "failed")
 			? ""
-			: palette.faint(`  (${casesOf(test.property)})`)
+			: palette.chrome(`  (${casesOf(test.property)})`)
 
 	return `${symbol} ${name}${cases}${measurement(test, context)}${detail}`
 }
@@ -142,7 +144,7 @@ function measurement(test: TestRecord, context: ReportContext): string {
 	}
 
 	let { palette, theme } = context
-	let time = palette.faint(
+	let time = palette.chrome(
 		`  ${theme.symbols.bullet} ${formatNanoseconds(benchmark.nanoseconds)}`,
 	)
 
@@ -150,7 +152,7 @@ function measurement(test: TestRecord, context: ReportContext): string {
 		return time
 	}
 
-	return `${time}${palette.muted(
+	return `${time}${palette.context(
 		`  ${theme.symbols.bullet} ${(1 / benchmark.ratio).toFixed(
 			1,
 		)}× faster — record it with --bench --update`,
@@ -279,31 +281,35 @@ export function renderTestSummary(
 	let parts: Array<string> = []
 
 	if (counts.passed > 0 || counts.failed === 0) {
-		parts.push(palette.success(`${counts.passed} passed`))
+		parts.push(palette.worked(`${counts.passed} passed`))
 	}
 
 	if (counts.failed > 0) {
-		parts.push(palette.error(`${counts.failed} failed`))
+		parts.push(palette.failed(`${counts.failed} failed`))
 	}
 
 	if (counts.skipped > 0) {
-		parts.push(palette.muted(`${counts.skipped} skipped`))
+		parts.push(palette.context(`${counts.skipped} skipped`))
 	}
 
 	if (counts.notFocused > 0) {
-		parts.push(palette.muted(`${counts.notFocused} not focused`))
+		parts.push(palette.context(`${counts.notFocused} not focused`))
 	}
 
 	if (counts.deselected > 0) {
-		parts.push(palette.muted(`${counts.deselected} deselected`))
+		parts.push(palette.context(`${counts.deselected} deselected`))
 	}
 
 	if (snapshots > 0) {
-		parts.push(palette.muted(`${pluralise(snapshots, "snapshot")} written`))
+		parts.push(
+			palette.context(`${pluralise(snapshots, "snapshot")} written`),
+		)
 	}
 
 	if (baselines > 0) {
-		parts.push(palette.muted(`${pluralise(baselines, "baseline")} written`))
+		parts.push(
+			palette.context(`${pluralise(baselines, "baseline")} written`),
+		)
 	}
 
 	let notes: Array<string> = []
@@ -318,13 +324,13 @@ export function renderTestSummary(
 		)
 	}
 
-	let tail = ` ${parts.join("  ")}  ${palette.faint(
+	let tail = ` ${parts.join("  ")}  ${palette.chrome(
 		theme.symbols.bullet,
-	)}  ${palette.number(formatDuration(run.duration))}`
+	)}  ${palette.measure(formatDuration(run.duration))}`
 
 	return notes.reduce(
 		(line, note) =>
-			`${line}  ${palette.faint(theme.symbols.bullet)}  ${palette.muted(
+			`${line}  ${palette.chrome(theme.symbols.bullet)}  ${palette.context(
 				note,
 			)}`,
 		tail,
@@ -343,7 +349,7 @@ export function renderNoTests(
 			? "under the working directory"
 			: patterns.map((pattern) => palette.path(pattern)).join(", ")
 
-	return ` ${palette.muted(theme.symbols.info)} ${palette.muted(
+	return ` ${palette.context(theme.symbols.info)} ${palette.context(
 		`no tests ${patterns.length === 0 ? where : `in ${where}`}`,
 	)}`
 }
@@ -370,9 +376,9 @@ function renderOutput(test: TestRecord, context: ReportContext): Array<string> {
 	let text = test.output.map((chunk) => chunk.text).join("")
 
 	return [
-		`${INDENT}${palette.muted("output")}`,
+		`${INDENT}${palette.context("output")}`,
 		...indented(text, `${INDENT}${INDENT}`).map((line) =>
-			palette.faint(line),
+			palette.chrome(line),
 		),
 		"",
 	]
@@ -411,7 +417,7 @@ export function renderTestFailures(
 
 			if (diagnostic === null || sourceText === null) {
 				lines.push(
-					`${INDENT}${palette.error(theme.symbols.fail)} ${testDisplayPath(
+					`${INDENT}${palette.failed(theme.symbols.fail)} ${testDisplayPath(
 						[...test.suitePath, test.name],
 					)}`,
 				)
@@ -433,16 +439,16 @@ export function renderTestFailures(
 		// notes and helps come from the Functions the Diagnostic uses.
 		if (test.benchmark?.status === "regressed") {
 			lines.push(
-				`${INDENT}${palette.error(theme.symbols.fail)} ${palette.error(
+				`${INDENT}${palette.failed(theme.symbols.fail)} ${palette.failed(
 					testDisplayPath([...test.suitePath, test.name]),
-				)} ${palette.muted("is slower than it was")}`,
+				)} ${palette.context("is slower than it was")}`,
 			)
 			lines.push(
 				...benchmarkNotes(test).map(
-					(note) => `${INDENT}${INDENT}${palette.muted(note)}`,
+					(note) => `${INDENT}${INDENT}${palette.context(note)}`,
 				),
 				...benchmarkHelps(test).map(
-					(help) => `${INDENT}${INDENT}${palette.muted(help)}`,
+					(help) => `${INDENT}${INDENT}${palette.context(help)}`,
 				),
 				"",
 			)
@@ -451,25 +457,25 @@ export function renderTestFailures(
 		// A regression's `error` repeats what its own block wrote.
 		if (test.error !== null && test.benchmark?.status !== "regressed") {
 			lines.push(
-				`${INDENT}${palette.error(theme.symbols.fail)} ${palette.error(
+				`${INDENT}${palette.failed(theme.symbols.fail)} ${palette.failed(
 					testDisplayPath([...test.suitePath, test.name]),
-				)} ${palette.muted("stopped with an error")}`,
+				)} ${palette.context("stopped with an error")}`,
 			)
 			// A property test that stopped with an error still names the values
 			// it stopped on, which a Diagnostic would otherwise carry.
 			lines.push(
 				...propertyNotes(test).map(
-					(note) => `${INDENT}${INDENT}${palette.muted(note)}`,
+					(note) => `${INDENT}${INDENT}${palette.context(note)}`,
 				),
 				...propertyHelps(test).map(
-					(help) => `${INDENT}${INDENT}${palette.muted(help)}`,
+					(help) => `${INDENT}${INDENT}${palette.context(help)}`,
 				),
 			)
 			lines.push(
 				...indented(
 					context.verbose ? test.error : withoutFrames(test.error),
 					`${INDENT}${INDENT}`,
-				).map((line) => palette.faint(line)),
+				).map((line) => palette.chrome(line)),
 			)
 			lines.push("")
 		}
@@ -510,13 +516,13 @@ export function renderFocusedTests(
 
 		if (diagnostic === null || sourceText === null) {
 			lines.push(
-				`${INDENT}${context.palette.error(
+				`${INDENT}${context.palette.failed(
 					context.theme.symbols.fail,
 				)} ${focused
 					.map((test) =>
 						testDisplayPath([...test.suitePath, test.name]),
 					)
-					.join(", ")} ${context.palette.muted("is focused")}`,
+					.join(", ")} ${context.palette.context("is focused")}`,
 			)
 
 			continue
@@ -630,19 +636,19 @@ export function renderMutation(
 		}
 
 		lines.push(
-			`${INDENT}${palette.error(theme.symbols.fail)} ${palette.path(
+			`${INDENT}${palette.failed(theme.symbols.fail)} ${palette.path(
 				siteLabel(mutant),
-			)}  ${mutant.description} ${palette.muted(
+			)}  ${mutant.description} ${palette.context(
 				"— every test still passes",
 			)}`,
 		)
 		lines.push(
 			...excerpt(mutant, sourceOf).map(
-				(line) => `${INDENT}${INDENT}${palette.faint(line)}`,
+				(line) => `${INDENT}${INDENT}${palette.chrome(line)}`,
 			),
 		)
 		lines.push(
-			`${INDENT}${INDENT}${palette.muted(
+			`${INDENT}${INDENT}${palette.context(
 				`reached by ${pluralise(mutant.tests, "test")}`,
 			)}`,
 		)
@@ -659,9 +665,9 @@ export function renderMutation(
 		}
 
 		lines.push(
-			`${INDENT}${palette.muted(theme.symbols.info)} ${palette.path(
+			`${INDENT}${palette.context(theme.symbols.info)} ${palette.path(
 				siteLabel(mutant),
-			)}  ${palette.muted(`${mutant.description} — ${aside}`)}`,
+			)}  ${palette.context(`${mutant.description} — ${aside}`)}`,
 		)
 	}
 
@@ -672,7 +678,7 @@ export function renderMutation(
 	// Before the summary, so a reader learns the score covers a sample.
 	if (limit !== null) {
 		lines.push(
-			`${INDENT}${palette.muted(theme.symbols.info)} ${palette.muted(
+			`${INDENT}${palette.context(theme.symbols.info)} ${palette.context(
 				`limit reached after ${pluralise(
 					limit.after,
 					"mutant",
@@ -701,21 +707,21 @@ function renderMutationSummary(
 ): string {
 	let { palette, theme } = context
 	let parts = [
-		palette.number(`${pluralise(counts.sites, "mutant")}`),
-		palette.success(`${counts.killed} killed`),
+		palette.measure(`${pluralise(counts.sites, "mutant")}`),
+		palette.worked(`${counts.killed} killed`),
 	]
 
 	if (counts.survived > 0) {
-		parts.push(palette.error(`${counts.survived} survived`))
+		parts.push(palette.failed(`${counts.survived} survived`))
 	}
 
 	if (counts.hung > 0) {
-		parts.push(palette.success(`${counts.hung} hung`))
+		parts.push(palette.worked(`${counts.hung} hung`))
 	}
 
 	if (counts.uncovered > 0) {
 		parts.push(
-			palette.muted(
+			palette.context(
 				`${counts.uncovered} on ${
 					counts.uncovered === 1 ? "a line" : "lines"
 				} no test reaches`,
@@ -724,7 +730,7 @@ function renderMutationSummary(
 	}
 
 	if (counts.invalid > 0) {
-		parts.push(palette.muted(`${counts.invalid} did not compile`))
+		parts.push(palette.context(`${counts.invalid} did not compile`))
 	}
 
 	// The score is the caught share of judged mutants. Uncovered and invalid
@@ -736,10 +742,10 @@ function renderMutationSummary(
 			: `${Math.round(((counts.killed + counts.hung) / judged) * 100)}% caught`
 
 	return score === null
-		? ` ${parts.join(`  ${palette.faint(theme.symbols.bullet)}  `)}`
+		? ` ${parts.join(`  ${palette.chrome(theme.symbols.bullet)}  `)}`
 		: ` ${parts.join(
-				`  ${palette.faint(theme.symbols.bullet)}  `,
-			)}  ${palette.faint(theme.symbols.bullet)}  ${palette.number(score)}`
+				`  ${palette.chrome(theme.symbols.bullet)}  `,
+			)}  ${palette.chrome(theme.symbols.bullet)}  ${palette.measure(score)}`
 }
 
 function siteLabel(mutant: MutantRecord): string {
@@ -793,7 +799,7 @@ export function renderCoverage(
 	}
 
 	let lines = [
-		palette.muted(
+		palette.context(
 			` ${pad("File", widths.file)}  ${pad("Lines", widths.lines)}  ${pad(
 				"Branches",
 				widths.branches,
@@ -804,9 +810,9 @@ export function renderCoverage(
 	for (let row of rows) {
 		let head =
 			` ${pad(row.file, widths.file)}  ` +
-			`${palette.number(pad(row.lines, widths.lines))}  ` +
-			`${palette.number(pad(row.branches, widths.branches))}  ` +
-			`${palette.number(pad(row.cases, widths.cases))}  `
+			`${palette.measure(pad(row.lines, widths.lines))}  ` +
+			`${palette.measure(pad(row.branches, widths.branches))}  ` +
+			`${palette.measure(pad(row.cases, widths.cases))}  `
 		let indent = " ".repeat(
 			1 +
 				widths.file +
@@ -819,10 +825,10 @@ export function renderCoverage(
 				2,
 		)
 
-		lines.push(`${head}${palette.muted(row.missed[0] ?? "")}`.trimEnd())
+		lines.push(`${head}${palette.context(row.missed[0] ?? "")}`.trimEnd())
 
 		for (let missed of row.missed.slice(1)) {
-			lines.push(`${indent}${palette.muted(missed)}`)
+			lines.push(`${indent}${palette.context(missed)}`)
 		}
 	}
 
@@ -833,7 +839,7 @@ export function renderCoverage(
 			}
 
 			lines.push(
-				palette.muted(
+				palette.context(
 					` Choice ${choice.name}: ${caseNameOf(
 						entry.tag,
 					)} never constructed by a test`,

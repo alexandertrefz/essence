@@ -57,7 +57,7 @@ export function wrap(text: string, width: number, indent = ""): Array<string> {
 }
 
 function heading(context: HelpContext, text: string): string {
-	return context.palette.heading(text.toUpperCase())
+	return context.palette.strong(text.toUpperCase())
 }
 
 // `-o, --out <path>`, as the user types it. The two-column layout pads a missing
@@ -72,8 +72,8 @@ function signature(
 			? padShort
 				? "    "
 				: ""
-			: `${palette.flag(`-${option.short}`)}, `
-	let name = palette.flag(`--${option.name}`)
+			: `${palette.typeable(`-${option.short}`)}, `
+	let name = palette.typeable(`--${option.name}`)
 	let value =
 		option.placeholder === undefined
 			? ""
@@ -143,14 +143,14 @@ function renderExamples(
 		}
 
 		lines.push(
-			`${INDENT}${INDENT}${palette.accent(named(example.command, context))}`,
+			`${INDENT}${INDENT}${palette.typeable(named(example.command, context))}`,
 		)
 
 		for (let line of wrap(
 			named(example.description, context),
 			measure(context) - INDENT.length * 3,
 		)) {
-			lines.push(`${INDENT}${INDENT}${INDENT}${palette.muted(line)}`)
+			lines.push(`${INDENT}${INDENT}${INDENT}${palette.context(line)}`)
 		}
 	}
 
@@ -193,13 +193,15 @@ function renderDetailedOptions(
 
 		if (option.details !== undefined) {
 			for (let line of wrap(named(option.details, context), width)) {
-				lines.push(`${INDENT}${INDENT}${INDENT}${palette.muted(line)}`)
+				lines.push(
+					`${INDENT}${INDENT}${INDENT}${palette.context(line)}`,
+				)
 			}
 		}
 
 		if (option.defaultDescription !== undefined) {
 			lines.push(
-				`${INDENT}${INDENT}${INDENT}${palette.faint(
+				`${INDENT}${INDENT}${INDENT}${palette.chrome(
 					named(`Defaults to ${option.defaultDescription}.`, context),
 				)}`,
 			)
@@ -215,9 +217,9 @@ export function renderOverview(context: HelpContext): string {
 
 	lines.push("")
 	lines.push(
-		`${INDENT}${palette.strong(context.programName)} ${palette.faint(
+		`${INDENT}${palette.strong(context.programName)} ${palette.chrome(
 			context.version,
-		)} ${palette.muted("— the Essence toolchain")}`,
+		)} ${palette.context("— the Essence toolchain")}`,
 	)
 
 	lines.push(...section(context, "usage"))
@@ -225,7 +227,7 @@ export function renderOverview(context: HelpContext): string {
 		...columns(
 			[
 				{
-					left: palette.accent(
+					left: palette.typeable(
 						named(
 							`${PROGRAM} <command> [file...] [options]`,
 							context,
@@ -234,10 +236,10 @@ export function renderOverview(context: HelpContext): string {
 					right: "",
 				},
 				{
-					left: palette.accent(
+					left: palette.typeable(
 						named(`${PROGRAM} <file.es>`, context),
 					),
-					right: palette.muted(
+					right: palette.context(
 						named(`same as: ${PROGRAM} build <file.es>`, context),
 					),
 				},
@@ -250,10 +252,10 @@ export function renderOverview(context: HelpContext): string {
 	lines.push(
 		...columns(
 			commands.map((command) => ({
-				left: palette.accent(command.name),
+				left: palette.typeable(command.name),
 				right:
 					command.name === "build"
-						? `${named(command.summary, context)} ${palette.faint(
+						? `${named(command.summary, context)} ${palette.chrome(
 								"(default)",
 							)}`
 						: named(command.summary, context),
@@ -296,9 +298,9 @@ export function renderOverview(context: HelpContext): string {
 
 	lines.push("")
 	lines.push(
-		`${INDENT}${palette.muted("Run")} ${palette.accent(
+		`${INDENT}${palette.context("Run")} ${palette.typeable(
 			named(`${PROGRAM} help <command>`, context),
-		)} ${palette.muted("for everything a single command can do.")}`,
+		)} ${palette.context("for everything a single command can do.")}`,
 	)
 	lines.push("")
 
@@ -317,19 +319,21 @@ export function renderCommandHelp(
 	lines.push(
 		`${INDENT}${palette.strong(
 			`${context.programName} ${command.name}`,
-		)} ${palette.muted("—")} ${named(command.summary, context)}`,
+		)} ${palette.context("—")} ${named(command.summary, context)}`,
 	)
 
 	if (command.aliases.length > 0) {
 		lines.push(
-			`${INDENT}${palette.faint(`alias: ${command.aliases.join(", ")}`)}`,
+			`${INDENT}${palette.chrome(`alias: ${command.aliases.join(", ")}`)}`,
 		)
 	}
 
 	lines.push(...section(context, "usage"))
 
 	for (let usage of command.usage) {
-		lines.push(`${INDENT}${INDENT}${palette.accent(named(usage, context))}`)
+		lines.push(
+			`${INDENT}${INDENT}${palette.typeable(named(usage, context))}`,
+		)
 	}
 
 	lines.push(...section(context, "description"))
@@ -375,7 +379,7 @@ export function renderUsageLine(
 	command: CommandSpec,
 	context: HelpContext,
 ): string {
-	return `${INDENT}${context.palette.muted("Usage:")} ${context.palette.accent(
+	return `${INDENT}${context.palette.context("Usage:")} ${context.palette.typeable(
 		named(command.usage[0], context),
 	)}`
 }

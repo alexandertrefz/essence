@@ -132,37 +132,37 @@ export class Progress {
 
 		switch (task.status) {
 			case "waiting":
-				indicator = palette.faint(theme.symbols.pending)
-				label = palette.faint(task.label)
+				indicator = palette.chrome(theme.symbols.pending)
+				label = palette.chrome(task.label)
 				break
 			case "active":
-				indicator = palette.accent(this.currentFrame())
+				indicator = palette.context(this.currentFrame())
 				label = task.label
 				break
 			case "success":
-				indicator = palette.success(theme.symbols.success)
-				label = palette.muted(task.label)
+				indicator = palette.worked(theme.symbols.success)
+				label = palette.context(task.label)
 				break
 			case "warning":
-				indicator = palette.warning(theme.symbols.warning)
-				label = palette.muted(task.label)
+				indicator = palette.lookHere(theme.symbols.warning)
+				label = palette.context(task.label)
 				break
 			case "error":
-				indicator = palette.error(theme.symbols.error)
-				label = palette.muted(task.label)
+				indicator = palette.failed(theme.symbols.error)
+				label = palette.context(task.label)
 				break
 		}
 
 		let line = `  ${indicator} ${label}`
 
 		if (task.detail !== undefined) {
-			line += ` ${palette.muted(task.detail)}`
+			line += ` ${palette.context(task.detail)}`
 		}
 
 		let elapsed = this.elapsedFor(task)
 
 		if (elapsed !== null) {
-			line += ` ${palette.faint(elapsed)}`
+			line += ` ${palette.chrome(elapsed)}`
 		}
 
 		return line

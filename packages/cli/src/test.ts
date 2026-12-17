@@ -619,9 +619,9 @@ function reportUnknownTags(
 		}
 
 		context.terminal.err(
-			`  ${context.palette.warning(
+			`  ${context.palette.lookHere(
 				context.theme.symbols.warning,
-			)} ${context.palette.muted(`no test carries tag "${tag}"`)}`,
+			)} ${context.palette.context(`no test carries tag "${tag}"`)}`,
 		)
 	}
 }
@@ -638,9 +638,9 @@ export function reportUnmatchedFilter(
 	}
 
 	context.terminal.err(
-		`  ${context.palette.warning(
+		`  ${context.palette.lookHere(
 			context.theme.symbols.warning,
-		)} ${context.palette.muted(`no test matches "${filter}"`)}`,
+		)} ${context.palette.context(`no test matches "${filter}"`)}`,
 	)
 }
 
@@ -669,9 +669,9 @@ function reportBenchOnlyFilter(
 	}
 
 	context.terminal.err(
-		`  ${context.palette.warning(
+		`  ${context.palette.lookHere(
 			context.theme.symbols.warning,
-		)} ${context.palette.muted(
+		)} ${context.palette.context(
 			`"${filter}" matched only benchmarks — measure them with --bench`,
 		)}`,
 	)
@@ -769,9 +769,9 @@ export async function writeCoverageReport(
 		await writeFile(fileName, written, "utf8")
 	} catch (error) {
 		context.terminal.err(
-			`  ${context.palette.warning(
+			`  ${context.palette.lookHere(
 				context.theme.symbols.warning,
-			)} ${context.palette.muted(
+			)} ${context.palette.context(
 				`could not write ${displayPath(fileName)}: ${String(error)}`,
 			)}`,
 		)
@@ -781,7 +781,7 @@ export async function writeCoverageReport(
 
 	if (!context.options.json && !context.options.quiet) {
 		context.terminal.out(
-			` ${context.palette.muted(
+			` ${context.palette.context(
 				`coverage written to ${displayPath(fileName)}`,
 			)}`,
 		)
@@ -893,9 +893,9 @@ export async function runTest(
 
 	for (let outcome of broken) {
 		context.terminal.err(
-			`  ${context.palette.warning(
+			`  ${context.palette.lookHere(
 				context.theme.symbols.warning,
-			)} ${context.palette.muted(
+			)} ${context.palette.context(
 				`${displayPath(outcome.inputFileName)} did not compile — its tests did not run`,
 			)}`,
 		)
@@ -921,9 +921,9 @@ export async function runTest(
 	// warns about it.
 	for (let entry of corpus.unreadable) {
 		context.terminal.err(
-			`  ${context.palette.warning(
+			`  ${context.palette.lookHere(
 				context.theme.symbols.warning,
-			)} ${context.palette.muted(entry.problem)}`,
+			)} ${context.palette.context(entry.problem)}`,
 		)
 	}
 	// One seed for the whole run, which every property test folds its own
@@ -1172,9 +1172,9 @@ export async function runTest(
 		...kept.problems,
 	]) {
 		context.terminal.err(
-			`  ${context.palette.warning(
+			`  ${context.palette.lookHere(
 				context.theme.symbols.warning,
-			)} ${context.palette.muted(problem)}`,
+			)} ${context.palette.context(problem)}`,
 		)
 	}
 

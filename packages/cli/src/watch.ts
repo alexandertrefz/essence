@@ -82,9 +82,9 @@ export async function runWatch(
 	let footer = () => {
 		terminal.out("")
 		terminal.out(
-			`  ${palette.faint(theme.symbols.bullet)} ${palette.muted(
+			`  ${palette.chrome(theme.symbols.bullet)} ${palette.context(
 				"watching for changes",
-			)}  ${palette.faint("r rebuild · c clear · q quit")}`,
+			)}  ${palette.chrome("r rebuild · c clear · q quit")}`,
 		)
 	}
 
@@ -148,7 +148,7 @@ export async function runWatch(
 		},
 		onError: (directory, error) => {
 			terminal.err(
-				`  ${palette.warning(theme.symbols.warning)} ${palette.muted(
+				`  ${palette.lookHere(theme.symbols.warning)} ${palette.context(
 					`Could not watch ${directory}: ${
 						error instanceof Error ? error.message : String(error)
 					}`,
@@ -165,7 +165,7 @@ export async function runWatch(
 
 	terminal.out("")
 	terminal.out(
-		`  ${palette.strong(`${context.programName} watch`)} ${palette.faint(theme.symbols.bullet)} ${palette.muted(
+		`  ${palette.strong(`${context.programName} watch`)} ${palette.chrome(theme.symbols.bullet)} ${palette.context(
 			plan.inputFileNames.length === 1
 				? plan.inputFileNames[0]
 				: `${plan.inputFileNames.length} files`,

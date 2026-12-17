@@ -58,7 +58,7 @@ export async function runInit(
 	} catch (error) {
 		terminal.err("")
 		terminal.err(
-			`  ${palette.error(theme.symbols.error)} Could not write ${displayPath(
+			`  ${palette.failed(theme.symbols.error)} Could not write ${displayPath(
 				target,
 			)}: ${error instanceof Error ? error.message : String(error)}`,
 		)
@@ -69,7 +69,7 @@ export async function runInit(
 
 	terminal.out("")
 	terminal.out(
-		`  ${palette.success(theme.symbols.success)} wrote ${palette.path(
+		`  ${palette.worked(theme.symbols.success)} wrote ${palette.path(
 			displayPath(target),
 		)}`,
 	)
@@ -78,7 +78,7 @@ export async function runInit(
 	// mistake. So the command says that the outer file no longer reaches here.
 	if (governing !== null) {
 		terminal.out(
-			`  ${palette.muted(
+			`  ${palette.context(
 				`${displayPath(governing)} governs the directory above; ` +
 					"nothing it says reaches this project now",
 			)}`,

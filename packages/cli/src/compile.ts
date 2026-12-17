@@ -124,7 +124,7 @@ export async function runCompilation(
 	progress.start(
 		tasks,
 		plan.inputFileNames.length > 1
-			? `  ${context.palette.muted(
+			? `  ${context.palette.context(
 					`compiling ${plan.inputFileNames.length} files`,
 				)}`
 			: null,

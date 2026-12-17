@@ -76,7 +76,7 @@ export function reportProjectSettings(
 	}
 
 	terminal.err(
-		`  ${palette.muted(
+		`  ${palette.context(
 			configuration.filePath === null
 				? `no ${PROJECT_FILE_NAME} governs the working directory`
 				: `settings read from ${displayPath(configuration.filePath)}`,

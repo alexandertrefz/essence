@@ -143,10 +143,10 @@ function stageBar(
 	let { palette, theme } = context
 
 	if (filled === 0) {
-		return palette.faint(theme.symbols.barEmpty)
+		return palette.chrome(theme.symbols.barEmpty)
 	}
 
-	return palette.accent(theme.symbols.bar.repeat(filled))
+	return palette.measure(theme.symbols.bar.repeat(filled))
 }
 
 function renderStageBreakdown(
@@ -175,7 +175,7 @@ function renderStageBreakdown(
 	)
 
 	return outcome.timings.map((timing, index) => {
-		let name = palette.muted(padVisible(timing.name, nameWidth))
+		let name = palette.context(padVisible(timing.name, nameWidth))
 		let duration = padVisibleStart(durations[index], durationWidth)
 
 		return `${INDENT}${INDENT}${name}  ${duration}  ${stageBar(
@@ -193,14 +193,14 @@ function outcomeSymbol(
 	let { palette, theme } = context
 
 	if (!outcome.ok) {
-		return palette.error(theme.symbols.error)
+		return palette.failed(theme.symbols.error)
 	}
 
 	let { warnings } = countDiagnostics(outcome.diagnostics)
 
 	return warnings > 0
-		? palette.warning(theme.symbols.warning)
-		: palette.success(theme.symbols.success)
+		? palette.lookHere(theme.symbols.warning)
+		: palette.worked(theme.symbols.success)
 }
 
 function headline(outcome: CompileOutcome, context: ReportContext): string {
@@ -212,14 +212,14 @@ function headline(outcome: CompileOutcome, context: ReportContext): string {
 		let { errors } = countDiagnostics(outcome.diagnostics)
 		let detail = errors === 0 ? "failed" : pluralise(errors, "error")
 
-		return `${INDENT}${symbol} ${input} ${palette.error(detail)}`
+		return `${INDENT}${symbol} ${input} ${palette.failed(detail)}`
 	}
 
 	if (outcome.outputFileName === null) {
-		return `${INDENT}${symbol} ${input} ${palette.muted("no errors")}`
+		return `${INDENT}${symbol} ${input} ${palette.context("no errors")}`
 	}
 
-	return `${INDENT}${symbol} ${input} ${palette.muted(theme.symbols.arrow)} ${palette.output(
+	return `${INDENT}${symbol} ${input} ${palette.context(theme.symbols.arrow)} ${palette.path(
 		displayPath(outcome.outputFileName),
 	)}`
 }
@@ -233,15 +233,15 @@ function sizeLine(
 	}
 
 	let { palette, theme } = context
-	let size = palette.number(formatBytes(outcome.bytes))
+	let size = palette.measure(formatBytes(outcome.bytes))
 	let gzip =
 		outcome.gzipBytes === null
 			? ""
-			: ` ${palette.faint(theme.symbols.bullet)} ${palette.muted(
+			: ` ${palette.chrome(theme.symbols.bullet)} ${palette.context(
 					`${formatBytes(outcome.gzipBytes)} gzipped`,
 				)}`
 
-	return `${INDENT}${INDENT}${palette.muted(padVisible("output", 8))}${size}${gzip}`
+	return `${INDENT}${INDENT}${palette.context(padVisible("output", 8))}${size}${gzip}`
 }
 
 function warningLine(
@@ -256,7 +256,7 @@ function warningLine(
 
 	let { palette } = context
 
-	return `${INDENT}${INDENT}${palette.muted(padVisible("notes", 8))}${palette.warning(
+	return `${INDENT}${INDENT}${palette.context(padVisible("notes", 8))}${palette.lookHere(
 		pluralise(warnings, "warning"),
 	)}`
 }
@@ -278,7 +278,7 @@ export function renderSingleReport(
 		let stopped = stoppedLine(outcome)
 
 		if (stopped !== null) {
-			lines.push(`${INDENT}${INDENT}${palette.muted(stopped)}`)
+			lines.push(`${INDENT}${INDENT}${palette.context(stopped)}`)
 		}
 
 		// Where the Compiler threw, for an `internal-error`.
@@ -287,7 +287,7 @@ export function renderSingleReport(
 				lines.push("")
 
 				for (let line of stack.split("\n")) {
-					lines.push(`${INDENT}${INDENT}${palette.faint(line)}`)
+					lines.push(`${INDENT}${INDENT}${palette.chrome(line)}`)
 				}
 			}
 		}
@@ -312,7 +312,7 @@ export function renderSingleReport(
 	}
 
 	lines.push(
-		`${INDENT}${INDENT}${palette.muted(padVisible("total", 8))}${palette.number(
+		`${INDENT}${INDENT}${palette.context(padVisible("total", 8))}${palette.measure(
 			formatDuration(outcome.duration),
 		)}`,
 	)
@@ -329,13 +329,13 @@ export function renderWatchLine(
 ): string {
 	let { palette, theme } = context
 	let symbol = outcomeSymbol(outcome, context)
-	let time = palette.faint(timestamp)
+	let time = palette.chrome(timestamp)
 	let input = palette.path(displayPath(outcome.inputFileName))
 
 	if (!outcome.ok) {
 		let { errors } = countDiagnostics(outcome.diagnostics)
 
-		return `${INDENT}${symbol} ${time}  ${input}  ${palette.error(
+		return `${INDENT}${symbol} ${time}  ${input}  ${palette.failed(
 			errors === 0 ? "failed" : pluralise(errors, "error"),
 		)}`
 	}
@@ -343,15 +343,15 @@ export function renderWatchLine(
 	let size =
 		outcome.bytes === null
 			? ""
-			: `  ${palette.number(formatBytes(outcome.bytes))}`
+			: `  ${palette.measure(formatBytes(outcome.bytes))}`
 	let target =
 		outcome.outputFileName === null
 			? ""
-			: ` ${palette.muted(theme.symbols.arrow)} ${palette.output(
+			: ` ${palette.context(theme.symbols.arrow)} ${palette.path(
 					displayPath(outcome.outputFileName),
 				)}`
 
-	return `${INDENT}${symbol} ${time}  ${input}${target}${size}  ${palette.muted(
+	return `${INDENT}${symbol} ${time}  ${input}${target}${size}  ${palette.context(
 		formatDuration(outcome.duration),
 	)}`
 }
@@ -404,7 +404,7 @@ export function renderBatchReport(
 
 	if (succeeded.length > 0) {
 		summary.push(
-			`${palette.success(theme.symbols.success)} ${pluralise(
+			`${palette.worked(theme.symbols.success)} ${pluralise(
 				succeeded.length,
 				"file",
 			)} ${emits ? "compiled" : "checked"}`,
@@ -413,13 +413,13 @@ export function renderBatchReport(
 
 	if (failed.length > 0) {
 		summary.push(
-			`${palette.error(theme.symbols.error)} ${failed.length} failed`,
+			`${palette.failed(theme.symbols.error)} ${failed.length} failed`,
 		)
 	}
 
 	if (warnings > 0) {
 		summary.push(
-			`${palette.warning(theme.symbols.warning)} ${pluralise(
+			`${palette.lookHere(theme.symbols.warning)} ${pluralise(
 				warnings,
 				"warning",
 			)}`,
@@ -427,7 +427,7 @@ export function renderBatchReport(
 	}
 
 	let lines: Array<string> = [
-		`${INDENT}${summary.join(`  ${palette.faint(theme.symbols.bullet)}  `)}`,
+		`${INDENT}${summary.join(`  ${palette.chrome(theme.symbols.bullet)}  `)}`,
 	]
 
 	if (context.quiet) {
@@ -469,7 +469,7 @@ export function renderBatchReport(
 			let { errors } = countDiagnostics(outcome.diagnostics)
 
 			lines.push(
-				`${INDENT}${INDENT}${symbol} ${input}    ${palette.error(
+				`${INDENT}${INDENT}${symbol} ${input}    ${palette.failed(
 					errors === 0 ? "failed" : pluralise(errors, "error"),
 				)}`,
 			)
@@ -479,19 +479,19 @@ export function renderBatchReport(
 
 		if (!emits) {
 			lines.push(
-				`${INDENT}${INDENT}${symbol} ${input}  ${palette.muted(duration)}`,
+				`${INDENT}${INDENT}${symbol} ${input}  ${palette.context(duration)}`,
 			)
 
 			continue
 		}
 
-		let output = padVisible(palette.output(outputTexts[index]), outputWidth)
-		let size = padVisibleStart(palette.number(sizeTexts[index]), sizeWidth)
+		let output = padVisible(palette.path(outputTexts[index]), outputWidth)
+		let size = padVisibleStart(palette.measure(sizeTexts[index]), sizeWidth)
 
 		lines.push(
-			`${INDENT}${INDENT}${symbol} ${input} ${palette.muted(
+			`${INDENT}${INDENT}${symbol} ${input} ${palette.context(
 				theme.symbols.arrow,
-			)} ${output}  ${size}  ${palette.muted(duration)}`,
+			)} ${output}  ${size}  ${palette.context(duration)}`,
 		)
 	}
 
@@ -504,7 +504,7 @@ export function renderBatchReport(
 
 	let emitted =
 		totalBytes > 0
-			? `${palette.number(formatBytes(totalBytes))} emitted across ${pluralise(
+			? `${palette.measure(formatBytes(totalBytes))} emitted across ${pluralise(
 					succeeded.length,
 					"file",
 				)} `
@@ -512,13 +512,13 @@ export function renderBatchReport(
 
 	let workers =
 		details.workers > 1
-			? ` ${palette.faint(
+			? ` ${palette.chrome(
 					`${theme.symbols.bullet} ${details.workers} workers`,
 				)}`
 			: ""
 
 	lines.push(
-		`${INDENT}${INDENT}${palette.muted(emitted)}${palette.muted("in")} ${palette.number(
+		`${INDENT}${INDENT}${palette.context(emitted)}${palette.context("in")} ${palette.measure(
 			formatDuration(details.duration),
 		)}${workers}`,
 	)
