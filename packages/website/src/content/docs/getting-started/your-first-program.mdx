@@ -84,7 +84,7 @@ A check stops after `validate`, so it is the fastest way to find out whether a p
 
 ```sh
 $ essence run hello.es
-  ✔ hello.es → ~/Library/Caches/essence/cli/73a239d9…42082fd.mjs
+  ✔ compiled hello.es
 
     read      0.09 ms  ░
     parse      1.4 ms  ██
@@ -151,7 +151,7 @@ console.log(1 / 3) // 0.3333333333333333
 
 JavaScript's `number` is a binary floating-point value, and Essence has no floating point at all. An [`Integer`](/docs/library/integer) is a whole number of any size, with no `MAX_SAFE_INTEGER`, and a `Rational` is an exact fraction. The [numbers comparison](/docs/getting-started/coming-from-javascript#numbers) has the rest.
 
-A run goes past the four check stages and ends in a JavaScript module. `run` writes that module to the CLI's bundle cache, not beside your source. On macOS that is `~/Library/Caches/essence/cli/<sha256>.mjs`, on Linux `~/.cache/essence/cli`, and on Windows `%LOCALAPPDATA%\essence\cli\Cache`; the transcript above shortens the path. A second run of the unchanged file reuses the cached module, and its report stops at `validate`. To keep the module next to the source, build it instead: [`essence build hello.es`](/docs/reference/cli#build) writes `hello.js` beside `hello.es`.
+A run goes past the four check stages and ends in a JavaScript module. `run` writes that module to the CLI's bundle cache, not beside your source. On macOS that is `~/Library/Caches/essence/cli/<sha256>.mjs`, on Linux `~/.cache/essence/cli`, and on Windows `%LOCALAPPDATA%\essence\cli\Cache`. A second run of the unchanged file reuses the cached module: its report opens with `compiled hello.es · bundle reused` and stops at `validate`. To keep the module next to the source, build it instead: [`essence build hello.es`](/docs/reference/cli#build) writes `hello.js` beside `hello.es`.
 
 <Note>
 

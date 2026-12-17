@@ -154,7 +154,7 @@ A few flags change what gets written:
 
 ```sh
 $ essence run greeting.es
-  ✔ greeting.es → ~/Library/Caches/essence/cli/11f7408d…9fd67a20b9.mjs
+  ✔ compiled greeting.es · bundle reused
 
     read      0.08 ms  ░
     parse      1.1 ms  █
@@ -175,7 +175,7 @@ Everything between the two horizontal lines is the program's own output. The las
 
 Only the program's own output goes to stdout. The report, the two lines and the exit code go to stderr, so `essence run greeting.es | wc -l` counts the program's lines and nothing else.
 
-The report stops at `validate` because step 2 already emitted this bundle, and `run` reuses it from the cache. Without `-o`, `run` writes nothing beside your source. Its bundle goes into the CLI's cache, named by a hash: `~/Library/Caches/essence/cli/<sha256>.mjs` on macOS. On Linux the cache is `~/.cache/essence/cli/`, and `XDG_CACHE_HOME` moves it on either system. The report prints the full path, shortened above. The file stays after the program exits, and the next run of an unchanged file reuses it.
+The report says `bundle reused` and stops at `validate` because step 2 already emitted this bundle, and `run` takes it from the cache. Without `-o`, `run` writes nothing beside your source. Its bundle goes into the CLI's cache, named by a hash: `~/Library/Caches/essence/cli/<sha256>.mjs` on macOS. On Linux the cache is `~/.cache/essence/cli/`, and `XDG_CACHE_HOME` moves it on either system. The report leaves the path out, and [`--json`](/docs/reference/cli#global--json) gives it as `output`. The file stays after the program exits, and the next run of an unchanged file reuses it.
 
 `ESSENCE_CLI_CACHE=off` turns that cache off, so every build and run compiles from the start. `ESSENCE_CLI_CACHE=<directory>` moves it to that directory.
 

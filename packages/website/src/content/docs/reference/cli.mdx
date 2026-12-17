@@ -320,7 +320,7 @@ essence run <file> [options] [-- <program arguments...>]
 
 ```sh
 $ essence run greeting.es
-  ✔ greeting.es → /Users/ada/Library/Caches/essence/cli/8ccf5d581e1ec5f4e4700d18b577f500693d58bee1a07d743353b68354ab537e.mjs
+  ✔ compiled greeting.es
 
     read      0.10 ms  ░
     parse      1.7 ms  ██
@@ -342,7 +342,7 @@ Hello, world!
   ✔ program exited with code 0 after 14 ms
 ```
 
-`run` takes exactly one file. Two are refused with exit code 2, and `build` is the command for several. Without `--out`, the compiled file goes to the CLI cache and stays there, named by a hash of everything it was compiled from. On macOS that is `~/Library/Caches/essence/cli/<hash>.mjs`. Running the unchanged file again reuses it. `--out` or `build.out` keeps the file at a path you choose instead.
+`run` takes exactly one file. Two are refused with exit code 2, and `build` is the command for several. Without `--out`, the compiled file goes to the CLI cache and stays there, named by a hash of everything it was compiled from. On macOS that is `~/Library/Caches/essence/cli/<hash>.mjs`. Running the unchanged file again reuses it, and the report's first line then reads `compiled greeting.es · bundle reused`. `--out` or `build.out` keeps the file at a path you choose instead, and the report names that path.
 
 The program runs in a child process, under the same Node or Bun that runs `essence`, and its output streams as it is produced. Without `--quiet` or `--json`, a line marks where the program's output starts and another where it ends. A last line gives its exit code, and `essence` then exits with that code.
 

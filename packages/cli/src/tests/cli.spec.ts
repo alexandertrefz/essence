@@ -1065,6 +1065,52 @@ describe("CLI", () => {
 		})
 	})
 
+	describe("the report of a bundle in the cache", () => {
+		let { report } = createContext(testOptions({ quiet: true }), "essence")
+		let inCache = (
+			overrides: Partial<CompileOutcome> = {},
+			unicode = true,
+		): string =>
+			renderSingleReport(
+				outcome({
+					outputFileName: "/cache/0123abcd.mjs",
+					...overrides,
+				}),
+				{ ...report, theme: createTheme(false, unicode) },
+				true,
+			)
+
+		it("names the source, and the reuse only when the bundle was reused", () => {
+			expect(inCache()).toBe("  ✔ compiled Source.es")
+			expect(inCache({ cached: true })).toBe(
+				"  ✔ compiled Source.es · bundle reused",
+			)
+		})
+
+		it("keeps the ASCII symbols and the mark of a warning", () => {
+			expect(
+				inCache(
+					{
+						cached: true,
+						diagnostics: [
+							testDiagnostic({
+								severity: "warning",
+								message: "",
+							}),
+						],
+					},
+					false,
+				),
+			).toBe("  ! compiled Source.es * bundle reused")
+		})
+
+		it("still says that a compile failed", () => {
+			expect(inCache({ ok: false, outputFileName: null })).toBe(
+				"  ✖ Source.es failed",
+			)
+		})
+	})
+
 	// An `internal-error` keeps where the Compiler threw, and only `--verbose`
 	// prints it.
 	describe("internal errors", () => {
@@ -2568,6 +2614,37 @@ describe("essence run", () => {
 
 				expect(built.stdout).toContain("Answer.js")
 				expect(built.stderr).toBe("")
+			},
+		)
+	})
+
+	it("names the cached bundle's source, and an --out file's path", async () => {
+		await withModules(
+			{ "Silent.es": "implementation {\n\tconstant x = 38\n}\n" },
+			async (directory) => {
+				let source = path.join(directory, "Silent.es")
+				let output = path.join(directory, "Kept.js")
+				let firstLine = async (out?: string): Promise<string> => {
+					let { terminal, errors } = captureTerminal()
+					let code = await runRun(
+						createContext(
+							testOptions({ quiet: true, out }),
+							"essence",
+							terminal,
+						),
+						runCommand,
+						[source],
+						[],
+					)
+
+					expect(code).toBe(EXIT_SUCCESS)
+
+					return errors.join("\n")
+				}
+
+				expect(await firstLine()).toEndWith(`compiled ${source}`)
+				expect(await firstLine()).toEndWith("bundle reused")
+				expect(await firstLine(output)).toEndWith(output)
 			},
 		)
 	})

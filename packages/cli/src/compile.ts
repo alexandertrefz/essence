@@ -197,6 +197,7 @@ export function printCompilationResult(
 	context: CLIContext,
 	result: CompilationResult,
 	print: (text: string) => void = context.terminal.out,
+	outputInCache = false,
 ): void {
 	if (context.options.json) {
 		return
@@ -205,7 +206,13 @@ export function printCompilationResult(
 	printDiagnostics(context, result)
 
 	if (result.outcomes.length === 1) {
-		print(renderSingleReport(result.outcomes[0], context.report))
+		print(
+			renderSingleReport(
+				result.outcomes[0],
+				context.report,
+				outputInCache,
+			),
+		)
 
 		return
 	}

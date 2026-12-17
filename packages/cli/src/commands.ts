@@ -341,9 +341,9 @@ export const commands: Array<CommandSpec> = [
 		summary: "Compile a source file and execute it immediately",
 		description: [
 			"Compiles a single source file and runs it, without leaving a " +
-				"JavaScript file behind — the output is written to a temporary " +
-				"directory that is removed once the program exits. Pass --out to " +
-				"keep the compiled file instead.",
+				"JavaScript file beside it — the output goes to the bundle " +
+				"cache, where the next run of the unchanged file reuses it. " +
+				"Pass --out to keep the compiled file at a path of your own.",
 			"The program's output is streamed through as it is produced, and " +
 				`${PROGRAM} exits with the program's own exit code. Stdout ` +
 				`carries only that output: what ${PROGRAM} says about the run ` +
@@ -362,9 +362,9 @@ export const commands: Array<CommandSpec> = [
 				summary: "Keep the compiled JavaScript at this path",
 				details:
 					"Without this the compiled file is scratch work: it is " +
-					"written to a temporary directory and removed once the " +
-					"program exits, leaving the source tree untouched.",
-				defaultDescription: "a temporary directory",
+					"written to the bundle cache, leaving the source tree " +
+					"untouched.",
+				defaultDescription: "the bundle cache",
 			},
 			sourcemapOption,
 			noSourcemapOption,

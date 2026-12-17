@@ -119,7 +119,7 @@ export function execute(
 		child.on("error", (error) => {
 			context.terminal.err(
 				`  ${context.palette.failed(context.theme.symbols.error)} ` +
-					`Could not execute ${fileName}: ${error.message}`,
+					`Could not execute the program: ${error.message}`,
 			)
 
 			settle(1)

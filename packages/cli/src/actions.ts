@@ -164,7 +164,7 @@ export async function runRun(
 		sourcemapMode: cacheOutput ? "inline" : undefined,
 	})
 
-	printCompilationResult(context, result, context.terminal.err)
+	printCompilationResult(context, result, context.terminal.err, cacheOutput)
 
 	// `--json` changes how the compile is reported, not what `run` does: the program
 	// still runs and the exit code is its own.

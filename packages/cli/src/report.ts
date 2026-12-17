@@ -224,6 +224,24 @@ function headline(outcome: CompileOutcome, context: ReportContext): string {
 	)}`
 }
 
+// A bundle in the cache is named by a hash nobody asked for. So `run` names the
+// source instead, and says when the bundle was already there.
+function cachedHeadline(
+	outcome: CompileOutcome,
+	context: ReportContext,
+): string {
+	let { palette, theme } = context
+	let symbol = outcomeSymbol(outcome, context)
+	let input = palette.path(displayPath(outcome.inputFileName))
+	let reused = outcome.cached
+		? ` ${palette.chrome(theme.symbols.bullet)} ${palette.context(
+				"bundle reused",
+			)}`
+		: ""
+
+	return `${INDENT}${symbol} ${palette.context("compiled")} ${input}${reused}`
+}
+
 function sizeLine(
 	outcome: CompileOutcome,
 	context: ReportContext,
@@ -266,9 +284,14 @@ function warningLine(
 export function renderSingleReport(
 	outcome: CompileOutcome,
 	context: ReportContext,
+	outputInCache = false,
 ): string {
 	let { palette } = context
-	let lines: Array<string> = [headline(outcome, context)]
+	let lines: Array<string> = [
+		outputInCache && outcome.ok
+			? cachedHeadline(outcome, context)
+			: headline(outcome, context),
+	]
 
 	if (context.quiet) {
 		return lines.join("\n")
