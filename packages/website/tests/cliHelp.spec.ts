@@ -36,10 +36,6 @@ const EXPERIMENTAL_FLAGS = new Set([
 	"strict",
 ])
 
-// Hidden from every screen but documented beside the flag it undoes, since
-// `--no-color` keeps colour codes out of a file.
-const DOCUMENTED_HIDDEN_FLAGS = new Set(["no-color"])
-
 const GLOBAL = "global"
 
 let context = {
@@ -172,11 +168,7 @@ describe("the command-line reference", () => {
 				),
 			]),
 		)
-		let stale = [...addresses].filter(
-			(address) =>
-				!printed.has(address) &&
-				!DOCUMENTED_HIDDEN_FLAGS.has(flagOf(address)),
-		)
+		let stale = [...addresses].filter((address) => !printed.has(address))
 
 		expect(stale).toEqual([])
 	})

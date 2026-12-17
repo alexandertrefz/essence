@@ -356,6 +356,22 @@ export function renderWatchLine(
 	)}`
 }
 
+// The line a watching command waits under. `again` is what the `r` key does, and
+// the keys are listed only where they work.
+export function renderWatchFooter(
+	{ palette, theme }: ReportContext,
+	again: string,
+	keys: boolean,
+): string {
+	let hint = keys
+		? `  ${palette.chrome(`r ${again} · c clear · q quit`)}`
+		: ""
+
+	return `${INDENT}${palette.chrome(theme.symbols.bullet)} ${palette.context(
+		"watching for changes",
+	)}${hint}`
+}
+
 // What a failed compile stopped short of. A stage is named only where it refused
 // to go on, which only reading and the emitter do. Otherwise it says the output
 // was not written, and a `check` says nothing.

@@ -38,7 +38,7 @@ afterAll(() => {
 // is bounded, deterministic work.
 it("runs every example the standard library documents", async () => {
 	let answer = await spawnAndWait(
-		[process.execPath, essence, "test", "--no-color"],
+		[process.execPath, essence, "test", "--color", "never"],
 		{
 			cwd: STDLIB_DIRECTORY,
 			env: {

@@ -42,7 +42,7 @@ async function essence(
 	essenceArguments: Array<string>,
 ): Promise<{ code: number | null; out: string; err: string }> {
 	let run = await spawnAndWait(
-		[process.execPath, ESSENCE, ...essenceArguments, "--no-color"],
+		[process.execPath, ESSENCE, ...essenceArguments, "--color", "never"],
 		{
 			cwd: directory,
 			env: {

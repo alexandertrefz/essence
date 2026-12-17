@@ -15,6 +15,7 @@ import {
 } from "./compile"
 import type { CLIContext } from "./context"
 import { discoverTestFiles } from "./discovery"
+import { renderWatchFooter } from "./report"
 import { redirectStdout } from "./running"
 import { SHOW_CURSOR } from "./terminal"
 import {
@@ -77,7 +78,7 @@ export async function runTestWatch(
 	command: CommandSpec,
 	files: Array<string>,
 ): Promise<number> {
-	let { configuration, palette, terminal, theme } = context
+	let { capabilities, configuration, palette, terminal, theme } = context
 	let filters: TestFilters = resolveFilters(
 		context.options,
 		configuration.test.skipTags,
@@ -110,7 +111,7 @@ export async function runTestWatch(
 		(["SIGINT", "SIGTERM", "SIGHUP"] as const).map((signal) => [
 			signal,
 			() => {
-				if (process.stdin.isTTY) {
+				if (capabilities.keys) {
 					process.stdin.setRawMode(false)
 				}
 
@@ -179,9 +180,7 @@ export async function runTestWatch(
 	let footer = () => {
 		terminal.out("")
 		terminal.out(
-			`  ${palette.chrome(theme.symbols.bullet)} ${palette.context(
-				"watching for changes",
-			)}  ${palette.chrome("r re-run · c clear · q quit")}`,
+			renderWatchFooter(context.report, "re-run", capabilities.keys),
 		)
 	}
 
@@ -614,7 +613,7 @@ export async function runTestWatch(
 		}
 
 		let restoreInput = () => {
-			if (process.stdin.isTTY) {
+			if (capabilities.keys) {
 				process.stdin.setRawMode(false)
 				process.stdin.pause()
 			}
@@ -624,7 +623,7 @@ export async function runTestWatch(
 
 		// Raw mode delivers single keypresses without return. It also delivers
 		// Ctrl+C as data rather than as a signal, so `onKey` handles it.
-		if (process.stdin.isTTY) {
+		if (capabilities.keys) {
 			process.stdin.setRawMode(true)
 			process.stdin.resume()
 			process.stdin.on("data", onKey)

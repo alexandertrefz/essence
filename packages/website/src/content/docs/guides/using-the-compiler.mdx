@@ -343,7 +343,7 @@ The JSON document is the only thing on stdout. Each entry carries its stage timi
 
 There is no field naming a stage that refused the file, because none of them refuses: every stage runs and every stage reports. `stages` holds the time each one took.
 
-Colour follows stderr. It is on when stderr is a terminal and off when stderr is piped. Redirecting only stdout to a file keeps it on. `NO_COLOR` turns colour off and `FORCE_COLOR` turns it on. [`--color`](/docs/reference/cli#global--color) forces it on, even over `NO_COLOR`, for a CI log that renders colour.
+Colour follows stderr. It is on when stderr is a terminal and off when stderr is piped. Redirecting only stdout to a file keeps it on. `NO_COLOR` turns colour off and `FORCE_COLOR` turns it on. [`--color always`](/docs/reference/cli#global--color) forces it on, even over `NO_COLOR`, for a CI log that renders colour.
 
 An `essence.json` at a project's root plays the part of `tsconfig.json`. It is optional. It writes build settings down once. `build`, `run` and `watch` read them, and `test` reads every one but `build.out`. A flag wins over the setting it mirrors: `--no-sourcemap` drops a `"sourcemap": true` for one run. Such a flag given together with its own negation, as `--minify` with `--no-minify`, is refused before anything runs, with exit code 2:
 

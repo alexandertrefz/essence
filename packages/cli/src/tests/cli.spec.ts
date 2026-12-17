@@ -40,7 +40,7 @@ import {
 	PROGRAM,
 	PROJECT_FILE,
 } from "../commands"
-import { colorChoiceFor, createContext, version } from "../context"
+import { createContext, version } from "../context"
 import { runtimeArguments } from "../execute"
 import {
 	renderCommandHelp,
@@ -79,16 +79,15 @@ import {
 	pluralise,
 	renderDiagnosticsFor,
 	renderSingleReport,
+	renderWatchFooter,
 } from "../report"
 import { createCompileSession, groupEntries } from "../session"
-import { isInteractive, type Terminal, truncate } from "../terminal"
+import { type Terminal, truncate } from "../terminal"
 import {
 	createPalette,
 	createTheme,
 	namedColorTable,
 	stripAnsi,
-	supportsColor,
-	supportsUnicode,
 	type Token,
 	visibleLength,
 } from "../theme"
@@ -936,47 +935,6 @@ describe("CLI", () => {
 	})
 
 	describe("colour support", () => {
-		let tty = { isTTY: true } as NodeJS.WriteStream
-		let pipe = { isTTY: false } as NodeJS.WriteStream
-
-		it("follows the terminal by default", () => {
-			expect(supportsColor("auto", tty, {})).toBe(true)
-			expect(supportsColor("auto", pipe, {})).toBe(false)
-		})
-
-		it("honours NO_COLOR", () => {
-			expect(supportsColor("auto", tty, { NO_COLOR: "1" })).toBe(false)
-		})
-
-		it("honours FORCE_COLOR", () => {
-			expect(supportsColor("auto", pipe, { FORCE_COLOR: "1" })).toBe(true)
-			expect(supportsColor("auto", pipe, { FORCE_COLOR: "0" })).toBe(
-				false,
-			)
-		})
-
-		it("treats a dumb terminal as colourless", () => {
-			expect(supportsColor("auto", tty, { TERM: "dumb" })).toBe(false)
-		})
-
-		// An explicit flag outranks both the environment and the terminal.
-		it("lets the flags override everything", () => {
-			expect(supportsColor("always", pipe, { NO_COLOR: "1" })).toBe(true)
-			expect(supportsColor("never", tty, { FORCE_COLOR: "1" })).toBe(
-				false,
-			)
-		})
-
-		it("maps flags to a choice", () => {
-			expect(colorChoiceFor({ color: false, noColor: false })).toBe(
-				"auto",
-			)
-			expect(colorChoiceFor({ color: true, noColor: false })).toBe(
-				"always",
-			)
-			expect(colorChoiceFor({ color: true, noColor: true })).toBe("never")
-		})
-
 		it("emits nothing when colour is off", () => {
 			let palette = createPalette(createTheme(false, true))
 
@@ -1032,21 +990,18 @@ describe("CLI", () => {
 			expect(createTheme(false, false).symbols.success).toBe("+")
 			expect(createTheme(false, true).symbols.success).toBe("✔")
 		})
-
-		it("reads the locale for Unicode support", () => {
-			expect(supportsUnicode({ LANG: "en_US.UTF-8" }, "darwin")).toBe(
-				true,
-			)
-			expect(supportsUnicode({ LANG: "C" }, "darwin")).toBe(false)
-		})
 	})
 
 	describe("terminal", () => {
-		it("treats CI as non-interactive", () => {
-			let tty = { isTTY: true } as NodeJS.WriteStream
+		it("lists the watch keys only where they work", () => {
+			let { report } = createContext(testOptions(), "essence")
 
-			expect(isInteractive(tty, {})).toBe(true)
-			expect(isInteractive(tty, { CI: "true" })).toBe(false)
+			expect(renderWatchFooter(report, "rebuild", true)).toContain(
+				"watching for changes  r rebuild · c clear · q quit",
+			)
+			expect(renderWatchFooter(report, "rebuild", false)).toEndWith(
+				"watching for changes",
+			)
 		})
 
 		it("leaves short lines alone", () => {
@@ -1512,8 +1467,8 @@ function testOptions(overrides: Partial<OptionValues> = {}): OptionValues {
 		verbose: false,
 		quiet: false,
 		json: false,
-		color: false,
-		noColor: true,
+		color: "never",
+		noPager: false,
 		out: undefined,
 		watch: false,
 		execute: false,
@@ -2664,7 +2619,7 @@ describe("a project's build settings, end to end", () => {
 	): Promise<{ code: number; out: string; err: string }> {
 		let binary = fileURLToPath(import.meta.resolve("../../bin/essence"))
 		let result = await spawnAndWait(
-			[process.execPath, binary, ...essenceArguments, "--no-color"],
+			[process.execPath, binary, ...essenceArguments, "--color", "never"],
 			{ cwd: directory, env: { ...process.env } },
 		)
 
@@ -2809,7 +2764,14 @@ describe("a project's build settings, end to end", () => {
 	it("refuses a run that wrote both twins of a flag", async () => {
 		let { code, err } = await capture(() =>
 			run(
-				["build", "Quiet.es", "--minify", "--no-minify", "--no-color"],
+				[
+					"build",
+					"Quiet.es",
+					"--minify",
+					"--no-minify",
+					"--color",
+					"never",
+				],
 				"essence",
 			),
 		)
@@ -2832,7 +2794,7 @@ describe("essence init", () => {
 		await withModules({ "keep.txt": "" }, async (directory) =>
 			within(directory, async () => {
 				let { code, out } = await capture(() =>
-					run(["init", "--no-color"], "essence"),
+					run(["init", "--color", "never"], "essence"),
 				)
 				// Compared through `process.cwd()`: on macOS `/var` links to `/private/var`, and
 				// the reader answers with the path it was given.
@@ -2865,7 +2827,7 @@ describe("essence init", () => {
 			async (directory) =>
 				within(directory, async () => {
 					let { code, err } = await capture(() =>
-						run(["init", "--no-color"], "essence"),
+						run(["init", "--color", "never"], "essence"),
 					)
 
 					expect(code).toBe(EXIT_USAGE)
@@ -2891,7 +2853,7 @@ describe("essence init", () => {
 			async (directory) =>
 				within(path.join(directory, "inner"), async () => {
 					let { code, out } = await capture(() =>
-						run(["init", "--no-color"], "essence"),
+						run(["init", "--color", "never"], "essence"),
 					)
 
 					expect(code).toBe(EXIT_SUCCESS)
@@ -2918,7 +2880,8 @@ describe("a path that can not be read", () => {
 					run(
 						[
 							"check",
-							"--no-color",
+							"--color",
+							"never",
 							path.join(directory, "src/Mian.es"),
 						],
 						PROGRAM,
@@ -2940,7 +2903,8 @@ describe("a path that can not be read", () => {
 					run(
 						[
 							"check",
-							"--no-color",
+							"--color",
+							"never",
 							path.join(directory, "src/Completely-Different.es"),
 						],
 						PROGRAM,
@@ -2961,7 +2925,12 @@ describe("a path that can not be read", () => {
 			async (directory) => {
 				let { code, out, err } = await capture(() =>
 					run(
-						["check", "--no-color", path.join(directory, "src")],
+						[
+							"check",
+							"--color",
+							"never",
+							path.join(directory, "src"),
+						],
 						PROGRAM,
 					),
 				)
@@ -3000,7 +2969,8 @@ describe("a path that can not be read", () => {
 						run(
 							[
 								"check",
-								"--no-color",
+								"--color",
+								"never",
 								path.join(directory, "src/Mian.es"),
 							],
 							PROGRAM,
@@ -3010,7 +2980,8 @@ describe("a path that can not be read", () => {
 						run(
 							[
 								"check",
-								"--no-color",
+								"--color",
+								"never",
 								helpedPath(`${refused.out}${refused.err}`),
 							],
 							PROGRAM,
@@ -3037,7 +3008,8 @@ describe("a path that can not be read", () => {
 						run(
 							[
 								"check",
-								"--no-color",
+								"--color",
+								"never",
 								path.join(directory, "src"),
 							],
 							PROGRAM,
@@ -3047,7 +3019,8 @@ describe("a path that can not be read", () => {
 						run(
 							[
 								"check",
-								"--no-color",
+								"--color",
+								"never",
 								helpedPath(`${refused.out}${refused.err}`),
 							],
 							PROGRAM,

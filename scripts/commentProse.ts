@@ -91,6 +91,7 @@ const ACRONYMS = new Set([
 	"NFKC",
 	"NFKD",
 	"NUL",
+	"OSC",
 	"README",
 	"RHS",
 	"SCC",

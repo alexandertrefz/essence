@@ -5,8 +5,6 @@ import { stripAnsi } from "@essence-lang/ariadne"
 // Colour and Unicode support are resolved once into a Theme, so renderers agree
 // and specs build a plain Theme without a Terminal.
 
-export type ColorChoice = "auto" | "always" | "never"
-
 export type Style =
 	| "reset"
 	| "bold"
@@ -42,55 +40,6 @@ export type Theme = {
 		barEmpty: string
 		line: string
 	}
-}
-
-// `NO_COLOR` turns colour off and `FORCE_COLOR` on, whatever the TTY says. An
-// explicit `--color` beats both.
-export function supportsColor(
-	choice: ColorChoice,
-	stream: NodeJS.WriteStream,
-	env: NodeJS.ProcessEnv = process.env,
-): boolean {
-	if (choice === "always") {
-		return true
-	}
-
-	if (choice === "never") {
-		return false
-	}
-
-	if (env.NO_COLOR !== undefined && env.NO_COLOR !== "") {
-		return false
-	}
-
-	if (env.FORCE_COLOR !== undefined && env.FORCE_COLOR !== "0") {
-		return true
-	}
-
-	if (env.TERM === "dumb") {
-		return false
-	}
-
-	return stream.isTTY === true
-}
-
-// Older Windows consoles and terminals with a non-UTF-8 locale draw Braille and
-// box characters as boxes, so they get ASCII.
-export function supportsUnicode(
-	env: NodeJS.ProcessEnv = process.env,
-	platform: string = process.platform,
-): boolean {
-	if (platform !== "win32") {
-		let locale = env.LC_ALL ?? env.LC_CTYPE ?? env.LANG ?? ""
-
-		return locale === "" || /UTF-?8$/i.test(locale)
-	}
-
-	return (
-		env.WT_SESSION !== undefined ||
-		env.TERMINAL_EMULATOR === "JetBrains-JediTerm" ||
-		env.TERM_PROGRAM === "vscode"
-	)
 }
 
 const unicodeSymbols: Theme["symbols"] = {

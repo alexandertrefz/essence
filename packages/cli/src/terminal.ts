@@ -1,9 +1,9 @@
+import { isInteractive, terminalWidth } from "./capabilities"
 import { visibleLength } from "./theme"
 
 // Progress is drawn to stderr, so stdout carries only data, as pipes and
 // `--json` need.
 
-const MINIMUM_WIDTH = 20
 const HIDE_CURSOR = "\x1b[?25l"
 export const SHOW_CURSOR = "\x1b[?25h"
 const CLEAR_LINE = "\x1b[2K"
@@ -19,19 +19,6 @@ export type Terminal = {
 	err: (text: string) => void
 }
 
-// CI often looks like a TTY, but its logs keep every redraw as a line, so
-// animation is off there.
-export function isInteractive(
-	stream: NodeJS.WriteStream,
-	env: NodeJS.ProcessEnv = process.env,
-): boolean {
-	if (env.CI !== undefined && env.CI !== "" && env.CI !== "false") {
-		return false
-	}
-
-	return stream.isTTY === true
-}
-
 export function createTerminal(
 	stdout: NodeJS.WriteStream = process.stdout,
 	stderr: NodeJS.WriteStream = process.stderr,
@@ -41,13 +28,8 @@ export function createTerminal(
 		stdout,
 		stderr,
 		isInteractive: isInteractive(stderr, env),
-		// A terminal without a window size reports zero columns, so zero means unknown
-		// rather than a width.
 		get width() {
-			return Math.max(
-				MINIMUM_WIDTH,
-				stdout.columns || stderr.columns || 80,
-			)
+			return terminalWidth({ stdout, stderr }, env)
 		},
 		out: (text: string) => {
 			stdout.write(`${text}\n`)

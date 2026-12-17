@@ -52,7 +52,8 @@ function argumentsFor(
 		"--mutate",
 		"--jobs",
 		"1",
-		"--no-color",
+		"--color",
+		"never",
 		"--seed",
 		"1234abcd",
 		...essenceArguments,
@@ -405,7 +406,7 @@ describe("essence test --mutate", () => {
 			// One plain run first: an unrecorded snapshot is written rather than compared.
 			await capture(() =>
 				run(
-					["test", directory, "--jobs", "1", "--no-color"],
+					["test", directory, "--jobs", "1", "--color", "never"],
 					"essence",
 				),
 			)
@@ -729,7 +730,7 @@ describe("The mutant timeout", () => {
 
 describe("The mutation report", () => {
 	let reportContext = (verbose: boolean): ReportContext =>
-		createContext({ ...emptyOptions, noColor: true, verbose }, "essence")
+		createContext({ ...emptyOptions, color: "never", verbose }, "essence")
 			.report
 	let mutant = (
 		status: MutantRecord["status"],

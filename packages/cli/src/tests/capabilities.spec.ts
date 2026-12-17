@@ -1,0 +1,345 @@
+import { describe, expect, it } from "bun:test"
+
+import { parseArguments, UsageError } from "../args"
+import {
+	type Capabilities,
+	type ColorChoice,
+	colorLevelFor,
+	detectCapabilities,
+	isInteractive,
+	needsPager,
+	supportsUnicode,
+} from "../capabilities"
+
+const tty = { isTTY: true } as NodeJS.WriteStream
+const pipe = { isTTY: false } as NodeJS.WriteStream
+
+type Detection = {
+	stdin?: object
+	stdout?: object
+	stderr?: object
+	color?: ColorChoice
+	pager?: boolean
+	platform?: string
+}
+
+// Every stream is a terminal unless the case says otherwise.
+function detect(
+	env: NodeJS.ProcessEnv = {},
+	{ stdin, stdout, stderr, color, pager, platform }: Detection = {},
+): Capabilities {
+	return detectCapabilities(
+		{ color, pager },
+		{
+			stdin: (stdin ?? tty) as NodeJS.ReadStream,
+			stdout: (stdout ?? tty) as NodeJS.WriteStream,
+			stderr: (stderr ?? tty) as NodeJS.WriteStream,
+		},
+		env,
+		platform ?? "darwin",
+	)
+}
+
+describe("terminal capabilities", () => {
+	describe("colour level", () => {
+		it("follows the terminal by default", () => {
+			expect(colorLevelFor("auto", tty, {})).toBe(1)
+			expect(colorLevelFor("auto", pipe, {})).toBe(0)
+			expect(colorLevelFor("auto", tty, { TERM: "dumb" })).toBe(0)
+		})
+
+		it("reads the level from COLORTERM, then TERM", () => {
+			let level = (env: NodeJS.ProcessEnv) =>
+				colorLevelFor("auto", tty, env)
+
+			expect(level({ TERM: "xterm" })).toBe(1)
+			expect(level({ TERM: "xterm-256color" })).toBe(2)
+			expect(level({ TERM: "xterm", COLORTERM: "truecolor" })).toBe(3)
+			expect(level({ COLORTERM: "24bit" })).toBe(3)
+			expect(level({ TERM: "screen-256color", COLORTERM: "yes" })).toBe(2)
+		})
+
+		it("takes a level from FORCE_COLOR, on a pipe too", () => {
+			for (let [value, level] of [
+				["0", 0],
+				["1", 1],
+				["2", 2],
+				["3", 3],
+				["4", 3],
+				["false", 0],
+				["true", 1],
+				["", 1],
+			] as const) {
+				expect({
+					value,
+					level: colorLevelFor("auto", pipe, { FORCE_COLOR: value }),
+				}).toEqual({ value, level })
+			}
+
+			expect(colorLevelFor("auto", tty, { FORCE_COLOR: "0" })).toBe(0)
+			expect(
+				colorLevelFor("auto", pipe, {
+					FORCE_COLOR: "true",
+					TERM: "xterm-256color",
+				}),
+			).toBe(2)
+		})
+
+		it("lets NO_COLOR beat FORCE_COLOR, unless it is empty", () => {
+			expect(
+				colorLevelFor("auto", tty, { NO_COLOR: "1", FORCE_COLOR: "3" }),
+			).toBe(0)
+			expect(colorLevelFor("auto", tty, { NO_COLOR: "" })).toBe(1)
+		})
+
+		it("lets --color beat the environment and the stream", () => {
+			expect(colorLevelFor("never", tty, { FORCE_COLOR: "3" })).toBe(0)
+			expect(colorLevelFor("always", pipe, { NO_COLOR: "1" })).toBe(1)
+			expect(colorLevelFor("always", pipe, { FORCE_COLOR: "0" })).toBe(1)
+			expect(colorLevelFor("always", pipe, { TERM: "dumb" })).toBe(1)
+		})
+
+		it("keeps the environment's level under --color always", () => {
+			expect(
+				colorLevelFor("always", pipe, { COLORTERM: "truecolor" }),
+			).toBe(3)
+			expect(
+				colorLevelFor("always", pipe, {
+					COLORTERM: "truecolor",
+					FORCE_COLOR: "1",
+				}),
+			).toBe(1)
+		})
+
+		it("follows stderr, not stdout", () => {
+			expect(detect({}, { stdout: pipe }).colorLevel).toBe(1)
+			expect(detect({}, { stderr: pipe }).colorLevel).toBe(0)
+		})
+	})
+
+	describe("--color", () => {
+		it("reads each choice, and auto without the flag", () => {
+			let read = (...flags: Array<string>) =>
+				parseArguments(["check", "a.es", ...flags]).options.color
+
+			expect(read()).toBe("auto")
+			expect(read("--color", "auto")).toBe("auto")
+			expect(read("--color", "always")).toBe("always")
+			expect(read("--color=never")).toBe("never")
+		})
+
+		it("refuses another value, a missing one, and --no-color", () => {
+			for (let flags of [
+				["--color", "a.es"],
+				["a.es", "--color"],
+				["a.es", "--no-color"],
+			]) {
+				expect(() => parseArguments(["check", ...flags])).toThrow(
+					UsageError,
+				)
+			}
+		})
+	})
+
+	describe("Unicode", () => {
+		it("reads the locale", () => {
+			expect(supportsUnicode({ LANG: "en_US.UTF-8" }, "darwin")).toBe(
+				true,
+			)
+			expect(supportsUnicode({ LANG: "C" }, "darwin")).toBe(false)
+		})
+
+		it("knows the Windows terminals that draw it", () => {
+			expect(supportsUnicode({}, "win32")).toBe(false)
+			expect(supportsUnicode({ WT_SESSION: "x" }, "win32")).toBe(true)
+		})
+
+		it("lets ESSENCE_UNICODE override both", () => {
+			expect(
+				supportsUnicode({ ESSENCE_UNICODE: "1", LANG: "C" }, "darwin"),
+			).toBe(true)
+			expect(supportsUnicode({ ESSENCE_UNICODE: "off" }, "darwin")).toBe(
+				false,
+			)
+		})
+	})
+
+	describe("hyperlinks", () => {
+		it("are on only in a terminal known to draw them", () => {
+			for (let env of [
+				{ TERM_PROGRAM: "iTerm.app" },
+				{ TERM_PROGRAM: "WezTerm" },
+				{ TERM_PROGRAM: "vscode" },
+				{ TERM_PROGRAM: "ghostty" },
+				{ WT_SESSION: "x" },
+				{ VTE_VERSION: "5000" },
+				{ TERM: "xterm-kitty" },
+				{ KITTY_WINDOW_ID: "1" },
+				{ KONSOLE_VERSION: "230800" },
+			]) {
+				expect({ env, on: detect(env).hyperlinks }).toEqual({
+					env,
+					on: true,
+				})
+			}
+
+			expect(detect({}).hyperlinks).toBe(false)
+			expect(detect({ VTE_VERSION: "4999" }).hyperlinks).toBe(false)
+			expect(detect({ TERM_PROGRAM: "Apple_Terminal" }).hyperlinks).toBe(
+				false,
+			)
+		})
+
+		it("stay off in a pipe and in CI", () => {
+			let env = { TERM_PROGRAM: "WezTerm" }
+
+			expect(detect(env, { stderr: pipe }).hyperlinks).toBe(false)
+			expect(detect({ ...env, CI: "true" }).hyperlinks).toBe(false)
+		})
+
+		it("follow FORCE_HYPERLINK either way", () => {
+			expect(
+				detect({ FORCE_HYPERLINK: "1" }, { stderr: pipe }).hyperlinks,
+			).toBe(true)
+			expect(
+				detect({ FORCE_HYPERLINK: "0", TERM_PROGRAM: "WezTerm" })
+					.hyperlinks,
+			).toBe(false)
+		})
+	})
+
+	describe("tab title and progress", () => {
+		it("set a title on any terminal that reads sequences", () => {
+			expect(detect({}).tabTitle).toBe(true)
+			expect(detect({ TERM: "dumb" }).tabTitle).toBe(false)
+			expect(detect({ CI: "true" }).tabTitle).toBe(false)
+			expect(detect({}, { stderr: pipe }).tabTitle).toBe(false)
+			expect(detect({ ESSENCE_TAB_TITLE: "0" }).tabTitle).toBe(false)
+		})
+
+		it("send progress only to a terminal known to draw it", () => {
+			for (let [env, on] of [
+				[{ WT_SESSION: "x" }, true],
+				[{ ConEmuANSI: "ON" }, true],
+				[{ TERM_PROGRAM: "ghostty" }, true],
+				[{ TERM_PROGRAM: "iTerm.app", TERM_FEATURES: "T3CwPSx" }, true],
+				[{ TERM_PROGRAM: "iTerm.app", TERM_FEATURES: "T3CwP" }, true],
+				[{ TERM_PROGRAM: "iTerm.app", TERM_FEATURES: "T3PqSx" }, false],
+				[{ TERM_PROGRAM: "iTerm.app" }, false],
+				// An editor opened from Windows Terminal inherits its session.
+				[{ TERM_PROGRAM: "vscode", WT_SESSION: "x" }, false],
+				[{}, false],
+			] as Array<[NodeJS.ProcessEnv, boolean]>) {
+				expect({ env, on: detect(env).tabProgress }).toEqual({
+					env,
+					on,
+				})
+			}
+
+			expect(detect({ ESSENCE_TAB_PROGRESS: "1" }).tabProgress).toBe(true)
+			expect(
+				detect({ ESSENCE_TAB_PROGRESS: "0", WT_SESSION: "x" })
+					.tabProgress,
+			).toBe(false)
+		})
+	})
+
+	describe("pager", () => {
+		let short = { isTTY: true, rows: 3 }
+
+		it("is needed only for text taller than the screen", () => {
+			let capabilities = detect({}, { stdout: short })
+
+			expect(needsPager(capabilities, "1\n2\n3")).toBe(false)
+			expect(needsPager(capabilities, "1\n2\n3\n4")).toBe(true)
+		})
+
+		it("needs a terminal on stdout", () => {
+			expect(detect({}, { stdout: pipe }).pager).toBe(false)
+			expect(detect({}, { stderr: pipe }).pager).toBe(true)
+		})
+
+		it("is turned off by --no-pager or an empty ESSENCE_PAGER", () => {
+			expect(detect({}, { pager: false }).pager).toBe(false)
+			expect(detect({ ESSENCE_PAGER: "" }).pager).toBe(false)
+			expect(detect({ ESSENCE_PAGER: "less" }).pager).toBe(true)
+			expect(parseArguments(["help", "--no-pager"]).options.noPager).toBe(
+				true,
+			)
+		})
+	})
+
+	describe("keys", () => {
+		it("need a terminal on stdin, and no CI", () => {
+			expect(detect({}).keys).toBe(true)
+			expect(detect({}, { stdin: pipe }).keys).toBe(false)
+			expect(detect({ CI: "true" }).keys).toBe(false)
+		})
+
+		it("follow ESSENCE_KEYS, but never on a pipe", () => {
+			expect(detect({ ESSENCE_KEYS: "0" }).keys).toBe(false)
+			expect(detect({ ESSENCE_KEYS: "1", CI: "true" }).keys).toBe(true)
+			expect(detect({ ESSENCE_KEYS: "1" }, { stdin: pipe }).keys).toBe(
+				false,
+			)
+		})
+	})
+
+	describe("CI", () => {
+		it("turns the live region off", () => {
+			expect(isInteractive(tty, {})).toBe(true)
+			expect(isInteractive(tty, { CI: "true" })).toBe(false)
+			expect(isInteractive(tty, { CI: "false" })).toBe(true)
+			expect(detect({ CI: "1" })).toMatchObject({
+				ci: true,
+				liveRegion: false,
+			})
+		})
+
+		it("knows GitHub Actions", () => {
+			expect(detect({ GITHUB_ACTIONS: "true" }).githubActions).toBe(true)
+			expect(detect({ CI: "true" }).githubActions).toBe(false)
+		})
+	})
+
+	describe("size", () => {
+		it("follows the window as it changes", () => {
+			let stdout = { isTTY: true, columns: 120, rows: 40 }
+			let capabilities = detect({ COLUMNS: "60" }, { stdout })
+
+			expect(capabilities.width).toBe(120)
+			expect(capabilities.height).toBe(40)
+
+			stdout.columns = 90
+			stdout.rows = 20
+
+			expect(capabilities.width).toBe(90)
+			expect(capabilities.height).toBe(20)
+		})
+
+		it("falls back to stderr, then COLUMNS, then 80", () => {
+			let wide = { isTTY: true, columns: 100 }
+
+			expect(
+				detect({ COLUMNS: "60" }, { stdout: pipe, stderr: wide }).width,
+			).toBe(100)
+			expect(
+				detect({ COLUMNS: "60" }, { stdout: pipe, stderr: pipe }).width,
+			).toBe(60)
+			expect(
+				detect({ COLUMNS: "wide" }, { stdout: pipe, stderr: pipe })
+					.width,
+			).toBe(80)
+		})
+
+		// Some terminals report zero columns when they do not know.
+		it("reads zero as unknown, and keeps a minimum", () => {
+			expect(
+				detect({}, { stdout: { isTTY: true, columns: 0 } }).width,
+			).toBe(80)
+			expect(
+				detect({}, { stdout: { isTTY: true, columns: 5 } }).width,
+			).toBe(20)
+		})
+	})
+})

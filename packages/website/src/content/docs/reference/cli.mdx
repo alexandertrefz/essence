@@ -51,7 +51,7 @@ Hello, world!
 
 `essence greeting.es` names no command, so it runs `build`, which writes `greeting.js` beside the source. [`--quiet`](/docs/reference/cli#global--quiet) keeps the report to its last line. `essence test` compiles the file's [`tests { … }`](/docs/language/tests) block and runs it. Its first line of output comes from the module's top-level statement, which runs when the module loads.
 
-Every flag below appears in its command's `essence help <command>` screen, except `--no-color`.
+Every flag below appears in its command's `essence help <command>` screen.
 
 ## The shape of an invocation
 
@@ -133,25 +133,26 @@ Prints only Diagnostics, the errors and warnings the run reports, and the report
 
 Writes a machine-readable document to stdout, and nothing else goes there. Colour turns off. `build`, `run` and `check` write one JSON report, described under The JSON report below. `test` writes one JSON event per line instead, described under The test event stream. `run` and `build --execute` still run the program, and send its output to stderr so that the report stays alone on stdout. `watch`, `init` and `help` write JSON only when the command line is refused, in the JSON report's shape.
 
-### <span id="global--color">`--color`, `--no-color`</span>
+### <span id="global--color">`--color <auto|always|never>`</span>
 
-`--color` turns colour on. `--no-color` turns it off, and wins when both are given. The help screens list only `--color`. The first row of this table that applies decides:
+Says when to colour the output, as in `ls`, `grep` and `git`. The default is `auto`, which asks the environment and the terminal. Any other value is refused with exit code 2. The first row of this table that applies decides:
 
 <div class="table-scroll">
 
 | What applies | Colour |
 | --- | --- |
 | `--json` | Off |
-| `--no-color` | Off |
-| `--color` | On |
+| `--color never` | Off |
+| `--color always` | On |
 | `NO_COLOR` set to anything but an empty string | Off |
-| `FORCE_COLOR` set to anything but `0` | On |
+| `FORCE_COLOR=0` | Off |
+| `FORCE_COLOR` set to anything else | On |
 | `TERM=dumb` | Off |
 | None of the above | On when stderr is a terminal |
 
 </div>
 
-Colour follows stderr, not stdout. `essence check greeting.es > report.txt` in a terminal still writes colour codes into `report.txt`, so add `--no-color` to keep them out. When the locale is not UTF-8, such as `LC_ALL=C`, the symbols fall back to ASCII and `✔` prints as `+`. On Windows they fall back outside Windows Terminal and the VS Code and JetBrains terminals.
+Colour follows stderr, not stdout. `essence check greeting.es > report.txt` in a terminal still writes colour codes into `report.txt`, so add `--color never` to keep them out. When the locale is not UTF-8, such as `LC_ALL=C`, the symbols fall back to ASCII and `✔` prints as `+`. On Windows they fall back outside Windows Terminal and the VS Code and JetBrains terminals. [`ESSENCE_UNICODE`](/docs/reference/cli#caches-and-environment-variables) overrides both checks.
 
 ## Flags and essence.json
 
@@ -480,7 +481,7 @@ essence watch <file...> [options]
 essence build <file...> --watch
 ```
 
-`watch` compiles the sources, then stays running. Saving a source rebuilds it. Saving a module that a source imports rebuilds the sources that import it. The `build` settings in `essence.json` apply as they do for `build`. The status line lists the keys, `r rebuild · c clear · q quit`: `r` forces a rebuild, `c` clears the screen, and `q` quits, as does Ctrl+C.
+`watch` compiles the sources, then stays running. Saving a source rebuilds it. Saving a module that a source imports rebuilds the sources that import it. The `build` settings in `essence.json` apply as they do for `build`. The status line lists the keys, `r rebuild · c clear · q quit`: `r` forces a rebuild, `c` clears the screen, and `q` quits, as does Ctrl+C. When stdin is not a terminal, or in CI, the keys are off and not listed, and only Ctrl+C quits.
 
 ### <span id="watch--out">`-o`, `--out <path>`</span>
 
@@ -905,4 +906,17 @@ The toolchain keeps four caches. One variable moves each cache or turns it off:
 
 The CLI cache keeps the 512 newest bundles, and deletes older ones as it writes new ones. A bundle is named by a hash of its sources, the options and the toolchain, so a change to any of them makes a new file. With `ESSENCE_CLI_CACHE` turned off, `run` still needs a file to run: it writes `<hash>.run.mjs` into the same directory, and replaces it on the next run.
 
-The colour variables, `NO_COLOR`, `FORCE_COLOR` and `TERM`, are described under [`--color`](/docs/reference/cli#global--color).
+The colour variables, `NO_COLOR`, `FORCE_COLOR` and `TERM`, are described under [`--color`](/docs/reference/cli#global--color). These variables cover the rest of what the toolchain detects about the terminal:
+
+<div class="table-scroll">
+
+| Variable | What it does |
+| --- | --- |
+| `CI` | Turns off the progress display and the `watch` keys |
+| `ESSENCE_KEYS` | Turns the `watch` keys on or off. They always need a terminal on stdin |
+| `ESSENCE_UNICODE` | Turns Unicode symbols on or off, whatever the locale says |
+| `COLUMNS` | The width to use when neither stdout nor stderr is a terminal. It is 80 without it |
+
+</div>
+
+`0`, `off`, `false` or `no` turns one of the first three off, and any other value turns it on. An empty value counts as unset.

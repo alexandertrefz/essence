@@ -11,7 +11,11 @@ import {
 } from "./compile"
 import type { CLIContext } from "./context"
 import { startProgram } from "./execute"
-import { renderDiagnosticsFor, renderWatchLine } from "./report"
+import {
+	renderDiagnosticsFor,
+	renderWatchFooter,
+	renderWatchLine,
+} from "./report"
 import { createDependentsIndex, createSourceWatcher } from "./watcher"
 const CTRL_C = "\u0003"
 
@@ -30,7 +34,7 @@ export async function runWatch(
 	files: Array<string>,
 	options: { emit: boolean },
 ): Promise<number> {
-	let { palette, terminal, theme } = context
+	let { capabilities, palette, terminal, theme } = context
 	let plan = await planCompilation(context, command, files, {
 		emit: options.emit,
 	})
@@ -82,9 +86,7 @@ export async function runWatch(
 	let footer = () => {
 		terminal.out("")
 		terminal.out(
-			`  ${palette.chrome(theme.symbols.bullet)} ${palette.context(
-				"watching for changes",
-			)}  ${palette.chrome("r rebuild · c clear · q quit")}`,
+			renderWatchFooter(context.report, "rebuild", capabilities.keys),
 		)
 	}
 
@@ -216,7 +218,7 @@ export async function runWatch(
 		}
 
 		let restoreInput = () => {
-			if (process.stdin.isTTY) {
+			if (capabilities.keys) {
 				process.stdin.setRawMode(false)
 				process.stdin.pause()
 			}
@@ -226,7 +228,7 @@ export async function runWatch(
 
 		// Raw mode delivers single keypresses without return. It also delivers Ctrl+C as
 		// data rather than as a signal, so `onKey` handles it.
-		if (process.stdin.isTTY) {
+		if (capabilities.keys) {
 			process.stdin.setRawMode(true)
 			process.stdin.resume()
 			process.stdin.on("data", onKey)

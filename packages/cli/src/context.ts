@@ -5,19 +5,12 @@ import {
 
 import manifest from "../package.json" with { type: "json" }
 import type { OptionValues } from "./args"
+import { type Capabilities, detectCapabilities } from "./capabilities"
 import { DEFAULT_PROGRAM_NAME } from "./commands"
 import type { HelpContext } from "./help"
 import type { ReportContext } from "./report"
 import { createTerminal, type Terminal } from "./terminal"
-import {
-	type ColorChoice,
-	createPalette,
-	createTheme,
-	type Palette,
-	supportsColor,
-	supportsUnicode,
-	type Theme,
-} from "./theme"
+import { createPalette, createTheme, type Palette, type Theme } from "./theme"
 
 // Imported from package.json, so `esc --version` matches what was published and
 // a wrong path fails the build.
@@ -27,6 +20,7 @@ export const version: string = manifest.version
 // it and how loud to be. Resolved once, so a run agrees about colour.
 export type CLIContext = {
 	terminal: Terminal
+	capabilities: Capabilities
 	theme: Theme
 	palette: Palette
 	options: OptionValues
@@ -39,38 +33,30 @@ export type CLIContext = {
 	programName: string
 }
 
-export function colorChoiceFor(options: {
-	color: boolean
-	noColor: boolean
-}): ColorChoice {
-	if (options.noColor) {
-		return "never"
-	}
-
-	if (options.color) {
-		return "always"
-	}
-
-	return "auto"
-}
-
 export function createContext(
 	options: OptionValues,
 	programName: string = DEFAULT_PROGRAM_NAME,
 	terminal: Terminal = createTerminal(),
 	configuration: ProjectConfiguration = defaultConfiguration(),
 ): CLIContext {
-	// Colour support follows stderr, where human-facing output goes when stdout is a
-	// pipe.
-	let theme = createTheme(
-		supportsColor(colorChoiceFor(options), terminal.stderr) &&
-			!options.json,
-		supportsUnicode(),
+	let capabilities = detectCapabilities(
+		{
+			// A JSON document is never coloured, so `--json` beats `--color`.
+			color: options.json ? "never" : options.color,
+			pager: !options.noPager,
+		},
+		{
+			stdin: process.stdin,
+			stdout: terminal.stdout,
+			stderr: terminal.stderr,
+		},
 	)
+	let theme = createTheme(capabilities.colorLevel > 0, capabilities.unicode)
 	let palette = createPalette(theme)
 
 	return {
 		terminal,
+		capabilities,
 		theme,
 		palette,
 		options,

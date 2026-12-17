@@ -12,6 +12,7 @@ import {
 	isCoverageReportFormat,
 } from "@essence-lang/compiler/testing"
 
+import { type ColorChoice, colorChoices } from "./capabilities"
 import {
 	type CommandSpec,
 	commands,
@@ -49,8 +50,8 @@ export type OptionValues = {
 	verbose: boolean
 	quiet: boolean
 	json: boolean
-	color: boolean
-	noColor: boolean
+	color: ColorChoice
+	noPager: boolean
 	out: string | undefined
 	watch: boolean
 	execute: boolean
@@ -126,8 +127,8 @@ export const emptyOptions: OptionValues = {
 	verbose: false,
 	quiet: false,
 	json: false,
-	color: false,
-	noColor: false,
+	color: "auto",
+	noPager: false,
 	out: undefined,
 	watch: false,
 	execute: false,
@@ -291,6 +292,24 @@ function describeParseError(
 		error.message ?? "Could not read the given arguments.",
 		command,
 	)
+}
+
+function readColor(raw: string | undefined, command: CommandSpec): ColorChoice {
+	if (raw === undefined) {
+		return "auto"
+	}
+
+	let choice = colorChoices.find((name) => name === raw)
+
+	if (choice === undefined) {
+		throw new UsageError(
+			`--color expects auto, always or never, but got "${raw}".`,
+			command,
+			"Try --color always.",
+		)
+	}
+
+	return choice
 }
 
 function readJobs(
@@ -522,8 +541,8 @@ export function parseArguments(
 			verbose: values.verbose === true,
 			quiet: values.quiet === true,
 			json: values.json === true,
-			color: values.color === true,
-			noColor: values["no-color"] === true,
+			color: readColor(values.color as string | undefined, command),
+			noPager: values["no-pager"] === true,
 			out: values.out as string | undefined,
 			watch: values.watch === true,
 			execute: values.execute === true,
