@@ -3738,6 +3738,29 @@ implementation {
 			])
 		})
 
+		// The first candidate reads the literal at a Type Parameter, where it
+		// must write its return Type. The second gives it one and is selected,
+		// so the first candidate's report does not stand.
+		it("should drop a missing return Type only a candidate not selected asked for", () => {
+			let source = (advance: string) => `implementation {
+				namespace Gen for Integer {
+					overload keep {
+						<T>(step value: T) -> Integer { <- 0 }
+						(step advance: ${advance}) -> Integer { <- 0 }
+					}
+				}
+
+				Terminal.inspect(1::keep(step () { <- 1 }))
+			}`
+
+			expect(diagnosticsFor(source("() -> Integer"))).toEqual([])
+			expect(
+				diagnosticsFor(source("(_ n: Integer) -> Integer")).map(
+					(diagnostic) => diagnostic.code,
+				),
+			).toEqual(["missing-return-type"])
+		})
+
 		it("should apply defaults for unbound plain Generics", () => {
 			expect(
 				typeOfFirstConstant(`implementation {

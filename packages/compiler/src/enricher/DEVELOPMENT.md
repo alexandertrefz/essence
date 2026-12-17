@@ -1373,7 +1373,8 @@ inside its body. So their reports are held, and only the selected candidate hand
 
 A Function literal read against a candidate it does not fit reports about the candidate: more Parameters than the
 candidate's Function takes, or a Parameter there that is no Function at all. So the selection holds a literal's
-`uninferable-parameter-type` while `selectOverload` probes, with the candidate it was read against. The typer resolves
+`uninferable-parameter-type` and `missing-return-type` while `selectOverload` probes, with the candidate it was read
+against. A candidate taking a Type Parameter there asks for `-> Type` that another candidate's Function Type gives. The typer resolves
 the literal with a collector of its own for those reports where its position carries a probe, and hands them to it.
 Only a literal that is itself one of the call's Arguments is held, since only such a literal is read again for each
 candidate. Once a candidate is selected, what the literal reported

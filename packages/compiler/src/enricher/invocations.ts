@@ -514,19 +514,19 @@ export function makeArgumentTyper(
 
 			if (literal !== null) {
 				let probe = probeAt(position)
-				let parameterReports =
+				let literalReports =
 					probe === null ? reading.diagnostics : new Diagnostics()
 				let resolved = resolveFunctionDefinitionType(
 					literal.value,
 					reading,
 					expectedType,
-					parameterReports,
+					literalReports,
 				)
 
 				if (probe !== null && needsContext(literal.value)) {
 					probe.literalReported(
 						literal.value,
-						parameterReports.reported,
+						literalReports.reported,
 					)
 				}
 
@@ -845,9 +845,9 @@ function resolveFunctionDefinitionType(
 	node: parser.FunctionDefinitionNode,
 	enrichment: Enrichment,
 	expectedType: common.Type | null = null,
-	// Where a Parameter nothing gives a Type is reported; see
+	// Where an annotation nothing stands in for is reported; see
 	// `resolveContextualParameterTypes`.
-	parameterReports: Diagnostics = enrichment.diagnostics,
+	literalReports: Diagnostics = enrichment.diagnostics,
 ): common.FunctionType {
 	if (!needsContext(node)) {
 		return resolveFunctionSignatureType(node, enrichment)
@@ -863,7 +863,7 @@ function resolveFunctionDefinitionType(
 		node,
 		enrichment.within(functionScope),
 		expectedFunction,
-		parameterReports,
+		literalReports,
 	)
 
 	return {
@@ -875,6 +875,7 @@ function resolveFunctionDefinitionType(
 			enrichment.within(functionScope),
 			parameterTypes,
 			expectedFunction,
+			literalReports,
 		),
 		documentation: resolvedDocumentation(
 			node.documentation,
@@ -3672,6 +3673,8 @@ function resolveContextualReturnType(
 	enrichment: Enrichment,
 	parameterTypes: Array<common.Parameter>,
 	expectedFunction: common.FunctionType | null,
+	// Where a missing `-> Type` is reported, as for a Parameter's annotation.
+	reports: Diagnostics,
 ): common.Type {
 	let { scope } = enrichment
 
@@ -3690,7 +3693,7 @@ function resolveContextualReturnType(
 	// `callRefused`.
 	if (expectedFunction === null) {
 		if (!insideRefusedCall()) {
-			enrichment.diagnostics.reportError(
+			reports.reportError(
 				"This Function must write its return Type",
 				node.parameterListPosition,
 				{
