@@ -192,9 +192,11 @@ export function printDiagnostics(
 	}
 }
 
+// `print` is stderr where a program is about to own stdout. See `execute`.
 export function printCompilationResult(
 	context: CLIContext,
 	result: CompilationResult,
+	print: (text: string) => void = context.terminal.out,
 ): void {
 	if (context.options.json) {
 		return
@@ -203,14 +205,12 @@ export function printCompilationResult(
 	printDiagnostics(context, result)
 
 	if (result.outcomes.length === 1) {
-		context.terminal.out(
-			renderSingleReport(result.outcomes[0], context.report),
-		)
+		print(renderSingleReport(result.outcomes[0], context.report))
 
 		return
 	}
 
-	context.terminal.out(
+	print(
 		renderBatchReport(result.outcomes, context.report, {
 			workers: result.workers,
 			duration: result.duration,

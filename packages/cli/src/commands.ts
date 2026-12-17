@@ -345,7 +345,9 @@ export const commands: Array<CommandSpec> = [
 				"directory that is removed once the program exits. Pass --out to " +
 				"keep the compiled file instead.",
 			"The program's output is streamed through as it is produced, and " +
-				`${PROGRAM} exits with the program's own exit code. Arguments ` +
+				`${PROGRAM} exits with the program's own exit code. Stdout ` +
+				`carries only that output: what ${PROGRAM} says about the run ` +
+				"goes to stderr. Arguments " +
 				"after a bare -- are handed to the program rather than read by " +
 				`${PROGRAM}.`,
 			`What the project's ${PROJECT_FILE} says under "build" holds here ` +

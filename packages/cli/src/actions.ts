@@ -75,7 +75,11 @@ export async function runBuild(
 		tests: context.options.tests,
 	})
 
-	printCompilationResult(context, result)
+	printCompilationResult(
+		context,
+		result,
+		context.options.execute ? context.terminal.err : context.terminal.out,
+	)
 
 	if (context.options.json) {
 		emitJSON(context, result, "build")
@@ -160,7 +164,7 @@ export async function runRun(
 		sourcemapMode: cacheOutput ? "inline" : undefined,
 	})
 
-	printCompilationResult(context, result)
+	printCompilationResult(context, result, context.terminal.err)
 
 	// `--json` changes how the compile is reported, not what `run` does: the program
 	// still runs and the exit code is its own.

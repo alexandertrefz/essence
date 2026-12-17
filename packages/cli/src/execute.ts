@@ -49,8 +49,9 @@ export function startProgram(
 	)
 }
 
-// The program's output is inherited, so it streams and keeps its colours and
-// interactivity.
+// Stdout has one owner per run: the JSON report under `--json`, otherwise the
+// program. Everything else goes to stderr, so the frame is drawn there. The
+// program's output is inherited, so it streams and keeps its colours.
 export function execute(
 	context: CLIContext,
 	fileName: string,
@@ -61,12 +62,10 @@ export function execute(
 		let framed = !context.options.quiet && !context.options.json
 
 		if (framed) {
-			context.terminal.out("")
-			context.terminal.out(rule(context, "program output"))
+			context.terminal.err("")
+			context.terminal.err(rule(context, "program output"))
 		}
 
-		// Under `--json` stdout carries only the report, so the program's stdout goes to
-		// stderr.
 		let child = spawn(
 			process.execPath,
 			[
@@ -93,9 +92,9 @@ export function execute(
 			let duration = performance.now() - started
 
 			if (framed) {
-				context.terminal.out(rule(context, null))
-				context.terminal.out("")
-				context.terminal.out(
+				context.terminal.err(rule(context, null))
+				context.terminal.err("")
+				context.terminal.err(
 					`  ${
 						code === 0
 							? context.palette.worked(

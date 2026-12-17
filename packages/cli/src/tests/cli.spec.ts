@@ -26,7 +26,13 @@ import { fixturePath } from "@essence-lang/fixtures"
 import { spawnAndWait } from "@essence-lang/fixtures/spawn"
 import { STDLIB_DIRECTORY } from "@essence-lang/standard-library"
 
-import { EXIT_SUCCESS, EXIT_USAGE, runCheck, runRun } from "../actions"
+import {
+	EXIT_FAILURE,
+	EXIT_SUCCESS,
+	EXIT_USAGE,
+	runCheck,
+	runRun,
+} from "../actions"
 import {
 	optimiserOptionsFor,
 	type OptionValues,
@@ -1589,11 +1595,17 @@ async function withModules<Value>(
 	}
 }
 
-function captureTerminal(): { terminal: Terminal; lines: Array<string> } {
+function captureTerminal(): {
+	terminal: Terminal
+	lines: Array<string>
+	errors: Array<string>
+} {
 	let lines: Array<string> = []
+	let errors: Array<string> = []
 
 	return {
 		lines,
+		errors,
 		terminal: {
 			stdout: process.stdout,
 			stderr: process.stderr,
@@ -1602,7 +1614,9 @@ function captureTerminal(): { terminal: Terminal; lines: Array<string> } {
 			out: (text: string) => {
 				lines.push(text)
 			},
-			err: () => {},
+			err: (text: string) => {
+				errors.push(text)
+			},
 		},
 	}
 }
@@ -2504,12 +2518,75 @@ describe("essence run", () => {
 				)
 
 				expect(result.code).toBe(EXIT_SUCCESS)
-				// The Program's three lines, after what the command wrote about compiling.
-				expect(
-					result.stdout
-						.split("\n")
-						.filter((line) => !line.startsWith("  ")),
-				).toEqual(["the Module waited", "the Program starts", "7", ""])
+				expect(result.stdout).toBe(
+					"the Module waited\nthe Program starts\n7\n",
+				)
+			},
+		)
+	})
+
+	// `build --execute` runs a program too, so it keeps the same rule. The plain
+	// `build` runs nothing, and its report is the result.
+	it("keeps stdout to the program's own output", async () => {
+		await withModules(
+			{
+				"Answer.es": [
+					"import {",
+					"\tfrom host { terminal }",
+					"}",
+					"",
+					"implementation {",
+					'\tterminal::print("42")',
+					"}",
+					"",
+				].join("\n"),
+			},
+			async (directory) => {
+				let binary = fileURLToPath(
+					import.meta.resolve("../../bin/essence"),
+				)
+				let source = path.join(directory, "Answer.es")
+				let essence = (...commandLine: Array<string>) =>
+					spawnAndWait([process.execPath, binary, ...commandLine], {
+						env: { ...process.env },
+					})
+
+				for (let commandLine of [
+					["run", source],
+					["build", source, "--execute"],
+				]) {
+					let { stdout, stderr, code } = await essence(...commandLine)
+
+					expect(stdout).toBe("42\n")
+					expect(stderr).toContain("Answer.es")
+					expect(stderr).toContain("program output")
+					expect(stderr).toContain("program exited with code 0")
+					expect(code).toBe(EXIT_SUCCESS)
+				}
+
+				let built = await essence("build", source)
+
+				expect(built.stdout).toContain("Answer.js")
+				expect(built.stderr).toBe("")
+			},
+		)
+	})
+
+	it("keeps stdout empty when the program does not compile", async () => {
+		await withModules(
+			{ "Broken.es": "implementation {\n\tconstant x = missing\n}\n" },
+			async (directory) => {
+				let { terminal, lines, errors } = captureTerminal()
+				let code = await runRun(
+					createContext(testOptions(), "essence", terminal),
+					runCommand,
+					[path.join(directory, "Broken.es")],
+					[],
+				)
+
+				expect(code).toBe(EXIT_FAILURE)
+				expect(lines).toEqual([])
+				expect(errors.join("\n")).toContain("Broken.es 1 error")
 			},
 		)
 	})

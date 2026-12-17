@@ -238,7 +238,7 @@ Stays running and rebuilds on every save. `essence build greeting.es --watch` st
 
 ### <span id="build--execute">`-e`, `--execute`</span>
 
-Runs the output once the build succeeds, and exits with the program's exit code. Only one file can run. Given several, `build` compiles all of them and then refuses, with exit code 2:
+Runs the output once the build succeeds, and exits with the program's exit code. The program's output is then the only thing on stdout, and the build report goes to stderr, as under [`run`](/docs/reference/cli#run). Only one file can run. Given several, `build` compiles all of them and then refuses, with exit code 2:
 
 <div class="error-output">
 
@@ -344,7 +344,9 @@ Hello, world!
 
 `run` takes exactly one file. Two are refused with exit code 2, and `build` is the command for several. Without `--out`, the compiled file goes to the CLI cache and stays there, named by a hash of everything it was compiled from. On macOS that is `~/Library/Caches/essence/cli/<hash>.mjs`. Running the unchanged file again reuses it. `--out` or `build.out` keeps the file at a path you choose instead.
 
-The program runs in a child process, under the same Node or Bun that runs `essence`, and its output streams as it is produced. Without `--quiet` or `--json`, a line marks where the program's output starts and another where it ends. A last line gives its exit code, and `essence` then exits with that code. Under `--json` the program still runs, with its output on stderr.
+The program runs in a child process, under the same Node or Bun that runs `essence`, and its output streams as it is produced. Without `--quiet` or `--json`, a line marks where the program's output starts and another where it ends. A last line gives its exit code, and `essence` then exits with that code.
+
+Stdout holds only what the program prints. The build report, the two lines and the exit code go to stderr, so `essence run greeting.es > out.txt` saves the program's output alone. Under `--json` the report is what stdout holds, so the program still runs, with its output on stderr.
 
 Arguments after a bare `--` are passed to the program's process, as in `essence run greeting.es -- --port 8080`. No standard-library function reads them.
 

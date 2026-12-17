@@ -173,6 +173,8 @@ Hello, world!
 
 Everything between the two horizontal lines is the program's own output. The last line is its exit code, and `essence run` exits with that same code. A program that crashes, such as one that overflows the stack, ends with `✖ program exited with code 1`, and `run` exits with 1. A program with an Error never starts: `run` prints the same report as `check` and exits with 1.
 
+Only the program's own output goes to stdout. The report, the two lines and the exit code go to stderr, so `essence run greeting.es | wc -l` counts the program's lines and nothing else.
+
 The report stops at `validate` because step 2 already emitted this bundle, and `run` reuses it from the cache. Without `-o`, `run` writes nothing beside your source. Its bundle goes into the CLI's cache, named by a hash: `~/Library/Caches/essence/cli/<sha256>.mjs` on macOS. On Linux the cache is `~/.cache/essence/cli/`, and `XDG_CACHE_HOME` moves it on either system. The report prints the full path, shortened above. The file stays after the program exits, and the next run of an unchanged file reuses it.
 
 `ESSENCE_CLI_CACHE=off` turns that cache off, so every build and run compiles from the start. `ESSENCE_CLI_CACHE=<directory>` moves it to that directory.
