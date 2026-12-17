@@ -587,7 +587,7 @@ let showcases = readdirSync(SHOWCASE_DIRECTORY)
 	}))
 
 function actionsOn(source: string): Array<CodeActionEntry> {
-	return findCodeActions(source, wholeOf(source), DOCUMENT)
+	return findCodeActions(source, wholeOf(source), { documentUri: DOCUMENT })
 }
 
 describe("Every Quick Fix on every broken file", () => {
@@ -756,12 +756,10 @@ describe("Every Quick Fix on the Module showcase", () => {
 			let filePath = canonicalPath(path.join(root, name))
 			let source = moduleFiles[name] as string
 
-			return findCodeActions(
-				source,
-				wholeOf(source),
-				filePath,
+			return findCodeActions(source, wholeOf(source), {
+				documentUri: filePath,
 				workspace,
-			).filter((entry) => entry.kind === "quickfix")
+			}).filter((entry) => entry.kind === "quickfix")
 		})
 
 		expect(Object.keys(moduleFiles).length).toBeGreaterThan(0)
@@ -778,12 +776,10 @@ describe("Every Quick Fix on the Module showcase", () => {
 
 			let filePath = canonicalPath(path.join(root, name))
 			let source = moduleFiles[name] as string
-			let entries = findCodeActions(
-				source,
-				wholeOf(source),
-				filePath,
+			let entries = findCodeActions(source, wholeOf(source), {
+				documentUri: filePath,
 				workspace,
-			).filter((entry) => entry.kind === "quickfix")
+			}).filter((entry) => entry.kind === "quickfix")
 
 			for (let entry of entries) {
 				let where = `${name} · ${entry.title}`

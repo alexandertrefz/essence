@@ -87,15 +87,12 @@ export async function runTestWatch(
 		configuration.test.contracts,
 	)
 	let writeEvent = process.stdout.write.bind(process.stdout)
-	let inputFileNames = await discoverTestFiles(
-		files,
-		command,
-		context.programName,
-		process.cwd(),
-		configuration.root,
-		configuration.exclude,
+	let inputFileNames = await discoverTestFiles(files, command, {
+		programName: context.programName,
+		root: configuration.root,
+		exclude: configuration.exclude,
 		contracts,
-	)
+	})
 	let plan = await planCompilation(context, command, inputFileNames, {
 		emit: true,
 		cacheOutput: true,
@@ -238,15 +235,12 @@ export async function runTestWatch(
 			return
 		}
 
-		let found = await discoverTestFiles(
-			files,
-			command,
-			context.programName,
-			process.cwd(),
-			configuration.root,
-			configuration.exclude,
+		let found = await discoverTestFiles(files, command, {
+			programName: context.programName,
+			root: configuration.root,
+			exclude: configuration.exclude,
 			contracts,
-		)
+		})
 		let added = found.filter(
 			(fileName) => !inputFileNames.includes(fileName),
 		)
@@ -429,16 +423,18 @@ export async function runTestWatch(
 						writeEvent(`${JSON.stringify(event)}\n`)
 					}
 				},
-				context.options.coverage,
-				{ stored, update: context.options.update },
-				// A fresh seed per cycle, so a property that fails only sometimes
-				// is not hidden. `--seed` pins it.
 				{
-					seed: context.options.seed ?? randomSeed(),
-					cases: context.options.cases,
-					counterexamples: corpus.stores,
+					coverage: context.options.coverage,
+					snapshots: { stored, update: context.options.update },
+					// A fresh seed per cycle, so a property that fails only sometimes
+					// is not hidden. `--seed` pins it.
+					properties: {
+						seed: context.options.seed ?? randomSeed(),
+						cases: context.options.cases,
+						counterexamples: corpus.stores,
+					},
+					benchmarks: baselines,
 				},
-				baselines,
 			)
 
 			reportUnmatchedFilter(context, filters.filter, matched)
@@ -538,15 +534,12 @@ export async function runTestWatch(
 					)}  ${palette.faint(timestamp())}`,
 				)
 
-				printReport(
-					context,
-					run,
-					sources,
+				printReport(context, run, sources, {
 					coverage,
-					written,
+					snapshots: written,
 					cacheWarm,
-					recorded,
-				)
+					baselines: recorded,
+				})
 				footer()
 			}
 

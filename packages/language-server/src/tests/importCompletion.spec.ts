@@ -58,7 +58,7 @@ const workspace = {
 }
 
 let completions = (text: string, cursor: { line: number; column: number }) =>
-	findCompletions(text, cursor, undefined, workspace)
+	findCompletions(text, cursor, { workspace })
 
 describe("Completion in the Module sections", () => {
 	describe("where the cursor stands", () => {

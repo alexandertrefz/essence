@@ -92,8 +92,10 @@ function hover(source: string, cursor: common.Cursor): string | null {
 	let { program, enrichedProgram, annotations } = compile(source)
 
 	return (
-		findHover(enrichedProgram, cursor, program, annotations)?.content ??
-		null
+		findHover(enrichedProgram, cursor, {
+			parserProgram: program,
+			annotations,
+		})?.content ?? null
 	)
 }
 
@@ -739,8 +741,10 @@ describe("The tests section across Modules", () => {
 		let info = findHover(
 			analysis!.enrichedProgram!,
 			{ line: cursor.line, column: cursor.column + "constant ".length },
-			analysis!.program!,
-			workspace.annotationsOf(testsPath) ?? [],
+			{
+				parserProgram: analysis!.program!,
+				annotations: workspace.annotationsOf(testsPath) ?? [],
+			},
 		)
 
 		expect(info?.content).toContain("leader")

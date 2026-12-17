@@ -200,14 +200,10 @@ function unofferedNamespaces(file: string): Array<string> {
 			continue
 		}
 
-		let offered = matchingNamespaces(
-			source,
-			receiver,
-			null,
-			file,
-			[],
+		let offered = matchingNamespaces(source, receiver, null, {
+			filePath: file,
 			document,
-		)
+		})
 		let answers = offered.some((namespace) =>
 			receiver.type === "GenericUse"
 				? Object.hasOwn(namespace.methods, call.member.name)

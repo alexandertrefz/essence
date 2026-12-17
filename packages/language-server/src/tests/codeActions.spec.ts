@@ -163,9 +163,9 @@ function refactorsOf(
 	range: common.Position,
 	kind: CodeActionEntry["kind"],
 ): Array<CodeActionEntry> {
-	return findCodeActions(lines.join("\n"), range, DOCUMENT).filter(
-		(entry) => entry.kind === kind,
-	)
+	return findCodeActions(lines.join("\n"), range, {
+		documentUri: DOCUMENT,
+	}).filter((entry) => entry.kind === kind)
 }
 
 // A range spelled as the text it covers, so a fixture gaining a line breaks
@@ -8113,11 +8113,9 @@ describe("Code Actions", () => {
 		]
 
 		let actionsAt = (range: common.Position): Array<CodeActionEntry> =>
-			findCodeActions(
-				lines.join("\n"),
-				range,
-				path.join(STDLIB_DIRECTORY, "Defaults.es"),
-			)
+			findCodeActions(lines.join("\n"), range, {
+				documentUri: path.join(STDLIB_DIRECTORY, "Defaults.es"),
+			})
 
 		it("should expand a payload written as a native Method's default", () => {
 			let refactors = actionsAt(spanOf(lines, 16, "1")).filter((entry) =>
@@ -8737,9 +8735,9 @@ describe("A Diagnostic the analysis did not produce", () => {
 		]
 
 		let offered = codes.flatMap((code) =>
-			findCodeActions(source, range, undefined, undefined, null, [
-				stale(code),
-			])
+			findCodeActions(source, range, {
+				extra: [stale(code)],
+			})
 				.filter((entry) => entry.kind === "quickfix")
 				.map((entry) => `${code}: ${entry.title}`),
 		)
@@ -8967,7 +8965,7 @@ describe("Extract to a Constant", () => {
 		let [action] = findCodeActions(
 			lines.join("\n"),
 			rangeOf(lines, "value::add(1)"),
-			path.join(STDLIB_DIRECTORY, "Combine.es"),
+			{ documentUri: path.join(STDLIB_DIRECTORY, "Combine.es") },
 		).filter((entry) => entry.title === "Extract to a Constant")
 
 		expect(applied(lines, action)).toEqual([
@@ -10895,20 +10893,19 @@ describe("the kinds a request narrowed itself to", () => {
 					column: (lines.at(-1) as string).length + 1,
 				},
 			},
-			undefined,
-			undefined,
 			{
-				...analysis,
-				program: {
-					...program,
-					implementation: {
-						...program.implementation,
-						nodes: counted,
+				cached: {
+					...analysis,
+					program: {
+						...program,
+						implementation: {
+							...program.implementation,
+							nodes: counted,
+						},
 					},
 				},
+				only,
 			},
-			[],
-			only,
 		)
 
 		return walks
@@ -10946,15 +10943,9 @@ describe("the kinds a request narrowed itself to", () => {
 		}
 		let kinds = (only?: Array<string>) =>
 			new Set(
-				findCodeActions(
-					source,
-					range,
-					undefined,
-					undefined,
-					null,
-					[],
+				findCodeActions(source, range, {
 					only,
-				).map((entry) => entry.kind),
+				}).map((entry) => entry.kind),
 			)
 
 		expect(kinds()).toContain("refactor.rewrite")
@@ -10976,11 +10967,9 @@ describe("the kinds a request narrowed itself to", () => {
 			findCodeActions(
 				source,
 				{ start: { line: 4, column: 2 }, end: { line: 4, column: 11 } },
-				undefined,
-				undefined,
-				null,
-				[],
-				only,
+				{
+					only,
+				},
 			).map((entry) => [entry.kind, entry.title])
 
 		expect(offered(["refactor"])).toEqual([

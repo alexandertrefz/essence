@@ -417,15 +417,12 @@ export async function runMutation(
 		configuration.test.contracts,
 	)
 	let filters = resolveFilters(context.options, configuration.test.skipTags)
-	let inputFileNames = await discoverTestFiles(
-		files,
-		command,
-		context.programName,
-		process.cwd(),
-		configuration.root,
-		configuration.exclude,
+	let inputFileNames = await discoverTestFiles(files, command, {
+		programName: context.programName,
+		root: configuration.root,
+		exclude: configuration.exclude,
 		contracts,
-	)
+	})
 
 	if (inputFileNames.length === 0) {
 		if (!context.options.json && !context.options.quiet) {
@@ -519,10 +516,16 @@ export async function runMutation(
 					suites,
 					filters,
 					(event) => events.push(event),
-					// Which points each test reached, for the attribution join.
-					{ byTest: true },
-					{ stored },
-					{ seed, cases: context.options.cases, counterexamples },
+					{
+						// Which points each test reached, for the attribution join.
+						coverage: { byTest: true },
+						snapshots: { stored },
+						properties: {
+							seed,
+							cases: context.options.cases,
+							counterexamples,
+						},
+					},
 				)
 			).focused
 		} finally {

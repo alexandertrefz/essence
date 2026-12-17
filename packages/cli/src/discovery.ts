@@ -112,17 +112,25 @@ async function keepsFile(
 export async function discoverTestFiles(
 	patterns: Array<string>,
 	command: CommandSpec,
-	programName: string = DEFAULT_PROGRAM_NAME,
-	workingDirectory: string = process.cwd(),
-	// Where a walk with nothing typed starts: the project file's directory, or the
-	// working directory without one. It moves only the walk, since a typed path means
-	// what the shell's directory says.
-	root: string | null = null,
-	// The project's `exclude`. It narrows only the walk: a file named on the command
-	// line was asked about by name.
-	exclude: Array<string> = [],
-	// Whether this run tests declarations. See `keepsFile`.
-	contracts: boolean = false,
+	{
+		programName = DEFAULT_PROGRAM_NAME,
+		workingDirectory = process.cwd(),
+		root = null,
+		exclude = [],
+		contracts = false,
+	}: {
+		programName?: string
+		workingDirectory?: string
+		// Where a walk with nothing typed starts: the project file's directory, or the
+		// working directory without one. It moves only the walk, since a typed path means
+		// what the shell's directory says.
+		root?: string | null
+		// The project's `exclude`. It narrows only the walk: a file named on the command
+		// line was asked about by name.
+		exclude?: Array<string>
+		// Whether this run tests declarations. See `keepsFile`.
+		contracts?: boolean
+	} = {},
 ): Promise<Array<string>> {
 	let walked = new Set<string>()
 	let named = new Set<string>()

@@ -256,16 +256,23 @@ export function renderTestTree(
 export function renderTestSummary(
 	run: TestRun,
 	context: ReportContext,
-	// How many snapshots the run wrote to disk.
-	snapshots = 0,
-	// Whether every entry came from the bundle cache, so the duration includes
-	// no compile.
-	cacheWarm = false,
-	// How many benchmark baselines the run wrote to disk.
-	baselines = 0,
-	// How many entries the run compiled, which the replayed count is shown
-	// against. Zero leaves that note off.
-	entries = 0,
+	{
+		snapshots = 0,
+		cacheWarm = false,
+		baselines = 0,
+		entries = 0,
+	}: {
+		// How many snapshots the run wrote to disk.
+		snapshots?: number
+		// Whether every entry came from the bundle cache, so the duration includes
+		// no compile.
+		cacheWarm?: boolean
+		// How many benchmark baselines the run wrote to disk.
+		baselines?: number
+		// How many entries the run compiled, which the replayed count is shown
+		// against. Zero leaves that note off.
+		entries?: number
+	} = {},
 ): string {
 	let { palette, theme } = context
 	let { counts } = run
@@ -536,22 +543,27 @@ export function renderTestReport(
 	run: TestRun,
 	context: ReportContext,
 	sourceOf: SourceLookup,
-	snapshots = 0,
-	cacheWarm = false,
-	baselines = 0,
-	entries = 0,
+	{
+		snapshots = 0,
+		cacheWarm = false,
+		baselines = 0,
+		entries = 0,
+	}: {
+		snapshots?: number
+		cacheWarm?: boolean
+		baselines?: number
+		entries?: number
+	} = {},
 ): { tree: string; failures: string; summary: string } {
 	return {
 		tree: renderTestTree(run, context).join("\n"),
 		failures: renderTestFailures(run, context, sourceOf).join("\n"),
-		summary: renderTestSummary(
-			run,
-			context,
+		summary: renderTestSummary(run, context, {
 			snapshots,
 			cacheWarm,
 			baselines,
 			entries,
-		),
+		}),
 	}
 }
 

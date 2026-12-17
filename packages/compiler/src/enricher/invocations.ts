@@ -573,13 +573,11 @@ export function makeArgumentTyper(
 			if (literal !== null) {
 				return noteErrors(
 					readingArgumentLiteral(literal.value, () =>
-						resolveFunctionDefinitionType(
-							literal.value,
-							scope,
+						resolveFunctionDefinitionType(literal.value, scope, {
 							expectedType,
 							bindings,
 							declaredType,
-						),
+						}),
 					),
 				)
 			}
@@ -723,10 +721,16 @@ function contextualLiteral(
 function resolveFunctionDefinitionType(
 	node: parser.FunctionDefinitionNode,
 	scope: enricher.Scope,
-	expectedType: common.Type | null = null,
-	bindings: GenericBindings | null = null,
-	// The Parameter's Type as declared, whose return shape a `<-` is held to.
-	declaredType: common.Type | null = null,
+	{
+		expectedType = null,
+		bindings = null,
+		declaredType = null,
+	}: {
+		expectedType?: common.Type | null
+		bindings?: GenericBindings | null
+		// The Parameter's Type as declared, whose return shape a `<-` is held to.
+		declaredType?: common.Type | null
+	} = {},
 ): common.FunctionType {
 	if (!needsContext(node)) {
 		return resolveFunctionSignatureType(node, scope)
@@ -1417,12 +1421,18 @@ export function reportUnboundGenerics(
 	answer: common.Type,
 	position: common.Position,
 	typer: ArgumentTyper,
-	receiver: parser.ExpressionNode | null = null,
-	// The call's written Arguments. A Function literal among them decides
-	// whether to report and which edit binds the Parameter.
-	writtenArguments: Array<parser.ArgumentNode> = [],
-	// A Function call's callee, where the Help can spell its Type Arguments.
-	callee: parser.ExpressionNode | null = null,
+	{
+		receiver = null,
+		writtenArguments = [],
+		callee = null,
+	}: {
+		receiver?: parser.ExpressionNode | null
+		// The call's written Arguments. A Function literal among them decides
+		// whether to report and which edit binds the Parameter.
+		writtenArguments?: Array<parser.ArgumentNode>
+		// A Function call's callee, where the Help can spell its Type Arguments.
+		callee?: parser.ExpressionNode | null
+	} = {},
 ): void {
 	if (typer.hasErrorArgument() || unboundGenerics.length === 0) {
 		return
@@ -2029,8 +2039,10 @@ export function resolveMethodInvocation(
 						node.position,
 					),
 					helps(),
-					baseType,
-					() => compilesWithoutPick(node, baseType, scope, typer),
+					{
+						compilesWithout: () =>
+							compilesWithoutPick(node, baseType, scope, typer),
+					},
 				)
 			}
 		} else {
@@ -2212,8 +2224,7 @@ export function resolveMethodInvocation(
 			resolvedMethod.type,
 			node.position,
 			typer,
-			node.base,
-			node.arguments,
+			{ receiver: node.base, writtenArguments: node.arguments },
 		)
 
 		// What selecting the Overload reported, now that this Namespace is
@@ -2448,9 +2459,10 @@ export function resolveFunctionInvocation(
 				selected.inferred.returnType,
 				node.position,
 				typer,
-				null,
-				node.arguments,
-				node.name,
+				{
+					writtenArguments: node.arguments,
+					callee: node.name,
+				},
 			)
 
 			// Held until the candidate was selected, and the call's to report
@@ -2535,9 +2547,10 @@ export function resolveFunctionInvocation(
 				selected.inferred.returnType,
 				node.position,
 				typer,
-				null,
-				node.arguments,
-				node.name,
+				{
+					writtenArguments: node.arguments,
+					callee: node.name,
+				},
 			)
 
 			// Held until the candidate was selected, and the call's to report
@@ -3215,17 +3228,21 @@ function probedArgumentType(
 export function resolveFunctionValueType(
 	node: parser.FunctionValueNode,
 	scope: enricher.Scope,
-	expectedType: common.Type | null = null,
-	bindings: GenericBindings | null = null,
-	declaredType: common.Type | null = null,
+	{
+		expectedType = null,
+		bindings = null,
+		declaredType = null,
+	}: {
+		expectedType?: common.Type | null
+		bindings?: GenericBindings | null
+		declaredType?: common.Type | null
+	} = {},
 ): common.FunctionType {
-	return resolveFunctionDefinitionType(
-		node.value,
-		scope,
+	return resolveFunctionDefinitionType(node.value, scope, {
 		expectedType,
 		bindings,
 		declaredType,
-	)
+	})
 }
 
 // A literal that leaves an annotation out takes it from an expected Function
@@ -3237,7 +3254,10 @@ export function resolveAgainstExpectedFunction(
 	expectedType: common.Type | null,
 ): void {
 	if (expectedType?.type === "Function" && needsContext(node.value)) {
-		resolveFunctionValueType(node, scope, expectedType, null, expectedType)
+		resolveFunctionValueType(node, scope, {
+			expectedType,
+			declaredType: expectedType,
+		})
 	}
 }
 
@@ -3287,15 +3307,17 @@ function decidedContextualFunctionType(
 	}
 
 	let { result } = collectDiagnostics(() =>
-		resolveFunctionDefinitionType(
-			node,
-			scope,
-			decided,
-			recorded.bindings,
-			recorded.declaredReturn === null
-				? null
-				: { ...expectedFunction, returnType: recorded.declaredReturn },
-		),
+		resolveFunctionDefinitionType(node, scope, {
+			expectedType: decided,
+			bindings: recorded.bindings,
+			declaredType:
+				recorded.declaredReturn === null
+					? null
+					: {
+							...expectedFunction,
+							returnType: recorded.declaredReturn,
+						},
+		}),
 	)
 
 	return result

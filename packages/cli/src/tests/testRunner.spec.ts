@@ -298,12 +298,10 @@ describe("essence test — discovery", () => {
 				"nested/More.tests.es": failing,
 			},
 			async (directory) => {
-				let found = await discoverTestFiles(
-					[],
-					testCommand,
-					"essence",
-					directory,
-				)
+				let found = await discoverTestFiles([], testCommand, {
+					programName: "essence",
+					workingDirectory: directory,
+				})
 
 				expect(found.map((file) => path.basename(file))).toEqual([
 					"Rules.es",
@@ -321,12 +319,10 @@ describe("essence test — discovery", () => {
 				"dist/Built.tests.es": failing,
 			},
 			async (directory) => {
-				let found = await discoverTestFiles(
-					[],
-					testCommand,
-					"essence",
-					directory,
-				)
+				let found = await discoverTestFiles([], testCommand, {
+					programName: "essence",
+					workingDirectory: directory,
+				})
 
 				expect(found.map((file) => path.basename(file))).toEqual([
 					"Rules.es",
@@ -345,12 +341,10 @@ describe("essence test — discovery", () => {
 				"Rules.es": passing,
 			},
 			async (directory) => {
-				let found = await discoverTestFiles(
-					[],
-					testCommand,
-					"essence",
-					directory,
-				)
+				let found = await discoverTestFiles([], testCommand, {
+					programName: "essence",
+					workingDirectory: directory,
+				})
 
 				expect(found.map((file) => path.basename(file))).toEqual([
 					"Rules.es",
@@ -366,17 +360,17 @@ describe("essence test — discovery", () => {
 				let broken = path.join(directory, "Broken.es")
 
 				expect(
-					await discoverTestFiles([broken], testCommand, "essence"),
+					await discoverTestFiles([broken], testCommand, {
+						programName: "essence",
+					}),
 				).toHaveLength(1)
 
 				// An unrelated broken source nobody named is left alone.
 				expect(
-					await discoverTestFiles(
-						[],
-						testCommand,
-						"essence",
-						directory,
-					),
+					await discoverTestFiles([], testCommand, {
+						programName: "essence",
+						workingDirectory: directory,
+					}),
 				).toEqual([])
 			},
 		)
@@ -392,23 +386,19 @@ describe("essence test — discovery", () => {
 			async (directory) => {
 				expect(
 					(
-						await discoverTestFiles(
-							["rules"],
-							testCommand,
-							"essence",
-							directory,
-						)
+						await discoverTestFiles(["rules"], testCommand, {
+							programName: "essence",
+							workingDirectory: directory,
+						})
 					).map((file) => path.basename(file)),
 				).toEqual(["Rules.es"])
 
 				expect(
 					(
-						await discoverTestFiles(
-							["*.tests.es"],
-							testCommand,
-							"essence",
-							directory,
-						)
+						await discoverTestFiles(["*.tests.es"], testCommand, {
+							programName: "essence",
+							workingDirectory: directory,
+						})
 					).map((file) => path.basename(file)),
 				).toEqual(["Season.tests.es"])
 			},
@@ -419,7 +409,7 @@ describe("essence test — discovery", () => {
 		let discovery = discoverTestFiles(
 			["no-such-directory/*.es"],
 			testCommand,
-			"essence",
+			{ programName: "essence" },
 		)
 
 		await expect(discovery).rejects.toBeInstanceOf(UsageError)
@@ -442,14 +432,12 @@ describe("essence test — project configuration", () => {
 			},
 			async (directory) => {
 				let configuration = readProjectConfiguration(directory)
-				let found = await discoverTestFiles(
-					[],
-					testCommand,
-					"essence",
-					directory,
-					configuration.root,
-					configuration.exclude,
-				)
+				let found = await discoverTestFiles([], testCommand, {
+					programName: "essence",
+					workingDirectory: directory,
+					root: configuration.root,
+					exclude: configuration.exclude,
+				})
 
 				expect(found.map((each) => path.basename(each))).toEqual([
 					"Rules.es",
@@ -470,13 +458,11 @@ describe("essence test — project configuration", () => {
 			async (directory) => {
 				let nested = path.join(directory, "nested")
 				let configuration = readProjectConfiguration(nested)
-				let found = await discoverTestFiles(
-					[],
-					testCommand,
-					"essence",
-					nested,
-					configuration.root,
-				)
+				let found = await discoverTestFiles([], testCommand, {
+					programName: "essence",
+					workingDirectory: nested,
+					root: configuration.root,
+				})
 
 				expect(found.map((each) => path.basename(each)).sort()).toEqual(
 					["More.tests.es", "Rules.es"],
@@ -499,9 +485,11 @@ describe("essence test — project configuration", () => {
 				let found = await discoverTestFiles(
 					["More.tests.es"],
 					testCommand,
-					"essence",
-					nested,
-					configuration.root,
+					{
+						programName: "essence",
+						workingDirectory: nested,
+						root: configuration.root,
+					},
 				)
 
 				expect(found.map((each) => path.basename(each))).toEqual([
@@ -523,13 +511,11 @@ describe("essence test — project configuration", () => {
 
 				expect(configuration.root).toBeNull()
 
-				let found = await discoverTestFiles(
-					[],
-					testCommand,
-					"essence",
-					nested,
-					configuration.root,
-				)
+				let found = await discoverTestFiles([], testCommand, {
+					programName: "essence",
+					workingDirectory: nested,
+					root: configuration.root,
+				})
 
 				expect(found.map((each) => path.basename(each))).toEqual([
 					"More.tests.es",
@@ -550,10 +536,12 @@ describe("essence test — project configuration", () => {
 				let found = await discoverTestFiles(
 					[path.join(directory, "broken", "Bad.tests.es")],
 					testCommand,
-					"essence",
-					directory,
-					configuration.root,
-					configuration.exclude,
+					{
+						programName: "essence",
+						workingDirectory: directory,
+						root: configuration.root,
+						exclude: configuration.exclude,
+					},
 				)
 
 				expect(found).toHaveLength(1)
@@ -1268,10 +1256,12 @@ describe("the test reporter", () => {
 	it("notes a warm compile cache, and only when it was one", () => {
 		let run = collectTestRun(events)
 
-		expect(renderTestSummary(run, reportContext, 0, true)).toContain(
-			"compile cache warm",
-		)
-		expect(renderTestSummary(run, reportContext, 0, false)).not.toContain(
+		expect(
+			renderTestSummary(run, reportContext, {
+				cacheWarm: true,
+			}),
+		).toContain("compile cache warm")
+		expect(renderTestSummary(run, reportContext)).not.toContain(
 			"compile cache",
 		)
 		expect(renderTestSummary(run, reportContext)).not.toContain(
@@ -1305,27 +1295,25 @@ describe("the test reporter", () => {
 	it("notes replayed entries as a share of the run's own", () => {
 		let run = { ...collectTestRun(events), cached: 2 }
 
-		expect(renderTestSummary(run, reportContext, 0, false, 0, 3)).toContain(
-			"2 of 3 entries cached",
-		)
+		expect(
+			renderTestSummary(run, reportContext, {
+				entries: 3,
+			}),
+		).toContain("2 of 3 entries cached")
 		// Both notes at once is a project's ordinary second run: nothing compiled, and
 		// only what moved ran.
-		expect(renderTestSummary(run, reportContext, 0, true, 0, 3)).toContain(
-			"compile cache warm",
-		)
+		expect(
+			renderTestSummary(run, reportContext, {
+				cacheWarm: true,
+				entries: 3,
+			}),
+		).toContain("compile cache warm")
 		// A run that asked the result cache nothing says nothing, as a watch session.
+		expect(renderTestSummary(run, reportContext)).not.toContain("cached")
 		expect(
-			renderTestSummary(run, reportContext, 0, false, 0, 0),
-		).not.toContain("cached")
-		expect(
-			renderTestSummary(
-				collectTestRun(events),
-				reportContext,
-				0,
-				false,
-				0,
-				3,
-			),
+			renderTestSummary(collectTestRun(events), reportContext, {
+				entries: 3,
+			}),
 		).not.toContain("cached")
 	})
 
@@ -1690,9 +1678,11 @@ describe("the test reporter", () => {
 	it("counts the baselines a run wrote", () => {
 		let run = collectTestRun(measured("written", 1_000_000, null))
 
-		expect(renderTestSummary(run, reportContext, 0, false, 1)).toContain(
-			"1 baseline written",
-		)
+		expect(
+			renderTestSummary(run, reportContext, {
+				baselines: 1,
+			}),
+		).toContain("1 baseline written")
 		expect(renderTestSummary(run, reportContext)).not.toContain(
 			"baseline written",
 		)

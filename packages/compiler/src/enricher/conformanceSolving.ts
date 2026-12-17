@@ -184,19 +184,15 @@ export function derivedConformanceSource(
 		return null
 	}
 
-	let result = computeConformanceMethodMap(
-		protocol,
-		derived,
-		binding,
-		new Map(),
-		conformanceGrantsIn(scope),
-		conformanceProvidersIn(
+	let result = computeConformanceMethodMap(protocol, derived, binding, {
+		grants: conformanceGrantsIn(scope),
+		providerOf: conformanceProvidersIn(
 			derived.conformsTo ?? [],
 			protocol,
 			derived.targetType ?? binding,
 			scope,
 		),
-	)
+	})
 
 	if (result.kind !== "conforms") {
 		return null
@@ -1574,14 +1570,11 @@ function solveNamespaceConformance(
 			: providers
 
 	let result = fulfilledAt(
-		computeConformanceMethodMap(
-			protocol,
-			candidate.type,
-			binding,
+		computeConformanceMethodMap(protocol, candidate.type, binding, {
 			assumptions,
-			conformanceGrantsIn(scope),
+			grants: conformanceGrantsIn(scope),
 			providerOf,
-		),
+		}),
 		protocol,
 		binding,
 		scope,
@@ -2361,14 +2354,11 @@ export function bodyProtocolCheck(
 	return {
 		declared,
 		result: fulfilledAt(
-			computeConformanceMethodMap(
-				protocol,
-				candidate.type,
-				binding,
+			computeConformanceMethodMap(protocol, candidate.type, binding, {
 				assumptions,
-				conformanceGrantsIn(scope),
-				providers,
-			),
+				grants: conformanceGrantsIn(scope),
+				providerOf: providers,
+			}),
 			protocol,
 			binding,
 			scope,

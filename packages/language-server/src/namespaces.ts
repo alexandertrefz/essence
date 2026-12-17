@@ -77,14 +77,10 @@ export function namedTypeNamespaces(
 	if (baseType.type === "GenericUse") {
 		return baseType.constraint === undefined
 			? []
-			: matchingNamespaces(
-					documentText,
-					baseType,
-					null,
+			: matchingNamespaces(documentText, baseType, null, {
 					filePath,
-					[],
 					document,
-				)
+				})
 	}
 
 	let protocol = builtinProtocolTable()[enumerableProtocolName]
@@ -93,14 +89,10 @@ export function namedTypeNamespaces(
 		return []
 	}
 
-	let written = matchingNamespaces(
-		documentText,
-		baseType,
-		null,
+	let written = matchingNamespaces(documentText, baseType, null, {
 		filePath,
-		[],
 		document,
-	).find((namespace) =>
+	}).find((namespace) =>
 		Object.hasOwn(namespace.methods, enumerableMethodName),
 	)
 	let listing =
@@ -246,9 +238,15 @@ export function matchingNamespaces(
 	documentText: string,
 	baseType: common.Type,
 	specifierName: string | null,
-	filePath?: string,
-	workspaceNamespaces: Array<common.NamespaceType> = [],
-	document: DocumentAnalysis | null = null,
+	{
+		filePath,
+		workspaceNamespaces = [],
+		document = null,
+	}: {
+		filePath?: string
+		workspaceNamespaces?: Array<common.NamespaceType>
+		document?: DocumentAnalysis | null
+	} = {},
 ): Array<common.NamespaceType> {
 	// Derived once for a caller that hands in no analysis.
 	let analysed = document ?? documentAnalysisOf(documentText, filePath)

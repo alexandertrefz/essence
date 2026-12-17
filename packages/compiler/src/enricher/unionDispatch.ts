@@ -115,7 +115,7 @@ export function reportNarrowedUnionMember(
 				? "Drop the Namespace specifier."
 				: `Match on the value, and call '${methodName}' on '@' in each arm, with Arguments of that arm's Type.`,
 		],
-		memberType,
+		{ member: memberType },
 	)
 }
 
@@ -599,8 +599,7 @@ export function dispatchedInvocation(
 			settled.returnType,
 			node.position,
 			settled.typer,
-			node.base,
-			node.arguments,
+			{ receiver: node.base, writtenArguments: node.arguments },
 		)
 	}
 

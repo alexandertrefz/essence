@@ -1471,11 +1471,18 @@ export function silentCheckedConformances(
 			protocol,
 			namespaceType,
 			namespaceType.targetType,
-			assumptions,
-			conformanceGrantsIn(scope),
-			// A Method this clause's Protocol requires may be provided by
-			// another clause's, and then nothing is owed.
-			clauseProvidersIn(node, protocol, namespaceType.targetType, scope),
+			{
+				assumptions,
+				grants: conformanceGrantsIn(scope),
+				// A Method this clause's Protocol requires may be provided by
+				// another clause's, and then nothing is owed.
+				providerOf: clauseProvidersIn(
+					node,
+					protocol,
+					namespaceType.targetType,
+					scope,
+				),
+			},
 		)
 
 		if (result.kind === "conforms") {
@@ -1559,9 +1566,11 @@ export function checkProtocolConformance(
 			protocol,
 			namespaceType,
 			namespaceType.targetType,
-			assumptions,
-			conformanceGrantsIn(scope),
-			providers,
+			{
+				assumptions,
+				grants: conformanceGrantsIn(scope),
+				providerOf: providers,
+			},
 		)
 
 		// `namespace Colour for Colour is Equatable { }` writes no `is`, and

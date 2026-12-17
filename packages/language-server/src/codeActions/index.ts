@@ -176,16 +176,24 @@ export type CodeActionEntry = {
 export function findCodeActions(
 	documentText: string,
 	range: common.Position,
-	// The editor's URI, which a rename offer hands back to the editor.
-	documentUri?: string,
-	workspace?: Workspace,
-	cached: Analysis | null = null,
-	// Diagnostics no compile produced, such as a workspace-wide
-	// `similar-tags`, so the fix answers the published one.
-	extra: Array<common.Diagnostic> = [],
-	// The kinds the request asked for in `context.only`. Undefined asks for
-	// everything.
-	only?: Array<string>,
+	{
+		documentUri,
+		workspace,
+		cached = null,
+		extra = [],
+		only,
+	}: {
+		// The editor's URI, which a rename offer hands back to the editor.
+		documentUri?: string
+		workspace?: Workspace
+		cached?: Analysis | null
+		// Diagnostics no compile produced, such as a workspace-wide
+		// `similar-tags`, so the fix answers the published one.
+		extra?: Array<common.Diagnostic>
+		// The kinds the request asked for in `context.only`. Undefined asks for
+		// everything.
+		only?: Array<string>
+	} = {},
 ): Array<CodeActionEntry> {
 	let filePath =
 		documentUri === undefined ? undefined : filePathOfUri(documentUri)

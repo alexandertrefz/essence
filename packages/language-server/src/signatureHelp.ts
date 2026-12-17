@@ -43,10 +43,16 @@ type ParameterInfo = {
 export function findSignatureHelp(
 	documentText: string,
 	cursor: common.Cursor,
-	filePath?: string,
-	analysis: DocumentAnalysis | null = null,
-	// Told of a Compiler throw the help is answered around, for the log.
-	onInternalError: (error: unknown) => void = () => {},
+	{
+		filePath,
+		analysis = null,
+		onInternalError = () => {},
+	}: {
+		filePath?: string
+		analysis?: DocumentAnalysis | null
+		// Told of a Compiler throw the help is answered around, for the log.
+		onInternalError?: (error: unknown) => void
+	} = {},
 ): SignatureHelpInfo | null {
 	return withProtocolSpellings(documentProtocolSpellings(analysis), () =>
 		signatureHelpAt(
@@ -160,9 +166,7 @@ function signatureHelpAt(
 		documentText,
 		invocation.base.type,
 		null,
-		filePath,
-		[],
-		document,
+		{ filePath, document },
 	)
 
 	let candidates: Array<{

@@ -4882,7 +4882,6 @@ function enrichProvidedMethods(
 					boundSelf,
 					type,
 					[selfDeclaration],
-					false,
 				),
 				position: body.position,
 				type,

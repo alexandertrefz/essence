@@ -205,11 +205,18 @@ const expressionKeywords = [
 export function findCompletions(
 	documentText: string,
 	cursor: common.Cursor,
-	filePath?: string,
-	workspace: WorkspaceCompletions = { offers: [], namespaces: [] },
-	analysis: DocumentAnalysis | null = null,
-	// Told of a Compiler throw the list is answered around, for the log.
-	onInternalError: (error: unknown) => void = () => {},
+	{
+		filePath,
+		workspace = { offers: [], namespaces: [] },
+		analysis = null,
+		onInternalError = () => {},
+	}: {
+		filePath?: string
+		workspace?: WorkspaceCompletions
+		analysis?: DocumentAnalysis | null
+		// Told of a Compiler throw the list is answered around, for the log.
+		onInternalError?: (error: unknown) => void
+	} = {},
 ): Array<CompletionEntry> {
 	return withProtocolSpellings(documentProtocolSpellings(analysis), () =>
 		completionsAt(
@@ -360,9 +367,11 @@ function completionsAt(
 					documentText,
 					base.type,
 					methodMatch[1] ?? null,
-					filePath,
-					workspace.namespaces,
-					document,
+					{
+						filePath,
+						workspaceNamespaces: workspace.namespaces,
+						document,
+					},
 				)
 			: memberCompletions(
 					base.type,
@@ -396,14 +405,11 @@ function completionsAt(
 
 	// Built first, since it lists exactly the names in reach. A member with a
 	// binding of its name in reach is whole, as in `{ port }`.
-	let scopeEntries = scopeCompletions(
-		documentText,
-		cursor,
-		space,
+	let scopeEntries = scopeCompletions(documentText, cursor, space, {
 		filePath,
-		workspace.offers,
+		offers: workspace.offers,
 		document,
-	)
+	})
 
 	// Record members and argument labels join the names in Scope. Keywords and
 	// snippets come only here, and only in the value space.
@@ -1021,12 +1027,18 @@ function methodCompletions(
 	documentText: string,
 	baseType: common.Type,
 	specifierName: string | null,
-	filePath?: string,
-	workspaceNamespaces: Array<{
-		offer: WorkspaceOffer
-		namespace: common.NamespaceType
-	}> = [],
-	document: DocumentAnalysis | null = null,
+	{
+		filePath,
+		workspaceNamespaces = [],
+		document = null,
+	}: {
+		filePath?: string
+		workspaceNamespaces?: Array<{
+			offer: WorkspaceOffer
+			namespace: common.NamespaceType
+		}>
+		document?: DocumentAnalysis | null
+	} = {},
 ): Array<CompletionEntry> {
 	// The Namespaces in Scope first, so a Method that resolves today wins its name
 	// over one that needs an import.
@@ -1036,24 +1048,19 @@ function methodCompletions(
 			offer,
 		]),
 	)
-	let inScope = matchingNamespaces(
-		documentText,
-		baseType,
-		specifierName,
+	let inScope = matchingNamespaces(documentText, baseType, specifierName, {
 		filePath,
-		[],
 		document,
-	)
+	})
 	let namespaces = [
 		...inScope,
-		...matchingNamespaces(
-			documentText,
-			baseType,
-			specifierName,
+		...matchingNamespaces(documentText, baseType, specifierName, {
 			filePath,
-			workspaceNamespaces.map((candidate) => candidate.namespace),
+			workspaceNamespaces: workspaceNamespaces.map(
+				(candidate) => candidate.namespace,
+			),
 			document,
-		).filter((namespace) => offers.has(namespace.name)),
+		}).filter((namespace) => offers.has(namespace.name)),
 	]
 	let seen = new Set<string>()
 	let entries: Array<CompletionEntry> = []
@@ -1136,14 +1143,10 @@ function specifierCompletions(
 	let seen = new Set<string>()
 	let entries: Array<CompletionEntry> = []
 
-	for (let namespace of matchingNamespaces(
-		documentText,
-		baseType,
-		null,
+	for (let namespace of matchingNamespaces(documentText, baseType, null, {
 		filePath,
-		[],
 		document,
-	)) {
+	})) {
 		if (namespace.name === "" || seen.has(namespace.name)) {
 			continue
 		}
@@ -1481,9 +1484,15 @@ function scopeCompletions(
 	documentText: string,
 	cursor: common.Cursor,
 	space: SymbolSpace,
-	filePath?: string,
-	offers: Array<WorkspaceOffer> = [],
-	document: DocumentAnalysis | null = null,
+	{
+		filePath,
+		offers = [],
+		document = null,
+	}: {
+		filePath?: string
+		offers?: Array<WorkspaceOffer>
+		document?: DocumentAnalysis | null
+	} = {},
 ): Array<CompletionEntry> {
 	// The unmodified document's analysis. Null only where its text does not
 	// parse.

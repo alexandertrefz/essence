@@ -27,7 +27,7 @@ function offered(head: string, after: string) {
 	let text = testOn(head)
 	let column = head.indexOf(after) + after.length + 2
 
-	return findCompletions(text, { line: 6, column }, undefined, workspace)
+	return findCompletions(text, { line: 6, column }, { workspace })
 }
 
 describe("Completion in a test's with clause", () => {
@@ -80,8 +80,7 @@ describe("Completion in a test's with clause", () => {
 		let entries = findCompletions(
 			text,
 			{ line: 10, column: 19 },
-			undefined,
-			workspace,
+			{ workspace },
 		)
 
 		expect(

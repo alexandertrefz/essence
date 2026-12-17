@@ -27,8 +27,13 @@ export function reportEmptyLookup(
 	scope: enricher.Scope,
 	writers: Map<string, common.NamespaceType>,
 	helps: Array<string>,
-	member: common.Type = baseType,
-	compilesWithout: () => boolean = () => true,
+	{
+		member = baseType,
+		compilesWithout = () => true,
+	}: {
+		member?: common.Type
+		compilesWithout?: () => boolean
+	} = {},
 ): void {
 	let methodName = node.member.content
 	let written = [...writers]

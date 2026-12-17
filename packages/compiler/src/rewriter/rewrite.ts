@@ -1418,11 +1418,9 @@ function rewriteIntrinsic(
 		// Through `namespaceMember`, so a devirtualised Method is spelled as
 		// its witness spelled it.
 		case "direct-method":
-			return namespaceMember(
-				node.namespaceName,
-				node.memberName,
-				node.derivedDescriptor,
-			)
+			return namespaceMember(node.namespaceName, node.memberName, {
+				derivedDescriptor: node.derivedDescriptor,
+			})
 		case "direct-record":
 			return {
 				type: "ObjectExpression",
@@ -1594,11 +1592,12 @@ function dispatchCaseCall(
 		callee: namespaceMember(
 			dispatchCase.namespaceName,
 			dispatchCase.methodName,
-			dispatchCase.derivedDescriptor,
-			dispatchCase.omittedParameterIndices.length > 0,
-			dispatchCase.providedBy,
-			undefined,
-			dispatchCase.derivedMembers,
+			{
+				derivedDescriptor: dispatchCase.derivedDescriptor,
+				omitsArguments: dispatchCase.omittedParameterIndices.length > 0,
+				providedBy: dispatchCase.providedBy,
+				derivedMembers: dispatchCase.derivedMembers,
+			},
 		),
 		arguments: openOmittedArguments(
 			[receiver],
@@ -2254,11 +2253,11 @@ function witnessMethodMap(
 				value: namespaceMember(
 					node.namespaceName,
 					namespaceMethodName,
-					node.derivedDescriptor,
-					false,
-					undefined,
-					node.derivedCases,
-					node.derivedMembers,
+					{
+						derivedDescriptor: node.derivedDescriptor,
+						derivedCases: node.derivedCases,
+						derivedMembers: node.derivedMembers,
+					},
 				),
 				kind: "init",
 				method: false,
@@ -2363,8 +2362,7 @@ function calleeExpression(
 		let callee = namespaceMember(
 			node.name.base.name,
 			node.name.member.name,
-			undefined,
-			true,
+			{ omitsArguments: true },
 		)
 		// Built outside `rewriteExpression`, so its `loc` is attached here, or
 		// a debugger would step past the call.
@@ -2409,17 +2407,25 @@ function curriedHelper(name: string, plan: unknown): estree.CallExpression {
 export function namespaceMember(
 	namespaceName: string,
 	memberName: string,
-	derivedDescriptor?: common.DerivedEquatableDescriptor,
-	// Set only where the call left an Argument out, which routes a native to
-	// its shim.
-	omitsArguments: boolean = false,
-	// The Protocol that provided this Method, since a Namespace may share its
-	// name.
-	providedBy?: string,
-	// The Case tags a derived `Enumerable::cases` is curried with.
-	derivedCases?: Array<string>,
-	// The declared member names a Record routes, in declaration order.
-	derivedMembers?: Array<string>,
+	{
+		derivedDescriptor,
+		omitsArguments = false,
+		providedBy,
+		derivedCases,
+		derivedMembers,
+	}: {
+		derivedDescriptor?: common.DerivedEquatableDescriptor
+		// Set only where the call left an Argument out, which routes a native to
+		// its shim.
+		omitsArguments?: boolean
+		// The Protocol that provided this Method, since a Namespace may share its
+		// name.
+		providedBy?: string
+		// The Case tags a derived `Enumerable::cases` is curried with.
+		derivedCases?: Array<string>
+		// The declared member names a Record routes, in declaration order.
+		derivedMembers?: Array<string>
+	} = {},
 ): estree.Expression {
 	// Asked first, because every later question is asked by name.
 	if (providedBy !== undefined) {
@@ -2525,15 +2531,12 @@ export function namespaceMember(
 function rewriteMethodInvocation(
 	node: common.typedSimple.MethodInvocationNode,
 ): estree.CallExpression {
-	let callee = namespaceMember(
-		node.base.name,
-		node.member.name,
-		node.derivedDescriptor,
-		node.omitsArguments === true,
-		node.providedBy,
-		undefined,
-		node.derivedMembers,
-	)
+	let callee = namespaceMember(node.base.name, node.member.name, {
+		derivedDescriptor: node.derivedDescriptor,
+		omitsArguments: node.omitsArguments === true,
+		providedBy: node.providedBy,
+		derivedMembers: node.derivedMembers,
+	})
 	// The callee stands first in the emitted call, so without a `loc` a
 	// debugger stepping in would find nothing mapped and step past the call.
 	let loc = locOf(node.position)
@@ -3052,10 +3055,9 @@ function rewriteLookup(node: common.typedSimple.LookupNode): estree.Expression {
 		return namespaceMember(
 			derivedEnumerableNamespaceName,
 			node.member.name,
-			undefined,
-			false,
-			undefined,
-			node.derivedCases,
+			{
+				derivedCases: node.derivedCases,
+			},
 		)
 	}
 
@@ -3071,13 +3073,9 @@ function rewriteLookup(node: common.typedSimple.LookupNode): estree.Expression {
 		node.base.nodeType === "Identifier" &&
 		node.base.type.type === "Namespace"
 	) {
-		return namespaceMember(
-			node.base.name,
-			node.member.name,
-			undefined,
-			false,
-			node.providedBy,
-		)
+		return namespaceMember(node.base.name, node.member.name, {
+			providedBy: node.providedBy,
+		})
 	}
 
 	return memberRead(rewriteExpression(node.base), node.member.name)

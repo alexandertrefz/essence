@@ -725,15 +725,15 @@ export function derivedEquatableNamespace(
 		return null
 	}
 
-	return derivedEquatableNamespaceForChoice(
-		choiceType,
-		declaredChoiceAliasOf(baseType, scope),
-		choiceTypeArgumentsOf(baseType),
-		position === null
-			? []
-			: (choiceRouting(baseType, scope, position, null)?.routedTypes ??
-					[]),
-	)
+	return derivedEquatableNamespaceForChoice(choiceType, {
+		declaredAlias: declaredChoiceAliasOf(baseType, scope),
+		typeArguments: choiceTypeArgumentsOf(baseType),
+		routedTypes:
+			position === null
+				? []
+				: (choiceRouting(baseType, scope, position, null)
+						?.routedTypes ?? []),
+	})
 }
 
 // The same Namespace built from a Choice in hand, as the language server has
@@ -743,11 +743,17 @@ export function derivedEquatableNamespace(
 
 export function derivedEquatableNamespaceForChoice(
 	choiceType: common.Type,
-	declaredAlias: common.GenericAliasType | null = null,
-	typeArguments: Array<common.Type> = [],
-	// The routed payload members, each a bounded Type Parameter pinned to the
-	// member's Type, whose witness `resolveConformances` solves.
-	routedTypes: Array<common.Type> = [],
+	{
+		declaredAlias = null,
+		typeArguments = [],
+		routedTypes = [],
+	}: {
+		declaredAlias?: common.GenericAliasType | null
+		typeArguments?: Array<common.Type>
+		// The routed payload members, each a bounded Type Parameter pinned to the
+		// member's Type, whose witness `resolveConformances` solves.
+		routedTypes?: Array<common.Type>
+	} = {},
 ): common.NamespaceType {
 	let isGeneric = declaredAlias !== null && declaredAlias.generics.length > 0
 

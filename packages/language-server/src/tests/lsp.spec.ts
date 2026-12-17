@@ -2268,7 +2268,7 @@ describe("LSP in a standard library source", () => {
 			findCompletions(
 				withPartialType,
 				{ line: 4, column: 18 },
-				stdlibPath,
+				{ filePath: stdlibPath },
 			).map((entry) => entry.label),
 		).toContain("Integer")
 	})
@@ -2328,7 +2328,9 @@ describe("LSP in a standard library source", () => {
 	// twice.
 	it("should not list the document's own Namespace twice", () => {
 		expect(
-			matchingNamespaces(source, { type: "Boolean" }, null, stdlibPath)
+			matchingNamespaces(source, { type: "Boolean" }, null, {
+				filePath: stdlibPath,
+			})
 				.map((namespace) => namespace.name)
 				.filter((name) => name === "Boolean"),
 		).toEqual(["Boolean"])
@@ -2345,7 +2347,11 @@ describe("LSP in a standard library source", () => {
 		)
 
 		let hoverAt = (line: number, column: number) =>
-			findHover(enrichedProgram, { line, column }, program, annotations)
+			findHover(
+				enrichedProgram,
+				{ line, column },
+				{ parserProgram: program, annotations },
+			)
 
 		expect(hoverAt(8, 4)?.content).toBe("is(_ Boolean) -> Boolean")
 		expect(hoverAt(8, 4)?.documentation).toBe("Whether the two are equal.")
@@ -2376,7 +2382,11 @@ describe("LSP in a standard library source", () => {
 		)
 
 		let hoverAt = (line: number, column: number) =>
-			findHover(enrichedProgram, { line, column }, program, annotations)
+			findHover(
+				enrichedProgram,
+				{ line, column },
+				{ parserProgram: program, annotations },
+			)
 
 		expect(hoverAt(4, 4)?.content).toBe("toList() -> List<Boolean>")
 		expect(hoverAt(4, 15)?.content).toBe("List<Boolean>")

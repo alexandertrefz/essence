@@ -3574,7 +3574,7 @@ describe("Completion in a Module", () => {
 		})
 		let { source, cursor } = writing(line)
 
-		return findCompletions(source, cursor, pathOf("Main.es"))
+		return findCompletions(source, cursor, { filePath: pathOf("Main.es") })
 	}
 
 	function labelsFor(line: string, files: Record<string, string> = {}) {
@@ -3633,7 +3633,7 @@ describe("Completion in a Module", () => {
 			findCompletions(
 				source,
 				{ line: 14, column: 11 },
-				pathOf("Main.es"),
+				{ filePath: pathOf("Main.es") },
 			).map((entry) => entry.label),
 		).toEqual(["label"])
 	})
@@ -3653,13 +3653,10 @@ describe("Completion in a Module", () => {
 		let { source, cursor } = writing("constant shown = red::")
 
 		expect(
-			findCompletions(
-				source,
-				cursor,
-				mainPath,
-				{ offers: [], namespaces: [] },
-				workspace.documentOf(mainPath),
-			).map((entry) => entry.label),
+			findCompletions(source, cursor, {
+				filePath: mainPath,
+				analysis: workspace.documentOf(mainPath),
+			}).map((entry) => entry.label),
 		).toEqual(["is", "isNot", "toString"])
 	})
 
@@ -3687,7 +3684,7 @@ describe("Completion in a Module", () => {
 			findCompletions(
 				source,
 				{ line: index + 2, column: line.length + 2 },
-				pathOf("Main.es"),
+				{ filePath: pathOf("Main.es") },
 			).map((entry) => entry.label),
 		).toEqual(["is", "isNot", "toString"])
 	})

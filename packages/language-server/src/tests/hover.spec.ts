@@ -14,7 +14,11 @@ function hoverInfo(source: string, cursor: common.Cursor) {
 		annotations: true,
 	})
 
-	return findHover(enrichedProgram, cursor, program, annotations, source)
+	return findHover(enrichedProgram, cursor, {
+		parserProgram: program,
+		annotations,
+		text: source,
+	})
 }
 
 function hover(source: string, cursor: common.Cursor): string | null {
@@ -37,8 +41,11 @@ function testsHover(source: string, cursor: common.Cursor): string | null {
 	})
 
 	return (
-		findHover(enrichedProgram, cursor, program, annotations, source)
-			?.content ?? null
+		findHover(enrichedProgram, cursor, {
+			parserProgram: program,
+			annotations,
+			text: source,
+		})?.content ?? null
 	)
 }
 

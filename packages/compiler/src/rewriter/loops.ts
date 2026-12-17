@@ -138,9 +138,10 @@ function conditionWalk(
 				...breakOut(redirect),
 			],
 		},
-		null,
-		carried,
-		accumulator,
+		{
+			carried,
+			dropped: accumulator,
+		},
 	)
 	let step = inlinedCallback(
 		driver.step,
@@ -149,9 +150,10 @@ function conditionWalk(
 		built === null
 			? { kind: "temporary", name: state }
 			: builtTarget(built),
-		null,
-		carried,
-		accumulator,
+		{
+			carried,
+			dropped: accumulator,
+		},
 	)
 	let statements: Array<estree.Statement> = [
 		seed,
@@ -219,11 +221,16 @@ function countedWalk(
 		built === null
 			? { kind: "temporary", name: state }
 			: builtTarget(built),
-		mayEscape
-			? { read: held, binding: [canonicalCounter(held, index, escaped)] }
-			: { read: index, binding: [] },
-		carried,
-		loop.build?.parameter ?? null,
+		{
+			unboxable: mayEscape
+				? {
+						read: held,
+						binding: [canonicalCounter(held, index, escaped)],
+					}
+				: { read: index, binding: [] },
+			carried,
+			dropped: loop.build?.parameter ?? null,
+		},
 	)
 
 	let statements: Array<estree.Statement> = [
@@ -351,9 +358,10 @@ function generalWalk(
 		built === null
 			? steppedTarget(prefix, state, answer, stop)
 			: steppedBuiltTarget(prefix, built, answer, stop),
-		null,
-		carried,
-		loop.build?.parameter ?? null,
+		{
+			carried,
+			dropped: loop.build?.parameter ?? null,
+		},
 	)
 	let walk: estree.Statement = {
 		type: "WhileStatement",
@@ -425,9 +433,10 @@ function foldWalk(
 		[loopIdentifier(state), itemAt(items, position)],
 		`${prefix}_body`,
 		target,
-		null,
-		carried,
-		loop.build?.parameter ?? null,
+		{
+			carried,
+			dropped: loop.build?.parameter ?? null,
+		},
 	)
 	let walk = itemsWalk(count, position, [body])
 
@@ -903,9 +912,15 @@ function inlinedCallback(
 	args: Array<estree.Expression>,
 	label: string,
 	result: RedirectTarget,
-	unboxable: UnboxedArgument | null = null,
-	carried: CarriedState | null = null,
-	dropped: number | null = null,
+	{
+		unboxable = null,
+		carried = null,
+		dropped = null,
+	}: {
+		unboxable?: UnboxedArgument | null
+		carried?: CarriedState | null
+		dropped?: number | null
+	} = {},
 ): estree.Statement {
 	let broke = false
 	let body = withNamespaceScope(() => [

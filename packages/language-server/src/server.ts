@@ -1182,10 +1182,13 @@ export function startServer(options: { connection?: Connection } = {}) {
 		let hover = findHover(
 			parsed.enrichedProgram,
 			toCursor(params.position),
-			parsed.program,
-			parsed.annotations,
-			sourceDocument(params.textDocument.uri)?.getText() ?? null,
-			parsed.module?.imported.protocols,
+			{
+				parserProgram: parsed.program,
+				annotations: parsed.annotations,
+				text:
+					sourceDocument(params.textDocument.uri)?.getText() ?? null,
+				imported: parsed.module?.imported.protocols,
+			},
 		)
 
 		if (hover === null) {
@@ -1535,15 +1538,13 @@ export function startServer(options: { connection?: Connection } = {}) {
 		}
 
 		return offered(
-			findCodeActions(
-				document.getText(),
-				toRange(params.range),
-				params.textDocument.uri,
+			findCodeActions(document.getText(), toRange(params.range), {
+				documentUri: params.textDocument.uri,
 				workspace,
-				analysis,
-				tagDiagnosticsFor(filePath),
-				params.context.only,
-			),
+				cached: analysis,
+				extra: tagDiagnosticsFor(filePath),
+				only: params.context.only,
+			}),
 			params,
 		)
 	})
@@ -1656,11 +1657,13 @@ export function startServer(options: { connection?: Connection } = {}) {
 		let entries = findCompletions(
 			document.getText(),
 			toCursor(params.position),
-			filePath,
-			workspaceCompletionsFor(workspace, filePath),
-			// `findCompletions` derives an analysis itself only where this is null.
-			workspace.documentOf(filePath),
-			(error) => logInternalError(filePath, error),
+			{
+				filePath,
+				workspace: workspaceCompletionsFor(workspace, filePath),
+				// `findCompletions` derives an analysis itself only where this is null.
+				analysis: workspace.documentOf(filePath),
+				onInternalError: (error) => logInternalError(filePath, error),
+			},
 		)
 
 		return entries.map(toLspCompletionItem)
@@ -1685,9 +1688,11 @@ export function startServer(options: { connection?: Connection } = {}) {
 		let help = findSignatureHelp(
 			document.getText(),
 			toCursor(params.position),
-			filePath,
-			workspace.documentOf(filePath),
-			(error) => logInternalError(filePath, error),
+			{
+				filePath,
+				analysis: workspace.documentOf(filePath),
+				onInternalError: (error) => logInternalError(filePath, error),
+			},
 		)
 
 		if (help === null) {

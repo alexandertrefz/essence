@@ -95,15 +95,12 @@ function dispatchCaseElements(
 					dispatchCase.memberType,
 					"a Union dispatch case",
 				),
-		namespaceMember(
-			dispatchCase.namespaceName,
-			dispatchCase.methodName,
-			dispatchCase.derivedDescriptor,
-			dispatchCase.omittedParameterIndices.length > 0,
-			dispatchCase.providedBy,
-			undefined,
-			dispatchCase.derivedMembers,
-		),
+		namespaceMember(dispatchCase.namespaceName, dispatchCase.methodName, {
+			derivedDescriptor: dispatchCase.derivedDescriptor,
+			omitsArguments: dispatchCase.omittedParameterIndices.length > 0,
+			providedBy: dispatchCase.providedBy,
+			derivedMembers: dispatchCase.derivedMembers,
+		}),
 		arrayOf(
 			dispatchCase.conformanceArguments.map((arg) =>
 				rewriteArgument(arg),

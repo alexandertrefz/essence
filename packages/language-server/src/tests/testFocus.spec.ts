@@ -97,14 +97,10 @@ describe("Removing a focus", () => {
 
 	it("offers an edit that takes the word and the space in front of it", () => {
 		let [diagnostic] = focusDiagnostics(programOf(source))
-		let actions = findCodeActions(
-			source,
-			diagnostic!.position!,
-			"/Season.tests.es",
-			undefined,
-			null,
-			[diagnostic!],
-		)
+		let actions = findCodeActions(source, diagnostic!.position!, {
+			documentUri: "/Season.tests.es",
+			extra: [diagnostic!],
+		})
 		let action = actions.find(
 			(each) => each.diagnosticCode === "focused-tests-remain",
 		)

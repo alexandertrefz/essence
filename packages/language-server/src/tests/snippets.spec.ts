@@ -244,7 +244,7 @@ describe("Snippet completion", () => {
 		cursor: { line: number; column: number },
 		filePath?: string,
 	) {
-		return findCompletions(lines.join("\n"), cursor, filePath)
+		return findCompletions(lines.join("\n"), cursor, { filePath })
 			.filter((entry) => entry.kind === "snippet")
 			.map((entry) => entry.label)
 	}

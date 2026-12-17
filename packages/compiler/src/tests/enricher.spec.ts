@@ -6923,7 +6923,7 @@ ${declared}
 							protocol,
 							namespace,
 							namespace.targetType!,
-							assumptions,
+							{ assumptions },
 						)
 
 						// A Choice's derives fulfil `Equatable` and `Printable`,
@@ -6959,7 +6959,7 @@ ${declared}
 								protocol,
 								derived!,
 								namespace.targetType!,
-								assumptions,
+								{ assumptions },
 							)
 						}
 

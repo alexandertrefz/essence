@@ -38,13 +38,11 @@ function hover(source: string, cursor: common.Cursor): string | null {
 	let { program, enriched } = programs(source)
 
 	return (
-		findHover(
-			enriched.program,
-			cursor,
-			program,
-			enriched.annotations,
-			source,
-		)?.content ?? null
+		findHover(enriched.program, cursor, {
+			parserProgram: program,
+			annotations: enriched.annotations,
+			text: source,
+		})?.content ?? null
 	)
 }
 

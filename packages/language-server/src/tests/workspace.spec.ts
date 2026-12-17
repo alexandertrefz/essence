@@ -432,12 +432,10 @@ describe("Workspace", () => {
 
 			expect(enriched).not.toBeNull()
 
-			return findHover(
-				enriched!,
-				cursorAt(main, line, needle),
-				parseDocument(main, filePath).program,
+			return findHover(enriched!, cursorAt(main, line, needle), {
+				parserProgram: parseDocument(main, filePath).program,
 				annotations,
-			)
+			})
 		}
 
 		it("should answer an annotation naming an imported Type with the Type, not 'Error'", () => {
@@ -523,10 +521,12 @@ describe("Workspace", () => {
 			return findHover(
 				document!.enrichedProgram!,
 				cursorAt(source, line, needle),
-				document!.program,
-				workspace.annotationsOf(filePath),
-				source,
-				document!.module?.imported.protocols,
+				{
+					parserProgram: document!.program,
+					annotations: workspace.annotationsOf(filePath),
+					text: source,
+					imported: document!.module?.imported.protocols,
+				},
 			)
 		}
 
@@ -606,10 +606,12 @@ describe("Workspace", () => {
 			let hover = findHover(
 				document!.enrichedProgram!,
 				cursorAt(main, 6, "toString"),
-				document!.program,
-				workspace.annotationsOf(filePath),
-				main,
-				document!.module?.imported.protocols,
+				{
+					parserProgram: document!.program,
+					annotations: workspace.annotationsOf(filePath),
+					text: main,
+					imported: document!.module?.imported.protocols,
+				},
 			)
 
 			expect(
@@ -2803,8 +2805,7 @@ describe("Workspace", () => {
 			let actions = findCodeActions(
 				workspace.sourceOf(mainPath) ?? "",
 				spanOf(workspace.sourceOf(mainPath) ?? "", 2, "Rectangle"),
-				mainPath,
-				workspace,
+				{ documentUri: mainPath, workspace },
 			)
 
 			let importAction = actions.find((action) =>
@@ -2842,8 +2843,7 @@ describe("Workspace", () => {
 			let actions = findCodeActions(
 				workspace.sourceOf(mainPath) ?? "",
 				spanOf(workspace.sourceOf(mainPath) ?? "", 7, "area"),
-				mainPath,
-				workspace,
+				{ documentUri: mainPath, workspace },
 			)
 
 			expect(actions.map((action) => action.title)).toContain(
@@ -2878,8 +2878,7 @@ describe("Workspace", () => {
 					7,
 					"RectangleMeasurable",
 				),
-				mainPath,
-				workspace,
+				{ documentUri: mainPath, workspace },
 			)
 
 			expect(actions.map((action) => action.title)).toContain(
@@ -2915,8 +2914,7 @@ describe("Workspace", () => {
 					4,
 					"RectangleMeasurable",
 				),
-				mainPath,
-				workspace,
+				{ documentUri: mainPath, workspace },
 			)
 
 			let removal = actions.find((action) =>
@@ -2960,8 +2958,7 @@ describe("Workspace", () => {
 					4,
 					"RectangleMeasurable",
 				),
-				mainPath,
-				workspace,
+				{ documentUri: mainPath, workspace },
 			)
 
 			let removal = actions.find((action) =>
@@ -2998,8 +2995,7 @@ describe("Workspace", () => {
 			let removal = findCodeActions(
 				source,
 				spanOf(source, 2, "RectangleMeasurable"),
-				mainPath,
-				workspace,
+				{ documentUri: mainPath, workspace },
 			).find((action) =>
 				action.title.startsWith("Remove the unused import"),
 			) as CodeActionEntry
@@ -3039,8 +3035,7 @@ describe("Workspace", () => {
 			let removal = findCodeActions(
 				source,
 				spanOf(source, 2, '"./Shapes.es" { Rectangle }'),
-				mainPath,
-				workspace,
+				{ documentUri: mainPath, workspace },
 			).find(
 				(action) => action.diagnosticCode === "duplicate-import",
 			) as CodeActionEntry
@@ -3081,8 +3076,7 @@ describe("Workspace", () => {
 			let removal = findCodeActions(
 				source,
 				spanOf(source, 3, "Rectangle"),
-				mainPath,
-				workspace,
+				{ documentUri: mainPath, workspace },
 			).find((action) => action.diagnosticCode === "duplicate-import")
 			let fixed = applyEdits(source, removal?.edits ?? [])
 
@@ -3135,8 +3129,7 @@ describe("Workspace", () => {
 			let actions = findCodeActions(
 				source,
 				spanOf(source, 2, "Rectangle"),
-				mainPath,
-				workspace,
+				{ documentUri: mainPath, workspace },
 			)
 
 			expect(
@@ -3163,10 +3156,12 @@ describe("Workspace", () => {
 			let entries = findCompletions(
 				workspace.sourceOf(mainPath) ?? "",
 				cursorPast(workspace.sourceOf(mainPath) ?? "", 2, "Rec"),
-				mainPath,
 				{
-					offers: workspace.offersFor(mainPath),
-					namespaces: workspace.namespaceOffersFor(mainPath),
+					filePath: mainPath,
+					workspace: {
+						offers: workspace.offersFor(mainPath),
+						namespaces: workspace.namespaceOffersFor(mainPath),
+					},
 				},
 			)
 
@@ -3250,12 +3245,10 @@ describe("Workspace", () => {
 		): Array<CodeActionEntry> {
 			let source = workspace.sourceOf(filePath) ?? ""
 
-			return findCodeActions(
-				source,
-				spanOf(source, line, needle),
-				filePath,
+			return findCodeActions(source, spanOf(source, line, needle), {
+				documentUri: filePath,
 				workspace,
-			).filter((action) => action.kind === "quickfix")
+			}).filter((action) => action.kind === "quickfix")
 		}
 
 		function codesAfter(
@@ -3435,8 +3428,7 @@ describe("Workspace", () => {
 				let [scaffold] = findCodeActions(
 					source,
 					spanOf(source, 7, "parcels()"),
-					mainPath,
-					workspace,
+					{ documentUri: mainPath, workspace },
 				).filter((action) => action.title.startsWith("Match on"))
 				let result = applyEdits(source, scaffold.edits)
 
@@ -4364,8 +4356,7 @@ describe("Workspace", () => {
 			let actions = findCodeActions(
 				source,
 				spanOf(source, line, needle),
-				mainPath,
-				workspace,
+				{ documentUri: mainPath, workspace },
 			).filter((action) => action.title.startsWith("Implement"))
 
 			return { source, actions, workspace, mainPath }
@@ -4504,12 +4495,10 @@ describe("Workspace", () => {
 
 			for (let needle of ["namespace", "Described,"]) {
 				expect(
-					findCodeActions(
-						source,
-						spanOf(source, 12, needle),
-						mainPath,
+					findCodeActions(source, spanOf(source, 12, needle), {
+						documentUri: mainPath,
 						workspace,
-					).map((action) => action.title),
+					}).map((action) => action.title),
 				).not.toContain("Implement 'Described'")
 			}
 		})
@@ -4572,8 +4561,7 @@ describe("Workspace", () => {
 				let [action] = findCodeActions(
 					source,
 					spanOf(source, line, needle),
-					mainPath,
-					workspace,
+					{ documentUri: mainPath, workspace },
 				).filter((entry) =>
 					entry.title.startsWith("Add explicit Type annotation"),
 				)
@@ -4618,8 +4606,7 @@ describe("Workspace", () => {
 			findCodeActions(
 				workspace.sourceOf(filePath) ?? "",
 				spanOf(workspace.sourceOf(filePath) ?? "", 1, "import"),
-				filePath,
-				workspace,
+				{ documentUri: filePath, workspace },
 			).find((action) => action.kind === "source.organizeImports")
 
 		it("should remove every unused entry of a group at once", () => {
@@ -4845,12 +4832,10 @@ describe("Workspace", () => {
 		): Array<CodeActionEntry> {
 			let source = workspace.sourceOf(filePath) ?? ""
 
-			return findCodeActions(
-				source,
-				spanOf(source, line, needle),
-				filePath,
+			return findCodeActions(source, spanOf(source, line, needle), {
+				documentUri: filePath,
 				workspace,
-			)
+			})
 		}
 
 		// The buffers once the action is applied, keyed by the file each edit
@@ -8129,10 +8114,12 @@ describe("Workspace", () => {
 			let entries = findCompletions(
 				edited,
 				cursorPast(edited, 9, "item::"),
-				boxesPath,
 				{
-					offers: workspace.offersFor(boxesPath),
-					namespaces: workspace.namespaceOffersFor(boxesPath),
+					filePath: boxesPath,
+					workspace: {
+						offers: workspace.offersFor(boxesPath),
+						namespaces: workspace.namespaceOffersFor(boxesPath),
+					},
 				},
 			)
 

@@ -324,18 +324,26 @@ export async function runSuites(
 	// The suite an event came from, so a session holding one stream per entry
 	// replaces the right one. Null for the run's own bookends.
 	emit: (event: TestEvent, suite: LoadedSuite | null) => void,
-	// `true` reads the whole table and nothing per test.
-	coverage: boolean | CoverageOptions = false,
-	// Bundles read no files, so the stored snapshots are read here.
-	snapshots: SnapshotOptions = {},
-	// The caller makes the seed, so every bundle of a run draws from one seed
-	// and a printed replay reproduces the whole run.
-	properties: PropertyOptions = {},
-	// The stored baselines, by Module. `snapshots.update` also records a
-	// measurement outside its band instead of failing it.
-	benchmarks: Record<string, BenchmarkStore> = {},
-	// Counted into the plan and written into the stream in their own place.
-	replay: ReplayOptions = {},
+	{
+		coverage = false,
+		snapshots = {},
+		properties = {},
+		benchmarks = {},
+		replay = {},
+	}: {
+		// `true` reads the whole table and nothing per test.
+		coverage?: boolean | CoverageOptions
+		// Bundles read no files, so the stored snapshots are read here.
+		snapshots?: SnapshotOptions
+		// The caller makes the seed, so every bundle of a run draws from one seed
+		// and a printed replay reproduces the whole run.
+		properties?: PropertyOptions
+		// The stored baselines, by Module. `snapshots.update` also records a
+		// measurement outside its band instead of failing it.
+		benchmarks?: Record<string, BenchmarkStore>
+		// Counted into the plan and written into the stream in their own place.
+		replay?: ReplayOptions
+	} = {},
 ): Promise<{
 	planned: number
 	focused: boolean
@@ -673,23 +681,33 @@ export function printReport(
 	context: CLIContext,
 	run: TestRun,
 	sources: Map<string, string>,
-	coverage: CoverageSummary = emptyCoverage,
-	snapshots: SnapshotWrites = noWrites,
-	// Whether every entry came from the bundle cache, noted in the summary.
-	cacheWarm = false,
-	baselines: BenchmarkWrites = noBenchmarkWrites,
-	// How many entries the run compiled, the total the replayed count is shown
-	// against. Zero leaves that note off, as a watch session does.
-	entries = 0,
+	{
+		coverage = emptyCoverage,
+		snapshots = noWrites,
+		cacheWarm = false,
+		baselines = noBenchmarkWrites,
+		entries = 0,
+	}: {
+		coverage?: CoverageSummary
+		snapshots?: SnapshotWrites
+		// Whether every entry came from the bundle cache, noted in the summary.
+		cacheWarm?: boolean
+		baselines?: BenchmarkWrites
+		// How many entries the run compiled, the total the replayed count is shown
+		// against. Zero leaves that note off, as a watch session does.
+		entries?: number
+	} = {},
 ): void {
 	let { failures, summary, tree } = renderTestReport(
 		run,
 		context.report,
 		(module) => (module === null ? null : (sources.get(module) ?? null)),
-		snapshots.recorded,
-		cacheWarm,
-		baselines.recorded,
-		entries,
+		{
+			snapshots: snapshots.recorded,
+			cacheWarm,
+			baselines: baselines.recorded,
+			entries,
+		},
 	)
 
 	if (!context.options.quiet && tree !== "") {
@@ -813,15 +831,12 @@ export async function runTest(
 		}
 	}
 
-	let inputFileNames = await discoverTestFiles(
-		files,
-		command,
-		context.programName,
-		process.cwd(),
-		configuration.root,
-		configuration.exclude,
+	let inputFileNames = await discoverTestFiles(files, command, {
+		programName: context.programName,
+		root: configuration.root,
+		exclude: configuration.exclude,
 		contracts,
-	)
+	})
 
 	if (inputFileNames.length === 0) {
 		emit({ schema: 1, kind: "run-start", tests: 0, focused: false })
@@ -1073,15 +1088,17 @@ export async function runTest(
 			suites,
 			filters,
 			emit,
-			context.options.coverage,
-			{ stored, update: context.options.update },
 			{
-				seed,
-				cases: context.options.cases,
-				counterexamples: corpus.stores,
+				coverage: context.options.coverage,
+				snapshots: { stored, update: context.options.update },
+				properties: {
+					seed,
+					cases: context.options.cases,
+					counterexamples: corpus.stores,
+				},
+				benchmarks: baselines,
+				replay: { entries: cached, order: ordered },
 			},
-			baselines,
-			{ entries: cached, order: ordered },
 		)
 		// `run-end` carries the counts of the one fold of the events, and the
 		// duration measured around the run.
@@ -1210,16 +1227,13 @@ export async function runTest(
 	}
 
 	if (!context.options.json) {
-		printReport(
-			context,
-			run,
-			sources,
+		printReport(context, run, sources, {
 			coverage,
-			written,
+			snapshots: written,
 			cacheWarm,
-			recorded,
-			ordered.length,
-		)
+			baselines: recorded,
+			entries: ordered.length,
+		})
 	}
 
 	await writeCoverageReport(context, coverage)

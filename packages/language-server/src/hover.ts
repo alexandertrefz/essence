@@ -149,12 +149,19 @@ function declaredProtocolsOf(
 export function findHover(
 	program: common.typed.Program,
 	cursor: common.Cursor,
-	parserProgram: parser.Program | null = null,
-	annotations: Array<common.TypeAnnotation> = [],
-	text: string | null = null,
-	// The Protocols the import block bound, so an aliased Protocol is spelled as
-	// the document spells it. A clause naming one reads back as it.
-	imported: Record<string, common.ProtocolType> = {},
+	{
+		parserProgram = null,
+		annotations = [],
+		text = null,
+		imported = {},
+	}: {
+		parserProgram?: parser.Program | null
+		annotations?: Array<common.TypeAnnotation>
+		text?: string | null
+		// The Protocols the import block bound, so an aliased Protocol is spelled as
+		// the document spells it. A clause naming one reads back as it.
+		imported?: Record<string, common.ProtocolType>
+	} = {},
 ): HoverInfo | null {
 	return withProtocolSpellings(protocolSpellings(program, imported), () =>
 		hoverAt(program, cursor, parserProgram, annotations, text, imported),
@@ -665,7 +672,7 @@ function visitDeclaration(
 			) {
 				visitNode(child, state)
 			} else if (label !== null) {
-				visitIdentifier(child, state, label, declared)
+				visitIdentifier(child, state, { label, declared })
 			}
 		},
 		state,
@@ -790,14 +797,13 @@ function visitNamespace(
 			if (field !== "name" || child.nodeType !== "Identifier") {
 				visitNode(child, state)
 			} else if (container === "properties") {
-				visitIdentifier(
-					child,
-					state,
-					`static ${child.content}`,
-					node.properties[String(key)]?.documentation ?? null,
-				)
+				visitIdentifier(child, state, {
+					label: `static ${child.content}`,
+					declared:
+						node.properties[String(key)]?.documentation ?? null,
+				})
 			} else if (!readsAsHead) {
-				visitIdentifier(child, state, undefined, node.documentation)
+				visitIdentifier(child, state, { declared: node.documentation })
 			}
 		},
 		state,
@@ -826,7 +832,7 @@ function visitMethod(
 		node,
 		(child, state, field) => {
 			if (field === "name" && child.nodeType === "Identifier") {
-				visitIdentifier(child, state, label)
+				visitIdentifier(child, state, { label })
 			} else if (child.nodeType === "FunctionValue") {
 				consider(state, child.value.headPosition, child.type, label)
 				forEachTypedChild(child, visitNode, state)
@@ -1015,13 +1021,16 @@ function visitParameter(parameter: common.typed.ParameterNode, state: State) {
 		(child, state, field) => {
 			if (field === "externalName" && child.nodeType === "Identifier") {
 				if (child !== parameter.internalName) {
-					visitIdentifier(child, state, child.content, null, note)
+					visitIdentifier(child, state, {
+						label: child.content,
+						note,
+					})
 				}
 			} else if (
 				field === "internalName" &&
 				child.nodeType === "Identifier"
 			) {
-				visitIdentifier(child, state, child.content, null, note)
+				visitIdentifier(child, state, { label: child.content, note })
 			} else {
 				// A default's Expressions answer for themselves, as in `= @::length()`.
 				// A Pattern's binders and the members they read answer as in a
@@ -1236,9 +1245,15 @@ function describeProtocol(
 function visitIdentifier(
 	node: common.typed.IdentifierNode,
 	state: State,
-	label: string = node.content,
-	declared: common.Documentation | null = null,
-	note: string | null = null,
+	{
+		label = node.content,
+		declared = null,
+		note = null,
+	}: {
+		label?: string
+		declared?: common.Documentation | null
+		note?: string | null
+	} = {},
 ) {
 	consider(state, node.position, node.type, label, declared, note)
 }

@@ -371,18 +371,21 @@ export function computeConformanceMethodMap(
 	protocol: common.ProtocolType,
 	namespace: common.NamespaceType,
 	target: common.Type,
-	assumptions: ReadonlyMap<string, string> = new Map(),
-	// Whether conforming to one Protocol grants another, through Protocol
-	// extension. A caller with a Scope hands the answer in.
-	grants: (declared: string, wanted: string) => boolean = (
-		declared,
-		wanted,
-	) => declared === wanted,
-	// Which Protocol's body the conformer runs for a name, asked of all it
-	// conforms to. A descendant's body is what a direct call reaches, so an
-	// ancestor's witness names it too. A caller with a Scope hands it in.
-	providerOf: (methodName: string) => string | null = (methodName) =>
-		providedMethodProtocol(protocol, methodName),
+	{
+		assumptions = new Map(),
+		grants = (declared, wanted) => declared === wanted,
+		providerOf = (methodName) =>
+			providedMethodProtocol(protocol, methodName),
+	}: {
+		assumptions?: ReadonlyMap<string, string>
+		// Whether conforming to one Protocol grants another, through Protocol
+		// extension. A caller with a Scope hands the answer in.
+		grants?: (declared: string, wanted: string) => boolean
+		// Which Protocol's body the conformer runs for a name, asked of all it
+		// conforms to. A descendant's body is what a direct call reaches, so an
+		// ancestor's witness names it too. A caller with a Scope hands it in.
+		providerOf?: (methodName: string) => string | null
+	} = {},
 ): ConformanceCheckResult {
 	let methodMap: ConformanceMethodMap = {}
 	let providedMethods: ConformanceMethodMap = {}
