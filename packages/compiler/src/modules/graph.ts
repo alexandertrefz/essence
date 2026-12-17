@@ -2,12 +2,7 @@ import * as path from "node:path"
 
 import type { common, parser } from "@essence-lang/interfaces"
 
-import {
-	collectDiagnostics,
-	placelessDiagnostic,
-	primary,
-	reportError,
-} from "../diagnostics/index"
+import { Diagnostics, placelessDiagnostic, primary } from "../diagnostics/index"
 import { parseDocument } from "../documents"
 import { closestMatch } from "../helpers/suggest"
 import { withJavaScriptFunctions } from "../parser/javascriptFunctions"
@@ -107,6 +102,7 @@ export function reportRejection(
 	reason: SpecifierRejection,
 	written: WrittenSpecifier,
 	program: parser.Program,
+	diagnostics: Diagnostics,
 ): void {
 	let { source, section, names } = written
 	let specifier = source.path
@@ -114,7 +110,7 @@ export function reportRejection(
 
 	switch (reason) {
 		case "absolute":
-			reportError(
+			diagnostics.reportError(
 				`Module specifier '${specifier}' is an absolute path`,
 				position,
 				{
@@ -137,7 +133,7 @@ export function reportRejection(
 			return
 
 		case "not-relative":
-			reportError(
+			diagnostics.reportError(
 				`Module specifier '${specifier}' is not a relative path`,
 				position,
 				{
@@ -164,7 +160,7 @@ export function reportRejection(
 			return
 
 		case "missing-extension":
-			reportError(
+			diagnostics.reportError(
 				`Module specifier '${specifier}' does not name a '.es' file`,
 				position,
 				{
@@ -205,7 +201,7 @@ export function reportRejection(
 					!Object.hasOwn(stdlib.protocols, each),
 			)
 
-			reportError(
+			diagnostics.reportError(
 				"A standard library Module is named, not reached by its path",
 				position,
 				{
@@ -236,7 +232,7 @@ export function reportRejection(
 			let names = libraryModuleNames()
 			let suggestion = closestMatch(name, names)
 
-			reportError(
+			diagnostics.reportError(
 				`The standard library has no Module named '${name}'`,
 				position,
 				{
@@ -266,28 +262,32 @@ export function reportRejection(
 		}
 
 		case "self-import":
-			reportError("A Module can not import itself", position, {
-				code: "self-import",
-				labels: [
-					primary(
-						position,
-						"this path names the file it is written in",
-					),
-				],
-				notes: [
-					"Everything a Module declares is in scope inside it already, whether or not it is exported.",
-				],
-				// An import group asks for names already in scope, so it goes.
-				// An export group publishes this Module's own names, which it
-				// writes bare instead.
-				helps: [
-					section === "import"
-						? selfImportRemoval(specifier, names, program)
-						: names.length === 1
-							? `Write '${names[0]}' as a bare entry: 'export { ${names[0]} }'.`
-							: "Write the names as bare entries in the 'export { … }' block — this Module declares them itself.",
-				],
-			})
+			diagnostics.reportError(
+				"A Module can not import itself",
+				position,
+				{
+					code: "self-import",
+					labels: [
+						primary(
+							position,
+							"this path names the file it is written in",
+						),
+					],
+					notes: [
+						"Everything a Module declares is in scope inside it already, whether or not it is exported.",
+					],
+					// An import group asks for names already in scope, so it goes.
+					// An export group publishes this Module's own names, which it
+					// writes bare instead.
+					helps: [
+						section === "import"
+							? selfImportRemoval(specifier, names, program)
+							: names.length === 1
+								? `Write '${names[0]}' as a bare entry: 'export { ${names[0]} }'.`
+								: "Write the names as bare entries in the 'export { … }' block — this Module declares them itself.",
+					],
+				},
+			)
 
 			return
 	}
@@ -333,6 +333,7 @@ function readJavaScriptFiles(
 	program: parser.Program,
 	modulePath: string,
 	host: ModuleHost,
+	diagnostics: Diagnostics,
 ): Map<string, string> {
 	let files = new Map<string, string>()
 
@@ -340,7 +341,7 @@ function readJavaScriptFiles(
 		let specifier = group.source.path
 
 		if (!specifier.startsWith("./") && !specifier.startsWith("../")) {
-			reportError(
+			diagnostics.reportError(
 				`JavaScript specifier '${specifier}' is not a relative path`,
 				group.source.position,
 				{
@@ -366,7 +367,7 @@ function readJavaScriptFiles(
 		let text = files.get(filePath) ?? host.readFile(filePath)
 
 		if (text === undefined) {
-			reportError(
+			diagnostics.reportError(
 				`No JavaScript file was found at '${specifier}'`,
 				group.source.position,
 				{
@@ -396,15 +397,20 @@ function readJavaScriptFiles(
 function reportMissingModule(
 	source: parser.ModuleSpecifierNode,
 	filePath: string,
+	diagnostics: Diagnostics,
 ): void {
-	reportError(`No Module was found at '${source.path}'`, source.position, {
-		code: "module-not-found",
-		labels: [primary(source.position, "nothing could be read here")],
-		notes: [`The specifier resolves to '${filePath}'.`],
-		helps: [
-			"Check the spelling of the path, and that the file is saved where it says.",
-		],
-	})
+	diagnostics.reportError(
+		`No Module was found at '${source.path}'`,
+		source.position,
+		{
+			code: "module-not-found",
+			labels: [primary(source.position, "nothing could be read here")],
+			notes: [`The specifier resolves to '${filePath}'.`],
+			helps: [
+				"Check the spelling of the path, and that the file is saved where it says.",
+			],
+		},
+	)
 }
 
 // One resolution per distinct specifier text, but one Diagnostic per written
@@ -413,6 +419,7 @@ function resolveDependencies(
 	module: Module,
 	readModule: (filePath: string) => Module | null,
 	resolveFor: SpecifierResolver,
+	diagnostics: Diagnostics,
 ): Array<Module> {
 	let resolutions = new Map<string, SpecifierResolution>()
 	let dependencies: Array<Module> = []
@@ -428,7 +435,12 @@ function resolveDependencies(
 		}
 
 		if (resolution.kind === "rejected") {
-			reportRejection(resolution.reason, written, module.program)
+			reportRejection(
+				resolution.reason,
+				written,
+				module.program,
+				diagnostics,
+			)
 
 			continue
 		}
@@ -443,7 +455,7 @@ function resolveDependencies(
 		let dependency = readModule(resolution.filePath)
 
 		if (dependency === null) {
-			reportMissingModule(source, resolution.filePath)
+			reportMissingModule(source, resolution.filePath, diagnostics)
 
 			continue
 		}
@@ -570,18 +582,22 @@ export function loadModuleGraph(
 
 		let document = parseDocument(sourceText, filePath)
 
-		let javascript = collectDiagnostics(() =>
-			readJavaScriptFiles(document.program, filePath, host),
+		let javascript = new Diagnostics()
+		let files = readJavaScriptFiles(
+			document.program,
+			filePath,
+			host,
+			javascript,
 		)
 
 		module = {
 			filePath,
 			sourceText,
 			program: withJavaScriptFunctions(document.program),
-			diagnostics: [...document.diagnostics, ...javascript.diagnostics],
+			diagnostics: [...document.diagnostics, ...javascript.reported],
 			dependencies: [],
 			resolutions: new Map(),
-			javascript: javascript.result,
+			javascript: files,
 		}
 
 		loaded.set(filePath, module)
@@ -641,13 +657,19 @@ function resolveAll(
 
 		resolved.add(module.filePath)
 
-		let { result, diagnostics } = collectDiagnostics(() =>
-			resolveDependencies(module, readModule, resolveFor),
+		let diagnostics = new Diagnostics()
+		let dependencies = resolveDependencies(
+			module,
+			readModule,
+			resolveFor,
+			diagnostics,
 		)
 
-		module.dependencies = result.map((dependency) => dependency.filePath)
-		module.diagnostics.push(...diagnostics)
-		pending.push(...result)
+		module.dependencies = dependencies.map(
+			(dependency) => dependency.filePath,
+		)
+		module.diagnostics.push(...diagnostics.reported)
+		pending.push(...dependencies)
 	}
 }
 

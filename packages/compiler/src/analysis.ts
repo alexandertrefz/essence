@@ -2,12 +2,11 @@ import type { common, parser } from "@essence-lang/interfaces"
 
 import type { CompileMode } from "./compileMode"
 import {
-	collectDiagnostics,
 	containsErrors,
+	Diagnostics,
 	inSourceOrder,
 	internalError,
 	primary,
-	reportError,
 } from "./diagnostics/index"
 import { enrichDocument, parseDocument } from "./documents"
 import type { LinkedModule } from "./modules/index"
@@ -255,32 +254,32 @@ function brokenDependencyDiagnostics(
 		...(program.exports?.groups ?? []),
 	].map((group) => group.source)
 
-	let { diagnostics } = collectDiagnostics(() => {
-		for (let source of sources) {
-			if (reported.has(source.path) || !hasErrors(source.path)) {
-				continue
-			}
+	let diagnostics = new Diagnostics()
 
-			reported.add(source.path)
-
-			reportError(
-				`${source.path} has errors of its own`,
-				source.position,
-				{
-					code: "dependency-has-errors",
-					labels: [
-						primary(source.position, "this Module did not compile"),
-					],
-					notes: [
-						"What a Module exports is read off a Module that compiled. Until that one does, a name this file asks for may resolve to an Error, or not resolve at all.",
-					],
-					helps: [
-						`Open ${source.path} — its own Diagnostics say what is wrong there.`,
-					],
-				},
-			)
+	for (let source of sources) {
+		if (reported.has(source.path) || !hasErrors(source.path)) {
+			continue
 		}
-	})
 
-	return diagnostics
+		reported.add(source.path)
+
+		diagnostics.reportError(
+			`${source.path} has errors of its own`,
+			source.position,
+			{
+				code: "dependency-has-errors",
+				labels: [
+					primary(source.position, "this Module did not compile"),
+				],
+				notes: [
+					"What a Module exports is read off a Module that compiled. Until that one does, a name this file asks for may resolve to an Error, or not resolve at all.",
+				],
+				helps: [
+					`Open ${source.path} — its own Diagnostics say what is wrong there.`,
+				],
+			},
+		)
+	}
+
+	return [...diagnostics.reported]
 }

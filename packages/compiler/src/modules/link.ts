@@ -4,6 +4,7 @@ import { type CompileMode, modeOf } from "../compileMode"
 import {
 	collectDiagnostics,
 	Diagnostics,
+	openDiagnostics,
 	primary,
 	reportError,
 	reportWarning,
@@ -888,6 +889,7 @@ export function bindLibraryImports(
 						names: group.entries.map((entry) => entry.name.content),
 					},
 					program,
+					openDiagnostics(),
 				)
 			}
 
