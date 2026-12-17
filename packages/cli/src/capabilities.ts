@@ -19,6 +19,8 @@ type Streams = {
 // know and nothing depends on the answer.
 export type Capabilities = {
 	colorLevel: ColorLevel
+	// Text and background swapped. It is not a colour, so `NO_COLOR` leaves it on.
+	inverse: boolean
 	unicode: boolean
 	// OSC 8, a link behind a piece of text.
 	hyperlinks: boolean
@@ -226,11 +228,14 @@ export function detectCapabilities(
 	let ci = runsInCI(env)
 	// A dumb terminal prints an escape sequence as text.
 	let readsSequences = isInteractive(stderr, env) && env.TERM !== "dumb"
+	let colorLevel = colorLevelFor(choices.color ?? "auto", stderr, env)
 
 	return {
 		// Colour and every sequence follow stderr, where human-facing output goes when
 		// stdout is a pipe.
-		colorLevel: colorLevelFor(choices.color ?? "auto", stderr, env),
+		colorLevel,
+		// With colour off, a pipe on either stream keeps its output free of escapes.
+		inverse: colorLevel > 0 || (readsSequences && stdout.isTTY === true),
 		unicode: supportsUnicode(env, platform),
 		hyperlinks:
 			switchFor(env.FORCE_HYPERLINK) ??

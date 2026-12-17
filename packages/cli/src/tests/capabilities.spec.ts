@@ -117,6 +117,37 @@ describe("terminal capabilities", () => {
 		})
 	})
 
+	describe("inverse video", () => {
+		it("outlives colour on a terminal", () => {
+			expect(detect({}).inverse).toBe(true)
+			expect(detect({ NO_COLOR: "1" }).inverse).toBe(true)
+			expect(detect({ FORCE_COLOR: "0" }).inverse).toBe(true)
+			expect(detect({}, { color: "never" }).inverse).toBe(true)
+		})
+
+		it("is off without colour in a pipe, in CI and on a dumb terminal", () => {
+			let env = { NO_COLOR: "1" }
+
+			expect(detect(env, { stderr: pipe }).inverse).toBe(false)
+			expect(detect(env, { stdout: pipe }).inverse).toBe(false)
+			expect(detect({ ...env, CI: "true" }).inverse).toBe(false)
+			expect(detect({ TERM: "dumb" }).inverse).toBe(false)
+		})
+
+		it("comes with colour wherever colour is forced", () => {
+			let streams = { stdout: pipe, stderr: pipe }
+
+			expect(detect({}, { ...streams, color: "always" }).inverse).toBe(
+				true,
+			)
+			expect(detect({ FORCE_COLOR: "1" }, streams).inverse).toBe(true)
+			expect(
+				detect({ TERM: "dumb" }, { ...streams, color: "always" })
+					.inverse,
+			).toBe(true)
+		})
+	})
+
 	describe("--color", () => {
 		it("reads each choice, and auto without the flag", () => {
 			let read = (...flags: Array<string>) =>

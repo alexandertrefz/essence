@@ -51,7 +51,11 @@ export function createContext(
 			stderr: terminal.stderr,
 		},
 	)
-	let theme = createTheme(capabilities.colorLevel > 0, capabilities.unicode)
+	let theme = createTheme(
+		capabilities.colorLevel > 0,
+		capabilities.unicode,
+		capabilities.inverse,
+	)
 	let palette = createPalette(theme)
 
 	return {

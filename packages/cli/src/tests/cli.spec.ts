@@ -966,6 +966,51 @@ describe("CLI", () => {
 			}
 		})
 
+		describe("the verdict badge", () => {
+			let variants = [
+				["worked", "BUILD SUCCESSFUL", 32],
+				["lookHere", "76% CAUGHT", 33],
+				["failed", "TESTS FAILED", 31],
+			] as const
+
+			it("fills a block with the verdict's colour, in bold", () => {
+				let { badge } = createPalette(createTheme(true, true))
+
+				for (let [verdict, text, colour] of variants) {
+					expect(badge[verdict](text)).toBe(
+						`\x1b[${colour}m\x1b[7m\x1b[1m ${text} \x1b[22m\x1b[27m\x1b[39m`,
+					)
+				}
+			})
+
+			it("keeps the block, and only the block, under NO_COLOR", () => {
+				let palette = createPalette(createTheme(false, true, true))
+
+				for (let [verdict, text] of variants) {
+					expect(palette.badge[verdict](text)).toBe(
+						`\x1b[7m ${text} \x1b[27m`,
+					)
+				}
+
+				expect(palette.failed("boom")).toBe("boom")
+				expect(palette.strong("boom")).toBe("boom")
+			})
+
+			it("is its words alone in a pipe", () => {
+				let { badge } = createPalette(createTheme(false, true))
+
+				for (let [verdict, text] of variants) {
+					expect(badge[verdict](text)).toBe(text)
+				}
+			})
+
+			it("draws nothing for no text", () => {
+				let { badge } = createPalette(createTheme(true, true))
+
+				expect(badge.worked("")).toBe("")
+			})
+		})
+
 		// A renderer asks for a meaning. Naming a colour outside the theme would let
 		// one colour drift into two meanings.
 		it("keeps colour names inside the theme", () => {

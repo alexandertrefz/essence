@@ -11,6 +11,7 @@ export type Style =
 	| "dim"
 	| "italic"
 	| "underline"
+	| "inverse"
 	| "red"
 	| "green"
 	| "yellow"
@@ -22,6 +23,8 @@ export type Style =
 
 export type Theme = {
 	color: boolean
+	// Inverse video is not a colour, so a terminal under `NO_COLOR` still draws it.
+	inverse: boolean
 	unicode: boolean
 	symbols: {
 		success: string
@@ -74,9 +77,14 @@ const asciiSymbols: Theme["symbols"] = {
 	line: "-",
 }
 
-export function createTheme(color: boolean, unicode: boolean): Theme {
+export function createTheme(
+	color: boolean,
+	unicode: boolean,
+	inverse: boolean = color,
+): Theme {
 	return {
 		color,
+		inverse,
 		unicode,
 		symbols: unicode ? unicodeSymbols : asciiSymbols,
 	}
@@ -96,22 +104,25 @@ export function style(
 	styles: Style | Array<Style>,
 	text: string,
 ): string {
-	if (!theme.color || text === "") {
+	let list = Array.isArray(styles) ? styles : [styles]
+	let drawn = theme.color
+		? list
+		: list.filter((each) => each === "inverse" && theme.inverse)
+
+	if (drawn.length === 0 || text === "") {
 		return text
 	}
 
-	let list = Array.isArray(styles) ? styles : [styles]
-
-	return styleText(resolveStyles(list), text, { validateStream: false })
+	return styleText(resolveStyles(drawn), text, { validateStream: false })
 }
+
+// It worked, it failed, or it worked and something needs a look.
+export type Verdict = "worked" | "failed" | "lookHere"
 
 // Renderers ask for what a piece of text means, never for a colour, so a colour
 // keeps one meaning across every report.
 export type Token =
-	// A verdict.
-	| "worked"
-	| "failed"
-	| "lookHere"
+	| Verdict
 	// Something the reader can type: a command, a flag.
 	| "typeable"
 	// A value from the reader's program.
@@ -145,7 +156,20 @@ export const namedColorTable: TokenTable = {
 	placeholder: ["dim", "italic"],
 }
 
-export type Palette = Record<Token, (text: string) => string>
+export type Palette = Record<Token, (text: string) => string> & {
+	// The overall result of a run, such as `TESTS PASSED`. A run prints one, on the
+	// line that says whether it worked.
+	badge: Record<Verdict, (text: string) => string>
+}
+
+// The verdict's colour in inverse video, so the text takes the terminal's own
+// background and stays readable on a light and a dark theme. Where there is no
+// block to fill, the badge is its words alone, without the padding.
+function drawBadge(theme: Theme, styles: Array<Style>, text: string): string {
+	return theme.inverse && text !== ""
+		? style(theme, [...styles, "inverse", "bold"], ` ${text} `)
+		: text
+}
 
 export function createPalette(
 	theme: Theme,
@@ -155,6 +179,10 @@ export function createPalette(
 		(token: Token) =>
 		(text: string): string =>
 			style(theme, table[token], text)
+	let badge =
+		(verdict: Verdict) =>
+		(text: string): string =>
+			drawBadge(theme, table[verdict], text)
 
 	return {
 		worked: apply("worked"),
@@ -168,6 +196,11 @@ export function createPalette(
 		chrome: apply("chrome"),
 		strong: apply("strong"),
 		placeholder: apply("placeholder"),
+		badge: {
+			worked: badge("worked"),
+			failed: badge("failed"),
+			lookHere: badge("lookHere"),
+		},
 	}
 }
 
