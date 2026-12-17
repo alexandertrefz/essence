@@ -39,10 +39,10 @@ implementation {
 $ essence check greeting.es
   ✔ greeting.es no errors
 
-    read      0.11 ms  ░
-    parse      1.1 ms  █
+    read      0.11 ms  ▏
+    parse      1.1 ms  █▍
     enrich      19 ms  ████████████████████████
-    validate  0.46 ms  █
+    validate  0.46 ms  ▋
 
     total   22 ms
 ```
@@ -107,15 +107,15 @@ Put line 3 back to `constant name = "world"` before the next step.
 $ essence build greeting.es
   ✔ greeting.es → greeting.js
 
-    read      0.09 ms  ░
-    parse      1.2 ms  ██
-    enrich      19 ms  ███████████████████████
-    validate  0.85 ms  █
-    simplify  0.21 ms  ░
-    optimise   1.1 ms  █
+    read      0.09 ms  ▏
+    parse      1.2 ms  █▌
+    enrich      19 ms  ████████████████████████
+    validate  0.85 ms  █▏
+    simplify  0.21 ms  ▎
+    optimise   1.1 ms  █▍
     generate    19 ms  ████████████████████████
-    bundle      14 ms  █████████████████
-    write      2.7 ms  ███
+    bundle      14 ms  █████████████████▋
+    write      2.7 ms  ███▍
 
     output  2.3 kB · 873 B gzipped
     total   62 ms
@@ -156,10 +156,10 @@ A few flags change what gets written:
 $ essence run greeting.es
   ✔ compiled greeting.es · bundle reused
 
-    read      0.08 ms  ░
-    parse      1.1 ms  █
+    read      0.08 ms  ▏
+    parse      1.1 ms  █▌
     enrich      18 ms  ████████████████████████
-    validate  0.85 ms  █
+    validate  0.85 ms  █▏
 
     output  2.3 kB · 873 B gzipped
     total   21 ms
@@ -220,15 +220,15 @@ $ essence watch greeting.es --execute
   essence watch · greeting.es
   ✔ greeting.es → greeting.js
 
-    read      0.10 ms  ░
-    parse      1.6 ms  ██
+    read      0.10 ms  ▏
+    parse      1.6 ms  █▉
     enrich      20 ms  ████████████████████████
-    validate  0.39 ms  ░
-    simplify  0.22 ms  ░
-    optimise   1.1 ms  █
-    generate    19 ms  ███████████████████████
-    bundle      14 ms  █████████████████
-    write      2.8 ms  ███
+    validate  0.39 ms  ▌
+    simplify  0.22 ms  ▎
+    optimise   1.1 ms  █▍
+    generate    19 ms  ██████████████████████▊
+    bundle      14 ms  ████████████████▊
+    write      2.8 ms  ███▍
 
     output  2.4 kB · 879 B gzipped
     total   65 ms

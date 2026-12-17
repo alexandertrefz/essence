@@ -1,5 +1,5 @@
 import { isInteractive, terminalWidth } from "./capabilities"
-import { visibleLength } from "./theme"
+import { truncate } from "./layout"
 
 // Progress is drawn to stderr, so stdout carries only data, as pipes and
 // `--json` need.
@@ -50,39 +50,6 @@ export function clearScreen(
 	if (isInteractive(stream, env)) {
 		stream.write(CLEAR_SCREEN)
 	}
-}
-
-// Truncation counts visible characters only, leaving colour escapes in place.
-// The caller's styling appends the closing reset.
-export function truncate(text: string, width: number): string {
-	if (width <= 1 || visibleLength(text) <= width) {
-		return text
-	}
-
-	let result = ""
-	let visible = 0
-	let index = 0
-
-	while (index < text.length && visible < width - 1) {
-		if (text[index] === "\x1b") {
-			let end = text.indexOf("m", index)
-
-			if (end === -1) {
-				break
-			}
-
-			result += text.slice(index, end + 1)
-			index = end + 1
-
-			continue
-		}
-
-		result += text[index]
-		index += 1
-		visible += 1
-	}
-
-	return `${result}…`
 }
 
 // A block of lines redrawn in place. Each frame is one `write`, since a frame

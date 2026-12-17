@@ -63,6 +63,7 @@ import {
 	resolveOutputFiles,
 } from "../inputs"
 import { type JSONReport, toJSONReport } from "../json"
+import { visibleLength } from "../layout"
 import {
 	type CompileOutcome,
 	compileFile,
@@ -89,14 +90,13 @@ import {
 	renderWatchFooter,
 } from "../report"
 import { createCompileSession, groupEntries } from "../session"
-import { type Terminal, truncate } from "../terminal"
+import type { Terminal } from "../terminal"
 import {
 	createPalette,
 	createTheme,
 	namedColorTable,
 	stripAnsi,
 	type Token,
-	visibleLength,
 } from "../theme"
 import { within, withFiles } from "./harness"
 
@@ -1090,23 +1090,6 @@ describe("CLI", () => {
 			expect(renderWatchFooter(report, "rebuild", false)).toEndWith(
 				"watching for changes",
 			)
-		})
-
-		it("leaves short lines alone", () => {
-			expect(truncate("hello", 20)).toBe("hello")
-		})
-
-		it("truncates by visible width, ignoring escapes", () => {
-			let palette = createPalette(createTheme(true, true))
-			let truncated = truncate(palette.failed("abcdefghij"), 5)
-
-			expect(visibleLength(truncated)).toBeLessThanOrEqual(5)
-		})
-
-		// A terminal with no known width reports zero columns, which must not truncate
-		// every line.
-		it("does not truncate when the width is unknown", () => {
-			expect(truncate("hello", 0)).toBe("hello")
 		})
 	})
 

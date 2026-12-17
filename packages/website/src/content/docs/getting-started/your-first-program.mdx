@@ -57,10 +57,10 @@ Seven things in this file, each linked:
 $ essence check hello.es
   ✔ hello.es no errors
 
-    read      0.27 ms  ░
-    parse      1.4 ms  ██
+    read      0.27 ms  ▎
+    parse      1.4 ms  █▌
     enrich      22 ms  ████████████████████████
-    validate  0.45 ms  ░
+    validate  0.45 ms  ▌
 
     total   25 ms
 ```
@@ -86,15 +86,15 @@ A check stops after `validate`, so it is the fastest way to find out whether a p
 $ essence run hello.es
   ✔ compiled hello.es
 
-    read      0.09 ms  ░
-    parse      1.4 ms  ██
-    enrich      20 ms  ███████████████████████
-    validate  0.43 ms  █
-    simplify  0.25 ms  ░
-    optimise   1.6 ms  ██
+    read      0.09 ms  ▏
+    parse      1.4 ms  █▋
+    enrich      20 ms  ██████████████████████▉
+    validate  0.43 ms  ▌
+    simplify  0.25 ms  ▎
+    optimise   1.6 ms  █▉
     generate    21 ms  ████████████████████████
-    bundle      15 ms  ██████████████████
-    write      2.8 ms  ███
+    bundle      15 ms  █████████████████▏
+    write      2.8 ms  ███▎
 
     output  6.4 kB · 1.9 kB gzipped
     total   70 ms

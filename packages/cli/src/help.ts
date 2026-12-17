@@ -8,13 +8,14 @@ import {
 	visibleOptions,
 	withProgramName,
 } from "./commands"
+import { columns, widest } from "./layout"
 import type { Palette } from "./theme"
-import { visibleLength } from "./theme"
 
 // Help is rendered to a fixed measure rather than the terminal's width, so it
 // scans well and reads the same everywhere.
 const MAX_WIDTH = 88
 const INDENT = "  "
+const DEFINITION_GAP = 3
 
 export type HelpContext = {
 	palette: Palette
@@ -82,42 +83,26 @@ function signature(
 	return `${short}${name}${value}`
 }
 
-function columns(
+// A list of names, each with its wrapped explanation beside it.
+function definitions(
 	rows: Array<{ left: string; right: string }>,
 	context: HelpContext,
-	gap = 3,
 ): Array<string> {
-	let width = measure(context)
-	let longest = rows.reduce(
-		(max, row) => Math.max(max, visibleLength(row.left)),
-		0,
-	)
-	let leftWidth = longest + gap
-	let rightWidth = width - INDENT.length * 2 - leftWidth
-	let lines: Array<string> = []
+	let leftWidth = widest(rows.map((row) => row.left)) + DEFINITION_GAP
+	let rightWidth = measure(context) - INDENT.length * 2 - leftWidth
 
-	for (let row of rows) {
-		// A row with an empty right column gets no padding, so no trailing whitespace.
-		if (row.right === "") {
-			lines.push(`${INDENT}${INDENT}${row.left}`)
+	return columns(
+		rows.flatMap((row) => {
+			let [first = "", ...continuations] =
+				rightWidth < 24 ? [row.right] : wrap(row.right, rightWidth)
 
-			continue
-		}
-
-		let padding = " ".repeat(leftWidth - visibleLength(row.left))
-		let wrapped =
-			rightWidth < 24 ? [row.right] : wrap(row.right, rightWidth)
-
-		lines.push(`${INDENT}${INDENT}${row.left}${padding}${wrapped[0] ?? ""}`)
-
-		for (let continuation of wrapped.slice(1)) {
-			lines.push(
-				`${INDENT}${INDENT}${" ".repeat(leftWidth)}${continuation}`,
-			)
-		}
-	}
-
-	return lines
+			return [
+				[row.left, first],
+				...continuations.map((continuation) => ["", continuation]),
+			]
+		}),
+		{ gap: DEFINITION_GAP },
+	).map((line) => `${INDENT}${INDENT}${line}`)
 }
 
 function section(context: HelpContext, title: string): Array<string> {
@@ -162,7 +147,7 @@ function renderCompactOptions(
 	options: Array<OptionSpec>,
 	context: HelpContext,
 ): Array<string> {
-	return columns(
+	return definitions(
 		visibleOptions(options).map((option) => ({
 			left: signature(option, context.palette),
 			right: named(option.summary, context),
@@ -224,7 +209,7 @@ export function renderOverview(context: HelpContext): string {
 
 	lines.push(...section(context, "usage"))
 	lines.push(
-		...columns(
+		...definitions(
 			[
 				{
 					left: palette.typeable(
@@ -250,7 +235,7 @@ export function renderOverview(context: HelpContext): string {
 
 	lines.push(...section(context, "commands"))
 	lines.push(
-		...columns(
+		...definitions(
 			commands.map((command) => ({
 				left: palette.typeable(command.name),
 				right:

@@ -1,5 +1,5 @@
 export { characterWidth } from "./characterWidth"
-export { type Color, Colors, paint, stripAnsi } from "./color"
+export { ANSI_PATTERN, type Color, Colors, paint, stripAnsi } from "./color"
 export {
 	type CharSet,
 	Config,

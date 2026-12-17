@@ -40,6 +40,8 @@ export type Theme = {
 		bullet: string
 		arrow: string
 		bar: string
+		// The parts of a bar's last cell, thinnest first. ASCII has none.
+		barPartials: string
 		barEmpty: string
 		line: string
 	}
@@ -57,6 +59,7 @@ const unicodeSymbols: Theme["symbols"] = {
 	bullet: "·",
 	arrow: "→",
 	bar: "█",
+	barPartials: "▏▎▍▌▋▊▉",
 	barEmpty: "░",
 	line: "─",
 }
@@ -73,6 +76,7 @@ const asciiSymbols: Theme["symbols"] = {
 	bullet: "*",
 	arrow: "->",
 	bar: "#",
+	barPartials: "",
 	barEmpty: ".",
 	line: "-",
 }
@@ -206,7 +210,3 @@ export function createPalette(
 
 // Re-exported from the Diagnostic renderer, which needs the same pattern.
 export { stripAnsi }
-
-export function visibleLength(text: string): number {
-	return stripAnsi(text).length
-}

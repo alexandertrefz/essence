@@ -28,6 +28,7 @@ import {
 } from "@essence-lang/compiler/testing"
 import type { common } from "@essence-lang/interfaces"
 
+import { columns } from "./layout"
 import type { ReportContext } from "./report"
 import { formatDuration, pluralise } from "./report"
 
@@ -781,56 +782,36 @@ export function renderCoverage(
 	}
 
 	let { palette } = context
-	let rows = summary.files.filter(isReported).map((file) => ({
-		file: moduleLabel(file.module),
-		lines: ratioLabel(file.lines),
-		branches: ratioLabel(file.branches),
-		cases:
+	let rows = summary.files.filter(isReported).flatMap((file) => {
+		let [first = "", ...others] = missedLabels(file)
+		let cases =
 			file.cases.total === 0
 				? "–"
-				: `${file.cases.covered}/${file.cases.total}`,
-		missed: missedLabels(file),
-	}))
-	let widths = {
-		file: widest(["File", ...rows.map((row) => row.file)]),
-		lines: widest(["Lines", ...rows.map((row) => row.lines)]),
-		branches: widest(["Branches", ...rows.map((row) => row.branches)]),
-		cases: widest(["Cases", ...rows.map((row) => row.cases)]),
-	}
+				: `${file.cases.covered}/${file.cases.total}`
 
-	let lines = [
-		palette.context(
-			` ${pad("File", widths.file)}  ${pad("Lines", widths.lines)}  ${pad(
-				"Branches",
-				widths.branches,
-			)}  ${pad("Cases", widths.cases)}  Not taken`,
-		),
-	]
-
-	for (let row of rows) {
-		let head =
-			` ${pad(row.file, widths.file)}  ` +
-			`${palette.measure(pad(row.lines, widths.lines))}  ` +
-			`${palette.measure(pad(row.branches, widths.branches))}  ` +
-			`${palette.measure(pad(row.cases, widths.cases))}  `
-		let indent = " ".repeat(
-			1 +
-				widths.file +
-				2 +
-				widths.lines +
-				2 +
-				widths.branches +
-				2 +
-				widths.cases +
-				2,
-		)
-
-		lines.push(`${head}${palette.context(row.missed[0] ?? "")}`.trimEnd())
-
-		for (let missed of row.missed.slice(1)) {
-			lines.push(`${indent}${palette.context(missed)}`)
-		}
-	}
+		return [
+			[
+				moduleLabel(file.module),
+				palette.measure(ratioLabel(file.lines)),
+				palette.measure(ratioLabel(file.branches)),
+				palette.measure(cases),
+				palette.context(first),
+			],
+			...others.map((missed) => [
+				"",
+				"",
+				"",
+				"",
+				palette.context(missed),
+			]),
+		]
+	})
+	let lines = columns([
+		["File", "Lines", "Branches", "Cases", "Not taken"],
+		...rows,
+	]).map((line, index) =>
+		index === 0 ? palette.context(` ${line}`) : ` ${line}`,
+	)
 
 	for (let choice of summary.choices) {
 		for (let entry of choice.cases) {
@@ -867,14 +848,6 @@ function ratioLabel(ratio: CoverageRatio): string {
 	let percentage = percentageOf(ratio)
 
 	return percentage === null ? "–" : `${percentage}%`
-}
-
-function widest(values: Array<string>): number {
-	return values.reduce((width, value) => Math.max(width, value.length), 0)
-}
-
-function pad(value: string, width: number): string {
-	return value.padEnd(width)
 }
 
 // #endregion

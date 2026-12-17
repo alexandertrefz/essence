@@ -58,7 +58,9 @@ export function paint(text: string, color: Color | null): string {
 	return `\x1b[${styleCode(color)}m${text}\x1b[0m`
 }
 
-const ANSI_PATTERN = /\x1b\[[0-9;]*m/g
+// A style, or an operating system command such as the one that opens a link. A
+// terminal takes a bell or a string terminator as the end of a command.
+export const ANSI_PATTERN = /\x1b(?:\[[0-9;]*m|\][^\x07\x1b]*(?:\x07|\x1b\\))/g
 
 export function stripAnsi(text: string): string {
 	return text.replace(ANSI_PATTERN, "")

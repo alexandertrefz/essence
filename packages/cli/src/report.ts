@@ -4,10 +4,10 @@ import {
 } from "@essence-lang/compiler/diagnostics/render"
 import type { common } from "@essence-lang/interfaces"
 
+import { bar, columns, padEnd, padStart, widest } from "./layout"
 import { type CompileOutcome, ownDiagnostics, type StageName } from "./pipeline"
 import type { Terminal } from "./terminal"
 import type { Palette, Theme } from "./theme"
-import { visibleLength } from "./theme"
 
 // Every line the CLI prints about a finished compilation, rendered as strings so
 // specs can assert on it without a terminal.
@@ -81,14 +81,6 @@ export function pluralise(
 	return count === 1 ? `${count} ${singular}` : `${count} ${plural}`
 }
 
-function padVisible(text: string, width: number): string {
-	return text + " ".repeat(Math.max(0, width - visibleLength(text)))
-}
-
-function padVisibleStart(text: string, width: number): string {
-	return " ".repeat(Math.max(0, width - visibleLength(text))) + text
-}
-
 // Diagnostics go through the shared Ariadne renderer, so they look the same in
 // the Language Server. Each Module gets a block against its own source, closed by
 // its tally. The compilation's own Diagnostics render against the entry.
@@ -139,14 +131,12 @@ function stageBar(
 		return ""
 	}
 
-	let filled = Math.round((duration / longest) * BAR_WIDTH)
 	let { palette, theme } = context
+	let filled = bar(theme, duration / longest, BAR_WIDTH)
 
-	if (filled === 0) {
-		return palette.chrome(theme.symbols.barEmpty)
-	}
-
-	return palette.measure(theme.symbols.bar.repeat(filled))
+	return filled === ""
+		? palette.chrome(theme.symbols.barEmpty)
+		: palette.measure(filled)
 }
 
 function renderStageBreakdown(
@@ -162,28 +152,15 @@ function renderStageBreakdown(
 		(max, timing) => Math.max(max, timing.duration),
 		0,
 	)
-	let nameWidth = outcome.timings.reduce(
-		(max, timing) => Math.max(max, timing.name.length),
-		0,
-	)
-	let durations = outcome.timings.map((timing) =>
-		formatDuration(timing.duration),
-	)
-	let durationWidth = durations.reduce(
-		(max, text) => Math.max(max, text.length),
-		0,
-	)
 
-	return outcome.timings.map((timing, index) => {
-		let name = palette.context(padVisible(timing.name, nameWidth))
-		let duration = padVisibleStart(durations[index], durationWidth)
-
-		return `${INDENT}${INDENT}${name}  ${duration}  ${stageBar(
-			timing.duration,
-			longest,
-			context,
-		)}`
-	})
+	return columns(
+		outcome.timings.map((timing) => [
+			palette.context(timing.name),
+			formatDuration(timing.duration),
+			stageBar(timing.duration, longest, context),
+		]),
+		{ alignEnd: [1] },
+	).map((line) => `${INDENT}${INDENT}${line}`)
 }
 
 function outcomeSymbol(
@@ -259,7 +236,7 @@ function sizeLine(
 					`${formatBytes(outcome.gzipBytes)} gzipped`,
 				)}`
 
-	return `${INDENT}${INDENT}${palette.context(padVisible("output", 8))}${size}${gzip}`
+	return `${INDENT}${INDENT}${palette.context(padEnd("output", 8))}${size}${gzip}`
 }
 
 function warningLine(
@@ -274,7 +251,7 @@ function warningLine(
 
 	let { palette } = context
 
-	return `${INDENT}${INDENT}${palette.context(padVisible("notes", 8))}${palette.lookHere(
+	return `${INDENT}${INDENT}${palette.context(padEnd("notes", 8))}${palette.lookHere(
 		pluralise(warnings, "warning"),
 	)}`
 }
@@ -335,7 +312,7 @@ export function renderSingleReport(
 	}
 
 	lines.push(
-		`${INDENT}${INDENT}${palette.context(padVisible("total", 8))}${palette.measure(
+		`${INDENT}${INDENT}${palette.context(padEnd("total", 8))}${palette.measure(
 			formatDuration(outcome.duration),
 		)}`,
 	)
@@ -478,31 +455,22 @@ export function renderBatchReport(
 	let inputTexts = outcomes.map((outcome) =>
 		displayPath(outcome.inputFileName),
 	)
-	let inputWidth = inputTexts.reduce(
-		(max, text) => Math.max(max, text.length),
-		0,
-	)
+	let inputWidth = widest(inputTexts)
 	let outputTexts = outcomes.map((outcome) =>
 		outcome.ok && outcome.outputFileName !== null
 			? displayPath(outcome.outputFileName)
 			: "",
 	)
-	let outputWidth = outputTexts.reduce(
-		(max, text) => Math.max(max, text.length),
-		0,
-	)
+	let outputWidth = widest(outputTexts)
 	let sizeTexts = outcomes.map((outcome) =>
 		outcome.bytes === null ? "" : formatBytes(outcome.bytes),
 	)
-	let sizeWidth = sizeTexts.reduce(
-		(max, text) => Math.max(max, text.length),
-		0,
-	)
+	let sizeWidth = widest(sizeTexts)
 
 	for (let [index, outcome] of outcomes.entries()) {
 		let symbol = outcomeSymbol(outcome, context)
-		let input = padVisible(palette.path(inputTexts[index]), inputWidth)
-		let duration = padVisibleStart(formatDuration(outcome.duration), 8)
+		let input = padEnd(palette.path(inputTexts[index]), inputWidth)
+		let duration = padStart(formatDuration(outcome.duration), 8)
 
 		if (!outcome.ok) {
 			let { errors } = countDiagnostics(outcome.diagnostics)
@@ -524,8 +492,8 @@ export function renderBatchReport(
 			continue
 		}
 
-		let output = padVisible(palette.path(outputTexts[index]), outputWidth)
-		let size = padVisibleStart(palette.measure(sizeTexts[index]), sizeWidth)
+		let output = padEnd(palette.path(outputTexts[index]), outputWidth)
+		let size = padStart(palette.measure(sizeTexts[index]), sizeWidth)
 
 		lines.push(
 			`${INDENT}${INDENT}${symbol} ${input} ${palette.context(
