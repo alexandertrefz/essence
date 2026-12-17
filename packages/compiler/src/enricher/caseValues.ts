@@ -39,6 +39,7 @@ import { aliasTypeParameters, offeredCases, payloadCase } from "./aliasCases"
 import {
 	declareVariableInScope,
 	enrichExpression,
+	type PayloadReadings,
 	positionWasRefused,
 	refuseRefinementMatcher,
 } from "./enrichers"
@@ -140,39 +141,38 @@ export function resolveCaseReference(
 	return caseType
 }
 
-// Every Type a bare Case was measured against before it failed to resolve, read
-// only by the report. A probe keeps nothing it read, so this keeps the
-// positions. Keyed on the name Node, and each Type is recorded once, since the
-// language server reuses one parse tree on every keystroke.
-const expectedChoicesForCase = new WeakMap<
-	parser.IdentifierNode,
-	Array<common.Type>
->()
-function noteExpectedChoice(
-	caseName: parser.IdentifierNode,
+// Every Type a bare Case was measured against without resolving, each once,
+// read only by its `unknown-case` report. A call keeps one list per Argument,
+// so the report names what every candidate offered. Any other reading keeps
+// its own.
+export type OfferedChoices = Array<common.Type>
+
+function noteOfferedChoice(
+	offered: OfferedChoices,
 	expectedType: common.Type,
 ): void {
-	let expectations = expectedChoicesForCase.get(caseName)
-
-	if (expectations === undefined) {
-		expectedChoicesForCase.set(caseName, [expectedType])
-	} else if (
-		!expectations.some((recorded) =>
-			isDeepStrictEqual(recorded, expectedType),
-		)
+	if (
+		!offered.some((recorded) => isDeepStrictEqual(recorded, expectedType))
 	) {
-		expectations.push(expectedType)
+		offered.push(expectedType)
 	}
+}
+
+// What a call's probes share about a Case construction it passes: the payload
+// readings, and the Types each candidate offered it.
+export type CaseArgument = {
+	payload: PayloadReadings
+	offered: OfferedChoices
 }
 
 // The Choices a position accepts, grouped by Choice, each with the Cases the
 // position accepts rather than the Choice's whole declaration.
 function expectedChoicesOf(
-	caseName: parser.IdentifierNode,
+	offered: OfferedChoices,
 ): Map<string, Array<common.CaseType>> {
 	let choices = new Map<string, Array<common.CaseType>>()
 
-	for (let expectation of expectedChoicesForCase.get(caseName) ?? []) {
+	for (let expectation of offered) {
 		for (let member of unionArmsOf(expectation)) {
 			if (member.kind !== "Case") {
 				continue
@@ -272,6 +272,7 @@ export function resolveBareCaseReference(
 	// See `positionWasRefused`. A refused position reports no ambiguity, but a
 	// name no Choice declares still reports.
 	refusedPosition: boolean = false,
+	offered: OfferedChoices = [],
 ): common.CaseType | common.ErrorType {
 	let { scope } = enrichment
 
@@ -291,7 +292,12 @@ export function resolveBareCaseReference(
 	}
 
 	if (candidates.length === 0) {
-		reportUnknownBareCase(caseName, casesInScope, enrichment.diagnostics)
+		reportUnknownBareCase(
+			caseName,
+			casesInScope,
+			offered,
+			enrichment.diagnostics,
+		)
 	} else if (!refusedPosition) {
 		reportAmbiguousCase(caseName, candidates, "in scope", enrichment)
 	}
@@ -305,9 +311,10 @@ export function resolveBareCaseReference(
 function reportUnknownBareCase(
 	caseName: parser.IdentifierNode,
 	casesInScope: Array<common.CaseType>,
+	offered: OfferedChoices,
 	diagnostics: Diagnostics,
 ): void {
-	let expected = expectedChoicesOf(caseName)
+	let expected = expectedChoicesOf(offered)
 
 	if (expected.size > 0) {
 		let choiceNames = [...expected.keys()]
@@ -505,6 +512,7 @@ export function resolveCaseValueType(
 	enrichment: Enrichment,
 	expectedType: common.Type | null = null,
 	payloadUnder: PayloadReader = () => null,
+	offered: OfferedChoices = [],
 ): common.CaseType | common.ErrorType {
 	if (node.choice === null) {
 		let refused = positionWasRefused(expectedType)
@@ -520,14 +528,19 @@ export function resolveCaseValueType(
 				return refusePrivateCase(node.caseName, contextual, enrichment)
 			}
 
-			// Kept for the refusal, written where the position is gone; see
-			// `expectedChoicesForCase`.
-			noteExpectedChoice(node.caseName, expectedType)
+			// Kept for the report, which a call may make at another
+			// candidate's position; see `OfferedChoices`.
+			noteOfferedChoice(offered, expectedType)
 		}
 
 		let bareCase = refusePrivateCase(
 			node.caseName,
-			resolveBareCaseReference(node.caseName, enrichment, refused),
+			resolveBareCaseReference(
+				node.caseName,
+				enrichment,
+				refused,
+				offered,
+			),
 			enrichment,
 		)
 

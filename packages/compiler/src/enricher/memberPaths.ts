@@ -6,7 +6,6 @@ import { type ArgumentPosition } from "../types/inference"
 import { applyGenericBindings } from "../types/substitution"
 import { positionWasRefused } from "./enrichers"
 import { type Enrichment } from "./enrichment"
-import { insideRefusedCall, underRefusedCall } from "./refusedCalls"
 import { lookupTypeOf } from "./resolvers"
 import {
 	answersStepOffTypeParameter,
@@ -25,8 +24,8 @@ export function enrichMemberPath(
 
 	if (rootType === null) {
 		// Silent inside a refused call, and at a position that is itself an
-		// Error; see `callRefused` and `positionWasRefused`.
-		if (!insideRefusedCall() && !positionWasRefused(expected)) {
+		// Error; see `refusedCall` and `positionWasRefused`.
+		if (!enrichment.refusedCall && !positionWasRefused(expected)) {
 			reportPathWithoutContext(node, expected, enrichment.diagnostics)
 		}
 
@@ -296,7 +295,7 @@ export function enrichMemberPathArgument(
 	position: ArgumentPosition | null,
 ): common.typed.MemberPathNode {
 	if (position === null) {
-		return underRefusedCall(() => enrichMemberPath(node, enrichment))
+		return enrichMemberPath(node, enrichment.forRefusedCall())
 	}
 
 	return enrichMemberPath(

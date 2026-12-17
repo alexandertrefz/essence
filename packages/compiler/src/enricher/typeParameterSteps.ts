@@ -4,7 +4,6 @@ import { type Diagnostics, primary } from "../diagnostics/index"
 import { describeType } from "../helpers/describe"
 import { mentionsUnsolvedTypeParameter } from "../types/inference"
 import { type Enrichment } from "./enrichment"
-import { insideRefusedCall } from "./refusedCalls"
 
 // A Type Parameter no Scope here declares. It comes from a callee's signature:
 // a call that selected no Overload types a Function literal by its last
@@ -41,7 +40,7 @@ export function answersStepOffTypeParameter(
 	baseType: common.Type,
 	enrichment: Enrichment,
 ): boolean {
-	if (insideRefusedCall()) {
+	if (enrichment.refusedCall) {
 		return true
 	}
 

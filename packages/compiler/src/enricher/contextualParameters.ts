@@ -30,7 +30,6 @@ import {
 	reportDocumentationParameters,
 } from "./parameterDocumentation"
 import { pairedByPlace, placesInWrittenOrder } from "./readerPairing"
-import { insideRefusedCall, underRefusedCall } from "./refusedCalls"
 import { resolveDeclaredType, scopeWithGenerics } from "./resolvers"
 import { inferReturnTypeFromBody } from "./returnInference"
 import { firstRead } from "./waitingReads"
@@ -332,8 +331,8 @@ export function resolveContextualParameterTypes(
 
 		if (expectedParameter === undefined) {
 			// Silent inside a refused call where no Function stands at the
-			// literal's place; see `callRefused`.
-			if (expectedFunction === null && insideRefusedCall()) {
+			// literal's place; see `refusedCall`.
+			if (expectedFunction === null && enrichment.refusedCall) {
 				return {
 					name: null,
 					type: { kind: "Error" },
@@ -416,12 +415,10 @@ export function readLiteralsByPlace(
 		parameterTypes,
 		matchableArguments,
 	)
-	let matched = underRefusedCall(() =>
-		matchArguments(paired, kept, enrichment, {
-			collectAllMismatches: true,
-			inference: context,
-		}),
-	)
+	let matched = matchArguments(paired, kept, enrichment.forRefusedCall(), {
+		collectAllMismatches: true,
+		inference: context,
+	})
 
 	return placesInWrittenOrder(matched, written, matchableArguments.length)
 }

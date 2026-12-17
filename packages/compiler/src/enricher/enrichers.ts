@@ -77,6 +77,7 @@ import {
 } from "./associatedTypes"
 import { wrapSingleMemberShorthand } from "./caseShorthand"
 import {
+	type CaseArgument,
 	irrefutablePatternBindings,
 	payloadFitsCase,
 	PayloadReader,
@@ -165,11 +166,6 @@ import { type InvokingCall, providedNamespaceMember } from "./providedBodies"
 import { typedBodyNamespaceReaches } from "./providedReach"
 import { readsEveryEntry, typedBodyReads } from "./providedReads"
 import { recordWrittenConstant, refuseReassignment } from "./reassignment"
-import {
-	refusedPosition,
-	outsideRefusedCall,
-	withCallRefused,
-} from "./refusedCalls"
 import {
 	capturesReportedUndecided,
 	carriesRefusedCapture,
@@ -396,12 +392,16 @@ function enrichExpressionShape(
 	switch (node.nodeType) {
 		// A call nested in a refused call's Argument is no refused call.
 		case "MethodInvocation":
-			return outsideRefusedCall(() =>
-				enrichMethodInvocation(node, enrichment, expectedType),
+			return enrichMethodInvocation(
+				node,
+				enrichment.outsideRefusedCall(),
+				expectedType,
 			)
 		case "FunctionInvocation":
-			return outsideRefusedCall(() =>
-				enrichFunctionInvocation(node, enrichment, expectedType),
+			return enrichFunctionInvocation(
+				node,
+				enrichment.outsideRefusedCall(),
+				expectedType,
 			)
 		case "Combination":
 			return enrichCombination(node, enrichment)
@@ -482,13 +482,14 @@ export function enrichCaseValue(
 	node: parser.CaseValueNode,
 	enrichment: Enrichment,
 	expectedType: common.Type | null = null,
-	// Set for an Argument: its payload readings, which its call's probes share.
-	argument: { payload: PayloadReadings } | null = null,
+	// Set for an Argument: what its call's probes share about it.
+	argument: CaseArgument | null = null,
 ): common.typed.CaseValueNode {
 	// An Argument's expected Type is the position its call decided, where one
 	// did. A refused call's Argument stands in a refused position; see
 	// `positionWasRefused`.
-	let context = expectedType ?? refusedPosition()
+	let context: common.Type | null =
+		expectedType ?? (enrichment.refusedCall ? { kind: "Error" } : null)
 	let payload = argument?.payload ?? makePayloadReadings(node, enrichment)
 
 	// The Case resolves before its payload, so the position's members are what
@@ -502,6 +503,7 @@ export function enrichCaseValue(
 		enrichment,
 		context,
 		payload.valueUnder,
+		argument?.offered,
 	)
 
 	if (context !== null) {
@@ -940,13 +942,13 @@ function enrichMethodInvocation(
 			name: node.member.content,
 			position: node.member.position,
 		},
-		arguments: withCallRefused(resolved.failed === true, () =>
-			node.arguments.map((argument, index) =>
-				typer.enrichArgumentNode(
-					argument,
-					enrichment,
-					resolved.positions?.[index] ?? null,
-				),
+		arguments: node.arguments.map((argument, index) =>
+			typer.enrichArgumentNode(
+				argument,
+				resolved.failed === true
+					? enrichment.forRefusedCall()
+					: enrichment.outsideRefusedCall(),
+				resolved.positions?.[index] ?? null,
 			),
 		),
 		position: node.position,
@@ -1012,16 +1014,14 @@ function enrichFunctionInvocation(
 		name,
 		// A call answering an Error is no refusal while it selected a candidate.
 		// A lone signature says for itself whether it refused its Arguments.
-		arguments: withCallRefused(
-			refused ?? (type.kind === "Error" && !selected),
-			() =>
-				node.arguments.map((argument, index) =>
-					typer.enrichArgumentNode(
-						argument,
-						enrichment,
-						positions?.[index] ?? null,
-					),
-				),
+		arguments: node.arguments.map((argument, index) =>
+			typer.enrichArgumentNode(
+				argument,
+				(refused ?? (type.kind === "Error" && !selected))
+					? enrichment.forRefusedCall()
+					: enrichment.outsideRefusedCall(),
+				positions?.[index] ?? null,
+			),
 		),
 		position: node.position,
 		type,
@@ -1875,11 +1875,9 @@ function enrichFunctionDefinition(
 		generics: node.generics.map((generic) =>
 			enrichGenericDeclarationNode(generic, enrichment),
 		),
-		// A body stands in no Argument; see `callRefused`.
-		body: outsideRefusedCall(() =>
-			node.body.flatMap((node) =>
-				enrichNode(node, enrichment.within(newScope)),
-			),
+		// A body stands in no Argument; see `refusedCall`.
+		body: node.body.flatMap((node) =>
+			enrichNode(node, enrichment.outsideRefusedCall().within(newScope)),
 		),
 		returnType,
 		inferredReturnType: node.returnType === null ? returnType : null,

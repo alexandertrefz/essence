@@ -12,7 +12,6 @@ import {
 import type { Enrichment } from "./enrichment"
 import { type ArgumentTyper, resolveMethodInvocation } from "./invocations"
 import { conformanceProvidersIn } from "./providedBodies"
-import { underRefusedCall } from "./refusedCalls"
 import {
 	namespacesDeclaringMethod,
 	partitionInstanceMethodNamespaces,
@@ -386,11 +385,9 @@ export function compilesWithSpecifier(
 	enrichment: Enrichment,
 	typer: ArgumentTyper,
 ): boolean {
-	underRefusedCall(() =>
-		node.arguments.map((argument) =>
-			typer.enrichArgumentNode(argument, enrichment, null),
-		),
-	)
+	for (let argument of node.arguments) {
+		typer.enrichArgumentNode(argument, enrichment.forRefusedCall(), null)
+	}
 
 	let trial = enrichment.trial()
 	let result = resolveMethodInvocation(

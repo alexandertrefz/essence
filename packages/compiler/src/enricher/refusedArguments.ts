@@ -11,7 +11,6 @@ import {
 import { needsContext } from "./contextualParameters"
 import { type Enrichment } from "./enrichment"
 import type { ArgumentTyper } from "./invocations"
-import { underRefusedCall } from "./refusedCalls"
 
 // The typer with each Function refused as a value read as a hole, or null where
 // no Argument holds one. A refused call is then measured around such a
@@ -92,19 +91,15 @@ export function typerRefusingErrorPlaces(typer: ArgumentTyper): ArgumentTyper {
 		...typer,
 		getType(value, position, enrichment) {
 			return inRefusedPlace(value, position)
-				? underRefusedCall(() =>
-						typer.getType(value, position, enrichment),
-					)
+				? typer.getType(value, position, enrichment.forRefusedCall())
 				: typer.getType(value, position, enrichment)
 		},
 		enrichArgumentNode(argument, enrichment, position) {
 			return inRefusedPlace(argument.value, position)
-				? underRefusedCall(() =>
-						typer.enrichArgumentNode(
-							argument,
-							enrichment,
-							position,
-						),
+				? typer.enrichArgumentNode(
+						argument,
+						enrichment.forRefusedCall(),
+						position,
 					)
 				: typer.enrichArgumentNode(argument, enrichment, position)
 		},

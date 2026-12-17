@@ -121,9 +121,11 @@ construction, so the Helps spell an application instead. Each Argument the paylo
 for the rest. The Help to annotate the Declaration stands only where one takes the construction as its value, or as
 an arm of the `define` it is declared with (`markDeclaredValue`). An annotation anywhere else does not reach it.
 
-A bare Case that fails to resolve as an Argument is probed once per candidate, and the probes keep nothing.
-`noteExpectedChoice` remembers every Type it was measured against, so `unknown-case` can name the Choices the
-position accepts and their Cases. Without a position the report names the Choices that declare the near miss.
+A bare Case that fails to resolve as an Argument is probed once per candidate, and the probes keep nothing. The
+call's typer keeps, per Argument, every Type a candidate offered it (`OfferedChoices`, shared through
+`CaseArgument`). So `unknown-case` names the Choices the position accepts and their Cases, even where the call is
+refused. Any other construction offers its own expected Type alone. Without a position the report names the Choices
+that declare the near miss.
 
 ### Instantiating a generic Case from its payload
 
@@ -259,7 +261,7 @@ author could have written instead.
 The path reads its first member off the one Parameter of the Function the position expects (`memberPathRootType`).
 A position expecting a Function of another arity, or no Function at all, names no Root Type, and the path reports
 `path-without-context`. Inside a call that resolved to nothing it stays silent, since the call's own refusal is the
-mistake (`callRefused`). So it does at a position that is itself an Error, as under an annotation naming an
+mistake (`refusedCall`; see "Refused calls"). So it does at a position that is itself an Error, as under an annotation naming an
 undeclared Type (`positionWasRefused`). A structural language can not invent a Root Type from a member name, which
 is the same rule a bare `#Case` follows. An Argument is matched in one pass and enriched in another. So the call
 hands a path matched as an Argument the position its winner read it at (`enrichMemberPathArgument`); see "Argument
@@ -1178,8 +1180,8 @@ apart by the fresh names only a call still matching produces.
 A literal whose return Type could not be read answers an Error there, which makes it an Error Argument. The call
 around it then stays silent about its unbound Type Parameters (`hasErrorArgument`), since they follow from that one
 mistake. Passed to a call that
-resolved to nothing, a literal's Parameters and return Type stay Error without a report (`callRefused`). The
-flag covers the call's own Arguments only: a call inside one reads its own Arguments' positions, and a literal's body
+resolved to nothing, a literal's Parameters and return Type stay Error without a report (`refusedCall`). The
+mode covers the call's own Arguments only: a call inside one reads its own Arguments' positions, and a literal's body
 stands in no Argument. A literal with no Parameters is reported at its empty Parameter list.
 
 ## Invocation and overload selection
@@ -1433,6 +1435,24 @@ beside the refusal. `providedNamespaceMember` only asks whether each provider fi
 answers. Only literal reports are held: an Argument's first enrichment reports directly, and the typer never enriches
 it again.
 
+### Refused calls
+
+A call that resolved to nothing reports its own refusal. Its Arguments are still read, so rename and hover reach
+them, under the reading mode `refusedCall` (`Enrichment.forRefusedCall`). There a Function literal with no Function
+at its place keeps Error Types and reports nothing. A member path with no Root Type is silent too, and so is a step
+off a Type Parameter. A bare Case no position decides reads as at an Error position.
+
+The mode reaches whatever the Argument holds, such as a Case's payload or a written container's members. A call
+inside the Argument reads its own Arguments outside it (`outsideRefusedCall`), and so does a literal's body.
+
+These readings set it:
+
+- the final reading of a refused call's Arguments, in `enrichMethodInvocation` and `enrichFunctionInvocation`;
+- a lone signature's match where the Arguments do not pair, and `readLiteralsByPlace`;
+- a question about an Argument asked away from its Parameter (`enrichOnce`), and a refusal report's reading
+  (`writtenArgumentTypes`);
+- an Argument at a refused Parameter (`typerRefusingErrorPlaces`), below.
+
 ### Arguments at a refused Parameter
 
 A Parameter whose Type is an Error was refused where it was declared, so an Argument passed to it stands in a refused
@@ -1459,7 +1479,7 @@ refusing. At the same depth a refusal over a Type beats one over a label, since 
 to the candidate declared first. A candidate whose Parameters the Arguments could not be paired with refused the
 call's shape. If every candidate did, the report says how many Arguments the call passed and of which Types, and
 names any label no candidate declares (`unknownLabelEvidence`). Those Types are read inside the refused call
-(`underRefusedCall`), so a Function literal no Parameter was paired with takes no Types and reports nothing.
+(`forRefusedCall`), so a Function literal no Parameter was paired with takes no Types and reports nothing.
 
 Otherwise the primary label names the refused Argument and what it is. An Argument whose Type holds an Error could
 not be read, and the label says so, unless its only Errors are holes for the Functions refused as values it holds.

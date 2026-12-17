@@ -8,7 +8,11 @@ import type { Annotations } from "./annotations"
 // beneath one call, by deriving an Enrichment, as `within` changes the Scope.
 type ReadingModes = Pick<
 	Enrichment,
-	"widening" | "proofsErased" | "inferringReturnType" | "captureBoundary"
+	| "widening"
+	| "proofsErased"
+	| "inferringReturnType"
+	| "captureBoundary"
+	| "refusedCall"
 >
 
 const plainReading: ReadingModes = {
@@ -16,6 +20,7 @@ const plainReading: ReadingModes = {
 	proofsErased: false,
 	inferringReturnType: false,
 	captureBoundary: null,
+	refusedCall: false,
 }
 
 // What the enricher reads a Node in: the Scope its names resolve in, the
@@ -37,6 +42,11 @@ export class Enrichment {
 	// The Scope the innermost Function literal being enriched stands in. A
 	// name resolving there or above it is captured.
 	readonly captureBoundary: enricher.Scope | null
+	// Whether this reads an Argument of a call that resolved to nothing. A
+	// Function literal, a member path or a Case construction there takes no
+	// Types it was not given, and is silent about it. See "Refused calls" in
+	// DEVELOPMENT.md.
+	readonly refusedCall: boolean
 
 	constructor(
 		readonly scope: enricher.Scope,
@@ -48,6 +58,7 @@ export class Enrichment {
 		this.proofsErased = modes.proofsErased
 		this.inferringReturnType = modes.inferringReturnType
 		this.captureBoundary = modes.captureBoundary
+		this.refusedCall = modes.refusedCall
 	}
 
 	// Whether another Enrichment reads under the same modes, so a reading made
@@ -57,7 +68,8 @@ export class Enrichment {
 			this.widening === other.widening &&
 			this.proofsErased === other.proofsErased &&
 			this.inferringReturnType === other.inferringReturnType &&
-			this.captureBoundary === other.captureBoundary
+			this.captureBoundary === other.captureBoundary &&
+			this.refusedCall === other.refusedCall
 		)
 	}
 
@@ -110,12 +122,24 @@ export class Enrichment {
 		return this.reading({ captureBoundary: this.scope })
 	}
 
+	// Reads a refused call's Arguments. See `refusedCall`.
+	forRefusedCall(): Enrichment {
+		return this.refusedCall ? this : this.reading({ refusedCall: true })
+	}
+
+	// Reads what stands in no refused call's Argument: a call's own
+	// Arguments, or a Function literal's body.
+	outsideRefusedCall(): Enrichment {
+		return this.refusedCall ? this.reading({ refusedCall: false }) : this
+	}
+
 	private reading(changes: Partial<ReadingModes>): Enrichment {
 		return new Enrichment(this.scope, this.diagnostics, this.annotations, {
 			widening: this.widening,
 			proofsErased: this.proofsErased,
 			inferringReturnType: this.inferringReturnType,
 			captureBoundary: this.captureBoundary,
+			refusedCall: this.refusedCall,
 			...changes,
 		})
 	}

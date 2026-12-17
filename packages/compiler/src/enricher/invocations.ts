@@ -66,6 +66,8 @@ import {
 import { withAssociatedTypes } from "./associatedTypes"
 import { wrapSingleMemberShorthand } from "./caseShorthand"
 import {
+	type CaseArgument,
+	type OfferedChoices,
 	payloadFitsCase,
 	resolveBareCaseReference,
 	resolveCaseReference,
@@ -135,11 +137,6 @@ import {
 	typerAroundRefusedFunctions,
 	typerRefusingErrorPlaces,
 } from "./refusedArguments"
-import {
-	insideRefusedCall,
-	underRefusedCall,
-	withCallRefused,
-} from "./refusedCalls"
 import { capturesReportedUndecided } from "./refusedCaptures"
 import {
 	isStaticMethod,
@@ -283,6 +280,19 @@ export function makeArgumentTyper(
 ): ArgumentTyper {
 	let cache = new Map<parser.ExpressionNode, common.typed.ExpressionNode>()
 	let payloads: SharedPayloads = new Map()
+	// The Types every candidate offered each bare Case Argument; see
+	// `OfferedChoices`.
+	let offers = new Map<parser.CaseValueNode, OfferedChoices>()
+	let caseArgument = (
+		value: parser.CaseValueNode,
+		reading: Enrichment,
+	): CaseArgument => {
+		let offered = offers.get(value) ?? []
+
+		offers.set(value, offered)
+
+		return { payload: payloadOf(payloads, value, reading), offered }
+	}
 	let admissions: Admissions = new Map()
 	let sawErrorArgument = false
 	// Each `::` call that two Namespaces answer when read alone, with that
@@ -332,17 +342,17 @@ export function makeArgumentTyper(
 		}
 
 		if (value.nodeType === "CaseValue") {
-			return underRefusedCall(() =>
-				enrichCaseValue(value, enrichment.trial()),
-			)
+			return enrichCaseValue(value, enrichment.trial().forRefusedCall())
 		}
 
 		if (
 			holdsPositionReader(value, scope) ||
 			(value.nodeType === "FunctionValue" && needsContext(value.value))
 		) {
-			return underRefusedCall(() =>
-				enrichedContainer(value, enrichment.trial(), null),
+			return enrichedContainer(
+				value,
+				enrichment.trial().forRefusedCall(),
+				null,
 			)
 		}
 
@@ -472,7 +482,7 @@ export function makeArgumentTyper(
 					value,
 					enrichment,
 					position,
-					payloadOf(payloads, value, enrichment),
+					caseArgument(value, enrichment),
 				)
 			case "MethodInvocation":
 				return finalCallReading(value, enrichment, position)
@@ -543,7 +553,7 @@ export function makeArgumentTyper(
 						value,
 						expectedType,
 						reading,
-						payloadOf(payloads, value, reading),
+						caseArgument(value, reading),
 					).type,
 				)
 			}
@@ -729,14 +739,15 @@ function caseValueAt(
 	node: parser.CaseValueNode,
 	expectedType: common.Type,
 	enrichment: Enrichment,
-	// The readings the call's probes share; see `payloadOf`.
-	payload: PayloadReadings,
+	// What the call's probes share; see `payloadOf`.
+	{ payload, offered }: CaseArgument,
 ): { type: common.Type; decides: boolean } {
 	let result = resolveCaseValueType(
 		node,
 		enrichment.trial(),
 		expectedType,
 		payload.valueUnder,
+		offered,
 	)
 	let payloadDecides = node.choice === null && node.value !== null
 
@@ -798,15 +809,15 @@ function enrichCaseValueArgument(
 	node: parser.CaseValueNode,
 	enrichment: Enrichment,
 	position: ArgumentPosition | null,
-	payload: PayloadReadings,
+	argument: CaseArgument,
 ): common.typed.CaseValueNode {
 	let decided =
 		position !== null &&
-		caseValueAt(node, position.expectedType, enrichment, payload).decides
+		caseValueAt(node, position.expectedType, enrichment, argument).decides
 			? decidedContext(position)
 			: null
 
-	return enrichCaseValue(node, enrichment, decided, { payload })
+	return enrichCaseValue(node, enrichment, decided, argument)
 }
 
 // The Case a construction names, read away from any position.
@@ -1949,11 +1960,11 @@ export function writtenArgumentTypes(
 	let typeOf = (argument: parser.ArgumentNode, index: number) =>
 		typer.enrichedArgumentValue(
 			argument.value,
-			enrichment,
+			enrichment.forRefusedCall(),
 			places[index] ?? undefined,
 		).type
 
-	return underRefusedCall(() => args.map(typeOf))
+	return args.map(typeOf)
 }
 
 export function resolveInvokedMethodInNamespace(
@@ -2696,11 +2707,16 @@ export function resolveFunctionInvocation(
 			parameterTypes,
 			matchableArguments,
 		)
-		let matched = withCallRefused(!paired, () =>
-			matchArguments(placed, kept, enrichment, {
+		let matched = matchArguments(
+			placed,
+			kept,
+			paired
+				? enrichment.outsideRefusedCall()
+				: enrichment.forRefusedCall(),
+			{
 				collectAllMismatches: true,
 				inference: context,
-			}),
+			},
 		)
 		let places = placesInWrittenOrder(
 			matched,
@@ -3690,9 +3706,9 @@ function resolveContextualReturnType(
 	// Without an expected signature only the body could say what this returns,
 	// which is hard to follow across a Program. Only a literal in Argument
 	// position may omit `-> Type`. One passed to a refused call is silent; see
-	// `callRefused`.
+	// `refusedCall`.
 	if (expectedFunction === null) {
-		if (!insideRefusedCall()) {
+		if (!enrichment.refusedCall) {
 			reports.reportError(
 				"This Function must write its return Type",
 				node.parameterListPosition,
